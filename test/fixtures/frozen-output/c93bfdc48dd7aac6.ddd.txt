@@ -4,10 +4,10 @@ system Demo {
     context C has handlers {
       error Rejected { reason: string }
       error Blocked { until: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         operation confirm(note: string): Order or Rejected or Blocked {
-          return Rejected { reason: note }
+          fail Rejected { reason: note }
         }
       }
     }
@@ -32,4 +32,8 @@ system Demo {
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
   deployable web { platform: feliz design: corporate targets: api ui: Web { C: api } port: 3001 }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

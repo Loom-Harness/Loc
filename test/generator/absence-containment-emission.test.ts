@@ -70,6 +70,8 @@ system Probe {
     port: 4000
   }
 }
+
+language Domain { term Doc { plural: Docs } }
 `;
 
 /** The emitted UNIT test file only — not the whole tree.  A whole-tree
@@ -149,7 +151,7 @@ const E2E_SOURCE = `
 system Probe {
   subdomain Ops {
     context Work has handlers {
-      aggregate Ticket has crud {
+      aggregate Ticket is optimisticallyConcurrent, has crud {
         title: string
         estimate: int?
       }
@@ -177,6 +179,8 @@ system Probe {
     port: 4000
   }
 }
+
+language Domain { term Ticket { plural: Tickets } }
 `;
 
 describe("absence + containment matchers — e2e tier", () => {

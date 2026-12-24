@@ -22,7 +22,7 @@ system AuthArray {
   user { id: string role: string permissions: string[] }
   subdomain S {
     context C has handlers {
-      aggregate Item has crud {
+      aggregate Item is optimisticallyConcurrent, has crud {
         name: string
         tags: string[]?
         active: bool
@@ -41,8 +41,8 @@ system AuthArray {
       }
       workflow turnOff {
         create(name: string) {
-          let item = Item.create(name: name, active: true)
-          item.deactivate()
+          let item: Item id = send CreateItemCommand { name: name, active: true }
+          send DeactivateItemCommand { id: item }
         }
       }
     }
@@ -69,16 +69,13 @@ describe("hono backend codegen — showcase regressions", () => {
     expect(schema).not.toMatch(/arrays not supported as inline columns/);
   });
 
-  it("a workflow calling a gated op evaluates the gate rather than threading a principal", async () => {
+  it("a sent command's handler evaluates the op's gate rather than threading a principal", async () => {
     const files = await generateSystemFiles(FIXTURE);
-    const wf = findFile(files, /host\/workflows\.ts$/);
-    // The binding is still read via the context cast — the gate needs it — but
-    // it is consumed HERE now (op-gates.ts) instead of being handed to the
-    // entity, so the call itself is argument-free.
-    expect(wf).toMatch(/const currentUser = \(httpCtx as unknown as \{ get\(k: "currentUser"\)/);
-    expect(wf).toMatch(/if \(!\(currentUser\.role === "admin"\)\) throw new ForbiddenError\(/);
-    expect(wf).toMatch(/item\.deactivate\(\);/);
-    expect(wf).not.toMatch(/item\.deactivate\(currentUser\)/);
+    const handlers = findFile(files, /\/c\/dispatch\.ts$/);
+    expect(handlers).toMatch(
+      /if \(!\(\(!currentUser\.isSystem\) && \(currentUser\.role === "admin"\)\)\) throw new ForbiddenError\(/,
+    );
+    expect(handlers).toMatch(/o\.deactivate\(\);/);
   });
 
   it("a domain test calls the gated op with no synthetic actor — there is no gate left to satisfy", async () => {

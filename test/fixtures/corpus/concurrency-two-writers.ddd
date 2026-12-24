@@ -1,6 +1,6 @@
 // The write-path concurrency contract (`checksVersion`, src/ir/enrich/version-check.ts).
 //
-// Every named operation of a `versioned` aggregate reads the client's
+// Every named operation of an `optimisticallyConcurrent` aggregate reads the client's
 // `If-Match` — not only the canonical `update` — whatever the operation returns
 // and whatever the saving shape.  A write whose precondition is stale answers
 // the RS-40 409 and keeps the row as the winning write left it.
@@ -16,14 +16,14 @@
 system ConcurrencyTwoWritersSystem {
   subdomain Docs {
     context Docs has handlers {
-      aggregate Doc has crud {
+      aggregate Doc is optimisticallyConcurrent, has crud {
         title: string
 
         operation rename(t: string) { title := t }
         operation retitle(t: string): string { title := t  return title }
       }
 
-      aggregate Memo has crud {
+      aggregate Memo is optimisticallyConcurrent, has crud {
         body: string
 
         operation rewrite(b: string) { body := b }
@@ -80,4 +80,9 @@ system ConcurrencyTwoWritersSystem {
     let memos = api.memos.all()
     expect(memos.length).toBe(0)
   }
+}
+
+language Domain {
+  term Doc { plural: Docs }
+  term Memo { plural: Memos }
 }

@@ -4,6 +4,7 @@ import { MigrationDestructiveError } from "../../src/system/migrations-builder.j
 import { canonicalSnapshot } from "../../src/system/snapshot.js";
 import { buildLoomModel, generateSystemFiles } from "../_helpers/index.js";
 import { chainStore, contextDeltas } from "../_helpers/migration-chains.js";
+import { theSystem } from "../_helpers/system-view.js";
 
 // #3229 follow-ups, on the migration builder:
 //
@@ -33,18 +34,20 @@ system Bank {
   }
   deployable api { platform: node, contexts: [Accounts], port: 3000${opts.tenancy ? ", auth: required, tenant: user.tenantId" : opts.auth ? ", auth: required" : ""}, serves: none }
 }
+
+language Domain { term Account { plural: Accounts } }
 `;
 }
 
 async function snapshotOf(source: string): Promise<SchemaSnapshot> {
   const loom = await buildLoomModel(source);
-  return contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!, {}), {})[0]!.next;
+  return contextDeltas(theSystem(loom), chainStore(theSystem(loom), {}), {})[0]!.next;
 }
 
 async function evolve(v1: string, v2: string): Promise<readonly MigrationStep[]> {
   const base = await snapshotOf(v1);
   const loom = await buildLoomModel(v2);
-  return contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!, { Banking: base }), {
+  return contextDeltas(theSystem(loom), chainStore(theSystem(loom), { Banking: base }), {
     backfillIntents: loom.backfillIntents,
     allowDestructive: false,
   })[0]!.steps;
@@ -113,16 +116,20 @@ describe("a capability added to a populated table", () => {
     expect(e.message).toContain("cannot infer which tenant owns a row");
   });
 
-  it("auditable: still refused — an existing row's creation time and author are unknown", async () => {
+  it("timestamped / attributed: still refused — an existing row's times and author are unknown", async () => {
     const e = await refusal(
       src("has crud", { auth: true }),
-      src("is auditable, has crud", { auth: true }),
+      src("is timestamped, attributed, has crud", { auth: true }),
     );
     expect(e.code).toBe("loom.migration-destructive");
     expect(e.message).toContain(
-      "accounts.created_by NOT NULL (no default) — contributed by `is auditable`",
+      "accounts.created_at NOT NULL (no default) — contributed by `is timestamped`",
     );
-    expect(e.message).toContain("creation time and author");
+    expect(e.message).toContain("creation and update times");
+    expect(e.message).toContain(
+      "accounts.created_by NOT NULL (no default) — contributed by `is attributed`",
+    );
+    expect(e.message).toContain("real author");
   });
 });
 
@@ -130,15 +137,15 @@ const tph = (latheKey: boolean): string => `
 system Shop {
   subdomain Floor {
     context Floor has handlers {
-      abstract aggregate Machine {
+      abstract aggregate Machine is optimisticallyConcurrent {
         serial: string
         unique (serial)
       }
-      aggregate Lathe extends Machine has crud {
+      aggregate Lathe extends Machine is optimisticallyConcurrent, has crud {
         model: string
         ${latheKey ? "unique (model)" : ""}
       }
-      aggregate Press extends Machine has crud { model: string }
+      aggregate Press extends Machine is optimisticallyConcurrent, has crud { model: string }
     }
   }
   api FloorApi has routes(of: Floor)
@@ -146,6 +153,8 @@ system Shop {
   resource st { for: Floor, kind: state, use: pg, inheritanceUsing: { Machine: sharedTable } }
   deployable api { platform: elixir design: coreComponents, contexts: [Floor], dataSources: [st], serves: FloorApi, port: 4000 }
 }
+
+language Domain { term Machine { plural: Machines } term Lathe { plural: Lathes } term Press { plural: Presses } }
 `;
 
 describe("a TPH concrete's own `unique (…)`", () => {
@@ -189,7 +198,11 @@ describe("versioned on every table layout", () => {
     const version = snap.tables
       .find((t) => t.name === "machines")!
       .columns.find((c) => c.name === "row_version")!;
-    expect(version).toMatchObject({ nullable: false, default: "1", capability: "versioned" });
+    expect(version).toMatchObject({
+      nullable: false,
+      default: "1",
+      capability: "optimisticallyConcurrent",
+    });
   });
 
   it("adding `version` to a populated TPH table keeps DEFAULT 1 (no transient-default drop)", async () => {
@@ -197,7 +210,7 @@ describe("versioned on every table layout", () => {
     const machines = base.tables.find((t) => t.name === "machines")!;
     machines.columns = machines.columns.filter((c) => c.name !== "row_version");
     const loom = await buildLoomModel(tph(false));
-    const steps = contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!, { Floor: base }), {
+    const steps = contextDeltas(theSystem(loom), chainStore(theSystem(loom), { Floor: base }), {
       allowDestructive: false,
     })[0]!.steps;
     const add = steps.find((s) => s.op === "addColumn" && s.column.name === "row_version");

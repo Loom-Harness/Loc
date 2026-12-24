@@ -12,7 +12,7 @@ system EsRC {
         apply(e: ShipNamed) { homePort := e.name }
         apply(e: SailorHired) { crewIds += e.sailor }
       }
-      aggregate Sailor has crud {
+      aggregate Sailor is optimisticallyConcurrent, has crud {
         name: string
         mateIds: Sailor id[]
       }
@@ -23,4 +23,9 @@ system EsRC {
   resource fleetState { for: Fleet, kind: state, use: pg }
   resource fleetLog { for: Fleet, kind: eventLog, use: pg }
   deployable api { platform: elixir design: coreComponents, contexts: [Fleet], dataSources: [fleetState, fleetLog], serves: FleetApi, port: 4000 }
+}
+
+language Domain {
+  term Ship { plural: Ships }
+  term Sailor { plural: Sailors }
 }

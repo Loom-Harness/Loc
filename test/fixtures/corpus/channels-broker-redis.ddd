@@ -7,7 +7,7 @@
 system ChannelsBrokerRedisSys {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customerId: string
         status: string = "Draft"
         create(customerId: string) { }
@@ -47,4 +47,8 @@ system ChannelsBrokerRedisSys {
     expect(api.orders.getById(a).customerId).toBe("c1")
     expect(api.orders.all().total).toBe(2)
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

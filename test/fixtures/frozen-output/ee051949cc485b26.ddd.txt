@@ -18,7 +18,7 @@ system EmbTenancy {
 
   subdomain D {
     context Shop has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         tenantId: string
         code: string
         // Always-on row scoping by the requesting principal's tenant.
@@ -48,4 +48,9 @@ system EmbTenancy {
     auth: required
     port: 8081
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term Item { plural: Items }
 }

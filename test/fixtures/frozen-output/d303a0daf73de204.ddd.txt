@@ -2,7 +2,7 @@
 system Broker {
   subdomain Sales {
     context Orders {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         factor: decimal
         operation rate(newFactor: decimal) {
@@ -33,4 +33,9 @@ system Broker {
     port: 5002
   serves: none
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term notify { plural: notifies }
 }

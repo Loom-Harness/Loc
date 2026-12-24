@@ -2,7 +2,7 @@
 system OrderingSystem {
   subdomain Ordering {
     context Ordering has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         reference: string
         quantity: int
         unitPrice: int
@@ -33,4 +33,8 @@ system OrderingSystem {
     serves: OrderingApi
     port: 4000
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

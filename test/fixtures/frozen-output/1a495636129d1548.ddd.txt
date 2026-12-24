@@ -13,7 +13,7 @@
 system DateCalendar {
   subdomain Billing {
     context Terms has handlers {
-      aggregate Term has crud {
+      aggregate Term is optimisticallyConcurrent, has crud {
         start: date
         until: date
         months: int
@@ -127,5 +127,8 @@ system DateCalendar {
     api.terms.destroy(far)
     expect(api.terms.getById(far)).toThrow(404)
   }
+}
+language Domain {
+  term Term { plural: Terms }
 }
 // loom-test-source: test/fixtures/corpus/date-calendar.ddd

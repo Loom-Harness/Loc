@@ -15,6 +15,7 @@ import {
   remoteCallRetry,
 } from "../../../src/ir/plan/effect-key.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 const SOURCE = readFileSync("test/fixtures/corpus/api-call.ddd", "utf8").replaceAll(
   "__PLATFORM__",
@@ -44,13 +45,18 @@ describe("effect-key plan", () => {
     expect(EFFECT_KEY_BASES).toEqual(["message", "request-key", "execution"]);
   });
 
-  it("keeps the key store on the called deployable only", async () => {
-    const model = await buildLoomModel(SOURCE);
-    const sys = model.systems[0]!;
-    const keeps = Object.fromEntries(
-      sys.deployables.map((d) => [d.name, keepsIdempotencyStore(d, sys)]),
-    );
-    expect(keeps).toEqual({ ordersSvc: true, shippingSvc: false });
+  it("keeps the key store on every node deployable that serves; a frozen one only when called", async () => {
+    const keeps = async (source: string) => {
+      const sys = theSystem(await buildLoomModel(source));
+      return Object.fromEntries(
+        sys.deployables.map((d) => [d.name, keepsIdempotencyStore(d, sys)]),
+      );
+    };
+    expect(await keeps(SOURCE)).toEqual({ ordersSvc: true, shippingSvc: true });
+    expect(await keeps(SOURCE.replaceAll("platform: node", "platform: python"))).toEqual({
+      ordersSvc: true,
+      shippingSvc: false,
+    });
   });
 
   it("guards the mutating methods only", () => {

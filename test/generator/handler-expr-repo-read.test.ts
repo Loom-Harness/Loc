@@ -19,11 +19,12 @@ import {
   unboundSymbols,
 } from "../_helpers/emitted-binding.js";
 import { generateSystemFilesOnBackendsPyRoles as generateSystemFilesOnBackends } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const SRC = `
 system S {
   subdomain D { context Shop has handlers {
-    aggregate Item has crud { sku: string  qty: int  unique (sku) }
+    aggregate Item is optimisticallyConcurrent, has crud { sku: string  qty: int  unique (sku) }
     criterion Big(n: int) of Item = this.qty > n
     queryHandler GetItemBySku(sku: string): Item { return Item.getBy(sku: sku) }
     queryHandler GetItem(itemId: Item id): Item { return Item.get(itemId) }
@@ -52,7 +53,7 @@ system S {
 
 let files: Map<string, string>;
 beforeAll(async () => {
-  files = await generateSystemFilesOnBackends(SRC, "api", {
+  files = await generateSystemFilesOnBackends(withPlurals(SRC), "api", {
     node: "api",
     python: "apy",
     java: "aj",

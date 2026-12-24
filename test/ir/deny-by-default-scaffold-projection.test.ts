@@ -88,7 +88,7 @@ describe("dashboard — projections inherit the aggregate's read gate", () => {
     // On a node host the projection reads are scaffolded explicit routes.
     const nodeRoutes = node.get("d/sales-api/routes.ts") ?? "";
     expect(nodeRoutes).toContain(
-      `if (!(currentUser.role === "clerk")) throw new ForbiddenError("Forbidden: projection OrderTotals`,
+      `if (!((!currentUser.isSystem) && (currentUser.role === "clerk"))) throw new ForbiddenError("Forbidden: projection OrderTotals`,
     );
     expect(nodeRoutes).toContain(`Forbidden: projection OrderPerDay`);
 

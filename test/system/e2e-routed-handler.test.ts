@@ -70,6 +70,8 @@ const head = (extra = "") => `
     }
 ${extra}
   }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 const SYS = head(`
@@ -173,7 +175,7 @@ describe("e2e routed handlers — precedence", () => {
   system Collide {
     subdomain D {
       context Orders has handlers {
-        aggregate Order has crud { code: string }
+        aggregate Order is optimisticallyConcurrent, has crud { code: string }
         queryHandler Tally(n: int): int { return n }
       }
     }
@@ -189,6 +191,8 @@ describe("e2e routed handlers — precedence", () => {
       expect(api.orders.tally(7)).toBe(7)
     }
   }
+
+language Domain { term Order { plural: Orders } }
 `;
     const e2e = (await generateSystemFiles(collide)).get("e2e/Collide.e2e.test.ts") as string;
     // The aggregate verbs render as they always did…
@@ -252,7 +256,7 @@ describe("e2e routed handlers — the refusals", () => {
   system Bodyless {
     subdomain D {
       context Sales has handlers {
-        aggregate Order has crud { code: string }
+        aggregate Order is optimisticallyConcurrent, has crud { code: string }
         queryHandler Quote(sku: string): string { return sku }
       }
     }
@@ -266,6 +270,8 @@ describe("e2e routed handlers — the refusals", () => {
       expect(api.sales.quote("SKU-1")).toBe("SKU-1")
     }
   }
+
+language Domain { term Order { plural: Orders } }
 `;
     expect(await codesOf(bodyless)).toEqual([]);
     const e2e = (await generateSystemFiles(bodyless)).get("e2e/Bodyless.e2e.test.ts") as string;

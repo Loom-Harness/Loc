@@ -53,11 +53,13 @@ describe("System builder — operation/workflow body editing", () => {
       "status := Confirmed",
       "emit OrderConfirmed { order: id, at: now() }",
     ]);
-    // Workflow body, including a multi-line statement, comes through verbatim.
+    // Workflow body comes through verbatim.
     const wf = listStatements(parse(sales), placeOrder)!;
     expect(wf).toHaveLength(2);
     expect(wf[0]).toBe("let customer = Customer.get(customerId)");
-    expect(wf[1]).toMatch(/^let order = Order\.create\(\n\s+customerId: customerId,/);
+    expect(wf[1]).toBe(
+      "send CreateOrderCommand { customerId: customerId, status: Draft, placedAt: placedAt }",
+    );
   });
 
   it("structures an assignment into target / op / value, preconditions typed", () => {

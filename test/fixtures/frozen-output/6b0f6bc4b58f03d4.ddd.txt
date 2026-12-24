@@ -40,7 +40,7 @@ system PagedNonRelational {
 
       // ── document carrier ── the whole aggregate in one jsonb column, so every
       // find rehydrates and filters in app.
-      aggregate Invoice has crud {
+      aggregate Invoice is optimisticallyConcurrent, has crud {
         region: string
         total: int
       }
@@ -118,5 +118,9 @@ system PagedNonRelational {
     expect(api.ledger.listAccountsByOwner("Cy").total).toBe(0)
     expect(api.accounts.all().length).toBe(2)
   }
+}
+language Domain {
+  term Invoice { plural: Invoices }
+  term Account { plural: Accounts }
 }
 // loom-test-source: test/fixtures/corpus/paged-nonrelational.ddd

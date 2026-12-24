@@ -92,8 +92,8 @@ system FormSpecUi {
       // that record.
       workflow openProvider {
         create(name: string): Provider id {
-          let provider = Provider.create(name: name)
-          return provider.id
+          let provider: Provider id = send CreateProviderCommand { name: name }
+          return provider
         }
       }
 
@@ -110,8 +110,8 @@ system FormSpecUi {
       }
       workflow enrolProvider {
         create(name: string, contact: ContactInput): Provider id {
-          let provider = Provider.create(name: name + " <" + contact.email + "> " + contact.postal.city)
-          return provider.id
+          let provider: Provider id = send CreateProviderCommand { name: name + " <" + contact.email + "> " + contact.postal.city }
+          return provider
         }
       }
 
@@ -119,7 +119,7 @@ system FormSpecUi {
       // `{ label: "", count: 0, amount: "0" }` and the server decides.  The
       // form opens with `countedAt` and `countedIn` pre-filled and editable,
       // and sends both as shown.
-      aggregate Tally is auditable has crud {
+      aggregate Tally is timestamped, attributed has crud {
         label: string
         count: int
         amount: money
@@ -230,4 +230,16 @@ system FormSpecUi {
     port: 3001
     auth: ui
   }
+}
+
+language Domain {
+  term Provider { plural: Providers }
+  term Policy { plural: Policies }
+  term Coverage { plural: Coverages }
+  term Tally { plural: Tallies }
+  term Claim { plural: Claims }
+  term Meter { plural: Meters }
+  term Badge { plural: Badges }
+  term Account { plural: Accounts }
+  term Lock { plural: Locks }
 }

@@ -1,5 +1,5 @@
 {
-  "title": "The registry's semantics with a membership \u2014 `<Registry>Founded` carries the input-only `owner` of the registry's create, and a member reads the registry row of every org they belong to",
+  "title": "The registry's semantics with a membership \u2014 `<Registry>Founded` carries the input-only `owner` of the registry's create, and a member reads the registry row of every tenant they belong to",
   "doc": "tenancy",
   "backends": [
     "node"
@@ -16,8 +16,6 @@
       "route:GET /api/member_erasures/{id}": "getById",
       "route:GET /api/member_erasures": "autoFindAll",
       "route:DELETE /api/orgs/{id}": "tenantRegistryRow",
-      "route:GET /api/members/{id}": "getById",
-      "route:POST /api/members": "create",
       "route:POST /api/members/{id}/change_role": "domainOp",
       "route:POST /api/members/{id}/revoke": "domainOp",
       "route:POST /api/members/{id}/leave": "domainOp",
@@ -33,8 +31,6 @@
       "route:GET /api/workflows/member_erase_everywhere/instances/{id}": "getById",
       "route:GET /api/workflows/record_invite/instances": "autoFindAll",
       "route:GET /api/workflows/record_invite/instances/{id}": "getById",
-      "route:GET /api/workflows/member_founding/instances": "autoFindAll",
-      "route:GET /api/workflows/member_founding/instances/{id}": "getById",
       "route:GET /api/invite_logs/{id}": "getById",
       "route:POST /api/invite_logs": "create",
       "route:POST /api/invite_logs/{id}/update": "crudishUpdate",
@@ -42,6 +38,15 @@
     }
   },
   "authzGate": {
+    "workflowInstances GET /api/workflows/member_erase_everywhere/instances": "macroClosedGate",
+    "workflowInstances GET /api/workflows/member_erase_everywhere/instances/{id}": "macroClosedGate",
+    "workflowInstances GET /api/workflows/member_founding/instances": "macroClosedGate",
+    "workflowInstances GET /api/workflows/member_founding/instances/{id}": "macroClosedGate",
+    "explicitHandler GET /api/workflows/member_erase_everywhere/instances": "macroClosedGate",
+    "explicitHandler GET /api/workflows/member_erase_everywhere/instances/{id}": "macroClosedGate",
+    "explicitHandler GET /api/workflows/member_founding/instances": "macroClosedGate",
+    "explicitHandler GET /api/workflows/member_founding/instances/{id}": "macroClosedGate",
+    "explicitHandler GET /api/me/memberships": "signedInGate",
     "create POST /api/orgs": "sharedTenancyIdentity",
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
     "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
@@ -66,7 +71,7 @@
     "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
     "explicitHandler GET /api/orgs/search": "sharedTenancyIdentity",
     "explicitHandler GET /api/members": "sharedTenancyIdentity",
-    "explicitHandler GET /api/me/memberships": "sharedTenancyIdentity"
+    "projectionQuery GET /api/projections/my_org": "sharedTenancyIdentity"
   },
   "typing": {
     "ir-differs": {

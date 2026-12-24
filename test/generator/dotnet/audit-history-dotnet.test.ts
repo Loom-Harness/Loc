@@ -10,6 +10,7 @@
 import { describe, expect, it } from "vitest";
 import { dotnetFile, dotnetHas } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 /** Audited, with a masked field, a lifecycle stamp and a `versioned` counter —
  *  one of each thing the diff boundary has to suppress — plus a gated list read
@@ -27,10 +28,10 @@ const MASKED = `system S {
   subdomain M {
     permissions { unmask }
     context C has handlers {
-      aggregate Employee is versioned, auditable {
+      aggregate Employee is changeAudited, optimisticallyConcurrent, timestamped, attributed {
         name: string
         salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)
-        create(name: string, salary: decimal) audited {
+        create(name: string, salary: decimal) {
           name := name
           salary := salary
         }
@@ -46,7 +47,7 @@ const MASKED = `system S {
 }`;
 
 async function emit(src: string): Promise<Map<string, string>> {
-  return generateSystemFiles(src);
+  return generateSystemFiles(withPlurals(src));
 }
 
 const fileEndingWith = (files: Map<string, string>, suffix: string): string => {
@@ -122,7 +123,7 @@ describe("entity history — .NET negative authz", () => {
 
 describe("entity history — aggregates that serve none", () => {
   it("emits no shared history module or reader when nothing is audited", async () => {
-    const files = await emit(MASKED.replace("audited {\n", "{\n"));
+    const files = await emit(MASKED.replace("is changeAudited, ", "is "));
     expect(dotnetHas(files, "Application/Common/AuditHistory.cs")).toBe(false);
     expect(dotnetHas(files, "AuditHistoryReader.cs")).toBe(false);
   });

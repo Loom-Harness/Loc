@@ -24,11 +24,11 @@
 system AcronymNames {
   subdomain Catalog {
     context Catalog has handlers {
-      aggregate URLAlias has crud { path: string }
+      aggregate URLAlias is optimisticallyConcurrent, has crud { path: string }
 
-      aggregate HTTPLog has crud { status: int }
+      aggregate HTTPLog is optimisticallyConcurrent, has crud { status: int }
 
-      aggregate ProductSKU has crud {
+      aggregate ProductSKU is optimisticallyConcurrent, has crud {
         code: string
         qty: int
         aliases: URLAlias id[]
@@ -43,9 +43,9 @@ system AcronymNames {
         }
       }
 
-      abstract aggregate CatalogSKU { title: string }
-      aggregate PhysicalSKU extends CatalogSKU has crud { weightGrams: int }
-      aggregate DigitalSKU extends CatalogSKU has crud { sizeBytes: int }
+      abstract aggregate CatalogSKU is optimisticallyConcurrent { title: string }
+      aggregate PhysicalSKU extends CatalogSKU is optimisticallyConcurrent, has crud { weightGrams: int }
+      aggregate DigitalSKU extends CatalogSKU is optimisticallyConcurrent, has crud { sizeBytes: int }
 
       event StockedSKU { sku: ProductSKU id, qty: int }
       channel Stock {
@@ -150,5 +150,16 @@ system AcronymNames {
     api.digitalSKUs.destroy(dg)
     expect(api.digitalSKUs.all().total).toBe(digital - 1)
   }
+}
+language Domain {
+  term URLAlias { plural: URLAliases }
+  term HTTPLog { plural: HTTPLogs }
+  term ProductSKU { plural: ProductSKUs }
+  term VariantSKU { plural: VariantSKUs }
+  term CatalogSKU { plural: CatalogSKUs }
+  term PhysicalSKU { plural: PhysicalSKUs }
+  term DigitalSKU { plural: DigitalSKUs }
+  term StockPerSKU { plural: StockPerSKUs }
+  term RestockSKU { plural: RestockSKUs }
 }
 // loom-test-source: test/fixtures/corpus/acronym-names.ddd

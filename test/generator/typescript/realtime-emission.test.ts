@@ -35,7 +35,7 @@ describe("realtime SSE wire — Hono (delivery: broadcast)", () => {
       "export function realtimeTee(inner: DomainEventDispatcher): DomainEventDispatcher {",
     );
     expect(rt).toContain('import { streamSSE } from "hono/streaming";');
-    expect(rt).toContain("stream.writeSSE({ data: JSON.stringify(event), event: event.type })");
+    expect(rt).toContain("stream.writeSSE({ data: realtimeWire(event), event: event.type })");
     expect(rt).toContain('await stream.writeSSE({ data: "", event: "ping" });');
   });
 
@@ -43,10 +43,11 @@ describe("realtime SSE wire — Hono (delivery: broadcast)", () => {
     const files = await generate("test/fixtures/dispatch-sample.ddd");
     const idx = files.get("host/app.ts") ?? "";
     expect(idx).toContain('import {\n  realtimeRoutes,\n  realtimeTee,\n} from "./realtime";');
-    // The fixture's reactors are listeners, durable on node: the outbox wraps
-    // the tee, and the relay re-enters through it.
+    // Only the ephemeral channel carries the fixture's events, so its
+    // reactors are at most once: the tee wraps the in-process dispatcher, with
+    // no outbox around it.
     expect(idx).toContain(
-      "events: DomainEventDispatcher = createOutboxDispatcher(db, realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true }))),",
+      "events: DomainEventDispatcher = realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true, raise: (self) => realtimeTee(self) })),",
     );
     expect(idx).toContain('app.route("/api/realtime", realtimeRoutes());');
   });
@@ -54,7 +55,7 @@ describe("realtime SSE wire — Hono (delivery: broadcast)", () => {
   it("a durable broadcast channel composes outbox → tee → in-process (relay included)", async () => {
     const files = await generate("test/fixtures/outbox-sample.ddd");
     expect(files.get("host/app.ts") ?? "").toContain(
-      "events: DomainEventDispatcher = createOutboxDispatcher(db, realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true }))),",
+      "events: DomainEventDispatcher = createOutboxDispatcher(db, realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true, raise: (self) => createOutboxDispatcher(db, realtimeTee(self)) }))),",
     );
     // The relay's inner dispatcher rides through the tee too, so relayed
     // (durable) events also reach connected SSE subscribers.
@@ -63,7 +64,7 @@ describe("realtime SSE wire — Hono (delivery: broadcast)", () => {
     // Absence: nothing on this boot reads a shared dispatcher instance.
     expect(boot).not.toContain("const inProcessEvents");
     expect(boot).toContain(
-      "const stopOutboxRelay = startOutboxRelay(db, (handle) => realtimeTee(createInProcessDispatcher(handle)));",
+      "const stopOutboxRelay = startOutboxRelay(db, (handle) => realtimeTee(createInProcessDispatcher(handle, { raise: raisedOn(handle) })));",
     );
   });
 
@@ -85,9 +86,9 @@ system TenantRealtime {
   subdomain Core {
     tenancy using Organization
   context Fulfillment has handlers {
-    aggregate Order is tenantOwned has crud { status: string }
-    aggregate Plan has crud { code: string }
-    aggregate Organization has crud { name: string }
+    aggregate Order is tenantOwned, optimisticallyConcurrent has crud { status: string }
+    aggregate Plan is optimisticallyConcurrent, has crud { code: string }
+    aggregate Organization is optimisticallyConcurrent, has crud { name: string }
 
     published event OrderPlaced is tenantOwned { order: Order id, at: datetime }
     event PlanPublished { plan: Plan id, at: datetime }
@@ -113,6 +114,8 @@ system TenantRealtime {
     tenant: user.tenantId
   }
 }
+
+language Domain { term Order { plural: Orders } term Plan { plural: Plans } term Organization { plural: Organizations } }
 `;
 
 describe("realtime rooms — Hono (tenant-scoped delivery)", () => {
@@ -169,11 +172,11 @@ const REALTIME_SYSTEM = `
 system RealtimeShop {
   subdomain Shipping {
   context Fulfillment has handlers {
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       customerId: string  status: string  total: int
       derived display: string = customerId
     }
-    aggregate Shipment {
+    aggregate Shipment is optimisticallyConcurrent {
       orderRef: Order id
       status: string
       operation markTracked() { status := "Tracked" }
@@ -188,15 +191,20 @@ system RealtimeShop {
       retention: ephemeral
     }
 
+    command CreateShipment { orderRef: Order id  status: string }
+    commandHandler CreateShipment(cmd: CreateShipment): Shipment id {
+      let o = Shipment.create(orderRef: cmd.orderRef, status: cmd.status)
+      return o.id
+    }
+
     workflow OrderFulfillment {
       orderId: Order id
       create(p: OrderPlaced) by p.order {
-        let ship = Shipment.create(orderRef: p.order, status: "Pending")
-        emit ShipmentRequested { shipment: ship.id, order: p.order, at: now() }
+        let ship: Shipment id = send CreateShipment { orderRef: p.order, status: "Pending" }
+        emit ShipmentRequested { shipment: ship, order: p.order, at: now() }
       }
       on(s: ShipmentRequested) by s.order {
-        let ship = Shipment.get(s.shipment)
-        ship.markTracked()
+        send MarkTrackedShipmentCommand { id: s.shipment }
       }
     }
   }
@@ -223,6 +231,8 @@ system RealtimeShop {
     port: 3001
   }
 }
+
+language Domain { term Order { plural: Orders } term Shipment { plural: Shipments } term OrderFulfillment { plural: OrderFulfillments } }
 `;
 
 describe("realtime SSE client — React", () => {
@@ -334,11 +344,11 @@ system Clin {
   subdomain Care {
   sensitivity { phi }
   context Clinic {
-  aggregate Visit {
+  aggregate Visit is optimisticallyConcurrent {
     notes: string
     operation note(text: string) { notes := text  emit VisitNoted { visit: id, notes: text, ref: text } }
   }
-  event VisitNoted is tenantOwned { visit: Visit id  notes: string sensitive(phi)  ref: string mask unless currentUser.role == doctor }
+  event VisitNoted is tenantOwned { visit: Visit id  notes: string internal sensitive(phi)  ref: string mask unless currentUser.role == doctor }
   channel Live { carries: VisitNoted  delivery: broadcast  retention: ephemeral }
   }
   }
@@ -346,9 +356,11 @@ system Clin {
   resource state { for: Clinic, kind: state, use: primary }
   deployable d { platform: node  contexts: [Clinic]  dataSources: [state]  port: 4000  auth: required   serves: none
 }
-}`;
+}
+language Domain { term Visit { plural: Visits } }
+`;
 
-  it("drops sensitive and masked fields from every frame", async () => {
+  it("drops `internal` and masked fields from every frame", async () => {
     const files = await generateBackendFromSource(source, "node");
     const rt = files.get("host/realtime.ts") ?? "";
     expect(rt).toContain('VisitNoted: ["notes","ref"],');

@@ -11,6 +11,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFilesOnBackends } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 // `Product` is crud (constructible).  `Ledger` is non-constructible
 // under the Stage-4 invariant gate: its invariant (`balance >= 0`)
@@ -22,12 +23,12 @@ const FIXTURE = `
 system Demo {
   subdomain Shop {
     context Catalog has handlers {
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         sku: string
         price: decimal
       }
 
-      aggregate Ledger {
+      aggregate Ledger is optimisticallyConcurrent {
         balance: decimal managed
         invariant balance >= 0
         operation adjust(delta: decimal) { balance := balance + delta }
@@ -47,7 +48,7 @@ function findFile(files: Map<string, string>, pattern: RegExp): string | undefin
 }
 
 /** The fixture's one backend, generated on node and dotnet. */
-const generated = generateSystemFilesOnBackends(FIXTURE, "honoApi", {
+const generated = generateSystemFilesOnBackends(withPlurals(FIXTURE), "honoApi", {
   node: "honoApi",
   dotnet: "dotnetApi",
 });

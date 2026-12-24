@@ -2,7 +2,7 @@
 system Probe {
   subdomain O {
     context O has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         status: string
         qty: int
         region: string
@@ -68,9 +68,8 @@ system Probe {
       }
       workflow LetW {
         create(orderId: Order id) {
-          let request = Order.get(orderId)
           let ordersRepository = 2
-          request.bump(ordersRepository)
+          send BumpOrderCommand { id: orderId, n: ordersRepository }
         }
       }
       workflow NoParam {
@@ -84,9 +83,8 @@ system Probe {
         note: int
         create(orderId: Order id) {
           let sagaStateRepository = 3
-          let ordersRepository = Order.get(orderId)
           note := sagaStateRepository
-          ordersRepository.bump(note)
+          send BumpOrderCommand { id: orderId, n: note }
         }
         on(e: OrderBumped) by e.order {
           let events = e.amount
@@ -116,4 +114,13 @@ system Probe {
   storage pg { type: postgres }
   resource oState { for: O, kind: state, use: pg }
   deployable d { platform: java  contexts: [O]  serves: A  dataSources: [oState]  port: 8080 }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term InReg { plural: InRegs }
+  term LetW { plural: LetWs }
+  term NoParam { plural: NoParams }
+  term Saga { plural: Sagas }
+  term Board { plural: Boards }
 }

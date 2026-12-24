@@ -39,8 +39,8 @@ const SRC = `
 system Fulfil {
   subdomain F {
     context F has handlers, getHandler(of: ShipmentsByOrder) {
-      aggregate Order has crud { code: string }
-      aggregate Shipment has crud {
+      aggregate Order is optimisticallyConcurrent, has crud { code: string }
+      aggregate Shipment is optimisticallyConcurrent, has crud {
         orderRef: Order id
         status: string
       }
@@ -52,6 +52,8 @@ system Fulfil {
   resource st { for: F, kind: state, use: pg }
   deployable nodeApi { platform: node, contexts: [F], dataSources: [st], serves: FApi, port: 3000 }
 }
+
+language Domain { term Order { plural: Orders } term Shipment { plural: Shipments } }
 `;
 
 let cache: Map<string, string> | undefined;

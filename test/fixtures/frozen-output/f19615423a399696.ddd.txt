@@ -5,7 +5,7 @@ system SimpleAuth {
   user { id: guid  role: string }
   subdomain Support {
     context Tickets has handlers {
-      aggregate Ticket has crud {
+      aggregate Ticket is optimisticallyConcurrent, has crud {
         subject: string
         open: bool
         operation close() requires currentUser.role == agent {
@@ -41,21 +41,21 @@ system SimpleAuth {
       // the same gate: a hand-written header `requires`, and the
       // `crud(requires: …)` policy.
       policy AgentOnly(): bool = currentUser.role == agent
-      aggregate Memo {
+      aggregate Memo is optimisticallyConcurrent {
         body: string
         operation update(body: string) requires currentUser.role == agent {
           body := body
         }
         create(body: string) { body := body }
       }
-      aggregate Note has crud(requires: AgentOnly) {
+      aggregate Note is optimisticallyConcurrent, has crud(requires: AgentOnly) {
         text: string
       }
 
       // A merge-patch `update` whose `requires` reads a parameter: the gate
       // reads the MERGED value (RS-47), so a body that omits `amount` is
       // judged on the stored amount, on every backend.
-      aggregate Budget {
+      aggregate Budget is optimisticallyConcurrent {
         label: string
         amount: int
         operation update(label: string, amount: int) requires amount < 100 {
@@ -69,7 +69,7 @@ system SimpleAuth {
       // after the SCOPED load, so a missing id and a row outside the read
       // scope (soft-deleted) answer 404 before it; a visible row answers its
       // 403.  No harness principal is an auditor.
-      aggregate Vault is softDeletable has crud(updateOnly: true), softDelete {
+      aggregate Vault is softDeletable, optimisticallyConcurrent has crud(updateOnly: true), softDelete {
         label: string
         secret: string mask unless currentUser.role == auditor
         create(label: string, secret: string) {
@@ -187,4 +187,12 @@ system SimpleAuth {
     expect(api.vaults.restore(gone)).toThrow(404)
     expect(api.vaults.all().items.length).toBe(1)
   }
+}
+
+language Domain {
+  term Ticket { plural: Tickets }
+  term Memo { plural: Memos }
+  term Note { plural: Notes }
+  term Budget { plural: Budgets }
+  term Vault { plural: Vaults }
 }

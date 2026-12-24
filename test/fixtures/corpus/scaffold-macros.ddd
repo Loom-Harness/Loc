@@ -18,7 +18,7 @@ system MacroShop {
     context Catalog has handlers {
 
       // ── crud ── full create/update/destroy lifecycle from field decls.
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         name: string
         price: decimal
         invariant price >= 0
@@ -49,7 +49,7 @@ system MacroShop {
       // destroy"), which is a stronger statement than any route-level
       // observation here.  What this fixture is now free to prove instead is
       // the thing only a booted backend can: that softDelete/restore work.
-      aggregate Item is softDeletable has crud(updateOnly: true), softDelete {
+      aggregate Item is softDeletable, optimisticallyConcurrent has crud(updateOnly: true), softDelete {
         label: string
         create(label: string) { label := label }
       }
@@ -169,4 +169,9 @@ system MacroShop {
     expect(stillHidden.items.length).toBe(0)
     expect(stillHidden.total).toBe(0)
   }
+}
+
+language Domain {
+  term Product { plural: Products }
+  term Item { plural: Items }
 }

@@ -37,7 +37,13 @@ import { aggregateServesHistory } from "../../../util/audit-ast.js";
 import { AUDIT_HISTORY_FIND } from "../../../util/audit-names.js";
 import { CAPABILITIES_TAG } from "../../../util/capability-tag.js";
 import { plural, snake, upperFirst } from "../../../util/naming.js";
-import { camelId, opGetById, opHandler, opList, opOperation } from "../../../util/openapi-ids.js";
+import {
+  camelId,
+  listCallName,
+  opGetById,
+  opHandler,
+  opOperation,
+} from "../../../util/openapi-ids.js";
 import { PRINCIPAL_TYPE_NAME } from "../../../util/principal.js";
 import { PROVENANCE_VALUE_FIELD } from "../../../util/provenance-carrier.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
@@ -63,6 +69,7 @@ import {
   historyHandlerName,
   instanceGetHandlerName,
   instanceListHandlerName,
+  isCorrelationCandidate,
 } from "./_handlers-shared.js";
 
 // Model-derived WORDS — a type's name, a field's label, an operation's name —
@@ -133,6 +140,15 @@ function removesRecordFromReads(op: Operation): boolean {
       s.value?.$type === "BoolLit" &&
       s.value.value === "true",
   );
+}
+
+/** The unnamed `destroy` (written, or added by `has crud`). */
+function hasCanonicalDestroy(agg: Aggregate): boolean {
+  return agg.members.some((m) => m.$type === "Destroy" && !m.name);
+}
+
+function softDeletes(agg: Aggregate): boolean {
+  return agg.members.some((m) => m.$type === "Operation" && removesRecordFromReads(m));
 }
 
 /** `scaffoldOperations` — scaffolds the Detail page's operation surface:
@@ -768,6 +784,9 @@ export function scaffoldDetailsParts(
      *  read as `SalesApi.getOrderById(id: id)`. */
     api?: string;
     withOperations?: boolean;
+    /** Offer the hard delete.  Set for a ui on the reference pair only: a
+     *  frozen target takes no new rendering. */
+    withDelete?: boolean;
   } = {},
 ): Array<{ name?: string; value: Expression }> {
   const slug = routeSegmentFor(agg.name);
@@ -785,6 +804,16 @@ export function scaffoldDetailsParts(
   const dataExtras: Expression[] = [...related];
   if (opts.withOperations && hasPublicOps)
     dataExtras.push(scaffoldOperations(agg, cellVar, opts.api));
+  // The hard delete the api serves (`DELETE /<plural>/{id}`).  A soft-deletable
+  // aggregate already offers its delete as an operation above, and a second
+  // button that destroys the row for good would sit beside it.
+  if (opts.withDelete && hasCanonicalDestroy(agg) && !softDeletes(agg))
+    dataExtras.push(
+      callExpr("DestroyForm", [
+        { name: "of", value: nameRefExpr(agg.name) },
+        { name: "testid", value: stringLit(`${slug}-destroy`) },
+      ]),
+    );
   const dataBody =
     dataExtras.length === 0
       ? card
@@ -1120,7 +1149,7 @@ function valueObjectColumns(
   vo: ValueObject,
 ): PartColumn[] {
   const out: PartColumn[] = [];
-  for (const lf of propertiesOf(vo.members)) {
+  for (const lf of apiVisibleProperties(vo.members)) {
     if (lf.type.array) continue;
     const name = String(lf.name);
     const label = `${labelPrefix} ${humanize(name)}`;
@@ -1147,7 +1176,7 @@ function valueObjectRows(
   vo: ValueObject,
 ): Array<{ name?: string; value: Expression }> {
   const out: Array<{ name?: string; value: Expression }> = [];
-  for (const lf of propertiesOf(vo.members)) {
+  for (const lf of apiVisibleProperties(vo.members)) {
     if (lf.type.array) continue;
     const name = String(lf.name);
     const label = `${labelPrefix} ${humanize(name)}`;
@@ -1189,20 +1218,18 @@ function valueObjectTarget(type: TypeRef): ValueObject | undefined {
  *  `undefined` when absent/ambiguous (no persisted instance, matching the
  *  enrichment gate). */
 function workflowCorrelation(wf: Workflow): Property | undefined {
-  const idProps = propertiesOf(wf.members).filter(
-    (p) => p.type.base.$type === "IdType" && !p.type.array,
-  );
+  const idProps = propertiesOf(wf.members).filter(isCorrelationCandidate);
   return idProps.length === 1 ? idProps[0] : undefined;
 }
 
 /** A workflow's persisted-instance properties in wire-shape order — the
- *  correlation field first (the `token`), then the remaining state fields in
- *  declaration order.  Twin of `workflowInstanceWire`; no correlation ⇒ no
+ *  correlation field first (the `token`), then the remaining state fields a
+ *  read discloses, in declaration order.  Twin of `workflowInstanceWire`; no correlation ⇒ no
  *  instance shape (empty).  Shared by the instance builders. */
 function workflowInstanceProperties(wf: Workflow): Property[] {
   const corr = workflowCorrelation(wf);
   if (!corr) return [];
-  return [corr, ...propertiesOf(wf.members).filter((p) => p.name !== corr.name)];
+  return [corr, ...apiVisibleProperties(wf.members).filter((p) => p.name !== corr.name)];
 }
 
 /** The display dispatch a list/table column renders through — the
@@ -1212,7 +1239,7 @@ function workflowInstanceProperties(wf: Workflow): Property[] {
 export type ColumnKind =
   | { tag: "id"; targetName: string }
   | { tag: "datetime" }
-  | { tag: "bool" }
+  | { tag: "bool"; optional?: boolean }
   | { tag: "numeric" } // decimal / int / long — bare text (plain numbers client-side)
   | { tag: "money" } // money — a decimal.js Decimal client-side, needs the Money formatter
   | { tag: "enum" }
@@ -1267,10 +1294,22 @@ function typedCell(receiver: () => Expression, kind: ColumnKind): Expression {
       ]);
     case "datetime":
       return callExpr("DateDisplay", [{ value: receiver() }]);
-    case "bool":
-      return callExpr("Text", [
-        { value: ternaryExpr(receiver(), stringLit("Yes"), stringLit("No")) },
-      ]);
+    case "bool": {
+      // An optional bool is `bool?`, which a ternary condition does not take, and
+      // "not set" is neither answer: compare, and dash the absent case.
+      const value = kind.optional
+        ? ternaryExpr(
+            binaryExpr(receiver(), "==", boolLit(true)),
+            stringLit("Yes"),
+            ternaryExpr(
+              binaryExpr(receiver(), "==", boolLit(false)),
+              stringLit("No"),
+              stringLit("—"),
+            ),
+          )
+        : ternaryExpr(receiver(), stringLit("Yes"), stringLit("No"));
+      return callExpr("Text", [{ value }]);
+    }
     case "enum":
       return callExpr("EnumBadge", [{ value: receiver() }]);
     case "money":
@@ -1384,18 +1423,18 @@ export interface ListShape {
  *    field would as readily pick a foreign key as a name).
  *  - The stored fields `display` reads directly are already on screen inside
  *    the label, so they do not get a column of their own.
- *  - The `auditable` bookkeeping fields in {@link AUDIT_LIST_HIDDEN} drop.
+ *  - The `timestamped` / `attributed` bookkeeping fields in {@link AUDIT_LIST_HIDDEN} drop.
  *  - At most {@link MAX_LIST_COLUMNS} data columns remain, in declaration
  *    order. */
 export function listShapeForAggregate(agg: Aggregate): ListShape {
   const label = listLabelFor(agg);
   const caps = (agg as { [CAPABILITIES_TAG]?: string[] })[CAPABILITIES_TAG] ?? [];
-  const audited = caps.includes("auditable");
+  const stamped = caps.includes("timestamped") || caps.includes("attributed");
   const shown = new Set<string>(label ? [label.name, ...labelReads(agg, label)] : []);
   const props = userFacingProperties(agg).filter(
     (p) =>
       !shown.has(String(p.name)) &&
-      !(audited && p.access === "managed" && AUDIT_LIST_HIDDEN.has(String(p.name))),
+      !(stamped && p.access === "managed" && AUDIT_LIST_HIDDEN.has(String(p.name))),
   );
   return { label, columns: columnsFromProperties(props).slice(0, MAX_LIST_COLUMNS) };
 }
@@ -1477,7 +1516,11 @@ function userFacingProperties(agg: Aggregate): Property[] {
  *  renders. */
 function isConcurrencyToken(agg: Aggregate, p: Property): boolean {
   const caps = (agg as { [CAPABILITIES_TAG]?: string[] })[CAPABILITIES_TAG] ?? [];
-  return caps.includes("versioned") && p.access === "token" && p.name === VERSIONED_TOKEN_FIELD;
+  return (
+    caps.includes("optimisticallyConcurrent") &&
+    p.access === "token" &&
+    p.name === VERSIONED_TOKEN_FIELD
+  );
 }
 
 /** Dispatch a field's display `kind` from its AST type.  Arrays never have a
@@ -1493,7 +1536,7 @@ function kindForType(type: TypeRef, voAsText: boolean): ColumnKind | null {
     // cell/row renders as `IdLink(of: <Agg>)`, whose markup is a link to the
     // aggregate's conventional `/<plural-snake>/{id}` detail route — but the
     // principal has no `aggregate User`, so no `/users` route is ever
-    // registered and `auditable`'s `createdBy`/`updatedBy` link straight into
+    // registered and `timestamped` / `attributed`'s `createdBy`/`updatedBy` link straight into
     // the router's catch-all.  (Live today on a checked-in model:
     // `https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/audits/models/claimshub-v3.ddd` emits eight `/users/${…}` links
     // across its list and detail pages.)  Render it for what it is instead —
@@ -1525,7 +1568,7 @@ function kindForType(type: TypeRef, voAsText: boolean): ColumnKind | null {
       case "datetime":
         return { tag: "datetime" };
       case "bool":
-        return { tag: "bool" };
+        return { tag: "bool", ...(type.optional ? { optional: true } : {}) };
       case "money":
         // `money` deserialises to a decimal.js `Decimal` INSTANCE client-side
         // (moneySchema z.output), NOT a plain number — rendering it as a bare
@@ -1589,7 +1632,7 @@ export function scaffoldList(
   opts: {
     apiHandle?: string;
     /** The api the page reads through (`pages(of: [SalesApi])`): the list is
-     *  read as `SalesApi.allOrder(page: …, pageSize: …, sortKey: …, sortDir: …)`. */
+     *  read as `SalesApi.listOrders(page: …, pageSize: …, sortKey: …, sortDir: …)`. */
     api?: string;
     paged?: boolean;
     /** The column that names each row and links to its Detail page, in place
@@ -1761,7 +1804,7 @@ export function scaffoldList(
   // (`pageNum`, fixed pageSize 10, `sortKey`, `sortDir`) as the paged findAll's
   // query controls, so a page/sort change refetches the matching server page.
   const viaApi = (namedArgs: { name: string; value: Expression }[]): Expression =>
-    memberAccess(nameRefExpr(opts.api as string), camelId(opList(aggName)), {
+    memberAccess(nameRefExpr(opts.api as string), listCallName(aggName), {
       call: true,
       namedArgs,
     });

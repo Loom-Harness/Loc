@@ -2,7 +2,7 @@ system Fixture {
   subdomain Fixture {
 
   context Catalog has handlers {
-    aggregate Product {
+    aggregate Product is optimisticallyConcurrent {
       name: string
       derived slug: string = name.trim().toLower()
       derived shout: string = name.toUpper()
@@ -23,4 +23,8 @@ system Fixture {
     dataSources: [CatalogState]
     serves: FixtureApi
   }
+}
+
+language Domain {
+  term Product { plural: Products }
 }

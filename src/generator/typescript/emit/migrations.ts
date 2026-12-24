@@ -119,6 +119,8 @@ export function emitTypescriptMigrations(
   tables: SystemTables,
   persistence: "drizzle" | "mikroorm" = "drizzle",
   sys?: Pick<SystemIR, "subdomains" | "deployables" | "dataSources">,
+  /** The deployable keeps state in several databases (`platform/databases.ts`). */
+  severalDatabases = false,
 ): void {
   // The runner ships whenever the project migrates at boot — `index.ts`
   // imports it on exactly that condition.
@@ -130,7 +132,13 @@ export function emitTypescriptMigrations(
   );
   out.set(
     NODE_FILES.migrateCli,
-    persistence === "mikroorm" ? MIGRATE_MIKRO_CLI_TS : MIGRATE_CLI_TS,
+    persistence === "mikroorm"
+      ? severalDatabases
+        ? MIGRATE_MIKRO_DATABASES_CLI_TS
+        : MIGRATE_MIKRO_CLI_TS
+      : severalDatabases
+        ? MIGRATE_DATABASES_CLI_TS
+        : MIGRATE_CLI_TS,
   );
   const root = MIGRATIONS_DIR;
   const chains = chainHistories(sys, migrations);
@@ -144,12 +152,16 @@ export function emitTypescriptMigrations(
   // reader of the folder find the same (empty) answer.
   out.set(`${root}/${CHAIN_MANIFEST}`, renderChainManifest(chains));
   if (persistence === "drizzle") {
-    out.set(`${root}/${RUNTIME_GRANTS_MANIFEST}`, renderRuntimeGrants(chains, sys));
+    out.set(`${root}/${RUNTIME_GRANTS_MANIFEST}`, renderRuntimeGrants(chains, sys, tables));
   }
 }
 
 /** The manifest the runner reads to grant the runtime role (`RUNTIME_DB_ROLE`)
- *  its table privileges after the chains apply. */
+ *  its privileges after the chains apply: the deployable's own system-table
+ *  schema (`systemSchema`), and the tables whose refused verbs it loses
+ *  (`revoke`).  The system schema is named on its own because a deployable
+ *  whose system tables are all created at runtime (the timer watermark, the
+ *  seed marker) has no chain in it, yet its runtime still reads them. */
 const RUNTIME_GRANTS_MANIFEST = "runtime-grants.json";
 
 /** The tables whose aggregate refuses every update or every delete (the save
@@ -160,6 +172,7 @@ const RUNTIME_GRANTS_MANIFEST = "runtime-grants.json";
 function renderRuntimeGrants(
   chains: ReturnType<typeof chainHistories>,
   sys: Pick<SystemIR, "subdomains" | "deployables" | "dataSources"> | undefined,
+  tables: SystemTables,
 ): string {
   const schemaOf = new Map<string, string>();
   for (const h of chains) {
@@ -184,7 +197,8 @@ function renderRuntimeGrants(
       }
     }
   }
-  return `${JSON.stringify({ revoke: rows }, null, 2)}\n`;
+  const systemSchema = tables.schema === undefined ? {} : { systemSchema: tables.schema };
+  return `${JSON.stringify({ ...systemSchema, revoke: rows }, null, 2)}\n`;
 }
 
 function renderJournal(units: readonly MigrationUnit[]): string {
@@ -271,9 +285,10 @@ function renderMigrateTs(ledgerTable: string): string {
 // statement outside one, and is recorded after its last statement.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { type SQL, sql } from "drizzle-orm";
+import { is, type SQL, sql } from "drizzle-orm";
 import { readMigrationFiles } from "drizzle-orm/migrator";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
 
 const NO_TRANSACTION = ${JSON.stringify(NO_TRANSACTION_MARKER)};
 
@@ -347,9 +362,18 @@ async function grantRuntimeRole(db: NodePgDatabase<any>, root: string, chains: C
   const role = process.env.RUNTIME_DB_ROLE;
   if (!role) return;
   const manifest = JSON.parse(readFileSync(join(root, ${JSON.stringify(RUNTIME_GRANTS_MANIFEST)}), "utf8")) as {
+    systemSchema?: string;
     revoke: { schema: string; table: string; revoke: string[] }[];
   };
-  for (const { schema } of chains) {
+  const schemas = chains.map((c) => c.schema);
+  // The system schema holds tables the owner creates at runtime (the timer
+  // watermark, the seed marker) even when no chain migrates into it, and the
+  // runtime role reads them: it is granted like a chain's.
+  if (manifest.systemSchema !== undefined && !schemas.includes(manifest.systemSchema)) {
+    await db.execute(sql.raw(\`CREATE SCHEMA IF NOT EXISTS \${q(manifest.systemSchema)}\`));
+    schemas.push(manifest.systemSchema);
+  }
+  for (const schema of schemas) {
     await db.execute(sql.raw(\`GRANT USAGE ON SCHEMA \${q(schema)} TO \${q(role)}\`));
     await db.execute(
       sql.raw(\`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA \${q(schema)} TO \${q(role)}\`),
@@ -383,6 +407,60 @@ export async function migrate(
     await migrateChain(db, config.migrationsFolder, chain.folder, chain.schema);
   }
   await grantRuntimeRole(db, config.migrationsFolder, chains);
+}
+
+/** Where the database differs from the tables the app was built with: a table
+ *  or column the app reads is missing, or a column the app does not know is
+ *  required of every insert.  An applied migration is never re-run, so a model
+ *  change that was not recorded (\`ddd migrate add\`) shows up here and nowhere
+ *  else.  Each table is looked for in every database in \`dbs\`. */
+export async function schemaGaps(
+  dbs: NodePgDatabase<any>[],
+  tables: Record<string, unknown>,
+): Promise<string[]> {
+  const found = new Map<string, Map<string, boolean>>();
+  for (const db of dbs) {
+    const res = await db.execute<{ t: string; c: string; required: boolean }>(
+      sql\`select n.nspname || '.' || c.relname as t, a.attname as c,
+                 (a.attnotnull and not a.atthasdef and a.attidentity = '' and a.attgenerated = '') as required
+            from pg_catalog.pg_attribute a
+            join pg_catalog.pg_class c on c.oid = a.attrelid
+            join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+           where a.attnum > 0 and not a.attisdropped and c.relkind in ('r', 'p')
+             and n.nspname not in ('pg_catalog', 'information_schema')\`,
+    );
+    for (const row of res.rows) {
+      const columns = found.get(row.t) ?? new Map<string, boolean>();
+      columns.set(row.c, row.required);
+      found.set(row.t, columns);
+    }
+  }
+  const expected = new Map<string, Set<string>>();
+  for (const table of Object.values(tables)) {
+    if (!is(table, PgTable)) continue;
+    const { schema, name, columns } = getTableConfig(table);
+    const key = \`\${schema ?? "public"}.\${name}\`;
+    const known = expected.get(key) ?? new Set<string>();
+    for (const column of columns) known.add(column.name);
+    expected.set(key, known);
+  }
+  const gaps: string[] = [];
+  for (const [table, columns] of expected) {
+    const actual = found.get(table);
+    if (!actual) {
+      gaps.push(\`table \${table} is missing\`);
+      continue;
+    }
+    for (const column of columns) {
+      if (!actual.has(column)) gaps.push(\`column \${table}.\${column} is missing\`);
+    }
+    for (const [column, required] of actual) {
+      if (required && !columns.has(column)) {
+        gaps.push(\`column \${table}.\${column} is NOT NULL with no default and the app does not write it\`);
+      }
+    }
+  }
+  return gaps;
 }
 
 /** Run \`fn\` as the migrator when \`migratorUrl\` (MIGRATOR_DATABASE_URL, or a
@@ -440,6 +518,61 @@ main().catch((err: unknown) => {
   process.exitCode = 1;
 });
 `;
+
+/** The rest of a several-databases `platform/migrate-cli.ts`: each database gets
+ *  the chains that go in it, as at boot.  The runner is told which database it is
+ *  on; left untold it applies every chain to the one it is given.  Every address
+ *  is read before the first migration, so a missing one changes nothing. */
+const migrateDatabasesMain = (address: string, migrateOne: string): string => `
+// Standalone migration (npm run db:migrate) of every database.  The server boot
+// path calls the same migrate() from index.ts.
+async function main(): Promise<void> {
+  const targets = DATABASES.map((d) => {
+${address}
+    return { name: d.name, url };
+  });
+  for (const { name, url } of targets) {
+${migrateOne}
+  }
+}
+
+main().catch((err: unknown) => {
+  console.error(err);
+  process.exitCode = 1;
+});
+`;
+
+const MIGRATE_DATABASES_CLI_TS = `// Auto-generated.  Do not edit by hand.
+import { drizzle } from "drizzle-orm/node-postgres";
+import pg from "pg";
+import { DATABASES } from "${NODE_MODULES.databases}";
+import { migrate } from "${NODE_MODULES.migrate}";
+${migrateDatabasesMain(
+  `    const url = process.env[d.migratorUrl] || process.env[d.url];
+    if (!url) throw new Error(\`\${d.migratorUrl} or \${d.url} is required to run migrations.\`);`,
+  `    const pool = new pg.Pool({ connectionString: url });
+    try {
+      await migrate(drizzle(pool), { migrationsFolder: "./${NODE_FILES.migrations}", database: name });
+    } finally {
+      await pool.end();
+    }`,
+)}`;
+
+const MIGRATE_MIKRO_DATABASES_CLI_TS = `// Auto-generated.  Do not edit by hand.
+import { MikroORM } from "@mikro-orm/postgresql";
+import { mikroConfigFor } from "${NODE_MODULES.mikroConfig}";
+import { DATABASES } from "${NODE_MODULES.databases}";
+import { migrate } from "${NODE_MODULES.migrate}";
+${migrateDatabasesMain(
+  `    const url = process.env[d.url];
+    if (!url) throw new Error(\`\${d.url} is required to run migrations.\`);`,
+  `    const orm = await MikroORM.init(mikroConfigFor(url, name));
+    try {
+      await migrate(orm.em, { migrationsFolder: "./${NODE_FILES.migrations}", database: name });
+    } finally {
+      await orm.close();
+    }`,
+)}`;
 
 /** `db/migrate.ts` on `persistence: mikroorm` — the same runner as
  *  {@link renderMigrateTs} over the same chains, journals and ledger rows (the

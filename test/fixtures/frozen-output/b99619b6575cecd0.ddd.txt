@@ -6,7 +6,7 @@ system VoUtc {
         at: datetime
         n: int
       }
-      aggregate Ledger has crud {
+      aggregate Ledger is optimisticallyConcurrent, has crud {
         entry: Entry
       }
     }
@@ -21,4 +21,8 @@ system VoUtc {
     serves: OpsApi
     port: 4000
   }
+}
+
+language Domain {
+  term Ledger { plural: Ledgers }
 }

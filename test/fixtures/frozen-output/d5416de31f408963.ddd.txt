@@ -7,7 +7,7 @@
               amount: decimal
               currency: CurrencyCode
             }
-            aggregate Product has crud {
+            aggregate Product is optimisticallyConcurrent, has crud {
               sku: string
               price: Price
               derived display: string = sku
@@ -26,3 +26,7 @@
         }
       }
     
+
+language Domain {
+  term Product { plural: Products }
+}

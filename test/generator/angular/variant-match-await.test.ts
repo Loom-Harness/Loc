@@ -23,7 +23,7 @@ const STAGE2 = `
         aggregate Order {
           code: string
           operation placeOrder(): Order or Failed {
-            return Failed { reason: code }
+            fail Failed { reason: code }
           }
         }
       }

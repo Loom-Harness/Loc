@@ -6,7 +6,7 @@ system Denials {
   }
   subdomain Sales {
     context Sales has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         total: int
         status: string
 
@@ -34,4 +34,8 @@ system Denials {
     port: 8080
     auth: required
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

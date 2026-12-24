@@ -31,7 +31,7 @@ system ChangeAuditedSys {
 
       event Bumped { order: Order id }
 
-      aggregate Order is changeAudited has crud {
+      aggregate Order is changeAudited, optimisticallyConcurrent has crud {
         title: string
         qty: int
         observe onUpdate when command.name == "bump" {
@@ -46,13 +46,13 @@ system ChangeAuditedSys {
 
       workflow Restock {
         create(title: string) {
-          let o = Order.create(title: title, qty: 9)
+          send CreateOrderCommand { title: title, qty: 9 }
         }
       }
 
       workflow Echo {
         on(e: Bumped) {
-          let o = Order.create(title: "echo", qty: 0)
+          send CreateOrderCommand { title: "echo", qty: 0 }
         }
       }
 
@@ -142,6 +142,20 @@ system ChangeAuditedSys {
     expect(api.orders.all().total).toBe(5)
     expect(api.orders.trail().total).toBe(8)
 
+    api.orders.destroy(o)
+    let removed = api.orders.trail().items.where(e => e.action == "destroy")
+    expect(removed.count).toBe(1)
+    expect(removed.first().before).not.toBeNull()
+    expect(removed.first().after).toBeNull()
+    expect(api.orders.trail().total).toBe(9)
+    expect(api.orders.getById(o)).toThrow(404)
+  }
+
+  test e2e "the row's history is its change entries" against d {
+    as { id: "ann", permissions: ["ops.manage"] }
+    let o = api.orders.create({ title: "first", qty: 1 })
+    api.orders.update(o, { title: "renamed", qty: 3 })
+    api.orders.bump(o)
     // The row's history is its own change entries, oldest first, each folded
     // into the fields that moved: the update moved both fields, the bump one.
     let trail = api.orders.history(o)
@@ -156,18 +170,18 @@ system ChangeAuditedSys {
     expect(bumped.changes.first().field).toBe("qty")
     expect(bumped.changes.first().before).toBe(3)
     expect(bumped.changes.first().after).toBe(4)
-
-    api.orders.destroy(o)
-    let removed = api.orders.trail().items.where(e => e.action == "destroy")
-    expect(removed.count).toBe(1)
-    expect(removed.first().before).not.toBeNull()
-    expect(removed.first().after).toBeNull()
-    expect(api.orders.trail().total).toBe(9)
-    expect(api.orders.getById(o)).toThrow(404)
   }
 
-  test e2e "a caller without the manage permission cannot read the trail" against d {
+  test e2e "a caller without the manage permission reads neither the trail nor a row's history" against d {
     as { id: "bob", permissions: [] }
     expect(api.orders.trail()).toThrow(403)
+    let o = api.orders.create({ title: "bob's", qty: 1 })
+    expect(api.orders.history(o)).toThrow(403)
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term Restock { plural: Restocks }
+  term Echo { plural: Echos }
 }

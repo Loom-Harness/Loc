@@ -2,7 +2,7 @@
 system Shop {
   subdomain Sales { context Orders has handlers {
     enum Kind { default, class, new, plain }
-    aggregate Product has crud {
+    aggregate Product is optimisticallyConcurrent, has crud {
       label: string
       kind: Kind
       toString: string
@@ -47,4 +47,8 @@ system Shop {
   }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 }
   deployable app { platform: flutter targets: api ui: App { Shop: api } port: 3006 }
+}
+
+language Domain {
+  term Product { plural: Products }
 }

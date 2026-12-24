@@ -24,7 +24,7 @@ system AuditingSystem {
     context Ordering has handlers, getHandler(of: ByReference), getHandler(of: ByCode) {
       // Aggregate-wide: create, cancel and destroy all audited; `recalc` is
       // private and therefore never audited.
-      aggregate Order audited {
+      aggregate Order is changeAudited, optimisticallyConcurrent {
         reference: string
         quantity: int
         status: int = 0
@@ -48,10 +48,10 @@ system AuditingSystem {
 
       // Per-command form: only `dispatch` is audited.  `retag` is deliberately
       // unmarked so the emitted output distinguishes the two on one aggregate.
-      aggregate Shipment has crud {
+      aggregate Shipment is changeAudited, optimisticallyConcurrent, has crud {
         code: string
         dispatched: bool
-        operation dispatch() audited {
+        operation dispatch() {
           dispatched := true
         }
         operation retag(code: string) {
@@ -161,5 +161,9 @@ system AuditingSystem {
     expect(empty.items.length).toBe(0)
     expect(empty.total).toBe(0)
   }
+}
+language Domain {
+  term Order { plural: Orders }
+  term Shipment { plural: Shipments }
 }
 // loom-test-source: test/fixtures/corpus/audited.ddd

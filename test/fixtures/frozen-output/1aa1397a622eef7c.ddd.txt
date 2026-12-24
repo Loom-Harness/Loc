@@ -3,8 +3,8 @@
       error Declined { code: int }
       system Demo {
         subdomain S { context C has handlers {
-          aggregate Order { code: string
-            operation confirm(): Order or Failed or Declined { return Failed { reason: code } }
+          aggregate Order is optimisticallyConcurrent { code: string
+            operation confirm(): Order or Failed or Declined { fail Failed { reason: code } }
           }
         } }
         api CApi has routes(of: S)
@@ -36,3 +36,7 @@
         }
       }
     
+
+language Domain {
+  term Order { plural: Orders }
+}

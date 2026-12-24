@@ -4,7 +4,7 @@ system Catalog {
   subdomain Core {
     context Shop has handlers, pagedHandler(of: Normal) {
       criterion BigOrders() of Order = this.total > 0
-      aggregate Order is softDeletable {
+      aggregate Order is softDeletable, optimisticallyConcurrent {
         customerId: string
         total: int
       }
@@ -46,4 +46,9 @@ system Catalog {
     serves: CatalogApi
     port: 4000
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term Sweep { plural: Sweeps }
 }

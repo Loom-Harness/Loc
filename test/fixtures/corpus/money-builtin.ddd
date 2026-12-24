@@ -10,7 +10,7 @@
 system MoneyBuiltin {
   subdomain Shop {
     context Shop has handlers {
-      aggregate Product {
+      aggregate Product is optimisticallyConcurrent {
         name: string
         price: Money
         list: Currency = USD
@@ -74,4 +74,8 @@ system MoneyBuiltin {
     let all = api.products.all()
     expect(all.items.length).toBe(1)
   }
+}
+
+language Domain {
+  term Product { plural: Products }
 }

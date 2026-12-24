@@ -22,7 +22,7 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 const SRC = `system S {
   subdomain M {
     context C has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         reference: string
         quantity: int
         create(reference: string, quantity: int) {
@@ -55,7 +55,9 @@ const SRC = `system S {
     expect(all.items.any(o => o.reference == "R1")).toBe(true)
     expect(all.items.sortBy(o => o.quantity).first().reference).toBe("R1")
   }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
 async function e2eFile(): Promise<string> {
   const files = await generateSystemFiles(SRC);

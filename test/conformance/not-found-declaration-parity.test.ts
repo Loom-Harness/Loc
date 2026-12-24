@@ -37,9 +37,9 @@ import { javaDocumentedRoutes } from "../_helpers/java-openapi-annotations.js";
 
 /** One context, generated on each of the five backends, three workflows chosen to span the predicate:
  *
- *   `spend`      loads by a client-supplied id (`getById`)  → declares 404
+ *   `spend`      sends to a handler that loads by id       → declares 404
  *   `spendByRef` reads a criterion, `notFound` on a miss    → declares 404
- *   `jot`        constructs only, touches no repository     → declares NONE
+ *   `jot`        sends to a handler that only creates     → declares NONE
  *
  * The F13 subjects are the two routed single-row reads: `GET
  * /wallets/by_owner_ref` (`getBy(ownerRef:)` over `unique (ownerRef)`, whose
@@ -49,14 +49,14 @@ const SRC = `
 system NotFoundDecl {
   subdomain N {
     context N has handlers, getHandler(of: Wallet, key: "ownerRef"), getHandler(of: WalletsMaybeByRef) {
-      aggregate Wallet {
+      aggregate Wallet is optimisticallyConcurrent {
         ownerRef: string
         balance: decimal
         unique (ownerRef)
         create(ownerRef: string, balance: decimal) { }
         operation debit(amount: decimal) { balance := balance - amount }
       }
-      aggregate Note {
+      aggregate Note is optimisticallyConcurrent {
         text: string
         create(text: string) { }
       }
@@ -65,14 +65,13 @@ system NotFoundDecl {
 
       workflow spend transactional {
         create(walletId: Wallet id, amount: decimal) {
-          let w = Wallet.get(walletId)
-          w.debit(amount)
+          send DebitWalletCommand { id: walletId, amount: amount }
         }
       }
       workflow spendByRef transactional {
         create(ref: string, amount: decimal) {
           if let w = Wallet.find(WalletsByRef(ref)) {
-            w.debit(amount)
+            send DebitWalletCommand { id: w.id, amount: amount }
           } else {
             notFound
           }
@@ -80,7 +79,7 @@ system NotFoundDecl {
       }
       workflow jot transactional {
         create(text: string) {
-          let n = Note.create(text: text)
+          send CreateNoteCommand { text: text }
         }
       }
     }
@@ -90,6 +89,8 @@ system NotFoundDecl {
   resource st { for: N, kind: state, use: pg }
   deployable nodeApi { platform: node, contexts: [N], dataSources: [st], serves: NApi, port: 3000 }
 }
+
+language Domain { term Wallet { plural: Wallets } term Note { plural: Notes } }
 `;
 
 let cache: Map<string, string> | undefined;

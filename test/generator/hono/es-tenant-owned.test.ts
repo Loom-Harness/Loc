@@ -42,7 +42,7 @@ const CROSS_TENANT = `system X {
         create open() { emit Opened { ledger: id } }
         apply(e: Opened) { opened := true }
       }
-      aggregate Org has crud { name: string }
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
       policy { write Org requires currentUser.isSystem }
     }
   }
@@ -76,7 +76,7 @@ describe("node: a tenantOwned event-sourced stream carries and scopes its tenant
   it("the stream scope helper renders the tenancy restriction over the metadata column", () => {
     expect(scopes).toContain("export function ledgerStreamScope(");
     expect(scopes).toContain(
-      `drops(use, "tenantOwned") ? undefined : eq(schema.mainEvents.tenantId, requireCurrentUser().operatingOrg)`,
+      `drops(use, "tenantOwned") ? undefined : eq(schema.mainEvents.tenantId, requireCurrentUser().operatingTenant)`,
     );
     expect(scopes).toContain("export function bookStreamScope(");
   });
@@ -108,7 +108,9 @@ describe("node: a tenantOwned event-sourced stream carries and scopes its tenant
 
   it("a new stream is stamped from the principal; an append carries the stream's tenant", () => {
     expect(ledgerRepo).toContain("const meta = aggregate._streamVersion === 0");
-    expect(ledgerRepo).toContain("? stampInsertLedger({ tenantId: aggregate.tenantId })");
+    expect(ledgerRepo).toContain(
+      "? aggregate._applyInsertStamps(stampInsertLedger({ tenantId: aggregate.tenantId }))",
+    );
     expect(ledgerRepo).toContain(": { tenantId: aggregate.tenantId };");
     expect(ledgerRepo).toMatch(/data: eventToData\(event\),\s*\.\.\.meta,/);
     expect(ledgerRepo).toContain(`import { stampInsertLedger } from "../platform/audit-stamp";`);
@@ -116,7 +118,7 @@ describe("node: a tenantOwned event-sourced stream carries and scopes its tenant
 
   it("the events dispatch in the stream tenant's origin (channel envelope tenantid)", () => {
     expect(ledgerRepo).toContain("if ((origin?.tenant ?? null) === aggregate.tenantId)");
-    // Another tenant's stream is a delivery between orgs: `runInRowTenant`
+    // Another tenant's stream is a delivery between tenants: `runInRowTenant`
     // leaves the user behind.
     expect(ledgerRepo).toContain("await runInRowTenant(aggregate.tenantId, dispatchAll);");
   });

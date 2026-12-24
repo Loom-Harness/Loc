@@ -8,6 +8,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const DDD = `
 system SortShop {
@@ -15,7 +16,7 @@ system SortShop {
   user { id: string  role: string }
   subdomain Sales { context Orders has handlers {
     enum Tier { Gold, Silver }
-    aggregate Customer is versioned has crud {
+    aggregate Customer is optimisticallyConcurrent has crud {
       name: string
       tier: Tier
       salary: money mask unless currentUser.role == admin
@@ -38,7 +39,7 @@ system SortShop {
 
 describe("scaffold list sortable columns = server sort whitelist (F4)", () => {
   it("marks exactly the columns the server's `?sort=` enum accepts", async () => {
-    const files = await generateSystemFiles(DDD);
+    const files = await generateSystemFiles(withPlurals(DDD));
     const serverEnum = [...files.values()]
       .map((c) => c.match(/sort: z\.enum\(\[([^\]]*)\]\)/))
       .find((m) => m)?.[1];

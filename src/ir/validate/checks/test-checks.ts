@@ -22,6 +22,7 @@ import type {
   TestStmtIR,
   TypeIR,
 } from "../../types/loom-ir.js";
+import { eachContextBody } from "../../util/bodies.js";
 import { canonicalDestroy } from "../../util/canonical-lifecycle.js";
 import {
   E2E_WORKFLOW_VERBS,
@@ -79,9 +80,15 @@ export function validateAggregateTestBodies(ctx: BoundedContextIR, diags: LoomDi
       );
     }
   }
+  checkUnitTestReads(ctx, diags);
   for (const agg of ctx.aggregates) {
     for (const test of agg.tests) {
-      checkMatcherSubjects(test.statements, `${ctx.name}/${agg.name}.test:${test.name}`, diags);
+      checkMatcherSubjects(
+        test.statements,
+        `${ctx.name}/${agg.name}.test:${test.name}`,
+        diags,
+        true,
+      );
       for (const stmt of test.statements) {
         const reason = testStmtRefusal(stmt, UNIT_TEST_STMT_KINDS) ?? partBuilderRefusal(stmt);
         if (!reason) continue;
@@ -98,6 +105,52 @@ export function validateAggregateTestBodies(ctx: BoundedContextIR, diags: LoomDi
         });
       }
     }
+  }
+}
+
+/** A unit test runs one declaration in memory: nothing in it holds rows, so a
+ *  repository verb on an aggregate has nothing to call.  Only the factory
+ *  (`Agg.create`, or a named create) is a member of the aggregate itself.  A
+ *  context `test` and a `test e2e` read through a real store and are not
+ *  unit tests. */
+function checkUnitTestReads(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+  const integration = new Set(ctx.tests);
+  eachContextBody(ctx, {}, (b) => {
+    if (b.kind !== "test" || b.form !== "test" || integration.has(b.decl)) return;
+    checkOneUnitTest(ctx, b.source.split("/")[1] ?? "", b.decl, b.stmts, diags);
+  });
+}
+
+function checkOneUnitTest(
+  ctx: BoundedContextIR,
+  subject: string,
+  test: TestIR,
+  stmts: readonly TestStmtIR[],
+  diags: LoomDiagnostic[],
+): void {
+  const reads = new Set<string>();
+  const visit = (e: ExprIR): void => {
+    if (e.kind === "call" && e.callKind === "repo-read") reads.add(e.name);
+    if (e.kind !== "method-call" && e.kind !== "member") return;
+    const { receiver, member } = e;
+    if (receiver.kind !== "ref" || receiver.refKind === "let") return;
+    const agg = ctx.aggregates.find((a) => a.name === receiver.name);
+    if (!agg || member === "create" || agg.creates.some((c) => c.name === member)) return;
+    reads.add(`${agg.name}.${member}`);
+  };
+  for (const stmt of stmts) walkTestStmtExprsDeep(stmt, visit);
+  for (const call of reads) {
+    diags.push({
+      severity: "error",
+      code: "loom.aggregate-test-context",
+      message: diagMessage("loom.aggregate-test-context#repository", {
+        name: subject,
+        testName: test.name,
+        call,
+      }),
+      source: `${ctx.name}/${subject}.test:${test.name}`,
+      origin: test.origin,
+    });
   }
 }
 
@@ -144,7 +197,7 @@ export function validateContextIntegrationTests(
   const repoNames = new Set(ctx.repositories.map((r) => r.name));
   const aggNames = new Set(ctx.aggregates.map((a) => a.name));
   for (const test of ctx.tests) {
-    checkMatcherSubjects(test.statements, `${ctx.name}.test:${test.name}`, diags);
+    checkMatcherSubjects(test.statements, `${ctx.name}.test:${test.name}`, diags, true);
     // The integration vocabulary is aggregate-rooted (`Order.findById`); a call
     // rooted at the repository's own name (`Orders.getById`) resolves nowhere in
     // the emitted test, so it is refused instead of rendered verbatim.
@@ -449,9 +502,17 @@ function unsupportedE2EStmtKind(s: TestStmtIR): string | null {
     // An `as { … }` line switches the principal; a ui block carrying one is
     // `loom.e2e-principal-ui`.
     case "principal":
-    // An `in { org }` line sets the operating org (`loom.tenancy-test-org-context-placement`
+    // An `in { tenant }` line sets the operating tenant (`loom.tenancy-test-tenant-context-placement`
     // refuses it in a ui block).
     case "org-context":
+    // `advance 31d` moves the clock (`loom.e2e-advance-placement` refuses it in
+    // a ui block).
+    case "advance":
+    // `settle`, `expect(settle).toPark()` and `fail send X` act on delivery
+    // (`loom.settle-placement` refuses them in a ui block).
+    case "settle":
+    case "expect-park":
+    case "fail-send":
       return null;
     default:
       return s.kind;
@@ -512,6 +573,61 @@ function matcherSubject(expr: ExprIR & { kind: "method-call" }): {
   }
   const subject = receiver.kind === "paren" ? receiver.inner : receiver;
   return { subject, type };
+}
+
+const ORDERING_MATCHERS: ReadonlySet<string> = new Set([
+  "toBeGreaterThan",
+  "toBeGreaterThanOrEqual",
+  "toBeLessThan",
+  "toBeLessThanOrEqual",
+]);
+const NUMERIC: ReadonlySet<string> = new Set(["int", "long", "decimal", "money"]);
+const TEMPORAL: ReadonlySet<string> = new Set(["datetime", "date"]);
+
+/** A unit `test` compares in-memory values, so a matcher the subject's type
+ *  cannot satisfy passes on an untyped target and does not compile (or fails)
+ *  on a typed one.  Only a LITERAL argument is judged: its type is known
+ *  without inference.  (`test e2e` reads wire values — money is a string there
+ *  — and is not judged.) */
+function checkMatcherLiteralType(
+  e: ExprIR,
+  source: string,
+  diags: LoomDiagnostic[],
+  seen: Set<ExprIR>,
+): void {
+  if (e.kind !== "method-call" || !e.isIntrinsicMatcher) return;
+  const ordering = ORDERING_MATCHERS.has(e.member);
+  if ((e.member !== "toBe" && !ordering) || seen.has(e)) return;
+  seen.add(e);
+  const { subject, type } = matcherSubject(e);
+  const t = unwrapOptional(type);
+  const prim = t.kind === "primitive" ? t.name : undefined;
+  const arg = e.args[0];
+  const lit = arg?.kind === "literal" ? arg.lit : undefined;
+  let bad = false;
+  if (ordering) {
+    bad =
+      (prim !== undefined && !NUMERIC.has(prim) && !TEMPORAL.has(prim)) ||
+      t.kind === "enum" ||
+      t.kind === "id";
+  } else if (lit === "string") {
+    bad = t.kind === "enum" || (prim !== undefined && (NUMERIC.has(prim) || prim === "bool"));
+  } else if (lit === "int" || lit === "long" || lit === "decimal" || lit === "money") {
+    bad = t.kind === "enum" || prim === "string" || prim === "bool";
+  } else if (lit === "bool") {
+    bad = t.kind === "enum" || (prim !== undefined && prim !== "bool");
+  }
+  if (!bad) return;
+  diags.push({
+    severity: "error",
+    code: "loom.matcher-type-mismatch",
+    message: diagMessage("loom.matcher-type-mismatch", {
+      actual: exprLabel(subject),
+      type: typeLabel(t),
+      matcher: e.member,
+    }),
+    source,
+  });
 }
 
 /** `toContain` is ONE matcher with TWO lowerings, picked by the subject's
@@ -587,12 +703,15 @@ export function checkMatcherSubjects(
   statements: readonly TestStmtIR[],
   source: string,
   diags: LoomDiagnostic[],
+  inMemory = false,
 ): void {
   const seen = new Set<ExprIR>();
+  const judged = new Set<ExprIR>();
   for (const stmt of statements) {
     walkStmt(stmt, (e) => {
       checkContainReceiver(e, source, diags, seen);
       checkAbsentReceiver(e, source, diags, seen);
+      if (inMemory) checkMatcherLiteralType(e, source, diags, judged);
     });
   }
   checkLocatorMatcherReceivers(statements, source, diags);

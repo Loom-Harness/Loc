@@ -6,7 +6,7 @@
 system ScaffoldScalarReturns {
   subdomain Shop {
     context Orders has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         placedAt: datetime
         price: money
 
@@ -42,4 +42,8 @@ system ScaffoldScalarReturns {
     api.orders.destroy(o)
     expect(api.orders.getById(o)).toThrow(404)
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

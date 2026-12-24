@@ -9,12 +9,13 @@
 import { describe, expect, it } from "vitest";
 import { scopeFn } from "../../_helpers/drizzle-scope.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
   system S {
     capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
     subdomain D { context C {
-      aggregate Order is softDeletable { total: int }
+      aggregate Order is softDeletable, optimisticallyConcurrent { total: int }
       criterion OrdersRecent of Order = this.total > 0
       criterion OrdersNormal of Order = this.total > 0
       criterion OrdersAny of Order = this.total > 0
@@ -43,7 +44,7 @@ const SRC = `
 
 let cache: Map<string, string> | undefined;
 async function repo(): Promise<string> {
-  cache ??= await generateSystemFiles(SRC);
+  cache ??= await generateSystemFiles(withPlurals(SRC));
   const k = [...cache.keys()].find((key) => key.endsWith("c/order.repository.ts"));
   expect(k, "c/order.repository.ts not emitted").toBeDefined();
   return cache.get(k!)!;
@@ -117,7 +118,7 @@ const PROJ_SRC = `
   system S {
     capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
     subdomain D { context C {
-      aggregate Order is softDeletable { status: string }
+      aggregate Order is softDeletable, optimisticallyConcurrent { status: string }
       projection AllOrders { status: string  from Order as o ignoring softDeletable select status = o.status }
       projection LiveOrders { status: string  from Order as o where o.status == "open" select status = o.status }
     }}
@@ -131,7 +132,7 @@ const PROJ_SRC = `
 describe("node/Drizzle projection `ignoring` emission", () => {
   let pcache: Map<string, string> | undefined;
   async function projRepo(): Promise<string> {
-    pcache ??= await generateSystemFiles(PROJ_SRC);
+    pcache ??= await generateSystemFiles(withPlurals(PROJ_SRC));
     const k = [...pcache.keys()].find((key) => key.endsWith("c/order.repository.ts"));
     expect(k, "c/order.repository.ts not emitted").toBeDefined();
     return pcache.get(k!)!;

@@ -1,9 +1,9 @@
 // A union-returning operation whose `return match { … }` arms build DIFFERENT
 // variants answers each arm's own tag, on all five backends.  The whole value
 // has no single variant: tagging it once (with the statically first arm's
-// variant) made java/.NET construct that variant with nulls, node/python label
-// every arm with its tag, and elixir wrap the whole `cond` in the error tuple
-// when the first arm was the error variant.
+// variant) makes java/.NET construct that variant with nulls and node/python
+// label every arm with its tag.  An `error` is never such an arm: a branch
+// answers it with `fail`.
 //
 // The behavioural witness is the `union-match-arms` corpus case
 // (test/fixtures/corpus/union-match-arms.ddd), booted on every leg.
@@ -21,24 +21,25 @@ const FIXTURE = readFileSync("test/fixtures/corpus/union-match-arms.ddd", "utf8"
 
 /** The fixture plus a domain service answering per arm. */
 const SERVICE = FIXTURE.replace(
-  "      aggregate Ticket has crud {",
+  "      aggregate Ticket is optimisticallyConcurrent, has crud {",
   `      domainService Triage {
         operation triage(kind: string, notes: string): Repaired or Rejected {
-          return match {
-            kind == "reject" => Rejected { reason: notes },
-            else => Repaired { notes: notes }
+          if kind == "reject" {
+            fail Rejected { reason: notes }
+          } else {
+            return Repaired { notes: notes }
           }
         }
       }
 
-      aggregate Ticket has crud {`,
+      aggregate Ticket is optimisticallyConcurrent, has crud {`,
 );
 
 /** The fixture plus a variant-form `return match` over a sibling op's union
  *  (elixir refuses the `let`-bound op call, `loom.vanilla-op-call-position`). */
 const VARIANT = FIXTURE.replace(
-  "      aggregate Ticket has crud {",
-  `      aggregate Ticket has crud {
+  "      aggregate Ticket is optimisticallyConcurrent, has crud {",
+  `      aggregate Ticket is optimisticallyConcurrent, has crud {
         operation swap(kind: string, notes: string): Repaired or Replaced {
           let r = resolve(kind, notes)
           return match r {
@@ -82,10 +83,9 @@ async function returnOf(opName: string): Promise<Extract<StmtIR, { kind: "return
 
 describe("return match — lowering tags each arm", () => {
   it("records one variant per arm, then the `else`, and no whole-value tag", async () => {
-    const ret = await returnOf("close");
+    const ret = await returnOf("resolve");
     expect(ret.variantTag).toBeUndefined();
     expect(ret.armVariants).toEqual([
-      { variantTag: "Rejected", variantShape: "record" },
       { variantTag: "Repaired", variantShape: "record" },
       { variantTag: "Replaced", variantShape: "record" },
     ]);
@@ -97,11 +97,11 @@ describe("return match — lowering tags each arm", () => {
   });
 
   it("expands into one tagged `return` per arm", async () => {
-    const out = distributeUnionReturn(await returnOf("decide"));
+    const out = distributeUnionReturn(await returnOf("resolve"));
     expect(out.kind).toBe("if");
     if (out.kind !== "if") return;
-    expect(out.thenBody).toMatchObject([{ kind: "return", variantTag: "Rejected" }]);
-    expect(out.elseBody).toMatchObject([{ kind: "return", variantTag: "Repaired" }]);
+    expect(out.thenBody).toMatchObject([{ kind: "return", variantTag: "Repaired" }]);
+    expect(out.elseBody).toMatchObject([{ kind: "return", variantTag: "Replaced" }]);
   });
 });
 

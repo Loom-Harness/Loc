@@ -1,4 +1,5 @@
 import type { SlotRow } from "./name-slot-census.rows.js";
+import { fx } from "./name-slot-census.rows.js";
 
 // Declaration names and local binders: they introduce a name, so there is nothing to resolve.
 export const ROWS_E: Record<string, SlotRow> = {
@@ -252,6 +253,9 @@ export const ROWS_E: Record<string, SlotRow> = {
     declares:
       "names the UiFunction it declares; a declaration introduces a name, nothing to resolve",
   },
+  "UiReadModelUpdate.bind": {
+    binds: "the row key of an `on … .updated` handler, scoped to its body",
+  },
   "UiNotification.bind": { binds: "the event binder of an `on` handler, scoped to its body" },
   "UserField.name": {
     declares:
@@ -260,6 +264,41 @@ export const ROWS_E: Record<string, SlotRow> = {
   "ValueObject.name": {
     declares:
       "names the ValueObject it declares; a declaration introduces a name, nothing to resolve",
+  },
+  "TestAdvance.verb": {
+    resolves: "loom.test-duration-verb",
+    fixture: fx(
+      `system S {
+  subdomain D { context C has handlers { aggregate Note is optimisticallyConcurrent, has crud { text: string } } }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node, contexts: [C], dataSources: [st], serves: A, port: 3000 }
+  test e2e "t" against d { wait 1d  let n = api.notes.create({ text: "a" }) }
+}
+language D { term Note { plural: Notes } }`,
+      "wait",
+    ),
+  },
+  "TestFailSend.verb": {
+    resolves: "loom.settle-send-verb",
+    fixture: fx(
+      `system S {
+  subdomain D { context C has handlers {
+    aggregate Note is optimisticallyConcurrent, has crud { text: string }
+    event Marked { note: Note id }
+    command Stamp { note: Note id }
+    commandHandler StampHandler(cmd: Stamp) { let n = Note.get(cmd.note) }
+    workflow Stamping { note: Note id  create(e: Marked) by e.note { send Stamp { note: e.note } } }
+  } }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node, contexts: [C], dataSources: [st], serves: A, port: 3000 }
+  test e2e "t" against d { drop send Stamp }
+}`,
+      "drop",
+    ),
   },
   "VariantArm.binding": { binds: "the variant payload binder, scoped to the arm" },
   "VariantStmtArm.binding": { binds: "the variant payload binder, scoped to the arm" },

@@ -2,7 +2,7 @@
 
 The infrastructure surface that sits *between* the pure domain and the deployment topology: the `api` contract a subdomain exposes, the physical `storage` instances a system declares, the `resource` bindings that wire a context's data needs to that storage, and the `channel` / `channelSource` pair that realises event pub/sub. Reach for this chapter when you're deciding *what store backs which context*, *how a backend connects to it*, and *how carried events leave the process*.
 
-> **Grammar:** `Api`, `ApiStatus`, `Route`, `HttpMethod`, `HandlerRef`, `CommandHandler` / `QueryHandler`, `Storage`, `StorageType`, `ConnectionSource`, `Resource`, `DataSourceKind`, `IndexSpec`, `Channel`, `ChannelSource` · **Validators:** `checkDataSource` / `checkChannels` (`src/language/validators/{datasource,channel}.ts`), `api-checks.ts` / `system-checks.ts` · **Codes:** `loom.removed-resource-kind`, `loom.removed-resource-knob`, `loom.route-handler-unresolved`, `loom.duplicate-handler`, `loom.command-handler-multi-aggregate`, `loom.query-handler-saves`, `loom.handler-*`, `loom.resource-index-*`, `loom.resource-api-*`, `loom.file-field-needs-object-storage`, `loom.channelsource-*`, `loom.channel-key-missing-field`, `loom.deployable-channel-unrelated`, `loom.channel-consumer-unwired`, `loom.relay-target-not-subscribed` · **Docs:** [`../resources.md`](../resources.md), [`../channels.md`](../channels.md), [`../architecture.md`](../architecture.md)
+> **Grammar:** `Api`, `ApiStatus`, `Route`, `HttpMethod`, `HandlerRef`, `CommandHandler` / `QueryHandler`, `Storage`, `StorageType`, `ConnectionSource`, `Resource`, `DataSourceKind`, `IndexSpec`, `Channel`, `ChannelSource` · **Validators:** `checkDataSource` / `checkChannels` (`src/language/validators/{datasource,channel}.ts`), `api-checks.ts` / `system-checks.ts` · **Codes:** `loom.removed-resource-kind`, `loom.removed-resource-knob`, `loom.route-handler-unresolved`, `loom.duplicate-handler`, `loom.command-handler-multi-aggregate`, `loom.query-handler-saves`, `loom.handler-*`, `loom.resource-index-*`, `loom.resource-api-*`, `loom.file-field-needs-object-storage`, `loom.channelsource-*`, `loom.channel-retention-missing`, `loom.channel-key-missing-field`, `loom.deployable-channel-unrelated`, `loom.channel-consumer-unwired`, `loom.relay-target-not-subscribed` · **Docs:** [`../resources.md`](../resources.md), [`../channels.md`](../channels.md), [`../architecture.md`](../architecture.md)
 
 The model is a three-link chain — *storage* is the physical instance, *resource* is the configured binding, and the context's data *need* is derived from its aggregates, never authored:
 
@@ -147,6 +147,8 @@ A routed handler returning a single-row `T?` over an aggregate (`queryHandler By
 
 `httpStatus <Error> -> <Code>` overrides the HTTP status the RFC-7807 ProblemDetails translator emits for an exception-less operation returning that `error` variant. It only surfaces on an operation that actually returns the named error (`operation cancel(): Order or NotFound`); with no such operation it emits nothing, and the validator (`structural-checks.ts`) warns when a returned custom error has neither a stdlib default nor an `httpStatus` mapping (it would default to 500). The per-error → status map carries into every backend's error translator (`errorStatuses` in the IR; consumed by the .NET `[ProducesResponseType]`, Python `errors.py`, Java/Hono ProblemDetails emitters).
 
+A handler parameter may be a whole record: a `payload` / `response` / `error`, a named union (read off its tagged `type` wire), or a list of records. It rides the JSON body. A route refuses (`loom.route-param-undecodable`) an event, which a caller could otherwise forge; a union arm that no body can rebuild (an aggregate, an entity part, a nested union, a list of records); the `<Agg>Response` / `<Part>Response` projection the server answers with; and a record bound to the path, the query string or a header.
+
 ### `send` — a route carries a request record
 
 A route may name the request **record** instead of a handler: `route <METHOD> "<path>" send <Context>.<Record>`. The record is a `command` or `query` of that context, and its one handler catches it: the `commandHandler` / `queryHandler` whose only parameter is that record. Path placeholders, the query string (`GET` / `DELETE`) and the JSON body bind to the record's fields **by name**, so `{id}` fills the record's `id` field.
@@ -220,7 +222,7 @@ api BillingApi has routes(of: Billing) {
 ```
 
 - `raw body` binds a [`bytes(max: N)`](04-type-system.md#byte-strings--bytesmax-n) field to the whole request body, any media type (`application/octet-stream` in the contract). The route reads at most `N` bytes and answers **413** past them, before the handler runs. A request has one body, so at most one field takes it, the method carries a body (POST, PUT, PATCH), and no other field may ride a JSON body beside it — bind it to a header or a path placeholder instead.
-- `header "…"` binds a `string` field (`string?` when the header may be absent) to one request header (`in: header` in the contract). A header-only block leaves the other fields on the JSON body. A header the runtime reads or writes itself is refused, in any spelling: `Authorization`, `Cookie`, `Set-Cookie`, `Content-Type`, `Content-Length`, `Content-Disposition`, `traceparent`, `tracestate`, `Idempotency-Key`, `x-org-context`, `x-access-reason` and the runtime's own `x-…` headers. There is no `cookie` source.
+- `header "…"` binds a `string` field (`string?` when the header may be absent) to one request header (`in: header` in the contract). A header-only block leaves the other fields on the JSON body. A header the runtime reads or writes itself is refused, in any spelling: `Authorization`, `Cookie`, `Set-Cookie`, `Content-Type`, `Content-Length`, `Content-Disposition`, `traceparent`, `tracestate`, `Idempotency-Key`, `x-tenant-context`, `x-access-reason` and the runtime's own `x-…` headers. There is no `cookie` source.
 
 - `query "…"`, `path "…"` and `form "…"` bind a field to a query parameter, a path placeholder or a field of a form body under that wire name, which may differ from the field's own (a legacy URL or form keeps its names, the record keeps its own). Each carries one text value: a scalar, an id or an enum, optional only on a query or form value. `path "c"` names a placeholder `{c}` of the route path.
 - `part "…"` binds a `bytes(max: N)` or `string` field to a part of a `multipart/form-data` body; a `bytes` part past its maximum answers **413**. A form body is `application/x-www-form-urlencoded`, or `multipart/form-data` once a field is a `part`. A form or part needs a method with a body, and no other field may ride JSON beside it.
@@ -360,6 +362,19 @@ deployable ordersSvc { platform: node  contexts: [Ordering]  serves: [A, B]  …
 
 An `api` that **no** backend deployable lists in `serves:` is dead — nothing mounts its routes or pins its contract — and raises the warning **`loom.api-unserved`** naming the api and the backends that could serve it. It stays quiet for a system with no deployables at all (a domain-only model), and for an api a `resource { kind: api, use: … }` binds, which already fails with `loom.resource-api-unserved`.
 
+### Request dedupe (`Idempotency-Key`)
+
+On `platform: node`, every command a deployable with a database serves is deduped when the request carries an `Idempotency-Key` header; no declaration is needed.
+
+| Repeat of a key | Answer |
+| --- | --- |
+| the same request | the first status and body; nothing runs again |
+| a different method, path, query or body | 422 |
+| another caller | 403 |
+| while the first is still running | 409 |
+
+A request without the header runs as usual. A 5xx answer releases the key, so a retry runs again. Keys are kept 24 hours. Because the result is stored, a command whose result carries a `sensitive(…)` field is refused (`loom.command-sensitive-result`): return the id and let the caller read the record. A frozen backend keeps the store only where another deployable calls its api.
+
 ## `storage`
 
 ```
@@ -466,7 +481,7 @@ resource bad { for: Orders, kind: state, use: blobs }
 //        inMemory, mysql, postgres, or sqlite.
 ```
 
-A deployable keeps state in one database per Postgres storage its `state` and `eventLog` resources bind, and each context lives in exactly one of them: the database of its `kind: state` resource, else the deployable's first. A context's own database resources bind one storage, and a second storage of any other type is refused (`loom.datasource-multiple-storages`). A transaction never spans two databases: each context's code runs on its own database's connection, and an event reaches a context of another database through that database's outbox relay. On node, each database runs the seed data of its own contexts and keeps its own seed marker, on either persistence (under `persistence: mikroorm` each database has its own MikroORM); a projection reading a context of another database is refused (`loom.datasource-several-databases-unsupported`); a frozen target refuses a second database (`loom.target-frozen-unsupported`).
+A deployable keeps state in one database per Postgres storage its `state` and `eventLog` resources bind, and each context lives in exactly one of them: the database of its `kind: state` resource, else the deployable's first. A context's own database resources bind one storage, and a second storage of any other type is refused (`loom.datasource-multiple-storages`). A transaction never spans two databases: each context's code runs on its own database's connection, and an event reaches a context of another database through that database's outbox relay. On node, each database runs the seed data of its own contexts and keeps its own seed marker, on either persistence (under `persistence: mikroorm` each database has its own MikroORM); a projection reading a sibling context of another database is two queries and a merge, through the read port generated in that sibling's folder ([`auth.md`](../auth.md)); a workflow `send` into another database is refused under `persistence: mikroorm` (`loom.datasource-several-databases-unsupported`); a frozen target refuses a second database (`loom.target-frozen-unsupported`).
 
 ### The knobs and their guards
 
@@ -481,7 +496,7 @@ Each optional knob is gated to the kinds / storage types where it's meaningful (
 | `readonly` | read-only binding | — |
 | `shape` | per-aggregate saving shape, `{ Cart: document }` — [below](#per-aggregate-layout-shape-and-inheritanceusing) | `kind: state` only |
 | `inheritanceUsing` | per-aggregate inheritance table layout, `{ Party: ownTable }` | `kind: state` only |
-| `index` | manual performance indexes, `[Entity.col, Entity.(a, b)]` | `kind: state` only (`loom.resource-index-non-state`); unknown entity / column is `loom.resource-index-unknown-entity` / `-unknown-column` |
+| `index` | manual performance indexes, `[Entity.col, Entity.(a, b)]` | `kind: state` only (`loom.resource-index-non-state`); unknown entity / column is `loom.resource-index-unknown-entity` / `-unknown-column`; a field with no column of its own is `-no-column` |
 | `config` | vendor parameters, validated against the sourceType's config schema | per sourceType (`loom.config-key-unknown`, …) |
 
 > **Removed.** There is no `snapshot` or `replica` resource kind and no `every` / `retain` knob: each is a compile error (`loom.removed-resource-kind` / `loom.removed-resource-knob`). A unitless `ttl: 60` is the same error; write `ttl: 60s`.
@@ -523,7 +538,7 @@ Table names starting with `_` belong to the generated runtime — its outbox, in
 
 ```ddd
 context Billing {
-  aggregate _Ledger has crud { label: string }   // table `_ledgers`
+  aggregate _Ledger is optimisticallyConcurrent, has crud { label: string }   // table `_ledgers`
 }
 resource billingState { for: Billing, kind: state, use: primary, tablePrefix: "_b" }
 ```
@@ -615,13 +630,13 @@ The `state` resource above drives the schema-migration owner and the connection 
 ## `channel` & `channelSource`
 
 ```
-Channel:       'channel' name=ID '{' ('carries' ':' [EventDecl]+) ('delivery' ':' …)? ('retention' ':' …)? ('key' ':' …)? '}'
+Channel:       'channel' name=ID '{' ('carries' ':' [EventDecl]+) ('delivery' ':' …)? ('retention' ':' …) ('key' ':' …)? '}'
 ChannelSource: 'channelSource' name=LooseName '{' ('for' ':' channel=ID) ('use' ':' [Storage])? '}'
 ChannelDelivery:  broadcast | queue
 ChannelRetention: ephemeral | log | work
 ```
 
-A `channel` (declared *inside a context*) is the **publisher contract**: which events it `carries:`, the `delivery:` semantics (`broadcast` fan-out vs `queue` competing-consumers), the `retention:` profile (`ephemeral` / `log` / `work`), and an optional partition `key:` (which must be a field of *every* carried event — `loom.channel-key-missing-field`). A `channelSource` (system-level) is its **physical binding** — the messaging twin of `resource`, mapping the channel `for:` to a `storage` that realises it.
+A `channel` (declared *inside a context*) is the **publisher contract**: which events it `carries:`, the `delivery:` semantics (`broadcast` fan-out vs `queue` competing-consumers), the `retention:` profile (`ephemeral` / `log` / `work`; required, with no default — `loom.channel-retention-missing` — because it decides whether the carried events' listeners are durable: an event carried only by `ephemeral` channels has at-most-once listeners, server-side ones included, and `work` / `log` keep them durable), and an optional partition `key:` (which must be a field of *every* carried event — `loom.channel-key-missing-field`). A `channelSource` (system-level) is its **physical binding** — the messaging twin of `resource`, mapping the channel `for:` to a `storage` that realises it.
 
 ```ddd
 context Orders {

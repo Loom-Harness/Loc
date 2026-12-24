@@ -1,5 +1,6 @@
-// The canonical `create` / `destroy` `requires` gate — ENFORCEMENT, on all five
-// backends, from the shared corpus fixture.
+// The canonical `create` / `destroy` `requires` gate — ENFORCEMENT, from the
+// shared corpus fixture, on the backends `SPECS` lists.  Java and Python have no
+// row: their gates are observed by the fixture's booted `authzLadder` alone.
 //
 // WHY THIS GATE IS SHAPED THE WAY IT IS.  The first attempt at this emission
 // (#2450) shipped a gate that PASSED FOUR SEEDED DEFECTS: a polarity inversion
@@ -16,8 +17,8 @@
 //      inverted condition, a gate rendered against the wrong receiver, a
 //      dropped conjunct, and a drifted 7807 `detail` are all one diff away from
 //      the expected string, so all four fail here rather than in production.
-//      (The strings are per-backend on purpose: five independent observations,
-//      not one shared helper that could be wrong in the same way five times.)
+//      (The strings are per-backend on purpose: independent observations, not
+//      one shared helper that could be wrong in the same way every time.)
 //   2. ORDERING, by INDEX arithmetic in the emitted text.  The create gate must
 //      precede the factory (a guard that runs after construction is not a
 //      gate); a destroy gate that reads the row must FOLLOW the by-id load, one
@@ -79,7 +80,7 @@ interface BackendSpec {
   readonly extra?: (files: ReadonlyMap<string, string>) => void;
 }
 
-const SPECS: Record<Backend, BackendSpec> = {
+const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
   node: {
     create: {
       region: {
@@ -87,7 +88,7 @@ const SPECS: Record<Backend, BackendSpec> = {
         from: "export async function dispatchCreateShipmentCommand(",
         to: "\n}\n",
       },
-      gate: 'if (!((currentUser.permissions).includes("ops.manage"))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage)");',
+      gate: 'if (!((!currentUser.isSystem) && ((currentUser.permissions).includes("ops.manage")))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage)");',
       before: ["const o = Shipment.create(", "await shipments.save(o);"],
     },
     destroy: {
@@ -96,9 +97,9 @@ const SPECS: Record<Backend, BackendSpec> = {
         from: "export async function dispatchDestroyShipmentCommand(",
         to: "\n}\n",
       },
-      gate: 'if (!((currentUser.permissions).includes("ops.manage") && o.quantity === 0)) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage) && quantity == 0");',
+      gate: 'if (!((!currentUser.isSystem) && ((currentUser.permissions).includes("ops.manage") && o.quantity === 0))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage) && quantity == 0");',
       after: ["const o = await shipments.getById(cmd.id);"],
-      before: ["await shipments.delete(o.id);"],
+      before: ["await shipments.delete(o.id, o.rowVersion);"],
     },
     ungatedCreate: {
       file: "warehouse/dispatch.ts",
@@ -111,12 +112,8 @@ const SPECS: Record<Backend, BackendSpec> = {
         from: "export async function dispatchDestroyCrateCommand(",
         to: "\n}\n",
       },
-      gate: 'if (!((currentUser.permissions).includes("ops.manage"))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage)");',
-      before: [
-        "await crates.getById(cmd.id);",
-        "tx.insert(schema.auditRecordsOf.Warehouse.Crate)",
-        "await crates.delete(o.id);",
-      ],
+      gate: 'if (!((!currentUser.isSystem) && ((currentUser.permissions).includes("ops.manage")))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage)");',
+      before: ["await crates.getById(cmd.id);", "await crates.delete(o.id, o.rowVersion);"],
     },
   },
   dotnet: {
@@ -238,19 +235,12 @@ const SPECS: Record<Backend, BackendSpec> = {
 
       // ── the IN-PROCESS caller, and why the seam splits ───────────────────
       // Gating in the context also catches callers that are not requests at
-      // all: a workflow `factory-let`, an event dispatch, and the emitted
-      // integration tests create aggregates in-process with no principal.  The
-      // other four backends call the domain factory directly from the workflow
-      // body, so the create gate never applies there — routing those through the
-      // guarded seam denied (nil principal) a workflow whose own caller DID hold
-      // the permission: the same `.ddd` answering 200 on four backends and
-      // 403/500 on one.
+      // all: the emitted integration tests and the seeds create aggregates
+      // in-process with no principal.
       //
       // So the guarded seam keeps the PLAIN name (a caller that guesses it gets
       // the gate) and the in-process entry is `_unguarded` (bypassing has to be
-      // said out loud).  Both halves are asserted, because either one alone is a
-      // bug: the workflow on the ungated entry, the request doors on the gated
-      // one.
+      // said out loud).
       expect(ctx).toContain(
         "defdelegate create_shipment_unguarded(attrs), to: D.Warehouse.ShipmentRepository, as: :insert",
       );
@@ -264,12 +254,6 @@ const SPECS: Record<Backend, BackendSpec> = {
       expect(indexOfOrThrow(guardedCreate, "ensure(")).toBeLessThan(
         indexOfOrThrow(guardedCreate, "create_shipment_unguarded(attrs)"),
       );
-      // The workflow's `factory-let` — an in-process caller — targets the
-      // ungated entry.  This is the assertion that fails if the seam collapses
-      // back to one function.
-      const wf = read(files, "workflows/receiving/start_crate_ready.ex");
-      expect(wf).toContain("D.Warehouse.create_shipment_unguarded(");
-      expect(wf).not.toContain("D.Warehouse.create_shipment(");
     },
   },
 };
@@ -352,7 +336,7 @@ system P {
   user { id: string  role: string }
   subdomain D {
     context Orders {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         quantity: int
         function isEmpty(): bool { return quantity == 0 }
@@ -364,7 +348,9 @@ system P {
   resource st { for: Orders, kind: state, use: pg }
   deployable d { platform: node contexts: [Orders] dataSources: [st] port: 3000 auth: required   serves: none
 }
-}`,
+}
+language Domain { term Order { plural: Orders } }
+`,
         { validate: false },
       );
       const codes = validateLoomModel(toLoomModel(model))

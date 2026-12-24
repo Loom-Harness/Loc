@@ -26,7 +26,7 @@ system PS {
     context Shop has handlers {
       stamp onCreate { createdAt := now()  createdBy := currentUser }
       stamp onUpdate { updatedAt := now() }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         createdAt: datetime
         updatedAt: datetime
@@ -39,6 +39,8 @@ system PS {
   resource st { for: Shop, kind: state, use: primary }
   deployable api { platform: dotnet, contexts: [Shop], dataSources: [st], serves: A, port: 8081, auth: required }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 describe(".NET lifecycle stamping (AuditableInterceptor)", () => {
@@ -68,7 +70,7 @@ system TS {
   subdomain D {
     context Ledger has handlers {
       stamp onCreate { tenantId := currentUser.tenantId }
-      aggregate Account {
+      aggregate Account is optimisticallyConcurrent {
         tenantId: string internal
         balance: int
         filter this.tenantId == currentUser.tenantId
@@ -80,6 +82,8 @@ system TS {
   resource st { for: Ledger, kind: state, use: primary }
   deployable api { platform: dotnet, contexts: [Ledger], dataSources: [st], serves: A, port: 8081, auth: required }
 }
+
+language Domain { term Account { plural: Accounts } }
 `;
     const files = await generateSystemFiles(claim);
     const src = dotnetFile(files, "api/Infrastructure/Persistence/AuditableInterceptor.cs")!;
@@ -94,7 +98,7 @@ system TS {
   });
 
   it("collects EVERY create rule when two capabilities each contribute one", async () => {
-    // `contextStamps` composes ADDITIVELY: `is tenantOwned, auditable` puts
+    // `contextStamps` composes ADDITIVELY: `is tenantOwned, timestamped, attributed` puts
     // TWO `create` rules on the aggregate.  The interceptor used to read them
     // with `.find()`, keeping whichever capability lowered first and silently
     // dropping the rest — so `createdAt`/`createdBy` were never stamped and
@@ -108,11 +112,11 @@ system PS {
   subdomain D {
     tenancy using Org
     context Orgs has handlers {
-      aggregate Org has crud { name: string  derived display: string = name }
+      aggregate Org is optimisticallyConcurrent, has crud { name: string  derived display: string = name }
       policy { write Org requires currentUser.isSystem }
     }
     context Shop has handlers {
-      aggregate Thing is tenantOwned, auditable has crud {
+      aggregate Thing is tenantOwned, timestamped, attributed, optimisticallyConcurrent has crud {
         name: string
         derived display: string = name
       }
@@ -124,6 +128,8 @@ system PS {
   deployable api { platform: dotnet, contexts: [Orgs, Shop], dataSources: [so, st], auth: required, tenant: user.tenantId, port: 8081, serves: none
 }
 }
+
+language Domain { term Org { plural: Orgs } term Thing { plural: Things } }
 `;
     const files = await generateSystemFiles(twoCaps);
     const src = dotnetFile(files, "api/Infrastructure/Persistence/AuditableInterceptor.cs")!;

@@ -38,7 +38,7 @@ import { canonicalSnapshot, memorySnapshotStore, type SnapshotStore } from "./sn
 // generator, so the playground worker can import it statically.
 // ---------------------------------------------------------------------------
 
-type EnrichedSystemIR = EnrichedLoomModel["systems"][number];
+type EnrichedDeclaredSystemIR = EnrichedLoomModel["systems"][number];
 
 /** The model's `migration { … }` intents, as `buildMigrations` takes them.
  *  Every diff of a model passes them, or a declared rename reads as a
@@ -48,6 +48,7 @@ export function migrationIntents(loom: EnrichedLoomModel) {
     renameIntents: loom.renameIntents,
     tableRenameIntents: loom.tableRenameIntents,
     backfillIntents: loom.backfillIntents,
+    projectionFillIntents: loom.projectionFillIntents,
     sqlSteps: loom.sqlMigrationSteps,
     enumValueRenameIntents: loom.enumValueRenameIntents,
   };
@@ -64,6 +65,7 @@ export function pendingMigrations(
     allowDestructive?: boolean;
     warnings?: MigrationWarning[];
     destructiveRefusals?: (MigrationDestructiveError | MigrationShapeChangeError)[];
+    requireProjectionFill?: boolean;
   } = {},
 ): MigrationDelta[] {
   for (const sys of loom.systems) refuseContextDatabaseMoves(sys, chain);
@@ -74,6 +76,7 @@ export function pendingMigrations(
         allowDestructive: options.allowDestructive,
         warnings: options.warnings,
         destructiveRefusals: options.destructiveRefusals,
+        requireProjectionFill: options.requireProjectionFill,
       }),
     ),
     ...removedContextDeltas(loom.systems, chain, options),
@@ -84,7 +87,7 @@ export function pendingMigrations(
  *  deployable and which the model now puts in another
  *  (`MigrationContextChangesDatabaseError`).  A move to another deployable is
  *  the move arrow's, not this rule's. */
-function refuseContextDatabaseMoves(sys: EnrichedSystemIR, chain: MigrationChain): void {
+function refuseContextDatabaseMoves(sys: EnrichedDeclaredSystemIR, chain: MigrationChain): void {
   const heads = new Map<string, ChainEntry>();
   for (const e of chain.entries) heads.set(entryChainKey(e), e);
   for (const u of migrationChains(sys)) {
@@ -142,7 +145,7 @@ function dropChainDelta(
  *  database still holds its history — and closes once a drop of every table is
  *  recorded. */
 function removedContextHeads(
-  systems: readonly Pick<EnrichedSystemIR, "subdomains" | "deployables">[],
+  systems: readonly Pick<EnrichedDeclaredSystemIR, "subdomains" | "deployables">[],
   chain: MigrationChain,
 ): Map<string, ChainEntry> {
   const live = new Set(
@@ -157,7 +160,7 @@ function removedContextHeads(
 /** The deployable that renders each removed context's chain: the host its
  *  newest entry names.  What `generate` hands the chain's entries to. */
 export function removedContextHosts(
-  systems: readonly Pick<EnrichedSystemIR, "subdomains" | "deployables">[],
+  systems: readonly Pick<EnrichedDeclaredSystemIR, "subdomains" | "deployables">[],
   chain: MigrationChain,
 ): Map<string, string> {
   const hostOf = new Map<string, string>();
@@ -176,7 +179,7 @@ export function removedContextHosts(
  *  rendered by the system's only database host, or refused when that is not
  *  one deployable. */
 function removedContextDeltas(
-  systems: readonly EnrichedSystemIR[],
+  systems: readonly EnrichedDeclaredSystemIR[],
   chain: MigrationChain,
   options: {
     allowDestructive?: boolean;
@@ -213,6 +216,7 @@ export function recordPendingMigrations(
   const deltas = pendingMigrations(loom, chain, {
     allowDestructive: options.allowDestructive,
     warnings: options.warnings,
+    requireProjectionFill: true,
   });
   return recordGeneration(chain, deltas, {
     name: options.name,
@@ -302,14 +306,16 @@ export interface SystemEvolution {
 /** Diff `curSys` against a baseline.  The schema baseline is `chainHeads`
  *  when the model has a committed chain — the migrations then are exactly
  *  what `ddd migrate add` would record — and otherwise the baseline system's
- *  own schema (none ⇒ every chain reads `Initial`).  The wire contract is
+ *  own schema (none ⇒ every chain reads `Initial`), with `baseLoom`'s
+ *  `migration` blocks taken as already applied to it.  The wire contract is
  *  always diffed against `baseSys`.  Throws any derivation refusal other than
  *  the destructive gate. */
 export function evolveSystem(
   loom: EnrichedLoomModel,
-  curSys: EnrichedSystemIR,
-  baseSys: EnrichedSystemIR | null,
+  curSys: EnrichedDeclaredSystemIR,
+  baseSys: EnrichedDeclaredSystemIR | null,
   chainHeads: SnapshotStore | null,
+  baseLoom: EnrichedLoomModel | null = null,
 ): SystemEvolution {
   return evolveAgainst(
     loom,
@@ -317,6 +323,7 @@ export function evolveSystem(
     baseSys,
     chainHeads,
     baseSys ? renderSystemOpenApi(baseSys) : null,
+    baseLoom,
   );
 }
 
@@ -330,7 +337,7 @@ export interface SystemReferences {
 
 /** Render `sys`'s reference artefacts.  Neither needs a backend: both are
  *  derived from the model. */
-export function renderSystemReferences(sys: EnrichedSystemIR): SystemReferences {
+export function renderSystemReferences(sys: EnrichedDeclaredSystemIR): SystemReferences {
   const schema: Record<string, SchemaSnapshot> = {};
   for (const bm of buildMigrations(sys, memorySnapshotStore())) {
     schema[chainKey(bm.chain, bm.module)] = canonicalSnapshot(bm.next);
@@ -343,7 +350,7 @@ export function renderSystemReferences(sys: EnrichedSystemIR): SystemReferences 
  *  contracts through the OpenAPI classifier. */
 export function evolveAgainstReferences(
   loom: EnrichedLoomModel,
-  curSys: EnrichedSystemIR,
+  curSys: EnrichedDeclaredSystemIR,
   refs: SystemReferences,
 ): SystemEvolution {
   return evolveAgainst(
@@ -357,16 +364,20 @@ export function evolveAgainstReferences(
 
 function evolveAgainst(
   loom: EnrichedLoomModel,
-  curSys: EnrichedSystemIR,
-  baseSys: EnrichedSystemIR | null,
+  curSys: EnrichedDeclaredSystemIR,
+  baseSys: EnrichedDeclaredSystemIR | null,
   chainHeads: SnapshotStore | null,
   baseContracts: ReadonlyMap<string, string> | null,
+  baseLoom: EnrichedLoomModel | null = null,
 ): SystemEvolution {
   let store = chainHeads;
   if (!store) {
     const seed: Record<string, SchemaSnapshot> = {};
     if (baseSys) {
-      for (const bm of buildMigrations(baseSys, memorySnapshotStore())) {
+      // An `Initial` derivation writes no data step and records each block
+      // in the ledger, so the diff does not list it as pending again.
+      const intents = baseLoom ? migrationIntents(baseLoom) : {};
+      for (const bm of buildMigrations(baseSys, memorySnapshotStore(), intents)) {
         seed[chainKey(bm.chain, bm.module)] = bm.next;
       }
     }

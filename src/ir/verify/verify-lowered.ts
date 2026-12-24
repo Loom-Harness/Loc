@@ -50,7 +50,7 @@ import type {
 } from "../types/loom-ir.js";
 import { aggregateArg, allContexts } from "../types/loom-ir.js";
 import type { OriginRef } from "../types/origin.js";
-import type { SystemIR } from "../types/system.js";
+import type { DeclaredSystemIR } from "../types/system.js";
 import {
   walkExprChildren,
   walkExprDeep,
@@ -884,10 +884,11 @@ function verifyWorkflowStmt(
     case "if-let":
     case "if":
     case "not-found":
+    case "fail":
     case "variant-match":
     case "send":
     case "with-user":
-    case "with-org":
+    case "with-tenant":
       return;
     default: {
       const _exhaustive: never = st;
@@ -912,20 +913,21 @@ function workflowBinding(s: WorkflowStmtIR): string | undefined {
     case "if-let":
       return s.var;
     case "op-call":
-    case "domain-service-call":
     case "send":
       return s.result?.name;
+    case "domain-service-call":
     case "precondition":
     case "requires":
     case "emit":
     case "repo-delete":
     case "resource-call":
     case "not-found":
+    case "fail":
     case "variant-match":
     case "if":
     case "assign":
     case "with-user":
-    case "with-org":
+    case "with-tenant":
       return undefined;
     default: {
       const _exhaustive: never = s;
@@ -1002,7 +1004,7 @@ function workflowChildBlocks(s: WorkflowStmtIR): (readonly WorkflowStmtIR[])[] {
     case "variant-match":
       return [...s.arms.map((a) => a.body), s.elseBody ?? []];
     case "with-user":
-    case "with-org":
+    case "with-tenant":
       return [s.body];
     case "precondition":
     case "requires":
@@ -1016,6 +1018,7 @@ function workflowChildBlocks(s: WorkflowStmtIR): (readonly WorkflowStmtIR[])[] {
     case "resource-call":
     case "domain-service-call":
     case "not-found":
+    case "fail":
     case "assign":
     case "history-let":
     case "event-stream-let":
@@ -1052,7 +1055,7 @@ function checkWorkflowBlocks(block: readonly WorkflowStmtIR[], report: Report): 
 // ---------------------------------------------------------------------------
 
 /** The ui facet of `sys`: each aggregate's operations and finds. */
-function uiFacet(model: LoomModel, sys: SystemIR | undefined): UiFacet {
+function uiFacet(model: LoomModel, sys: DeclaredSystemIR | undefined): UiFacet {
   const operations = new Map<string, Set<string>>();
   const ctxs = sys?.subdomains.flatMap((sd) => sd.contexts) ?? [];
   for (const ctx of [...ctxs, ...model.contexts]) {
@@ -1071,7 +1074,7 @@ function uiFacet(model: LoomModel, sys: SystemIR | undefined): UiFacet {
 
 function verifyUiBodies(
   model: LoomModel,
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   modelWide: ContextIndex["modelWide"],
   out: LoweringViolation[],
 ): void {
@@ -1120,6 +1123,18 @@ function verifyUiBodies(
           ...derived.map((d) => d.name),
         ]);
     }
+    // Listener toasts name the listener's binding: the event, or the row's key.
+    for (const n of [...(u.notifications ?? []), ...(u.readModelListeners ?? [])]) {
+      const scope: BodyScope = {
+        where: `${u.name}.on ${"source" in n ? n.source : n.eventType}`,
+        index,
+        params: new Set([n.bind]),
+        functions,
+        operations: new Set(),
+        ui,
+      };
+      verifyBody(scope, [], n.toasts, out);
+    }
   }
 }
 
@@ -1132,11 +1147,11 @@ function verifyTests(
   modelWide: ContextIndex["modelWide"],
   out: LoweringViolation[],
 ): void {
-  const systemOf = new Map<BoundedContextIR, SystemIR>();
+  const systemOf = new Map<BoundedContextIR, DeclaredSystemIR>();
   for (const sys of model.systems)
     for (const c of sys.subdomains.flatMap((sd) => sd.contexts)) systemOf.set(c, sys);
-  const facets = new Map<SystemIR | undefined, UiFacet>();
-  const facetFor = (sys: SystemIR | undefined): UiFacet => {
+  const facets = new Map<DeclaredSystemIR | undefined, UiFacet>();
+  const facetFor = (sys: DeclaredSystemIR | undefined): UiFacet => {
     let f = facets.get(sys);
     if (!f) {
       f = uiFacet(model, sys);

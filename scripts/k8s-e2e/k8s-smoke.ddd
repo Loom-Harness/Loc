@@ -15,7 +15,7 @@
 system K8sSmoke {
   subdomain Catalog {
     context Inventory has handlers {
-      aggregate Widget has crud {
+      aggregate Widget is optimisticallyConcurrent, has crud {
         name: string
         quantity: int
       }
@@ -28,4 +28,8 @@ system K8sSmoke {
 
   // A context belongs to exactly one deployable; the matrix re-targets this one.
   deployable api { platform: node contexts: [Inventory] dataSources: [inventoryState] serves: InventoryApi port: 3000 }
+}
+
+language Domain {
+  term Widget { plural: Widgets }
 }

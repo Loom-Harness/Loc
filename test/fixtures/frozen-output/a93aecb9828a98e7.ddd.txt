@@ -1,7 +1,7 @@
 system HostilePage {
   subdomain Catalog {
     context Catalog has handlers {
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         name: string
         stock: int
       }
@@ -33,4 +33,8 @@ system HostilePage {
     ui: Admin { Catalog: d }
     port: 4000
   }
+}
+
+language Domain {
+  term Product { plural: Products }
 }

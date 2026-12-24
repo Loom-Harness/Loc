@@ -270,9 +270,9 @@ The [promise register](promises.md) lists the guarantees generated code makes. E
 
 | Promise verdict | When |
 |---|---|
-| `VERIFIED` | every probe of the promise passed. |
-| `FAILING` | any probe failed; the gate exits `1` (`promise(s) broken: P-2`). |
-| `UNTESTED` | no probe ran for it. With no `--from-conform` report at all this fails the gate like a declared test with no result; `--allow-missing` waives it. |
+| `VERIFIED` | every probe of the promise passed, and so did the attack sweep where it covers the promise (`P-1`, `P-2`, `P-3`). |
+| `FAILING` | any probe failed, or the attack sweep has a finding; the gate exits `1` (`promise(s) broken: P-2`). |
+| `UNTESTED` | no probe ran for it, or the attack sweep did not run on this server (`sweepNotRun` gives the reason). With no `--from-conform` report at all this fails the gate like a declared test with no result; `--allow-missing` waives it. |
 | `UNPROVED` | no probe proves the promise yet (listed with its expiring fence in the register); never fails the gate. |
 
 ```bash

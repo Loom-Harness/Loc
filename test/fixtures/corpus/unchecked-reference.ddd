@@ -5,7 +5,7 @@
 system UncheckedReference {
   subdomain Shop {
     context Ordering has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         item: string
         product: Catalog.Product id unchecked
         backup: Catalog.Product id? unchecked
@@ -14,7 +14,7 @@ system UncheckedReference {
     }
 
     context Catalog has handlers {
-      aggregate Product has crud { name: string }
+      aggregate Product is optimisticallyConcurrent, has crud { name: string }
     }
   }
 
@@ -59,4 +59,9 @@ system UncheckedReference {
     expect(api.products.all({ sort: "name", dir: "asc" }).total).toBe(0)
     api.orders.destroy(order)
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term Product { plural: Products }
 }

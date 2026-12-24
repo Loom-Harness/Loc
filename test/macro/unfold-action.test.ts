@@ -88,6 +88,8 @@ context Sales {
     subject: string
   }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
     const unfolded = await unfold(source, "softDelete");
     // The softDelete macro call is gone; the capability remains:
@@ -105,6 +107,8 @@ context Sales {
     subject: string
   }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
     const unfolded = await unfold(source, "softDelete");
     const reparseResult = await validate(unfolded);
@@ -123,13 +127,15 @@ context Sales {
 system Demo {
   subdomain Sales {
     context S {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         subject: string
       }
     }
   }
   ui Admin has scaffold(subdomains: [Sales]) { }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
     const unfolded = await unfold(source, "scaffold");
     // The composer call is gone, replaced by the per-module child:
@@ -154,13 +160,15 @@ system Demo {
 system Demo {
   subdomain Sales {
     context S {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         subject: string
       }
     }
   }
   ui Admin has scaffold(subdomains: [Sales]) { }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
     let result = await unfold(source, "scaffold");
     expect(result).toMatch(/has scaffoldSubdomain\(of: Sales\)/);
@@ -201,6 +209,8 @@ context Sales has softDeleteByDefault {
     name: string
   }
 }
+
+language Domain { term Order { plural: Orders } term Customer { plural: Customers } }
 `;
     const unfolded = await unfold(source, "softDeleteByDefault");
     expect(unfolded).not.toMatch(/has softDeleteByDefault/);
@@ -227,6 +237,8 @@ context Sales has softDeleteByDefault {
     subject: string
   }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
     let result = await unfold(source, "softDeleteByDefault");
     expect(result).toMatch(/aggregate Order has softDelete/);
@@ -248,23 +260,25 @@ system D {
   subdomain M {
     tenancy using Org
     context Sales {
-      aggregate Invoice is tenantOwned {
+      aggregate Invoice is tenantOwned, optimisticallyConcurrent {
         number: string
       }
-      aggregate Org { name: string }
+      aggregate Org is optimisticallyConcurrent { name: string }
     }
   }
 }
+
+language Domain { term Invoice { plural: Invoices } term Org { plural: Orgs } }
 `;
     const unfolded = await unfold(source, "tenantOwned", "Unfold capability");
     // The clause is gone; the members materialized as source:
     expect(unfolded).not.toMatch(/is tenantOwned/);
     expect(unfolded).toMatch(/tenantId: string internal/);
     expect(unfolded).toMatch(/stamp onCreate \{/);
-    expect(unfolded).toMatch(/tenantId := organizationContext\.org/);
+    expect(unfolded).toMatch(/tenantId := currentTenant/);
     // Absence: rows carry `tenantId` only.
     expect(unfolded).not.toMatch(/dataKey/);
-    expect(unfolded).toMatch(/filter this\.tenantId == organizationContext\.org/);
+    expect(unfolded).toMatch(/filter this\.tenantId == currentTenant/);
     // And the unfolded source re-parses cleanly:
     const reparse = await validate(unfolded);
     expect(reparse.diagnostics.filter((d) => d.severity === 1)).toEqual([]);
@@ -305,6 +319,8 @@ context Sales {
     subject: string
   }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
     const unfolded = await unfold(source, "softDeletable", "Unfold capability");
     expect(unfolded).toMatch(/has softDelete \{/);
@@ -329,6 +345,8 @@ context Sales {
     }
   }
 }
+
+language Domain { term Order { plural: Orders } term Sweep { plural: Sweeps } }
 `;
     await expect(unfold(source, "softDeletable", "Unfold capability")).rejects.toThrow(
       /no unfold action/,
@@ -350,6 +368,8 @@ context Sales {
   }
 }
 capability tenantOwned { archived: bool }
+
+language Domain { term Order { plural: Orders } }
 `;
     const unfolded = await unfold(source, "tenantOwned", "Unfold capability");
     expect(unfolded).toMatch(/archived: bool/);
@@ -364,6 +384,8 @@ context Sales has pagedHandler(of: TopInRegion, requires: Staff) {
   criterion InRegion(rgn: string) of Order = region == rgn
   retrieval TopInRegion(rgn: string) of Order { where InRegion(rgn)  sort: [rank desc] }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
     const unfolded = await unfold(source, "pagedHandler");
     expect(unfolded).not.toContain("pagedHandler");
@@ -381,6 +403,8 @@ context Shop has getHandler(of: ByCode, requires: Staff) {
   policy Staff(): bool = true
   criterion ByCode(code: string) of Order = this.code == code
 }
+
+language Domain { term Order { plural: Orders } }
 `;
     const unfolded = await unfold(source, "getHandler");
     expect(unfolded).not.toContain("getHandler");
@@ -399,6 +423,8 @@ context Shop has getHandler(of: Item, key: "sku") {
     unique (sku)
   }
 }
+
+language Domain { term Item { plural: Items } }
 `;
     const unfolded = await unfold(source, "getHandler");
     expect(unfolded).not.toContain("getHandler");
@@ -417,14 +443,16 @@ system S {
   subdomain M {
     tenancy using Org
     context C {
-      aggregate Org has crud { name: string }
-      aggregate Doc is tenantOwned has sharing, crud {
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      aggregate Doc is tenantOwned, optimisticallyConcurrent has sharing, crud {
         title: string
       }
       policy { allow share on Doc when currentUser.role == manager }
     }
   }
-}`;
+}
+language Domain { term Org { plural: Orgs } term Doc { plural: Docs } }
+`;
     // A fresh workspace: an earlier case in this file declares its own
     // `capability tenantOwned`, which a shared workspace would resolve here.
     const fresh = createDddServices(NodeFileSystem);
@@ -447,10 +475,10 @@ system S {
       "policy DocSharedWithMe(x: Doc): bool = exists DocShare as s where",
       "allow read on DocShare as s where DocGranteeIsMe(s)",
       "allow write on Doc as x where",
-      "aggregate Doc is tenantOwned has sharing, crud {",
+      "aggregate Doc is tenantOwned, optimisticallyConcurrent has sharing, crud {",
     ])
       expect(out).toContain(line);
-    // A plain share names one person: no grantee kind, no org (D4).
+    // A plain share names one person: no grantee kind, no tenant (D4).
     expect(out).not.toContain("granteeKind");
     expect(out).not.toContain("enum ShareGranteeKind");
     // The ejected source is ordinary Loom: it validates clean, and a second
@@ -474,6 +502,8 @@ context Sales {
     subject: string
   }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
     const result = await validate(source);
     const document = result.document;

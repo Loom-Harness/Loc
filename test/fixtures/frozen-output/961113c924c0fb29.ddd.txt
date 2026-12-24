@@ -16,8 +16,7 @@ system Sales {
         orderId: Order id
         attempts: int
         create(p: OrderPlaced) by p.order {
-          let o = Order.get(p.order)
-          o.fulfill()
+          send FulfillOrderCommand { id: p.order }
         }
       }
     }
@@ -26,4 +25,9 @@ system Sales {
   storage pg { type: postgres }
   resource es { for: Orders, kind: eventLog, use: pg }
   deployable api { platform: elixir design: coreComponents contexts: [Orders] dataSources: [es] serves: A port: 4000 }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term Tracking { plural: Trackings }
 }

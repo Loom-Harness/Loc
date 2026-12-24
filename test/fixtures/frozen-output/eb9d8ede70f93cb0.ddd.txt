@@ -3,7 +3,7 @@ system Shop {
   subdomain Sales {
     context Selling has handlers {
       valueObject Cost { amount: money currency: string invariant amount >= 0.0 }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customer: string
         status: string
         price: Cost?
@@ -33,4 +33,8 @@ system Shop {
   storage primary { type: postgres }
   resource sellingState { for: Selling, kind: state, use: primary }
   deployable vanApi { platform: elixir design: coreComponents contexts: [Selling] dataSources: [sellingState] serves: SalesApi port: 4001 }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

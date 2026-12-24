@@ -473,6 +473,53 @@ export const UNCALLED_PINS: Record<string, Record<string, string>> = {
   // Pins for a non-corpus case (`systems/…`, `broad/…`) go here; a corpus
   // fixture's go in its sidecar.
   "systems/ledger": { "route:GET /api/accounts/{id}/events": R.eventStream },
+  "broad/paged-principal": {
+    "route:GET /api/requests/{id}": R.getById,
+    "route:POST /api/requests/{id}/update": R.crudishUpdate,
+    "route:DELETE /api/requests/{id}": R.destroy,
+    "route:GET /api/requests": R.autoFindAll,
+  },
+  "broad/policy-read-through-service": {
+    "route:POST /api/accounts/{id}/update": R.crudishUpdate,
+    "route:DELETE /api/accounts/{id}": R.destroy,
+    "route:GET /api/notes/{id}": R.getById,
+    "route:POST /api/notes": R.create,
+    "route:POST /api/notes/{id}/update": R.crudishUpdate,
+    "route:DELETE /api/notes/{id}": R.destroy,
+    "route:GET /api/notes": R.autoFindAll,
+  },
+  "broad/node-data-safety": {
+    "route:GET /api/profiles/{id}": R.getById,
+    "route:POST /api/profiles/{id}/update": R.crudishUpdate,
+    "route:DELETE /api/profiles/{id}": R.destroy,
+    "route:POST /api/articles/{id}/update": R.crudishUpdate,
+    "route:DELETE /api/articles/{id}": R.destroy,
+    "route:GET /api/accounts/{id}": R.getById,
+    "route:POST /api/accounts/{id}/update": R.crudishUpdate,
+    "route:DELETE /api/accounts/{id}": R.destroy,
+    "route:GET /api/triggers/{id}": R.getById,
+    "route:POST /api/triggers/{id}/update": R.crudishUpdate,
+    "route:DELETE /api/triggers/{id}": R.destroy,
+    "route:GET /api/batches/{id}": R.getById,
+    "route:POST /api/batches": R.create,
+    "route:POST /api/batches/{id}/update": R.crudishUpdate,
+    "route:DELETE /api/batches/{id}": R.destroy,
+    "route:GET /api/seeds/{id}": R.getById,
+    "route:POST /api/seeds/{id}/update": R.crudishUpdate,
+    "route:DELETE /api/seeds/{id}": R.destroy,
+    "route:GET /api/lines/{id}": R.getById,
+    "route:POST /api/lines": R.create,
+    "route:POST /api/lines/{id}/update": R.crudishUpdate,
+    "route:DELETE /api/lines/{id}": R.destroy,
+    "route:GET /api/profiles": R.autoFindAll,
+    "route:GET /api/articles": R.autoFindAll,
+    "route:GET /api/accounts": R.autoFindAll,
+    "route:GET /api/triggers": R.autoFindAll,
+    "route:GET /api/seeds": R.autoFindAll,
+    "route:GET /api/projections/totals": R.autoFindAll,
+    "route:GET /api/workflows/fan_out/instances": R.autoFindAll,
+    "route:GET /api/workflows/fan_out/instances/{id}": R.getById,
+  },
   ...Object.fromEntries(
     CORPUS.filter((f) => f.apiCaller?.uncalled).map((f) => [
       `corpus/${f.id}`,
@@ -500,6 +547,10 @@ export const UNCALLED_PINS: Record<string, Record<string, string>> = {
  */
 export const UNATTRIBUTED_CALLS: Record<string, readonly string[]> = {
   // Calls for a non-corpus case go here; a corpus fixture's go in its sidecar.
+  // A workflow run: the derivation does not cover that route class.
+  "broad/policy-read-through-service": ["api.openNote.run (no such aggregate)"],
+  "broad/storefront-system": ["api.checkout.run (no such aggregate)"],
+  "broad/names-as-written": ["api.restock.run (no such aggregate)"],
   ...Object.fromEntries(
     CORPUS.filter((f) => f.apiCaller?.unattributed).map((f) => [
       `corpus/${f.id}`,

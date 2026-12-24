@@ -2,7 +2,7 @@
 system FnDemo {
   subdomain Sales {
     context Ordering has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         total: int
         status: string
 
@@ -67,4 +67,8 @@ system FnDemo {
     serves: OrderApi
     port: 4000
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

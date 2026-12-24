@@ -148,7 +148,7 @@ test("infrastructure panel: mailbox, object store and REST mocks follow the depl
     // localDisk: walk the folders down to the file the deployable wrote.
     await openTab(page, "storage");
     await page.getByTestId("storage-store").filter({ hasText: "localDisk" }).click();
-    const doc = page.locator('[data-testid=storage-object][data-key$="docs_alpha"]');
+    const doc = page.locator('[data-testid=storage-object][data-key$="docs%2Falpha"]');
     for (let depth = 0; depth < 8 && !(await doc.isVisible()); depth++) {
       await page.getByTestId("storage-folder").first().getByRole("button").click();
     }

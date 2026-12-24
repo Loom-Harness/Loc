@@ -17,12 +17,9 @@ import { type Aggregate, isAggregate, type MacroCall } from "../../src/language/
 import type { MacroFacts, OriginToken } from "../../src/macros/api/define.js";
 import { _withOrigin } from "../../src/macros/api/factories.js";
 import { resolveMacroArgs } from "../../src/macros/expander.js";
-import { allMacros } from "../../src/macros/registry.js";
-import { loadStdlibMacros } from "../../src/macros/stdlib/index.js";
+import { shippedMacros } from "../../src/macros/stdlib/index.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { parseString } from "../_helpers/parse.js";
-
-loadStdlibMacros();
 
 /** Two hosts of one context, both carrying `has <macro>`, in a system whose
  *  facts every stdlib aggregate macro can expand under. */
@@ -32,16 +29,16 @@ system S {
   subdomain M {
     tenancy using Org
     context C {
-      aggregate Org { name: string }
-      aggregate Alpha is tenantOwned, softDeletable has ${macro} { title: string }
-      aggregate Beta is tenantOwned, softDeletable has ${macro} { title: string }
+      aggregate Org is optimisticallyConcurrent { name: string }
+      aggregate Alpha is tenantOwned, softDeletable, optimisticallyConcurrent has ${macro} { title: string }
+      aggregate Beta is tenantOwned, softDeletable, optimisticallyConcurrent has ${macro} { title: string }
     }
   }
 }`;
 
 /** The names of the siblings `call` on `host` emits. */
 function siblingNames(host: Aggregate, call: MacroCall, facts: MacroFacts): string[] {
-  const macro = allMacros().find((m) => m.name === call.name)!;
+  const macro = shippedMacros().find((m) => m.name === call.name)!;
   const model = AstUtils.findRootNode(host) as never;
   const args = resolveMacroArgs(macro, call, model) ?? {};
   const origin: OriginToken = { _kind: "macro-origin", macroName: call.name, callNode: call };
@@ -90,7 +87,7 @@ async function collisions(
 }
 
 describe("sibling-name census — no two expansions in one context emit the same name", () => {
-  const aggregateMacros = allMacros().filter((m) => m.target === "aggregate");
+  const aggregateMacros = shippedMacros().filter((m) => m.target === "aggregate");
 
   it("probes a non-trivial set, including a sibling-emitting macro", async () => {
     expectReach("aggregate macros", aggregateMacros.length, 3);

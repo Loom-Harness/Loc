@@ -3,7 +3,8 @@
 A `channel` is a named delivery contract over a context's published events:
 which events it `carries:`, whether each envelope goes to every consumer
 (`delivery: broadcast`) or one of N competing consumers (`delivery: queue`),
-and how long it is kept (`retention: ephemeral | work | log`), with an
+and how long it is kept (`retention: ephemeral | work | log`, required — a
+channel without it is the error `loom.channel-retention-missing`), with an
 optional `key:` naming the partition/ordering field. The contract names no
 transport — a system-scope `channelSource` binds a channel to a broker
 `storage` (`redis` / `rabbitmq` / `kafka`), and each deployable lists the
@@ -16,16 +17,16 @@ system-wide, so the consuming deployable need not host the producing context.
 
 A channel is a **topic**: transport only. It is never a recipient and names no
 tenant — a `tenant:` clause in a `channel` block is a parse error that says so.
-In a system with tenancy, an event's org is per-message metadata: each message
-carries the org of the frame that emitted it, on its delivery row and on its
-envelope (`tenantid`), and the listener runs in that org. A request's emit
-carries the org it operates in; a reaction's emit carries the org of the event
-it reacts to; a timer's tick carries none. To raise an event in another org,
-write `with organizationContext.org = x { emit … }`: the emit passes only while
-`x` is a partner of the sending org (403 otherwise), writes a `cross_org_emit`
+In a system with tenancy, an event's tenant is per-message metadata: each message
+carries the tenant of the frame that emitted it, on its delivery row and on its
+envelope (`tenantid`), and the listener runs in that tenant. A request's emit
+carries the tenant it operates in; a reaction's emit carries the tenant of the event
+it reacts to; a timer's tick carries none. To raise an event in another tenant,
+write `with currentTenant = x { emit … }`: the emit passes only while
+`x` is a partner of the sending tenant (403 otherwise), writes a `cross_org_emit`
 audit line on the sending side, and is delivered into `x` carrying only the
-system and the sending org — never the sending user
-([`tenancy.md` § Events between partner orgs](tenancy.md#events-between-partner-orgs)).
+system and the sending tenant — never the sending user
+([`tenancy.md` § Events between partner tenants](tenancy.md#events-between-partner-tenants)).
 
 Design record: [`old/proposals/channels.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/channels.md) Part I;
 signed-off broker design:
@@ -35,7 +36,7 @@ signed-off broker design:
 system Acme {
   subdomain Sales {
     context Orders {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         status: string
         operation place() {
@@ -45,16 +46,16 @@ system Acme {
         }
       }
       published event OrderPlaced { order: Order id, at: datetime }
-      channel Lifecycle { carries: OrderPlaced }      // broadcast/ephemeral defaults
+      channel Lifecycle { carries: OrderPlaced  retention: ephemeral }      // delivery defaults to broadcast
     }
   }
   subdomain Fulfilment {
-    context Shipping {
-      aggregate Shipment has crud { orderRef: Orders.Order id  status: string }
+    context Shipping has handlers {
+      aggregate Shipment is optimisticallyConcurrent, has crud { orderRef: Orders.Order id  status: string }
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {          // starts on the foreign event
-          let s = Shipment.create(orderRef: p.order, status: "Pending")
+          send CreateShipmentCommand { orderRef: p.order, status: "Pending" }
         }
       }
     }
@@ -135,31 +136,43 @@ four routes:
 
 | Route | When | Delivery |
 |---|---|---|
-| `inline-local` | no durable channel carries it, no wired binding carries it, and (on node) no in-process listener consumes it | in-process, after commit, at most once |
-| `outbox-local` | a hosted `retention: log \| work` channel carries it, or (on node) a hosted in-process listener consumes it; no wired binding carries it; and the deployable has an outbox tier | written to `__outbox` in the raising transaction; the relay redelivers it in-process |
+| `inline-local` | no durable channel carries it, no wired binding carries it, and (on node) no in-process listener consumes it or only `ephemeral` channels carry it | in-process, after commit, at most once |
+| `outbox-local` | a hosted `retention: log \| work` channel carries it, or (on node) a hosted in-process listener consumes it and no channel carries it; no wired binding carries it; and the deployable has an outbox tier | written to `__outbox` in the raising transaction; the relay redelivers it in-process |
 | `broker-inline` | a wired binding carries it, its channel is `ephemeral` | published by the tee after commit, at most once |
-| `broker-outbox` | a wired binding carries it, its channel is durable | written to `__outbox`; the relay publishes it |
+| `broker-outbox` | a wired binding carries it, and a channel carrying it is durable | written to `__outbox`; the relay publishes it |
 
-**Listeners are durable by default on node.** Every in-process listener of an
-event no wired binding carries — a projection fold, a workflow `on`, an
-event-started `create` — is delivered through the outbox whether or not a
-channel carries the event: retried with backoff, deduped on the consumer inbox,
-and parked after the retry policy is spent. A channel is about crossing
-deployables and brokers, not about durability. `listenerDurableEvents` names
-those events from the target's `durableListeners` fact; the plan unions them
-into the deployable's durable set, so the outbox tier, the inbox and the
-delivery rows follow from the one answer. An explicitly `ephemeral` broker
-channel stays at most once. A relayed listener runs at the isolation its
-workflow declares, and the relay revives the drained payload to the event's
-declared field types before the listener sees it. Two known differences keep
-the inline at-most-once delivery for an event no durable channel carries: the
-other four backends, and a node deployable on `persistence: mikroorm`, whose
-relay delivers one row per event rather than one per listener.
+**Listeners are durable on node unless the model chose otherwise.** Every
+in-process listener of an event no wired binding carries — a projection fold, a
+workflow `on`, an event-started `create` — is delivered through the outbox when
+no channel carries the event, or when a `retention: log | work` channel does:
+retried with backoff, deduped on the consumer inbox, and parked after the retry
+policy is spent. An event carried only by `retention: ephemeral` channels is
+the exception: its listeners, server-side ones included, are at most once. They
+run inline after the commit, a failure is logged `reactor_failed` and not
+retried, and nothing parks. While any channel carrying the event is durable,
+its server-side listeners stay durable and only the readers of the ephemeral
+channel (browsers, other deployables on it) are at most once. This is why
+`retention:` is required: a channel added with a default would silently make
+an event's durable listeners lossy. `listenerDurableEvents` names the
+listener-durable events from the target's `durableListeners` fact and the
+channels' retention; the plan unions them into the deployable's durable set, so
+the outbox tier, the inbox and the delivery rows follow from the one answer.
+An inline listener runs as the system principal, in the tenant the event was
+raised in (between two tenants: the delivered-into tenant, with no user), as a
+relayed one does. A relayed listener runs at the isolation its workflow
+declares, and the relay revives the drained payload to the event's declared
+field types before the listener sees it. Two known differences keep the inline
+at-most-once delivery for every event no durable channel carries: the other
+four backends, and a node deployable on `persistence: mikroorm`, whose relay
+delivers one row per event rather than one per listener.
 
 The plan also decides:
 
-- **Local fan-out.** A broker-carried event never runs local subscribers
-  in-process; they receive it from the broker, so each delivery happens once.
+- **Local fan-out.** A broker-carried event does not run local subscribers
+  in-process; they receive it from the broker. A durable event is the
+  exception when only an `ephemeral` channel of its is wired: its local
+  subscribers keep their own delivery rows, and the inbox claim drops the
+  broker's copy.
 - **Foreign channels.** A wired channel declared in a context the deployable
   does not host joins its subscription routing with the channel's real
   `delivery` and `retention`.
@@ -168,14 +181,15 @@ The plan also decides:
   event that binding carries.
 - **Outbox tier.** A deployable runs outbox capture and the relay when it
   hosts a durable event (a durable channel carries it, or on node a hosted
-  listener consumes it) and either consumes events in-process (a reactor,
+  listener consumes it and not only `ephemeral` channels carry it) and either consumes events in-process (a reactor,
   event-triggered `create` or projection fold in any hosted context) or a wired
   binding carries one of its durable events. Capture and relay always come
   together, and the tier captures every hosted durable event. With no
   in-process consumer the tier is the producer-only shape: every drained row
   goes to the broker.
 - **Dedupe.** Every in-process consumer of a durably delivered event (on node,
-  every in-process consumer of an event no broker carries) — a
+  every in-process consumer of an event no broker carries and not only
+  `ephemeral` channels carry) — a
   projection fold, an event-triggered `create`, an `on` handler of a
   state-based or event-sourced workflow — claims the envelope `id` in the
   consumer inbox, in the transaction that applies it, whether the channel is
@@ -184,6 +198,17 @@ The plan also decides:
   once, on one replica or on two at the same time.  A deployable whose
   consumers claim carries the inbox table and starts its purge at boot
   (`deployableNeedsInbox`).
+- **One application however many replicas.** Rabbitmq and kafka hand a message
+  to one replica of a deployable (its consumer group). Redis pub/sub has no
+  group and hands every replica a copy, so on node the listeners of an event a
+  redis broadcast binding carries claim its envelope id in the consumer inbox,
+  and one replica applies it. The browser stream still writes on every replica.
+
+```ts
+// the fold, on each replica
+const claimed = await tx.execute(sql`insert into __inbox (consumer, event_id, received_at) values (…) on conflict do nothing`);
+if (claimed.rows.length === 0) return;
+```
 
 `test/system/channel-plan-census.test.ts` ratchets the emitter code that still
 derives these answers itself; the count only goes down.
@@ -196,9 +221,9 @@ JSON envelope, built and parsed per backend from one pinned field list
 `id`, `type` (`<Context>.<Event>`), `source` (`/<namespace>/<Context>`),
 `time`, `datacontenttype`, `channel` (`<namespace>.<Context>.<Channel>`, the broker address), `data` (the event's existing wire
 shape — no second DTO), plus optional `partitionkey` (the `key:` field value),
-`correlationid`, `scopeid`, `tenantid` (the event's org: the consumer runs the
-listener in it, as the system principal of that org) and `causedby` (the user
-behind the event, audit and logs only; absent on a delivery between orgs). A
+`correlationid`, `scopeid`, `tenantid` (the event's tenant: the consumer runs the
+listener in it, as the system principal of that tenant) and `causedby` (the user
+behind the event, audit and logs only; absent on a delivery between tenants). A
 Hono producer's envelope parses byte-for-byte in a
 Python/.NET/Java/Phoenix consumer; a conformance fixture pins the shape.
 
@@ -230,26 +255,43 @@ must happen exactly once needs its receiver to dedupe it.
 `ephemeral` events publish inline post-dispatch (the tee). Backends without a
 prior outbox tier (java, elixir) gained one with their rabbit legs.
 
+**Fold failures:** on the request path a failing projection fold is logged
+`reactor_failed` and isolated. A fold run by a broker consumer fails the
+delivery after its siblings and the event's reactors have run, so the message is
+retried and parked like a reactor's; the fold's inbox claim commits with its row,
+so the redelivery folds once.
+
 **Reactor failures:** a local reactor that throws on the request path never
 fails the command that raised its event. It is isolated and logged
 `reactor_failed` ([workflow.md § Reactor failures](workflow.md#reactor-failures)),
 and it is not retried there. Retry is the durable tier's job: a `work`/`log`
 event's reactors run from the relay or the consumer, both of which keep the
 raising dispatcher, so a failure is redelivered and finally dead-lettered.
-On node every listener of an event no broker carries is durable without a
-channel; pick `retention: work` for a broker-carried reaction that must
-eventually happen, such as sending a CSAT survey mail.
+On node every listener of an event no broker carries is durable unless only
+`ephemeral` channels carry the event; pick `retention: work` for a reaction
+that must eventually happen, such as sending a CSAT survey mail.
+
+**What a reactor raises** takes the same routes as what a command raises,
+whichever path ran the reactor (on the request, from the outbox relay, or from
+the broker consumer): a projection folds it, a durable channel stores it in
+`__outbox`, a wired binding publishes it and a browser feed receives it. On node
+the generated boot passes `createInProcessDispatcher` a `raise` wrapper that
+holds those layers, so a handler never publishes into the bare in-process
+dispatcher.
 
 ### Delivery rows on node
 
 On node with its default persistence (drizzle), a durable event's commit
 writes one `__outbox` row per destination, not one per event. The rows are the plan fact `deliveryRows`
 (`src/ir/plan/delivery.ts`): one per in-process listener (a projection fold,
-a workflow `on`, an event-started `create`) of an event no broker carries, and
-one per durable broker binding that carries it. An event is durable here when a
-hosted `retention: log | work` channel carries it or a hosted listener consumes
-it, so a model with no channel at all still delivers its listeners through
-these rows. Every row of one raise shares a
+a workflow `on`, an event-started `create`) of an event no durable broker
+channel carries, and one per listed channel that carries it, an `ephemeral` one
+included: an event on a durable and an ephemeral channel reaches the readers of
+both, under one message id. A publish to the ephemeral channel is at most once
+(a refusal is logged `channel_publish_failed` and the row is done). An event is durable here when a
+hosted `retention: log | work` channel carries it, or a hosted listener
+consumes it and not only `ephemeral` channels carry it, so a model with no
+channel at all still delivers its listeners through these rows. Every row of one raise shares a
 `message_id`, which is the event id each listener claims in the consumer inbox,
 and a keyed listener's row carries its `order_key` (the handler's `by`, or the
 projection's `keyed by` field).
@@ -264,7 +306,7 @@ additive `migrate add`:
 | `message_id` | the message every row of one raise shares; the inbox claim key |
 | `kind`, `destination` | `listener` and the listener's consumer key, or `channel` and the broker address |
 | `order_key` | the listener's key; null for a keyless listener and a channel row |
-| `tenant`, `origin` | the event's org and its origin (the copy of the principal that raised it, with no user after a delivery between orgs), on a deployable with auth |
+| `tenant`, `origin` | the event's tenant and its origin (the copy of the principal that raised it, with no user after a delivery between tenants), on a deployable with auth |
 | `correlation_id`, `causation_id`, `reply_to_run` | written by the command outbox and the run driver |
 | `next_attempt_at`, `last_error` | the row's backoff and its last failure |
 
@@ -321,11 +363,18 @@ delivery row at a time, above):
 
 On `platform: node` a context's parked rows are its dead letters: the built-in
 aggregate `DeadLetter` ([stdlib reference](stdlib.md#built-in-aggregates)),
-listed and read by id when the context is served, gated by
-`policy { read DeadLetter requires … }`, and acted on through its operations
-under `policy { write DeadLetter requires … }`.  `retry()` gives the row a
+listed and read by id when the context is served, and acted on through its
+operations.  Both are refused (403) until a `policy` line opens them: `read
+DeadLetter requires …` for the reads, `write DeadLetter requires …` for
+`retry()` and `discard()`.  `retry()` gives the row a
 fresh attempt budget and the relay delivers it as its original origin;
-`discard()` drops it, releasing the later rows it held back.
+`discard()` drops it, releasing the later rows it held back.  How many rows are parked is scraped from
+`/metrics` as `outbox_parked_deliveries{listener="<destination>"}`, read from
+the outbox at each scrape and summed over every tenant.
+
+A deployable hosts the durable channels of at most one context: a second one
+brings a second `DeadLetter`, which the generated project cannot hold
+(`loom.hosted-type-name-collision`).
 
 On the other backends, replay a dead row by clearing its marker and its attempt
 count. The relay picks it up on the next poll:
@@ -385,10 +434,10 @@ var — production overrides the URL, drivers need no second credential channel
 
 Dev credentials are deterministic — `dev-<storage>[-<user>]`, the
 `POSTGRES_PASSWORD: postgres` stance. A credential-**less** URL keeps every
-driver on the plain pre-auth contract. The envelope's `tenantid` names the org
-the consumer runs the listener in, as the system principal of that org: the
+driver on the plain pre-auth contract. The envelope's `tenantid` names the tenant
+the consumer runs the listener in, as the system principal of that tenant: the
 listener's gates, tenant filters and stamps are the consuming deployable's own,
-evaluated against that principal, so an envelope reaches no org but its own.
+evaluated against that principal, so an envelope reaches no tenant but its own.
 Only a deployable holding the channel's broker credential can publish it.
 `causedby` is audit and logs only and never authorizes.
 
@@ -401,6 +450,67 @@ the shared chart Secret with an in-cluster default and a per-deployable
 `.Values.<deployable>.channels.<ENV>` override for managed brokers. See
 [`kubernetes.md`](kubernetes.md) § Broker channels.
 
+## Browser listeners on reconnect
+
+The stream replays nothing. When it reopens (a dropped connection, or the
+server closing it after its lifetime), a React ui with a live design pack
+refetches every query on screen once.
+
+```ts
+// src/components/RealtimeHandlers.tsx
+return subscribeRealtime(onEvent, () => {
+  void qc.invalidateQueries();
+});
+```
+
+## Completion notices
+
+A ui listens to a folded projection, or to a workflow with state, with `on <Name>.updated(k)`. After the fold saves a row, or a workflow's command or reaction commits an instance, the producing process tells the browser stream its key and nothing else; the browser reads the row through the authorised read. A handler supports `toast(<expr>)` and `refetch(…)`, with `k` bound to the key as text.
+
+```ddd
+projection OrderBoard keyed by order {
+  order: Order id
+  placed: int
+  on(e: OrderPlaced) { placed := placed + 1 }
+}
+ui Web { on OrderBoard.updated(k) { toast("board " + k)  refetch(OrderBoard) } … }
+```
+
+```ts
+// host/projections.ts
+publishNotice("OrderBoard.updated", await foldOrderPlacedIntoOrderBoard(db, event));
+
+// web/src/components/RealtimeHandlers.tsx
+case "OrderBoard.updated":
+  sonnerToast("board " + String(event.key ?? ""));
+  qc.invalidateQueries({ queryKey: ["projections","order_board"] });
+  qc.invalidateQueries({ queryKey: ["route"] });
+  break;
+```
+
+```ddd
+workflow Shipment requires currentUser.role == agent { orderId: Order id  steps: int … }
+ui Web { on Shipment.updated(k) { refetch(Shipment) } … }
+```
+
+```ts
+// http/workflows.ts — buffered until the writing transaction commits
+await events.dispatch(workflowNotice("Shipment.updated", String(__key)));
+
+// web/src/components/RealtimeHandlers.tsx
+case "Shipment.updated":
+  qc.invalidateQueries({ queryKey: ["workflow_instances","shipment"] });
+```
+
+A notice is under the gates of the read: the projection's `requires` and the read gates of the events it folds, or the workflow's `requires`. A caller those refuse receives nothing. A tenant's row or instance reaches only that tenant's browsers. A notice reaches every replica's browsers when the deployable lists a redis broadcast `channelSource`: the replicas pass notices to each other on a subject of the deployable's own (`noticeBackplane`), whatever that channel carries.
+
+```ts
+// host/boot.ts
+await connectNoticeBackplane(channelTransports.get("liveBus")!, "shop.orders.live.notices.d");
+```
+
+Without one a notice reaches only the browsers connected to the replica that did the work, and the validator warns (`loom.ui-event-single-replica`).
+
 ## Browser listeners across replicas
 
 A ui listener (`on Orders.OrderPlaced(e) { … }`) reads the deployable's browser stream (`GET /api/realtime/events`).  Several replicas of one deployable share that stream through a channel, never through anything else: an event reaches the browsers of every replica when a `delivery: broadcast` channel carries it, a `channelSource` binds that channel to a broker storage, and the deployable lists the source in `channels:`.
@@ -412,12 +522,12 @@ channelSource liveBus { for: Live, use: cache }
 deployable api { … channels: [liveBus] }
 ```
 
-In a system with tenancy, a tenant event reaches only the browsers of its org:
-a browser joins the room of the org its request operates in, and an event is
-published to the room of the event's org — the org of the frame that emitted
-it, or the org a `with organizationContext.org = x { emit … }` block raised it
-in. A shared (org-less)
-event reaches every signed-in browser, one message each, whichever org it
+In a system with tenancy, a tenant event reaches only the browsers of its tenant:
+a browser joins the room of the tenant its request operates in, and an event is
+published to the room of the event's tenant — the tenant of the frame that emitted
+it, or the tenant a `with currentTenant = x { emit … }` block raised it
+in. A shared (tenant-less)
+event reaches every signed-in browser, one message each, whichever tenant it
 operates in; a ui may listen to it when it is `published` and carries no masked
 field (`loom.cross-tenant-event-ui`):
 
@@ -463,10 +573,10 @@ structural half.
 
 A reactor runs as the **system principal of its triggering event's tenant**
 ([D-REACTOR-SYSTEM-PRINCIPAL](decisions/D-REACTOR-SYSTEM-PRINCIPAL.md)).
-That tenant is the event's org: the org of the frame that raised it — a
-request's operating org, the org of the event a reaction runs for, or the org a
-`with organizationContext.org = x { … }` frame names. A timer's tick is
-org-less: its reaction runs with no org until a `with` block enters one. Once
+That tenant is the event's tenant: the tenant of the frame that raised it — a
+request's operating tenant, the tenant of the event a reaction runs for, or the tenant a
+`with currentTenant = x { … }` frame names. A timer's tick is
+tenant-less: its reaction runs with no tenant until a `with` block enters one. Once
 the event crosses the outbox relay or a broker the raising frame is gone, so on
 a deployable with `auth: required` the event carries its **origin**
 `{tenant, causedBy}`:
@@ -483,13 +593,13 @@ envelope with no origin (an auth-less producer, a timer's tick) is delivered
 tenant-less, fail-closed.
 
 A delivery between tenants carries only the system and the sending tenant. An
-event raised in org `x` on behalf of another org — inside
-`with organizationContext.org = x { emit … }`, or on a row of `x` written from
-another org — reaches `x` with no user: its origin has no `causedBy` and no
-copy of the raiser, and names the sending org (`sentFrom`, on the delivery
-row; a broker envelope carries neither the user nor the sending org). The reaction's
+event raised in tenant `x` on behalf of another tenant — inside
+`with currentTenant = x { emit … }`, or on a row of `x` written from
+another tenant — reaches `x` with no user: its origin has no `causedBy` and no
+copy of the raiser, and names the sending tenant (`sentFrom`, on the delivery
+row; a broker envelope carries neither the user nor the sending tenant). The reaction's
 save is stamped by the system id, the copy of its principal reports the
-sending org as `homeOrg` and `causedBy` null, and
+sending tenant as `homeOrg` and `causedBy` null, and
 `with currentUser = cause { … }` there has no cause, as on a timer tick (the
 block's principal holds no id, role or permission, so only an `isSystem` gate
 admits it). The sending side keeps the user: its `cross_org_emit` audit line
@@ -500,8 +610,8 @@ names `causedBy`.
 workflow Fulfil {
   orderId: Order id
   create(p: OrderPlaced) by p.order {           // runs in the tenant that placed the order
-    let s = Shipment.create(orderRef: p.order, status: "Pending")
-    s.dispatch()                                 // requires currentUser.isSystem
+    let s: Shipment id = send CreateShipmentCommand { orderRef: p.order, status: "Pending" }
+    send DispatchShipmentCommand { id: s }       // its handler's gate: requires currentUser.isSystem
   }
 }
 ```

@@ -2,11 +2,11 @@
 system Pokedex {
   subdomain Battles {
     context Roster has handlers {
-      aggregate Pokemon has crud {
+      aggregate Pokemon is optimisticallyConcurrent, has crud {
         species: string
         level: int
       }
-      aggregate Trainer has crud {
+      aggregate Trainer is optimisticallyConcurrent, has crud {
         name: string
         party: Pokemon id[]
       }
@@ -21,4 +21,9 @@ system Pokedex {
   storage pg { type: postgres }
   resource rosterState { for: Roster, kind: state, use: pg }
   deployable d { platform: java, contexts: [Roster], dataSources: [rosterState], serves: RosterApi, port: 4000 }
+}
+
+language Domain {
+  term Pokemon { plural: Pokemons }
+  term Trainer { plural: Trainers }
 }

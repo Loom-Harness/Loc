@@ -149,6 +149,19 @@ export async function generateSystemFiles(
   );
 }
 
+/** {@link generateSystemFiles}, with the enriched model of the same parse: for
+ *  a test that compares the emitted tree with the IR and would otherwise parse
+ *  and validate the source twice. */
+export async function generateSystemFilesAndLoom(
+  source: string,
+): Promise<{ files: Map<string, string>; loom: EnrichedLoomModel }> {
+  const model = await assertGeneratable(source);
+  // `generateSystems` is exactly this lowering and then the emission.
+  const loom = enrichLoomModel(lowerModel(model));
+  const { generateSystemsFromLoom } = await import("../../src/system/index.js");
+  return { files: withHatchStubs(generateSystemsFromLoom(loom, withOverrides(source, {}))), loom };
+}
+
 /** {@link generateSystemFiles}, with every python deployable also listed under
  *  the flat-layout paths the context-first tree replaced (see
  *  `withLegacyPyPaths`): for a test that reads a module by its role. */
@@ -383,6 +396,9 @@ export async function generateSystemFilesFromLoom(
   return withHatchStubs(generateSystemsFromLoom(loom, options));
 }
 
+/** A whole `language Name { term X { … } … }` block. */
+const LANGUAGE_BLOCK = /^[ \t]*language\s+\w+\s*\{(?:[^{}]|\{[^{}]*\})*\}/gm;
+
 /**
  * Emit ONE backend's project for a fixture written as bare `context { … }`
  * blocks, through the orchestrator the CLI runs.
@@ -406,6 +422,9 @@ export async function generateBackendFiles(
   // the subdomain the contexts are spliced into.
   const userBlock = /^\s*user\s*\{[^{}]*\}/.exec(contexts)?.[0];
   if (userBlock) contexts = contexts.slice(userBlock.length);
+  // `language` is a top-level declaration: hoisted out to the end of the file.
+  const dictionaries = contexts.match(LANGUAGE_BLOCK) ?? [];
+  contexts = contexts.replace(LANGUAGE_BLOCK, "");
   const names = [...contexts.matchAll(/\bcontext\s+([A-Z]\w*)\b[^{}]*\{/g)].map((m) => m[1]!);
   if (names.length === 0) {
     throw new Error("generateBackendFiles: the fixture declares no `context Name { … }` block");
@@ -441,6 +460,7 @@ export async function generateBackendFiles(
     "    serves: FixtureApi",
     "  }",
     "}",
+    ...dictionaries,
   ].join("\n");
   const files = await generateSystemFiles(source, options);
   const out = new Map<string, string>();

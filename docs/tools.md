@@ -126,7 +126,7 @@ ddd new acme --platform python                 # FastAPI backend + React (shadcn
 | Flag | Default | Meaning |
 | --- | --- | --- |
 | `--platform <node\|dotnet\|elixir\|java\|python>` | `node` | Backend platform (ports: node 3000, dotnet 8080, elixir 4000, java 8081, python 8000). Prints a hint listing the alternatives when defaulted. |
-| `--template <blank\|crud>` | `crud` | `blank` = one aggregate; `crud` = two aggregates with a `criterion` + `retrieval` list read. |
+| `--template <blank\|crud\|tenant>` | `crud` | `blank` = one aggregate; `crud` = two aggregates with a `criterion` + `retrieval` list read; `tenant` = sign-in, tenant-scoped data and one permission (dev Keycloak, a registry, gates on every write and read), for `--platform node` with `--design shadcn`. |
 | `--design <pack>` | `shadcn` (`coreComponents` for elixir) | Frontend design pack — **every** built-in family (the list is derived from the pack registry, `src/util/builtin-formats.ts`, so `ddd new --help` and `designs/` cannot disagree): React `mantine`/`shadcn`/`mui`/`chakra`, Vue `vuetify`/`shadcnVue`, Svelte `shadcnSvelte`/`flowbite`, Angular `angularMaterial`/`primeng`/`spartanNg`, Phoenix LiveView `coreComponents`/`daisyui`. The pack's FORMAT picks the frontend: a React, Vue, Svelte or Angular pack scaffolds a `platform: web` deployable whose ui states the matching `framework:`, and a HEEx pack makes Phoenix a single LiveView fullstack (so it requires `--platform elixir`). |
 | `-o, --out <dir>` | `./<name>` | Output directory. |
 | `--force` | off | Scaffold into an existing, non-empty directory. |
@@ -176,7 +176,7 @@ system SalesSystem {
 
 // The existing source, unchanged:
 context Sales {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     total: int
   }
 }
@@ -194,7 +194,7 @@ project the .NET namespace and `.csproj` keep the capitalised form.
 | Flag | Applies to | Effect |
 | --- | --- | --- |
 | `-o, --out <dir>` | `generate system`, `scaffold`, `snapshot`, `new`, `trace`, `breakpoints`, `i18n extract` | Output directory.  Created if missing.  Required on `generate system` (unless `--json`) and `scaffold`; `snapshot` defaults to the `.ddd` file's directory.  `verify` takes `--out <dir>` (long form only; defaults to `verification/` beside the `.ddd`). |
-| `-w, --watch` | `generate system` | Re-run the generator whenever the source `.ddd` file changes (see [Watch mode](#watch-mode) below). |
+| `-w, --watch` | `generate system` | Re-run the generator whenever an input of the run changes (see [Watch mode](#watch-mode) below). |
 | `--dry-run` | `generate system`, `scaffold`, `snapshot` | List every path that would be written (plus any paths skipped via `.loomignore`).  Writes nothing. |
 | `--merge`, `--check` | `generate system` | Regenerate through git — commit the rendered output as a generated commit and merge it, or exit 1 when the branch is not up to date with the model — see [Regenerating through git](#regenerating-through-git---merge-and---check). |
 | `--prune` | `generate system` | Delete the files under the generated folders that the run did not produce — see [Regeneration](#regeneration-what-generate-reads-writes-and-leaves). |
@@ -205,7 +205,7 @@ project the .NET namespace and `.csproj` keep the capitalised form.
 | `--verify-ir` | `generate system` | Run the IR verifier (a compiler self-check of the lowering/enrichment output) before validation and exit non-zero on a violation. |
 | `--trace` | `generate system` | Emit trace-level domain instrumentation (`value_computed`, `precondition_evaluated`, …) into the generated project.  Off by default — see [`observability.md`](observability.md). |
 | `--allow-destructive` | `migrate add` | Permit destructive steps (column/table drops, NOT-NULL column adds without a default on an existing table, reshapes) in the recorded migration.  Off by default a destructive delta aborts with a `loom.migration-destructive` error — see [`migrations.md`](migrations.md) § Destructive changes. |
-| `--all-warnings` | `parse`, `generate system` | Print every IR-level warning in full.  By default a warning code that fires more than three times (the per-aggregate `denyByDefault` read-gate warnings, typically) prints its first occurrence plus one line naming the rest — `… and 3 more loom.default-deny-by-id-ungated warning(s): Desk/Agent, Desk/Queue, Desk/Tag`.  The `N warning(s)` count and `--json` output always carry every diagnostic. |
+| `--all-warnings` | `parse`, `generate system` | Print every IR-level warning in full.  By default a warning code that fires more than three times (a per-field `exposed` warning, typically) prints its first occurrence plus one line naming the rest — `… and 3 more loom.field-exposed warning(s): Desk/Agent.note, Desk/Queue.note, Desk/Tag.note`.  The `N warning(s)` count and `--json` output always carry every diagnostic. |
 
 `ddd parse` exits non-zero if the source has errors.  `ddd generate`
 runs validation first and refuses to emit if there are any errors.
@@ -613,14 +613,16 @@ translation flagged needs-review still ships. A locale created by
 
 ## Watch mode
 
-Useful during model design — every save of the `.ddd` file triggers a
-regen:
+Useful during model design — a change to any input of the run triggers a
+regen: the entry `.ddd` and every file it imports, the `migrations/` chain
+beside it, and the translator tree (`locales/`, or `--locales <dir>`).
 
 ```bash
 ddd generate system examples/sales.ddd -o ./out --watch
 ```
 
-Implementation note: `fs.watch` with a 100ms debounce.  No fancy
+Implementation note: `fs.watch` on the inputs' directories with a 100ms
+debounce, filtered by the inputs' modification times and sizes.  No fancy
 incremental regeneration — the whole project is regenerated on every
 change, then `.loomignore` filters out pinned files.  Fast enough for
 sub-second feedback on real-world models.
@@ -1508,6 +1510,11 @@ trusts them — the Dockerfile already declares the necessary `COPY` and
 `update-ca-certificates`/`NODE_EXTRA_CA_CERTS` lines.  An empty
 `certs/` is a no-op, so this costs nothing in environments that don't
 need it.
+
+On the node backend and the vite-hosted frontends, a build that is missing the
+CA fails at once: a step before `npm install` checks the registry's certificate
+and names `certs/` in its error, because npm itself retries a certificate error
+silently for many minutes.
 
 **Every build stage, not just the main one.**  A fullstack image has
 more than one: the Phoenix LiveView `assets-build` stage and the

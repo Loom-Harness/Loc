@@ -32,7 +32,7 @@ system Conduit {
       // Named `Profile`, not `User`: an aggregate called `User` silently takes
       // over the principal type that `auditable` stamps (`createdBy: User id`),
       // which then becomes a uuid FK to this table filled with the OIDC subject.
-      aggregate Profile {
+      aggregate Profile is optimisticallyConcurrent {
         subject: string                 // the OIDC `sub` that owns this profile
         username: string
         email: string
@@ -64,7 +64,7 @@ system Conduit {
 
       // A follow edge. The follower is the caller's OIDC subject (stamped), so
       // the feed criterion compares it with `currentUser.id` directly.
-      aggregate Follow {
+      aggregate Follow is optimisticallyConcurrent {
         followerSubject: string managed
         followee: Profile id
         unique (followerSubject, followee)
@@ -74,7 +74,7 @@ system Conduit {
         }
       }
 
-      aggregate Article is auditable {
+      aggregate Article is timestamped, attributed, optimisticallyConcurrent {
         slug: string managed
         title: string
         description: string
@@ -123,7 +123,7 @@ system Conduit {
       }
 
       // WIRE: RealWorld comment ids are integers; Loom ids are uuids.
-      aggregate Comment is auditable {
+      aggregate Comment is timestamped, attributed, optimisticallyConcurrent {
         article: Article id
         author: Profile id
         body: string
@@ -472,4 +472,20 @@ system Conduit {
     design: shadcn
     port: 3001
   }
+}
+
+language Domain {
+  term Profile { plural: Profiles }
+  term Follow { plural: Follows }
+  term Article { plural: Articles }
+  term Comment { plural: Comments }
+  term Following { plural: Followings }
+  term Unfollowing { plural: Unfollowings }
+  term Authoring { plural: Authorings }
+  term Editing { plural: Editings }
+  term Deleting { plural: Deletings }
+  term Favoriting { plural: Favoritings }
+  term Unfavoriting { plural: Unfavoritings }
+  term Commenting { plural: Commentings }
+  term Uncommenting { plural: Uncommentings }
 }

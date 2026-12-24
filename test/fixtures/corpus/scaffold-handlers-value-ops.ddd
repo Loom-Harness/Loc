@@ -14,7 +14,7 @@
 system ScaffoldHandlersValueOps {
   subdomain Tally {
     context Counting has handlers {
-      aggregate Counter has crud {
+      aggregate Counter is optimisticallyConcurrent, has crud {
         label: string
         total: int
         retired: bool immutable
@@ -75,4 +75,8 @@ system ScaffoldHandlersValueOps {
     api.counters.destroy(c)
     expect(api.counters.getById(c)).toThrow(404)
   }
+}
+
+language Domain {
+  term Counter { plural: Counters }
 }

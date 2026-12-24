@@ -14,7 +14,7 @@ const SRC = `
   system Demo {
     subdomain Sales {
       context Orders {
-        aggregate Order { subject: string }
+        aggregate Order is optimisticallyConcurrent { subject: string }
         enum FulfillmentStatus { Pending, Shipped }
         workflow Fulfillment {
           orderId: Order id
@@ -25,6 +25,8 @@ const SRC = `
     }
     ui App has scaffold(workflows: [Fulfillment]) { }
   }
+
+language Domain { term Order { plural: Orders } term Fulfillment { plural: Fulfillments } }
 `;
 
 function uiPages(loom: Awaited<ReturnType<typeof buildLoomModel>>): PageIR[] {
@@ -94,7 +96,7 @@ describe("scaffold — observable workflow instance pages", () => {
       system Demo {
         subdomain Sales {
           context Orders {
-            aggregate Order { subject: string }
+            aggregate Order is optimisticallyConcurrent { subject: string }
             enum FulfillmentStatus { Pending, Shipped }
             workflow Fulfillment {
               orderId: Order id?
@@ -105,7 +107,9 @@ describe("scaffold — observable workflow instance pages", () => {
         }
         ui App has scaffold(workflows: [Fulfillment]) { }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } term Fulfillment { plural: Fulfillments } }
+`);
     const names = uiPages(loom).map((p) => p.name);
     expect(names).not.toContain("FulfillmentInstancesList");
     expect(names).not.toContain("FulfillmentInstanceDetail");
@@ -140,7 +144,7 @@ describe("the scaffolded pages inherit the gate their route is guarded by", () =
       user { id: guid  role: string }
       subdomain Sales {
         context Orders {
-          aggregate Order has crud { subject: string }
+          aggregate Order is optimisticallyConcurrent, has crud { subject: string }
           policy { read Order requires currentUser.role == agent }
           workflow Fulfillment requires currentUser.role == supervisor {
             orderId: Order id
@@ -151,7 +155,9 @@ describe("the scaffolded pages inherit the gate their route is guarded by", () =
       }
       ui App has scaffold(subdomains: [Sales]) { }
     }
-  `;
+  
+language Domain { term Order { plural: Orders } term Fulfillment { plural: Fulfillments } }
+`;
 
   it("puts the workflow header gate on BOTH instance pages", async () => {
     const loom = await buildLoomModel(GATED);

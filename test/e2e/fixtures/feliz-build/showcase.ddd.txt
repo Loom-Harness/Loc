@@ -5,12 +5,12 @@ system Storefront {
     context Cat has handlers {
       enum Status { active inactive archived }
       valueObject Contact { email: string?  phone: string? }
-      aggregate Category has crud {
+      aggregate Category is optimisticallyConcurrent, has crud {
         name: string
         derived display: string = name
       }
       error ProductUnavailable { sku: string }
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         name:     string
         price:    money
         // M-T1.22 — the numeric surface `dotnet fable` had never
@@ -41,7 +41,7 @@ system Storefront {
         // Union-returning instance op driving a `match await` async
         // effect on the detail page (M-T6.15).
         operation reserve(): Product or ProductUnavailable {
-          return ProductUnavailable { sku: name }
+          fail ProductUnavailable { sku: name }
         }
       }
       // F-017 Bug A — a `<verb><Aggregate>` workflow standing beside
@@ -57,7 +57,7 @@ system Storefront {
       workflow renameProduct {
         create(sku: string, label: string) {
           precondition sku != ""
-          let c = Category.create(name: label)
+          send CreateCategoryCommand { name: label }
         }
       }
       // Realtime toast (channels.md Part I).  Carried here because the
@@ -372,4 +372,12 @@ system Storefront {
 
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
   deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
+}
+
+language Domain {
+  term Category { plural: Categories }
+  term Product { plural: Products }
+  term renameProduct { plural: renameProducts }
+  term CatalogSize { plural: CatalogSizes }
+  term StockByStatus { plural: StockByStatuses }
 }

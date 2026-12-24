@@ -58,6 +58,8 @@ system Helpdesk {
   api SupportApi has routes(of: S)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080${opts.authRequired ? " auth: required" : ""} }
 }
+
+language Domain { term Ticket { plural: Tickets } }
 `;
 }
 
@@ -130,6 +132,8 @@ system Helpdesk {
   api SupportApi has routes(of: S)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
 }
+
+language Domain { term Ticket { plural: Tickets } }
 `;
   }
 
@@ -180,20 +184,21 @@ system Helpdesk {
   api SupportApi has routes(of: S)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
 }
+
+language Domain { term Ticket { plural: Tickets } }
 `;
     const open = await allDiags(src(""));
-    expect(open.filter((d) => d.severity === "error")).toEqual([]);
-    const warnings = open.filter((d) => d.severity === "warning");
+    const errors = open.filter((d) => d.severity === "error");
     expect(
-      warnings
+      errors
         .map((d) => d.code)
         .filter((c) => c.startsWith("loom.default-deny"))
         .sort(),
     ).toEqual(["loom.default-deny-by-id-ungated", "loom.default-deny-list-ungated"]);
-    const list = warnings.find((d) => d.code === "loom.default-deny-list-ungated")!;
+    const list = errors.find((d) => d.code === "loom.default-deny-list-ungated")!;
     expect(list.message).toContain("/api/tickets");
     expect(list.message).toContain("policy { read Ticket requires <expr> }");
-    const byId = warnings.find((d) => d.code === "loom.default-deny-by-id-ungated")!;
+    const byId = errors.find((d) => d.code === "loom.default-deny-by-id-ungated")!;
     expect(byId.message).toContain("/api/tickets/{id}");
     expect(byId.message).toContain("policy { read Ticket requires <expr> }");
     // Gated (here: the explicit public escape), both are satisfied.
@@ -235,6 +240,8 @@ system Helpdesk {
   api SupportApi has routes(of: S)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
 }
+
+language Domain { term Ticket { plural: Tickets } term TicketBook { plural: TicketBooks } term OpenTickets { plural: OpenTicketses } }
 `;
   }
 
@@ -317,7 +324,9 @@ ${handler}
     port: 4000
     auth: required
   }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 }
 
 describe("default-deny — route-bound explicit handlers", () => {
@@ -381,7 +390,9 @@ system P {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 4000  auth: required }
-}`;
+}
+language Domain { term Invoice { plural: Invoices } }
+`;
 }
 
 describe("default-deny — extern operations", () => {
@@ -445,6 +456,8 @@ system Ledger {
   api LedgerApi has routes(of: S)
   deployable api { platform: node contexts: [Accounts] serves: LedgerApi dataSources: [st, el] port: 8080 auth: required }
 }
+
+language Domain { term Account { plural: Accounts } }
 `;
   }
 
@@ -529,6 +542,8 @@ system Ledger {
   api LedgerApi has routes(of: S)
   deployable api { platform: node contexts: [Accounts] serves: LedgerApi dataSources: [st] port: 8080 auth: required }
 }
+
+language Domain { term Account { plural: Accounts } }
 `);
     const codes = diags.map((x) => x.code);
     expect(codes).not.toContain("loom.default-deny-es-create-ungateable");
@@ -561,6 +576,8 @@ system Helpdesk {
   api SupportApi has routes(of: S)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
 }
+
+language Domain { term Ticket { plural: Tickets } }
 `);
     const msg = errs.find((m) => m.includes("Ticket.create"))!;
     expect(msg).toContain("FIRST STATEMENT of the body");
@@ -594,7 +611,9 @@ system Shop {
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
   deployable d { platform: node contexts: [Ordering] dataSources: [st] serves: ShopApi port: 4000 auth: required }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
   it("names the ungated action, not the scaffolded handler", async () => {
     const errs = (await denyErrors(scaffolded(""))).join("\n");

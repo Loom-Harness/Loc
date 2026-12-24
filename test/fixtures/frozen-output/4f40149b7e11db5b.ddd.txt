@@ -2,7 +2,7 @@
 system S {
   subdomain Notes {
     context NotesCtx has handlers {
-      aggregate Note has crud {
+      aggregate Note is optimisticallyConcurrent, has crud {
         title: string
         archived: bool
         operation archive() { archived := true }
@@ -33,4 +33,8 @@ system S {
     }
   }
   deployable web { platform: feliz design: corporate  targets: api  ui: Web { N: api }  port: 3001 }
+}
+
+language Domain {
+  term Note { plural: Notes }
 }

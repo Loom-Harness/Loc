@@ -28,7 +28,7 @@ import {
 import { eventLogRunMethods } from "./in-memory-run.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
 import { ownHandle } from "./own-handle.js";
-import { renderTsExpr } from "./render-expr.js";
+import { renderTsExpr, renderTsType } from "./render-expr.js";
 import {
   blobGetByIdLines,
   deserializeField,
@@ -39,7 +39,6 @@ import {
   PAGED_TAIL_PARAMS,
   pagedReturnType,
   serializeField,
-  tsParamType,
 } from "./repository-document-builder.js";
 import {
   aggregateHasStreamScope,
@@ -126,7 +125,9 @@ export function buildEventSourcedRepositoryFile(
       scoped ? drizzleStreamScopeCall(agg, ctx, find) : undefined,
     ),
   );
-  const runMethods = eventLogRunMethods(agg, ctx);
+  const runMethods = eventLogRunMethods(agg, ctx, (bypass) =>
+    scoped ? streamLoadArg(agg, ctx, drizzleStreamScopeCall(agg, ctx, bypass)) : "",
+  );
   // `Repo.events(id)` — one page of a row's stored events, when a handler of
   // the context reads this aggregate's stream.
   const readsStream = eventStreamReadAggregates(ctx).has(agg.name);
@@ -361,7 +362,8 @@ export function buildEventSourcedRepositoryFile(
       ? `import { ${voOrEnumReferenced.map((n) => (isValueUsed(n) ? n : `type ${n}`)).join(", ")} } from "${barrel("value-objects")}";`
       : `import type { ${voOrEnumReferenced.join(", ")} } from "${barrel("value-objects")}";`;
   }
-  const domainImports = [agg.name].join(", ");
+  // `toWire` types its containment callbacks with the part classes.
+  const domainImports = [agg.name, ...(agg.parts ?? []).map((p) => p.name)].join(", ");
 
   return lines(
     "// Auto-generated.  Do not edit by hand.",
@@ -406,6 +408,18 @@ function tenantMetaType(metadata: readonly StreamTenantMetadataField[]): string 
   return `{ ${metadata.map((m) => `${m.field}: string | null`).join("; ")} }`;
 }
 
+/** What a read passes `_loadAll` for the stream scope `scope`: nothing for the
+ *  unbypassed scope (the parameter default), `null` when `ignoring` drops
+ *  every restriction. */
+function streamLoadArg(
+  agg: EnrichedAggregateIR,
+  ctx: EnrichedBoundedContextIR,
+  scope: string,
+): string {
+  if (scope === drizzleStreamScopeCall(agg, ctx)) return "";
+  return scope === "undefined" ? "null" : scope;
+}
+
 function eventSourcedFindMethod(
   agg: EnrichedAggregateIR,
   find: FindIR,
@@ -413,16 +427,9 @@ function eventSourcedFindMethod(
   /** The find's stream-scope call when the stream is scoped. */
   scope?: string,
 ): string {
-  // The parameter default already is the unbypassed scope.
-  const load = `await this._loadAll(${
-    scope === undefined || scope === drizzleStreamScopeCall(agg, ctx)
-      ? ""
-      : scope === "undefined"
-        ? "null"
-        : scope
-  })`;
+  const load = `await this._loadAll(${scope === undefined ? "" : streamLoadArg(agg, ctx, scope)})`;
   const usesUser = findUsesCurrentUser(find);
-  const baseParams = find.params.map((p) => `${N.binding(p.name)}: ${tsParamType(p.type)}`);
+  const baseParams = find.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`);
   const params = (usesUser ? [...baseParams, `currentUser: ${TT.User}`] : baseParams).join(", ");
   const pred = findPredicate(agg, find, ctx);
   const isArray = find.returnType.kind === "array";

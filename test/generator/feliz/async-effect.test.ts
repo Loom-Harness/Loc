@@ -16,10 +16,10 @@ system Demo {
   subdomain S {
     context C has handlers {
       error OrderMissing { missingRef: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         operation reserve(): Order or OrderMissing {
-          return OrderMissing { missingRef: customerId }
+          fail OrderMissing { missingRef: customerId }
         }
       }
     }
@@ -53,7 +53,9 @@ system Demo {
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
   deployable web { platform: feliz design: corporate targets: api ui: Web { C: api } port: 3001 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
 async function appFs(): Promise<string> {
   const files = await generateSystemFiles(SYS);
@@ -134,10 +136,10 @@ system Demo {
     context C has handlers {
       error Rejected { reason: string }
       error Blocked { until: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         operation confirm(note: string): Order or Rejected or Blocked {
-          return Rejected { reason: note }
+          fail Rejected { reason: note }
         }
       }
     }
@@ -162,7 +164,9 @@ system Demo {
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
   deployable web { platform: feliz design: corporate targets: api ui: Web { C: api } port: 3001 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
 async function hardFs(): Promise<string> {
   const files = await generateSystemFiles(HARD);

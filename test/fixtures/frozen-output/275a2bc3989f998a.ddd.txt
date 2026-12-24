@@ -2,7 +2,7 @@
 system Demo {
   subdomain S {
     context C has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         budget: money
         operation describe(): string {
@@ -21,4 +21,8 @@ system Demo {
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
   deployable pyApi { platform: python contexts: [C] serves: OrderApi dataSources: [cState] port: 8000 }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

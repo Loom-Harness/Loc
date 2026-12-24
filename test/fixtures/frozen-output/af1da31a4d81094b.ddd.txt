@@ -2,7 +2,7 @@
 system EmbSys {
   subdomain Shop {
     context Shop has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         total: money
         contains lines: LineItem[]
@@ -83,5 +83,9 @@ system EmbSys {
     let gone = api.shop.listOrdersByCustomer("beta")
     expect(gone.items.length).toBe(0)
   }
+}
+language Domain {
+  term Order { plural: Orders }
+  term LineItem { plural: LineItems }
 }
 // loom-test-source: test/fixtures/corpus/embedded.ddd

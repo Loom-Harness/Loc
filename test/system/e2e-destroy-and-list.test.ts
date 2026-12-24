@@ -32,7 +32,7 @@ const SYS = `
   system Shop {
     subdomain Sales {
       context Orders has handlers, getHandler(of: ByStatus) {
-        aggregate Order has crud {
+        aggregate Order is optimisticallyConcurrent, has crud {
           code: string
           status: string
         }
@@ -62,6 +62,8 @@ const SYS = `
       expect(open.code).toBe("B")
     }
   }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 const e2eOf = async (src: string): Promise<string> =>
@@ -139,7 +141,7 @@ describe("e2e `destroy` — the canonical DELETE route", () => {
       system Shop {
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               code: string
               create(newCode: string) { code := newCode }
               destroy archive { }
@@ -155,7 +157,9 @@ describe("e2e `destroy` — the canonical DELETE route", () => {
           api.orders.destroy(a)
         }
       }
-    `;
+    
+language Domain { term Order { plural: Orders } }
+`;
     expect([...(await derivedRoutes(named))].filter((r) => r.startsWith("delete "))).toEqual([]);
     const { model } = await parseString(named, { validate: false });
     const diags = validateLoomModel(enrichLoomModel(lowerModel(model)));

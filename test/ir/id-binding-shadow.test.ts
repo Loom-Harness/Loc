@@ -80,13 +80,20 @@ context Work {
     done: bool
     operation close() { done := true }
   }
+  command CloseWorkOrder { id: WorkOrder id }
+  commandHandler CloseWorkOrder(cmd: CloseWorkOrder) {
+    let o = WorkOrder.get(cmd.id)
+    o.close()
+  }
+
   workflow closeOrder {
     create(id: WorkOrder id) {
-      let wo = WorkOrder.get(id)
-      wo.close()
+      send CloseWorkOrder { id: id }
     }
   }
 }
+
+language Domain { term WorkOrder { plural: WorkOrders } }
 `);
     const wf = model.contexts
       .flatMap((c) => c.workflows ?? [])
@@ -110,6 +117,8 @@ context Work {
     operation record(id: string) { trace := id }
   }
 }
+
+language Domain { term WorkOrder { plural: WorkOrders } }
 `);
     const agg = model.contexts.flatMap((c) => c.aggregates).find((a) => a.name === "WorkOrder");
     const op = agg?.operations.find((o) => o.name === "record");
@@ -128,6 +137,8 @@ context Work {
     operation mark() { trace := string(id) }
   }
 }
+
+language Domain { term WorkOrder { plural: WorkOrders } }
 `);
     const agg = model.contexts.flatMap((c) => c.aggregates).find((a) => a.name === "WorkOrder");
     const op = agg?.operations.find((o) => o.name === "mark");
@@ -145,6 +156,8 @@ context Work {
     operation retitle(title: string) { trace := title }
   }
 }
+
+language Domain { term WorkOrder { plural: WorkOrders } }
 `);
     const agg = model.contexts.flatMap((c) => c.aggregates).find((a) => a.name === "WorkOrder");
     const op = agg?.operations.find((o) => o.name === "retitle");
@@ -174,6 +187,8 @@ context Work {
     apply(id: Closed) { trace := id.label }
   }
 }
+
+language Domain { term WorkOrder { plural: WorkOrders } }
 `);
     const agg = model.contexts.flatMap((c) => c.aggregates).find((a) => a.name === "WorkOrder");
     const nodes = everyNode(agg?.appliers ?? []);
@@ -193,7 +208,7 @@ context Work {
 system FindShadow {
   subdomain Ops {
     context Work has handlers {
-      aggregate WorkOrder {
+      aggregate WorkOrder is optimisticallyConcurrent {
         title: string
         done: bool
       }
@@ -209,6 +224,8 @@ system FindShadow {
   api WorkApi has routes(of: Ops)
   deployable honoApi { platform: node contexts: [Work] dataSources: [workState] serves: WorkApi port: 3000 }
 }
+
+language Domain { term WorkOrder { plural: WorkOrders } }
 `);
     const repo = files.get("hono_api/work/workOrder.repository.ts");
     expect(repo).toBeDefined();
@@ -227,15 +244,14 @@ const FIVE_BACKENDS = `
 system IdShadow {
   subdomain Ops {
     context Work has handlers {
-      aggregate WorkOrder {
+      aggregate WorkOrder is optimisticallyConcurrent {
         title: string
         done: bool
         operation close() { done := true }
       }
       workflow closeOrder {
         create(id: WorkOrder id) {
-          let wo = WorkOrder.get(id)
-          wo.close()
+          send CloseWorkOrderCommand { id: id }
         }
       }
     }
@@ -245,6 +261,8 @@ system IdShadow {
   api WorkApi has routes(of: Ops)
   deployable honoApi    { platform: node   contexts: [Work] dataSources: [workState] serves: WorkApi port: 3000 }
 }
+
+language Domain { term WorkOrder { plural: WorkOrders } }
 `;
 
 /** How each backend spells an implicit-receiver access — the rendering of the

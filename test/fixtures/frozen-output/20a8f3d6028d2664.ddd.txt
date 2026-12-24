@@ -15,7 +15,7 @@
 system ContainedPartRebuild {
   subdomain Shop {
     context Carts has handlers {
-      aggregate Cart has crud {
+      aggregate Cart is optimisticallyConcurrent, has crud {
         name: string
         contains lines: Line[]
         entity Line {
@@ -80,5 +80,10 @@ system ContainedPartRebuild {
     let none = api.carts.all()
     expect(none.items.length).toBe(0)
   }
+}
+language Domain {
+  term Cart { plural: Carts }
+  term Line { plural: Lines }
+  term Note { plural: Notes }
 }
 // loom-test-source: test/fixtures/corpus/contained-part-rebuild.ddd

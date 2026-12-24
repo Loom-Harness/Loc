@@ -5,8 +5,8 @@
 system SG {
   subdomain D {
     context Shop has handlers, getHandler(of: ByCode), getHandler(of: Item, key: "sku") {
-      aggregate Order has crud { code: string }
-      aggregate Item has crud {
+      aggregate Order is optimisticallyConcurrent, has crud { code: string }
+      aggregate Item is optimisticallyConcurrent, has crud {
         sku: string
         unique (sku)
       }
@@ -47,4 +47,9 @@ system SG {
     api.items.destroy(i)
     expect(api.shop.getItemBySku({ sku: "S2" })).toThrow(404)
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term Item { plural: Items }
 }

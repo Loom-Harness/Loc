@@ -45,7 +45,7 @@ system S {
       }
       workflow W {
         create(c: C) {
-          ${body.workflow ?? "let x = Order.find(c.oid)\n          if let o = x { o.touch() }"}
+          ${body.workflow ?? "let x = Order.find(c.oid)\n          if let o = x { send TouchOrderCommand { id: o.id } }"}
         }
       }
     }
@@ -55,6 +55,8 @@ system S {
   resource s { for: Sales, kind: state, use: pg }
   deployable d { platform: node  contexts: [Sales]  dataSources: [s]  serves: A  port: 3000 }
 }
+
+language Domain { term Customer { plural: Customers } term Order { plural: Orders } term W { plural: Ws } }
 `;
 
 /** Every error code, phase ④ (the AST validators) and phase ⑦ (the IR). */
@@ -148,7 +150,7 @@ describe("a guarded optional binding is clean in every body", () => {
       workflow: `let a = Customer.find(ByEmail(c.e))
           precondition a != null
           let x = Order.find(c.oid)
-          if let x = x { x.touch() }`,
+          if let x = x { send TouchOrderCommand { id: x.id } }`,
     });
     expect(await errorCodes(src)).toEqual([]);
   });

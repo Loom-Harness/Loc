@@ -42,7 +42,7 @@ system VoRegexInvariant {
         derived label: string = value
       }
 
-      aggregate Berth has crud {
+      aggregate Berth is optimisticallyConcurrent, has crud {
         name: string
         // The VO crosses the wire, so its invariant is lifted into the request
         // validator as well as the domain class — the two emitters whose import
@@ -82,5 +82,8 @@ system VoRegexInvariant {
     api.berths.destroy(b)
     expect(api.berths.getById(b)).toThrow(404)
   }
+}
+language Domain {
+  term Berth { plural: Berths }
 }
 // loom-test-source: test/fixtures/corpus/vo-regex-invariant.ddd

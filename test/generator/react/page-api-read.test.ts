@@ -1,9 +1,9 @@
-// A page's read through an api operation (`SalesApi.allOrder()`,
+// A page's read through an api operation (`SalesApi.listOrder()`,
 // `SalesApi.getOrderById(id: id)`) renders the page the aggregate-shaped read
 // of the same operation renders: the same hook, the same bindings.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../../_helpers/index.js";
+import { generateSystemFiles, generateSystemFilesUnchecked } from "../../_helpers/index.js";
 
 const system = (route: string, of: string, use = "") => `
 system Shop {
@@ -30,17 +30,27 @@ system Shop {
 const page = async (route: string, of: string): Promise<string | undefined> =>
   (await generateSystemFiles(system(route, of))).get("fe/src/pages/p.tsx");
 
+// The aggregate-shaped read is refused on the reference pair (`loom.ui-read-api-shaped`); it is
+// still what the api read must render the same as, so the comparator skips the refusal.
+const aggregatePage = async (route: string, of: string): Promise<string | undefined> =>
+  (
+    await generateSystemFilesUnchecked(
+      system(route, of),
+      "the aggregate-shaped read is the comparator for the api read",
+    )
+  ).get("fe/src/pages/p.tsx");
+
 describe("a page read through an api operation", () => {
   it("renders the list read as the aggregate-shaped read does", async () => {
-    const viaApi = await page("/p", "SalesApi.allOrder()");
+    const viaApi = await page("/p", "SalesApi.listOrder()");
     expect(viaApi).toBeDefined();
-    expect(viaApi).toBe(await page("/p", "Sales.Order.all"));
+    expect(viaApi).toBe(await aggregatePage("/p", "Sales.Order.all"));
   });
 
   it("renders the by-id read as the aggregate-shaped read does", async () => {
     const viaApi = await page("/p/:id", "SalesApi.getOrderById(id: id)");
     expect(viaApi).toBeDefined();
-    expect(viaApi).toBe(await page("/p/:id", "Sales.Order.byId(id)"));
+    expect(viaApi).toBe(await aggregatePage("/p/:id", "Sales.Order.byId(id)"));
   });
 });
 
@@ -55,7 +65,7 @@ const WRITE = (subject: string, route = "/orders/:id", state = "") => `
         aggregate Order {
           code: string
           operation placeOrder(): Order or Failed {
-            return Failed { reason: code }
+            fail Failed { reason: code }
           }
         }
       }

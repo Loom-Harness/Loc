@@ -2,7 +2,7 @@
 system Desk {
   user { id: string  role: string }
   subdomain Ops { context Work has handlers {
-    aggregate Job has crud { title: string  status: string }
+    aggregate Job is optimisticallyConcurrent, has crud { title: string  status: string }
   } }
   storage db { type: postgres }
   resource st { for: Work, kind: state, use: db }
@@ -14,4 +14,8 @@ system Desk {
     page Reports { route: "/reports" body: Heading { "Reports" } }
   }
   deployable web { platform: flutter targets: api ui: WebApp { Ops: api } port: 3001 auth: ui }
+}
+
+language Domain {
+  term Job { plural: Jobs }
 }

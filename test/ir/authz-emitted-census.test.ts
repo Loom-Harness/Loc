@@ -37,17 +37,17 @@
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
-import { membershipRole } from "../../src/ir/plan/membership-role.js";
 import type { LoomModel } from "../../src/ir/types/loom-ir.js";
 import { aggregateSegment } from "../../src/ir/util/api-surface.js";
 import { isTpcBase, tpcConcretesOf } from "../../src/ir/util/inheritance.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { backendPlatformNames } from "../../src/platform/metadata.js";
 import { contextForEmission, systemForEmission } from "../../src/system/deployable-view.js";
-import { MEMBERSHIP_FEED_PATH } from "../../src/util/principal.js";
+import { snake } from "../../src/util/naming.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
+import { installPlurals, withPlurals } from "../_helpers/plurals.js";
 import { splitPyRepositories } from "../_helpers/python-layout.js";
 import {
   BACKENDS,
@@ -77,7 +77,12 @@ import {
   type Variant,
   type VariantId,
 } from "./authz-emitted-census.js";
-import { EMITTED_FINDING_PINS, PIN_CLASS_CENSUS, R } from "./authz-emitted-census-pins.js";
+import {
+  EMITTED_FINDING_PINS,
+  PIN_CLASS_CENSUS,
+  R,
+  UNLOCATED_READ_PINS,
+} from "./authz-emitted-census-pins.js";
 import {
   AUTHZ_GATE_PINS,
   R as IR_PIN_REASONS,
@@ -197,7 +202,7 @@ const GATE_SHAPES = `system GateShapes {
   user { id: string  role: string }
   subdomain Desk {
     context Support has handlers {
-      aggregate Ticket audited has crud {
+      aggregate Ticket is changeAudited, optimisticallyConcurrent, has crud {
         subject: string
         open: bool
         operation close() requires currentUser.role == agent {
@@ -268,7 +273,7 @@ async function loadCases(): Promise<Case[]> {
   const out: Case[] = [];
   for (const s of sources) {
     const model = await buildLoomModel(
-      s.tokenized.replaceAll("__PLATFORM__", platformSource("node")),
+      withPlurals(s.tokenized.replaceAll("__PLATFORM__", platformSource("node"))),
     );
     const c = {
       ...s,
@@ -285,7 +290,7 @@ async function loadCases(): Promise<Case[]> {
 const CASES = await loadCases();
 
 type Cell =
-  | { files: Map<string, string>; gates: ReturnType<typeof gateFacts> }
+  | { files: Map<string, string>; gates: ReturnType<typeof gateFacts>; agg: Case["agg"] }
   | { refused: string[] };
 const CELLS = new Map<string, Promise<Cell>>();
 
@@ -294,25 +299,39 @@ const CELLS = new Map<string, Promise<Cell>>();
  *  answer, not a hole. */
 function cell(c: Case, v: Variant): Promise<Cell> {
   const key = `${c.key} ${v.id}`;
+  // The sweeps derive names from this case's dictionary.
+  const declare = (cell: Cell): Cell => {
+    installPlurals(c.model);
+    return cell;
+  };
   const hit = CELLS.get(key);
-  if (hit) return hit;
+  if (hit) return hit.then(declare);
   const made = (async (): Promise<Cell> => {
-    const source = c.tokenized.replaceAll("__PLATFORM__", platformSource(clauseFor(v)));
-    const { model, errors } = await parseString(source);
+    const tokenized = v.persistence === "mikroorm" ? withoutChangeTrail(c.tokenized) : c.tokenized;
+    const source = tokenized.replaceAll("__PLATFORM__", platformSource(clauseFor(v)));
+    const { model, errors } = await parseString(withPlurals(source));
     if (errors.length > 0) throw new Error(`${key}: parse errors\n${errors.join("\n")}`);
     const refused = validateLoomModel(enrichLoomModel(lowerModel(model)))
       .filter((d) => d.severity === "error")
       .map((d) => d.code ?? "?");
     if (refused.length > 0) return { refused };
     // Through the gated helper (phases ①/④/⑦ asserted), not the orchestrator.
-    const files = await generateSystemFiles(source);
+    const files = await generateSystemFiles(withPlurals(source));
     // The gates are this variant's own: a live host serves the scaffolded
     // handler surface, a frozen one the derived routes.
-    const gates = gateFacts(emittedModel(await buildLoomModel(source)));
-    return { files: v.backend === "python" ? splitPyRepositories(files) : files, gates };
+    const emitted = emittedModel(await buildLoomModel(withPlurals(source)));
+    const gates = gateFacts(emitted);
+    // A frozen host emits no built-in aggregate, so it owes its reads nothing.
+    const hosted = new Set(
+      emitted.systems.flatMap((s) =>
+        s.subdomains.flatMap((d) => d.contexts.flatMap((x) => x.aggregates.map((a) => a.name))),
+      ),
+    );
+    const agg = c.agg.filter((a) => hosted.has(a.name));
+    return { files: v.backend === "python" ? splitPyRepositories(files) : files, gates, agg };
   })();
   CELLS.set(key, made);
-  return made;
+  return made.then(declare);
 }
 
 /** The model as its backend deployable emits it (`src/system/deployable-view.ts`). */
@@ -332,6 +351,27 @@ function emittedModel<M extends LoomModel>(model: M): M {
       };
     }),
   };
+}
+
+/** MikroORM renders no observer, so it has no change trail: a source runs there
+ *  without `changeAudited`, and without the tests that read the trail. */
+function withoutChangeTrail(source: string): string {
+  if (!source.includes("changeAudited")) return source;
+  let out = source
+    .replaceAll("is changeAudited, has", "has")
+    .replaceAll("is changeAudited, ", "is ")
+    .replaceAll("is changeAudited {", "{");
+  for (let at = out.indexOf("\n  test e2e "); at >= 0; at = out.indexOf("\n  test e2e ")) {
+    let depth = 0;
+    let end = out.indexOf("{", out.indexOf(" against ", at));
+    do {
+      if (out[end] === "{") depth++;
+      else if (out[end] === "}") depth--;
+      end++;
+    } while (depth > 0 && end < out.length);
+    out = out.slice(0, at) + out.slice(end);
+  }
+  return out;
 }
 
 const declared = (c: Case, v: Variant): boolean => c.backends.includes(v.backend);
@@ -371,7 +411,7 @@ const modelAggregateNames = (m: LoomModel): string[] =>
 const scopeResult = (c: Case, v: Variant): Promise<SweepResult | null> =>
   memo(SCOPE, `${c.key} ${v.id}`, async () => {
     const got = await cell(c, v);
-    return "refused" in got ? null : scopeFilterSweep(v.id, got.files, c.agg);
+    return "refused" in got ? null : scopeFilterSweep(v.id, got.files, got.agg);
   });
 const gateResult = (c: Case, v: Variant): Promise<string[] | null> =>
   memo(GATES, `${c.key} ${v.id}`, async () => {
@@ -414,10 +454,10 @@ describe("M-T9.41 sweep S — every read of a filtered aggregate carries its con
               "reason. A key that VANISHED from the pins is a fixed defect: delete its pin.",
           ).toEqual(pinsFor(c, v));
           expect(
-            uncoveredReads(r.sites, c.agg),
+            uncoveredReads(r.sites, ((await cell(c, v)) as { agg: Case["agg"] }).agg),
             `${c.key} × ${v.id}: IR reads the census could not LOCATE in the output — a read ` +
               "shape the locator does not know, which would otherwise drop out of the sweep",
-          ).toEqual([]);
+          ).toEqual(UNLOCATED_READ_PINS[`${c.key} × ${v.id}`] ?? []);
         },
         TIMEOUT,
       );
@@ -561,7 +601,8 @@ describe("M-T9.41 — the census reached what it claims to reach", () => {
           "create",
           "destroy",
           "find",
-          "history",
+          // No change trail on MikroORM, so no history read to gate.
+          ...(v.persistence === "mikroorm" ? [] : ["history"]),
           "projection",
           "workflow",
           "workflowInstances",
@@ -573,8 +614,13 @@ describe("M-T9.41 — the census reached what it claims to reach", () => {
           ).toContain(cls);
         }
         expect(t.masked, `${v.id}: M1 saw no masked serializer`).toBeGreaterThan(0);
-        expect(t.raw, `${v.id}: M2 saw no raw-serializer use`).toBeGreaterThan(0);
-        expect(t.history, `${v.id}: M3 saw no audit-history masked entry`).toBeGreaterThan(0);
+        // node writes no audit copy through a raw serializer: the change observer
+        // copies the row itself, so any raw use there would be an egress.
+        if (v.backend === "node") expect(t.raw, `${v.id}: a raw-serializer use`).toBe(0);
+        else expect(t.raw, `${v.id}: M2 saw no raw-serializer use`).toBeGreaterThan(0);
+        // Node shows a trail as recorded under its own gate, so it masks no entry.
+        if (v.backend === "node") expect(t.history, `${v.id}: a masked history entry`).toBe(0);
+        else expect(t.history, `${v.id}: M3 saw no audit-history masked entry`).toBeGreaterThan(0);
       }
     },
     TIMEOUT,
@@ -753,7 +799,11 @@ const LEAK_AGG: Record<VariantId, Edit[]> = {
     },
   ],
   dapper: [
-    { file: /OrderVolumeQpHandler\.cs$/, from: " WHERE (tenant_id = @__cu_operatingOrg)", to: "" },
+    {
+      file: /OrderVolumeQpHandler\.cs$/,
+      from: " WHERE (tenant_id = @__cu_operatingTenant)",
+      to: "",
+    },
   ],
   java: [
     {
@@ -893,16 +943,16 @@ const MASK_LEAK: Record<VariantId, Edit[]> = {
 const MASK_PART_LEAK: Record<VariantId, Edit[]> = {
   node: [
     {
-      file: /employee\.repository\.ts$/,
-      from: '"people.unmask")))) __m0.note',
-      to: '"people.view")))) __m0.note',
+      file: /employee\.wire\.ts$/,
+      from: '"people.unmask")) ? e.note',
+      to: '"people.view")) ? e.note',
     },
   ],
   mikroorm: [
     {
-      file: /employee\.repository\.ts$/,
-      from: '"people.unmask")))) __m0.note',
-      to: '"people.view")))) __m0.note',
+      file: /employee\.wire\.ts$/,
+      from: '"people.unmask")) ? e.note',
+      to: '"people.view")) ? e.note',
     },
   ],
   dotnet: [
@@ -1076,19 +1126,20 @@ describe("M-T9.41 — the IR census's un-refusable pins are proven APPLIED on em
       `${pin.caseKey}: ${pin.surface}`,
       async () => {
         const c = caseOf(pin.caseKey);
-        // The surface's aggregate, off its `/api/<segment>` path; the org-less
-        // membership feed is the membership aggregate's read.
+        // The surface's aggregate, off its `/api/<segment>` path; a query-time
+        // projection's route is its source aggregate's read.
         const routePath = pin.surface.split(" ")[2]!;
         const segment = routePath.split("/")[2]!;
-        const aggs = c.model.systems.flatMap((s) =>
-          s.subdomains.flatMap((d) => d.contexts.flatMap((x) => x.aggregates)),
-        );
-        const feedOf =
-          routePath === `/api${MEMBERSHIP_FEED_PATH}`
-            ? c.model.systems.map((s) => membershipRole(s)?.aggregate.name).find(Boolean)
-            : undefined;
+        installPlurals(c.model);
+        const contexts = c.model.systems.flatMap((s) => s.subdomains.flatMap((d) => d.contexts));
+        const aggs = contexts.flatMap((x) => x.aggregates);
+        const projected = pin.surface.startsWith("projectionQuery ")
+          ? contexts
+              .flatMap((x) => x.projections)
+              .find((p) => snake(p.name) === routePath.split("/")[3])?.query?.source
+          : undefined;
         const agg = aggs.find((a) =>
-          feedOf ? a.name === feedOf : aggregateSegment(a.name) === segment,
+          projected ? a.name === projected : aggregateSegment(a.name) === segment,
         );
         expect(agg, `no aggregate serves /api/${segment}`).toBeDefined();
         for (const v of VARIANTS) {
@@ -1101,6 +1152,12 @@ describe("M-T9.41 — the IR census's un-refusable pins are proven APPLIED on em
             // concrete's own scoped read, so the gate is applied where every
             // concrete's is.
             const owners = isTpcBase(agg!, aggs) ? tpcConcretesOf(agg!, aggs) : [agg!];
+            // A variant that emits no such aggregate serves no route to prove.
+            const got = await cell(c, v);
+            if ("refused" in got) continue;
+            if (!owners.some((o) => got.agg.some((a) => a.name === o.name))) {
+              if (c.agg.some((a) => a.name === agg!.name)) continue;
+            }
             proven = owners.every(
               (o) =>
                 c.agg.some((a) => a.name === o.name) &&

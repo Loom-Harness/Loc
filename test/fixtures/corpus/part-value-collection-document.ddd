@@ -9,7 +9,7 @@ system PartValueCollectionDocument {
   subdomain Pricing {
     context Matching has handlers {
       valueObject Cond { attr: string  min: int }
-      aggregate RuleSet has crud {
+      aggregate RuleSet is optimisticallyConcurrent, has crud {
         name: string
         contains rules: Rule[]
         entity Rule {
@@ -73,4 +73,9 @@ system PartValueCollectionDocument {
     let empty = api.ruleSets.all()
     expect(empty.length).toBe(0)
   }
+}
+
+language Domain {
+  term RuleSet { plural: RuleSets }
+  term Rule { plural: Rules }
 }

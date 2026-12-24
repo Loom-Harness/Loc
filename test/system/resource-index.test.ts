@@ -12,6 +12,7 @@ import type { LoomDiagnostic } from "../../src/ir/validate/validate.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { parseString } from "../_helpers/parse.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const system = (resource: string) => `
   system Shop {
@@ -38,7 +39,7 @@ const sqlOf = (files: Map<string, string>): string =>
     .join("\n");
 
 async function diags(source: string): Promise<LoomDiagnostic[]> {
-  const { model } = await parseString(source, { validate: false });
+  const { model } = await parseString(withPlurals(source), { validate: false });
   return validateLoomModel(enrichLoomModel(lowerModel(model))).filter((d) =>
     (d.code ?? "").startsWith("loom.resource-index-"),
   );
@@ -47,8 +48,10 @@ async function diags(source: string): Promise<LoomDiagnostic[]> {
 describe("resource index: → Postgres index DDL", () => {
   it("emits a non-unique single-column index on the named entity's table", async () => {
     const files = await generateSystemFiles(
-      system(
-        `resource ordState { for: Ordering, kind: state, use: primarySql, index: [Customer.status] }`,
+      withPlurals(
+        system(
+          `resource ordState { for: Ordering, kind: state, use: primarySql, index: [Customer.status] }`,
+        ),
       ),
     );
     expect(sqlOf(files)).toMatch(/CREATE INDEX "?customers_status_idx"? ON \S+ \("?status"?\)/);
@@ -57,8 +60,10 @@ describe("resource index: → Postgres index DDL", () => {
 
   it("emits a composite index over the named columns in order", async () => {
     const files = await generateSystemFiles(
-      system(
-        `resource ordState { for: Ordering, kind: state, use: primarySql, index: [Customer.(status, lastName)] }`,
+      withPlurals(
+        system(
+          `resource ordState { for: Ordering, kind: state, use: primarySql, index: [Customer.(status, lastName)] }`,
+        ),
       ),
     );
     expect(sqlOf(files)).toMatch(
@@ -68,8 +73,10 @@ describe("resource index: → Postgres index DDL", () => {
 
   it("targets a contained part's table (inner entity)", async () => {
     const files = await generateSystemFiles(
-      system(
-        `resource ordState { for: Ordering, kind: state, use: primarySql, index: [Line.sku] }`,
+      withPlurals(
+        system(
+          `resource ordState { for: Ordering, kind: state, use: primarySql, index: [Line.sku] }`,
+        ),
       ),
     );
     expect(sqlOf(files)).toMatch(/CREATE INDEX "?lines_sku_idx"? ON \S+ \("?sku"?\)/);
@@ -77,7 +84,7 @@ describe("resource index: → Postgres index DDL", () => {
 
   it("emits no manual index when none is declared", async () => {
     const files = await generateSystemFiles(
-      system(`resource ordState { for: Ordering, kind: state, use: primarySql }`),
+      withPlurals(system(`resource ordState { for: Ordering, kind: state, use: primarySql }`)),
     );
     expect(sqlOf(files)).not.toContain("customers_status_idx");
   });
@@ -111,6 +118,59 @@ describe("resource index: — validation", () => {
       ).replace("dataSources: [ordState]", "dataSources: [ordCache]"),
     );
     expect(d.some((x) => x.code === "loom.resource-index-non-state")).toBe(true);
+  });
+
+  // One field per storage mapping, on the root and on a part.
+  const stored = (index: string, shape = "") => `
+    system Shop {
+      subdomain Sales {
+        context Ordering has handlers {
+          valueObject Price { amount: int  currency: string }
+          aggregate Tag has crud { name: string }
+          aggregate Item has crud {
+            sku: string  price: Price  fees: Price[]  labels: string[]  tags: Tag id[]  tag: Tag id
+            contains lines: Line[]
+            entity Line { n: int  cost: Price }
+          }
+        }
+      }
+      api SalesApi has routes(of: Sales)
+      storage primarySql { type: postgres }
+      resource ordState { for: Ordering, kind: state, use: primarySql, ${shape} index: [${index}] }
+      deployable api { platform: node  contexts: [Ordering]  dataSources: [ordState]  serves: SalesApi  port: 3001 }
+    }
+  `;
+  const refused = async (source: string): Promise<string[]> =>
+    (await diags(source)).map((d) => {
+      expect(d.code).toBe("loom.resource-index-no-column");
+      expect(d.origin).toBeDefined();
+      return d.message.match(/references '([^']+)'/)![1]!;
+    });
+  const all = ["Item.sku", "Item.price", "Item.fees", "Item.labels", "Item.tags", "Item.tag"];
+  const parts = ["Line.n", "Line.cost"];
+
+  it.each([
+    ["relational", "", ["Item.price", "Item.fees", "Item.tags", "Line.cost"]],
+    ["embedded", "shape: { Item: embedded },", parts],
+    ["document", "shape: { Item: document },", [...all, ...parts]],
+  ])("refuses the fields with no column of their own (%s)", async (_shape, clause, expected) => {
+    expect(await refused(stored([...all, ...parts].join(", "), clause))).toEqual(expected);
+  });
+
+  it.each([
+    ["relational", "", ["Item.price", "Item.fees", "Item.tags", "Line.cost"]],
+    ["embedded", "shape: { Item: embedded },", parts],
+  ])("every entry it admits indexes a column the table has (%s)", async (_shape, clause, no) => {
+    const admitted = [...all, ...parts].filter((e) => !no.includes(e));
+    const sql = sqlOf(await generateSystemFiles(stored(admitted.join(", "), clause)));
+    const columns = new Map<string, Set<string>>();
+    for (const [, table, body] of sql.matchAll(/CREATE TABLE \S+\."(\w+)" \(\n([\s\S]*?)\n\);/g))
+      columns.set(table!, new Set([...body!.matchAll(/^\s+"(\w+)" /gm)].map((m) => m[1]!)));
+    const indexes = [...sql.matchAll(/CREATE INDEX "\w+" ON \S+\."(\w+)" \(([^)]*)\)/g)];
+    expect(indexes.length).toBeGreaterThanOrEqual(admitted.length);
+    for (const [, table, list] of indexes)
+      for (const [, column] of list!.matchAll(/"(\w+)"/g))
+        expect(columns.get(table!), `${table}.${column}`).toContain(column);
   });
 
   it("accepts a well-formed single + composite + part index (no diagnostics)", async () => {

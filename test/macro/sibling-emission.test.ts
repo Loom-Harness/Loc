@@ -5,14 +5,13 @@
 // capability tag, and refuses a sibling from a host with no context around it.
 // `unfold` prints the siblings into the context and keeps a marker's `with`.
 //
-// Registration is process-global with no `unregister`, so the test macros use
-// unique `__unitTest_` names behind a `lookupMacro` guard (see
-// `expander-unit.test.ts`).
+// Registration is process-global, so the test macros use unique `__unitTest_`
+// names and are in the registry only while this file runs.
 
 import { AstUtils } from "langium";
 import { NodeFileSystem } from "langium/node";
 import { validationHelper } from "langium/test";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { CodeAction, Position, TextEdit } from "vscode-languageserver";
 import { createDddServices } from "../../src/language/ddd-module.js";
 import {
@@ -25,19 +24,27 @@ import {
 } from "../../src/language/generated/ast.js";
 import type { MacroDefinition, MacroTarget, ParamSpec } from "../../src/macros/api/define.js";
 import { aggregate, enumDecl, field, primType } from "../../src/macros/api/index.js";
-import { lookupMacro, registerMacro } from "../../src/macros/registry.js";
+import { _unregisterMacroForTests, registerMacro } from "../../src/macros/registry.js";
 import { loadStdlibMacros } from "../../src/macros/stdlib/index.js";
 import { CAPABILITIES_TAG } from "../../src/util/capability-tag.js";
 import { parseString } from "../_helpers/parse.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 loadStdlibMacros();
 
+const MINE: MacroDefinition[] = [];
+beforeAll(() => {
+  for (const def of MINE) registerMacro(def);
+});
+afterAll(() => {
+  for (const def of MINE) _unregisterMacroForTests(def.name);
+});
 function ensure<T extends MacroTarget>(def: MacroDefinition<ParamSpec, T>): void {
-  if (!lookupMacro(def.name)) registerMacro(def as MacroDefinition);
+  MINE.push(def as MacroDefinition);
 }
 
 const NOTE = "__unitTest_siblingNote";
-// Emits `<Host>Kind` and `<Host>Note with auditable` next to the host, reading
+// Emits `<Host>Kind` and `<Host>Note is timestamped, attributed` next to the host, reading
 // the workspace's tenancy registry through `facts`.
 ensure<"aggregate">({
   name: NOTE,
@@ -51,7 +58,7 @@ ensure<"aggregate">({
         aggregate(
           `${host.name}Note`,
           [field("text", primType("string")), field("registry", primType("string"))],
-          { is: ["auditable"] },
+          { is: ["timestamped", "attributed"] },
         ),
       ),
       ...(ctx.facts?.tenancyRegistry
@@ -86,7 +93,10 @@ context C {
 
 describe("macro sibling emission", () => {
   it("splices siblings into the host's context and tags a marker host", async () => {
-    const { model, errors } = await parseString(SOURCE);
+    const { model, errors } = await parseString(
+      // `DocNote` is the aggregate the macro writes beside its host.
+      withPlurals(SOURCE, "aggregate DocNote"),
+    );
     expect(errors).toEqual([]);
     const ctx = contextOf(model, "C");
     const names = ctx.members.map((m) => (m as { name?: string }).name);
@@ -97,22 +107,24 @@ describe("macro sibling emission", () => {
   });
 
   it("expands an emitted aggregate's own `with` clause exactly once", async () => {
-    const { model } = await parseString(SOURCE);
+    const { model } = await parseString(withPlurals(SOURCE));
     const note = contextOf(model, "C").members.find(
       (m) => isAggregate(m) && m.name === "DocNote",
     ) as Aggregate;
-    // `auditable` once, not twice: the first sweep's live stream reaches the
+    // each once, not twice: the first sweep's live stream reaches the
     // spliced sibling after `spliceSiblings` already expanded it.
-    expect(tagsOf(note).filter((t) => t === "auditable")).toEqual(["auditable"]);
+    expect(tagsOf(note).filter((t) => t !== "versioned")).toEqual(["timestamped", "attributed"]);
     expect(note.members.map((m) => (m as { name?: string }).name)).toContain("createdAt");
   });
 
   it("keeps an authored declaration over a sibling of the same name", async () => {
-    const { model, errors } = await parseString(`
+    const { model, errors } = await parseString(
+      withPlurals(`
 context C {
   aggregate Doc has ${NOTE} { title: string }
   enum DocKind { Z }
-}`);
+}`),
+    );
     expect(errors).toEqual([]);
     const kinds = contextOf(model, "C").members.filter(
       (m) => isEnumDecl(m) && m.name === "DocKind",
@@ -122,26 +134,30 @@ context C {
   });
 
   it("hands the macro the workspace facts", async () => {
-    const { model } = await parseString(`
+    const { model } = await parseString(
+      withPlurals(`
 system S {
   user { id: string  tenantId: string }
   subdomain M {
     tenancy using Org
     context C {
-      aggregate Org { name: string }
-      aggregate Doc has ${NOTE} { title: string }
+      aggregate Org is optimisticallyConcurrent { name: string }
+      aggregate Doc is optimisticallyConcurrent, has ${NOTE} { title: string }
     }
   }
-}`);
+}`),
+    );
     const names = contextOf(model, "C").members.map((m) => (m as { name?: string }).name);
     expect(names).toContain("DocOrgKind");
   });
 
   it("refuses a sibling from a host with no context around it", async () => {
-    const { model, diagnostics } = await parseString(`
+    const { model, diagnostics } = await parseString(
+      withPlurals(`
 context C has ${CTX_SIBLING} {
   aggregate Doc { title: string }
-}`);
+}`),
+    );
     expect(diagnostics.map((d) => d.code)).toContain("loom.macro-escapes-host");
     expect([...AstUtils.streamAllContents(model)].some(isEnumDecl)).toBe(false);
   });
@@ -207,7 +223,7 @@ describe("unfold of a sibling-emitting marker macro", () => {
     const out = applyEdits(source, actions[0]!.edit?.changes?.[uri] ?? []);
     expect(out).toContain(`aggregate Doc has ${NOTE} {`);
     expect(out).toContain("enum DocKind");
-    expect(out).toContain("aggregate DocNote is auditable");
+    expect(out).toContain("aggregate DocNote is timestamped, attributed");
     // The ejected source is ordinary Loom, and a second unfold finds nothing
     // left to eject (the authored siblings win by name).
     const again = await validate(out);

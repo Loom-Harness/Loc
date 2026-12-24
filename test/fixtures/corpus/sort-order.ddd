@@ -16,7 +16,7 @@ system SortOrder {
     context Shelves has handlers {
       enum Status { Open, Closed, Archived }
 
-      aggregate Rack has crud {
+      aggregate Rack is optimisticallyConcurrent, has crud {
         label: string
         words: string[]
         contains items: Item[]
@@ -39,7 +39,7 @@ system SortOrder {
         }
       }
 
-      aggregate Card has crud {
+      aggregate Card is optimisticallyConcurrent, has crud {
         name: string
         rank: int?
         status: Status
@@ -69,7 +69,7 @@ system SortOrder {
 
       // A document carrier sorts in memory: its paged `?sort=` read and its
       // retrievals follow the same rule.
-      aggregate Note has crud {
+      aggregate Note is optimisticallyConcurrent, has crud {
         name: string
         rank: int?
         status: Status
@@ -181,4 +181,11 @@ system SortOrder {
     api.racks.destroy(s)
     expect(api.racks.getById(s)).toThrow(404)
   }
+}
+
+language Domain {
+  term Rack { plural: Racks }
+  term Item { plural: Items }
+  term Card { plural: Cards }
+  term Note { plural: Notes }
 }

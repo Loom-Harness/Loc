@@ -62,7 +62,7 @@ export const MAX_FENCE_DAYS = 180;
 const anyContext = (loom: LoomModel, f: (c: BoundedContextIR) => boolean): boolean =>
   allContexts(loom).some(f);
 
-const hasTenancy = (loom: LoomModel): boolean => loom.systems.some((s) => !!s.tenancy);
+const hasTenancy = (loom: LoomModel): boolean => loom.systems.some((s) => s.tenancies.length > 0);
 
 export const PROMISES: readonly PromiseDef[] = [
   {
@@ -95,7 +95,7 @@ export const PROMISES: readonly PromiseDef[] = [
     id: "P-3",
     name: "Masks hold",
     statement:
-      "A `mask unless`, `internal` or `secret` value never reaches a refused principal, on any path that carries it.",
+      "A `mask unless`, `internal` or `secret` value never reaches a refused principal, on any path that carries it.  Whether a call is refused, and with which declared error, may still depend on one.",
     ruleKinds: ["mask"],
     usedBy: (loom) => allAggregates(loom).some((a) => a.fields.some((f) => !!f.maskUnless)),
   },

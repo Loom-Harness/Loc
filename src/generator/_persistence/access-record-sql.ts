@@ -1,11 +1,11 @@
 // The access-record write — ONE set of SQL statements every node persistence
 // adapter sends (`src/ir/plan/access-record.ts`).
 //
-// A switch away from the home org leaves one row per actor, reason and
-// UTC day in the operating org.  The write is one transaction of three
+// A switch away from the home tenant leaves one row per actor, reason and
+// UTC day in the operating tenant.  The write is one transaction of three
 // statements:
 //
-//   1. a transaction-scoped advisory lock on a hash of (org, actor, reason,
+//   1. a transaction-scoped advisory lock on a hash of (tenant, actor, reason,
 //      UTC day) — the row has no unique index to arbitrate on, so two
 //      concurrent first switches of a day would otherwise both find nothing and
 //      both insert; the lock makes the second wait until the first has
@@ -13,7 +13,7 @@
 //   2. an UPDATE of the day's row: `lastSeen` now, `count + 1`;
 //   3. an INSERT with `count = 1`, run only when the UPDATE found no row.
 //
-// The statements carry `{org}`, `{actor}` and `{reason}` tokens for the
+// The statements carry `{tenant}`, `{actor}` and `{reason}` tokens for the
 // driver's own parameter syntax.  The UTC day comes from the database clock in
 // every statement, so the lock key and the row match agree on it.
 

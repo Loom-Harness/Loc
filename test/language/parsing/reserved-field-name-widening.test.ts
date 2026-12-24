@@ -107,7 +107,7 @@ const MEMBER_SYNTAX = `context C {
   repository Orders for Order { }
   criterion Big() of Order = this.total > 10
   event Shipped { code: string }
-  channel Ships { carries: Shipped }
+  channel Ships { carries: Shipped  retention: ephemeral }
   projection Revenue {
     n: int
     from Order as o
@@ -469,21 +469,14 @@ describe("reserved-field-name widening (audit D4)", () => {
       });
     }
 
-    // The audit's literal D4a repro was `operation deny()`, i.e. the word as a
-    // DECLARATION name.  That position is out of reach of this fix and of the
-    // house rule generally: `Operation.name` is `(ID | 'write')`, so `operation
-    // state()` / `operation money()` fail identically — every soft keyword
-    // does, not just `deny`.  Declaration names (`operation` / `create` /
-    // `function` / `criterion` / …) are all bare `ID` and are NOT among the
-    // seven identifier positions `keyword-identifier-completeness.test.ts`
-    // enumerates.  Pinned here so the boundary is recorded rather than
-    // rediscovered, and so widening it later is a deliberate edit.
-    it("a keyword is still NOT admissible as an `operation` NAME — for any keyword, not just `deny`", () => {
-      for (const w of ["deny", "allow", "policy", "state", "money", "kind"]) {
+    // The audit's literal D4a repro is the word as a DECLARATION name, which the
+    // one name rule covers too: a declared name takes every soft keyword.
+    it("a keyword is admissible as an `operation` NAME", () => {
+      for (const w of ["deny", "allow", "policy", "state", "money", "kind", "find"]) {
         const res = parseRawResult(
           `context C { aggregate A { title: string\n operation ${w}(x: string) { } } }`,
         );
-        expect(res.parserErrors.length, `operation ${w}() unexpectedly parses`).toBeGreaterThan(0);
+        expect(res.parserErrors, `operation ${w}() does not parse`).toEqual([]);
       }
     });
   });
@@ -584,15 +577,15 @@ system S {
   // the contract, not decoration.  It had already drifted (`key` was promoted
   // to `CommonSoftKeywords` and the doc never picked it up), which is exactly
   // the failure this pins: re-derive the set from the grammar and compare.
-  it("the lexical-structure doc lists exactly the grammar's CommonSoftKeywords", () => {
+  it("the lexical-structure doc lists exactly the grammar's soft keywords", () => {
     const grammar = readFileSync(GRAMMAR, "utf8");
-    // The set is `SoftKeywordsExceptSort | 'sort'`, so follow every datatype
+    // The set is `SoftKeywordsExceptSort` plus `sort`; follow every datatype
     // rule the body calls, not just its own quoted words.
     const bodyOf = (name: string) =>
       new RegExp(`^${name} returns string:\\n([\\s\\S]*?);\\n`, "m").exec(grammar)?.[1];
     expect(
-      bodyOf("CommonSoftKeywords"),
-      "CommonSoftKeywords rule not found in the grammar",
+      bodyOf("SoftKeywordsExceptSort"),
+      "SoftKeywordsExceptSort rule not found in the grammar",
     ).toBeDefined();
     const words = new Set<string>();
     const visit = (name: string, seen: Set<string>) => {
@@ -605,19 +598,20 @@ system S {
         if (bodyOf(m[1] as string) !== undefined) visit(m[1] as string, seen);
       }
     };
-    visit("CommonSoftKeywords", new Set());
+    visit("SoftKeywordsExceptSort", new Set());
+    words.add("sort");
     const fromGrammar = [...words].sort();
 
     const doc = readFileSync(LEXICAL_DOC, "utf8");
-    const line = /The `CommonSoftKeywords` set today \([^)]*\): ([^.]*)\./.exec(doc);
-    expect(line, "the doc's CommonSoftKeywords sentence was not found").not.toBeNull();
+    const line = /The soft keyword set today \([^)]*\): ([^.]*)\./.exec(doc);
+    expect(line, "the doc's soft-keyword sentence was not found").not.toBeNull();
     const fromDoc = [...(line?.[1] ?? "").matchAll(/`([A-Za-z_][A-Za-z0-9_]*)`/g)]
       .map((m) => m[1])
       .sort();
 
     expect(
       fromDoc,
-      "docs/language-reference/01-lexical-structure.md no longer lists the grammar's CommonSoftKeywords — update the sentence, it is what users read before naming a field",
+      "docs/language-reference/01-lexical-structure.md no longer lists the grammar's soft keywords — update the sentence, it is what users read before naming a field",
     ).toEqual(fromGrammar);
   });
 

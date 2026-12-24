@@ -32,7 +32,7 @@ system WfPrimSys {
   subdomain Core {
     context Wallet has handlers {
       enum Tier { Gold, Silver }
-      aggregate Account has crud {
+      aggregate Account is optimisticallyConcurrent, has crud {
         holder: string
         balance: int
         active: bool
@@ -50,7 +50,7 @@ system WfPrimSys {
           amount: Money,
           memo: string?
         ) {
-          let acct = Account.create(holder: holder, balance: qty, active: flag, tier: tier)
+          send CreateAccountCommand { holder: holder, balance: qty, active: flag, tier: tier }
         }
       }
     }
@@ -99,5 +99,9 @@ system WfPrimSys {
     api.accounts.destroy(cy)
     expect(api.accounts.all().total).toBe(0)
   }
+}
+language Domain {
+  term Account { plural: Accounts }
+  term topUp { plural: topUps }
 }
 // loom-test-source: test/fixtures/corpus/workflow-primitive-params.ddd

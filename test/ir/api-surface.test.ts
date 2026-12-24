@@ -46,7 +46,7 @@ const SOURCE = `
 system Acme {
   subdomain Core {
     context Orders has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         status: string
         operation place() {
@@ -74,6 +74,8 @@ system Acme {
   api CoreApi has routes(of: Core)
   deployable ordersSvc { platform: node contexts: [Orders] dataSources: [ordersState] port: 3000 serves: CoreApi }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 /** The `Orders` context out of a lowered+enriched model. */
@@ -316,10 +318,10 @@ const HIERARCHY_SOURCE = `
 system Fleet {
   subdomain Core {
     context Yard has handlers {
-      abstract aggregate Vehicle {
+      abstract aggregate Vehicle is optimisticallyConcurrent {
         name: string
       }
-      aggregate Car extends Vehicle has crud {
+      aggregate Car extends Vehicle is optimisticallyConcurrent, has crud {
         doors: int
       }
     }
@@ -329,13 +331,15 @@ system Fleet {
   api CoreApi has routes(of: Core)
   deployable yardSvc { platform: node contexts: [Yard] dataSources: [yardState] port: 3000 serves: CoreApi }
 }
+
+language Domain { term Vehicle { plural: Vehicles } term Car { plural: Cars } }
 `;
 
 const PRIVATE_OP_SOURCE = `
 system Books {
   subdomain Core {
     context Shelf has handlers {
-      aggregate Book has crud {
+      aggregate Book is optimisticallyConcurrent, has crud {
         title: string
         pages: int
         operation retitle(t: string) { title := t }
@@ -348,6 +352,8 @@ system Books {
   api CoreApi has routes(of: Core)
   deployable shelfSvc { platform: node contexts: [Shelf] dataSources: [shelfState] port: 3000 serves: CoreApi }
 }
+
+language Domain { term Book { plural: Books } }
 `;
 
 const contextNamed = (model: LoomModel, name: string): BoundedContextIR =>

@@ -4,11 +4,11 @@
 system WorkflowPartialStateRow {
   subdomain Stock {
     context Stock has handlers {
-      aggregate Bin has crud {
+      aggregate Bin is optimisticallyConcurrent, has crud {
         name: string
       }
 
-      aggregate Item has crud {
+      aggregate Item is optimisticallyConcurrent, has crud {
         bin: Bin id
         status: string
 
@@ -28,7 +28,7 @@ system WorkflowPartialStateRow {
           steps := 1
           let rows = Item.all(InBin(bin), sort: [status asc], page: { offset: 0, limit: 100 })
           for i in rows {
-            i.archive()
+            send ArchiveItemCommand { id: i.id }
           }
         }
       }
@@ -86,4 +86,10 @@ system WorkflowPartialStateRow {
     api.bins.destroy(other)
     expect(api.bins.getById(other)).toThrow(404)
   }
+}
+
+language Domain {
+  term Bin { plural: Bins }
+  term Item { plural: Items }
+  term ArchiveRun { plural: ArchiveRuns }
 }

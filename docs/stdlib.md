@@ -156,13 +156,13 @@ compute the value in an aggregate `derived` or a
 | op | signature |
 | --- | --- |
 | `count` | `int` |
-| `sum` | `(λ?): U` |
+| `sum` | `(λ?, zero?: U): U` |
 | `all` | `(λ): bool` |
-| `any` | `(λ): bool` |
+| `any` | `(λ?): bool` |
 | `where` | `(λ): T[]` |
 | `first` | `T` |
 | `firstOrNull` | `T?` |
-| `contains` | `bool` |
+| `contains` | `(x: T): bool` |
 | `map` | `(λ): U[]` |
 | `sortBy` | `(λ, desc?: bool): T[]` |
 | `distinct` | `T[]` |
@@ -171,7 +171,7 @@ compute the value in an aggregate `derived` or a
 | `join` | `(sep: string): string` |
 | `min` | `(λ): U?` |
 | `max` | `(λ): U?` |
-| `avg` | `(λ): decimal?` |
+| `avg` | `(λ?): decimal?` |
 
 ## Value-object equality
 
@@ -260,10 +260,10 @@ their effects are the runtime's.  Its id stands only in a request: a command,
 query or response record, or a handler, workflow-create, page or component
 parameter (`loom.builtin-position`).
 
-It is gated like any aggregate: `policy { read X requires … }` gates its list and
-by-id reads, `policy { write X requires … }` its operations, and an ungated one
-falls under `enforcement: denyByDefault`.  Under a tenancy it is
-tenant-owned: a caller sees the rows of the org it operates in.  It is served
+It is gated like any aggregate, and it is refused (403) until it is: `policy
+{ read X requires … }` opens its list and by-id reads, `policy { write X requires
+… }` its operations, whatever the system's `enforcement:`.  Under a tenancy it is
+tenant-owned: a caller sees the rows of the tenant it operates in.  It is served
 when its context is, read in a handler through its repository, and rendered on
 `platform: node`; a frozen backend refuses a model that names it
 (`loom.target-frozen-unsupported`).
@@ -276,7 +276,7 @@ Seen by a context that declares a durable channel (`retention: log` or `work`); 
 |---|---|---|
 | `type` | `string` | the event type the row delivers |
 | `destination` | `string?` | the listener or broker channel it was owed to; absent on a row written before rows had one |
-| `payload` | `json` | the event's wire JSON; each event field declared `mask unless` is null for a caller its predicate does not admit |
+| `payload` | `json` | the event's wire JSON; each event field declared `mask unless` is null for a caller its predicate does not admit, and an `internal` or `secret` one is left out (the stored row keeps it, so `retry` delivers it) |
 | `attempts` | `int` | delivery attempts spent |
 | `error` | `string?` | the last attempt's error |
 | `occurredAt` | `datetime` | when the event was raised |
@@ -302,14 +302,15 @@ Seen by a context that names `AuditEntry` or `AuditEntries`; read through `Audit
 | `after` | `json?` | the row after the change; absent on a destroy and on a read |
 | `fields` | `json?` | the names of the fields the change touched, as a JSON list |
 | `actor` | `json?` | the principal as recorded at command time |
-| `operatingOrg` | `string?` | the org the actor operated in |
+| `operatingTenant` | `string?` | the tenant the actor operated in |
+| `correlationId` | `string?` | the request the line was written in, as the logs name it |
 | `at` | `datetime` | when the line was written |
 
 Its rows live in a table of the context's own (`audit_entries`), written once: every update and delete is refused (`Immutable`, 409).
 
 ### `AccessRecord`
 
-Seen by the tenancy registry's context, where the registry rung (`allow on <Registry> when …`) lets a caller switch into a foreign org; read through `AccessRecords`, answered as `AccessRecordResponse`.
+Seen by the tenancy registry's context, where the registry rung (`allow on <Registry> when …`) lets a caller switch into a foreign tenant; read through `AccessRecords`, answered as `AccessRecordResponse`.
 
 | Field | Type | |
 |---|---|---|

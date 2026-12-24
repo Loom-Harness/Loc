@@ -2,7 +2,7 @@
 system Shop {
   subdomain Sales {
     context Ordering has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         ref: string
         qty: int
         total: decimal
@@ -10,7 +10,7 @@ system Shop {
       }
       workflow PlaceOrder transactional {
         create(ref: string, qty: int, unitTotal: decimal, rush: bool) {
-          let o = Order.create(ref: ref, qty: qty, total: unitTotal, rush: rush)
+          send CreateOrderCommand { ref: ref, qty: qty, total: unitTotal, rush: rush }
         }
       }
       workflow SweepOrders {
@@ -40,4 +40,10 @@ system Shop {
     port: 4000
   }
   deployable web { platform: web design: mantine, ui: Web { Ordering: api }, targets: api, port: 3000 }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term PlaceOrder { plural: PlaceOrders }
+  term SweepOrders { plural: SweepOrderses }
 }

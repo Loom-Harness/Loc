@@ -33,7 +33,7 @@
 system HandlerTriad {
   subdomain D {
     context Sales has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         status: string
         // A self-reference, so a find can take an `Order id` and still filter
@@ -173,4 +173,8 @@ system HandlerTriad {
     let rows = api.sales.listOrdersById("33333333-3333-4333-8333-333333333333")
     expect(rows.length).toBe(0)
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

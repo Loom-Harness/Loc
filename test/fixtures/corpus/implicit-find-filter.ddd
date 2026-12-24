@@ -15,7 +15,7 @@
 system ImplicitFindFilter {
   subdomain Ops {
     context Work has handlers, getHandler(of: ByReference) {
-      aggregate WorkOrder has crud {
+      aggregate WorkOrder is optimisticallyConcurrent, has crud {
         reference: string
         region: string
       }
@@ -86,4 +86,8 @@ system ImplicitFindFilter {
     let remaining = api.work.getWorkOrderByReference({ reference: "WO-200" })
     expect(remaining.region).toBe("south")
   }
+}
+
+language Domain {
+  term WorkOrder { plural: WorkOrders }
 }

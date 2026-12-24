@@ -14,7 +14,7 @@ const SRC = `
 system Shop {
   subdomain Sales {
     context Ordering has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         operation confirm() { code := "confirmed" }
         operation rename(to: string) { code := to }
@@ -26,6 +26,8 @@ system Shop {
   resource orderState { for: Ordering, kind: state, use: pg }
   deployable d { platform: node, contexts: [Ordering], dataSources: [orderState], serves: SalesApi }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 function statusesOf(model: LoomModel): Map<string, number[]> {

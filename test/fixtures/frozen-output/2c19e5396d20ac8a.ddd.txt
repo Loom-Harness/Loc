@@ -16,7 +16,7 @@ system Claims {
     context Claims has handlers {
       enum ClaimStatus { Open, Closed }
 
-      aggregate Clm has crud {
+      aggregate Clm is optimisticallyConcurrent, has crud {
         ref: string
         status: ClaimStatus
         operation relink(r: string) {
@@ -52,4 +52,9 @@ system Claims {
     serves: ClaimsApi
     port: 4000
   }
+}
+
+language Domain {
+  term Clm { plural: Clms }
+  term Ledger { plural: Ledgers }
 }

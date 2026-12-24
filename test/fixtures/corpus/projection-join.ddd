@@ -21,12 +21,12 @@
 system ProjectionJoinSys {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Customer has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud {
         name: string
         tier: string
       }
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         total: money
         customerId: Customer id
@@ -116,4 +116,10 @@ system ProjectionJoinSys {
     let noCustomers = api.customers.all()
     expect(noCustomers.total).toBe(0)
   }
+}
+
+language Domain {
+  term Customer { plural: Customers }
+  term Order { plural: Orders }
+  term OrderWithCustomer { plural: OrderWithCustomers }
 }

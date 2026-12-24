@@ -94,9 +94,12 @@ export function spliceNode(
   return applyEdits(source, [{ ...range, newText }]);
 }
 
-/** Validate by re-parsing: return `candidate` only if it still parses. */
+/** Validate by re-parsing: return `candidate` only if it still parses.  A
+ *  lexer error counts: the parser never sees the characters the lexer skips, so
+ *  an unterminated string can parse cleanly without them. */
 export function ifParses(candidate: string): string | null {
-  return parseDdd(candidate).parserErrors.length === 0 ? candidate : null;
+  const { lexerErrors, parserErrors } = parseDdd(candidate);
+  return lexerErrors.length === 0 && parserErrors.length === 0 ? candidate : null;
 }
 
 // `spliceNode` + the parse gate: returns the spliced source, or null when the

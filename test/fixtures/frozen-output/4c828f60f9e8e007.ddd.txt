@@ -3,7 +3,7 @@ system S {
   subdomain Core {
     context Core {
       valueObject Tag { name: string weight: int }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         name: string
         cap: int
         entity Line {
@@ -30,4 +30,9 @@ system S {
   storage primary { type: postgres }
   resource st { for: Core, kind: state, use: primary }
   deployable api { platform: java contexts: [Core] dataSources: [st] port: 8080  serves: none }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term Line { plural: Lines }
 }

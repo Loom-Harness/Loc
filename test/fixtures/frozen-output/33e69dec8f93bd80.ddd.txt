@@ -19,7 +19,7 @@ system ListEquality {
         count: int
       }
 
-      aggregate Bag has crud {
+      aggregate Bag is optimisticallyConcurrent, has crud {
         tags: string[]
         prices: money[]
         amounts: Amount[]
@@ -96,5 +96,8 @@ system ListEquality {
     })
     api.bags.destroy(spare)
   }
+}
+language Domain {
+  term Bag { plural: Bags }
 }
 // loom-test-source: test/fixtures/corpus/list-equality.ddd

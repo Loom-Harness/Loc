@@ -1,7 +1,7 @@
 
 system Shop {
   subdomain Sales { context Orders has handlers {
-    aggregate Order { customerId: string }
+    aggregate Order is optimisticallyConcurrent { customerId: string }
     } }
   api ShopApi has routes(of: Sales)
   storage pg { type: postgres }
@@ -23,4 +23,8 @@ system Shop {
   }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 }
   deployable app { platform: flutter targets: api ui: App { Shop: api } port: 3006 }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

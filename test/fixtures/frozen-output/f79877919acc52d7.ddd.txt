@@ -2,12 +2,12 @@
 system Docs {
   subdomain Knowledge {
     context Library has handlers {
-      aggregate Doc {
+      aggregate Doc is optimisticallyConcurrent {
         title: string
         vis: string
         derived display: string = title
       }
-      aggregate Topic {
+      aggregate Topic is optimisticallyConcurrent {
         name: string
         derived display: string = name
       }
@@ -41,4 +41,9 @@ system Docs {
   }
   deployable api { platform: node contexts: [Library] dataSources: [libState] serves: LibApi port: 8080 }
   deployable web { platform: feliz design: corporate targets: api ui: WebApp { K: api } port: 3000 }
+}
+
+language Domain {
+  term Doc { plural: Docs }
+  term Topic { plural: Topics }
 }

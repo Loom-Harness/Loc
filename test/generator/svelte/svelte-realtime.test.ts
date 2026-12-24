@@ -15,7 +15,7 @@ const BASE = `
 system RealtimeSvelteShop {
   subdomain Shipping {
   context Fulfillment has handlers {
-    aggregate Order { customerId: string  status: string  total: int }
+    aggregate Order is optimisticallyConcurrent { customerId: string  status: string  total: int }
 
     published event OrderPlaced { order: Order id, at: datetime }
 
@@ -49,6 +49,7 @@ system RealtimeSvelteShop {
     port: 3001
   }
 }
+language Shop { term Order { plural: Orders } }
 `;
 
 describe("realtime SSE wire — SvelteKit (`on <Context>.<Event>`)", () => {

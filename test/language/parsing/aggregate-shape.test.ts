@@ -9,6 +9,7 @@ import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { declaredShapeOf } from "../../../src/language/binding-layout.js";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import type { Aggregate, Model } from "../../../src/language/generated/ast.js";
+import { diagText } from "../../_helpers/diagnostics.js";
 import { parseValid } from "../../_helpers/parse.js";
 
 async function parse(src: string) {
@@ -16,7 +17,7 @@ async function parse(src: string) {
   const services = createDddServices(NodeFileSystem);
   const helper = parseHelper(services.Ddd);
   const doc = await helper(src, { validation: true });
-  const errors = (doc.diagnostics ?? []).filter((d) => d.severity === 1).map((d) => d.message);
+  const errors = (doc.diagnostics ?? []).filter((d) => d.severity === 1).map(diagText);
   return { model: doc.parseResult.value as Model, errors };
 }
 
@@ -87,7 +88,7 @@ describe("shape threads to the IR (aggregate + dataSource)", () => {
 system Sys {
   subdomain Sales {
     context Shopping {
-      aggregate Cart { name: string }
+      aggregate Cart is optimisticallyConcurrent { name: string }
       aggregate Ledger persistedAs: eventLog { note: string }
     }
   }

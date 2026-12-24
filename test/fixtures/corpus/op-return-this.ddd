@@ -15,7 +15,7 @@ system OpReturnThis {
       error Insufficient { available: int }
       payload Quote { unitCost: money, ownerName: string }
 
-      aggregate Account has crud {
+      aggregate Account is optimisticallyConcurrent, has crud {
         owner: string
         ownerName: string
         unitPrice: money
@@ -33,13 +33,13 @@ system OpReturnThis {
         }
         operation spend(amt: int): Account or Insufficient {
           if amt > balance {
-            return Insufficient { available: balance }
+            fail Insufficient { available: balance }
           }
           balance := balance - amt
         }
         operation withdraw(amt: int): Account or Insufficient {
           if amt > balance {
-            return Insufficient { available: balance }
+            fail Insufficient { available: balance }
           }
           balance := balance - amt
           return this
@@ -107,4 +107,8 @@ system OpReturnThis {
     api.accounts.destroy(a)
     expect(api.accounts.getById(a)).toThrow(404)
   }
+}
+
+language Domain {
+  term Account { plural: Accounts }
 }

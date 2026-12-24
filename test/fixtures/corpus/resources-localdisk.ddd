@@ -6,7 +6,7 @@
 system ResourcesLocalDiskSys {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order has crud { name: string }
+      aggregate Order is optimisticallyConcurrent, has crud { name: string }
       workflow archive {
         create(name: string) {
           orderFiles.get("orders/" + name)
@@ -41,4 +41,9 @@ system ResourcesLocalDiskSys {
     api.orders.destroy(o)
     expect(api.orders.getById(o)).toThrow(404)
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term archive { plural: archives }
 }

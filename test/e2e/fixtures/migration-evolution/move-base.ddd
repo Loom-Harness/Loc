@@ -11,8 +11,8 @@
 system MoveEvo {
   subdomain Notes {
     context A has handlers {
-      aggregate Keep has crud { name: string }
-      aggregate Note has crud {
+      aggregate Keep is optimisticallyConcurrent, has crud { name: string }
+      aggregate Note is optimisticallyConcurrent, has crud {
         text: string
         contains lines: Line[]
         entity Line { sku: string }
@@ -36,4 +36,11 @@ system MoveEvo {
     serves: NotesApi
     port: 4000
   }
+}
+
+language Domain {
+  term Keep { plural: Keeps }
+  term Note { plural: Notes }
+  term Line { plural: Lines }
+  term Ledger { plural: Ledgers }
 }

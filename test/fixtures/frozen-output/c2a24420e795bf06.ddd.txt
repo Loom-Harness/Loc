@@ -1,7 +1,7 @@
 system JH {
   subdomain D {
     context Shop has handlers {
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         name: string
         price: money
       }
@@ -27,4 +27,8 @@ system JH {
     port: 8081
     design: shadcnSvelte
   }
+}
+
+language Domain {
+  term Product { plural: Products }
 }

@@ -3,8 +3,8 @@ system Shop {
   api ShopApi has routes(of: Catalog)
   subdomain Catalog {
     context Cat has handlers {
-      aggregate Product has crud { name: string  price: money }
-      aggregate Topic has crud { name: string }
+      aggregate Product is optimisticallyConcurrent, has crud { name: string  price: money }
+      aggregate Topic is optimisticallyConcurrent, has crud { name: string }
     }
   }
   storage db { type: postgres }
@@ -32,4 +32,9 @@ system Shop {
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
   deployable web { platform: flutter targets: api ui: WebApp { Shop: api } port: 3005 }
+}
+
+language Domain {
+  term Product { plural: Products }
+  term Topic { plural: Topics }
 }

@@ -2,7 +2,7 @@
 system PagedShop {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order has crud { code: string  region: string }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string  region: string }
       criterion OrdersInRegion(region: string) of Order = this.region == region
       queryHandler ListOrdersInRegion(region: string): Order paged {
         let r = Order.all(OrdersInRegion(region))
@@ -90,4 +90,8 @@ system PagedShop {
     expect(api.orders.all({ page: 1, pageSize: 1, sort: "region", dir: "desc" }).items.first().id).toBe(r1.id)
     expect(api.orders.all({ page: 3, pageSize: 1, sort: "region", dir: "desc" }).items.first().id).toBe(r3.id)
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

@@ -3,7 +3,7 @@ system Shop {
   subdomain Sales {
     context Ordering has handlers {
       valueObject Cost { amount: decimal  currencyCode: string }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         total: Cost
         placedAt: datetime
@@ -31,4 +31,8 @@ system Shop {
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
   deployable api { platform: elixir design: coreComponents, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

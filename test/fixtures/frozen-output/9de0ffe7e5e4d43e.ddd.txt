@@ -3,7 +3,7 @@
     subdomain Sales {
       context Ordering has handlers {
         valueObject Cost { amount: decimal  currency: string }
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           code: string
           total: Cost
           note: string internal
@@ -26,3 +26,8 @@
     resource st { for: Ordering, kind: state, use: pg }
     deployable api { platform: python, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
   }
+
+language Domain {
+  term Order { plural: Orders }
+  term Line { plural: Lines }
+}

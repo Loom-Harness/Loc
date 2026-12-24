@@ -17,7 +17,7 @@ system VoParamInvariant {
         invariant lowNonNegative: low >= 0
         invariant ordered: high >= low
       }
-      aggregate Lot has crud {
+      aggregate Lot is optimisticallyConcurrent, has crud {
         label: string
         span: Span
 
@@ -27,8 +27,8 @@ system VoParamInvariant {
       }
       workflow openLot {
         create(label: string, s: Span): Lot id {
-          let l = Lot.create(label: label, span: s)
-          return l.id
+          let l: Lot id = send CreateLotCommand { label: label, span: s }
+          return l
         }
       }
     }
@@ -73,4 +73,9 @@ system VoParamInvariant {
     api.lots.destroy(l)
     expect(api.lots.getById(l)).toThrow(404)
   }
+}
+
+language Domain {
+  term Lot { plural: Lots }
+  term openLot { plural: openLots }
 }

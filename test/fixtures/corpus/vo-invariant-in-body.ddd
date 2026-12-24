@@ -26,7 +26,7 @@ system VoInBody {
         text: string
         invariant text.length > 0
       }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         qty: Qty
         label: Label
@@ -42,8 +42,7 @@ system VoInBody {
       }
       workflow bump {
         create(orderId: Order id, n: int) {
-          let o = Order.get(orderId)
-          o.resize(n)
+          send ResizeOrderCommand { id: orderId, n: n }
         }
       }
     }
@@ -104,4 +103,9 @@ system VoInBody {
     expect(api.orders.resize(o, { n: 3 })).toThrow(404)
     expect(api.bump.run({ orderId: o.id, n: 3 })).toThrow(404)
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term bump { plural: bumps }
 }

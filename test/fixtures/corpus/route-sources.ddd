@@ -7,8 +7,8 @@
 // the uploaded part and its caption.
 system RouteSources {
   subdomain Legacy {
-    context Legacy {
-      aggregate Note {
+    context Legacy has handlers {
+      aggregate Note is optimisticallyConcurrent {
         text: string
       }
       query Search {
@@ -39,7 +39,7 @@ system RouteSources {
       commandHandler Upload(cmd: Upload): int extern;
     }
   }
-  api LegacyApi {
+  api LegacyApi has routes(of: Legacy) {
     route GET "/search" send Legacy.Search { text: query "q", page: query "p" }
     route GET "/lookup/{c}" send Legacy.Lookup { code: path "c", lang: query "hl" }
     route POST "/signup" send Legacy.Signup { email: form "e_mail", age: form "age" }
@@ -74,4 +74,8 @@ system RouteSources {
     expect(api.legacy.upload({ cv: "hello", caption: "mine" })).toBe(405)
     expect(api.legacy.upload({ cv: "0123456789abcdefX", caption: "big" })).toThrow(413)
   }
+}
+
+language Domain {
+  term Note { plural: Notes }
 }

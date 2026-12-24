@@ -1,12 +1,12 @@
-import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import { corpusProjectDirs, generateCorpusCase } from "../fixtures/corpus/harness.js";
 import { CORPUS } from "../fixtures/corpus/manifest.js";
-import { installGeneratedProject } from "./support/npm-install.js";
 import { limiter, PARALLELISM, sh } from "./support/parallel.js";
+import { sharedDependencies } from "./support/shared-deps.js";
 
 // ---------------------------------------------------------------------------
 // Phase 1 compile tier (https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/global-test-coverage-plan.md) for the
@@ -21,10 +21,8 @@ import { limiter, PARALLELISM, sh } from "./support/parallel.js";
 //
 // One job runs every feature, PARALLELISM at a time (support/parallel.ts).
 // The per-feature cost was a full `npm install` into each generated project,
-// though nearly every project declares the same dependency set.  So each
-// distinct set — the exact `dependencies` + `devDependencies` + `overrides`,
-// never a superset, so an undeclared import still fails — is installed once
-// and its `node_modules` symlinked into every project that declares it.
+// though nearly every project declares the same dependency set, so each
+// distinct set is installed once (support/shared-deps.ts).
 // ---------------------------------------------------------------------------
 
 const ENABLED = process.env.LOOM_TS_BUILD === "1";
@@ -43,36 +41,11 @@ const nodeFeatures = CORPUS.filter((f) => f.backends.includes("node"))
   .filter((f) => !CASE || f.id === CASE)
   .map((f) => f.id);
 
+const HATCHES = fileURLToPath(new URL("../fixtures/corpus/hatches", import.meta.url));
+
 const workRoot = fs.mkdtempSync(path.join(os.tmpdir(), "loom-corpus-tsc-"));
 
-/** One install per distinct dependency set, keyed by its hash. */
-const installs = new Map<string, Promise<string>>();
-
-/** The shared `node_modules` for a project's exact dependency set. */
-function sharedNodeModules(proj: string): Promise<string> {
-  const pkg = JSON.parse(fs.readFileSync(path.join(proj, "package.json"), "utf8"));
-  const deps = {
-    dependencies: pkg.dependencies ?? {},
-    devDependencies: pkg.devDependencies ?? {},
-    overrides: pkg.overrides ?? {},
-  };
-  const sig = createHash("sha256").update(JSON.stringify(deps)).digest("hex").slice(0, 16);
-  let install = installs.get(sig);
-  if (!install) {
-    install = (async () => {
-      const dir = path.join(workRoot, "deps", sig);
-      fs.mkdirSync(dir, { recursive: true });
-      fs.writeFileSync(
-        path.join(dir, "package.json"),
-        JSON.stringify({ name: `deps-${sig}`, private: true, ...deps }, null, 2),
-      );
-      installGeneratedProject(dir, { timeout: 300_000 });
-      return path.join(dir, "node_modules");
-    })();
-    installs.set(sig, install);
-  }
-  return install;
-}
+const linkDependencies = sharedDependencies(path.join(workRoot, "deps"));
 
 const limit = limiter(PARALLELISM);
 
@@ -103,8 +76,19 @@ describe.skipIf(!ENABLED)("corpus features type-check under strict tsc (Hono/nod
               fs.existsSync(path.join(proj, "package.json")),
               `${featureId}: node project '${dir}' emitted`,
             ).toBe(true);
-            fs.symlinkSync(await sharedNodeModules(proj), path.join(proj, "node_modules"), "dir");
+            await linkDependencies(proj);
             await sh("npx tsc --noEmit", { cwd: proj, timeout: 300_000 });
+          }
+          // Then with the hand-written bodies the case ships in place of the
+          // stubs (`hatches/<id>/node/`): the behavioural leg only strips their
+          // types, so this is where a body and the generated code that calls it
+          // are checked against each other.
+          const hatches = path.join(HATCHES, featureId, "node");
+          if (fs.existsSync(hatches)) {
+            fs.cpSync(hatches, outDir, { recursive: true });
+            for (const dir of corpusProjectDirs(featureId)) {
+              await sh("npx tsc --noEmit", { cwd: path.join(outDir, dir), timeout: 300_000 });
+            }
           }
         } finally {
           fs.rmSync(outDir, { recursive: true, force: true });

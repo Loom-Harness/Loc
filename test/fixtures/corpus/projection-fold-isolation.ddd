@@ -11,7 +11,7 @@
 system FoldIsolationSys {
   subdomain Billing {
     context Billing has handlers {
-      aggregate Account has crud {
+      aggregate Account is optimisticallyConcurrent, has crud {
         owner: string
         charges: int
         operation charge(amount: money) {
@@ -58,4 +58,9 @@ system FoldIsolationSys {
     api.accounts.destroy(a)
     expect(api.accounts.getById(a)).toThrow(404)
   }
+}
+
+language Domain {
+  term Account { plural: Accounts }
+  term Totals { plural: Totalses }
 }

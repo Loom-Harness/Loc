@@ -8,7 +8,7 @@ system DivProbe {
         derived half: long = offset.divTrunc(2)
       }
 
-      aggregate Job has crud {
+      aggregate Job is optimisticallyConcurrent, has crud {
         seq: int
         big: long
         bay: Slot
@@ -41,4 +41,8 @@ system DivProbe {
     serves: DivApi
     port: 4000
   }
+}
+
+language Domain {
+  term Job { plural: Jobs }
 }

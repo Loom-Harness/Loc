@@ -29,6 +29,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import zlib from "node:zlib";
 import { describe, expect, it } from "vitest";
+import { withPlurals } from "../_helpers/plurals.js";
 import { SIZE_BOOT_CELLS, type SizeBootCell } from "../budget/size-boot-cells.js";
 import { type BudgetFile, budgetFailures, evaluateBudget } from "../budget/size-boot-ratchet.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
@@ -49,8 +50,8 @@ const DOMAIN = `
   subdomain Sales {
     context Orders has handlers {
       enum Status { Open, Closed }
-      aggregate Customer has crud { name: string  email: string  derived display: string = name }
-      aggregate Order has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud { name: string  email: string  derived display: string = name }
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         customer: Customer id
         status: Status
@@ -88,7 +89,7 @@ const CELLS = SIZE_BOOT_CELLS;
 
 function generate(source: string): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-size-boot-"));
-  fs.writeFileSync(path.join(dir, "main.ddd"), source);
+  fs.writeFileSync(path.join(dir, "main.ddd"), withPlurals(source));
   execFileSync(
     "node",
     [cli, "generate", "system", path.join(dir, "main.ddd"), "-o", path.join(dir, "out")],

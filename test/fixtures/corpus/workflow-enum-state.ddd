@@ -36,11 +36,11 @@ system ClaimReview {
 
       // Declared first, and enum-free — the "first aggregate in the context"
       // the broken frontend import resolution aimed at.
-      aggregate Agency has crud {
+      aggregate Agency is optimisticallyConcurrent, has crud {
         name: string
       }
 
-      aggregate Claim has crud {
+      aggregate Claim is optimisticallyConcurrent, has crud {
         reference: string
         operation file() {
           emit ClaimFiled { claim: id, at: now() }
@@ -104,4 +104,11 @@ system ClaimReview {
     api.claims.destroy(rec)
     expect(api.claims.getById(rec)).toThrow(404)
   }
+}
+
+language Domain {
+  term Agency { plural: Agencies }
+  term Claim { plural: Claims }
+  term Review { plural: Reviews }
+  term Triage { plural: Triages }
 }

@@ -23,7 +23,7 @@
 system OperatorGrouping {
   subdomain Ops {
     context Ops has handlers {
-      aggregate Thing has crud {
+      aggregate Thing is optimisticallyConcurrent, has crud {
         a: int
         b: int
         c: bool
@@ -90,4 +90,9 @@ system OperatorGrouping {
     expect(tally.bonus).toBe(-4)
     expect(api.tally.instances().count()).toBe(1)
   }
+}
+
+language Domain {
+  term Thing { plural: Things }
+  term Tally { plural: Tallies }
 }

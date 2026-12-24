@@ -52,11 +52,22 @@ system Acme {
           status := "Dispatched"
         }
       }
+      command CreateShipment { orderRef: string  status: string }
+      commandHandler CreateShipment(cmd: CreateShipment): Shipment id {
+        let o = Shipment.create(orderRef: cmd.orderRef, status: cmd.status)
+        return o.id
+      }
+      command DispatchShipment { id: Shipment id }
+      commandHandler DispatchShipment(cmd: DispatchShipment) {
+        let o = Shipment.get(cmd.id)
+        o.dispatch()
+      }
+
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {
-          let s = Shipment.create(orderRef: \`{p.order}\`, status: "Pending")
-          s.dispatch()
+          let s: Shipment id = send CreateShipment { orderRef: \`{p.order}\`, status: "Pending" }
+          send DispatchShipment { id: s }
         }
       }
     }
@@ -103,7 +114,9 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
     it("platform/auth/middleware.ts: origin snapshot, origin → system principal, and the delivery frame", async () => {
       const mw = get(await gen("node"), "ship_api/platform/auth/middleware.ts");
       expect(mw).toContain("export function currentEventOrigin(): EventOrigin | null {");
-      expect(mw).toContain('    tenant: user.operatingOrg === "" ? null : user.operatingOrg,');
+      expect(mw).toContain(
+        '    tenant: user.operatingTenant === "" ? null : user.operatingTenant,',
+      );
       expect(mw).toContain(
         "    causedBy: user.isSystem ? (user.causedBy ?? null) : String(user.id),",
       );

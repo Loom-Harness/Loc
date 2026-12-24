@@ -30,7 +30,7 @@ plus Phoenix LiveView on `platform: elixir`.
 Three rules:
 
 1. **Closed and minimal.** A small declaration vocabulary and a closed
-   primitive library (56 primitives + 2 sub-elements).  Extension happens at
+   primitive library (plus its sub-elements).  Extension happens at
    the edges — user `component`s, `extern` components/functions, and the macro
    API — never by adding primitives.
 2. **Reuse the existing IR for typing.** Data sources resolve to repository
@@ -797,7 +797,9 @@ Split the problem by where the rule lives:
 ### Calling an api operation
 
 A page or component calls an operation of an `api` through the api's own name, by the operation's
-operationId, with named arguments:
+operationId, with named arguments. The list read is named like its handler: `SalesApi.listOrders()`,
+where the plural is the one the `language` block declares, and the aggregate name as written without one.
+An api-bound resource calls it the same way (`orders.listOrders()`).
 
 ```ddd
 page Board {
@@ -833,7 +835,7 @@ spelled as `Table` spells it, because `sort:` inside a call is a repository's `s
 omitted control takes its default: page 1, 20 rows, sorted by `id` ascending.
 
 ```ddd
-QueryView { of: SalesApi.allOrder(page: pageNum, pageSize: 10, sortKey: sortKey, sortDir: sortDir), … }
+QueryView { of: SalesApi.listOrders(page: pageNum, pageSize: 10, sortKey: sortKey, sortDir: sortDir), … }
 ```
 
 ```tsx
@@ -944,7 +946,7 @@ The trigger stays disabled until the probe answers `allowed`.
 
 ## 9. Builtin component library — closed
 
-The set is **closed**: 56 top-level primitives (`WALKER_LAYOUT_PRIMITIVES`) plus
+The set is **closed**: the top-level primitives (`WALKER_LAYOUT_PRIMITIVES`) plus
 two sub-elements (`Tab`, `Column`), all declared in
 `src/util/walker-primitive-names.ts` and dispatched from
 `src/generator/_walker/registry.ts`.  Users compose them into their own
@@ -960,7 +962,7 @@ the table below is the map.
 | `Heading`, `Text`, `Bold`, `Italic`, `InlineCode`, `Badge`, `Stat`, `Empty`, `Anchor`, `Image`, `Avatar`, `Loader`, `Skeleton`, `Alert`, `KeyValueRow`, `Icon`, `Slot` | Display primitives. `Bold`/`Italic`/`InlineCode` are inline-emphasis spans, and a `Text` may interleave strings, `` `{hole}` `` templates and those spans as ONE sentence — `Text { "Read the ", Bold { "terms" }, " first" }` is the single catalog message `Read the <b>terms</b> first`, so a translator can reorder the parts (the tags are `<b>`, `<i>`, `<code>`; any other child is `loom.page-primitive-extra-children`); `Slot { }` renders the children a caller passed (component bodies only — `loom.slot-outside-component`); `Icon` is a builtin-name or `svg:` literal, decorative-by-default (`aria-hidden`) unless `label:` gives it meaning — which makes it a named `role="img"` and makes that name a user-visible slot, translated through the message catalog. |
 | `Field`, `NumberField`, `PasswordField`, `MultilineField`, `Toggle`, `SelectField { label, bind, options }`, `FileUpload` | Bindable inputs, each `bind:`-bound to a `state` field. `MultilineField` is the textarea twin of `Field`; `SelectField` is a controlled single-select over a string-array `options:` expression; `FileUpload` binds a `File` state field (`loom.file-upload-not-file-field`). All accept an optional `error:` expression rendered in the pack's inline error slot (§8.2). |
 | `Chart { of:, kind:, x:, y: }` | Line / bar series over a **grouped** query-time `projection` — `kind:` is `"line"` or `"bar"` (`loom.chart-kind-invalid`), `of:` must be a grouped projection (`loom.chart-of-not-grouped`), and the accessors must be simple row fields (`loom.chart-accessor-not-field`). Ships on every frontend, LiveView included (inline SVG there — no JS charting library). |
-| `Timeline { of: <entries> }` | An `audited` aggregate's history (the `AuditEntry[]` served at `GET /<agg>/{id}/history`) as an ordered action / time / actor / field-change list. |
+| `Timeline { of: <entries> }` | A change-audited aggregate's history (the `AuditEntry[]` served at `GET /<agg>/{id}/history`) as an ordered action / time / actor / field-change list. |
 | `Action(operation, then?)`, `Button { label, on? }` | Action primitives. |
 | `Modal { trigger, … }` | Disclosure surface — hosts an `OperationForm` (scaffold detail pages) or a state-controlled `open:` body. The state-controlled form ships on **all six frontends**. Flutter's dialogs are imperative (`showDialog` pushes a route), so there is no widget to conditionally render: it bridges through a generated `LoomModalHost` that drives `showDialog` on the flag's rising edge and reports dismissal back, keeping the page's state the single source of truth. `title:` is a user-visible slot on both shapes — it is the dialog's title, translated through the message catalog. The two shapes do not COMBINE on every target: `Modal { open: <stateBool>, OperationForm { … } }` renders on Angular, Feliz and HEEx (which drive the dialog from their own trigger) and collapses the whole modal to a comment on React/Vue/Svelte/Flutter, so it is a compile error there (`loom.modal-controlled-op-form-unsupported`) — use the trigger shape, which drives the dialog itself. |
 | `Money(value, currency?, decimals?, format?)`, `DateDisplay`, `EnumBadge`, `IdLink`, `FileLink` | Formatter primitives. `Money` renders the wire value **verbatim** by default — its own digits, locale-neutral, with no `Number()` coercion, no grouping separators, no currency symbol and no re-scaling, so a `NUMERIC(19,4)` value's 4th decimal is visible (Loom `money` has no currency dimension, so nothing may be invented for it). `decimals: n` re-scales the digit string to exactly *n* fraction digits, half-even — the backends' own rounding mode, never through a float. `currency: "EUR"` prefixes **the code you passed**, verbatim (`EUR 12.3456`). The contract is one shared implementation across all 15 design packs (`src/generator/_frontend/money-format.ts`; [design-packs.md](design-packs.md) § the money-display contract). Feliz renders the raw string and prefixes only a declared currency, so it matches by construction — it ignores `decimals:` on the verbatim path; Flutter follows the same contract through `LoomMoney.display` on the wire string. **`format: "locale"`** (or bare `format: locale`) is the opt-in locale mode: the same digits in the active locale's number conventions and currency placement (`1 234,50 €` in fr), formatted from the decimal string, never a float (`Intl.NumberFormat` on the JS frontends and Feliz, `intl`'s pattern on Flutter). Phoenix LiveView refuses it (`loom.target-unsupported#money-locale-format`). `Money(m)` over a built-in `Money` (`i.total`) shows `m.amount` with the code `m.currency`, and `format: "locale"` formats with `m.currency`; it renders on react + shadcn and a frozen design pack refuses it (`loom.target-frozen-unsupported`, `expr:moneyDisplay@ui`). |
@@ -1294,7 +1296,7 @@ of operations on the aggregate:
 |---|---|
 | `X.all` (optionally `(page, size, sortKey, sortDir)`) | the auto-`findAll` — paged by default (§9.2) |
 | `X.byId(id)` | the by-id fetch |
-| `X.history(id)` | the derived entity trail, on an **audited** aggregate ([`audit.md`](audit.md)) |
+| `X.history(id)` | the derived entity trail, on a **change-audited** aggregate ([`audit.md`](audit.md)) |
 | `X.<read>(args…)` | a paged read a `queryHandler` runs — including the paged `findAllBy<Criterion>` that `pagedHandler` synthesizes |
 | `<apiHandle>.<Projection>` | a readable query-time projection ([`projections`](language.md)) |
 
@@ -1373,7 +1375,7 @@ identical to one the user could hand-write. The contract per page:
 
 | Page | Body |
 |---|---|
-| `<Agg>List` | Breadcrumbs · Toolbar (heading + "New" button) · `QueryView { of: api.<Agg>.all(page, size, sortKey, sortDir), paged: true }` → server-paged `Table`.  The first column names the row and links to its Detail page — the aggregate's `derived display: string`, as `Anchor { row.display, to: "/<plural>/" + row.id }` (an aggregate with no `display` keeps a raw-id `IdLink` column instead).  Then up to **six** non-collection scalar columns in declaration order (`IdLink` / `EnumBadge` / `DateDisplay` / text by type), leaving out the fields `display` already reads and `auditable`'s `updatedAt` / `createdBy` / `updatedBy`; Detail shows every field.  Per-row testid. |
+| `<Agg>List` | Breadcrumbs · Toolbar (heading + "New" button) · `QueryView { of: api.<Agg>.all(page, size, sortKey, sortDir), paged: true }` → server-paged `Table`.  The first column names the row and links to its Detail page — the aggregate's `derived display: string`, as `Anchor { row.display, to: "/<plural>/" + row.id }` (an aggregate with no `display` keeps a raw-id `IdLink` column instead).  Then up to **six** non-collection scalar columns in declaration order (`IdLink` / `EnumBadge` / `DateDisplay` / text by type), leaving out the fields `display` already reads and `timestamped` / `attributed`'s `updatedAt` / `createdBy` / `updatedBy`; Detail shows every field.  Per-row testid. |
 | `<Agg>New` | Breadcrumbs · heading · `Card { CreateForm { of: <Agg> } }` — RHF + Zod + `useCreate<Agg>`, one input per required field. A field's declared default (`field: T = <expr>`) seeds that input when it is client-evaluable (constant / enum member); a default the server would otherwise fill (`now()`, `currentUser.<claim>`) is computed when the form opens and sent as shown (D-FORM-PREFILL); otherwise the input starts at the type-zero placeholder. |
 | `<Agg>Detail` | Breadcrumbs · heading · `QueryView { of: api.<Agg>.byId(id), single: true }` whose data card holds **three** sections: ① `KeyValueRow` per scalar field, then one read-only `KeyValueRow` per scalar `derived` value; ② one **operation control** per `public operation` — a button that opens a `Modal` hosting an auto-generated `OperationForm { data.<operation> }` (the operation referenced through the loaded record) bound to the `use<Op><Agg>` mutation hook (params dispatched by the same type rules as `CreateForm { of: }`).  A `when` gate disables the button while the state forbids the op; on an `auth: ui` frontend a `requires` that reads only `currentUser` hides it for a principal it refuses (an instance- or param-reading gate leaves it visible — the backend still answers 403); ③ one **related-entity list** per `contains` collection — a titled `Card { Table }` over `data.<containment>` with a `Column` per part field. |
 | `Home` | Welcome text, any dashboard KPI tiles, and one launcher card per aggregate whose List page is ungated — a gated List is reachable from the role-filtered sidebar, which Home (a static body) cannot mirror. |
@@ -1640,7 +1642,7 @@ point).
   `persist: local` / `session` cover the storage cases (§6).
 - **Multi-step named flows.** *Still open, and still a non-goal.*  `state` +
   `match` + named `action`s cover the wizard cases (§12); no `flow` keyword.
-- **User-extensible component library.** *Partly resolved.*  The 56 walker
+- **User-extensible component library.** *Partly resolved.*  The walker
   primitives stay closed, but the extension points around them shipped: user
   `component`s, `component X(…) extern from "<path>"` for hand-written render
   code, `function … extern` for hand-written logic, and the macro-authoring API
@@ -1715,7 +1717,7 @@ ComponentDecl: StateBlock | DerivedProp | ActionDecl;
 
 // 6. State / derived / action — shared by page, component and store
 StateBlock:  'state' '{' fields+=StateField* '}';
-StateField:  name=StateFieldName ':' type=TypeRef ('=' init=Expression)?;
+StateField:  name=Name ':' type=TypeRef ('=' init=Expression)?;
 DerivedProp: 'derived' name=ID ':' type=TypeRef '=' expr=Expression;
 ActionDecl:  'action' name=(ID | 'write') '(' (params+=Parameter (',' …)*)? ')'
                  '{' stmts+=Statement* '}';

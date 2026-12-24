@@ -3,8 +3,7 @@
 // A code lives in the family that owns its first segment (`loom.<segment>-…`),
 // listed in `segments` below; `../messages.ts` merges every family into
 // `DIAGNOSTIC_MESSAGES`, and `test/system/diagnostic-catalog.test.ts` fails on a
-// key filed under the wrong family.  A code with a brand-new first segment adds
-// that segment to the family it belongs with.
+// key filed under the wrong family (a new first segment is added to `segments`).
 
 import { RUNTIME_HEADERS } from "../../util/runtime-wire-names.js";
 import { didYouMean, type MessageEntry } from "./_shared.js";
@@ -26,6 +25,8 @@ export const segments = [
 ] as const;
 
 export const messages = {
+  "loom.matcher-type-mismatch": (p: Record<"actual" | "type" | "matcher", unknown>) =>
+    `'expect(${p.actual}).${p.matcher}(…)' cannot hold: '${p.actual}' is '${p.type}', which the matcher's argument or ordering does not fit (an enum case is written by name).`,
   "loom.locator-matcher-receiver": (p: { matcher: unknown; actual: unknown }) =>
     `'${p.matcher}' asserts against a DOM element, so 'expect(...)' must be given a field ` +
     "read on a row the test has on screen — bind one with `let <row> = " +
@@ -108,10 +109,8 @@ export const messages = {
     "absent form at all). Use `toBeNull()` here \u2014 Loom has ONE absence value, and in-process " +
     "that is the whole of it. To pin the WIRE spelling, move the assertion to a `test e2e` " +
     "block, where `toBeAbsent()` and `toBeNull()` are two different claims.",
-
   // ----------------------------------------------------------------------
   // src/language/validators/stmt-placement.ts
-  // ----------------------------------------------------------------------
   "loom.not-found-placement": (p: { owner: unknown }) =>
     `'notFound' answers the request with the not-found ProblemDetails, so only a body that handles a request may say it: a workflow body ('create' / 'on') or a top-level 'commandHandler' / 'queryHandler'. This one is in ${p.owner}. An operation or domain function refuses with 'precondition' / 'requires' or a declared 'error' variant instead; do the lookup and the 404 in the handler that calls it.`,
   "loom.not-found-unreachable": () =>
@@ -143,7 +142,6 @@ export const messages = {
 
   // ----------------------------------------------------------------------
   // src/language/validators/test-placement.ts
-  // ----------------------------------------------------------------------
   "loom.test-redundant-for#a-nested-test-already-belongs": (p: { $refText: unknown }) =>
     `A nested 'test' already belongs to its enclosing subject — drop the ` +
     `'for ${p.$refText}' head (name a subject with 'for' only when ` +
@@ -173,7 +171,6 @@ export const messages = {
 
   // ----------------------------------------------------------------------
   // src/language/validators/traceability.ts  (M-T9.56 drain)
-  // ----------------------------------------------------------------------
   // The `requirement { … }` property block: an unknown key, a repeated key,
   // the four per-value shape rules, the two required keys and the parent-chain
   // cycle.  The menus are DERIVED from the same sets the checks test against.
@@ -213,7 +210,6 @@ export const messages = {
   "loom.test-verifies-without-expect": (p: { name: unknown; testCase: unknown }) =>
     `test ${p.name} verifies ${p.testCase} but asserts nothing; add an \`expect(…)\` that checks what ${p.testCase} promises.`,
 
-  // ----------------------------------------------------------------------
   // src/ir/validate/checks/ui-framework-checks.ts — the two LiveView
   // component-HOISTING collisions (§18 emitter sentinels).  Both used to be a
   // bare `throw new Error` in `liveview-emit.ts`, raised mid-generate on a
@@ -245,9 +241,9 @@ export const messages = {
     "value, which is read, never called, so the assertion could only fail.  Pass the call " +
     "that should be refused: `expect(o.close()).toThrow()`, `expect(Order.create(…)).toThrow()`.",
   "loom.test-throw-returned-error": (p: { test: unknown; operation: unknown; errors: unknown }) =>
-    `test '${p.test}': '${p.operation}' answers ${p.errors} by returning it, and nothing on its ` +
+    `test '${p.test}': '${p.operation}' answers ${p.errors} with 'fail', and nothing on its ` +
     "path throws, so this 'toThrow' could only fail: 'toThrow' asserts a thrown rejection (an " +
-    "invariant, a precondition, a 'when' gate, a 'requires').  Assert the returned arm with " +
+    "invariant, a precondition, a 'when' gate, a 'requires').  Assert the answered arm with " +
     "`expect(<call>).toBe(<ErrorArm>)`, which checks which arm came back; over the wire, a " +
     "'test e2e' block asserts it at its mapped status: `expect(api.<aggregates>.<op>(…)).toThrow(<status>)`.",
   "loom.test-throw-unsupported": (p: {
@@ -276,6 +272,10 @@ export const messages = {
     `A 'test e2e' principal travels in the dev-stub '${RUNTIME_HEADERS.devClaims}' header, which ` +
     `carries only 'string' and 'string[]' claims (optional or not) — '${p.name}' would be ` +
     `dropped by the backend and the block would run with its dev-stub value.`,
+  "loom.test-duration-verb": (p: { verb: unknown }) =>
+    `'${p.verb} <duration>' is no test statement; to move the clock write 'advance <duration>'.`,
+  "loom.e2e-advance-placement": (p: { test: unknown }) =>
+    `test '${p.test}': 'advance' moves a running backend's clock: write it in a 'test e2e' against one.`,
   "loom.e2e-principal-ui": (p: { test: unknown }) =>
     `'test e2e' '${p.test}' drives a ui (Playwright) and declares an 'as { … }' principal — ` +
     `the browser session signs in once per suite, so a per-block principal is not ` +
@@ -371,7 +371,7 @@ export const messages = {
     verb: unknown;
     aggregate: unknown;
   }) =>
-    `e2e: 'api.${p.slug}.${p.verb}(…, { ifMatch: … })' — only a write of a 'versioned' ` +
+    `e2e: 'api.${p.slug}.${p.verb}(…, { ifMatch: … })' — only a write of an 'optimisticallyConcurrent' ` +
     `aggregate reads 'If-Match', and '${p.aggregate}.${p.verb}' is not one (an event-sourced ` +
     `aggregate is checked against its stream version, never the header). Drop the options argument.`,
   "loom.e2e-unrouted-verb#destroy": (p: { slug: unknown; aggregate: unknown }) =>
@@ -380,8 +380,8 @@ export const messages = {
     `'${p.aggregate}', or give it an unnamed 'destroy { … }' (a NAMED destroy is a domain ` +
     `command and gets no DELETE route).`,
   "loom.e2e-unrouted-verb#history": (p: { slug: unknown; aggregate: unknown }) =>
-    `e2e: 'api.${p.slug}.history(…)' has no route — '${p.aggregate}' is not audited, so no ` +
-    `backend mounts 'GET /api/${p.slug}/{id}/history'. Add 'is auditable' to '${p.aggregate}'.`,
+    `e2e: 'api.${p.slug}.history(…)' has no route — '${p.aggregate}' keeps no change trail, so no ` +
+    `backend mounts 'GET /api/${p.slug}/{id}/history'. Add 'is changeAudited' to the header of '${p.aggregate}'.`,
   "loom.e2e-unrouted-verb#find": (p: { slug: unknown; verb: unknown; aggregate: unknown }) =>
     `e2e: 'api.${p.slug}.${p.verb}(…)' has no route — the find '${p.verb}' on '${p.aggregate}' is ` +
     `compiler-synthesized (an internal retrieval materialised behind a criterion read), and the ` +

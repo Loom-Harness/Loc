@@ -4,10 +4,10 @@
     api SalesApi has routes(of: Sales) { httpStatus Failed -> 422 }
     subdomain Sales {
       context Ordering has handlers {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           code: string
           operation placeOrder(): Order or Failed {
-            return Failed { reason: code }
+            fail Failed { reason: code }
           }
         }
       }
@@ -44,3 +44,7 @@
       port: 3001
     }
   }
+
+language Domain {
+  term Order { plural: Orders }
+}

@@ -38,7 +38,7 @@ system ProjectionVoRow {
         note: string?
       }
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         operation place() {
           emit OrderPlaced {
@@ -119,4 +119,9 @@ system ProjectionVoRow {
     api.orders.destroy(o)
     expect(api.orders.all().total).toBe(0)
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term OrderBoard { plural: OrderBoards }
 }

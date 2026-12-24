@@ -21,6 +21,7 @@
 //     the synthesized find gets no route of its own.
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 import { pyFile, pyHas } from "../../_helpers/python-layout.js";
 
 function fileEndingWith(m: Map<string, string>, suffix: string): string {
@@ -42,7 +43,7 @@ system Shop {
   subdomain Sales {
     context Ordering has handlers {
       valueObject Cost { amount: decimal  currency: string }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         status: string
         total: Cost
@@ -67,7 +68,7 @@ system Shop {
 
 describe("python — scaffolded handlers consume record params (M-T5.10)", () => {
   it("create handler flattens the command record into flat def params + reads cmd.<field>", async () => {
-    const m = await generateSystemFiles(SCAFFOLD_SRC);
+    const m = await generateSystemFiles(withPlurals(SCAFFOLD_SRC));
     const h = fileEndingWith(m, "app/application/create_order.py");
     // The `cmd: CreateOrderCommand` record is FLATTENED into its fields as flat
     // domain-typed def params (not a single `cmd` object param).
@@ -82,7 +83,7 @@ describe("python — scaffolded handlers consume record params (M-T5.10)", () =>
   });
 
   it("the router's <Handler>Body carries the SAME flat fields as the record (wire-invariant)", async () => {
-    const m = await generateSystemFiles(SCAFFOLD_SRC);
+    const m = await generateSystemFiles(withPlurals(SCAFFOLD_SRC));
     const ctrl = fileEndingWith(m, "app/http/sales_api_routes.py");
     // The command record's fields ARE the request body fields (byte-identical to
     // the flat-param form); Cost rides as its wire model CostModel.

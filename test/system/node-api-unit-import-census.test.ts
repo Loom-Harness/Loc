@@ -7,15 +7,16 @@
 //
 // Scanned over the GENERATED node tree of every corpus fixture, not over
 // emitter source: a context folder is one holding `public.ts`, an api unit is
-// any other unit folder beside `host/`.  Each violation is one line of
-// the allowlist file: a new one must be listed, a stale line fails, and the
-// lines share one deferral that expires.
+// any other unit folder beside `host/`.  Each violation is one line of its
+// fixture's allowlist file: a new one must be listed, a stale line fails, and
+// the lines share one deferral that expires.
 
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const CORPUS = path.resolve(__dirname, "../fixtures/corpus");
@@ -32,25 +33,53 @@ const FORBIDDEN_CONTEXT_FILE: readonly [kind: string, test: RegExp][] = [
   ["handler-impl", /-handler-impl$/],
   ["aggregate", /^[A-Za-z0-9]+(\.base|\.extern)?$/],
 ];
-/** A context file an api unit may read. */
+/** A context file an api unit may read.  A `-handler-contract` holds only the
+ *  types of a hand-written handler's arguments, which the wrapper in the route
+ *  hands it. */
 const ENTRY_POINT =
-  /^(public|ids|events|dispatch|bus|value-objects)$|\.(handlers|records|workflow|query)$/;
+  /^(public|ids|events|dispatch|bus|value-objects)$|\.(handlers|records|workflow|query)$|-handler-contract$/;
 /** What an api unit may not import from the host. */
 const FORBIDDEN_HOST_FILE = new Set(["schema", "entities", "repository-ports", "read-scopes"]);
 
-/** Today's violations are listed one per line in `ALLOWLIST_FILE`
- *  (`<fixture> <file> <kind> <imported module>`, sorted).  A new violation must
- *  be listed, a listed one that no longer occurs fails until its line is
- *  deleted, so each PR touches only its own lines.  `LOOM_UPDATE_ALLOWLIST=1`
- *  rewrites the file from the measured set.  The list shares one deferral that
- *  expires. */
+/** Today's violations are listed one per line
+ *  (`<fixture> <file> <kind> <imported module>`, sorted), in one file per
+ *  fixture, `ALLOWLIST_DIR/<fixture>.txt`, so two new fixtures never edit the
+ *  same file.  A new violation must be listed, and a listed one that no longer
+ *  occurs fails until its line is deleted (and its file, when that was the
+ *  last).  `LOOM_UPDATE_ALLOWLIST=1` rewrites the files from the measured set.
+ *  The list shares one deferral that expires. */
 const PINS = {
   deferred:
     "derived routes still run their bodies inline against the aggregate class and its repository",
   reviewUntil: "2027-04-30",
   blockedBy: "#5377",
 };
-const ALLOWLIST_FILE = path.resolve(__dirname, "node-api-unit-import-census.allowlist.txt");
+const ALLOWLIST_DIR = path.resolve(__dirname, "node-api-unit-import-census.allowlist");
+
+const fixtureOf = (line: string): string => line.slice(0, line.indexOf(" "));
+
+/** Every listed line, and the lines filed under another fixture's name. */
+function readAllowlist(): { listed: string[]; misfiled: string[] } {
+  const listed: string[] = [];
+  const misfiled: string[] = [];
+  for (const file of readdirSync(ALLOWLIST_DIR).sort()) {
+    for (const line of readFileSync(path.join(ALLOWLIST_DIR, file), "utf8").split("\n")) {
+      if (!line) continue;
+      listed.push(line);
+      if (`${fixtureOf(line)}.txt` !== file) misfiled.push(`${file}: ${line}`);
+    }
+  }
+  return { listed, misfiled };
+}
+
+function writeAllowlist(violations: readonly string[]): void {
+  rmSync(ALLOWLIST_DIR, { recursive: true, force: true });
+  mkdirSync(ALLOWLIST_DIR);
+  for (const fixture of new Set(violations.map(fixtureOf))) {
+    const lines = violations.filter((v) => fixtureOf(v) === fixture);
+    writeFileSync(path.join(ALLOWLIST_DIR, `${fixture}.txt`), `${lines.join("\n")}\n`);
+  }
+}
 
 interface Scan {
   readonly violations: string[];
@@ -71,7 +100,7 @@ async function scanCorpus(): Promise<Scan> {
     );
     let files: Map<string, string>;
     try {
-      files = await generateSystemFiles(src);
+      files = await generateSystemFiles(withPlurals(src));
     } catch {
       continue;
     }
@@ -112,9 +141,10 @@ describe("node api-unit import census", () => {
     expect(days, "the api-unit import allowlist's deferral expired").toBeGreaterThan(0);
     expect(days, "the deferral is parked absurdly far out").toBeLessThan(180);
     if (process.env.LOOM_UPDATE_ALLOWLIST === "1") {
-      writeFileSync(ALLOWLIST_FILE, `${violations.join("\n")}\n`);
+      writeAllowlist(violations);
     }
-    const listed = readFileSync(ALLOWLIST_FILE, "utf8").split("\n").filter(Boolean);
+    const { listed, misfiled } = readAllowlist();
+    expect(misfiled, "allowlist lines filed under another fixture's name").toEqual([]);
     const count = (xs: string[]) => {
       const m = new Map<string, number>();
       for (const x of xs) m.set(x, (m.get(x) ?? 0) + 1);

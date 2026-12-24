@@ -8,7 +8,7 @@ system ApiScopeByRoutes {
   subdomain Shop {
     context Sales {
       error OutOfStock { code: string }
-      aggregate Item {
+      aggregate Item is optimisticallyConcurrent {
         code: string
         stock: int
         create(code: string, stock: int) {
@@ -17,7 +17,7 @@ system ApiScopeByRoutes {
         }
         operation take(n: int): int or OutOfStock {
           if stock < n {
-            return OutOfStock { code: code }
+            fail OutOfStock { code: code }
           }
           stock := stock - n
           return stock
@@ -29,7 +29,7 @@ system ApiScopeByRoutes {
         let r = i.take(cmd.n)
         match r {
           int v => { return v }
-          OutOfStock v => { return v }
+          OutOfStock v => { fail v }
         }
       }
     }
@@ -58,5 +58,8 @@ system ApiScopeByRoutes {
     expect(api.items.getById(i).stock).toBe(0)
     expect(api.items.all().items.length).toBe(1)
   }
+}
+language Domain {
+  term Item { plural: Items }
 }
 // loom-test-source: test/fixtures/corpus/api-scope-by-routes.ddd

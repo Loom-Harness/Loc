@@ -33,7 +33,9 @@ const system = (
   ui WebApp ${uiWith} { api Sales: SalesApi }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
   deployable web { platform: web design: mantine targets: api ui: WebApp { Sales: api } port: 3000 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
 const WITH_DASHBOARD = system("has handlers, dashboard");
 const WITHOUT = system("has handlers");
@@ -135,7 +137,7 @@ describe("dashboard — agreement between the halves", () => {
     const handWritten = `system Shop {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order { code: string  total: money  derived display: string = code }
+      aggregate Order is optimisticallyConcurrent { code: string  total: money  derived display: string = code }
       projection OrderTotals { placed: int
         from Order as o
         select placed = count() }
@@ -147,7 +149,9 @@ describe("dashboard — agreement between the halves", () => {
   ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) { api Sales: SalesApi }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
   deployable web { platform: web design: mantine targets: api ui: WebApp { Sales: api } port: 3000 }
-}`;
+}
+language Domain { term Order { plural: Orders } term OrderTotals { plural: OrderTotalses } }
+`;
     const home = (await generateSystemFiles(handWritten)).get("web/src/pages/home.tsx")!;
     expect(home).toContain("const orderTotals = useOrderTotals();");
     expect(home).toContain("{orderTotals.data.placed}");
@@ -160,7 +164,7 @@ describe("dashboard — agreement between the halves", () => {
     const both = `system Shop {
   subdomain Sales {
     context Orders has handlers, dashboard {
-      aggregate Order { code: string  derived display: string = code }
+      aggregate Order is optimisticallyConcurrent { code: string  derived display: string = code }
       projection OrderTotals { placed: int
         from Order as o
         select placed = count() }
@@ -170,7 +174,9 @@ describe("dashboard — agreement between the halves", () => {
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } term OrderTotals { plural: OrderTotalses } }
+`;
     const routes = (await generateSystemFiles(both)).get("api/host/query-projections.ts")!;
     expect(routes).toContain("placed: count()");
     expect(routes).not.toContain("rowCount");

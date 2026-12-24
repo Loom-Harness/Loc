@@ -21,7 +21,7 @@ system MessagedRules {
         invariant skuCodeNeedsAt: code.length >= 3
         invariant code.length <= 32
       }
-      aggregate Product {
+      aggregate Product is optimisticallyConcurrent {
         // Inline field `check` with a trailing message — its key is a content
         // hash of the text (D-I18N-KEY's inline-literal rule).
         name: string check nameRequired: name.length > 0
@@ -178,4 +178,8 @@ system MessagedRules {
     expect(api.products.retag(p, { code: "abc" })).toThrow(422)
     api.products.retag(p, { code: "XYZ" })
   }
+}
+
+language Domain {
+  term Product { plural: Products }
 }

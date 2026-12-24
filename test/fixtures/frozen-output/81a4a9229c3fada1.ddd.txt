@@ -2,7 +2,7 @@
   system Smoke {
     subdomain Sales {
       context Orders {
-        aggregate Order has crud { total: int }
+        aggregate Order is optimisticallyConcurrent, has crud { total: int }
       }
     }
     ui Web {
@@ -24,3 +24,7 @@
     deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], port: 8080, serves: none }
     deployable web { platform: web design: angularMaterial, targets: api, ui: Web, port: 3004 }
   }
+
+language Domain {
+  term Order { plural: Orders }
+}

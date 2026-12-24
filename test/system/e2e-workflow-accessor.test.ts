@@ -24,6 +24,7 @@ import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFiles, toLoomModel } from "../_helpers/index.js";
 import { parseString } from "../_helpers/parse.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 /** A command-triggered, correlation-bearing workflow (the `.run()` shape) plus
  *  an event-triggered reactor over the same event (the `.run()`-less shape). */
@@ -78,10 +79,10 @@ const sys = (body: string, opts: { workflows?: string } = {}): string => `
 `;
 
 const e2eOf = async (src: string): Promise<string> =>
-  (await generateSystemFiles(src)).get("e2e/Shop.e2e.test.ts")!;
+  (await generateSystemFiles(withPlurals(src))).get("e2e/Shop.e2e.test.ts")!;
 
 async function diagsFor(src: string): Promise<{ codes: string[]; messages: string[] }> {
-  const { model, errors } = await parseString(src);
+  const { model, errors } = await parseString(withPlurals(src));
   expect(errors).toEqual([]);
   const ds = validateLoomModel(toLoomModel(model)).filter((d) => d.severity === "error");
   return { codes: ds.map((d) => d.code ?? "<uncoded>"), messages: ds.map((d) => d.message) };
@@ -321,7 +322,7 @@ describe("e2e workflow accessor — precedence", () => {
   system Shop {
     subdomain Sales {
       context Orders has handlers {
-        aggregate Order has crud {
+        aggregate Order is optimisticallyConcurrent, has crud {
           code: string
           status: string
         }

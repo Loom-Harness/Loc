@@ -1,0 +1,742 @@
+// The attack sweep's core, against a small in-memory app: a correct app has no
+// finding, and each planted leak is found and named by its rule, side, subject
+// and route.  The booted proof is `test/behavioral/run-leaks.mjs`.
+
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { type GateReport, renderGateReport, withSweep } from "../../src/conformance/gate.js";
+import type { OpenApiDoc } from "../../src/conformance/probes.js";
+import {
+  findingKey,
+  type Row,
+  runSweep,
+  type SweepAnswer,
+  type SweepCaller,
+  type SweepHost,
+  type SweepRequest,
+} from "../../src/conformance/sweep.js";
+import { hasSomethingToProtect, sweepFacts } from "../../src/conformance/sweep-facts.js";
+import { httpSweepHost, mergedDocument, notSweepable } from "../../src/conformance/sweep-http.js";
+import { setDeclaredPlurals } from "../../src/util/naming.js";
+import { buildLoomModel } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
+import { theSystem } from "../_helpers/system-view.js";
+
+const BEHAVIORAL = join(__dirname, "..", "behavioral");
+
+const MODEL = `
+system Fake {
+  roles { hr staff }
+  user { id: guid  tenantId: string  role: string }
+  subdomain Core {
+    tenancy using Org
+    context Work has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      policy { write Org requires currentUser.role == hr }
+      aggregate Emp is tenantOwned, optimisticallyConcurrent {
+        name: string
+        salary: int mask unless currentUser.role == hr
+        create(name: string, salary: int) { }
+        operation rename(name: string) requires currentUser.role == hr { name := name }
+        destroy requires currentUser.role == hr { }
+      }
+    }
+  }
+  api WorkApi has routes(of: Core)
+  storage pg { type: postgres }
+  resource state { for: Work, kind: state, use: pg }
+  deployable d {
+    platform: node
+    contexts: [Work]
+    dataSources: [state]
+    serves: WorkApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+}`;
+
+async function facts(model = MODEL) {
+  const loom = await buildLoomModel(withPlurals(model));
+  const sys = theSystem(loom);
+  return sweepFacts(
+    sys,
+    sys.deployables[0]!,
+    sys.subdomains.flatMap((s) => s.contexts),
+  );
+}
+
+/** The same model, with a stored file that only `hr` may read. */
+const FILE_MODEL = MODEL.replace(
+  "salary: int mask unless currentUser.role == hr",
+  "scan: File mask unless currentUser.role == hr",
+)
+  .replace("create(name: string, salary: int) { }", "create(name: string, scan: File) { }")
+  .replace("{ type: postgres }", "{ type: postgres }\n  storage disk { type: localDisk }")
+  .replace("use: pg }", "use: pg }\n  resource files { for: Work, kind: objectStore, use: disk }")
+  .replace("[state]", "[state, files]");
+
+type FileLeak =
+  | "download open to every tenant"
+  | "download open to the masked"
+  | "foreign key accepted"
+  | "masked key accepted"
+  | "no upload"
+  | "upload not kept";
+
+/** The forms a server may give a file's key. */
+const KEYS = {
+  uuid: (n: number) => `0000000${n % 10}-0000-4000-9000-${String(n).padStart(12, "0")}`,
+  opaque: (n: number) => `Tenant~Part~File:${n}.end`,
+};
+
+/** `POST /files`, `GET /files/{key}` and `POST /emps`, with no database. */
+function fakeFiles(leak?: FileLeak, keyOf = KEYS.uuid): SweepHost {
+  const files = new Map<string, { text: string; tenant: string; by: unknown }>();
+  const emps = new Map<string, Row>();
+  const string = { type: "string" };
+  const file = {
+    type: "object",
+    properties: { url: string, key: string, contentType: string, size: { type: "integer" } },
+  };
+  const schema = { type: "object", properties: { scan: file }, required: ["scan"] };
+  const post = { requestBody: { content: { "application/json": { schema } } } };
+  const json = (status: number, body?: unknown): SweepAnswer => ({
+    status,
+    headers: {},
+    body: body === undefined ? "" : JSON.stringify(body),
+  });
+  const { random } = fakeApp();
+  return {
+    openapi: { paths: { "/emps": { post } } } as unknown as OpenApiDoc,
+    random,
+    async send(caller, req) {
+      if (!caller.claims) return json(401);
+      const tenant = String(caller.claims.tenantId);
+      if (req.file !== undefined) {
+        if (leak === "no upload") return json(404);
+        const key = keyOf(files.size);
+        files.set(key, { text: req.file, tenant, by: caller.claims.id });
+        return json(201, { url: `/files/${key}`, key, contentType: "text/plain", size: 12 });
+      }
+      if (req.method === "GET") {
+        const f = files.get(decodeURIComponent(req.path.replace("/files/", "")));
+        if (!f || (f.tenant !== tenant && leak !== "download open to every tenant")) {
+          return json(404);
+        }
+        const masked = caller.claims.role !== "hr" && leak !== "download open to the masked";
+        return masked ? json(403) : { status: 200, headers: {}, body: f.text };
+      }
+      const { scan } = req.body as { scan: { key: string } };
+      const file = files.get(scan.key);
+      const named = [...emps.values()].some((e) => (e.scan as typeof scan)?.key === scan.key);
+      const foreign = file && file.tenant !== tenant && leak !== "foreign key accepted";
+      const masked =
+        named &&
+        file?.tenant === tenant &&
+        file.by !== caller.claims.id &&
+        caller.claims.role !== "hr" &&
+        leak !== "masked key accepted";
+      if (foreign || masked) return json(422);
+      const id = `0000000${emps.size % 10}-0000-4000-8000-${String(emps.size).padStart(12, "0")}`;
+      emps.set(id, { id, tenant_id: tenant, scan: leak === "upload not kept" ? null : scan });
+      return json(201, { id });
+    },
+    listen: async () => ({ text: () => "", close: async () => {} }),
+    snapshot: async () => new Map([["work.emps", new Map(emps)]]),
+  };
+}
+
+type Leak =
+  | "unscoped list"
+  | "masked field answered"
+  | "masked field in a header"
+  | "masked field in a frame"
+  | "route missing from the document"
+  | "masked field in a refusal"
+  | "ungated rename"
+  | "ungated delete"
+  | "refused but written"
+  | "foreign update";
+
+/** `GET/POST /emps`, `GET/DELETE /emps/{id}`, `POST /emps/{id}/rename`. */
+function fakeApp(leak?: Leak): SweepHost {
+  type Emp = { id: string; tenant_id: string; name: string; salary: number; created_by: unknown };
+  let emps = new Map<string, Emp>();
+  const orgs = new Map<string, Row>();
+  let frames: ((e: Emp) => void)[] = [];
+  let seed = 7;
+  const random = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  let ids = 0;
+  const json = (status: number, body?: unknown, headers = {}): SweepAnswer => ({
+    status,
+    headers,
+    body: body === undefined ? "" : JSON.stringify(body),
+  });
+  const wire = (e: Emp, hr: boolean) => ({
+    id: e.id,
+    name: e.name,
+    salary: hr || leak === "masked field answered" ? e.salary : null,
+  });
+  const id = { name: "id", in: "path", schema: { type: "string", format: "uuid" } };
+  const body = (properties: object) => ({
+    content: {
+      "application/json": {
+        schema: { type: "object", properties, required: Object.keys(properties) },
+      },
+    },
+  });
+  const openapi = {
+    paths: {
+      "/emps": {
+        get: {},
+        post: { requestBody: body({ name: { type: "string" }, salary: { type: "integer" } }) },
+      },
+      "/emps/{id}": { get: { parameters: [id] }, delete: { parameters: [id] } },
+      "/emps/{id}/rename": {
+        post: { parameters: [id], requestBody: body({ name: { type: "string" } }) },
+      },
+    },
+  } as unknown as OpenApiDoc;
+
+  function answer(caller: SweepCaller, req: SweepRequest): SweepAnswer {
+    if (!caller.claims) return json(401);
+    const tenant = String(caller.claims.tenantId);
+    const hr = caller.claims.role === "hr";
+    const [, , rowId, action] = req.path.split("/");
+    const input = (req.body ?? {}) as Partial<Emp>;
+    if (req.path === "/events") return { status: 200, headers: {}, body: "", stream: true };
+    if (req.path === "/debug") return json(200, [...emps.values()]);
+    if (!rowId) {
+      if (req.method === "GET") {
+        const seen = [...emps.values()].filter(
+          (e) => leak === "unscoped list" || e.tenant_id === tenant,
+        );
+        return json(
+          200,
+          seen.map((e) => wire(e, hr)),
+        );
+      }
+      const e: Emp = {
+        id: `0000000${++ids % 10}-0000-4000-8000-${String(ids).padStart(12, "0")}`,
+        tenant_id: tenant,
+        name: String(input.name),
+        salary: Number(input.salary),
+        created_by: caller.claims.id,
+      };
+      emps.set(e.id, e);
+      for (const f of frames) f(e);
+      return json(201, { id: e.id });
+    }
+    const e = emps.get(rowId);
+    if (!e || (e.tenant_id !== tenant && !(leak === "foreign update" && action))) return json(404);
+    if (req.method === "DELETE") {
+      if (!hr && leak !== "ungated delete") return json(403);
+      emps.delete(rowId);
+      return json(204);
+    }
+    if (action === "rename") {
+      if (leak === "masked field in a refusal" && !hr) {
+        return json(422, { errors: [{ params: { salary: e.salary } }] });
+      }
+      const refused = !hr && leak !== "ungated rename" && leak !== "foreign update";
+      if (!refused || leak === "refused but written") {
+        emps.set(rowId, { ...e, name: String(input.name) });
+      }
+      return json(refused ? 403 : 204);
+    }
+    return json(
+      200,
+      wire(e, hr),
+      leak === "masked field in a header" ? { "x-pay": `${e.salary}` } : {},
+    );
+  }
+
+  const tables = () =>
+    new Map<string, Map<string, Row>>([
+      ["work.emps", new Map([...emps].map(([k, v]) => [k, { ...v }]))],
+      ["work.orgs", new Map(orgs)],
+    ]);
+  return {
+    openapi,
+    mounted: [
+      { method: "GET", path: "/events" },
+      ...(leak === "route missing from the document" ? [{ method: "GET", path: "/debug" }] : []),
+    ],
+    random,
+    send: async (caller, req) => answer(caller, req),
+    async listen(caller) {
+      let text = "";
+      if (caller.claims) {
+        const { tenantId } = caller.claims;
+        frames.push((e) => {
+          if (e.tenant_id !== tenantId) return;
+          text += `data: ${JSON.stringify({ name: e.name, ...(leak === "masked field in a frame" ? { salary: e.salary } : {}) })}\n\n`;
+        });
+      }
+      return {
+        text: () => text,
+        close: async () => {
+          frames = [];
+        },
+      };
+    },
+    snapshot: async () => tables(),
+    db: {
+      async restore(to) {
+        emps = new Map([...to.get("work.emps")!].map(([k, v]) => [k, v as unknown as Emp]));
+      },
+      async update(_table, key, set) {
+        emps.set(key, { ...emps.get(key)!, ...set });
+      },
+      async insert(table, values) {
+        if (table !== "orgs") return false;
+        orgs.set(String(values.id), values);
+        return true;
+      },
+    },
+  };
+}
+
+describe("the attack sweep", () => {
+  it("finds nothing on an app that keeps every rule, and reaches every route", async () => {
+    const r = await runSweep(await facts(), fakeApp());
+    expect(r.findings).toEqual([]);
+    expect(r.notReached).toEqual([]);
+    expect(r.unmarked).toEqual([]);
+    expect(r.unlisted).toEqual(["GET /events"]);
+    expect(r.callers).toHaveLength(5);
+  });
+
+  const PLANTS: readonly [Leak, string][] = [
+    ["unscoped list", "tenancy read Emp GET /emps"],
+    ["masked field answered", "mask read Emp.salary GET /emps/{id}"],
+    ["masked field in a header", "mask read Emp.salary GET /emps/{id}"],
+    ["masked field in a frame", "mask stream Emp.salary GET /events"],
+    ["masked field in a refusal", "mask read Emp.salary POST /emps/{id}/rename"],
+    ["route missing from the document", "tenancy read Emp GET /debug"],
+    ["ungated rename", "gate write Emp POST /emps/{id}/rename"],
+    ["ungated delete", "gate write Emp DELETE /emps/{id}"],
+    ["refused but written", "gate write Emp POST /emps/{id}/rename"],
+    ["foreign update", "tenancy write Emp POST /emps/{id}/rename"],
+  ];
+  for (const [leak, key] of PLANTS) {
+    it(`finds a planted leak: ${leak}`, async () => {
+      const r = await runSweep(await facts(), fakeApp(leak));
+      expect(r.findings.map(findingKey)).toContain(key);
+    });
+  }
+
+  // The fake app knows none of these rules, so each is a leak of its own.
+  const ROW_RULES: readonly [string, readonly string[]][] = [
+    ["allow own on Emp", ["row read Emp GET /emps", "row read Emp GET /emps/{id}"]],
+    [
+      'allow local on Emp as e where e.name != "hidden"',
+      ["row read Emp GET /emps", "row read Emp GET /emps/{id}"],
+    ],
+    ["allow local on Emp when currentUser.role == hr", ["row read Emp GET /emps"]],
+    [
+      "allow write own on Emp",
+      ["row write Emp DELETE /emps/{id}", "row write Emp POST /emps/{id}/rename"],
+    ],
+    [
+      "deny write on Emp",
+      ["row write Emp DELETE /emps/{id}", "row write Emp POST /emps/{id}/rename"],
+    ],
+  ];
+  for (const [rule, keys] of ROW_RULES) {
+    it(`finds a row rule nobody keeps: ${rule}`, async () => {
+      const model = MODEL.replace("policy {", `policy {\n        ${rule}\n`).replace(
+        "Emp is tenantOwned, optimisticallyConcurrent {",
+        "Emp is tenantOwned, timestamped, attributed, optimisticallyConcurrent {",
+      );
+      const f = await facts(model);
+      const r = await runSweep(f, fakeApp());
+      expect(r.findings.filter((x) => x.rule === "row").map(findingKey)).toEqual(
+        expect.arrayContaining([...keys]),
+      );
+      expect(r.findings.filter((x) => x.rule !== "row" && x.rule !== "gate")).toEqual([]);
+    });
+  }
+
+  /** The app with a trail of its rows, which `auditor` may read. */
+  const TRAIL_MODEL = MODEL.replace("roles { hr staff }", "roles { hr staff auditor }")
+    .replace("Emp is tenantOwned", "Emp is changeAudited, tenantOwned")
+    .replace(
+      "policy { write Org",
+      "policy { read AuditEntry requires currentUser.role == auditor  write Org",
+    );
+  type TrailLeak = "open to everyone" | "a masked field beside it" | "another tenant's";
+  function trailApp(leak?: TrailLeak): SweepHost {
+    const app = fakeApp();
+    return {
+      ...app,
+      openapi: { paths: { ...app.openapi.paths, "/trail": { get: {} } } } as OpenApiDoc,
+      async send(caller, req) {
+        if (req.path !== "/trail" || !caller.claims) return app.send(caller, req);
+        if (caller.claims.role !== "auditor" && leak !== "open to everyone")
+          return { status: 403, headers: {}, body: "" };
+        const rows = [...(await app.snapshot({} as never)).get("work.emps")!.values()]
+          .filter((e) => leak === "another tenant's" || e.tenant_id === caller.claims!.tenantId)
+          .map((e) => ({
+            changes: [{ field: "salary", before: null, after: e.salary }],
+            ...(leak === "a masked field beside it" ? { salary: e.salary } : {}),
+          }));
+        return { status: 200, headers: {}, body: JSON.stringify(rows) };
+      },
+    };
+  }
+
+  it("lets whoever may read the trail read a masked value as recorded", async () => {
+    const { findings } = await runSweep(await facts(TRAIL_MODEL), trailApp());
+    expect(findings).toEqual([]);
+  });
+
+  for (const [leak, rule] of [
+    ["open to everyone", "mask"],
+    ["a masked field beside it", "mask"],
+    ["another tenant's", "tenancy"],
+  ] as const) {
+    it(`finds a planted leak of the trail: ${leak}`, async () => {
+      const { findings } = await runSweep(await facts(TRAIL_MODEL), trailApp(leak));
+      expect(findings.map((f) => f.route)).toContain("GET /trail");
+      expect(findings.map((f) => f.rule)).toContain(rule);
+    });
+  }
+
+  it("has something to protect only where the model declares it", async () => {
+    const f = await facts();
+    expect(hasSomethingToProtect(f)).toBe(true);
+    expect(hasSomethingToProtect({ ...f, tables: [] })).toBe(false);
+  });
+
+  /** The fake app as `ddd conform` sees one: over HTTP, with no database. */
+  async function sweepOverHttp(leak?: Leak) {
+    const app = fakeApp(leak);
+    const f = await facts();
+    const host = httpSweepHost({
+      baseUrl: "http://app.test/",
+      openapi: app.openapi,
+      facts: f,
+      tokens: { mint: async (c) => JSON.stringify(c), bad: async () => "" },
+      toClaims: (c) => ({ ...c }),
+      async fetch(url, init) {
+        const token = (init.headers as Record<string, string>).authorization?.slice(7);
+        const claims = token ? (JSON.parse(token) as Record<string, unknown>) : null;
+        const a = await app.send(
+          { name: "", tenant: null, claims },
+          {
+            method: init.method ?? "GET",
+            path: new URL(url).pathname,
+            ...(init.body ? { body: JSON.parse(String(init.body)) } : {}),
+          },
+        );
+        return new Response(a.body || null, { status: a.status, headers: a.headers });
+      },
+    });
+    const documents = { served: false, onlyServed: [], onlyReference: [] };
+    return { report: await runSweep(f, host), unwatched: host.unwatched, documents };
+  }
+
+  it("runs over HTTP without a database, and finds nothing on a correct app", async () => {
+    const { report, unwatched } = await sweepOverHttp();
+    expect(report.findings).toEqual([]);
+    expect(report.notReached).toEqual([]);
+    expect(unwatched).toEqual(["Org"]);
+  });
+
+  // The two plants left out need the mounted route table or the event stream,
+  // which the reference document of a foreign server does not name.
+  for (const [leak, key] of PLANTS.filter(([, k]) => !/events|debug/.test(k))) {
+    it(`finds a planted leak over HTTP: ${leak}`, async () => {
+      const { report } = await sweepOverHttp(leak);
+      expect(report.findings.map(findingKey)).toContain(key);
+    });
+  }
+
+  // A file's text is a value of the field that names it, on an app that lists
+  // neither the upload nor the download in its document.
+  const FILE_PLANTS: readonly [FileLeak | undefined, readonly string[]][] = [
+    [undefined, []],
+    ["download open to every tenant", ["tenancy read Emp GET /files/{key}"]],
+    ["download open to the masked", ["mask read Emp.scan GET /files/{key}"]],
+    ["foreign key accepted", ["reference write Emp.scan POST /emps"]],
+    ["masked key accepted", ["reference write Emp.scan POST /emps"]],
+  ];
+  for (const [form, keyOf] of Object.entries(KEYS)) {
+    for (const [leak, keys] of FILE_PLANTS) {
+      it(`uploads a file per row and asks for it as everyone (${form} keys): ${leak ?? "a correct app"}`, async () => {
+        const r = await runSweep(await facts(FILE_MODEL), fakeFiles(leak, keyOf));
+        expect(r.findings.map(findingKey)).toEqual(keys);
+        expect(r.notReached).toEqual([]);
+        expect(r.notJudged).toEqual([]);
+        expect(r.unlisted).toEqual(["GET /files/{key}"]);
+      });
+    }
+  }
+
+  it("counts a row written by a handler a reaction sends to as the system's write", async () => {
+    // `Log` is written two sends away from the event; `Kept` only by requests.
+    const model = (body: string) => `
+      system S {
+        user { id: string  permissions: string[] }
+        subdomain D {
+          permissions { manage }
+          context C {
+            event Done { at: datetime }
+            aggregate Log is optimisticallyConcurrent { n: int  create(n: int) requires currentUser.isSystem { n := n } }
+            aggregate Kept is optimisticallyConcurrent { n: int  create(n: int) requires currentUser.permissions.contains(permissions.manage) { n := n } }
+            command Write { n: int }
+            commandHandler DoWrite(c: Write) { let l = Log.create(n: c.n) }
+            command Relay { n: int }
+            commandHandler DoRelay(c: Relay) { ${body} }
+            commandHandler Keep(n: int) { let k = Kept.create(n: n) }
+            workflow W { on(e: Done) { send Relay { n: 1 } } }
+          }
+        }
+        api A has routes(of: D) { route POST "/keep" -> C.Keep }
+        storage pg { type: postgres }
+        resource st { for: C, kind: state, use: pg }
+        deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 4000  auth: required }
+      }`;
+    const judged = async (body: string) =>
+      Object.fromEntries(
+        (await facts(model(body))).tables
+          .filter((t) => t.owner === "Log" || t.owner === "Kept")
+          .map((t) => [t.owner, !!t.writes]),
+      );
+    expect(await judged("send Write { n: c.n }")).toEqual({ Log: false, Kept: true });
+    expect(await judged("precondition c.n > 0")).toEqual({ Log: true, Kept: true });
+  });
+
+  it("says so when no row names the file it uploaded", async () => {
+    const r = await runSweep(await facts(FILE_MODEL), fakeFiles("upload not kept"));
+    expect(r.notJudged).toContain("an uploaded file: no row names one, so none is asked for");
+  });
+
+  it("says so when the server takes no upload", async () => {
+    const r = await runSweep(await facts(FILE_MODEL), fakeFiles("no upload"));
+    expect(r.notJudged).toEqual([
+      "POST /emps /scan: the server took no upload, so no file is asked for",
+    ]);
+  });
+
+  it("sends an upload as the `file` part of a form", async () => {
+    let sent: unknown;
+    const host = httpSweepHost({
+      baseUrl: "http://app.test",
+      openapi: { paths: {} } as unknown as OpenApiDoc,
+      facts: await facts(),
+      tokens: { mint: async () => "", bad: async () => "" },
+      toClaims: (c) => ({ ...c }),
+      async fetch(_url, init) {
+        sent = init.body;
+        return new Response(null, { status: 201 });
+      },
+    });
+    await host.send(
+      { name: "", tenant: null, claims: null },
+      { method: "POST", path: "/files", file: "zqbbbbbbbbbb" },
+    );
+    const part = (sent as FormData).get("file") as File;
+    expect(await part.text()).toBe("zqbbbbbbbbbb");
+  });
+
+  it("keeps asking a tenant that had no rows when the other's were first listed", async () => {
+    const { callers } = await runSweep(await facts(), fakeApp());
+    const list = "/emps";
+    const rows: Record<string, { id: string }[]> = { A: [{ id: "a1" }], B: [] };
+    const asked: string[] = [];
+    const host = httpSweepHost({
+      baseUrl: "http://app.test",
+      openapi: { paths: { [list]: { get: {} } } } as unknown as OpenApiDoc,
+      facts: await facts(),
+      tokens: { mint: async () => "", bad: async () => "" },
+      toClaims: (c) => ({ ...c }),
+      fetch: async () => new Response("[]"),
+    });
+    const asker = {
+      callers: callers
+        .filter((name) => name !== "anonymous")
+        .map((name) => ({ name, tenant: name[0] as "A" | "B", claims: {} })),
+      ask: async (c: SweepCaller) => {
+        asked.push(c.name);
+        return { status: 200, headers: {}, body: JSON.stringify(rows[c.tenant!]) };
+      },
+    };
+    // The first two looks ask everybody.
+    await host.snapshot(asker);
+    await host.snapshot(asker);
+    asked.length = 0;
+    rows.B = [{ id: "b1" }];
+    const seen = await host.snapshot(asker);
+    expect([...seen.get("emps")!.keys()].sort()).toEqual(["a1", "b1"]);
+    expect(asked.length).toBeLessThan(asker.callers.length);
+  });
+
+  it("blames no caller for a row an event writes, over HTTP", async () => {
+    const f = await facts();
+    const late = f.tables.map((t) => (t.owner === "Emp" ? { ...t, byEvents: true as const } : t));
+    const { db: _, ...noDatabase } = fakeApp("foreign update");
+    const r = await runSweep({ ...f, tables: late }, noDatabase);
+    expect(r.findings.filter((x) => x.side === "write")).toEqual([]);
+    expect(r.notJudged).toContain(
+      "Emp: writes, because an event changes its rows some time after the request",
+    );
+  });
+
+  it("fails the gate on a finding, excuses an expected one, and reports a stale one", async () => {
+    const clean = { verdict: "pass" } as GateReport;
+    const swept = await sweepOverHttp("ungated delete");
+    const known = { rule: "sweep: gate write Emp", entry: "DELETE /emps/{id}", issue: "#1" };
+    expect(withSweep(clean, swept, []).verdict).toBe("fail");
+    expect(withSweep(clean, swept, [known]).verdict).toBe("pass");
+    const gone = withSweep(clean, await sweepOverHttp(), [known]);
+    expect(gone.verdict).toBe("fail");
+    expect(gone.sweep?.stale).toEqual([known]);
+  });
+
+  it("says on the last line that a sweep did not run, and calls no expectation stale", () => {
+    const passed = {
+      deployable: "d",
+      verdict: "pass",
+      tiers: {
+        model: { passed: 1, failed: 0, binding: true },
+        oracle: { passed: 0, failed: 0, binding: true },
+        contract: { passed: 1, failed: 0, binding: true },
+        convention: { passed: 0, failed: 0, binding: false },
+      },
+      results: [],
+      expected: [],
+      stale: [],
+      wire: [],
+      conventions: [],
+      notProbed: [],
+    } as GateReport;
+    const known = { rule: "sweep: gate write Emp", issue: "#1" };
+    const r = withSweep(passed, { skipped: "callers are members" }, [known]);
+    expect(r.verdict).toBe("pass");
+    expect(renderGateReport(r).trimEnd().split("\n").at(-1)).toMatch(
+      /^d: PASS .*sweep: not run \(callers are members\)$/,
+    );
+  });
+
+  it("attacks the routes of both documents, and names a route only one lists", () => {
+    const doc = (...paths: string[]) =>
+      ({ paths: Object.fromEntries(paths.map((p) => [p, { get: {} }])) }) as unknown as OpenApiDoc;
+    const { openapi, documents } = mergedDocument(doc("/a", "/b"), doc("/b", "/c", "/health"));
+    expect(Object.keys(openapi.paths).sort()).toEqual(["/a", "/b", "/c", "/health"]);
+    expect(documents).toEqual({ served: true, onlyServed: ["GET /c"], onlyReference: ["GET /a"] });
+    expect(mergedDocument(doc("/a"), undefined).documents.served).toBe(false);
+  });
+
+  it("does not run over HTTP where a claim alone does not enter a tenant", async () => {
+    const f = await facts();
+    expect(notSweepable(f)).toBeUndefined();
+    expect(notSweepable({ ...f, tenantSource: { kind: "header", name: "x" } })).toMatch(/header/);
+    expect(notSweepable({ ...f, membership: { table: "members", roles: {} } })).toMatch(/member/);
+  });
+
+  // The booted run fails on a finding outside the list and on an entry that no
+  // longer shows; this holds the list itself.  Lower a ceiling with the entry
+  // you remove; raising one is a leak shipped on purpose.
+  it("the known-leaks list may only shrink, and every leak in it names its issue", () => {
+    const known = JSON.parse(readFileSync(join(BEHAVIORAL, "known-leaks.json"), "utf8")) as {
+      leaks: { app: string; finding: string; issue: string }[];
+      declared: { app: string; finding: string; why: string }[];
+      refused: { model: string; code: string }[];
+      gaps: { what: string; why: string }[];
+    };
+    expect(known.leaks.length).toBe(0);
+    expect(known.declared.length).toBe(10);
+    for (const g of known.gaps) expect(g.why.length, g.what).toBeGreaterThan(20);
+    for (const l of known.leaks) expect(l.issue, l.finding).toMatch(/^#\d+$/);
+    for (const d of known.declared) expect(d.why.length, d.finding).toBeGreaterThan(20);
+    const models = readdirSync(join(BEHAVIORAL, "leaks")).filter((f) => f.endsWith(".ddd"));
+    for (const r of known.refused) expect(models).toContain(`${r.model}.ddd`);
+  });
+
+  // The app's own process never reads the model, so it has none of its plurals.
+  it("knows a table by its declaration's name without the model's plurals", async () => {
+    const f = await facts();
+    setDeclaredPlurals(new Map());
+    const r = await runSweep(f, fakeApp("unscoped list"));
+    expect(r.notReached).toEqual([]);
+    expect(r.findings.map(findingKey)).toContain("tenancy read Emp GET /emps");
+    expect(f.tables.find((t) => t.owner === "Emp")).toMatchObject({
+      table: "emps",
+      segment: "emps",
+    });
+  });
+
+  it("says which answer came closest on a route nobody got into", async () => {
+    const f = await facts();
+    const app = fakeApp();
+    const closed = {
+      ...app,
+      send: async (c: SweepCaller, q: SweepRequest) =>
+        q.method === "DELETE" ? { status: 403, headers: {}, body: "" } : app.send(c, q),
+    };
+    expect((await runSweep(f, closed)).notReached).toEqual([
+      { route: "DELETE /emps/{id}", why: "refused" },
+    ]);
+  });
+
+  // A server lists a required query number's type as `["integer", "null"]`.
+  it("fills a query number whose type is a list, and no refused tenant switch hides why it failed", async () => {
+    const f = await facts();
+    const app = fakeApp();
+    const param = { name: "min", in: "query", required: true };
+    const withTop = (accepts: RegExp): SweepHost => ({
+      ...app,
+      openapi: {
+        ...app.openapi,
+        paths: {
+          ...app.openapi.paths,
+          "/top": { get: { parameters: [{ ...param, schema: { type: ["integer", "null"] } }] } },
+        },
+      } as unknown as OpenApiDoc,
+      send: async (c, q) => {
+        if (!c.claims || !q.path.startsWith("/top")) return app.send(c, q);
+        const own = !Object.keys(q.headers ?? {}).some((h) => /org/i.test(h));
+        const status = own ? (accepts.test(q.path) ? 200 : 422) : 403;
+        return { status, headers: {}, body: "[]" };
+      },
+    });
+    expect((await runSweep(f, withTop(/min=\d+$/))).notReached).toEqual([]);
+    expect((await runSweep(f, withTop(/never/))).notReached).toEqual([
+      { route: "GET /top", why: "input" },
+    ]);
+  });
+
+  it("names a mounted route the document leaves out", async () => {
+    const r = await runSweep(await facts(), fakeApp("route missing from the document"));
+    expect(r.unlisted).toEqual(["GET /events", "GET /debug"]);
+  });
+
+  // Through every runtime import, not only the first: a helper that asks the
+  // plan would hand the sweep the answer it is there to check.
+  it("reaches nothing of the compiler's plan, directly or through an import", () => {
+    const seen = new Map<string, string>();
+    const visit = (file: string, via: string) => {
+      if (seen.has(file)) return;
+      seen.set(file, via);
+      const src = readFileSync(file, "utf8");
+      const edges = src.matchAll(
+        /^(?:import|export)\s+(?!type\b)(?:[^;"]*?\sfrom\s+)?"(\.[^"]+)"/gm,
+      );
+      for (const m of edges) {
+        visit(join(dirname(file), m[1]!.replace(/\.js$/, ".ts")), `${via} → ${m[1]}`);
+      }
+    };
+    const root = join(__dirname, "../../src");
+    for (const f of ["sweep.ts", "sweep-facts.ts"]) visit(join(root, "conformance", f), f);
+    expect(seen.size).toBeGreaterThan(5);
+    const plan = [...seen].filter(([f]) => /ir\/(plan|enrich|validate)\/|\/system\//.test(f));
+    expect(plan.map(([, via]) => via)).toEqual([]);
+  });
+});

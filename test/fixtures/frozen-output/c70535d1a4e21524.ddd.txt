@@ -20,7 +20,7 @@
 system HandlerAggregateOps {
   subdomain Sales {
     context Ordering has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         status: string
         discount: money
@@ -147,4 +147,8 @@ system HandlerAggregateOps {
     api.orders.destroy(o)
     expect(api.ordering.fetch(o)).toThrow(404)
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

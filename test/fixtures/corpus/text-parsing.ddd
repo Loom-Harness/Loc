@@ -13,7 +13,7 @@
 system TextParsing {
   subdomain Intake {
     context Readings has handlers {
-      aggregate Reading has crud {
+      aggregate Reading is optimisticallyConcurrent, has crud {
         text: string
         asInt: int?
         asLong: long?
@@ -156,4 +156,8 @@ system TextParsing {
     api.readings.destroy(r)
     expect(api.readings.getById(r)).toThrow(404)
   }
+}
+
+language Domain {
+  term Reading { plural: Readings }
 }

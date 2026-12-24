@@ -16,15 +16,15 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { validate } from "../../src/api/index.js";
 import type { MacroDefinition } from "../../src/macros/api/define.js";
 import { assignStmt, field, operation, primType, stringLit } from "../../src/macros/api/index.js";
-import { lookupMacro, registerMacro } from "../../src/macros/registry.js";
+import { _unregisterMacroForTests, registerMacro } from "../../src/macros/registry.js";
 import { loadStdlibMacros } from "../../src/macros/stdlib/index.js";
 
-// The registry is process-global and stdlib-first (see
-// `misbehaving-macro-diagnostics.test.ts`): boot the stdlib before registering.
+// The registry is process-global and stdlib-first: boot the stdlib before
+// registering, and take the test macro out again when the file ends.
 loadStdlibMacros();
 
 const MACRO = "loomTestWithLateFees";
@@ -41,13 +41,14 @@ const definition = {
   ],
 } as unknown as MacroDefinition;
 
-if (!lookupMacro(MACRO)) registerMacro(definition);
+beforeAll(() => registerMacro(definition));
+afterAll(() => _unregisterMacroForTests(MACRO));
 
 // Line 4 (1-based) / 3 (0-based); the macro name starts at 0-based column 36.
 const SOURCE = `system M {
   subdomain S {
     context C {
-      aggregate Lease has crud, ${MACRO}(ratePct: 7) {
+      aggregate Lease is optimisticallyConcurrent, has crud, ${MACRO}(ratePct: 7) {
         monthlyRent: money
       }
     }

@@ -4,7 +4,7 @@ system S {
   subdomain D { context C has handlers {
     valueObject Address { zip: string  city: string }
     valueObject Shipping { address: Address  method: string }
-    aggregate Order { code: string  shipping: Shipping }
+    aggregate Order is optimisticallyConcurrent { code: string  shipping: Shipping }
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
@@ -21,4 +21,8 @@ system S {
   }
   deployable api1 { platform: node contexts: [C] dataSources: [st] serves: A port: 8081 }
   deployable app { platform: flutter targets: api1 ui: App { Shop: api1 } port: 3006 }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

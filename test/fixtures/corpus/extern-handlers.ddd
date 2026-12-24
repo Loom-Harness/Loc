@@ -9,7 +9,7 @@
 system ExternHandlerSys {
   subdomain Sales {
     context Sales has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customerId: string
         status: string
       }
@@ -43,4 +43,8 @@ system ExternHandlerSys {
     expect(api.orders.all().items.length).toBe(0)
     expect(api.orders.getById("00000000-0000-4000-8000-000000000001")).toThrow(404)
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

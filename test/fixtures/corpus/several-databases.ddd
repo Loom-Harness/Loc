@@ -9,7 +9,7 @@
 system SeveralDatabases {
   subdomain Shop {
     context Sales has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         ref: string
         amt: int
         operation place() {
@@ -24,14 +24,14 @@ system SeveralDatabases {
       }
     }
     context Billing has handlers {
-      aggregate Bill has crud {
+      aggregate Bill is optimisticallyConcurrent, has crud {
         ref: string
         amt: int
       }
       workflow Charge {
         order: Sales.Order id
         create(e: Sales.OrderPlaced) by e.order {
-          let b = Bill.create(ref: e.ref, amt: e.amt)
+          send CreateBillCommand { ref: e.ref, amt: e.amt }
         }
       }
     }
@@ -67,4 +67,10 @@ system SeveralDatabases {
     let bills = api.bills.all({ sort: "ref", dir: "asc" })
     expect(bills.items.length).toBe(1)
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term Bill { plural: Bills }
+  term Charge { plural: Charges }
 }

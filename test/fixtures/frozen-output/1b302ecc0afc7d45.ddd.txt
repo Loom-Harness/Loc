@@ -2,7 +2,7 @@
 system Acme {
   subdomain Sales {
     context Orders {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         status: string
         total: money
@@ -13,19 +13,25 @@ system Acme {
         }
       }
       published event OrderPlaced { order: Order id, at: datetime, total: money }
-      channel Lifecycle { carries: OrderPlaced }
+      channel Lifecycle { carries: OrderPlaced  retention: ephemeral }
     }
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment has crud {
+      aggregate Shipment is optimisticallyConcurrent, has crud {
         orderRef: Orders.Order id
         status: string
       }
+      command CreateShipment { orderRef: Orders.Order id  status: string }
+      commandHandler CreateShipment(cmd: CreateShipment): Shipment id {
+        let o = Shipment.create(orderRef: cmd.orderRef, status: cmd.status)
+        return o.id
+      }
+
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {
-          let s = Shipment.create(orderRef: p.order, status: "Pending")
+          send CreateShipment { orderRef: p.order, status: "Pending" }
         }
       }
     }
@@ -37,4 +43,10 @@ system Acme {
   channelSource lifecycleBus { for: Lifecycle, use: bus }
   deployable salesApi { platform: elixir design: coreComponents contexts: [Orders] dataSources: [ordersState] channels: [lifecycleBus] port: 3000  serves: none }
   deployable shipApi  { platform: elixir design: coreComponents contexts: [Shipping] dataSources: [shippingState] channels: [lifecycleBus] port: 3001  serves: none }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term Shipment { plural: Shipments }
+  term Fulfil { plural: Fulfils }
 }

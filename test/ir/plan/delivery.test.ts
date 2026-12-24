@@ -16,6 +16,7 @@ import { channelPlan } from "../../../src/ir/plan/index.js";
 import { systemTablesOf } from "../../../src/ir/plan/system-tables.js";
 import type { SystemIR } from "../../../src/ir/types/loom-ir.js";
 import { buildLoomModel } from "../../_helpers/index.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 const TABLES = systemTablesOf({ name: "api", platform: "node" });
 
@@ -23,7 +24,7 @@ const MODEL = `
 system Acme {
   subdomain Sales {
     context Orders {
-      aggregate Order has crud { status: string }
+      aggregate Order is optimisticallyConcurrent, has crud { status: string }
       event OrderPlaced { order: Order id }
       event Noted { order: Order id }
       channel Lifecycle { carries: OrderPlaced delivery: queue retention: work }
@@ -51,7 +52,7 @@ system Acme {
 
 async function setup() {
   const model = await buildLoomModel(MODEL);
-  const sys = model.systems[0] as SystemIR;
+  const sys = theSystem(model) as SystemIR;
   const contexts = sys.subdomains.flatMap((d) => d.contexts);
   const plan = channelPlan(contexts, {
     deployable: sys.deployables[0] as SystemIR["deployables"][number],
@@ -79,6 +80,31 @@ describe("deliveryRows", () => {
   it("writes nothing for an event no durable channel carries", async () => {
     const { sys, contexts, plan } = await setup();
     expect(deliveryRows(plan, contexts, sys, "Noted")).toEqual([]);
+  });
+
+  it("writes a channel row per listed channel, local rows unless a durable one carries it", async () => {
+    const { sys, contexts, plan } = await setup();
+    const binding = (channel: string, retention: "work" | "ephemeral") =>
+      ({
+        address: `acme.Orders.${channel}`,
+        retention,
+        events: ["OrderPlaced"],
+      }) as unknown as (typeof plan.bindings)[number];
+    const kinds = (bindings: typeof plan.bindings) =>
+      deliveryRows({ ...plan, bindings }, contexts, sys, "OrderPlaced").map((r) =>
+        r.kind === "channel" ? r.destination : "listener",
+      );
+    expect(kinds([binding("Lifecycle", "work"), binding("Pings", "ephemeral")])).toEqual([
+      "acme.Orders.Lifecycle",
+      "acme.Orders.Pings",
+    ]);
+    // The durable channel is not listed: the listeners are still durable.
+    expect(kinds([binding("Pings", "ephemeral")])).toEqual([
+      "listener",
+      "listener",
+      "listener",
+      "acme.Orders.Pings",
+    ]);
   });
 
   it("reads the order key the listener routes by", async () => {

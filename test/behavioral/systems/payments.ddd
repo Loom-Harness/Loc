@@ -21,7 +21,7 @@ system Payments {
 
       // Abstract base: shared fields, no table / repository / routes of its
       // own — TPH folds every subtype into one `payment_methods` table.
-      abstract aggregate PaymentMethod {
+      abstract aggregate PaymentMethod is optimisticallyConcurrent {
         holderName: string
         last4: string
         invariant holderName.length > 0
@@ -29,14 +29,14 @@ system Payments {
         derived display: string = holderName
       }
 
-      aggregate CreditCard extends PaymentMethod has crud {
+      aggregate CreditCard extends PaymentMethod is optimisticallyConcurrent, has crud {
         network: CardNetwork
         expiryMonth: int
         expiryYear: int
         invariant expiryMonth >= 1 && expiryMonth <= 12
       }
 
-      aggregate BankAccount extends PaymentMethod has crud {
+      aggregate BankAccount extends PaymentMethod is optimisticallyConcurrent, has crud {
         routingNumber: string
         invariant routingNumber.length > 0
       }
@@ -143,4 +143,10 @@ system Payments {
     let noAccounts = api.bankAccounts.all()
     expect(noAccounts.total).toBe(0)
   }
+}
+
+language Domain {
+  term PaymentMethod { plural: PaymentMethods }
+  term CreditCard { plural: CreditCards }
+  term BankAccount { plural: BankAccounts }
 }

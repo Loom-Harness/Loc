@@ -13,7 +13,7 @@
 system HandlerPagedRun {
   subdomain Sales {
     context Ordering has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         region: string
       }
@@ -90,4 +90,8 @@ system HandlerPagedRun {
     expect(api.ordering.listInRegion("EU").total).toBe(2)
     expect(api.ordering.pagedOrders().total).toBe(2)
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

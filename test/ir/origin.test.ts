@@ -20,7 +20,7 @@ const SOURCE = `
         event OrderPlaced {
           orderId: string
         }
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           reference: string
           total: Cost
           operation confirm() {}
@@ -30,6 +30,8 @@ const SOURCE = `
     deployable Api { platform: node  contexts: [Orders]   serves: none
 }
   }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 describe("origin spine — source capture at lowering", () => {
@@ -109,7 +111,7 @@ describe("statement origins", () => {
           event OrderPlaced {
             order: Order id
           }
-          aggregate Order {
+          aggregate Order is optimisticallyConcurrent {
             reference: string
             operation confirm(): string {
               let tag = reference
@@ -123,7 +125,9 @@ describe("statement origins", () => {
       deployable Api { platform: node  contexts: [Orders]   serves: none
 }
     }
-  `;
+  
+language Domain { term Order { plural: Orders } }
+`;
   // Distinctive token per statement, in source order — used to assert each
   // span slices to ITS OWN statement's text, not merely somewhere inside the
   // enclosing operation.
@@ -177,7 +181,9 @@ describe("statement origins", () => {
         }
       }
     }
-  `;
+  
+language Domain { term Order { plural: Orders } term TagFlow { plural: TagFlows } }
+`;
 
   it("stamps a distinct real .ddd span on every statement in a workflow create body", async () => {
     const loom = await buildLoomModel(WORKFLOW_SOURCE);
@@ -207,7 +213,7 @@ describe("expression origins", () => {
     system Shop {
       subdomain Sales {
         context Orders {
-          aggregate Order {
+          aggregate Order is optimisticallyConcurrent {
             reference: string
             a: int
             b: int
@@ -227,7 +233,9 @@ describe("expression origins", () => {
       deployable Api { platform: node  contexts: [Orders]   serves: none
 }
     }
-  `;
+  
+language Domain { term Order { plural: Orders } }
+`;
 
   it("stamps a let's RHS ref with its own exact .ddd token span", async () => {
     const loom = await buildLoomModel(EXPR_SOURCE);
@@ -291,14 +299,16 @@ describe("origin spine — macro-synthesized pages", () => {
     system Demo {
       subdomain Sales {
         context Orders {
-          aggregate Order { subject: string }
+          aggregate Order is optimisticallyConcurrent { subject: string }
         }
       }
       deployable Api { platform: node  contexts: [Orders]   serves: none
 }
       ui App has scaffold(subdomains: [Sales]) { }
     }
-  `;
+  
+language Domain { term Order { plural: Orders } }
+`;
 
   it("stamps a macro origin on scaffolded pages, pointing at the scaffold call site", async () => {
     const loom = await buildLoomModel(SCAFFOLD_SOURCE);

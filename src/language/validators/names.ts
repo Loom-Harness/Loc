@@ -39,7 +39,7 @@
 
 import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
-import { ORG_CONTEXT_ACCESSOR } from "../../util/principal.js";
+import { CURRENT_TENANT_ACCESSOR } from "../../util/principal.js";
 import { CHANGES_FN, SNAPSHOT_FN, TYPE_NAME_FN } from "../../util/snapshot-names.js";
 import { DURATION_UNITS } from "../../util/temporal.js";
 import { builtinsUsedIn, contextMembers } from "../builtin-libraries.js";
@@ -61,14 +61,14 @@ import { modelContents } from "./model-contents.js";
 // `currentUser` is backed by the system `user { … }` block; `permissions`
 // is the module-permissions namespace head (`permissions.<name>`); the A5
 // duration constructors (`days`/`hours`/`minutes`) are free-call
-// builtins; `organizationContext` is the operating-scope peer of
-// `currentUser` (its surface — `.org` only, never on a `ui` — is
-// `loom.org-context-surface`, validators/tenancy.ts).  All admitted unconditionally — a superset is safe (only ever
+// builtins; `currentTenant` is the operating-scope peer of
+// `currentUser` (its surface — `.tenant` only, never on a `ui` — is
+// `loom.tenant-context-surface`, validators/tenancy.ts).  All admitted unconditionally — a superset is safe (only ever
 // masks a report, never invents one; the temporal validator owns the
 // duration arity checks).
 const MAGIC_NAMES: ReadonlySet<string> = new Set([
   "currentUser",
-  ORG_CONTEXT_ACCESSOR,
+  CURRENT_TENANT_ACCESSOR,
   "permissions",
   SNAPSHOT_FN,
   CHANGES_FN,
@@ -76,11 +76,10 @@ const MAGIC_NAMES: ReadonlySet<string> = new Set([
   ...DURATION_UNITS,
 ]);
 
-// Executable domain expression containers we validate inside.  These only
-// ever nest under a domain declaration (aggregate / value object / entity
-// part / workflow), never under a `ui` or `test`, so requiring one as an
-// ancestor already excludes the allowlisted zones — SKIP_CONTAINERS is
-// belt-and-suspenders.
+// Executable domain expression containers we validate inside: the bodies of
+// domain declarations and unit / integration `test` blocks, whose names render
+// verbatim into a compiled test.  Requiring one as an ancestor excludes the
+// allowlisted zones — SKIP_CONTAINERS is belt-and-suspenders.
 const CHECKED_CONTAINERS: ReadonlySet<string> = new Set([
   "Operation",
   "Create",
@@ -92,6 +91,7 @@ const CHECKED_CONTAINERS: ReadonlySet<string> = new Set([
   "WorkflowCreateDecl",
   "OnDecl",
   "Apply",
+  "TestBlock",
 ]);
 
 // Zones where a bare identifier is intentionally unresolved (`test e2e`

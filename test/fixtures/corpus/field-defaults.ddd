@@ -26,7 +26,7 @@
 system Defaults {
   subdomain Catalog {
     context Items has handlers {
-      aggregate Item has crud {
+      aggregate Item is optimisticallyConcurrent, has crud {
         name: string
         qty: int = 1
         note: string = "none"
@@ -126,4 +126,8 @@ system Defaults {
     expect(empty.items.length).toBe(0)
     expect(empty.total).toBe(0)
   }
+}
+
+language Domain {
+  term Item { plural: Items }
 }

@@ -3,7 +3,7 @@ system S {
   user { id: string  role: string  permissions: string[] }
   subdomain Shop {
     context Shop {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         sku: string
         qty: int
         contains lines: Line[]
@@ -21,4 +21,9 @@ system S {
   storage pg { type: postgres }
   resource st { for: Shop, kind: state, use: pg }
   deployable api { platform: elixir design: coreComponents contexts: [Shop] dataSources: [st] port: 4000  serves: none }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term Line { plural: Lines }
 }

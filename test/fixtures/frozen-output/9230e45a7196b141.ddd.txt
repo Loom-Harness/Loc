@@ -2,7 +2,7 @@
 system RtFelizShop {
   subdomain Shipping {
   context Fulfillment has handlers {
-    aggregate Order { customerId: string  status: string  total: int }
+    aggregate Order is optimisticallyConcurrent { customerId: string  status: string  total: int }
 
     published event OrderPlaced { order: Order id, at: datetime }
 
@@ -34,4 +34,8 @@ system RtFelizShop {
     ui: WebApp { Fulfillment: backend }
     port: 3001
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

@@ -52,7 +52,7 @@ describe("date scalar — parse", () => {
 
   it("`time` is declined with its reason, not offered as a near miss", async () => {
     const r = await parseString(`
-      system S { subdomain D { context C { aggregate A { opensAt: time } } } }
+      system S { subdomain D { context C { aggregate A is optimisticallyConcurrent { opensAt: time } } } }
     `);
     const msg = r.errors.join("\n");
     expect(msg).toContain("Loom has no time-of-day type");
@@ -73,7 +73,7 @@ describe("date scalar — per-backend representation", () => {
       );
       expect(fileMatching(files, /patient\.routes\.ts$/)).toContain("date: z.string().date()");
       expect(fileMatching(files, /clinic\/patient\.ts$/)).toContain("private _date: string;");
-      expect(fileMatching(files, /_initial\.sql$/)).toContain('"date" DATE NOT NULL');
+      expect(fileMatching(files, /contexts\/.*_initial\.sql$/)).toContain('"date" DATE NOT NULL');
     },
     GEN_TIMEOUT,
   );

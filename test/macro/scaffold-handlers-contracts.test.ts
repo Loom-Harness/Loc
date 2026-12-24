@@ -39,7 +39,7 @@ const SRC = `
   system Shop {
     subdomain Sales {
       context Ordering has handlers {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           code: string
           status: string
           slug: string immutable
@@ -68,6 +68,8 @@ const SRC = `
     resource st { for: Ordering, kind: state, use: pg }
     deployable api { platform: dotnet, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
   }
+
+language Domain { term Order { plural: Orders } term Line { plural: Lines } }
 `;
 
 async function contextPayloads(): Promise<PayloadDecl[]> {
@@ -207,7 +209,7 @@ describe("handlers handlers CONSUME the contract records (byte-identical generat
     system Shop {
       subdomain Sales {
         context Ordering has handlers {
-          aggregate Order {
+          aggregate Order is optimisticallyConcurrent {
             status: string
             operation cancel() { status := "cancelled" }
           }
@@ -222,12 +224,14 @@ describe("handlers handlers CONSUME the contract records (byte-identical generat
       resource st { for: Ordering, kind: state, use: pg }
       deployable api { platform: dotnet, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
     }
-  `;
+  
+language Domain { term Order { plural: Orders } }
+`;
   const EXPLICIT = `
     system Shop {
       subdomain Sales {
         context Ordering {
-          aggregate Order {
+          aggregate Order is optimisticallyConcurrent {
             status: string
             operation cancel() { status := "cancelled" }
           }
@@ -260,7 +264,9 @@ describe("handlers handlers CONSUME the contract records (byte-identical generat
       resource st { for: Ordering, kind: state, use: pg }
       deployable api { platform: dotnet, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
     }
-  `;
+  
+language Domain { term Order { plural: Orders } }
+`;
 
   it("emits byte-identical .NET for the scaffolded vs hand-written record-param form", async () => {
     // BOTH halves go through the CHECKED helper (phases ①/④/⑦), so the

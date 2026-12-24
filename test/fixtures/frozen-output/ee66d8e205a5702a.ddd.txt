@@ -21,7 +21,7 @@ system MoneyTestLiterals {
         }
       }
 
-      aggregate Line has crud {
+      aggregate Line is optimisticallyConcurrent, has crud {
         unitPrice: money
         qty: int
 
@@ -66,5 +66,8 @@ system MoneyTestLiterals {
     api.lines.destroy(l)
     expect(api.lines.getById(l)).toThrow(404)
   }
+}
+language Domain {
+  term Line { plural: Lines }
 }
 // loom-test-source: test/fixtures/corpus/money-test-literals.ddd

@@ -66,7 +66,7 @@ system VoCrossContext {
         geo: Geo
       }
 
-      aggregate Person has crud {
+      aggregate Person is optimisticallyConcurrent, has crud {
         name: string
         home: Addr
         derived display: string = name
@@ -76,7 +76,7 @@ system VoCrossContext {
 
     // The consuming context.  `Addr` is NOT declared here.
     context Billing has handlers {
-      aggregate Receipt has crud {
+      aggregate Receipt is optimisticallyConcurrent, has crud {
         reference: string
         shipTo: Directory.Addr
         derived display: string = reference
@@ -99,12 +99,12 @@ system VoCrossContext {
       // `ship_geo_lat`, `ship_geo_lng`), not the unflattened field name.  When
       // the narrowing reads the field and the columns come from the pool, the
       // two disagree and the row object has no such attribute.
-      abstract aggregate Party {
+      abstract aggregate Party is optimisticallyConcurrent {
         label: string
         derived display: string = label
       }
 
-      aggregate Shipper extends Party has crud {
+      aggregate Shipper extends Party is optimisticallyConcurrent, has crud {
         ship: Directory.Addr
       }
 
@@ -162,4 +162,11 @@ system VoCrossContext {
     expect(api.receipts.getById(r)).toThrow(404)
     expect(api.shippers.getById(s)).toThrow(404)
   }
+}
+
+language Domain {
+  term Person { plural: Persons }
+  term Receipt { plural: Receipts }
+  term Party { plural: Parties }
+  term Shipper { plural: Shippers }
 }

@@ -13,13 +13,13 @@ system LintResidue {
   subdomain Ops {
     context Ops has handlers {
       enum WoStatus { Draft, Scheduled, Completed }
-      aggregate Tech has crud { name: string }
-      aggregate Job has crud {
+      aggregate Tech is optimisticallyConcurrent, has crud { name: string }
+      aggregate Job is optimisticallyConcurrent, has crud {
         title: string
         note: string
         operation mark(n: string) { note := n }
       }
-      aggregate WorkOrder has crud {
+      aggregate WorkOrder is optimisticallyConcurrent, has crud {
         code: string
         status: WoStatus = Draft
         operation schedule() when status == Draft { status := Scheduled }
@@ -35,9 +35,8 @@ system LintResidue {
       }
       workflow assign {
         create(job: Job id, tech: Tech id) {
-          let j = Job.get(job)
           let t = Tech.get(tech)
-          j.mark("x")
+          send MarkJobCommand { id: job, n: "x" }
         }
       }
     }
@@ -52,4 +51,11 @@ system LintResidue {
     serves: OpsApi
     port: 8000
   }
+}
+
+language Domain {
+  term Tech { plural: Teches }
+  term Job { plural: Jobs }
+  term WorkOrder { plural: WorkOrders }
+  term assign { plural: assigns }
 }

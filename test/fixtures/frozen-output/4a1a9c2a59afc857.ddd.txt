@@ -12,7 +12,7 @@
 system Ledgerfront {
   subdomain Billing {
     context Invoicing has handlers {
-      aggregate Invoice has crud {
+      aggregate Invoice is optimisticallyConcurrent, has crud {
         label: string
         amount: money
         issuedOn: date
@@ -62,4 +62,8 @@ system Ledgerfront {
     ui: WebApp { B: phoenixApp }
     port: 4000
   }
+}
+
+language Domain {
+  term Invoice { plural: Invoices }
 }

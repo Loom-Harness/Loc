@@ -33,15 +33,20 @@ import {
   isDomainService,
   isListLit,
   isStringLit,
+  isTestAdvance,
   isTestBlock,
   isTestE2E,
-  isTestOrgContext,
+  isTestFailSend,
   isTestPrincipal,
+  isTestTenantContext,
   isValueObject,
   type Model,
-  type TestOrgContext,
+  type TestAdvance,
+  type TestFailSend,
   type TestPrincipal,
+  type TestTenantContext,
 } from "../generated/ast.js";
+import { isSettleLine } from "../settle-line.js";
 import { platformOwnsBackend } from "./data/platform-rules.js";
 import { modelContents } from "./model-contents.js";
 
@@ -84,30 +89,67 @@ function checkPrincipalClaims(principal: TestPrincipal, accept: ValidationAccept
   }
 }
 
-/** The keys of an `in { … }` line: `org` and `reason`, each at most once. */
-function checkOrgContextKeys(line: TestOrgContext, accept: ValidationAcceptor): void {
+/** The keys of an `in { … }` line: `tenant` and `reason`, each at most once. */
+function checkTenantContextKeys(line: TestTenantContext, accept: ValidationAcceptor): void {
   const seen = new Set<string>();
   for (const entry of line.entries) {
-    const known = entry.key === "org" || entry.key === "reason";
+    const known = entry.key === "tenant" || entry.key === "reason";
     if (!known || seen.has(entry.key)) {
-      accept("error", diagMessage("loom.tenancy-test-org-key-unknown", { key: entry.key }), {
+      accept("error", diagMessage("loom.tenancy-test-tenant-key-unknown", { key: entry.key }), {
         node: entry,
         property: "key",
-        code: "loom.tenancy-test-org-key-unknown",
+        code: "loom.tenancy-test-tenant-key-unknown",
       });
     }
     seen.add(entry.key);
   }
 }
 
+/** `fail` is the one verb written before `send`. */
+function checkSendVerb(line: TestFailSend, accept: ValidationAcceptor): void {
+  if (line.verb === "fail") return;
+  accept("error", diagMessage("loom.settle-send-verb", { verb: line.verb }), {
+    node: line,
+    property: "verb",
+    code: "loom.settle-send-verb",
+  });
+}
+
+/** `advance` is the one verb that takes a duration. */
+function checkTimedVerb(line: TestAdvance, accept: ValidationAcceptor): void {
+  if (line.verb === "advance") return;
+  accept("error", diagMessage("loom.test-duration-verb", { verb: line.verb }), {
+    node: line,
+    property: "verb",
+    code: "loom.test-duration-verb",
+  });
+}
+
 export function checkTestPlacement(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
     if (isTestE2E(node)) {
-      for (const line of node.body.filter(isTestOrgContext)) checkOrgContextKeys(line, accept);
+      for (const line of node.body.filter(isTestTenantContext))
+        checkTenantContextKeys(line, accept);
       if (node.principal) checkPrincipalClaims(node.principal, accept);
       for (const line of node.body.filter(isTestPrincipal)) checkPrincipalClaims(line, accept);
+      for (const line of node.body.filter(isTestAdvance)) checkTimedVerb(line, accept);
+      for (const line of node.body.filter(isTestFailSend)) checkSendVerb(line, accept);
     }
     if (!isTestBlock(node)) continue;
+    for (const line of node.body.filter((s) => isTestFailSend(s) || isSettleLine(s))) {
+      accept("error", diagMessage("loom.settle-placement", { test: node.name }), {
+        node: line,
+        code: "loom.settle-placement",
+      });
+    }
+    for (const line of node.body.filter(isTestAdvance)) {
+      checkTimedVerb(line, accept);
+      accept("error", diagMessage("loom.e2e-advance-placement", { test: node.name }), {
+        node: line,
+        property: "amount",
+        code: "loom.e2e-advance-placement",
+      });
+    }
     const c = node.$container;
     const inSubjectDecl = isAggregate(c) || isValueObject(c) || isDomainService(c);
     const inContext = isBoundedContext(c);

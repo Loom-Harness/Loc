@@ -15,11 +15,11 @@
 system ProjectionParamsSys {
   subdomain Matching {
     context Runs has handlers {
-      aggregate Run has crud {
+      aggregate Run is optimisticallyConcurrent, has crud {
         label: string
       }
 
-      aggregate MatchResult has crud {
+      aggregate MatchResult is optimisticallyConcurrent, has crud {
         run: Run id
         provider: string
         score: decimal
@@ -132,4 +132,12 @@ system ProjectionParamsSys {
     api.runs.destroy(r1)
     api.runs.destroy(r2)
   }
+}
+
+language Domain {
+  term Run { plural: Runs }
+  term MatchResult { plural: MatchResults }
+  term RunOutcome { plural: RunOutcomes }
+  term TopRanked { plural: TopRankeds }
+  term Qualifying { plural: Qualifyings }
 }

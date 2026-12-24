@@ -11,6 +11,7 @@
 import { describe, expect, it } from "vitest";
 import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** The `if` early return is the shape node/dotnet/java/python accept; Elixir
@@ -38,12 +39,12 @@ ${body}
 const EARLY = `
         attempts := attempts + 1
         emit Withdrawn { amt: amt }
-        if amt > balance { return InsufficientCredit { available: balance } }
+        if amt > balance { fail InsufficientCredit { available: balance } }
         balance := balance - amt
         return this`;
 
 async function fileOf(platform: string, body: string, suffix: string): Promise<string> {
-  const files = await generateSystemFiles(SOURCE(platform, body));
+  const files = await generateSystemFiles(withPlurals(SOURCE(platform, body)));
   const hitPath = dotnetPaths(files, suffix)[0];
   const hit = hitPath === undefined ? undefined : ([hitPath, files.get(hitPath)!] as const);
   if (!hit) throw new Error(`${platform}: no file ending ${suffix}`);

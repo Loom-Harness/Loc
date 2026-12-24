@@ -2,7 +2,7 @@ system Fixture {
   subdomain Fixture {
 
       context T has handlers {
-        aggregate Customer {
+        aggregate Customer is optimisticallyConcurrent {
           name: string
           derived display: string = name
           creditLimit: decimal
@@ -13,32 +13,27 @@ system Fixture {
         }
         workflow ser transactional(serializable) {
       create(customerId: Customer id, amount: decimal) {
-          let c = Customer.get(customerId)
-          c.addCredit(amount)
+          send AddCreditCustomerCommand { id: customerId, amount: amount }
         }
     }
         workflow rr transactional(repeatableRead) {
       create(customerId: Customer id, amount: decimal) {
-          let c = Customer.get(customerId)
-          c.addCredit(amount)
+          send AddCreditCustomerCommand { id: customerId, amount: amount }
         }
     }
         workflow ru transactional(readUncommitted) {
       create(customerId: Customer id, amount: decimal) {
-          let c = Customer.get(customerId)
-          c.addCredit(amount)
+          send AddCreditCustomerCommand { id: customerId, amount: amount }
         }
     }
         workflow rc transactional(readCommitted) {
       create(customerId: Customer id, amount: decimal) {
-          let c = Customer.get(customerId)
-          c.addCredit(amount)
+          send AddCreditCustomerCommand { id: customerId, amount: amount }
         }
     }
         workflow plain transactional {
       create(customerId: Customer id, amount: decimal) {
-          let c = Customer.get(customerId)
-          c.addCredit(amount)
+          send AddCreditCustomerCommand { id: customerId, amount: amount }
         }
     }
       }
@@ -53,4 +48,13 @@ system Fixture {
     dataSources: [TState]
     serves: FixtureApi
   }
+}
+
+language Domain {
+  term Customer { plural: Customers }
+  term ser { plural: sers }
+  term rr { plural: rrs }
+  term ru { plural: rus }
+  term rc { plural: rcs }
+  term plain { plural: plains }
 }

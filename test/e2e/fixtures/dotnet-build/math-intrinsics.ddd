@@ -6,7 +6,7 @@
 // that drops MidpointRounding for translatability).
 context Billing {
 
-  aggregate Invoice {
+  aggregate Invoice is optimisticallyConcurrent {
     amount: money
     budget: money
     rate: decimal
@@ -58,4 +58,8 @@ context Billing {
   criterion InvoicesByRateBand(r: decimal) of Invoice = this.rate.floor() <= r && this.rate.ceil() >= r
   criterion InvoicesByQtyBand(n: int) of Invoice = this.qty.min(n) == n && this.qty.max(n) == n
   criterion InvoicesByAbsAmount(q: money) of Invoice = this.amount.abs() > q
+}
+
+language Domain {
+  term Invoice { plural: Invoices }
 }

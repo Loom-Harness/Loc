@@ -65,7 +65,9 @@ system Crit {
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
   deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [ordersState], serves: OrdersApi, port: 4000 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
 // The same capability filter on a `shape: document` aggregate.  This is the
 // crossing where the filter CANNOT be a column predicate — the whole tree is one
@@ -110,15 +112,17 @@ system OrderingSystem {
   storage primary { type: postgres }
   resource orderingState { for: Ordering, kind: state, use: primary }
   deployable d { platform: ${platformSource(platform)}, contexts: [Ordering], dataSources: [orderingState], serves: OrderingApi, port: 4000 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
 const auditedDdd = (platform: string): string => `
 system Shop {
   subdomain Core {
     context Ordering has handlers {
-      aggregate Order {
+      aggregate Order is changeAudited {
         status: string
-        operation cancel() audited { status := "cancelled" }
+        operation cancel() { status := "cancelled" }
       }
     }
   }
@@ -126,7 +130,9 @@ system Shop {
   resource ordersState { for: Ordering, kind: state, use: pg }
   api CoreApi has routes(of: Core)
   deployable api { platform: ${platformSource(platform)}, contexts: [Ordering], dataSources: [ordersState], port: 4000, serves: CoreApi }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
 const eventSourcingDdd = (platform: string): string => `
 system Ledger {
@@ -145,7 +151,9 @@ system Ledger {
   resource accountsLog { for: Accounts, kind: eventLog, use: pg }
   api CoreApi has routes(of: Core)
   deployable d { platform: ${platformSource(platform)}, contexts: [Accounts], dataSources: [accountsLog], port: 4000, serves: CoreApi }
-}`;
+}
+language Domain { term Account { plural: Accounts } }
+`;
 
 const tphDdd = (platform: string): string => `
 system TPH {
@@ -160,7 +168,9 @@ system TPH {
   storage primary { type: postgres }
   resource st { for: Fleet, kind: state, use: primary }
   deployable d { platform: ${platformSource(platform)}, contexts: [Fleet], dataSources: [st], serves: A, port: 4000 }
-}`;
+}
+language Domain { term Vehicle { plural: Vehicles } term Car { plural: Cars } term Truck { plural: Trucks } }
+`;
 
 // A `queryHandler H(...): <Agg> paged` — the explicit-handler PAGED branch.
 // A backend without it would crash on the `paged`
@@ -183,7 +193,9 @@ system PQH {
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
 // Query-time projection — the always-current read
 // model (`from … where … select …`, no folds).  Distinct emit path from the
@@ -206,7 +218,9 @@ system QTP {
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000 }
-}`;
+}
+language Domain { term Order { plural: Orders } term LiveTotals { plural: LiveTotalses } }
+`;
 
 // Whole-table aggregation in a query-time `select` — the SINGLETON read model.  The point of the shape is that the aggregation
 // happens IN SQL, so every marker below is the pushed-down COUNT, never a
@@ -227,7 +241,9 @@ system WTA {
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000 }
-}`;
+}
+language Domain { term Order { plural: Orders } term OrderVolume { plural: OrderVolumes } }
+`;
 
 // GROUPED projection — one row per distinct
 // grouping key, aggregates per group in SQL, the LIST response shape.  A third
@@ -250,7 +266,9 @@ system GBP {
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000 }
-}`;
+}
+language Domain { term Order { plural: Orders } term ByRegion { plural: ByRegions } }
+`;
 
 // A query-time projection sourced `from <Workflow>` reads the workflow's persisted saga-state rows, not an aggregate
 // repository — so each marker names the WORKFLOW STATE table/entity, which is
@@ -279,7 +297,9 @@ system WSP {
   storage sql { type: postgres }
   resource st { for: C, kind: state, use: sql }
   deployable d { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: A, port: 4000 }
-}`;
+}
+language Domain { term Order { plural: Orders } term Fulfil { plural: Fulfils } term ActiveFulfils { plural: ActiveFulfilses } }
+`;
 
 // A query-time projection sourced `from <OtherProjection>` reads the SOURCE projection's persisted `<Proj>Row`
 // read-model table.  Same discipline as the workflow-source row: the marker
@@ -306,7 +326,9 @@ system PSP {
   storage sql { type: postgres }
   resource st { for: C, kind: state, use: sql }
   deployable d { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: A, port: 4000 }
-}`;
+}
+language Domain { term Order { plural: Orders } term OrderTotals { plural: OrderTotalses } term BigOrders { plural: BigOrderses } }
+`;
 
 // `mask unless <expr>` field read-redaction.  This is
 // the one feature on the table whose silent gap is a SECURITY hole rather than
@@ -331,7 +353,9 @@ system Masked {
   storage pg { type: postgres }
   resource s { for: Staff, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Staff], dataSources: [s], serves: A, port: 4000, auth: required }
-}`;
+}
+language Domain { term Employee { plural: Employees } }
+`;
 
 // Audited LIFECYCLE actions (`audited create` / `destroy`) — a SEPARATE emit
 // path from the `operation … audited` row above.  Markers pin the DESTROY
@@ -341,10 +365,10 @@ const auditedLifecycleDdd = (platform: string): string => `
 system ShopLc {
   subdomain Core {
     context Ordering has handlers {
-      aggregate Order {
+      aggregate Order is changeAudited {
         status: string
-        create(status: string) audited { this.status := status }
-        destroy() audited { }
+        create(status: string) { this.status := status }
+        destroy() { }
       }
     }
   }
@@ -352,7 +376,9 @@ system ShopLc {
   resource ordersState { for: Ordering, kind: state, use: pg }
   api CoreApi has routes(of: Core)
   deployable api { platform: ${platformSource(platform)}, contexts: [Ordering], dataSources: [ordersState], port: 4000, serves: CoreApi }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
 // Event-sourced WORKFLOW (`workflow X persistedAs: eventLog`) — the saga analogue of a
 // `persistedAs: eventLog` aggregate, with an emit path of its own: a backend
@@ -376,7 +402,9 @@ system ESWF {
   storage sql { type: postgres }
   resource st { for: C, kind: state, use: sql }
   deployable d { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: A, port: 4000 }
-}`;
+}
+language Domain { term Order { plural: Orders } term Fulfil { plural: Fulfils } }
+`;
 
 // Generic carriers (`paged` / `envelope`).  Note this is a DIFFERENT emit path
 // from the paged queryHandler above: this one is a generic-instance type in a
@@ -393,7 +421,9 @@ system GC {
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [shopState], serves: A, port: 4000 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
 // `when` canCommand gate — the predicate evaluated
 // before the body (409 Disallowed) plus the side-effect-free
@@ -413,7 +443,9 @@ system WG {
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
 // Union operation RETURN — `operation f(): T or E` and the RFC-7807
 // translation of the error variant.  The marker is the error-variant ARM of
@@ -425,7 +457,7 @@ system UR {
       error NotFound { resource: string }
       aggregate Order {
         code: string
-        operation reject(): string or NotFound { return NotFound { resource: code } }
+        operation reject(): string or NotFound { fail NotFound { resource: code } }
       }
     }
   }
@@ -433,7 +465,9 @@ system UR {
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable d { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [st], serves: A, port: 4000 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
 // `ignoring <Cap>` filter bypass.  The emitted proof
 // is a NEGATIVE one — the bypassing read must OMIT the capability predicate —
@@ -479,7 +513,9 @@ system BypassShop {
   storage primary { type: postgres }
   resource catState { for: Catalog, kind: state, use: primary }
   deployable api { platform: ${platformSource(platform)}, contexts: [Catalog], dataSources: [catState], serves: CatalogApi, port: 4000 }
-}`;
+}
+language Domain { term Product { plural: Products } }
+`;
 
 // ---------------------------------------------------------------------------
 // The FEATURES table.  All five domain backends emit every feature below (the
@@ -550,12 +586,12 @@ const FEATURES: readonly Feature[] = [
     },
   },
   {
-    name: "audited operation (`operation … audited`)",
+    name: "change-audited aggregate, operations",
     ddd: auditedDdd,
     // every backend emits it (vanilla emits the
     // audit_records side table).
     marker: {
-      node: "audit_records",
+      node: "audit_entries",
       dotnet: "audit_records",
       java: "audit_records",
       python: "audit_records",
@@ -593,13 +629,13 @@ const FEATURES: readonly Feature[] = [
     },
   },
   {
-    name: "audited LIFECYCLE action (`create … audited` / `destroy … audited`)",
+    name: "change-audited aggregate, lifecycle",
     ddd: auditedLifecycleDdd,
     // every backend emits it — a SEPARATE emit path from the operation row
     // above.  Markers pin the DESTROY staging so the operation row can't cover
     // for this one.
     marker: {
-      node: 'event: "audit_recorded", action: "destroy", target: "Order"',
+      node: 'targetType: "Order"',
       dotnet: '"audit_recorded", "destroy", "Order"',
       java: 'CatalogLog.event("audit_recorded", "debug", "action", "destroy", "target", "Order"',
       python: 'operation_id="destroyOrder",',

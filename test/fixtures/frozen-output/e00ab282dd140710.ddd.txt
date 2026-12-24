@@ -2,7 +2,7 @@
 system Shop {
   subdomain S {
     context Sales has handlers {
-      aggregate Order has crud { status: string  total: int provenanced }
+      aggregate Order is optimisticallyConcurrent, has crud { status: string  total: int provenanced }
     }
   }
   api SalesApi has routes(of: S)
@@ -27,4 +27,8 @@ system Shop {
     ui: Web { Sales: app }
     port: 4000
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

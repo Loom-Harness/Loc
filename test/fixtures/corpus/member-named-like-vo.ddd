@@ -24,7 +24,7 @@ system MemberNamedLikeVo {
     context Claiming has handlers {
       valueObject Amount { scale: int }
 
-      aggregate Claim has crud {
+      aggregate Claim is optimisticallyConcurrent, has crud {
         amount: decimal
         price: Amount
       }
@@ -56,4 +56,8 @@ system MemberNamedLikeVo {
     serves: ClaimsApi
     port: 4000
   }
+}
+
+language Domain {
+  term Claim { plural: Claims }
 }

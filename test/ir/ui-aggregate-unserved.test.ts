@@ -75,7 +75,9 @@ system S {
     ui: Web${opts.binding ?? ""}
     port: 3001
   }
-}`;
+}
+language Domain { term Note { plural: Notes } term Task { plural: Tasks } }
+`;
 
 async function diags(src: string) {
   const { model, errors } = await parseString(src);
@@ -179,5 +181,27 @@ describe(CODE, () => {
         }),
       ),
     ).toEqual([]);
+  });
+});
+
+// A hosted context no served api covers mounts no route, so the client the
+// frontend does have answers 404 on every call.
+describe(`${CODE} — the target serves no covering api`, () => {
+  const notes = "has scaffold(subdomains: [Notes], api: [NotesApi])";
+
+  it("is an error for `serves: none`, naming the backend and the api to serve", async () => {
+    const found = await hits(system({ scaffold: notes, apiServes: "none" }));
+    expect(found.map((d) => [d.severity, d.source])).toEqual([["error", "web/Web"]]);
+    expect(found[0]!.message).toContain("targets 'api'");
+    expect(found[0]!.message).toContain("List 'NotesApi' in the 'serves:' of 'api'");
+  });
+
+  it("is an error when only another subdomain's api is served", async () => {
+    const found = await hits(system({ scaffold: notes, apiServes: "TasksApi" }));
+    expect(found.map((d) => d.message).join()).toContain("List 'NotesApi'");
+  });
+
+  it("is quiet for a ui that reads no aggregate", async () => {
+    expect(await hits(system({ scaffold: "", apiServes: "none" }))).toEqual([]);
   });
 });

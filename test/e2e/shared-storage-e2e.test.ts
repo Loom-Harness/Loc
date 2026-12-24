@@ -25,6 +25,7 @@ import { copyFileSync, existsSync, mkdtempSync, readdirSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const ENABLED = process.env.LOOM_SHARED_STORAGE_E2E === "1";
 const PROJECT = "loomsharedstorage";
@@ -32,14 +33,14 @@ const PROJECT = "loomsharedstorage";
 const FIXTURE = `
 system SharedStore {
   subdomain Catalog { context Catalog has handlers {
-    aggregate Product has crud { sku: string }
+    aggregate Product is optimisticallyConcurrent, has crud { sku: string }
     seed { Product { sku: "SEED-P" } }
   } }
   subdomain Notes { context Notes has handlers {
-    aggregate Note has crud { body: string }
+    aggregate Note is optimisticallyConcurrent, has crud { body: string }
   } }
   subdomain Orders { context Orders has handlers {
-    aggregate Order has crud { code: string }
+    aggregate Order is optimisticallyConcurrent, has crud { code: string }
     seed { Order { code: "SEED-O" } }
   } }
   storage primary { type: postgres }
@@ -140,7 +141,7 @@ describe.skipIf(!ENABLED)("shared storage — deployables on one storage run on 
   beforeAll(async () => {
     dir = mkdtempSync(join(tmpdir(), "loom-shared-storage-"));
     out = join(dir, "out");
-    writeFileSync(join(dir, "sys.ddd"), FIXTURE);
+    writeFileSync(join(dir, "sys.ddd"), withPlurals(FIXTURE));
     execSync(`node ${join(process.cwd(), "bin/cli.js")} generate system sys.ddd -o out`, {
       cwd: dir,
       stdio: "pipe",

@@ -1,0 +1,3 @@
+operation-returns.ddd d/a/order.routes.ts repository shop/order.repository
+operation-returns.ddd d/a/routes.ts host-schema host/schema
+operation-returns.ddd d/a/routes.ts repository shop/order.repository

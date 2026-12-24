@@ -82,8 +82,7 @@ Open parity gaps are tracked as GitHub issues (label `gap`).
 | Capability `filter` — relational (non-principal) | ✓ | ✓ | ✓ | ✓ | ✓ | (universal) |
 | Capability `filter` — principal (`currentUser`/tenancy) | ✓ | ✓ | ✓ | ✓ | ✓ | system-checks.ts |
 | Provenanced fields (runtime trace) | ✓ | ✓ | ✓ | ✓ | ✓ | (universal) |
-| Per-operation `audited` | ✓ | ✓ | ✓ | ✓ | ✓ | (universal) |
-| Audited **lifecycle** (`audited create`/`destroy`) | ✓ | ✓ | ✓ | ✓ | ✓ | (universal) |
+| `is changeAudited` | ✓ | ✓ (public commands only) | ✓ (public commands only) | ✓ (public commands only) | ✓ (public commands only) | [`audit.md`](audit.md) |
 | Audit/context stamping (`with audit`) | ✓ | ✓ | ✓ | ✓ | ✓ | (universal) |
 
 `(universal)` means no validator gate refuses the feature on any of the five.
@@ -952,7 +951,7 @@ Aggregate IR maps onto Ecto/Phoenix:
 | `workflow placeOrder(...) { ... }` | a context function wrapping `Repo.transaction(fn -> with … end)` |
 | `emit OrderConfirmed { … }` | `Phoenix.PubSub.broadcast(<App>.PubSub, "events", %Events.OrderConfirmed{…})`; inside an in-process dispatch handler, `emit` re-enters `<Ctx>.Dispatcher.dispatch(%Events.OrderConfirmed{…})` so choreography chains run. |
 | `on(e: Event)` reactor / event-triggered `create(e: Event) by …` (channel-carried) | one `<Ctx>.Workflows.<Wf>.On<Event>` / `.Start<Event>` module with `handle(event)`, routed by a per-context `<Ctx>.Dispatcher` that pattern-matches each event struct. Correlation persists through a `<Wf>State` `Ecto.Schema` keyed by the correlation field (`create` loads-or-allocates, `on` routes-or-drops + logs `event_unrouted`). An event-triggered-only workflow emits no `run/2` / HTTP route / UI form page. See [`workflow.md`](workflow.md) §Triggers and [`channels.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/channels.md). |
-| `channel X { delivery: broadcast }` (realtime SSE, for an SPA frontend) | `<App>Web.RealtimeController` — a chunked `text/event-stream` response at `GET /api/realtime/events`, subscribed to the SAME `"events"` PubSub topic every `emit` above already broadcasts on (so no dispatcher decorator is needed, unlike Hono's `realtimeTee`). One `frame/1` clause per carried event → `event: <Type>` + camelCase JSON `data:` carrying `type`; a 15s `event: ping` keep-alive. Routed through its own `:sse` router pipeline — the `:api` pipeline's `plug :accepts, ["json"]` would 406 an `EventSource`. A tenant-scoped event degrades to a refetch ticket (`type` + `<Agg> id` refs only). `queue`-only ⇒ nothing emitted (`vanilla/realtime-emit.ts`). |
+| `channel X { delivery: broadcast  retention: ephemeral }` (realtime SSE, for an SPA frontend) | `<App>Web.RealtimeController` — a chunked `text/event-stream` response at `GET /api/realtime/events`, subscribed to the SAME `"events"` PubSub topic every `emit` above already broadcasts on (so no dispatcher decorator is needed, unlike Hono's `realtimeTee`). One `frame/1` clause per carried event → `event: <Type>` + camelCase JSON `data:` carrying `type`; a 15s `event: ping` keep-alive. Routed through its own `:sse` router pipeline — the `:api` pipeline's `plug :accepts, ["json"]` would 406 an `EventSource`. A tenant-scoped event degrades to a refetch ticket (`type` + `<Agg> id` refs only). `queue`-only ⇒ nothing emitted (`vanilla/realtime-emit.ts`). |
 | `abstract aggregate Party` + `extends` (TPC) | base emits no schema; each concrete is a standalone `Ecto.Schema` on its own table; the context module gains `list_parties/0` (the union of the concrete `list_<concrete>/0` reads). |
 | `abstract aggregate Party` + `inheritanceUsing: sharedTable` (TPH) | the concretes share one table: each concrete `Ecto.Schema` declares `schema "<base_plural>"`, a `:kind` string field defaulted to its own name, and every read self-filters on `where: c.kind == "<Concrete>"` so it reads/writes only its rows. The base owns no schema; the context module gains the same polymorphic `list_parties/0` union reader. See [`phoenix-tph-emission.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/phoenix-tph-emission.md). |
 | `persistedAs: eventLog` + `apply(...)` (event sourcing) | **Supported** (`src/generator/elixir/vanilla/eventsourced-emit.ts`): an append-only `<agg>_events` stream + `apply` fold + rehydrator, the elixir sibling of the node/.NET/python/java event stores. |
@@ -1164,7 +1163,7 @@ snake_cased domain/ORM spelling, `def` → `def_`) and `pythonWireIdent(name)`
 world sees are pinned back on:
 
 ```ddd
-aggregate Thing has crud {
+aggregate Thing is optimisticallyConcurrent, has crud {
   def: string
   unique (def)
   operation class(except: int) { this.def := "x" }
@@ -1304,7 +1303,6 @@ compile legs (`test/e2e/corpus-{tsc,dotnet,java,python,elixir}-build.test.ts`).
 
 The plan does not cover:
 
-- a FIELD named `constructor` on node (its getter cannot carry that name);
 - type names that shadow a node or java global (`Promise`, `Record`, `String`,
   `Object`, …), which the generated framework code spells bare in the same unit;
 - the frontends.
@@ -1448,7 +1446,7 @@ history per chain, in the chain's schema — see
 | Backend | Emits | Applied by |
 | --- | --- | --- |
 | Phoenix | `priv/repo/migrations/<chain>/<ts>_<name>.exs` (Ecto DSL) | `<App>.Release.migrate()` at boot via the release config (and the `mix ecto.migrate` alias): `Ecto.Migrator.run` per chain with `prefix:` the chain's schema |
-| Hono | `migrations/<chain>/<version>_<name>.sql` + `<chain>/meta/_journal.json`, and `migrations/chains.json` | the generated `platform/migrate.ts`: `await migrate(db, { migrationsFolder })` in `host/index.ts` reads `chains.json`, then each chain's journal + .sql files, tracking each chain in its own `"<schema>".__migrations` as Drizzle's migrator does, and applies a `-- migrate:no-transaction` file (a `CREATE INDEX CONCURRENTLY` unit) outside a transaction.  `npm run db:migrate` runs the same `migrate` out of band (`tsx platform/migrate-cli.ts`, a pool from `MIGRATOR_DATABASE_URL`, else `DATABASE_URL`); after the chains `migrate` grants `RUNTIME_DB_ROLE` SELECT/INSERT/UPDATE/DELETE on every table of each chain schema, then revokes the refused verb on a table whose aggregate refuses every update or delete (`migrations/runtime-grants.json`), so the REVOKE binds because the runtime role owns nothing; `drizzle-kit migrate` is not wired, since it runs every file inside one transaction |
+| Hono | `migrations/<chain>/<version>_<name>.sql` + `<chain>/meta/_journal.json`, and `migrations/chains.json` | the generated `platform/migrate.ts`: `await migrate(db, { migrationsFolder })` in `host/index.ts` reads `chains.json`, then each chain's journal + .sql files, tracking each chain in its own `"<schema>".__migrations` as Drizzle's migrator does, and applies a `-- migrate:no-transaction` file (a `CREATE INDEX CONCURRENTLY` unit) outside a transaction.  `npm run db:migrate` runs the same `migrate` out of band (`tsx platform/migrate-cli.ts`, a pool from `MIGRATOR_DATABASE_URL`, else `DATABASE_URL`; with several databases it migrates each one, from its own pair of variables, and refuses before the first when one is unset); after the chains `migrate` grants `RUNTIME_DB_ROLE` SELECT/INSERT/UPDATE/DELETE on every table of each chain schema, then revokes the refused verb on a table whose aggregate refuses every update or delete (`migrations/runtime-grants.json`), so the REVOKE binds because the runtime role owns nothing; `drizzle-kit migrate` is not wired, since it runs every file inside one transaction |
 | Java | `src/main/resources/db/migration/<chain>/V<version>__<Module>_<Name>.sql` (Flyway) | one Flyway run per chain at boot |
 | Python | `migrations/<chain>/<version>_<module>_<name>.sql`, and `migrations/chains.json` | `run_migrations()` in the `app/main.py` lifespan |
 | .NET | `Migrations/<chain>/<Version>_<Name>.cs` (`migrationBuilder.Sql(@"...")`) + the chain's migrations DbContext | `Database.Migrate()` on each chain's DbContext in `Program.cs` after `builder.Build()`; no `ModelSnapshot` is emitted — Loom owns SQL generation, so `dotnet ef migrations add` is never run and the runtime migrator is happy without one |

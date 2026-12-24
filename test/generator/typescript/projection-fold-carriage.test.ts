@@ -57,6 +57,7 @@ function sys(channel: string): string {
 }
 
 const CARRIES_BOTH = `channel Lifecycle { carries: [OrderPlaced, OrderShipped]  delivery: broadcast  retention: ephemeral }`;
+const CARRIES_BOTH_DURABLE = `channel Lifecycle { carries: [OrderPlaced, OrderShipped]  delivery: queue  retention: work }`;
 const CARRIES_ONE = `channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }`;
 
 async function projections(channel: string): Promise<string> {
@@ -81,17 +82,17 @@ describe("node folds a projection whether or not a channel carries the event", (
     expect(src).toContain("export async function foldOrderShippedIntoOrderBook(");
     expect(src).toContain('case "OrderPlaced":');
     expect(src).toContain('case "OrderShipped":');
-    // The fold needs its load/save helpers and the `Events` namespace import,
-    // and the tee must be a real decorator rather than the identity.
-    expect(src).toContain("async function loadOrderBook");
+    // The fold needs the `Events` namespace import, and the tee must be a real
+    // decorator rather than the identity.
     expect(src).not.toContain("  return inner;\n}");
     expect(src).toContain('import type * as Events from "./events"');
   });
 
-  it("declaring a channel changes nothing about the emitted folds", async () => {
-    const withChannel = await projections(CARRIES_BOTH);
+  it("declaring a durable channel changes nothing about the emitted folds", async () => {
+    const withChannel = await projections(CARRIES_BOTH_DURABLE);
     const without = await projections("");
-    // Byte-identical: carriage is a delivery/durability knob, not a codegen one.
+    // Byte-identical: a fold is durable with or without a durable channel;
+    // only an event carried by ephemeral channels alone makes it at most once.
     expect(without).toBe(withChannel);
   });
 

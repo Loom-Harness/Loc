@@ -18,6 +18,7 @@
 import { describe, expect, it } from "vitest";
 import { MONEY_PRECISION, MONEY_WIRE_SCALE } from "../../src/generator/money-scale.js";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SYSTEM = (platform: string) => `system MoneyCols {
@@ -36,7 +37,7 @@ const SYSTEM = (platform: string) => `system MoneyCols {
 async function emitted(platform: string, suffix: string, needle: string): Promise<string> {
   // The helper asserts phases ①/④/⑦ itself, so the hand-rolled
   // parse-and-check above it is redundant (M-T9.35).
-  const files = await generateSystemFiles(SYSTEM(platform));
+  const files = await generateSystemFiles(withPlurals(SYSTEM(platform)));
   const hit = [...files.entries()].find(([k, v]) => k.endsWith(suffix) && v.includes(needle));
   if (!hit) throw new Error(`no generated ${suffix} containing ${needle}`);
   return hit[1];
@@ -44,7 +45,7 @@ async function emitted(platform: string, suffix: string, needle: string): Promis
 
 describe("money is a bounded numeric column (#2549 storage half)", () => {
   it("Postgres DDL bounds money and leaves a plain decimal unconstrained", async () => {
-    const sql = await emitted("node", ".sql", "CREATE TABLE");
+    const sql = await emitted("node", ".sql", '"price"');
     expect(sql).toContain(`"price" DECIMAL(${MONEY_PRECISION}, ${MONEY_WIRE_SCALE}) NOT NULL`);
     // The distinction is the point: a declared `decimal` carries no bound, so a
     // widened money rule can never silently constrain an unrelated column.

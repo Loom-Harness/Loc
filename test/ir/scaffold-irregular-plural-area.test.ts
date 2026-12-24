@@ -17,12 +17,13 @@
 import { describe, expect, it } from "vitest";
 import { plural, snake } from "../../src/util/naming.js";
 import { buildLoomModel } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const DDD = (agg: string, field: string) => `
   system Demo {
     subdomain Sales {
       context Store has handlers {
-        aggregate ${agg} { ${field}: string derived display: string = ${field} }
+        aggregate ${agg} is optimisticallyConcurrent { ${field}: string derived display: string = ${field} }
       }
     }
     api StoreApi has routes(of: Sales)
@@ -46,7 +47,7 @@ const DDD = (agg: string, field: string) => `
 `;
 
 async function areaOfList(agg: string, field: string): Promise<string[]> {
-  const loom = await buildLoomModel(DDD(agg, field));
+  const loom = await buildLoomModel(withPlurals(DDD(agg, field)));
   for (const sys of loom.systems) {
     for (const ui of sys.uis) {
       const list = ui.pages.find((p) => p.name === "List");

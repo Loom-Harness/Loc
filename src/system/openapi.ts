@@ -37,14 +37,16 @@ import { accessRecord, switchLeavesHomeOrg } from "../ir/plan/access-record.js";
 import { createRequestRecord } from "../ir/plan/create-request.js";
 import { createRequestRequiredNames } from "../ir/plan/create-request-required.js";
 import { mountedSurfaceView, servesDerivedRoute } from "../ir/plan/derived-surface.js";
-import { orgContextDeclared } from "../ir/plan/entry-rules.js";
+import { tenantContextDeclared } from "../ir/plan/entry-rules.js";
 import { anonymousRoutes, entrySurface, requiresSignIn } from "../ir/plan/entry-surface.js";
 import { sharedContexts } from "../ir/plan/event-org.js";
 import { eventStreamUnionAggregate } from "../ir/plan/event-stream.js";
+import { linkOnlyRoutes } from "../ir/plan/link-tenant.js";
 import { projectionQueryParams } from "../ir/plan/projection-params.js";
 import {
   historyRouteStatuses,
   projectionRouteStatuses,
+  queryProjectionRouteStatuses,
   workflowInstanceRouteStatuses,
 } from "../ir/plan/read-route-status.js";
 import { contextOperations, routedPolymorphicRead } from "../ir/plan/repo-polymorphic.js";
@@ -68,10 +70,11 @@ import type {
   BoundedContextIR,
   DeployableIR,
   EnrichedBoundedContextIR,
-  EnrichedSystemIR,
+  EnrichedDeclaredSystemIR,
   EntityPartIR,
   FieldIR,
   PayloadIR,
+  ProjectionIR,
   SystemIR,
   TypeIR,
   WireField,
@@ -90,6 +93,12 @@ import {
 import { bytesType } from "../ir/util/bytes-type.js";
 import { commandBodyOptional } from "../ir/util/command-body.js";
 import { declaredRequestFor } from "../ir/util/declared-request.js";
+import {
+  foreignValueTypeSeeds,
+  foreignValueTypes,
+  withForeignValueTypes,
+} from "../ir/util/foreign-event-types.js";
+import { joinReadFieldNames } from "../ir/util/join-read.js";
 import { mergeContexts } from "../ir/util/merge-contexts.js";
 import { isMergePatchUpdate } from "../ir/util/merge-patch.js";
 import {
@@ -108,13 +117,14 @@ import {
   routeReplyPlan,
 } from "../ir/util/routed-handler.js";
 import { sortableFields } from "../ir/util/sortable-fields.js";
+import { deployableView } from "../ir/util/tenancy-view.js";
 import { reasonPhrase, successPhrase } from "../ir/util/wire-policy.js";
 import {
   commandCreateEntryResult,
   commandCreateResult,
   workflowRunPath,
 } from "../ir/util/workflow-command-route.js";
-import { descriptorFor } from "../platform/metadata.js";
+import { descriptorFor, factsFor } from "../platform/metadata.js";
 import { API_BASE_PATH } from "../util/api-base.js";
 import { EVENT_STREAM_META_FIELDS } from "../util/event-stream.js";
 import { snake, upperFirst } from "../util/naming.js";
@@ -130,7 +140,8 @@ import {
 import {
   ACCESS_REASON_HEADER,
   ACCESS_REASON_MAX_LENGTH,
-  ORG_CONTEXT_HEADER,
+  CURRENT_TENANT_HEADER,
+  LINK_TENANT_PARAM,
 } from "../util/principal.js";
 import { serviceSlug } from "../util/service-slug.js";
 import { routeSegmentFor } from "../util/storage-names.js";
@@ -208,7 +219,10 @@ function schemaFor(t: TypeIR, dir: Direction, used: Used): Schema {
   const bytes = bytesType(t);
   if (bytes) return bytes.optional ? nullable(BYTES_JSON) : BYTES_JSON;
   const info = wireTypeInfo(t, dir === "response" ? "response" : "request");
-  if (info.isNullable) return nullable(schemaFor(peelNullable(t), dir, used));
+  if (info.isNullable) {
+    const s = schemaFor(peelNullable(t), dir, used);
+    return used.live && typeof s.$ref === "string" ? { anyOf: [s, { type: "null" }] } : nullable(s);
+  }
   if (info.isCollection) return { type: "array", items: schemaFor(peelCollection(t), dir, used) };
   switch (info.refKind) {
     case "primitive":
@@ -249,7 +263,7 @@ function primitiveSchema(name: string, dir: Direction, used: Used): Schema {
     case "decimal":
       return { type: "number" };
     case "money":
-      return { type: "string" };
+      return used.live ? { type: "string", format: "decimal" } : { type: "string" };
     case "string":
       return { type: "string" };
     case "bool":
@@ -259,7 +273,7 @@ function primitiveSchema(name: string, dir: Direction, used: Used): Schema {
     case "date":
       return response ? { type: "string" } : { type: "string", format: "date" };
     case "guid":
-      return { type: "string" };
+      return used.uuidGuids && !response ? UUID : { type: "string" };
     case "json":
       return {};
     case "File":
@@ -284,7 +298,7 @@ function entitySchema(t: TypeIR, dir: Direction, used: Used): Schema {
   }
   if (e.declKind === "workflow" || e.declKind === "projection") {
     used.entities.add(e.name);
-    return ref(`${e.name}Response`);
+    return ref(listsQueryRows(e.name, used) ? `${e.name}Row` : `${e.name}Response`);
   }
   const owner = e.name.endsWith("Response") ? e.name.slice(0, -"Response".length) : undefined;
   if (owner && isEntityName(used.ctx, owner)) {
@@ -293,6 +307,16 @@ function entitySchema(t: TypeIR, dir: Direction, used: Used): Schema {
   }
   used.payloads.add(e.name);
   return ref(`${e.name}Response`);
+}
+
+/** True for a query-time projection whose `<Name>Response` is the list its own
+ *  route answers, so one row of it, or a list a handler returns, is spelled with
+ *  `<Name>Row`.  A frozen backend's reference is unchanged. */
+function listsQueryRows(name: string, used: Used): boolean {
+  const p = used.ctx.projections?.find((x) => x.name === name);
+  return (
+    used.live && !!p?.query?.source && isQueryTimeProjection(p) && wholeTableAggregates(p) === null
+  );
 }
 
 function isEntityName(ctx: EnrichedBoundedContextIR, name: string): boolean {
@@ -313,8 +337,9 @@ function unionSchema(members: readonly UnionMember[], used: Used): Schema {
         required.push("value");
       } else if (m.shape === "record") {
         for (const f of m.fields) {
-          properties[f.name] = f.isId ? { type: "string" } : schemaFor(f.type, "response", used);
-          if (!f.optional && f.type.kind !== "optional") required.push(f.name);
+          const s: Schema = f.isId ? { type: "string" } : schemaFor(f.type, "response", used);
+          properties[f.name] = f.masked ? nullable(s) : s;
+          if (!f.optional && !f.masked && f.type.kind !== "optional") required.push(f.name);
         }
       }
       return { type: "object", properties, required };
@@ -331,6 +356,13 @@ interface Used {
   entities: Set<string>;
   payloads: Set<string>;
   audit: boolean;
+  /** The reference of a live backend says what its server does: an absent named
+   *  value is `$ref` or `null` (`docs/decisions/D-ABSENCE-MODEL.md`), and
+   *  money is a `decimal` string.  A frozen backend's reference is unchanged. */
+  live: boolean;
+  /** The deployable's server refuses a `guid` input that is no uuid, and says
+   *  `format: uuid` for it (a frozen backend does neither). */
+  uuidGuids: boolean;
 }
 
 /** An object schema over `fields`, `required` listing the ones a client must send. */
@@ -844,6 +876,7 @@ function explicitRoutes(
 /** Each hosted workflow's command route and instance reads. */
 function workflowRoutes(
   ctx: EnrichedBoundedContextIR,
+  contexts: readonly EnrichedBoundedContextIR[],
   reqName: ReturnType<typeof requestComponentNamer>,
   doc: Document,
 ): void {
@@ -877,7 +910,7 @@ function workflowRoutes(
         responses = {
           200: { description: "OK", content: json(schemaFor(result.type, "response", doc.used)) },
         };
-      for (const st of workflowRouteErrorStatuses(wf, ctx)) responses[st] ??= problem(st);
+      for (const st of workflowRouteErrorStatuses(wf, ctx, contexts)) responses[st] ??= problem(st);
       addOperation(doc, runPath, "post", {
         tags: ["workflows"],
         operationId: camelId(opWorkflow(wf.name)),
@@ -952,7 +985,7 @@ function projectionRoutes(ctx: EnrichedBoundedContextIR, doc: Document): void {
           responses: one,
         });
     } else if (isQueryTimeProjection(p) && p.query?.source) {
-      const row = queryRowSchema(p.wireShape ?? [], doc);
+      const row = queryRowSchema(p, doc);
       // A whole-table aggregation answers its one row; any other read a list of rows.
       // The schemas stand even where an explicit route owns the slot: the
       // handler behind it answers the same rows.
@@ -972,7 +1005,13 @@ function projectionRoutes(ctx: EnrichedBoundedContextIR, doc: Document): void {
         tags: ["projections", routeSegmentFor(p.query.source)],
         operationId: camelId(opProjection(T)),
         ...(params.length > 0 ? { parameters: params } : {}),
-        responses: { 200: { description: "OK", content: json(ref(`${T}Response`)) } },
+        responses: {
+          200: { description: "OK", content: json(ref(`${T}Response`)) },
+          // A frozen backend's reference declares the success row alone.
+          ...(doc.used.live
+            ? Object.fromEntries(queryProjectionRouteStatuses(p, ctx).map((s) => [s, problem(s)]))
+            : {}),
+        },
       });
     }
   }
@@ -1033,22 +1072,27 @@ function auditSchemas(doc: Document): void {
   });
 }
 
-/** A query-time projection's row: every declared column, each present.  An
- *  enum column is its value set, since a row is computed, not stored. */
-function queryRowSchema(fields: readonly WireField[], doc: Document): Schema {
+/** A query-time projection's row: every declared column, each present, and a
+ *  column read through a join nullable (`joinReadFieldNames`).  An enum column
+ *  is its value set, since a row is computed, not stored. */
+function queryRowSchema(p: ProjectionIR, doc: Document): Schema {
+  const joined = joinReadFieldNames(p);
   const properties: Record<string, Schema> = {};
   const required: string[] = [];
-  for (const f of fields) {
+  for (const f of p.wireShape ?? []) {
     const inner = peelNullable(f.type);
     const e =
       inner.kind === "enum" ? doc.used.ctx.enums.find((x) => x.name === inner.name) : undefined;
-    properties[f.name] =
+    const s: Schema =
       f.source === "id"
         ? { type: "string" }
         : e
           ? { type: "string", enum: [...e.values] }
           : schemaFor(f.type, "response", doc.used);
-    if (f.source === "id" || (!f.optional && f.type.kind !== "optional")) required.push(f.name);
+    const absent = joined.has(f.name);
+    properties[f.name] = absent ? nullable(s) : s;
+    if (!absent && (f.source === "id" || (!f.optional && f.type.kind !== "optional")))
+      required.push(f.name);
   }
   return { type: "object", properties, required };
 }
@@ -1089,7 +1133,10 @@ function entityResponses(ctx: EnrichedBoundedContextIR, doc: Document): void {
     for (const r of rows) {
       const masked = r.maskUnless !== undefined;
       const s = schemaFor(r.type, "response", doc.used);
-      properties[r.name] = masked ? nullable(s) : s;
+      // An optional contained part is a row the record marks optional rather
+      // than an optional type: the server answers `null` for an unset one.
+      const unset = r.optional && doc.used.live && typeof s.$ref === "string";
+      properties[r.name] = unset ? { anyOf: [s, { type: "null" }] } : masked ? nullable(s) : s;
       if (!r.optional && !masked && r.type.kind !== "optional") required.push(r.name);
     }
     doc.schemas.set(`${name}Response`, { type: "object", properties, required });
@@ -1156,15 +1203,23 @@ function namedTypes(ctx: EnrichedBoundedContextIR, doc: Document): void {
     const vo = ctx.valueObjects.find((v) => v.name === name);
     if (!vo) continue;
     const before = new Set(doc.used.valueObjects);
-    doc.schemas.set(
-      name,
-      objectSchema(
-        vo.fields,
-        (n) => vo.fields.some((f) => f.name === n && f.type.kind !== "optional"),
-        "request",
-        doc.used,
-      ),
+    // One component serves requests and responses: a `secret` field is
+    // `writeOnly`, an `internal` one is in neither.
+    const fields = vo.fields.filter((f) => f.access !== "internal");
+    const schema = objectSchema(
+      fields,
+      (n) => fields.some((f) => f.name === n && f.type.kind !== "optional"),
+      "request",
+      doc.used,
     );
+    const properties = schema.properties as Record<string, Schema>;
+    for (const f of fields) {
+      if (f.access !== "secret") continue;
+      const p = properties[f.name]!;
+      properties[f.name] =
+        typeof p.$ref === "string" ? { allOf: [p], writeOnly: true } : { ...p, writeOnly: true };
+    }
+    doc.schemas.set(name, schema);
     for (const v of doc.used.valueObjects) if (!before.has(v)) queue.push(v);
   }
   for (const name of doc.used.enums) {
@@ -1187,28 +1242,44 @@ function withSecurity(
   const oidc = !!sys.auth;
   const source = tenantSourceOf(sys, d);
   const named = source && source.kind !== "claim" ? source : undefined;
-  // A header or path source is the switch: `x-org-context` stays only where the
+  // A header or path source is the switch: `x-tenant-context` stays only where the
   // source is a claim.
-  const orgContext = named ? named.kind === "header" : orgContextDeclared(sys);
-  // A switch out of the home org must say why (`x-access-reason`), else 400.
-  const accessReason = orgContext && accessRecord(sys) !== undefined && switchLeavesHomeOrg(sys);
+  const tenantContext = named ? named.kind === "header" : tenantContextDeclared(sys);
+  // A switch out of the home tenant must say why (`x-access-reason`), else 400.
+  const accessReason = tenantContext && accessRecord(sys) !== undefined && switchLeavesHomeOrg(sys);
   const requirement = oidc ? [{ bearerAuth: [] }, { sessionCookie: [] }] : [{ bearerAuth: [] }];
+  // A link-only route also reads the tenant from the query, on the backends that do.
+  const linkPaths = new Set(
+    tenantContext && factsFor(d.platform)?.frozen === false
+      ? linkOnlyRoutes(sys.apis, contexts, sys.subdomains).map((r) => r.path)
+      : [],
+  );
   for (const [path, item] of Object.entries(doc.paths)) {
     for (const [method, op] of Object.entries(item)) {
       if (anonymous.has(`${method.toUpperCase()} ${path}`)) continue;
       op.security = requirement;
       const responses = op.responses as Record<string, Schema>;
       op.responses = {
-        ...(orgContext ? { 403: problem(403) } : {}),
+        ...(tenantContext ? { 403: problem(403) } : {}),
         ...(accessReason ? { 400: problem(400) } : {}),
         ...responses,
         401: problem(401),
       };
-      if (orgContext) {
+      if (tenantContext) {
         op.parameters = [
           ...((op.parameters as Schema[]) ?? []),
-          { $ref: "#/components/parameters/OrgContext" },
+          { $ref: "#/components/parameters/TenantContext" },
           ...(accessReason ? [{ $ref: "#/components/parameters/AccessReason" }] : []),
+          ...(method === "get" && linkPaths.has(path)
+            ? [
+                {
+                  name: LINK_TENANT_PARAM,
+                  in: "query",
+                  required: false,
+                  schema: { type: "string", format: "uuid" },
+                },
+              ]
+            : []),
         ];
       }
     }
@@ -1217,10 +1288,10 @@ function withSecurity(
     bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" },
     ...(oidc ? { sessionCookie: { type: "apiKey", in: "cookie", name: "session" } } : {}),
   };
-  if (orgContext) {
+  if (tenantContext) {
     components.parameters = {
-      OrgContext: {
-        name: named?.kind === "header" ? named.name.toLowerCase() : ORG_CONTEXT_HEADER,
+      TenantContext: {
+        name: named?.kind === "header" ? named.name.toLowerCase() : CURRENT_TENANT_HEADER,
         in: "header",
         required: false,
         schema: { type: "string", format: "uuid" },
@@ -1232,7 +1303,7 @@ function withSecurity(
               in: "header",
               required: false,
               description:
-                "Required (1 to 200 characters) when x-org-context names an org the caller holds no membership in; omitted it is answered 400.",
+                "Required (1 to 200 characters) when x-tenant-context names a tenant the caller holds no membership in; omitted it is answered 400.",
               schema: { type: "string", minLength: 1, maxLength: ACCESS_REASON_MAX_LENGTH },
             },
           }
@@ -1264,7 +1335,13 @@ function renderOpenApi(
   d: DeployableIR,
   contexts: readonly EnrichedBoundedContextIR[],
 ): string {
-  const merged = mergeContexts([...contexts]);
+  // A value object or enum published by a context hosted elsewhere is on this
+  // deployable's wire too, so the document declares it beside the hosted ones.
+  const hosted = mergeContexts([...contexts]);
+  const merged = withForeignValueTypes(
+    hosted,
+    foreignValueTypes(foreignValueTypeSeeds([], contexts), sys, hosted),
+  );
   const doc: Document = {
     paths: {},
     schemas: new Map([["ProblemDetails", PROBLEM_DETAILS]]),
@@ -1275,12 +1352,14 @@ function renderOpenApi(
       entities: new Set(),
       payloads: new Set(),
       audit: false,
+      live: factsFor(d.platform)?.frozen !== true,
+      uuidGuids: factsFor(d.platform)?.frozen === false,
     },
   };
   const reqName = requestComponentNamer(merged);
   for (const ctx of contexts) aggregateOperations(ctx, reqName, doc);
   explicitRoutes(sys, d, contexts, reqName, doc);
-  for (const ctx of contexts) workflowRoutes(ctx, reqName, doc);
+  for (const ctx of contexts) workflowRoutes(ctx, contexts, reqName, doc);
   for (const ctx of contexts) projectionRoutes(ctx, doc);
   for (const ctx of contexts) historyRoutes(ctx, doc);
   payloadSchemas(merged, doc);
@@ -1296,14 +1375,14 @@ function renderOpenApi(
     Object.entries(doc.paths).sort(([a], [b]) => a.localeCompare(b)),
   );
   const source = tenantSourceOf(sys, d);
-  // The org-less contexts this deployable hosts: data every org shares.
+  // The tenant-less contexts this deployable hosts: data every tenant shares.
   const hostedNames = new Set(contexts.map((c) => c.name));
   const shared = sharedContexts(sys).filter((n) => hostedNames.has(n));
   const out = {
     openapi: "3.1.0",
     info: { title: `${sys.name} ${d.name}`, version: "1.0.0" },
-    // How a request names its org, where it is not the token claim: `ddd conform`
-    // and `in { org }` read it.
+    // How a request names its tenant, where it is not the token claim: `ddd conform`
+    // and `in { tenant }` read it.
     ...(source && source.kind !== "claim" ? { "x-tenant-source": source } : {}),
     ...(shared.length > 0 ? { "x-shared-contexts": shared } : {}),
     paths,
@@ -1317,18 +1396,19 @@ function renderOpenApi(
  *  modules but serves no api, so only a deployable that needs a database
  *  gets one.  Each reads the deployable's contexts as declared, so the
  *  document does not depend on the platform that serves it. */
-export function renderSystemOpenApi(sys: EnrichedSystemIR): Map<string, string> {
+export function renderSystemOpenApi(sys: EnrichedDeclaredSystemIR): Map<string, string> {
   const bySlug = new Map<string, string>();
   for (const d of sys.deployables) {
     if (d.gathers !== undefined || !descriptorFor(d.platform).needsDb) continue;
     const want = new Set(d.contextNames);
-    const hosted = sys.subdomains
+    const view = deployableView(sys, d);
+    const hosted = view.subdomains
       .flatMap((m) => m.contexts)
       .filter((c) => want.has(c.name))
-      .map((c) => contextForEmission(c, d, sys.apis));
+      .map((c) => contextForEmission(c, d, view.apis));
     if (hosted.length === 0) continue;
     // Only the derived surface a served api mounts is on the wire.
-    const dSys = systemForEmission(sys, d);
+    const dSys = systemForEmission(view, d);
     bySlug.set(serviceSlug(d.name), renderOpenApi(dSys, d, mountedSurfaceView(d, dSys, hosted)));
   }
   return bySlug;

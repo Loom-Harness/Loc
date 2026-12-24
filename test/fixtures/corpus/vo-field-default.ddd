@@ -47,7 +47,7 @@ system VoFieldDefault {
         invariant amount >= 0
       }
 
-      aggregate Invoice has crud {
+      aggregate Invoice is optimisticallyConcurrent, has crud {
         reference: string
         // The subject of the fixture: a VO-typed default.
         total: Cost = Cost { amount: 0, currency: "USD" }
@@ -115,4 +115,8 @@ system VoFieldDefault {
     serves: BillingApi
     port: 4000
   }
+}
+
+language Domain {
+  term Invoice { plural: Invoices }
 }

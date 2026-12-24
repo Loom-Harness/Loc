@@ -1,5 +1,6 @@
 import { hasSavePreconditions, observerAppendTargets, observesAt } from "../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
+import type { MembershipRolePlan } from "../../ir/plan/membership-role.js";
 import type {
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
@@ -38,6 +39,8 @@ import {
 import { scopeImportLine, writeScopeGuardLines } from "./repository-find-predicate.js";
 import {
   type DeleteObserve,
+  deletesByRowVersion,
+  rowVersionDeleteMethod,
   savePreconditionDeleteMethod,
   wrapInTransaction,
 } from "./repository-guarded-write.js";
@@ -77,9 +80,14 @@ export function buildRepositoryFile(
   foreign: readonly ForeignProbe[] = [],
   /** The context's database, on a deployable with several (`ownHandle`). */
   database?: string,
-  /** An operation of `agg` raises events in another org
-   *  (`aggregateCrossOrgEmits`): the save checks them and keeps their org. */
+  /** An operation of `agg` raises events in another tenant
+   *  (`aggregateCrossOrgEmits`): the save checks them and keeps their tenant. */
   crossOrg = false,
+  /** The tenant column whose view decides the rows' actors, for the audit store
+   *  (`auditEntryActorTenant`). */
+  actorTenant?: string,
+  /** `agg` is the system's membership table. */
+  membership?: MembershipRolePlan,
 ): string {
   // The `drizzle-orm` import is derived from the RENDERED BODY at the bottom of
   // this function (`drizzleImportLine`), not from a candidate walk up here.
@@ -170,23 +178,27 @@ export function buildRepositoryFile(
   // exact headers, so `implements` always type-checks).  `toWire` is
   // presentation, not part of the repository contract, so it is excluded from
   // the port.
-  const findByIdM = findByIdMethod(agg, ctx, emitTrace, filterPred);
+  const findByIdM = findByIdMethod(agg, ctx, emitTrace, filterPred, actorTenant);
   const getByIdM = getByIdMethod(agg, ctx, drizzleOps);
   // Bulk loader used by views that follow `X id` references in bind
   // expressions.  Same hydration path as the array-return finds; filter is a
   // single `inArray`.
-  const findManyByIdsM = findManyByIdsMethod(agg, ctx, filterPred);
-  const saveM = saveMethod(agg, ctx, emitTrace, foreign, crossOrg);
+  const findManyByIdsM = findManyByIdsMethod(agg, ctx, filterPred, actorTenant);
+  const saveM = saveMethod(agg, ctx, emitTrace, foreign, crossOrg, membership);
   // Hard delete — emitted only when the aggregate has a canonical `destroy`
   // (declared or via `crud`), so plain aggregates' repos are unchanged.
   const deleteM = canonicalDestroy(agg) ? deleteMethod(agg, ctx) : null;
   // Find queries — capability filter AND-ed into each read.
-  const findMs = (repo?.finds ?? []).map((find) => findQueryMethod(agg, find, ctx, filterPred));
+  const findMs = (repo?.finds ?? []).map((find) =>
+    findQueryMethod(agg, find, ctx, filterPred, actorTenant),
+  );
   const viewFindMs = [...projectionFinds].map((find) =>
-    findQueryMethod(agg, find, ctx, filterPred),
+    findQueryMethod(agg, find, ctx, filterPred, actorTenant),
   );
   // `run<Name>` per context retrieval targeting this aggregate.
-  const runMs = aggRetrievals.map((r) => runMethod(agg, r, ctx, filterPred));
+  const runMs = aggRetrievals.map((r) =>
+    runMethod(agg, r, ctx, filterPred, undefined, actorTenant),
+  );
   const toWireM = toWireMethod(agg, ctx);
   // Response-boundary read masking (`mask unless`): a sibling serializer that
   // redacts masked fields per the caller.  Only for aggregates that declare a
@@ -362,6 +374,16 @@ function deleteMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): 
       }),
     );
   }
+  if (deletesByRowVersion(agg)) {
+    return lines(
+      ...rowVersionDeleteMethod(agg, {
+        idType: `${TT.Ids}.${agg.name}Id`,
+        tableName,
+        kindPred: kindPredicate(agg, ctx),
+        ...(observe ? { observe } : {}),
+      }),
+    );
+  }
   return lines(
     `  async delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
     ...(observe?.before ?? []),
@@ -395,12 +417,12 @@ function deleteObserve(agg: EnrichedAggregateIR): DeleteObserve | undefined {
             `        ${observerCall(agg, "delete", PERSISTED_NAME, PERSISTED_NAME, principal)}`,
             `        const pendingEvents = persisted.pullEvents();`,
           ]),
-      `        dispatchAfterCommit = (await ${inRowTenant(agg, "this.events.recordDurable?.(pendingEvents, tx)")}) ?? pendingEvents;`,
+      `        dispatchAfterCommit = (await ${inRowTenant(agg, "this.events.recordDurable?.(pendingEvents, tx)", PERSISTED_NAME)}) ?? pendingEvents;`,
       `      }`,
     ],
     after: [
       `    for (const event of dispatchAfterCommit) {`,
-      `      await ${inRowTenant(agg, "this.events.dispatch(event)")};`,
+      `      await ${inRowTenant(agg, "this.events.dispatch(event)", `${PERSISTED_NAME}?`)};`,
       `    }`,
     ],
   };

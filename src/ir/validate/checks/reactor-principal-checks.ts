@@ -4,15 +4,17 @@
 //
 // An event reactor — a workflow's event-triggered `create(e) by …` starter or
 // an `on(e)` subscription — has no request principal.  It runs as the SYSTEM
-// principal: `currentUser.isSystem` is true, every claim is empty, and the
-// tenant is the triggering event's.  Gates are evaluated against it normally,
-// so two things become statically knowable, and both are reported here:
+// principal: `currentUser.isSystem` is true, every claim is absent, and the
+// tenant is the triggering event's.  A gate admits it only through `isSystem`
+// (`systemAdmits`), so two things become statically knowable, and both are
+// reported here:
 //
 //   1. `loom.reactor-gate-unsatisfiable` (warning) — a reactor reaches a
-//      `requires` gate (its own, or the hoisted gate of an operation it calls)
-//      that reads `currentUser` and never mentions `currentUser.isSystem`.
-//      With every claim empty that gate cannot pass, so the reactor 403s at
-//      runtime on every event.  The fix is a disjunct:
+//      `requires` gate (its own, the hoisted gate of an operation it calls, or a
+//      gate the handler of a command it sends runs)
+//      that reads `currentUser` and that no data lets the system principal
+//      pass, so the reactor 403s at runtime on every event.  The fix is a
+//      disjunct:
 //      `requires currentUser.isSystem || …`.
 //
 //   2. `loom.timer-tenant-read` (error) — a reactor on a TIMER tick reads a
@@ -24,7 +26,8 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { repoOpVerb } from "../../../util/repository-contract.js";
-import { callGates } from "../../plan/gate-ladder.js";
+import { bodyGatePlan, callGates } from "../../plan/gate-ladder.js";
+import { sentBody } from "../../plan/route-handler.js";
 import {
   type BoundedContextIR,
   type ExprIR,
@@ -32,21 +35,65 @@ import {
   type SystemIR,
   type WorkflowStmtIR,
 } from "../../types/loom-ir.js";
-import { operationGates } from "../../util/op-gates.js";
-import { exprMentionsIsSystem, reactorBodies } from "../../util/system-principal.js";
+import { operationGates, type RequiresStmtIR } from "../../util/op-gates.js";
+import { systemRefuses } from "../../util/row-scope.js";
+import { reactorBodies } from "../../util/system-principal.js";
 import { hasTenantOwned, TENANT_OWNED_CAPABILITY } from "../../util/tenant-stance.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
-/** A gate the system principal can never satisfy: it reads the principal and
- *  never admits `isSystem`. */
+/** A gate the system principal can never satisfy: it reads the principal, and
+ *  no data admits a caller whose claims are absent (`systemRefuses`). */
 function gateExcludesSystem(e: ExprIR): boolean {
-  return exprUsesCurrentUser(e) && !exprMentionsIsSystem(e);
+  return exprUsesCurrentUser(e) && systemRefuses(e);
 }
 
 /** Visit every statement of a reactor body, at any depth. */
 function eachStmt(statements: readonly WorkflowStmtIR[], visit: (s: WorkflowStmtIR) => void) {
   for (const top of statements) walkWorkflowStmtsDeep(top, visit);
+}
+
+/** The statements that run inside a `with currentUser = …` block: their caller
+ *  is that user, not the system principal. */
+function sentAsUser(statements: readonly WorkflowStmtIR[]): ReadonlySet<WorkflowStmtIR> {
+  const inside = new Set<WorkflowStmtIR>();
+  eachStmt(statements, (s) => {
+    if (s.kind === "with-user") eachStmt(s.body, (b) => inside.add(b));
+  });
+  return inside;
+}
+
+/** `gate` with the predicate its `policy { read X requires … }` line writes as
+ *  its source when it is the read gate of `readOf`; a read gate's own source is
+ *  the refusal's label (`find byId`). */
+function asWritten(
+  gate: RequiresStmtIR,
+  readOf: string | undefined,
+  ctx: BoundedContextIR,
+): RequiresStmtIR {
+  const line = ctx.policyReadGates.find((g) => g.aggregate === readOf)?.source;
+  return line ? { ...gate, source: line.replace(/^.*?\brequires\s+/s, "") } : gate;
+}
+
+/** The gates a record of `ctx` runs as its sender: its handler's own
+ *  `requires`, the read gate of each row it loads, and those of the operations,
+ *  creates and removes it calls. */
+function sentGates(record: string, ctx: BoundedContextIR): RequiresStmtIR[] {
+  const sent = sentBody(ctx, record);
+  if (!sent) return [];
+  const { entry, statements } = sent;
+  const asUser = sentAsUser(statements);
+  const plan = bodyGatePlan(statements, ctx, "request", entry);
+  const gates: RequiresStmtIR[] = [];
+  eachStmt(statements, (s) => {
+    if (asUser.has(s)) return;
+    if (s.kind === "requires") gates.push(asWritten(s, s.readGateOf, ctx));
+    if ("aggName" in s) {
+      for (const g of plan.beforeRead(s)) gates.push(asWritten(g, s.aggName, ctx));
+    }
+    gates.push(...callGates(s, ctx, "request"));
+  });
+  return gates;
 }
 
 export function validateReactorGates(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
@@ -68,6 +115,7 @@ export function validateReactorGates(ctx: BoundedContextIR, diags: LoomDiagnosti
           source: `${ctx.name}/${wf.name}`,
         });
       };
+      const asUser = sentAsUser(body.statements);
       eachStmt(body.statements, (s) => {
         if (s.kind === "requires") {
           if (gateExcludesSystem(s.expr)) report(`its own \`requires\``, s.source);
@@ -76,6 +124,14 @@ export function validateReactorGates(ctx: BoundedContextIR, diags: LoomDiagnosti
         if (s.kind === "repo-delete") {
           for (const g of callGates(s, ctx, "in-process")) {
             if (gateExcludesSystem(g.expr)) report(`remove of ${s.aggName}`, g.source);
+          }
+          return;
+        }
+        if (s.kind === "send") {
+          if (!asUser.has(s) && s.context === ctx.name) {
+            for (const gate of sentGates(s.record, ctx)) {
+              if (gateExcludesSystem(gate.expr)) report(`the command '${s.record}'`, gate.source);
+            }
           }
           return;
         }

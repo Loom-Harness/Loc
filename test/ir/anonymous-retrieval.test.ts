@@ -23,7 +23,7 @@ system S {
   subdomain Sales {
     context Orders has handlers {
       enum Status { Draft, Cancelled }
-      aggregate Order { code: string  status: Status  region: string }
+      aggregate Order is optimisticallyConcurrent { code: string  status: Status  region: string }
       criterion ActiveOrder of Order = status != Cancelled
       criterion InRegion(rgn: string) of Order = region == rgn
       criterion AmbientOk of bool = true
@@ -35,7 +35,9 @@ system S {
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: node  contexts: [Orders]  dataSources: [s]  serves: A  port: 3000 }
-}`;
+}
+language Domain { term Order { plural: Orders } term W { plural: Ws } }
+`;
 
 async function retrievals(body: string) {
   const { model } = await parseString(SYS(body), { validate: false });

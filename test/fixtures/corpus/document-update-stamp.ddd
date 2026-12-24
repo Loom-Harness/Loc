@@ -5,7 +5,7 @@
 system DocumentUpdateStamp {
   subdomain D {
     context Cms has handlers {
-      aggregate Page has crud {
+      aggregate Page is optimisticallyConcurrent, has crud {
         title: string
         edits: int = 0
         origin: string = "none"
@@ -37,4 +37,8 @@ system DocumentUpdateStamp {
     expect(api.pages.all().length).toBe(1)
     api.pages.destroy(p)
   }
+}
+
+language Domain {
+  term Page { plural: Pages }
 }

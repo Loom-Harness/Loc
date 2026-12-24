@@ -45,8 +45,8 @@ system RU {
       aggregate Order {
         code: string
         reserved: bool
-        operation reject(): string or NotFound { return NotFound { resource: code, attemptedCode: code } }
-        operation hold(): string or OutOfStock { return OutOfStock { sku: code } }
+        operation reject(): string or NotFound { fail NotFound { resource: code, attemptedCode: code } }
+        operation hold(): string or OutOfStock { fail OutOfStock { sku: code } }
       }
     }
   }
@@ -60,7 +60,9 @@ system RU {
     serves: A
     port: 4000
   }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
 /** One backend's published contract for the two union operations, normalised:
  *  per op, the 200 component's name + the wire tags its arms carry, and per

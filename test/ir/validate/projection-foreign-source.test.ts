@@ -10,9 +10,9 @@ import { parseValid } from "../../_helpers/parse.js";
 const SRC = `
 system S {
   subdomain Sales {
-    context Customers { aggregate Customer has crud { name: string } }
+    context Customers { aggregate Customer is optimisticallyConcurrent, has crud { name: string } }
     context Orders {
-      aggregate Order has crud { customer: Customers.Customer id  total: int }
+      aggregate Order is optimisticallyConcurrent, has crud { customer: Customers.Customer id  total: int }
       projection OrdersWithName {
         total: int
         name: string

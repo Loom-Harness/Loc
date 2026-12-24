@@ -3,7 +3,7 @@ system Shop {
   subdomain Sales {
     context Orders has handlers {
       enum OrderStatus { Draft Confirmed }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         total: money
         status: OrderStatus
@@ -57,4 +57,10 @@ system Shop {
 
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
   deployable web { platform: web design: angularMaterial targets: api ui: WebApp { Sales: api } port: 3000 }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term SalesByStatus { plural: SalesByStatuses }
+  term SalesTotals { plural: SalesTotalses }
 }

@@ -1,7 +1,7 @@
 
 system St {
   subdomain S { context C {
-    aggregate Item { name: string }
+    aggregate Item is optimisticallyConcurrent { name: string }
   } }
   ui App {
     store Prefs persist: local {
@@ -17,4 +17,8 @@ system St {
   resource st { for: C, kind: state, use: db }
   deployable api { platform: node contexts: [C] dataSources: [st] port: 3000  serves: none }
   deployable webapp { platform: feliz design: corporate targets: api ui: App port: 3001 }
+}
+
+language Domain {
+  term Item { plural: Items }
 }

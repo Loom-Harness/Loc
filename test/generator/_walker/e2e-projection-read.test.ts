@@ -17,13 +17,14 @@ import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { parseString } from "../../_helpers/parse.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SYS = `
   system Shop {
     subdomain Orders {
       context Orders has handlers {
         enum BoardStatus { Placed Shipped }
-        aggregate Order has crud {
+        aggregate Order is optimisticallyConcurrent, has crud {
           status: string
           operation place() {
             precondition status == "Draft"
@@ -63,19 +64,19 @@ const SYS = `
 
 describe("e2e projection-read surface", () => {
   it("byKey renders GET /api/projections/<snake>/{key} with the correlation id", async () => {
-    const files = await generateSystemFiles(SYS);
+    const files = await generateSystemFiles(withPlurals(SYS));
     const e2e = files.get("e2e/Shop.e2e.test.ts")!;
     expect(e2e).toContain("await __get(`${base}/api/projections/order_board/${ord.id}`)");
   });
 
   it("list renders GET /api/projections/<snake> (no key)", async () => {
-    const files = await generateSystemFiles(SYS);
+    const files = await generateSystemFiles(withPlurals(SYS));
     const e2e = files.get("e2e/Shop.e2e.test.ts")!;
     expect(e2e).toContain("await __get(`${base}/api/projections/order_board`)");
   });
 
   it("the projection read is not mistaken for an aggregate call", async () => {
-    const files = await generateSystemFiles(SYS);
+    const files = await generateSystemFiles(withPlurals(SYS));
     const e2e = files.get("e2e/Shop.e2e.test.ts")!;
     // No `/api/order_board` (the aggregate-route shape) — only the projection path.
     expect(e2e).not.toContain("/api/order_boards");
@@ -83,7 +84,7 @@ describe("e2e projection-read surface", () => {
 
   it("validation accepts byKey/list but rejects an unknown projection verb", async () => {
     const bad = SYS.replace("api.orderBoard.byKey(ord)", "api.orderBoard.frobnicate(ord)");
-    const { model } = await parseString(bad, { validate: false });
+    const { model } = await parseString(withPlurals(bad), { validate: false });
     const diags = validateLoomModel(enrichLoomModel(lowerModel(model)));
     expect(
       diags.some(

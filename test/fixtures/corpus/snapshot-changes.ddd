@@ -10,7 +10,7 @@ system SnapshotChanges {
   subdomain Care {
     sensitivity { health }
     context Clinic has handlers {
-      aggregate Patient has handlers {
+      aggregate Patient is optimisticallyConcurrent, has handlers {
         name: string
         diagnosis: string sensitive(health) mask unless currentUser.role == doctor
         changed: int = 0
@@ -23,13 +23,13 @@ system SnapshotChanges {
           let before = snapshot(this)
           name := n
           let diff = changes(before, snapshot(this))
-          changed := diff.length
-          fields := diff.map(c => c.field).join(",")
+          changed := exposed(diff.length)
+          fields := exposed(diff.map(c => c.field).join(","))
         }
         operation describe() {
           let diff = changes(null, snapshot(this))
-          changed := diff.length
-          fields := diff.map(c => c.field).join(",")
+          changed := exposed(diff.length)
+          fields := exposed(diff.map(c => c.field).join(","))
         }
       }
     }
@@ -61,4 +61,8 @@ system SnapshotChanges {
     expect(described.changed).toBe(4)
     expect(described.fields).toBe("name,diagnosis,changed,fields")
   }
+}
+
+language Domain {
+  term Patient { plural: Patients }
 }

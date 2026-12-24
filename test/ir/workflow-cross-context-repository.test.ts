@@ -32,7 +32,7 @@ const VARIANT_A = `
 system WorkflowCrossContext {
   subdomain Core {
     context Inventory {
-      aggregate Part has crud {
+      aggregate Part is optimisticallyConcurrent, has crud {
         stockLevel: int
         operation decrement(qty: int) {
           precondition stockLevel >= qty
@@ -41,7 +41,7 @@ system WorkflowCrossContext {
       }
     }
     context Dispatch {
-      aggregate Ticket has crud {
+      aggregate Ticket is optimisticallyConcurrent, has crud {
         partId: Inventory.Part id
         note: string
       }
@@ -64,6 +64,8 @@ system WorkflowCrossContext {
     serves: none
 }
 }
+
+language Domain { term Part { plural: Parts } term Ticket { plural: Tickets } }
 `;
 
 /** Variant B — the cross-context binding is only READ.  Note the SAME-context
@@ -72,19 +74,24 @@ const VARIANT_B = `
 system CrossContextTest {
   subdomain Core {
     context Directory {
-      aggregate Technician has crud { skills: string[] }
+      aggregate Technician is optimisticallyConcurrent, has crud { skills: string[] }
     }
     context Dispatch {
-      aggregate WorkOrder has crud {
+      aggregate WorkOrder is optimisticallyConcurrent, has crud {
         status: string
         operation assign() { status := "Assigned" }
       }
+      command AssignWorkOrder { id: WorkOrder id }
+      commandHandler AssignWorkOrder(cmd: AssignWorkOrder) {
+        let o = WorkOrder.get(cmd.id)
+        o.assign()
+      }
+
       workflow scheduleWorkOrder transactional {
         create(workOrderId: WorkOrder id, assignTo: Directory.Technician id) {
           let tech = Technician.get(assignTo)
-          let wo = WorkOrder.get(workOrderId)
           precondition tech.skills.count > 0
-          wo.assign()
+          send AssignWorkOrder { id: workOrderId }
         }
       }
     }
@@ -95,6 +102,8 @@ system CrossContextTest {
   deployable api { platform: node, contexts: [Directory, Dispatch], dataSources: [dirState, dispState], port: 3000, serves: none
 }
 }
+
+language Domain { term Technician { plural: Technicians } term WorkOrder { plural: WorkOrders } }
 `;
 
 /** The same system as VARIANT_B with BOTH aggregates in ONE context — the
@@ -103,17 +112,22 @@ const SAME_CONTEXT = `
 system SameContextTest {
   subdomain Core {
     context Dispatch {
-      aggregate Technician has crud { skills: string[] }
-      aggregate WorkOrder has crud {
+      aggregate Technician is optimisticallyConcurrent, has crud { skills: string[] }
+      aggregate WorkOrder is optimisticallyConcurrent, has crud {
         status: string
         operation assign() { status := "Assigned" }
       }
+      command AssignWorkOrder { id: WorkOrder id }
+      commandHandler AssignWorkOrder(cmd: AssignWorkOrder) {
+        let o = WorkOrder.get(cmd.id)
+        o.assign()
+      }
+
       workflow scheduleWorkOrder transactional {
         create(workOrderId: WorkOrder id, assignTo: Technician id) {
           let tech = Technician.get(assignTo)
-          let wo = WorkOrder.get(workOrderId)
           precondition tech.skills.count > 0
-          wo.assign()
+          send AssignWorkOrder { id: workOrderId }
         }
       }
     }
@@ -123,6 +137,8 @@ system SameContextTest {
   deployable api { platform: node, contexts: [Dispatch], dataSources: [dispState], port: 3000, serves: none
 }
 }
+
+language Domain { term Technician { plural: Technicians } term WorkOrder { plural: WorkOrders } }
 `;
 
 /** A cross-context read inside a NAMED `create` member — a body
@@ -132,18 +148,23 @@ const IN_NAMED_CREATE = `
 system NamedCreateCrossContext {
   subdomain Core {
     context Directory {
-      aggregate Technician has crud { skills: string[] }
+      aggregate Technician is optimisticallyConcurrent, has crud { skills: string[] }
     }
     context Dispatch {
-      aggregate WorkOrder has crud {
+      aggregate WorkOrder is optimisticallyConcurrent, has crud {
         status: string
         operation assign() { status := "Assigned" }
       }
+      command AssignWorkOrder { id: WorkOrder id }
+      commandHandler AssignWorkOrder(cmd: AssignWorkOrder) {
+        let o = WorkOrder.get(cmd.id)
+        o.assign()
+      }
+
       workflow scheduleWorkOrder {
         workOrderId: WorkOrder id
         create(workOrderId: WorkOrder id) {
-          let wo = WorkOrder.get(workOrderId)
-          wo.assign()
+          send AssignWorkOrder { id: workOrderId }
         }
         create reassign(workOrderId: WorkOrder id, assignTo: Directory.Technician id) {
           let tech = Technician.get(assignTo)
@@ -158,6 +179,8 @@ system NamedCreateCrossContext {
   deployable api { platform: node, contexts: [Directory, Dispatch], dataSources: [dirState, dispState], port: 3000, serves: none
 }
 }
+
+language Domain { term Technician { plural: Technicians } term WorkOrder { plural: WorkOrders } }
 `;
 
 async function diagnose(src: string) {
@@ -197,10 +220,9 @@ describe("workflow reading a repository from another context", () => {
   it("both variants report ONE diagnostic, and the same code — the inconsistency is the bug", async () => {
     const a = await diagnose(VARIANT_A);
     const b = await diagnose(VARIANT_B);
-    // Exactly one diagnostic each, of either severity: the cross-context error
-    // and nothing else.  Before the fix A produced `workflow-unknown-binding` +
-    // a `transactional-no-effect` warning, and B produced nothing at all.
-    expect(a.map((d) => d.code)).toEqual([CODE]);
+    // The cross-context error and nothing derived from it.  A also changes the
+    // row it read, which a workflow body never does itself.
+    expect(a.map((d) => d.code)).toEqual([CODE, "loom.workflow-changes-aggregate"]);
     expect(b.map((d) => d.code)).toEqual([CODE]);
   });
 

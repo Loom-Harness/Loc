@@ -1,5 +1,4 @@
-// `if let <var> = Repo.find(<Criterion>) { … } else { … }` — the workflow
-// body's option/null-handling construct (criterion.md, use site 3).
+// `if let <var> = Repo.find(<Criterion>) { … } else { … }` — the option/null-handling construct (criterion.md, use site 3).
 //
 // `Repo.find(<Criterion>)` is the single-result sibling of `findAll`: the
 // if-let rides the SAME synthetic `findAllBy<Criterion>` retrieval (enrich
@@ -30,14 +29,16 @@ system S {
       criterion AmbientOk of bool = true
       event OrderMissing { code: string }
       command C { region: string }
-      workflow W { create(c: C) { ${body} } }
+      commandHandler W(c: C) { ${body} }
     }
   }
   api A has routes(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}  contexts: [Orders]  dataSources: [s]  serves: A  port: 3000 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
 const SYS = (body: string): string => SYSP(body, "node");
 
@@ -47,7 +48,7 @@ async function ctxOf(body: string) {
 }
 
 function firstIfLet(ctx: Awaited<ReturnType<typeof ctxOf>>) {
-  const stmts = ctx.workflows[0]!.creates[0]!.statements;
+  const stmts = ctx.commandHandlers.find((h) => h.name === "W")!.statements;
   const il = stmts.find((s) => s.kind === "if-let");
   if (il?.kind !== "if-let") throw new Error("expected an if-let statement");
   return il;
@@ -86,7 +87,7 @@ describe("if let — Repo.find(<Criterion>) option handling", () => {
         `if let o = Order.find(ActiveOrder) { o.cancel() } else { emit OrderMissing { code: c.region } }`,
       ),
     );
-    const wf = [...files].find(([k]) => /workflows\.ts$/.test(k))?.[1] ?? "";
+    const wf = [...files].find(([k]) => /dispatch\.ts$/.test(k))?.[1] ?? "";
     expect(wf).toContain(
       "const o = (await orders.runFindAllByActiveOrder({ limit: 1 }))[0] ?? null;",
     );
@@ -98,7 +99,7 @@ describe("if let — Repo.find(<Criterion>) option handling", () => {
     const files = await generateSystemFiles(
       SYS(`if let o = Order.find(InRegion(c.region)) { o.cancel() }`),
     );
-    const wf = [...files].find(([k]) => /workflows\.ts$/.test(k))?.[1] ?? "";
+    const wf = [...files].find(([k]) => /dispatch\.ts$/.test(k))?.[1] ?? "";
     expect(wf).toContain("runFindAllByInRegion(c.region, { limit: 1 })");
   });
 

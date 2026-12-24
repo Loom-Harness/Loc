@@ -5,7 +5,7 @@
 system IdResultAnswersObject {
   subdomain Shop {
     context Sales has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         create(code: string) { }
       }
@@ -39,4 +39,8 @@ system IdResultAnswersObject {
     expect(api.orders.getById(scaffolded).code).toBe("S-1")
     expect(api.orders.all().items.length).toBe(2)
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

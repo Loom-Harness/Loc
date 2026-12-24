@@ -8,7 +8,7 @@ system Quartet {
   auth { enforcement: opt  provider: keycloak oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         quantity: int
         unitPrice: int
@@ -94,4 +94,8 @@ system Quartet {
     }
   }
   deployable app { platform: flutter targets: api ui: MobileApp { Shop: api } port: 3006 auth: ui }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

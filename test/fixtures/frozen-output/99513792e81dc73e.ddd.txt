@@ -5,7 +5,7 @@ system Shop {
       valueObject Quantity { value: int  invariant value > 0 }
       valueObject Sku { code: string  invariant code.length >= 3  invariant code.length <= 12 }
       valueObject Extent { lo: int  hi: int  invariant loBelowHi: lo < hi }
-      aggregate Item has crud {
+      aggregate Item is optimisticallyConcurrent, has crud {
         name: string
         qty: Quantity
         sku: Sku
@@ -17,4 +17,8 @@ system Shop {
   storage pg { type: postgres }
   resource shopState { for: Catalog, kind: state, use: pg }
   deployable d { platform: dotnet, contexts: [Catalog], dataSources: [shopState], port: 4000, serves: CatalogApi }
+}
+
+language Domain {
+  term Item { plural: Items }
 }

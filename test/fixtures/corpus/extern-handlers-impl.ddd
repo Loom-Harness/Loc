@@ -12,7 +12,7 @@ system ExternHandlerImplSys {
   subdomain Sales {
     context Sales has handlers {
       // Rows are written only by the hand-written `PlaceOrder` body.
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customerId: string
         status: string
         // An extern operation's gate runs before its hook: the hook is the
@@ -85,4 +85,8 @@ system ExternHandlerImplSys {
     expect(api.sales.hold({ sku: "none" })).toThrow(409)
     expect(api.orders.all().items.length).toBe(afterHold)
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

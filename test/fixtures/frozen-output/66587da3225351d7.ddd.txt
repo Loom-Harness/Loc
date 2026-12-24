@@ -3,7 +3,7 @@
     capability softDeletable2 { isDeleted: bool  filter this.isDeleted == false }
     subdomain D { context C {
       criterion AnyCode() of Secret = this.code != ""
-      aggregate Secret is softDeletable2 { code: string }
+      aggregate Secret is softDeletable2, optimisticallyConcurrent { code: string }
       criterion AllIgnoring(c: string) of Secret = this.code == c
       criterion Normal(c: string) of Secret = this.code == c
       workflow Sweep {
@@ -20,3 +20,8 @@
     resource cState { for: C, kind: state, use: primary }
     deployable d { platform: dotnet { persistence: dapper }  contexts: [C]  dataSources: [cState]  port: 3000  serves: none }
   }
+
+language Domain {
+  term Secret { plural: Secrets }
+  term Sweep { plural: Sweeps }
+}

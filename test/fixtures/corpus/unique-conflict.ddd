@@ -19,12 +19,12 @@
 system UniqueConflictSystem {
   subdomain Directory {
     context Directory has handlers {
-      aggregate Member has crud {
+      aggregate Member is optimisticallyConcurrent, has crud {
         email: string
         name: string
         unique (email)
       }
-      aggregate Listing has crud {
+      aggregate Listing is optimisticallyConcurrent, has crud {
         sku: string
         region: string
         title: string
@@ -76,4 +76,9 @@ system UniqueConflictSystem {
     api.listings.destroy(us)
     expect(api.listings.all().total).toBe(2)
   }
+}
+
+language Domain {
+  term Member { plural: Members }
+  term Listing { plural: Listings }
 }

@@ -29,13 +29,16 @@
 // other position.
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { factsFor } from "../../../platform/metadata.js";
+import type { QuerySite } from "../../../platform/target-facts.js";
 import { sharesStorage } from "../../plan/gathered-read.js";
 import type {
   AggregateIR,
   BoundedContextIR,
+  DeclaredSystemIR,
+  EnrichedAggregateIR,
   EnrichedLoomModel,
   ExprIR,
-  SystemIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
 import { inAppExists } from "../../util/in-app-exists.js";
@@ -111,12 +114,96 @@ export function validateExistsQuantifiers(loom: EnrichedLoomModel, diags: LoomDi
     });
   });
 
+  // 3. A reference-collection membership a host cannot spell in a query.
+  for (const sys of loom.systems) checkRefMembership(sys, diags);
+
   // 2. The quantified aggregate, against the context and the filtered row.
   for (const sys of loom.systems) {
     const contexts = sys.subdomains.flatMap((m) => m.contexts);
     for (const ctx of contexts) checkContext(ctx, diags, foreignLookup(ctx, contexts, sys));
   }
   for (const ctx of loom.contexts) checkContext(ctx, diags, () => undefined);
+}
+
+/** True when `e` tests membership of a reference collection (`X id[]`). */
+function testsRefMembership(e: ExprIR | undefined): boolean {
+  let found = false;
+  walkExprDeep(e, (x) => {
+    if (
+      x.kind === "method-call" &&
+      x.member === "contains" &&
+      x.receiverType.kind === "array" &&
+      x.receiverType.element.kind === "id"
+    )
+      found = true;
+  });
+  return found;
+}
+
+/** Refuse a reference-collection membership at the query positions where a
+ *  hosting deployable's facts say its renderer cannot spell it.  Dapper writes
+ *  its own join-table SQL at every position, so it is judged at none. */
+function checkRefMembership(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
+  const contexts = sys.subdomains.flatMap((m) => m.contexts);
+  const aggs = new Map(contexts.flatMap((c) => c.aggregates).map((a) => [a.name, a]));
+  const reported = new Set<string>();
+  for (const ctx of contexts) {
+    for (const host of sys.deployables) {
+      if (!host.contextNames.includes(ctx.name) || host.persistence === "dapper") continue;
+      const facts = factsFor(host.platform);
+      const underExists = facts?.noRefMembershipUnderExists ?? [];
+      const check = (e: ExprIR | undefined, site: QuerySite, source: string): void => {
+        if (!underExists.includes(site) || reported.has(source)) return;
+        for (const x of existsNodes(e)) {
+          const scope = aggs.get(x.aggregate)?.contextFilters ?? [];
+          if (!testsRefMembership(x.where) && !scope.some(testsRefMembership)) continue;
+          reported.add(source);
+          diags.push({
+            severity: "error",
+            code: "loom.exists-unsupported",
+            message: diagMessage("loom.exists-unsupported#ref-membership", {
+              aggregate: x.aggregate,
+              source,
+              dName: host.name,
+              platform: host.platform,
+            }),
+            source,
+            origin: x.origin,
+          });
+          return;
+        }
+      };
+      for (const agg of ctx.aggregates) {
+        const source = `${ctx.name}/${agg.name}`;
+        const filters = [...(agg.contextFilters ?? []), agg.writeScopeFilter];
+        for (const f of filters) check(f, "rowFilter", source);
+        // A document or event-sourced aggregate filters in memory.
+        if (
+          facts?.noRefMembershipRowFilter &&
+          !reported.has(source) &&
+          agg.persistedAs !== "eventLog" &&
+          ((agg as EnrichedAggregateIR).savingShape ?? "relational") === "relational" &&
+          filters.some(testsRefMembership)
+        ) {
+          reported.add(source);
+          diags.push({
+            severity: "error",
+            code: "loom.criterion-not-selectable",
+            message: diagMessage("loom.criterion-not-selectable#ref-membership", {
+              name: agg.name,
+              dName: host.name,
+              platform: host.platform,
+            }),
+            source,
+            origin: agg.origin,
+          });
+        }
+      }
+      for (const repo of ctx.repositories)
+        for (const f of repo.finds) check(f.filter, "find", `${ctx.name}/${repo.name}.${f.name}`);
+      for (const r of ctx.retrievals ?? []) check(r.where, "retrieval", `${ctx.name}/${r.name}`);
+    }
+  }
 }
 
 /** The aggregate an `exists` in `ctx` may quantify from another context: one
@@ -127,7 +214,7 @@ export function validateExistsQuantifiers(loom: EnrichedLoomModel, diags: LoomDi
 function foreignLookup(
   ctx: BoundedContextIR,
   contexts: readonly BoundedContextIR[],
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
 ): (name: string) => AggregateIR | undefined {
   const hosts = sys.deployables.filter(
     (d) => d.targetName === undefined && d.contextNames.includes(ctx.name),

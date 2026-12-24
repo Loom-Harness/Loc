@@ -23,6 +23,7 @@
 // `test/platform/pipeline-layering.test.ts` enforces the import rules.
 
 export { type AccessRecordPlan, accessRecord, switchLeavesHomeOrg } from "./access-record.js";
+export { type AnnouncementPlan, type AnnouncingSave, announcementPlan } from "./after-save.js";
 export {
   assignsOwnState,
   carriedInto,
@@ -52,6 +53,13 @@ export {
   eventRoute,
   listenerDurableEvents,
 } from "./channel-plan.js";
+export {
+  type ClosableRegistry,
+  closableRegistry,
+  hostedClosableRegistry,
+  servesClosableTenancy,
+  servesUnseenClosing,
+} from "./closed-org.js";
 export {
   type CodeLayout,
   type CodeRole,
@@ -148,8 +156,7 @@ export {
 export {
   type AuditedWrite,
   auditedHandlerWrite,
-  handlerWritesHistory,
-  provenancedSaves,
+  leavesLineage,
   writesAudited,
 } from "./handler-audit.js";
 export {
@@ -182,8 +189,10 @@ export { type ByIdLoadScope, byIdLoadScope } from "./load-scope.js";
 export {
   type MembershipRolePlan,
   membershipAdmitsSwitch,
+  membershipFeedRoutes,
   membershipRole,
   membershipRoleExemptRoutes,
+  orglessEntryRoutes,
 } from "./membership-role.js";
 export {
   type AppendStmtIR,
@@ -336,7 +345,6 @@ export {
   type ResourceOpRef,
   resourceCalls,
 } from "./workflow-calls.js";
-export { dereferencedLoads } from "./workflow-loads.js";
 export { namesBound, namesUsed, refsRead } from "./workflow-names.js";
 export {
   auditedOpCallAggregates,
@@ -344,12 +352,13 @@ export {
   handlerNeedsCurrentUser,
   workflowNeedsCurrentUser,
 } from "./workflow-needs.js";
-export { ownCopyAggregates, readsAfterDelete } from "./workflow-own-reads.js";
+export { ownCopyAggregates } from "./workflow-own-reads.js";
 export {
   type DeferredCreate,
   deferredCreates,
   type ParentFirstSaves,
   parentFirstSaves,
+  savesOwedAtExit,
   withParentFirstSaves,
 } from "./workflow-parent-saves.js";
 export {
@@ -407,7 +416,7 @@ export {
   type TransactionScope,
   workflowCapturesDurableEmits,
   workflowEmitsDurable,
-  workflowRequiresTransaction,
+  workflowRollsBackAsOne,
   workflowRunsInTransaction,
   workflowTransactionBodies,
 } from "./workflow-transaction.js";

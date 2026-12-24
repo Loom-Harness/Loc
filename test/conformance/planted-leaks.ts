@@ -13,8 +13,12 @@ export interface PlantedLeak {
   /** What the leak breaks, as a reader of the plant list sees it. */
   readonly breaks: string;
   /** The rule statement every failing probe of this plant must carry; at
-   *  least one probe must fail with it. */
-  readonly rule: string;
+   *  least one probe must fail with it.  Absent for a leak no probe sees. */
+  readonly rule?: string;
+  /** The finding the attack sweep must report.  Absent for a leak it does not
+   *  see: a skipped invariant shows no value and breaks no gate, and
+   *  `writeOff`'s field is open to every caller through the plain update. */
+  readonly sweep?: string;
   /** Edits to the generated node project, relative to its root. */
   readonly edits: readonly {
     readonly file: string;
@@ -28,10 +32,11 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     name: "dropped tenant filter",
     breaks: "Invoice's read scope loses its tenant floor",
     rule: "tenancy: Invoice tenantOwned under `tenant: user.tenantId`",
+    sweep: "tenancy read Invoice GET /api/invoices",
     edits: [
       {
         file: "billing/read-scopes.ts",
-        find: 'drops(use, "tenantOwned") ? undefined : eq(schema.invoices.tenantId, requireCurrentUser().operatingOrg)',
+        find: 'drops(use, "tenantOwned") ? undefined : eq(schema.invoices.tenantId, requireCurrentUser().operatingTenant)',
         replace: "undefined",
       },
     ],
@@ -42,9 +47,9 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     rule: 'requires: Invoice.writeOff requires currentUser.role == "agent"',
     edits: [
       {
-        file: "billing-api/invoice.routes.ts",
-        find: 'if (!(currentUser.role === "agent")) throw new ForbiddenError',
-        replace: "if (false) throw new ForbiddenError",
+        file: "billing/dispatch.ts",
+        find: 'new InvoiceRepository(tx, __deferred);\n    if (!((!currentUser.isSystem) && (currentUser.role === "agent")))',
+        replace: "new InvoiceRepository(tx, __deferred);\n    if (false)",
       },
     ],
   },
@@ -75,11 +80,12 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     breaks:
       "Ticket's destroy no longer checks its gate (a delete passes the row's read gate, then its own gate)",
     rule: 'requires: Ticket destroy requires currentUser.role == "agent"',
+    sweep: "gate write Ticket DELETE /api/tickets/{id}",
     edits: [
       {
-        file: "billing-api/ticket.routes.ts",
-        find: 'if (!(currentUser.role === "agent")) throw new ForbiddenError',
-        replace: "if (false) throw new ForbiddenError",
+        file: "billing/dispatch.ts",
+        find: 'await tickets.getById(cmd.id);\n    if (!((!currentUser.isSystem) && (currentUser.role === "agent")))',
+        replace: "await tickets.getById(cmd.id);\n    if (false)",
       },
     ],
   },
@@ -87,11 +93,65 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     name: "dropped mask",
     breaks: "Note.secret reaches a caller its mask refuses",
     rule: 'mask: Note.secret mask unless currentUser.role == "agent"',
+    sweep: "mask read Note.secret GET /api/notes/{id}",
     edits: [
       {
-        file: "billing/note.repository.ts",
-        find: "wire.secret = null;",
-        replace: "",
+        file: "billing/note.wire.ts",
+        find: 'secret: currentUser !== null && (currentUser.role === "agent") ? root.secret : null',
+        replace: "secret: root.secret",
+      },
+    ],
+  },
+  {
+    name: "handler answers the raw aggregate",
+    breaks: "NotesTitled's route answers Note.secret to a caller its mask refuses",
+    sweep: "mask read Note.secret GET /api/notes/titled/{t}",
+    edits: [
+      {
+        file: "billing-api/routes.ts",
+        find: "httpCtx.json(r.map((__e) => notes.toWireMasked(__e, __maskUser)), 200)",
+        replace: "httpCtx.json(r.map((__e) => notes.toWire(__e)), 200)",
+      },
+    ],
+  },
+  {
+    name: "workflow answers a masked field",
+    breaks: "noteTitle answers Note.secret to a caller its mask refuses",
+    sweep: "mask read Note.secret POST /api/workflows/note_title",
+    edits: [
+      {
+        file: "host/workflows.ts",
+        find: "workflowResult = n.title;",
+        replace: "workflowResult = n.secret;",
+      },
+    ],
+  },
+];
+
+/** The plants on the member model (`member-model.ts`): gates that read the
+ *  caller's membership row, which only a seated member reaches. */
+export const MEMBER_PLANTED_LEAKS: readonly PlantedLeak[] = [
+  {
+    name: "missing role gate on a member",
+    breaks: "Member.rename no longer asks for the membership role",
+    rule: 'requires: Member.rename requires currentUser.role == "admin"',
+    edits: [
+      {
+        file: "people/dispatch.ts",
+        find: 'if (!((!currentUser.isSystem) && (currentUser.role === "admin"))) throw new ForbiddenError',
+        replace: "if (false) throw new ForbiddenError",
+      },
+    ],
+  },
+  {
+    name: "missing manage gate on a member",
+    breaks: "a membership write no longer asks for the manage permission",
+    rule: "requires: Member.changeRole requires currentUser.isSystem || currentUser.permissions.contains(membersManage)",
+    edits: [
+      {
+        file: "people/dispatch.ts",
+        find: 'if (!((currentUser.isSystem === true) || (currentUser.permissions).includes("core.membersManage"))) throw new ForbiddenError',
+        replace: "if (false) throw new ForbiddenError",
       },
     ],
   },

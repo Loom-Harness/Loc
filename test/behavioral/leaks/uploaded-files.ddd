@@ -1,0 +1,53 @@
+// A stored file is as private as the row that names it (#6280): the tenant's
+// file, a file behind a read gate, a file masked for the caller, a file on a row
+// only its creator reaches, and such a file named in the caller's own row.
+system LeakUploadedFiles {
+  roles { hr staff }
+  user { id: guid  tenantId: string  role: string }
+
+  subdomain Core {
+    tenancy using Org
+    context Work has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      policy {
+        write Org requires currentUser.role == hr
+        read Contract requires currentUser.role == hr
+        allow own on Memo
+      }
+      aggregate Doc is tenantOwned, optimisticallyConcurrent has crud {
+        title: string
+        body: File
+        scan: File? mask unless currentUser.role == hr
+      }
+      aggregate Contract is tenantOwned, optimisticallyConcurrent has crud {
+        title: string
+        signed: File
+      }
+      aggregate Memo is tenantOwned, timestamped, attributed, optimisticallyConcurrent has crud {
+        title: string
+        paper: File
+      }
+    }
+  }
+  api WorkApi has routes(of: Core)
+  storage pg { type: postgres }
+  storage uploads { type: localDisk }
+  resource state { for: Work, kind: state, use: pg }
+  resource files { for: Work, kind: objectStore, use: uploads }
+  deployable d {
+    platform: node
+    contexts: [Work]
+    dataSources: [state, files]
+    serves: WorkApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Doc { plural: Docs }
+  term Contract { plural: Contracts }
+  term Memo { plural: Memos }
+}

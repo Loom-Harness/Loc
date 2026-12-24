@@ -36,7 +36,7 @@
 system CollectionOpShapes {
   subdomain Sales {
     context Sales has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         discount: money
         codes: int[]
@@ -147,5 +147,9 @@ system CollectionOpShapes {
     api.orders.destroy(o)
     expect(api.orders.getById(o)).toThrow(404)
   }
+}
+language Domain {
+  term Order { plural: Orders }
+  term LineItem { plural: LineItems }
 }
 // loom-test-source: test/fixtures/corpus/collection-op-shapes.ddd

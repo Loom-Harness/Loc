@@ -15,7 +15,7 @@ system OptVo {
         street: string
         zip: string
       }
-      aggregate Shop {
+      aggregate Shop is optimisticallyConcurrent {
         name: string
         addr: Addr?
         openedAt: datetime?
@@ -43,9 +43,7 @@ system OptVo {
 describe("node toWire — one null guard per optional field", () => {
   it("an optional value object / datetime is guarded exactly once", async () => {
     const files = await generateSystemFiles(SRC);
-    const repo = expectEmitted(files, "d/c/shop.repository.ts");
-    const toWire = repo.slice(repo.indexOf("toWire(root: Shop)"));
-    const body = toWire.slice(0, toWire.indexOf("\n  }"));
+    const body = expectEmitted(files, "d/c/shop.wire.ts");
     expect(body).toContain(
       "addr: (root.addr == null ? null : { street: root.addr.street, zip: root.addr.zip })",
     );

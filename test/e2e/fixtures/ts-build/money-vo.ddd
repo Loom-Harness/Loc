@@ -13,8 +13,12 @@ context Listings {
     label: string?
   }
 
-  aggregate Ad {
+  aggregate Ad is optimisticallyConcurrent {
     code: string
     offer: Offer
   }
+}
+
+language Domain {
+  term Ad { plural: Ads }
 }

@@ -7,14 +7,14 @@
 system SeveralDatabasesSeed {
   subdomain Shop {
     context Sales has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         ref: string
         amt: int
       }
       seed default { Order { ref: "s1", amt: 1 } }
     }
     context Billing has handlers {
-      aggregate Bill has crud {
+      aggregate Bill is optimisticallyConcurrent, has crud {
         ref: string
         amt: int
       }
@@ -56,4 +56,9 @@ system SeveralDatabasesSeed {
     api.bills.destroy(b)
     api.orders.destroy(o)
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term Bill { plural: Bills }
 }

@@ -16,7 +16,7 @@
 system ProjectionSplitSys {
   subdomain Analytics {
     context Analytics has handlers {
-      aggregate Visit {
+      aggregate Visit is optimisticallyConcurrent {
         page: string
         seconds: int
       }
@@ -31,7 +31,7 @@ system ProjectionSplitSys {
   }
   subdomain Billing {
     context Billing has handlers {
-      aggregate Invoice {
+      aggregate Invoice is optimisticallyConcurrent {
         reference: string
         charged: Money
       }
@@ -56,5 +56,10 @@ system ProjectionSplitSys {
     serves: BillingApi
     port: 4001
   }
+}
+language Domain {
+  term Visit { plural: Visits }
+  term VisitStats { plural: VisitStatses }
+  term Invoice { plural: Invoices }
 }
 // loom-test-source: test/fixtures/corpus/projection-split-deployables.ddd

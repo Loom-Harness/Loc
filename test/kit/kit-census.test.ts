@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest";
 import { Metrics } from "../../src/generator/_obs/metrics.js";
 import { HttpSpanAttr, SpanAttr } from "../../src/generator/_obs/tracing.js";
 import { emitObservabilityFiles } from "../../src/platform/hono/shared/observability-builder.js";
+import { BACKEND_PINS } from "../../src/platform/hono/v5/pins.js";
+import { generateSystemFiles } from "../_helpers/generate.js";
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((n) => {
@@ -16,7 +18,9 @@ function walk(dir: string): string[] {
 
 describe("runtime kit census", () => {
   const root = join(__dirname, "../../kit/node");
-  const files = walk(root).map((p) => relative(root, p));
+  const files = walk(root)
+    .map((p) => relative(root, p))
+    .filter((f) => f !== "tsconfig.json");
 
   it("has kit files", () => {
     expect(files.length).toBeGreaterThan(0);
@@ -33,9 +37,102 @@ describe("runtime kit census", () => {
       // The outbox kit ships with a deployable that has a durable channel; its
       // verbatim-copy check is in test/generator/typescript/outbox-emission.test.ts.
       if (f.startsWith("platform/outbox/")) continue;
+      // The test clock ships with a model whose tests move time; its
+      // verbatim-copy check is in test/ir/test-clock.test.ts.
+      if (f === "platform/test-clock.ts") continue;
+      // Likewise the send-fault switch (test/ir/test-delivery.test.ts).
+      if (f === "platform/test-faults.ts") continue;
+      // The answer door ships with every project; its verbatim-copy check is below.
+      if (f === "platform/wire.ts") continue;
+      // The store vocabulary ships with a project that has a store; its
+      // verbatim-copy check is below.
+      if (f === "platform/store.ts") continue;
+      // The cookie origin check ships with an `auth { oidc }` project; its
+      // verbatim-copy check is below.
+      if (f === "platform/auth/cookie-origin.ts") continue;
+      // `serve()` ships when the route builders register through it (#7877); the
+      // check below pins that nothing ships it.
+      if (f === "platform/route.ts") continue;
       expect(out.get(f), `${f} is not emitted by any kit consumer`).toBe(
         readFileSync(join(root, f), "utf8"),
       );
+    }
+  });
+
+  it("the answer door and the store vocabulary ship verbatim", async () => {
+    const files = await generateSystemFiles(`system S {
+  subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent, has crud { name: string } } }
+  api A has routes(of: M)
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
+}`);
+    expect(files.get("d/platform/wire.ts")).toBe(
+      readFileSync(join(root, "platform/wire.ts"), "utf8"),
+    );
+    expect(files.get("d/platform/store.ts")).toBe(
+      readFileSync(join(root, "platform/store.ts"), "utf8"),
+    );
+    expect(files.has("d/platform/route.ts")).toBe(false);
+  });
+
+  it("the cookie origin check ships verbatim, and is mounted, with an OIDC sign-in only", async () => {
+    const model = (auth: string) => `system S {
+  user { id: string }
+  ${auth}
+  subdomain D { context C has handlers {
+    aggregate T is optimisticallyConcurrent, has crud { title: string }
+  } }
+  api A has routes(of: D)
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000  auth: required }
+}
+language Domain { term T { plural: Ts } }`;
+    const file = "d/platform/auth/cookie-origin.ts";
+    const oidc = await generateSystemFiles(
+      model(
+        'auth { enforcement: opt oidc { issuer: "https://idp.test" clientId: "a" audience: "a" } }',
+      ),
+    );
+    // The finalizer writes the project-root import relative to the file.
+    expect(oidc.get(file)).toBe(
+      readFileSync(join(root, "platform/auth/cookie-origin.ts"), "utf8").replace(
+        "~/platform/obs/als",
+        "../obs/als",
+      ),
+    );
+    const app = oidc.get("d/host/app.ts")!;
+    expect(app.indexOf("cookieOriginGuard())")).toBeGreaterThan(-1);
+    expect(app.indexOf("cookieOriginGuard())")).toBeLessThan(
+      app.indexOf('app.use("*", authMiddleware)'),
+    );
+    const stub = await generateSystemFiles(model(""));
+    expect(stub.has(file)).toBe(false);
+    expect(stub.get("d/host/app.ts")).not.toContain("cookieOriginGuard");
+  });
+
+  it("the kit is checked against the versions a generated project installs", () => {
+    const { devDependencies } = JSON.parse(
+      readFileSync(join(root, "../../package.json"), "utf8"),
+    ) as { devDependencies: Record<string, string> };
+    const generated: Record<string, string | undefined> = {
+      ...BACKEND_PINS.dependencies,
+      // Only a project with a cron timer gets it, so the emitter names the version.
+      "cron-parser": /"cron-parser": "([^"]+)"/.exec(
+        readFileSync(join(root, "../../src/platform/hono/shared/emit.ts"), "utf8"),
+      )?.[1],
+    };
+    const imported = new Set(
+      files
+        .flatMap((f) => [...readFileSync(join(root, f), "utf8").matchAll(/ from "([^".~][^"]*)"/g)])
+        .map(([, spec]) => /^(@[^/]+\/)?[^/]+/.exec(spec!)![0])
+        .filter((name) => !name.startsWith("node:")),
+    );
+    expect(imported).toContain("@hono/zod-openapi");
+    for (const name of imported) {
+      expect(generated[name], `${name} in a generated project`).toBeDefined();
+      expect(devDependencies[name], `${name} in package.json`).toBe(generated[name]);
     }
   });
 

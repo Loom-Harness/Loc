@@ -35,7 +35,7 @@ system SeedValues {
       // Deliberately NOT named `Widget`: this is a separate system, and reusing
       // the sibling's aggregate names would make the two fixtures' emitted
       // projects (and their census cases) easy to confuse.
-      aggregate Part has crud {
+      aggregate Part is optimisticallyConcurrent, has crud {
         name: string
         size: int
         tier: Tier
@@ -57,7 +57,7 @@ system SeedValues {
         line2: string?
         city: string
       }
-      aggregate Meetup has crud {
+      aggregate Meetup is optimisticallyConcurrent, has crud {
         title: string
         startsAt: datetime
         endsAt: datetime?
@@ -74,7 +74,7 @@ system SeedValues {
       // A raw row names only the columns it declares, so an embedded root's
       // optimistic-concurrency counter must come from its column DEFAULT —
       // without one the INSERT violates NOT NULL and the stack never boots.
-      aggregate Rack has crud { label: string }
+      aggregate Rack is optimisticallyConcurrent, has crud { label: string }
       seed default raw {
         Rack { id: "44444444-4444-4444-8444-444444444444", label: "Top" }
       }
@@ -176,5 +176,10 @@ system SeedValues {
     // read once only the seeded row is left: a single-row body has no order.
     expect(api.racks.all().length).toBe(1)
   }
+}
+language Domain {
+  term Part { plural: Parts }
+  term Meetup { plural: Meetups }
+  term Rack { plural: Racks }
 }
 // loom-test-source: test/fixtures/corpus/seed-values.ddd

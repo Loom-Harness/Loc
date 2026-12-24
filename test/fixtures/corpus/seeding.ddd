@@ -3,14 +3,14 @@ system Seeding {
   subdomain Catalog {
     context Catalog has handlers {
       enum Tier { Free, Pro }
-      aggregate Widget has crud {
+      aggregate Widget is optimisticallyConcurrent, has crud {
         name: string
         size: int
         tier: Tier
         invariant size >= 0
         derived display: string = name
       }
-      aggregate Gadget has crud {
+      aggregate Gadget is optimisticallyConcurrent, has crud {
         widgetId: Widget id
         label: string
       }
@@ -95,4 +95,9 @@ system Seeding {
     api.widgets.destroy(w)
     expect(api.widgets.getById(w)).toThrow(404)
   }
+}
+
+language Domain {
+  term Widget { plural: Widgets }
+  term Gadget { plural: Gadgets }
 }

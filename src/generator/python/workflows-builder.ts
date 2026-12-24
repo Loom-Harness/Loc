@@ -39,7 +39,7 @@ import {
 import { workflowBodyUsesOwnState } from "../../ir/util/workflow-own-state.js";
 import { type WriteScopeContext, writeScopeContext } from "../../ir/util/write-scope-guards.js";
 import { type LinesPart, lines } from "../../util/code-builder.js";
-import { plural, pythonWireIdent, snake, workflowFnSnake } from "../../util/naming.js";
+import { pythonWireIdent, repositoryName, snake, workflowFnSnake } from "../../util/naming.js";
 import { workflowPreconditionThrowArgs } from "../_i18n/domain-floor.js";
 import { PY_IMPORTS, pyRef } from "../_imports/python.js";
 import { spellMarkers } from "../_imports/symbol.js";
@@ -586,7 +586,7 @@ function workflowRoute(
         readRepoArgs: pyReadRepoResolver(ctx),
       },
       ctx,
-      liveLetNames(wf.statements, wf.savesAtExit),
+      liveLetNames(wf.statements, wf.savesAtExit, [commandCreateResult(wf)?.value]),
       saveLines,
       writeScopeContext(wf.statements, ctx),
       sends && {
@@ -641,7 +641,7 @@ function workflowRoute(
           "workflow_result",
           (agg) =>
             DOMAIN_NAMES.python.binding(
-              repos.find((r) => r.aggName === agg)?.repoName ?? plural(agg),
+              repos.find((r) => r.aggName === agg)?.repoName ?? repositoryName(agg),
             ),
           (f) => instanceFieldValue("state", f),
           wf.instanceWireShape ?? [],
@@ -1176,20 +1176,13 @@ export function pyWorkflowStmtTarget(
       const bare = rendered.startsWith("(await ") ? rendered.slice(1, -1) : rendered;
       return [`${i}${bare}`];
     },
-    // Bare `Transfer.run(src, dst, amount)` domain-service call
-    // (domain-services.md rev. 4, the `mutating` tier).  Renders the bare module
-    // function (`run(src, dst, amount)`); a reading service is `(await …)` —
-    // strip the wrapping parens so it's a statement, like `resourceCall`.  The
-    // mutated args persist via the workflow's exit-saves (`session` unit-of-work
-    // `commit()` at the route boundary).
+    // Bare `Policy.check(order)` domain-service call, run for its guards.
+    // Renders the bare module function; a reading service is `(await …)` —
+    // strip the wrapping parens so it's a statement, like `resourceCall`.
     domainServiceCall: (st, i) => {
       const rendered = renderPyExpr(st.call, rctx);
       const bare = rendered.startsWith("(await ") ? rendered.slice(1, -1) : rendered;
-      const bind =
-        st.result && (!usedLets || usedLets.has(st.result.name))
-          ? `${DOMAIN_NAMES.python.binding(st.result.name)} = `
-          : "";
-      return [`${i}${bind}${bare}`];
+      return [`${i}${bare}`];
     },
     // The error a by-id miss raises, so the app's not-found handler renders
     // the identical ProblemDetails.

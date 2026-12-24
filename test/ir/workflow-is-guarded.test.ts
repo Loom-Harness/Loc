@@ -14,7 +14,7 @@ const model = (body: string) => `
     user { id: string  role: string }
     subdomain D {
       context C {
-        aggregate Job has crud { title: string  operation touch() { title := title } }
+        aggregate Job is optimisticallyConcurrent, has crud { title: string  operation touch() { title := title } }
         workflow W {
           create(job: Job id) {
             ${body}
@@ -27,6 +27,8 @@ const model = (body: string) => `
     deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, auth: required, serves: none
 }
   }
+
+language Domain { term Job { plural: Jobs } term W { plural: Ws } }
 `;
 
 async function guarded(body: string): Promise<boolean> {

@@ -31,7 +31,7 @@ system PrefixFilter {
       // `filter` below, which routes through the static/Specification path.
       criterion UnderRoot of Doc = this.path.startsWith("root")
 
-      aggregate Doc has crud {
+      aggregate Doc is optimisticallyConcurrent, has crud {
         path: string
         title: string
         // Every read is prefix-scoped to the `root` subtree.  `root_x` rows are
@@ -124,4 +124,8 @@ system PrefixFilter {
     expect(outside.length).toBe(0)
     expect(api.docs.all().total).toBe(4)
   }
+}
+
+language Domain {
+  term Doc { plural: Docs }
 }

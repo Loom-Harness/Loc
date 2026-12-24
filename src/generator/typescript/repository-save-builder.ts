@@ -8,6 +8,7 @@
 
 import { rowVersionGuarded } from "../../ir/enrich/version-check.js";
 import { hasSavePreconditions, observesAt } from "../../ir/plan/index.js";
+import type { MembershipRolePlan } from "../../ir/plan/membership-role.js";
 import { rowScopeDiscriminator } from "../../ir/plan/row-scope.js";
 import type {
   BoundedContextIR,
@@ -35,11 +36,12 @@ import { numericEncode } from "../_numeric/target.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES, TS_RUNTIME } from "../_symbols/plan.js";
 import { aggregateIsAudited, stampInsertCall, stampUpdateCall } from "./emit/audit-stamp.js";
-import { observerStep, reflectStamps } from "./emit/observe.js";
+import { observerStep } from "./emit/observe.js";
 import { camelizeSnake } from "./emit/schema.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
+import { inviteGuardLines } from "./invite-guard.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
-import { type ForeignProbe, refAdmissionLines } from "./ref-admission.js";
+import { type ForeignProbe, refAdmissionLines, refPortLines } from "./ref-admission.js";
 import { associationsOf } from "./repository-associations-builder.js";
 import {
   drizzleKindPredicate,
@@ -262,12 +264,8 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
       ...savePreconditionGuardedWrite(agg, {
         tableName,
         indent: "      ",
-        insertValues: audited
-          ? reflectStamps(agg, "create", "aggregate", stampInsertCall(agg, "rootRow"))
-          : "rootRow",
-        updateSet: audited
-          ? reflectStamps(agg, "update", "aggregate", stampUpdateCall(agg, "rootRow"))
-          : "rootRow",
+        insertValues: audited ? stampInsertCall(agg, "rootRow") : "rootRow",
+        updateSet: audited ? stampUpdateCall(agg, "rootRow") : "rootRow",
         kindPred,
       }),
       ...containBlocks,
@@ -285,12 +283,8 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
       ...baseEntries,
       { fieldName: ROW_VERSION_FIELD, expr: "expected + 1" },
     ]);
-    const insertValues = audited
-      ? reflectStamps(agg, "create", "aggregate", stampInsertCall(agg, insertRow))
-      : insertRow;
-    const updateSet = audited
-      ? reflectStamps(agg, "update", "aggregate", stampUpdateCall(agg, updateRow))
-      : updateRow;
+    const insertValues = audited ? stampInsertCall(agg, insertRow) : insertRow;
+    const updateSet = audited ? stampUpdateCall(agg, updateRow) : updateRow;
     return [
       `      const expected = expectedVersion ?? aggregate.${ROW_VERSION_FIELD};`,
       `      const existingRow = await tx.select({ id: schema.${tableName}.id }).from(schema.${tableName}).where(eq(schema.${tableName}.id, aggregate.id));`,
@@ -334,9 +328,12 @@ export function saveMethod(
   ctx: EnrichedBoundedContextIR,
   emitTrace = false,
   foreign: readonly ForeignProbe[] = [],
-  /** An operation of `agg` raises events in another org
-   *  (`aggregateCrossOrgEmits`): the save checks them and keeps their org. */
+  /** An operation of `agg` raises events in another tenant
+   *  (`aggregateCrossOrgEmits`): the save checks them and keeps their tenant. */
   crossOrg = false,
+  /** `agg` is the system's membership table: a new pending row is checked
+   *  against the tenant's rows for its address. */
+  membership?: MembershipRolePlan,
 ): string {
   if (agg.builtin && runtimeTableStore(agg.name)) return builtinSaveMethod(agg, ctx);
   // Inner body of the save transaction at 6-space indent.  Built into a
@@ -344,7 +341,11 @@ export function saveMethod(
   // tx_* logs without duplicating the body.
   // Reference admission (ref-admission.ts) runs first, so a refused reference
   // rolls the transaction back before anything is written.
-  const body = [...refAdmissionLines(agg, ctx, foreign), ...saveTxBody(agg, ctx, emitTrace)];
+  const body = [
+    ...(membership ? inviteGuardLines(membership) : []),
+    ...refAdmissionLines(agg, ctx, foreign),
+    ...saveTxBody(agg, ctx, emitTrace),
+  ];
   // A versioned aggregate's save accepts the client's expected version
   // (threaded from the route's `If-Match` header) as an optional second
   // arg — optional so every other mutate route, which only ever loaded
@@ -384,6 +385,7 @@ export function saveMethod(
     ...drainLines,
     ...observe.before,
     versioned && savedVersionDecl("    "),
+    ...refPortLines(agg, ctx, foreign, "drizzle"),
     emitTrace
       ? [
           `    ${renderHonoStoreLogCall("txBegin", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
@@ -425,6 +427,23 @@ export function saveMethod(
     `    }`,
     `  }`,
   );
+}
+
+/** The transaction a single-row `save()` (document, embedded) writes in: the
+ *  row and the outbox record of its events commit or roll back together, and
+ *  `dispatchAfterCommit` holds what is still owed in process afterwards. */
+export function saveTransaction(
+  agg: EnrichedAggregateIR,
+  inTx: readonly (string | false | null | undefined)[],
+): (string | false | null | undefined)[] {
+  return [
+    `    const pendingEvents = aggregate.pullEvents();`,
+    `    let dispatchAfterCommit = pendingEvents;`,
+    `    await this.db.transaction(async (tx) => {`,
+    ...inTx,
+    `      dispatchAfterCommit = (await ${inRowTenant(agg, "this.events.recordDurable?.(pendingEvents, tx)")}) ?? pendingEvents;`,
+    `    });`,
+  ];
 }
 
 /** The `observe onCreate` / `onUpdate` step of `save()`: the stored-row load

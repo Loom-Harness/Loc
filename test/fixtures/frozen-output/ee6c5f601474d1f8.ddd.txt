@@ -2,7 +2,7 @@
 system Ops {
   api A has routes(of: S)
   subdomain S { context C has handlers {
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       note: string
       derived display: string = note
       operation addNote(text: string) { note := text }
@@ -23,4 +23,8 @@ system Ops {
   }
   deployable api1 { platform: node contexts: [C] dataSources: [st] serves: A port: 8081 }
   deployable app { platform: flutter targets: api1 ui: App { Shop: api1 } port: 3006 }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

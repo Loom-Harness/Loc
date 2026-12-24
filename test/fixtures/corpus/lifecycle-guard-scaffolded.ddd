@@ -33,7 +33,7 @@ system LifecycleGuardScaffolded {
     permissions { manage }
 
     context Warehouse has handlers {
-      aggregate Shipment {
+      aggregate Shipment is optimisticallyConcurrent {
         reference: string
         quantity: int = 0
         held: bool = false
@@ -41,7 +41,7 @@ system LifecycleGuardScaffolded {
         invariant shipmentReferenceNeedsAt: reference.length >= 3
 
         // Principal-only guard: no `this` exists yet.
-        create(reference: string) requires currentUser.permissions.contains(permissions.manage) {
+        create(reference: string) requires currentUser.isSystem || currentUser.permissions.contains(permissions.manage) {
         }
 
         // Principal AND row: the loaded aggregate is the receiver.
@@ -73,7 +73,7 @@ system LifecycleGuardScaffolded {
         retention: ephemeral
       }
 
-      aggregate Crate audited {
+      aggregate Crate is changeAudited, optimisticallyConcurrent {
         label: string
 
         // No create guard — the ungated control.
@@ -88,6 +88,7 @@ system LifecycleGuardScaffolded {
         destroy requires currentUser.permissions.contains(permissions.manage) {
         }
       }
+      policy { read AuditEntry requires currentUser.permissions.contains(permissions.manage) }
 
 
       // The in-process door: a subscriber creates the guarded aggregate with
@@ -95,7 +96,7 @@ system LifecycleGuardScaffolded {
       workflow Receiving {
         crateId: Crate id
         create(e: CrateReady) by e.crate {
-          let ship = Shipment.create(reference: "auto")
+          send CreateShipmentCommand { reference: "auto" }
         }
       }
     }
@@ -142,14 +143,17 @@ system LifecycleGuardScaffolded {
     expect(api.warehouse.getReceivingInstance({ id: crate.id }).crateId).toBe(crate.id)
     expect(api.warehouse.listReceivingInstances().count).toBe(1)
 
-    // ── The scaffolded history read, routed where the derived one was ──────
-    let trail = api.warehouse.getCrateHistory({ id: crate.id })
-    expect(trail.count).toBe(2)
-    expect(trail.first().action).toBe("create")
-
     // ── GATE 3: principal-only destroy, on the audited aggregate ────────────
     api.crates.destroy(crate)
     expect(api.crates.getById(crate)).toThrow(404)
+  }
+
+  test e2e "the scaffolded history read, routed where the derived one was" against d {
+    let crate = api.crates.create({ label: "C-2" })
+    api.crates.release(crate, { })
+    let trail = api.warehouse.getCrateHistory({ id: crate.id })
+    expect(trail.count).toBe(2)
+    expect(trail.first().action).toBe("create")
   }
 
   api WarehouseApi has routes(of: Ops)
@@ -164,4 +168,13 @@ system LifecycleGuardScaffolded {
     port: 4000
     auth: required
   }
+}
+
+language Domain {
+  term Shipment { plural: Shipments }
+  term HeldShipments { plural: HeldShipmentses }
+  term ShipmentTotals { plural: ShipmentTotalses }
+  term ShipmentsOver { plural: ShipmentsOvers }
+  term Crate { plural: Crates }
+  term Receiving { plural: Receivings }
 }

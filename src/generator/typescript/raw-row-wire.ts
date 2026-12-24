@@ -28,11 +28,17 @@
 import { absenceProbe, isFlattenedValueObject } from "../../ir/plan/value-object-columns.js";
 import type { EnrichedBoundedContextIR, TypeIR, WireField } from "../../ir/types/loom-ir.js";
 import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
+import { forApiRead } from "../../ir/util/wire-access.js";
+import { ref } from "../_imports/symbol.js";
+import { tsLocal } from "../_imports/ts.js";
 import { canonicalIsoExpr } from "./repository-wire-builder.js";
 
 /** The emitted helper's name.  `__`-prefixed like `__intWire`, the other
  *  module-level helper the projection emitters write into generated files. */
 export const RAW_INSTANT_FN = "__wireInstant";
+
+/** A reference to the emitted helper: a file that calls it declares it. */
+export const RAW_INSTANT = ref(tsLocal(RAW_INSTANT_FN));
 
 /** Does a wire field of this type arrive off a raw persistence row as a JS
  *  `Date` (or an array of them)?  `optional` is unwrapped because a read-model
@@ -57,6 +63,24 @@ export function rawInstantFields(shape: readonly WireField[] | undefined): strin
     .map((f) => f.name);
 }
 
+/** A plain `decimal` column: `numeric` arrives off a raw row as a string, and
+ *  the wire carries a number (RS-24).  Money stays a string on the wire. */
+function isDecimalWireType(t: TypeIR): boolean {
+  if (t.kind === "optional") return isDecimalWireType(t.inner);
+  if (t.kind === "array") return isDecimalWireType(t.element);
+  return t.kind === "primitive" && t.name === "decimal";
+}
+
+/** The raw-row prop names a read route over `shape` must answer as numbers. */
+export function rawDecimalFields(shape: readonly WireField[] | undefined): string[] {
+  return (shape ?? [])
+    .filter((f) => f.source !== "id" && isDecimalWireType(f.type))
+    .map((f) => f.name);
+}
+
+const decimalWire = (read: string): string =>
+  `((v: unknown) => (v == null ? null : Array.isArray(v) ? v.map(Number) : Number(v)))(${read})`;
+
 /** One wire field's value, read off a raw row.  A flattened VALUE OBJECT is
  *  rebuilt as the NESTED object its response DTO declares (its leaves live in
  *  separate props — see `ir/plan/value-object-columns.ts`); every other field is the prop itself,
@@ -68,7 +92,8 @@ function rawWireValue(
   ctx: EnrichedBoundedContextIR,
 ): string {
   if (isFlattenedValueObject(t, ctx)) return voWireExpr(rowExpr, name, t, ctx);
-  return isInstantWireType(t) ? `${RAW_INSTANT_FN}(${rowExpr}.${name})` : `${rowExpr}.${name}`;
+  if (isInstantWireType(t)) return `${RAW_INSTANT}(${rowExpr}.${name})`;
+  return isDecimalWireType(t) ? decimalWire(`${rowExpr}.${name}`) : `${rowExpr}.${name}`;
 }
 
 /** A flattened value object, rebuilt from its leaf props.  Walks the value
@@ -94,7 +119,7 @@ function voWireExpr(
   if (inner.kind !== "valueobject") return `${rowExpr}.${prop}`;
   const vo = findValueObjectInScope(ctx, inner.name);
   if (!vo) return `${rowExpr}.${prop}`;
-  const entries = vo.fields.map((f) => {
+  const entries = forApiRead(vo.fields).map((f) => {
     const childProp = `${prop}_${f.name}`;
     const childType = f.optional && f.type.kind !== "optional" ? optionalOf(f.type) : f.type;
     return `${f.name}: ${rawWireValue(rowExpr, childProp, childType, ctx)}`;
@@ -138,9 +163,16 @@ export function rawRowWireObject(
 /** `rowExpr`, re-spread with each named prop put through the emitted helper —
  *  or `rowExpr` VERBATIM when there is nothing to canonicalise, so the
  *  no-datetime route keeps the exact text it has always had. */
-export function rawRowWireExpr(rowExpr: string, fields: readonly string[]): string {
-  if (fields.length === 0) return rowExpr;
-  const conv = fields.map((n) => `${n}: ${RAW_INSTANT_FN}(${rowExpr}.${n})`).join(", ");
+export function rawRowWireExpr(
+  rowExpr: string,
+  instants: readonly string[],
+  decimals: readonly string[] = [],
+): string {
+  if (instants.length === 0 && decimals.length === 0) return rowExpr;
+  const conv = [
+    ...instants.map((n) => `${n}: ${RAW_INSTANT}(${rowExpr}.${n})`),
+    ...decimals.map((n) => `${n}: ${decimalWire(`${rowExpr}.${n}`)}`),
+  ].join(", ");
   return `{ ...${rowExpr}, ${conv} }`;
 }
 

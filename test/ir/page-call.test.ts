@@ -12,6 +12,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { pageCallsOf } from "../../src/ir/plan/page-calls.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { diagCodes } from "../_helpers/diagnostics.js";
 import { parseString } from "../_helpers/parse.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
@@ -55,7 +56,9 @@ system S {
     }
   }
   deployable web { platform: web${designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
-}`;
+}
+language Domain { term Note { plural: Notes } term Task { plural: Tasks } }
+`;
 
 async function lowered(src: string) {
   const { model, errors } = await parseString(src);
@@ -64,9 +67,9 @@ async function lowered(src: string) {
 }
 
 const codes = async (call: string) =>
-  validateLoomModel(await lowered(system(call)))
-    .filter((d) => d.code.startsWith("loom.api-call-"))
-    .map((d) => d.code);
+  diagCodes(validateLoomModel(await lowered(system(call)))).filter((c) =>
+    c.startsWith("loom.api-call-"),
+  );
 
 describe("a page's call on an api operation", () => {
   it("resolves against the api's operation set", async () => {
@@ -88,6 +91,29 @@ describe("a page's call on an api operation", () => {
     ]);
   });
 
+  it("answers the list read's emitted token with the name a caller writes", async () => {
+    const diags = validateLoomModel(await lowered(system("NotesApi.allNote()")));
+    const hit = diags.find((d) => d.code === "loom.api-call-unknown-operation");
+    expect(hit?.message).toContain("The list read is `NotesApi.listNotes(");
+  });
+
+  it("serves a page only what a hand-written api routes", async () => {
+    const byHand = system('NotesApi.createNote(title: "x")').replace(
+      "api NotesApi has routes(of: Notes)",
+      'api NotesApi { route GET "/notes" -> NotesCtx.ListNotes }',
+    );
+    const diags = validateLoomModel(await lowered(byHand));
+    expect(diagCodes(diags).filter((c) => c.startsWith("loom.api-call-"))).toEqual([
+      "loom.api-call-unknown-operation",
+    ]);
+    const list = byHand.replace('createNote(title: "x")', "listNotes()");
+    expect(
+      diagCodes(validateLoomModel(await lowered(list))).filter((c) =>
+        c.startsWith("loom.api-call-"),
+      ),
+    ).toEqual([]);
+  });
+
   it("refuses a positional argument, an unknown name and a missing parameter", async () => {
     expect(await codes('NotesApi.createNote("x")')).toContain("loom.api-call-argument");
     expect(await codes('NotesApi.createNote(title: "x", colour: "r")')).toEqual([
@@ -97,7 +123,7 @@ describe("a page's call on an api operation", () => {
   });
 
   it("takes the paging controls on a paged find, and only there", async () => {
-    expect(await codes('NotesApi.allNote(page: 2, pageSize: 10, sortKey: "title")')).toEqual([]);
+    expect(await codes('NotesApi.listNotes(page: 2, pageSize: 10, sortKey: "title")')).toEqual([]);
     expect(await codes('NotesApi.getNoteById(id: "n-1", page: 2)')).toEqual([
       "loom.api-call-argument",
     ]);
@@ -133,7 +159,7 @@ describe("an api operation named as an OperationForm operand", () => {
 system S {
   subdomain Sales {
     context SalesCtx has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         status: string
         operation ship(carrier: string) { status := carrier }
       }
@@ -151,7 +177,9 @@ system S {
     }
   }
   deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
   const problems = async (body: string) =>
     validateLoomModel(await lowered(form(body)))
       .filter((d) => d.severity === "error")
@@ -198,7 +226,9 @@ system S {
     }
   }
   deployable web { platform: web${frontend === "react" ? ", design: shadcn" : designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
   const problems = async (cond: string, frontend?: string) =>
     validateLoomModel(await lowered(page(cond, frontend)))
       .filter((d) => d.severity === "error")
@@ -227,7 +257,7 @@ system S {
   subdomain Sales {
     context SalesCtx has handlers {
       error Rejected { reason: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         status: string
         operation ship(carrier: string): Order or Rejected {
           status := carrier
@@ -248,7 +278,9 @@ system S {
     }
   }
   deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
   const problems = async (formArgs: string) =>
     validateLoomModel(await lowered(form(formArgs)))
       .filter((d) => d.severity === "error")
@@ -290,7 +322,7 @@ describe("an explicit api route a page links to", () => {
     `system S {
   subdomain Sales {
     context SalesCtx has handlers {
-      aggregate Order has crud { customerId: string }
+      aggregate Order is optimisticallyConcurrent, has crud { customerId: string }
       criterion OrdersByCustomer(customerId: string) of Order = this.customerId == customerId
       queryHandler ListOrdersByCustomer(customerId: string): Order[] {
         let r = Order.all(OrdersByCustomer(customerId))
@@ -313,6 +345,8 @@ describe("an explicit api route a page links to", () => {
   }
   deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
 }
+
+language Domain { term Order { plural: Orders } }
 `
       .replace("__BODY__", body)
       .replace("framework: react", `framework: ${frontend}`)
@@ -383,7 +417,9 @@ system S {
     }
   }
   deployable web { platform: web${frontend === "react" ? ", design: shadcn" : designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
   const problems = async (body: string, frontend?: string) =>
     validateLoomModel(await lowered(page(body, frontend)))
       .filter((d) => d.severity === "error")
@@ -443,6 +479,8 @@ describe("a link to a route that binds wire names", () => {
   }
   deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
   const link = 'Anchor { "Export", href: SalesApi.exportOrders(code: "c1", since: "2026-01-01") }';
 
@@ -510,6 +548,8 @@ describe("a page reads an explicit route", () => {
   }
   deployable web { platform: web${frontend === "react" ? ", design: shadcn" : designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
   const reasons = async (apiBody: string, body: string, frontend?: string) =>
     validateLoomModel(await lowered(model(apiBody, body, frontend)))

@@ -4,7 +4,7 @@ system Carting {
     context Carts has handlers {
       valueObject Cost { amount: int  currency: string }
       enum CartStatus { open, checkedOut }
-      aggregate Cart has crud {
+      aggregate Cart is optimisticallyConcurrent, has crud {
         reference: string
         status: CartStatus
         subtotal: Cost
@@ -24,4 +24,8 @@ system Carting {
     serves: CartsApi
     port: 4000
   }
+}
+
+language Domain {
+  term Cart { plural: Carts }
 }

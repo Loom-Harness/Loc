@@ -23,7 +23,7 @@ const SCAFFOLD_SRC = `
 system Shop {
   subdomain M {
     context C has handlers {
-      aggregate Product {
+      aggregate Product is optimisticallyConcurrent {
         sku: string
         name: string
         derived display: string = sku
@@ -47,7 +47,7 @@ const PLAIN_SRC = `
 system Shop {
   subdomain M {
     context C has handlers {
-      aggregate Product {
+      aggregate Product is optimisticallyConcurrent {
         sku: string
         derived display: string = sku
       }
@@ -89,7 +89,7 @@ const NON_PAGED_SRC = `
 system Sales {
   subdomain M {
     context C has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         qty: int
         derived display: string = code

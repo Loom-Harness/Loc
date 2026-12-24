@@ -8,7 +8,7 @@
 system CrossContextFk {
   subdomain Shop {
     context Ordering has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         item: string
         product: Catalog.Product id
         spare: Catalog.Product id?
@@ -16,7 +16,7 @@ system CrossContextFk {
     }
 
     context Catalog has handlers {
-      aggregate Product has crud { name: string }
+      aggregate Product is optimisticallyConcurrent, has crud { name: string }
     }
   }
 
@@ -60,4 +60,9 @@ system CrossContextFk {
     api.products.destroy(lamp)
     expect(api.products.all({ sort: "name", dir: "asc" }).total).toBe(0)
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term Product { plural: Products }
 }

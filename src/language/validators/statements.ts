@@ -31,6 +31,7 @@ import type {
   Store,
 } from "../generated/ast.js";
 import {
+  type DomainService,
   isActionDecl,
   isAssignOrCallStmt,
   isCallSuffix,
@@ -63,6 +64,7 @@ import {
   isTestBlock,
   isThisRef,
   isUi,
+  isWorkflow,
 } from "../generated/ast.js";
 import {
   type Env,
@@ -88,6 +90,7 @@ import { declaresDataMember } from "../typing/elaborate.js";
 import { typingFor } from "../typing/shared.js";
 import { isWalkerPrimitive } from "../walker-stdlib.js";
 import { canPromoteLiteralTo, checkRuleNaming, envForAggregate, pathString } from "./_shared.js";
+import { misfit, notBool } from "./branch-values.js";
 import { recordFieldTypes, resolveRecordDecl } from "./builder-call.js";
 import { modelContents } from "./model-contents.js";
 
@@ -97,16 +100,6 @@ import { modelContents } from "./model-contents.js";
 type ActionLike = Operation | Create | Destroy;
 
 export function checkOperation(op: Operation, agg: Aggregate, accept: ValidationAcceptor): void {
-  // `audited` instruments the operation's HTTP route handler; a private
-  // operation has no route, so the modifier produces no audit record.
-  if (op.audited && op.private) {
-    accept("warning", diagMessage("loom.audited-private-operation", { name: op.name }), {
-      node: op,
-      property: "audited",
-      code: "loom.audited-private-operation",
-    });
-  }
-
   // `when Expr` (canCommand state gate, criterion.md use site 2): a pure
   // bool predicate over the aggregate's OWN state.  It type-checks in the
   // aggregate env — operation parameters are deliberately out of scope
@@ -124,13 +117,17 @@ export function checkOperation(op: Operation, agg: Aggregate, accept: Validation
         );
       }
     }
-    const t = typeOf(op.when, envForAggregate(agg));
-    if (t.kind !== "primitive" || t.name !== "bool") {
-      accept("error", diagMessage("loom.when-not-bool", { actual: typeToString(t) }), {
-        node: op,
-        property: "when",
-        code: "loom.when-not-bool",
-      });
+    const bad = notBool(op.when, envForAggregate(agg));
+    if (bad) {
+      accept(
+        "error",
+        diagMessage("loom.when-not-bool", { actual: typeToString(bad.type), branch: bad.branch }),
+        {
+          node: op,
+          property: "when",
+          code: "loom.when-not-bool",
+        },
+      );
     }
     if (op.private) {
       // The gate itself DOES still run — per D-WHEN-GATE-DOMAIN the
@@ -158,14 +155,21 @@ export function checkOperation(op: Operation, agg: Aggregate, accept: Validation
   // routinely arg-aware).  It types to bool exactly like an in-body `requires`
   // statement (which is what it lowers to); a non-bool gate is rejected here.
   op.gates.forEach((gate, index) => {
-    const gt = typeOf(gate, env);
-    if (gt.kind !== "primitive" || gt.name !== "bool") {
-      accept("error", diagMessage("loom.requires-not-bool", { actual: typeToString(gt) }), {
-        node: op,
-        property: "gates",
-        index,
-        code: "loom.requires-not-bool",
-      });
+    const bad = notBool(gate, env);
+    if (bad) {
+      accept(
+        "error",
+        diagMessage("loom.requires-not-bool", {
+          actual: typeToString(bad.type),
+          branch: bad.branch,
+        }),
+        {
+          node: op,
+          property: "gates",
+          index,
+          code: "loom.requires-not-bool",
+        },
+      );
     }
     if (op.private && index === 0) {
       accept("warning", diagMessage("loom.requires-private-operation", { name: op.name }), {
@@ -191,14 +195,21 @@ function checkActionBody(node: Create | Destroy, agg: Aggregate, accept: Validat
   for (const p of node.params) bindings.set(p.name, { type: paramType(p), origin: p });
   let env: Env = makeEnv(envForAggregate(agg), bindings, { aggregate: agg });
   node.gates.forEach((gate, index) => {
-    const gt = typeOf(gate, env);
-    if (gt.kind !== "primitive" || gt.name !== "bool") {
-      accept("error", diagMessage("loom.requires-not-bool", { actual: typeToString(gt) }), {
-        node,
-        property: "gates",
-        index,
-        code: "loom.requires-not-bool",
-      });
+    const bad = notBool(gate, env);
+    if (bad) {
+      accept(
+        "error",
+        diagMessage("loom.requires-not-bool", {
+          actual: typeToString(bad.type),
+          branch: bad.branch,
+        }),
+        {
+          node,
+          property: "gates",
+          index,
+          code: "loom.requires-not-bool",
+        },
+      );
     }
   });
   for (const stmt of node.body) {
@@ -285,24 +296,38 @@ function checkStatementShape(
   }
   if (isPreconditionStmt(stmt)) {
     checkRuleNaming(stmt, accept);
-    const t = typeOf(stmt.expr, env);
-    if (t.kind !== "primitive" || t.name !== "bool") {
-      accept("error", diagMessage("loom.precondition-not-bool", { actual: typeToString(t) }), {
-        node: stmt,
-        property: "expr",
-        code: "loom.precondition-not-bool",
-      });
+    const bad = notBool(stmt.expr, env);
+    if (bad) {
+      accept(
+        "error",
+        diagMessage("loom.precondition-not-bool", {
+          actual: typeToString(bad.type),
+          branch: bad.branch,
+        }),
+        {
+          node: stmt,
+          property: "expr",
+          code: "loom.precondition-not-bool",
+        },
+      );
     }
     return env;
   }
   if (isRequiresStmt(stmt)) {
-    const t = typeOf(stmt.expr, env);
-    if (t.kind !== "primitive" || t.name !== "bool") {
-      accept("error", diagMessage("loom.requires-not-bool", { actual: typeToString(t) }), {
-        node: stmt,
-        property: "expr",
-        code: "loom.requires-not-bool",
-      });
+    const bad = notBool(stmt.expr, env);
+    if (bad) {
+      accept(
+        "error",
+        diagMessage("loom.requires-not-bool", {
+          actual: typeToString(bad.type),
+          branch: bad.branch,
+        }),
+        {
+          node: stmt,
+          property: "expr",
+          code: "loom.requires-not-bool",
+        },
+      );
     }
     return env;
   }
@@ -348,18 +373,20 @@ export function checkAssignOrCall(
     return;
   }
   if (stmt.op === ":=") {
-    const valueType = typeOf(stmt.value, env);
-    if (
+    const bad =
       targetType.kind !== "unknown" &&
-      valueType.kind !== "unknown" &&
-      !isAssignable(valueType, targetType) &&
-      !canPromoteLiteralTo(stmt.value, targetType)
-    ) {
+      misfit(
+        stmt.value,
+        env,
+        (t, e) => isAssignable(t, targetType) || canPromoteLiteralTo(e, targetType),
+      );
+    if (bad) {
       accept(
         "error",
         diagMessage("loom.assign-type-mismatch", {
-          actual: typeToString(valueType),
+          actual: typeToString(bad.type),
           expected: typeToString(targetType),
+          branch: bad.branch,
         }),
         { node: stmt, property: "value", code: "loom.assign-type-mismatch" },
       );
@@ -377,18 +404,17 @@ export function checkAssignOrCall(
       );
       return;
     }
-    const valueType = typeOf(stmt.value, env);
-    if (
+    const bad =
       targetType.element.kind !== "unknown" &&
-      valueType.kind !== "unknown" &&
-      !isAssignable(valueType, targetType.element)
-    ) {
+      misfit(stmt.value, env, (t) => isAssignable(t, targetType.element));
+    if (bad) {
       accept(
         "error",
         diagMessage("loom.collection-mutation-element-type", {
           verb: stmt.op === "+=" ? "add" : "remove",
-          actual: typeToString(valueType),
+          actual: typeToString(bad.type),
           element: typeToString(targetType.element),
+          branch: bad.branch,
         }),
         { node: stmt, property: "value", code: "loom.collection-mutation-element-type" },
       );
@@ -471,19 +497,20 @@ export function checkConstructionArgTypes(
       if (typeof entry.name !== "string") continue;
       const expected = types.get(entry.name);
       if (!expected || expected.kind === "unknown") continue;
-      const actual = typeOf(entry.value, env);
-      if (
-        actual.kind !== "unknown" &&
-        !isAssignable(actual, expected) &&
-        !canPromoteLiteralTo(entry.value, expected)
-      ) {
+      const bad = misfit(
+        entry.value,
+        env,
+        (t, e) => isAssignable(t, expected) || canPromoteLiteralTo(e, expected),
+      );
+      if (bad) {
         accept(
           "error",
           diagMessage("loom.construction-field-type", {
             name: entry.name,
             type: bc.type,
             expected: typeToString(expected),
-            actual: typeToString(actual),
+            actual: typeToString(bad.type),
+            branch: bad.branch,
           }),
           { node: entry, property: "value", code: "loom.construction-field-type" },
         );
@@ -602,13 +629,25 @@ function domainServiceOperation(
   service: string,
   op: string,
 ): DomainServiceOperation | undefined {
-  const root = AstUtils.findRootNode(node);
-  for (const n of AstUtils.streamAst(root)) {
-    if (isDomainService(n) && n.name === service) {
-      return n.operations.find((o) => o.name === op);
+  return domainServicesOf(AstUtils.findRootNode(node))
+    .get(service)
+    ?.operations.find((o) => o.name === op);
+}
+
+/** A document's domain services by name, the first declaration winning.
+ *  Indexed once per document: every member call of the model asks. */
+const domainServicesByRoot = new WeakMap<AstNode, ReadonlyMap<string, DomainService>>();
+function domainServicesOf(root: AstNode): ReadonlyMap<string, DomainService> {
+  let index = domainServicesByRoot.get(root);
+  if (!index) {
+    const built = new Map<string, DomainService>();
+    for (const n of AstUtils.streamAst(root)) {
+      if (isDomainService(n) && !built.has(n.name)) built.set(n.name, n);
     }
+    domainServicesByRoot.set(root, built);
+    index = built;
   }
-  return undefined;
+  return index;
 }
 
 /** Arg-type + construction-value checking at the EXPRESSION
@@ -826,19 +865,20 @@ export function checkComponentPropTypes(model: Model, accept: ValidationAcceptor
       // `unknown` param type can't be compared.
       if (expected.kind === "slot" || expected.kind === "action" || expected.kind === "unknown")
         return;
-      const actual = typeOf(arg.value, envForNode(arg.node));
-      if (
-        actual.kind !== "unknown" &&
-        !isAssignable(actual, expected) &&
-        !canPromoteLiteralTo(arg.value, expected)
-      ) {
+      const bad = misfit(
+        arg.value,
+        envForNode(arg.node),
+        (t, e) => isAssignable(t, expected) || canPromoteLiteralTo(e, expected),
+      );
+      if (bad) {
         accept(
           "error",
           diagMessage("loom.component-prop-type", {
             name: param.name,
             label,
             expected: typeToString(expected),
-            actual: typeToString(actual),
+            actual: typeToString(bad.type),
+            branch: bad.branch,
           }),
           { node: arg.node, property: "value", code: "loom.component-prop-type" },
         );
@@ -949,10 +989,31 @@ export function checkTestBodyCallArgs(model: Model, accept: ValidationAcceptor):
       checkExprCallArgs(stmt, envForNode(stmt), accept, admitTestLiteral);
       if (isAssignOrCallStmt(stmt) && !stmt.op) {
         const lv = stmt.target;
-        if (lv.call && lv.tail.length >= 1) checkLocalMemberCallStmt(lv, accept, admitTestLiteral);
+        if (lv.call && lv.tail.length >= 1) {
+          checkTestCalleeExists(lv, accept);
+          checkLocalMemberCallStmt(lv, accept, admitTestLiteral);
+        }
       }
     }
   }
+}
+
+/** `o.explode()` on an aggregate local of a `test` body must name a member:
+ *  the statement renders verbatim into the compiled test. */
+function checkTestCalleeExists(lv: LValue, accept: ValidationAcceptor): void {
+  const head = envForNode(lv).resolve(lv.head);
+  if (!head) return;
+  let recv: Ty = head.type;
+  for (const seg of lv.tail.slice(0, -1)) recv = stepInto(recv, seg);
+  if (recv.kind === "optional") recv = recv.inner;
+  if (recv.kind !== "record" || (recv.shape.of !== "aggregate" && recv.shape.of !== "part")) return;
+  const member = lv.tail[lv.tail.length - 1]!;
+  if (stepIntoNode(recv, member) || stepInto(recv, member).kind !== "unknown") return;
+  accept(
+    "error",
+    diagMessage("loom.unresolved-member#on-type", { member, recv: typeToString(recv) }),
+    { node: lv, code: "loom.unresolved-member" },
+  );
 }
 
 /** Bare operation/function-call STATEMENTS
@@ -997,7 +1058,6 @@ export function checkEmit(stmt: EmitStmt, env: Env, accept: ValidationAcceptor):
       );
       continue;
     }
-    const actual = typeOf(f.value, env);
     // Suppress on `unknown` like the sibling gates (`checkAssignOrCall`,
     // `checkDerived`, …): an unresolvable value (e.g. a typo'd bare name)
     // is reported once at its source by `checkUnknownNameRefs` /
@@ -1007,25 +1067,32 @@ export function checkEmit(stmt: EmitStmt, env: Env, accept: ValidationAcceptor):
     // Admit literal promotion (`amount: 5` into a `money` field) exactly as
     // `checkPropertyDefault` / `checkDerived` / `:=` do — otherwise emit args
     // reject the same ergonomic numeric-literal forms defaults accept (C1).
-    if (
-      actual.kind !== "unknown" &&
-      !isAssignable(actual, expected) &&
-      !canPromoteLiteralTo(f.value, expected)
-    ) {
+    const bad = misfit(
+      f.value,
+      env,
+      (t, e) => isAssignable(t, expected) || canPromoteLiteralTo(e, expected),
+    );
+    if (bad) {
       accept(
         "error",
         diagMessage("loom.emit-field-type", {
           name: f.name,
           expected: typeToString(expected),
-          actual: typeToString(actual),
+          actual: typeToString(bad.type),
+          branch: bad.branch,
         }),
         { node: f, property: "value", code: "loom.emit-field-type" },
       );
     }
   }
-  for (const [name] of declared) {
-    if (!seen.has(name)) {
-      accept("warning", diagMessage("loom.emit-field-missing", { name }), {
+  // A workflow body's omission is reported once, by
+  // `loom.workflow-emit-missing-field`.
+  const inWorkflow = AstUtils.getContainerOfType(stmt, isWorkflow) !== undefined;
+  for (const [name, type] of declared) {
+    // An optional field left out is filled with `null` at lowering; a required
+    // one has no value to construct the event with.
+    if (!seen.has(name) && type.kind !== "optional" && !inWorkflow) {
+      accept("error", diagMessage("loom.emit-field-missing", { name }), {
         node: stmt,
         property: "event",
         code: "loom.emit-field-missing",
@@ -1076,20 +1143,23 @@ function checkArgTypesPositional(
   for (let i = 0; i < n; i++) {
     const expected = paramType(params[i]!);
     if (expected.kind === "unknown") continue;
-    const actual = typeOf(args[i], env);
-    if (
-      actual.kind !== "unknown" &&
-      !isAssignable(actual, expected) &&
-      !canPromoteLiteralTo(args[i], expected) &&
-      !admit?.(args[i]!, expected)
-    ) {
+    const bad = misfit(
+      args[i],
+      env,
+      (t, e) =>
+        isAssignable(t, expected) ||
+        canPromoteLiteralTo(e, expected) ||
+        admit?.(e, expected) === true,
+    );
+    if (bad) {
       accept(
         "error",
         diagMessage("loom.call-arg-type", {
           i: i + 1,
           label,
           expected: typeToString(expected),
-          actual: typeToString(actual),
+          actual: typeToString(bad.type),
+          branch: bad.branch,
         }),
         { node: args[i]!, code: "loom.call-arg-type" },
       );

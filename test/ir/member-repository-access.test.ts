@@ -37,7 +37,9 @@ async function diags(jobMembers: string, extra = "", astAlsoRefuses = false) {
       }
       ${extra}
     }
-  `);
+  
+language Domain { term Technician { plural: Technicians } term Job { plural: Jobs } }
+`);
   if (astAlsoRefuses) {
     // A RULE expression (invariant / check / derived / `when`) is now refused at
     // phase ④ by `checkRuleExprPurity`, which fires at the rule's own line.  That
@@ -123,7 +125,9 @@ describe("IR validator — a repository named from a domain member body", () => 
           operation relabel() { label := Customer.get(customerId).name }
         }
       }
-    `);
+    
+language Domain { term Customer { plural: Customers } term Job { plural: Jobs } }
+`);
     expect(errors).toEqual([]);
     const d = validateLoomModel(enrichLoomModel(lowerModel(model)));
     expect(hits(d)).toHaveLength(1);
@@ -141,11 +145,16 @@ describe("IR validator — a repository named from a domain member body", () => 
       }
     `,
       `
+      command AssignJob { id: Job id  assignTo: Technician id  skilled: bool }
+      commandHandler AssignJob(cmd: AssignJob) {
+        let job = Job.get(cmd.id)
+        job.assign(cmd.assignTo, cmd.skilled)
+      }
       workflow assignJob {
         create(jobId: Job id, techId: Technician id) {
           let tech = Technician.get(techId)
           let job = Job.get(jobId)
-          job.assign(techId, tech.skills.contains(job.requiredSkill))
+          send AssignJob { id: jobId, assignTo: techId, skilled: tech.skills.contains(job.requiredSkill) }
         }
       }
     `,

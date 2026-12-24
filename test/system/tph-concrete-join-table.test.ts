@@ -10,14 +10,15 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const SRC = `
 system Tj {
   subdomain Registry {
     context Parties has handlers {
-      aggregate Tag has crud { label: string }
-      abstract aggregate Party { name: string }
-      aggregate Customer extends Party has crud { tags: Tag id[] }
+      aggregate Tag is optimisticallyConcurrent, has crud { label: string }
+      abstract aggregate Party is optimisticallyConcurrent { name: string }
+      aggregate Customer extends Party is optimisticallyConcurrent, has crud { tags: Tag id[] }
     }
   }
   api A has routes(of: Registry)
@@ -34,7 +35,7 @@ system Tj {
 
 describe("TPH concrete reference collection → join table", () => {
   it("is created, its owner FK on the shared base table", async () => {
-    const files = await generateSystemFiles(SRC);
+    const files = await generateSystemFiles(withPlurals(SRC));
     const sql = [...files.entries()]
       .filter(([p]) => /^d\/(?:[^/]+\/Infrastructure|Host)\/Migrations\//.test(p))
       .map(([, c]) => c.replace(/""/g, '"'))

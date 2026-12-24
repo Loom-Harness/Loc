@@ -5,8 +5,12 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.query-send-cycle": "13-workflows.md#send",
   "loom.instance-read-placement": "13-workflows.md#body-vocabulary",
   "loom.instance-read-unobservable": "13-workflows.md#body-vocabulary",
+  "loom.projection-row-ruled-source": "../auth.md#row-rules-leaving-the-aggregate",
+  "loom.projection-fill-invalid":
+    "../migrations.md#a-new-folded-projection-states-its-initial-fill--loommigration-projection-fill",
   "loom.projection-read-placement": "13-workflows.md#body-vocabulary",
   "loom.projection-read-shape": "13-workflows.md#body-vocabulary",
   // --- src/language/validators/_shared.ts (M-T9.56 drain) -----------------
@@ -47,6 +51,8 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.projection-mask-invalid":
     "07-invariants-derived-functions.md#mask-unless--field-read-redaction",
   "loom.projection-foreign-source": "10-repositories-and-queries.md#a-source-in-another-context",
+  "loom.projection-abstract-source-unsupported":
+    "10-repositories-and-queries.md#the-source-has-to-have-columns",
   "loom.projection-cross-context-source-unsupported":
     "10-repositories-and-queries.md#a-source-in-another-context",
 };

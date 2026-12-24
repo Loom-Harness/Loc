@@ -4,7 +4,7 @@ system Shop {
   subdomain Sales {
     context Ordering has handlers {
       valueObject LineItem { sku: string  qty: int }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         reference: string
         items: LineItem[]
       }
@@ -15,4 +15,8 @@ system Shop {
   ui WebApp has scaffold(subdomains: [Sales]) { framework: angular, api Shop: ShopApi }
   deployable api { platform: node contexts: [Ordering] dataSources: [ordState] serves: ShopApi port: 3000 }
   deployable web { platform: web targets: api ui: WebApp { Shop: api } port: 3005 design: primeng }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

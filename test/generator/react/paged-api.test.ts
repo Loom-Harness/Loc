@@ -19,6 +19,8 @@ import { contractResponsesFor } from "../../../src/ir/util/declared-response.js"
 import { withBackendSystem } from "../../_helpers/backend-system.js";
 import { enrichedContexts } from "../../_helpers/ir.js";
 import { parseString } from "../../_helpers/parse.js";
+import { withPlurals } from "../../_helpers/plurals.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 const SRC = `
   context Inventory {
@@ -27,7 +29,9 @@ const SRC = `
 `;
 
 async function apiModule(): Promise<string> {
-  const { model } = await parseString(withBackendSystem(SRC, "node").source, { validate: false });
+  const { model } = await parseString(withPlurals(withBackendSystem(SRC, "node").source), {
+    validate: false,
+  });
   const enriched = enrichLoomModel(lowerModel(model));
   const ctx = enrichedContexts(enriched).find((c) => c.name === "Inventory")!;
   const agg = ctx.aggregates.find((a) => a.name === "Warehouse")!;
@@ -42,7 +46,7 @@ async function apiModule(): Promise<string> {
       returnType: f.returnType,
       ...(pagedReturn(f.returnType) ? { sortDefault: pagedSortDefault(f) } : {}),
     }));
-  const contract = buildFrontendContract(enriched, enriched.systems[0]!);
+  const contract = buildFrontendContract(enriched, theSystem(enriched));
   return buildApiModule(contractAggregate(contract, "Warehouse", finds), {
     operations: contractOperations(ctx),
     records: ctx.payloads,

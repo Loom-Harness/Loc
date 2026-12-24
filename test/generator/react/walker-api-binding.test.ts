@@ -33,7 +33,7 @@ describe("api binding + walker hook injection", () => {
       system S {
         subdomain Sales {
           context Orders has handlers {
-            aggregate Customer { name: string }
+            aggregate Customer is optimisticallyConcurrent { name: string }
           }
         }
         api SalesApi has routes(of: Sales)
@@ -52,7 +52,9 @@ describe("api binding + walker hook injection", () => {
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }
       }
-    `);
+    
+language Domain { term Customer { plural: Customers } }
+`);
     const content = files.get("web/src/pages/list.tsx")!;
     expect(content).toBeDefined();
     // Hook import + page-top declaration deterministic.
@@ -67,7 +69,7 @@ describe("api binding + walker hook injection", () => {
       system S {
         subdomain Sales {
           context Orders has handlers {
-            aggregate Customer { name: string }
+            aggregate Customer is optimisticallyConcurrent { name: string }
           }
         }
         api SalesApi has routes(of: Sales)
@@ -89,7 +91,9 @@ describe("api binding + walker hook injection", () => {
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }
       }
-    `);
+    
+language Domain { term Customer { plural: Customers } }
+`);
     const content = files.get("web/src/pages/new.tsx")!;
     expect(content).toMatch(/import \{ useCreateCustomer \} from "\.\.\/api\/customer";/);
     expect(content).toMatch(/const customerCreate = useCreateCustomer\(\);/);
@@ -102,7 +106,7 @@ describe("api binding + walker hook injection", () => {
       system S {
         subdomain Sales {
           context Orders has handlers {
-            aggregate Customer { name: string }
+            aggregate Customer is optimisticallyConcurrent { name: string }
           }
         }
         api SalesApi has routes(of: Sales)
@@ -121,7 +125,9 @@ describe("api binding + walker hook injection", () => {
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }
       }
-    `);
+    
+language Domain { term Customer { plural: Customers } }
+`);
     const content = files.get("web/src/pages/detail.tsx")!;
     expect(content).toMatch(/import \{ useCustomerById \} from "\.\.\/api\/customer";/);
     // Hook arg passed through at decl time; the param is in scope from useParams above.
@@ -136,7 +142,7 @@ describe("api binding + walker hook injection", () => {
       system S {
         subdomain Sales {
           context Orders has handlers {
-            aggregate Customer { name: string }
+            aggregate Customer is optimisticallyConcurrent { name: string }
           }
         }
         api SalesApi has routes(of: Sales)
@@ -155,7 +161,9 @@ describe("api binding + walker hook injection", () => {
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }
       }
-    `);
+    
+language Domain { term Customer { plural: Customers } }
+`);
     const content = files.get("web/src/pages/detail.tsx")!;
     // The magic `id` used to render `/* unsupported expr: id */ undefined`,
     // leaving the detail page unable to fetch.  It now binds from useParams.
@@ -169,7 +177,7 @@ describe("api binding + walker hook injection", () => {
       system S {
         subdomain Sales {
           context Orders has handlers {
-            aggregate Customer { name: string }
+            aggregate Customer is optimisticallyConcurrent { name: string }
           }
         }
         api SalesApi has routes(of: Sales)
@@ -189,7 +197,9 @@ describe("api binding + walker hook injection", () => {
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }
       }
-    `);
+    
+language Domain { term Customer { plural: Customers } }
+`);
     const content = files.get("web/src/pages/x.tsx")!;
     // Only one decl emitted despite three refs.
     const decls = content.match(/const customerAll = useAllCustomers\(\);/g) ?? [];
@@ -205,7 +215,7 @@ describe("api binding + walker hook injection", () => {
       system S {
         subdomain Sales {
           context Orders has handlers {
-            aggregate Customer { name: string }
+            aggregate Customer is optimisticallyConcurrent { name: string }
           }
         }
         api SalesApi has routes(of: Sales)
@@ -227,7 +237,9 @@ describe("api binding + walker hook injection", () => {
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }
       }
-    `);
+    
+language Domain { term Customer { plural: Customers } }
+`);
     const content = files.get("web/src/pages/x.tsx")!;
     // useAllCustomers + useCreateCustomer on one import line.
     expect(content).toMatch(
@@ -243,7 +255,7 @@ describe("api binding + walker hook injection", () => {
       system S {
         subdomain Sales {
           context Orders has handlers, pagedHandler(of: WithEmail) {
-            aggregate Customer { name: string  email: string }
+            aggregate Customer is optimisticallyConcurrent { name: string  email: string }
             criterion WithEmail(email: string) of Customer = this.email == email
           }
         }
@@ -260,7 +272,9 @@ describe("api binding + walker hook injection", () => {
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }
       }
-    `);
+    
+language Domain { term Customer { plural: Customers } }
+`);
     const content = files.get("web/src/pages/lookup.tsx")!;
     expect(content).toMatch(
       /import \{ useFindAllByWithEmailCustomer \} from "\.\.\/api\/customer";/,
@@ -280,7 +294,7 @@ describe("api binding + walker hook injection", () => {
       system S {
         subdomain Sales {
           context Orders has handlers, pagedHandler(of: Over) {
-            aggregate Customer { name: string  spend: money }
+            aggregate Customer is optimisticallyConcurrent { name: string  spend: money }
             criterion Over(amount: money) of Customer = this.spend >= amount
           }
         }
@@ -297,7 +311,9 @@ describe("api binding + walker hook injection", () => {
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }
       }
-    `);
+    
+language Domain { term Customer { plural: Customers } }
+`);
     const content = files.get("web/src/pages/big.tsx")!;
     expect(content).toContain('useFindAllByOverCustomer({ amount: new Decimal("100000")');
     expect(content).toContain('import Decimal from "decimal.js"');

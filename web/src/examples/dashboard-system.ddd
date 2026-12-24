@@ -39,14 +39,14 @@ system DashboardShop {
         context Orders has handlers, dashboard {
             enum OrderStatus { Draft, Confirmed, Cancelled }
 
-            aggregate Customer {
+            aggregate Customer is optimisticallyConcurrent {
                 name: string check nameIsTooLong: name.length <= 120
                 email: string check emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
                 invariant nameIsRequired: name.trim().length > 0
                 derived display: string = name
             }
 
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
                 code: string check orderCodeIsRequired: code.trim().length > 0
                 total: money check totalCannotBeNegative: total >= 0
                 lineCount: int check lineCountCannotBeNegative: lineCount >= 0
@@ -176,4 +176,7 @@ language Domain {
   term Order { plural: Orders }
   term SalesTotals { plural: SalesTotalses }
   term OrderVolume { plural: OrderVolumes }
+  term CustomerTotals { plural: CustomerTotalses }
+  term OrderTotals { plural: OrderTotalses }
+  term OrderPerDay { plural: OrderPerDays }
 }

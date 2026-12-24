@@ -5,7 +5,12 @@
 // `effectivePermissions(sys)` instead.
 //
 // The only other readers are the IR types that declare the catalogue, the
-// lowering that builds it, and `role-names.ts`, which reads the names alone.
+// lowering that builds it, `role-names.ts`, which reads the names alone, and
+// `tenantless-gate.ts`, which asks whether any role grants a permission at all
+// (never which apply in a frame) and runs in `ir/enrich`, which may not import
+// the plan; and
+// the attack sweep's facts: it checks a booted app against the declarations,
+// so it may not take its answer from the plan the app was generated from.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -20,6 +25,8 @@ const SANCTIONED = new Set([
   "src/ir/lower/lower.ts",
   "src/ir/lower/lower-permissions.ts",
   "src/ir/util/role-names.ts",
+  "src/ir/util/tenantless-gate.ts",
+  "src/conformance/sweep-facts.ts",
 ]);
 
 // A read of the system's role catalogue (`sys.roles`, `system.roles ?? []`), or

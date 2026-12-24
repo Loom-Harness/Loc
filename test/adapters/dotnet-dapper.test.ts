@@ -57,7 +57,7 @@ system D {
     context O has handlers {
       enum Status { Draft, Confirmed }
       valueObject Cost { amount: int  currency: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         status:   Status
         total:    Cost
@@ -73,7 +73,9 @@ system D {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: dotnet { persistence: ${deployable} }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
 describe("dapper persistence adapter — dotnet (Phase 5c)", () => {
   it("is registered as a real persistence adapter", () => {
@@ -172,7 +174,9 @@ system D {
   resource s { for: O, kind: eventLog, use: pg }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  port: 8080   serves: none
 }
-}`;
+}
+language Domain { term Account { plural: Accounts } }
+`;
 
   it("accepts persistedAs: eventLog and emits the Dapper event store", async () => {
     const { files, errors } = await emit(esSys);
@@ -219,7 +223,9 @@ system D {
   resource s { for: O, kind: eventLog, use: pg }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  port: 8080   serves: none
 }
-}`;
+}
+language Domain { term Account { plural: Accounts } term LedgerLine { plural: LedgerLines } }
+`;
     const { files, errors } = await emit(src);
     expect(errors).toEqual([]); // the event-sourced-containment gate is lifted
     const repo = inlineDapperScope(
@@ -247,8 +253,8 @@ system D {
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Tag has crud { label: string  derived display: string = this.label }
-      aggregate Order has crud {
+      aggregate Tag is optimisticallyConcurrent, has crud { label: string  derived display: string = this.label }
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         tags: Tag id[]
       }
@@ -257,7 +263,9 @@ system D {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Tag { plural: Tags } term Order { plural: Orders } }
+`;
 
   it("emits the join table, bulk loader, and save sync", async () => {
     const { files, errors } = await emit(SRC);
@@ -286,8 +294,8 @@ system D {
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Tag has crud { label: string  derived display: string = this.label }
-      aggregate Order has crud {
+      aggregate Tag is optimisticallyConcurrent, has crud { label: string  derived display: string = this.label }
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         tags: Tag id[]
       }
@@ -301,7 +309,9 @@ system D {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Tag { plural: Tags } term Order { plural: Orders } }
+`;
     const { files, errors } = await emit(src);
     expect(errors).toEqual([]); // no longer rejected by the find-predicate gate
     const repo = inlineDapperScope(
@@ -339,14 +349,16 @@ system D {
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Customer has crud { name: string  active: bool }
+      aggregate Customer is optimisticallyConcurrent, has crud { name: string  active: bool }
       seed default { Customer { name: "Acme", active: true } }
     }
   }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Customer { plural: Customers } }
+`;
     const { files, errors } = await emit(src);
     expect(errors).toEqual([]); // the dapper seed gate is lifted
     const seed = dotnetFile(files, "api/Infrastructure/Persistence/Seed.cs")!;
@@ -383,7 +395,7 @@ system D {
       system D {
         api A has routes(of: S)
         subdomain S { context O has handlers {
-          aggregate Order has crud { customer: string }
+          aggregate Order is optimisticallyConcurrent, has crud { customer: string }
           event OrderPlaced is tenantOwned { order: Order id }
           channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
           workflow W { orderId: Order id  create(p: OrderPlaced) by p.order { } }
@@ -391,7 +403,9 @@ system D {
         storage pg { type: postgres }
         resource s { for: O, kind: state, use: pg }
         deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-      }`;
+      }
+language Domain { term Order { plural: Orders } term W { plural: Ws } }
+`;
     const { files, errors } = await emit(src);
     expect(errors).toEqual([]); // the workflow-subscription gate is lifted
     // The persistence-neutral saga handler injects ISagaStateStore<WState>;
@@ -428,7 +442,7 @@ system D {
       system D {
         api A has routes(of: S)
         subdomain S { context O has handlers {
-          aggregate Order has crud { customer: string }
+          aggregate Order is optimisticallyConcurrent, has crud { customer: string }
           event OrderPlaced is tenantOwned { order: Order id }
           channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: log }
           workflow W { orderId: Order id  create(p: OrderPlaced) by p.order { } }
@@ -436,7 +450,9 @@ system D {
         storage pg { type: postgres }
         resource s { for: O, kind: state, use: pg }
         deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-      }`;
+      }
+language Domain { term Order { plural: Orders } term W { plural: Ws } }
+`;
     const { files, errors } = await emit(src);
     expect(errors).toEqual([]);
     // Dapper outbox dispatcher + relay — raw Npgsql, no AppDbContext / EF.
@@ -471,7 +487,7 @@ system D {
       system D {
         api A has routes(of: S)
         subdomain S { context O has handlers {
-          aggregate Order has crud { customer: string }
+          aggregate Order is optimisticallyConcurrent, has crud { customer: string }
           event OrderPlaced is tenantOwned { order: Order id }
           event Paid is tenantOwned { order: Order id }
           channel Lifecycle { carries: [OrderPlaced, Paid]  delivery: broadcast  retention: ephemeral }
@@ -486,7 +502,9 @@ system D {
         resource s { for: O, kind: state, use: pg }
         resource wf { for: O, kind: eventLog, use: pg }
         deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s, wf]  serves: A  port: 8080 }
-      }`;
+      }
+language Domain { term Order { plural: Orders } term W { plural: Ws } }
+`;
     const { files, errors } = await emit(src);
     expect(errors).toEqual([]);
     const ports = dotnetFile(files, "api/Infrastructure/Persistence/DapperPersistencePorts.cs")!;
@@ -515,7 +533,7 @@ system D {
       system D {
         api A has routes(of: S)
         subdomain S { context O has handlers {
-          aggregate Cart has crud {
+          aggregate Cart is optimisticallyConcurrent, has crud {
             customer: string
             contains boxes: Box[]
             entity Box { label: string  contains items: Item[] }
@@ -523,7 +541,9 @@ system D {
           }
         } }
         storage pg { type: postgres }  resource s { for: O, kind: state, use: pg, shape: { Cart: embedded } }
-        deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 } }`;
+        deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 } }
+language Domain { term Cart { plural: Carts } term Box { plural: Boxes } term Item { plural: Items } }
+`;
     const { errors, files } = await emit(src);
     expect(errors).toEqual([]);
     // The containment column serialises each part's ToSnapshot; the nested
@@ -556,7 +576,7 @@ system D {
   subdomain S {
     context O has handlers {
       valueObject Cost { amount: int  currency: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         contains lineItems: LineItem[]
         contains shipping: ShipInfo?
@@ -568,7 +588,9 @@ system D {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } term LineItem { plural: LineItems } term ShipInfo { plural: ShipInfos } }
+`;
 
   it("emits child tables + a HydrateAsync load/save/delete graph", async () => {
     const { files, errors } = await emit(PARTS);
@@ -618,9 +640,9 @@ system D {
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
-        contains box: Box
+        contains box: Box?
         entity Box {
           label: string
           contains items: Item[]
@@ -634,7 +656,9 @@ system D {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } term Box { plural: Boxes } term Item { plural: Items } term Tag { plural: Tags } }
+`;
     const { files, errors } = await emit(src);
     expect(errors).toEqual([]); // the part-in-part gate is lifted for the relational shape
     const schema = dapperDdl(files);
@@ -672,8 +696,8 @@ system D {
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Tag has crud { label: string }
-      aggregate Order has crud {
+      aggregate Tag is optimisticallyConcurrent, has crud { label: string }
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         tags: Tag id[]
         contains lineItems: LineItem[]
@@ -689,7 +713,9 @@ system D {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Tag { plural: Tags } term Order { plural: Orders } term LineItem { plural: LineItems } }
+`;
     const { files, errors } = await emit(src);
     expect(errors).toEqual([]); // the contains+association gate is lifted
     const repo = inlineDapperScope(
@@ -731,7 +757,7 @@ system D {
     context O has handlers {
       enum LineKind { Physical, Digital }
       valueObject Cost { amount: int  currency: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         contains lineItems: LineItem[]
         entity LineItem {
@@ -747,7 +773,9 @@ system D {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } term LineItem { plural: LineItems } }
+`;
     const { errors } = await emit(src);
     expect(errors).toEqual([]); // the part-collection-field gate is lifted
   });
@@ -764,7 +792,7 @@ system D {
 system D {
   api A has routes(of: S)
   subdomain S { context O has handlers {
-    aggregate Order has crud {
+    aggregate Order is optimisticallyConcurrent, has crud {
       customer: string
       contains lineItems: LineItem[]
       entity LineItem { sku: string  tags: Tag[] }
@@ -772,7 +800,9 @@ system D {
     }
   } }
   storage pg { type: postgres }  resource s { for: O, kind: state, use: pg }
-  deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 } }`;
+  deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 } }
+language Domain { term Order { plural: Orders } term LineItem { plural: LineItems } term Tag { plural: Tags } }
+`;
     const { files, errors } = await emit(src);
     // No "impossible storage shape" gate — the inferred containment is valid.
     expect(errors).toEqual([]);
@@ -801,7 +831,7 @@ system D {
   subdomain S {
     context O has handlers {
       valueObject Cost { amount: int  currency: string }
-      aggregate Cart has crud {
+      aggregate Cart is optimisticallyConcurrent, has crud {
         customer: string
         total:    Cost
         contains lines: CartLine[]
@@ -817,7 +847,9 @@ system D {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg, shape: { Cart: document } }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Cart { plural: Carts } term CartLine { plural: CartLines } }
+`;
 
   it("no longer rejects shape: document; emits a (id, data, row_version) blob table + JSONB repository", async () => {
     const { files, errors } = await emit(DOC);
@@ -875,7 +907,7 @@ system D {
     context O has handlers {
       enum LineKind { Physical, Digital }
       valueObject Cost { amount: int  currency: string }
-      aggregate Cart has crud {
+      aggregate Cart is optimisticallyConcurrent, has crud {
         customer: string
         total:    Cost
         contains lines: CartLine[]
@@ -893,7 +925,9 @@ system D {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg, shape: { Cart: embedded } }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Cart { plural: Carts } term CartLine { plural: CartLines } term Coupon { plural: Coupons } }
+`;
 
   it("no longer rejects shape: embedded; folds containments into JSONB columns (no child tables)", async () => {
     const { files, errors } = await emit(EMB);
@@ -939,15 +973,15 @@ system D {
   api A has routes(of: Registry)
   subdomain Registry {
     context Parties has handlers {
-      abstract aggregate Party {
+      abstract aggregate Party is optimisticallyConcurrent {
         name: string
         email: string
       }
-      aggregate Customer extends Party has crud {
+      aggregate Customer extends Party is optimisticallyConcurrent, has crud {
         creditLimit: int
         operation raiseLimit(by: int) { creditLimit := creditLimit + by }
       }
-      aggregate Vendor extends Party has crud { rating: int }
+      aggregate Vendor extends Party is optimisticallyConcurrent, has crud { rating: int }
       criterion CustomersByEmail(email: string) of Customer = this.email == email
       queryHandler ListCustomersByEmail(email: string): Customer[] {
         let r = Customer.all(CustomersByEmail(email))
@@ -958,7 +992,9 @@ system D {
   storage pg { type: postgres }
   resource s { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: ownTable } }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [Parties]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Party { plural: Parties } term Customer { plural: Customers } term Vendor { plural: Vendors } }
+`;
 
   it("no longer rejects TPC inheritance; each concrete gets a standalone merged-field table", async () => {
     const { files, errors } = await emit(TPC);
@@ -995,9 +1031,9 @@ system D {
   api A has routes(of: Registry)
   subdomain Registry {
     context Parties has handlers {
-      aggregate Tag has crud { label: string }
-      abstract aggregate Party { name: string }
-      aggregate Customer extends Party has crud {
+      aggregate Tag is optimisticallyConcurrent, has crud { label: string }
+      abstract aggregate Party is optimisticallyConcurrent { name: string }
+      aggregate Customer extends Party is optimisticallyConcurrent, has crud {
         creditLimit: int
         contains notes: Note[]
         tags: Tag id[]
@@ -1008,7 +1044,9 @@ system D {
   storage pg { type: postgres }
   resource s { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [Parties]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Tag { plural: Tags } term Party { plural: Parties } term Customer { plural: Customers } term Note { plural: Notes } }
+`;
     const { files, errors } = await emit(src);
     expect(errors).toEqual([]); // the TPH-with-contains gate is lifted
     const schema = dapperDdl(files);
@@ -1048,15 +1086,15 @@ system D {
   api A has routes(of: Registry)
   subdomain Registry {
     context Parties has handlers {
-      abstract aggregate Party {
+      abstract aggregate Party is optimisticallyConcurrent {
         name: string
         email: string
       }
-      aggregate Customer extends Party has crud {
+      aggregate Customer extends Party is optimisticallyConcurrent, has crud {
         creditLimit: int
         operation raiseLimit(by: int) { creditLimit := creditLimit + by }
       }
-      aggregate Vendor extends Party has crud { rating: int  active: bool }
+      aggregate Vendor extends Party is optimisticallyConcurrent, has crud { rating: int  active: bool }
       criterion CustomersByEmail(email: string) of Customer = this.email == email
       queryHandler ListCustomersByEmail(email: string): Customer[] {
         let r = Customer.all(CustomersByEmail(email))
@@ -1067,7 +1105,9 @@ system D {
   storage pg { type: postgres }
   resource s { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [Parties]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Party { plural: Parties } term Customer { plural: Customers } term Vendor { plural: Vendors } }
+`;
 
   it("no longer rejects TPH; emits one shared kind-discriminated table", async () => {
     const { files, errors } = await emit(TPH);
@@ -1202,10 +1242,10 @@ system D {
   subdomain S {
     tenancy using Org
     context O has handlers {
-      aggregate Invoice is tenantOwned, auditable has crud {
+      aggregate Invoice is tenantOwned, timestamped, attributed, optimisticallyConcurrent has crud {
         number: string
       }
-      aggregate Org has crud { name: string }
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
       criterion InvoicesMine of Invoice = this.createdBy == currentUser.id
       criterion InvoicesByNumber(n: string) of Invoice = this.number == n
       queryHandler GetMine(): Invoice {
@@ -1225,7 +1265,9 @@ system D {
     platform: dotnet { persistence: dapper }
     contexts: [O]  dataSources: [s]  serves: A  port: 8080  auth: required tenant: user.tenantId
   }
-}`;
+}
+language Domain { term Invoice { plural: Invoices } term Org { plural: Orgs } }
+`;
 
   it("no longer rejects principal stamps/filters; binds them from the ambient principal", async () => {
     const { files, errors } = await emit(AUTH_SRC);
@@ -1234,17 +1276,19 @@ system D {
       dotnetFile(files, "api/Infrastructure/Repositories/InvoiceRepository.cs")!,
       { runtime: true },
     );
-    // Principal filter → a `@__cu_operatingOrg` param bound from the request
+    // Principal filter → a `@__cu_operatingTenant` param bound from the request
     // principal, spliced into every SELECT (GetById shown).
-    expect(repo).toContain("WHERE id = @id AND (tenant_id = @__cu_operatingOrg)");
-    expect(repo).toContain("__cu_operatingOrg = RequestContext.Current!.CurrentUser!.OperatingOrg");
+    expect(repo).toContain("WHERE id = @id AND (tenant_id = @__cu_operatingTenant)");
+    expect(repo).toContain(
+      "__cu_operatingTenant = RequestContext.Current!.CurrentUser!.OperatingTenant",
+    );
     // The criterion read carries it too.
-    expect(repo).toContain("WHERE (number = @n) AND (tenant_id = @__cu_operatingOrg)");
-    // Member-access principal stamp (tenantId := organizationContext.org) → the
+    expect(repo).toContain("WHERE (number = @n) AND (tenant_id = @__cu_operatingTenant)");
+    // Member-access principal stamp (tenantId := currentTenant) → the
     // claim; bare `currentUser` stamp (createdBy/updatedBy := currentUser) → the
     // principal id — both as bound upsert params (no private-setter mutation).
     expect(repo).toContain(
-      "var __create_tenant_id = RequestContext.Current!.CurrentUser!.OperatingOrg;",
+      "var __create_tenant_id = RequestContext.Current!.CurrentUser!.OperatingTenant;",
     );
     expect(repo).toContain("var __create_created_by = RequestContext.Current!.CurrentUser!.Id;");
     expect(repo).toContain("var __stamp_updated_by = RequestContext.Current!.CurrentUser!.Id;");
@@ -1262,11 +1306,11 @@ system D {
       { runtime: true },
     );
     // The criterion's retrieval binds its own `@__cu_id` ref and the inherited
-    // capability filter's `@__cu_operatingOrg` from the request principal.
-    expect(repo).toContain("WHERE (created_by = @__cu_id) AND (tenant_id = @__cu_operatingOrg)");
+    // capability filter's `@__cu_operatingTenant` from the request principal.
+    expect(repo).toContain("WHERE (created_by = @__cu_id) AND (tenant_id = @__cu_operatingTenant)");
     expect(repo).toContain('p.Add("__cu_id", RequestContext.Current!.CurrentUser!.Id);');
     expect(repo).toContain(
-      'p.Add("__cu_operatingOrg", RequestContext.Current!.CurrentUser!.OperatingOrg);',
+      'p.Add("__cu_operatingTenant", RequestContext.Current!.CurrentUser!.OperatingTenant);',
     );
   });
 });
@@ -1283,7 +1327,7 @@ system D {
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         quantity: int
         price:    int
         total:    int provenanced
@@ -1298,7 +1342,9 @@ system D {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
   it("no longer rejects provenanced fields; round-trips the co-located column + flushes history", async () => {
     const { files, errors } = await emit(PROV_SRC);
@@ -1348,7 +1394,7 @@ system D {
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Customer has crud { name: string  active: bool }
+      aggregate Customer is optimisticallyConcurrent, has crud { name: string  active: bool }
       criterion NameIs(n: string) of Customer = name == n
       retrieval ByNameSorted(n: string) of Customer { where NameIs(n) sort: [name asc] }
     }
@@ -1356,7 +1402,9 @@ system D {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Customer { plural: Customers } }
+`;
 
   it("no longer rejects retrievals; emits Run<Name>Async as parameterised SQL", async () => {
     const { files, errors } = await emit(SRC);
@@ -1401,8 +1449,8 @@ system H {
   subdomain S {
     tenancy using Org
     context O has handlers {
-      aggregate Account is tenantOwned has crud { balance: int }
-      aggregate Org has crud {
+      aggregate Account is tenantOwned, optimisticallyConcurrent has crud { balance: int }
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
       policy { allow local on Account }
@@ -1412,7 +1460,9 @@ system H {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080  auth: required tenant: user.tenantId }
-}`;
+}
+language Domain { term Account { plural: Accounts } term Org { plural: Orgs } }
+`;
 
   // The flat tenant floor is a raw-SQL fragment naming a principal parameter;
   // the fragment and its binding are the pair that can disagree silently — a
@@ -1434,9 +1484,11 @@ system H {
       expect(
         line,
         `a read over accounts with no tenant floor: ${line.trim().slice(0, 120)}`,
-      ).toContain("tenant_id = @__cu_operatingOrg");
+      ).toContain("tenant_id = @__cu_operatingTenant");
     }
-    expect(repo).toContain("__cu_operatingOrg = RequestContext.Current!.CurrentUser!.OperatingOrg");
+    expect(repo).toContain(
+      "__cu_operatingTenant = RequestContext.Current!.CurrentUser!.OperatingTenant",
+    );
     // Visibility is flat: no path column is read (D-TENANCY-FLAT).
     expect(repo).not.toContain("data_key");
     // No statement may name a parameter its own anonymous object does not bind.
@@ -1451,8 +1503,8 @@ system H {
 
   // The registry SELF-SCOPE comparison (`this.id == currentUser.tenantId`) is
   // the one place a raw-SQL adapter compares two DIFFERENT Postgres types.
-  // Rendering the claim as the plain text `@__cu_operatingOrg` produced `id =
-  // @__cu_operatingOrg` → `42883: operator does not exist: uuid = text`, a 500 on
+  // Rendering the claim as the plain text `@__cu_operatingTenant` produced `id =
+  // @__cu_operatingTenant` → `42883: operator does not exist: uuid = text`, a 500 on
   // EVERY read of the registry — reproduced on a booted generated app, and
   // invisible to `dotnet build /warnaserror` because the predicate is a string.
   it("binds the registry self-scope claim as a PARSED uuid, not the text claim", async () => {
@@ -1474,10 +1526,10 @@ system H {
     );
     // The uuid-typed comparison must not ALSO drag in the text claim parameter:
     // a bound parameter the SQL never names is the F2-ADP-9 shape.
-    expect(repo).not.toContain("id = @__cu_operatingOrg)");
+    expect(repo).not.toContain("id = @__cu_operatingTenant)");
     for (const line of repo.split("\n").filter((l) => /SELECT[^"]*FROM orgs/.test(l))) {
       expect(line, `text claim bound but not referenced: ${line.trim().slice(0, 120)}`).not.toMatch(
-        /__cu_operatingOrg = /,
+        /__cu_operatingTenant = /,
       );
     }
   });

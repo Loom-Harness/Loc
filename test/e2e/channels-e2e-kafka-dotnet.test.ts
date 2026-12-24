@@ -29,6 +29,7 @@ import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { withPlurals } from "../_helpers/plurals.js";
 import { freePort } from "./support/ports.js";
 import { redeliveryWitness, seedInboxForPurge } from "./support/redelivery-witness.js";
 import { settledCount } from "./support/settled-count.js";
@@ -39,7 +40,7 @@ const FIXTURE = `
 system Acme {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         status: string
         operation place() {
@@ -65,7 +66,7 @@ system Acme {
   }
   subdomain Fulfilment {
     context Shipping has handlers {
-      aggregate Shipment has crud {
+      aggregate Shipment is optimisticallyConcurrent, has crud {
         orderRef: Orders.Order id
         status: string
       }
@@ -81,7 +82,7 @@ system Acme {
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {
-          let s = Shipment.create(orderRef: p.order, status: "Pending")
+          send CreateShipmentCommand { orderRef: p.order, status: "Pending" }
         }
       }
     }
@@ -176,7 +177,7 @@ describe.skipIf(!ENABLED)("kafka log semantics — dotnet leg (M-T4.4 slice 8b)"
 
   beforeAll(async () => {
     dir = mkdtempSync(join(tmpdir(), "loom-channels-e2e-kfdn-"));
-    writeFileSync(join(dir, "sys.ddd"), FIXTURE);
+    writeFileSync(join(dir, "sys.ddd"), withPlurals(FIXTURE));
     sh(`node ${join(process.cwd(), "bin/cli.js")} generate system sys.ddd -o out`, dir);
 
     const pgOverride = process.env.LOOM_CHANNELS_PG_URL;

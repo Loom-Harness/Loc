@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { cliInvocation, renderStarter } from "../../src/cli/new-templates.js";
 import { frameworkFacts } from "../../src/platform/target-facts.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..");
@@ -35,6 +36,7 @@ const backendPort: Record<string, number> = { node: 3000, dotnet: 8080, elixir: 
 
 describe("ddd new — scaffold matrix", () => {
   for (const platform of platforms) {
+    // `tenant` is written for the reference pair; see its own case below.
     for (const template of templates) {
       it(`scaffolds + validates ${platform}/${template}`, () => {
         const tmp = tmpdir();
@@ -87,6 +89,19 @@ describe("ddd new — scaffold matrix", () => {
   }
 });
 
+describe("ddd new --help", () => {
+  it("names every file a scaffold writes", () => {
+    const tmp = tmpdir();
+    const out = path.join(tmp, "proj");
+    expect(runCli(["new", "myApp", "-o", out]).status).toBe(0);
+    const help = runCli(["new", "--help"]).stdout.replace(/\s+/g, " ");
+    for (const file of fs.readdirSync(out)) {
+      expect(help).toContain(file === "README.md" ? "README" : file);
+    }
+    fs.rmSync(tmp, { recursive: true });
+  });
+});
+
 describe("ddd new — the crud starter's named read is on the wire", () => {
   // The starter's list read is a criterion + retrieval pair; `pagedHandler` +
   // `pagedRoute` expose it as a paged GET on every backend.
@@ -101,7 +116,7 @@ describe("ddd new — the crud starter's named read is on the wire", () => {
       });
       expect(src).toContain("pagedHandler(of: TasksInProject)");
       expect(src).toContain("pagedRoute(of: TasksInProject)");
-      const files = await generateSystemFiles(src);
+      const files = await generateSystemFiles(withPlurals(src));
       const routed = [...files.values()].some((c) =>
         c.includes("/tasks/projections/tasks_in_project"),
       );
@@ -260,5 +275,59 @@ describe("ddd new — guards and ergonomics", () => {
     expect(fs.existsSync(path.join(out, "main.ddd"))).toBe(true);
     expect(fs.existsSync(path.join(out, "keep.txt"))).toBe(true); // pre-existing file untouched
     fs.rmSync(tmp, { recursive: true });
+  });
+});
+
+describe("ddd new — the signed-in, multi-tenant starter", () => {
+  it("scaffolds + validates cleanly, and compose carries Keycloak and the sign-in", () => {
+    const tmp = tmpdir();
+    const out = path.join(tmp, "proj");
+    expect(runCli(["new", "myApp", "-o", out, "--template", "tenant"]).status).toBe(0);
+    const ddd = path.join(out, "main.ddd");
+    const gen = runCli(["generate", "system", ddd, "--json"]);
+    expect(gen.status).toBe(0);
+    const report = JSON.parse(gen.stdout) as { ok: boolean; diagnostics?: unknown[] };
+    expect(report.ok).toBe(true);
+    expect(report.diagnostics ?? []).toEqual([]);
+
+    expect(runCli(["generate", "system", ddd, "-o", path.join(tmp, "gen")]).status).toBe(0);
+    const compose = fs.readFileSync(path.join(tmp, "gen", "docker-compose.yml"), "utf8");
+    expect(compose).toContain("keycloak:");
+    expect(fs.readFileSync(path.join(out, "README.md"), "utf8")).toContain("demo-admin");
+    fs.rmSync(tmp, { recursive: true });
+  });
+
+  it("is refused outside node + shadcn, which it is written for", () => {
+    const tmp = tmpdir();
+    const r = runCli([
+      "new",
+      "x",
+      "-o",
+      path.join(tmp, "p"),
+      "--template",
+      "tenant",
+      "--platform",
+      "java",
+    ]);
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toContain("--platform node");
+    fs.rmSync(tmp, { recursive: true });
+  });
+});
+
+// A missing term raises no diagnostic: the name is exposed as written
+// (`/api/project`), while the starter's README says `/api/projects`.
+describe("ddd new — every starter aggregate declares its plural", () => {
+  it.each(["blank", "crud", "tenant"] as const)("%s", (template) => {
+    const src = renderStarter({
+      name: "app",
+      template,
+      platform: "node",
+      design: "shadcn",
+      invocation: "ddd",
+    });
+    const aggregates = [...src.matchAll(/^\s*aggregate (\w+)/gm)].map((m) => m[1]);
+    expect(aggregates.length).toBeGreaterThan(0);
+    for (const name of aggregates) expect(src).toContain(`term ${name} { plural: ${name}s }`);
   });
 });

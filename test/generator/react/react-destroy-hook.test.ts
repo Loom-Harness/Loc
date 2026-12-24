@@ -7,16 +7,17 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const FIXTURE = `
   system S {
     subdomain Ops {
       context Ops has handlers {
-        aggregate Widget has crud {
+        aggregate Widget is optimisticallyConcurrent, has crud {
           label: string
           size: int
         }
-        aggregate Gadget { name: string }
+        aggregate Gadget is optimisticallyConcurrent { name: string }
       }
     }
     api OpsApi has routes(of: Ops)
@@ -39,7 +40,7 @@ const FIXTURE = `
 
 describe("React canonical-destroy → useDelete hook", () => {
   it("emits useDelete<Agg> for the crud aggregate", async () => {
-    const files = await generateSystemFiles(FIXTURE);
+    const files = await generateSystemFiles(withPlurals(FIXTURE));
     const mod = files.get("web/src/api/widget.ts");
     expect(mod, "widget.ts api module should be emitted").toBeDefined();
     expect(mod).toContain("export function useDeleteWidget()");
@@ -47,14 +48,14 @@ describe("React canonical-destroy → useDelete hook", () => {
   });
 
   it("adds the api.delete helper to the shared client", async () => {
-    const files = await generateSystemFiles(FIXTURE);
+    const files = await generateSystemFiles(withPlurals(FIXTURE));
     const client = files.get("web/src/api/client.ts");
     // Routes through `request` — same shape as get/post.
     expect(client).toContain('delete: (path: string) => request(path, { method: "DELETE" })');
   });
 
   it("does NOT emit useDelete for a plain aggregate (gating)", async () => {
-    const files = await generateSystemFiles(FIXTURE);
+    const files = await generateSystemFiles(withPlurals(FIXTURE));
     const mod = files.get("web/src/api/gadget.ts");
     if (mod) expect(mod).not.toContain("useDeleteGadget");
   });

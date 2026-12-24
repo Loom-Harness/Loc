@@ -12,7 +12,7 @@
 system Extern501Scaffolded {
   subdomain Post {
     context Post has handlers {
-      aggregate Parcel has crud {
+      aggregate Parcel is optimisticallyConcurrent, has crud {
         label: string
         operation ship() extern { }
       }
@@ -41,4 +41,8 @@ system Extern501Scaffolded {
     api.parcels.destroy(p)
     expect(api.parcels.all().total).toBe(0)
   }
+}
+
+language Domain {
+  term Parcel { plural: Parcels }
 }

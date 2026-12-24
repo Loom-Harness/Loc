@@ -9,6 +9,7 @@ import { canonicalCreate, canonicalDestroy } from "../../src/ir/util/canonical-l
 import { createDddServices } from "../../src/language/ddd-module.js";
 import type { Model } from "../../src/language/generated/ast.js";
 import { diagText } from "../_helpers/diagnostics.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 // ---------------------------------------------------------------------------
 // Lifecycle URL style — Phase 2 (urlStyle on the api body + routeSlug
@@ -25,7 +26,7 @@ const parse = parseHelper<Model>(services.Ddd);
 async function parseModel(
   src: string,
 ): Promise<{ model: Model; errors: string[]; codes: (string | number | undefined)[] }> {
-  const doc = await parse(src, { validation: true });
+  const doc = await parse(withPlurals(src), { validation: true });
   const diags = doc.diagnostics ?? [];
   return {
     model: doc.parseResult.value,
@@ -163,7 +164,7 @@ describe("urlStyle — conflict validation", () => {
       system S {
         subdomain Sales {
           context Sales has handlers {
-            aggregate Order { status: string }
+            aggregate Order is optimisticallyConcurrent { status: string }
           }
         }
         api SalesApi has routes(of: Sales) { urlStyle: resource }
@@ -178,7 +179,7 @@ describe("urlStyle — conflict validation", () => {
       system S {
         subdomain Sales {
           context Sales has handlers {
-            aggregate Order { status: string }
+            aggregate Order is optimisticallyConcurrent { status: string }
           }
         }
         api SalesApi has routes(of: Sales) { urlStyle: resource }

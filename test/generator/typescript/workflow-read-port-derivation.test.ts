@@ -42,6 +42,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 /**
  * Four workflows, one per slot the collector has to reach, each calling a
@@ -100,7 +101,7 @@ const SRC = `
           holder == "" => false
           else => Screening.notBlocked(holder)
         }
-        let acct = Account.create(holder: holder, archived: false)
+        send CreateAccountCommand { holder: holder, archived: false }
       }
     }
 
@@ -108,7 +109,7 @@ const SRC = `
     workflow ListLiteral transactional {
       create(holder: string) {
         precondition [Screening.hasQuota(holder)].all(b => b)
-        let acct = Account.create(holder: holder, archived: false)
+        send CreateAccountCommand { holder: holder, archived: false }
       }
     }
 
@@ -118,7 +119,7 @@ const SRC = `
       screened: bool
       create(accountId: Account id, holder: string) {
         screened := Screening.inRegion(holder)
-        let acct = Account.create(holder: holder, archived: false)
+        send CreateAccountCommand { holder: holder, archived: false }
       }
     }
 
@@ -131,9 +132,9 @@ const SRC = `
       create(holder: string) {
         if let stale = Account.find(Archived) {
           precondition Screening.isReconciled(holder)
-          stale.update(holder, false)
+          send UpdateAccountCommand { id: stale.id, holder: holder, archived: false }
         }
-        let acct = Account.create(holder: holder, archived: false)
+        send CreateAccountCommand { holder: holder, archived: false }
       }
     }
     }
@@ -153,7 +154,7 @@ const SRC = `
  *  orchestrator — the path `ddd generate system` runs, so phases ①/④ are
  *  asserted as well as ⑤/⑥/⑦. */
 async function workflowsModule(): Promise<string> {
-  const files = await generateSystemFiles(SRC);
+  const files = await generateSystemFiles(withPlurals(SRC));
   const key = [...files.keys()].find((k) => k.endsWith("/host/workflows.ts"));
   expect(key, "host/workflows.ts not emitted").toBeDefined();
   return files.get(key as string) as string;

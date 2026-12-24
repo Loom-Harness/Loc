@@ -9,17 +9,18 @@
 // booted request can tell a drained lineage from a dropped one.
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
 system Depot {
   subdomain Ops {
     context Yard has handlers {
       error NotFound { resource: string }
-      aggregate Parcel has crud {
+      aggregate Parcel is optimisticallyConcurrent, has crud {
         weight: int
         total: int provenanced
         operation retotal(n: int): int or NotFound {
-          if n < 0 { return NotFound { resource: "n" } }
+          if n < 0 { fail NotFound { resource: "n" } }
           total := n * weight
           return total
         }
@@ -34,7 +35,7 @@ system Depot {
 
 describe("a handler save inside a branch drains its lineage", () => {
   it("the matched result's success arm saves and then records the lineage", async () => {
-    const files = await generateSystemFiles(SRC);
+    const files = await generateSystemFiles(withPlurals(SRC));
     const key = [...files.keys()].find((k) => k.endsWith("yard/dispatch.ts"));
     expect(key, "no dispatch module").toBeDefined();
     const src = files.get(key!)!;

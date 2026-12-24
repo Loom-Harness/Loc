@@ -18,7 +18,7 @@
 system FoldInitialValuesSys {
   subdomain Reading {
     context Reading has handlers {
-      aggregate Article has crud {
+      aggregate Article is optimisticallyConcurrent, has crud {
         path: string
         operation view() { emit ArticleViewed { articleRef: id } }
       }
@@ -72,5 +72,9 @@ system FoldInitialValuesSys {
     api.articles.destroy(p)
     expect(api.articles.getById(p)).toThrow(404)
   }
+}
+language Domain {
+  term Article { plural: Articles }
+  term ArticleStats { plural: ArticleStatses }
 }
 // loom-test-source: test/fixtures/corpus/projection-fold-initial-values.ddd

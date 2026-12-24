@@ -33,7 +33,7 @@
 system WorkflowCreateState {
   subdomain Fulfil {
     context Fulfil has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         sku: string
         status: string
 
@@ -205,5 +205,10 @@ system WorkflowCreateState {
     let stillRunning = api.fulfillment.instances()
     expect(stillRunning.length).toBe(1)
   }
+}
+language Domain {
+  term Order { plural: Orders }
+  term Fulfillment { plural: Fulfillments }
+  term Escalation { plural: Escalations }
 }
 // loom-test-source: test/fixtures/corpus/workflow-create-state.ddd

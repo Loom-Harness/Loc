@@ -2,7 +2,7 @@
 system Bank {
   subdomain Banking {
     context Ledger has handlers {
-      aggregate Account {
+      aggregate Account is optimisticallyConcurrent {
         qty: int
         balance: money
         cap: money
@@ -55,4 +55,8 @@ system Bank {
     serves: LedgerApi
     port: 8081
   }
+}
+
+language Domain {
+  term Account { plural: Accounts }
 }

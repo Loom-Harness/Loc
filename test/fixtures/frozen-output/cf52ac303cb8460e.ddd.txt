@@ -2,7 +2,7 @@
 system S {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Application {
+      aggregate Application is optimisticallyConcurrent {
         name: string
         create(name: string) { name := name }
       }
@@ -18,4 +18,8 @@ system S {
     serves: ShopApi
     port: 8080
   }
+}
+
+language Domain {
+  term Application { plural: Applications }
 }

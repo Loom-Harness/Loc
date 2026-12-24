@@ -33,7 +33,7 @@ system Crew {
     context Dispatch has handlers {
       enum Skill { Electrical, Plumbing, HVAC }
       enum Grade { Junior, Senior }
-      aggregate Tech has crud {
+      aggregate Tech is optimisticallyConcurrent, has crud {
         name: string
         // The SCALAR enum — the mapping that was always correct, pinned here so
         // the collection fix cannot regress it.
@@ -88,5 +88,8 @@ system Crew {
     api.teches.destroy(t)
     expect(api.teches.getById(t)).toThrow(404)
   }
+}
+language Domain {
+  term Tech { plural: Teches }
 }
 // loom-test-source: test/fixtures/corpus/enum-collection.ddd

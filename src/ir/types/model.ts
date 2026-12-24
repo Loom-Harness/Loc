@@ -4,7 +4,7 @@ import type { LoomInterface, NeedIR, SubdomainIR } from "./deployment.js";
 import type { ExprIR } from "./expr.js";
 import type { LanguageTermIR } from "./language.js";
 import type { AssociationIR, EntityPartIR } from "./members.js";
-import type { SystemIR } from "./system.js";
+import type { DeclaredSystemIR, SystemIR } from "./system.js";
 import type { RequirementIR, SolutionIR, TestCaseIR, TraceabilityIR } from "./traceability.js";
 import type { Sourced } from "./types.js";
 import type { ComponentIR } from "./ui.js";
@@ -14,7 +14,7 @@ export interface LoomModel {
    * Explicit `system` declarations.  Each one is a complete deployment
    * plan with modules + deployables.
    */
-  systems: SystemIR[];
+  systems: DeclaredSystemIR[];
   /**
    * Bounded contexts declared at the top level of the source file
    * (legacy single-deployable mode).  Empty when the source uses the
@@ -80,6 +80,9 @@ export interface LoomModel {
    *  destructive gate.  Naturally ledger-inert: fires only when the diff
    *  contains the matching structural step.  Empty when none are declared. */
   backfillIntents: BackfillIntentIR[];
+  /** Initial fills of added folded projections.  Consumed only by the
+   *  migration builder.  Empty when none are declared. */
+  projectionFillIntents: ProjectionFillIntentIR[];
   /** Raw `sql "…"` migration steps (M-T2.3), in declaration order.  Consumed
    *  only by the migration builder, which emits each exactly once (recording
    *  `"<migration>#<index>"` in the snapshot's `appliedDataMigrations`
@@ -201,6 +204,27 @@ export interface BackfillIntentIR extends Sourced {
   value: ExprIR;
 }
 
+/** One initial-fill step for a folded projection
+ *  (`P := from A as x select …`, or `P empty`).  Names are resolved against
+ *  the merged model by the phase-⑦ check and the migration builder. */
+export interface ProjectionFillIntentIR extends Sourced {
+  /** Block label — the `"<name>"` on the owning `migration` block. */
+  migration: string;
+  projection: string;
+  /** Absent on the `empty` form. */
+  fill?: {
+    /** Source aggregate and its context. */
+    source: string;
+    sourceContext: string;
+    /** `where`, lowered in the source aggregate's scope. */
+    filter?: ExprIR;
+    selects: { field: string; value: ExprIR }[];
+  };
+  /** The word of a step with no fill, as written; only `empty` means
+   *  anything (`loom.projection-fill-word`). */
+  word?: string;
+}
+
 /** One `Enum.Old -> New` step lowered from a `migration` block.  `from` is
  *  the value stored rows still hold (the model may no longer declare it);
  *  `to` is a live value of `enum`.  `context` is the enum's declaring bounded
@@ -269,7 +293,7 @@ export type RawLoomModel = LoomModel & { readonly __phase?: "raw" };
 
 export type EnrichedLoomModel = Omit<LoomModel, "systems" | "contexts" | "rootValueObjects"> & {
   readonly __phase: "enriched";
-  systems: EnrichedSystemIR[];
+  systems: EnrichedDeclaredSystemIR[];
   contexts: EnrichedBoundedContextIR[];
   rootValueObjects: EnrichedValueObjectIR[];
   /** Always populated post-enrichment. */
@@ -346,8 +370,16 @@ export type EnrichedSubdomainIR = Omit<SubdomainIR, "contexts"> & {
   contexts: EnrichedBoundedContextIR[];
 };
 
-export type EnrichedSystemIR = Omit<SystemIR, "subdomains"> & {
+/** The enriched twin of {@link SystemIR}: one tenancy's view. */
+export type EnrichedSystemIR = EnrichedDeclaredSystemIR & Pick<SystemIR, "tenancy">;
+
+/** The enriched twin of {@link DeclaredSystemIR}. */
+export type EnrichedDeclaredSystemIR = Omit<DeclaredSystemIR, "subdomains"> & {
   subdomains: EnrichedSubdomainIR[];
+  /** The system as each of its tenancies sees it, each view enriched on its
+   *  own.  Set only when the system declares several tenancies; read it through
+   *  `tenancyViews` (`src/ir/util/tenancy-view.ts`). */
+  tenancyViews?: readonly EnrichedSystemIR[];
   /** Derived logical needs, one per `(context, required kind)` — the
    *  implicit "need" layer (RFC §3.3).  Populated by `enrichLoomModel`. */
   needs: NeedIR[];

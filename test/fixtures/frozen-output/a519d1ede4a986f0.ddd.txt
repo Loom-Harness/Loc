@@ -2,7 +2,7 @@
 system Demo {
   subdomain S {
     context C has handlers {
-      aggregate Customer has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud {
         name: string
         avatar: File?
         operation rename(n: string) { name := n }
@@ -14,7 +14,7 @@ system Demo {
         group by c.name
         select name = c.name, n = count()
       }
-      workflow Signup { create(n: string) { let c = Customer.create(name: n) } }
+      workflow Signup { create(n: string) { send CreateCustomerCommand { name: n } } }
     }
   }
   api CApi has routes(of: S)
@@ -35,4 +35,10 @@ system Demo {
     platform: elixir design: coreComponents contexts: [C] dataSources: [cState, cBlobs] serves: CApi
     ui: Web { C: phoenixApp } port: 4000
   }
+}
+
+language Domain {
+  term Customer { plural: Customers }
+  term ByName { plural: ByNames }
+  term Signup { plural: Signups }
 }

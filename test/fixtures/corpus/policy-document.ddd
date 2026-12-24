@@ -57,15 +57,15 @@ system PolicyDocument {
 
   subdomain Core {
     tenancy using Org
-    context Main has handlers {
+    context Main has handlers, multitenancy {
       // The tenant floor on a document-shaped aggregate.
-      aggregate Thing is tenantOwned has crud {
+      aggregate Thing is optimisticallyConcurrent has crud {
         label: string
         amount: int = 0
       }
       // The deny carve-out on a document-shaped aggregate — invisible to
       // every caller, mutations 404.
-      aggregate Note is tenantOwned has crud {
+      aggregate Note is optimisticallyConcurrent has crud {
         body: string
       }
 
@@ -87,10 +87,10 @@ system PolicyDocument {
     // The registry lives in its own context so its state resource is separate
     // from the document-shaped subject's.
     context Registry has handlers {
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      // Who may found a tenant: the registry's create is the root-org create.
+      // Who may found a tenant: the registry's create is the root-tenant create.
       policy { write Org requires currentUser.role == admin }
     }
   }
@@ -174,9 +174,15 @@ system PolicyDocument {
     expect(api.notes.update(n, { body: "N-2" })).toThrow(404)
     expect(api.notes.destroy(n)).toThrow(404)
 
-    // NO `api.orgs.*` calls: `Org` is this system's TENANT REGISTRY, so
+    // NO `api.tenants.*` calls: `Org` is this system's TENANT REGISTRY, so
     // enrichment appends the self-scope filter `this.id == currentUser.tenantId`
     // to every read and the principal's claim is not a row id.  Its five routes
     // are pinned `R.tenantRegistryRow` in test/ir/api-caller-census-pins.ts.
   }
+}
+
+language Domain {
+  term Thing { plural: Things }
+  term Note { plural: Notes }
+  term Org { plural: Orgs }
 }

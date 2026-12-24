@@ -1,0 +1,43 @@
+// A saga's runs: only the tenant that started one may list or read it (#6284).
+system LeakInstances {
+  roles { hr staff }
+  user { id: guid  tenantId: string  role: string }
+
+  subdomain Core {
+    tenancy using Org
+    context Work has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      policy { write Org requires currentUser.role == hr }
+      aggregate Order is tenantOwned, optimisticallyConcurrent has crud {
+        code: string
+        operation place(note: string) { emit OrderPlaced { order: id, note: note } }
+      }
+      event OrderPlaced is tenantOwned { order: Order id  note: string }
+      workflow Fulfil {
+        order: Order id
+        note: string
+        create(p: OrderPlaced) by p.order { note := p.note }
+      }
+    }
+  }
+  api WorkApi has routes(of: Core) {
+
+  }
+  storage pg { type: postgres }
+  resource state { for: Work, kind: state, use: pg }
+  deployable d {
+    platform: node
+    contexts: [Work]
+    dataSources: [state]
+    serves: WorkApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Order { plural: Orders }
+  term Fulfil { plural: Fulfils }
+}

@@ -29,7 +29,7 @@ system FormsDemo {
     context Shop has handlers {
       enum Status { draft active archived }
       valueObject Cost { amount: int  currency: string }
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         name: string
         price: int
         weight: decimal
@@ -69,6 +69,8 @@ system FormsDemo {
   deployable api1 { platform: node contexts: [Shop] dataSources: [st] serves: ShopApi port: 8081 }
   deployable app { platform: flutter targets: api1 ui: MobileApp { Shop: api1 } port: 3006 }
 }
+
+language Domain { term Product { plural: Products } }
 `;
 
 async function enriched() {

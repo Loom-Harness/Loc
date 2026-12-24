@@ -1,7 +1,7 @@
 
     system S {
       subdomain Sales { context Orders has handlers {
-        aggregate Customer { name: string  tier: int  joinedAt: datetime }
+        aggregate Customer is optimisticallyConcurrent { name: string  tier: int  joinedAt: datetime }
         } }
       api SalesApi has routes(of: Sales)
       storage pg { type: postgres }
@@ -18,3 +18,7 @@
       deployable web { platform: web design: shadcnSvelte, targets: api, ui: WebApp { Sales: api }, port: 3001 }
     }
   
+
+language Domain {
+  term Customer { plural: Customers }
+}

@@ -56,7 +56,7 @@
 system ProjectionDocumentAggregation {
   subdomain Cms {
     context Cms has handlers {
-      aggregate Article has crud {
+      aggregate Article is optimisticallyConcurrent, has crud {
         title: string
         viewCount: int
       }
@@ -150,4 +150,10 @@ system ProjectionDocumentAggregation {
     let rowsAfter = api.articleTitles.list()
     expect(rowsAfter.count()).toBe(2)
   }
+}
+
+language Domain {
+  term Article { plural: Articles }
+  term ArticleVolume { plural: ArticleVolumes }
+  term ArticleTitles { plural: ArticleTitleses }
 }

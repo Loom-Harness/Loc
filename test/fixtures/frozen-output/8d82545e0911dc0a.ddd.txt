@@ -18,7 +18,7 @@ system EmptyListTernary {
         points: decimal
       }
 
-      aggregate Provider has crud {
+      aggregate Provider is optimisticallyConcurrent, has crud {
         name: string
         blocked: bool
         attributes: Trait[]
@@ -45,7 +45,7 @@ system EmptyListTernary {
         }
       }
 
-      aggregate Score {
+      aggregate Score is optimisticallyConcurrent {
         provider: Provider id
         label: string
         total: decimal
@@ -54,11 +54,17 @@ system EmptyListTernary {
         mean: decimal
       }
 
+      command CreateScore { provider: Provider id  label: string  total: decimal  best: decimal  bonuses: int  mean: decimal }
+      commandHandler CreateScore(cmd: CreateScore): Score id {
+        let o = Score.create(provider: cmd.provider, label: cmd.label, total: cmd.total, best: cmd.best, bonuses: cmd.bonuses, mean: cmd.mean)
+        return o.id
+      }
+
       workflow scoreProvider {
         create(provider: Provider id): Score id {
           let p = Provider.get(provider)
-          let s = Score.create(provider: provider, label: p.name, total: Scoring.total(p), best: Scoring.best(p), bonuses: Scoring.bonuses(p), mean: Scoring.mean(p))
-          return s.id
+          let s: Score id = send CreateScore { provider: provider, label: p.name, total: Scoring.total(p), best: Scoring.best(p), bonuses: Scoring.bonuses(p), mean: Scoring.mean(p) }
+          return s
         }
       }
     }
@@ -106,5 +112,10 @@ system EmptyListTernary {
     api.providers.destroy(spare.id)
     expect(api.providers.getById(spare.id)).toThrow(404)
   }
+}
+language Domain {
+  term Provider { plural: Providers }
+  term Score { plural: Scores }
+  term scoreProvider { plural: scoreProviders }
 }
 // loom-test-source: test/fixtures/corpus/empty-list-ternary.ddd

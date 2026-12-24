@@ -42,7 +42,7 @@ system LifecycleGuard {
     permissions { manage }
 
     context Warehouse has handlers {
-      aggregate Shipment {
+      aggregate Shipment is optimisticallyConcurrent {
         reference: string
         quantity: int = 0
 
@@ -85,7 +85,7 @@ system LifecycleGuard {
         retention: ephemeral
       }
 
-      aggregate Crate audited {
+      aggregate Crate is changeAudited, optimisticallyConcurrent {
         label: string
 
         // No create guard — the ungated control.
@@ -117,7 +117,7 @@ system LifecycleGuard {
       workflow Receiving {
         crateId: Crate id
         create(e: CrateReady) by e.crate {
-          let ship = Shipment.create(reference: "auto")
+          send CreateCrateCommand { label: "auto" }
         }
       }
     }
@@ -215,5 +215,10 @@ system LifecycleGuard {
     // to evaluate against.
     auth: required
   }
+}
+language Domain {
+  term Shipment { plural: Shipments }
+  term Crate { plural: Crates }
+  term Receiving { plural: Receivings }
 }
 // loom-test-source: test/fixtures/corpus/lifecycle-guard.ddd

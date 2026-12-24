@@ -121,6 +121,13 @@ function unwrapOptional(t: TypeIR): { type: TypeIR; nullable: boolean } {
 
 /** MikroORM type + Row TS type for a primitive — the `Codec` fact's column,
  *  spelled by `mikroScalar`. */
+/** An enum's values as a TypeScript literal union; `string` when no enum of
+ *  that name is in scope. */
+function enumUnion(name: string, ctx: EnrichedBoundedContextIR): string {
+  const values = enumPool(ctx).find((e) => e.name === name)?.values;
+  return values?.map((v) => JSON.stringify(v)).join(" | ") ?? "string";
+}
+
 function primTypes(name: string): MikroScalar {
   return name === "duration"
     ? { mikro: "string", ts: "string" }
@@ -157,10 +164,7 @@ function columnsForType(
       // A value object's enum leaf hydrates straight into its constructor (the
       // shared hydrate casts only a root enum column), so its row property
       // carries the enum's literal union rather than `string`.
-      const values = voSubfield
-        ? enumPool(ctx).find((e) => e.name === type.name)?.values
-        : undefined;
-      const tsType = values ? values.map((v) => JSON.stringify(v)).join(" | ") : "string";
+      const tsType = voSubfield ? enumUnion(type.name, ctx) : "string";
       return [{ prop, mikroType: "string", tsType, nullable, primary: false }];
     }
     case "id":
@@ -195,7 +199,13 @@ function columnsForType(
       if (type.element.kind === "primitive" || type.element.kind === "enum") {
         const elem =
           type.element.kind === "enum"
-            ? { mikro: "string", ts: "string", columnType: undefined as string | undefined }
+            ? // The shared hydrate hands a list column back uncast, as drizzle's
+              // enum array needs none, so the row carries the literal union.
+              {
+                mikro: "string",
+                ts: `(${enumUnion(type.element.name, ctx)})`,
+                columnType: undefined as string | undefined,
+              }
             : primTypes(type.element.name);
         return [
           {
@@ -804,41 +814,6 @@ function inboxRowEntity(tables: SystemTables): { block: string; schemaName: stri
   );
 }
 
-/** One context schema's audit history Row (`audit_records`) — the MikroORM
- *  edition of the drizzle audit table.  Property names + underscore-mapped
- *  columns match, so the shared routes-builder's
- *  `em.insert(auditRecordRowOf.<Ctx>.<Agg>, { auditId, … })` round-trips into the
- *  same table. */
-
-function auditRecordEntity(pgSchema: string | undefined): { block: string; schemaName: string } {
-  return renderRecordRowEntity(
-    historyRowClass("audit", pgSchema),
-    "audit_records",
-    [
-      TEXT("auditId", { primary: true }),
-      TEXT("operationId"),
-      TEXT("action"),
-      TEXT("targetType"),
-      TEXT("targetId"),
-      JSONB("actor", true),
-      // Nullable, matching `migrations-builder`: a `create` has no BEFORE state
-      // and a `destroy` has no AFTER state, and the routes insert `null` for
-      // each.  Declaring them NOT NULL here made the emitted DDL contradict the
-      // insert sites.
-      JSONB("before", true),
-      JSONB("after", true),
-      TIMESTAMPTZ("at"),
-      TEXT("status"),
-      TEXT("correlationId", { nullable: true }),
-      TEXT("scopeId", { nullable: true }),
-      TEXT("parentId", { nullable: true }),
-      TEXT("tenantId", { nullable: true }),
-      TEXT("operatingOrg", { nullable: true }),
-    ],
-    pgSchema,
-  );
-}
-
 /** One context schema's provenance history Row (`provenance_records`) — the
  *  MikroORM edition of the drizzle provenance table. */
 
@@ -901,6 +876,8 @@ function workflowStateColumns(wf: WorkflowIR, ctx: EnrichedBoundedContextIR): Mi
       ? [{ prop: f.name, mikroType: "string", tsType: "string", nullable: false, primary: true }]
       : stateFieldColumns(f, ctx),
   );
+  // The instance's tenant, which leads its key (`workflowInstanceRowScope`).
+  if (wf.instanceTenancy) cols.unshift({ ...TEXT("tenantId"), primary: true });
   return cols;
 }
 
@@ -939,7 +916,8 @@ function projectionStateColumns(proj: ProjectionIR, ctx: EnrichedBoundedContextI
  *  row frees its key), which MikroORM only expresses as the index's full DDL. */
 function mikroUniquesLines(agg: EnrichedAggregateIR, pool: AggPool): string[] {
   const keys = agg.uniqueKeys ?? [];
-  if (keys.length === 0) return [];
+  const member = agg.activeUniqueKey;
+  if (keys.length === 0 && !member) return [];
   const table = aggregateTableName(agg, pool);
   const softDeletable = agg.capabilities?.includes("softDeletable") ?? false;
   const entries = keys.map((uk) => {
@@ -953,6 +931,13 @@ function mikroUniquesLines(agg: EnrichedAggregateIR, pool: AggPool): string[] {
     const props = fields.map((c) => JSON.stringify(c)).join(", ");
     return `    { name: "${name}", properties: [${props}] },`;
   });
+  if (member) {
+    const cols = member.fields.map((c) => snake(c));
+    const name = `${table}_${cols.join("_")}_uq`;
+    const where = softDeletable ? `is_deleted = false and ${member.where}` : member.where;
+    const ddl = `create unique index "${name}" on "${table}" (${cols.map((c) => `"${c}"`).join(", ")}) where ${where}`;
+    entries.push(`    { name: "${name}", expression: ${JSON.stringify(ddl)} },`);
+  }
   return [`  uniques: [`, ...entries, `  ],`];
 }
 
@@ -964,10 +949,6 @@ export function renderMikroEntities(
   opts: {
     /** Where the deployable keeps its system tables. */
     systemTables: SystemTables;
-    /** The aggregates whose audit rows this deployable writes, each against
-     *  its context's schema (`historyTargets`): one row entity per schema,
-     *  plus the `auditRecordRowOf` lookup the writers go through. */
-    audit?: readonly HistoryTarget[];
     /** The same for `provenance_records` and `provenanceRecordRowOf`. */
     provenance?: readonly HistoryTarget[];
     outbox?: boolean;
@@ -1179,6 +1160,11 @@ export function renderMikroEntities(
   for (const owner of eventLogOwners) {
     const cls = eventRowClassOf(owner);
     const schemaName = `${cls}Schema`;
+    // An `eventSourced` workflow's stream carries its instance's tenant
+    // (`workflowInstanceRowScope`).
+    const tenant = (ctx.workflows ?? []).some(
+      (wf) => wf.eventSourced && wf.instanceTenancy && streamOwner(wf.name) === owner,
+    );
     schemaNames.push(schemaName);
     blocks.push(
       lines(
@@ -1200,6 +1186,7 @@ export function renderMikroEntities(
         "  type!: string;",
         "  data!: unknown;",
         "  occurredAt!: Date;",
+        ...(tenant ? ["  tenantId?: string | null;"] : []),
         "}",
         "",
         `export const ${schemaName} = new EntitySchema<${cls}>({`,
@@ -1219,6 +1206,7 @@ export function renderMikroEntities(
         '    type: { type: "string" },',
         '    data: { type: "json", columnType: "jsonb" },',
         '    occurredAt: { type: "Date", columnType: "timestamptz" },',
+        ...(tenant ? ['    tenantId: { type: "string", nullable: true },'] : []),
         "  },",
         "});",
         "",
@@ -1256,11 +1244,10 @@ export function renderMikroEntities(
     schemaNames.push(schemaName);
     blocks.push(block);
   }
-  // Audit / provenance history Row entities — emitted (like the drizzle
-  // `audit_records` / `provenance_records` tables) only when the model has an
-  // audited target / a provenanced field, so a plain project pays nothing.
+  // Provenance history Row entities — emitted (like the drizzle
+  // `provenance_records` table) only when the model has a
+  // provenanced field, so a plain project pays nothing.
   for (const [kind, targets, entity] of [
-    ["audit", opts.audit, auditRecordEntity],
     ["provenance", opts.provenance, provenanceRecordEntity],
   ] as const) {
     if (!targets || targets.length === 0) continue;

@@ -2,7 +2,7 @@
 system SlotDemo {
   subdomain S {
     context Ops has handlers {
-      aggregate Job { name: string }
+      aggregate Job is optimisticallyConcurrent { name: string }
     }
   }
   ui Web {
@@ -23,4 +23,8 @@ system SlotDemo {
   resource st { for: Ops, kind: state, use: primary }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
   deployable web { platform: feliz design: corporate targets: api ui: Web port: 3007 }
+}
+
+language Domain {
+  term Job { plural: Jobs }
 }

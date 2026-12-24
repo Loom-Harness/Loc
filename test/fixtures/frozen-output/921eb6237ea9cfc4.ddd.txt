@@ -21,7 +21,7 @@ system ValueCollectionInvariants {
         invariant (lower ?? 0) >= 0 when op == Equals
       }
 
-      aggregate RuleSet has crud {
+      aggregate RuleSet is optimisticallyConcurrent, has crud {
         name: string
         conditions: Condition[]
       }
@@ -56,5 +56,8 @@ system ValueCollectionInvariants {
     api.ruleSets.destroy(ok)
     expect(api.ruleSets.getById(ok)).toThrow(404)
   }
+}
+language Domain {
+  term RuleSet { plural: RuleSets }
 }
 // loom-test-source: test/fixtures/corpus/value-collection-invariants.ddd

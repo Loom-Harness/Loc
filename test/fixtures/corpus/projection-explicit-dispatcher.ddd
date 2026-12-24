@@ -9,7 +9,7 @@
 system ExplicitDispatcherSys {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         status: string
         operation place() {
@@ -23,7 +23,7 @@ system ExplicitDispatcherSys {
       // the receipt by the time the order is destroyed, and a reference would
       // make that delete's status depend on relay timing.  No api surface:
       // only the reactor writes it.
-      aggregate Receipt {
+      aggregate Receipt is optimisticallyConcurrent {
         orderRef: string
       }
 
@@ -37,11 +37,17 @@ system ExplicitDispatcherSys {
         retention: work
       }
 
+      command CreateReceipt { orderRef: string }
+      commandHandler CreateReceipt(cmd: CreateReceipt): Receipt id {
+        let o = Receipt.create(orderRef: cmd.orderRef)
+        return o.id
+      }
+
       // The reactor that makes the relay run.
       workflow Issue {
         orderId: Order id
         create(p: OrderPlaced) by p.order {
-          let r = Receipt.create(orderRef: "issued")
+          send CreateReceipt { orderRef: "issued" }
         }
       }
 
@@ -76,4 +82,11 @@ system ExplicitDispatcherSys {
     api.orders.destroy(o)
     expect(api.orders.getById(o)).toThrow(404)
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term Receipt { plural: Receipts }
+  term Issue { plural: Issues }
+  term OrderBoard { plural: OrderBoards }
 }

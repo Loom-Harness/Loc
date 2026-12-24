@@ -14,7 +14,7 @@ system ValueObjectEquality {
         zip: int
       }
 
-      aggregate Person has crud {
+      aggregate Person is optimisticallyConcurrent, has crud {
         home: Address?
         work: Address
         sameAsGiven: bool
@@ -72,5 +72,8 @@ system ValueObjectEquality {
     let spare = api.persons.create({ home: null, work: { street: "X", zip: 2 }, sameAsGiven: false })
     api.persons.destroy(spare)
   }
+}
+language Domain {
+  term Person { plural: Persons }
 }
 // loom-test-source: test/fixtures/corpus/value-object-equality.ddd

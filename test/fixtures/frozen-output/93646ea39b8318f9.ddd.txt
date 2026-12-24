@@ -3,21 +3,27 @@ system W {
   user { id: string  role: string }
   subdomain S { context C {
     enum Priority { Low, High }
-    aggregate Ticket is auditable {
+    aggregate Ticket is timestamped, attributed, optimisticallyConcurrent {
       subject: string
       priority: Priority
       create(subject: string, priority: Priority) requires true { }
     }
     policy { read Ticket requires true }
-    aggregate Tag {
+    aggregate Tag is optimisticallyConcurrent {
       label: string
       createdAt: datetime managed
       stamp onCreate { createdAt := now() }
     }
+    command CreateTicket { subject: string  priority: Priority }
+    commandHandler CreateTicket(cmd: CreateTicket): Ticket id {
+      let o = Ticket.create(subject: cmd.subject, priority: cmd.priority)
+      return o.id
+    }
+
     workflow openTicket {
       ticket: Ticket id
       create(subject: string, priority: Priority) {
-        let t = Ticket.create(subject: subject, priority: priority)
+        send CreateTicket { subject: subject, priority: priority }
       }
     }
     retrieval Labelled(l: string) of Tag { where this.label == l }
@@ -25,17 +31,31 @@ system W {
       create(l: string) {
         let gs = Tag.all(Labelled(l), page: { offset: 0, limit: 100 })
         for g in gs {
-          let t = Ticket.create(subject: g.label, priority: Low)
+          send CreateTicket { subject: g.label, priority: Low }
         }
       }
     }
+    command CreateTag { label: string }
+    commandHandler CreateTag(cmd: CreateTag): Tag id {
+      let o = Tag.create(label: cmd.label)
+      return o.id
+    }
+
     workflow tagIt {
       create(label: string) {
-        let g = Tag.create(label: label)
+        send CreateTag { label: label }
       }
     }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: elixir design: coreComponents, contexts: [C], dataSources: [st], port: 4000, auth: required, serves: none }
+}
+
+language Domain {
+  term Ticket { plural: Tickets }
+  term Tag { plural: Tags }
+  term openTicket { plural: openTickets }
+  term openMany { plural: openManies }
+  term tagIt { plural: tagIts }
 }

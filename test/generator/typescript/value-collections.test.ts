@@ -5,13 +5,14 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles, generateSystemFilesOnBackends } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const FIXTURE = `
 system VA {
   subdomain S {
     context C has handlers {
       valueObject Cost { amount: decimal currency: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         name: string
         charges: Cost[]
       }
@@ -26,7 +27,7 @@ system VA {
 
 /** FIXTURE generated on Hono (`api/`) and on Phoenix (`px/`). */
 const generateBoth = () =>
-  generateSystemFilesOnBackends(FIXTURE, "api", { node: "api", elixir: "px" });
+  generateSystemFilesOnBackends(withPlurals(FIXTURE), "api", { node: "api", elixir: "px" });
 
 function findFile(files: Map<string, string>, pattern: RegExp): string {
   for (const [k, v] of files) if (pattern.test(k)) return v;
@@ -72,7 +73,7 @@ describe("value-object collection — child-table persistence (Hono)", () => {
 describe("value-object collection — migration (relational child table, all backends)", () => {
   it("the Hono migration creates the child table and drops the parent column", async () => {
     const files = await generateBoth();
-    const sql = findFile(files, /api\/migrations\/.*\.sql$/);
+    const sql = findFile(files, /api\/migrations\/contexts\/.*\.sql$/);
     expect(sql).toMatch(/CREATE TABLE "c"\."order_charges" \(/);
     expect(sql).toMatch(/"amount"\s+DECIMAL/i);
     expect(sql).toMatch(/PRIMARY KEY \("order_id", "ordinal"\)/);
@@ -134,7 +135,7 @@ system VB {
   subdomain S {
     context C has handlers {
       valueObject Cost { amount: decimal currency: string }
-      aggregate Bill has crud {
+      aggregate Bill is optimisticallyConcurrent, has crud {
         name: string
         note: string?
         surcharges: Cost[]?
@@ -150,7 +151,7 @@ system VB {
 
 describe("optional response fields — single .nullish()", () => {
   it("an optional T? / VO[]? field is not double-nullished in the response DTO", async () => {
-    const files = await generateSystemFiles(OPT_FIXTURE);
+    const files = await generateSystemFiles(withPlurals(OPT_FIXTURE));
     const routes = findFile(files, /bill\.routes\.ts$/);
     expect(routes).not.toMatch(/\.nullish\(\)\.nullish\(\)/);
     // …and the optional fields are still nullable (single).

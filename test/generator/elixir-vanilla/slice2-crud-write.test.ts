@@ -20,7 +20,7 @@ const VANILLA_SOURCE = `
 system Tasks {
   subdomain Productivity {
     context Tracker has handlers {
-      aggregate Task has crud {
+      aggregate Task is optimisticallyConcurrent, has crud {
         title: string
         done: bool
       }
@@ -38,6 +38,8 @@ system Tasks {
     port: 4000
   }
 }
+
+language Domain { term Task { plural: Tasks } }
 `;
 
 describe("vanilla — Slice 2 CRUD write path + Changeset", () => {

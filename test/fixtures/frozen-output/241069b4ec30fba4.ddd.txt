@@ -56,7 +56,7 @@ system FieldOps {
   user { id: guid  role: string }
   subdomain Field {
     context Work has handlers, getHandler(of: MineTitled) {
-      aggregate WorkOrder has crud {
+      aggregate WorkOrder is optimisticallyConcurrent, has crud {
         technicianUserId: guid
         title: string
         done: bool
@@ -150,5 +150,8 @@ system FieldOps {
     api.work_orders.destroy(other)
     expect(api.work_orders.getById(own)).toThrow(404)
   }
+}
+language Domain {
+  term WorkOrder { plural: WorkOrders }
 }
 // loom-test-source: test/fixtures/corpus/principal-read-filter.ddd

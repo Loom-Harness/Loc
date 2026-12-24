@@ -17,7 +17,7 @@ system ProjectionSys {
     context Orders has handlers {
       enum BoardStatus { Placed Shipped }
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         status: string
         operation place() {
@@ -119,4 +119,9 @@ system ProjectionSys {
     let boardAfter = api.orderBoard.byKey(ord)
     expect(boardAfter.status).toBe("Shipped")
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term OrderBoard { plural: OrderBoards }
 }

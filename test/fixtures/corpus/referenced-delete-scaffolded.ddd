@@ -10,14 +10,14 @@
 system ReferencedDeleteScaffolded {
   subdomain Library {
     context Stacks has handlers {
-      aggregate Rack {
+      aggregate Rack is optimisticallyConcurrent {
         label: string
         create(label: string) { }
         destroy { }
       }
 
 
-      aggregate Book {
+      aggregate Book is optimisticallyConcurrent {
         title: string
         rack: Rack id
         create(title: string, rack: Rack id) { }
@@ -73,4 +73,10 @@ system ReferencedDeleteScaffolded {
     serves: LibraryApi
     port: 4000
   }
+}
+
+language Domain {
+  term Rack { plural: Racks }
+  term Book { plural: Books }
+  term Clearing { plural: Clearings }
 }

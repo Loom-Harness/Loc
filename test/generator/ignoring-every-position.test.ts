@@ -23,7 +23,7 @@ const SOFT = `
 system S {
   capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
   subdomain D { context C has handlers {
-    aggregate Order is softDeletable { code: string  total: int
+    aggregate Order is softDeletable, optimisticallyConcurrent { code: string  total: int
       operation close() { total := 0 }
     }
     criterion ByCode(c: string) of Order = this.code == c
@@ -47,7 +47,7 @@ system S {
     }
     workflow Sweep { create(c: string) {
       let j = Order.find(ByCode(c)) ignoring softDeletable
-      if let k = j { k.close() }
+      if let k = j { send CloseOrderCommand { id: k.id } }
     } }
   }}
   api SApi has routes(of: D) {
@@ -59,7 +59,9 @@ system S {
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
   deployable api { platform: node  contexts: [C]  serves: SApi  dataSources: [cState]  port: 3000 }
-}`;
+}
+language Domain { term Order { plural: Orders } term Sweep { plural: Sweeps } }
+`;
 
 const cache = new Map<string, Map<string, string>>();
 async function gen(src: string, platform: string): Promise<Map<string, string>> {
@@ -162,9 +164,9 @@ system T {
   subdomain D {
     tenancy using Organization
     context C has handlers {
-      aggregate Organization { name: string }
+      aggregate Organization is optimisticallyConcurrent { name: string }
       policy { read Organization requires true }
-      aggregate Order is tenantOwned, softDeletable { code: string  total: int
+      aggregate Order is tenantOwned, softDeletable, optimisticallyConcurrent { code: string  total: int
         operation close() requires true { total := 0 }
       }
       policy { read Order requires true }
@@ -182,7 +184,7 @@ system T {
         if let w = Order.find(Mine) ignoring * { return w } else { notFound }
       }
       workflow w { create(c: string) requires true {
-        if let o = Order.find(ByCode(c)) { o.close() }
+        if let o = Order.find(ByCode(c)) { send CloseOrderCommand { id: o.id } }
       } }
     }
   }
@@ -194,7 +196,9 @@ system T {
     route GET "/orders/mine" -> C.MyFirst
   }
   deployable api { platform: node  contexts: [C]  serves: CApi  dataSources: [cState]  port: 3000  auth: required tenant: user.tenantId }
-}`;
+}
+language Domain { term Organization { plural: Organizations } term Order { plural: Orders } }
+`;
 
 describe("python — a widened currentUser criterion read reads the ambient principal", () => {
   it("the method takes no `current_user` its body-side callers cannot pass", async () => {
@@ -213,7 +217,7 @@ const INTEGRATION = `
 system Shop {
   capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
   subdomain Sales { context Ordering has handlers {
-    aggregate Order is softDeletable { code: string  qty: int }
+    aggregate Order is softDeletable, optimisticallyConcurrent { code: string  qty: int }
     test "reads back a soft-deleted order" {
       let o = Order.create(code: "abc", qty: 2, isDeleted: true)
       let found = Order.find(o.id) ignoring softDeletable
@@ -224,7 +228,9 @@ system Shop {
   storage db { type: postgres }
   resource st { for: Ordering, kind: state, use: db }
   deployable api { platform: node contexts: [Ordering] serves: ShopApi dataSources: [st] port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
 describe("context integration test — `Agg.find(id) ignoring …` reads through the widened method", () => {
   const cases: [string, string, string][] = [
@@ -272,7 +278,7 @@ system S {
   subdomain D { context C has handlers {
     criterion Big(min: int) of Order = this.total > min
     retrieval Recent() of Order { where this.total > 0 }
-    aggregate Order is softDeletable has crud { total: int }
+    aggregate Order is softDeletable, optimisticallyConcurrent has crud { total: int }
     domainService Q {
       operation viaLet(min: int): int {
         let xs = Order.all(Big(min)) ignoring softDeletable
@@ -295,7 +301,9 @@ system S {
   resource cState { for: C, kind: state, use: pg }
   deployable api { platform: node  contexts: [C]  dataSources: [cState]  port: 3000   serves: none
 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
 describe("domainService — a widened list read runs its own retrieval, on every backend", () => {
   it("node: the service calls the widened retrievals, which drop the bypassed filter", async () => {

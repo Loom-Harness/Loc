@@ -38,7 +38,7 @@ const FIXTURE = `
 system Demo {
   subdomain Shop {
     context Catalog has handlers {
-      aggregate Counter has crud {
+      aggregate Counter is optimisticallyConcurrent, has crud {
         count: int = 0
         label: string = "untitled"
         operation bump() { count := count + 1 }
@@ -50,6 +50,8 @@ system Demo {
   resource catalogState { for: Catalog, kind: state, use: primarySql }
   deployable honoApi    { platform: node           contexts: [Catalog] dataSources: [catalogState] serves: ShopApi port: 3000 }
 }
+
+language Domain { term Counter { plural: Counters } }
 `;
 
 // A BARE constructible aggregate — no `create`, no `crud`.  Constructible
@@ -59,7 +61,7 @@ const BARE_FIXTURE = `
 system Demo {
   subdomain Shop {
     context Catalog has handlers {
-      aggregate Counter {
+      aggregate Counter is optimisticallyConcurrent {
         count: int = 0
         label: string = "untitled"
         operation bump() { count := count + 1 }
@@ -71,6 +73,8 @@ system Demo {
   resource catalogState { for: Catalog, kind: state, use: primarySql }
   deployable honoApi    { platform: node           contexts: [Catalog] dataSources: [catalogState] serves: ShopApi port: 3000 }
 }
+
+language Domain { term Counter { plural: Counters } }
 `;
 
 function findFile(files: Map<string, string>, pattern: RegExp): string | undefined {
@@ -193,7 +197,7 @@ const BOOL_FIXTURE = `
 system Flags {
   subdomain D {
     context Settings has handlers {
-      aggregate Toggle {
+      aggregate Toggle is optimisticallyConcurrent {
         label: string
         enabled: bool = true
         plain: bool
@@ -210,6 +214,8 @@ system Flags {
   resource settingsState { for: Settings, kind: state, use: primarySql }
   deployable honoApi   { platform: node   contexts: [Settings] dataSources: [settingsState] serves: SettingsApi port: 3000 }
 }
+
+language Domain { term Toggle { plural: Toggles } }
 `;
 
 describe("bool create default reaches the wire (B14)", () => {
@@ -254,7 +260,7 @@ const MONEY_FIXTURE = `
 system Shop {
   subdomain D {
     context Carts has handlers {
-      aggregate Cart has crud {
+      aggregate Cart is optimisticallyConcurrent, has crud {
         label: string
         total: money = 0.00
       }
@@ -265,6 +271,8 @@ system Shop {
   resource cartState { for: Carts, kind: state, use: primarySql }
   deployable dotnetApi { platform: dotnet contexts: [Carts] dataSources: [cartState] serves: CartApi port: 8080 }
 }
+
+language Domain { term Cart { plural: Carts } }
 `;
 
 describe("money create default on the .NET request record", () => {

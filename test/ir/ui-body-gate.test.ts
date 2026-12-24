@@ -97,7 +97,7 @@ describe("method-call receiver resolution (F2)", () => {
       system S {
         subdomain Sales {
           context Sales has handlers {
-            aggregate Order { customerId: string }
+            aggregate Order is optimisticallyConcurrent { customerId: string }
           }
         }
         api SalesApi has routes(of: Sales)
@@ -120,5 +120,60 @@ describe("method-call receiver resolution (F2)", () => {
     expect(parseErrs, `source must parse: ${parseErrs.join("; ")}`).toEqual([]);
     const errs = await errorsWithCode(src, "loom.method-call-unresolved-receiver");
     expect(errs).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// F2 behind an api handle — the handle is a valid root, so the member read off
+// it has to name something.  `Q.ArchiveMatching.mutate(…)` would otherwise be
+// read as an aggregate call and import a client module no generator writes.
+// ---------------------------------------------------------------------------
+
+const handleCallSys = (handler: string, action: string) => `
+  system S {
+    subdomain Sales {
+      context Sales has handlers {
+        aggregate Order has crud { title: string }
+        workflow ArchiveMatching { create(prefix: string) { send CreateOrderCommand { title: prefix } } }
+      }
+    }
+    api SalesApi has routes(of: Sales)
+    ui WebApp {
+      api Q: SalesApi
+      page X {
+        route: "/x"
+        ${action}
+        body: Button { "Archive", onClick: ${handler} }
+      }
+    }
+    deployable api { platform: node, contexts: [Sales], serves: SalesApi, port: 3000 }
+    deployable web { platform: web design: shadcn, targets: api, ui: WebApp { Q: api }, port: 3001 }
+  }
+`;
+
+describe("member read off an api handle (F2)", () => {
+  const code = "loom.method-call-unresolved-receiver";
+  const inline = (call: string) => handleCallSys(`e => { ${call}.mutate({ prefix: "a" }) }`, "");
+  const named = (call: string) =>
+    handleCallSys("go", `action go() { ${call}.mutate({ prefix: "a" }) }`);
+
+  it("rejects a workflow read straight off the handle, naming the spelling", async () => {
+    for (const src of [inline("Q.ArchiveMatching"), named("Q.ArchiveMatching")]) {
+      const errs = await errorsWithCode(src, code);
+      expect(errs).toHaveLength(1);
+      expect(errs[0]).toContain("Q.workflows.ArchiveMatching.mutate(…)");
+    }
+  });
+
+  it("rejects a member that names nothing", async () => {
+    for (const call of ["Q.Ordr", "Q.workflows.Nope"]) {
+      expect(await errorsWithCode(inline(call), code)).toHaveLength(1);
+    }
+  });
+
+  it("admits the workflows namespace and an aggregate", async () => {
+    for (const call of ["Q.workflows.ArchiveMatching", "Q.Order.create"]) {
+      expect(await errorsWithCode(inline(call), code)).toEqual([]);
+    }
   });
 });

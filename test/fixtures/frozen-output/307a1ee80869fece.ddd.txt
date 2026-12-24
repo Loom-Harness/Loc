@@ -3,7 +3,7 @@ system PG {
   subdomain S {
     context C has handlers {
       enum Grade { A, B }
-      aggregate Widget has crud {
+      aggregate Widget is optimisticallyConcurrent, has crud {
         grade: Grade
       }
       criterion ByGrade(grade: Grade) of Widget = this.grade == grade
@@ -17,4 +17,8 @@ system PG {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable dj { platform: java, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+}
+
+language Domain {
+  term Widget { plural: Widgets }
 }

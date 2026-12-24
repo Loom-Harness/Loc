@@ -38,7 +38,7 @@ system WireContract {
 
       enum Availability { InStock, BackOrdered, Discontinued }
 
-      aggregate Listing has crud {
+      aggregate Listing is optimisticallyConcurrent, has crud {
         sku: string
         // (1) money, STORED.  Submitted at a different scale than the canonical
         // wire scale, so a backend that echoes the submitted scale (rather than
@@ -160,4 +160,9 @@ system WireContract {
     expect(listed.total).toBe(2)
   }
 
+}
+
+language Domain {
+  term Listing { plural: Listings }
+  term Tag { plural: Tags }
 }

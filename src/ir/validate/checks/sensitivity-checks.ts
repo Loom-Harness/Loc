@@ -8,59 +8,124 @@
 // (redacted at the response boundary for every caller the predicate does not
 // admit), or `internal` / `secret` (never served).  A tagged field with none of
 // the three would be sent in cleartext to every caller allowed to read its
-// aggregate, so the model is refused.
+// aggregate, so the model is refused.  The rule holds on every row a context
+// serves (`servedRows`) and at every depth (`sensitivePaths`): any field on the
+// path to the tagged one may declare the protection.  A value object's own field takes no mask
+// (`loom.mask-value-object-field`), so there the message points at its holder.
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import type { EnrichedBoundedContextIR, EnrichedLoomModel, FieldIR } from "../../types/loom-ir.js";
+import {
+  type SensitivePath,
+  sensitivePathName,
+  sensitivePaths,
+} from "../../plan/sensitive-paths.js";
+import { type ServedRow, servedRows } from "../../plan/served-rows.js";
+import type {
+  EnrichedBoundedContextIR,
+  EnrichedLoomModel,
+  FieldIR,
+  TypeIR,
+} from "../../types/loom-ir.js";
+import { isNeverRead } from "../../util/wire-access.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
-/** Access roles that never reach an API read.  `forApiRead`
- *  (`src/ir/enrich/wire-projection.ts`) filters exactly these two out of the
- *  response projection, so a sensitive field carrying one is not disclosed.  Read off `FieldIR.access` rather than the
- *  recomputed wire shape: `sensitive(...)` is a PROPERTY-site declaration, so
- *  the property is the whole population, and the phase-6 projection helper
- *  stays on the far side of the phase boundary. */
-const NOT_DISCLOSED_ON_READ: ReadonlySet<string> = new Set(["internal", "secret"]);
-
 /** One error per sensitive field a read would serve in cleartext.  Ordered by
- *  system, context, aggregate then declaration order, so the output is
+ *  system, context, owner then declaration order, so the output is
  *  stable. */
 export function validateSensitiveServed(loom: EnrichedLoomModel, diags: LoomDiagnostic[]): void {
-  // `<system>/<context>` for a context inside a system; a bare `<context>` for
-  // a top-level one (the same shape `allContexts` folds together, kept split
-  // here only so the `source` can name the owning system).
-  const scoped: { prefix: string; ctx: EnrichedBoundedContextIR }[] = [];
-  for (const sys of loom.systems) {
-    for (const sub of sys.subdomains) {
-      for (const ctx of sub.contexts) scoped.push({ prefix: `${sys.name}/`, ctx });
-    }
-  }
-  for (const ctx of loom.contexts) scoped.push({ prefix: "", ctx });
-
-  for (const { prefix, ctx } of scoped) {
-    for (const agg of ctx.aggregates) {
-      for (const f of agg.fields) {
-        const tags = f.sensitivity;
-        if (!tags || tags.length === 0) continue;
-        // Never served on a read.
-        if (f.access && NOT_DISCLOSED_ON_READ.has(f.access)) continue;
-        // Redacted at the response boundary for every caller the mask does not
-        // admit (authorization.md 5).
-        if (f.maskUnless) continue;
-        diags.push({
-          severity: "error",
-          code: "loom.sensitive-served-unmasked",
-          message: diagMessage("loom.sensitive-served-unmasked", {
-            field: f.name,
-            aggregate: agg.name,
-            tags: tags.join(", "),
-          }),
-          source: `${prefix}${ctx.name}/${agg.name}.${f.name}`,
-          origin: f.origin,
-        });
+  const scoped = [
+    ...loom.systems.flatMap((sys) => {
+      const contexts = systemContexts(sys);
+      return contexts.map((ctx) => ({ prefix: `${sys.name}/`, ctx, contexts }));
+    }),
+    ...loom.contexts.map((ctx) => ({ prefix: "", ctx, contexts: [ctx] })),
+  ];
+  for (const { prefix, ctx, contexts } of scoped) {
+    for (const row of servedRows(ctx, contexts)) {
+      const at = `${prefix}${ctx.name}/${row.name}`;
+      for (const p of sensitivePaths(row, ctx)) {
+        // Never served on a read, or redacted at the response boundary for every
+        // caller the mask does not admit (authorization.md 5): the tagged field
+        // itself, or one that holds it.
+        if (p.readers.some((f) => isNeverRead(f) || f.maskUnless !== undefined)) continue;
+        diags.push(servedInClear(row, p, at));
       }
     }
+  }
+}
+
+/** The refusal of the tagged value at `p`, which `row` serves in clear.  What to
+ *  do about it differs by row: a workflow's reads and a push apply no mask, and
+ *  a record is answered as declared. */
+function servedInClear(row: ServedRow, p: SensitivePath, source: string): LoomDiagnostic {
+  const field = sensitivePathName(p);
+  const tags = p.field.sensitivity!.join(", ");
+  const vo = p.owner?.kind === "valueobject" ? p.owner : undefined;
+  const holder = vo?.holder ?? p.field.name;
+  const at = {
+    severity: "error" as const,
+    source: `${source}.${field}`,
+    origin: p.field.origin,
+  };
+  switch (row.kind) {
+    case "event":
+      return {
+        ...at,
+        code: "loom.sensitive-served-unmasked",
+        message: diagMessage("loom.sensitive-served-unmasked#event", {
+          row: row.name,
+          field,
+          tags,
+          holder,
+        }),
+      };
+    case "workflow":
+      return {
+        ...at,
+        code: "loom.sensitive-served-unmasked",
+        message: diagMessage("loom.sensitive-served-unmasked#workflow-state", {
+          row: row.name,
+          field,
+          tags,
+          holder,
+        }),
+      };
+    case "record":
+      return {
+        ...at,
+        code: "loom.sensitive-served-unmasked",
+        message: diagMessage("loom.sensitive-served-unmasked#record", {
+          row: row.name,
+          field,
+          tags,
+        }),
+      };
+    case "queryProjection":
+      return {
+        ...at,
+        code: "loom.sensitive-served-unmasked",
+        message: diagMessage("loom.sensitive-served-unmasked#query-projection", {
+          row: row.name,
+          field,
+          tags,
+        }),
+      };
+    case "aggregate":
+    case "projection":
+      return {
+        ...at,
+        code: "loom.sensitive-served-unmasked",
+        message: vo
+          ? diagMessage("loom.sensitive-served-unmasked#value-object", {
+              row: row.name,
+              field,
+              tags,
+              holder,
+              valueObject: vo.name,
+            })
+          : diagMessage("loom.sensitive-served-unmasked", { row: row.name, field, tags }),
+      };
   }
 }
 
@@ -72,6 +137,8 @@ function taggedFields(ctx: EnrichedBoundedContextIR): { owner: string; field: Fi
     ...ctx.valueObjects,
     ...ctx.events,
     ...ctx.payloads.filter((p) => p.kind !== "event"),
+    ...ctx.projections.map((p) => ({ name: p.name, fields: p.stateFields })),
+    ...ctx.workflows.map((w) => ({ name: w.name, fields: w.stateFields })),
   ];
   return owners.flatMap((o) =>
     o.fields
@@ -121,4 +188,88 @@ export function validateSensitivityCatalogue(
       }
     }
   }
+}
+
+/** A command's result is stored in the request-dedupe table and replayed to a
+ *  repeat of the request, so a result that carries a `sensitive(…)` field is
+ *  refused: the command returns an id, and the caller reads the record. */
+export function validateSensitiveCommandResults(
+  loom: EnrichedLoomModel,
+  diags: LoomDiagnostic[],
+): void {
+  for (const ctx of [...loom.contexts, ...loom.systems.flatMap(systemContexts)]) {
+    const commands = [
+      ...(ctx.commandHandlers ?? []).map((h) => ({ name: h.name, returns: h.returnType })),
+      ...ctx.aggregates.flatMap((a) =>
+        a.operations
+          .filter((o) => o.visibility === "public")
+          .map((o) => ({ name: `${a.name}.${o.name}`, returns: o.returnType })),
+      ),
+    ];
+    for (const c of commands) {
+      const field = c.returns && sensitiveMember(ctx, c.returns, new Set());
+      if (!field) continue;
+      diags.push({
+        severity: "error",
+        code: "loom.command-sensitive-result",
+        message: diagMessage("loom.command-sensitive-result", { command: c.name, field }),
+        source: `${ctx.name}/${c.name}`,
+      });
+    }
+  }
+}
+
+function systemContexts(sys: EnrichedLoomModel["systems"][number]): EnrichedBoundedContextIR[] {
+  return sys.subdomains.flatMap((sub) => sub.contexts);
+}
+
+/** `<Owner>.<field>` of the first `sensitive` field a value of type `t`
+ *  carries, at any depth; `undefined` when it carries none. */
+function sensitiveMember(
+  ctx: EnrichedBoundedContextIR,
+  t: TypeIR,
+  seen: Set<string>,
+): string | undefined {
+  switch (t.kind) {
+    case "array":
+      return sensitiveMember(ctx, t.element, seen);
+    case "optional":
+      return sensitiveMember(ctx, t.inner, seen);
+    case "genericInstance":
+      return sensitiveMember(ctx, t.arg, seen);
+    case "union":
+      return firstDefined(t.variants, (v) => sensitiveMember(ctx, v, seen));
+    case "entity":
+    case "valueobject": {
+      if (seen.has(t.name)) return undefined;
+      seen.add(t.name);
+      const owners = [
+        ...ctx.aggregates,
+        ...ctx.aggregates.flatMap((a) => a.parts),
+        ...ctx.valueObjects,
+        ...ctx.payloads,
+      ];
+      const owner = owners.find((o) => o.name === t.name);
+      if (!owner) return undefined;
+      // A `<Agg>Response` / `<Part>Response` record names its source's members,
+      // and the tags sit on the source.
+      const source = owners.find((o) => `${o.name}Response` === t.name);
+      return firstDefined<FieldIR>(owner.fields, (f) => {
+        const declared = source?.fields.find((x) => x.name === f.name) ?? f;
+        if (isNeverRead(declared)) return undefined;
+        if (declared.sensitivity?.length) return `${(source ?? owner).name}.${f.name}`;
+        return sensitiveMember(ctx, f.type, seen);
+      });
+    }
+    default:
+      return undefined;
+  }
+}
+
+function firstDefined<T>(xs: readonly T[], f: (x: T) => string | undefined): string | undefined {
+  for (const x of xs) {
+    const found = f(x);
+    if (found) return found;
+  }
+  return undefined;
 }

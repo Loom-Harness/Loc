@@ -12,7 +12,6 @@ import {
   MigrationMoveCycleError,
   parseChain,
   parseForkedChain,
-  utcVersionNow,
 } from "../../system/migration-chain.js";
 import {
   migrationStatus,
@@ -22,10 +21,12 @@ import {
 import {
   MigrationBackfillDiscardedError,
   MigrationDestructiveError,
+  MigrationProjectionFillError,
   MigrationShapeChangeError,
   MigrationSqlScopeError,
   type MigrationWarning,
 } from "../../system/migrations-builder.js";
+import { utcVersionNow } from "../../util/migration-naming.js";
 import {
   deleteChainEntries,
   readChainFiles,
@@ -44,6 +45,7 @@ export function isMigrationRefusal(err: unknown): err is Error {
     err instanceof MigrationChainError ||
     err instanceof MigrationDriftError ||
     err instanceof MigrationDestructiveError ||
+    err instanceof MigrationProjectionFillError ||
     err instanceof MigrationBackfillDiscardedError ||
     err instanceof MigrationShapeChangeError ||
     err instanceof MigrationMoveCycleError ||

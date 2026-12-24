@@ -1,47 +1,25 @@
 // M-T6.38 — a `when` state gate is enforced at the DOMAIN-METHOD entry, not
 // only at the route.
 //
-// The defect this pins was SILENT on four of the five backends.  `operation
-// cancel() when <pred>` emitted its gate at the route / command-handler layer
-// only, so every OTHER caller of the domain method walked straight past it:
-//
-//   * a workflow step / saga cascade (`on(e: Event)` and the event-triggered
-//     `create(e: Event) by` starter both call `aggregate.<op>()` in-process),
-//   * an `extern` command handler,
-//   * the LiveView action seam.
-//
-// The refused write then LANDED, with no 409 and no log — the absence of a
-// refusal, which is exactly the shape a wire-shape differential cannot see (the
-// request that should have been refused is never made over HTTP).  So the gate
-// now renders at the domain-method entry on all five backends; the route keeps
-// its own pre-load check so the HTTP answer (409 + problem envelope) is still
-// produced before the aggregate is touched, and the wire contract is unchanged.
+// Every caller of the domain method meets the gate: the route's handler, the
+// handler of a command a workflow or reaction sends, an `extern` command
+// handler, the LiveView action seam.  A gate at the route alone would let the
+// others write in silence, with no 409 and no log — the absence of a refusal,
+// which a wire-shape differential cannot see (the request that should have been
+// refused is never made over HTTP).  The route keeps its own pre-load check, so
+// the HTTP answer (409 + problem envelope) is produced before the aggregate is
+// touched.
 //
 // Why one shared test rather than five: the claim is a PARITY claim — the gate
-// has to be an invariant of the domain method on every backend, or a workflow
+// has to be an invariant of the domain method on every backend, or a model
 // written once against a five-target system silently means different things per
-// target.  Elixir already satisfied it (its gate has always lived inside the
-// context function `cancel_order/2`, which is what the workflow starter calls);
-// it is asserted here alongside the other four so the property can't regress.
+// target.
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
-/** A `when`-gated operation reached from TWO directions: the HTTP route, and an
- *  event-triggered workflow starter that loads the aggregate and calls the
- *  domain method directly.  `place()` is the emitter of the event that drives
- *  the workflow, so the whole cascade is in one system. */
-/** The workflow half of the cascade, spelled once so the private-operation leg
- *  can drop it verbatim (a workflow may only call PUBLIC operations). */
-const WORKFLOW = `      workflow AutoCancel {
-        orderId: Order id
-        create(p: OrderPlaced) by p.order {
-          let o = Order.get(p.order)
-          o.cancel()
-        }
-      }`;
-
+/** A `when`-gated operation beside an ungated one. */
 const SOURCE = (platform: string) => `
 system GateProbe {
   subdomain Sales {
@@ -52,19 +30,11 @@ system GateProbe {
         status: St
         operation place() {
           status := St.Shipped
-          emit OrderPlaced { order: id }
         }
         operation cancel() when this.status != St.Shipped && this.status != St.Cancelled {
           status := St.Cancelled
         }
       }
-      event OrderPlaced { order: Order id }
-      channel Lifecycle {
-        carries: OrderPlaced
-        delivery: broadcast
-        retention: ephemeral
-      }
-${WORKFLOW}
     }
   }
   api SalesApi has routes(of: Sales)
@@ -78,54 +48,41 @@ ${WORKFLOW}
     port: 8080
   }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 /** The refusal detail — one derived rule, byte-identical on all five
  *  (`domain-denial-detail-parity.test.ts` pins that half). */
 const DETAIL = "operation 'cancel' is not allowed in the current state of Order.";
 
-/** Per-backend: where the DOMAIN method lives, where the WORKFLOW STEP that
- *  calls it lives, and the call the step makes. */
+/** Per-backend: where the DOMAIN method lives. */
 const BACKENDS: {
   platform: string;
   /** The file holding the aggregate's operation methods. */
   domain: RegExp;
-  /** The file holding the in-process workflow starter. */
-  caller: RegExp;
-  /** The domain-method invocation the workflow starter makes. */
-  call: string;
 }[] = [
   {
     platform: "node",
     domain: /\/orders\/order\.ts$/,
-    caller: /\/host\/workflows\.ts$/,
-    call: "o.cancel();",
   },
   {
     platform: "dotnet",
     domain: /\/Domain\/Orders\/Order\.cs$/,
-    caller: /\/Application\/Workflows\/AutoCancelStartOrderPlacedHandler\.cs$/,
-    call: "o.Cancel();",
   },
   {
     platform: "java",
     domain: /\/Order\.java$/,
-    caller: /\/OrdersDispatcher\.java$/,
-    call: "o.cancel();",
   },
   {
     platform: "python",
     domain: /\/app\/domain\/order\.py$/,
-    caller: /\/app\/dispatch\.py$/,
-    call: "o.cancel()",
   },
   {
     platform: "elixir",
     // Phoenix hosts the operation on the CONTEXT module, and has always gated
     // it there — the only backend that was already correct.
     domain: /\/lib\/[^/]+\/orders\.ex$/,
-    caller: /\/workflows\/auto_cancel\/start_order_placed\.ex$/,
-    call: "cancel_order(o",
   },
 ];
 
@@ -152,28 +109,13 @@ describe("M-T6.38 — the `when` state gate is a property of the domain method",
       ).toContain(DETAIL);
     });
 
-    it(`${b.platform}: the workflow step reaches the gated domain method`, async () => {
-      const caller = await pick(b.platform, b.caller);
-      // The half that makes the assertion above load-bearing: if the starter
-      // stopped calling the domain method, the gate could sit anywhere and this
-      // suite would still be green.
-      expect(caller).toContain(b.call);
-    });
-
     it(`${b.platform}: a PRIVATE gated operation is gated too`, async () => {
       // A private operation has no route — which is precisely why the gate has
       // to live on the method: the only callers it can have are in-system ones.
       // (The validator warns that a private `when` exposes no `can-<op>` query;
       // it does NOT mean the gate is inert.)
-      //
-      // The workflow goes with it: `loom.workflow-private-operation` — a
-      // workflow may only call PUBLIC operations — so the two-caller cascade
-      // the other legs use cannot survive privatisation.  This leg asserts on
-      // the domain method alone, which is the thing under test.
       const files = await generateSystemFiles(
-        SOURCE(b.platform)
-          .replace("operation cancel() when", "private operation cancel() when")
-          .replace(WORKFLOW, ""),
+        SOURCE(b.platform).replace("operation cancel() when", "private operation cancel() when"),
       );
       const hit = [...files.entries()].find(([p]) => b.domain.test(p));
       expect(hit?.[1]).toContain(DETAIL);

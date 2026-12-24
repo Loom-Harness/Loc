@@ -10,12 +10,14 @@ import { buildLoomModel } from "../_helpers/ir.js";
 
 const src = (body: string) => `
   system S { subdomain M { context C {
-    aggregate Order has crud { code: string  unique (code) }
+    aggregate Order is optimisticallyConcurrent, has crud { code: string  unique (code) }
     criterion ByCode(c: string) of Order = this.code == c
     domainService Q {
       operation taken(c: string): bool { return ${body} != null }
     }
   }}}
+
+language Domain { term Order { plural: Orders } }
 `;
 
 async function codes(body: string): Promise<string[]> {

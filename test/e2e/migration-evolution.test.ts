@@ -12,6 +12,7 @@ import {
   runJournalOrderingGate,
   runMigrationEvolutionGate,
   runMoneyBoundsCatchUpGate,
+  runProjectionFillEvolutionGate,
   runReshapeFkGate,
   runSharedDatabaseGate,
   runSingleChildUniqueGate,
@@ -195,6 +196,19 @@ describe.skipIf(!ENABLED)(
       const { replayed } = await runStoredEventEvolutionGate(nodeDriver);
       // The deposit release 1 logged, folded by release 2.
       expect(replayed).toMatchObject({ balance: 100, lastChannel: "legacy", lastNote: null });
+    }, 480_000);
+  },
+);
+
+describe.skipIf(!ENABLED)(
+  "projection initial-fill gate — a read model added in release 2 serves release 1's rows",
+  () => {
+    it("fills the new projection from the rows its `where` keeps", async () => {
+      const { board, started, computed, large } = await runProjectionFillEvolutionGate(nodeDriver);
+      expect(board).toEqual([{ order: large, total: 100, note: null }]);
+      expect(started).toEqual([{ order: large, total: 100, note: null, seen: 0 }]);
+      // `seen` is release 3's column, already recorded; only `doubled` is new here.
+      expect(computed).toEqual([{ order: large, total: 100, note: null, seen: 0, doubled: 200 }]);
     }, 480_000);
   },
 );

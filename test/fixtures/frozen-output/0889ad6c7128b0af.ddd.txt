@@ -6,7 +6,7 @@ system S {
     audience: "my-api" }
   }
   subdomain M { context C {
-    aggregate Doc has crud { title: string }
+    aggregate Doc is optimisticallyConcurrent, has crud { title: string }
   } }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
@@ -18,4 +18,8 @@ system S {
     auth: required
   serves: none
   }
+}
+
+language Domain {
+  term Doc { plural: Docs }
 }

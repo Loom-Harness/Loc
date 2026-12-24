@@ -23,12 +23,13 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
 system Soft {
   subdomain Work {
     context W has handlers {
-      aggregate Project is softDeletable has crud, softDelete {
+      aggregate Project is softDeletable, optimisticallyConcurrent has crud, softDelete {
         name: string
         derived display: string = name
         operation archive() { }
@@ -58,7 +59,7 @@ system Soft {
 
 describe("scaffolded Detail — a soft delete redirects to the list", () => {
   it("emits a direct Action that navigates to the aggregate's list route", async () => {
-    const files = await generateSystemFiles(SRC);
+    const files = await generateSystemFiles(withPlurals(SRC));
     const detail = files.get("web_app/src/pages/projects/detail.tsx");
     expect(detail, "projects/detail.tsx was not emitted").toBeDefined();
     const src = detail!;
@@ -77,7 +78,7 @@ describe("scaffolded Detail — a soft delete redirects to the list", () => {
   });
 
   it("the soft delete no longer opens a modal that leaves the page mounted", async () => {
-    const files = await generateSystemFiles(SRC);
+    const files = await generateSystemFiles(withPlurals(SRC));
     const src = files.get("web_app/src/pages/projects/detail.tsx")!;
     // Pinned on the op-form TESTID rather than the pack's component name: the
     // modal component is named by the design pack (`openSoftDeleteModal` on

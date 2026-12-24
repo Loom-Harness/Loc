@@ -27,7 +27,7 @@
 system FileStore {
   subdomain Docs {
     context Attachments has handlers, getHandler(of: ByTitle) {
-      aggregate Attachment has crud {
+      aggregate Attachment is optimisticallyConcurrent, has crud {
         title: string
         doc: File?
       }
@@ -71,5 +71,8 @@ system FileStore {
     api.attachments.destroy(a)
     expect(api.attachments.getById(a)).toThrow(404)
   }
+}
+language Domain {
+  term Attachment { plural: Attachments }
 }
 // loom-test-source: test/fixtures/corpus/file-download.ddd

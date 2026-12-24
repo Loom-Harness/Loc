@@ -85,7 +85,7 @@ export interface ColumnShape {
    *  is what the database holds).  Optional ⇒ `schemaVersion` stays 1. */
   addColumnDefault?: string;
   /** The built-in capability that contributed this column (`softDeletable`'s
-   *  `is_deleted`, `tenantOwned`'s `tenant_id`, `auditable`'s stamps) — the
+   *  `is_deleted`, `tenantOwned`'s `tenant_id`, `timestamped` / `attributed`'s stamps) — the
    *  author never declared it, so when it arrives on a populated table the
    *  destructive-change gate explains what the capability needs instead of
    *  naming a column the source does not spell.  Derivation-only, exactly like
@@ -194,6 +194,12 @@ export interface CheckShape {
 
 export interface TableShape {
   name: string;
+  /** The declaration this table is named after — an aggregate, part, workflow
+   *  or projection — when the name is spelled from one.  The diff reads it to
+   *  find the table a declaration had before its name or plural changed.
+   *  Absent on join, child and runtime tables, and on a baseline recorded
+   *  without it. */
+  declaration?: string;
   /** Postgres schema the table lives in — the owning bounded context's
    *  schema (`snake(context.name)` by default, or the dataSource's
    *  explicit `schema:` override).  `undefined` means the unqualified
@@ -206,6 +212,9 @@ export interface TableShape {
   ownerModule: string;
   columns: ColumnShape[];
   primaryKey: string[];
+  /** The diff may replace this table's primary key on a surviving table
+   *  (`rekeyTableSteps`); other tables keep the key they were created with. */
+  rekeyable?: boolean;
   foreignKeys: FKShape[];
   indexes: IndexShape[];
   /** Set on the id-less child table that holds a value-object *array*

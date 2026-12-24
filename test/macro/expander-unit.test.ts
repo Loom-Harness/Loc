@@ -22,13 +22,11 @@
 // a source-map entry) resolve to the `with X(...)` call site instead of
 // offset 0; nothing asserted the span it points at.
 //
-// Registration is process-global with no `unregister`, so — exactly as
-// `misbehaving-macro-diagnostics.test.ts` does — every macro here uses a
-// globally unique `__unitTest_` name and registers behind a `lookupMacro`
-// guard so a re-run inside one worker cannot trip the duplicate error.
+// Registration is process-global, so every macro here uses a unique
+// `__unitTest_` name and is in the registry only while this file runs.
 
 import { AstUtils, type LangiumDocument } from "langium";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { originFor } from "../../src/ir/lower/origin.js";
 import type { Aggregate, MacroCall, Model } from "../../src/language/generated/ast.js";
 import { isAggregate } from "../../src/language/generated/ast.js";
@@ -41,19 +39,25 @@ import {
   getMacroRefDeps,
   resolveMacroArgs,
 } from "../../src/macros/expander.js";
-import { lookupMacro, registerMacro } from "../../src/macros/registry.js";
+import { _unregisterMacroForTests, registerMacro } from "../../src/macros/registry.js";
 import { loadStdlibMacros } from "../../src/macros/stdlib/index.js";
 import { parseString } from "../_helpers/parse.js";
 
-// Boot the stdlib before registering at import time: the unit project runs
-// `isolate: false`, and `registry-unit.test.ts` asserts the stdlib heads the
-// shared registry (see `misbehaving-macro-diagnostics.test.ts`).
+// The stdlib boots first, so it heads the shared registry.
 loadStdlibMacros();
 
-/** Register once — the registry is process-global and throws on a duplicate. */
+/** The registry is process-global: this file's macros are in it only while the
+ *  file runs. */
+const MINE: MacroDefinition[] = [];
+beforeAll(() => {
+  for (const def of MINE) registerMacro(def);
+});
+afterAll(() => {
+  for (const def of MINE) _unregisterMacroForTests(def.name);
+});
 function ensure(def: MacroDefinition): MacroDefinition {
-  if (!lookupMacro(def.name)) registerMacro(def);
-  return lookupMacro(def.name)!;
+  MINE.push(def);
+  return def;
 }
 
 // One param per KIND the binder supports, so the arg-binding pins below cover
@@ -88,10 +92,10 @@ const src = (clause: string) =>
   wrap(`
     subdomain Sales {
       context Orders {
-        aggregate Order has ${clause} {
+        aggregate Order is optimisticallyConcurrent, has ${clause} {
           subject: string
         }
-        aggregate Customer {
+        aggregate Customer is optimisticallyConcurrent {
           nickname: string
         }
       }
@@ -105,9 +109,9 @@ function aggregate(model: Model, name: string): Aggregate {
   throw new Error(`aggregate ${name} not found`);
 }
 
-/** The first `with` call on `Order` — the node `resolveMacroArgs` takes. */
+/** The `has` call on `Order` — the node `resolveMacroArgs` takes. */
 function callOn(model: Model, host = "Order"): MacroCall {
-  const call = aggregate(model, host).header?.items[0]?.call;
+  const call = aggregate(model, host).header?.items.find((i) => i.call.name.startsWith("__"))?.call;
   if (!call) throw new Error(`no macro call on ${host}`);
   return call;
 }

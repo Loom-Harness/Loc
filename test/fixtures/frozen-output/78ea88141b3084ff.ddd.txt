@@ -2,9 +2,9 @@
 system Acme {
   subdomain Sales {
     context Orders {
-      aggregate Order { customerId: string }
+      aggregate Order is optimisticallyConcurrent { customerId: string }
       published event OrderPlaced { orderId: Order id, total: money }
-      channel Lifecycle { carries: OrderPlaced }
+      channel Lifecycle { carries: OrderPlaced  retention: ephemeral }
       workflow placeOrder {
         orderId: Order id
         create(orderId: Order id) {
@@ -13,12 +13,18 @@ system Acme {
       }
     }
     context Shipping {
-      aggregate Shipment { orderRef: string }
+      aggregate Shipment is optimisticallyConcurrent { orderRef: string }
+      command CreateShipment { orderRef: string }
+      commandHandler CreateShipment(cmd: CreateShipment): Shipment id {
+        let o = Shipment.create(orderRef: cmd.orderRef)
+        return o.id
+      }
+
       workflow Fulfil {
         orderId: Orders.Order id
         create(orderId: Orders.Order id) { }
         on(e: Orders.OrderPlaced) by e.orderId {
-          let s = Shipment.create(orderRef: "from-broker")
+          send CreateShipment { orderRef: "from-broker" }
         }
       }
     }
@@ -30,4 +36,11 @@ system Acme {
   channelSource lifecycleBus { for: Lifecycle, use: bus }
   deployable salesApi { platform: dotnet contexts: [Orders] dataSources: [ordersState] channels: [lifecycleBus] port: 3000  serves: none }
   deployable shipApi  { platform: dotnet contexts: [Shipping] dataSources: [shippingState] channels: [lifecycleBus] port: 3001  serves: none }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term placeOrder { plural: placeOrders }
+  term Shipment { plural: Shipments }
+  term Fulfil { plural: Fulfils }
 }

@@ -5,13 +5,13 @@
 system WorkflowMatchAbsence {
   subdomain Bank {
     context Bank has handlers {
-      aggregate Acct has crud {
+      aggregate Acct is optimisticallyConcurrent, has crud {
         label: string
         bal: int
         operation deposit(n: int) { bal := bal + n }
       }
 
-      aggregate Bonus has crud {
+      aggregate Bonus is optimisticallyConcurrent, has crud {
         acct: Acct id
         n: int
       }
@@ -19,11 +19,10 @@ system WorkflowMatchAbsence {
 
       workflow creditViaMatch {
         create(a: Acct id) {
-          let x = Acct.get(a)
           let found = Bonus.find(ForAcct(a))
           match found {
-            Bonus b => { x.deposit(b.n) }
-            else => { x.deposit(100) }
+            Bonus b => { send DepositAcctCommand { id: a, n: b.n } }
+            else => { send DepositAcctCommand { id: a, n: 100 } }
           }
         }
       }
@@ -59,4 +58,10 @@ system WorkflowMatchAbsence {
     api.accts.update(x, { label: "y", bal: 0 })
     api.accts.destroy(x)
   }
+}
+
+language Domain {
+  term Acct { plural: Accts }
+  term Bonus { plural: Bonuses }
+  term creditViaMatch { plural: creditViaMatches }
 }

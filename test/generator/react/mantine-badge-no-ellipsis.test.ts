@@ -7,13 +7,14 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SYSTEM = (design: string) => `
 system Helpdesk {
   subdomain Support {
     context Tickets has handlers {
       enum Status { Open, Closed }
-      aggregate Ticket has crud { subject: string status: Status }
+      aggregate Ticket is optimisticallyConcurrent, has crud { subject: string status: Status }
     }
   }
   storage primary { type: postgres }
@@ -27,7 +28,7 @@ system Helpdesk {
 
 describe("mantine Badge never ellipsizes a short label", () => {
   it.each(["mantine", "mantine@v9"])("%s theme pins the Badge root min width", async (design) => {
-    const files = await generateSystemFiles(SYSTEM(design));
+    const files = await generateSystemFiles(withPlurals(SYSTEM(design)));
     const theme = files.get("web/src/theme.ts");
     expect(theme, "no web/src/theme.ts").toBeDefined();
     const badge = theme!.split("\n").find((l) => /^\s*Badge:/.test(l));

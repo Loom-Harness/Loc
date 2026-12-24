@@ -3,7 +3,7 @@ system Shop {
   user { role: string }
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         derived display: string = code
       }
@@ -40,4 +40,8 @@ system Shop {
     port: 4000
     auth: required
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

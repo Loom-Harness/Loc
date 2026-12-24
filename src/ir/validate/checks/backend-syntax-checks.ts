@@ -15,13 +15,13 @@ import type {
   AggregateIR,
   BoundedContextIR,
   ContainmentIR,
+  DeclaredSystemIR,
   DerivedIR,
   ExprIR,
   FieldIR,
   InvariantIR,
   OperationIR,
   StmtIR,
-  SystemIR,
   TypeIR,
 } from "../../types/loom-ir.js";
 import {
@@ -170,7 +170,10 @@ export function unvalidatedInvariants(
   return out;
 }
 
-export function validateElixirInvariantCoverage(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateElixirInvariantCoverage(
+  sys: DeclaredSystemIR,
+  diags: LoomDiagnostic[],
+): void {
   const ctxByName = new Map<string, BoundedContextIR>();
   for (const m of sys.subdomains) for (const c of m.contexts) ctxByName.set(c.name, c);
   // One diagnostic per (aggregate, invariant) even when several elixir
@@ -263,7 +266,10 @@ export function opSelfCallHits(ctx: BoundedContextIR): OpSelfCallHit[] {
   return out;
 }
 
-export function validateElixirOpSelfCallPosition(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateElixirOpSelfCallPosition(
+  sys: DeclaredSystemIR,
+  diags: LoomDiagnostic[],
+): void {
   const ctxByName = new Map<string, BoundedContextIR>();
   for (const m of sys.subdomains) for (const c of m.contexts) ctxByName.set(c.name, c);
 
@@ -540,8 +546,8 @@ function csDeclaredTypeNames(ctx: BoundedContextIR): [string, string][] {
 }
 
 function reportPackageNamespaceClashes(
-  sys: SystemIR,
-  dep: SystemIR["deployables"][number],
+  sys: DeclaredSystemIR,
+  dep: DeclaredSystemIR["deployables"][number],
   ctx: BoundedContextIR,
   diags: LoomDiagnostic[],
   seen: Set<string>,
@@ -582,7 +588,7 @@ function reportPackageNamespaceClashes(
  *  (`qty` and `Qty`: the emitter upper-cases the first letter).  Identical
  *  `.ddd` names are `loom.member-name-collision`'s business. */
 function reportMemberPairs(
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   ctxName: string,
   positions: [string, string, string, string | null][],
   diags: LoomDiagnostic[],
@@ -617,7 +623,7 @@ function reportMemberPairs(
   }
 }
 
-export function validateDotnetNameCollisions(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateDotnetNameCollisions(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const ctxByName = new Map<string, BoundedContextIR>();
   for (const m of sys.subdomains) for (const c of m.contexts) ctxByName.set(c.name, c);
   // One diagnostic per offending NAME, not per hosting deployable — two dotnet

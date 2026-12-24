@@ -2,6 +2,7 @@
 // the tag every emitted event carries its own name in.
 
 import { describe, expect, it } from "vitest";
+import { diagText } from "../_helpers/diagnostics.js";
 import { parseString } from "../_helpers/parse.js";
 
 const CODE = "loom.reserved-event-field";
@@ -16,7 +17,7 @@ system S {
 
 async function hits(field: string): Promise<string[]> {
   const { diagnostics } = await parseString(src(field));
-  return diagnostics.filter((d) => d.code === CODE).map((d) => d.message);
+  return diagnostics.filter((d) => d.code === CODE).map(diagText);
 }
 
 describe(CODE, () => {

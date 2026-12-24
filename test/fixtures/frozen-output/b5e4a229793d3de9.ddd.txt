@@ -2,8 +2,8 @@
 system RC3 {
   subdomain Roster {
     context Roster has handlers {
-      aggregate Pokemon has crud { species: string }
-      aggregate Trainer has crud {
+      aggregate Pokemon is optimisticallyConcurrent, has crud { species: string }
+      aggregate Trainer is optimisticallyConcurrent, has crud {
         name: string
         party: Pokemon id[]
         operation ensureUnseen(pokemon: Pokemon id) {
@@ -16,4 +16,9 @@ system RC3 {
   storage pg { type: postgres }
   resource st { for: Roster, kind: state, use: pg }
   deployable api { platform: elixir design: coreComponents, contexts: [Roster], dataSources: [st], serves: RApi, port: 4000 }
+}
+
+language Domain {
+  term Pokemon { plural: Pokemons }
+  term Trainer { plural: Trainers }
 }

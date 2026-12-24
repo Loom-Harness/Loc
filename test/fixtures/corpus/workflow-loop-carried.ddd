@@ -15,17 +15,17 @@
 system WorkflowLoopCarried {
   subdomain Counting {
     context Counting has handlers {
-      aggregate Tally has crud {
+      aggregate Tally is optimisticallyConcurrent, has crud {
         label: string
         count: int
         operation bump() { count := count + 1 }
       }
-      aggregate Bucket has crud {
+      aggregate Bucket is optimisticallyConcurrent, has crud {
         name: string
         visits: int
         operation visit() { visits := visits + 1 }
       }
-      aggregate Item has crud {
+      aggregate Item is optimisticallyConcurrent, has crud {
         bucket: string
         seen: int
         operation see() { seen := seen + 1 }
@@ -35,14 +35,14 @@ system WorkflowLoopCarried {
 
       workflow tallyAll {
         create(tally: Tally id) {
-          let t = Tally.get(tally)
           let rows = Bucket.all(AnyBucket, sort: [name asc], page: { offset: 0, limit: 100 })
           for b in rows {
-            b.visit()
-            let members = Item.all(InBucket(b.name), page: { offset: 0, limit: 100 })
+            send VisitBucketCommand { id: b.id }
+            let bNow = Bucket.get(b.id)
+            let members = Item.all(InBucket(bNow.name), page: { offset: 0, limit: 100 })
             for i in members {
-              i.see()
-              t.bump()
+              send SeeItemCommand { id: i.id }
+              send BumpTallyCommand { id: tally }
             }
           }
         }
@@ -112,4 +112,11 @@ system WorkflowLoopCarried {
     let tallies = api.tallies.all()
     expect(tallies.total).toBe(1)
   }
+}
+
+language Domain {
+  term Tally { plural: Tallies }
+  term Bucket { plural: Buckets }
+  term Item { plural: Items }
+  term tallyAll { plural: tallyAlls }
 }

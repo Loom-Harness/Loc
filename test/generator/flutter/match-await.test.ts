@@ -10,13 +10,14 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
 system Shop {
   api A has routes(of: S)
   subdomain S { context C has handlers {
     error Rejected { reason: string }
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       code: string  status: string
       operation confirm(): Order or Rejected { status := "confirmed" }
     }
@@ -45,7 +46,7 @@ system Shop {
 
 describe("flutter match await (async effect)", () => {
   it("projects an async Notifier method that awaits + reifies + switches", async () => {
-    const files = await generateSystemFiles(SRC);
+    const files = await generateSystemFiles(withPlurals(SRC));
     const page = [...files.entries()].find(([k]) => k.endsWith("order_detail_page.dart"));
     expect(page, "no detail page").toBeDefined();
     const src = page![1];
@@ -70,7 +71,7 @@ describe("flutter match await (async effect)", () => {
   });
 
   it("binds the action as an id-capturing closure so the button call is unchanged", async () => {
-    const files = await generateSystemFiles(SRC);
+    const files = await generateSystemFiles(withPlurals(SRC));
     const src = [...files.entries()].find(([k]) => k.endsWith("order_detail_page.dart"))![1];
     // Route id bound, action tear-off captures it.
     expect(src).toContain(

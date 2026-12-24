@@ -1,7 +1,7 @@
 
 system Shop {
   subdomain Sales { context Orders has handlers {
-    aggregate Product { label: string  default: int  class: string }
+    aggregate Product is optimisticallyConcurrent { label: string  default: int  class: string }
     projection ByLabel {
       label: string
       default: int
@@ -25,4 +25,9 @@ system Shop {
   }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 }
   deployable web { platform: feliz design: corporate targets: api ui: App { Shop: api } port: 3001 }
+}
+
+language Domain {
+  term Product { plural: Products }
+  term ByLabel { plural: ByLabels }
 }

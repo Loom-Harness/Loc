@@ -2,7 +2,7 @@
   system Demo {
     subdomain S {
       context C has handlers {
-        aggregate Doc has crud { name: string }
+        aggregate Doc is optimisticallyConcurrent, has crud { name: string }
       }
     }
     api DemoApi has routes(of: S)
@@ -18,3 +18,7 @@
     deployable api { platform: node, contexts: [C], dataSources: [cState], serves: DemoApi, port: 3000 }
     deployable web { platform: feliz design: corporate, targets: api, ui: Web { Ops: api }, port: 3001 }
   }
+
+language Domain {
+  term Doc { plural: Docs }
+}

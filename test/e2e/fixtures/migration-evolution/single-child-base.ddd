@@ -3,7 +3,7 @@
 system SingleChild {
   subdomain Ordering {
     context Ord has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         contains shipments: Shipment[]
         entity Shipment { carrier: string }
@@ -20,4 +20,9 @@ system SingleChild {
     serves: OrdApi
     port: 4000
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term Shipment { plural: Shipments }
 }

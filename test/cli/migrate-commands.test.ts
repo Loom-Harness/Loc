@@ -73,8 +73,14 @@ describe("ddd migrate status", () => {
     expect(status.status).toBe(0);
     const json = JSON.parse(status.out.slice(status.out.indexOf("{")));
     expect(json.modules).toEqual([
-      // The deployable's chain: no runtime tables, nothing recorded.
-      { chain: "deployable", module: "api", unrecordedSteps: 0, destructive: false },
+      // The deployable's chain records its runtime tables.
+      {
+        chain: "deployable",
+        module: "api",
+        head: { version: expect.any(String), name: "Initial" },
+        unrecordedSteps: 0,
+        destructive: false,
+      },
       {
         chain: "context",
         module: "Sales",
@@ -170,12 +176,13 @@ describe("ddd migrate remove", () => {
     runCli(["migrate", "add", "initial", "app.ddd"], dir);
     fs.writeFileSync(path.join(dir, "app.ddd"), model("label: string  note: string?"));
     runCli(["migrate", "add", "add-note", "app.ddd"], dir);
-    expect(chainFiles(dir)).toHaveLength(2);
+    // The deployable's chain (its runtime tables) and Sales' two entries.
+    expect(chainFiles(dir)).toHaveLength(3);
 
     const removed = runCli(["migrate", "remove", "app.ddd"], dir);
     expect(removed.status).toBe(0);
     expect(removed.out).toMatch(/removed\s+migrations\/contexts\/Sales\/\d+_add_note\.json/);
-    expect(chainFiles(dir)).toHaveLength(1);
+    expect(chainFiles(dir)).toHaveLength(2);
     expect(runCli(["migrate", "status", "app.ddd"], dir).out).toContain("1 unrecorded step(s)");
   });
 
@@ -185,7 +192,9 @@ describe("ddd migrate remove", () => {
   });
 });
 
-describe("ddd migrate rebase", () => {
+// Each rebase case runs the CLI some eight times in sequence, about 28 s on a
+// loaded runner — the suite's default 30 s leaves no margin.
+describe("ddd migrate rebase", { timeout: 120_000 }, () => {
   it("re-records one branch's migration on top of the other's after a merge", () => {
     // main records the Initial; branch A adds `note`, branch B adds `code`.
     const main = project("label: string");
@@ -206,14 +215,14 @@ describe("ddd migrate rebase", () => {
       path.join(main, "app.ddd"),
       model("label: string  note: string?  code: string?"),
     );
-    expect(chainFiles(main)).toHaveLength(3);
+    expect(chainFiles(main)).toHaveLength(4);
     const refused = runCli(["generate", "system", "app.ddd", "-o", "out"], main);
     expect(refused.status).not.toBe(0);
     expect(refused.out).toContain("two heads");
 
     const rebased = runCli(["migrate", "rebase", "app.ddd"], main);
     expect(rebased.status, rebased.out).toBe(0);
-    expect(chainFiles(main)).toHaveLength(3);
+    expect(chainFiles(main)).toHaveLength(4);
 
     // One list again, every change recorded, and generate renders it.
     expect(runCli(["migrate", "status", "app.ddd"], main).out).toMatch(/up to date/);
@@ -223,7 +232,7 @@ describe("ddd migrate rebase", () => {
         recursive: true,
       }) as string[]
     ).filter((f) => f.endsWith(".sql"));
-    expect(sql).toHaveLength(3);
+    expect(sql).toHaveLength(4);
   });
 
   it("merges two branches that recorded into different chains, re-recording a version clash", () => {
@@ -275,8 +284,8 @@ describe("ddd migrate rebase", () => {
     expect(clash.out).not.toContain("two heads");
     expect(runCli(["migrate", "rebase", "app.ddd"], main).status).toBe(0);
     const versions = chainFiles(main).map((f) => f.split("/").at(-1)!.split("_")[0]);
-    expect(versions).toHaveLength(3);
-    expect(new Set(versions).size).toBe(3);
+    expect(versions).toHaveLength(4);
+    expect(new Set(versions).size).toBe(4);
     expect(runCli(["migrate", "status", "app.ddd"], main).out).not.toMatch(/unrecorded/);
     const gen = runCli(["generate", "system", "app.ddd", "-o", "out"], main);
     expect(gen.status, gen.out).toBe(0);
@@ -288,5 +297,33 @@ describe("ddd migrate rebase", () => {
     const r = runCli(["migrate", "rebase", "app.ddd"], dir);
     expect(r.status).toBe(0);
     expect(r.out).toContain("nothing to rebase");
+  });
+});
+
+describe("ddd generate system over a rewritten initial migration", () => {
+  // `2>&1`: the warning goes to stderr, which a successful run would drop.
+  const generate = (dir: string) =>
+    runCli(["generate", "system", "app.ddd", "-o", "out", "2>&1"], dir);
+
+  it("warns that a database which already ran it will not get the change", () => {
+    const dir = project("label: string");
+    expect(generate(dir).out).not.toContain("initial migration changed");
+    // An unchanged model rewrites nothing.
+    expect(generate(dir).out).not.toContain("initial migration changed");
+
+    fs.writeFileSync(path.join(dir, "app.ddd"), model("label: string  note: string?"));
+    const changed = generate(dir);
+    expect(changed.status).toBe(0);
+    expect(changed.out).toContain("the initial migration changed");
+    expect(changed.out).toContain("migrate add initial");
+  });
+
+  it("is silent once the chain records the change", () => {
+    const dir = project("label: string");
+    expect(runCli(["migrate", "add", "initial", "app.ddd"], dir).status).toBe(0);
+    generate(dir);
+    fs.writeFileSync(path.join(dir, "app.ddd"), model("label: string  note: string?"));
+    expect(runCli(["migrate", "add", "note", "app.ddd"], dir).status).toBe(0);
+    expect(generate(dir).out).not.toContain("initial migration changed");
   });
 });

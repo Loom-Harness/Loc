@@ -23,15 +23,22 @@
 // hand-rolled recursion it replaces descended into `for-each` bodies only).
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const FANOUT = `system S { subdomain D { context Community has handlers {
-  aggregate Member { handle: string  derived display: string = handle }
-  aggregate Post { author: Member id  title: string  derived display: string = title }
-  aggregate Follow { follower: Member id  followee: Member id  derived display: string = "f" }
-  aggregate Note { member: Member id  post: Post id  derived display: string = "n" }
+  aggregate Member is optimisticallyConcurrent { handle: string  derived display: string = handle }
+  aggregate Post is optimisticallyConcurrent { author: Member id  title: string  derived display: string = title }
+  aggregate Follow is optimisticallyConcurrent { follower: Member id  followee: Member id  derived display: string = "f" }
+  aggregate Note is optimisticallyConcurrent { member: Member id  post: Post id  derived display: string = "n" }
   criterion FollowersOf(who: Member id) of Follow = followee == who
   event PostPublished { post: Post id, author: Member id }
-  channel Feed { carries: PostPublished }
+  channel Feed { carries: PostPublished  retention: ephemeral }
+  command CreateNote { member: Member id  post: Post id }
+  commandHandler CreateNote(cmd: CreateNote): Note id {
+    let o = Note.create(member: cmd.member, post: cmd.post)
+    return o.id
+  }
+
   workflow FanOut {
     postId: Post id
     // A starter is REQUIRED: a reactor-only workflow never has an instance to
@@ -42,7 +49,7 @@ const FANOUT = `system S { subdomain D { context Community has handlers {
     on(e: PostPublished) by e.post {
       let fs = Follow.all(FollowersOf(e.author), page: { offset: 0, limit: 100 })
       for f in fs {
-        let n = Note.create(member: f.follower, post: e.post)
+        send CreateNote { member: f.follower, post: e.post }
       }
     }
   }
@@ -51,7 +58,7 @@ const FANOUT = `system S { subdomain D { context Community has handlers {
   deployable api { platform: java contexts: [Community] serves: A dataSources: [st] port: 8080 } }`;
 
 async function dispatcher(src: string): Promise<string> {
-  const files = await generateSystemFiles(src);
+  const files = await generateSystemFiles(withPlurals(src));
   const hit = [...files.entries()].find(([k]) => k.endsWith("Dispatcher.java"));
   expect(hit, "dispatcher not emitted").toBeDefined();
   return hit![1];
@@ -93,7 +100,6 @@ describe("java dispatcher injects the repositories its reactor bodies use", () =
       ),
     );
     expect(d).toContain("private final FollowRepository followsRepository;");
-    expect(d).toContain("private final NoteRepository notesRepository;");
     const used = new Set(
       [...d.matchAll(/\b([a-z][A-Za-z0-9]*Repository)\.\w+\(/g)].map((m) => m[1] as string),
     );

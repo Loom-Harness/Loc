@@ -18,7 +18,7 @@ system MultiBackendStore {
       valueObject Price { amount: int  currency: string }
       valueObject Lead { days: int  note: string? }
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         total: Price
         lead: Lead?
@@ -63,4 +63,9 @@ system MultiBackendStore {
     api.orders.destroy(bare)
     expect(api.orders.getById(bare)).toThrow(404)
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term Line { plural: Lines }
 }

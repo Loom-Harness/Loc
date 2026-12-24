@@ -11,7 +11,7 @@ All three are emitted **in the same shape** across the five backends that run do
 `[private] invariant [name:] Expr [when Guard]` declares a `bool` predicate that must hold after every mutation (a non-`bool` expression is `Invariant must be of type 'bool', got '…'`; a non-`bool` guard is `Invariant guard ('when ...') must be of type 'bool', got '…'`). It is asserted in the aggregate's domain floor (`_assertInvariants` and friends), called from the factory (`Order.create(...)`) and from every operation. What a violation answers is decided by whether the rule is **named** — see [Naming a rule](#naming-a-rule) below: a named rule answers its own text under its identity key, an unnamed one a generic message. A response never carries the rule's source expression.
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   taxRate: decimal
   qty: int
   invariant taxRate >= 0
@@ -86,7 +86,7 @@ An `invariant`, a field `check` and a `precondition` each take an optional name,
 
 ```ddd
 context Projects {
-  aggregate Project {
+  aggregate Project is optimisticallyConcurrent {
     name: string check nameRequired: name.length > 0
     total: int
     invariant total >= 0                      // unnamed — generic message
@@ -153,7 +153,7 @@ An unnamed rule that is a **field limit** is the exception. A field limit is a s
 A two-sided limit (`n >= 1 && n <= 10`, a length range) is two checks. The code names the side the value broke, so each backend's native validator can map onto it directly: pydantic `ge`/`le`, Bean Validation `@Min`/`@Max`, Ecto `validate_number`/`validate_length`, FluentValidation `GreaterThanOrEqualTo`/`MaximumLength`. The type's own limits keep their codes: `field.integer-range` for an `int` outside int32 and `field.money-range` for a money too large for its column. A named rule keeps its identity key even when it has a limit's shape. A limit inside a `when` guard, or across two fields, is not a field limit; it stays an unnamed rule. The mapping is `fieldLimitChecks` in `src/ir/util/wire-policy.ts`. The node, .NET and Python backends and every frontend's form validator read it; the Java and Elixir backends still answer `field.rule` (#4473).
 
 ```ddd
-aggregate Ticket {
+aggregate Ticket is optimisticallyConcurrent {
   priority: int check priority > 0
   pin: string check pin.length == 4
 }
@@ -210,7 +210,7 @@ A construction expression (`V { a: 1, b: 2 }` for a value object or entity part)
 
 ```ddd
 valueObject V { a: int  b: int }
-aggregate A {
+aggregate A is optimisticallyConcurrent {
   v: V
   function f(): V = V { a: "x", zz: 2 }
   //   'V' construction is missing required field: b.      loom.construction-missing-field
@@ -225,7 +225,7 @@ A value object runs its invariants when it is built.  In a request body that is 
 
 ```ddd
 valueObject Qty { value: int  invariant quantityPositive: value > 0 }
-aggregate Order has crud {
+aggregate Order is optimisticallyConcurrent, has crud {
   qty: Qty
   operation resize(n: int) { qty := Qty { value: n } }
 }
@@ -285,7 +285,7 @@ An unnamed rule carries no `code`, and its text is the generic message (`field.r
 A rule the **wire** layer can evaluate answers the wire rung (below): 422 "Validation failed", one `errors[]` entry per field, each named rule carrying its identity-key `code`.  A rule that reads the aggregate's own **state** — a `precondition` relating a field to a parameter, an `invariant` an operation body breaks — is invisible to any request validator and trips at the **domain floor**.  A NAMED rule there answers the domain-floor status with **one** `errors[]` entry of the value-object shape above: the rule's message, the **same** `<Ctx>.<Owner>.rule.<name>` code the wire rung carries (so one catalog entry localises both rungs), and the pointer `/<field>` when the rule is single-field-shaped, `""` otherwise.  An unnamed rule keeps the plain domain floor — it has no code, and its text is the generic message.
 
 ```ddd
-aggregate Account has crud {
+aggregate Account is optimisticallyConcurrent, has crud {
   owner: string
   balance: int
   ceiling: int
@@ -459,7 +459,7 @@ end)
 Prefix with `private` to enforce the rule **only** in the domain `_assertInvariants` floor — it is *not* projected onto the wire/validation layer, and therefore not disclosed via OpenAPI. Use it for rules you don't want advertised on the public contract (internal consistency, sensitive uniqueness).
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   taxRate: decimal
   qty: int
   invariant taxRate >= 0           // wire + domain
@@ -512,7 +512,7 @@ Java and Python behave like node/.NET (the `qty >= 0` rule is in `_assertInvaria
 `invariant Expr when Guard` only enforces `Expr` while `Guard` holds — logical implication, `guard => pred`. It lowers to a single combined `if`, never a separate branch.
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   taxRate: decimal
   note: string
   invariant note.length > 0 when taxRate > 0
@@ -575,10 +575,10 @@ end
 
 ## `unique (a, b)` — a set-level invariant
 
-`unique (col, …)` declares a natural-key rule over the aggregate's rows. It cannot run in the per-instance floor, so the compiler *derives* its enforcement — a DB unique index (partial under `softDeletable`) plus a per-backend `23505 → 409` mapping. Columns are bare field names (`loom.unique-unknown-field` with a known-fields hint, `loom.unique-collection-field`, `loom.unique-valueobject-field`, `loom.unique-duplicate-column`; on a tenant-owned aggregate the key is unique inside each org unless it says `ignoring tenantOwned`, `loom.unique-ignoring-invalid` elsewhere; not on an event-sourced aggregate, `loom.unique-on-event-sourced`). The schema side is in [Migrations](../migrations.md).
+`unique (col, …)` declares a natural-key rule over the aggregate's rows. It cannot run in the per-instance floor, so the compiler *derives* its enforcement — a DB unique index (partial under `softDeletable`) plus a per-backend `23505 → 409` mapping. Columns are bare field names (`loom.unique-unknown-field` with a known-fields hint, `loom.unique-collection-field`, `loom.unique-valueobject-field`, `loom.unique-duplicate-column`; on a tenant-owned aggregate the key is unique inside each tenant unless it says `ignoring tenantOwned`, `loom.unique-ignoring-invalid` elsewhere; not on an event-sourced aggregate, `loom.unique-on-event-sourced`). The schema side is in [Migrations](../migrations.md).
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   note: string
   unique (note)
 }
@@ -594,7 +594,7 @@ aggregate Order {
 `derived name: Type = Expr` is a property computed from other facts on the node — no storage column, no setter. Assigning to it is a compile error (`Cannot assign to derived property 'x'`). It is part of the [enriched `wireShape`](../technical.md), so it appears on the response DTO of every backend and on the wire that frontends consume. A derived may read another derived (`total` reads `tax` below).
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   subtotal: money
   taxRate: decimal
   derived tax: money = subtotal * taxRate
@@ -665,7 +665,7 @@ Two derived names are special-cased (aggregates only — on a value object they 
 `derived inspect: string = …` declares the **developer-facing debug form**, emitted as the host language's stringification hook (`toString()` + `[util.inspect.custom]` / `ToString()` / `toString()` / `__repr__`). When you omit it, phase ⑥ **synthesises** a structural form on every aggregate (`src/ir/enrich/enrichments.ts`, `synthesizeInspect`), and any field carrying a `sensitive(...)` tag is printed as `<redacted>`; Elixir emits a `defimpl Inspect` for that redacted form only when the aggregate has a sensitive field (`src/generator/elixir/vanilla/inspect-emit.ts`). A user-supplied `inspect` is rendered verbatim (you opt out of redaction by writing your own); it is **not** on the wire.
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   note: string
   qty: int
   ssn: string sensitive(pii)
@@ -732,7 +732,7 @@ The same purity contract binds the four RULE positions — `invariant Expr`, its
 The block form is held to the same purity contract by the IR check `loom.function-block-impure` (`src/ir/validate/checks/structural-checks.ts`; its wording lives in `src/diagnostics/messages.ts` under five `#`-slug variants — `#mutation`, `#emit`, `#call-stmt`, `#call-expr`, `#method-call`): no `:=` / `+=` / `-=` on aggregate state, no `emit`, and no call other than another pure `function` or a value-object constructor (operations, repository reads, domain services, externs, workflows, page actions and method calls on a receiver are all rejected).
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   taxRate: decimal
   status: Status
   function isMutable(): bool = status == Status.Draft
@@ -823,7 +823,7 @@ The block form binds its parameter under its own name on Phoenix (`def fee(%ExAp
 A pure block that breaks the contract:
 
 ```ddd
-aggregate A {
+aggregate A is optimisticallyConcurrent {
   n: int
   function f(q: int): int { n := q  return q }   // loom.function-block-impure: 'n' is mutated
   function g(q: int): int { let x = q * 2 }      // loom.function-block-no-return
@@ -834,7 +834,7 @@ aggregate A {
 A `return` may sit inside a statement `if` — `function tier(t: decimal): string { if n > t { return "gold" } else { return "bronze" } }` is legal and renders on all five backends — provided the conditional covers **both** paths (an `else`, or an `else if` chain ending in one). `match` (the statement form), `if let` and `for` cannot appear in a function block at all (`loom.variant-match-placement`, `loom.if-let-placement`, `loom.for-placement`): a function computes a value, so a variant goes through the value form instead —
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   code: string
   note: string?
   function caption(): string {
@@ -862,7 +862,7 @@ A `function` declared at file root or inside `system { }` is visible workspace-w
 system Ch07 {
   function isBig(n: int): bool = n > 100
   context Demo {
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       qty: int
       function big(): bool = isBig(qty)
     }
@@ -900,13 +900,13 @@ end
 ```
 ::: end
 
-The **ambient prelude** ([`../stdlib.md`](../stdlib.md) § Layer 1 — `isBlank`, `isPresent`, `truncate`, `clamp`, `percentOf`, `roundTo`, `isOverdue`, …) is exactly this mechanism: auto-injected expression-form top-level functions, callable with nothing imported; an uncalled one emits nothing, and a user-declared top-level function of the same name shadows it. (The capability mixins in `src/macros/prelude.ts` — `auditable`, `softDeletable`, … — are a different prelude; see [Capabilities](11-capabilities-filters-stamps.md).)
+The **ambient prelude** ([`../stdlib.md`](../stdlib.md) § Layer 1 — `isBlank`, `isPresent`, `truncate`, `clamp`, `percentOf`, `roundTo`, `isOverdue`, …) is exactly this mechanism: auto-injected expression-form top-level functions, callable with nothing imported; an uncalled one emits nothing, and a user-declared top-level function of the same name shadows it. (The capability mixins in `src/macros/prelude.ts` — `timestamped`, `softDeletable`, … — are a different prelude; see [Capabilities](11-capabilities-filters-stamps.md).)
 
 A `workflow` may also declare `function` members (both forms). They are emitted at module/static scope, so a body that reads the workflow's own state fields or `this` is `loom.workflow-function-uses-state` — pass the value in as a parameter. See [`../workflow.md`](../workflow.md).
 
 ## `mask unless` — field read redaction
 
-`field: T mask unless <currentUser predicate>` redacts the field to `null` on every read response unless the caller satisfies the predicate (fail-closed; the response schema becomes nullable; audit/provenance snapshots stay unmasked). The predicate must be `bool` (`'mask unless' on 'x' must be of type 'bool'`) and may reference only `currentUser` and constants (`loom.field-mask-not-current-user`); a masked field can't be read through a projection source without its mask (`loom.field-mask-projection-source`), and `loom.field-mask-unsupported` names the platforms that don't implement the redaction. Wherever the value flows, the mask follows it: a `derived` computed from a masked field redacts with it, a read whose predicate filters on one requires the mask (403), and an operation that writes a caller-supplied value into one requires it too (on the merge-patch `update`, only when the body carries the masked key). The synthesized `inspect` (what `toString()` / `Inspect` and so every log line print) redacts a masked field like a `sensitive` one. Two sinks cannot inherit the mask and are refused: an event carrying a masked value on a `channel` (`loom.field-mask-event-channel`), and a `unique` key over a masked field whose create does not require the mask (`loom.field-mask-unique-oracle` — its 409 would answer whether a guessed value exists). A contained entity part's field takes the same clause and redacts on every element of the root's read response; a part `derived` that reads another part's masked member is refused (`loom.field-mask-on-part`), and so is a mask on a value-object field (`loom.field-mask-on-value-object` — mask the field that holds the value instead). A declared `response <Agg>Response` record carries the aggregate's masks on the fields it names; a payload field cannot declare `mask unless` itself (`loom.field-mask-on-payload`). A `provenanced` field records what it read and answers both on every read, so one written from a masked value must carry that value's predicate (conjoined with `&&` for several); otherwise the write is refused (`loom.provenanced-mask-leak`). A caller the mask refuses then gets `null` for the field and its lineage together. A column of a folded projection may declare `mask unless`: its list and by-key reads and a query handler answering its rows return `null` to a refused caller (frozen backends refuse it; not on the key, a query-time projection, or under a `from <Projection>`). A workflow state field cannot (`loom.workflow-state-mask`). An event's own field may declare `mask unless`: a read that shows the stored event redacts it, and a channel bound to a broker would publish it in clear, so that is refused (`loom.field-mask-event-broker`) — the deployable that reads the channel applies its own rules. The opt-out is the field modifier `exposed` (`pin: string exposed mask unless …`): it accepts that the value is readable in clear on a broker channel or on the event stream behind an applier, and warns on every build (`loom.field-exposed`). It is refused on a field with no mask (`loom.field-exposed-without-mask`).
+`field: T mask unless <currentUser predicate>` redacts the field to `null` on every read response unless the caller satisfies the predicate (fail-closed; the response schema becomes nullable; audit/provenance snapshots stay unmasked). The predicate must be `bool` (`'mask unless' on 'x' must be of type 'bool'`) and may reference only `currentUser` and constants (`loom.field-mask-not-current-user`); a masked field can't be read through a projection source without its mask (`loom.mask-flow`), and `loom.field-mask-unsupported` names the platforms that don't implement the redaction. A handler, workflow or operation result computed from a masked field (`return p.cost`, `return p.cost > 100`, or a record built from it) is refused unless the caller is held to the mask by `requires` or by a branch on it (`loom.mask-flow`). Which declared error refuses a call may depend on a masked value ([the limit](../auth.md#where-a-masked-value-flows--the-visibility-taint)). Wherever the value flows, the mask follows it: a `derived` computed from a masked field redacts with it, a read whose predicate filters on one requires the mask (403), and an operation that writes a caller-supplied value into one requires it too (on the merge-patch `update`, only when the body carries the masked key). The synthesized `inspect` (what `toString()` / `Inspect` and so every log line print) redacts a masked field like a `sensitive` one. A value written where somebody else reads it later (a stored field, an event field, a projection column) is refused unless the field that takes it carries at least the same masks, and one that leaves the model (a mailer, a port, a `send`) is refused outright (`loom.mask-flow`); the caller's own `requires` does not help there. `exposed(<value>)` accepts one such exit, or one answer, and warns on every build (`loom.mask-exposed`); where it accepts nothing it is refused (`loom.mask-exposed-nothing`). Also refused is a `unique` key over a masked field whose create does not require the mask (`loom.field-mask-unique-oracle` — its 409 would answer whether a guessed value exists). A contained entity part's field takes the same clause and redacts on every element of the root's read response; a part `derived` that reads another part's masked member is refused (`loom.field-mask-on-part`), and so is a mask on a value-object field (`loom.field-mask-on-value-object` — mask the field that holds the value instead). A declared `response <Agg>Response` record carries the aggregate's masks on the fields it names; a payload field cannot declare `mask unless` itself (`loom.field-mask-on-payload`). A `provenanced` field records what it read and answers both on every read, so one written from a masked value must carry that value's predicate (conjoined with `&&` for several); otherwise the write is refused (`loom.mask-flow`). A caller the mask refuses then gets `null` for the field and its lineage together. A column of a folded projection may declare `mask unless`: its list and by-key reads and a query handler answering its rows return `null` to a refused caller (frozen backends refuse it; not on the key, a query-time projection, or under a `from <Projection>`). A workflow state field cannot (`loom.workflow-state-mask`). An event's own field may declare `mask unless`: a read that shows the stored event redacts it, and a channel bound to a broker would publish it in clear, so that is refused (`loom.field-mask-event-broker`) — the deployable that reads the channel applies its own rules. It is accepted when every `emit` of the event writes the field as `exposed(…)`; an event no `emit` raises stays refused.
 
 ```ddd
 user { id: string  role: string }

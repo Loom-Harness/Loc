@@ -2,7 +2,7 @@
 system Shop {
   subdomain M {
     context C has handlers {
-      aggregate Product {
+      aggregate Product is optimisticallyConcurrent {
         sku: string
         name: string
         derived display: string = sku
@@ -39,4 +39,8 @@ system Shop {
   deployable web {
     platform: web design: mantine, targets: phoenixApp, ui: ShopUi { ShopApi: phoenixApp }, port: 3000
   }
+}
+
+language Domain {
+  term Product { plural: Products }
 }

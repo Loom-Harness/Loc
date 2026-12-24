@@ -32,7 +32,7 @@ const SRC = `
   system Shop {
     subdomain Sales {
       context Sales has handlers, pagedHandler(of: InRegion) {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           region: string
           status: string
         }
@@ -44,6 +44,8 @@ const SRC = `
     resource st { for: Sales, kind: state, use: pg }
     deployable api { platform: node, contexts: [Sales], dataSources: [st], serves: SalesApi, port: 5001 }
   }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 // The hand-written twin — the same paged queryHandler + route written out — used
@@ -52,7 +54,7 @@ const EXPLICIT = `
   system Shop {
     subdomain Sales {
       context Sales has handlers {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           region: string
           status: string
         }
@@ -71,6 +73,8 @@ const EXPLICIT = `
     resource st { for: Sales, kind: state, use: pg }
     deployable api { platform: node, contexts: [Sales], dataSources: [st], serves: SalesApi, port: 5001 }
   }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 async function parsedContext(): Promise<BoundedContext> {
@@ -184,6 +188,8 @@ const RETRIEVAL_SRC = (platform: string, ctxMacro: string, apiMacro: string, bod
     resource st { for: Sales, kind: state, use: pg }
     deployable api { platform: ${platformSource(platform)}, contexts: [Sales], dataSources: [st], serves: SalesApi, port: 5001, auth: required }
   }
+
+language Domain { term Order { plural: Orders } }
 `;
 const MACRO_FORM = (platform: string): string =>
   RETRIEVAL_SRC(

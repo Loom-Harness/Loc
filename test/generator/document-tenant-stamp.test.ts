@@ -7,7 +7,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 // ---------------------------------------------------------------------------
 // The `onCreate` lifecycle stamps on the DOCUMENT write path — all backends.
 //
-// `tenantOwned` declares `tenantId := organizationContext.org` as an onCreate
+// `tenantOwned` declares `tenantId := currentTenant` as an onCreate
 // stamp.  Every backend lands
 // them somewhere on the RELATIONAL path — node in `platform/audit-stamp.ts`
 // (`stampInsert`), java via a JPA `@PrePersist` hook, .NET via the EF
@@ -45,7 +45,7 @@ describe("document onCreate stamps — node", () => {
     const repo = fileEndingWith(files, "/thing.repository.ts");
     expect(repo).toContain('import { stampInsertThing } from "../platform/audit-stamp";');
     expect(repo).toMatch(
-      /\.insert\(schema\.things\)\.values\(\{[^}]*data: stampInsertThing\(data\)/,
+      /\.insert\(schema\.things\)\.values\(\{[^}]*data: aggregate\._applyInsertStamps\(stampInsertThing\(data\)\)/,
     );
     // `stampUpdate` STRIPS the create-only fields — right for a relational
     // partial `set`, catastrophic here where the whole blob is rewritten.
@@ -68,7 +68,7 @@ describe("document onCreate stamps — node/mikroorm (the SIXTH emission site)",
     const repo = fileEndingWith(files, "/thing.repository.ts");
     expect(repo).toContain('import { stampInsertThing } from "../platform/audit-stamp";');
     expect(repo).toMatch(
-      /em\.insert\(ThingRow, \{ id: aggregate\.id as string, data: stampInsertThing\(data\)/,
+      /em\.insert\(ThingRow, \{ id: aggregate\.id as string, data: aggregate\._applyInsertStamps\(stampInsertThing\(data\)\)/,
     );
     // The whole blob is rewritten on update, so a strip would delete the tenant.
     expect(repo).not.toContain("stampUpdate");

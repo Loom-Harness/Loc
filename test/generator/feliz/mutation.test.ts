@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { parseString } from "../../_helpers/parse.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 // A detail page with a byId read + a DestroyForm (the canonical delete surface).
 const DELETE = `
@@ -13,7 +14,7 @@ system Shop {
   api ShopApi has routes(of: Catalog)
   subdomain Catalog {
     context Cat has handlers {
-      aggregate Product has crud { name: string  price: money }
+      aggregate Product is optimisticallyConcurrent, has crud { name: string  price: money }
     }
   }
   storage db { type: postgres }
@@ -49,7 +50,7 @@ system Shop {
 `;
 
 async function appFs(source: string): Promise<string> {
-  const files = await generateSystemFiles(source);
+  const files = await generateSystemFiles(withPlurals(source));
   return [...files.entries()].find(([p]) => p.endsWith("src/App.fs"))![1];
 }
 
@@ -110,7 +111,7 @@ describe("feliz delete mutations", () => {
         api ShopApi has routes(of: Catalog)
         subdomain Catalog {
           context Cat has handlers {
-            aggregate Product has crud { name: string  price: money }
+            aggregate Product is optimisticallyConcurrent, has crud { name: string  price: money }
           }
         }
         storage db { type: postgres }
@@ -138,7 +139,7 @@ describe("feliz delete mutations", () => {
   // Reachability — the delete system must PARSE + VALIDATE cleanly
   // (generator tests bypass validateLoomModel; experience_gathered.md §22).
   it("validates cleanly through validateLoomModel", async () => {
-    const { errors } = await parseString(DELETE, { validate: true });
+    const { errors } = await parseString(withPlurals(DELETE), { validate: true });
     expect(errors).toEqual([]);
   });
 });

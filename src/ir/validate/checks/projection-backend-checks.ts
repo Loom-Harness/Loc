@@ -14,8 +14,9 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { platformFamily } from "../../../language/validators/data/platform-rules.js";
 import { backendPlatformNames, factsFor } from "../../../platform/metadata.js";
+import { polymorphicReadFor } from "../../enrich/read-scope.js";
 import { pagedReturn } from "../../stdlib/generics.js";
-import type { SystemIR } from "../../types/loom-ir.js";
+import type { DeclaredSystemIR, SystemIR } from "../../types/loom-ir.js";
 import { isQueryTimeProjection } from "../../types/loom-ir.js";
 import { macroNameOf } from "../../types/origin.js";
 import {
@@ -161,7 +162,7 @@ export function validateDocumentAggregationFilters(sys: SystemIR, diags: LoomDia
 const CROSS_CONTEXT_REPOSITORY_ARM_FAMILIES: ReadonlySet<string> = new Set(["java", "elixir"]);
 
 export function validateCrossContextRepositoryProjections(
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   diags: LoomDiagnostic[],
 ): void {
   const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
@@ -193,6 +194,79 @@ export function validateCrossContextRepositoryProjections(
   }
 }
 
+// A projection reading an ABSTRACT aggregate (`from` it, or `join` it).
+//
+// An abstract aggregate is read through its polymorphic read
+// (`polymorphicReadFor`), so each concrete's own read scope applies.  An
+// intermediate abstract of a `sharedTable` hierarchy, and a base no concrete
+// extends, have none: no repository to call, and an aggregation over the root's
+// table would count the sibling subtrees' rows under no subtype's restrictions.
+// The frozen dotnet, java and python emitters have no base `find` / bulk load
+// for a per-row read or a `join`.
+// ---------------------------------------------------------------------------
+
+const NO_BASE_PROJECTION_READ_FAMILIES: ReadonlySet<string> = new Set(["dotnet", "java", "python"]);
+
+export function validateAbstractProjectionSources(
+  sys: DeclaredSystemIR,
+  diags: LoomDiagnostic[],
+): void {
+  const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
+  for (const ctx of contexts) {
+    for (const p of ctx.projections ?? []) {
+      if (!isQueryTimeProjection(p)) continue;
+      const home = projectionSourceContext(p, ctx, contexts) ?? ctx;
+      const source = home.aggregates.find((a) => a.name === p.query!.source);
+      const joined = p.query!.auxiliaries.map((aux) => aux.aggName);
+      const reads = [
+        ...(source?.isAbstract ? [{ agg: source, pool: home, perRow: false }] : []),
+        ...contexts.flatMap((c) =>
+          c.aggregates
+            .filter((a) => a.isAbstract && joined.includes(a.name))
+            .map((agg) => ({ agg, pool: c, perRow: true })),
+        ),
+      ];
+      for (const { agg, pool, perRow } of reads) {
+        const refuse = (message: string, at: string): void => {
+          diags.push({
+            severity: "error",
+            code: "loom.projection-abstract-source-unsupported",
+            message,
+            source: at,
+            origin: p.origin,
+          });
+        };
+        if (!polymorphicReadFor(agg, pool.aggregates)) {
+          refuse(
+            diagMessage("loom.projection-abstract-source-unsupported", {
+              name: p.name,
+              ctxName: ctx.name,
+              base: agg.name,
+            }),
+            `${ctx.name}/${p.name}`,
+          );
+          continue;
+        }
+        if (!perRow && queryProjectionArm(p) !== "repository") continue;
+        for (const dep of sys.deployables) {
+          const family = platformFamily(dep.platform);
+          if (!family || !NO_BASE_PROJECTION_READ_FAMILIES.has(family)) continue;
+          if (!dep.contextNames.includes(ctx.name)) continue;
+          refuse(
+            diagMessage("loom.projection-abstract-source-unsupported#frozen-backend", {
+              name: p.name,
+              ctxName: ctx.name,
+              base: agg.name,
+              platform: dep.platform,
+            }),
+            `${sys.name}/${dep.name}`,
+          );
+        }
+      }
+    }
+  }
+}
+
 // paged-run body shape: every backend's paged branch renders exactly
 // `let r = Repo.all(<Criterion | Retrieval>(args)); return r` — a run the
 // enrich pass turns into a paged FIND repo method.  Any other body passed
@@ -206,7 +280,7 @@ export function validateCrossContextRepositoryProjections(
 // An `extern` handler has no body to check.
 
 /** True when a frozen backend deployable of `sys` hosts context `name`. */
-function frozenHosts(sys: SystemIR, name: string): boolean {
+function frozenHosts(sys: DeclaredSystemIR, name: string): boolean {
   const backends = new Set(backendPlatformNames());
   return sys.deployables.some(
     (d) =>
@@ -216,7 +290,10 @@ function frozenHosts(sys: SystemIR, name: string): boolean {
   );
 }
 
-export function validatePagedQueryHandlerShape(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validatePagedQueryHandlerShape(
+  sys: DeclaredSystemIR,
+  diags: LoomDiagnostic[],
+): void {
   for (const sd of sys.subdomains) {
     for (const c of sd.contexts) {
       for (const h of c.queryHandlers ?? []) {
@@ -249,7 +326,8 @@ export function validatePagedQueryHandlerShape(sys: SystemIR, diags: LoomDiagnos
           // abstract one lists in memory or through its base.
           const agg = c.aggregates.find((a) => a.name === run.aggName);
           if (!agg || pagedListIsSingleTable(agg)) continue;
-          // A `sharedTable` subtype pages too (enrichment pages its `all`),
+          // A `sharedTable` subtype pages too (enrichment pages its `all`), as does
+          // an abstract base (its reader merges the subtypes and pages),
           // where no frozen backend would newly render it: a frozen one drops
           // the handler `handlers` wrote.
           const dropsOnFrozen = macroNameOf(h.origin) === "handlers";
@@ -258,7 +336,8 @@ export function validatePagedQueryHandlerShape(sys: SystemIR, diags: LoomDiagnos
             ?.finds.find((f) => f.name === "all");
           const pagedSubtype =
             !!agg.extendsAggregate && !!listRead?.returnType && !!pagedReturn(listRead.returnType);
-          if (pagedSubtype && (dropsOnFrozen || !frozenHosts(sys, c.name))) continue;
+          if ((pagedSubtype || agg.isAbstract) && (dropsOnFrozen || !frozenHosts(sys, c.name)))
+            continue;
           diags.push({
             severity: "error",
             code: "loom.paged-list-unsupported",

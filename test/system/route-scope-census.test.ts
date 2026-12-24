@@ -42,6 +42,7 @@ import type { BoundedContextIR, EnrichedLoomModel } from "../../src/ir/types/loo
 import { expectReach } from "../_helpers/census-reach.js";
 import { dddSourceOf, REPO_ROOT, trackedDddFiles } from "../_helpers/ddd-corpus.js";
 import { buildLoomModel } from "../_helpers/ir.js";
+import { systemsOf } from "../_helpers/system-view.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SCANNED = ["src/generator", "src/platform"];
@@ -95,13 +96,12 @@ const RENDERERS: Readonly<
     blockedBy: "#6280",
   },
   workflowInstance: {
-    deferred: "workflow instance rows carry no tenant and their reads apply no floor",
-    reviewUntil: "2027-03-31",
-    blockedBy: "#6284",
+    readers: ["src/platform/hono/shared/workflow-builder.ts"],
+    call: /\bworkflowInstanceRowScope\s*\(/,
   },
   projectionRows: {
     readers: [
-      "src/platform/hono/shared/projection-builder.ts",
+      "src/platform/hono/shared/projection-store-builder.ts",
       "src/generator/dotnet/projection-emit.ts",
       "src/generator/java/emit/projection-reads.ts",
       "src/generator/python/projections-builder.ts",
@@ -255,7 +255,7 @@ function sweep(): Promise<Sweep> {
       } catch {
         continue; // not buildable standalone — `ddd-source-census.test.ts` owns that
       }
-      for (const sys of loom.systems) {
+      for (const sys of systemsOf(loom)) {
         const contexts = sys.subdomains.flatMap((s) => s.contexts);
         for (const d of sys.deployables) {
           const hosted = contexts.filter((c) => d.contextNames.includes(c.name));

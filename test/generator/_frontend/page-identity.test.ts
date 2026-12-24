@@ -43,7 +43,7 @@ const SRC = `
 system Shop {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order has crud { code: string }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string }
     }
   }
   api SalesApi has routes(of: Sales)
@@ -59,6 +59,8 @@ system Shop {
   }
   deployable web { platform: web design: mantine targets: api ui: WebApp { Sales: api } port: 3001 }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 const CTX: PageNameCtx = { aggregateNames: ["Order"], workflowNames: [] };

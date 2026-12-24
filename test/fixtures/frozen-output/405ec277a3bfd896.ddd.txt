@@ -37,9 +37,10 @@ system EsTenancy {
 
       criterion ByOwner(o: string) of Ledger = this.owner == o
       criterion Titled(t: string) of Book = this.title == t
-      // A criterion read over the folded streams — scoped by `_loadAll`.
+      // A criterion read over the folded streams.  A read that keeps the tenant
+      // floor is refused on .NET (#7859), so this one opts out.
       queryHandler ListByOwner(o: string): Ledger paged {
-        let r = Ledger.all(ByOwner(o))
+        let r = Ledger.all(ByOwner(o)) ignoring tenantOwned
         return r
       }
       // A widened single-row read — its synthesized find loads unscoped.
@@ -49,10 +50,10 @@ system EsTenancy {
       }
     }
     context Registry has handlers {
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      // Who may found a tenant: the registry's create is the root-org create.
+      // Who may found a tenant: the registry's create is the root-tenant create.
       policy { write Org requires currentUser.role == admin }
     }
   }
@@ -72,4 +73,10 @@ system EsTenancy {
     auth: required
     tenant: user.tenantId
   }
+}
+
+language Domain {
+  term Ledger { plural: Ledgers }
+  term Book { plural: Books }
+  term Org { plural: Orgs }
 }

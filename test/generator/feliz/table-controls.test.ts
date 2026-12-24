@@ -42,6 +42,8 @@ system Shop {
   deployable api { platform: node contexts: [C] dataSources: [st] serves: ShopApi port: 3000 }
   deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
 }
+
+language Domain { term Product { plural: Products } }
 `;
 
 async function appFs(table: string, state = ""): Promise<string> {
@@ -200,7 +202,7 @@ const SCAFFOLD = `
 system Shop {
   subdomain S {
     context C has handlers {
-      aggregate Product has crud { name: string  qty: int }
+      aggregate Product is optimisticallyConcurrent, has crud { name: string  qty: int }
     }
   }
   api ShopApi has routes(of: S)
@@ -210,6 +212,8 @@ system Shop {
   deployable api { platform: node contexts: [C] dataSources: [st] serves: ShopApi port: 3000 }
   deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
 }
+
+language Domain { term Product { plural: Products } }
 `;
 
 async function scaffoldFs(): Promise<string> {

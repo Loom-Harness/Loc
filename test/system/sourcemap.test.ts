@@ -4,6 +4,7 @@ import { toOriginRef, type WireOriginRef, type WireSourceRef } from "../../src/t
 import { dotnetHas } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles, generateSystemFilesWithSourceText } from "../_helpers/generate.js";
 import { javaPath as locateJava } from "../_helpers/java-layout.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 // ---------------------------------------------------------------------------
 // Round-trip test for the `--sourcemap` artifact (https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/source-map-debug-kickoff.md
@@ -73,7 +74,7 @@ system SourceMapDemo {
         // targetCol region on. Was an empty body pre-slice-4; adding this one
         // statement does not shift any other assertion in this file (nothing
         // here counts Product.discontinue()'s own statements — only the
-        // workflow-level product.discontinue() CALL inside archiveOrder is
+        // workflow-level send inside archiveOrder is
         // asserted elsewhere, unaffected by the operation body's contents).
         operation discontinue() { precondition price > 0 }
       }
@@ -81,7 +82,7 @@ system SourceMapDemo {
       workflow confirmOrder {
         create(orderId: Order id) {
           let order = Order.get(orderId)
-          order.confirm()
+          send ConfirmOrderCommand { id: order.id }
         }
       }
 
@@ -93,12 +94,13 @@ system SourceMapDemo {
       workflow archiveOrder transactional {
         create(productId: Product id) {
           let product = Product.get(productId)
-          product.discontinue()
+          send DiscontinueProductCommand { id: product.id }
         }
       }
 
       channel Lifecycle {
-        carries: [OrderPlaced, PaymentTaken]
+        carries: [OrderPlaced, PaymentTaken],
+        retention: ephemeral
       }
 
       // Correlated (by) deliberately: Java's dispatcher silently skips
@@ -114,8 +116,8 @@ system SourceMapDemo {
         // this command create names the correlation field.
         create(orderId: Order id) { }
         on(o: OrderPlaced) by o.order {
-          let order = Order.get(o.order)
-          order.confirm()
+          let placed = Order.get(o.order)
+          send ConfirmOrderCommand { id: placed.id }
         }
       }
 
@@ -172,7 +174,7 @@ const DEPLOYABLES: Record<Backend, string> = {
 const sourceOn = (platform: Backend): string => `${HEAD}\n${DEPLOYABLES[platform]}\n}\n`;
 
 /** The node variant — the one every node- and React-only assertion reads. */
-const SOURCE = sourceOn("node");
+const SOURCE = withPlurals(sourceOn("node"));
 
 /** The `--sourcemap` generation of the model on `platform`, once per run. */
 const flagOnCache = new Map<Backend, Promise<Map<string, string>>>();
@@ -180,7 +182,7 @@ function flagOn(platform: string): Promise<Map<string, string>> {
   const backend = platform as Backend;
   let files = flagOnCache.get(backend);
   if (!files) {
-    files = generateSystemFiles(sourceOn(backend), { sourcemap: true });
+    files = generateSystemFiles(withPlurals(sourceOn(backend)), { sourcemap: true });
     flagOnCache.set(backend, files);
   }
   return files;
@@ -278,10 +280,13 @@ describe("debug/sourcemap.json", () => {
   it.each(
     BACKENDS,
   )("is absent by default, and output is otherwise byte-identical to a --sourcemap run (%s)", async (platform) => {
-    const withoutFlag = await generateSystemFiles(sourceOn(platform));
-    const { files: withFlag } = await generateSystemFilesWithSourceText(sourceOn(platform), {
-      sourcemap: true,
-    });
+    const withoutFlag = await generateSystemFiles(withPlurals(sourceOn(platform)));
+    const { files: withFlag } = await generateSystemFilesWithSourceText(
+      withPlurals(sourceOn(platform)),
+      {
+        sourcemap: true,
+      },
+    );
 
     expect(withoutFlag.has("debug/sourcemap.json")).toBe(false);
     expect(dotnetHas(withoutFlag, ".map")).toBe(false);
@@ -357,7 +362,7 @@ describe("debug/sourcemap.json", () => {
   // the wire artifact stays version 1 (additive field) but at least one
   // region on the TS/Hono aggregate file now carries a real `targetCol`.
   it("carries targetCol on the node backend's confirm() RHS region — additive, version unchanged", async () => {
-    const files = await generateSystemFiles(SOURCE, { sourcemap: true });
+    const files = await generateSystemFiles(withPlurals(SOURCE), { sourcemap: true });
     const raw = files.get("debug/sourcemap.json")!;
     const map = JSON.parse(raw) as {
       version: number;
@@ -390,7 +395,7 @@ describe("debug/sourcemap.json", () => {
   // the two new kinds this test proves land a real targetCol region —
   // recomputed straight from the emitted content, the #1744 pattern.
   it("carries targetCol on an emit field expr and a precondition predicate (M17 slice 4 widening)", async () => {
-    const files = await generateSystemFiles(SOURCE, { sourcemap: true });
+    const files = await generateSystemFiles(withPlurals(SOURCE), { sourcemap: true });
     const raw = files.get("debug/sourcemap.json")!;
     const map = JSON.parse(raw) as {
       files: Record<
@@ -550,7 +555,7 @@ describe("debug/sourcemap.json", () => {
   // and its origin is the `macro` kind a scaffolded ui always carries,
   // resolving to a real `.ddd` span.
   it("react frontend maps page files under the ui name, each with a macro origin resolving to source", async () => {
-    const files = await generateSystemFiles(SOURCE, { sourcemap: true });
+    const files = await generateSystemFiles(withPlurals(SOURCE), { sourcemap: true });
     const raw = files.get("debug/sourcemap.json")!;
     const map = JSON.parse(raw) as {
       files: Record<string, { construct?: string; origin: WireOriginRef }[]>;
@@ -766,7 +771,7 @@ describe("debug/sourcemap.json", () => {
   // machinery (`statementSubRegions` + `SourceMapRecorder.fragment`) via the
   // shared `renderWorkflowStmtChunks` spine.  `confirmOrder`'s `create` body
   // has 2 statements (`let order = Order.get(orderId)` then
-  // `order.confirm()`); both carry `origin` at lowering.
+  // `send ConfirmOrderCommand`); both carry `origin` at lowering.
   //
   // Unlike the op-body case, three of the four covered backends (node,
   // python, java) emit the workflow body into a POOLED file shared by every
@@ -886,7 +891,7 @@ describe("debug/sourcemap.json", () => {
 
     // Each statement region's origin resolves to a span whose text contains
     // that statement's own distinctive token, in source order.
-    const tokens = ["Order.get(", "order.confirm"];
+    const tokens = ["Order.get(", "send ConfirmOrderCommand"];
     stmtRegions.forEach((r, i) => {
       const resolved = wireSourceOf(r.origin);
       expect(resolved, `stmt region ${i} origin never resolves to a source span`).toBeDefined();
@@ -897,8 +902,8 @@ describe("debug/sourcemap.json", () => {
 
   // Milestone 12 (reactor-file recording) — the REACTOR-body analogue of the
   // Milestone 11 command-workflow-body case above.  `notifyPlaced`'s `on`
-  // reactor has 2 statements (`let order = Order.get(o.order)` then
-  // `order.confirm()`), riding the SAME `renderWorkflowStmtChunks` +
+  // reactor has 2 statements (`let placed = Order.get(o.order)` then
+  // `send ConfirmOrderCommand`), riding the SAME `renderWorkflowStmtChunks` +
   // `statementSubRegions` + `fragment()` machinery, now extended onto the
   // reactor/event-create dispatch files: .NET's per-subscription
   // `<Wf>On<Event>Handler.cs` (whole-file + fragments), and the pooled
@@ -1020,7 +1025,7 @@ describe("debug/sourcemap.json", () => {
 
     // Each statement region's origin resolves to a span whose text contains
     // that statement's own distinctive token, in source order.
-    const tokens = ["Order.get(", "order.confirm"];
+    const tokens = ["Order.get(", "send ConfirmOrderCommand"];
     stmtRegions.forEach((r, i) => {
       const resolved = wireSourceOf(r.origin);
       expect(resolved, `stmt region ${i} origin never resolves to a source span`).toBeDefined();
@@ -1078,7 +1083,7 @@ describe("debug/sourcemap.json", () => {
     // read `span.start`/`span.end` off a wire span that is a TUPLE: both were
     // `undefined`, so `String.slice` returned the whole source and every
     // `toContain` was vacuous (M-T9.50).
-    const tokens = ["Product.get(", "product.discontinue"];
+    const tokens = ["Product.get(", "send DiscontinueProductCommand"];
     stmtRegions.forEach((r, i) => {
       const resolved = wireSourceOf(r.origin);
       expect(resolved, `stmt region ${i} origin never resolves`).toBeDefined();
@@ -1294,13 +1299,16 @@ function decodeMappings(mappings: string): DecodedSegment[] {
 
 describe("Source Map v3 sidecars", () => {
   it("emits valid Source Map v3 sidecars for the node backend", async () => {
-    const { files, docPath: sourcePath } = await generateSystemFilesWithSourceText(SOURCE, {
-      sourcemap: true,
-      // The full-map assertions below (index-aligned `sourcesContent`) are
-      // about the opt-in shape; the default omits the inlined text — see
-      // `sourcemap-v3.test.ts` "omits sourcesContent unless the caller opts in".
-      inlineSources: true,
-    });
+    const { files, docPath: sourcePath } = await generateSystemFilesWithSourceText(
+      withPlurals(SOURCE),
+      {
+        sourcemap: true,
+        // The full-map assertions below (index-aligned `sourcesContent`) are
+        // about the opt-in shape; the default omits the inlined text — see
+        // `sourcemap-v3.test.ts` "omits sourcesContent unless the caller opts in".
+        inlineSources: true,
+      },
+    );
 
     const tsPath = "hono_api/orders/order.ts";
     const mapPath = `${tsPath}.map`;
@@ -1390,7 +1398,7 @@ describe("Source Map v3 sidecars", () => {
   });
 
   it("without sourceTexts, flag-on emits no v3 sidecars (honest skip)", async () => {
-    const files = await generateSystemFiles(SOURCE, { sourcemap: true });
+    const files = await generateSystemFiles(withPlurals(SOURCE), { sourcemap: true });
 
     expect(dotnetHas(files, ".map")).toBe(false);
     for (const content of files.values()) {
@@ -1404,7 +1412,9 @@ describe("Source Map v3 sidecars", () => {
   // `.map` sidecar + trailing directive exactly like a Hono `.ts` file does,
   // with zero new code in the v3 loop itself.
   it("free-rides the v3 loop for a react .tsx page when both sourcemap and sourceTexts are passed", async () => {
-    const { files } = await generateSystemFilesWithSourceText(SOURCE, { sourcemap: true });
+    const { files } = await generateSystemFilesWithSourceText(withPlurals(SOURCE), {
+      sourcemap: true,
+    });
 
     const tsxPath = "react_app/src/pages/orders/list.tsx";
     const mapPath = `${tsxPath}.map`;
@@ -1432,7 +1442,7 @@ describe("Source Map v3 sidecars", () => {
 
 describe("JSR-45 SMAP sidecars (java)", () => {
   it("emits a .smap sidecar for the java backend's Order.java naming the Loom stratum", async () => {
-    const { files } = await generateSystemFilesWithSourceText(sourceOn("java"), {
+    const { files } = await generateSystemFilesWithSourceText(withPlurals(sourceOn("java")), {
       sourcemap: true,
     });
 

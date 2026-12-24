@@ -22,6 +22,7 @@
 import { describe, expect, it } from "vitest";
 import { scopeFn } from "../../_helpers/drizzle-scope.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 // TPH is a HOSTED capability — `validateInheritanceStorage` reports
 // `loom.tph-backend-unsupported` when no TPH-capable backend deployable hosts
@@ -30,7 +31,8 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 // so every assertion below reads a project-relative path.  Same
 // disposition as the sibling `hono-tph-capability-filter.test.ts`.
 async function gen(contextSrc: string): Promise<Map<string, string>> {
-  const files = await generateSystemFiles(`
+  const files = await generateSystemFiles(
+    withPlurals(`
     system Fleets {
       subdomain D {
         ${contextSrc}
@@ -45,19 +47,20 @@ async function gen(contextSrc: string): Promise<Map<string, string>> {
       serves: none
       }
     }
-  `);
+  `),
+  );
   return new Map([...files].map(([k, v]) => [k.replace(/^api\//, ""), v]));
 }
 
 const TPH = `
   context Fleet {
-    abstract aggregate Vehicle {
+    abstract aggregate Vehicle is optimisticallyConcurrent {
       name: string
     }
-    aggregate Car extends Vehicle has crud {
+    aggregate Car extends Vehicle is optimisticallyConcurrent, has crud {
       doors: int
     }
-    aggregate Truck extends Vehicle has crud {
+    aggregate Truck extends Vehicle is optimisticallyConcurrent, has crud {
       payloadKg: int
     }
   }
@@ -66,7 +69,7 @@ const TPH = `
 // A plain (non-TPH) aggregate — the byte-identical control.
 const PLAIN = `
   context Fleet {
-    aggregate Bike has crud {
+    aggregate Bike is optimisticallyConcurrent, has crud {
       name: string
     }
   }
@@ -120,8 +123,8 @@ describe("TPH write paths carry the kind discriminator (Hono/Drizzle)", () => {
     const bike = files.get("fleet/bike.repository.ts") ?? "";
     expect(bike, "repository emitted").not.toEqual("");
     const del = bike.split("\n").find((l) => l.includes("this.db.delete(")) ?? "";
-    expect(del).toContain("where(eq(schema.bikes.id, id))");
-    expect(del).not.toContain("and(");
+    expect(del).toContain("eq(schema.bikes.id, id)");
+    expect(del).not.toContain("kind");
     const update = bike.split("\n").find((l) => l.includes("tx.update(schema.bikes)")) ?? "";
     expect(update).toContain("eq(schema.bikes.rowVersion, expected)");
     expect(update).not.toContain("kind");

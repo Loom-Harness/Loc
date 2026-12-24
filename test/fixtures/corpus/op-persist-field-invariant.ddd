@@ -10,7 +10,7 @@
 system OpPersistFieldInvariant {
   subdomain Stock {
     context Stock has handlers {
-      aggregate Counter {
+      aggregate Counter is optimisticallyConcurrent {
         qty: int
         label: string
         invariant qty >= 0
@@ -53,4 +53,8 @@ system OpPersistFieldInvariant {
     expect(after.label).toBe("a")
     expect(api.counters.all().total).toBe(1)
   }
+}
+
+language Domain {
+  term Counter { plural: Counters }
 }

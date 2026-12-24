@@ -2,12 +2,12 @@
 system Shop {
   subdomain S {
     context Sales has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
       }
       workflow PlaceOrder transactional {
         create(ref: string) {
-          let o = Order.create(code: ref)
+          send CreateOrderCommand { code: ref }
         }
       }
       workflow SweepOrders {
@@ -36,4 +36,10 @@ system Shop {
     ui: Web { Sales: app }
     port: 4000
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term PlaceOrder { plural: PlaceOrders }
+  term SweepOrders { plural: SweepOrderses }
 }

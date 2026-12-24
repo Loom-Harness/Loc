@@ -18,7 +18,7 @@ system DecimalCallReductions {
         weight: decimal
       }
 
-      aggregate Provider has crud {
+      aggregate Provider is optimisticallyConcurrent, has crud {
         name: string
         attributes: Attribute[]
 
@@ -41,7 +41,7 @@ system DecimalCallReductions {
       }
 
       // The workflow stores each reduction on a row the e2e reads back.
-      aggregate ScoreCard {
+      aggregate ScoreCard is optimisticallyConcurrent {
         provider: Provider id
         label: string
         total: decimal
@@ -49,11 +49,17 @@ system DecimalCallReductions {
         boosted: decimal
       }
 
+      command CreateScoreCard { provider: Provider id  label: string  total: decimal  mean: decimal?  boosted: decimal }
+      commandHandler CreateScoreCard(cmd: CreateScoreCard): ScoreCard id {
+        let o = ScoreCard.create(provider: cmd.provider, label: cmd.label, total: cmd.total, mean: cmd.mean, boosted: cmd.boosted)
+        return o.id
+      }
+
       workflow scoreProvider {
         create(provider: Provider id): ScoreCard id {
           let p = Provider.get(provider)
-          let card = ScoreCard.create(provider: provider, label: p.name, total: Scoring.total(p), mean: Scoring.mean(p), boosted: Scoring.boostedTotal(p))
-          return card.id
+          let card: ScoreCard id = send CreateScoreCard { provider: provider, label: p.name, total: Scoring.total(p), mean: Scoring.mean(p), boosted: Scoring.boostedTotal(p) }
+          return card
         }
       }
     }
@@ -96,5 +102,10 @@ system DecimalCallReductions {
     api.providers.destroy(spare.id)
     expect(api.providers.getById(spare.id)).toThrow(404)
   }
+}
+language Domain {
+  term Provider { plural: Providers }
+  term ScoreCard { plural: ScoreCards }
+  term scoreProvider { plural: scoreProviders }
 }
 // loom-test-source: test/fixtures/corpus/decimal-call-reductions.ddd

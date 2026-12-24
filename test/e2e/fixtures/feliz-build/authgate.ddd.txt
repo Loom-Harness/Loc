@@ -4,7 +4,7 @@ system GateShop {
   api ShopApi has routes(of: Catalog)
   subdomain Catalog {
     context Cat has handlers {
-      aggregate Product {
+      aggregate Product is optimisticallyConcurrent {
         name:   string
         price:  money
         active: bool
@@ -40,4 +40,8 @@ system GateShop {
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 auth: required }
   deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 auth: ui }
+}
+
+language Domain {
+  term Product { plural: Products }
 }

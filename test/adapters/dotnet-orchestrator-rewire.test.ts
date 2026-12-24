@@ -22,7 +22,7 @@ const SYSTEM_SRC = `
 system Sys {
   subdomain Sales {
     context Orders {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         name: string
         invariant name.length > 0
       }
@@ -39,6 +39,8 @@ system Sys {
     serves: none
 }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 describe("F5d — dotnet orchestrator rewire (system mode)", () => {

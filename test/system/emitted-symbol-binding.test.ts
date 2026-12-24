@@ -104,7 +104,7 @@ system BindNe {
 const MONEY_DEFAULT = `
 system BindMoney {
   context C {
-    aggregate Item has crud {
+    aggregate Item is optimisticallyConcurrent, has crud {
       label:  string
       weight: money = money("0.00")
       derived display: string = label
@@ -181,6 +181,69 @@ system BindNeEmbedded {
 }
 `;
 
+/** `money` reached only through a value object of a payload an operation
+ *  returns: the aggregate itself holds none. */
+const PAYLOAD_MONEY = `
+system BindPayloadMoney {
+  subdomain D {
+    context C has handlers {
+      valueObject Cash { amount: money currency: string }
+      payload Ok { n: int paid: Cash? }
+      error Bad { resource: string }
+      aggregate X is optimisticallyConcurrent, has crud {
+        n: int
+        derived display: string = "x"
+        operation go(): Ok or Bad { return Ok { n: 1 } }
+      }
+    }
+  }
+  api A has routes(of: D) { httpStatus Bad -> 409 }
+  storage primary { type: postgres }
+  resource st { for: C, kind: state, use: primary }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
+}
+`;
+
+/** `money` reached only through an optional value object a projection folds. */
+const FOLDED_MONEY = `
+system BindFoldedMoney {
+  subdomain D {
+    context C has handlers {
+      valueObject Cash { amount: money currency: string }
+      event E { h: H id f: Cash? }
+      aggregate H is optimisticallyConcurrent, has crud { f: Cash? operation go() { emit E { h: id, f: f } } }
+      projection Pj keyed by h { h: H id f: Cash? on(e: E) { f := e.f } }
+    }
+  }
+  api A has routes(of: D)
+  storage primary { type: postgres }
+  resource st { for: C, kind: state, use: primary }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
+}
+`;
+
+/** An enum only an event-sourced `create` takes: no state field holds it. */
+const EVENT_SOURCED_CREATE_ENUM = `
+system BindEventSourcedCreate {
+  subdomain D {
+    context C has handlers {
+      enum Kind { Open, Closed }
+      event Opened { account: Account id, kind: Kind }
+      aggregate Account persistedAs: eventLog {
+        n: int
+        create open(kind: Kind) { emit Opened { account: id, kind: kind } }
+        apply(e: Opened) { n := 1 }
+      }
+    }
+  }
+  api A has routes(of: D)
+  storage primary { type: postgres }
+  resource st { for: C, kind: state, use: primary }
+  resource ev { for: C, kind: eventLog, use: primary }
+  deployable api { platform: node contexts: [C] dataSources: [st, ev] serves: A port: 3000 }
+}
+`;
+
 const FIXTURES: ReadonlyArray<{ label: string; source: string; spells: RegExp; file: RegExp }> = [
   {
     label: "a projection `where … != …` (F-009 — drizzle `ne`)",
@@ -199,6 +262,24 @@ const FIXTURES: ReadonlyArray<{ label: string; source: string; spells: RegExp; f
     source: PROJECTION_NE_EMBEDDED,
     spells: /(?<![.\w$])ne\(/,
     file: /\/[^/]+\.repository\.ts$/,
+  },
+  {
+    label: "`money` inside a value object of a returned payload",
+    source: PAYLOAD_MONEY,
+    spells: /amount: moneySchema/,
+    file: /\/x\.routes\.ts$/,
+  },
+  {
+    label: "`money` inside an optional value object a projection folds",
+    source: FOLDED_MONEY,
+    spells: /amount: moneySchema/,
+    file: /\/projections\.ts$/,
+  },
+  {
+    label: "an enum only an event-sourced `create` takes",
+    source: EVENT_SOURCED_CREATE_ENUM,
+    spells: /kind: KindSchema/,
+    file: /\/account\.routes\.ts$/,
   },
   {
     label: "both, plus a paged find",

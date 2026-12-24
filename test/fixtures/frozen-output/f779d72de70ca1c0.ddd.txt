@@ -14,7 +14,7 @@
 system CanScaffold {
   subdomain Desk {
     context Support has handlers {
-      aggregate Ticket has crud(updateOnly: true) {
+      aggregate Ticket is optimisticallyConcurrent, has crud(updateOnly: true) {
         title: string
         owner: string immutable
         closed: bool managed = false
@@ -66,5 +66,8 @@ system CanScaffold {
     expect(api.support.getTicketById({ id: t.id }).resolution).toBe("replaced toner")
     expect(api.tickets.all().items.length).toBe(1)
   }
+}
+language Domain {
+  term Ticket { plural: Tickets }
 }
 // loom-test-source: test/fixtures/corpus/can-scaffold.ddd

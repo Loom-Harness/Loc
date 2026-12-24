@@ -9,7 +9,7 @@ const FIXTURE = `system AcmeSeed {
     context Catalog has handlers {
       enum Tier { Free, Pro }
       valueObject Cost { amount: decimal currency: string }
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         sku: string
         price: Cost
         tier: Tier
@@ -36,6 +36,8 @@ const FIXTURE = `system AcmeSeed {
     port: 3000
   }
 }
+
+language Domain { term Product { plural: Products } }
 `;
 
 async function build(): Promise<Map<string, string>> {
@@ -114,8 +116,8 @@ describe("Hono database seeding (Phase 2, domain path)", () => {
 describe("Hono seeding — raw explicit-id path", () => {
   const RAW = `system S {
     subdomain Sales { context Sales has handlers {
-      aggregate Customer has crud { name: string }
-      aggregate Order has crud { customerId: Customer id status: string }
+      aggregate Customer is optimisticallyConcurrent, has crud { name: string }
+      aggregate Order is optimisticallyConcurrent, has crud { customerId: Customer id status: string }
       seed reference raw {
         Customer { id: "c1", name: "Acme" }
         Order { id: "o1", customerId: "c1", status: "new" }
@@ -125,7 +127,9 @@ describe("Hono seeding — raw explicit-id path", () => {
     storage primary { type: postgres }
     resource salesState { for: Sales, kind: state, use: primary }
     deployable api { platform: node contexts: [Sales] dataSources: [salesState] serves: A port: 3000 }
-  }`;
+  }
+language Domain { term Customer { plural: Customers } term Order { plural: Orders } }
+`;
 
   it("emits direct INSERTs via db.execute(sql.raw(...)) with explicit id + FK", async () => {
     const seed = find(await generateSystemFiles(RAW), /\/host\/seed\.ts$/);
@@ -157,7 +161,7 @@ describe("Hono seeding — the raw INSERT is schema-qualified", () => {
   // leg started running the emitted seeder at all (#2517).
   const RAW_WITH_SCHEMA = `system S {
     subdomain Sales { context Sales has handlers {
-      aggregate Customer has crud { name: string }
+      aggregate Customer is optimisticallyConcurrent, has crud { name: string }
       seed default raw {
         Customer { id: "11111111-1111-1111-1111-111111111111", name: "Acme" }
       }
@@ -166,7 +170,9 @@ describe("Hono seeding — the raw INSERT is schema-qualified", () => {
     storage primary { type: postgres }
     resource salesState { for: Sales, kind: state, use: primary }
     deployable api { platform: node contexts: [Sales] dataSources: [salesState] serves: A port: 3000 }
-  }`;
+  }
+language Domain { term Customer { plural: Customers } }
+`;
 
   it("qualifies the raw INSERT with the aggregate's dataSource schema", async () => {
     const files = await generateSystemFiles(RAW_WITH_SCHEMA);
@@ -175,7 +181,7 @@ describe("Hono seeding — the raw INSERT is schema-qualified", () => {
     // …the same qualifier the drizzle schema and the migration DDL use, which is
     // the invariant that matters: three emitted views of one table must agree.
     expect(find(files, /\/sales\/schema\.ts$/)).toContain('pgSchema("sales")');
-    expect(find(files, /migrations\/.*\.sql$/)).toContain('"sales"."customers"');
+    expect(find(files, /migrations\/contexts\/.*\.sql$/)).toContain('"sales"."customers"');
   });
 });
 
@@ -198,7 +204,9 @@ describe("Hono seeding — event-sourced aggregate (M-T6.52)", () => {
     storage primary { type: postgres }
     resource bankLog { for: Bank, kind: eventLog, use: primary }
     deployable api { platform: node contexts: [Bank] dataSources: [bankLog] serves: A port: 3000 }
-  }`;
+  }
+language Domain { term Account { plural: Accounts } }
+`;
 
   it("appends the creation event through the domain create + repository save", async () => {
     const seed = find(await generateSystemFiles(ES), /\/host\/seed\.ts$/);

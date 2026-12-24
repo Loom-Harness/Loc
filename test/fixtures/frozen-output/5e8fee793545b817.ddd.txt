@@ -2,7 +2,7 @@
 system Shop {
   subdomain Core {
     context Ordering {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         quantity: int
         unitPrice: int
         discount: int
@@ -21,4 +21,8 @@ system Shop {
   storage pg { type: postgres }
   resource ordersState { for: Ordering, kind: state, use: pg }
   deployable api { platform: java, contexts: [Ordering], dataSources: [ordersState], port: 8080, serves: none }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

@@ -2,6 +2,7 @@
   "name": "shadcn",
   "version": "v4",
   "stack": "v3",
+  "formControl": "form.control",
   "emits": {
     "theme": "theme.hbs",
     "main": "main.hbs",
@@ -104,7 +105,7 @@
     "field-input-file": "field-input-file.hbs",
     "primitive-file-upload": "primitive-file-upload.hbs"
   },
-  "sentenceChrome": ["addItem", "operationSucceeded", "created", "completed"],
+  "sentenceChrome": ["addItem", "operationDone", "created", "completed"],
   "crashPanel": true,
   "chrome": {
     "signOut": "Sign out",

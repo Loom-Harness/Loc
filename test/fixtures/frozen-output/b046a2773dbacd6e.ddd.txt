@@ -2,7 +2,7 @@
 system Probe {
   subdomain O {
     context O has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         status: string
         qty: int
         region: string
@@ -51,12 +51,11 @@ system Probe {
       workflow LetW {
         create(do: Order id, final: int) {
           let n = [1, 2].where(final => final > 0).count
-          let case = Order.get(do)
-          case.bump(final + n)
-          let new = Order.create(status: "s", qty: final, region: "r")
+          send BumpOrderCommand { id: do, final: final + n }
+          send CreateOrderCommand { status: "s", qty: final, region: "r" }
           let default = Order.all(ByReg("r"))
           for final in default {
-            final.bump(1)
+            send BumpOrderCommand { id: final.id, final: 1 }
           }
         }
         function twice(case: int): int = [case, 2].where(x => x > case).count
@@ -70,4 +69,9 @@ system Probe {
   storage pg { type: postgres }
   resource oState { for: O, kind: state, use: pg }
   deployable d { platform: java  contexts: [O]  serves: A  dataSources: [oState]  port: 8080 }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term LetW { plural: LetWs }
 }

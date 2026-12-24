@@ -11,6 +11,7 @@
 
 import { describe, expect, it } from "vitest";
 import { parseString } from "../../_helpers/parse.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const model = (body: string, agg = "unique (sku)  unique (region, name)") => `
   system S { subdomain M { context C {
@@ -27,7 +28,7 @@ const model = (body: string, agg = "unique (sku)  unique (region, name)") => `
   }}}`;
 
 async function errors(src: string) {
-  const { diagnostics } = await parseString(src, { validate: true });
+  const { diagnostics } = await parseString(withPlurals(src), { validate: true });
   return diagnostics
     .filter((d) => d.severity === 1)
     .map((d) => ({ code: String(d.code ?? ""), message: d.message }))
@@ -69,10 +70,16 @@ describe("natural-key reads — accepted", () => {
   it("a key the aggregate inherits from its base", async () => {
     const src = `
       system S { subdomain M { context C {
-        abstract aggregate Item { sku: string  unique (sku) }
-        aggregate Book extends Item has crud { title: string  operation retitle(t: string) { title := t } }
+        abstract aggregate Item is optimisticallyConcurrent { sku: string  unique (sku) }
+        aggregate Book extends Item is optimisticallyConcurrent, has crud { title: string  operation retitle(t: string) { title := t } }
+        command RetitleBook { id: Book id  t: string }
+        commandHandler RetitleBook(cmd: RetitleBook) {
+          let o = Book.get(cmd.id)
+          o.retitle(cmd.t)
+        }
+
         workflow w { create(s: string) { let b = Book.getBy(sku: s)
-          b.retitle("x") } }
+          send RetitleBook { id: b.id, t: "x" } } }
       }}}`;
     expect(await errors(src)).toEqual([]);
   });
@@ -135,14 +142,14 @@ const tenantModel = (body: string) => `
     subdomain M {
       tenancy using Organization
       context C {
-        aggregate Invoice is tenantOwned has crud {
+        aggregate Invoice is tenantOwned, optimisticallyConcurrent has crud {
           number: string  amountDue: int
           unique (tenantId, number)
           operation pay() { amountDue := 0 }
         }
         workflow w { create(n: string) { ${body} } }
       }
-      context A { aggregate Organization has crud { name: string }  policy { write Organization requires currentUser.isSystem } }
+      context A { aggregate Organization is optimisticallyConcurrent, has crud { name: string }  policy { write Organization requires currentUser.isSystem } }
     }
   }`;
 

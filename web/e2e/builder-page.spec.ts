@@ -29,14 +29,25 @@ async function dragOnto(page: Page, source: Locator, target: Locator, yFrac = 0.
   // is exactly how this bit.
   await source.scrollIntoViewIfNeeded();
   await target.scrollIntoViewIfNeeded();
-  const s = (await source.boundingBox())!;
-  const t = (await target.boundingBox())!;
-  const tx = t.x + t.width / 2;
-  const ty = t.y + t.height * yFrac;
-  await page.mouse.move(s.x + s.width / 2, s.y + s.height / 2);
+  // While Generate runs, its wider pipeline segment wraps the header onto a
+  // second line; when it finishes the header shrinks and everything below moves
+  // up.  A drag across that moment grabs whatever has moved under the pointer,
+  // or drops near a container's edge, which the canvas files under the
+  // container's parent.  So start once Generate shows its result, and move to an
+  // endpoint's current box, again if it still moved while the pointer travelled.
+  await expect(page.getByTestId("pipeline-count-generate")).toBeVisible();
+  const moveOnto = (loc: Locator, frac: number, steps: number): Promise<void> =>
+    expect(async () => {
+      const aim = (await loc.boundingBox())!;
+      const x = aim.x + aim.width / 2;
+      const y = aim.y + aim.height * frac;
+      await page.mouse.move(x, y, { steps });
+      await page.mouse.move(x, y + 2, { steps: 4 });
+      expect(await loc.boundingBox(), "the drag endpoint moved under the pointer").toEqual(aim);
+    }).toPass();
+  await moveOnto(source, 0.5, 1);
   await page.mouse.down();
-  await page.mouse.move(tx, ty, { steps: 12 });
-  await page.mouse.move(tx, ty + 2, { steps: 4 });
+  await moveOnto(target, yFrac, 12);
   await page.mouse.up();
 }
 
@@ -386,6 +397,23 @@ test("drags a palette primitive onto the canvas", async ({ page }) => {
   await page.getByTestId("c4builder-apply").click();
   await expect(page.getByTestId("c4node-Button").first()).toBeVisible();
   await expect(page.getByText("Source has syntax errors")).toHaveCount(0);
+});
+
+test("refuses a drop beside the page's root container", async ({ page }) => {
+  await page.goto("/");
+  await waitForPlaygroundReady(page);
+
+  await setSource(page, DRAG_SOURCE);
+
+  await page.getByTestId("doc-tab-builder").click();
+  const canvas = page.getByTestId("c4builder-canvas");
+  await expect(canvas).toBeVisible({ timeout: 15_000 });
+
+  // The canvas pads its one child, so its bottom edge is outside the Stack —
+  // a second body there has no place in the source.
+  const { height } = (await canvas.boundingBox())!;
+  await dragOnto(page, page.getByTestId("c4palette-Button"), canvas, 1 - 2 / height);
+  await expect(page.getByTestId("c4node-Button")).toHaveCount(0);
 });
 
 const REORDER_SOURCE = `system S { ui U { page P { body: Stack(Text("first"), Text("second")) } } }`;
@@ -740,4 +768,22 @@ test("Model v2 shows the syntax-error message instead of a partial graph", async
   await expect(page.getByText("Source has syntax errors")).toBeVisible({ timeout: 5_000 });
   await expect(page.getByTestId("c4system-v2-pane")).toHaveCount(0);
   await expect(page.getByTestId("app-crash-fallback")).toHaveCount(0);
+});
+
+test("the header holds every row of its controls when the pipeline strip wraps", async ({ page }) => {
+  // Narrow enough that the strip cannot share a row with the workspace controls.
+  await page.setViewportSize({ width: 1000, height: 720 });
+  await page.goto("/");
+  await waitForPlaygroundReady(page);
+
+  const header = page.locator("header").first();
+  const strip = page.getByTestId("pipeline-strip");
+  const targets = page.getByTestId("btn-targets");
+  await expect
+    .poll(async () => {
+      const [h, s, t] = await Promise.all([header.boundingBox(), strip.boundingBox(), targets.boundingBox()]);
+      // Wrapped, and still inside the header.
+      return { wrapped: s!.y >= t!.y + t!.height, overflow: s!.y + s!.height > h!.y + h!.height };
+    })
+    .toEqual({ wrapped: true, overflow: false });
 });

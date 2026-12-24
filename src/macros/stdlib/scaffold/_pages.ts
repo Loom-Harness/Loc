@@ -7,10 +7,10 @@
 
 import { AstUtils } from "langium";
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { apiCoveredSubdomain } from "../../../language/api-subdomain.js";
 import { declaredShapeOf } from "../../../language/binding-layout.js";
 import { headerCalls } from "../../../language/decl-header.js";
-import { type Api, isBoundedContext, isDeployable } from "../../../language/generated/ast.js";
+import { type Api, isDeployable } from "../../../language/generated/ast.js";
+import { apiContexts } from "../../../language/scaffold-api.js";
 import { hostReadsThroughApis } from "../../../platform/reads-through-apis.js";
 import { plural, snake, upperFirst } from "../../../util/naming.js";
 import { camelId, opHandler } from "../../../util/openapi-ids.js";
@@ -38,7 +38,11 @@ import {
   scaffoldWorkflowsIndex,
 } from "./_body-builders.js";
 import { dashboardFieldsFor, summableFields } from "./_dashboard-shared.js";
-import { instanceReadTargets, queryProjectionReadTargets } from "./_handlers-shared.js";
+import {
+  instanceReadTargets,
+  isCorrelationCandidate,
+  queryProjectionReadTargets,
+} from "./_handlers-shared.js";
 import { cloneGateInliningPolicies } from "./_policy-inline.js";
 
 /** The ui's first api handle (`api <name>: <Api>`), or `undefined` when the ui
@@ -50,18 +54,6 @@ function firstApiHandle(ui: Ui): string | undefined {
     if (m.$type === "UiApiParam") return m.name;
   }
   return undefined;
-}
-
-export function apiContexts(api: Api): BoundedContext[] {
-  const out: BoundedContext[] = [...(apiCoveredSubdomain(api)?.contexts ?? [])];
-  const named = new Set(
-    (api.routes ?? []).map((r) => (r.target ?? r.sends)?.context?.$refText).filter(Boolean),
-  );
-  if (named.size === 0) return out;
-  for (const node of AstUtils.streamAllContents(AstUtils.findRootNode(api))) {
-    if (isBoundedContext(node) && named.has(node.name) && !out.includes(node)) out.push(node);
-  }
-  return out;
 }
 
 /** Whether the ui is rendered by the reference pair (React on the shadcn pack) in every deployable
@@ -95,16 +87,28 @@ export function scaffoldApiOf(
   apis: readonly Api[],
   ctx?: BoundedContext,
   error?: (code: `loom.${string}`, message: string) => void,
+  /** The aggregate asking, named in the refusal when no listed api routes its context. */
+  subject?: string,
+  unrouted?: (code: `loom.${string}`, message: string) => void,
+  /** What the refusal tells the author to write (`apiSuggestion`). */
+  hint = "",
 ): string | undefined {
   if (!uiReadsThroughApis(ui)) return undefined;
   if (apis.length === 0) {
     error?.(
       "loom.scaffold-api-required",
-      diagMessage("loom.scaffold-api-required", { ui: ui.name }),
+      diagMessage("loom.scaffold-api-required", { ui: ui.name, hint }),
     );
     return undefined;
   }
-  return ctx ? apis.find((a) => apiContexts(a).includes(ctx))?.name : undefined;
+  const routing = ctx ? apis.find((a) => apiContexts(a).includes(ctx))?.name : undefined;
+  if (ctx && routing === undefined) {
+    unrouted?.(
+      "loom.scaffold-api-unrouted",
+      diagMessage("loom.scaffold-api-unrouted", { ui: ui.name, name: subject ?? ctx.name, hint }),
+    );
+  }
+  return routing;
 }
 
 /** Group an aggregate's List/New/Detail pages under a per-aggregate `area`
@@ -211,7 +215,12 @@ export function pagesForAggregate(agg: Aggregate, ui: Ui, routed?: string): Page
       // the loaded record and a `this.<field>` param default seeds from it.  The
       // outer Stack testid (`<plural>-detail`) anchors the e2e page-objects.
       body: callExpr("Stack", [
-        ...scaffoldDetailsParts(agg, { apiHandle, api, withOperations: true }),
+        ...scaffoldDetailsParts(agg, {
+          apiHandle,
+          api,
+          withOperations: true,
+          withDelete: uiReadsThroughApis(ui),
+        }),
         { name: "testid", value: stringLit(`${pluralSnake}-detail`) },
       ]),
       menu: { hidden: boolLit(true) },
@@ -255,14 +264,7 @@ export function workflowIsObservable(wf: Workflow): boolean {
   const props = wf.members.filter(
     (m): m is Extract<Workflow["members"][number], { $type: "Property" }> => m.$type === "Property",
   );
-  // Match the IR's `instanceWireShape` gate, which counts state fields whose
-  // lowered type kind is exactly `id`.  An optional `X id?` lowers to
-  // `{kind:"optional", inner:{kind:"id"}}` (kind `optional`, not `id`), so it
-  // is NOT a correlation field there — exclude it here too, or the scaffold
-  // emits instance pages hitting an endpoint the IR never generated.
-  const idProps = props.filter(
-    (p) => p.type.base.$type === "IdType" && !p.type.array && !p.type.optional,
-  );
+  const idProps = props.filter(isCorrelationCandidate);
   return idProps.length === 1;
 }
 

@@ -25,21 +25,23 @@ import {
   partitionGiveUps,
 } from "../../src/system/give-up-report.js";
 import { generateSystemFiles, generateSystemFilesUnchecked } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 /** `ui Web has scaffold(subdomains: [A, B])` where the target backend hosts
  *  only `A` — so every `B` page is emitted against a receiver that resolves to
  *  nothing. */
 const UNSERVED = `
 system X {
-  subdomain A { context CA { aggregate Foo has crud { name: string  derived display: string = name }
+  subdomain A { context CA has handlers { aggregate Foo is optimisticallyConcurrent, has crud { name: string  derived display: string = name }
  } }
-  subdomain B { context CB { aggregate Bar has crud { tag: string  derived display: string = tag }
+  subdomain B { context CB { aggregate Bar is optimisticallyConcurrent, has crud { tag: string  derived display: string = tag }
  } }
   ui Web has scaffold(subdomains: [A, B]) { framework: react }
   storage p { type: postgres }
   resource ra { for: CA, kind: state, use: p }
   resource rb { for: CB, kind: state, use: p }
-  deployable api { platform: node, contexts: [CA], dataSources: [ra], port: 3000, serves: none
+  api AApi has routes(of: A)
+  deployable api { platform: node, contexts: [CA], dataSources: [ra], port: 3000, serves: AApi
 }
   deployable web { platform: web design: mantine, targets: api, ui: Web, port: 3001 }
 }
@@ -52,7 +54,7 @@ system X {
  *  is generated unchecked, with the refusal pinned below. */
 const UNSERVED_WHY =
   "the unserved-subdomain scaffold is the canonical give-up trigger; phase 7 now refuses it (loom.ui-aggregate-unserved)";
-const generateUnserved = () => generateSystemFilesUnchecked(UNSERVED, UNSERVED_WHY);
+const generateUnserved = () => generateSystemFilesUnchecked(withPlurals(UNSERVED), UNSERVED_WHY);
 
 /** The same system with the ui scaffolding only what the backend hosts. */
 const SERVED = UNSERVED.replace("scaffold(subdomains: [A, B])", "scaffold(subdomains: [A])");
@@ -101,7 +103,7 @@ describe("a walker give-up becomes a reported diagnostic", () => {
   it("a well-formed system emits NO give-ups", async () => {
     // Without this the assertions above would pass on a scanner that reported
     // every page, and the whole feature would be noise.
-    const files = await generateSystemFiles(SERVED);
+    const files = await generateSystemFiles(withPlurals(SERVED));
     expect(collectGiveUps(files)).toEqual([]);
   }, 60_000);
 

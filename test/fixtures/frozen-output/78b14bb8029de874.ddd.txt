@@ -12,7 +12,7 @@ system Shop {
         effects: Effect[]
         kinds: Kind[]
       }
-      aggregate RuleSet has crud {
+      aggregate RuleSet is optimisticallyConcurrent, has crud {
         name: string
         rules: Rule[]
         main: Rule
@@ -29,4 +29,8 @@ system Shop {
     serves: RulesApi
     port: 8081
   }
+}
+
+language Domain {
+  term RuleSet { plural: RuleSets }
 }

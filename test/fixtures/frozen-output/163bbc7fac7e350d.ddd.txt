@@ -2,12 +2,12 @@
 system Cover {
   subdomain Ops {
     context Policies {
-      aggregate Pol has crud {
+      aggregate Pol is optimisticallyConcurrent, has crud {
         name: string
       }
     }
     context Claims {
-      aggregate Clm has crud {
+      aggregate Clm is optimisticallyConcurrent, has crud {
         others: Policies.Pol id[]
         operation attach(p: Policies.Pol id) {
           others += p
@@ -38,4 +38,9 @@ system Cover {
     port: 4001
   serves: none
   }
+}
+
+language Domain {
+  term Pol { plural: Pols }
+  term Clm { plural: Clms }
 }

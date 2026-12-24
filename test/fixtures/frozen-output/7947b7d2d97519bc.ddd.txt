@@ -2,7 +2,7 @@
 system Brk {
   subdomain A {
     context Orders has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         qty: int
         operation place() { emit Placed { order: id, qty: qty } }
       }
@@ -16,4 +16,8 @@ system Brk {
   resource sa { for: Orders, kind: state, use: pg }
   channelSource lifeBus { for: Lifecycle, use: mq }
   deployable orders { platform: elixir design: coreComponents contexts: [Orders] dataSources: [sa] channels: [lifeBus] serves: OrdersApi port: 4000 }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

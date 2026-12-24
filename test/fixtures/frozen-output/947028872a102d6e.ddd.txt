@@ -2,7 +2,7 @@
 system Probe {
   subdomain O {
     context O has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         name: string
         region: string
         qty: int
@@ -32,4 +32,9 @@ system Probe {
   storage pg { type: postgres }
   resource oState { for: O, kind: state, use: pg }
   deployable d { platform: java  contexts: [O]  serves: A  dataSources: [oState]  port: 8080 }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term Line { plural: Lines }
 }

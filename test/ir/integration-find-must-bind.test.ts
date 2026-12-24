@@ -23,9 +23,11 @@ async function codesFor(src: string): Promise<string[]> {
 
 const wrap = (body: string): string => `
   system S { subdomain M { context C {
-    aggregate Order { code: string }
+    aggregate Order is optimisticallyConcurrent { code: string }
     test "t" { ${body} }
   } } }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 describe("IR: loom.integration-find-must-bind", () => {

@@ -26,7 +26,7 @@ const src = (plat: string) => `
         workflow Triage {
           create open(subject: string) requires currentUser.role == admin {
             precondition subject.length > 0
-            let t = Ticket.create(subject: subject)
+            send CreateTicketCommand { subject: subject }
           }
         }
       }
@@ -47,10 +47,10 @@ describe("operation + workflow-create requires gate — cross-backend 403 emissi
   it("node/Hono: ForbiddenError guard before the operation + workflow body", async () => {
     const out = await generate("node");
     expect(out).toContain(
-      'if (!(currentUser.role === "agent")) throw new ForbiddenError("Forbidden: currentUser.role == \\"agent\\"");',
+      'if (!((!currentUser.isSystem) && (currentUser.role === "agent"))) throw new ForbiddenError("Forbidden: currentUser.role == \\"agent\\"");',
     );
     expect(out).toContain(
-      'if (!(currentUser.role === "admin")) throw new ForbiddenError("Forbidden: currentUser.role == \\"admin\\"");',
+      'if (!((!currentUser.isSystem) && (currentUser.role === "admin"))) throw new ForbiddenError("Forbidden: currentUser.role == \\"admin\\"");',
     );
   });
 });

@@ -32,6 +32,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import type { BoundedContextIR, ExprIR } from "../../types/loom-ir.js";
+import { listReadCallName } from "../../util/api-surface.js";
 import { forEachContextExpr } from "../../util/model-exprs.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -196,13 +197,21 @@ export function resourceOpSitePolicy(site: string): ResourceOpSitePolicy {
  *
  *  One diagnostic per (location, resource.verb) — an operation calling the same
  *  verb twice is one authoring mistake, not two. */
-export function validateResourceOpPlacement(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+export function validateResourceOpPlacement(
+  ctx: BoundedContextIR,
+  contexts: readonly BoundedContextIR[],
+  diags: LoomDiagnostic[],
+): void {
   const seen = new Set<string>();
   // The walk can reach one node through two sites (`WorkflowIR.statements` is
   // a facade over the primary create's `CreateIR.statements`); report it once.
   const seenNodes = new Set<ExprIR>();
   const prefix = `${ctx.name}/`;
   forEachContextExpr(ctx, ({ expr, source, site }) => {
+    // Once per node: two sites can reach one (see `seenNodes`).
+    if (!seenNodes.has(expr) && checkCreateAnswerMember(ctx, expr, source, diags)) {
+      seenNodes.add(expr);
+    }
     const op = resourceOpOf(expr);
     if (!op || seenNodes.has(expr)) return;
     seenNodes.add(expr);
@@ -234,20 +243,56 @@ export function validateResourceOpPlacement(ctx: BoundedContextIR, diags: LoomDi
     // an undefined helper and .NET/Java/Phoenix threw.  Checked at every
     // position: wherever the op sits, there is nothing to render it with.
     if (op.boundApi) {
+      const listName = listReadCallName(contexts, op.verb);
       diags.push({
         severity: "error",
         code: "loom.resource-verb-invalid",
-        message: diagMessage("loom.resource-verb-invalid#api-bound", {
-          location,
-          resourceName: op.resourceName,
-          verb: op.verb,
-          apiName: op.boundApi,
-        }),
+        message: listName
+          ? diagMessage("loom.resource-verb-invalid#list-read", {
+              location,
+              resourceName: op.resourceName,
+              verb: op.verb,
+              apiName: op.boundApi,
+              listName,
+            })
+          : diagMessage("loom.resource-verb-invalid#api-bound", {
+              location,
+              resourceName: op.resourceName,
+              verb: op.verb,
+              apiName: op.boundApi,
+            }),
         source: `${ctx.name}/${location}`,
         origin: ctx.origin,
       });
     }
   });
+}
+
+/** A member other than `id` read off a typed `create` call's answer. */
+function checkCreateAnswerMember(
+  ctx: BoundedContextIR,
+  e: ExprIR,
+  source: string,
+  diags: LoomDiagnostic[],
+): boolean {
+  if (e.kind !== "member" || e.member === "id") return false;
+  // The answer is read off the `let` that bound it, or straight off the call.
+  const r = e.receiver;
+  const fromBinding = r.kind === "ref" && r.type?.kind === "entity" && r.type.createAnswer;
+  const fromCall = r.kind === "call" && r.callKind === "remote-api-op" && r.remoteApiOp.answersId;
+  const t = e.receiverType.kind === "optional" ? e.receiverType.inner : e.receiverType;
+  if ((!fromBinding && !fromCall) || t.kind !== "entity") return false;
+  diags.push({
+    severity: "error",
+    code: "loom.member-unresolved",
+    message: diagMessage("loom.member-unresolved#api-create-answer", {
+      member: e.member,
+      aggregate: t.name,
+    }),
+    source,
+    origin: ctx.origin,
+  });
+  return true;
 }
 
 function resourceOpOf(

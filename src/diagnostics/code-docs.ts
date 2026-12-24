@@ -25,7 +25,11 @@ import { anchors as behavior } from "./code-docs/behavior.js";
 import { anchors as bytes } from "./code-docs/bytes.js";
 import { anchors as core } from "./code-docs/core.js";
 import { anchors as eventing } from "./code-docs/eventing.js";
+import { anchors as frame } from "./code-docs/frame.js";
 import { anchors as frontends } from "./code-docs/frontends.js";
+import { anchors as hosted } from "./code-docs/hosted.js";
+import { anchors as intrinsics } from "./code-docs/intrinsics.js";
+import { anchors as mask } from "./code-docs/mask.js";
 import { anchors as migration } from "./code-docs/migration.js";
 import { anchors as model } from "./code-docs/model.js";
 import { anchors as names } from "./code-docs/names.js";
@@ -37,6 +41,7 @@ import { anchors as projection } from "./code-docs/projection.js";
 import { anchors as removed } from "./code-docs/removed.js";
 import { anchors as roles } from "./code-docs/roles.js";
 import { anchors as routes } from "./code-docs/routes.js";
+import { anchors as sensitivity } from "./code-docs/sensitivity.js";
 import { anchors as snapshot } from "./code-docs/snapshot.js";
 import { anchors as system } from "./code-docs/system.js";
 import { anchors as tenancy } from "./code-docs/tenancy.js";
@@ -72,6 +77,7 @@ export const CODE_DOCS_FAMILIES = {
   types,
   bytes,
   port,
+  hosted,
   model,
   names,
   workflow,
@@ -86,13 +92,17 @@ export const CODE_DOCS_FAMILIES = {
   tenancy,
   persistence,
   projection,
+  mask,
   migration,
+  sensitivity,
   snapshot,
   routes,
   system,
   backends,
   frontends,
+  intrinsics,
   ui,
+  frame,
   page,
   testing,
 };
@@ -115,6 +125,7 @@ export const CODE_DOCS_ANCHORS: Readonly<Record<string, string>> = {
   ...types,
   ...bytes,
   ...port,
+  ...hosted,
   ...model,
   ...names,
   ...workflow,
@@ -129,13 +140,17 @@ export const CODE_DOCS_ANCHORS: Readonly<Record<string, string>> = {
   ...tenancy,
   ...persistence,
   ...projection,
+  ...mask,
   ...migration,
+  ...sensitivity,
   ...snapshot,
   ...routes,
   ...system,
   ...backends,
   ...frontends,
+  ...intrinsics,
   ...ui,
+  ...frame,
   ...page,
   ...testing,
 };

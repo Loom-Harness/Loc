@@ -2,15 +2,15 @@
 system Freight {
   subdomain Core {
     context Shipping has handlers {
-      aggregate Location has crud {
+      aggregate Location is optimisticallyConcurrent, has crud {
         name: string
         derived display: string = name
       }
-      aggregate Voyage has crud {
+      aggregate Voyage is optimisticallyConcurrent, has crud {
         code: string
         derived display: string = code
       }
-      aggregate Cargo has crud {
+      aggregate Cargo is optimisticallyConcurrent, has crud {
         code: string
         origin: Location id
         derived display: string = code
@@ -37,4 +37,10 @@ system Freight {
     design: "flowbite@v1"
     port: 3001
   }
+}
+
+language Domain {
+  term Location { plural: Locations }
+  term Voyage { plural: Voyages }
+  term Cargo { plural: Cargos }
 }

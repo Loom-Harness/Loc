@@ -28,7 +28,7 @@ function model(platform: Backend): string {
   return `
   system Ledger {
     subdomain Core {
-      context Accounting {
+      context Accounting has handlers {
         aggregate Entry has crud {
           memo: string
           amount: int
@@ -43,9 +43,10 @@ function model(platform: Backend): string {
     storage pg { type: postgres }
     resource accountingState { for: Accounting, kind: state, use: pg }
     ${ui ? "ui WebApp has scaffold(subdomains: [Core]) { }" : ""}
+    api CoreApi has routes(of: Core)
     deployable api {
       platform: ${platformSource(platform)}, contexts: [Accounting],
-      dataSources: [accountingState], port: 3000, serves: none
+      dataSources: [accountingState], port: 3000, serves: CoreApi
     }
     ${ui ? "deployable webApp { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }" : ""}
     test e2e "an entry round-trips" against api {
@@ -54,6 +55,8 @@ function model(platform: Backend): string {
       expect(g.memo).toBe("m")
     }
   }
+
+language Domain { term Entry { plural: Entries } }
 `;
 }
 

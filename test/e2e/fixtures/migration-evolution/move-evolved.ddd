@@ -6,12 +6,12 @@
 system MoveEvo {
   subdomain Notes {
     context A has handlers {
-      aggregate Keep has crud { name: string }
+      aggregate Keep is optimisticallyConcurrent, has crud { name: string }
     }
   }
   subdomain Archive {
     context B has handlers {
-      aggregate Note has crud {
+      aggregate Note is optimisticallyConcurrent, has crud {
         text: string
         contains lines: Line[]
         entity Line { sku: string }
@@ -42,4 +42,11 @@ system MoveEvo {
 migration "move-to-archive" {
   A.Note -> B.Note
   A.Ledger -> B.Ledger
+}
+
+language Domain {
+  term Keep { plural: Keeps }
+  term Note { plural: Notes }
+  term Line { plural: Lines }
+  term Ledger { plural: Ledgers }
 }

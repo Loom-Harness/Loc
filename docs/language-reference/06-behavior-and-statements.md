@@ -2,20 +2,20 @@
 
 How an aggregate changes state: the four action members — `operation` (a mutating method), `create` / `destroy` (lifecycle factory / terminator), and the event-sourcing `apply` fold — plus the statement vocabulary their bodies share (`precondition`, `requires`, `let`, `emit`, `return`, the assignment family `:=` / `+=` / `-=`, and the effect-form `match`). The same statements also fill a page `action` and an application-layer `commandHandler` / `queryHandler`. Reach for it when you need a domain method that validates, mutates, raises an event, or returns a typed outcome.
 
-> **Grammar:** `Operation`, `Create`, `Destroy`, `Apply`, `CommandHandler` / `QueryHandler`, `Statement` (`PreconditionStmt`, `RequiresStmt`, `LetStmt`, `EmitStmt` / `EmitField`, `ReturnStmt`, `AssignOrCallStmt` / `LValue`, `MatchStmt` / `VariantStmtArm`, `IfStmt`; `ForStmt` / `IfLetStmt` are workflow-body only — see [Workflows](13-workflows.md)) · **Validators:** `loom.this-id-in-create`, `loom.extern-body-not-precondition`, `loom.lifecycle-body-dropped` / `loom.create-param-not-a-field` / `loom.create-param-required-omitted` / `loom.named-lifecycle-dropped` / `loom.lifecycle-guard-unreadable` / `loom.target-unsupported#lifecycle-guard-event-sourced`, `loom.applier-*` / `loom.emitted-event-*`, `loom.audited-backend-unsupported`, `loom.repository-access-outside-workflow`, `loom.when-references-op-param` / `loom.unmapped-error-status`, `loom.missing-effect-marker` / `loom.effect-in-lambda` / `loom.match-await-*` / `loom.instance-effect-needs-route-id` / `loom.if-stmt-page-body-unsupported`, `loom.handler-*` / `loom.query-handler-saves` / `loom.command-handler-multi-aggregate` (`src/language/validators/statements.ts`, `handlers.ts`; `src/ir/validate/checks/structural-checks.ts`, `system-checks.ts`, `api-checks.ts`, `ui-checks.ts`) · **Lowering:** [`src/ir/lower/lower-stmt.ts`](../../src/ir/lower/lower-stmt.ts), `lower-members.ts`, `lower-workflow.ts` (handler bodies); shared dispatch in [`_stmt/target.ts`](../../src/generator/_stmt/target.ts) · **Docs:** [`../language.md`](../language.md), [`../actions.md`](../actions.md), [`../workflow.md`](../workflow.md), [`../auth.md`](../auth.md)
+> **Grammar:** `Operation`, `Create`, `Destroy`, `Apply`, `CommandHandler` / `QueryHandler`, `Statement` (`PreconditionStmt`, `RequiresStmt`, `LetStmt`, `EmitStmt` / `EmitField`, `ReturnStmt`, `AssignOrCallStmt` / `LValue`, `MatchStmt` / `VariantStmtArm`, `IfStmt`; `ForStmt` / `IfLetStmt` are workflow-body only — see [Workflows](13-workflows.md)) · **Validators:** `loom.this-id-in-create`, `loom.extern-body-not-precondition`, `loom.lifecycle-body-dropped` / `loom.create-param-not-a-field` / `loom.create-param-required-omitted` / `loom.named-lifecycle-dropped` / `loom.lifecycle-guard-unreadable` / `loom.target-unsupported#lifecycle-guard-event-sourced`, `loom.applier-*` / `loom.emitted-event-*`, `loom.repository-access-outside-workflow`, `loom.when-references-op-param` / `loom.unmapped-error-status`, `loom.missing-effect-marker` / `loom.effect-in-lambda` / `loom.match-await-*` / `loom.instance-effect-needs-route-id` / `loom.if-stmt-page-body-unsupported`, `loom.handler-*` / `loom.query-handler-saves` / `loom.command-handler-multi-aggregate` (`src/language/validators/statements.ts`, `handlers.ts`; `src/ir/validate/checks/structural-checks.ts`, `system-checks.ts`, `api-checks.ts`, `ui-checks.ts`) · **Lowering:** [`src/ir/lower/lower-stmt.ts`](../../src/ir/lower/lower-stmt.ts), `lower-members.ts`, `lower-workflow.ts` (handler bodies); shared dispatch in [`_stmt/target.ts`](../../src/generator/_stmt/target.ts) · **Docs:** [`../language.md`](../language.md), [`../actions.md`](../actions.md), [`../workflow.md`](../workflow.md), [`../auth.md`](../auth.md)
 
 Every aggregate body lowers through one shared `lowerStatement`, so an `operation`, a `create`, a `destroy`, and an `apply` all draw from the same statement set; the **kind tag** (not the body syntax) carries the lifecycle asymmetry. The lowered `StmtIR` has **12 kinds** — `precondition`, `requires`, `let`, `assign`, `add`, `remove`, `emit`, `call`, `expression`, `if`, `return`, `variant-match` — and `src/generator/_stmt/target.ts` owns the dispatch once; each backend's `render-stmt.ts` is a leaf table. Every tab below was generated from one scratch system with one deployable per backend (`node bin/cli.js generate system … -o out`) and excerpted; statements are separated by newlines (there is no `;` statement separator). The C# tabs are excerpted one step further than the rest: the .NET emitter weaves a C#10 `#line (a,b)-(c,d) "…ddd"` directive ahead of each mapped statement of a named operation (`weaveLineDirectives`, `src/generator/dotnet/emit/entity.ts`), so a debugger steps the `.ddd` source; those directives are elided here.
 
 ## `operation` — a mutating method
 
-`[private] operation name(params) [: ReturnType] [extern] [audited] [requires Gate] [when Guard] { body }`. A public method on the aggregate root that mutates `this`; `private operation` keeps it off the HTTP surface (callable only from another op via a bare `name(args)` call). The body runs, then the framework asserts invariants on the way out.
+`[private] operation name(params) [: ReturnType] [extern] [requires Gate] [when Guard] { body }`. A public method on the aggregate root that mutates `this`; `private operation` keeps it off the HTTP surface (callable only from another op via a bare `name(args)` call). The body runs, then the framework asserts invariants on the way out.
 
 ```ddd
 context Orders {
   enum Status { Draft, Placed, Done }
   event OrderConfirmed { order: Order id, at: datetime }
 
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     qty: int
     status: Status
     contains lines: Line[]
@@ -135,21 +135,21 @@ end
 
 A `private operation` is invoked from another op as a bare call — `recompute()` lowers to `this.recompute()` (TS/.NET/Java), `self._recompute()` (Python) and, on Elixir, to `record = __op_recompute(record)` against a module-local `defp __op_recompute/1` carrying the callee's body as a PURE struct transform (the caller's persist tail writes the columns it assigned). The public twin `recompute_order/2` is not used for this: it persists, and calling it mid-operation would commit a partial write inside the caller's optimistic-lock window. **One narrow refusal on Elixir:** a private operation whose body reads `currentUser` is rejected with `loom.vanilla-op-call-actor` — the helper takes no actor and the caller binds `current_user` only when its own body reads the principal, so the generated project would not compile. Move the `currentUser` read up into the routed operation.
 
-**No repository is in scope.** An operation is a single-aggregate state transition over state that is already loaded, so a body may not read another aggregate — `precondition Technician.get(assignTo).skills.contains(requiredSkill)` is `loom.repository-access-outside-workflow`. The rule covers every body that renders into domain code (`operation`, `create` / `destroy` and their `when` guards, `invariant`, `derived`, and `function` in both body forms), and it covers an aggregate of any context, not just this one. Loading another aggregate belongs to a [workflow](13-workflows.md), which owns the transaction and the loads — read there and pass the value in as a parameter:
+**No repository is in scope.** An operation is a single-aggregate state transition over state that is already loaded, so a body may not read another aggregate — `precondition Technician.get(assignTo).skills.contains(requiredSkill)` is `loom.repository-access-outside-workflow`. The rule covers every body that renders into domain code (`operation`, `create` / `destroy` and their `when` guards, `invariant`, `derived`, and `function` in both body forms), and it covers an aggregate of any context, not just this one. Loading another aggregate belongs to a [workflow](13-workflows.md), which owns the transaction and the loads — read there and pass the value in the command:
 
 ```ddd
 workflow assignJob {
   create(jobId: Job id, techId: Technician id) {
     let tech = Technician.get(techId)
     let job = Job.get(jobId)
-    job.assign(techId, tech.skills.contains(job.requiredSkill))
+    send AssignJobCommand { id: jobId, assignTo: techId, skilled: tech.skills.contains(job.requiredSkill) }
   }
 }
 ```
 
 A `domainService` may run read-only queries against its OWN context's repositories (see [Domain services](23-domain-services-and-seeds.md)); a `commandHandler` / `queryHandler` body may read them too.
 
-Modifiers: `extern` emits only the gates and hands the business decision to a user-registered handler — its body may contain nothing but `requires` and `precondition` statements (`loom.extern-body-not-precondition`), and it can't be `private` (`loom.extern-on-private-operation`); see [Externs](21-externs.md). `audited` records an audit row around the call on all five backends (a context hosted elsewhere is `loom.audited-backend-unsupported`), including an operation that also declares a return type: the audit / provenance rows and the aggregate save share one transaction and the tagged result is carried out of it onto the 200. See [Capabilities](11-capabilities-filters-stamps.md) for `auditable`.
+Modifiers: `extern` emits only the gates and hands the business decision to a user-registered handler — its body may contain nothing but `requires` and `precondition` statements (`loom.extern-body-not-precondition`), and it can't be `private` (`loom.extern-on-private-operation`); see [Externs](21-externs.md). See [Capabilities](11-capabilities-filters-stamps.md) for `auditable`.
 
 ## Guards — `requires` (403) vs `when` (409) vs `precondition` (422)
 
@@ -162,7 +162,7 @@ Three distinct gates, three distinct HTTP failures. They type identically (each 
 | `precondition Expr` (body) | domain validity of the arguments/state | `DomainError` / `DomainException` / `{:precondition_failed, _}` | **422** Unprocessable Entity |
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   subtotal: money
   status: Status
   operation addLine(price: money, isStaff: bool) requires isStaff {
@@ -238,8 +238,8 @@ operation rename(o: string?) {
   if o != null { name := o.trim() }                  // o is string here
 }
 operation stampOrg() {
-  precondition currentUser.org != null
-  name := currentUser.org.toLower()                  // narrowed for the rest of the body
+  precondition currentUser.tenant != null
+  name := currentUser.tenant.toLower()                  // narrowed for the rest of the body
 }
 ```
 
@@ -250,8 +250,8 @@ public rename(o: string | null): void {
   }
 }
 public stampOrg(): void {
-  if (!(currentUser.org !== null)) throw new DomainError("Business rule violated", "precondition");
-  this._name = currentUser.org.toLowerCase();
+  if (!(currentUser.tenant !== null)) throw new DomainError("Business rule violated", "precondition");
+  this._name = currentUser.tenant.toLowerCase();
 }
 ```
 
@@ -317,17 +317,17 @@ A sweep that loops over a list read and calls a `when`-gated operation on each r
 ```ddd
 operation close() when status == Resolved { status := Closed }   // on Ticket
 criterion Stale() of Ticket = this.age > 30
-workflow Sweep { create(n: int) {
+commandHandler Sweep(n: int) {
   let ts = Ticket.all(Stale(), page: { offset: n, limit: 100 })
   for t in ts { t.close() }        // suggestion: 'Stale' does not include 'status == Resolved'
-} }
+}
 ```
 
 `criterion StaleResolved() of Ticket = this.age > 30 && this.status == Resolved` carries the gate and is silent. Only a loop over a `let`-bound `Agg.all(<Criterion | Retrieval>)` is checked.
 
 ## `let` & `emit`
 
-`let name = Expr` binds a local. A name binds once per body: a `let` that rebinds an earlier `let` (in its block or an enclosing one) or a parameter is `loom.duplicate-let`, since Java and C# refuse a local that redeclares or shadows another. A `let` named like a member is fine — the member stays reachable as `this.<name>`. `emit Event { field: value, … }` records a domain event (`EmitField`s are `name: value` pairs; a missing or ill-typed field is reported at the construction site, and the event must be declared in the same context). Field names re-quote and re-case per backend; emit-field order is normalized to the event's declared field order on positional-constructor backends (Java/.NET).
+`let name = Expr` binds a local. A name binds once per body: a `let` that rebinds an earlier `let` (in its block or an enclosing one) or a parameter is `loom.duplicate-let`, since Java and C# refuse a local that redeclares or shadows another. A `let` named like a member is fine — the member stays reachable as `this.<name>`. `emit Event { field: value, … }` records a domain event (`EmitField`s are `name: value` pairs; a missing required field (`loom.emit-field-missing`; an optional one is `null`) or an ill-typed one is reported at the construction site, and the event must be declared in the same context). Field names re-quote and re-case per backend; emit-field order is normalized to the event's declared field order on positional-constructor backends (Java/.NET).
 
 ```ddd
 operation addLine(price: money) {
@@ -454,7 +454,7 @@ operation finish(code: string) {
 ``` The same applies to a this-rooted **call**: `this.files.put(k, v)` is a member call on the aggregate even when a `resource files` is in scope, which the bare spelling would otherwise resolve to the resource.
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   status: Status
   notes: string[]
 
@@ -513,13 +513,13 @@ A collection `-=` removes **every** element equal to the value, not only the fir
 
 ## `create` / `destroy` — lifecycle actions
 
-`create [name](params) [audited] { body }` is the factory marker: an **unnamed** `create(...)` makes the aggregate constructible over HTTP (`POST /<aggs>` + a static factory whose input is the parameter list — or, for the empty `create()`, the whole client-suppliable field set; see below); `destroy [name][(params)] [audited] { body }` is the terminator (`DELETE /{id}`). Neither is ever `private` or `extern`. The `crud` capability injects the canonical pair plus an `update`. Two gates are distinct: the **domain factory** `Agg.create(...)` is emitted for every *constructible* aggregate — one that declares a create, or whose every invariant is satisfiable from the create input (`isConstructible`, `src/ir/enrich/wire-projection.ts`) — and is parameterized over the create-input field set, while the **REST** `POST /<aggs>` appears only when a canonical `create` is actually declared (by hand or by `crud`). Field defaults do not decide either: a default only makes that field optional *input*.
+`create [name](params) { body }` is the factory marker: an **unnamed** `create(...)` makes the aggregate constructible over HTTP (`POST /<aggs>` + a static factory whose input is the parameter list — or, for the empty `create()`, the whole client-suppliable field set; see below); `destroy [name][(params)] { body }` is the terminator (`DELETE /{id}`). Neither is ever `private` or `extern`. The `crud` capability injects the canonical pair plus an `update`. Two gates are distinct: the **domain factory** `Agg.create(...)` is emitted for every *constructible* aggregate — one that declares a create, or whose every invariant is satisfiable from the create input (`isConstructible`, `src/ir/enrich/wire-projection.ts`) — and is parameterized over the create-input field set, while the **REST** `POST /<aggs>` appears only when a canonical `create` is actually declared (by hand or by `crud`). Field defaults do not decide either: a default only makes that field optional *input*.
 
 On a **state-based** aggregate a `create` body runs against the constructed instance, exactly like an operation body (`createBodyStatements`, `src/ir/util/op-gates.ts`): its `requires` gates the route (403, below), a `precondition` refuses with the domain-floor 422 an operation's does, an `emit` records the event and the create's save dispatches it, and a `let` binds a value either reads. The params are locals and every field the params do not supply already holds its declared default, so a guard may read both. Everything else would silently vanish and is refused instead (`loom.lifecycle-body-dropped`, an error): a `+=`/`-=`, a call, an `if` / `match`, or an assignment whose value the emitted factory does not already reproduce — and in a `destroy` body anything beyond its `requires`. Two assignments *are* reproduced and therefore admitted — `field := <same-named param>` (the create input supplies it) and `field := <literal>` when the field declares that same literal default.
 
 ```ddd
 event AppointmentRequested { appointment: Appointment id, patient: string }
-aggregate Appointment {
+aggregate Appointment is optimisticallyConcurrent {
   patient: string
   status: AppointmentStatus = Requested
   create(patient: string) {
@@ -569,7 +569,7 @@ A **named** `create open(...)` / `destroy close(...)` on a state-based aggregate
 **The parameter list IS the request contract.** On a state-based aggregate, a non-empty unnamed `create(p1, p2, …)` narrows the create input to exactly the fields it lists — the `POST /<plural>` wire schema, the route binding, the OpenAPI document, the generated clients, the domain factory and the scaffolded `CreateForm` all derive from it (`declaredCreateParamNames` / `buildCreateInput`, `src/ir/enrich/wire-projection.ts`). Every field the list leaves out is initialised by the factory: its declared constant default, `null` for a `T?`, `false` for a bare `bool`, `[]` for a collection. A request body that names such a field anyway is ignored for it:
 
 ```ddd
-aggregate Appointment {
+aggregate Appointment is optimisticallyConcurrent {
   doctor: Doctor id
   minutes: int
   status: AppointmentStatus = Requested
@@ -595,7 +595,7 @@ static create(input: { doctor: Ids.DoctorId; minutes: number }): Appointment {
 ```
 ::: end
 
-So a `when`-gated state field cannot be set at creation, and the create form shows only the listed fields. A parameter that names no field and that the create's body reads is **input only**: the request and the factory take it, the body reads it, and nothing stores it (the registry's founding `owner`, below in [`../tenancy.md`](../tenancy.md#founding-an-org--registryfounded)). Two shapes are refused, because neither has an honest emission: a parameter that is not the wire slot of a client-suppliable field and that the body does not read — no such field, a `managed` / `internal` / `token` one, or a different type (`loom.create-param-not-a-field`) — and a field outside the list the factory cannot initialise on its own: required with no default, or defaulted to something that is not a compile-time constant (`now()`, `currentUser.*`, a value-object constructor) (`loom.create-param-required-omitted`). The empty list `create() { … }` keeps the full field-derived input, as does the create `has crud` synthesizes, and an event-sourced create's parameters are its command payload. **The parens stay: `create() { … }`, not `create { … }`.** Unlike `destroy`, whose parens are optional, `Create` requires them (`Expecting token of type '(' but found \`{\`` otherwise) — a deliberate asymmetry recorded in the grammar, and the reason this sentence spells the form.
+So a `when`-gated state field cannot be set at creation, and the create form shows only the listed fields. A parameter that names no field and that the create's body reads is **input only**: the request and the factory take it, the body reads it, and nothing stores it (the registry's founding `owner`, below in [`../tenancy.md`](../tenancy.md#founding-a-tenant--registryfounded)). Two shapes are refused, because neither has an honest emission: a parameter that is not the wire slot of a client-suppliable field and that the body does not read — no such field, a `managed` / `internal` / `token` one, or a different type (`loom.create-param-not-a-field`) — and a field outside the list the factory cannot initialise on its own: required with no default, or defaulted to something that is not a compile-time constant (`now()`, `currentUser.*`, a value-object constructor) (`loom.create-param-required-omitted`). The empty list `create() { … }` keeps the full field-derived input, as does the create `has crud` synthesizes, and an event-sourced create's parameters are its command payload. **The parens stay: `create() { … }`, not `create { … }`.** Unlike `destroy`, whose parens are optional, `Create` requires them (`Expecting token of type '(' but found \`{\`` otherwise) — a deliberate asymmetry recorded in the grammar, and the reason this sentence spells the form.
 
 **Calling `create`.** The factory is a lifecycle method, called like any other method: by name, or by position against a declared `create(…)` signature like this one ([D-CREATE-CALL-STYLE](../decisions/D-CREATE-CALL-STYLE.md)). With no declared signature, positional arguments are `loom.create-args` and the call names each argument. Against the `Appointment` above, `Appointment.create(d, 30)` and `Appointment.create(minutes: 30, doctor: d)` are the same call; both build the factory's one input record:
 
@@ -609,12 +609,12 @@ const a = Appointment.create({ minutes: 30, doctor: Ids.DoctorId("d-1") });
 
 The record form `Appointment.create({ doctor: d, minutes: 30 })` is refused (`loom.create-record-form`); write the named form instead.
 
-**Call sites are checked against the same contract.** An `Agg.create(…)` written in a `test`, a workflow body or a handler is validated against the factory the emitters actually emit, using those same two derivations: calling it on an aggregate that is not constructible is `loom.create-call-not-constructible` (the message names the invariant that removed the factory — e.g. `invariant lines.all(l => l.currency == currency)`, which reaches a containment and so cannot be satisfied from the create input), omitting a required create-input field is `loom.create-call-missing-field` (`loom.workflow-create-missing-field` inside a workflow body), and passing a field a narrowed `create(…)` does not list is `loom.create-args`. Both used to pass validation and then fail the *generated* project's own compiler — `TS2551: Property 'create' does not exist on type 'typeof Order'` and `TS2345: Property 'binCode' is missing`. Unknown and server-owned argument names at the same call site stay `loom.create-unknown-field` / `loom.create-server-field`, and any other argument list that maps onto no create input is `loom.create-args` too.
+**Call sites are checked against the same contract.** An `Agg.create(…)` written in a `test`, a workflow body or a handler is validated against the factory the emitters actually emit, using those same two derivations: calling it on an aggregate that is not constructible is `loom.create-call-not-constructible` (the message names the invariant that removed the factory — e.g. `invariant lines.all(l => l.currency == currency)`, which reaches a containment and so cannot be satisfied from the create input), omitting a required create-input field is `loom.create-call-missing-field` (`loom.workflow-create-missing-field` inside a workflow or handler body), and passing a field a narrowed `create(…)` does not list is `loom.create-args`. Both used to pass validation and then fail the *generated* project's own compiler — `TS2551: Property 'create' does not exist on type 'typeof Order'` and `TS2345: Property 'binCode' is missing`. Unknown and server-owned argument names at the same call site stay `loom.create-unknown-field` / `loom.create-server-field`, and any other argument list that maps onto no create input is `loom.create-args` too.
 
 A `requires` **is** rendered for the canonical pair (every backend evaluates it at its own chokepoint and denies with 403). Note the spelling: `Create`/`Destroy` have no header `requires` clause in the grammar — `create(name: string) requires … { }` parses but is refused with `loom.callable-modifier-not-allowed-here` — so a lifecycle guard is written as the first *statement* of the body. What it may read is narrow: a `create` guard may read `currentUser` only; a `destroy` guard may read `currentUser` and `this` — never a parameter (`loom.lifecycle-guard-unreadable`). On an event-sourced aggregate a `create` guard is enforceable only on `elixir`, which hoists it to the context function and binds a principal there; the other four render the create body into a domain `_init` with no principal in scope, so `loom.target-unsupported#lifecycle-guard-event-sourced` refuses it — naming the hosting backends that cannot enforce it, and for *every* create on the aggregate (the rendered one is `creates[0]` by index, so a named `create open(...)` is covered too). Gate the operation that issues the create instead. Where that refusal applies the create has no usable gate surface, so `denyByDefault` reports a missing gate as a warning (`loom.default-deny-es-create-ungateable`) rather than an unsatisfiable error; on an `elixir` host it stays a hard error, because there the gate is accepted.
 
 ```ddd
-aggregate Wallet {
+aggregate Wallet is optimisticallyConcurrent {
   name: string
   balance: int
   create(name: string) {
@@ -802,16 +802,16 @@ The full runnable example is [`examples/event-sourcing.ddd`](../../examples/even
 
 ## `return` — the exception-less outcome
 
-`operation foo(): X or Error { … return … }` declares an `or`-union return; instead of throwing, the body returns a designed-in outcome that the route translates — an error variant to an RFC-7807 status, a success variant to 200. Each `return` is tagged at lowering with the variant whose structural shape matches the returned value. An `error` with no stdlib status and no `httpStatus <Error> -> <code>` line on the serving `api` defaults to **500** and warns (`loom.unmapped-error-status`).
+`operation foo(): X or Error { … return … }` declares an `or`-union return; instead of throwing, the body answers a designed-in outcome that the route translates: `return` a success, answered 200, and [`fail`](#fail--the-declared-error) a declared error, answered at its RFC-7807 status. Each answer is tagged at lowering with the variant whose structural shape matches the returned value. An `error` with no stdlib status and no `httpStatus <Error> -> <code>` line on the serving `api` defaults to **500** and warns (`loom.unmapped-error-status`).
 
 ```ddd
 context Orders {
   error NotAllowed { reason: string }
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     status: Status
     operation place(): Order or NotAllowed {
       precondition status == Status.Draft
-      return NotAllowed { reason: "already placed" }
+      fail NotAllowed { reason: "already placed" }
     }
   }
 }
@@ -864,19 +864,58 @@ end
 
 A record variant flattens its fields beside `type` on the wire; a scalar variant wraps a `value`; a `none` variant is the bare `{ type: … }`. See [Payloads & unions](09-payloads-and-unions.md) for the union wire shape and `httpStatus` mapping.
 
-**A caller must handle the error case** (`loom.unhandled-result`, [D-FAILURE-MODEL](../decisions/D-FAILURE-MODEL.md)). An `or E` result whose `E` is an `error` is matched, returned through a caller whose own declared result admits it, or bound with `let` and read. A call statement and an unread `let` drop it, which in a workflow would answer 204 on the failure. There is no implicit propagation.
+**A caller must handle the error case** (`loom.unhandled-result`, [D-FAILURE-MODEL](../decisions/D-FAILURE-MODEL.md)). An `or E` result whose `E` is an `error` is matched, or bound with `let` and read. A call statement and an unread `let` drop it, which in a workflow would answer 204 on the failure. There is no implicit propagation: `return withdraw(amt)` is refused (`loom.return-error`), and each arm says `return` or `fail`.
 
 ```ddd
 operation withdraw(amt: money): Account or InsufficientCredit { … }
 operation drain(amt: money) { withdraw(amt) }                                   // loom.unhandled-result
-operation pay(amt: money): Account or InsufficientCredit { return withdraw(amt) } // OK — returned
+operation pay(amt: money): Account or InsufficientCredit {
+  let r = withdraw(amt)
+  match r { Account a => { return this }  InsufficientCredit e => { fail e } }  // OK: both outcomes answered
+}
+```
+
+## `fail` — the declared error
+
+`fail <Error> { … }` answers a declared `error`, and `fail v` answers one already bound (a `match` arm's binding). It is the only statement that does: `return` answers a success, and a `return` of an error, of a value `match` with an error leg, or of an unmatched "value or error" result is `loom.return-error`.
+
+A `fail` stops the body where it stands, and nothing the body did is kept. In a `commandHandler`, a `queryHandler` or a workflow `create` it may sit in an `if`, a `for`, an arm of a `match` other statements follow, or the `else` of the single-row `if let`:
+
+```ddd
+commandHandler DrainAll(cmd: DrainAll): bool or Refused {
+  let rows = Account.all(Named(cmd.prefix), page: { offset: 0, limit: 10 })
+  for a in rows {
+    if a.bal < 5 { fail Refused { reason: a.name } }   // the rows already drained are rolled back
+    a.deposit(-5)
+  }
+  return true
+}
 ```
 
 ```ts
-public pay(amt: Decimal): ({ type: "Account"; id: string; balance: Decimal; version: number } | { type: "InsufficientCredit"; available: Decimal }) {
-  return this.withdraw(amt);
-}
+// node — ledger/dispatch.ts
+await db.transaction(async (tx) => {
+  const accounts = new AccountRepository(tx, __deferred);
+  const rows = await accounts.runFindAllByNamed(cmd.prefix, { offset: 0, limit: 10 });
+  for (const a of rows) {
+    if (a.bal < 5) {
+      handlerResult = { type: "Refused", ...(({ reason: a.name }) as Record<string, unknown>) };
+      throw __rollback;
+    }
+    a.deposit(-5);
+    await accounts.save(a);
+  }
+  handlerResult = { type: "bool", value: true };
+});
 ```
+
+| Rule | Diagnostic |
+|---|---|
+| The value is a declared `error` | `loom.fail-not-error` |
+| The body's declared result names that error; a reaction (`on`, an event-started `create`) has no caller to answer | `loom.fail-undeclared` |
+| It is the last statement of its block | `loom.fail-unreachable` |
+
+`notFound` stays the statement for the standard 404. A frozen backend renders a `fail` in an operation or domain service, and one that is a handler's or workflow's last answer; a `fail` earlier in a handler or workflow body is refused there (`loom.target-frozen-unsupported`, `stmt:earlyFail@entry`).
 
 ## `match` — the statement form
 
@@ -887,12 +926,12 @@ public pay(amt: Decimal): ({ type: "Account"; id: string; balance: Decimal; vers
 
 It is refused (`loom.variant-match-placement`, phase ④) in the **pure** bodies — an event-sourced `apply` fold, a projection `on` fold and a `function` — which have no statement form of it: a fold is a straight-line state transition and a function computes a value, so the value form `let x = match r { … }` is the one that fits there ([D-FOR-IN-DOMAIN](../decisions/D-FOR-IN-DOMAIN.md)). Every variant of an `or`-union must be covered or an `else` supplied (`loom.match-non-exhaustive`).
 
-In a workflow or handler body an arm runs statements but does not `return`: the body answers once, after it has run (`loom.handler-return-not-last` / `loom.workflow-return-not-last` name the arm). Compute the answer with the value form and return it. An aggregate an arm binds and changes is saved at the end of that arm, the rule an `if let` branch follows.
+In a workflow or handler body an arm of a `match` other statements follow does not `return` (it may `fail`): the body answers once, after it has run (`loom.handler-return-not-last` / `loom.workflow-return-not-last` name the arm). Compute the answer with the value form and return it. An aggregate an arm binds and changes is saved at the end of that arm, the rule an `if let` branch follows.
 
 ```ddd
 context Sales {
   error Rejected { reason: string }
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     code: string
     note: string?
     operation probe(): string or Rejected { return code }
@@ -1096,11 +1135,11 @@ Vue / Svelte / Angular / Feliz / Flutter emit the same try-match shape through t
 
 ## Handler bodies — `commandHandler` / `queryHandler`
 
-`[extern] commandHandler Name(params) [: Return] { … }` and `[extern] queryHandler Name(params): Return { … }` are context-level, application-layer handlers — the named entry points of a context, routable from an `api { route POST "/…" -> Ctx.Name }` body. Their body is the **workflow vocabulary** (`lower-workflow.ts`, see [Workflows](13-workflows.md#body-vocabulary)): `let x = Agg.get(id)` / a single non-nullable `find`, an optional read bound as `T?` (`let c = Agg.find(<Criterion>)`, `Agg.find(id)`, `findBy`, a `T?` find), `if let x = <optional read or binding> { … } else { … }`, a statement `match` over a union or `T?` value, an operation call on the binding, `Agg.remove(x)`, `precondition` / `requires`, `emit`, `return`. A loaded aggregate is saved automatically when an operation was invoked on it — you don't write the save. Gates: a non-`extern` handler needs a body (`loom.handler-missing-body`) and an `extern` one is bodyless `;` or holds only `requires` gates (`loom.extern-handler-has-body`); a parameter named `id` shadows the implicit entity id inside that handler, so `Order.get(id)` reads the parameter; an optional binding is not dereferenced until a null test or an `if let` narrows it (`loom.nullable-receiver`); a `queryHandler` may not mutate (`loom.query-handler-saves`) and a `commandHandler` touches one aggregate (`loom.command-handler-multi-aggregate`). A handler does not start a workflow by name, and neither does a workflow's `create` or `on` body (a `queryHandler` reads a workflow's instances with `W.instances()` / `W.instance(k)`, see [Workflows](13-workflows.md#body-vocabulary)): a caller starts a workflow by emitting an event the workflow's event-started `create(e: …) by …` reacts to, after the caller commits. A body that names a workflow is `loom.handler-starts-workflow`. A handler answers once, after its body has run, so its `return` is the last top-level statement — or the whole then-branch of a final `if let x = <lookup> { return x } else { …; notFound }`, the single-row read [`getHandler`](22-macros.md) emits; a `return` anywhere else is `loom.handler-return-not-last`. A `commandHandler` that ends in `return` declares its result type (`commandHandler H(…): T`); one without it is `loom.handler-return-untyped`. A `commandHandler` with no `return` declares none and answers 204 No Content.
+`[extern] commandHandler Name(params) [: Return] { … }` and `[extern] queryHandler Name(params): Return { … }` are context-level, application-layer handlers — the named entry points of a context, routable from an `api { route POST "/…" -> Ctx.Name }` body. Their body is the **workflow vocabulary** (`lower-workflow.ts`, see [Workflows](13-workflows.md#body-vocabulary)): `let x = Agg.get(id)` / a single non-nullable `find`, an optional read bound as `T?` (`let c = Agg.find(<Criterion>)`, `Agg.find(id)`, `findBy`, a `T?` find), `if let x = <optional read or binding> { … } else { … }`, a statement `match` over a union or `T?` value, an operation call on the binding, `Agg.remove(x)`, `precondition` / `requires`, `emit`, `return`, `fail`. A loaded aggregate is saved automatically when an operation was invoked on it — you don't write the save. Gates: a non-`extern` handler needs a body (`loom.handler-missing-body`) and an `extern` one is bodyless `;` or holds only `requires` gates (`loom.extern-handler-has-body`); a parameter named `id` shadows the implicit entity id inside that handler, so `Order.get(id)` reads the parameter; an optional binding is not dereferenced until a null test or an `if let` narrows it (`loom.nullable-receiver`); a `queryHandler` may not mutate (`loom.query-handler-saves`) and a `commandHandler` touches one aggregate (`loom.command-handler-multi-aggregate`). A handler does not start a workflow by name, and neither does a workflow's `create` or `on` body (a `queryHandler` reads a workflow's instances with `W.instances()` / `W.instance(k)`, see [Workflows](13-workflows.md#body-vocabulary)): a caller starts a workflow by emitting an event the workflow's event-started `create(e: …) by …` reacts to, after the caller commits. A body that names a workflow is `loom.handler-starts-workflow`. A handler answers once, after its body has run, so its `return` is the last top-level statement — or the whole then-branch of a final `if let x = <lookup> { return x } else { …; notFound }` (or `fail`), the single-row read [`getHandler`](22-macros.md) emits; a `return` anywhere else is `loom.handler-return-not-last`. A `commandHandler` that ends in `return` declares its result type (`commandHandler H(…): T`); one without it is `loom.handler-return-untyped`. A `commandHandler` with no `return` declares none and answers 204 No Content.
 
 ```ddd
 context Accounts {
-  aggregate Wallet {
+  aggregate Wallet is optimisticallyConcurrent {
     name: string
     operation rename(label: string) { name := label }
   }
@@ -1180,7 +1219,7 @@ An `extern` handler keeps the routed dispatch but calls a user-owned implementat
 context Tasks {
   enum Status { Open, Done, Failed }
 
-  aggregate Task {
+  aggregate Task is optimisticallyConcurrent {
     status: Status
     attempts: int
 
@@ -1271,7 +1310,7 @@ Each `else if` renders as an `else` wrapping a nested `if` on every target; the 
 The aggregate-body lowerer (`lower-stmt.ts`) has **no arm for either**, so anywhere else both are **refused at phase ④** (`src/language/validators/stmt-placement.ts`) rather than lowered into the `<unknown>` call sentinel they used to produce:
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   notes: string[]
   operation touch() {
     for n in notes { code := n }   // loom.for-placement
@@ -1313,8 +1352,8 @@ Pick by *what the body must be allowed to touch*, not by what feels natural to w
 | aggregate `create` / `destroy` | Factory / terminator of the root | `create`: the new instance; `destroy`: nothing | One aggregate save | `POST /api/<aggs>` / `DELETE /api/<aggs>/{id}` | No | `create`: yes; `destroy`: no (body is `requires` only) | `create(total: int) { emit OrderPlaced { order: id } }` |
 | aggregate `apply` (`persistedAs: eventLog` only) | Pure fold of one emitted event into state | `this`; assignments and `let` only | None — runs when events are appended and replayed | No | No | No | `apply(e: OrderPlaced) { status := Status.Placed }` |
 | `function` (aggregate / entity / workflow / value object) | Reusable pure calculation | No | None | No | No | No | `function isDraft(): bool = status == Status.Draft` |
-| `domainService` `operation` | Cross-aggregate calculation or decision | Only the aggregates passed in, and only in the `mutating` tier | None — the calling orchestrator owns the commit | No | No | No | `operation withTax(base: int): int { return base + base.divTrunc(5) }` |
-| workflow `create` | Use-case that spans aggregates | Via aggregate operations (`:=` is rejected in the body) | Per save; one DB transaction with `transactional`; an event-triggered `create(e: X)` is one transaction | `POST /api/workflows/<wf>…` | Yes, anywhere; an effect inside a transaction gets the `loom.effect-in-transaction` suggestion | Yes (orchestration-level `emit`) | `create(target: Order id) by target { … }` |
+| `domainService` `operation` | Cross-aggregate calculation or decision | Nothing (it may read) | None | No | No | No | `operation withTax(base: int): int { return base + base.divTrunc(5) }` |
+| workflow `create` | Use-case that spans aggregates | Its own state; aggregates only through the commands it sends (`loom.workflow-changes-aggregate`) | One transaction over the whole block | `POST /api/workflows/<wf>…` | Yes, anywhere; an effect inside a transaction gets the `loom.effect-in-transaction` suggestion | Yes (orchestration-level `emit`) | `create(target: Order id) by target { … }` |
 | workflow `on(e: Event)` | React to an event (saga step) | As `create` | One transaction over the whole reaction | No — driven by the event | As `create` | Yes | `on(paid: PaymentReceived) by paid.order { … }` |
 | `commandHandler` | One-aggregate use-case without a workflow | One aggregate (`loom.command-handler-multi-aggregate`); save is implied | One transaction over the whole body | Only through an explicit `api { route … -> Ctx.Name }` | Yes; an effect gets the `loom.effect-in-transaction` suggestion | Yes | `commandHandler PlaceExistingOrder(orderId: Order id): Order { … }` |
 | `queryHandler` | One-aggregate read with a typed result | No (`loom.query-handler-saves`) | None | Only through an explicit `route` | Yes | No | `queryHandler GetOrder(orderId: Order id): Order { … }` |
@@ -1329,7 +1368,7 @@ system Shop {
       enum Status { Draft, Placed }
       event OrderPlaced { order: Order id }
 
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         total: int
         status: Status = Draft
 
@@ -1349,8 +1388,7 @@ system Shop {
       workflow checkout transactional {
         orderId: Order id
         create(target: Order id) by target {
-          let o = Order.get(target)
-          o.place()
+          send PlaceOrderCommand { id: target }
         }
       }
 
@@ -1384,40 +1422,40 @@ system Shop {
 }
 ```
 
-The modifiers each kind accepts (`private`, `extern`, `audited`, `requires`, `when`) are in [the callable modifier surface](#the-callable-modifier-surface) below; the per-kind detail lives in [Workflows](13-workflows.md), [Domain services & seeds](23-domain-services-and-seeds.md), [Handler bodies](#handler-bodies--commandhandler--queryhandler) and [Actions](../actions.md).
+The modifiers each kind accepts (`private`, `extern`, `requires`, `when`) are in [the callable modifier surface](#the-callable-modifier-surface) below; the per-kind detail lives in [Workflows](13-workflows.md), [Domain services & seeds](23-domain-services-and-seeds.md), [Handler bodies](#handler-bodies--commandhandler--queryhandler) and [Actions](../actions.md).
 
 ## The callable modifier surface
 
-Fifteen grammar rules mean *"a named body of statements runs here"* — `operation`, `create`, `destroy`, `apply`, `function`, `commandHandler`, `queryHandler`, a `domainService` `operation`, a workflow's `create` / `handle` / `on`, a page `action` — and each one used to hard-code its own subset of the modifier and clause surface. Writing `audited` on a `domainService` operation was a bare parse error with nothing to say why.
+Fifteen grammar rules mean *"a named body of statements runs here"* — `operation`, `create`, `destroy`, `apply`, `function`, `commandHandler`, `queryHandler`, a `domainService` `operation`, a workflow's `create` / `handle` / `on`, a page `action` — and one table says which modifiers and clauses each takes. Writing a modifier a site does not take is a diagnostic that names it.
 
 Since M-T5.21 the grammar accepts the **whole** surface at every one of those sites, through three shared fragments (`CallableLeadModifiers` / `CallableSigModifiers` / `CallableGates` in `src/language/ddd.langium`), and what is legal *where* is declared data — `CALLABLE_SITES` in `src/language/callable-sites.ts`, read by one validator. Header order is the aggregate `operation` spelling every other site is a fork of:
 
 ```
-[private] <keyword> <name>(<params>) [: <ReturnType>] [extern] [audited] [requires <expr>] [when <expr>] { … }
+[private] <keyword> <name>(<params>) [: <ReturnType>] [extern] [requires <expr>] [when <expr>] { … }
 ```
 
-| site | `private` | `extern` | `audited` | `requires` | `when` |
-|---|---|---|---|---|---|
-| aggregate `operation` | yes | yes | yes | yes | yes |
-| `create` / `destroy` | — | — | yes | — | — |
-| `apply` | — | — | — | — | — |
-| `function` | — | — | — | — | — |
-| `commandHandler` / `queryHandler` | — | yes | — | — | — |
-| `domainService` `operation` | — | — | — | — | — |
-| workflow `create` | — | — | — | yes | — |
-| workflow `on` | — | — | — | — | — |
-| page / component `action` | — | — | — | — | — |
+| site | `private` | `extern` | `requires` | `when` |
+|---|---|---|---|---|
+| aggregate `operation` | yes | yes | yes | yes |
+| `create` / `destroy` | — | — | — | — |
+| `apply` | — | — | — | — |
+| `function` | — | — | — | — |
+| `commandHandler` / `queryHandler` | — | yes | — | — |
+| `domainService` `operation` | — | — | — | — |
+| workflow `create` | — | — | yes | — |
+| workflow `on` | — | — | — | — |
+| page / component `action` | — | — | — | — |
 
 Anything outside a row is **`loom.callable-modifier-not-allowed-here`**, and the message says what the site *is* rather than only that the modifier is wrong:
 
 ```ddd
 domainService Pricing {
-  operation quote(base: int): int audited { return base }
+  operation quote(base: int): int { return base }
 }
 ```
 
 ```
-error: 'audited' is not allowed on a domain-service operation. A domain service is a
+error: 'extern' is not allowed on a domain-service operation. A domain service is a
 stateless, context-internal calculator: no instance to gate, no route to authorize, no
 persistence to audit — and its body already refuses repository / extern / emit /
 this-write. Move the rule to the aggregate operation that owns the state.

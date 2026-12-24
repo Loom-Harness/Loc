@@ -1,0 +1,48 @@
+// A `guid` input that is no uuid is refused at the edge (422), in a body and in
+// a path, instead of reaching the `uuid` column as a driver error.
+system GuidInput {
+  subdomain Core {
+    context Core has handlers {
+      aggregate Share is optimisticallyConcurrent, has crud {
+        grantee: guid
+        reviewer: guid?
+      }
+      criterion GrantedTo(g: guid) of Share = grantee == g
+      queryHandler SharesOf(g: guid): Share[] {
+        let found = Share.all(GrantedTo(g))
+        return found
+      }
+    }
+  }
+
+  api CoreApi has routes(of: Core) {
+    route GET "/shares/of/{g}" -> Core.SharesOf
+  }
+  storage primary { type: postgres }
+  resource coreState { for: Core, kind: state, use: primary }
+  deployable d {
+    platform: node
+    contexts: [Core]
+    dataSources: [coreState]
+    serves: CoreApi
+    port: 4000
+  }
+
+  test e2e "a guid input that is not a uuid is refused" against d {
+    let who = "00000000-0000-4000-8000-000000000001"
+    let s = api.shares.create({ grantee: who })
+    expect(api.shares.create({ grantee: "zqzgqxsqcrhl" })).toThrow(422)
+    expect(api.shares.create({ grantee: who, reviewer: "nope" })).toThrow(422)
+    expect(api.shares.update(s, { grantee: "nope" })).toThrow(422)
+    api.shares.update(s, { grantee: who, reviewer: who })
+    expect(api.shares.getById(s).reviewer).toBe(who)
+    expect(api.shares.all().total).toBe(1)
+    expect(api.core.sharesOf(who).count()).toBe(1)
+    expect(api.core.sharesOf("zqzgqxsqcrhl")).toThrow(422)
+    api.shares.destroy(s)
+  }
+}
+
+language Domain {
+  term Share { plural: Shares }
+}

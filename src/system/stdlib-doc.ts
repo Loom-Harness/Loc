@@ -25,7 +25,7 @@ import {
   SHARE_GRANTEE_KINDS,
   SHARING_DECLARATION_NAMES,
 } from "../util/builtin-type-names.js";
-import { COLLECTION_OP_SIGNATURES } from "../util/collection-ops.js";
+import { COLLECTION_OP_SIGNATURES, renderCollectionSignature } from "../util/collection-ops.js";
 import { INTRINSIC_SIGNATURES, type IntrinsicReceiver } from "../util/intrinsics.js";
 import { ISO_4217_CODES } from "../util/iso4217.js";
 import {
@@ -157,7 +157,9 @@ export function renderStdlibMarkdown(): string {
     "",
     "| op | signature |",
     "| --- | --- |",
-    ...COLLECTION_OP_SIGNATURES.map((s) => `| \`${s.name}\` | \`${s.signature}\` |`),
+    ...COLLECTION_OP_SIGNATURES.map(
+      (s) => `| \`${s.name}\` | \`${renderCollectionSignature(s)}\` |`,
+    ),
     "",
   );
 
@@ -267,10 +269,10 @@ export function renderStdlibMarkdown(): string {
     "query or response record, or a handler, workflow-create, page or component",
     "parameter (`loom.builtin-position`).",
     "",
-    "It is gated like any aggregate: `policy { read X requires … }` gates its list and",
-    "by-id reads, `policy { write X requires … }` its operations, and an ungated one",
-    "falls under `enforcement: denyByDefault`.  Under a tenancy it is",
-    "tenant-owned: a caller sees the rows of the org it operates in.  It is served",
+    "It is gated like any aggregate, and it is refused (403) until it is: `policy",
+    "{ read X requires … }` opens its list and by-id reads, `policy { write X requires",
+    "… }` its operations, whatever the system's `enforcement:`.  Under a tenancy it is",
+    "tenant-owned: a caller sees the rows of the tenant it operates in.  It is served",
     "when its context is, read in a handler through its repository, and rendered on",
     "`platform: node`; a frozen backend refuses a model that names it",
     "(`loom.target-frozen-unsupported`).",

@@ -31,7 +31,12 @@
 
 import { describe, expect, it } from "vitest";
 import { trackedDddFiles } from "../_helpers/ddd-corpus.js";
-import { scannedBackendFiles, unboundIdentifiers } from "../_helpers/emitted-scope.js";
+import {
+  boundNames,
+  scannedBackendFiles,
+  stripInertTs,
+  unboundIdentifiers,
+} from "../_helpers/emitted-scope.js";
 import { generateSystemFiles, loadExample } from "../_helpers/index.js";
 
 /** Known-broken sites, each owned by a mission.  A waiver RATCHETS: the fix
@@ -47,12 +52,12 @@ const waived = (path: string, name: string): boolean =>
 const VO_WITH_ID = `
 system ScopeVo {
   context V {
-    aggregate Ship { name: string  derived display: string = name }
+    aggregate Ship is optimisticallyConcurrent { name: string  derived display: string = name }
     valueObject Berth {
       ship: Ship id
       position: int
     }
-    aggregate Dock { berths: Berth[]  name: string }
+    aggregate Dock is optimisticallyConcurrent { berths: Berth[]  name: string }
   }
   storage primary { type: postgres }
   resource s { for: V, kind: state, use: primary }
@@ -66,7 +71,7 @@ const USER_ID_CLAIM = `
 system ScopeClaim {
   user { id: string  role: string  memberId: Member id? }
   context V {
-    aggregate Member { name: string  derived display: string = name }
+    aggregate Member is optimisticallyConcurrent { name: string  derived display: string = name }
   }
   storage primary { type: postgres }
   resource s { for: V, kind: state, use: primary }
@@ -81,11 +86,11 @@ system ScopeWf {
   context V {
     enum ClaimState { Filed, Approved }
     event Submitted { doc: Doc id }
-    aggregate Doc {
+    aggregate Doc is optimisticallyConcurrent {
       title: string
       operation submit() { emit Submitted { doc: id } }
     }
-    channel Flow { carries: Submitted }
+    channel Flow { carries: Submitted  retention: ephemeral }
     workflow Review {
       doc: Doc id
       claimState: ClaimState
@@ -173,6 +178,19 @@ describe("the emitted backend tree binds every name it references", () => {
     }
     const stale = WAIVERS.filter((w) => !live.has(w.mission)).map((w) => w.mission);
     expect(stale, "waived, but the defect is gone — delete the row").toEqual([]);
+  });
+});
+
+describe("the scan's binding forms", () => {
+  // Over-inclusive on purpose (`boundNames`): a re-export names a symbol it
+  // does not bind locally, and must not read as an unbound reference.  The
+  // node host's read-scope barrel names one `ScopeUse` this way when two
+  // contexts each declare it.
+  it("a type-only re-export is not an unbound reference", () => {
+    const src = stripInertTs(
+      `export * from "./a";\nexport * from "./b";\nexport type { ScopeUse } from "./a";\n`,
+    );
+    expect([...boundNames(src)]).toContain("ScopeUse");
   });
 });
 

@@ -6,7 +6,7 @@
          valueObject Total { n: int }
          valueObject Scale { n: int }
          event Filed { amount: decimal }
-          aggregate Issue {
+          aggregate Issue is optimisticallyConcurrent {
             
         amount: decimal
         price: Amount
@@ -30,3 +30,7 @@
         port: 8080
       }
     }
+
+language Domain {
+  term Issue { plural: Issues }
+}

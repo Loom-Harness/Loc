@@ -11,6 +11,7 @@
 import { describe, expect, it } from "vitest";
 import { scopeFn } from "../../_helpers/drizzle-scope.js";
 import { generateBackendFiles, generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
   context Sales {
@@ -29,7 +30,7 @@ const SRC = `
 
 describe("typescript generator — capability filter (contextFilters)", () => {
   it("AND-s the non-principal filter into every root read site", async () => {
-    const files = await generateBackendFiles(SRC, "node");
+    const files = await generateBackendFiles(withPlurals(SRC), "node");
     const repo = files.get("sales/doc.repository.ts")!;
     expect(repo).toBeDefined();
 
@@ -67,7 +68,7 @@ describe("typescript generator — capability filter (contextFilters)", () => {
     // retrievals that consume the same criterion keep their module-level
     // predicate fn.
     const files = await generateBackendFiles(
-      `
+      withPlurals(`
       context Sales {
         criterion NotDeleted of Doc = !this.isDeleted
         aggregate Doc {
@@ -81,7 +82,7 @@ describe("typescript generator — capability filter (contextFilters)", () => {
           return r
         }
       }
-    `,
+    `),
       "node",
     );
     const repo = files.get("sales/doc.repository.ts")!;
@@ -107,7 +108,7 @@ system T {
   subdomain S {
     context Sales has handlers {
       criterion InCategory(c: string) of Doc = this.category == c
-      aggregate Doc {
+      aggregate Doc is optimisticallyConcurrent {
         subject: string
         category: string
         isDeleted: bool
@@ -124,7 +125,7 @@ system T {
   resource st { for: Sales, kind: state, use: pg }
   deployable d { platform: node, contexts: [Sales], dataSources: [st], serves: A, port: 4000 }
 }`;
-    const files = await generateSystemFiles(RETRIEVAL_SRC);
+    const files = await generateSystemFiles(withPlurals(RETRIEVAL_SRC));
     const repo = files.get("d/sales/doc.repository.ts")!;
     expect(repo).toBeDefined();
     // runByCategory: its criterion `where` AND-ed with the aggregate's scope helper.
@@ -140,7 +141,7 @@ system T {
   subdomain S {
     context Sales has handlers {
       criterion InCategory(c: string) of Doc = this.category == c
-      aggregate Doc {
+      aggregate Doc is optimisticallyConcurrent {
         subject: string
         category: string
       }
@@ -155,7 +156,9 @@ system T {
   resource st { for: Sales, kind: state, use: pg }
   deployable d { platform: node, contexts: [Sales], dataSources: [st], serves: A, port: 4000 }
 }`;
-    const repo = (await generateSystemFiles(NOFILTER_SRC)).get("d/sales/doc.repository.ts")!;
+    const repo = (await generateSystemFiles(withPlurals(NOFILTER_SRC))).get(
+      "d/sales/doc.repository.ts",
+    )!;
     // No capability filter → the retrieval keeps its bare criterion where.
     expect(repo).toMatch(/runByCategory[\s\S]*?\.where\(inCategoryCriterion\(c\)\)/);
     expect(repo).not.toContain("not(eq(schema.docs.isDeleted, true))");
@@ -163,12 +166,12 @@ system T {
 
   it("emits no capability predicate when the aggregate has no filter", async () => {
     const files = await generateBackendFiles(
-      `
+      withPlurals(`
       context Sales {
         aggregate Plain { subject: string }
         criterion PlainsBySubject(s: string) of Plain = subject == s
       }
-    `,
+    `),
       "node",
     );
     const repo = files.get("sales/plain.repository.ts")!;
@@ -190,7 +193,7 @@ system Bank {
   user { id: string  tenantId: string }
   subdomain Core {
     context Ledger has handlers {
-      aggregate Account {
+      aggregate Account is optimisticallyConcurrent {
         tenantId: string
         balance: int
         filter this.tenantId == currentUser.tenantId
@@ -207,7 +210,7 @@ system Bank {
 
 describe("typescript generator — principal capability filter (DEBT-01)", () => {
   it("AND-s the tenancy predicate (via requireCurrentUser()) into every root read", async () => {
-    const files = await generateSystemFiles(PRINCIPAL_SRC);
+    const files = await generateSystemFiles(withPlurals(PRINCIPAL_SRC));
     const repo = files.get("api/ledger/account.repository.ts")!;
     expect(repo).toBeDefined();
 
@@ -227,7 +230,9 @@ describe("typescript generator — principal capability filter (DEBT-01)", () =>
   });
 
   it("does not import requireCurrentUser when the filter is non-principal", async () => {
-    const repo = (await generateBackendFiles(SRC, "node")).get("sales/doc.repository.ts")!;
+    const repo = (await generateBackendFiles(withPlurals(SRC), "node")).get(
+      "sales/doc.repository.ts",
+    )!;
     expect(repo).not.toContain("requireCurrentUser");
   });
 });

@@ -28,7 +28,7 @@ system MergePatchUpdate {
         start: int
         end: int
       }
-      aggregate Memo has crud {
+      aggregate Memo is optimisticallyConcurrent, has crud {
         title: string
         note: string?
         pages: int
@@ -113,4 +113,8 @@ system MergePatchUpdate {
     api.memos.destroy(m)
     expect(api.memos.getById(m)).toThrow(404)
   }
+}
+
+language Domain {
+  term Memo { plural: Memos }
 }

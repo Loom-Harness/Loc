@@ -8,7 +8,7 @@ system MaskHandlerResults {
   user { id: string  role: string }
   subdomain People {
     context Staff has handlers {
-      aggregate Employee {
+      aggregate Employee is optimisticallyConcurrent {
         name: string
         salary: int mask unless currentUser.role == hr
         create(name: string, salary: int) { name := name  salary := salary }
@@ -31,7 +31,7 @@ system MaskHandlerResults {
   }
   // Explicit routes only, so the aggregate's derived routes (the operations
   // included) are served beside them.
-  api PeopleApi {
+  api PeopleApi has routes(of: People) {
     httpStatus Gone -> 410
     route GET "/x/one/{n}" -> Staff.XOne
     route GET "/x/list/{n}" -> Staff.XList
@@ -73,4 +73,9 @@ system MaskHandlerResults {
     expect(api.employees.getById(e).salary).toBeNull()
     expect(api.employees.all().items.first().salary).toBeNull()
   }
+}
+
+language Domain {
+  term Employee { plural: Employees }
+  term Lookup { plural: Lookups }
 }

@@ -2,7 +2,7 @@ system S {
   subdomain C {
     context C has handlers {
       valueObject Cost { amount: decimal  currency: string }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         status: string
         operation place() { status := "Placed"  emit OrderPlaced { order: id, at: now() } }
       }
@@ -21,4 +21,9 @@ system S {
   storage pg { type: postgres }
   resource sagaState { for: C, kind: state, use: pg }
   deployable d { platform: elixir design: coreComponents  contexts: [C]  dataSources: [sagaState]  serves: A  port: 4000 }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term Billing { plural: Billings }
 }

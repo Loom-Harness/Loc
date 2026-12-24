@@ -8,13 +8,16 @@ import {
   appliesProducerPolicy,
   declaringContext,
   gatheredRead,
+  joinedMembers,
   producerReadContract,
   sameStorage,
   sharesStorage,
   subdomainLookup,
 } from "../../../src/ir/plan/gathered-read.js";
+import { readPorts } from "../../../src/ir/plan/read-port.js";
 import type { BoundedContextIR, SystemIR } from "../../../src/ir/types/loom-ir.js";
 import { parseValid } from "../../_helpers/parse.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 const SRC = `
 system S {
@@ -22,14 +25,14 @@ system S {
   user { id: guid  tenantId: string  role: string }
   subdomain Sales {
     context Customers has handlers {
-      aggregate Customer is tenantOwned has crud {
+      aggregate Customer is tenantOwned, optimisticallyConcurrent has crud {
         name: string
         email: string mask unless currentUser.role == ops
       }
       policy { read Customer requires currentUser.role == manager }
     }
     context Orders has handlers {
-      aggregate Order has crud { customer: Customers.Customer id  total: int }
+      aggregate Order is optimisticallyConcurrent, has crud { customer: Customers.Customer id  total: int }
       projection OrdersWithName {
         total: int
         name: string
@@ -39,7 +42,7 @@ system S {
       }
     }
     context Archive has handlers {
-      aggregate Box has crud { label: string }
+      aggregate Box is optimisticallyConcurrent, has crud { label: string }
     }
   }
   subdomain Ops {
@@ -52,7 +55,7 @@ system S {
       }
     }
     context Accounts {
-      aggregate Organization has crud { name: string }
+      aggregate Organization is optimisticallyConcurrent, has crud { name: string }
       policy { write Organization requires currentUser.role == admin }
     }
   }
@@ -85,7 +88,7 @@ system S {
 
 async function load(): Promise<{ sys: SystemIR; contexts: BoundedContextIR[] }> {
   const model = enrichLoomModel(lowerModel(await parseValid(SRC)));
-  const sys = model.systems[0]!;
+  const sys = theSystem(model);
   return { sys, contexts: sys.subdomains.flatMap((s) => s.contexts) };
 }
 
@@ -159,7 +162,7 @@ describe("gatheredRead", () => {
       contexts,
       deployment: { sys: split, dep: dep(sys, "d") },
     });
-    expect(ported.map((s) => s.form)).toEqual(["sql", "readRepo"]);
+    expect(ported.map((s) => s.form)).toEqual(["sql", "readPort"]);
   });
 
   it("finds the declaring context in the host first", async () => {
@@ -183,5 +186,45 @@ describe("gatheredRead", () => {
     expect(appliesProducerPolicy(from!)).toBe(false);
     // The reader's own context is read under the projection's own `requires`.
     expect(producerReadContract({ ...join!, relation: "own" }).gate).toBeUndefined();
+  });
+});
+
+describe("readPorts", () => {
+  /** `Orders` and its sibling: the two contexts one projection spans. */
+  const pair = (contexts: BoundedContextIR[]) => [
+    ctx(contexts, "Customers"),
+    ctx(contexts, "Orders"),
+  ];
+  const split = (sys: SystemIR): SystemIR => ({
+    ...sys,
+    dataSources: sys.dataSources.map((d) =>
+      d.contextName === "Customers" ? { ...d, storageName: "other" } : d,
+    ),
+  });
+
+  it("needs no port where the contexts share a storage", async () => {
+    const { sys, contexts } = await load();
+    expect(readPorts(pair(contexts), { sys, dep: dep(sys, "d") })).toEqual([]);
+  });
+
+  it("lists what another database's contexts read, with the producer's gate", async () => {
+    const { sys, contexts } = await load();
+    const ports = readPorts(pair(contexts), { sys: split(sys), dep: dep(sys, "d") });
+    expect(ports.map((p) => p.context.name)).toEqual(["Customers"]);
+    const [port] = ports;
+    expect(port!.admits.map((a) => a.aggregate.name)).toEqual(["Customer"]);
+    expect(port!.admits[0]!.gate).toBeDefined();
+    const [rows] = port!.rows;
+    expect(rows!.gate).toEqual(port!.admits[0]!.gate);
+    // Only the member the join reads; the unread `email` brings no mask along.
+    expect(rows!.members).toEqual([{ name: "name", call: false }]);
+    expect(rows!.masks).toEqual([]);
+  });
+
+  it("reads the joined members off the selects and later joins", async () => {
+    const { contexts } = await load();
+    const p = ctx(contexts, "Orders").projections.find((x) => x.name === "OrdersWithName")!;
+    expect(joinedMembers(p, "c")).toEqual([{ name: "name", call: false }]);
+    expect(joinedMembers(p, "nobody")).toEqual([]);
   });
 });

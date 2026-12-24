@@ -3,7 +3,7 @@ system H {
   user { id: guid  role: string }
   subdomain Field {
     context Work has handlers, pagedHandler(of: Mine), pagedHandler(of: ByTitle) {
-      aggregate WorkOrder has crud {
+      aggregate WorkOrder is optimisticallyConcurrent, has crud {
         technicianUserId: guid
         title: string
       }
@@ -26,4 +26,8 @@ system H {
     port: 4000
     auth: required
   }
+}
+
+language Domain {
+  term WorkOrder { plural: WorkOrders }
 }

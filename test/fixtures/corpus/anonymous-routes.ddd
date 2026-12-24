@@ -23,7 +23,7 @@ system AnonymousRoutes {
   }
   subdomain Board {
     context Board has handlers {
-      aggregate Notice has crud {
+      aggregate Notice is optimisticallyConcurrent, has crud {
         text: string
       }
       policy {
@@ -53,4 +53,8 @@ system AnonymousRoutes {
     api.notices.destroy(n)
     expect(api.notices.all().items.length).toBe(0)
   }
+}
+
+language Domain {
+  term Notice { plural: Notices }
 }

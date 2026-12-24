@@ -14,7 +14,7 @@
 system FactoryLocal {
   subdomain Work {
     context Work has handlers {
-      aggregate Point has crud {
+      aggregate Point is optimisticallyConcurrent, has crud {
         e: int
         s: string
       }
@@ -39,4 +39,9 @@ system FactoryLocal {
     serves: WorkApi
     port: 4000
   }
+}
+
+language Domain {
+  term Point { plural: Points }
+  term Tally { plural: Tallies }
 }

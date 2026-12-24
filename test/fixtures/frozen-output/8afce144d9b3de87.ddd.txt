@@ -10,7 +10,7 @@
           origin: UnLocode
           destination: UnLocode
         }
-        aggregate Shipment has crud {
+        aggregate Shipment is optimisticallyConcurrent, has crud {
           reference: string
           route: Outer
         }
@@ -27,3 +27,7 @@
       port: 4000
     }
   }
+
+language Domain {
+  term Shipment { plural: Shipments }
+}

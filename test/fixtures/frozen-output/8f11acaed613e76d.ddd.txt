@@ -9,10 +9,10 @@
 system RefCollectionService {
   subdomain Matching {
     context Matching has handlers {
-      aggregate Speciality has crud {
+      aggregate Speciality is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Provider has crud {
+      aggregate Provider is optimisticallyConcurrent, has crud {
         name: string
         specialities: Speciality id[]
       }
@@ -26,17 +26,23 @@ system RefCollectionService {
         }
       }
 
-      aggregate Match {
+      aggregate Match is optimisticallyConcurrent {
         provider: Provider id
         matched: int
         offersFirst: bool
       }
 
+      command CreateMatch { provider: Provider id  matched: int  offersFirst: bool }
+      commandHandler CreateMatch(cmd: CreateMatch): Match id {
+        let o = Match.create(provider: cmd.provider, matched: cmd.matched, offersFirst: cmd.offersFirst)
+        return o.id
+      }
+
       workflow matchProvider {
         create(provider: Provider id, first: Speciality id, second: Speciality id): Match id {
           let p = Provider.get(provider)
-          let m = Match.create(provider: provider, matched: Coverage.matched([first, second], p.specialities), offersFirst: Coverage.offers(p, first))
-          return m.id
+          let m: Match id = send CreateMatch { provider: provider, matched: Coverage.matched([first, second], p.specialities), offersFirst: Coverage.offers(p, first) }
+          return m
         }
       }
     }
@@ -80,4 +86,11 @@ system RefCollectionService {
     api.specialities.destroy(gone.id)
     expect(api.specialities.getById(gone.id)).toThrow(404)
   }
+}
+
+language Domain {
+  term Speciality { plural: Specialities }
+  term Provider { plural: Providers }
+  term Match { plural: Matches }
+  term matchProvider { plural: matchProviders }
 }

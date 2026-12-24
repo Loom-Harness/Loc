@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFilesUnchecked } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 // ---------------------------------------------------------------------------
 // Fallback: an `X id` field whose target has NO `derived display` keeps the
@@ -12,10 +13,10 @@ const NO_DISPLAY_SOURCE = `
     api SalesApi has routes(of: Sales)
     subdomain Sales {
       context Orders has handlers {
-        aggregate Customer has crud {
+        aggregate Customer is optimisticallyConcurrent, has crud {
           name: string
         }
-        aggregate Order has crud {
+        aggregate Order is optimisticallyConcurrent, has crud {
           customerId: Customer id
           note: string
         }
@@ -51,7 +52,7 @@ const NO_DISPLAY_SOURCE = `
 describe("angular generator — `X id` field with no derived display falls back to text", () => {
   it("renders a plain <input> and emits no Select / use<X>Options hoist", async () => {
     const all = await generateSystemFilesUnchecked(
-      NO_DISPLAY_SOURCE,
+      withPlurals(NO_DISPLAY_SOURCE),
       "an id-ref to an aggregate with no `derived display` is exactly what " +
         "loom.ui-id-ref-no-display rejects — the uuid-label FALLBACK is the subject",
     );

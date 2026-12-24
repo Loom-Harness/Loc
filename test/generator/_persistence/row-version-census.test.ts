@@ -60,15 +60,15 @@ function model(backend: string, frontend: string | null, userVersion: boolean): 
   return `system P {
   subdomain S {
     context C has handlers {
-      aggregate Doc has crud {
+      aggregate Doc is optimisticallyConcurrent, has crud {
         title: string${v("int immutable = 1")}
       }
-      aggregate Art has crud {
+      aggregate Art is optimisticallyConcurrent, has crud {
         title: string${v("string")}
         contains secs: Sec[]
         entity Sec { h: string }
       }
-      aggregate Ord has crud {
+      aggregate Ord is optimisticallyConcurrent, has crud {
         customer: string${v("decimal")}
         contains lines: Line[]
         entity Line { sku: string }
@@ -81,6 +81,8 @@ function model(backend: string, frontend: string | null, userVersion: boolean): 
   ui Web has scaffold(subdomains: [S], api: [A]) { ${webFramework} }
   ${be}${fe}
 }
+
+language Domain { term Doc { plural: Docs } term Art { plural: Arts } term Sec { plural: Secs } term Ord { plural: Ords } term Line { plural: Lines } }
 `;
 }
 

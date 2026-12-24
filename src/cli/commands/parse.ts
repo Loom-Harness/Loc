@@ -3,6 +3,7 @@ import type { Command } from "commander";
 import { validate } from "../../api/index.js";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { sharedContexts } from "../../ir/plan/event-org.js";
+import { tenancyViews } from "../../ir/util/tenancy-view.js";
 import { validateLoomModel } from "../../ir/validate/validate.js";
 import { hostValidateOptions, parseProject, readSource, withJsonStdout } from "../project.js";
 import {
@@ -80,11 +81,11 @@ async function runParse(file: string, opts: { allWarnings?: boolean } = {}) {
   printSummary(ast, { errors: irErrors.length, warnings: irWarnings.length });
   if (irErrors.length > 0) process.exit(1);
 
-  // The org-less contexts: data every org shares (docs/tenancy.md).
+  // The tenant-less contexts: data every tenant shares (docs/tenancy.md).
   for (const sys of result.loom.systems) {
-    const shared = sharedContexts(sys);
+    const shared = [...new Set(tenancyViews(sys).flatMap((v) => sharedContexts(v)))];
     if (shared.length > 0)
-      console.log(`${sys.name}: shared (org-less) contexts: ${shared.join(", ")}`);
+      console.log(`${sys.name}: shared (tenant-less) contexts: ${shared.join(", ")}`);
   }
   console.log(`OK: ${file}`);
 }

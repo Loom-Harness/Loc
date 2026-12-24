@@ -330,7 +330,7 @@ const SYSTEM = (design: string, heading: string) => `
   system Shop {
     subdomain Sales {
       context Sales has handlers {
-        aggregate Order has crud { status: string }
+        aggregate Order is optimisticallyConcurrent, has crud { status: string }
       }
     }
     api SalesApi has routes(of: Sales)
@@ -349,6 +349,8 @@ const SYSTEM = (design: string, heading: string) => `
     }
     deployable web { platform: web targets: api ui: Web { Sales: api } design: ${design} port: 3100 }
   }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 /** The one emitted frontend's file at `<deployable>/<suffix>`. */
@@ -390,7 +392,7 @@ describe("pack-declared chrome — catalogs and emission", () => {
     subdomain Sales {
       context Sales has handlers {
         valueObject Tag { label: string }
-        aggregate Order has crud {
+        aggregate Order is optimisticallyConcurrent, has crud {
           status: string
           tags: Tag[]
           operation retag(newTags: Tag[]) { status := "tagged" }
@@ -410,6 +412,8 @@ describe("pack-declared chrome — catalogs and emission", () => {
     }
     deployable web { platform: web targets: api ui: Web { Sales: api } design: ${design} port: 3100 }
   }
+
+language Domain { term Order { plural: Orders } }
 `;
 
   for (const [framework, design, family, suffix, importLine] of [

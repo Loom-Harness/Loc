@@ -10,6 +10,7 @@ import { validationHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
 import type { CodeAction, Position, TextEdit } from "vscode-languageserver";
 import { createDddServices } from "../../src/language/ddd-module.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const services = createDddServices(NodeFileSystem);
 const validate = validationHelper(services.Ddd);
@@ -47,16 +48,16 @@ function applyEdits(text: string, edits: TextEdit[]): string {
   return out;
 }
 
-const SOURCE = `
+const SOURCE = withPlurals(`
 system Demo {
   context Sales {
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       subject: string
     }
   }
   ui Admin has scaffold(aggregates: [Order]) { }
 }
-`;
+`);
 
 async function actionsAt(source: string, marker: string): Promise<CodeAction[]> {
   const result = await validate(source);

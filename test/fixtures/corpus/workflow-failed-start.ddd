@@ -4,7 +4,7 @@
 system WorkflowFailedStart {
   subdomain Crm {
     context Crm has handlers {
-      aggregate Customer has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud {
         name: string
       }
 
@@ -47,4 +47,9 @@ system WorkflowFailedStart {
     api.customers.destroy(c)
     expect(api.customers.getById(c)).toThrow(404)
   }
+}
+
+language Domain {
+  term Customer { plural: Customers }
+  term Onboarding { plural: Onboardings }
 }

@@ -9,6 +9,7 @@
 import { describe, expect, it } from "vitest";
 import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SOURCE = (platform: string) => `
@@ -22,7 +23,7 @@ system Shop {
           if code.length > 0 {
             return Receipt { code: code }
           }
-          return Rejected { reason: "empty" }
+          fail Rejected { reason: "empty" }
         }
       }
       aggregate Order has crud {
@@ -53,11 +54,10 @@ system Shop {
       }
       workflow Settle {
         create(orderId: Order id, code: string) {
-          let o = Order.get(orderId)
           let q = Pricing.quote(code)
           match q {
-            Receipt rc => { o.touch() }
-            Rejected e => { o.touch() }
+            Receipt rc => { send TouchOrderCommand { id: orderId } }
+            Rejected e => { send TouchOrderCommand { id: orderId } }
           }
         }
       }
@@ -74,7 +74,7 @@ system Shop {
 `;
 
 async function fileOf(platform: string, suffix: string): Promise<string> {
-  const files = await generateSystemFiles(SOURCE(platform));
+  const files = await generateSystemFiles(withPlurals(SOURCE(platform)));
   const hitPath = dotnetPaths(files, suffix)[0];
   const hit = hitPath === undefined ? undefined : ([hitPath, files.get(hitPath)!] as const);
   if (!hit) throw new Error(`${platform}: no file ending ${suffix}`);
@@ -135,7 +135,7 @@ describe("statement match — node", () => {
 
   it("a workflow switches on a domain-service result", async () => {
     const src = await fileOf("node", "d/host/workflows.ts");
-    expectBlock(src, ["switch (q.type) {", 'case "Receipt": {', "const rc = q;", "o.touch();"]);
+    expectBlock(src, ["switch (q.type) {", 'case "Receipt": {', "const rc = q;"]);
   });
 });
 
@@ -202,7 +202,7 @@ system Shop {
           if code.length > 0 {
             return Receipt { code: code }
           } else {
-            return Rejected { reason: "empty" }
+            fail Rejected { reason: "empty" }
           }
         }
         operation describe(code: string): string {
@@ -213,7 +213,7 @@ system Shop {
           }
         }
       }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         note: string?
         operation annotate(n: string?) {
@@ -240,27 +240,15 @@ system Shop {
       }
       workflow Settle {
         create(orderId: Order id, code: string) {
-          let o = Order.get(orderId)
           let q = Pricing.quote(code)
           match q {
-            Receipt rc => { o.touch() }
+            Receipt rc => { send TouchOrderCommand { id: orderId } }
             Rejected e => {
               precondition e.reason.length > 0
-              o.touch()
+              send TouchOrderCommand { id: orderId }
             }
           }
           emit Settled { orderId: orderId }
-        }
-      }
-      workflow React {
-        orderId: Order id
-        create(e: Settled) by e.orderId { }
-        on(e: Settled) {
-          let o = Order.find(e.orderId)
-          match o {
-            Order x => { x.touch() }
-            else => { }
-          }
         }
       }
     }
@@ -276,7 +264,7 @@ system Shop {
 `;
 
 async function elixirFile(suffix: string): Promise<string> {
-  const files = await generateSystemFiles(ELIXIR_SOURCE);
+  const files = await generateSystemFiles(withPlurals(ELIXIR_SOURCE));
   const hitPath = dotnetPaths(files, suffix)[0];
   const hit = hitPath === undefined ? undefined : ([hitPath, files.get(hitPath)!] as const);
   if (!hit) throw new Error(`elixir: no file ending ${suffix}`);
@@ -322,23 +310,6 @@ describe("statement match — elixir", () => {
     ]);
   });
 
-  it("a workflow runs the `case` as a with-clause whose arms thread `{:error, _}` up", async () => {
-    // Each arm changes `o` in memory and answers it, so the save after the
-    // `case` writes what the taken arm left.
-    const src = await elixirFile("d/lib/d/sales/workflows/settle.ex");
-    expectBlock(src, [
-      "{:ok, {o}} <- (",
-      "case Function.identity(q) do",
-      "{:ok, _} ->",
-      "with {:ok, o} <- Context.__apply_touch_order(o, %{}) do",
-      "{:ok, {o}}",
-      "else",
-      "err -> err",
-      "end",
-      '{:error, "Rejected", e} ->',
-    ]);
-  });
-
   it("a handler binds the present row and answers the absent side's 404", async () => {
     const src = await elixirFile("d/lib/d/sales/handlers/close.ex");
     expectBlock(src, [
@@ -354,16 +325,6 @@ describe("statement match — elixir", () => {
       "else",
       '{:error, {:not_found, "Order not found"}}',
       "end",
-    ]);
-  });
-
-  it("a reactor renders the same presence `if` inside its with-chain", async () => {
-    const src = await elixirFile("d/lib/d/sales/workflows/react/on_settled.ex");
-    expectBlock(src, [
-      "if o != nil do",
-      "x = o",
-      "with {:ok, x} <- D.Sales.__apply_touch_order(x, %{}),",
-      "{:ok, _} <- D.Sales.__save_order(x) do",
     ]);
   });
 });

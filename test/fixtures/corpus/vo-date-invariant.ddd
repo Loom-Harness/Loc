@@ -28,7 +28,7 @@ system VoDateInvariant {
         closes: datetime
         invariant closes > opens
       }
-      aggregate Booking has crud {
+      aggregate Booking is optimisticallyConcurrent, has crud {
         guest: string
         stay: Stay
         window: Window
@@ -66,4 +66,8 @@ system VoDateInvariant {
     api.bookings.destroy(b)
     expect(api.bookings.getById(b)).toThrow(404)
   }
+}
+
+language Domain {
+  term Booking { plural: Bookings }
 }

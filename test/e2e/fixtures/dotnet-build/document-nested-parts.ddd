@@ -11,7 +11,7 @@
 // system (`withBackendSystem`), matching the other fixtures in this suite.
 context Carts {
 
-  aggregate Cart has crud {
+  aggregate Cart is optimisticallyConcurrent, has crud {
     customer: string
     contains boxes: Box[]
 
@@ -30,4 +30,11 @@ context Carts {
   }
 
   criterion CartsByCustomer(customer: string) of Cart = this.customer == customer
+}
+
+language Domain {
+  term Cart { plural: Carts }
+  term Box { plural: Boxes }
+  term Slip { plural: Slips }
+  term Item { plural: Items }
 }

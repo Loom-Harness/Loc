@@ -28,6 +28,7 @@ import path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 // --- the oracle: a 422 a booted backend returned -----------------------------
@@ -58,7 +59,7 @@ const FIELD_ERROR = REJECTION?.body.errors?.[0];
 const DOMAIN = `
   subdomain Work {
     context Tracker has handlers {
-      aggregate Ticket has crud {
+      aggregate Ticket is optimisticallyConcurrent, has crud {
         title: string
         estimate: int?
         invariant estimateNonNegative: estimate == null || estimate >= 0
@@ -394,7 +395,7 @@ describe("frontend ACL — a booted backend's 422 lands on the field it names", 
 
   for (const t of TARGETS) {
     it(`${t.id}`, async () => {
-      const files = await generateSystemFiles(system(t));
+      const files = await generateSystemFiles(withPlurals(system(t)));
       const waiver = WAIVERS[t.id];
       const field = fieldOf(FIELD_ERROR!.pointer);
 

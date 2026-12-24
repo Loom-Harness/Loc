@@ -1,7 +1,7 @@
 
 system Docs {
   subdomain S { context Files has handlers {
-    aggregate Doc { name: string  blob: File }
+    aggregate Doc is optimisticallyConcurrent { name: string  blob: File }
     } }
   api DocsApi has routes(of: S)
   storage pg   { type: postgres }
@@ -16,4 +16,8 @@ system Docs {
   }
   deployable api { platform: node contexts: [Files] dataSources: [filesState, fileBlobs] serves: DocsApi port: 3000 }
   deployable app { platform: flutter targets: api ui: App { Docs: api } port: 3006 }
+}
+
+language Domain {
+  term Doc { plural: Docs }
 }

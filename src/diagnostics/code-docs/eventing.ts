@@ -5,6 +5,10 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.settle-placement": "18-testing.md#settle--waiting-for-listeners",
+  "loom.settle-send-verb": "18-testing.md#settle--waiting-for-listeners",
+  "loom.settle-park-subject": "18-testing.md#settle--waiting-for-listeners",
+  "loom.settle-fail-send-unknown": "18-testing.md#settle--waiting-for-listeners",
   // --- src/language/validators/match.ts (M-T9.56 drain) --------------------
   "loom.integration-repository-call": "18-testing.md#context-integration-tests",
 
@@ -21,6 +25,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.correlation-type-mismatch": "13-workflows.md#one-event--the-event-reactor",
   "loom.correlation-uninferrable": "13-workflows.md#one-event--the-event-reactor",
   "loom.correlation-field-ambiguous": "13-workflows.md#workflow--state",
+  "loom.channel-retention-missing": "14-apis-storage-resources-channels.md#channel--channelsource",
   "loom.channel-key-missing-field": "14-apis-storage-resources-channels.md#channel--channelsource",
   "loom.channelsource-incompatible":
     "14-apis-storage-resources-channels.md#transport-compatibility",
@@ -40,8 +45,6 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.event-stream-position":
     "10-repositories-and-queries.md#eventsid--an-event-sourced-rows-stream",
   "loom.event-stream-read-placement":
-    "10-repositories-and-queries.md#eventsid--an-event-sourced-rows-stream",
-  "loom.applier-mask-unmasked-source":
     "10-repositories-and-queries.md#eventsid--an-event-sourced-rows-stream",
   "loom.event-stream-not-event-sourced":
     "10-repositories-and-queries.md#eventsid--an-event-sourced-rows-stream",

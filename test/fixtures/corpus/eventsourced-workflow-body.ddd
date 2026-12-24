@@ -11,7 +11,7 @@ system EsWorkflowBody {
       event Billed { order: Order id, amount: int }
       event Noted { order: Order id }
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         status: string
         total: int
         note: string?
@@ -42,9 +42,10 @@ system EsWorkflowBody {
         noted: bool
         create(p: OrderPlaced) by p.order {
           let o = Order.get(p.order)
-          o.markBilled()
-          precondition o.total < 100
-          emit Billed { order: p.order, amount: o.total }
+          send MarkBilledOrderCommand { id: p.order }
+          let oNow = Order.get(p.order)
+          precondition oNow.total < 100
+          emit Billed { order: p.order, amount: oNow.total }
           let n = p.note
           match n {
             string s => { emit Noted { order: p.order } }
@@ -100,4 +101,9 @@ system EsWorkflowBody {
     api.orders.destroy(spare)
     expect(api.orders.getById(spare)).toThrow(404)
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term Billing { plural: Billings }
 }

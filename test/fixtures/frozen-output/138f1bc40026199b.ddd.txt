@@ -16,7 +16,7 @@
 system ManagedSeeds {
   subdomain Work {
     context Desk has handlers {
-      aggregate Ticket {
+      aggregate Ticket is optimisticallyConcurrent {
         title: string
         openedAt: datetime managed
         hits: int managed
@@ -54,5 +54,8 @@ system ManagedSeeds {
     let listed = api.tickets.all()
     expect(listed.items.length).toBe(1)
   }
+}
+language Domain {
+  term Ticket { plural: Tickets }
 }
 // loom-test-source: test/fixtures/corpus/managed-seeds.ddd

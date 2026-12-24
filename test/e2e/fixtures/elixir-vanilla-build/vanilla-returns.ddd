@@ -8,11 +8,11 @@ system Orders {
     context Reservations has handlers {
       error NotFound { resource: string }
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
 
         operation reserve(): Order or NotFound {
-          return NotFound { resource: code }
+          fail NotFound { resource: code }
         }
       }
 

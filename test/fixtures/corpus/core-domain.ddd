@@ -17,7 +17,7 @@ system CoreShop {
         function plus(other: Price): Price = Price { amount: amount + other.amount, currency: currency }
       }
       event OrderPlaced { code: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         status: Status
         total: Price
@@ -135,4 +135,9 @@ system CoreShop {
     let drafts = api.orders.listOrdersByStatus("Draft")
     expect(drafts.length).toBe(0)
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term Line { plural: Lines }
 }

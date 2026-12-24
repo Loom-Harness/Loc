@@ -2,9 +2,9 @@
 // caller") and the stamps of a save with no user behind it.
 //
 // An audit row's `actor` is one fixed shape on every path:
-// `{ id, role, permissions, homeOrg, operatingOrg, isSystem, causedBy }`.  It
-// carries the declared `role` and `permissions`, the token's org (`homeOrg`)
-// and the org the request operated in (`operatingOrg`) — and no other claim:
+// `{ id, role, permissions, homeOrg, operatingTenant, isSystem, causedBy }`.  It
+// carries the declared `role` and `permissions`, the token's tenant (`homeOrg`)
+// and the tenant the request operated in (`operatingTenant`) — and no other claim:
 // `email` and `nickname` are custom claims, so neither reaches the record.
 //
 // `NoteFiled` starts a workflow that creates a `Receipt`.  The reactor runs as
@@ -26,12 +26,12 @@ system PrincipalCopy {
     permissions { file }
     sensitivity { pii }
     context Notes has handlers {
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
       // A new tenant is founded by an admin only.
       policy { write Org requires currentUser.role == admin }
-      aggregate Note audited is tenantOwned, auditable {
+      aggregate Note is changeAudited, tenantOwned, timestamped, attributed, optimisticallyConcurrent {
         body: string
         phone: string? sensitive(pii) mask unless currentUser.role == clerk
         create(body: string) {
@@ -44,18 +44,18 @@ system PrincipalCopy {
         }
       }
       event NoteFiled is tenantOwned { note: Note id  body: string }
-      aggregate Receipt is tenantOwned, auditable has crud {
+      aggregate Receipt is tenantOwned, timestamped, attributed, optimisticallyConcurrent has crud {
         note: string
       }
       // Seeded at first boot: no user is behind the save at all.
-      aggregate Topic is auditable has crud {
+      aggregate Topic is timestamped, attributed, optimisticallyConcurrent has crud {
         title: string
       }
       seed { Topic { title: "general" } }
       workflow acknowledge {
         note: Note id
         create(e: NoteFiled) by e.note {
-          let receipt = Receipt.create(note: e.body)
+          send CreateReceiptCommand { note: e.body }
         }
       }
     }
@@ -118,5 +118,12 @@ system PrincipalCopy {
     expect(dial.changes.first().after).toBe(null)
     expect(dial.changes.first().before).toBe(null)
   }
+}
+language Domain {
+  term Org { plural: Orgs }
+  term Note { plural: Notes }
+  term Receipt { plural: Receipts }
+  term Topic { plural: Topics }
+  term acknowledge { plural: acknowledges }
 }
 // loom-test-source: test/fixtures/corpus/principal-copy.ddd

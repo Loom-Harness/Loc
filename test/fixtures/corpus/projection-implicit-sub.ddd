@@ -32,7 +32,7 @@ system ProjectionImplicitSub {
     context Orders has handlers {
       enum BoardStatus { Placed Shipped }
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         status: string
         operation place() {
@@ -106,4 +106,10 @@ system ProjectionImplicitSub {
     api.orders.destroy(ord)
     expect(api.orders.getById(ord)).toThrow(404)
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term OrderBoard { plural: OrderBoards }
+  term Fulfilment { plural: Fulfilments }
 }

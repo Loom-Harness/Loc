@@ -13,7 +13,7 @@
 system OrderDefaults {
   subdomain Ordering {
     context Ord has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         note: string
       }
     }
@@ -28,4 +28,8 @@ system OrderDefaults {
     serves: OrdApi
     port: 4000
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

@@ -1,0 +1,62 @@
+// A create written in a workflow or a command handler, for a caller the
+// aggregate's create refuses: by its own `requires`, and by `policy { write }`.
+system LeakInlineCreate {
+  roles { hr staff }
+  user { id: guid  tenantId: string  role: string }
+
+  subdomain Core {
+    tenancy using Org
+    context Work has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      aggregate Grant is tenantOwned, optimisticallyConcurrent {
+        title: string
+        create(title: string) requires currentUser.role == hr { }
+      }
+      aggregate Badge is tenantOwned, optimisticallyConcurrent {
+        title: string
+        create(title: string) { }
+      }
+      policy {
+        write Org requires currentUser.role == hr
+        write Badge requires currentUser.role == hr
+      }
+      workflow Granting {
+        create(title: string) { send CreateGrantCommand { title: title } }
+      }
+      workflow Badging {
+        create(title: string) { send CreateBadgeCommand { title: title } }
+      }
+      commandHandler GrantNow(title: string): int {
+        let g = Grant.create(title: title)
+        return 1
+      }
+      commandHandler BadgeNow(title: string): int {
+        let b = Badge.create(title: title)
+        return 1
+      }
+    }
+  }
+  api WorkApi has routes(of: Core) {
+    route POST "/grant-now" -> Work.GrantNow
+    route POST "/badge-now" -> Work.BadgeNow
+  }
+  storage pg { type: postgres }
+  resource state { for: Work, kind: state, use: pg }
+  deployable d {
+    platform: node
+    contexts: [Work]
+    dataSources: [state]
+    serves: WorkApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Grant { plural: Grants }
+  term Badge { plural: Badges }
+  term Granting { plural: Grantings }
+  term Badging { plural: Badgings }
+}

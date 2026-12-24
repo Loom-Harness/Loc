@@ -8,7 +8,7 @@
 system CriterionMatchAll {
   subdomain Catalog {
     context Catalog has handlers {
-      aggregate Item has crud {
+      aggregate Item is optimisticallyConcurrent, has crud {
         name: string
         hits: int
 
@@ -22,7 +22,7 @@ system CriterionMatchAll {
         create() {
           let xs = Item.all(Everything, page: { offset: 0, limit: 100 })
           for x in xs {
-            x.bump()
+            send BumpItemCommand { id: x.id }
           }
         }
       }
@@ -53,4 +53,9 @@ system CriterionMatchAll {
     api.items.destroy(b)
     expect(api.items.getById(b)).toThrow(404)
   }
+}
+
+language Domain {
+  term Item { plural: Items }
+  term bumpAll { plural: bumpAlls }
 }

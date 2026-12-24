@@ -11,6 +11,7 @@ import { testPrincipal, testPrincipalShape } from "../../src/ir/plan/test-princi
 import type { TestStmtIR } from "../../src/ir/types/loom-ir.js";
 import { allAggregates } from "../../src/ir/types/loom-ir.js";
 import { buildLoomModel } from "../_helpers/index.js";
+import { theSystem } from "../_helpers/system-view.js";
 
 const SRC = `
   system S {
@@ -19,8 +20,8 @@ const SRC = `
       permissions { view, edit implies view }
       context C has handlers {
       valueObject Price { amount: money  currency: string }
-      aggregate Customer { name: string }
-      aggregate Order {
+      aggregate Customer is optimisticallyConcurrent { name: string }
+      aggregate Order is optimisticallyConcurrent {
         total: money = 0.0
         placedAt: datetime?
         day: date?
@@ -85,7 +86,7 @@ describe("assertionPlan", () => {
 describe("testPrincipal", () => {
   it("carries every declared claim at its dev-stub value, overrides replacing", async () => {
     const loom = await buildLoomModel(SRC);
-    const shape = testPrincipalShape(loom.systems[0]);
+    const shape = testPrincipalShape(theSystem(loom));
     const values = (overrides?: Parameters<typeof testPrincipal>[1]) =>
       testPrincipal(shape, overrides).map((c) => [c.field.name, c.value]);
     expect(values()).toEqual([

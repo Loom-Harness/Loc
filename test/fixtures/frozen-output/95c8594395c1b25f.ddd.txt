@@ -2,7 +2,7 @@
 system S {
   api A has routes(of: D)
   subdomain D { context C has handlers {
-    aggregate Post has crud {
+    aggregate Post is optimisticallyConcurrent, has crud {
       title: string
       tags: string[]
       scores: int[]
@@ -17,4 +17,8 @@ system S {
   }
   deployable api1 { platform: node contexts: [C] dataSources: [st] serves: A port: 8081 }
   deployable app { platform: flutter targets: api1 ui: App { Shop: api1 } port: 3006 }
+}
+
+language Domain {
+  term Post { plural: Posts }
 }

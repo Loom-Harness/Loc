@@ -4,11 +4,8 @@
 // mints for its own structural syntax must stay usable as an ordinary
 // identifier wherever a user would naturally write a domain name (a field, a
 // parameter, a member read, …).  Langium tokenizes each keyword literal as its
-// own token, so that admissibility is re-established BY HAND at six identifier
-// positions — `LooseName` / `NameRefIdent` / `MemberName` / `Property.name` /
-// `StateFieldName` / `LValueIdent`.  Miss one when adding a keyword and user
-// code that named a field that word silently stops parsing, with NO test
-// catching it (how `money`/#498, `state { kind }`, and BUG-004 all shipped).
+// own token, so that admissibility is re-established by the one name rule
+// (`Name` / `LooseName` in `ddd.langium`); this gate holds it at every position.
 //
 // This gate closes that hole the same way `print-completeness.test.ts` closes
 // the printer hole: enumerate every keyword from the grammar via reflection,
@@ -37,7 +34,8 @@ import { parseHelper } from "langium/test";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import { DddGrammar } from "../../../src/language/generated/grammar.js";
-import { lowerFirst, plural, snake, upperFirst } from "../../../src/util/naming.js";
+import { lowerFirst, snake, upperFirst } from "../../../src/util/naming.js";
+import { regularPlural, withPlurals } from "../../_helpers/plurals.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SNAPSHOT = path.join(here, "keyword-identifier-coverage.snapshot.json");
@@ -92,6 +90,12 @@ const POSITIONS: Record<string, (k: string) => string> = {
   // rename it, so this is a FLOOR position, not snapshot-only.
   migrationField: (k) =>
     `context C { aggregate A { ${k}: string } }\nmigration "m" { A.${k} -> renamed }`,
+  // member-level declared names — the same words a field takes
+  operationName: (k) => `context C { aggregate A { name: string\n operation ${k}() { } } }`,
+  functionName: (k) => `context C { aggregate A { name: string\n function ${k}(): int = 1 } }`,
+  enumValue: (k) => `context C { enum E { ${k}, other } }`,
+  // call-argument label — `CallArgName`
+  callArg: (k) => `context C { aggregate A { name: string\n operation op() { a.b(${k}: 1) } } }`,
 };
 const POSITION_KEYS = Object.keys(POSITIONS).sort();
 
@@ -152,7 +156,9 @@ function pluralSlugKeywords(keywords: readonly string[]): string[] {
     );
     return stems.some((stem) => {
       const name = upperFirst(stem);
-      return snake(plural(name)) === k || lowerFirst(plural(name)) === k;
+      // the regular plural a model is most likely to declare
+      const slug = regularPlural(name);
+      return snake(slug) === k || lowerFirst(slug) === k;
     });
   });
 }
@@ -167,27 +173,30 @@ const FLOOR_POSITIONS = [
 
 describe("keyword-as-identifier completeness (M-T5.18 Track B)", () => {
   let parse: ReturnType<typeof parseHelper>;
+  let parser: ReturnType<typeof createDddServices>["Ddd"]["parser"]["LangiumParser"];
   let coverage: Record<string, string[]>;
 
-  const parsesClean = async (src: string): Promise<boolean> => {
-    const doc = await parse(src);
-    return doc.parseResult.lexerErrors.length === 0 && doc.parseResult.parserErrors.length === 0;
+  // The matrix asks only whether the text parses, so it runs the parser alone:
+  // a document build per cell costs several times as much and adds nothing.
+  const parsesClean = (src: string): boolean => {
+    const result = parser.parse(withPlurals(src));
+    return result.lexerErrors.length === 0 && result.parserErrors.length === 0;
   };
 
   beforeAll(async () => {
-    parse = parseHelper(createDddServices(NodeFileSystem).Ddd);
+    const { Ddd } = createDddServices(NodeFileSystem);
+    parse = parseHelper(Ddd);
+    parser = Ddd.parser.LangiumParser;
     coverage = {};
     for (const k of grammarKeywords()) {
       const soft: string[] = [];
       for (const pos of POSITION_KEYS) {
-        if (await parsesClean(POSITIONS[pos](k))) soft.push(pos);
+        if (parsesClean(POSITIONS[pos](k))) soft.push(pos);
       }
       coverage[k] = soft;
     }
-    // Budget: ~280 keywords x 8 positions, each a full document build.  Runs
-    // in ~70s idle; the ceiling is generous because CI shards share a runner
-    // and the whole matrix lives in this one hook (a timeout here reports as
-    // "the suite failed", which is the least diagnosable failure shape).
+    // Budget: every keyword at every position, all in this one hook, so the
+    // ceiling is generous (a timeout here reports only as "the suite failed").
   }, 300_000);
 
   it("every DOMAIN_WORD_FLOOR term is a live grammar keyword", () => {
@@ -231,16 +240,17 @@ describe("keyword-as-identifier completeness (M-T5.18 Track B)", () => {
     const stmtBreaks: string[] = [];
     for (const k of slugs) {
       const src = `context C { aggregate A { name: string\n operation op() { api.${k}.go() } } }`;
-      if (!(await parsesClean(src))) stmtBreaks.push(k);
+      if (!parsesClean(src)) stmtBreaks.push(k);
     }
     expect(
       stmtBreaks,
       `A plural-slug keyword does not parse as a call-statement segment (api.<slug>.<op>(…)). Admit it in LValueTail via PluralSlugKeyword: ${stmtBreaks.join(", ")}`,
     ).toEqual([]);
     // The e2e surface itself, not just the probe position.
-    const doc = await parse(`system S {
+    const doc = await parse(
+      withPlurals(`system S {
       subdomain D { context C has handlers {
-        aggregate Claim has crud { title: string }
+        aggregate Claim is optimisticallyConcurrent, has crud { title: string }
       } }
       api A has routes(of: D)
       storage pg { type: postgres }
@@ -251,8 +261,25 @@ describe("keyword-as-identifier completeness (M-T5.18 Track B)", () => {
         api.claims.update(c, { title: "y" })
         expect(api.claims.getById(c).title).toBe("y")
       }
-    }`);
+    }`),
+    );
     expect(doc.parseResult.parserErrors.map((e) => e.message)).toEqual([]);
+  });
+
+  it("a word declarable as a field is usable in every other name position", () => {
+    // One word each, for a real ambiguity: an assignment or call statement
+    // cannot start with `notFound` (the `notFound` statement), and a call label
+    // is never `sort` (the repository read's sort slot).
+    const EXCEPT: Record<string, string[]> = { notFound: ["lValue"], sort: ["callArg"] };
+    const breaks: string[] = [];
+    for (const [word, admitted] of Object.entries(coverage)) {
+      if (!admitted.includes("fieldName")) continue;
+      const missing = POSITION_KEYS.filter(
+        (p) => !admitted.includes(p) && !EXCEPT[word]?.includes(p),
+      );
+      if (missing.length > 0) breaks.push(`${word} → not admitted at: ${missing.join(", ")}`);
+    }
+    expect(breaks).toEqual([]);
   });
 
   it("keyword identifier-coverage matches the committed snapshot", () => {

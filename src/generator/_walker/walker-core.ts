@@ -2309,6 +2309,9 @@ export function emitExpr(expr: ExprIR, ctx: WalkContext): string {
         recordStoreUse(ctx, expr.storeName, expr.actionName);
         return storeActionLocalUseSite(ctx, expr.storeName, expr.actionName);
       }
+      // Passed on as a value (`Panel { onDone: go }`), so the shell must
+      // declare it like one a control binds.
+      ctx.usedActions?.add(expr.actionName);
       // The shell binds the handler under the target's identifier spelling
       // (Dart `class_`, F# ``member``) — the same one a call site gets.
       return targetIdent(ctx, expr.actionName);
@@ -2989,7 +2992,11 @@ export function positionalChildren(
   // reach it, so one `"children"` opt-in here covers every plain container
   // primitive.  A `For` among these positionals IS one element of a real
   // list/array literal on every target, so the splice is legal and wanted.
-  return positionalArgs(call).map((a) => walk(a, ctx, depth, "children"));
+  // `Stack {[ a, b ]}` is the same children list as `Stack { a, b }`
+  // (docs/page-metamodel.md), so a list literal is spliced in place.
+  return positionalArgs(call)
+    .flatMap((a) => (a.kind === "list" ? a.elements : [a]))
+    .map((a) => walk(a, ctx, depth, "children"));
 }
 
 /** Return the JSX-render shape of the first

@@ -14,7 +14,7 @@
 system LeasingSystem {
   subdomain Leasing {
     context Leasing has handlers {
-      aggregate Lease has crud {
+      aggregate Lease is optimisticallyConcurrent, has crud {
         rent: money
         market: money provenanced
         rate: decimal provenanced
@@ -81,4 +81,8 @@ system LeasingSystem {
     api.leases.destroy(l)
     expect(api.leases.getById(l)).toThrow(404)
   }
+}
+
+language Domain {
+  term Lease { plural: Leases }
 }

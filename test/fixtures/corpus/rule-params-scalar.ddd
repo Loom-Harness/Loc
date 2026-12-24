@@ -13,7 +13,7 @@
 system RuleParamsScalar {
   subdomain Desk {
     context Reservations has handlers {
-      aggregate Booking has crud {
+      aggregate Booking is optimisticallyConcurrent, has crud {
         guest: string
         contains holds: Hold[]
         entity Hold {
@@ -55,4 +55,9 @@ system RuleParamsScalar {
     api.bookings.destroy(b)
     expect(api.bookings.getById(b)).toThrow(404)
   }
+}
+
+language Domain {
+  term Booking { plural: Bookings }
+  term Hold { plural: Holds }
 }

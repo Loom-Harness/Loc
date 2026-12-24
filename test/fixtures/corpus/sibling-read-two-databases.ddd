@@ -1,0 +1,224 @@
+// `sibling-read-policy` with `Customers` in ANOTHER database of the deployable
+// (docs/target-language.md: "the model does not change when the deployment
+// does").  Only the storage of `Customers` differs, and the answers are the same
+// wire golden (`test/system/read-port-census.test.ts` compares the two files).
+//
+// No query spans the databases: `OrderCard` reads its orders, then asks the read
+// port of `Customers` for the joined rows and merges them; `VaultCount` and
+// `DossierPages` are computed by the port.  The port applies the gate, the tenant
+// floor, the row rule and the masks inside the producer's own code.
+system SiblingReadTwoDatabases {
+  roles { manager }
+  user { id: string  tenantId: string  role: string }
+
+  subdomain Sales {
+    tenancy using Org
+    context Accounts has handlers {
+      aggregate Org is optimisticallyConcurrent { name: string }
+    }
+
+    context Customers has handlers, multitenancy {
+      aggregate Customer is optimisticallyConcurrent {
+        name: string
+        email: string mask unless currentUser.role == manager
+        create(name: string, email: string) {
+          name := name
+          email := email
+        }
+        function contact(): string = email
+        function greeting(): string = "Dear " + name
+      }
+      aggregate Vault is optimisticallyConcurrent {
+        code: string
+        create(code: string) {
+          code := code
+        }
+      }
+      aggregate Dossier is optimisticallyConcurrent {
+        title: string
+        pages: int
+        sealed: bool
+        create(title: string, pages: int, sealed: bool) {
+          title := title
+          pages := pages
+          sealed := sealed
+        }
+        operation seal() { sealed := true }
+      }
+      policy {
+        allow local on Dossier as f where !f.sealed
+        read Vault requires currentUser.role == manager
+      }
+    }
+
+    context Orders has handlers, multitenancy {
+      aggregate Order is optimisticallyConcurrent {
+        item: string
+        customer: Customers.Customer id
+        vault: Customers.Vault id?
+        dossier: Customers.Dossier id?
+        referrer: Customers.Customer id? unchecked
+        create(item: string, customer: Customers.Customer id, vault: Customers.Vault id?, dossier: Customers.Dossier id?) {
+          dossier := dossier
+          item := item
+          customer := customer
+          vault := vault
+        }
+        operation refer(by: Customers.Customer id) { referrer := by }
+      }
+
+      projection OrderCard {
+        item: string
+        customerName: string?
+        customerEmail: string?
+        emailLength: int?
+        contact: string?
+        greeting: string?
+        vaultCode: string?
+        dossierTitle: string?
+        from Order as o
+        join Customers.Customer as c on o.customer
+        join Customers.Vault as v on o.vault
+        join Customers.Dossier as d on o.dossier
+        select item = o.item,
+               customerName = c.name,
+               customerEmail = c.email,
+               emailLength = c.email.length,
+               contact = c.contact(),
+               greeting = c.greeting(),
+               vaultCode = v.code,
+               dossierTitle = d.title
+      }
+
+      projection Referral {
+        item: string
+        referrerName: string?
+        from Order as o
+        join Customers.Customer as c on o.referrer
+        select item = o.item, referrerName = c.name
+      }
+
+      projection DossierPages(min: int) {
+        title: string
+        n: int
+        pages: int
+        from Customers.Dossier as d
+        where d.pages >= min
+        group by d.title
+        select title = d.title, n = count(), pages = sum(d.pages)
+      }
+
+      projection VaultCount {
+        n: int
+        from Customers.Vault as v
+        select n = count()
+      }
+    }
+  }
+
+  api SalesApi has routes(of: Sales)
+
+  storage pg { type: postgres }
+  storage crm { type: postgres }
+  resource accountsState { for: Accounts, kind: state, use: pg }
+  resource customersState { for: Customers, kind: state, use: crm }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Accounts, Customers, Orders]
+    dataSources: [accountsState, customersState, ordersState]
+    serves: SalesApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a sibling read applies the producer's gate, row scope and masks" against d {
+    // Another tenant's customer, which acme's orders may not name.
+    as { id: "gina", tenantId: "globex", role: "manager" }
+    let gamma = api.customers.create({ name: "Gamma", email: "g@globex.test" })
+    api.vaults.create({ code: "V-9" })
+    api.dossiers.create({ title: "open", pages: 90, sealed: false })
+
+    as { id: "mona", tenantId: "acme", role: "manager" }
+    let ada = api.customers.create({ name: "Ada", email: "ada@acme.test" })
+    let safe = api.vaults.create({ code: "V-1" })
+    let open = api.dossiers.create({ title: "open", pages: 3, sealed: false })
+    let closing = api.dossiers.create({ title: "closing", pages: 7, sealed: false })
+    api.dossiers.create({ title: "open", pages: 1, sealed: false })
+    let lampOrder = api.orders.create({ item: "lamp", customer: ada.id, vault: safe.id, dossier: open.id })
+    // The unchecked referrer stores another tenant's customer id.
+    api.orders.refer(lampOrder, { by: gamma.id })
+    expect(api.orders.create({ item: "desk", customer: gamma.id })).toThrow(422)
+    // The producer's own reads, as the manager sees them.
+    expect(api.customers.getById(ada).email).toBe("ada@acme.test")
+    expect(api.customers.all({ sort: "name", dir: "asc" }).total).toBe(1)
+    expect(api.vaults.all().total).toBe(1)
+    expect(api.orders.getById(lampOrder).item).toBe("lamp")
+    expect(api.orders.all({ sort: "item", dir: "asc" }).total).toBe(1)
+
+    // The manager passes the vault's gate and the email's mask.
+    let seen = api.orderCard.list()
+    expect(seen.count()).toBe(1)
+    let lamp = seen.where(r => r.item == "lamp").first()
+    expect(lamp.customerName).toBe("Ada")
+    expect(lamp.customerEmail).toBe("ada@acme.test")
+    expect(lamp.emailLength).toBe(13)
+    expect(lamp.contact).toBe("ada@acme.test")
+    expect(lamp.greeting).toBe("Dear Ada")
+    expect(lamp.vaultCode).toBe("V-1")
+    expect(lamp.dossierTitle).toBe("open")
+    expect(api.vaultCount.list().n).toBe(1)
+
+    // The tenant floor: the row the referrer names belongs to globex.
+    expect(api.referral.list().first().referrerName).toBe(null)
+
+    // The grouped read takes its parameter, and counts acme's rows only.
+    expect(api.dossierPages.list(1).where(r => r.title == "open").first().pages).toBe(4)
+    expect(api.dossierPages.list(2).where(r => r.title == "open").first().pages).toBe(3)
+    expect(api.dossierPages.list(1).count()).toBe(2)
+
+    // The row rule: once sealed, a dossier is out of every read, the join and
+    // the group included.
+    api.dossiers.seal(closing)
+    expect(api.dossierPages.list(1).count()).toBe(1)
+    api.dossiers.seal(open)
+    expect(api.dossiers.getById(open)).toThrow(404)
+    expect(api.dossiers.all({ sort: "title", dir: "asc" }).total).toBe(1)
+    let sealedCard = api.orderCard.list().first()
+    expect(sealedCard.item).toBe("lamp")
+    expect(sealedCard.dossierTitle).toBe(null)
+
+    // A clerk of the same tenant: the producer's mask hides `email` at the
+    // source, so every use of it is null, and the vault's gate refuses the
+    // whole join, so its fields are empty and its rows count as none.
+    as { id: "cleo", tenantId: "acme", role: "clerk" }
+    expect(api.vaults.getById(safe)).toThrow(403)
+    expect(api.customers.getById(ada).email).toBe(null)
+    let hidden = api.orderCard.list()
+    expect(hidden.count()).toBe(1)
+    let lamp2 = hidden.where(r => r.item == "lamp").first()
+    expect(lamp2.customerName).toBe("Ada")
+    expect(lamp2.customerEmail).toBe(null)
+    expect(lamp2.emailLength).toBe(null)
+    expect(lamp2.contact).toBe(null)
+    expect(lamp2.greeting).toBe("Dear Ada")
+    expect(lamp2.vaultCode).toBe(null)
+    expect(api.vaultCount.list().n).toBe(0)
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Customer { plural: Customers }
+  term Vault { plural: Vaults }
+  term Dossier { plural: Dossiers }
+  term Order { plural: Orders }
+  term OrderCard { plural: OrderCards }
+  term Referral { plural: Referrals }
+  term VaultCount { plural: VaultCounts }
+}
+
+language Domain {
+  term DossierPages { plural: DossierPageses }
+}

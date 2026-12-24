@@ -1,25 +1,21 @@
-// A workflow factory call in its two spellings — positional
+// A command handler's factory call in its two spellings — positional
 // `Survey.create(a, b)` and named `Survey.create(ticket: a, note: b)` — is ONE
 // create: the same saved `factory-let`, so byte-identical generated output on
 // every backend.  Positions bind to a declared `create(…)` signature, so each
-// aggregate here declares one.  The positional one is the reported shape (an
-// event-triggered starter that built a `Survey` nobody ever saved, and that did
-// not typecheck on node).
+// aggregate here declares one.
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { extractErrors, parseString } from "../_helpers/index.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
-const sys = (platform: string, call: string, poll = "") => `
+const sys = (platform: string, call: string) => `
 system S {
   subdomain Core {
     context Desk has handlers {
       aggregate Ticket has crud {
         subject: string
-        operation resolve() { emit TicketResolved { ticket: id, subject: subject } }
       }
-      event TicketResolved { ticket: Ticket id, subject: string }
       aggregate Survey {
         ticket: Ticket id
         note: string
@@ -30,20 +26,17 @@ system S {
         label: string
         create(label: string, ticket: Ticket id) { }
       }
-      workflow askForRating {
-        ticket: Ticket id
-        create(e: TicketResolved) by e.ticket {
-          let s = ${call}
-          ${poll}
-        }
-      }
+      command Ask { ticket: Ticket id  subject: string }
+      commandHandler AskForRating(e: Ask) { let s = ${call} }
     }
   }
   api DeskApi has routes(of: Core)
   storage primary { type: postgres }
   resource st { for: Desk, kind: state, use: primary }
   deployable api { platform: ${platformSource(platform)}, contexts: [Desk], dataSources: [st], serves: DeskApi, port: 3000 }
-}`;
+}
+language Domain { term Ticket { plural: Tickets } term Survey { plural: Surveys } term Poll { plural: Polls } }
+`;
 
 const NAMED = "Survey.create(ticket: e.ticket, note: e.subject)";
 const BACKENDS = ["node", "dotnet", "java", "python", "elixir"] as const;
@@ -54,7 +47,7 @@ function differing(a: Map<string, string>, b: Map<string, string>): string[] {
   return [...keys].filter((k) => a.get(k) !== b.get(k)).sort();
 }
 
-describe("workflow factory call — positional and named are one create", () => {
+describe("handler factory call — positional and named are one create", () => {
   for (const platform of BACKENDS) {
     it(`${platform}: the two spellings generate byte-identical output`, async () => {
       const named = await generateSystemFiles(sys(platform, NAMED));
@@ -67,22 +60,19 @@ describe("workflow factory call — positional and named are one create", () => 
 
   it("node: the positional create is constructed from a record and saved", async () => {
     const files = await generateSystemFiles(sys("node", "Survey.create(e.ticket, e.subject)"));
-    const wf = files.get("api/host/workflows.ts") ?? "";
+    const wf = files.get("api/desk/dispatch.ts") ?? "";
     expect(wf).toContain("const s = Survey.create({ ticket: e.ticket, note: e.subject });");
     expect(wf).toContain("await surveys.save(s);");
   });
 
   it("maps positions onto a declared create's parameters, not the property order", async () => {
-    const declared = await generateSystemFiles(
-      sys("node", NAMED, `let p = Poll.create(e.subject, e.ticket)`),
-    );
+    const declared = await generateSystemFiles(sys("node", "Poll.create(e.subject, e.ticket)"));
     const named = await generateSystemFiles(
-      sys("node", NAMED, `let p = Poll.create(label: e.subject, ticket: e.ticket)`),
+      sys("node", "Poll.create(label: e.subject, ticket: e.ticket)"),
     );
     expect(differing(named, declared)).toStrictEqual([]);
-    const wf = declared.get("api/host/workflows.ts") ?? "";
-    expect(wf).toContain("const p = Poll.create({ label: e.subject, ticket: e.ticket });");
-    expect(wf).toContain("await polls.save(p);");
+    const wf = declared.get("api/desk/dispatch.ts") ?? "";
+    expect(wf).toContain("const s = Poll.create({ label: e.subject, ticket: e.ticket });");
   });
 });
 
@@ -109,7 +99,9 @@ system S {
   storage primary { type: postgres }
   resource st { for: Desk, kind: state, use: primary }
   deployable api { platform: ${platformSource(platform)}, contexts: [Desk], dataSources: [st], serves: DeskApi, port: 3000 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
 describe("unit-test factory call — positional and named are one create", () => {
   for (const platform of BACKENDS) {

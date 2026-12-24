@@ -15,7 +15,7 @@ system ServerDefaultsScaffolded {
 
   subdomain Desk {
     context Support has handlers {
-      aggregate Ticket {
+      aggregate Ticket is optimisticallyConcurrent {
         title: string
         openedAt: datetime = now()
         owner: string = currentUser.role
@@ -52,5 +52,8 @@ system ServerDefaultsScaffolded {
     port: 4000
     auth: required
   }
+}
+language Domain {
+  term Ticket { plural: Tickets }
 }
 // loom-test-source: test/fixtures/corpus/server-defaults-scaffolded.ddd

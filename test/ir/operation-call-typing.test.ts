@@ -26,7 +26,7 @@ describe("operation-call return typing (A2 prerequisite)", () => {
         error NotFound { resource: string }
         aggregate Order {
           code: string
-          operation reserve(): string or NotFound { return NotFound { resource: code } }
+          operation reserve(): string or NotFound { fail NotFound { resource: code } }
           operation wrap() { let x = reserve() }
         }
       }

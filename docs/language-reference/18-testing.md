@@ -21,7 +21,7 @@ valueObject Quantity {
   }
 }
 
-aggregate Order has crud {
+aggregate Order is optimisticallyConcurrent, has crud {
   customerId: string
   status: OrderStatus
   contains lines: OrderLine[]
@@ -117,7 +117,7 @@ A unit test runs as the **test principal** ([D-GENERATED-TESTS](../decisions/D-G
 subdomain Selling {
   permissions { refund }
   context Selling {
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       status: string = "new"
       operation refund() requires currentUser.permissions.contains(permissions.refund) {
         status := "refunded"
@@ -195,7 +195,7 @@ context Sales {
 }
 ```
 
-The persistence vocabulary is the aggregate-rooted `<Agg>.findById(id)` (a `let`-bound read — inside `expect(...)` it is `loom.integration-find-must-bind`); a factory-`let` is saved for you. Emitted (node):
+The persistence vocabulary is the aggregate-rooted `<Agg>.get(id)` / `find(id)` / `all()` (a `let`-bound read — inside `expect(...)` it is `loom.integration-find-must-bind`); a factory-`let` is saved for you. Emitted (node):
 
 ```ts
 // api/test/sales.integration.test.ts
@@ -348,7 +348,7 @@ A wrong argument count is `loom.e2e-routed-handler-arity` (arguments bind positi
 
 An aggregate verb always wins: a routed handler is consulted only when the slug names no aggregate, or names one that does not have the verb. So a context whose name slugs like an aggregate changes no existing call.
 
-Resolving the verb's NAME is only half the check. A second, phase-⑦ gate asks whether the route it lowers to is one **this same compilation emits**, resolving each verb against `deriveAggregateOperations` (`src/ir/util/api-surface.ts`) — the derivation all five backend route builders render from — and raising `loom.e2e-unrouted-verb` when it does not. This matters because several routes are conditional: `POST /api/<plural>` appears only for an aggregate with a canonical `create` (hand-written or `has crud`), `DELETE /api/<plural>/{id}` only for an unnamed `destroy`, `GET /api/<plural>/{id}/history` only when `auditable`, and a find route only for a *declared* find. Until this gate landed, `api.products.create({…})` on a `create`-less aggregate compiled with `0 error(s), 0 warning(s)` and emitted a suite that POSTed to a route the same run had not mounted — `405 Method Not Allowed`, three failures out of three, from a model the compiler had just called clean. On the `ui` side the same code covers the page-object vocabulary: `create` (only where the scaffolded `New` page survives, i.e. the same create-surface gate), `getById`, and a public operation — a `ui.<agg>.<find>(…)` drives no page object.
+Resolving the verb's NAME is only half the check. A second, phase-⑦ gate asks whether the route it lowers to is one **this same compilation emits**, resolving each verb against `deriveAggregateOperations` (`src/ir/util/api-surface.ts`) — the derivation all five backend route builders render from — and raising `loom.e2e-unrouted-verb` when it does not. This matters because several routes are conditional: `POST /api/<plural>` appears only for an aggregate with a canonical `create` (hand-written or `has crud`), `DELETE /api/<plural>/{id}` only for an unnamed `destroy`, `GET /api/<plural>/{id}/history` only when `audited`, and a find route only for a *declared* find. Until this gate landed, `api.products.create({…})` on a `create`-less aggregate compiled with `0 error(s), 0 warning(s)` and emitted a suite that POSTed to a route the same run had not mounted — `405 Method Not Allowed`, three failures out of three, from a model the compiler had just called clean. On the `ui` side the same code covers the page-object vocabulary: `create` (only where the scaffolded `New` page survives, i.e. the same create-surface gate), `getById`, and a public operation — a `ui.<agg>.<find>(…)` drives no page object.
 
 ### Against a backend — vitest + fetch
 
@@ -368,7 +368,7 @@ test e2e "create, add a line to, and confirm an order" against api {
 
 `api.<agg>.create(...)` → `POST /api/<plural>`, `getById` → `GET /api/<plural>/{id}`, an operation `addLine` → `POST /api/<plural>/{id}/add_line`, `destroy` → `DELETE /api/<plural>/{id}` (asserted as 204 + empty body).
 
-**Optimistic concurrency — `{ ifMatch: v }`.** The `update` of a `versioned` aggregate takes an optional third argument that sends the `If-Match` precondition header, so a stale write is drivable from an e2e body (a named operation takes it third, after the id and body; the canonical `destroy` takes it second, after the id):
+**Optimistic concurrency — `{ ifMatch: v }`.** The `update` of an `optimisticallyConcurrent` aggregate takes an optional third argument that sends the `If-Match` precondition header, so a stale write is drivable from an e2e body (a named operation takes it third, after the id and body; the canonical `destroy` takes it second, after the id):
 
 ```ddd
 let read = api.notes.getById(n)
@@ -463,6 +463,66 @@ const r = await __get(`${base}/api/widgets/${w.id}`);               // → { id,
 expect(r.code).toBe("A");
 expect(r.note).toBeNull();
 ```
+
+### `advance` — moving time
+
+`advance <duration>` (`advance 31d`, `advance 25h`, `advance 500ms`) moves the clock of every running backend forward, so a test reaches an expiry, a due date or a timer without waiting for it.
+
+```ddd
+test e2e "an invoice goes overdue when time passes" against api {
+  let inv = api.invoices.create({ number: "I-1", dueAt: now() + days(30) })
+  expect(api.invoices.markOverdue(inv)).toThrow(422)   // precondition dueAt < now()
+  advance 31d
+  api.invoices.markOverdue(inv)
+}
+```
+
+```ts
+const inv = await __post(`${base}/api/invoices`, ({ number: "I-1", dueAt: new Date(Date.parse(new Date(__wallNow() + __clockMs).toISOString()) + ((30) * 86400000)).toISOString() }));
+await expect(async () => { await __post(`${base}/api/invoices/${inv.id}/mark_overdue`, {}); }).rejects.toThrow(/→ 422\b/);
+await __advance(2678400000); // advance 31d
+await __post(`${base}/api/invoices/${inv.id}/mark_overdue`, {});
+```
+
+The rules:
+
+- There is one clock. It is what `now()`, `today()`, stamps, expiry and timer periods read, in generated and hand-written code alike. `now()` in the test body after an `advance` reads it too.
+- An advance is downtime the timers slept through: each timer with a boundary inside it fires **once**, before `advance` returns. `advance 31d` over a daily `cron:` gives one tick, not 31. An event's listeners still run as they normally do.
+- Every block starts back on the wall clock.
+- Token expiry stays on the wall clock, so advancing never signs the test out. What the database clock measures does not move either: a request-dedupe key's 24 hours.
+- The backend serves the clock only under the test reset's opt-in (`TEST_RESET=1` with a `TEST_RESET_TOKEN`, and the suite holding the same token against a loopback address); without it the block fails and says so. A production process has no way to move time. The entry is `H6-clock` in the [harness contract](../harness-contract.md).
+- `advance` is written in a `test e2e` against a backend. A unit `test` or a ui block is `loom.e2e-advance-placement`, and a frozen backend is `loom.target-frozen-unsupported`.
+
+On node the clock is `platform/test-clock.ts`, emitted only for a model whose tests move time.
+
+### `settle` — waiting for listeners
+
+A reply does not wait for the listeners of the events it raised. `settle` does: it returns once every listener has finished, and fails the block if one parked (ran out of retries). `expect(settle).toPark()` settles and requires a parked one. `fail send <Record>` makes every workflow send of that record fail for the rest of the block.
+
+```ddd
+test e2e "a failing send parks the reaction" against api {
+  let order = api.orders.create({ stock: stock.id, qty: 3 })
+  fail send TakeStock
+  api.orders.place(order)
+  expect(settle).toPark()
+  expect(api.stocks.getById(stock).reserved).toBe(0)
+}
+```
+
+```ts
+await __failSend(["Sales.TakeStock"]);
+await __post(`${base}/api/orders/${order.id}/place`, {});
+expect((await __settle()).length).toBeGreaterThan(0);
+```
+
+The rules:
+
+- `settle` waits for the outbox of every live backend. A message still inside a broker between two deployables is not in any outbox, so it is not waited for.
+- A waiting retry is made due at once, so a failing listener parks after its attempts without waiting out their backoff.
+- Each listener that parks is reported once, and a block reports only what parks during it. A failed send stops failing when the block ends.
+- `fail send` names a record some workflow sends (`loom.settle-fail-send-unknown`); qualify it (`fail send Sales.TakeStock`) when two contexts declare the name.
+- The hooks share the test reset's opt-in, token and loopback rule, as `advance` does. They are `H7-delivery` in the [harness contract](../harness-contract.md).
+- All three are written in a `test e2e` against a backend (`loom.settle-placement`); a frozen backend is `loom.target-frozen-unsupported`.
 
 ### Driving a workflow — `run` / `instances` / `instance`
 

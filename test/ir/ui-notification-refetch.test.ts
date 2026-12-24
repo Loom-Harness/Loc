@@ -16,8 +16,8 @@ function shop(handlerBody: string): string {
     system RealtimeShop {
       subdomain Shipping {
         context Fulfillment has handlers {
-          aggregate Order { customerId: string  status: string }
-          aggregate Customer { name: string }
+          aggregate Order is optimisticallyConcurrent { customerId: string  status: string }
+          aggregate Customer is optimisticallyConcurrent { name: string }
           published event OrderPlaced { order: Order id, at: datetime }
           channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
           workflow W { orderId: Order id  create(p: OrderPlaced) by p.order { } }
@@ -30,7 +30,9 @@ function shop(handlerBody: string): string {
         page Home { route: "/" body: Heading { "hi" } }
       }
       deployable backend { platform: node  contexts: [Fulfillment]  serves: FulfillmentApi  port: 3000 }
-    }`;
+    }
+language Domain { term Order { plural: Orders } term Customer { plural: Customers } term W { plural: Ws } }
+`;
 }
 
 async function notification(handlerBody: string) {

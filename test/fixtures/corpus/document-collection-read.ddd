@@ -21,7 +21,7 @@
 system DocCollectionRead {
   subdomain Sales {
     context Shop has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         reference: string
         total: int = 0
         lineCount: int = 0
@@ -114,4 +114,9 @@ system DocCollectionRead {
     api.orders.destroy(o)
     expect(api.orders.getById(o)).toThrow(404)
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term OrderLine { plural: OrderLines }
 }

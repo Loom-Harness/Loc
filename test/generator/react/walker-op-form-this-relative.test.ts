@@ -11,7 +11,7 @@ const SRC = `
   system S {
     subdomain Sales {
       context Sales has handlers {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           customerId: string
           note:       string
           derived display: string = customerId
@@ -60,7 +60,7 @@ describe("this-relative op-form seeding (mantine)", () => {
     system S {
       subdomain Sales {
         context Sales has handlers {
-          aggregate Order {
+          aggregate Order is optimisticallyConcurrent {
             customerId: string
             note:       string
             derived display: string = customerId
@@ -106,7 +106,7 @@ describe("this-relative op-form seeding (mantine)", () => {
       LAMBDA_SRC.replace(
         "design: mantine targets: api ui: WebApp { Sales: api } port: 3001",
         'design: "shadcn@v4" targets: api ui: WebApp { Sales: api } port: 3001',
-      ),
+      ).replace("Sales.Order.byId(id)", "SalesApi.getOrderById(id: id)"),
     );
     const tsx = files.get("web/src/pages/order_console.tsx");
     expect(tsx, "OrderConsole page generated").toBeDefined();

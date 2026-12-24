@@ -3,7 +3,7 @@ system Sys {
   capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
   subdomain Sales {
     context Docs has handlers {
-      aggregate Doc is softDeletable {
+      aggregate Doc is softDeletable, optimisticallyConcurrent {
         subject: string
         total: int
         
@@ -29,4 +29,8 @@ system Sys {
     serves: DocsApi
     port: 8081
   }
+}
+
+language Domain {
+  term Doc { plural: Docs }
 }

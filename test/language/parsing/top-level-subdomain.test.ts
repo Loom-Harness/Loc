@@ -11,6 +11,7 @@ import type { Model } from "../../../src/language/generated/ast.js";
 import { loadProject } from "../../../src/language/project-loader.js";
 import { diagText, type LspDiagnostic } from "../../_helpers/diagnostics.js";
 import { generateSystemFilesFromProject } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 // Tier 1 of implicit-system-composition.md: a `subdomain` declared at the
 // top level of a sibling `.ddd` file folds into the project's single
@@ -68,7 +69,7 @@ describe("top-level subdomain composition", () => {
       "sales.ddd": `
         subdomain Sales {
           context Sales {
-            aggregate Customer has crud {
+            aggregate Customer is optimisticallyConcurrent, has crud {
               name: string
               invariant name.length > 0
               derived display: string = name
@@ -82,7 +83,7 @@ describe("top-level subdomain composition", () => {
         subdomain People {
           context People {
             enum EmployeeStatus { Active, Terminated }
-            aggregate Employee has crud {
+            aggregate Employee is optimisticallyConcurrent, has crud {
               name: string
               status: EmployeeStatus = Active
               invariant name.length > 0
@@ -129,17 +130,17 @@ describe("top-level subdomain composition", () => {
           theme { primary: "#2563eb" }
         }
       `,
-      "domain.ddd": `
+      "domain.ddd": withPlurals(`
         subdomain Sales {
           context Sales {
-            aggregate Customer has crud {
+            aggregate Customer is optimisticallyConcurrent, has crud {
               name: string
               invariant name.length > 0
               derived display: string = name
             }
           }
         }
-      `,
+      `),
       "deploy.ddd": `
         storage primary { type: postgres }
         resource salesState { for: Sales, kind: state, use: primary }
@@ -209,7 +210,7 @@ describe("top-level subdomain composition", () => {
       "sales.ddd": `
         subdomain Sales {
           context Sales {
-            aggregate Customer has crud { name: string  derived display: string = name }
+            aggregate Customer is optimisticallyConcurrent, has crud { name: string  derived display: string = name }
           }
         }
       `,

@@ -17,12 +17,13 @@
 import { describe, expect, it } from "vitest";
 import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const ABSENCE_SRC = `
   system S {
     subdomain Sales {
       context Orders has handlers, getHandler(of: ByCode) {
-        aggregate Order { code: string }
+        aggregate Order is optimisticallyConcurrent { code: string }
         criterion ByCode(code: string) of Order = this.code == code
       }
     }
@@ -35,7 +36,7 @@ const ABSENCE_SRC = `
 
 let cache: Map<string, string> | undefined;
 async function files(): Promise<Map<string, string>> {
-  cache ??= await generateSystemFiles(ABSENCE_SRC);
+  cache ??= await generateSystemFiles(withPlurals(ABSENCE_SRC));
   return cache;
 }
 

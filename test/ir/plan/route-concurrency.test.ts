@@ -6,6 +6,7 @@ import { handlerConcurrency, routeConcurrency } from "../../../src/ir/plan/route
 import { routeHandler } from "../../../src/ir/plan/route-handler.js";
 import { aggregateIsVersioned } from "../../../src/ir/util/versioned-capability.js";
 import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SOURCE = (aggregateHeader: string): string => `system S {
   subdomain Notes {
@@ -37,7 +38,7 @@ const SOURCE = (aggregateHeader: string): string => `system S {
 }`;
 
 async function facts(aggregateHeader: string) {
-  const loom = await buildLoomModel(SOURCE(aggregateHeader));
+  const loom = await buildLoomModel(withPlurals(SOURCE(aggregateHeader)));
   const ctx = enrichedContexts(loom)[0]!;
   const api = loom.systems[0]!.apis[0]!;
   return api.routes.map((route) => {
@@ -52,7 +53,9 @@ async function facts(aggregateHeader: string) {
 
 describe("route concurrency plan fact", () => {
   it("a versioned row's write reads If-Match, its read sends the ETag", async () => {
-    const by = new Map((await facts("is versioned, has crud")).map((f) => [f.key, f]));
+    const by = new Map(
+      (await facts("is optimisticallyConcurrent, has crud")).map((f) => [f.key, f]),
+    );
     for (const key of [
       "POST /notes/{id}/update",
       "POST /notes/{id}/rename",
@@ -68,7 +71,9 @@ describe("route concurrency plan fact", () => {
   });
 
   it("a route whose load id is not a path token takes no part, its handler still does", async () => {
-    const by = new Map((await facts("is versioned, has crud")).map((f) => [f.key, f]));
+    const by = new Map(
+      (await facts("is optimisticallyConcurrent, has crud")).map((f) => [f.key, f]),
+    );
     expect(by.get("POST /touch/{id}")?.route).toMatchObject({ readsIfMatch: true });
     const unbound = by.get("POST /touch");
     expect(unbound?.route).toBeUndefined();
@@ -76,7 +81,7 @@ describe("route concurrency plan fact", () => {
   });
 
   it("the fact follows the aggregate's own version capability", async () => {
-    const loom = await buildLoomModel(SOURCE("has crud"));
+    const loom = await buildLoomModel(withPlurals(SOURCE("has crud")));
     const ctx = enrichedContexts(loom)[0]!;
     const answered = (ctx.commandHandlers ?? []).some((h) => handlerConcurrency(ctx, h));
     expect(answered).toBe(aggregateIsVersioned(ctx.aggregates[0]!));

@@ -65,7 +65,9 @@ system V {
     serves: A
     port: 4000
   }
-}`;
+}
+language Domain { term Order { plural: Orders } term OrderBoard { plural: OrderBoards } }
+`;
 
 describe("node folded projection — a value-object row field", () => {
   // Both adapters flatten to the SAME row props, so both halves must agree for
@@ -82,8 +84,8 @@ describe("node folded projection — a value-object row field", () => {
         // BOTH directly and through `Audit`.
         expect(proj).toContain("const StampSchema = z.object({");
         expect(proj).toContain("const AuditSchema = z.object({");
-        expect(proj).toContain("  st: StampSchema.nullish(),");
-        expect(proj).toContain("  au: AuditSchema.nullish(),");
+        expect(proj).toContain("  st: z.lazy(() => StampSchema).nullish(),");
+        expect(proj).toContain("  au: z.lazy(() => AuditSchema).nullish(),");
         // A nested value object's schema references its child's, so the child
         // must be declared FIRST or the const is used before initialisation.
         expect(proj.indexOf("const StampSchema")).toBeLessThan(proj.indexOf("const AuditSchema"));
@@ -141,7 +143,7 @@ describe("node folded projection — a value-object row field", () => {
 system N {
   subdomain S {
     context C has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         operation place() { emit OrderPlaced { orderRef: id, at: now() } }
       }
@@ -157,7 +159,9 @@ system N {
   storage pg { type: postgres }
   resource state { for: C, kind: state, use: pg }
   deployable d { platform: node  contexts: [C]  dataSources: [state]  serves: A  port: 4000 }
-}`)
+}
+language Domain { term Order { plural: Orders } term Plain { plural: Plains } }
+`)
     ).get("d/host/projections.ts")!;
     expect(proj).toContain("{ ...row, at: __wireInstant(row.at) }");
     expect(proj).not.toContain("Schema = z.object({");

@@ -25,14 +25,14 @@ system ProjectionTphSource {
   subdomain Claims {
     context Claims has handlers {
       enum ClaimStatus { Intake, Closed }
-      abstract aggregate Claim {
+      abstract aggregate Claim is optimisticallyConcurrent {
         reference: string
         status: ClaimStatus = Intake
       }
-      aggregate AutoClaim extends Claim has crud {
+      aggregate AutoClaim extends Claim is optimisticallyConcurrent, has crud {
         vehicleVin: string
       }
-      aggregate PropertyClaim extends Claim has crud {
+      aggregate PropertyClaim extends Claim is optimisticallyConcurrent, has crud {
         addressLine: string
       }
 
@@ -52,7 +52,7 @@ system ProjectionTphSource {
         select claims = count()
       }
 
-      aggregate Bill has crud {
+      aggregate Bill is optimisticallyConcurrent, has crud {
         amount: Money
       }
 
@@ -134,5 +134,14 @@ system ProjectionTphSource {
     api.bills.destroy(b2)
     expect(api.billTotals.list().total).toBe("20.0000")
   }
+}
+language Domain {
+  term Claim { plural: Claims }
+  term AutoClaim { plural: AutoClaims }
+  term PropertyClaim { plural: PropertyClaims }
+  term AutoClaimsByStatus { plural: AutoClaimsByStatuses }
+  term AutoClaimVolume { plural: AutoClaimVolumes }
+  term Bill { plural: Bills }
+  term BillTotals { plural: BillTotalses }
 }
 // loom-test-source: test/fixtures/corpus/projection-tph-source.ddd

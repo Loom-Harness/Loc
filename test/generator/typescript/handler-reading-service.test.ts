@@ -19,12 +19,13 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
 system S {
   subdomain D {
     context C has handlers {
-      aggregate Account has crud { holder: string  balance: int }
+      aggregate Account is optimisticallyConcurrent, has crud { holder: string  balance: int }
       criterion AccountsByHolder(holder: string) of Account = this.holder == holder
 
       // reading tier — takes a read port.
@@ -60,7 +61,7 @@ system S {
 let cache: string | undefined;
 async function routes(): Promise<string> {
   if (cache === undefined) {
-    const files = await generateSystemFiles(SRC);
+    const files = await generateSystemFiles(withPlurals(SRC));
     const k = [...files.keys()].find((key) => key.endsWith("/a/routes.ts"));
     expect(k, "a-routes.ts not emitted").toBeDefined();
     cache = files.get(k!)!;

@@ -2,7 +2,7 @@
 system Shop {
   subdomain Catalog {
     context Catalog has handlers {
-      aggregate Product {
+      aggregate Product is optimisticallyConcurrent {
         name: string
         price: decimal
         invariant name.length > 0
@@ -29,4 +29,8 @@ system Shop {
     port: 4000
     design: angularMaterial
   }
+}
+
+language Domain {
+  term Product { plural: Products }
 }

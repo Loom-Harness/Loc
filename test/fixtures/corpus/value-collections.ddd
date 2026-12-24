@@ -2,7 +2,7 @@
 system Billing {
   subdomain Sales {
     context Invoicing has handlers {
-      aggregate Invoice has crud {
+      aggregate Invoice is optimisticallyConcurrent, has crud {
         reference: string
         lineItems: Money[]
         surcharges: Money[]?
@@ -47,4 +47,8 @@ system Billing {
     let empty = api.invoices.all()
     expect(empty.items.length).toBe(0)
   }
+}
+
+language Domain {
+  term Invoice { plural: Invoices }
 }

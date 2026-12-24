@@ -19,7 +19,7 @@ system SubstringFilter {
     context Notes has handlers {
       criterion NotArchived of Note = !this.title.contains("[archived]")
 
-      aggregate Note has crud {
+      aggregate Note is optimisticallyConcurrent, has crud {
         title: string
         body: string
         filter NotArchived
@@ -98,5 +98,8 @@ system SubstringFilter {
     api.notes.destroy(alpha)
     expect(api.notes.all().total).toBe(4)
   }
+}
+language Domain {
+  term Note { plural: Notes }
 }
 // loom-test-source: test/fixtures/corpus/substring-filter.ddd

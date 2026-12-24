@@ -14,7 +14,7 @@ import { parseRawResult, parseString } from "../../_helpers/parse.js";
 
 const wf = (body: string) => `
 system Sys { subdomain Sales { context Sales {
-  aggregate Order { name: string }
+  aggregate Order is optimisticallyConcurrent { name: string }
   workflow W {
       create(name: string) { ${body} }
     }

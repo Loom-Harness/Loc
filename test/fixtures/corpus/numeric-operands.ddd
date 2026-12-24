@@ -44,7 +44,7 @@
 system NumericOperands {
   subdomain Sales {
     context Sales has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         qty: int
         price: money
         count: int
@@ -132,4 +132,8 @@ system NumericOperands {
     api.orders.destroy(o)
     expect(api.orders.getById(o)).toThrow(404)
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

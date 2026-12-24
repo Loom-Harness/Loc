@@ -5,12 +5,13 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const src = (body: string): string => `
 system Shop {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         status: string
       }
@@ -31,7 +32,7 @@ ${body}
 `;
 
 async function specText(body: string): Promise<string> {
-  const files = await generateSystemFiles(src(body));
+  const files = await generateSystemFiles(withPlurals(src(body)));
   let out = "";
   for (const [p, c] of files) if (/\.spec\.ts$/.test(p) && /nested/i.test(c)) out += c;
   return out;

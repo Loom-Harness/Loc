@@ -1,6 +1,6 @@
 
     system S {
-      subdomain M { context C has handlers { aggregate Order { customerId: string } } }
+      subdomain M { context C has handlers { aggregate Order is optimisticallyConcurrent { customerId: string } } }
       ui WebApp {
         framework: vue
         component OrderChart(order: Order, caption: string, aside: slot?)
@@ -14,3 +14,7 @@
       deployable web { platform: web design: vuetify, targets: api, ui: WebApp, port: 3001 }
     }
   
+
+language Domain {
+  term Order { plural: Orders }
+}

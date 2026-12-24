@@ -38,6 +38,7 @@ import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { toLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 /** A system whose `Order` carries whatever `orderDecl` spells, plus an e2e
  *  body.  Every `create({…})` below supplies BOTH `code` and `qty`: they are
@@ -80,7 +81,7 @@ async function codesFor(
   body: string,
   opts: { extra?: string; repo?: string } = {},
 ): Promise<string[]> {
-  const { model, errors } = await parseString(sys(orderDecl, body, opts));
+  const { model, errors } = await parseString(withPlurals(sys(orderDecl, body, opts)));
   expect(errors).toEqual([]);
   return validateLoomModel(toLoomModel(model))
     .filter((d) => d.severity === "error")
@@ -92,7 +93,7 @@ async function messagesFor(
   body: string,
   opts: { extra?: string; repo?: string } = {},
 ): Promise<string[]> {
-  const { model, errors } = await parseString(sys(orderDecl, body, opts));
+  const { model, errors } = await parseString(withPlurals(sys(orderDecl, body, opts)));
   expect(errors).toEqual([]);
   return validateLoomModel(toLoomModel(model))
     .filter((d) => d.severity === "error")
@@ -184,8 +185,8 @@ describe("e2e route contract — it does not fire on what it cannot route-check"
  *  `ui` test and its body lowers to Playwright page objects. */
 const uiSys = (orderDecl: string, body: string) => `
   system U {
-    subdomain D { context Sales {
-      aggregate ${orderDecl} {
+    subdomain D { context Sales has handlers {
+      aggregate ${orderDecl} is optimisticallyConcurrent {
         code: string
         derived display: string = code
         operation bump() { }
@@ -193,12 +194,13 @@ const uiSys = (orderDecl: string, body: string) => `
     } }
     storage pg { type: postgres }
     resource st { for: Sales, kind: state, use: pg }
+    api DApi has routes(of: D)
     deployable api {
       platform: node
       contexts: [Sales]
       dataSources: [st]
       port: 4300
-      serves: none
+      serves: DApi
 }
     ui W has scaffold(subdomains: [D]) { }
     deployable web { platform: web design: mantine, targets: api, ui: W, port: 4301 }
@@ -209,7 +211,7 @@ const uiSys = (orderDecl: string, body: string) => `
 `;
 
 async function uiCodesFor(orderDecl: string, body: string): Promise<string[]> {
-  const { model, errors } = await parseString(uiSys(orderDecl, body));
+  const { model, errors } = await parseString(withPlurals(uiSys(orderDecl, body)));
   expect(errors).toEqual([]);
   return validateLoomModel(toLoomModel(model))
     .filter((d) => d.severity === "error")

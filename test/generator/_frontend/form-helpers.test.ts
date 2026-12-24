@@ -40,6 +40,7 @@ import type {
   TypeIR,
   ValueObjectIR,
 } from "../../../src/ir/types/loom-ir.js";
+import { setDeclaredPlurals } from "../../../src/util/naming.js";
 
 // --- fixture builders ------------------------------------------------------
 
@@ -226,6 +227,7 @@ describe("idTargetsInFields", () => {
   });
 
   it("names the hook variable off the target's plural", () => {
+    setDeclaredPlurals(new Map([["Product", "Products"]]));
     expect(idTargetHookVar(products)).toBe("__products");
   });
 });

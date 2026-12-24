@@ -42,7 +42,7 @@ system FindAllShape {
   user { id: string  role: string }
   auth { enforcement: opt  oidc { issuer: env("I") clientId: env("C") } }
   subdomain S {
-    context C {
+    context C has handlers {
       aggregate Doc { title: string  derived display: string = title }
       workflow touch { create(doc: Doc id) { let d = Doc.get(doc) } }
     }
@@ -50,9 +50,10 @@ system FindAllShape {
   ui Web has scaffold(subdomains: [S]) { ${framework} }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary${layout} }
+  api SApi has routes(of: S)
   deployable api {
     platform: node contexts: [C] dataSources: [st] auth: required port: 3000
-  serves: none
+  serves: SApi
   }
   deployable web {
     platform: ${platform} targets: api ui: Web auth: ui port: 3001${design ? ` design: ${design}` : designClauseFor(platform)}

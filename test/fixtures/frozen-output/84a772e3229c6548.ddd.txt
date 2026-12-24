@@ -2,7 +2,7 @@
 system S {
   subdomain D {
     context C has handlers, getHandler(of: ByMinBalance), getHandler(of: BySeq), getHandler(of: ByRate), getHandler(of: ByHolder) {
-      aggregate Account has crud {
+      aggregate Account is optimisticallyConcurrent, has crud {
         holder: string
         balance: int
         seq: long
@@ -33,4 +33,8 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: python, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+}
+
+language Domain {
+  term Account { plural: Accounts }
 }

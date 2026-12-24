@@ -10,6 +10,7 @@
 import { describe, expect, it } from "vitest";
 import { dotnetFile, dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const PLATFORMS = ["node", "python", "dotnet", "java", "elixir"] as const;
@@ -49,7 +50,7 @@ system S {
 `;
 
 async function file(platform: Platform, suffix: string): Promise<string> {
-  const files = await generateSystemFiles(src(platform));
+  const files = await generateSystemFiles(withPlurals(src(platform)));
   const key = dotnetPaths(files, suffix)[0];
   expect(key, `${suffix} not emitted for ${platform}`).toBeDefined();
   return files.get(key!)!;
@@ -73,11 +74,12 @@ describe("a routed `T?` entity return answers its miss as the find-absence 404",
   });
 
   it("a non-optional entity return carries no absence branch", async () => {
-    const files = await generateSystemFiles(`
+    const files = await generateSystemFiles(
+      withPlurals(`
 system S {
   subdomain Sales {
     context Orders has handlers, getHandler(of: ByCode) {
-      aggregate Order has crud { code: string  total: int }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string  total: int }
       criterion ByCode(code: string) of Order = this.code == code
     }
   }
@@ -86,7 +88,8 @@ system S {
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: node, contexts: [Orders], dataSources: [s], serves: A, port: 5001 }
 }
-`);
+`),
+    );
     const routes = dotnetFile(files, "/a/routes.ts")!;
     expect(routes).not.toContain("__found");
   });

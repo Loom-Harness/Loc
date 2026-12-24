@@ -2,7 +2,7 @@
 system Collide {
   subdomain O {
     context O has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         status: string
         qty: int
         create(status: string, qty: int) {
@@ -44,8 +44,7 @@ system Collide {
         orderId: Order id
         note: string
         create(orderId: Order id, request: string, state: string, ordersRepository: int) {
-          let o = Order.get(orderId)
-          o.bump(ordersRepository)
+          send BumpOrderCommand { id: orderId, n: ordersRepository }
           note := request + state
         }
         on(state: OrderBumped) by state.order {
@@ -62,7 +61,7 @@ system Collide {
       workflow Place {
         create(request: int, ordersRepository: int, state: string) {
           precondition request > 0
-          let o = Order.create(status: state, qty: request + ordersRepository)
+          send CreateOrderCommand { status: state, qty: request + ordersRepository }
         }
       }
     }
@@ -73,4 +72,12 @@ system Collide {
   storage pg { type: postgres }
   resource oState { for: O, kind: state, use: pg }
   deployable d { platform: java  contexts: [O]  serves: A  dataSources: [oState]  port: 8080 }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term Tally { plural: Tallies }
+  term Echo { plural: Echos }
+  term Fulfil { plural: Fulfils }
+  term Place { plural: Places }
 }

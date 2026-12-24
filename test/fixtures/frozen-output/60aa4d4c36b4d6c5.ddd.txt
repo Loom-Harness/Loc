@@ -1,7 +1,7 @@
 system ElxConcat {
   subdomain S {
     context C has handlers {
-      aggregate Thing has crud { name: string }
+      aggregate Thing is optimisticallyConcurrent, has crud { name: string }
     }
   }
   api A has routes(of: S)
@@ -29,4 +29,8 @@ system ElxConcat {
     ui: App { C: app }
     port: 4000
   }
+}
+
+language Domain {
+  term Thing { plural: Things }
 }

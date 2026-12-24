@@ -1,16 +1,13 @@
-// The visibility taint of a `mask unless` field (`src/ir/enrich/mask-taint.ts`):
+// The visibility taint of a `mask unless` field (`src/ir/enrich/mask-members.ts`):
 // every sink a masked value flows to inherits the mask or is refused.
 
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
-import {
-  applyMaskWriteGates,
-  carriesFieldMask,
-  maskedReadPredicates,
-} from "../../src/ir/enrich/mask-taint.js";
+import { applyMaskWriteGates } from "../../src/ir/enrich/mask-gates.js";
+import { carriesFieldMask, maskedReadPredicates } from "../../src/ir/enrich/mask-members.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import type { ExprIR } from "../../src/ir/types/loom-ir.js";
-import { historyDiffFields } from "../../src/ir/util/audit-history.js";
+import { snapshotFields } from "../../src/ir/util/audit-history.js";
 import { responseMaskPlan, responseWireFor } from "../../src/ir/util/response-wire.js";
 import { walkExprDeep } from "../../src/ir/util/walk.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
@@ -34,7 +31,9 @@ const sys = (members: string, extra = "") => `system S {
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
   deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required  serves: none }
-}`;
+}
+language Domain { term P { plural: Ps } }
+`;
 
 async function enriched(src: string) {
   const { model } = await parseString(src, { validate: false });
@@ -59,6 +58,65 @@ describe("visibility taint — read sinks", () => {
     expect(masks.get("b")).toBeDefined();
     expect(masks.get("a")!.kind).toBe("binary");
     expect((masks.get("a") as { op: string }).op).toBe("&&");
+  });
+
+  // Each arm reads the masked field one way a value can flow through a call.
+  it.each([
+    ["its body", `function f(): string = ssn`, "f()"],
+    ["a function it calls", `function g(): string = ssn  function f(): string = g()`, "f()"],
+    ["an argument", `function f(v: string): string = v`, "f(ssn)"],
+    ["a block body's let", `function f(): string { let v = ssn  return v }`, "f()"],
+    [
+      "a block body's branch",
+      `function f(): string { if ssn == "" { return "none" } return "some" }`,
+      "f()",
+    ],
+    ["a recursive body", `function f(n: int): string = n > 0 ? f(n - 1) : ssn`, "f(3)"],
+  ])("a derived reading a masked field through a function carries its mask: %s", async (_w, fn, call) => {
+    const { ctx, agg } = await enriched(sys(`${fn}  derived d: string = ${call}`));
+    const d = responseWireFor(ctx.payloads, agg).find((w) => w.name === "d")!;
+    expect(d.maskUnless).toBeDefined();
+  });
+
+  it("a function that reads nothing masked, or ignores a masked argument, masks nothing", async () => {
+    const { agg } = await enriched(
+      sys(`function up(v: string): string = v + "!"
+        function fixed(v: string): string = "x"
+        derived a: string = up(name)
+        derived b: string = fixed(ssn)`),
+    );
+    expect([...maskedReadPredicates(agg).keys()].sort()).toEqual(["salary", "ssn"]);
+  });
+
+  it("a derived calling a contained part's function carries the part member's mask", async () => {
+    const { agg } = await enriched(
+      sys(`contains notes: Note[]
+        entity Note {
+          secret: bool mask unless currentUser.role == hr
+          open: bool
+          function hidden(): bool = secret
+          function shown(): bool = open
+        }
+        derived anyHidden: bool = notes.any(n => n.hidden())
+        derived anyShown: bool = notes.any(n => n.shown())`),
+    );
+    const masks = maskedReadPredicates(agg);
+    expect(masks.get("anyHidden")).toBeDefined();
+    expect(masks.get("anyShown")).toBeUndefined();
+  });
+
+  it("a part derived reading its own and another part's masked member is refused", async () => {
+    const parts = (expr: string) => `contains notes: Note[]  contains slips: Slip[]
+        entity Slip { net: int mask unless currentUser.role == hr }
+        entity Note {
+          contains slips: Slip[]
+          own: int mask unless currentUser.permissions.contains(permissions.unmask)
+          derived mixed: int = ${expr}
+        }`;
+    const codes = async (expr: string) =>
+      validateLoomModel((await enriched(sys(parts(expr)))).ir).map((d) => d.code);
+    expect(await codes("own + slips.sum(s => s.net)")).toContain("loom.field-mask-on-part");
+    expect(await codes("own + 1")).not.toContain("loom.field-mask-on-part");
   });
 
   it("a mask-free derived carries no mask", async () => {
@@ -117,11 +175,14 @@ describe("visibility taint — read sinks", () => {
       queryHandler Known(s: string): bool {
         let k = Lookup.known(s)
         return k
-      }`,
+      }
+      queryHandler Direct(s: string): bool { return Lookup.known(s) }`,
       ),
     );
     const h = ctx.queryHandlers!.find((x) => x.name === "Known")!;
     expect(h.statements[0]).toMatchObject({ kind: "requires", readGateOf: "P" });
+    const direct = ctx.queryHandlers!.find((x) => x.name === "Direct")!;
+    expect(direct.statements[0]).toMatchObject({ kind: "requires", readGateOf: "P" });
   });
 
   it("a predicate over two masked fields requires both masks (AND)", async () => {
@@ -182,6 +243,25 @@ describe("visibility taint — write sinks", () => {
       "salary",
       "ssn",
     ]);
+  });
+
+  const gatesOf = async (members: string, op: string) =>
+    (await enriched(sys(members))).agg.operations
+      .find((o) => o.name === op)!
+      .statements.flatMap((s) => (s.kind === "requires" && s.maskWriteOf ? [s.maskWriteOf] : []));
+
+  it("a caller's value handed to a private operation that writes it is gated on the caller", async () => {
+    const inner = "private operation inner(v: string) { ssn := v }";
+    expect(await gatesOf(`${inner} operation put(v: string) { inner(v) }`, "put")).toEqual(["ssn"]);
+    expect(await gatesOf(`${inner} operation put(v: string) { inner(v) }`, "inner")).toEqual([]);
+    expect(
+      await gatesOf(
+        `${inner} private operation mid(v: string) { inner(v) }
+         operation put(v: string) { mid(v) }`,
+        "put",
+      ),
+    ).toEqual(["ssn"]);
+    expect(await gatesOf(`${inner} operation clear() { inner("") }`, "clear")).toEqual([]);
   });
 
   it("a create is not a write sink", async () => {
@@ -259,7 +339,9 @@ const sinkSys = (aggBody: string, ctxExtra = "") => `system S {
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
   deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required  serves: none }
-}`;
+}
+language Domain { term P { plural: Ps } }
+`;
 
 async function errorCodes(src: string): Promise<string[]> {
   const { ir } = await enriched(src);
@@ -289,30 +371,30 @@ describe("visibility taint — log, event and uniqueness sinks", () => {
     const leak = await codes(
       sinkSys(
         "operation ping() { emit Pinged { p: id, ssn: ssn } }",
-        "event Pinged { p: P id  ssn: string }\n    channel Out { carries: Pinged }",
+        "event Pinged { p: P id  ssn: string }\n    channel Out { carries: Pinged  retention: ephemeral }",
       ),
     );
-    expect(leak).toContain("loom.field-mask-event-channel");
+    expect(leak).toContain("loom.mask-flow");
     const clean = await codes(
       sinkSys(
         "operation ping() { emit Pinged { p: id, ssn: name } }",
-        "event Pinged { p: P id  ssn: string }\n    channel Out { carries: Pinged }",
+        "event Pinged { p: P id  ssn: string }\n    channel Out { carries: Pinged  retention: ephemeral }",
       ),
     );
-    expect(clean).not.toContain("loom.field-mask-event-channel");
+    expect(clean).not.toContain("loom.mask-flow");
   });
 
-  it("an event's own masked field on a broker-bound channel is refused; `exposed` accepts it", async () => {
-    const sys = (bound: boolean, mod = "") => `
+  it("an event's own masked field on a broker-bound channel is refused; `exposed(…)` in its `emit` accepts it", async () => {
+    const sys = (bound: boolean, value = "ssn") => `
 system S {
   roles { hr }
   user { id: string  role: string }
   subdomain M { context C has handlers {
     aggregate P has crud {
       name: string
-      operation ping(ssn: string) { emit Pinged { p: id, ssn: ssn } }
+      operation ping(ssn: string) { emit Pinged { p: id, ssn: ${value} } }
     }
-    event Pinged { p: P id  ssn: string ${mod} mask unless currentUser.role == hr }
+    event Pinged { p: P id  ssn: string mask unless currentUser.role == hr }
     channel Out { carries: Pinged  delivery: queue  retention: work }
   } }
   api A has routes(of: M)
@@ -321,12 +403,16 @@ system S {
   resource st { for: C, kind: state, use: pg }
   ${bound ? "channelSource outBus { for: Out, use: bus }" : ""}
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A ${bound ? "channels: [outBus]" : ""} port: 8080 auth: required }
-}`;
+}
+language Domain { term P { plural: Ps } }
+`;
     expect(await errorCodes(sys(true))).toContain("loom.field-mask-event-broker");
     expect(await codes(sys(false))).not.toContain("loom.field-mask-event-broker");
-    const opted = await codes(sys(true, "exposed"));
+    const opted = await codes(sys(true, "exposed(ssn)"));
     expect(opted).not.toContain("loom.field-mask-event-broker");
-    expect(opted).toContain("loom.field-exposed");
+    expect(opted).toContain("loom.mask-exposed");
+    // The same mark with no broker to accept it for waives nothing.
+    expect(await codes(sys(false, "exposed(ssn)"))).toContain("loom.mask-exposed-nothing");
   });
 
   it("a unique key over a masked field is refused unless the create requires the mask", async () => {
@@ -360,15 +446,17 @@ const partSys = (partBody: string, aggBody = "", ctxExtra = "") => `system S {
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
   deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required  serves: none }
-}`;
+}
+language Domain { term T { plural: Ts } term Comment { plural: Comments } }
+`;
 
 async function partEnriched(src: string) {
   const { ir, ctx } = await enriched(src);
   return { ir, ctx, agg: ctx.aggregates.find((a) => a.name === "T")! };
 }
 
-describe("visibility taint — the `exposed` opt-out", () => {
-  const sys = (mod: string) => `
+describe("visibility taint — a masked state field and its event log", () => {
+  const sys = (value: string) => `
 system S {
   user { id: string  permissions: string[] }
   subdomain M {
@@ -376,9 +464,9 @@ system S {
     context C has handlers {
       event Deposited { account: Account id, amount: int }
       aggregate Account persistedAs: eventLog {
-        balance: int ${mod} mask unless currentUser.permissions.contains(permissions.audit)
+        balance: int mask unless currentUser.permissions.contains(permissions.audit)
         create open(amount: int) { emit Deposited { account: id, amount: amount } }
-        apply(e: Deposited) { balance := e.amount }
+        apply(e: Deposited) { balance := ${value} }
       }
     }
   }
@@ -388,11 +476,55 @@ system S {
   deployable d { platform: node, contexts: [C], dataSources: [log], serves: A, port: 4000 }
 }`;
 
-  it("a masked state field folded from a clear event field is refused unless `exposed`", async () => {
-    expect(await errorCodes(sys(""))).toContain("loom.applier-mask-unmasked-source");
-    const opted = await codes(sys("exposed"));
-    expect(opted).not.toContain("loom.applier-mask-unmasked-source");
-    expect(opted).toContain("loom.field-exposed");
+  it("a masked state field folded from a clear event field is refused unless `exposed(…)`", async () => {
+    expect(await errorCodes(sys("e.amount"))).toContain("loom.mask-flow");
+    const opted = await codes(sys("exposed(e.amount)"));
+    expect(opted).not.toContain("loom.mask-flow");
+    expect(opted).toContain("loom.mask-exposed");
+  });
+});
+
+describe("visibility taint — result sinks", () => {
+  const leaks = async (members: string) => {
+    const { ir } = await enriched(
+      sys(
+        `secret: int? mask unless currentUser.role == hr
+        derived twice: int? = secret
+        operation peek(): int? { return secret }`,
+        members,
+      ),
+    );
+    return validateLoomModel(ir)
+      .filter((d) => d.code === "loom.mask-flow")
+      .map((d) => d.source);
+  };
+  const handler = (returns: string, body: string, header = "") => `query Q { p: P id }
+      queryHandler H(q: Q): ${returns} ${header} { let p = P.get(q.p)  ${body} }`;
+
+  it("a copied value is refused: in a record, through a `let`, through a derived", async () => {
+    for (const body of [
+      "return View { v: p.secret }",
+      "let v = p.secret  return View { v: v }",
+      "return View { v: p.twice }",
+    ]) {
+      expect(await leaks(`payload View { v: int? }\n${handler("View", body)}`), body).toContain(
+        "C/H",
+      );
+    }
+    expect(await leaks(handler("int?", "return p.secret"))).toContain("C/H");
+  });
+
+  it("an operation that answers its own masked field is refused", async () => {
+    expect(await leaks("")).toContain("C/P.peek");
+  });
+
+  it("allows the aggregate's response, an unmasked member, a gated caller and `exposed(…)`", async () => {
+    expect(await leaks(handler("PResponse", "return p"))).not.toContain("C/H");
+    expect(await leaks(handler("string", "return p.name"))).not.toContain("C/H");
+    expect(
+      await leaks(handler("int?", "return p.secret", "requires currentUser.role == hr")),
+    ).not.toContain("C/H");
+    expect(await leaks(handler("int?", "return exposed(p.secret)"))).not.toContain("C/H");
   });
 });
 
@@ -451,9 +583,9 @@ describe("visibility taint — contained part fields", () => {
     expect(h.statements[0]).toMatchObject({ kind: "requires", readGateOf: "T" });
   });
 
-  it("the audit-history change entry of the containment carries the part's mask", async () => {
+  it("the containment's member in a snapshot carries the part's mask", async () => {
     const { ctx, agg } = await partEnriched(partSys(""));
-    const reviews = historyDiffFields(ctx.payloads, agg).find((w) => w.name === "comments")!;
+    const reviews = snapshotFields(ctx.payloads, agg).find((w) => w.name === "comments")!;
     expect(reviews.maskUnless).toBeDefined();
   });
 

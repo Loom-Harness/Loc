@@ -1,0 +1,37 @@
+// An extern query answering an aggregate: the row reaches the caller through the same masks as any read (#7782).
+system LeakExtern {
+  roles { hr staff }
+  user { id: guid  tenantId: string  role: string }
+
+  subdomain Core {
+    tenancy using Org
+    context Work has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      policy { write Org requires currentUser.role == hr }
+      aggregate Emp is tenantOwned, optimisticallyConcurrent has crud {
+        name: string
+        salary: int mask unless currentUser.role == hr
+      }
+      queryHandler FindEmp(emp: Emp id): Emp requires currentUser.tenantId != "" extern;
+    }
+  }
+  api WorkApi has routes(of: Core) {
+    route GET "/found/{emp}" -> Work.FindEmp
+  }
+  storage pg { type: postgres }
+  resource state { for: Work, kind: state, use: pg }
+  deployable d {
+    platform: node
+    contexts: [Work]
+    dataSources: [state]
+    serves: WorkApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Emp { plural: Emps }
+}

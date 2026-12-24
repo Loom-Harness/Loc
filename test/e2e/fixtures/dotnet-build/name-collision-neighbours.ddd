@@ -45,7 +45,7 @@ context Tracking {
     price: Amount
   }
 
-  aggregate Issue {
+  aggregate Issue is optimisticallyConcurrent {
     title: string
     kind: Kind
     money: Money
@@ -92,4 +92,9 @@ context Tracking {
   }
 
   criterion IssuesByKind(k: Kind) of Issue = this.kind == k
+}
+
+language Domain {
+  term Issue { plural: Issues }
+  term Comment { plural: Comments }
 }

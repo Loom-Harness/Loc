@@ -43,7 +43,15 @@ import { loadPack, resolvePackDir } from "../../../src/generator/_packs/loader-f
 import { shellChromeAria, shellChromeText } from "../../../src/generator/elixir/i18n.js";
 import { uiCapabilityOfFrameworkOrPlatform } from "../../../src/util/target-capabilities.js";
 import { USER_VISIBLE_SLOTS } from "../../../src/util/user-visible-slots.js";
-import { generateSystemFiles } from "../../_helpers/index.js";
+import { forReferencePair } from "../../_helpers/api-reads.js";
+import { generateSystemFiles as generateRaw } from "../../_helpers/index.js";
+
+const generateSystemFiles = (src: string, ...rest: unknown[]) =>
+  (generateRaw as (src: string, ...rest: unknown[]) => ReturnType<typeof generateRaw>)(
+    forReferencePair(src),
+    ...rest,
+  );
+
 import { designClauseFor, platformSource } from "../../fixtures/corpus/backends.js";
 
 // --- the fixture -------------------------------------------------------------
@@ -1060,7 +1068,7 @@ const SELF_HOSTED: ReadonlySet<string> = new Set(["feliz", "flutter"]);
 const provSystem = (framework: string): string => `
   system ProvDemo {
     subdomain Ordering {
-      context Ordering {
+      context Ordering has handlers {
         aggregate Order has crud {
           reference: string
           total: int provenanced
@@ -1074,7 +1082,8 @@ const provSystem = (framework: string): string => `
     }
     storage primary { type: postgres }
     resource orderingState { for: Ordering, kind: state, use: primary }
-    deployable api { platform: node, contexts: [Ordering], dataSources: [orderingState], port: 3000, serves: none }
+    api OrderingApi has routes(of: Ordering)
+    deployable api { platform: node, contexts: [Ordering], dataSources: [orderingState], port: 3000, serves: OrderingApi }
     deployable web { platform: ${SELF_HOSTED.has(framework) ? framework : "web"}${designClauseFor(framework)}, targets: api, ui: Web, port: 3001 }
   }`;
 

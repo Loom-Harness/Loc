@@ -4,7 +4,7 @@ system WhenShop {
   subdomain Sales {
     context Orders has handlers {
       enum OrderStatus { Draft, Shipped, Cancelled }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         status: OrderStatus
         // The gate is a named `function`, not an inline predicate, and that is
@@ -72,4 +72,8 @@ system WhenShop {
     expect(left.items.length).toBe(1)
     expect(left.total).toBe(1)
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

@@ -32,7 +32,9 @@ system Shop {
   deployable svc { platform: node, contexts: [Ordering], dataSources: [orderState], serves: [SalesApi], port: 3000 }
   ${ui}
   deployable fe { platform: web, design: ${design}, targets: svc, ui: Web, port: 3001 }
-}`;
+}
+language Domain { term Order { plural: Orders } term Note { plural: Notes } }
+`;
 
 const PAGES = "ui Web has pages(of: [SalesApi]) { framework: react }";
 const SCAFFOLD = "ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) { framework: react }";
@@ -57,7 +59,7 @@ describe("pages(of: [Api])", () => {
     const printed = printStructural(ui as Ui);
     // Spelling of the macro's own output (the unfolded source the author edits).
     expect(printed).toContain(
-      "SalesApi.allOrder(page: pageNum, pageSize: 10, sortKey: sortKey, sortDir: sortDir)",
+      "SalesApi.listOrders(page: pageNum, pageSize: 10, sortKey: sortKey, sortDir: sortDir)",
     );
     expect(printed).toContain("SalesApi.getOrderById(id: id)");
 
@@ -94,7 +96,7 @@ describe("pages(of: [Api])", () => {
       )
       .replace(
         "operation ship(carrier: string) { }",
-        "operation ship(carrier: string): Order or Rejected { return Rejected { reason: carrier } }",
+        "operation ship(carrier: string): Order or Rejected { fail Rejected { reason: carrier } }",
       );
     const { model } = await parseString(src);
     const sys = model.members.find((m) => m.$type === "System") as { members: { $type: string }[] };
@@ -118,7 +120,7 @@ describe("pages(of: [Api])", () => {
 describe("pages(of: [Api]) over an audited aggregate with handlers", () => {
   const audited = system(PAGES)
     .replace("context Ordering has handlers {", "context Ordering has handlers {")
-    .replace("aggregate Order has crud {", "aggregate Order audited has crud {");
+    .replace("aggregate Order has crud {", "aggregate Order is changeAudited, has crud {");
 
   it("reads the history through the api's route to Get<Agg>History", async () => {
     const { model } = await parseString(audited);
@@ -175,5 +177,35 @@ describe("scaffold(...) reads through the api that routes the subdomain", () => 
   it("takes the api on another target and ignores it", async () => {
     const files = await generateSystemFiles(system(SCAFFOLD, "mantine"));
     expect(files.get("fe/src/api/routes.ts")).toBeUndefined();
+  });
+});
+
+describe("a hand-written aggregate-shaped read", () => {
+  const read =
+    'ui Web { framework: react page Board { route: "/board" body: QueryView { of: Order.all, data: rows => Text { "x" } } } }';
+  const codes = async (design: string): Promise<string[]> => {
+    const { model } = await parseString(system(read, design));
+    return validateLoomModel(enrichLoomModel(lowerModel(model))).map((d) => d.code ?? "");
+  };
+
+  it("is refused on React/shadcn, where a page reads an api", async () => {
+    expect(await codes("shadcn")).toContain("loom.ui-read-api-shaped");
+  });
+
+  it("is kept on another design pack", async () => {
+    expect(await codes("mantine")).not.toContain("loom.ui-read-api-shaped");
+  });
+});
+
+describe("scaffold(...) over an aggregate no listed api routes", () => {
+  it("is an error at the scaffold call naming the aggregate", async () => {
+    const src = system(SCAFFOLD)
+      .replace(
+        "api SalesApi has routes(of: Sales)",
+        "api SalesApi has routes(of: Sales)\n  subdomain Other { context Extra has handlers { aggregate Item has crud { code: string } } }",
+      )
+      .replace("subdomains: [Sales]", "subdomains: [Sales, Other]");
+    const { errors } = await parseString(src);
+    expect(errors.filter((e) => e.includes("scaffolds 'Item'"))).toHaveLength(1);
   });
 });

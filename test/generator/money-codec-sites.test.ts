@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 // Money call sites that must spell a `money` value through the shared Codec
@@ -21,7 +22,7 @@ ${body}
 }
 
 function gen(src: string): Promise<Map<string, string>> {
-  return generateSystemFiles(src);
+  return generateSystemFiles(withPlurals(src));
 }
 
 function pick(files: Map<string, string>, re: RegExp): string {
@@ -72,14 +73,15 @@ describe("ui e2e money literals (#3434)", () => {
   it("fill(...) carries the exact quoted money string, not a JS number", async () => {
     const files = await gen(`system Shop {
   subdomain Sales {
-    context Orders {
-      aggregate Rate has crud { label: string  hourly: money }
+    context Orders has handlers {
+      aggregate Rate is optimisticallyConcurrent, has crud { label: string  hourly: money }
     }
   }
   ui WebApp has scaffold(subdomains: [Sales]) { }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Orders], dataSources: [st], port: 3000, serves: none
+  api SalesApi has routes(of: Sales)
+  deployable api { platform: node, contexts: [Orders], dataSources: [st], port: 3000, serves: SalesApi
 }
   deployable webApp { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
   test e2e "money round trip" against webApp {

@@ -29,7 +29,7 @@ system VoDecimalSys {
         width: decimal
         height: decimal
       }
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         name: string
         weight: decimal
         size: Dimensions
@@ -86,4 +86,8 @@ system VoDecimalSys {
     let empty = api.products.all()
     expect(empty.items.length).toBe(0)
   }
+}
+
+language Domain {
+  term Product { plural: Products }
 }

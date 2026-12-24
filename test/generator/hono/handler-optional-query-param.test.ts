@@ -6,11 +6,12 @@
 
 import { beforeAll, describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
 system S {
   subdomain D { context Shop has handlers {
-    aggregate Item has crud { sku: string  qty: int  cap: decimal }
+    aggregate Item is optimisticallyConcurrent, has crud { sku: string  qty: int  cap: decimal }
     criterion CapAbove(min: decimal?) of Item = this.cap > min
     criterion QtyAbove(n: int?) of Item = this.qty > n
     queryHandler ListCap(min: decimal?): Item[] { let r = Item.all(CapAbove(min))  return r }
@@ -28,7 +29,7 @@ system S {
 
 let routes: string;
 beforeAll(async () => {
-  routes = (await generateSystemFiles(SRC)).get("api/a/routes.ts") ?? "";
+  routes = (await generateSystemFiles(withPlurals(SRC))).get("api/a/routes.ts") ?? "";
 }, 120_000);
 
 describe("node: an optional query param decodes like the required one", () => {

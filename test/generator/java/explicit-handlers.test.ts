@@ -21,6 +21,7 @@
 //     the synthesized find gets no route of its own.
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 function fileEndingWith(m: Map<string, string>, suffix: string): string {
   const key = [...m.keys()].find((k) => k.endsWith(suffix));
@@ -37,7 +38,7 @@ system Shop {
   subdomain Sales {
     context Ordering has handlers {
       valueObject Cost { amount: decimal  currency: string }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         status: string
         total: Cost
@@ -68,7 +69,7 @@ system Shop {
 
 describe("java — scaffolded handlers consume command/query record params", () => {
   it("flattens a command record into the handle() signature + body record and reads the flat field", async () => {
-    const m = await generateSystemFiles(SCAFFOLD_SRC);
+    const m = await generateSystemFiles(withPlurals(SCAFFOLD_SRC));
     // Create: the command record's fields flatten into the handle() params, and
     // `cmd.<field>` reads them bare (no `cmd.code()` accessor).
     const createH = fileEndingWith(m, "CreateOrderHandler.java");
@@ -84,7 +85,7 @@ describe("java — scaffolded handlers consume command/query record params", () 
 
   it("the controller reads the record's fields + projects the response at the boundary", async () => {
     const ctrl = fileEndingWith(
-      await generateSystemFiles(SCAFFOLD_SRC),
+      await generateSystemFiles(withPlurals(SCAFFOLD_SRC)),
       "SalesApiRoutesController.java",
     );
     // Body records carry the flattened fields, byte-identical to the flat form.

@@ -4,6 +4,7 @@
 // in ./lower.ts.
 // -------------------------------------------------------------------------
 
+import { AstUtils } from "langium";
 import type {
   ActionDecl,
   Component,
@@ -14,7 +15,16 @@ import type {
   Store,
   SubframeClause,
   Ui,
+  UiReadModelUpdate,
 } from "../../language/generated/ast.js";
+import {
+  isBoundedContext,
+  isProjection,
+  isProperty,
+  isSystem,
+  isWorkflow,
+} from "../../language/generated/ast.js";
+import { menuValue } from "../../language/validators/value-menus.js";
 import { snake } from "../../util/naming.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import type {
@@ -37,6 +47,7 @@ import type {
   UiFunctionIR,
   UiIR,
   UiNotificationIR,
+  UiReadModelListenerIR,
   UserIR,
 } from "../types/loom-ir.js";
 import { lowerExpr } from "./lower-expr.js";
@@ -183,6 +194,7 @@ export function lowerUi(
   const stores: StoreIR[] = [];
   const apiParams: UiApiParamIR[] = [];
   const notifications: UiNotificationIR[] = [];
+  const readModelListeners: UiReadModelListenerIR[] = [];
   const functions: UiFunctionIR[] = [];
   // Build the ui-wide store index up front so every page/component/store body
   // resolves a dotted `Cart.lines` / `Cart.clear()` ref during lowering (the
@@ -276,6 +288,8 @@ export function lowerUi(
         toasts,
         refetches,
       });
+    } else if (m.$type === "UiReadModelUpdate") {
+      readModelListeners.push(lowerReadModelListener(m));
     } else if (m.$type === "UiFunction") {
       const env: Env = { locals: new Map(), user: undefined, ui: true };
       functions.push({
@@ -288,15 +302,69 @@ export function lowerUi(
   }
   return {
     name: ui.name,
-    framework: ui.framework,
+    framework: menuValue(ui, "framework"),
     pages,
     components,
     stores,
     apiParams,
     notifications,
+    ...(readModelListeners.length > 0 ? { readModelListeners } : {}),
     functions,
     frames,
     subframes,
+  };
+}
+
+/** `on <ReadModel>.updated(k)` — the bind is the finished row's or instance's
+ *  key, typed as the key field. */
+function lowerReadModelListener(m: UiReadModelUpdate): UiReadModelListenerIR {
+  const source = m.source?.ref;
+  const fields = source?.members.filter(isProperty) ?? [];
+  const keyed =
+    source && isProjection(source)
+      ? fields.find((p) => p.name === source.key)
+      : fields.find((p) => lowerType(p.type).kind === "id");
+  const env: Env = { locals: new Map(), user: undefined, ui: true };
+  const inner = withLocal(
+    env,
+    m.bind,
+    "param",
+    keyed ? lowerType(keyed.type) : { kind: "primitive", name: "string" },
+  );
+  const system = AstUtils.getContainerOfType(m, isSystem);
+  const named = new Map<string, "projection" | "workflow">();
+  for (const n of system ? AstUtils.streamAllContents(system) : []) {
+    if (isProjection(n)) named.set(n.name, "projection");
+    else if (isWorkflow(n)) named.set(n.name, "workflow");
+  }
+  const toasts: ExprIR[] = [];
+  const refetches: RefetchTargetIR[] = [];
+  const readModels: string[] = [];
+  const workflows: string[] = [];
+  for (const stmt of m.body) {
+    if (stmt.target?.head !== "refetch") {
+      const arg = stmt.target?.args?.[0];
+      if (arg) toasts.push(lowerExpr(arg.value, inner));
+      continue;
+    }
+    for (const arg of stmt.target.args ?? []) {
+      const name = arg.value.$type === "NameRef" ? arg.value.name : "";
+      const kind = named.get(name);
+      if (kind === "projection") readModels.push(name);
+      else if (kind === "workflow") workflows.push(name);
+      else if (name) refetches.push({ aggregate: name, queryTag: routeSegmentFor(name) });
+    }
+  }
+  const context = AstUtils.getContainerOfType(source, isBoundedContext);
+  return {
+    contextName: context?.name ?? "",
+    source: m.source?.$refText ?? "",
+    sourceKind: source && isWorkflow(source) ? "workflow" : "projection",
+    bind: m.bind,
+    toasts,
+    refetches,
+    readModels,
+    workflows,
   };
 }
 
@@ -468,7 +536,14 @@ export function lowerComponent(c: Component, user?: UserIR, stores?: Env["stores
   const actionDecls = (c.decls ?? []).filter(
     (decl): decl is ActionDecl => decl.$type === "ActionDecl",
   );
-  env = { ...env, actions: indexActions(actionDecls) };
+  const actionIndex = indexActions(actionDecls);
+  // An `action` param is a handler the caller supplies: a bare reference to it
+  // binds wherever the component's own action would.
+  for (const param of c.params) {
+    const t = lowerType(param.type);
+    if (t.kind === "action") actionIndex.set(param.name, { paramType: t.arg });
+  }
+  env = { ...env, actions: actionIndex };
   // Component-derived bindings — same sequential, reactive-over-state
   // semantics as `lowerPage`.
   const derived: DerivedIR[] = [];

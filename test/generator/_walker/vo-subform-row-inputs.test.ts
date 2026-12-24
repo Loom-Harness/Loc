@@ -42,10 +42,10 @@ const SOURCE = (design: string): string => `
 system Freight {
   subdomain Ops {
     context Shipping has handlers {
-      aggregate Location has crud { code: string  derived display: string = code }
-      aggregate Voyage has crud { ref: string  derived display: string = ref }
+      aggregate Location is optimisticallyConcurrent, has crud { code: string  derived display: string = code }
+      aggregate Voyage is optimisticallyConcurrent, has crud { ref: string  derived display: string = ref }
       valueObject Leg { voyage: Voyage id  loadLocation: Location id  loadTime: datetime }
-      aggregate Cargo has crud { tracking: string  legs: Leg[] }
+      aggregate Cargo is optimisticallyConcurrent, has crud { tracking: string  legs: Leg[] }
     }
   }
   api OpsApi has routes(of: Ops)
@@ -54,7 +54,9 @@ system Freight {
   resource st { for: Shipping, kind: state, use: pg }
   deployable api { platform: node, contexts: [Shipping], dataSources: [st], serves: OpsApi, port: 4000 }
   deployable web { platform: web, targets: api, ui: Web, port: 3000, design: ${design} }
-}`;
+}
+language Domain { term Location { plural: Locations } term Voyage { plural: Voyages } term Cargo { plural: Cargos } }
+`;
 
 /** The scaffolded Create page — where the `Leg[]` subform is rendered. */
 async function cargoNewPage(design: string): Promise<string> {

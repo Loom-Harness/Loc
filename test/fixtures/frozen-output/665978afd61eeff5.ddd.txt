@@ -3,7 +3,7 @@ system Shop {
   subdomain Sales {
     context Orders has handlers {
       enum OrderStatus { Draft Confirmed }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         placedAt: datetime
         total: money
@@ -53,4 +53,10 @@ system Shop {
     ui: WebApp { Sales: web }
     port: 4000
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term SalesByStatus { plural: SalesByStatuses }
+  term RevenueByDay { plural: RevenueByDays }
 }

@@ -22,28 +22,32 @@
 // guard, would have left the expander silently accepting a broken macro with
 // every other test green.
 //
-// Registration is process-global and has no `unregister`, so each macro below
-// uses a name no other test or stdlib macro can collide with, and registers
-// once (guarded on `lookupMacro`) so a re-run inside one worker cannot throw
-// the registry's duplicate error.
+// Registration is process-global, so each macro below uses a name no other test
+// or stdlib macro can collide with and is in the registry only while this file
+// runs: the censuses iterate `allMacros()`, and these macros misbehave on
+// purpose.
 
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { validate } from "../../src/api/index.js";
 import type { MacroDefinition } from "../../src/macros/api/define.js";
-import { lookupMacro, registerMacro } from "../../src/macros/registry.js";
+import { _unregisterMacroForTests, registerMacro } from "../../src/macros/registry.js";
 import { loadStdlibMacros } from "../../src/macros/stdlib/index.js";
 
-// The unit project runs with `isolate: false`, so this file can share a worker
-// (and the process-global registry) with `registry-unit.test.ts`, which asserts
-// the stdlib sits at the HEAD of `allMacros()` — exactly as it does in
-// production, where the stdlib boots before any project macro.  Registering the
-// test macros below at import time, before anything had booted the stdlib,
-// put them at the head instead whenever this file happened to load first.
+// The stdlib boots first, so it heads the shared registry exactly as it does in
+// production.
 loadStdlibMacros();
 
-/** Register once — the registry is process-global and throws on a duplicate. */
+/** The registry is process-global: this file's macros are in it only while the
+ *  file runs. */
+const MINE: MacroDefinition[] = [];
+beforeAll(() => {
+  for (const def of MINE) registerMacro(def);
+});
+afterAll(() => {
+  for (const def of MINE) _unregisterMacroForTests(def.name);
+});
 function ensure(def: MacroDefinition): string {
-  if (!lookupMacro(def.name)) registerMacro(def);
+  MINE.push(def);
   return def.name;
 }
 
@@ -93,7 +97,7 @@ const withMacro = (macro: string) => `
 system S {
   subdomain Sub {
     context C {
-      aggregate Thing has ${macro} {
+      aggregate Thing is optimisticallyConcurrent, has ${macro} {
         name: string
       }
     }
@@ -116,7 +120,7 @@ system S {
   user { id: string  role: string }
   subdomain Sub {
     context C {
-      aggregate Thing is auditable {
+      aggregate Thing is timestamped, attributed, optimisticallyConcurrent {
         name: string
       }
     }

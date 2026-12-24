@@ -2,7 +2,7 @@
 system Shop {
   subdomain Catalog {
     context Catalog has handlers {
-      aggregate Product {
+      aggregate Product is optimisticallyConcurrent {
         qty: int
         weight: decimal
         price: money
@@ -42,4 +42,8 @@ system Shop {
   storage pg { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: pg }
   deployable api { platform: python, contexts: [Catalog], dataSources: [catalogState], serves: CatalogApi, port: 4000 }
+}
+
+language Domain {
+  term Product { plural: Products }
 }

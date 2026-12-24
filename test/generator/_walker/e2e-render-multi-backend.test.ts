@@ -28,8 +28,8 @@ import { generateSystemFiles, generateSystemFilesOnBackends } from "../../_helpe
 const BANK = `
   system Bank {
     subdomain Accounts {
-      context Banking {
-        aggregate Account has crud {
+      context Banking has handlers {
+        aggregate Account is optimisticallyConcurrent, has crud {
           balance: int
           derived display: string = "acct"
           operation deposit(amount: int) { balance := balance + amount }
@@ -38,13 +38,14 @@ const BANK = `
     }
     subdomain Marketing {
       context Promo {
-        aggregate Campaign has crud {
+        aggregate Campaign is optimisticallyConcurrent, has crud {
           name: string
           derived display: string = name
         }
       }
     }
-    deployable honoApi { platform: node, contexts: [Banking], dataSources: [bankingState], port: 3000, serves: none
+    api AccountsApi has routes(of: Accounts)
+    deployable honoApi { platform: node, contexts: [Banking], dataSources: [bankingState], port: 3000, serves: AccountsApi
 }
     resource bankingState { for: Banking, kind: state, use: loomDb }
     storage loomDb { type: postgres }
@@ -66,6 +67,8 @@ const BANK = `
       expect(read.name).toBe("Spring")
     }
   }
+
+language Domain { term Account { plural: Accounts } term Campaign { plural: Campaigns } }
 `;
 
 /** The Banking backend's name per platform, and the slug its files land under. */
@@ -138,8 +141,8 @@ describe("e2e expansion — replay against the hosting backend", () => {
 const TO_THROW = `
   system Pay {
     subdomain Accounts {
-      context Banking {
-        aggregate Account has crud {
+      context Banking has handlers {
+        aggregate Account is optimisticallyConcurrent, has crud {
           balance: int
           invariant balance >= 0
           derived display: string = "acct"
@@ -148,7 +151,8 @@ const TO_THROW = `
     }
     storage loomDb { type: postgres }
     resource bankingState { for: Banking, kind: state, use: loomDb }
-    deployable honoApi { platform: node, contexts: [Banking], dataSources: [bankingState], port: 3000, serves: none
+    api AccountsApi has routes(of: Accounts)
+    deployable honoApi { platform: node, contexts: [Banking], dataSources: [bankingState], port: 3000, serves: AccountsApi
 }
 
     test e2e "negative balance is rejected" against honoApi {
@@ -161,6 +165,8 @@ const TO_THROW = `
       expect(api.accounts.create({ balance: -1 })).toThrow()
     }
   }
+
+language Domain { term Account { plural: Accounts } }
 `;
 
 describe("e2e expansion — toThrow status matcher", () => {
@@ -228,15 +234,16 @@ describe("e2e harness — principal forwarding", () => {
 const SAME_INSTANT = `
   system Log {
     subdomain S {
-      context C {
-        aggregate Entry has crud {
+      context C has handlers {
+        aggregate Entry is optimisticallyConcurrent, has crud {
           at: datetime
         }
       }
     }
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
-    deployable honoApi { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+    api SApi has routes(of: S)
+    deployable honoApi { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: SApi
 }
 
     test e2e "instant round-trips regardless of wire format" against honoApi {
@@ -246,6 +253,8 @@ const SAME_INSTANT = `
       expect(read.at).not.toBeSameInstant("2025-01-01T00:00:00Z")
     }
   }
+
+language Domain { term Entry { plural: Entries } }
 `;
 
 describe("e2e expansion — toBeSameInstant matcher", () => {

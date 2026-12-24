@@ -64,6 +64,8 @@ system Echoes {
     port: 4000
   }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 /** `handlers` + `routes`: every explicit route lands on a slot of
@@ -102,6 +104,8 @@ system Shop {
     port: 5001
   }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 async function fileEndingWith(src: string, suffix: string): Promise<string> {
@@ -294,7 +298,7 @@ describe("D-EXPLICIT-ROUTE-WINS — an explicit route owns its slot; the derived
 system ExternHandlerSys {
   subdomain Sales {
     context Sales has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customerId: string
         status: string
       }
@@ -317,6 +321,8 @@ system ExternHandlerSys {
     port: 4000
   }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
     const router = await fileEndingWith(src, "lib/d_web/router.ex");
     const apiBlock = router.slice(router.indexOf('scope "/api"'));

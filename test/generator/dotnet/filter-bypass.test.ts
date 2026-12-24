@@ -11,13 +11,14 @@
 import { describe, expect, it } from "vitest";
 import { dotnetPaths } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
   system S {
     capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
     subdomain D { context C {
       criterion BigOrders() of Order = this.total > 0
-      aggregate Order is softDeletable { total: int }
+      aggregate Order is softDeletable, optimisticallyConcurrent { total: int }
       criterion OrdersRecent of Order = this.total > 0
       criterion OrdersNormal of Order = this.total > 0
       workflow Sweep {
@@ -41,7 +42,7 @@ const SRC = `
 
 let cache: Map<string, string> | undefined;
 async function files(): Promise<Map<string, string>> {
-  cache ??= await generateSystemFiles(SRC);
+  cache ??= await generateSystemFiles(withPlurals(SRC));
   return cache;
 }
 

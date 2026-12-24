@@ -5,7 +5,7 @@
 system CanPermissionQuery {
   subdomain Sales {
     context Ordering has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         carrier: string immutable = ""
         shipped: bool immutable = false
@@ -55,4 +55,8 @@ system CanPermissionQuery {
     api.orders.destroy(o)
     expect(api.orders.all().total).toBe(0)
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

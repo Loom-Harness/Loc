@@ -2,7 +2,7 @@
 system MoneyApp {
   subdomain S {
     context Ops has handlers {
-      aggregate Product {
+      aggregate Product is optimisticallyConcurrent {
         name: string
         price: money
         rate: decimal
@@ -23,4 +23,8 @@ system MoneyApp {
   }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
   deployable app { platform: flutter targets: api ui: App { Ops: api } port: 3007 }
+}
+
+language Domain {
+  term Product { plural: Products }
 }

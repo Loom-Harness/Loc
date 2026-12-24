@@ -10,7 +10,7 @@ const SRC = `
 system Acme {
   subdomain Sales {
     context Orders {
-      aggregate Order { customerId: string }
+      aggregate Order is optimisticallyConcurrent { customerId: string }
       published event OrderPlaced  { order: string, at: string }
       event OrderShipped { order: string, at: string }
       channel Lifecycle {
@@ -48,7 +48,7 @@ describe("channel lowering", () => {
     const loom = await buildLoomModel(`
       system S { subdomain M { context C {
         event E { order: string }
-        channel Bare { carries: E }
+        channel Bare { carries: E  retention: ephemeral }
       }}}
     `);
     const ch = allContexts(loom)[0].channels[0];
@@ -86,7 +86,7 @@ function wiredSrc(producerChannels: string, consumerChannels: string): string {
       subdomain Sales {
         context Orders {
           published event OrderPlaced { orderId: string }
-          channel Lifecycle { carries: OrderPlaced }
+          channel Lifecycle { carries: OrderPlaced  retention: ephemeral }
         }
         context Shipping {
           workflow Fulfil {
@@ -141,7 +141,7 @@ describe("deployable channels: wiring (M-T4.4 slice 1)", () => {
         subdomain Sales {
           context Orders {
             published event OrderPlaced { orderId: string }
-            channel Lifecycle { carries: OrderPlaced }
+            channel Lifecycle { carries: OrderPlaced  retention: ephemeral }
           }
           context Shipping {
             workflow Fulfil {
@@ -170,7 +170,7 @@ describe("deployable channels: wiring (M-T4.4 slice 1)", () => {
         subdomain Sales {
           context Orders {
             published event OrderPlaced { orderId: string }
-            channel Lifecycle { carries: OrderPlaced }
+            channel Lifecycle { carries: OrderPlaced  retention: ephemeral }
           }
           context Billing {
             event InvoiceSent { invoiceId: string }
@@ -198,19 +198,25 @@ describe("deployable channels: wiring (M-T4.4 slice 1)", () => {
       system Acme {
         subdomain Sales {
           context Orders {
-            aggregate Order { customerId: string }
+            aggregate Order is optimisticallyConcurrent { customerId: string }
             published event OrderPlaced { order: Order id, at: datetime }
-            channel Lifecycle { carries: OrderPlaced }
+            channel Lifecycle { carries: OrderPlaced  retention: ephemeral }
           }
           context Shipping {
-            aggregate Shipment {
+            aggregate Shipment is optimisticallyConcurrent {
               orderRef: Orders.Order id
               status: string
             }
+            command CreateShipment { orderRef: Orders.Order id  status: string }
+            commandHandler CreateShipment(cmd: CreateShipment): Shipment id {
+              let o = Shipment.create(orderRef: cmd.orderRef, status: cmd.status)
+              return o.id
+            }
+
             workflow Fulfil {
               orderId: Orders.Order id
               create(p: Orders.OrderPlaced) by p.order {
-                let s = Shipment.create(orderRef: p.order, status: "Pending")
+                send CreateShipment { orderRef: p.order, status: "Pending" }
               }
             }
           }

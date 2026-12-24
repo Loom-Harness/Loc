@@ -118,6 +118,8 @@ system S {
   resource st { for: Probes, kind: state, use: pg }
   deployable api { platform: dotnet${persistence} contexts: [Probes] dataSources: [st] port: 3000  serves: none }
 }
+
+language Domain { term Probe { plural: Probes } }
 `);
       const key = dotnetPaths(files, "Domain/Probes/Probe.cs")[0];
       expect(key, "Probe.cs emitted").toBeDefined();
@@ -141,7 +143,7 @@ system S {
 system S {
   subdomain Core {
     context Probes {
-      aggregate Probe {
+      aggregate Probe is optimisticallyConcurrent {
         name: string
         check: int
         derived summary: string = name + string(check)
@@ -153,6 +155,8 @@ system S {
   deployable api { platform: dotnet contexts: [Probes] dataSources: [st] port: 3000   serves: none
 }
 }
+
+language Domain { term Probe { plural: Probes } }
 `);
     const key = dotnetPaths(files, "Domain/Probes/Probe.cs")[0];
     const entity = files.get(key!)!;
@@ -169,7 +173,7 @@ system S {
   it("an event-sourced workflow with a `System` state field pins its codec + appliers", async () => {
     const files = await generateSystemFiles(`
 system S { subdomain O { context O has handlers {
-  aggregate Order { status: string  operation place() { status := "P"  emit OrderPlaced { order: id } } }
+  aggregate Order is optimisticallyConcurrent { status: string  operation place() { status := "P"  emit OrderPlaced { order: id } } }
   event OrderPlaced { order: Order id }
   event PaymentRegistered { order: Order id, amount: int }
   channel L { carries: [OrderPlaced, PaymentRegistered]  delivery: broadcast  retention: ephemeral }
@@ -184,6 +188,8 @@ system S { subdomain O { context O has handlers {
 } } api A has routes(of: O) storage pg { type: postgres }
   resource oState { for: O, kind: state, use: pg }
   deployable api { platform: dotnet contexts: [O] serves: A dataSources: [oState] port: 8080 } }
+
+language Domain { term Order { plural: Orders } term Tally { plural: Tallies } }
 `);
     const key = dotnetPaths(files, "Application/Workflows/TallyState.cs")[0];
     expect(key, "TallyState.cs emitted").toBeDefined();

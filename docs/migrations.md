@@ -113,6 +113,17 @@ once, when the generation is recorded, and the chain entry records it
 (`"allowDestructive": true`); `generate system` replays the chain and takes no
 such flag.
 
+The flag accepts losing data. It does not record SQL that cannot run: a NOT NULL
+column add with no backfill and no default fails on any table with rows and
+leaves the service restarting, so it is refused with or without the flag, and the
+message spells out the block to add:
+
+```ddd
+migration "backfill-priority" { Task.priority := 0 }
+```
+
+A default on the field, or making it optional, clears it too.
+
 - **A removed context.** A context whose chain is recorded but which the model no
   longer declares derives a `dropTable` for each table its chain's head holds, and
   the same gate refuses it: `ddd diff` classes it breaking-for-data, `ddd migrate
@@ -197,6 +208,9 @@ such flag.
     Order -> PurchaseOrder
   }
   ```
+  The old table name is read from the chain, so the old name needs no term.
+  A [changed plural](language-reference/24-language-dictionary.md#renaming-and-changing-a-plural)
+  is a table rename too, derived with no step.
   ```sql
   ALTER TABLE "orders" RENAME TO "purchase_orders";
   ALTER TABLE "order_charges" RENAME TO "purchase_order_charges";
@@ -368,16 +382,16 @@ such flag.
   | Capability | NOT NULL column | Existing rows | On a populated table |
   |---|---|---|---|
   | `softDeletable` | `is_deleted` | `false`, unambiguously (no row was ever soft-deleted before the capability) | added `DEFAULT false`, the default dropped in the same migration, as a field default (above). No flag, no block |
-  | `versioned` | `row_version` | `1` | a real `DEFAULT 1` column, never blocking |
+  | `optimisticallyConcurrent` | `row_version` | `1` | a real `DEFAULT 1` column, never blocking |
   | `tenantOwned` | `tenant_id` | unknown: which tenant owns a pre-tenancy row is a business fact, and a wrong guess leaks it | **refused**, with a line naming the capability and why |
-  | `auditable` | `created_at`/`updated_at`/`created_by`/`updated_by` | unknown: the real creation time and author are lost | **refused**, same |
+  | `timestamped` / `attributed` | `created_at`/`updated_at` / `created_by`/`updated_by` | unknown: the real times and author are lost | **refused**, same |
 
   The nullable one (`deleted_at`) needs nothing. A declared
   `migration "…" { Agg.field := <value> }` block still wins over the automatic
   `softDeletable` fill, and is the remedy for the two refused ones:
 
   ```text
-  - ADD COLUMN l.accounts.tenant_id NOT NULL (no default) — contributed by `is tenantOwned`. Loom cannot infer which tenant owns a row written before tenancy, and a wrong guess hands it to another tenant, so there is no automatic backfill. Declare what the existing rows hold in a migration block (`migration "…" { <Agg>.<field> = <value> }`), or add the capability before the table holds data.
+  - ADD COLUMN l.accounts.tenant_id NOT NULL (no default) — contributed by `is tenantOwned`. Loom cannot infer which tenant owns a row written before tenancy, and a wrong guess hands it to another tenant, so there is no automatic backfill. Declare what the existing rows hold in a migration block (`migration "…" { <Agg>.<field> := <value> }`), or add the capability before the table holds data.
   ```
 
 - **NULL → NOT NULL flips** (M-T2.3). Making an existing column required
@@ -470,6 +484,12 @@ bad one is a phase-⑦ error:
   hosted by different deployables: each deployable migrates its own database,
   so the target's database never held the source's tables (see
   [Databases and who migrates them](#databases-and-who-migrates-them)).
+- **`loom.migration-move-across-deployable-databases`** — a move between two
+  contexts of one deployable whose state lives in two of its databases: a move
+  is a schema change inside one database, so the target database has nothing
+  to move. Move the rows in three steps instead: add the declaration to the
+  target context as a new table, copy the rows across, and drop the old one in
+  a later release.
 
 What each target takes along:
 
@@ -812,7 +832,7 @@ says what the stored values become. Three things do:
 
 ```ddd
 enum EmploymentType { permanent }          // was { permanent, contractor }
-aggregate Employee { kind: EmploymentType }
+aggregate Employee is optimisticallyConcurrent { kind: EmploymentType }
 ```
 
 ```text
@@ -879,6 +899,67 @@ are checked against it.
 `--allow-destructive` records an incompatible change, the author asserting that
 no log holds the old shape. A published event that no log holds is under no such
 rule.
+
+### A new folded projection states its initial fill — `loom.migration-projection-fill`
+
+A folded projection sees the events raised from the deployment that adds it on.
+Added to a context whose chain is already recorded, it would start empty beside
+rows that exist, so `ddd migrate add` refuses it until a migration block says
+what it starts with:
+
+```ddd
+migration "add-board" {
+  OrderBoard := from Order as o where o.total > 0 select order = o.id, total = o.total
+}
+// or, on purpose:
+migration "add-board" { OrderBoard empty }
+```
+
+The fill is one row per source row, copied once, in the migration that creates
+the projection's table:
+
+```sql
+INSERT INTO "sales"."order_boards" ("order", "total")
+  SELECT "id", "total" FROM "sales"."orders" WHERE ("total" > 0)
+```
+
+The source is one aggregate that keeps a table of its own fields (not an event
+log, not an inheritance hierarchy), in the projection's database. `select` names
+every field of the projection, and an optional one that starts empty is written
+`field = null`; values are the source's scalar fields, literals, arithmetic,
+comparisons and `? :`. A tenant-scoped fold takes
+each row's tenant from its source row, which must therefore be tenant-owned. A
+key two source rows share fails the migration. A `mask unless` field is copied
+only into a column with the same mask; a clear column that would take it, or the
+result of a `where` over it, is refused (`loom.mask-flow`) unless the read is
+written `exposed(…)`. The same holds for a field's backfill. A step that cannot
+be honoured is `loom.projection-fill-invalid`. `--allow-destructive` does not
+answer the refusal; `empty` does. A chain's first generation needs no fill.
+
+### A new field on a folded projection
+
+The rows already there fold no old event again, so `ddd migrate add` fills the
+new column in the same migration:
+
+```ddd
+migration "add-board" {
+  OrderBoard := from Order as o select order = o.id, total = o.total, doubled = o.total * 2
+}
+```
+
+```sql
+ALTER TABLE "sales"."order_board" ADD COLUMN "doubled" INTEGER NULL;
+UPDATE "sales"."order_board" SET "doubled" = (SELECT ("total" * 2) FROM "sales"."order" AS "__src"
+  WHERE ("id") = "sales"."order_board"."order" LIMIT 1) WHERE EXISTS (…);
+UPDATE "sales"."order_board" SET "doubled" = 0 WHERE "doubled" IS NULL;
+```
+
+A field the projection's fill step selects is computed from the stored row under
+the key. Every other row, and every field with no fill, gets what a new row
+starts with (the field's default, else its type's zero), and the command says so
+(`loom.migration-projection-column-start`): a counter that starts at 0 for old
+rows is not the true count. An optional field with no default stays `NULL`. A
+required field whose default has no SQL form is refused.
 
 ### Enum value renames — `Enum.Old -> New`
 
@@ -969,7 +1050,7 @@ render the shared Postgres SQL.
 
 ```ddd
 // generation 1: aggregate Account has crud { number: string  unique (number) }
-aggregate Account is softDeletable has crud { number: string  owner: string  unique (number) }
+aggregate Account is softDeletable, optimisticallyConcurrent has crud { number: string  owner: string  unique (number) }
 ```
 ```sql
 DROP INDEX "ledger"."accounts_number_uq";
@@ -1146,7 +1227,7 @@ reference is a `restrict` FK, not ownership, so another aggregate removed in the
 same generation is still an ordinary `DROP TABLE`.
 
 ```ddd
-aggregate Cart {
+aggregate Cart is optimisticallyConcurrent {
   owner: string
   lines: Line[]                    // value collection → cart_lines
   contains items: Item[]           // part → items
@@ -1191,7 +1272,8 @@ The chains are the plan fact `migrationChains`
 - **A deployable chain**, `deployables/<deployable>/`, for each needsDb
   deployable: every [system table](#system-tables) the migration chain creates
   — the outbox, the inbox, the timer claim, idempotency keys. A
-  deployable with none of them records no entry.
+  deployable with none of them records no entry.  A `node` deployable with a
+  database that `serves:` an api has the idempotency-key table.
 
 ```text
 app.ddd
@@ -1234,6 +1316,31 @@ entries (`migrate add`); see [playground.md](playground.md).
 `migrate add` over a source plus the chains' files, on the same cores; the
 record returns the new entries rather than writing them, and refuses a
 destructive change until `allowDestructive: true` acknowledges it.
+
+**An unrecorded change does not reach a database that already ran the initial
+migration.** With no `migrations/`, a model change rewrites the initial
+migration in place; an applied migration is never run again. Two things say so:
+
+- `generate system` warns when it rewrites an existing initial migration under
+  `-o`, and names both ways on: throw the database away
+  (`docker compose down -v`), or put the model back as the database has it,
+  `migrate add initial`, apply the change, `migrate add <name>`.
+- On `platform: node` with the default Drizzle persistence, `/ready` compares
+  the database with the tables the app was built with and answers 503 while a
+  table or column is missing (or a NOT NULL column without a default is one the
+  app does not write). The log line names them:
+
+  ```ts
+  // generated host/app.ts
+  const gaps = await schemaGaps(dbs, schema);
+  if (gaps.length > 0) return c.json({ status: "not_ready", … }, 503);
+  ```
+
+`docker compose up -d --build` replaces the container rather than rolling it
+over: the previous one is gone before the new one is found not ready, so the
+stack serves the new, failing build (the compose healthcheck reports it
+unhealthy). A Kubernetes rollout keeps the old pods serving while the new ones
+fail their readiness probe.
 
 **A model with no `migrations/` has nothing recorded.** `generate system`
 then emits each chain's initial migration, derived from the model and
@@ -1348,7 +1455,7 @@ spelling (`routeSegmentFor`).  The order matters for a name that ends in an acro
 
 ```ddd
 context Sales {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     placedAt: datetime
     customer: Customer id
     status: OrderStatus
@@ -1428,7 +1535,7 @@ path). The builder emits one `CheckShape` per optional VO *node*:
 ```ddd
 valueObject Geo  { lat: decimal  lng: decimal }
 valueObject Addr { line1: string  line2: string?  city: string  geo: Geo? }
-aggregate Order { shipTo: Addr? }
+aggregate Order is optimisticallyConcurrent { shipTo: Addr? }
 ```
 
 ```sql
@@ -1502,7 +1609,7 @@ serving data its own published contract forbids.
 
 ```ddd
 enum Skill { physio, gp, dentist }
-aggregate Appt { skill: Skill  backup: Skill? }
+aggregate Appt is optimisticallyConcurrent { skill: Skill  backup: Skill? }
 ```
 
 ```sql
@@ -1544,7 +1651,7 @@ there is no `ordinal` column. Read-back order is a read-time projection — ever
 backend orders the rows by the target FK id.
 
 ```ddd
-aggregate Order { items: Product id[] }
+aggregate Order is optimisticallyConcurrent { items: Product id[] }
 ```
 
 ```sql
@@ -1583,13 +1690,11 @@ event_id, received_at)` on node ([D-CONSUMER-INBOX](decisions/D-CONSUMER-INBOX.m
 The Node behavioral harness proves every ORM-mapped column is migrated on each
 case.
 
-**Optimistic concurrency (`versioned`).** Every aggregate is versioned by
-default — the macro layer splices the `versioned` capability into each one that
-is not event-sourced (`persistedAs: eventLog`, whose `(stream_id, version)`
-stream already is its concurrency control) — so a plain aggregate gains a
-`row_version INTEGER NOT NULL DEFAULT 1` state column (the `rowVersion`
-member; `version` stays free for domain data); writing `is versioned` is
-redundant. Every backend's save path emits
+**Optimistic concurrency (`optimisticallyConcurrent`).** An aggregate that
+applies the capability gains a `row_version INTEGER NOT NULL DEFAULT 1` state
+column (the `rowVersion` member; `version` stays free for domain data).  It is
+refused on a `persistedAs: eventLog` aggregate, whose `(stream_id, version)`
+stream already is its concurrency control.  Every backend's save path emits
 a guarded `UPDATE … WHERE id = $1 AND row_version = $2` (bumping `row_version`) and returns
 HTTP **409** when zero rows match — a lost-update guard. See
 [`capabilities.md`](capabilities.md).
@@ -1606,6 +1711,34 @@ filtered columns that lack one; it never emits an index on its own. See
 schema (`snake(context.name)` by default, or the dataSource `schema:` override).
 The SQL renderer emits `CREATE SCHEMA IF NOT EXISTS` and qualifies table/FK/index
 references. `undefined` means the unqualified `public` schema.
+
+## Workflow instances under a tenancy
+
+Under a tenancy the `node` backend keys a workflow's instance table by
+`(tenant_id, <correlation key>)` ([tenancy.md](tenancy.md#workflow-instances--rows-carry-the-starters-tenant)).
+On an existing table the chain adds `tenant_id TEXT NOT NULL DEFAULT '?'`, then
+drops the primary key and adds the composite one. No other table's key is
+replaced.
+
+```ddd
+workflow Fulfil {
+  orderId: Order id
+  create(p: Placed) by p.order { }
+}
+```
+
+```sql
+ALTER TABLE "sales"."fulfils" ADD COLUMN "tenant_id" TEXT NOT NULL DEFAULT '?';
+ALTER TABLE "sales"."fulfils" DROP CONSTRAINT "fulfils_pkey";
+ALTER TABLE "sales"."fulfils" ADD PRIMARY KEY ("tenant_id", "order_id");
+```
+
+**Instances in flight are not resumed.** A row stored before the upgrade has a
+tenant that cannot be derived, so it keeps the marker `?` (a `persistedAs:
+eventLog` stream keeps its bare key and no tenant): no read answers it and no
+event continues it. An event that would have continued it is dropped, or starts
+a new instance, and logs `workflow_instance_unresumed`. Drain the sagas that
+matter before upgrading.
 
 ## The Postgres SQL renderer
 
@@ -1674,7 +1807,7 @@ command-audit log (`audit_records`) and the provenance history
 using the feature. The outbox (and the inbox and the timer claim) is delivery
 machinery of the deployable: it takes no context schema, lives in the
 deployable's chain, and sits where the deployable keeps its
-[system tables](#system-tables). The history tables belong to a context: each context with an audited
+[system tables](#system-tables). The history tables belong to a context: each context with a command-audited
 target keeps its own `audit_records`, and each context with a `provenanced`
 field its own `provenance_records`, in the context's schema and chain
 (`keepsHistory` / `historySchemas`, `src/ir/plan/history-tables.ts`), so a
@@ -1907,7 +2040,7 @@ how the elixir migration emitter *renders* that column type, so:
   ```
 
   for every declared `datetime` column (the stamped `created_at` / `updated_at`
-  of an `auditable` aggregate included), the `at` of `audit_records` and
+  of a `timestamped` aggregate included), the `at` of `audit_records` and
   `provenance_records`, and the event-log `occurred_at`. Loom
   emits no such step: a type change that does not move the IR is invisible to
   the diff that would have to produce it — the same limit the RS-37 note above

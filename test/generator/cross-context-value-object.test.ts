@@ -45,6 +45,7 @@ import { lowerModel, mergeLoomModels } from "../../src/ir/lower/lower.js";
 import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesOnBackendsPyRoles as generateSystemFilesOnBackends } from "../_helpers/generate.js";
 import { parseValid } from "../_helpers/parse.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 /** `Cost` lives in `context Alpha`; `Payment` in `context Beta` references it.
  *  One backend, generated once per backend platform, plus every JSX frontend. */
@@ -53,12 +54,12 @@ system Shared {
   subdomain Left {
     context Alpha has handlers {
       published valueObject Cost { amount: decimal  currency: string }
-      aggregate Invoice has crud { total: Cost }
+      aggregate Invoice is optimisticallyConcurrent, has crud { total: Cost }
     }
   }
   subdomain Right {
     context Beta has handlers {
-      aggregate Payment has crud { paid: Alpha.Cost }
+      aggregate Payment is optimisticallyConcurrent, has crud { paid: Alpha.Cost }
     }
   }
   api LeftApi has routes(of: Left)
@@ -87,8 +88,8 @@ system Shared {
   subdomain Left {
     context Alpha has handlers {
       published valueObject Cost { amount: decimal  currency: string }
-      aggregate Invoice has crud { total: Cost }
-      aggregate Payment has crud { paid: Cost }
+      aggregate Invoice is optimisticallyConcurrent, has crud { total: Cost }
+      aggregate Payment is optimisticallyConcurrent, has crud { paid: Cost }
     }
   }
   api LeftApi has routes(of: Left)
@@ -101,7 +102,7 @@ system Shared {
 let cached: Map<string, string> | undefined;
 async function files(): Promise<Map<string, string>> {
   if (!cached) {
-    cached = await generateSystemFilesOnBackends(src, "apiNet", {
+    cached = await generateSystemFilesOnBackends(withPlurals(src), "apiNet", {
       dotnet: "apiNet",
       java: "apiJava",
       node: "apiNode",
@@ -187,7 +188,7 @@ describe("the ambient decl index reaches into `subdomain > context`", () => {
   // `contexts`, so every declaration under `subdomain > context` was invisible
   // and the param type collapsed to `string`.
   const irFor = async (source: string) => {
-    const model = await parseValid(source);
+    const model = await parseValid(withPlurals(source));
     return enrichLoomModel(mergeLoomModels([lowerModel(model)]));
   };
 

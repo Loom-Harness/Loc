@@ -39,7 +39,7 @@ system M {
     context O has handlers {
       enum Status { Draft, Confirmed }
       valueObject Cost { amount: int  currency: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         status:   Status
         total:    Cost
@@ -55,7 +55,9 @@ system M {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: node { persistence: ${persistence} }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
 describe("mikroorm persistence adapter — node/hono (Phase 5d)", () => {
   it("is registered as a real persistence adapter", () => {
@@ -120,7 +122,9 @@ system D {
   storage pg { type: postgres }
   resource s { for: O, kind: eventLog, use: pg }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: none  port: 8080 }
-}`;
+}
+language Domain { term Account { plural: Accounts } }
+`;
 
   it("accepts persistedAs: eventLog and emits the MikroORM event store", async () => {
     const { files, errors } = await emit(esSys);
@@ -161,13 +165,15 @@ system M {
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Order has crud { amount: decimal }
+      aggregate Order is optimisticallyConcurrent, has crud { amount: decimal }
     }
   }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
     const { files, errors } = await emit(src);
     expect(errors).toEqual([]);
     const entities = files.get("api/host/entities.ts")!;
@@ -189,7 +195,7 @@ describe("mikroorm — context retrievals (DEBT-17)", () => {
   subdomain S {
     context O has handlers {
       enum Status { Draft, Confirmed }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         status:   Status
         quantity: int
@@ -205,7 +211,9 @@ describe("mikroorm — context retrievals (DEBT-17)", () => {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
   it("no longer trips loom.mikroorm-unsupported for a retrieval", async () => {
     const { errors } = await emit(RETRIEVAL_SRC);
@@ -254,7 +262,7 @@ describe("mikroorm — widened find predicates (bare boolean / unary NOT)", () =
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         active: bool
         archived: bool
@@ -280,7 +288,9 @@ describe("mikroorm — widened find predicates (bare boolean / unary NOT)", () =
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
   it("lowers bare boolean / negated boolean / ||-of-booleans to FilterQuery", async () => {
     const { files, errors } = await emit(BOOL_SRC);
@@ -309,7 +319,7 @@ describe("mikroorm — `filter` capability predicates", () => {
   subdomain S {
     context O has handlers {
       enum Status { Active, Archived }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         status: Status
         deleted: bool
@@ -325,7 +335,9 @@ describe("mikroorm — `filter` capability predicates", () => {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
   it("no longer trips loom.mikroorm-unsupported for a filter capability", async () => {
     const { errors } = await emit(FILTER_SRC);
@@ -358,7 +370,7 @@ describe("mikroorm — `filter` capability predicates", () => {
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Order is softDeletable has crud {
+      aggregate Order is softDeletable, optimisticallyConcurrent has crud {
         customer: string
       }
       criterion OrdersActive(customer: string) of Order = this.customer == customer
@@ -378,7 +390,9 @@ describe("mikroorm — `filter` capability predicates", () => {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
     const { files, errors } = await emit(src);
     expect(errors).toEqual([]);
     const repo = files.get("api/o/order.repository.ts")!;
@@ -408,7 +422,7 @@ describe("mikroorm — principal-referencing (tenancy) `filter` predicates", () 
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Account has crud {
+      aggregate Account is optimisticallyConcurrent, has crud {
         tenantId: string
         balance: int
         filter this.tenantId == currentUser.tenantId
@@ -422,7 +436,9 @@ describe("mikroorm — principal-referencing (tenancy) `filter` predicates", () 
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080  auth: required }
-}`;
+}
+language Domain { term Account { plural: Accounts } }
+`;
 
   it("applies (not drops) the tenant scope: a default filter reading the principal when the query runs", async () => {
     const { files, errors } = await emit(PRINCIPAL_SRC);
@@ -457,10 +473,10 @@ describe("mikroorm — reference-collection associations (Id[] pivot tables)", (
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Pokemon has crud {
+      aggregate Pokemon is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Trainer has crud {
+      aggregate Trainer is optimisticallyConcurrent, has crud {
         name: string
         party: Pokemon id[]
       }
@@ -470,7 +486,9 @@ describe("mikroorm — reference-collection associations (Id[] pivot tables)", (
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Pokemon { plural: Pokemons } term Trainer { plural: Trainers } }
+`;
 
   it("no longer trips loom.mikroorm-unsupported for an Id[] association", async () => {
     const { errors } = await emit(ASSOC_SRC);
@@ -525,12 +543,12 @@ describe("mikroorm — `seed` data", () => {
   subdomain S {
     context Catalog has handlers {
       enum Tier { Free, Pro }
-      aggregate Widget has crud {
+      aggregate Widget is optimisticallyConcurrent, has crud {
         name: string
         size: int
         tier: Tier
       }
-      aggregate Gadget has crud {
+      aggregate Gadget is optimisticallyConcurrent, has crud {
         widgetId: Widget id
         label: string
       }
@@ -546,7 +564,9 @@ describe("mikroorm — `seed` data", () => {
   storage pg { type: postgres }
   resource s { for: Catalog, kind: state, use: pg }
   deployable api { platform: node { persistence: mikroorm }  contexts: [Catalog]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Widget { plural: Widgets } term Gadget { plural: Gadgets } }
+`;
 
   it("no longer trips loom.mikroorm-unsupported for a seed block", async () => {
     const { errors } = await emit(SEED_SRC);
@@ -633,35 +653,28 @@ describe("mikroorm capability gating (loom.mikroorm-unsupported)", () => {
     const { errors } = await emit(sys("mikroorm", "total: int provenanced"));
     expect(errors.filter((e) => /persistence: mikroorm/.test(e))).toEqual([]);
   });
-
-  it("no longer rejects a per-operation `audited` flag (wave 3)", async () => {
-    const { errors } = await emit(
-      sys("mikroorm", "operation ship() audited { status := Confirmed }"),
-    );
-    expect(errors.filter((e) => /persistence: mikroorm/.test(e))).toEqual([]);
-  });
 });
 
 // ---------------------------------------------------------------------------
-// Provenanced fields + per-op `audited` on mikroorm — wave 3.  The history flush
+// Provenanced fields on mikroorm — wave 3.  The history flush
 // the SHARED routes-builder writes in the save transaction is ported to the
-// EntityManager: `db.transactional(...)` + `em.insert(AuditRecordRow /
-// ProvenanceRecordRow, {...})` over the mikro history-Row entities, with the
+// EntityManager: `db.transactional(...)` + `em.insert(ProvenanceRecordRow,
+// {...})` over the mikro history-Row entity, with the
 // save joining the same transaction via the repos' `keepTransactionContext`
 // fork.  A provenanced field also rides a co-located `<field>_provenance` jsonb
 // column on the aggregate Row.  Drizzle is untouched (usingMikro-gated).
 // ---------------------------------------------------------------------------
-describe("mikroorm — provenanced fields + audited ops (wave 3)", () => {
+describe("mikroorm — provenanced fields (wave 3)", () => {
   const AP_SRC = `system M {
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         reference: string
         quantity: int
         unitPrice: int
         total: int provenanced
-        operation reprice(qty: int, price: int) audited {
+        operation reprice(qty: int, price: int) {
           quantity := qty
           unitPrice := price
           total := qty * price
@@ -672,22 +685,18 @@ describe("mikroorm — provenanced fields + audited ops (wave 3)", () => {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
-  it("emits context O's audit + provenance history row entities, in its schema", async () => {
+  it("emits context O's provenance history row entity, in its schema", async () => {
     const { files, errors } = await emit(AP_SRC);
     expect(errors).toEqual([]);
     const entities = files.get("api/host/entities.ts")!;
-    expect(entities).toContain("export class OAuditRecordRow {");
-    expect(entities).toContain('  schema: "o",\n  tableName: "audit_records"');
-    expect(entities).toContain('auditId: { type: "string", primary: true }');
     expect(entities).toContain("export class OProvenanceRecordRow {");
     expect(entities).toContain('  schema: "o",\n  tableName: "provenance_records"');
     expect(entities).toContain(
-      "export const auditRecordRowOf = {\n  O: {\n    Order: OAuditRecordRow,",
-    );
-    expect(entities).toContain(
-      "export const entities = [OrderRowSchema, OAuditRecordRowSchema, OProvenanceRecordRowSchema];",
+      "export const entities = [OrderRowSchema, OProvenanceRecordRowSchema];",
     );
   });
 
@@ -708,17 +717,13 @@ describe("mikroorm — provenanced fields + audited ops (wave 3)", () => {
   it("runs the history flush on the EntityManager (db.transactional + em.insert), not drizzle", async () => {
     const { files } = await emit(AP_SRC);
     const routes = files.get("api/o/dispatch.ts")!;
-    expect(routes).toContain(
-      'import {\n  auditRecordRowOf,\n  provenanceRecordRowOf,\n} from "./entities";',
-    );
+    expect(routes).toContain('import { provenanceRecordRowOf } from "./entities";');
     expect(routes).toContain('import type { EntityManager } from "@mikro-orm/postgresql";');
     expect(routes).toContain("db: EntityManager");
     expect(routes).toContain("await db.transactional(async (tx) => {");
-    expect(routes).toContain("await tx.insert(auditRecordRowOf.O.Order, {");
     expect(routes).toContain("await tx.insert(provenanceRecordRowOf.O.Order, {");
     // The drizzle transaction seam is gone on the mikro emission.
     expect(routes).not.toContain("db.transaction(");
-    expect(routes).not.toContain("schema.auditRecords");
     expect(routes).not.toContain("NodePgDatabase");
   });
 
@@ -742,15 +747,15 @@ describe("mikroorm — aggregate inheritance (wave 2)", () => {
   subdomain S {
     context O has handlers {
       enum CardNetwork { Visa, Mastercard, Amex }
-      abstract aggregate PaymentMethod {
+      abstract aggregate PaymentMethod is optimisticallyConcurrent {
         holderName: string
         last4: string
       }
-      aggregate CreditCard extends PaymentMethod has crud {
+      aggregate CreditCard extends PaymentMethod is optimisticallyConcurrent, has crud {
         network: CardNetwork
         expiryMonth: int
       }
-      aggregate BankAccount extends PaymentMethod has crud {
+      aggregate BankAccount extends PaymentMethod is optimisticallyConcurrent, has crud {
         routingNumber: string
       }
       criterion ByNetwork(network: CardNetwork) of CreditCard = this.network == network
@@ -762,7 +767,9 @@ describe("mikroorm — aggregate inheritance (wave 2)", () => {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg, inheritanceUsing: { PaymentMethod: ${layout} } }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term PaymentMethod { plural: PaymentMethods } term CreditCard { plural: CreditCards } term BankAccount { plural: BankAccounts } }
+`;
 
   it("TPH no longer trips loom.mikroorm-unsupported", async () => {
     const { errors } = await emit(inh("sharedTable"));
@@ -847,7 +854,7 @@ describe("mikroorm — contained entity parts (wave 2)", () => {
   subdomain S {
     context O has handlers {
       valueObject Cost { amount: int  currency: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         contains shipping: Address?
         contains lines: OrderLine[]
@@ -859,7 +866,9 @@ describe("mikroorm — contained entity parts (wave 2)", () => {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } term Address { plural: Addresses } term OrderLine { plural: OrderLines } }
+`;
 
   it("no longer trips loom.mikroorm-unsupported for single-level flat parts", async () => {
     const { errors } = await emit(CONTAINS_SRC);
@@ -895,7 +904,7 @@ describe("mikroorm — contained entity parts (wave 2)", () => {
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         contains boxes: Box[]
         entity Box {
@@ -909,7 +918,9 @@ describe("mikroorm — contained entity parts (wave 2)", () => {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } term Box { plural: Boxes } term Item { plural: Items } }
+`;
 
   it("no longer trips loom.mikroorm-unsupported for a part-in-part (nested)", async () => {
     const { errors } = await emit(NESTED_SRC);
@@ -961,8 +972,8 @@ describe("mikroorm — collection-bearing contained parts", () => {
     context O has handlers {
       valueObject Cost { amount: int  currency: string }
       enum Tag { Red, Blue }
-      aggregate Product has crud { name: string }
-      aggregate Order has crud {
+      aggregate Product is optimisticallyConcurrent, has crud { name: string }
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         contains lines: OrderLine[]
         entity OrderLine {
@@ -978,7 +989,9 @@ describe("mikroorm — collection-bearing contained parts", () => {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Product { plural: Products } term Order { plural: Orders } term OrderLine { plural: OrderLines } }
+`;
 
   it("no longer trips loom.mikroorm-unsupported for a collection-bearing part", async () => {
     const { errors } = await emit(COLL_SRC);
@@ -997,7 +1010,7 @@ describe("mikroorm — shape: embedded (wave 2)", () => {
   subdomain S {
     context O has handlers {
       valueObject Cost { amount: int  currency: string }
-      aggregate TagList has crud {
+      aggregate TagList is optimisticallyConcurrent, has crud {
         owner: string
         contains lines: TagItem[]
         entity TagItem { name: string  price: Cost }
@@ -1007,7 +1020,9 @@ describe("mikroorm — shape: embedded (wave 2)", () => {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg, shape: { TagList: embedded } }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term TagList { plural: TagLists } term TagItem { plural: TagItems } }
+`;
 
   it("no longer trips loom.mikroorm-unsupported for shape: embedded", async () => {
     const { errors } = await emit(EMB_SRC);
@@ -1055,7 +1070,7 @@ describe("mikroorm — shape: document (wave 3)", () => {
   api A has routes(of: S) { route GET "/articles/popular" -> O.GetArticlesPopular }
   subdomain S {
     context O has handlers {
-      aggregate Article has crud {
+      aggregate Article is optimisticallyConcurrent, has crud {
         title: string
         viewCount: int
         contains sections: Section[]
@@ -1073,7 +1088,9 @@ describe("mikroorm — shape: document (wave 3)", () => {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg, shape: { Article: document } }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Article { plural: Articles } term Section { plural: Sections } }
+`;
 
   it("no longer trips loom.mikroorm-unsupported for shape: document", async () => {
     const { errors } = await emit(DOC_SRC);
@@ -1147,7 +1164,7 @@ describe("mikroorm — server-managed access fields round-trip as columns", () =
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         token apiKey: string
         internal note2: string
@@ -1158,7 +1175,9 @@ describe("mikroorm — server-managed access fields round-trip as columns", () =
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
   it("accepts a token / internal / secret field (no loom.mikroorm-unsupported)", async () => {
     const { files, errors } = await emit(MANAGED_SRC);
@@ -1191,7 +1210,7 @@ describe("mikroorm — persist-time audit stamping", () => {
     context O has handlers {
       stamp onCreate { createdAt := now()  createdBy := currentUser  updatedAt := now()  updatedBy := currentUser }
       stamp onUpdate { updatedAt := now()  updatedBy := currentUser }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         createdAt: datetime
         createdBy:  guid
@@ -1203,7 +1222,9 @@ describe("mikroorm — persist-time audit stamping", () => {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080  auth: required }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
   it("an auditable aggregate on mikroorm NO LONGER trips loom.mikroorm-unsupported", async () => {
     const { errors } = await emit(AUDIT_SRC);
@@ -1235,10 +1256,10 @@ describe("mikroorm — persist-time audit stamping", () => {
     // `nativeUpdate` whose `stampUpdate` only touches updatedAt/updatedBy, so the
     // create-only createdAt/createdBy stay at their loaded values (immutable).
     expect(repo).toMatch(
-      /await em\.insert\(OrderRow, stampInsertOrder\([\s\S]*?rowVersion: 1 \}\)\);/,
+      /await em\.insert\(OrderRow, aggregate\._applyInsertStamps\(stampInsertOrder\([\s\S]*?rowVersion: 1 \}\)\)\);/,
     );
     expect(repo).toMatch(
-      /await em\.nativeUpdate\(OrderRow, \{ id: aggregate\.id as string, rowVersion: expected \}, stampUpdateOrder\([\s\S]*?rowVersion: expected \+ 1 \}\), \{ filters: false \}\);/,
+      /await em\.nativeUpdate\(OrderRow, \{ id: aggregate\.id as string, rowVersion: expected \}, aggregate\._applyUpdateStamps\(stampUpdateOrder\([\s\S]*?rowVersion: expected \+ 1 \}\)\), \{ filters: false \}\);/,
     );
   });
 
@@ -1265,7 +1286,7 @@ describe("mikroorm — event-sourced intersections (in-memory fold)", () => {
   const ES_ASSOC_SRC = `system D {
   subdomain S {
     context O has handlers {
-      aggregate Player has crud { name: string }
+      aggregate Player is optimisticallyConcurrent, has crud { name: string }
       event Recruited { squad: Squad id, player: Player id }
       event Named { squad: Squad id, name: string }
       aggregate Squad persistedAs: eventLog {
@@ -1283,7 +1304,9 @@ describe("mikroorm — event-sourced intersections (in-memory fold)", () => {
   resource pl { for: O, kind: state, use: pg }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [sq, pl]  port: 8080   serves: none
 }
-}`;
+}
+language Domain { term Player { plural: Players } term Squad { plural: Squads } }
+`;
 
   it("no longer rejects an Id[] reference collection on an event-sourced aggregate", async () => {
     const { errors } = await emit(ES_ASSOC_SRC);
@@ -1305,7 +1328,9 @@ describe("mikroorm — event-sourced intersections (in-memory fold)", () => {
     // …and never touches a pivot table (no nativeDelete / insert of join rows).
     expect(repo).not.toContain("RosterRow");
     // The reference collection rides the wire straight off the folded aggregate.
-    expect(repo).toContain("roster: root.roster.map((a) => (a as string))");
+    expect(files.get("api/o/squad.wire.ts")!).toContain(
+      "roster: root.roster.map((a) => (a as string))",
+    );
   });
 
   const ES_PARTS_SRC = `system D {
@@ -1332,7 +1357,9 @@ describe("mikroorm — event-sourced intersections (in-memory fold)", () => {
   resource ol { for: O, kind: eventLog, use: pg }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [ol]  port: 8080   serves: none
 }
-}`;
+}
+language Domain { term Order { plural: Orders } term Box { plural: Boxes } term Item { plural: Items } }
+`;
 
   it("no longer rejects nested contained parts on an event-sourced aggregate", async () => {
     const { errors } = await emit(ES_PARTS_SRC);
@@ -1370,8 +1397,8 @@ describe("mikroorm — shape: embedded + Id[] reference collections (fold)", () 
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Player has crud { name: string }
-      aggregate Team has crud {
+      aggregate Player is optimisticallyConcurrent, has crud { name: string }
+      aggregate Team is optimisticallyConcurrent, has crud {
         name: string
         roster: Player id[]
         contains badges: Badge[]
@@ -1383,7 +1410,9 @@ describe("mikroorm — shape: embedded + Id[] reference collections (fold)", () 
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg, shape: { Team: embedded } }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Player { plural: Players } term Team { plural: Teams } term Badge { plural: Badges } }
+`;
 
   it("no longer trips loom.mikroorm-unsupported for shape: embedded with an Id[]", async () => {
     const { errors } = await emit(EMB_ASSOC_SRC);
@@ -1434,11 +1463,11 @@ describe("mikroorm — aggregate-inheritance participant + contained parts", () 
     context O has handlers {
       enum CardNetwork { Visa, Mastercard, Amex }
       valueObject Cost { amount: int  currency: string }
-      abstract aggregate PaymentMethod {
+      abstract aggregate PaymentMethod is optimisticallyConcurrent {
         holderName: string
         last4: string
       }
-      aggregate CreditCard extends PaymentMethod has crud {
+      aggregate CreditCard extends PaymentMethod is optimisticallyConcurrent, has crud {
         network: CardNetwork
         contains charges: Charge[]
         entity Charge {
@@ -1447,7 +1476,7 @@ describe("mikroorm — aggregate-inheritance participant + contained parts", () 
         }
         entity Split { label: string }
       }
-      aggregate BankAccount extends PaymentMethod has crud {
+      aggregate BankAccount extends PaymentMethod is optimisticallyConcurrent, has crud {
         routingNumber: string
       }
     }
@@ -1455,7 +1484,9 @@ describe("mikroorm — aggregate-inheritance participant + contained parts", () 
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg, inheritanceUsing: { PaymentMethod: ${layout} } }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term PaymentMethod { plural: PaymentMethods } term CreditCard { plural: CreditCards } term Charge { plural: Charges } term Split { plural: Splits } term BankAccount { plural: BankAccounts } }
+`;
 
   it("TPH concrete + nested parts no longer trips loom.mikroorm-unsupported", async () => {
     const { errors } = await emit(inhParts("sharedTable"));
@@ -1510,18 +1541,20 @@ describe("mikroorm — aggregate-inheritance participant + contained parts", () 
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      abstract aggregate Doc {
+      abstract aggregate Doc is optimisticallyConcurrent {
         title: string
         contains tags: Tag[]
         entity Tag { label: string }
       }
-      aggregate Article extends Doc has crud { body: string }
+      aggregate Article extends Doc is optimisticallyConcurrent, has crud { body: string }
     }
   }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg, inheritanceUsing: { Doc: sharedTable } }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Doc { plural: Docs } term Tag { plural: Tags } term Article { plural: Articles } }
+`;
     const { errors } = await emit(src);
     expect(
       errors.some((e) => /cannot declare 'contains tags'/.test(e)),
@@ -1541,7 +1574,7 @@ system M {
   subdomain S {
     context O has handlers {
       valueObject Cost { amount: decimal  currency: string }
-      aggregate Invoice has crud {
+      aggregate Invoice is optimisticallyConcurrent, has crud {
         reference: string
         lineItems: Cost[]
         surcharges: Cost[]?
@@ -1551,7 +1584,9 @@ system M {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Invoice { plural: Invoices } }
+`;
 
   it("no longer throws `unsupported field kind 'array'` at generate", async () => {
     const { errors } = await emit(VC_SRC);
@@ -1564,7 +1599,7 @@ describe("mikroorm — workflow (saga) correlation store is persistence-neutral"
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         status: string
         operation place() {
@@ -1573,7 +1608,7 @@ describe("mikroorm — workflow (saga) correlation store is persistence-neutral"
           emit OrderPlaced { order: id, at: now() }
         }
       }
-      aggregate Shipment {
+      aggregate Shipment is optimisticallyConcurrent {
         orderRef: Order id
         status: string
         operation markTracked() { status := "Tracked" }
@@ -1586,16 +1621,21 @@ describe("mikroorm — workflow (saga) correlation store is persistence-neutral"
         delivery: broadcast
         retention: ephemeral
       }
+      command CreateShipment { orderRef: Order id  status: string }
+      commandHandler CreateShipment(cmd: CreateShipment): Shipment id {
+        let o = Shipment.create(orderRef: cmd.orderRef, status: cmd.status)
+        return o.id
+      }
+
       workflow OrderFulfillment {
         orderId: Order id
         attempts: int
         create(p: OrderPlaced) by p.order {
-          let ship = Shipment.create(orderRef: p.order, status: "Pending")
-          emit ShipmentRequested { shipment: ship.id, order: p.order, at: now() }
+          let ship: Shipment id = send CreateShipment { orderRef: p.order, status: "Pending" }
+          emit ShipmentRequested { shipment: ship, order: p.order, at: now() }
         }
         on(s: ShipmentRequested) by s.order {
-          let ship = Shipment.get(s.shipment)
-          ship.markTracked()
+          send MarkTrackedShipmentCommand { id: s.shipment }
         }
       }
     }
@@ -1603,7 +1643,9 @@ describe("mikroorm — workflow (saga) correlation store is persistence-neutral"
   storage pg { type: postgres }
   resource wfState { for: O, kind: state, use: pg }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [wfState]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } term Shipment { plural: Shipments } term OrderFulfillment { plural: OrderFulfillments } }
+`;
 
   it("emits a MikroORM Row entity for the workflow correlation table", async () => {
     const { files, errors } = await emit(SAGA_SRC);
@@ -1643,7 +1685,7 @@ describe("mikroorm — workflow (saga) correlation store is persistence-neutral"
     // pins the same fact (the cascade's dispatcher is the default); it just no
     // longer pins the ABSENCE of the tee.
     expect(httpIndex).toContain(
-      "events: DomainEventDispatcher = realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true })),",
+      "events: DomainEventDispatcher = realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true, raise: (self) => realtimeTee(self) })),",
     );
   });
 });
@@ -1690,7 +1732,9 @@ describe("mikroorm — a `mask unless` repository imports the User its signature
     port: 8080
     auth: required
   }
-}`;
+}
+language Domain { term Doc { plural: Docs } term Note { plural: Notes } }
+`;
 
   // The event-sourced variant cannot carry `crud` (its commands emit), so it
   // spells its own create/apply pair.
@@ -1719,7 +1763,9 @@ describe("mikroorm — a `mask unless` repository imports the User its signature
     port: 8080
     auth: required
   }
-}`;
+}
+language Domain { term Doc { plural: Docs } }
+`;
 
   const CASES: [string, string][] = [
     ["relational", masked("has crud")],

@@ -20,7 +20,7 @@ system WorkflowIf {
       event Followed { prov: Prov id, rank: int }
       event Pinged { prov: Prov id, rank: int }
 
-      aggregate Prov has crud {
+      aggregate Prov is optimisticallyConcurrent, has crud {
         rank: int
         bumps: int
         operation bump() { bumps := bumps + 1 }
@@ -28,7 +28,7 @@ system WorkflowIf {
         operation ping() { emit Pinged { prov: id, rank: rank } }
       }
 
-      aggregate Note has crud { text: string }
+      aggregate Note is optimisticallyConcurrent, has crud { text: string }
 
       criterion Ranked(min: int) of Prov = rank >= min
 
@@ -41,8 +41,9 @@ system WorkflowIf {
       workflow Bump {
         create(x: Prov id) {
           let p = Prov.get(x)
-          if p.rank > 0 { p.bump() }
-          if p.bumps >= 2 { let n = Note.create(text: "bumped twice") }
+          if p.rank > 0 { send BumpProvCommand { id: x } }
+          let pNow = Prov.get(x)
+          if pNow.bumps >= 2 { send CreateNoteCommand { text: "bumped twice" } }
         }
       }
 
@@ -50,11 +51,11 @@ system WorkflowIf {
         create(x: Prov id) {
           let p = Prov.get(x)
           if p.rank > 5 {
-            let n = Note.create(text: "high")
+            send CreateNoteCommand { text: "high" }
           } else if p.rank > 0 {
-            let n = Note.create(text: "mid")
+            send CreateNoteCommand { text: "mid" }
           } else {
-            let n = Note.create(text: "low")
+            send CreateNoteCommand { text: "low" }
           }
         }
       }
@@ -64,7 +65,7 @@ system WorkflowIf {
           let p = Prov.get(x)
           if p.rank > 0 {
             let q = Prov.get(y)
-            q.bump()
+            send BumpProvCommand { id: y }
           }
         }
       }
@@ -74,9 +75,9 @@ system WorkflowIf {
           let ps = Prov.all(Ranked(min), page: { offset: 0, limit: 10 })
           for p in ps {
             if p.rank > 2 {
-              p.bump()
+              send BumpProvCommand { id: p.id }
             } else {
-              let n = Note.create(text: "skipped")
+              send CreateNoteCommand { text: "skipped" }
             }
           }
         }
@@ -92,13 +93,13 @@ system WorkflowIf {
         pings: int
         create(e: Followed) by e.prov {
           pings := 1
-          if e.rank > 0 { let n = Note.create(text: "followed") }
+          if e.rank > 0 { send CreateNoteCommand { text: "followed" } }
         }
         on(e: Pinged) by e.prov {
           if e.rank > 0 {
             pings := pings + 1
           } else {
-            let n = Note.create(text: "low ping")
+            send CreateNoteCommand { text: "low ping" }
           }
         }
       }
@@ -194,5 +195,14 @@ system WorkflowIf {
     api.provs.destroy(lo)
     expect(api.provs.getById(lo)).toThrow(404)
   }
+}
+language Domain {
+  term Prov { plural: Provs }
+  term Note { plural: Notes }
+  term Bump { plural: Bumps }
+  term Grade { plural: Grades }
+  term BumpOther { plural: BumpOthers }
+  term BumpAll { plural: BumpAlls }
+  term Follow { plural: Follows }
 }
 // loom-test-source: test/fixtures/corpus/workflow-if.ddd

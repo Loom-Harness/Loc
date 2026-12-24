@@ -58,7 +58,9 @@ function systemWith(body: string): string {
     serves: DockingApi
     port: 4000
   }
-}`;
+}
+language Domain { term Ship { plural: Ships } term Dock { plural: Docks } }
+`;
 }
 
 describe("a value object holding a cross-aggregate reference imports its id type", () => {
@@ -114,7 +116,7 @@ describe("a value object holding a cross-aggregate reference imports its id type
         rate: int
         invariant money(rate) > money("5.00")
       }
-      aggregate Bill has crud { name: string  fee: Fee }
+      aggregate Bill is optimisticallyConcurrent, has crud { name: string  fee: Fee }
     }
   }
   api BillingApi has routes(of: Billing)
@@ -127,7 +129,9 @@ describe("a value object holding a cross-aggregate reference imports its id type
     serves: BillingApi
     port: 4000
   }
-}`),
+}
+language Domain { term Bill { plural: Bills } }
+`),
       "billing/value-objects.ts",
     );
     expect(src).toContain('import Decimal from "decimal.js";');

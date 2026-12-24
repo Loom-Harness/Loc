@@ -22,7 +22,7 @@ system ObserveWriteSys {
         invariant n >= 0
       }
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         title: string
         qty: int
         revision: int managed
@@ -113,4 +113,9 @@ system ObserveWriteSys {
     expect(api.trail.byKey(p.id).lastAfter).toBe(1)
     expect(api.trail.list().count()).toBe(2)
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term Trail { plural: Trails }
 }

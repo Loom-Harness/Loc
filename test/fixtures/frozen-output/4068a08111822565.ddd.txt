@@ -1,7 +1,7 @@
 
   system S {
     subdomain M { context Sales has handlers {
-      aggregate Thing { title: string }
+      aggregate Thing is optimisticallyConcurrent { title: string }
     } }
     api SalesApi has routes(of: M)
     ui WebApp {
@@ -16,3 +16,7 @@
     deployable api { platform: node contexts: [Sales] serves: SalesApi dataSources: [salesState] port: 3000 }
     deployable web { platform: feliz design: corporate targets: api ui: WebApp { Sales: api } port: 3005 }
   }
+
+language Domain {
+  term Thing { plural: Things }
+}

@@ -1,6 +1,6 @@
 
 system Acme {
-  subdomain Sales { context S has handlers { aggregate Order { sku: string } } }
+  subdomain Sales { context S has handlers { aggregate Order is optimisticallyConcurrent { sku: string } } }
   api SalesApi has routes(of: Sales)
   ui WebApp has scaffold(subdomains: [Sales]) {
     framework: svelte
@@ -20,4 +20,8 @@ system Acme {
   resource sState { for: S, kind: state, use: primarySql }
   deployable api { platform: node contexts: [S] dataSources: [sState] serves: SalesApi port: 3001 }
   deployable webx { platform: web targets: api ui: WebApp { Sales: api } port: 5173 design: flowbite }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

@@ -30,6 +30,7 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string, extra = ""): string => `
@@ -65,13 +66,13 @@ system Tree {
  *  predicate shape, not about which file it landed in (that differs per
  *  backend and is pinned by each backend's own emitter tests). */
 async function emitAll(platform: string, extra = ""): Promise<string> {
-  const files = await generateSystemFiles(src(platform, extra));
+  const files = await generateSystemFiles(withPlurals(src(platform, extra)));
   return [...files.values()].join("\n");
 }
 
 describe("startsWith — the queryable prefix-match operator", () => {
   it("is accepted in both queryable positions (no `not-queryable` diagnostic)", async () => {
-    const { errors } = await parseString(src("node"));
+    const { errors } = await parseString(withPlurals(src("node")));
     expect(errors).toEqual([]);
   });
 
@@ -97,7 +98,7 @@ system Trimmed {
   subdomain Core {
     context Docs has handlers {
       criterion Trimmed of Doc = this.path.trim() == "root"
-      aggregate Doc {
+      aggregate Doc is optimisticallyConcurrent {
         path: string
         filter Trimmed
       }
@@ -117,7 +118,7 @@ system Trimmed {
 `;
 
   it("generates instead of crashing, and emits the Postgres form", async () => {
-    const files = await generateSystemFiles(trimSrc);
+    const files = await generateSystemFiles(withPlurals(trimSrc));
     expect([...files.values()].join("\n")).toContain("btrim(path) = 'root'");
   });
 });

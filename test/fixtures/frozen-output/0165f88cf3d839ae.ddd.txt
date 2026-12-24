@@ -2,9 +2,9 @@
 system SC {
   subdomain D {
     context Shop has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
-        contains shipment: Shipment
+        contains shipment: Shipment?
         entity Shipment { carrier: string  trackingCode: string }
         operation ship(carrier: string, tracking: string) {
           shipment := Shipment { carrier: carrier, trackingCode: tracking }
@@ -65,5 +65,9 @@ system SC {
     expect(empty.items.length).toBe(0)
     expect(empty.total).toBe(0)
   }
+}
+language Domain {
+  term Order { plural: Orders }
+  term Shipment { plural: Shipments }
 }
 // loom-test-source: test/fixtures/corpus/single-containment.ddd

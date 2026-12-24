@@ -12,10 +12,10 @@
 system ErrorCodes {
   subdomain Shop {
     context Shop has handlers {
-      aggregate Category has crud {
+      aggregate Category is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         name: string
         price: money
         category: Category id
@@ -23,7 +23,7 @@ system ErrorCodes {
       }
       // One field per field-limit reason (`fieldLimitChecks`): an unnamed
       // single-field check is a native bound, refused with its own code.
-      aggregate Ticket has crud {
+      aggregate Ticket is optimisticallyConcurrent, has crud {
         priority: int check priority > 0
         seats: int check seats <= 10
         weight: decimal check weight > 0.5
@@ -87,4 +87,10 @@ system ErrorCodes {
     api.tickets.destroy(ok)
     expect(api.tickets.all().total).toBe(0)
   }
+}
+
+language Domain {
+  term Category { plural: Categories }
+  term Product { plural: Products }
+  term Ticket { plural: Tickets }
 }

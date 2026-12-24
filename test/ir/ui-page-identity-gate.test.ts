@@ -20,9 +20,10 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { diagText } from "../_helpers/diagnostics.js";
 import { parseString } from "../_helpers/parse.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 async function irErrors(source: string, code: string): Promise<string[]> {
-  const { model } = await parseString(source, { validate: false });
+  const { model } = await parseString(withPlurals(source), { validate: false });
   return validateLoomModel(enrichLoomModel(lowerModel(model)))
     .filter((d) => d.severity === "error" && d.code === code)
     .map(diagText);
@@ -30,14 +31,14 @@ async function irErrors(source: string, code: string): Promise<string[]> {
 
 /** Langium-side (AST) diagnostics for a source, by code. */
 async function astErrors(source: string, code: string): Promise<string[]> {
-  const { doc } = await parseString(source);
+  const { doc } = await parseString(withPlurals(source));
   return (doc.diagnostics ?? []).filter((d) => d.severity === 1 && d.code === code).map(diagText);
 }
 
 const PRELUDE = `
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order { code: string  derived display: string = code }
+      aggregate Order is optimisticallyConcurrent { code: string  derived display: string = code }
       workflow ship {
         create(code: string) { precondition code.length > 0 }
       }
@@ -231,8 +232,8 @@ describe("loom.ui-page-slot-collision", () => {
       system Multi {
         subdomain Sales {
           context Orders has handlers {
-            aggregate Product has crud { name: string  price: money }
-            aggregate Customer has crud { name: string  email: string }
+            aggregate Product is optimisticallyConcurrent, has crud { name: string  price: money }
+            aggregate Customer is optimisticallyConcurrent, has crud { name: string  email: string }
           }
         }
         api ShopApi has routes(of: Sales)

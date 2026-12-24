@@ -35,6 +35,7 @@ import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { toLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 /** A `Widget` with one field of every shape the payload gate reasons about,
  *  plus an operation to carry an operation-body probe. */
@@ -80,7 +81,7 @@ const sys = (body: string, opts: { extra?: string; agg?: string } = {}) => `
 const FULL = `code: "c", qty: 1, price: money("1.00"), status: "Draft", cost: { amount: 1, currency: "USD" }, openedAt: "2024-01-01T00:00:00Z"`;
 
 async function codesFor(body: string, opts: { extra?: string; agg?: string } = {}) {
-  const { model, errors } = await parseString(sys(body, opts));
+  const { model, errors } = await parseString(withPlurals(sys(body, opts)));
   expect(errors).toEqual([]);
   return validateLoomModel(toLoomModel(model))
     .filter((d) => d.severity === "error")
@@ -88,7 +89,7 @@ async function codesFor(body: string, opts: { extra?: string; agg?: string } = {
 }
 
 async function messagesFor(body: string, opts: { extra?: string; agg?: string } = {}) {
-  const { model, errors } = await parseString(sys(body, opts));
+  const { model, errors } = await parseString(withPlurals(sys(body, opts)));
   expect(errors).toEqual([]);
   return validateLoomModel(toLoomModel(model))
     .filter((d) => d.severity === "error")
@@ -377,8 +378,8 @@ describe("e2e payload — a CREATE result is the { id } envelope", () => {
     const src = `
       system S {
         subdomain D { context C {
-          abstract aggregate Party { name: string }
-          aggregate Customer extends Party has crud { creditLimit: int }
+          abstract aggregate Party is optimisticallyConcurrent { name: string }
+          aggregate Customer extends Party is optimisticallyConcurrent, has crud { creditLimit: int }
         } }
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
@@ -389,7 +390,7 @@ describe("e2e payload — a CREATE result is the { id } envelope", () => {
           expect(c.name).toBe("Acme")
         }
       }`;
-    const { model, errors } = await parseString(src);
+    const { model, errors } = await parseString(withPlurals(src));
     expect(errors).toEqual([]);
     const codes = validateLoomModel(toLoomModel(model))
       .filter((d) => d.severity === "error")
@@ -462,9 +463,9 @@ const readSys = (body: string) => `
   system S {
     subdomain D { context C {
       event Placed { orderId: Widget id  qty: int }
-      abstract aggregate Party { name: string }
-      aggregate Customer extends Party has crud { creditLimit: int }
-      aggregate Widget has crud { code: string }
+      abstract aggregate Party is optimisticallyConcurrent { name: string }
+      aggregate Customer extends Party is optimisticallyConcurrent, has crud { creditLimit: int }
+      aggregate Widget is optimisticallyConcurrent, has crud { code: string }
       projection Board keyed by orderId {
         orderId: Widget id
         total: int
@@ -482,7 +483,7 @@ const readSys = (body: string) => `
   }`;
 
 async function readCodes(body: string): Promise<string[]> {
-  const { model, errors } = await parseString(readSys(body));
+  const { model, errors } = await parseString(withPlurals(readSys(body)));
   expect(errors).toEqual([]);
   return validateLoomModel(toLoomModel(model))
     .filter((d) => d.severity === "error")

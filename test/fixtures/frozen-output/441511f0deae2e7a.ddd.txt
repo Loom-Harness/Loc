@@ -13,7 +13,7 @@ system WorkflowSaveOnceEffects {
     context Shop has handlers {
       event Bumped { counter: Counter id, n: int }
 
-      aggregate Counter audited has crud {
+      aggregate Counter is changeAudited, optimisticallyConcurrent, has crud {
         label: string
         n: int
         total: int provenanced
@@ -31,7 +31,7 @@ system WorkflowSaveOnceEffects {
         }
       }
 
-      aggregate Tally has crud {
+      aggregate Tally is optimisticallyConcurrent, has crud {
         counter: Counter id
         n: int
       }
@@ -42,15 +42,14 @@ system WorkflowSaveOnceEffects {
       // bump runs inside a loop over the other counters.
       workflow bumpAll {
         create(c: Counter id) {
-          let x = Counter.get(c)
-          x.bump()
-          x.add(10)
-          x.reprice(2)
+          send BumpCounterCommand { id: c }
+          send AddCounterCommand { id: c, by: 10 }
+          send RepriceCounterCommand { id: c, per: 2 }
           for other in Counter.all(Rest, page: { offset: 0, limit: 10 }) {
-            x.bump()
+            send BumpCounterCommand { id: c }
           }
-          x.add(100)
-          x.reprice(3)
+          send AddCounterCommand { id: c, by: 100 }
+          send RepriceCounterCommand { id: c, per: 3 }
         }
       }
 
@@ -58,7 +57,7 @@ system WorkflowSaveOnceEffects {
       workflow recordBump {
         counter: Counter id
         create(e: Bumped) by e.counter {
-          let t = Tally.create(counter: e.counter, n: e.n)
+          send CreateTallyCommand { counter: e.counter, n: e.n }
         }
       }
     }
@@ -112,4 +111,11 @@ system WorkflowSaveOnceEffects {
     api.counters.destroy(spare)
     expect(api.counters.all().total).toBe(2)
   }
+}
+
+language Domain {
+  term Counter { plural: Counters }
+  term Tally { plural: Tallies }
+  term bumpAll { plural: bumpAlls }
+  term recordBump { plural: recordBumps }
 }

@@ -5,19 +5,20 @@ system Storefront {
       enum Status { active inactive archived }
       valueObject Cost { amount: int  currency: string }
       valueObject LineItem { sku: string  qty: int }
-      aggregate Category {
+      aggregate Category is optimisticallyConcurrent {
         name: string
         derived display: string = name
+        create(name: string) { name := name }
       }
       workflow addCategory transactional {
-        create(label: string) { let c = Category.create(name: label) }
+        create(label: string) { send CreateCategoryCommand { name: label } }
       }
       error OutOfStock { detail: string }
       // `has crud` gives Product the create NewProduct's
       // CreateForm submits (a CreateForm over an aggregate with no
       // create is refused, `loom.create-form-no-create`) and the
       // canonical destroy ProductAdmin's DestroyForm submits.
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         name: string  price: int  inStock: bool  status: Status  note: string?  cost: Cost
         // The `money` PRIMITIVE (M-T1.21).  Until this landed, the
         // whole class was unwitnessed here: `price` is an `int` and
@@ -227,4 +228,13 @@ system Storefront {
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState, catFiles] serves: ShopApi port: 3000 }
   deployable app { platform: flutter targets: api ui: MobileApp { Shop: api } port: 3006 }
+}
+
+language Domain {
+  term Category { plural: Categories }
+  term addCategory { plural: addCategories }
+  term Product { plural: Products }
+  term CatalogSize { plural: CatalogSizes }
+  term ProductsByStatus { plural: ProductsByStatuses }
+  term RevenueByStatus { plural: RevenueByStatuses }
 }

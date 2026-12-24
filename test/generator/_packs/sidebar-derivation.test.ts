@@ -4,12 +4,13 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SYSTEM = `
   system S {
     subdomain M {
       context C has handlers {
-        aggregate Order has crud { x: int }
+        aggregate Order is optimisticallyConcurrent, has crud { x: int }
       }
     }
     api A has routes(of: M)
@@ -36,7 +37,7 @@ const SYSTEM = `
 
 describe("the default sidebar", () => {
   it("groups the scaffolded list pages and hides the create / detail pages", async () => {
-    const files = await generateSystemFiles(SYSTEM);
+    const files = await generateSystemFiles(withPlurals(SYSTEM));
     const appTsx = files.get("web/src/App.tsx")!;
     expect(appTsx).toBeDefined();
     expect(appTsx).toMatch(/data-testid="nav-orders"/);
@@ -45,7 +46,7 @@ describe("the default sidebar", () => {
   });
 
   it("merges a hand-written page into a derived Pages section, labelled by its title", async () => {
-    const files = await generateSystemFiles(SYSTEM);
+    const files = await generateSystemFiles(withPlurals(SYSTEM));
     const appTsx = files.get("web/src/App.tsx")!;
     expect(appTsx).toContain("Pages</div>");
     expect(appTsx).toMatch(/Daily Stats/);

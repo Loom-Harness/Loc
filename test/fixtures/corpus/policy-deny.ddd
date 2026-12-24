@@ -42,15 +42,43 @@ system PolicyDeny {
 
   subdomain Core {
     tenancy using Org
-    context Vault has handlers {
+    context Directory has handlers {
+      // The tenant registry (`tenancy by … of Org`), named-and-verified.
+      aggregate Org is optimisticallyConcurrent, has crud {
+        name: string
+      }
+      // Who may found a tenant: the registry's create is the root-tenant create.
+      policy { write Org requires currentUser.role == admin }
+    }
+    context Notes has handlers {
+      // Denied WITHOUT a tenant filter — `crossTenant` opts out of the tenant
+      // floor, so the always-false term is the ONLY predicate on every read.
+      // Deny is not restricted to tenant-owned aggregates, and this standalone
+      // shape is the one most likely to leave a now-unused principal parameter
+      // or import behind under `--warnings-as-errors`.
+      aggregate Note is optimisticallyConcurrent, has crud {
+        // DELIBERATELY named `text` — do not "tidy" this to `body`.  The Python
+        // schema emitter narrowed its imports with a `\btext\b` scan over the
+        // emitted module, and `text` is the one lowercase SQLAlchemy helper in
+        // that list, so a column of this name pulled in an import nothing
+        // invoked and ruff failed the whole python build on F401.  This field
+        // is what pins the fix (`\btext\(`).
+        text: string
+      }
+
+      policy {
+        deny on Note
+      }
+    }
+    context Vault has handlers, multitenancy {
       payload Settled { amt: int }
       payload Shortfall { need: int }
       // READ-denied — invisible to every caller, mutations 404.
-      aggregate Secret is tenantOwned has crud {
+      aggregate Secret is optimisticallyConcurrent has crud {
         code: string
       }
       // WRITE-denied — reads stay open, mutations match no row.
-      aggregate Account is tenantOwned has crud {
+      aggregate Account is optimisticallyConcurrent has crud {
         balance: int
         // Returning operations are commands: they load through the write
         // scope, so a write-denied aggregate refuses them like `update`.
@@ -61,27 +89,9 @@ system PolicyDeny {
           return this.balance * 2
         }
       }
-      // Denied WITHOUT a tenant filter — `crossTenant` opts out of the tenant
-      // floor, so the always-false term is the ONLY predicate on every read.
-      // Deny is not restricted to tenant-owned aggregates, and this standalone
-      // shape is the one most likely to leave a now-unused principal parameter
-      // or import behind under `--warnings-as-errors`.
-      aggregate Note has crud {
-        // DELIBERATELY named `text` — do not "tidy" this to `body`.  The Python
-        // schema emitter narrowed its imports with a `\btext\b` scan over the
-        // emitted module, and `text` is the one lowercase SQLAlchemy helper in
-        // that list, so a column of this name pulled in an import nothing
-        // invoked and ruff failed the whole python build on F401.  This field
-        // is what pins the fix (`\btext\(`).
-        text: string
-      }
       // Control — no deny rule, so both seams stay unfiltered here.
-      aggregate Ledger is tenantOwned has crud {
+      aggregate Ledger is optimisticallyConcurrent has crud {
         label: string
-      }
-      // The tenant registry (`tenancy by … of Org`), named-and-verified.
-      aggregate Org has crud {
-        name: string
       }
 
       // A named find on the read-denied aggregate: the deny term must be
@@ -94,11 +104,8 @@ system PolicyDeny {
 
       policy {
         deny on Secret
-        deny on Note
         deny write on Account
       }
-      // Who may found a tenant: the registry's create is the root-org create.
-      policy { write Org requires currentUser.role == admin }
     }
   }
 
@@ -106,11 +113,13 @@ system PolicyDeny {
     route GET "/secrets/by_code/{c}" -> Vault.ListSecretsByCode
   }
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource notesState { for: Notes, kind: state, use: primary }
   resource vaultState { for: Vault, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Vault]
-    dataSources: [vaultState]
+    contexts: [Directory, Notes, Vault]
+    dataSources: [directoryState, notesState, vaultState]
     serves: VaultApi
     port: 4000
     auth: required
@@ -208,11 +217,19 @@ system PolicyDeny {
     let noLedgers = api.ledgers.all()
     expect(noLedgers.total).toBe(0)
 
-    // NO `api.orgs.*` calls, and that absence is a finding rather than an
+    // NO `api.tenants.*` calls, and that absence is a finding rather than an
     // omission: `Org` is this system's TENANT REGISTRY, so enrichment appends
     // the self-scope filter `this.id == currentUser.tenantId` to every read,
     // and the behavioural principal's claim is not a row id — see
     // `R.tenantRegistryRow` in `test/ir/api-caller-census-pins.ts`, where all
     // five of its routes are pinned with the two other registry fixtures.
   }
+}
+
+language Domain {
+  term Secret { plural: Secrets }
+  term Account { plural: Accounts }
+  term Note { plural: Notes }
+  term Ledger { plural: Ledgers }
+  term Org { plural: Orgs }
 }

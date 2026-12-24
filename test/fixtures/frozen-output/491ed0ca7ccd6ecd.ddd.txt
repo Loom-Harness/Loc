@@ -1,7 +1,7 @@
 
 system Persisted {
   subdomain S { context Ops has handlers {
-    aggregate Product { name: string  price: money }
+    aggregate Product is optimisticallyConcurrent { name: string  price: money }
     } }
   api OpsApi has routes(of: S)
   storage pg { type: postgres }
@@ -17,4 +17,8 @@ system Persisted {
   }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 3000 }
   deployable app { platform: flutter targets: api ui: App { Ops: api } port: 3006 }
+}
+
+language Domain {
+  term Product { plural: Products }
 }

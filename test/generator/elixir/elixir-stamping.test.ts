@@ -22,7 +22,7 @@ const NON_PRINCIPAL = `system ST {
     context Shop has handlers {
       stamp onCreate { createdAt := now() }
       stamp onUpdate { updatedAt := now() }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         createdAt: datetime
         updatedAt: datetime
@@ -33,22 +33,26 @@ const NON_PRINCIPAL = `system ST {
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable api1 { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [st], serves: A, port: 8081 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
-// Principal stamps (`is auditable` → createdBy/updatedBy := currentUser) on an
+// Principal stamps (`is timestamped, attributed` → createdBy/updatedBy := currentUser) on an
 // auth deployable with a system `user { id: guid }` block.
 const PRINCIPAL = `system PS {
   user { id: guid  name: string }
   subdomain D {
     context Shop has handlers {
-      aggregate Order is auditable has crud { code: string }
+      aggregate Order is timestamped, attributed, optimisticallyConcurrent has crud { code: string }
     }
   }
   api A has routes(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable api1 { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [st], serves: A, port: 8081, auth: required }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
 const MIGRATION = "api1/priv/repo/migrations/contexts/Shop/20260101000000_create_orders.exs";
 
@@ -113,7 +117,7 @@ describe("elixir/vanilla generator — lifecycle stamps", () => {
       user { id: guid  tenantId: string }
       subdomain D { context Ledger has handlers {
         stamp onCreate { tenantId := currentUser.tenantId }
-        aggregate Account {
+        aggregate Account is optimisticallyConcurrent {
           tenantId: string internal
           balance: int
           filter this.tenantId == currentUser.tenantId
@@ -123,7 +127,9 @@ describe("elixir/vanilla generator — lifecycle stamps", () => {
       storage primary { type: postgres }
       resource st { for: Ledger, kind: state, use: primary }
       deployable api1 { platform: elixir design: coreComponents, contexts: [Ledger], dataSources: [st], serves: A, port: 8081, auth: required }
-    }`;
+    }
+language Domain { term Account { plural: Accounts } }
+`;
     const repo = (await generateSystemFiles(claim)).get(
       "api1/lib/api1/ledger/account_repository.ex",
     )!;
@@ -163,7 +169,9 @@ describe("elixir/vanilla generator — lifecycle stamps", () => {
       storage primary { type: postgres }
       resource el { for: Shop, kind: eventLog, use: primary }
       deployable api1 { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [el], serves: A, port: 8081 }
-    }`;
+    }
+language Domain { term Order { plural: Orders } }
+`;
     const loom = await buildLoomModel(eventSourced);
     const errors = validateLoomModel(loom).filter(
       (d) => d.code === "loom.stamp-on-event-sourced-invalid",

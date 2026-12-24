@@ -14,9 +14,9 @@ system RM {
   subdomain D {
     context Shop has handlers {
       error Rejected { code: string, params: string, reason: string }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         sku: string
-        operation reject(): string or Rejected { return Rejected { code: sku, params: sku, reason: sku } }
+        operation reject(): string or Rejected { fail Rejected { code: sku, params: sku, reason: sku } }
       }
     }
   }

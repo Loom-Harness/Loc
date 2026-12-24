@@ -14,8 +14,8 @@ const wrapWith = (uiArgs: string) => `
   system Demo {
     subdomain Sales {
       context Orders {
-        aggregate Order { subject: string }
-        aggregate Customer { name: string }
+        aggregate Order is optimisticallyConcurrent { subject: string }
+        aggregate Customer is optimisticallyConcurrent { name: string }
         workflow placeOrder {
       create() { let x = 1 }
     }
@@ -23,6 +23,8 @@ const wrapWith = (uiArgs: string) => `
     }
     ui App has scaffold(${uiArgs}) { }
   }
+
+language Domain { term Order { plural: Orders } term Customer { plural: Customers } }
 `;
 
 function findUi(model: Model): Ui {
@@ -152,7 +154,7 @@ const ES_OBS = `
   system Demo {
     subdomain Sales {
       context Orders {
-        aggregate Order { subject: string  create place() { subject := "x"  emit OrderPlaced { order: id } } }
+        aggregate Order is optimisticallyConcurrent { subject: string  create place() { subject := "x"  emit OrderPlaced { order: id } } }
         event OrderPlaced { order: Order id }
         event Paid { order: Order id, amount: int }
         channel L { carries: [OrderPlaced, Paid]  delivery: broadcast  retention: ephemeral }
@@ -166,13 +168,15 @@ const ES_OBS = `
     }
     ui App has scaffold(workflows: [Fulfillment]) { }
   }
+
+language Domain { term Order { plural: Orders } term Fulfillment { plural: Fulfillments } }
 `;
 
 const ES_STATELESS = `
   system Demo {
     subdomain Sales {
       context Orders {
-        aggregate Order { subject: string  create place() { subject := "x"  emit OrderPlaced { order: id } } }
+        aggregate Order is optimisticallyConcurrent { subject: string  create place() { subject := "x"  emit OrderPlaced { order: id } } }
         event OrderPlaced { order: Order id }
         event Paid { order: Order id, amount: int }
         channel L { carries: [OrderPlaced, Paid]  delivery: broadcast  retention: ephemeral }
@@ -185,6 +189,8 @@ const ES_STATELESS = `
     }
     ui App has scaffold(workflows: [Counter]) { }
   }
+
+language Domain { term Order { plural: Orders } term Counter { plural: Counters } }
 `;
 
 describe("scaffold macro: event-sourced workflow instance pages", () => {
@@ -230,7 +236,7 @@ describe("scaffold macro: composition rules", () => {
       system Demo {
         subdomain Sales {
           context Orders {
-            aggregate Order { subject: string }
+            aggregate Order is optimisticallyConcurrent { subject: string }
           }
         }
         ui App has scaffold(aggregates: [Order]) {
@@ -239,7 +245,9 @@ describe("scaffold macro: composition rules", () => {
           }
         }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     const ui = findUi(model);
     // The scaffold's synthesised `area Orders` merges into the explicit one;
     // the explicit `page List` (custom route) suppresses the synthesised List
@@ -264,12 +272,14 @@ describe("scaffold macro: composition rules", () => {
       system Demo {
         subdomain Sales {
           context Orders {
-            aggregate Order { subject: string }
+            aggregate Order is optimisticallyConcurrent { subject: string }
           }
         }
         ui App has scaffold(aggregates: [Order]) { }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     const ui = findUi(model);
     const ordersArea = (ui.members ?? []).find(
       (m: any) => m.$type === "Area" && m.name === "Orders",

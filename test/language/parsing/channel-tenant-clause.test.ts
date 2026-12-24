@@ -16,21 +16,27 @@ const ctx = (body: string) => `context C {\n  event Placed { n: int }\n  ${body}
 
 describe("a `tenant:` clause in a channel says a channel names no tenant", () => {
   it("after `carries:`", async () => {
-    const err = await onlyError(ctx(`channel Orders { carries: Placed  tenant: user.tenantId }`));
+    const err = await onlyError(
+      ctx(`channel Orders { carries: Placed  tenant: user.tenantId  retention: ephemeral }`),
+    );
     expect(err).toBe(
       "3:37 `channel Orders` takes no 'tenant' clause — a channel is a topic and names no tenant: " +
-        "an event's org comes from the frame that emits it.  To emit into another org, write " +
-        "`with organizationContext.org = x { emit … }`.",
+        "an event's tenant comes from the frame that emits it.  To emit into another tenant, write " +
+        "`with currentTenant = x { emit … }`.",
     );
   });
 
   it("as the first clause", async () => {
-    const err = await onlyError(ctx(`channel Orders { tenant: acme, carries: Placed }`));
+    const err = await onlyError(
+      ctx(`channel Orders { tenant: acme, carries: Placed, retention: ephemeral }`),
+    );
     expect(err).toContain("`channel Orders` takes no 'tenant' clause");
   });
 
   it("the channel without it parses", async () => {
-    const { errors } = await parseString(ctx(`channel Orders { carries: Placed }`));
+    const { errors } = await parseString(
+      ctx(`channel Orders { carries: Placed  retention: ephemeral }`),
+    );
     expect(errors).toEqual([]);
   });
 

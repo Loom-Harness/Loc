@@ -6,7 +6,7 @@
 
         criterion ActiveNamed(needle: string) of Project = this.active == true && this.name == needle
 
-        aggregate Project has crud {
+        aggregate Project is optimisticallyConcurrent, has crud {
           entity Step { label: string }
           name: string
           description: string?
@@ -15,7 +15,7 @@
           createdAt: datetime
           contains steps: Step[]
           operation reserve(): Project or ProjectNotFound {
-            return ProjectNotFound { resource: name }
+            fail ProjectNotFound { resource: name }
           }
           operation addTag(t: string) {
             precondition t.length > 0
@@ -26,7 +26,7 @@
         workflow touchActive {
           create(needle: string) {
               if let p = Project.find(ActiveNamed(needle)) {
-                  p.addTag("found")
+                  send AddTagProjectCommand { id: p.id, t: "found" }
               } else {
                   precondition needle.length > 0
               }
@@ -43,3 +43,9 @@
     resource catalogState { for: Catalog, kind: state, use: pg }
     deployable svc { platform: dotnet  contexts: [Catalog]  dataSources: [catalogState]  serves: A  port: 8080 }
   }
+
+language Domain {
+  term Project { plural: Projects }
+  term Step { plural: Steps }
+  term touchActive { plural: touchActives }
+}

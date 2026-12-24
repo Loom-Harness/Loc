@@ -12,6 +12,8 @@ import {
   generateBackendFromSource,
   generateSystemFiles,
 } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..", "..");
@@ -29,7 +31,7 @@ function salesFiles(options: { emitTrace?: boolean } = {}): Promise<Map<string, 
   const key = !!options.emitTrace;
   let hit = salesCache.get(key);
   if (!hit) {
-    hit = generateBackendFromSource(SALES, "dotnet", { emitTrace: key });
+    hit = generateBackendFromSource(withPlurals(SALES), "dotnet", { emitTrace: key });
     salesCache.set(key, hit);
   }
   return hit;
@@ -340,11 +342,12 @@ describe(".NET generator", () => {
   // binds a required query param `[BindRequired]`, so Swashbuckle publishes it
   // required, as node does (the 5-way OpenAPI parity gate compares them).
   it("marks a required read query param [BindRequired] (so Swashbuckle emits required:true)", async () => {
-    const files = await generateSystemFiles(`
+    const files = await generateSystemFiles(
+      withPlurals(`
       system S {
         subdomain Sales {
           context Orders has handlers, getHandler(of: ByCode) {
-            aggregate Order { code: string }
+            aggregate Order is optimisticallyConcurrent { code: string }
             criterion ByCode(code: string) of Order = this.code == code
           }
         }
@@ -353,7 +356,8 @@ describe(".NET generator", () => {
         resource st { for: Orders, kind: state, use: pg }
         deployable api { platform: dotnet  contexts: [Orders]  dataSources: [st]  serves: SalesApi  port: 8080 }
       }
-    `);
+    `),
+    );
     const controller = dotnetFile(files, "api/Api/SalesApiRoutesController.cs")!;
     expect(controller).toContain("GetOrderByCode(");
     // `code` — a required filter. Without [BindRequired] a non-nullable string
@@ -385,7 +389,7 @@ describe(".NET generator", () => {
     // aggregate's own private state natively — no setter widening (finding S10
     // fixed by construction).
     const files = await generateBackendFiles(
-      `
+      withPlurals(`
       context Sales {
         enum OrderStatus { Draft, Confirmed }
         aggregate Order {
@@ -397,7 +401,7 @@ describe(".NET generator", () => {
           }
         }
       }
-    `,
+    `),
       "dotnet",
     );
 
@@ -840,7 +844,7 @@ describe(".NET generator", () => {
 
   it("emits a Mediator handler + controller for non-transactional workflow", async () => {
     const files = await generateBackendFiles(
-      `
+      withPlurals(`
       context Sales {
         enum OrderStatus { Draft, Confirmed }
         aggregate Customer {
@@ -858,21 +862,22 @@ describe(".NET generator", () => {
           placedAt: datetime
         }
         event OrderPlaced { order: Order id, at: datetime }
+        command CreateOrder { customerId: Customer id  status: OrderStatus  placedAt: datetime }
+        commandHandler CreateOrder(cmd: CreateOrder): Order id {
+          let o = Order.create(customerId: cmd.customerId, status: cmd.status, placedAt: cmd.placedAt)
+          return o.id
+        }
+
         workflow placeOrder {
       create(customerId: Customer id, amount: decimal, placedAt: datetime) {
           precondition amount > 0
-          let customer = Customer.get(customerId)
-          customer.deductCredit(amount)
-          let order = Order.create(
-            customerId: customerId,
-            status: Draft,
-            placedAt: placedAt
-          )
-          emit OrderPlaced { order: order.id, at: placedAt }
+          send DeductCreditCustomerCommand { id: customerId, amount: amount }
+          let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: placedAt }
+          emit OrderPlaced { order: order, at: placedAt }
         }
     }
       }
-    `,
+    `),
       "dotnet",
     );
 
@@ -894,11 +899,8 @@ describe(".NET generator", () => {
       /public sealed record PlaceOrderCommand\(CustomerId CustomerId, decimal Amount, DateTime PlacedAt\)/,
     );
 
-    // Handler injects both repositories + event dispatcher; statement
-    // ordering preserved; saves at exit; event drain after saves.
+    // The body guards, sends, then drains its own events.
     const handler = dotnetFile(files, "Application/Workflows/PlaceOrderHandler.cs")!;
-    expect(handler).toMatch(/private readonly ICustomerRepository _customers;/);
-    expect(handler).toMatch(/private readonly IOrderRepository _orders;/);
     expect(handler).toMatch(/private readonly IDomainEventDispatcher _events;/);
     // Literal `0` opposite a decimal-typed `command.Amount` is elaborated
     // to a decimal IR literal (`lit("decimal", "0")`) by the general
@@ -906,28 +908,11 @@ describe(".NET generator", () => {
     // (canonical C# decimal literal) — still valid C#, just more
     // type-honest than the old implicit-conversion form.
     expect(handler).toMatch(/if \(!\(command\.Amount > 0m\)\) throw new DomainException/);
-    // The load is dereferenced (`customer.DeductCredit(...)`), so the nullable
-    // `GetByIdAsync` result is guarded with `?? throw` — otherwise CS8602 under
-    // /warnaserror.  (A load that's only read to seed a `create`, like sales'
-    // `placeOrder`, stays unguarded — see dotnet-dispatch-emission.test.ts.)
-    expect(handler).toMatch(
-      /var customer = await _customers\.GetByIdAsync\(command\.CustomerId, cancellationToken\)\s*\?\? throw new AggregateNotFoundException\(\$"Customer \{command\.CustomerId\} not found"\);/,
-    );
-    expect(handler).toMatch(/customer\.DeductCredit\(command\.Amount\);/);
-    expect(handler).toMatch(
-      /var order = Order\.Create\(customerId: command\.CustomerId, status: OrderStatus\.Draft/,
-    );
     expect(handler).toMatch(/_workflowEvents\.Add\(new OrderPlaced\(/);
-    // Saves ordered: customer first (declared first), then order.
-    const saveCustIdx = handler.indexOf("await _customers.SaveAsync(customer");
-    const saveOrderIdx = handler.indexOf("await _orders.SaveAsync(order");
-    expect(saveCustIdx).toBeGreaterThan(0);
-    expect(saveOrderIdx).toBeGreaterThan(saveCustIdx);
-    // Event drain after saves.
     const drainIdx = handler.indexOf("foreach (var ev in _workflowEvents)");
-    expect(drainIdx).toBeGreaterThan(saveOrderIdx);
-    // Non-transactional: no BeginTransactionAsync.
-    expect(handler).not.toMatch(/BeginTransactionAsync/);
+    expect(drainIdx).toBeGreaterThan(handler.indexOf("CreateOrder"));
+    // The block is one transaction at the connection's own level.
+    expect(handler).toContain("BeginTransactionAsync(cancellationToken)");
 
     // Controller exposes POST /api/workflows/place_order — the served api mounts at /api.
     const ctrl = dotnetFile(files, "Api/SalesWorkflowsController.cs")!;
@@ -941,30 +926,36 @@ describe(".NET generator", () => {
     expect(ctrl).toMatch(/new PlaceOrderCommand\(\s*new CustomerId\(request\.CustomerId\)/);
   });
 
-  it("fills omitted create inputs in a workflow factory-let with their omission values", async () => {
+  it("fills omitted create inputs in a handler's factory-let with their omission values", async () => {
     // The .NET Create(...) factory takes the full canonical create-input
-    // set as required params (no C# default). A workflow `create` that
+    // set as required params (no C# default). An `Agg.create(…)` that
     // names only a subset must still supply every other create input, or
     // the call fails with CS7036. Each omitted field gets its omission
     // value: an optional → null, a `= default` → the default literal.
     const files = await generateBackendFiles(
-      `
+      withPlurals(`
       context Support {
         aggregate Ticket {
           subject: string
           memo: string?
           rank: int = 3
         }
+        command CreateTicket { subject: string }
+        commandHandler CreateTicket(cmd: CreateTicket): Ticket id {
+          let o = Ticket.create(subject: cmd.subject)
+          return o.id
+        }
+
         workflow openTicket {
       create(subject: string) {
-          let ticket = Ticket.create(subject: subject)
+          send CreateTicket { subject: subject }
         }
     }
       }
-    `,
+    `),
       "dotnet",
     );
-    const handler = dotnetFile(files, "Application/Workflows/OpenTicketHandler.cs")!;
+    const handler = dotnetFile(files, "Application/Tickets/Commands/CreateTicketHandler.cs")!;
     // Provided field first, then the omitted optional (null) and the
     // omitted defaulted field (its literal) — all named, so order-free.
     expect(handler).toMatch(/Ticket\.Create\(subject: command\.Subject/);
@@ -972,48 +963,12 @@ describe(".NET generator", () => {
     expect(handler).toMatch(/rank: 3/);
   });
 
-  it("workflow op-call to a parameterless extern calls the aggregate method directly", async () => {
-    // extern (b) Phase 2: an extern op is an ordinary aggregate method (it runs
-    // preconditions, calls its `<Op>Core` hook, re-asserts invariants), so a
-    // workflow op-call is `order.Confirm()` — no injected handler, no dispatch.
-    const files = await generateBackendFiles(
-      `
-      context Sales {
-        enum OrderStatus { Draft, Confirmed }
-        aggregate Order {
-          customerId: string
-          status: OrderStatus
-          function isMutable(): bool = status == Draft
-          operation confirm() extern { precondition isMutable() }
-        }
-        workflow placeAndConfirm {
-      create(orderId: Order id) {
-          let order = Order.get(orderId)
-          order.confirm()
-        }
-    }
-      }
-    `,
-      "dotnet",
-    );
-    const handler = dotnetFile(files, "Application/Workflows/PlaceAndConfirmHandler.cs")!;
-
-    // Direct method call — no injected `IConfirmOrderHandler`, no dispatch dance.
-    expect(handler).toMatch(/order\.Confirm\(\);/);
-    expect(handler).not.toMatch(/IConfirmOrderHandler/);
-    expect(handler).not.toMatch(/\.HandleAsync\(/);
-    expect(handler).not.toMatch(/CheckConfirm/);
-    expect(handler).not.toMatch(/ConfirmOrderRequest/);
-    // Save still happens at workflow exit.
-    expect(handler).toMatch(/await _orders\.SaveAsync\(order, cancellationToken\);/);
-  });
-
   it("auto Mediator handler for a parameterized extern calls the aggregate method with domain args", async () => {
     // extern (b) Phase 2: the extern op flows through the regular command path,
     // so the handler calls `aggregate.AddLine(command.ProductId, ...)` with the
     // DOMAIN-typed command params — no wire `<Op><Agg>Request`, no HandleAsync.
     const files = await generateBackendFiles(
-      `
+      withPlurals(`
       context Sales {
         valueObject Cost {
           amount: decimal
@@ -1030,7 +985,7 @@ describe(".NET generator", () => {
           }
         }
       }
-    `,
+    `),
       "dotnet",
     );
     const handler = dotnetFile(files, "Application/Orders/Commands/AddLineHandler.cs")!;
@@ -1050,38 +1005,9 @@ describe(".NET generator", () => {
     );
   });
 
-  it("workflow op-call to a parameterized extern calls the aggregate method with cmd-param args", async () => {
-    const files = await generateBackendFiles(
-      `
-      context Sales {
-        aggregate Order {
-          customerId: string
-          status: string
-          function isMutable(): bool = status == "Draft"
-          operation deduct(amount: decimal) extern {
-            precondition isMutable()
-            precondition amount > 0
-          }
-        }
-        workflow chargeOrder {
-      create(orderId: Order id, amount: decimal) {
-          let order = Order.get(orderId)
-          order.deduct(amount)
-        }
-    }
-      }
-    `,
-      "dotnet",
-    );
-    const handler = dotnetFile(files, "Application/Workflows/ChargeOrderHandler.cs")!;
-    expect(handler).toMatch(/order\.Deduct\(command\.Amount\);/);
-    expect(handler).not.toMatch(/HandleAsync/);
-    expect(handler).not.toMatch(/DeductOrderRequest/);
-  });
-
   it("emits explicit IsolationLevel for transactional(level) workflows", async () => {
     const files = await generateBackendFiles(
-      `
+      withPlurals(`
       context T {
         aggregate Customer {
           name: string
@@ -1094,36 +1020,31 @@ describe(".NET generator", () => {
         }
         workflow ser transactional(serializable) {
       create(customerId: Customer id, amount: decimal) {
-          let c = Customer.get(customerId)
-          c.addCredit(amount)
+          send AddCreditCustomerCommand { id: customerId, amount: amount }
         }
     }
         workflow rr transactional(repeatableRead) {
       create(customerId: Customer id, amount: decimal) {
-          let c = Customer.get(customerId)
-          c.addCredit(amount)
+          send AddCreditCustomerCommand { id: customerId, amount: amount }
         }
     }
         workflow ru transactional(readUncommitted) {
       create(customerId: Customer id, amount: decimal) {
-          let c = Customer.get(customerId)
-          c.addCredit(amount)
+          send AddCreditCustomerCommand { id: customerId, amount: amount }
         }
     }
         workflow rc transactional(readCommitted) {
       create(customerId: Customer id, amount: decimal) {
-          let c = Customer.get(customerId)
-          c.addCredit(amount)
+          send AddCreditCustomerCommand { id: customerId, amount: amount }
         }
     }
         workflow plain transactional {
       create(customerId: Customer id, amount: decimal) {
-          let c = Customer.get(customerId)
-          c.addCredit(amount)
+          send AddCreditCustomerCommand { id: customerId, amount: amount }
         }
     }
       }
-    `,
+    `),
       "dotnet",
     );
     expect(dotnetFile(files, "Application/Workflows/SerHandler.cs")!).toMatch(
@@ -1165,12 +1086,12 @@ describe(".NET generator", () => {
       const { parseHelper } = await import("langium/test");
       const services = createDddServices(NodeFileSystem);
       const helper = parseHelper(services.Ddd);
-      const doc = await helper(src, { validation: true });
+      const doc = await helper(withPlurals(src), { validation: true });
       const { lowerModel } = await import("../../../src/ir/lower/lower.js");
       const { enrichLoomModel } = await import("../../../src/ir/enrich/enrichments.js");
       const { generateDotnetForContexts } = await import("../../../src/generator/dotnet/index.js");
       const loom = enrichLoomModel(lowerModel(doc.parseResult.value as Model));
-      const sys = loom.systems[0]!;
+      const sys = theSystem(loom);
       const dep = sys.deployables.find((d) => d.platform === "dotnet")!;
       const contexts = sys.subdomains.flatMap((m) => m.contexts);
       const ns = dep.name[0]!.toUpperCase() + dep.name.slice(1);
@@ -1189,7 +1110,7 @@ describe(".NET generator", () => {
         }
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               customerId: string
               status: string
               operation cancel() {
@@ -1215,7 +1136,7 @@ describe(".NET generator", () => {
         user { id: string }
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order { customerId: string }
+            aggregate Order is optimisticallyConcurrent { customerId: string }
           }
         }
         deployable api {
@@ -1260,7 +1181,7 @@ describe(".NET generator", () => {
         }
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               status: string
               operation cancel() requires currentUser.role == admin {  status := "cancelled" }
             }
@@ -1346,7 +1267,7 @@ describe(".NET generator", () => {
         user { id: string  role: string }
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               customerId: string
               status: string
               operation cancel() requires currentUser.role == admin {
@@ -1356,9 +1277,15 @@ describe(".NET generator", () => {
                 status := "touched"
               }
             }
+            command CreateOrder { customerId: string  status: string }
+            commandHandler CreateOrder(cmd: CreateOrder): Order id {
+              let o = Order.create(customerId: cmd.customerId, status: cmd.status)
+              return o.id
+            }
+
             workflow archiveAll {
       create() requires currentUser.role == admin {
-              let o = Order.create(customerId: "c", status: "archived")
+              send CreateOrder { customerId: "c", status: "archived" }
             }
     }
           }
@@ -1462,7 +1389,7 @@ describe(".NET generator", () => {
       const { lowerModel } = await import("../../../src/ir/lower/lower.js");
       const { enrichLoomModel } = await import("../../../src/ir/enrich/enrichments.js");
       const loom = enrichLoomModel(lowerModel(doc.parseResult.value as Model));
-      const sys = loom.systems[0]!;
+      const sys = theSystem(loom);
       const dep = sys.deployables.find((d) => d.platform === "dotnet")!;
       const contexts = sys.subdomains.flatMap((m) => m.contexts);
       const platform = (await import("../../../src/platform/dotnet.js")).default;
@@ -1488,7 +1415,7 @@ describe(".NET generator", () => {
         }
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               status: string
               operation cancel() requires currentUser.role == manager {
                 status := "cancelled"
@@ -1577,7 +1504,7 @@ describe(".NET generator", () => {
 
     it("skips the FluentValidation gate entirely when no aggregate has wire-translatable invariants", async () => {
       const files = await generateBackendFiles(
-        `
+        withPlurals(`
           context Plain {
             aggregate Note {
               title: string
@@ -1585,7 +1512,7 @@ describe(".NET generator", () => {
               body:  string
             }
           }
-        `,
+        `),
         "dotnet",
       );
       // No validator files.
@@ -1605,7 +1532,7 @@ describe(".NET generator", () => {
 
     it("absorbs `string.matches(literal)` as `RuleFor(x => x.F).Matches(...)`", async () => {
       const files = await generateBackendFiles(
-        `
+        withPlurals(`
           context Auth {
             aggregate User {
               email: string
@@ -1614,7 +1541,7 @@ describe(".NET generator", () => {
               create(email: string) { email := email }
             }
           }
-        `,
+        `),
         "dotnet",
       );
       const v = dotnetFile(files, "Application/Users/Commands/CreateUserCommandValidator.cs")!;
@@ -1623,7 +1550,7 @@ describe(".NET generator", () => {
 
     it("renders `matches` in domain code as `Regex.IsMatch`", async () => {
       const files = await generateBackendFiles(
-        `
+        withPlurals(`
           context Auth {
             aggregate User {
               email: string
@@ -1631,7 +1558,7 @@ describe(".NET generator", () => {
               invariant email.matches("^[^@]+@.+$")
             }
           }
-        `,
+        `),
         "dotnet",
       );
       const userClass = dotnetFile(files, "Domain/Users/User.cs")!;
@@ -1641,7 +1568,7 @@ describe(".NET generator", () => {
 
     it("`private invariant` is skipped from FluentValidation but stays in domain", async () => {
       const files = await generateBackendFiles(
-        `
+        withPlurals(`
           context Acct {
             aggregate User {
               username: string
@@ -1649,7 +1576,7 @@ describe(".NET generator", () => {
               private invariant username.length >= 3
             }
           }
-        `,
+        `),
         "dotnet",
       );
       // No validator file for CreateUserCommand — the only rule is
@@ -1664,7 +1591,7 @@ describe(".NET generator", () => {
 
     it("emits cross-field invariants as `RuleFor(x => x).Must(...)` with `.WithName`", async () => {
       const files = await generateBackendFiles(
-        `
+        withPlurals(`
           context Shop {
             aggregate Reservation {
               fromTime: int
@@ -1673,7 +1600,7 @@ describe(".NET generator", () => {
               create(fromTime: int, toTime: int) { fromTime := fromTime  toTime := toTime }
             }
           }
-        `,
+        `),
         "dotnet",
       );
       const v = dotnetFile(
@@ -1699,12 +1626,13 @@ describe(".NET generator", () => {
     // repository filters with a subquery against the join entity instead, and
     // the criterion carries no `ToExpression()` query face.
     it("lowers `this.<refColl>.contains(param)` to a join-table subquery", async () => {
-      const files = await generateSystemFiles(`
+      const files = await generateSystemFiles(
+        withPlurals(`
         system S {
           subdomain D {
             context Roster {
-              aggregate Pokemon has crud { species: string }
-              aggregate Trainer has crud {
+              aggregate Pokemon is optimisticallyConcurrent, has crud { species: string }
+              aggregate Trainer is optimisticallyConcurrent, has crud {
                 name: string
                 party: Pokemon id[]
               }
@@ -1720,7 +1648,8 @@ describe(".NET generator", () => {
           deployable api { platform: dotnet  contexts: [Roster]  dataSources: [st]  port: 8080   serves: none
 }
         }
-      `);
+      `),
+      );
       const read = [...files]
         .filter(([p]) => p.endsWith(".cs"))
         .map(([, s]) => s)
@@ -1731,7 +1660,7 @@ describe(".NET generator", () => {
       expect(read).not.toContain("ToExpression() => candidate => (candidate.Party)");
       expect(read).not.toContain("new TrainersHoldingInPartyCriterion(");
       expect(read).toMatch(
-        /TrainerParties\.Any\(__j => __j\.TrainerId == \w+\.Id && __j\.PokemonId == pokemon\)/,
+        /TrainerParty\.Any\(__j => __j\.TrainerId == \w+\.Id && __j\.PokemonId == pokemon\)/,
       );
     });
   });

@@ -15,7 +15,7 @@
 system ResourceMailApi {
   subdomain D {
     context Sales has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         email: string
         operation touch() { emit OrderTouched { orderRef: id, email: email } }
       }
@@ -77,4 +77,10 @@ system ResourceMailApi {
     api.orders.destroy(o)
     expect(api.orders.getById(o)).toThrow(404)
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term notify { plural: notifies }
+  term TouchTrail { plural: TouchTrails }
 }

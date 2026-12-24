@@ -26,7 +26,7 @@ them was costing readers an accurate mental model.
                                          linked
          │
          ▼   ② AST macro expansion          src/macros/expander.ts
-   AST'                                ─ `is auditable`,
+   AST'                                ─ `is timestamped`,
                                          `is softDeletable`,
                                          `has scaffold(...)` etc.
                                          splice synthesised members
@@ -166,7 +166,7 @@ shared IR vocabulary are exempt), and
 - `src/macros/stdlib/` — stdlib macros: `scaffold` (+ `scaffoldSubdomain`
   / `scaffoldContext` / `scaffoldAggregate` /
   `scaffoldWorkflow`), `softDelete` (+ `softDeleteByDefault`), `crud`.
-  The `auditable` / `softDeletable` capabilities are prelude mixins
+  The `timestamped` / `softDeletable` capabilities are prelude mixins
   (`src/macros/prelude.ts`).
 - Wired by `bootMacros(shared)` in `src/language/ddd-module.ts`, which
   loads the stdlib once and registers the `DocumentState.IndexedContent`
@@ -1151,8 +1151,10 @@ reserved `'ui'` modifier (which would shadow the body's
 ## Cross-cutting helpers
 
 - `src/util/naming.ts` — `pascal` / `camel` / `snake` / `plural`.
-  Used by every generator's templates and builders.  Plural rules
-  are conservative ("y" → "ies", "s/x/z/ch/sh" → "+es", else "+s").
+  Used by every generator's templates and builders.  `plural` inflects
+  nothing by rule: it answers the plural the model's
+  [`language` dictionary](language-reference/24-language-dictionary.md)
+  declares, else the name as written.
 
 ---
 

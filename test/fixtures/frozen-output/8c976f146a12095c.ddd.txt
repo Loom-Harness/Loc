@@ -2,7 +2,7 @@
 system Shop {
   subdomain Core {
     context Ordering {
-      aggregate Order {
+      aggregate Order is changeAudited, optimisticallyConcurrent {
         quantity: int
         unitPrice: int
         discount: int
@@ -12,7 +12,7 @@ system Shop {
         operation reprice(qty: int, price: int) {
           total := qty * price - discount
         }
-        operation cancel() audited {
+        operation cancel() {
           status := "cancelled"
         }
       }
@@ -21,4 +21,8 @@ system Shop {
   storage pg { type: postgres }
   resource ordersState { for: Ordering, kind: state, use: pg }
   deployable api { platform: dotnet, contexts: [Ordering], dataSources: [ordersState], port: 8080, serves: none }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

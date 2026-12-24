@@ -2,7 +2,7 @@
 system Shop {
   subdomain Sales { context Orders has handlers {
     error Rejected { reason: string }
-    aggregate Order has crud {
+    aggregate Order is optimisticallyConcurrent, has crud {
       code: string
       operation confirm(): Order or Rejected { code := "c" }
     }
@@ -50,4 +50,8 @@ system Shop {
   }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 }
   deployable web { platform: feliz design: corporate targets: api ui: App { Shop: api } port: 3005 }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

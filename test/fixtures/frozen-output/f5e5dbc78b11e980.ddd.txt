@@ -1,8 +1,8 @@
 
 system Shop {
   subdomain Sales { context Ordering has handlers {
-    aggregate Order { code: string  qty: int }
-    aggregate Customer { name: string }
+    aggregate Order is optimisticallyConcurrent { code: string  qty: int }
+    aggregate Customer is optimisticallyConcurrent { name: string }
     valueObject Address { street: string  city: string }
     test "an address holds its city" {
       let a = Address { street: "Main", city: "Oslo" }
@@ -22,4 +22,9 @@ system Shop {
   storage db { type: postgres }
   resource st { for: Ordering, kind: state, use: db }
   deployable api { platform: python contexts: [Ordering] serves: ShopApi dataSources: [st] port: 8080 }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term Customer { plural: Customers }
 }

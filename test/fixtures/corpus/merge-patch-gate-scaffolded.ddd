@@ -20,7 +20,7 @@ system MergePatchGateScaffolded {
   user { id: guid  role: string }
   subdomain Books {
     context Ledger has handlers {
-      aggregate Budget {
+      aggregate Budget is optimisticallyConcurrent {
         label: string
         amount: int
         operation update(label: string, amount: int) requires amount < 100 {
@@ -30,7 +30,7 @@ system MergePatchGateScaffolded {
         create(label: string, amount: int) { label := label  amount := amount }
       }
 
-      aggregate Vault has crud {
+      aggregate Vault is optimisticallyConcurrent, has crud {
         label: string
         secret: string mask unless currentUser.role == auditor
       }
@@ -79,4 +79,9 @@ system MergePatchGateScaffolded {
     api.vaults.destroy(v)
     expect(api.vaults.getById(v)).toThrow(404)
   }
+}
+
+language Domain {
+  term Budget { plural: Budgets }
+  term Vault { plural: Vaults }
 }

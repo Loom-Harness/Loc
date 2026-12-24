@@ -15,6 +15,9 @@ export interface EnumIR extends Sourced {
    *  keys file under `_system` (`src/util/model-text-key.ts`), not under
    *  whichever context happens to render it. */
   systemLevel: boolean;
+  /** Set on a declaration a built-in library (`builtin-libraries.ts`) lowers
+   *  into each context that sees it: one declaration, not a per-context one. */
+  builtin?: true;
   /** `published` on the declaration: other contexts may use it.  Absent on
    *  a declaration internal to its context.  Read only through
    *  `src/ir/plan/published-part.ts`. */
@@ -26,6 +29,8 @@ export interface ValueObjectIR extends Sourced {
   fields: FieldIR[];
   /** Declared outside every bounded context — see {@link EnumIR.systemLevel}. */
   systemLevel: boolean;
+  /** Set on a built-in value object — see {@link EnumIR.builtin}. */
+  builtin?: true;
   /** `published` on the declaration: other contexts may use it.  Absent on
    *  a declaration internal to its context.  Read only through
    *  `src/ir/plan/published-part.ts`. */
@@ -44,7 +49,7 @@ export interface EventIR extends Sourced {
   fields: FieldIR[];
   /** The capabilities the event carries: its own `is <Cap>` items and every
    *  capability applied to its context (`has multitenancy` applies
-   *  `tenantOwned`).  Under `tenancy by`, `tenantOwned` gives the event an org
+   *  `tenantOwned`).  Under `tenancy by`, `tenantOwned` gives the event a tenant
    *  (`eventOrg`). */
   capabilities?: string[];
   /** `published` on the declaration: other contexts may use it.  Absent on
@@ -87,6 +92,11 @@ export interface PayloadIR {
    *  `unionVariantKey`.  The anonymous `A or B` form produces a `union` TypeIR
    *  inline instead of a named `PayloadIR`. */
   variants?: TypeIR[];
+  /** Declared outside every bounded context — see {@link EnumIR.systemLevel}.
+   *  `event` has no root-level form, so no event payload carries it. */
+  systemLevel?: true;
+  /** Set on a record a built-in library declares — see {@link EnumIR.builtin}. */
+  builtin?: true;
   /** True for compiler-synthesized payloads (a monomorphized generic
    *  carrier or anonymous union), false for author-declared and
    *  macro-spliced ones.  Lets later phases and the validator distinguish
@@ -207,7 +217,7 @@ export interface RepositoryIR extends Sourced {
    *  resolved for `op.audited`; a separate field makes consumption OPT-IN, so
    *  a backend that has not ported history emits nothing instead of garbage. */
   historyFind?: FindIR;
-  /** Set by enrichment when the aggregate is a `refusedUntilGated` built-in, or served by an
+  /** Set by enrichment when the aggregate is a built-in, or served by an
    *  `auth: required` backend under `enforcement: denyByDefault`: its two
    *  compiler-derived reads (list, by-id) fail CLOSED unless the author
    *  declares `policy { read X requires <expr> }`.  A system-composition fact the
@@ -339,6 +349,11 @@ export interface RetrievalIR extends Sourced, Bypassing, CriterionReified {
 
 export interface BoundedContextIR extends Sourced {
   name: string;
+  /** Set when the context writes `has multitenancy`, with the registry it names
+   *  (`has multitenancy(Lab)`), unqualified, when it names one.  Which tenancy
+   *  the context belongs to is `tenancyOfContext`
+   *  (`src/ir/util/tenancy-view.ts`). */
+  joinsTenancy?: { registry?: string };
   enums: EnumIR[];
   valueObjects: ValueObjectIR[];
   events: EventIR[];
@@ -523,9 +538,9 @@ export interface PolicyReadGateIR extends Sourced {
   source: string;
 }
 
-/** A policy level (D-SHARING): `local` — the operating org's rows, the
- *  tenant floor; `own` — the operating org's rows the caller created (the
- *  floor AND `createdBy == currentUser.id`); `crossTenant` — every org's
+/** A policy level (D-SHARING): `local` — the operating tenant's rows, the
+ *  tenant floor; `own` — the operating tenant's rows the caller created (the
+ *  floor AND `createdBy == currentUser.id`); `crossTenant` — every tenant's
  *  registry row, the floor dropped (the registry rung `allow on <Registry>
  *  when …`, whose `when` and target phase ⑦ check). */
 export type PolicyLevel = "local" | "own" | "crossTenant";

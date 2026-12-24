@@ -38,6 +38,12 @@ export interface SentRecord {
   /** The database the record's context keeps its state in, on a deployable
    *  with several; absent with one. */
   readonly database?: string;
+  /** A query: it commits nothing, so one to another database needs no effect
+   *  key (its dispatch takes its own database's handle, `onDatabase`). */
+  readonly query?: boolean;
+  /** \`<Context>.<Record>\`, when a test makes sends fail (\`fail send\`): the send
+   *  asks the fault switch first. */
+  readonly fault?: string;
   /** The TypeScript type of the handler's declared result, with each payload
    *  and error record spelled as its fields (node declares no type for them). */
   readonly resultTs?: string;
@@ -87,7 +93,11 @@ export interface SendRendering {
 /** True when `sent`, sent from a body running on `database`, is a send to
  *  another database of the deployable (`sendDelivery` → `own-database`; the
  *  validator refuses one that would join a transaction). */
-function crossesDatabase(sent: SentRecord | undefined, database: string | undefined): boolean {
+export function crossesDatabase(
+  sent: SentRecord | undefined,
+  database: string | undefined,
+): boolean {
+  if (sent?.query) return false;
   return sent?.database !== undefined && database !== undefined && sent.database !== database;
 }
 
@@ -166,6 +176,7 @@ export function honoSendLeaf(
       }
       const dispatch = ref(tsNamed(sent.module, sent.fn));
       const user = sent.usesUser ? ", currentUser" : "";
+      const gate = sent.fault ? [`${indent}${T.checkSend}(${JSON.stringify(sent.fault)});`] : [];
       if (crossesDatabase(sent, cx.database)) {
         // A send to another database commits there by itself, under its
         // effect key (`sendOnDatabase`); it never joins a transaction of the
@@ -177,16 +188,16 @@ export function honoSendLeaf(
         );
         const run = `await sendOnDatabase(${JSON.stringify(sent.database)}, ${key}, ${cx.body.events}, (__tx, __events) => ${dispatch}(__tx, __events, ${recordLiteral(st, sent)}${user}))`;
         const keyLine = `${indent}const ${key} = __sendBase + ${sep} + __sendPosition++;`;
-        if (!st.result) return [keyLine, `${indent}${run};`];
+        if (!st.result) return [...gate, keyLine, `${indent}${run};`];
         const name = DOMAIN_NAMES.ts.binding(st.result.name);
         const typed = sent.resultTs ?? renderTsType(st.result.type);
-        return [keyLine, `${indent}const ${name} = (${run}) as unknown as ${typed};`];
+        return [...gate, keyLine, `${indent}const ${name} = (${run}) as unknown as ${typed};`];
       }
       const call = `await ${dispatch}(${cx.body.handle}, ${cx.body.events}, ${recordLiteral(st, sent)}${user})`;
-      if (!st.result) return [`${indent}${call};`];
+      if (!st.result) return [...gate, `${indent}${call};`];
       const name = DOMAIN_NAMES.ts.binding(st.result.name);
       const value = `(${call}) as unknown as ${sent.resultTs ?? renderTsType(st.result.type)}`;
-      return [`${indent}const ${name} = ${value};`];
+      return [...gate, `${indent}const ${name} = ${value};`];
     },
   };
 }

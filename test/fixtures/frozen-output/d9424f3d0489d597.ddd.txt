@@ -5,7 +5,7 @@ system QpSys {
   subdomain Sales {
     context Orders has handlers {
       enum OrderStatus { Draft Confirmed }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         placedAt: datetime
         total: money
@@ -59,4 +59,12 @@ system QpSys {
     port: 4000
     auth: required
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term SalesTotals { plural: SalesTotalses }
+  term PriceStats { plural: PriceStatses }
+  term RevenueByDay { plural: RevenueByDays }
+  term OpenOrders { plural: OpenOrderses }
 }

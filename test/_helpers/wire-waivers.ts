@@ -55,18 +55,13 @@ import type { WireWaiver } from "./wire-record.js";
 // fixed sentence).  M-T6.91 rules the canonical sentence and deletes this.
 // `elixir` joined with M-T6.92, which turned its 500 into the same 409.
 export const WIRE_WAIVERS: readonly WireWaiver[] = [
-  // elixir's workflow / explicit-route dispatcher receives the bare
-  // `{:error, :conflict}` (no aggregate, no row), so its 409 `detail` is the
-  // generic sentence.  Status, `title` and `type` agree; every other backend
-  // names `<Aggregate> <id>` (RS-40).  #3838 carries both through the term.
   {
-    backends: ["elixir"],
-    cases: ["transactional-workflow-event-rollback"],
-    request: "POST /api/workflows/debit_twice",
-    path: "$.detail",
+    backends: ["dotnet", "dapper", "java", "python", "elixir"],
+    cases: ["workflow-expected-failure"],
+    path: "$[*].action",
     kinds: ["value"],
     reason:
-      "#3838 — the elixir workflow dispatcher's conflict 409 names no aggregate/id (its {:error, :conflict} term carries neither); the other four serve `<Aggregate> <id> was modified by another request`",
+      "#7821 — a row a workflow wrote is recorded under the workflow's command on the reference and under the operation's name on a frozen backend",
   },
   // java's workflow route answers a send's still-referenced delete with the
   // generic subject ("This resource …"): the integrity advice that catches it

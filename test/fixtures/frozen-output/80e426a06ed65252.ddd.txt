@@ -40,7 +40,7 @@
 system MoneyNullable {
   subdomain Billing {
     context Billing has handlers {
-      aggregate Invoice {
+      aggregate Invoice is optimisticallyConcurrent {
         subtotal: money
         fee: money?
 
@@ -97,7 +97,7 @@ system MoneyNullable {
         }
       }
 
-      aggregate Quote {
+      aggregate Quote is optimisticallyConcurrent {
         fee: money?
         qty: int?
         rate: decimal
@@ -150,7 +150,7 @@ system MoneyNullable {
         }
       }
 
-      aggregate Ledger {
+      aggregate Ledger is optimisticallyConcurrent {
         balance: money
         limit: money?
 
@@ -288,5 +288,10 @@ system MoneyNullable {
     let ledgers = api.ledgers.all()
     expect(ledgers.length).toBe(1)
   }
+}
+language Domain {
+  term Invoice { plural: Invoices }
+  term Quote { plural: Quotes }
+  term Ledger { plural: Ledgers }
 }
 // loom-test-source: test/fixtures/corpus/money-nullable.ddd

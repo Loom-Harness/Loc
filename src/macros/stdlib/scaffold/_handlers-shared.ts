@@ -56,10 +56,7 @@ import {
 } from "../../../language/generated/ast.js";
 import { originOf } from "../../../language/macro-origin.js";
 import { gatesReadRepository, hasPermissionQuery } from "../../../language/op-gate-params.js";
-import {
-  astProjectionReadShape,
-  astProjectionWireShape,
-} from "../../../language/typing/projection-shape.js";
+import { astProjectionReadShape } from "../../../language/typing/projection-shape.js";
 import { aggregateServesHistory } from "../../../util/audit-ast.js";
 import { plural, snake, upperFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
@@ -339,8 +336,7 @@ export function listReadTargets(
     ({ agg }) =>
       agg.persistedAs !== "eventLog" &&
       (declaredShapeOf(agg) ?? "relational") === "relational" &&
-      !isOwnTableSubtype(agg) &&
-      !agg.isAbstract,
+      !isOwnTableSubtype(agg),
   );
 }
 
@@ -351,7 +347,7 @@ export function unpagedListTargets(
   ctx: BoundedContext,
 ): readonly { readonly agg: Aggregate; readonly repo: Repository }[] {
   const paged = new Set(listReadTargets(ctx).map(({ agg }) => agg));
-  return partitionAggregates(ctx).served.filter(({ agg }) => !paged.has(agg) && !agg.isAbstract);
+  return partitionAggregates(ctx).served.filter(({ agg }) => !paged.has(agg));
 }
 
 /** The record every permission-query handler answers: `CanResult { allowed:
@@ -469,13 +465,25 @@ export function createRequestMembers(
 ): readonly (Property | Parameter)[] {
   if (agg.persistedAs === "eventLog") return create.params;
   const fields = createInputProperties(agg, { inherited: true });
-  // A param naming no field is input only (the create's body reads it, which
-  // `loom.create-param-not-a-field` holds): the request carries it too.
-  const named = new Set(
-    agg.members.flatMap((m) => (m.$type === "Property" ? [(m as Property).name] : [])),
+  // Every declared param not among those fields travels too: an input-only one
+  // (the create's body reads it, which `loom.create-param-not-a-field` holds),
+  // and one naming a field a macro added, which the field list above leaves
+  // out although the factory takes it.  The aggregate's own fields keep their
+  // declaration order, as the derived route's request lists them; inherited
+  // ones lead and input-only params trail.
+  const listed = new Set(fields.map((f) => f.name));
+  const all = [...fields, ...create.params.filter((p) => !listed.has(p.name))];
+  const declared = agg.members.flatMap((m) =>
+    m.$type === "Property" ? [(m as Property).name] : [],
   );
-  for (const f of fields) named.add(f.name);
-  return [...fields, ...create.params.filter((p) => !named.has(p.name))];
+  const inherited = fields.filter((f) => !declared.includes(f.name));
+  const own = all
+    .filter((f) => declared.includes(f.name))
+    .sort((x, y) => declared.indexOf(x.name) - declared.indexOf(y.name));
+  const inputOnly = all.filter(
+    (f) => !declared.includes(f.name) && !inherited.includes(f as Property),
+  );
+  return [...inherited, ...own, ...inputOnly];
 }
 
 /** The derived handler name for a target — the single source of truth both
@@ -567,10 +575,13 @@ export function errorNames(ctx: BoundedContext): Set<string> {
 /** Whether a union result names an `error` variant. */
 export function carriesError(result: TypeRef, errors: ReadonlySet<string>): boolean {
   if (result.alternatives.length === 0) return false;
-  return [result, ...result.alternatives].some((v: TypeRef | TypeAtom) => {
-    const b = v.base as { $type: string; target?: { $refText: string } };
-    return b.$type === "NamedType" && !!b.target && errors.has(b.target.$refText);
-  });
+  return [result, ...result.alternatives].some((v) => isErrorVariant(v, errors));
+}
+
+/** Whether a union variant is an `error` record. */
+export function isErrorVariant(v: TypeRef | TypeAtom, errors: ReadonlySet<string>): boolean {
+  const b = v.base as { $type: string; target?: { $refText: string } };
+  return b.$type === "NamedType" && !!b.target && errors.has(b.target.$refText);
 }
 
 /** The router slot a method + path occupies: every path parameter collapses to
@@ -659,7 +670,12 @@ export function queryProjectionReadTargets(ctx: BoundedContext): readonly {
   const enums = new Set((ctx.members ?? []).filter(isEnumDecl).map((e) => e.name));
   for (const projection of (ctx.members ?? []).filter(isProjection)) {
     const shape = astProjectionReadShape(projection);
-    if (shape === undefined || shape !== astProjectionWireShape(projection)) continue;
+    if (shape === undefined) continue;
+    // A per-row `select` has no scaffolded handler: the derived route serves
+    // it, with the 403 its gate declares.
+    if (shape === "many" && projection.groupBys.length === 0 && projection.selects.length > 0) {
+      continue;
+    }
     const params = projection.params ?? [];
     if (!params.every((p) => p.type && isQueryStringParam(p.type, enums))) continue;
     out.push({
@@ -733,14 +749,22 @@ export function instanceReadTargets(
 ): readonly { readonly workflow: Workflow; readonly key: Property }[] {
   const out: { workflow: Workflow; key: Property }[] = [];
   for (const workflow of (ctx.members ?? []).filter(isWorkflow)) {
-    const ids = workflow.members.filter(isProperty).filter((p) => p.type && isIdTypeRef(p.type));
+    const ids = workflow.members
+      .filter(isProperty)
+      .filter((p) => p.type && isCorrelationCandidate(p));
     if (ids.length === 1) out.push({ workflow, key: ids[0]! });
   }
   return out;
 }
 
-function isIdTypeRef(t: TypeRef): boolean {
-  return t.base.$type === "IdType" && !t.array && (t.alternatives ?? []).length === 0;
+/** A state field that can key a workflow's instances: exactly `X id`.  An
+ *  optional one lowers to `optional`, not `id`, so phase ⑦'s correlation rule
+ *  (`workflow-checks.ts`) does not count it, and neither does the scaffold. */
+export function isCorrelationCandidate(p: Property): boolean {
+  const t = p.type;
+  return (
+    t.base.$type === "IdType" && !t.array && !t.optional && (t.alternatives ?? []).length === 0
+  );
 }
 
 /** `<W>Instance` — the record a workflow instance is answered as: the
@@ -750,12 +774,14 @@ export function instanceRecordName(workflow: string): string {
   return `${upperFirst(workflow)}Instance`;
 }
 
-/** The fields of `<W>Instance`, mirroring the workflow's state fields. */
+/** The fields of `<W>Instance`: the workflow's state fields a read discloses. */
 export function instanceRecordFields(
   workflow: Workflow,
   key: Property,
 ): readonly { readonly name: string; readonly type: TypeRef }[] {
-  const rest = workflow.members.filter(isProperty).filter((p) => p !== key && p.type);
+  const rest = workflow.members
+    .filter(isProperty)
+    .filter((p) => p !== key && p.type && p.access !== "internal" && p.access !== "secret");
   return [key, ...rest].map((p) => ({ name: p.name, type: p.type! }));
 }
 

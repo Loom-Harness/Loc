@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateBackendFiles, generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
   context Sales {
@@ -18,7 +19,9 @@ const SRC = `
 
 describe("typescript generator — reified criteria (retrieval)", () => {
   it("emits a module-level criterion fn the run method calls", async () => {
-    const repo = (await generateBackendFiles(SRC, "node")).get("sales/customer.repository.ts")!;
+    const repo = (await generateBackendFiles(withPlurals(SRC), "node")).get(
+      "sales/customer.repository.ts",
+    )!;
     // The predicate is reified once, outside the class.
     expect(repo).toMatch(
       /const inRegionCriterion = \(rgn: string\) => eq\(schema\.customers\.region, rgn\);/,
@@ -43,7 +46,7 @@ system Tenancy {
   user { id: guid  tenantId: string }
   subdomain Core {
     context Ledger has handlers {
-      aggregate Account {
+      aggregate Account is optimisticallyConcurrent {
         tenantId: string
         balance: int
       }
@@ -66,7 +69,7 @@ system Tenancy {
 
 describe("typescript generator — reified criteria principal binding (DEBT-24)", () => {
   it("binds currentUser through requireCurrentUser() in the criterion fn", async () => {
-    const files = await generateSystemFiles(PRINCIPAL_SYS);
+    const files = await generateSystemFiles(withPlurals(PRINCIPAL_SYS));
     const repo = [...files.entries()].find(([k]) =>
       k.endsWith("/ledger/account.repository.ts"),
     )?.[1];

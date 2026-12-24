@@ -14,13 +14,13 @@ system Shop {
     subdomain Sales {
         context Orders has handlers {
             enum OrderStatus { Draft, Confirmed, Cancelled }
-            aggregate Customer has crud {
+            aggregate Customer is optimisticallyConcurrent, has crud {
                 name: string
                 email: string
                 invariant name.length > 0
                 derived display: string = name
             }
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
                 customerId: Customer id
                 status: OrderStatus
                 placedAt: datetime
@@ -30,13 +30,15 @@ system Shop {
                 }
                 derived display: string = "Order"
             }
+            command CreateOrder { customerId: Customer id  status: OrderStatus  placedAt: datetime }
+            commandHandler CreateOrder(cmd: CreateOrder): Order id {
+              let o = Order.create(customerId: cmd.customerId, status: cmd.status, placedAt: cmd.placedAt)
+              return o.id
+            }
+
             workflow placeOrder {
                 create(customerId: Customer id) {
-                    let order = Order.create(
-                        customerId: customerId,
-                        status: Draft,
-                        placedAt: now()
-                    )
+                    send CreateOrder { customerId: customerId, status: Draft, placedAt: now() }
                 }
             }
         }
@@ -73,6 +75,8 @@ system Shop {
         port: 3002
     }
 }
+
+language Domain { term Customer { plural: Customers } term Order { plural: Orders } }
 `;
 
 async function files(): Promise<Map<string, string>> {
@@ -198,7 +202,7 @@ describe("svelte generator — project shape", () => {
         api SalesApi has routes(of: Sales)
         subdomain Sales {
           context Orders has handlers {
-            aggregate Item { name: string }
+            aggregate Item is optimisticallyConcurrent { name: string }
           }
         }
         ui WebApp {
@@ -214,7 +218,9 @@ describe("svelte generator — project shape", () => {
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
         deployable web { platform: web design: shadcnSvelte, targets: api, ui: WebApp { Sales: api }, port: 3002 }
       }
-    `);
+    
+language Domain { term Item { plural: Items } }
+`);
     const detail = out.get("web/src/routes/(app)/items/[id]/+page.svelte") ?? "";
     expect(detail).not.toContain("unsupported expr: id");
     expect(detail).toContain('const id = $derived(page.params.id ?? "");');

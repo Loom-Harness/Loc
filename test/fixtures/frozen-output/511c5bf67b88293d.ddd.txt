@@ -20,7 +20,7 @@
 //     `changes` list.  The e2e block below is the privileged half; the ladder
 //     (`AUTHZ_LADDERS["audit-history-guarded"]`) records the other.
 //   - STAMPS.  `auditable` stamps `createdAt`/`createdBy` on create and
-//     `updatedAt`/`updatedBy` on every command, and `versioned` bumps `version`
+//     `updatedAt`/`updatedBy` on every command, and `optimisticallyConcurrent` bumps `version`
 //     on every command.  None of them, nor `id`, is ever a change: left in,
 //     they would be most of the timeline.  So `rename` is one change (`name`).
 //   - GATES.  `raise` carries its own `requires`; `Payslip`'s list read is
@@ -44,7 +44,7 @@ system AuditHistoryGuarded {
   subdomain Ops {
     permissions { manage }
     context Staff has handlers {
-      aggregate Employee audited is versioned, auditable {
+      aggregate Employee is changeAudited, optimisticallyConcurrent, timestamped, attributed {
         name: string
         salary: int mask unless currentUser.permissions.contains(permissions.manage)
         grade: int = 1
@@ -77,7 +77,7 @@ system AuditHistoryGuarded {
 
       workflow PromoteIfPresent {
         create(employee: Employee id) {
-          if let e = Employee.find(employee) { e.promote() }
+          if let e = Employee.find(employee) { send PromoteEmployeeCommand { id: e.id } }
         }
       }
 
@@ -85,7 +85,7 @@ system AuditHistoryGuarded {
       // Gated AND masked, so one route reads the principal twice — once to
       // refuse (the gate), once to drop (the mask) — and each backend has to
       // bind both readers in the same handler.
-      aggregate Payslip audited {
+      aggregate Payslip is changeAudited, optimisticallyConcurrent {
         period: string
         amount: int mask unless currentUser.permissions.contains(permissions.manage)
         create(period: string, amount: int) {
@@ -96,7 +96,7 @@ system AuditHistoryGuarded {
       policy { read Payslip requires currentUser.role == agent }
 
       // The UNAUDITED sibling — same context, same deployable, no history.
-      aggregate Desk {
+      aggregate Desk is optimisticallyConcurrent {
         label: string
         create(label: string) { label := label }
       }
@@ -196,4 +196,11 @@ system AuditHistoryGuarded {
     let desks = api.desks.all()
     expect(desks.total).toBe(1)
   }
+}
+
+language Domain {
+  term Employee { plural: Employees }
+  term PromoteIfPresent { plural: PromoteIfPresents }
+  term Payslip { plural: Payslips }
+  term Desk { plural: Desks }
 }

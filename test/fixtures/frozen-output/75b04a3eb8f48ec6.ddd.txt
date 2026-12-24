@@ -3,7 +3,7 @@ system PR {
   subdomain D {
     context Sales has handlers {
       error CouponExpired { code: string }
-      aggregate Cart {
+      aggregate Cart is optimisticallyConcurrent {
         subtotal: money
         operation reprice() {
           let total = Pricing.quote(this)
@@ -31,4 +31,8 @@ system PR {
     serves: A
     port: 8081
   }
+}
+
+language Domain {
+  term Cart { plural: Carts }
 }

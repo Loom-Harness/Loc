@@ -167,7 +167,7 @@ system Tracker {
   api TrackerApi has routes(of: Work)
   subdomain Work {
     context Tracking has handlers {
-      aggregate Task has crud {
+      aggregate Task is optimisticallyConcurrent, has crud {
         title: string
         estimate: int
       }
@@ -179,6 +179,8 @@ system Tracker {
   deployable api { platform: node contexts: [Tracking] dataSources: [trackState] serves: TrackerApi port: 3000 }
   deployable web { platform: web targets: api ui: WebApp { Tracker: api } port: 3001 design: mui }
 }
+
+language Domain { term Task { plural: Tasks } }
 `;
 
 describe("MUI pack — a generated page carries the contract", () => {
@@ -247,7 +249,7 @@ describe("DataGrid — the visibility toggle never stringifies a header function
     const files = await generateSystemFiles(`
       system S {
         subdomain Sales { context Orders has handlers {
-          aggregate Customer { name: string  tier: int }
+          aggregate Customer is optimisticallyConcurrent { name: string  tier: int }
  } }
         api SalesApi has routes(of: Sales)
         storage pg { type: postgres }
@@ -262,7 +264,9 @@ describe("DataGrid — the visibility toggle never stringifies a header function
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
         deployable web { platform: web, targets: api, port: 3001, ui: WebApp { Sales: api }, design: mui }
       }
-    `);
+    
+language Domain { term Customer { plural: Customers } }
+`);
     const page = files.get("web/src/pages/x.tsx");
     expect(page, "no page was generated").toBeDefined();
     const label = /label=\{(String\([^\n]*columnDef\.header[^\n]*?)\}\n/.exec(page ?? "")?.[1];

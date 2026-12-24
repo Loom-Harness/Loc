@@ -47,7 +47,9 @@ ${aggregateBody}
     }
   } }
 ${TAIL(platform, "C", "  resource st { for: C, kind: state, use: pg }")}
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
 describe("loom.member-name-collision — one member namespace per aggregate", () => {
   it("refuses an operation named like a field (the node TS2300 shape)", async () => {
@@ -136,7 +138,9 @@ ${
     : `  deployable d { platform: ${platformSource(depPlatform)}  contexts: [Sales]  serves: A  dataSources: [s]  port: 8080 }
   deployable e { platform: ${platformSource(depPlatform)}  contexts: [Billing]  dataSources: [b]  port: 8081 }`
 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
 describe("loom.hosted-type-name-collision — one deployable, one namespace per kind", () => {
   const codes = (ds: { code?: string; message: string }[]) =>
@@ -167,15 +171,17 @@ describe("loom.hosted-type-name-collision — one deployable, one namespace per 
     const src = `
 system S {
   subdomain O {
-    context Sales has handlers { aggregate Order has crud { n: int } }
-    context Billing has handlers { aggregate Order has crud { n: int } }
+    context Sales has handlers { aggregate Order is optimisticallyConcurrent, has crud { n: int } }
+    context Billing has handlers { aggregate Order is optimisticallyConcurrent, has crud { n: int } }
   }
   api A has routes(of: O)
   storage pg { type: postgres }
   resource s1 { for: Sales, kind: state, use: pg }
   resource s2 { for: Billing, kind: state, use: pg }
   deployable d { platform: node  contexts: [Sales, Billing]  serves: A  dataSources: [s1, s2]  port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
     const all = await irDiagnostics(src);
     expect(codes(all).map((d) => d.message.split(" ").slice(0, 2).join(" "))).toEqual([
       "aggregate 'Order'",
@@ -205,6 +211,192 @@ ${twoContexts("aggregate Invoice has crud { s: Shared  t: Tier }\n").replace(
   "",
 )}`;
     expect(codes(await irDiagnostics(src))).toEqual([]);
+  });
+
+  const ROOTS = `payload Contact { email: string }
+command Ping { note: string }
+query Lookup { term: string }
+response Summary { total: int }
+error Missing { why: string }
+`;
+  const sharing = (body: (a: string) => string, platform = "node", roots = ROOTS) => `${roots}
+system S {
+  subdomain O {
+    context Sales has handlers {
+${body("A")}
+    }
+    context Billing has handlers {
+${body("B")}
+    }
+  }
+  api A has routes(of: O)
+  storage pg { type: postgres }
+  resource s { for: Sales, kind: state, use: pg }
+  resource b { for: Billing, kind: state, use: pg }
+  deployable d { platform: ${platformSource(platform)}  contexts: [Sales, Billing]  serves: A  dataSources: [s, b]  port: 8080 }
+}`;
+
+  it("a root-level payload / command / query / response / error used by both contexts is one declaration", async () => {
+    const src = sharing(
+      (a) => `      aggregate Agg${a} has crud { z: int }
+      commandHandler Ping${a}(cmd: Ping): Contact or Missing { return Contact { email: cmd.note } }
+      queryHandler Look${a}(q: Lookup): Summary { return Summary { total: 1 } }`,
+    );
+    expect(codes(await irDiagnostics(src))).toEqual([]);
+  });
+
+  it("a context's own record named like a root-level one still collides with the other context's copy", async () => {
+    const src = sharing((a) =>
+      a === "A"
+        ? "      payload Contact { n: int }\n      aggregate AggA has crud { z: int }"
+        : "      aggregate AggB has crud { z: int }",
+    );
+    const ds = codes(await irDiagnostics(src));
+    expect(ds).toHaveLength(1);
+    expect(ds[0].message).toContain("payload 'Contact'");
+  });
+
+  it("refuses a root-level record as a workflow create parameter, and accepts the recommended fixes", async () => {
+    const wf = (param: string) => (a: string) =>
+      `      workflow flow${a} { create(${param}) { let z = 1 } }`;
+    const ds = codes(await irDiagnostics(sharing(wf("c: Contact"))));
+    expect(ds).toHaveLength(1);
+    expect(ds[0].message).toContain("root-level payload 'Contact' is the `create` parameter");
+    expect(codes(await irDiagnostics(sharing(wf("email: string"))))).toEqual([]);
+    const own = (a: string) =>
+      `      payload Contact${a} { email: string }\n${wf(`c: Contact${a}`)(a)}`;
+    expect(codes(await irDiagnostics(sharing(own, "node", "")))).toEqual([]);
+  });
+
+  it("refuses one `T or E` result answered by two contexts on a frozen backend only", async () => {
+    const handler = (err: (a: string) => string) => (a: string) =>
+      `      error Bad${a} { why: string }\n      commandHandler Try${a}(n: string): string or ${err(a)} { return n }`;
+    const shared = handler(() => "Missing");
+    const ds = codes(await irDiagnostics(sharing(shared, "dotnet")));
+    expect(ds).toHaveLength(1);
+    expect(ds[0].message).toContain("same `T or E` result");
+    expect(codes(await irDiagnostics(sharing(shared, "node")))).toEqual([]);
+    expect(
+      codes(
+        await irDiagnostics(
+          sharing(
+            handler((a) => `Bad${a}`),
+            "dotnet",
+          ),
+        ),
+      ),
+    ).toEqual([]);
+  });
+
+  it("a built-in enum or value object two contexts see is one declaration", async () => {
+    const shared = `
+system S {
+  user { id: string  tenantId: string  role: string }
+  subdomain O {
+    tenancy using Org
+    context Sales has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      aggregate Deal is tenantOwned, timestamped, attributed, optimisticallyConcurrent has sharing, crud { total: Money }
+      policy { allow share on Deal when currentUser.role == "m"  allow write own on Deal when currentUser.role == "m" }
+    }
+    context Billing has handlers {
+      aggregate Bill is tenantOwned, timestamped, attributed, optimisticallyConcurrent has sharing, crud { total: Money }
+      policy { allow share on Bill when currentUser.role == "m"  allow write own on Bill when currentUser.role == "m" }
+    }
+  }
+  api A has routes(of: O)
+  storage pg { type: postgres }
+  resource s { for: Sales, kind: state, use: pg }
+  resource b { for: Billing, kind: state, use: pg }
+  deployable d { platform: node  contexts: [Sales, Billing]  serves: A  dataSources: [s, b]  port: 8080  auth: required  tenant: user.tenantId }
+}`;
+    const loom = lowerModel((await parseString(shared, { validate: false })).model);
+    const contexts = loom.systems[0]!.subdomains[0]!.contexts;
+    // Non-vacuity: both contexts really carry both built-ins.
+    for (const c of contexts) {
+      expect(c.enums.map((e) => e.name)).toEqual(
+        expect.arrayContaining(["ShareGranteeKind", "Currency"]),
+      );
+      expect(c.valueObjects.map((v) => v.name)).toContain("Money");
+    }
+    expect(codes(await irDiagnostics(shared))).toEqual([]);
+  });
+
+  it("refuses text parsing in two hosted contexts by naming the parse service, not its types", async () => {
+    const parse = (a: string) => `      aggregate Agg${a} has crud {
+        n: int?
+        operation read(raw: string) {
+          let i = raw.toInt()
+          match i { int v => { n := v }  ParseError e => { n := null } }
+        }
+      }`;
+    const ds = codes(await irDiagnostics(sharing(parse, "node", "")));
+    expect(ds).toHaveLength(1);
+    expect(ds[0].message).toContain("both parse text");
+    expect(ds[0].message).not.toContain("Rename");
+    // The recommended fix: one context parses.
+    const one = sharing(
+      (a) => (a === "A" ? parse(a) : "      aggregate AggB has crud { z: int }"),
+      "node",
+      "",
+    );
+    expect(codes(await irDiagnostics(one))).toEqual([]);
+  });
+
+  it("refuses two durable-channel contexts by naming the channels, and accepts both fixes", async () => {
+    const channel = (retention: (a: string) => string) => (a: string) =>
+      `      event Done${a} { n: int }\n      channel Jobs${a} { carries: Done${a}  delivery: queue  retention: ${retention(a)} }`;
+    const ds = codes(
+      await irDiagnostics(
+        sharing(
+          channel(() => "work"),
+          "node",
+          "",
+        ),
+      ),
+    );
+    expect(ds).toHaveLength(1);
+    expect(ds[0].message).toContain("'Sales' (durable channel 'JobsA')");
+    expect(ds[0].message).toContain("'Billing' (durable channel 'JobsB')");
+    expect(ds[0].message).not.toContain("Rename");
+    const oneDurable = channel((a) => (a === "A" ? "work" : "ephemeral"));
+    expect(codes(await irDiagnostics(sharing(oneDurable, "node", "")))).toEqual([]);
+  });
+
+  it("refuses the audit store read by two contexts without asking for a rename", async () => {
+    const audit = "      policy { read AuditEntry requires true }";
+    const ds = codes(await irDiagnostics(sharing(() => audit, "node", "")));
+    expect(ds).toHaveLength(1);
+    expect(ds[0].message).toContain("built-in 'AuditEntry' aggregate");
+    expect(ds[0].message).not.toContain("Rename");
+    const one = sharing((a) => (a === "A" ? audit : ""), "node", "");
+    expect(codes(await irDiagnostics(one))).toEqual([]);
+  });
+
+  it("reports two colliding shared aggregates once, not their `has sharing` types", async () => {
+    const src = `
+system S {
+  user { id: string  tenantId: string  role: string }
+  subdomain O {
+    tenancy using Org
+    context Sales has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      aggregate Deal is tenantOwned, timestamped, attributed, optimisticallyConcurrent has sharing, crud { title: string }
+      policy { allow share on Deal when currentUser.role == "m"  allow write own on Deal when currentUser.role == "m" }
+    }
+    context Billing has handlers {
+      aggregate Deal is tenantOwned, timestamped, attributed, optimisticallyConcurrent has sharing, crud { title: string }
+      policy { allow share on Deal when currentUser.role == "m"  allow write own on Deal when currentUser.role == "m" }
+    }
+  }
+  api A has routes(of: O)
+  storage pg { type: postgres }
+  resource s { for: Sales, kind: state, use: pg }
+  resource b { for: Billing, kind: state, use: pg }
+  deployable d { platform: node  contexts: [Sales, Billing]  serves: A  dataSources: [s, b]  port: 8080  auth: required  tenant: user.tenantId }
+}`;
+    const ds = codes(await irDiagnostics(src));
+    expect(ds.map((d) => d.message.split(" ").slice(0, 2).join(" "))).toEqual(["aggregate 'Deal'"]);
   });
 
   it("is a refusal, not a crash: generation never reaches the emitters", async () => {
@@ -269,7 +461,7 @@ describe("dotnet commandHandler type and file names", () => {
   const src = (handler: string) => `
 system S {
   subdomain O { context O has handlers {
-    aggregate Order has crud {
+    aggregate Order is optimisticallyConcurrent, has crud {
       qty: int
       operation bump(n: int) { qty := qty + n }
     }
@@ -282,7 +474,9 @@ system S {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable d { platform: dotnet  contexts: [O]  serves: A  dataSources: [s]  port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
   it("PascalCases a lower-case handler, so it replaces the operation's command instead of duplicating it", async () => {
     const files = await generateSystemFiles(src("bump"));

@@ -51,19 +51,21 @@ import { type ApiOperationIR, aggregateSegment, servedOperations } from "../util
 import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
 import { realtimeEventTypes } from "../util/channels.js";
 import { aggregateHasFileField } from "../util/file-field.js";
-import { type HandlerAction, handlerAction } from "../util/handler-action.js";
+import { commandedOperation, type HandlerAction, handlerAction } from "../util/handler-action.js";
 import { lifecycleGates, operationGates, type RequiresStmtIR } from "../util/op-gates.js";
 import { byIdRouteFind } from "../util/read-gates.js";
 import { realtimeRoomPlan } from "../util/realtime-rooms.js";
 import { classifyTenantStance, type TenantStance } from "../util/tenant-stance.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
 import { workflowRunPath } from "../util/workflow-command-route.js";
+import { withoutBaseReadRoutes } from "./base-reads.js";
 import { channelPlan } from "./channel-plan.js";
 import { deployableNeedsInbox } from "./consumer-inbox.js";
 import { mountedSurfaceView } from "./derived-surface.js";
 import {
   addressedReadGate,
   bodyLadder,
+  type CallDoor,
   callGates,
   canOpLadder,
   createLadder,
@@ -80,6 +82,7 @@ import {
 } from "./gate-ladder.js";
 import { declaringContext } from "./gathered-read.js";
 import type { EntryMasks, MaskPoint } from "./mask-points.js";
+import { announcedReadModels } from "./read-model-notices.js";
 import { contextOperations } from "./repo-polymorphic.js";
 import { resolveRoute } from "./route-handler.js";
 import {
@@ -91,6 +94,9 @@ import {
   type RowScopeTarget,
   workflowInstanceTarget,
 } from "./route-scope.js";
+import { usesTestClock } from "./test-clock.js";
+import { usesSendFaults, usesSettle } from "./test-delivery.js";
+import { sentHandlers } from "./workflow-route-status.js";
 
 /** Which surface an entry belongs to.
  *
@@ -278,6 +284,30 @@ export const ENTRY_KINDS = {
     masks: "none",
     writes: "none",
   },
+  testSettle: {
+    role: "infrastructure",
+    via: "http",
+    rows: "none",
+    ladder: "none",
+    masks: "none",
+    writes: "none",
+  },
+  testFailSend: {
+    role: "infrastructure",
+    via: "http",
+    rows: "none",
+    ladder: "none",
+    masks: "none",
+    writes: "none",
+  },
+  testClock: {
+    role: "infrastructure",
+    via: "http",
+    rows: "none",
+    ladder: "none",
+    masks: "none",
+    writes: "none",
+  },
   authMe: {
     role: "infrastructure",
     via: "http",
@@ -339,7 +369,8 @@ export const ENTRY_KINDS = {
     via: "http",
     rows: "none",
     ladder: "none",
-    masks: "always",
+    // Its event frames; a stream of completion notices alone carries only keys.
+    masks: "body",
     writes: "none",
   },
   uiHost: {
@@ -503,6 +534,8 @@ export interface EntryOwner {
   readonly projection?: string;
   readonly api?: string;
   readonly handler?: string;
+  /** The operation whose command a handler runs in (`commandedOperation`). */
+  readonly commandOperation?: string;
 }
 
 export interface Entry {
@@ -592,6 +625,7 @@ function commandName({ kind, owner, trigger }: Pick<Entry, "kind" | "owner" | "t
     case "operation":
       if (owner.operation) return owner.operation;
   }
+  if (owner.commandOperation) return owner.commandOperation;
   if (owner.handler) return owner.handler;
   switch (kind) {
     case "workflowStart":
@@ -658,6 +692,17 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
   // Only a live backend serves the build report.
   if (live) http("info", "get", INFO_PATH, { principal: scrape });
   http("testReset", "post", RUNTIME_ROUTES.testReset, { principal: "anonymous" });
+  // Only a live backend carries the test clock, and only for a model whose
+  // tests move time.
+  if (live && usesTestClock(sys)) {
+    http("testClock", "post", RUNTIME_ROUTES.testClock, { principal: "anonymous" });
+  }
+  if (live && usesSettle(sys)) {
+    http("testSettle", "post", RUNTIME_ROUTES.testSettle, { principal: "anonymous" });
+  }
+  if (live && usesSendFaults(sys)) {
+    http("testFailSend", "post", RUNTIME_ROUTES.testFailSend, { principal: "anonymous" });
+  }
 
   if (signIn) {
     http("authMe", "get", `${AUTH_BASE_PATH}/me`);
@@ -736,9 +781,17 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
       if (workflowEmitsCommandRoute(wf)) {
         http("workflowStart", "post", runPath, {
           tenancy: callerTenant,
-          gates: workflowGates(wf.statements, ctx),
+          gates: workflowGates(wf.statements, ctx, "start"),
           owner,
-          checks: bodyLadder(workflowGates(wf.statements, ctx)),
+          // The gates of a handler the body sends to refuse this route's
+          // caller, so the ladder names them; the route's own gates alone say
+          // whether it is open to a caller who is not signed in.
+          checks: bodyLadder([
+            ...workflowGates(wf.statements, ctx, "start"),
+            ...sentHandlers(wf, contexts).flatMap((s) =>
+              routedGates(s.routed, s.context).map((g) => g.expr),
+            ),
+          ]),
           maskPoints: responsePoints(wf.returnType, ctx, contexts),
           rowScopes: bodyTargets(
             ctx,
@@ -792,7 +845,8 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
       }
     }
 
-    if (realtimeEventTypes(ctx).size > 0) {
+    // Completion notices mount the stream too.
+    if (realtimeEventTypes(ctx).size > 0 || announcedReadModels(ctx, sys).length > 0) {
       http("realtimeEvents", "get", `${API_BASE_PATH}/realtime/events`, {
         tenancy: tenancyOn && realtimeRoomPlan(ctx, sys).tenantScoped ? "callerTenant" : "none",
         owner: { context },
@@ -807,7 +861,9 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
 
   // Explicit routes: every api the deployable serves, routed to a handler a
   // hosted context declares.
-  for (const api of servedApis(d, sys.apis ?? [])) {
+  for (const written of servedApis(d, sys.apis ?? [])) {
+    // A base read's route is the base reader's, listed with the derived reads.
+    const api = withoutBaseReadRoutes(written, contexts);
     for (const route of api.routes) {
       const resolved = resolveRoute(route, contexts);
       if (!resolved) continue;
@@ -842,10 +898,16 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
       // its call-site gates and, on a query, its by-id read deny — on the
       // `domain` rung, the same list its declared statuses read.
       const gates = routedGates(resolved.routed, ctx).map((g) => g.expr);
+      const commandOperation = commandedOperation(handler, ctx);
       http("explicitRoute", method, path, {
         tenancy: callerTenant,
         gates,
-        owner: { context: ctx.name, api: api.name, handler: handler.name },
+        owner: {
+          context: ctx.name,
+          api: api.name,
+          handler: handler.name,
+          ...(commandOperation ? { commandOperation } : {}),
+        },
         rowScopes: bodyTargets(ctx, contexts, [handler.statements]),
         checks: bodyLadder(gates),
         maskPoints: responsePoints(handler.returnType, ctx, contexts),
@@ -1178,18 +1240,20 @@ function commandCreates(wf: WorkflowIR) {
   return wf.creates.filter((c) => c.triggerKind === "command");
 }
 
-/** Every `requires` a workflow body evaluates, in source order: its own
- *  `requires` statements and the destroy gates of each row it removes. */
+/** Every `requires` a workflow body evaluates at `door`, in source order: its
+ *  own `requires` statements and the lifecycle gates of each row it creates
+ *  (`start` only) or removes. */
 function workflowGates(
   statements: readonly WorkflowStmtIR[],
   ctx: Pick<BoundedContextIR, "aggregates">,
+  door: CallDoor = "in-process",
 ): ExprIR[] {
   const out: ExprIR[] = [];
   for (const top of statements) {
     walkWorkflowStmtsDeep(top, (s) => {
       if (s.kind === "requires") out.push(s.expr);
-      if (s.kind === "repo-delete") {
-        out.push(...callGates(s, ctx, "in-process").map((g) => g.expr));
+      if (s.kind === "repo-delete" || s.kind === "factory-let") {
+        out.push(...callGates(s, ctx, door).map((g) => g.expr));
       }
     });
   }

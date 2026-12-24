@@ -2,7 +2,7 @@
   system Shop {
     subdomain Sales {
       context Sales has handlers {
-        aggregate Order has crud {
+        aggregate Order is optimisticallyConcurrent, has crud {
           sku: string
           qty: int
           invariant qty > 0 && qty <= 9
@@ -27,3 +27,7 @@
     }
     deployable web { platform: web design: angularMaterial targets: api ui: Web { Sales: api } port: 3100 }
   }
+
+language Domain {
+  term Order { plural: Orders }
+}

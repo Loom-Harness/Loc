@@ -42,7 +42,7 @@ system ReadGates {
   user { id: guid  role: string }
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         total: money
         open: bool
@@ -155,5 +155,10 @@ system ReadGates {
     api.orders.reopen(b)
     expect(api.orders.getById(b).open).toBe(true)
   }
+}
+language Domain {
+  term Order { plural: Orders }
+  term OrderBook { plural: OrderBooks }
+  term OpenOrders { plural: OpenOrderses }
 }
 // loom-test-source: test/fixtures/corpus/read-gates.ddd

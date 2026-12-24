@@ -10,7 +10,7 @@
 system DurationUnits {
   subdomain Hotel {
     context Stays has handlers {
-      aggregate Stay has crud {
+      aggregate Stay is optimisticallyConcurrent, has crud {
         checkIn: datetime
         checkOut: datetime
         derived days: long = (checkOut - checkIn).toDays()
@@ -83,5 +83,8 @@ system DurationUnits {
     api.stays.destroy(zero)
     expect(api.stays.getById(zero)).toThrow(404)
   }
+}
+language Domain {
+  term Stay { plural: Stays }
 }
 // loom-test-source: test/fixtures/corpus/duration-units.ddd

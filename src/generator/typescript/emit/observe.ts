@@ -13,21 +13,22 @@
 // observed write, and their events join the save's pending events
 // (`_writeAppended`).
 
+import { auditRowTenant } from "../../../ir/plan/audit-snapshot.js";
 import { observerAppendTargets, observersAt, observesAt } from "../../../ir/plan/observers.js";
 import type {
   AggregateIR,
-  EnrichedAggregateIR,
+  BoundedContextIR,
   ObserveEventIR,
   ObserverIR,
 } from "../../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser, stmtUsesCurrentUser } from "../../../ir/types/loom-ir.js";
+import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
 import { ref } from "../../_imports/symbol.js";
 import { refType, tsNamed } from "../../_imports/ts.js";
 import { aggregateModule, authModule, obsModule, repositoryModule } from "../layout.js";
-import { renderTsExpr, renderTsType } from "../render-expr.js";
+import { renderTsExpr } from "../render-expr.js";
 import { OBSERVER_APPENDED, renderTsStatements } from "../render-stmt.js";
 import { TT } from "../ts-symbols.js";
-import { aggregateIsAudited, insertStampEntries, updateStampEntries } from "./audit-stamp.js";
 
 const EVENTS: readonly ObserveEventIR[] = ["create", "update", "delete"];
 
@@ -58,62 +59,42 @@ export function observersUseCurrentUser(agg: AggregateIR): boolean {
   return observedEvents(agg).some((e) => eventUsesUser(agg, e));
 }
 
-/** The fields a stamp writes on the save branches `agg` observes: the insert
- *  stamps when it observes `onCreate`, the update stamps when it observes
- *  `onUpdate`.  The stamp helpers write these on the row only, so the save
- *  reflects them onto the instance before the observer reads `this`. */
-function observedStampFields(agg: AggregateIR): string[] {
-  if (!aggregateIsAudited(agg as EnrichedAggregateIR)) return [];
-  const e = agg as EnrichedAggregateIR;
-  const out = new Set<string>();
-  if (observesAt(agg, "create")) for (const s of insertStampEntries(e)) out.add(s.field);
-  if (observesAt(agg, "update")) for (const s of updateStampEntries(e)) out.add(s.field);
-  return [...out];
+/** Whether `agg` is the built-in audit store under a tenancy. */
+function isTenantedAuditStore(agg: AggregateIR): boolean {
+  return agg.name === AUDIT_ENTRY_AGGREGATE && agg.fields.some((f) => f.name === "tenantId");
 }
 
-/** `_applyStamps`: copies the stamped columns of the row the save wrote onto
- *  the instance and hands the row back, so the save wraps the stamp call in
- *  place.  A column the branch does not stamp (an update drops the create-only
- *  ones) is absent from the row and leaves its field alone. */
-function applyStampsLines(agg: AggregateIR): string[] {
-  const fields = observedStampFields(agg);
-  if (fields.length === 0) return [];
-  const sets = fields.map((name) => {
-    const f = agg.fields.find((x) => x.name === name);
-    const type = f ? renderTsType(f.type) : "unknown";
-    return `    if ("${name}" in row) this._${name} = row.${name} as ${type};`;
-  });
-  return [
-    "  /** @internal Repository save only: the stamped columns as written, so an observer reads the row after the write. */",
-    "  _applyStamps<T extends Record<string, unknown>>(row: T): T {",
-    ...sets,
-    "    return row;",
-    "  }",
-    "",
-  ];
+/** A factory builds an entry with no tenant: the observer that appends it names
+ *  the tenant whose row the line is about, which the tenant floor reads. */
+const HELD_BY_LINES: readonly string[] = [
+  "  /** @internal Observer only: the tenant whose row this entry is about. */",
+  "  _heldBy(tenantId: string): this {",
+  "    this._tenantId = tenantId;",
+  "    return this;",
+  "  }",
+  "",
+];
+
+/** The tenant of a row of `agg`, as an observer of it spells it
+ *  (`auditRowTenant`): the registry row itself, its tenant column, or — for a
+ *  row outside tenancy — the tenant the request operates in. */
+function auditOwnerExpr(agg: AggregateIR): string {
+  const operating = `${ref(tsNamed(obsModule("command"), "auditFrame"))}().operatingTenant ?? ""`;
+  const t = auditRowTenant(agg);
+  if (t === undefined) return operating;
+  return t.kind === "self" ? "String(this.id)" : `this.${t.field} || (${operating})`;
 }
 
-/** The save's stamp call `stamped` (`stampInsert<Agg>(…)` / `stampUpdate<Agg>(…)`)
- *  wrapped so the instance carries the stamped values before the observer of
- *  `event` runs; unchanged when nothing observes that branch or nothing is
- *  stamped on it. */
-export function reflectStamps(
+/** The observer methods of the aggregate class, one per observed join point. */
+export function observerMethodLines(
   agg: AggregateIR,
-  event: "create" | "update",
-  instance: string,
-  stamped: string,
-): string {
-  if (!observesAt(agg, event)) return stamped;
-  const e = agg as EnrichedAggregateIR;
-  const entries = event === "create" ? insertStampEntries(e) : updateStampEntries(e);
-  return entries.length === 0 ? stamped : `${instance}._applyStamps(${stamped})`;
-}
-
-/** The observer methods of the aggregate class, one per observed join point,
- *  plus `_applyStamps` when an observed branch is stamped. */
-export function observerMethodLines(agg: AggregateIR, emitProvenance: boolean): string[] {
+  emitProvenance: boolean,
+  ctx: BoundedContextIR,
+): string[] {
+  const tenanted = ctx.aggregates.some(isTenantedAuditStore);
+  const auditOwner = tenanted ? auditOwnerExpr(agg) : undefined;
   return [
-    ...applyStampsLines(agg),
+    ...(isTenantedAuditStore(agg) ? HELD_BY_LINES : []),
     ...observedEvents(agg).flatMap((event) => {
       const params = [
         ...(event === "create" ? [] : [`persisted: ${agg.name}`]),
@@ -122,7 +103,7 @@ export function observerMethodLines(agg: AggregateIR, emitProvenance: boolean): 
       const targets = observerAppendTargets(agg, event);
       const rowType = appendedRowType(targets);
       const bodies = observersAt(agg, event).flatMap((o) => {
-        const stmts = renderTsStatements(o.body, emitProvenance);
+        const stmts = renderTsStatements(o.body, emitProvenance, undefined, undefined, auditOwner);
         if (!o.guard) return stmts.length > 0 ? [stmts] : [];
         return [
           `    if (${renderTsExpr(o.guard, { thisName: "this" })}) {`,
@@ -224,12 +205,8 @@ export function renderCommandModule(auth: boolean): string {
     'import { AsyncLocalStorage } from "node:async_hooks";',
     'import { randomUUID } from "node:crypto";',
     'import type { MiddlewareHandler } from "hono";',
-    ...(auth
-      ? [
-          `import { principalCopy } from "${authModule("principal-copy")}";`,
-          `import { requestContext } from "${obsModule("als")}";`,
-        ]
-      : []),
+    ...(auth ? [`import { principalCopy } from "${authModule("principal-copy")}";`] : []),
+    `import { requestContext } from "${obsModule("als")}";`,
     "",
     "/** The invocation an observer runs in (`command` in an `observe` body). */",
     "export interface Command {",
@@ -256,6 +233,19 @@ export function renderCommandModule(auth: boolean): string {
     "/** The command in flight, or — outside any entry — a write no entry makes. */",
     "export function currentCommand(): Command {",
     '  return commandStore.getStore() ?? { name: "", id: randomUUID(), isPublic: false };',
+    "}",
+    "",
+    "/** What an `AuditEntry` takes from the request it is written in. */",
+    "export function auditFrame(): { operatingTenant: string | null; correlationId: string | null } {",
+    ...(auth
+      ? [
+          "  const ctx = requestContext();",
+          "  const user = ctx?.currentUser as { operatingTenant?: string } | null | undefined;",
+          "  return { operatingTenant: user?.operatingTenant || null, correlationId: ctx?.correlationId ?? null };",
+        ]
+      : [
+          "  return { operatingTenant: null, correlationId: requestContext()?.correlationId ?? null };",
+        ]),
     "}",
     "",
     "/** `currentUser.copy`: the copy of the bound principal, or null. */",

@@ -41,7 +41,7 @@
 system DecimalExact {
   subdomain Lab {
     context Lab has handlers {
-      aggregate Sample {
+      aggregate Sample is optimisticallyConcurrent {
         a: decimal
         b: decimal
         c: decimal
@@ -146,4 +146,9 @@ system DecimalExact {
     expect(after.total).toBe(0.3)
     expect(after.partsWeight).toBe(0.3)
   }
+}
+
+language Domain {
+  term Sample { plural: Samples }
+  term Part { plural: Parts }
 }

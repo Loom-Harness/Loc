@@ -42,7 +42,7 @@ system PythonReservedWords {
         label: string
       }
 
-      aggregate Thing has crud {
+      aggregate Thing is optimisticallyConcurrent, has crud {
         def: string
         lambda: int
         pass: bool
@@ -142,4 +142,8 @@ system PythonReservedWords {
     api.things.destroy(a)
     expect(api.things.getById(a)).toThrow(404)
   }
+}
+
+language Domain {
+  term Thing { plural: Things }
 }

@@ -4,12 +4,13 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
 system S {
   subdomain B { context Billing {
     valueObject Addr { city: string  zip: string }
-    aggregate Invoice has crud { total: Money  addr: Addr }
+    aggregate Invoice is optimisticallyConcurrent, has crud { total: Money  addr: Addr }
     criterion Any() of Invoice = true
     retrieval Biggest() of Invoice { where Any()  sort: [total desc, addr.city asc] }
     retrieval ByCurrency() of Invoice { where Any()  sort: [total.currency asc, total.amount desc] }
@@ -22,7 +23,7 @@ system S {
 
 describe("retrieval sort over flattened columns", () => {
   it("renders total_amount / addr_city / total_currency, never the unflattened head", async () => {
-    const files = await generateSystemFiles(SRC);
+    const files = await generateSystemFiles(withPlurals(SRC));
     const repo = [...files.entries()].find(([p]) => /invoice\.repository\.ts$/.test(p))![1];
     expect(repo).toContain(
       "orderBy(desc(schema.invoices.total_amount), asc(schema.invoices.addr_city), asc(schema.invoices.id))",

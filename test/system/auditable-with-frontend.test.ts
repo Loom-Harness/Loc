@@ -36,7 +36,7 @@ const WITH_PRINCIPAL = (frontend: string) => {
 system AuditUi {
   user { id: string  email: string }
   subdomain Shop { context Shop has handlers {
-    aggregate Widget is auditable has crud { code: string }
+    aggregate Widget is timestamped, attributed has crud { code: string }
   } }
   ui Console has scaffold(subdomains: [Shop], api: [ShopApi]) { ${own ? "" : `framework: ${frontend}`} }
   api ShopApi has routes(of: Shop)
@@ -45,6 +45,8 @@ system AuditUi {
   deployable api { platform: node  contexts: [Shop]  dataSources: [shopState]  serves: ShopApi  port: 3000  auth: required }
   deployable web { platform: ${own ? frontend : "web"}${designClauseFor(frontend)}  targets: api  ui: Console  port: 3001 }
 }
+
+language Domain { term Widget { plural: Widgets } }
 `;
 };
 
@@ -53,7 +55,7 @@ system AuditUi {
 const NO_PRINCIPAL = `
 system AuditUi {
   subdomain Shop { context Shop has handlers {
-    aggregate Widget is auditable has crud { code: string }
+    aggregate Widget is timestamped, attributed, optimisticallyConcurrent has crud { code: string }
   } }
   ui Console has scaffold(subdomains: [Shop], api: [ShopApi]) { }
   api ShopApi has routes(of: Shop)
@@ -62,6 +64,8 @@ system AuditUi {
   deployable api { platform: node  contexts: [Shop]  dataSources: [shopState]  serves: ShopApi  port: 3000 }
   deployable web { platform: web design: mantine  targets: api  ui: Console  port: 3001 }
 }
+
+language Domain { term Widget { plural: Widgets } }
 `;
 
 /** A model that really DOES declare `aggregate User` — but without the
@@ -70,8 +74,8 @@ system AuditUi {
 const REAL_USER_AGGREGATE = `
 system Refs {
   subdomain Shop { context Shop has handlers {
-    aggregate User has crud { email: string }
-    aggregate Widget has crud { code: string  owner: User id }
+    aggregate User is optimisticallyConcurrent, has crud { email: string }
+    aggregate Widget is optimisticallyConcurrent, has crud { code: string  owner: User id }
   } }
   ui Console has scaffold(subdomains: [Shop], api: [ShopApi]) { }
   api ShopApi has routes(of: Shop)
@@ -80,6 +84,8 @@ system Refs {
   deployable api { platform: node  contexts: [Shop]  dataSources: [shopState]  serves: ShopApi  port: 3000 }
   deployable web { platform: web design: mantine  targets: api  ui: Console  port: 3001 }
 }
+
+language Domain { term User { plural: Users } term Widget { plural: Widgets } }
 `;
 
 async function errorsOf(source: string): Promise<{ code?: string; message: string }[]> {
@@ -145,7 +151,7 @@ describe("`auditable` + a frontend — the principal is not a domain aggregate",
     const errors = await errorsOf(`
 system HandWritten {
   subdomain Shop { context Shop has handlers {
-    aggregate Widget has crud { code: string  owner: User id }
+    aggregate Widget is optimisticallyConcurrent, has crud { code: string  owner: User id }
   } }
   ui Console has scaffold(subdomains: [Shop], api: [ShopApi]) { }
   api ShopApi has routes(of: Shop)
@@ -154,6 +160,8 @@ system HandWritten {
   deployable api { platform: node  contexts: [Shop]  dataSources: [shopState]  serves: ShopApi  port: 3000 }
   deployable web { platform: web design: mantine  targets: api  ui: Console  port: 3001 }
 }
+
+language Domain { term Widget { plural: Widgets } }
 `);
     expect(errors.length).toBeGreaterThan(0);
     // `owner: User id` is a TYPE position, so the refusal reads as

@@ -36,7 +36,7 @@
 system Ports {
   subdomain Harbour {
     context Docking has handlers {
-      aggregate Ship has crud {
+      aggregate Ship is optimisticallyConcurrent, has crud {
         name: string
       }
 
@@ -49,7 +49,7 @@ system Ports {
         invariant berthPositionStartsAt: position > 0
       }
 
-      aggregate Dock has crud {
+      aggregate Dock is optimisticallyConcurrent, has crud {
         name: string
         // A required embedded VO — the flattened-column path.
         berth: Berth
@@ -110,5 +110,9 @@ system Ports {
     api.ships.destroy(maru)
     expect(api.docks.getById(dock)).toThrow(404)
   }
+}
+language Domain {
+  term Ship { plural: Ships }
+  term Dock { plural: Docks }
 }
 // loom-test-source: test/fixtures/corpus/vo-id-reference.ddd

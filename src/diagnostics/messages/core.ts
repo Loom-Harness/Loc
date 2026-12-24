@@ -366,6 +366,8 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.unknown-capability": (p: { cap: unknown }) =>
     `Unknown capability '${p.cap}': declare \`capability ${p.cap} { … }\`, or name one of the built-in capabilities after \`is\`.`,
+  "loom.macro-positional-arg": (p: { name: unknown; value: unknown }) =>
+    `\`${p.name}(${p.value})\`: '${p.name}' takes named arguments only (\`${p.name}(<name>: ${p.value})\`). Only \`has multitenancy(<Registry>)\` takes a bare name.`,
   "loom.macro-word-mismatch#macro": (p: { name: unknown }) =>
     `'${p.name}' is a macro, not a capability: write \`has ${p.name}\`.`,
   "loom.macro-word-mismatch#capability": (p: { name: unknown }) =>
@@ -409,9 +411,12 @@ export const messages = {
   }) =>
     `handlers cannot emit ${p.target} in context '${p.context}': the name '${p.name}' is already declared there (${p.kind} '${p.name}'). ` +
     `A scaffold never takes over an authored name, and never skips one silently. Rename the ${p.kind}, or drop handlers.`,
-  "loom.scaffold-api-required": (p: { ui: unknown }) =>
+  "loom.scaffold-api-required": (p: { ui: unknown; hint: unknown }) =>
     `ui '${p.ui}' scaffolds pages that read through an api, but its \`scaffold(...)\` names none. ` +
-    `Name the api the pages call: \`has scaffold(subdomains: [Sales], api: [SalesApi])\`. Declare the api first when the system has none.`,
+    `The compiler does not pick one for you: write \`has scaffold(subdomains: [Sales], api: [SalesApi])\`. ${p.hint}`,
+  "loom.scaffold-api-unrouted": (p: { ui: unknown; name: unknown; hint: unknown }) =>
+    `ui '${p.ui}' scaffolds '${p.name}', but none of the apis its \`scaffold(...)\` lists routes the context it belongs to, ` +
+    `so its pages would read it by name, which this ui's target does not render. ${p.hint}`,
   "loom.macro-arg-duplicate": (p: { name: unknown; macroName: unknown }) =>
     `Duplicate argument '${p.name}' in call to macro '${p.macroName}'.`,
   "loom.macro-arg-unknown": (p: { name: unknown; macroName: unknown; spec: unknown }) =>
@@ -484,24 +489,16 @@ export const messages = {
   "loom.parse-error#reserved-name": (p: { found: unknown; expected: unknown }) =>
     `'${p.found}' is a Loom keyword, so it cannot be used as a ${p.expected} here. ` +
     `Rename it — '${p.found}Ref' or a domain-specific synonym.`,
+  "loom.parse-error#ignoring-on-aggregate": () =>
+    "'ignoring' cannot sit on an aggregate: a capability applies to every row of it. Write " +
+    "the clause on the one statement that needs it — a read ('Repo.all(C) ignoring X') or a " +
+    "create ('let x = Agg.create(…) ignoring X').",
   // A declaration of a built-in library type: the model already sees the
   // built-in, so the fix is deleting the declaration, not renaming it.
   "loom.parse-error#builtin-money": (p: { found: unknown }) =>
     `'${p.found}' is a built-in type (\`valueObject Money { amount: money  currency: Currency }\`, ` +
     `\`Currency\` the ISO 4217 codes written bare, e.g. \`currency: EUR\`), so it cannot be declared. ` +
     `Delete this declaration and use the built-in.`,
-  // The ASYMMETRIC half of the reserved-word case: a keyword the grammar
-  // admits where a name is DECLARED (`LooseName`) but not where one is READ
-  // (`NameRefIdent`).  The declaration is accepted, so the author has no
-  // reason to suspect the name — and the failure lands on the USE, in an
-  // alternation whose candidate dump describes expression syntax.  Naming the
-  // asymmetry is the only thing that makes the refusal learnable; `from` works
-  // as a parameter and `to` works everywhere, so there is otherwise no rule to
-  // infer.  The set is derived from the grammar (`src/language/soft-keywords.ts`).
-  "loom.parse-error#reserved-in-expression": (p: { found: unknown }) =>
-    `'${p.found}' is a Loom keyword and cannot be READ as a name, even though it ` +
-    `is accepted where a name is DECLARED — so a parameter, field or binding ` +
-    `called '${p.found}' parses and can then never be mentioned. Rename it.`,
   // A declaration one scope off — `migration` inside `system { … }`,
   // `aggregate` straight in a `system`, `deployable` inside a `context`.  The
   // enclosing block's member loop exits, so chevrotain's own text is
@@ -523,8 +520,8 @@ export const messages = {
     `vendor settings go inside its config map: \`config: { ${p.key}: … }\`.`,
   "loom.parse-error#channel-tenant": (p: { channel: unknown }) =>
     `\`channel ${p.channel}\` takes no 'tenant' clause — a channel is a topic and names no tenant: ` +
-    `an event's org comes from the frame that emits it.  To emit into another org, write ` +
-    `\`with organizationContext.org = x { emit … }\`.`,
+    `an event's tenant comes from the frame that emits it.  To emit into another tenant, write ` +
+    `\`with currentTenant = x { emit … }\`.`,
   "loom.parse-error#misplaced-declaration": (p: {
     keyword: unknown;
     where: unknown;

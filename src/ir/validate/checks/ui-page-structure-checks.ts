@@ -1109,3 +1109,36 @@ export function checkOfReadBinds(
     });
   }
 }
+
+/** Refuse an `of:` read written on an aggregate or a workflow's instances
+ *  (`Order.all`, `Api.Order.byId(id)`, `Fulfillment.instances.all`) on a ui the
+ *  reference pair renders: a page there reads an api's operation or route
+ *  (`SalesApi.listOrders(…)`, `SalesApi.getOrderById(id: id)`).  A read of a name
+ *  lowering resolved, or of a projection, is not this shape. */
+export function checkOfReadApiShaped(
+  host: PageIR | ComponentIR,
+  where: string,
+  apiParamNames: ReadonlySet<string>,
+  aggNames: ReadonlySet<string>,
+  workflowNames: ReadonlySet<string>,
+  diags: LoomDiagnostic[],
+): void {
+  const seen = new Set<string>();
+  for (const root of walkerRenderedExprs(host)) {
+    walkExprDeep(root, (e) => {
+      if (e.kind !== "call" || !WALKER_READ_PRIMITIVES.has(e.name)) return;
+      const of = namedArg(e, "of");
+      if (!of || rootRefOf(of)?.refKind !== "unknown") return;
+      if (!ofReadBinds(of, apiParamNames, aggNames, workflowNames, new Set())) return;
+      const spelling = ofSpelling(of);
+      if (seen.has(spelling)) return;
+      seen.add(spelling);
+      diags.push({
+        severity: "error",
+        code: "loom.ui-read-api-shaped",
+        message: diagMessage("loom.ui-read-api-shaped", { primitive: e.name, spelling }),
+        source: where,
+      });
+    });
+  }
+}

@@ -12,7 +12,7 @@
 system InvariantFormatting {
   subdomain Billing {
     context Invoices has handlers {
-      aggregate Invoice has crud {
+      aggregate Invoice is optimisticallyConcurrent, has crud {
         seq: int
         code: string
         issued: date
@@ -98,4 +98,8 @@ system InvariantFormatting {
     api.invoices.destroy(first)
     expect(api.invoices.getById(first)).toThrow(404)
   }
+}
+
+language Domain {
+  term Invoice { plural: Invoices }
 }

@@ -2,7 +2,11 @@ import { diagMessage } from "../diagnostics/messages.js";
 import { chainKey, type MigrationChainKind } from "../ir/plan/migration-chains.js";
 import type { MigrationStep, MigrationsIR, SchemaSnapshot } from "../ir/types/migrations-ir.js";
 import { hasNonTransactionalSteps } from "../ir/util/migration-steps.js";
+import { MIGRATIONS_DIR, utcVersionNow } from "../util/migration-naming.js";
 import { snake, upperFirst } from "../util/naming.js";
+
+export { MIGRATIONS_DIR };
+
 import { deltaRecords, type MigrationDelta } from "./migrations-builder.js";
 import { canonicalSnapshot, memorySnapshotStore, type SnapshotStore } from "./snapshot.js";
 
@@ -32,9 +36,6 @@ import { canonicalSnapshot, memorySnapshotStore, type SnapshotStore } from "./sn
 // This module is pure (no `fs`): the CLI reads and writes the directory, the
 // playground keeps the same files in its VFS.
 // ---------------------------------------------------------------------------
-
-/** Directory, beside the entry `.ddd`, that holds the chain. */
-export const MIGRATIONS_DIR = "migrations";
 
 /** Version every generation is numbered from when no chain exists yet — the
  *  number an unrecorded model's initial migrations carry. */
@@ -502,20 +503,6 @@ function isMigrationName(name: string): boolean {
   return /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(name);
 }
 
-/** The current UTC instant as `YYYYMMDDHHMMSS` — the clock `migrate add`
- *  numbers a generation from. */
-export function utcVersionNow(date: Date = new Date()): string {
-  const p = (n: number, w = 2) => String(n).padStart(w, "0");
-  return (
-    p(date.getUTCFullYear(), 4) +
-    p(date.getUTCMonth() + 1) +
-    p(date.getUTCDate()) +
-    p(date.getUTCHours()) +
-    p(date.getUTCMinutes()) +
-    p(date.getUTCSeconds())
-  );
-}
-
 /** Number this run's non-empty deltas as the next entries of their chains.
  *  `now` is the caller's clock as `YYYYMMDDHHMMSS`; a number at or below the
  *  newest entry of ANY chain (plus its reservation) is moved above it, so
@@ -602,7 +589,26 @@ function versionFloor(prev: ChainEntry, prevInitial: boolean): bigint {
 function nextVersion(prev: ChainEntry | null, prevInitial: boolean, now: string): string {
   const floor = prev === null ? 0n : versionFloor(prev, prevInitial);
   const clock = BigInt(now);
-  return String(clock > floor ? clock : floor);
+  return clock > floor ? String(clock) : calendarVersion(floor);
+}
+
+/** The first version at or above `floor` that reads as a real UTC instant.
+ *  The reservations are plain integer additions, so a floor can name a 31 or 32
+ *  November or a 60th second; `Date.UTC` carries the overflow into the next
+ *  higher field, which only ever raises the number.  A version not in the
+ *  `YYYYMMDDHHMMSS` shape is kept as it is. */
+function calendarVersion(floor: bigint): string {
+  const m = /^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)$/.exec(String(floor));
+  if (!m) return String(floor);
+  const [y, mo, d, h, mi, s] = m.slice(1).map(Number) as [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+  ];
+  return utcVersionNow(new Date(Date.UTC(y, mo - 1, d, h, mi, s)));
 }
 
 function pascalName(kebab: string): string {

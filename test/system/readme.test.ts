@@ -11,13 +11,14 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 /** A one-backend, no-UI system, with unit `test` blocks but no `test e2e`. */
 const BACKEND_ONLY = `
   system Ledger {
     subdomain Core {
       context Accounting {
-        aggregate Entry has crud {
+        aggregate Entry is optimisticallyConcurrent, has crud {
           memo: string
           amount: int
 
@@ -41,8 +42,8 @@ const BACKEND_ONLY = `
 const BACKEND_AND_UI = `
   system Storefront {
     subdomain Core {
-      context Catalog {
-        aggregate Product has crud {
+      context Catalog has handlers {
+        aggregate Product is optimisticallyConcurrent, has crud {
           sku: string
         }
       }
@@ -50,9 +51,10 @@ const BACKEND_AND_UI = `
     storage pg { type: postgres }
     resource catalogState { for: Catalog, kind: state, use: pg }
     ui WebApp has scaffold(subdomains: [Core]) { }
+    api CoreApi has routes(of: Core)
     deployable api {
       platform: node, contexts: [Catalog],
-      dataSources: [catalogState], port: 3000, serves: none
+      dataSources: [catalogState], port: 3000, serves: CoreApi
 }
     deployable webApp { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
     test e2e "create a product" against api {
@@ -67,8 +69,8 @@ const BACKEND_AND_UI = `
 const TWO_BACKENDS = `
   system Split {
     subdomain Core {
-      context Orders { aggregate Order has crud { ref: string } }
-      context Billing { aggregate Invoice has crud { ref: string } }
+      context Orders { aggregate Order is optimisticallyConcurrent, has crud { ref: string } }
+      context Billing { aggregate Invoice is optimisticallyConcurrent, has crud { ref: string } }
     }
     storage ordersDb { type: postgres }
     storage billingDb { type: postgres }
@@ -92,7 +94,7 @@ const TWO_BACKENDS = `
 const DOTNET_BACKEND = `
   system Ledger {
     subdomain Core {
-      context Accounting { aggregate Entry has crud { memo: string } }
+      context Accounting { aggregate Entry is optimisticallyConcurrent, has crud { memo: string } }
     }
     storage pg { type: postgres }
     resource accountingState { for: Accounting, kind: state, use: pg }
@@ -104,7 +106,7 @@ const DOTNET_BACKEND = `
 `;
 
 async function readme(source: string): Promise<string> {
-  const files = await generateSystemFiles(source);
+  const files = await generateSystemFiles(withPlurals(source));
   const md = files.get("docs/README.md");
   expect(md, "generate system must emit a README.md at the output root").toBeDefined();
   return md!;
@@ -112,7 +114,7 @@ async function readme(source: string): Promise<string> {
 
 describe("README.md — it is emitted at all", () => {
   it("writes one at the system root", async () => {
-    const files = await generateSystemFiles(BACKEND_ONLY);
+    const files = await generateSystemFiles(withPlurals(BACKEND_ONLY));
     expect([...files.keys()]).toContain("docs/README.md");
   });
 
@@ -125,7 +127,7 @@ describe("docs/README.md — regenerated, never at the root", () => {
   // The project's root README.md is the team's own file (`ddd new` writes
   // one), so the generated page lives under docs/ and is ordinary output.
   it("writes no root README.md", async () => {
-    const files = await generateSystemFiles(BACKEND_ONLY);
+    const files = await generateSystemFiles(withPlurals(BACKEND_ONLY));
     expect(files.has("README.md")).toBe(false);
   });
 });
@@ -327,7 +329,7 @@ describe("README.md — it is derived, not a static blob", () => {
     expect(md).toContain("the OpenAPI document");
     // No requirement / solution / testCase in this model, so no traceability
     // artifact is emitted — and the README must not advertise one.
-    const files = await generateSystemFiles(BACKEND_ONLY);
+    const files = await generateSystemFiles(withPlurals(BACKEND_ONLY));
     expect(files.has("docs/traceability.md")).toBe(false);
     expect(md).not.toContain("requirement traceability");
   });
@@ -352,7 +354,7 @@ system Shop {
   auth { enforcement: opt  provider: auth0  oidc { issuer: "https://shop.eu.auth0.com/"  clientId: env("OIDC_CLIENT_ID") } }
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order has crud { code: string }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string }
     }
   }
   storage primary { type: postgres }
@@ -366,7 +368,7 @@ system Shop {
 }`;
 
   it("names the dev Keycloak, the demo user and a token recipe that matches the realm", async () => {
-    const files = await generateSystemFiles(OIDC);
+    const files = await generateSystemFiles(withPlurals(OIDC));
     const md = files.get("docs/README.md")!;
     const realm = JSON.parse(files.get("keycloak/realm.json")!) as {
       realm: string;
@@ -385,14 +387,14 @@ system Shop {
   // A declared env-bound audience fails closed when it resolves empty, so the
   // "real provider" recipe must name the variable or the deployment 401s.
   it("names OIDC_AUDIENCE for a real provider only when the model declares an env audience", async () => {
-    const plain = (await generateSystemFiles(OIDC)).get("docs/README.md")!;
+    const plain = (await generateSystemFiles(withPlurals(OIDC))).get("docs/README.md")!;
     expect(plain).not.toContain("plus `OIDC_AUDIENCE`");
     const withAud = OIDC.replace(
       'clientId: env("OIDC_CLIENT_ID") }',
       'clientId: env("OIDC_CLIENT_ID")  audience: env("OIDC_AUDIENCE") }',
     );
     expect(withAud).not.toBe(OIDC);
-    const md = (await generateSystemFiles(withAud)).get("docs/README.md")!;
+    const md = (await generateSystemFiles(withPlurals(withAud))).get("docs/README.md")!;
     expect(md).toContain("plus `OIDC_AUDIENCE` (the value that provider puts in `aud`)");
     expect(md).toContain("rejects every token");
   });
@@ -427,7 +429,7 @@ describe("README.md — what the in-process suites need", () => {
 
   it("says a context test needs Postgres and points the suite at the project's own database", async () => {
     expect(WITH_INTEGRATION).not.toBe(BACKEND_ONLY);
-    const files = await generateSystemFiles(WITH_INTEGRATION);
+    const files = await generateSystemFiles(withPlurals(WITH_INTEGRATION));
     // Vacuity guard: the model really emitted an integration suite.
     expect([...files.keys()].some((p) => /^api\/.*integration.*\.test\.ts$/.test(p))).toBe(true);
     const md = files.get("docs/README.md")!;
@@ -442,8 +444,8 @@ describe("README.md — what the in-process suites need", () => {
     expect(md).toContain("npm test -- -t 'an entry keeps its memo'   # just one test");
     const dotnet = await readme(
       DOTNET_BACKEND.replace(
-        "context Accounting { aggregate Entry has crud { memo: string } }",
-        `context Accounting { aggregate Entry has crud { memo: string
+        "context Accounting { aggregate Entry is optimisticallyConcurrent, has crud { memo: string } }",
+        `context Accounting { aggregate Entry is optimisticallyConcurrent, has crud { memo: string
         test "an entry keeps its memo" { let e = Entry.create(memo: "rent")  expect(e.memo).toBe("rent") } } }`,
       ),
     );

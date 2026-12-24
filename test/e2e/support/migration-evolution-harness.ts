@@ -69,7 +69,9 @@ export function readFixture(
     | "move-evolved-target-first"
     | "shared-db"
     | "stored-event-base"
-    | "stored-event-evolved",
+    | "stored-event-evolved"
+    | "projection-fill-base"
+    | "projection-fill-evolved",
 ): string {
   return fs.readFileSync(path.join(fixtureDir, `${name}.ddd`), "utf8");
 }
@@ -385,6 +387,12 @@ function migrationEntries(root: string): string[] {
     .sort((x, y) => rank(x) - rank(y) || (x < y ? -1 : x > y ? 1 : 0));
 }
 
+/** The recorded entries of the context chains alone: the tables a model
+ *  declares, without the runtime tables a deployable's own chain records. */
+function contextEntries(root: string): string[] {
+  return migrationEntries(root).filter((f) => !f.startsWith(`deployables${path.sep}`));
+}
+
 /** The migration chain `generate` records into, beside `app.ddd`. */
 export function chainDir(outDir: string): string {
   return path.join(outDir, "migrations");
@@ -617,12 +625,12 @@ export async function runMigrationEvolutionGate(driver: BackendDriver): Promise<
     generate(base, driver.platform, treeA);
     driver.install(appA);
     const v1 = await boot(appA, chain);
-    // Each migration chain keeps its own history, in the chain's schema: the
-    // fixture's one chain is context Catalog's, so its history is in `catalog`
-    // and nothing keeps one in `public`.
-    expect(historySchemas(server, "chain"), "the schemas holding a migration history").toEqual([
-      "catalog",
-    ]);
+    // Each migration chain keeps its own history, in the chain's schema:
+    // context Catalog's in `catalog`, and nothing keeps one in `public`.  A
+    // node deployable records its runtime tables in a chain of its own, `d`.
+    expect(historySchemas(server, "chain"), "the schemas holding a migration history").toEqual(
+      driver.platform === "node" ? ["catalog", "d"] : ["catalog"],
+    );
     const id = await seedV1Product(v1.base);
     v1.stop();
     await settle();
@@ -683,7 +691,7 @@ export async function runMoneyBoundsCatchUpGate(): Promise<void> {
   try {
     generate(base, "node", tree);
     const migDir = path.join(tree, "d", "migrations");
-    const initial = migrationEntries(migDir).find((f) => f.endsWith(".sql"));
+    const initial = contextEntries(migDir).find((f) => f.endsWith(".sql"));
     if (!initial) throw new Error(`no initial migration emitted under ${migDir}`);
     const initialSql = fs.readFileSync(path.join(migDir, initial), "utf8");
     if (!initialSql.includes("DECIMAL(19, 4)")) {
@@ -760,7 +768,7 @@ export async function runMoneyBoundsCatchUpGate(): Promise<void> {
 
     // (b) With the flag: a delta migration exists and applies.
     generate(base, "node", tree, { allowDestructive: true });
-    const delta = migrationEntries(migDir)
+    const delta = contextEntries(migDir)
       .filter((f) => f.endsWith(".sql") && f !== initial)
       .sort();
     if (delta.length !== 1) {
@@ -818,7 +826,7 @@ export async function runValueCollectionEvolutionGate(): Promise<void> {
   try {
     generate(v1, "node", tree);
     const migDir = path.join(tree, "d", "migrations");
-    const initial = migrationEntries(migDir).find((f) => f.endsWith(".sql"));
+    const initial = contextEntries(migDir).find((f) => f.endsWith(".sql"));
     if (!initial) throw new Error(`no initial migration emitted under ${migDir}`);
 
     // The Initial migration is the control: it must already omit the phantom
@@ -845,7 +853,7 @@ export async function runValueCollectionEvolutionGate(): Promise<void> {
     // value-collection field is a pure table add and needs no flag.
     generate(v2, "node", tree);
 
-    const deltas = migrationEntries(migDir)
+    const deltas = contextEntries(migDir)
       .filter((f) => f.endsWith(".sql") && f !== initial)
       .sort();
     if (deltas.length !== 1) {
@@ -1059,7 +1067,7 @@ export async function runGuidBackfillEvolutionGate(): Promise<void> {
   try {
     generate(v1, "node", tree);
     const migDir = path.join(tree, "d", "migrations");
-    const initial = migrationEntries(migDir).find((f) => f.endsWith(".sql"));
+    const initial = contextEntries(migDir).find((f) => f.endsWith(".sql"));
     if (!initial) throw new Error(`no initial migration emitted under ${migDir}`);
     const pg = await startPgServer();
     server = pg;
@@ -1074,7 +1082,7 @@ export async function runGuidBackfillEvolutionGate(): Promise<void> {
 
     // Not destructive: generating v2 records the add without --allow-destructive.
     generate(v2, "node", tree);
-    const deltas = migrationEntries(migDir)
+    const deltas = contextEntries(migDir)
       .filter((f) => f.endsWith(".sql") && f !== initial)
       .sort();
     if (deltas.length !== 1) {
@@ -1133,7 +1141,7 @@ export async function runSingleChildUniqueGate(): Promise<void> {
   try {
     generate(v1, "node", tree);
     const migDir = path.join(tree, "d", "migrations");
-    const before = new Set(migrationEntries(migDir).filter((f) => f.endsWith(".sql")));
+    const before = new Set(contextEntries(migDir).filter((f) => f.endsWith(".sql")));
     const pg = await startPgServer();
     server = pg;
     resetDatabase(pg, "singlechild");
@@ -1150,7 +1158,7 @@ export async function runSingleChildUniqueGate(): Promise<void> {
     );
 
     generate(v2, "node", tree);
-    const deltas = migrationEntries(migDir)
+    const deltas = contextEntries(migDir)
       .filter((f) => f.endsWith(".sql") && !before.has(f))
       .sort();
     if (deltas.length === 0) throw new Error("expected a delta migration rebuilding the index");
@@ -1215,7 +1223,7 @@ export async function runReshapeFkGate(): Promise<void> {
   try {
     generate(v1, "node", tree);
     const migDir = path.join(tree, "d", "migrations");
-    const before = new Set(migrationEntries(migDir).filter((f) => f.endsWith(".sql")));
+    const before = new Set(contextEntries(migDir).filter((f) => f.endsWith(".sql")));
     const pg = await startPgServer();
     server = pg;
     resetDatabase(pg, "reshapefk");
@@ -1249,7 +1257,7 @@ export async function runReshapeFkGate(): Promise<void> {
       `node ${cli} scaffold ${dddPath} -o ${tree} && node ${cli} generate system ${dddPath} -o ${tree}`,
       { stdio: "pipe", cwd: repoRoot },
     );
-    const deltas = migrationEntries(migDir)
+    const deltas = contextEntries(migDir)
       .filter((f) => f.endsWith(".sql") && !before.has(f))
       .sort();
     if (deltas.length === 0) throw new Error("expected a delta migration reshaping carts");
@@ -1327,7 +1335,7 @@ export async function runFkToggleGate(): Promise<void> {
     generate(checked, "node", tree);
     const migDir = path.join(tree, "d", "migrations");
     const sqlFiles = (): string[] =>
-      migrationEntries(migDir)
+      contextEntries(migDir)
         .filter((f) => f.endsWith(".sql"))
         .sort();
     const pg = await startPgServer();
@@ -1393,7 +1401,7 @@ export async function runFieldDefaultEvolutionGate(): Promise<void> {
   try {
     generate(v1, "node", tree);
     const migDir = path.join(tree, "d", "migrations");
-    const initial = migrationEntries(migDir).find((f) => f.endsWith(".sql"));
+    const initial = contextEntries(migDir).find((f) => f.endsWith(".sql"));
     if (!initial) throw new Error(`no initial migration emitted under ${migDir}`);
     const initialSql = fs.readFileSync(path.join(migDir, initial), "utf8");
 
@@ -1416,7 +1424,7 @@ export async function runFieldDefaultEvolutionGate(): Promise<void> {
     // naming `ADD COLUMN ord.orders.status NOT NULL (no default)`.
     generate(v2, "node", tree);
 
-    const deltas = migrationEntries(migDir)
+    const deltas = contextEntries(migDir)
       .filter((f) => f.endsWith(".sql") && f !== initial)
       .sort();
     if (deltas.length !== 1) {
@@ -1441,7 +1449,7 @@ export async function runFieldDefaultEvolutionGate(): Promise<void> {
     // the same", not "the string I expected came back".
     generate(v2, "node", freshTree);
     const freshMigDir = path.join(freshTree, "d", "migrations");
-    const freshInitial = migrationEntries(freshMigDir).find((f) => f.endsWith(".sql"));
+    const freshInitial = contextEntries(freshMigDir).find((f) => f.endsWith(".sql"));
     if (!freshInitial) throw new Error(`no initial migration emitted under ${freshMigDir}`);
     const freshSql = fs
       .readFileSync(path.join(freshMigDir, freshInitial), "utf8")
@@ -1503,7 +1511,7 @@ export async function runFieldDefaultEvolutionGate(): Promise<void> {
     // naturally inert, so the default cannot churn on every regen.
     generate(v2, "node", tree);
     expect(
-      migrationEntries(migDir)
+      contextEntries(migDir)
         .filter((f) => f.endsWith(".sql"))
         .sort(),
     ).toEqual([initial, deltas[0]!].sort());
@@ -1635,10 +1643,12 @@ export async function runJournalOrderingGate(driver: BackendDriver): Promise<voi
     const id = await seedV1Product(v1.base);
     v1.stop();
     await settle();
-    // Two context chains, two histories: each in its own context's schema.
+    // Two context chains, two histories, each in its own context's schema, and
+    // the deployable's chain in `d`.
     expect(historySchemas(server, "journal"), "the schemas holding a migration history").toEqual([
       "billing",
       "catalog",
+      "d",
     ]);
 
     // What the database recorded as applied.  The runner writes `entry.when`
@@ -1764,7 +1774,7 @@ export async function runJournalOrderingGate(driver: BackendDriver): Promise<voi
 //       the migration applies and a duplicate is a 409 again.
 // ---------------------------------------------------------------------------
 
-const ACCOUNT_V1 = "aggregate Account has crud {";
+const ACCOUNT_V1 = "aggregate Account is optimisticallyConcurrent, has crud {";
 
 /** Remove one column from the recorded baseline under `tree` — the head
  *  migration-chain entry whose schema has `table` — the "this database
@@ -1788,7 +1798,7 @@ function dropBaselineColumn(tree: string, table: string, column: string): void {
   }
   throw new Error(`no recorded migration has table ${table}`);
 }
-const ACCOUNT_SOFT = "aggregate Account is softDeletable has crud {";
+const ACCOUNT_SOFT = "aggregate Account is optimisticallyConcurrent, softDeletable, has crud {";
 
 export async function runUniqueIndexEvolutionGate(driver: BackendDriver): Promise<void> {
   if (!driver.toolchain.check()) {
@@ -1906,11 +1916,10 @@ migration "harden" { sql before "DELETE FROM ledger.accounts WHERE is_deleted = 
     v1.stop();
     await settle();
 
-    // --- between v1 and v2: a POPULATED TPH table from before `versioned` --
-    // Every aggregate is versioned by default (M-T3.4), so no `.ddd` can spell
-    // "v1 without `versioned`" any more — but a database created before that
-    // has a populated TPH shared table with no `version` column, and the next
-    // generation must add it.  Recreate exactly that state, the way the
+    // --- between v1 and v2: a POPULATED TPH table with no version counter --
+    // An aggregate that gains `optimisticallyConcurrent` has a populated TPH
+    // shared table with no `row_version` column, and the next generation must
+    // add it.  Recreate exactly that state, the way the
     // money-bounds catch-up gate recreates a pre-#2575 one: drop the column
     // from the database AND from the committed baseline snapshot.  The v2
     // diff then adds `version` to a table holding rows.  It applies with no
@@ -1925,7 +1934,7 @@ migration "harden" { sql before "DELETE FROM ledger.accounts WHERE is_deleted = 
     generate(v2Src, driver.platform, tree);
     driver.rebuild?.(appDir);
     const v2 = await boot(pg);
-    // `versioned` re-added to the populated TPH table: applied with no flag,
+    // `row_version` added to the populated TPH table: applied with no flag,
     // every pre-existing row seeded at version 1, and the row still reads 200.
     expect(
       psql(
@@ -2299,9 +2308,11 @@ export async function runSharedDatabaseGate(driver: BackendDriver): Promise<void
       ),
       "system tables, by schema",
     ).toEqual([
+      "billing.__idempotency_key",
       "billing.__migrations",
       "billing.__outbox",
       "catalog.__migrations",
+      "catalog_svc.__idempotency_key",
       "catalog_svc.__migrations",
       "catalog_svc.__outbox",
     ]);
@@ -2397,6 +2408,86 @@ export async function runStoredEventEvolutionGate(
     expect(retyped).not.toBe(v2);
     expect(() => generate(retyped, driver.platform, tree)).toThrow(/loom\.migration-stored-event/);
     return { replayed };
+  } finally {
+    await app?.stop();
+    server?.stop();
+    fs.rmSync(tree, { recursive: true, force: true });
+  }
+}
+
+/** A folded projection added in release 2 serves the rows release 1 stored:
+ *  the fill step copies them.  Without the step `migrate add` refuses. */
+export async function runProjectionFillEvolutionGate(
+  driver: BackendDriver,
+): Promise<{ board: unknown; started: unknown; computed: unknown; large: string }> {
+  const v1 = readFixture("projection-fill-base");
+  const v2 = readFixture("projection-fill-evolved");
+  const tree = fs.mkdtempSync(path.join(os.tmpdir(), "loom-mev-projection-fill-"));
+  let server: PgServer | undefined;
+  let app: BootHandle | undefined;
+  try {
+    generate(v1, driver.platform, tree);
+    const appDir = path.join(tree, "d");
+    driver.install(appDir);
+    const pg = await startPgServer();
+    server = pg;
+    resetDatabase(pg, "projectionfill");
+    const conn: PgConn = { ...pg, db: "projectionfill" };
+    const port = await freePort();
+    const base = `http://127.0.0.1:${port}`;
+    const boot = async () => {
+      const h = driver.boot(appDir, conn, port);
+      app = h;
+      await waitForReady(h.base, h.bootLog, driver.readyTimeoutMs);
+    };
+    const create = async (total: number): Promise<string> => {
+      const r = await fetch(`${base}/api/orders`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ total }),
+      });
+      expect(r.status, `seed order: ${await r.clone().text()}`).toBe(201);
+      return ((await r.json()) as { id: string }).id;
+    };
+
+    await boot();
+    const large = await create(100);
+    await create(0);
+    await app?.stop();
+
+    const unfilled = v2.replace(/migration "add-board" \{[^}]*\}\n/, "");
+    expect(unfilled).not.toBe(v2);
+    expect(() => generate(unfilled, driver.platform, tree)).toThrow(
+      /folded projection 'OrderBoard' is new/,
+    );
+
+    generate(v2, driver.platform, tree);
+    await boot();
+    const read = async (): Promise<unknown> => {
+      const r = await fetch(`${base}/api/projections/order_board`);
+      expect(r.status, `board: ${await r.clone().text()}`).toBe(200);
+      return r.json();
+    };
+    const board = await read();
+    await app?.stop();
+
+    // Release 3 adds a field to the read model, with no fill for it: the row
+    // already there starts where a new row starts.
+    const v3 = unfilled.replace("note: string?", "note: string?\n        seen: int");
+    expect(v3).not.toBe(unfilled);
+    generate(v3, driver.platform, tree);
+    await boot();
+    const started = await read();
+    await app?.stop();
+
+    // Release 4 adds another, computed from the stored order.
+    const v4 = v2
+      .replace("note: string?", "note: string?\n        seen: int\n        doubled: int")
+      .replace("note = null", "note = null, seen = 1, doubled = o.total * 2");
+    expect(v4).toContain("doubled = o.total * 2");
+    generate(v4, driver.platform, tree);
+    await boot();
+    return { board, started, computed: await read(), large };
   } finally {
     await app?.stop();
     server?.stop();

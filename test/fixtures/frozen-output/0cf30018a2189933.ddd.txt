@@ -8,9 +8,9 @@ system TphLines {
   subdomain Registry {
     context Parties has handlers {
       valueObject Line { sku: string  qty: int }
-      abstract aggregate Party { name: string }
-      aggregate Customer extends Party has crud { lines: Line[] }
-      aggregate Sponsor extends Party { rating: int }
+      abstract aggregate Party is optimisticallyConcurrent { name: string }
+      aggregate Customer extends Party is optimisticallyConcurrent, has crud { lines: Line[] }
+      aggregate Sponsor extends Party is optimisticallyConcurrent { rating: int }
     }
   }
   api PartiesApi has routes(of: Registry)
@@ -51,5 +51,10 @@ system TphLines {
     api.customers.destroy(c)
     expect(api.customers.getById(c)).toThrow(404)
   }
+}
+language Domain {
+  term Party { plural: Parties }
+  term Customer { plural: Customers }
+  term Sponsor { plural: Sponsors }
 }
 // loom-test-source: test/fixtures/corpus/tph-value-collection.ddd

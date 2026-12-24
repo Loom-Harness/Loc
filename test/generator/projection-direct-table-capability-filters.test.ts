@@ -24,6 +24,7 @@ import { describe, expect, it } from "vitest";
 import { inlineDapperScope } from "../_helpers/dapper-scope.js";
 import { inlineDrizzleScope } from "../_helpers/drizzle-scope.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** `softDeletable` contributes a NON-principal filter (`!this.isDeleted`). */
@@ -104,7 +105,7 @@ const tenancySystem = (platform: string) => `
 `;
 
 async function fileContaining(src: string, needle: string): Promise<string> {
-  const files = await generateSystemFiles(src);
+  const files = await generateSystemFiles(withPlurals(src));
   for (const [path, body] of files) {
     if (path.includes(needle)) return inlineDrizzleScope(files, inlineDapperScope(body));
   }
@@ -125,7 +126,7 @@ describe("direct-table projection — node (Hono/Drizzle)", () => {
   it("scopes a tenantOwned source to the caller, and honours `ignoring *`", async () => {
     const f = await fileContaining(tenancySystem("node"), "query-projections");
     expect(f).toContain(
-      "db.select({ total: count() }).from(schema.orders).where(eq(schema.orders.tenantId, requireCurrentUser().operatingOrg))",
+      "db.select({ total: count() }).from(schema.orders).where(eq(schema.orders.tenantId, requireCurrentUser().operatingTenant))",
     );
     // The scope helper needs its import — an undefined name would not compile,
     // which is how a filter that is applied differs from one that is merely

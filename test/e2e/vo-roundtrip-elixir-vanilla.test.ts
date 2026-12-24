@@ -5,6 +5,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { withPlurals } from "../_helpers/plurals.js";
 import { requireDocker } from "./support/docker-probe.js";
 import { mixDepsGet, mixLocalInstall } from "./support/mix-retry.js";
 
@@ -113,7 +114,7 @@ const FIXTURE_DDD = `system VoRoundTrip {
         weight: decimal
         invariant weight >= 0
       }
-      aggregate Invoice has crud {
+      aggregate Invoice is optimisticallyConcurrent, has crud {
         ref: string
         total: Cost
         tag: Tag
@@ -160,7 +161,7 @@ describe.skipIf(!ENABLED)(
 
       const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-vo-pxv-"));
       const dddPath = path.join(outDir, "phx-vanilla-vo.ddd");
-      fs.writeFileSync(dddPath, FIXTURE_DDD);
+      fs.writeFileSync(dddPath, withPlurals(FIXTURE_DDD));
 
       // Postgres source: either a workflow-supplied service container
       // (set LOOM_OBS_PG_URL and LOOM_OBS_PG_DB) or a throwaway docker

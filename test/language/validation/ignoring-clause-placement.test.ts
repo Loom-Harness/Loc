@@ -56,7 +56,7 @@ const LEGAL_READS = `
     capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
     subdomain D { context C {
       criterion BigOrders() of Order = this.total > 0
-      aggregate Order is softDeletable { total: int }
+      aggregate Order is softDeletable, optimisticallyConcurrent { total: int }
       criterion OrdersRecent of Order = this.total > 0
       workflow Sweep {
         create(x: int) {
@@ -102,7 +102,7 @@ describe("loom.ignoring-clause-placement — the bypass clause only where it is 
     const { diagnostics } = await parseString(
       withProjection(`
           from Order as o
-          where o.status == OrderStatus.Confirmed ignoring softDeletable
+          where (o.status == OrderStatus.Confirmed ignoring softDeletable)
           group by o.status
           select status = o.status, orders = count()`),
     );
@@ -149,7 +149,7 @@ describe("loom.ignoring-clause-placement — the bypass clause only where it is 
         capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
         subdomain D { context C {
           criterion Big(min: int) of Order = this.total > min
-          aggregate Order is softDeletable {
+          aggregate Order is softDeletable, optimisticallyConcurrent {
             total: int
             operation bump() { total := total + 1 }
           }

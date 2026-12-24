@@ -14,6 +14,7 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { javaFile } from "../../_helpers/java-layout.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
 system Banking {
@@ -24,7 +25,7 @@ system Banking {
         currency: string
         invariant amount >= 0
       }
-      aggregate Account has crud {
+      aggregate Account is optimisticallyConcurrent, has crud {
         holder: string
         balance: Cost
       }
@@ -41,10 +42,16 @@ system Banking {
           return Cost { amount: amount.amount, currency: amount.currency }
         }
       }
+      command CreateAccount { holder: string  balance: Cost }
+      commandHandler CreateAccount(cmd: CreateAccount): Account id {
+        let o = Account.create(holder: cmd.holder, balance: cmd.balance)
+        return o.id
+      }
+
       workflow RegisterAccount transactional {
         create(source: string, dest: string, balance: Cost) {
           precondition Registration.isEmailAvailable(source)
-          let acct = Account.create(holder: dest, balance: balance)
+          send CreateAccount { holder: dest, balance: balance }
         }
       }
     }
@@ -64,7 +71,7 @@ system Banking {
 const ROOT = "api/src/main/java/com/loom/api";
 
 async function files(): Promise<Map<string, string>> {
-  return generateSystemFiles(SRC);
+  return generateSystemFiles(withPlurals(SRC));
 }
 
 describe("java generator — reading-tier domainService", () => {
@@ -91,9 +98,7 @@ describe("java generator — reading-tier domainService", () => {
     const wf = javaFile(await files(), `${ROOT}/application/workflows/AccountsWorkflows.java`)!;
     // Constructor-injected bean (field name lowerFirst(service)).
     expect(wf).toContain("private final Registration registration;");
-    expect(wf).toContain(
-      "AccountsWorkflows(ApplicationEventPublisher eventPublisher, AccountRepository accountsRepository, Registration registration)",
-    );
+    expect(wf).toContain("AccountsWorkflows(Registration registration, AccountsBus accountsBus)");
     expect(wf).toContain("this.registration = registration;");
     expect(wf).toContain("import com.loom.api.accounts.domain.Registration;");
     // Instance call at the use site (inside the precondition guard) — the

@@ -5,8 +5,13 @@ import type { TypeIR } from "./types.js";
 import type { ApiIR, UiIR } from "./ui.js";
 
 /** A deployment plan: subdomains grouping bounded contexts, plus the
- * deployable artefacts that ship subsets of those contexts. */
-export interface SystemIR {
+ * deployable artefacts that ship subsets of those contexts.
+ *
+ * This is the system as declared, with every tenancy it holds.  It carries no
+ * single tenancy, so a reader of tenant facts can't take it: such a reader
+ * takes a {@link SystemIR}, the system as one tenancy sees it
+ * (`src/ir/util/tenancy-view.ts`). */
+export interface DeclaredSystemIR {
   name: string;
   subdomains: SubdomainIR[];
   deployables: DeployableIR[];
@@ -29,12 +34,11 @@ export interface SystemIR {
    *  `user { ... }` block (validator enforces).  Drives the generated
    *  OIDC verifier + `/auth/*` handshake on opted-in deployables. */
   auth?: AuthIR;
-  /** Optional system-wide tenancy declaration (tenancy.md).
-   *  Populated when a subdomain declares `tenancy using <Registry>`; the
-   *  claim is the one its deployables' `tenant: user.<claim>` name.  Claim-exists / registry-exists / stance checks are the
-   *  phase-④/⑦ tenancy validators' job — this carries the declared
-   *  facts only. */
-  tenancy?: TenancyIR;
+  /** The tenancies the system declares, one per subdomain with a `tenancy
+   *  using <Registry>` block, in source order (tenancy.md).  Which one a
+   *  context or a deployable belongs to is `tenancyOfContext` /
+   *  `tenancyOfDeployable` (`src/ir/util/tenancy-view.ts`). */
+  tenancies: TenancyIR[];
   /** Optional system-wide visual-identity tokens.  Populated when the
    *  source declares a `theme { ... }` block at system scope.  Each
    *  deployable rendering a ui consumes the same ThemeIR; the platform's
@@ -82,6 +86,18 @@ export interface SystemIR {
   /** Hand-written adapters for ports (target-language.md §10), at system
    *  scope; a deployable binds one per hosted port in `adapters:`. */
   adapters?: AdapterIR[];
+}
+
+/** The system as one tenancy sees it: what every generator, plan fact and
+ *  tenancy check reads.  Its contexts, apis, uis and deployables are the ones of
+ *  that tenancy plus the shared ones, so it is a complete system with at most
+ *  one tenancy.  Built by `tenancyViews` (`src/ir/util/tenancy-view.ts`) and
+ *  nowhere else.
+ *
+ *  `tenancy` is a required key: `undefined` says "this system has no tenancy",
+ *  never "nobody chose one", and a {@link DeclaredSystemIR} is not assignable. */
+export interface SystemIR extends DeclaredSystemIR {
+  tenancy: TenancyIR | undefined;
 }
 
 /** Physical binding of a `channel` to a `storage` (channels.md).
@@ -316,6 +332,8 @@ export interface AuthIR {
  *  `crossTenant` + capabilities (derive-don't-stamp), never stored on
  *  the IR. */
 export interface TenancyIR {
+  /** The subdomain whose `tenancy using` block declares it. */
+  subdomain: string;
   claimField: string;
   registryName: string;
   /** The aggregates the registry subdomain's `tenancy using <Registry> { … }`
@@ -323,6 +341,9 @@ export interface TenancyIR {
   bindings?: { membership?: string; partnership?: string };
   /** The `membership using M(inviteTtl: N)` days, when the entry writes one. */
   inviteTtlDays?: number;
+  /** The `membership using M(founderRole: R)` role, when the entry writes one:
+   *  founding a tenant with an `owner` invites them in this role. */
+  founderRole?: string;
 }
 
 /** End-to-end test that targets a running deployable. */

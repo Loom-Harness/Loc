@@ -8,7 +8,7 @@
 system ResourceMailerSes {
   subdomain D {
     context Billing has handlers {
-      aggregate Invoice has crud { email: string }
+      aggregate Invoice is optimisticallyConcurrent, has crud { email: string }
       // workflow leg
       workflow issue {
         create(email: string) {
@@ -49,4 +49,9 @@ system ResourceMailerSes {
     api.invoices.destroy(i)
     expect(api.invoices.getById(i)).toThrow(404)
   }
+}
+
+language Domain {
+  term Invoice { plural: Invoices }
+  term issue { plural: issues }
 }

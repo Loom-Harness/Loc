@@ -4,13 +4,13 @@
 system WorkflowParentFirst {
   subdomain Fanout {
     context Fanout has handlers {
-      aggregate Batch has crud {
+      aggregate Batch is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Seed has crud {
+      aggregate Seed is optimisticallyConcurrent, has crud {
         label: string
       }
-      aggregate Line has crud {
+      aggregate Line is optimisticallyConcurrent, has crud {
         batch: Batch id
         label: string
       }
@@ -18,10 +18,10 @@ system WorkflowParentFirst {
 
       workflow fanOut {
         create(name: string) {
-          let b = Batch.create(name: name)
+          let b: Batch id = send CreateBatchCommand { name: name }
           let rows = Seed.all(AnySeed, sort: [label asc], page: { offset: 0, limit: 100 })
           for s in rows {
-            let l = Line.create(batch: b.id, label: s.label)
+            send CreateLineCommand { batch: b, label: s.label }
           }
         }
       }
@@ -69,5 +69,11 @@ system WorkflowParentFirst {
     api.seeds.destroy(gone.id)
     expect(api.seeds.getById(seed.id).label).toBe("z")
   }
+}
+language Domain {
+  term Batch { plural: Batches }
+  term Seed { plural: Seeds }
+  term Line { plural: Lines }
+  term fanOut { plural: fanOuts }
 }
 // loom-test-source: test/fixtures/corpus/workflow-parent-first.ddd

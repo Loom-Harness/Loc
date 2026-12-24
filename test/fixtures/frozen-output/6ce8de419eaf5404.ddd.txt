@@ -2,10 +2,10 @@
 system RC {
   subdomain Roster {
     context Roster has handlers, pagedHandler(of: TrainersHoldingInParty) {
-      aggregate Pokemon has crud {
+      aggregate Pokemon is optimisticallyConcurrent, has crud {
         species: string
       }
-      aggregate Trainer has crud {
+      aggregate Trainer is optimisticallyConcurrent, has crud {
         name: string
         party: Pokemon id[]
       }
@@ -23,4 +23,9 @@ system RC {
     serves: RApi
     port: 4000
   }
+}
+
+language Domain {
+  term Pokemon { plural: Pokemons }
+  term Trainer { plural: Trainers }
 }

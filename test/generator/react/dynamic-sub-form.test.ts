@@ -14,6 +14,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = (design: string) => `
 system Shop {
@@ -21,7 +22,7 @@ system Shop {
   subdomain Catalog {
     context Cat has handlers {
       valueObject LineItem { sku: string  qty: int }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         items: LineItem[]
       }
@@ -42,7 +43,7 @@ system Shop {
 `;
 
 async function pageTsx(design: string): Promise<string> {
-  const files = await generateSystemFiles(SRC(design));
+  const files = await generateSystemFiles(withPlurals(SRC(design)));
   return files.get("web/src/pages/new_order.tsx")!;
 }
 
@@ -94,7 +95,7 @@ describe.each(PACKS)("react dynamic sub-form rows — $design", ({ design, contr
 system S {
   api A has routes(of: Sub)
   subdomain Sub { context C has handlers {
-    aggregate Widget has crud { name: string  size: int }
+    aggregate Widget is optimisticallyConcurrent, has crud { name: string  size: int }
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
@@ -104,7 +105,7 @@ system S {
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
   deployable web { platform: web targets: api ui: W { Shop: api } port: 3005 design: ${design} }
 }`;
-    const files = await generateSystemFiles(scalar);
+    const files = await generateSystemFiles(withPlurals(scalar));
     const tsx = files.get("web/src/pages/new_widget.tsx")!;
     expect(tsx).not.toContain("useFieldArray");
   });
@@ -122,7 +123,7 @@ system Shop {
   subdomain Catalog {
     context Cat has handlers {
       valueObject LineItem { sku: string  qty: int }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customer: string
         items: LineItem[]
         operation addItems(more: LineItem[]) { }
@@ -148,7 +149,7 @@ system Shop {
 `;
 
   it("hoists useFieldArray for an array-of-VO op parameter", async () => {
-    const files = await generateSystemFiles(OP_SRC);
+    const files = await generateSystemFiles(withPlurals(OP_SRC));
     const tsx = files.get("web/src/pages/order_detail.tsx")!;
     expect(tsx).toContain(
       'const { fields: moreFields, append: appendMore, remove: removeMore } = useFieldArray({ control, name: "more" });',

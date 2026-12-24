@@ -18,7 +18,7 @@ const SRC = `
   system S {
     subdomain Sales {
       context Sales has handlers {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           customerId: string
           derived display: string = customerId
           quantity:   int
@@ -47,6 +47,8 @@ const SRC = `
       port: 3001
     }
   }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 describe("scaffold detail page — operation modals", () => {
@@ -102,7 +104,7 @@ const COMPONENT_SRC = `
   system S {
     subdomain Sales {
       context Sales has handlers {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           customerId: string
           derived display: string = customerId
           operation confirm() { }
@@ -128,6 +130,8 @@ const COMPONENT_SRC = `
       port: 3001
     }
   }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 describe("instance-qualified op-form inside a component", () => {
@@ -159,7 +163,7 @@ const BARE_OPFORM_SRC = `
   system S {
     subdomain Sales {
       context Sales has handlers {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           customerId: string
           derived display: string = customerId
           operation confirm() { }
@@ -190,6 +194,8 @@ const BARE_OPFORM_SRC = `
       port: 3001
     }
   }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 describe("bare op-form (no enclosing Modal) in a hand-written page", () => {

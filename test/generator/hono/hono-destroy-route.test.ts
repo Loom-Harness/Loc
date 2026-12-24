@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 // ---------------------------------------------------------------------------
 // Hono canonical-destroy consumption.
@@ -15,12 +16,12 @@ const FIXTURE = `system AcmeDel {
   subdomain Ops {
     context Ops has handlers {
       // crud injects a canonical create + destroy + update.
-      aggregate Widget has crud {
+      aggregate Widget is optimisticallyConcurrent, has crud {
         label: string
         size: int
       }
       // Plain aggregate — no lifecycle actions, so no DELETE route.
-      aggregate Gadget {
+      aggregate Gadget is optimisticallyConcurrent {
         name: string
       }
     }
@@ -39,7 +40,7 @@ const FIXTURE = `system AcmeDel {
 `;
 
 async function build() {
-  return await generateSystemFiles(FIXTURE);
+  return await generateSystemFiles(withPlurals(FIXTURE));
 }
 
 function find(files: Map<string, string>, re: RegExp): string {
@@ -58,7 +59,7 @@ describe("Hono canonical-destroy → DELETE route", () => {
     expect(routes).toContain('operationId: "destroyWidget"');
     // 404 guard then hard delete.
     expect(dispatch).toContain("await widgets.getById(cmd.id);");
-    expect(dispatch).toContain("await widgets.delete(o.id);");
+    expect(dispatch).toContain("await widgets.delete(o.id, o.rowVersion);");
     expect(routes).toContain("return httpCtx.body(null, 204);");
     // Still-referenced → 409 (the shared error ladder maps ReferencedInUseError).
     // The SQLSTATE is `restrict_violation` (23001), not `foreign_key_violation`
@@ -73,8 +74,10 @@ describe("Hono canonical-destroy → DELETE route", () => {
   it("emits an `async delete(id)` method on the crud aggregate's repository", async () => {
     const files = await build();
     const repo = find(files, /widget\.repository\.ts$/i);
-    expect(repo).toContain("async delete(id: Ids.WidgetId): Promise<void>");
-    expect(repo).toContain("this.db.delete(schema.widgets).where(eq(schema.widgets.id, id))");
+    expect(repo).toContain(
+      "async delete(id: Ids.WidgetId, expectedVersion?: number): Promise<void>",
+    );
+    expect(repo).toContain("this.db.delete(schema.widgets).where(and(eq(schema.widgets.id, id), ");
   });
 
   it("does NOT emit a DELETE route or delete() for a plain aggregate (gating)", async () => {

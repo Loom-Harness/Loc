@@ -31,7 +31,7 @@ describe("walker-side e2e page-object emitter", () => {
   it("emits e2e/pages/<page-snake>.ts for a walker-eligible explicit page", async () => {
     const files = await buildAndGenerate(`
       system S {
-        subdomain M { context C { } }
+        subdomain M { context C has handlers { } }
         ui WebApp {
           page Welcome {
             route: "/welcome"
@@ -41,7 +41,8 @@ describe("walker-side e2e page-object emitter", () => {
             }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000, serves: none
+        api MApi has routes(of: M)
+        deployable api { platform: node, contexts: [C], port: 3000, serves: MApi
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
@@ -58,7 +59,7 @@ describe("walker-side e2e page-object emitter", () => {
   it("exposes one Locator getter per static testid (camel-cased name)", async () => {
     const files = await buildAndGenerate(`
       system S {
-        subdomain M { context C { } }
+        subdomain M { context C has handlers { } }
         ui WebApp {
           page Welcome {
             route: "/welcome"
@@ -68,7 +69,8 @@ describe("walker-side e2e page-object emitter", () => {
             }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000, serves: none
+        api MApi has routes(of: M)
+        deployable api { platform: node, contexts: [C], port: 3000, serves: MApi
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
@@ -85,14 +87,15 @@ describe("walker-side e2e page-object emitter", () => {
   it("parameterised routes emit urlFor + goto with typed params", async () => {
     const files = await buildAndGenerate(`
       system S {
-        subdomain M { context C { } }
+        subdomain M { context C has handlers { } }
         ui WebApp {
           page OrderDetail(orderId: string) {
             route: "/orders/:orderId"
             body:  Heading { "Order", testid: "order-detail-h" }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000, serves: none
+        api MApi has routes(of: M)
+        deployable api { platform: node, contexts: [C], port: 3000, serves: MApi
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
@@ -109,8 +112,8 @@ describe("walker-side e2e page-object emitter", () => {
     const files = await buildAndGenerate(`
       system S {
         subdomain M {
-          context C {
-            aggregate Order has crud {
+          context C has handlers {
+            aggregate Order is optimisticallyConcurrent, has crud {
               customerId: string
               derived display: string = customerId
               quantity:   int
@@ -125,11 +128,14 @@ describe("walker-side e2e page-object emitter", () => {
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+        api MApi has routes(of: M)
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     const po = files.get("web/e2e/pages/create_order.ts")!;
     expect(po).toBeDefined();
     // Form-synthesised testids: <namespace>-input-<f> and -submit.
@@ -142,8 +148,8 @@ describe("walker-side e2e page-object emitter", () => {
     const files = await buildAndGenerate(`
       system S {
         subdomain M {
-          context C {
-            aggregate Order has crud {
+          context C has handlers {
+            aggregate Order is optimisticallyConcurrent, has crud {
               customerId: string
               derived display: string = customerId
             }
@@ -157,11 +163,14 @@ describe("walker-side e2e page-object emitter", () => {
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+        api MApi has routes(of: M)
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     const po = files.get("web/e2e/pages/place_order.ts")!;
     expect(po).toBeDefined();
     expect(po).toMatch(/getByTestId\("place-order-input-customerId"\)/);
@@ -174,8 +183,8 @@ describe("walker-side e2e page-object emitter", () => {
     const files = await buildAndGenerate(`
       system S {
         subdomain M {
-          context C {
-            aggregate Order has crud {
+          context C has handlers {
+            aggregate Order is optimisticallyConcurrent, has crud {
               customerId: string
               derived display: string = customerId
             }
@@ -185,11 +194,14 @@ describe("walker-side e2e page-object emitter", () => {
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+        api MApi has routes(of: M)
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     // Scaffold's per-aggregate page-object module.
     expect(files.has("web/e2e/pages/order.ts")).toBe(true);
     // Walker's per-page modules don't shadow.  (The scaffold-

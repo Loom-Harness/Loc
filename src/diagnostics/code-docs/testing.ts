@@ -7,6 +7,7 @@
 export const anchors: Readonly<Record<string, string>> = {
   "loom.cached-subject-invalid": "18-testing.md#cache-status--tobecached",
   // --- src/language/validators/match.ts (M-T9.56 drain) --------------------
+  "loom.matcher-type-mismatch": "18-testing.md#matchers--the-expectactualmatcher-vocabulary",
   "loom.matcher-arity": "18-testing.md#matchers--the-expectactualmatcher-vocabulary",
   "loom.expect-requires-matcher": "18-testing.md#matchers--the-expectactualmatcher-vocabulary",
   "loom.matcher-e2e-only": "18-testing.md#matchers--the-expectactualmatcher-vocabulary",
@@ -45,6 +46,8 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.test-principal-unknown-claim": "18-testing.md#running-as-a-principal",
   "loom.test-principal-claim-type": "18-testing.md#running-as-a-principal",
   "loom.e2e-principal-claim-not-carried": "18-testing.md#running-as-a-principal",
+  "loom.test-duration-verb": "18-testing.md#advance--moving-time",
+  "loom.e2e-advance-placement": "18-testing.md#advance--moving-time",
   "loom.e2e-principal-ui": "18-testing.md#running-as-a-principal",
   "loom.e2e-unsupported-statement":
     "18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test",

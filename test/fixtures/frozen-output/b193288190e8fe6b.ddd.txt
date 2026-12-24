@@ -5,7 +5,7 @@
 system DeliveredEventSys {
   subdomain Shop {
     context Orders has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         status: string
         operation place() {
@@ -50,4 +50,9 @@ system DeliveredEventSys {
     api.orders.destroy(o)
     expect(api.orders.getById(o)).toThrow(404)
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term Placements { plural: Placementses }
 }

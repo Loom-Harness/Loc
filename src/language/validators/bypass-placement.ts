@@ -4,7 +4,8 @@
 //
 //   1. a query-time projection's `where` slot  (`ProjectionQueryClauses`,
 //      `from <Agg> [where …] ignoring … join … group by … select …`,
-//      lower-projection.ts)
+//      lower-projection.ts) — including the clause a `where` ending in a
+//      postfix chain hands to that chain (`projection-bypass.ts`)
 //   2. an inline repository read               (`let xs = Repo.all(C)
 //      ignoring …`, `if let o = Repo.find(C) ignoring …`, lower-workflow.ts /
 //      repo-read.ts)
@@ -41,6 +42,9 @@
 //     service read lowers through, reads the stance off the chain for exactly
 //     these: the single-row reads call their own widened method, the list
 //     read runs its own widened retrieval);
+//   - in a workflow, reactor or handler body, a `let` over a create
+//     (`Agg.create(…)`), where it skips the capability's stamp rather than a
+//     filter (`ir/plan/imported-stamps.ts`);
 //   - in a context integration `test`, `let o = Agg.find(id) ignoring …`
 //     (`lower-test.ts` names the widened method on the read).
 //
@@ -56,14 +60,18 @@ import {
   isIfLetStmt,
   isLetStmt,
   isMemberSuffix,
+  isNameRef,
   isOnDecl,
   isPostfixChain,
+  isProjection,
   isQueryHandler,
+  isSendRhs,
   isTestBlock,
   isWorkflowCreateDecl,
   type Model,
   type PostfixChain,
 } from "../generated/ast.js";
+import { projectionBypassCarrier } from "../projection-bypass.js";
 import { classifyRepoArg, queryNamesOf, queryRefOf } from "../repo-query-arg.js";
 import { modelContents } from "./model-contents.js";
 
@@ -121,8 +129,20 @@ function inContextTest(node: AstNode): boolean {
 
 /** Is a chain-borne `ignoring` consumed where `chain` sits? */
 function consumed(chain: PostfixChain): boolean {
+  // The projection's own clause, attached to the chain its `where` ends in.
+  const projection = AstUtils.getContainerOfType(chain, isProjection);
+  if (projection && projectionBypassCarrier(projection) === chain) return true;
   const call = trailingCall(chain);
   if (!call) return false;
+  // `let o = Agg.create(…) ignoring X` skips X's stamp for that row.
+  if (call.member === "create" && chain.suffixes.length === 1) {
+    return (
+      isLetStmt(chain.$container) &&
+      chain.$containerProperty === "expr" &&
+      isNameRef(chain.head) &&
+      inWorkflowBody(chain)
+    );
+  }
   const positional = call.args.find((a) => !a.name)?.value;
   const names = queryNamesOf(AstUtils.getContainerOfType(chain, isBoundedContext));
   const c = repositoryVerbFor(call.member, classifyRepoArg(positional, names) === "criterion");
@@ -153,6 +173,15 @@ function consumed(chain: PostfixChain): boolean {
 
 export function checkBypassPlacement(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
+    // A `send` reaches another unit's handler, so it carries values, never a
+    // clause over that handler's stamps.
+    if (isSendRhs(node) && (node.bypassAll === true || node.bypass.length > 0)) {
+      accept("error", diagMessage("loom.ignoring-send", { record: node.target.record }), {
+        node,
+        code: "loom.ignoring-send",
+      });
+      continue;
+    }
     if (!isPostfixChain(node) || !carriesIgnoring(node) || consumed(node)) continue;
     accept("error", diagMessage("loom.ignoring-clause-placement", { clause: spelling(node) }), {
       node,

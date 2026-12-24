@@ -2,7 +2,7 @@
 system Shop {
   subdomain Core {
     context Catalog has handlers {
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         qty: int
         rate: decimal
         amount: money
@@ -64,4 +64,8 @@ system Shop {
     serves: CatalogApi
     port: 4000
   }
+}
+
+language Domain {
+  term Product { plural: Products }
 }

@@ -24,6 +24,7 @@ import { describe, expect, it } from "vitest";
 import { scopeFn } from "../../_helpers/drizzle-scope.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 // TPH is a HOSTED capability — `validateInheritanceStorage` reports
 // `loom.tph-backend-unsupported` when no TPH-capable backend deployable hosts
@@ -36,7 +37,8 @@ async function gen(rawContextSrc: string): Promise<Map<string, string>> {
     /\bcontext\s+([A-Z]\w*)\s*\{/g,
     "context $1 has handlers {",
   );
-  const files = await generateSystemFiles(`
+  const files = await generateSystemFiles(
+    withPlurals(`
     system Fleets {
       subdomain D {
         ${contextSrc}
@@ -50,7 +52,8 @@ async function gen(rawContextSrc: string): Promise<Map<string, string>> {
         port: 3000 serves: DApi
       }
     }
-  `);
+  `),
+  );
   return new Map([...files].map(([k, v]) => [k.replace(/^api\//, ""), v]));
 }
 
@@ -105,22 +108,23 @@ describe("TPH × capability filter (Hono/Drizzle)", () => {
     // The tenancy shape: this is the one that produced 7 × TS2339, because a
     // principal filter never reifies to a criterion fn (no `currentUser` in a
     // module-level fn's scope) and therefore always inlines the table name.
-    const files = await generateSystemFiles(`
+    const files = await generateSystemFiles(
+      withPlurals(`
       system Fleets {
         user { id: guid  tenantId: string }
         subdomain D {
           tenancy using Org
           context Accounts has handlers {
-            aggregate Org { title: string }
+            aggregate Org is optimisticallyConcurrent { title: string }
           }
           context Fleet has handlers {
-            abstract aggregate Vehicle is tenantOwned {
+            abstract aggregate Vehicle is tenantOwned, optimisticallyConcurrent {
               name: string
             }
-            aggregate Car extends Vehicle is tenantOwned {
+            aggregate Car extends Vehicle is tenantOwned, optimisticallyConcurrent {
               doors: int
             }
-            aggregate Truck extends Vehicle is tenantOwned {
+            aggregate Truck extends Vehicle is tenantOwned, optimisticallyConcurrent {
               payloadKg: int
             }
           }
@@ -139,7 +143,8 @@ describe("TPH × capability filter (Hono/Drizzle)", () => {
           tenant: user.tenantId
         }
       }
-    `);
+    `),
+    );
     for (const [file, table] of [
       ["d/db/repositories/car-repository.ts", "cars"],
       ["d/db/repositories/truck-repository.ts", "trucks"],
@@ -149,7 +154,7 @@ describe("TPH × capability filter (Hono/Drizzle)", () => {
       const fn = `${table.slice(0, -1)}Scope`;
       expect(repo, `${file} reads through its scope helper`).toContain(`${fn}()`);
       expect(scopeFn(files, fn), `${fn} scopes by tenant on the shared table`).toContain(
-        "eq(schema.vehicles.tenantId, requireCurrentUser().operatingOrg)",
+        "eq(schema.vehicles.tenantId, requireCurrentUser().operatingTenant)",
       );
       expect(repo, `${file} must not name schema.${table}`).not.toContain(`schema.${table}`);
     }

@@ -64,6 +64,8 @@ const fixture = (platform: string) => `system S {
   resource st { for: Billing, kind: state, use: db }
   deployable api { platform: ${platformSource(platform)} contexts: [Billing] dataSources: [st] serves: BillingApi port: 8080 }
 }
+
+language Domain { term Customer { plural: Customers } }
 `;
 
 function find(fs: Map<string, string>, suffix: string): string {

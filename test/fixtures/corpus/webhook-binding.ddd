@@ -15,7 +15,7 @@ system WebhookBinding {
   subdomain Billing {
     context Billing has handlers {
       // Rows are written only by the hand-written `ReceiveHook` body.
-      aggregate Delivery {
+      aggregate Delivery is optimisticallyConcurrent {
         signature: string
         size: int
       }
@@ -87,4 +87,8 @@ system WebhookBinding {
     expect(api.billing.measureAttachment({ blob: "AQID" })).toBe(3)
     expect(api.billing.measureAttachment({ blob: "AQIDBAUGBwgJ" })).toThrow(422)
   }
+}
+
+language Domain {
+  term Delivery { plural: Deliveries }
 }

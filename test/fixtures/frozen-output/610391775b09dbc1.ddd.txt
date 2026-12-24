@@ -4,7 +4,7 @@ system Acme {
   user { id: string  role: string }
   subdomain Sales {
     context Tickets has handlers {
-      aggregate Ticket { subject: string  open: bool }
+      aggregate Ticket is optimisticallyConcurrent { subject: string  open: bool }
     }
   }
   ui Web {
@@ -24,4 +24,8 @@ system Acme {
     port: 4000
     auth: required
   }
+}
+
+language Domain {
+  term Ticket { plural: Tickets }
 }

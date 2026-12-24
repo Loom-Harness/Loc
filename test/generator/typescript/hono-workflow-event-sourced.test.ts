@@ -9,7 +9,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 import { uncheckedInt } from "../../_helpers/unchecked-int.js";
 
 const SRC = `system S { subdomain O { context O has handlers {
-  aggregate Order { status: string  operation place() { status := "P"  emit OrderPlaced { order: id } } }
+  aggregate Order is optimisticallyConcurrent { status: string  operation place() { status := "P"  emit OrderPlaced { order: id } } }
   event OrderPlaced { order: Order id }
   event PaymentReceived { order: Order id, amount: int }
   channel L { carries: [OrderPlaced, PaymentReceived]  delivery: broadcast  retention: ephemeral }
@@ -95,8 +95,8 @@ describe("hono event-sourced workflows", () => {
   it("wires both handlers into the in-process dispatcher", async () => {
     const wf = file(await gen(), "host/workflows.ts");
     expect(wf).toContain("export function createInProcessDispatcher(");
-    expect(wf).toContain("() => tallyStartOrderPlaced(db, dispatcher, event));");
-    expect(wf).toContain("() => tallyOnPaymentReceived(db, dispatcher, event));");
+    expect(wf).toContain("() => tallyStartOrderPlaced(db, raised, event));");
+    expect(wf).toContain("() => tallyOnPaymentReceived(db, raised, event));");
   });
 
   it("types a `string[]` state field as `string[]` so the applier's `+=` compiles", async () => {

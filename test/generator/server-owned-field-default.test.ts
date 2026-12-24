@@ -32,11 +32,12 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFilesOnBackendsPyRoles as generateSystemFilesOnBackends } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const FIXTURE = `
 system D2 {
   context D {
-    aggregate A {
+    aggregate A is optimisticallyConcurrent {
       name: string
       n: int = 5
       m: money = money("1.50")
@@ -126,7 +127,7 @@ const REGRESSIONS: Record<Backend, { nm: RegExp; im: RegExp; mm: RegExp }> = {
   elixir: { nm: /field :nm, :integer, default: 0/, im: /default: ""/, mm: /default: nil/ },
 };
 
-const FILES = generateSystemFilesOnBackends(FIXTURE, "nodeApi", {
+const FILES = generateSystemFilesOnBackends(withPlurals(FIXTURE), "nodeApi", {
   node: "nodeApi",
   python: "pyApi",
   dotnet: "dotnetApi",

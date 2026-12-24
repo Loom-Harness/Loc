@@ -1,0 +1,7 @@
+d: concurrency on GET /api/products/{id} :: no caller the row rules and filters admit reaches the row to GET /api/products/{{row_id}}
+d: concurrency on GET /api/racks/{id} :: a gate is outside what the generator evaluates: <exists>
+d: concurrency on POST /api/products/{id}/update :: no caller the row rules and filters admit reaches the row to GET /api/products/{{row_id}}
+d: concurrency on POST /api/seals/{id}/update :: no caller the row rules and filters admit reaches the row to POST /api/seals/{{row_id}}/update
+d: requires on DELETE /api/racks/{id} :: a gate is outside what the generator evaluates: !<exists>
+d: requires on POST /api/racks :: a gate is outside what the generator evaluates: <exists>
+d: requires on POST /api/racks/{id}/relabel :: a gate is outside what the generator evaluates: !<exists>

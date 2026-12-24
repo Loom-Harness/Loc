@@ -36,7 +36,7 @@ const EXTERN_SRC = `
 system Shop {
   subdomain Sales {
     context Ordering has handlers {
-      aggregate Order { code: string }
+      aggregate Order is optimisticallyConcurrent { code: string }
       commandHandler PlaceOrder(code: string): Order id extern;
       queryHandler GetQuote(orderId: Order id): string extern;
     }
@@ -49,6 +49,8 @@ system Shop {
   resource st { for: Ordering, kind: state, use: pg }
   deployable api { platform: dotnet, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 describe(".NET — extern commandHandler / queryHandler", () => {
@@ -91,7 +93,7 @@ const SCAFFOLD_SRC = `
 system Shop {
   subdomain Sales {
     context Ordering has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         status: string
         create(code: string, status: string) { }
@@ -111,6 +113,8 @@ system Shop {
   resource st { for: Ordering, kind: state, use: pg }
   deployable api { platform: dotnet, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 describe("dotnet — scaffolded handlers consume command/query record params", () => {
@@ -153,7 +157,7 @@ const PAGED_SRC = `
 system S {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order { code: string  region: string }
+      aggregate Order is optimisticallyConcurrent { code: string  region: string }
       criterion InRegion(rgn: string) of Order = region == rgn
       queryHandler ListInRegion(rgn: string): Order paged {
         let r = Order.all(InRegion(rgn))
@@ -166,6 +170,8 @@ system S {
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: dotnet, contexts: [Orders], dataSources: [s], serves: A, port: 5001 }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
 describe("dotnet — paged-run queryHandler over run(criterion)", () => {
   it("the controller action exposes [FromQuery] page/pageSize/sort/dir and dispatches the Query", async () => {
@@ -209,6 +215,8 @@ system S {
     ${auth ? "auth: required" : ""}
   }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
 describe("dotnet — routed read controller imports what its projection names", () => {
   it("a provenanced field's Provenanced<T> brings in Domain.Common", async () => {

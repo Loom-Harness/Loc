@@ -15,7 +15,7 @@ system Grants {
   subdomain Shop {
     permissions { ordersClose }
     context Sales has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         title: string
         open: bool immutable = true
 
@@ -55,4 +55,8 @@ system Grants {
     let o = api.orders.create({ title: "Chair" })
     expect(api.orders.close(o)).toThrow(403)
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

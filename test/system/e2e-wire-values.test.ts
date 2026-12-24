@@ -33,7 +33,7 @@ const SYS = `
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         total: money
         placedAt: datetime
@@ -53,6 +53,8 @@ system Shop {
     expect(string(read.placedAt).contains("2026-08-01")).toBe(true)
   }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 async function spec(): Promise<string> {

@@ -5,7 +5,7 @@
 system OrderingSystem {
   subdomain Ordering {
     context Ordering has handlers, getHandler(of: ByReference) {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         reference: string
         quantity: int
         unitPrice: int
@@ -127,5 +127,8 @@ system OrderingSystem {
     expect(empty.items.length).toBe(0)
     expect(empty.total).toBe(0)
   }
+}
+language Domain {
+  term Order { plural: Orders }
 }
 // loom-test-source: test/fixtures/corpus/provenance.ddd

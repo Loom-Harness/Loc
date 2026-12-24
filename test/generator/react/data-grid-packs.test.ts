@@ -10,7 +10,9 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
-const GRID = `QueryView { of: Sales.Customer.all, data: rows => DataGrid(
+const grid = (
+  design: string,
+): string => `QueryView { of: ${design === "shadcn" ? "SalesApi.listCustomer()" : "Sales.Customer.all"}, data: rows => DataGrid(
   Column("Name", o => o.name, sortable: true, filterable: true),
   Column("Tier", o => o.tier, sortable: true),
   rows: rows, multiSort: true, columnVisibility: true, testid: "customers-grid") }`;
@@ -19,13 +21,13 @@ async function genPage(design: string): Promise<string> {
   const files = await generateSystemFiles(`
     system S {
       subdomain Sales { context Orders has handlers {
-        aggregate Customer { name: string  tier: int }
+        aggregate Customer is optimisticallyConcurrent { name: string  tier: int }
  } }
       api SalesApi has routes(of: Sales)
       storage pg { type: postgres }
       ui WebApp {
         api Sales: SalesApi
-        page X { route: "/x"  body: ${GRID} }
+        page X { route: "/x"  body: ${grid(design)} }
       }
       resource ordersState { for: Orders, kind: state, use: pg }
       deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }

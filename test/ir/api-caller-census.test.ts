@@ -58,6 +58,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { withoutBaseReadRoutes } from "../../src/ir/plan/base-reads.js";
 import { contextOperations } from "../../src/ir/plan/repo-polymorphic.js";
 import { resolveRoute } from "../../src/ir/plan/route-handler.js";
 import type { BoundedContextIR, LoomModel } from "../../src/ir/types/loom-ir.js";
@@ -77,6 +78,7 @@ import { API_BASE_PATH } from "../../src/util/api-base.js";
 import { lowerFirst, plural, snake } from "../../src/util/naming.js";
 import { requiredGoldenCaseNames } from "../_helpers/golden-coverage.js";
 import { buildLoomModel } from "../_helpers/ir.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 import { corpusSource } from "../fixtures/corpus/harness.js";
 import { CORPUS } from "../fixtures/corpus/manifest.js";
@@ -360,8 +362,9 @@ function censusOf(model: LoomModel): Census {
       const ctxs = sys.subdomains
         .flatMap((sd) => sd.contexts)
         .filter((c) => d.contextNames.includes(c.name));
-      for (const api of apisServedBy(d, sys.apis)) {
-        for (const route of api.routes) {
+      for (const written of apisServedBy(d, sys.apis)) {
+        // A base read's route is the base reader's, which the derived pass lists.
+        for (const route of withoutBaseReadRoutes(written, ctxs).routes) {
           // An unresolved target is `loom.route-handler-unresolved`'s problem.
           const resolved = resolveRoute(route, ctxs);
           if (!resolved) continue;
@@ -655,7 +658,7 @@ describe("api caller census — cross-checked against the wire goldens", () => {
         const find = (p: string) =>
           byRoute.get(`${method} ${p}`) ??
           routed.find((r) => r.method === method && r.re.test(p))?.id;
-        // A `tenant: path` deployable is called as `/<org id>/…`; the org id is
+        // A `tenant: path` deployable is called as `/<tenant id>/…`; the tenant id is
         // the source, not part of the route.
         const id = find(full) ?? (full.startsWith("/{id}/") ? find(full.slice(5)) : undefined);
         // Unmapped routes are the NOT-LIFTED classes (projection reads,
@@ -719,7 +722,7 @@ const MUT_CALLED = `${MUT_HEAD}
 const MUT_CASE = (source: string): CensusCase => ({
   key: "mutation/widget",
   file: "(inline)",
-  source,
+  source: withPlurals(source),
 });
 
 describe("api caller census — mutation proof", () => {

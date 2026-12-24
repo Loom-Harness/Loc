@@ -56,8 +56,8 @@ const scaffoldSystem = (frontend: string, audited: boolean): string => {
   return `
   system HistoryDemo {
     subdomain Ordering {
-      context Ordering {
-        aggregate Order ${audited ? "audited " : ""}has crud {
+      context Ordering has handlers {
+        aggregate Order ${audited ? "is changeAudited, " : ""}has crud {
           reference: string
           quantity: int
         }
@@ -66,11 +66,14 @@ const scaffoldSystem = (frontend: string, audited: boolean): string => {
     ui Web has scaffold(subdomains: [Ordering]) { ${framework} }
     storage primary { type: postgres }
     resource orderingState { for: Ordering, kind: state, use: primary }
+    api OrderingApi has routes(of: Ordering)
     deployable api {
-      platform: node, contexts: [Ordering], dataSources: [orderingState], port: 3000, serves: none
+      platform: node, contexts: [Ordering], dataSources: [orderingState], port: 3000, serves: OrderingApi
     }
     deployable web { platform: ${platform}${designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
   }
+
+language Domain { term Order { plural: Orders } }
 `;
 };
 
@@ -190,17 +193,19 @@ describe("non-audited aggregate — nothing new reaches its frontend", () => {
     ["vue"],
     ["svelte"],
     ["angular"],
-  ])("%s: the audit trail moves EXACTLY three frontend files, and no others", async (frontend) => {
+  ])("%s: the audit trail moves EXACTLY four frontend files, and no others", async (frontend) => {
     // The blast-radius pin.  "Byte-identical for a non-audited aggregate" is
     // enforced end-to-end by the baseline-fixture gate
     // (`page-emitter-equivalence.test.ts` diffs `examples/acme.ddd`, which has
     // no audited aggregate, against `test/fixtures/baseline-output/`).  What
     // THIS asserts is the complementary half the fixture can't: when the trail
-    // IS on, it reaches the aggregate's api module, its Detail page, and the
-    // message catalogue — and nothing else in the project shifts.
+    // IS on, it reaches the aggregate's api module, the built-in `AuditEntry`
+    // client module, its Detail page, and the message catalogue — and nothing
+    // else in the project shifts.
     const moved = await frontendDiffPaths(frontend);
-    expect(moved).toHaveLength(3);
+    expect(moved).toHaveLength(4);
     expect(moved.filter((p) => /api\/order\.ts$/.test(p))).toHaveLength(1);
+    expect(moved.filter((p) => /api\/auditEntry\.ts$/.test(p))).toHaveLength(1);
     expect(moved.filter((p) => /locales\/en\.json$/.test(p))).toHaveLength(1);
     expect(moved.filter((p) => /(detail|\[id\])/.test(p))).toHaveLength(1);
   });

@@ -11,7 +11,7 @@ const SRC = `
 system KwE2e {
   subdomain Work {
     context Tracking has handlers {
-      aggregate Ticket has crud {
+      aggregate Ticket is optimisticallyConcurrent, has crud {
         title: string
         estimate: int?
       }
@@ -53,6 +53,8 @@ system KwE2e {
     expect(class.title).toHaveText("Ada")
   }
 }
+
+language Domain { term Ticket { plural: Tickets } }
 `;
 
 const RAW_RESERVED =

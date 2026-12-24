@@ -49,12 +49,12 @@ system Rs43 {
       }
       workflow Housekeeping {
         create() {
-          let o = Order.create(name: "auto")
+          send CreateOrderCommand { name: "auto" }
         }
       }
       workflow Escalate {
         create(note: string) {
-          let o = Order.create(name: note)
+          send CreateOrderCommand { name: note }
         }
       }
       aggregate Ticket {
@@ -68,6 +68,8 @@ system Rs43 {
   resource salesState { for: Sales, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Sales], dataSources: [salesState], serves: A, port: 4000 }
 }
+
+language Domain { term Order { plural: Orders } term Housekeeping { plural: Housekeepings } term Escalate { plural: Escalates } term Ticket { plural: Tickets } }
 `;
 
 async function files(platform: string): Promise<Map<string, string>> {

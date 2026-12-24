@@ -28,8 +28,8 @@ describe("a projection-only broker consumer runs a broker consumer on every back
 
   it("node: boot starts the consumer into a chain that folds", async () => {
     const boot = file(await files(fixture, "node"), "ship_api/host/boot.ts");
-    expect(boot).toMatch(/startChannelConsumers\(channelTransports, inProcessEvents\)/);
-    expect(boot).toMatch(/const inProcessEvents = projectionTee\(db, /);
+    expect(boot).toMatch(/startChannelConsumers\(channelTransports, consumedEvents\)/);
+    expect(boot).toMatch(/const consumedEvents = projectionTee\(db, /);
   });
 });
 
@@ -42,7 +42,7 @@ describe("node: the outbox relay runs whenever the deployable has an outbox tier
   it("a cross-context consumer starts the relay", async () => {
     const boot = file(await files("saga-durable-cross-context", "node"), "d/host/boot.ts");
     expect(boot).toContain(
-      "const stopOutboxRelay = startOutboxRelay(db, (handle) => createInProcessDispatcher(handle));",
+      "const stopOutboxRelay = startOutboxRelay(db, (handle) => createInProcessDispatcher(handle, { raise: raisedOn(handle) }));",
     );
     expect(boot).toContain("createApp(db, createOutboxDispatcher(db, requestEvents))");
   });
@@ -58,7 +58,7 @@ describe("node: a consumer of a foreign durable channel dedupes its folds", () =
   // here.
   it("claims in the consumer inbox and boots the inbox purge", async () => {
     const out = await files("channels-broker-projection", "node");
-    expect(file(out, "ship_api/host/projections.ts")).toContain("_inbox");
+    expect(file(out, "ship_api/host/projections.store.ts")).toContain("_inbox");
     expect(file(out, "ship_api/host/boot.ts")).toContain("startInboxPurge(db)");
   });
 });

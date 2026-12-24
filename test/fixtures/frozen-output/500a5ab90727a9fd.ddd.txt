@@ -14,7 +14,7 @@ system ValueCollectionCopy {
         weight: decimal
       }
 
-      aggregate RuleSet has crud {
+      aggregate RuleSet is optimisticallyConcurrent, has crud {
         name: string
         rules: Rule[]
 
@@ -26,15 +26,14 @@ system ValueCollectionCopy {
       workflow draftNext transactional {
         create(source: RuleSet id): RuleSet id {
           let src = RuleSet.get(source)
-          let next = RuleSet.create(name: "next", rules: src.rules)
-          return next.id
+          let next: RuleSet id = send CreateRuleSetCommand { name: "next", rules: src.rules }
+          return next
         }
       }
       workflow adoptFrom transactional {
         create(target: RuleSet id, source: RuleSet id) {
-          let t = RuleSet.get(target)
           let src = RuleSet.get(source)
-          t.adopt(src.rules)
+          send AdoptRuleSetCommand { id: target, other: src.rules }
         }
       }
     }
@@ -78,5 +77,10 @@ system ValueCollectionCopy {
     api.ruleSets.destroy(next)
     expect(api.ruleSets.getById(next)).toThrow(404)
   }
+}
+language Domain {
+  term RuleSet { plural: RuleSets }
+  term draftNext { plural: draftNexts }
+  term adoptFrom { plural: adoptFroms }
 }
 // loom-test-source: test/fixtures/corpus/value-collection-copy.ddd

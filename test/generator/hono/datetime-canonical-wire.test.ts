@@ -26,13 +26,12 @@
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
-import { nodeFile } from "../../_helpers/node-layout.js";
 
 const SOURCE = `
 system W {
   subdomain S {
     context C has handlers {
-      aggregate Widget has crud {
+      aggregate Widget is optimisticallyConcurrent, has crud {
         name: string
         releasedAt: datetime
         retiredAt: datetime?
@@ -60,10 +59,8 @@ const TRIM = '.toISOString().replace(/\\.000Z$/, "Z")';
 
 describe("node datetime wire form", () => {
   it("trims the zero fraction on required and optional datetime fields", async () => {
-    const repo = nodeFile(
-      await generateSystemFiles(SOURCE),
-      "d/db/repositories/widget-repository.ts",
-    )!;
+    const files = await generateSystemFiles(SOURCE);
+    const repo = [...files].find(([p]) => p.endsWith("/widget.wire.ts"))![1];
     expect(repo).toContain(`releasedAt: (root.releasedAt as Date)${TRIM}`);
     expect(repo).toContain(
       `retiredAt: (root.retiredAt == null ? null : (root.retiredAt as Date)${TRIM})`,
@@ -227,7 +224,7 @@ describe("node datetime wire form — raw persistence rows", () => {
 system N {
   subdomain S {
     context C has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         operation place() { emit OrderPlaced { orderRef: id, label: "x" } }
       }
@@ -275,7 +272,7 @@ system O {
       error NotFound { resource: string }
       valueObject Stamp { moment: datetime }
       response Quote { at: datetime, s: Stamp, maybe: datetime? }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         operation clock(): datetime { return now() }
         operation quote(): Quote or NotFound {

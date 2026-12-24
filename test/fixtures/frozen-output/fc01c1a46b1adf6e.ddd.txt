@@ -10,7 +10,7 @@
 system NullSafeFilters {
   subdomain Desk {
     context Tickets has handlers {
-      aggregate Ticket has crud {
+      aggregate Ticket is optimisticallyConcurrent, has crud {
         title: string
         memo: string?
         note: string?
@@ -86,5 +86,8 @@ system NullSafeFilters {
     api.tickets.destroy(one)
     expect(api.tickets.getById(one)).toThrow(404)
   }
+}
+language Domain {
+  term Ticket { plural: Tickets }
 }
 // loom-test-source: test/fixtures/corpus/null-safe-filters.ddd

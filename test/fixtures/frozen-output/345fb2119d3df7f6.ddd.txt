@@ -12,9 +12,9 @@ system Acme {
         }
       }
 
-      aggregate Agent has crud { name: string }
+      aggregate Agent is optimisticallyConcurrent, has crud { name: string }
 
-      aggregate Ticket has crud {
+      aggregate Ticket is optimisticallyConcurrent, has crud {
         code: string
         note: string?
         assignee: Agent id?
@@ -49,4 +49,9 @@ system Acme {
     serves: DeskApi
     port: 8080
   }
+}
+
+language Domain {
+  term Agent { plural: Agents }
+  term Ticket { plural: Tickets }
 }

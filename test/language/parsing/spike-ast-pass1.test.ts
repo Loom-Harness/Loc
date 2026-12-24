@@ -22,6 +22,7 @@ import { describe, expect, it } from "vitest";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import type { Model, Page, Ui } from "../../../src/language/generated/ast.js";
 import { diagText } from "../../_helpers/diagnostics.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 async function parseFresh(src: string): Promise<{
   model: Model;
@@ -32,7 +33,7 @@ async function parseFresh(src: string): Promise<{
   const services = createDddServices(NodeFileSystem);
   const { parseHelper } = await import("langium/test");
   const helper = parseHelper(services.Ddd);
-  const doc = await helper(src, { validation: true });
+  const doc = await helper(withPlurals(src), { validation: true });
   return {
     model: doc.parseResult.value as Model,
     errors: (doc.diagnostics ?? []).filter((d) => d.severity === 1).map(diagText),
@@ -69,7 +70,7 @@ describe("spike — AST-to-AST scaffold expansion", () => {
       system S {
         subdomain M {
           context C {
-            aggregate Order { x: int }
+            aggregate Order is optimisticallyConcurrent { x: int }
           }
         }
         ui WebApp has scaffold(aggregates: [Order]) {
@@ -90,10 +91,10 @@ describe("spike — AST-to-AST scaffold expansion", () => {
       system S {
         subdomain M {
           context A {
-            aggregate Order { x: int }
+            aggregate Order is optimisticallyConcurrent { x: int }
           }
           context B {
-            aggregate Customer { name: string }
+            aggregate Customer is optimisticallyConcurrent { name: string }
           }
         }
         ui WebApp has scaffold(subdomains: [M]) {
@@ -115,9 +116,15 @@ describe("spike — AST-to-AST scaffold expansion", () => {
       system S {
         subdomain M {
           context C {
-            aggregate Order { x: int }
+            aggregate Order is optimisticallyConcurrent { x: int }
+            command CreateOrder {  }
+            commandHandler CreateOrder(cmd: CreateOrder): Order id {
+              let o = Order.create()
+              return o.id
+            }
+
             workflow placeOrder {
-      create() { let o = Order.create() }
+      create() { send CreateOrder {} }
     }
           }
         }
@@ -137,7 +144,7 @@ describe("spike — AST-to-AST scaffold expansion", () => {
       system S {
         subdomain M {
           context C {
-            aggregate Order { x: int }
+            aggregate Order is optimisticallyConcurrent { x: int }
           }
         }
         ui WebApp has scaffold(aggregates: [Order]) {
@@ -187,7 +194,7 @@ describe("spike — AST-to-AST scaffold expansion", () => {
       system S {
         subdomain M {
           context C {
-            aggregate Order { x: int }
+            aggregate Order is optimisticallyConcurrent { x: int }
           }
         }
         ui WebApp has scaffold(aggregates: [Order]) {

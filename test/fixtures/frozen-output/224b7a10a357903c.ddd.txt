@@ -2,12 +2,17 @@
 system Shop {
   subdomain Sales {
     context Fleet has handlers {
-      aggregate A has crud { name: string }
-      aggregate Route has crud { name: string }
+      aggregate A is optimisticallyConcurrent, has crud { name: string }
+      aggregate Route is optimisticallyConcurrent, has crud { name: string }
     }
   }
   api FleetApi has routes(of: Sales)
   storage pg { type: postgres }
   resource fleetState { for: Fleet, kind: state, use: pg }
   deployable d { platform: python  contexts: [Fleet]  serves: FleetApi  dataSources: [fleetState]  port: 4000 }
+}
+
+language Domain {
+  term A { plural: As }
+  term Route { plural: Routes }
 }

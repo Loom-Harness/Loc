@@ -2,7 +2,7 @@
 system NT {
   subdomain S {
     context Shop has handlers {
-      aggregate Product { name: string }
+      aggregate Product is optimisticallyConcurrent { name: string }
     }
   }
   api ShopApi has routes(of: S)
@@ -25,4 +25,8 @@ system NT {
   resource st { for: Shop, kind: state, use: primary }
   deployable api1 { platform: node contexts: [Shop] dataSources: [st] serves: ShopApi port: 8081 }
   deployable app { platform: flutter targets: api1 ui: MobileApp { Shop: api1 } port: 3006 }
+}
+
+language Domain {
+  term Product { plural: Products }
 }

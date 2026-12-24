@@ -17,7 +17,7 @@ system S {
   api A has routes(of: D)
   subdomain D { context C has handlers {
     valueObject LineItem { sku: string  qty: int }
-    aggregate Order has crud {
+    aggregate Order is optimisticallyConcurrent, has crud {
       ref: string
       lines: LineItem[]
     }

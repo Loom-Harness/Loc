@@ -1,6 +1,6 @@
 // The optimistic-concurrency 409 (RS-40, M-T6.91) — one sentence, every backend.
 //
-// A `versioned` aggregate's `update` reads the client's expected version off an
+// An `optimisticallyConcurrent` aggregate's `update` reads the client's expected version off an
 // `If-Match` header.  A write whose expectation is stale — another request
 // already moved the row — is refused with 409, and the RFC 9457 `detail` names
 // the aggregate and the row: `"Note <id> was modified by another request"`.
@@ -20,7 +20,7 @@
 system ConcurrencyConflictSystem {
   subdomain Notes {
     context Notes has handlers {
-      aggregate Note is versioned has crud {
+      aggregate Note is optimisticallyConcurrent has crud {
         text: string
       }
     }
@@ -63,4 +63,8 @@ system ConcurrencyConflictSystem {
     let gone = api.notes.all()
     expect(gone.total).toBe(0)
   }
+}
+
+language Domain {
+  term Note { plural: Notes }
 }

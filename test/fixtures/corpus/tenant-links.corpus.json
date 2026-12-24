@@ -11,30 +11,30 @@
     "vanilla"
   ],
   "apiCaller": {
-    "//": "The fixture's subject is the link and unlink commands and each org's Partner list; the registry's derived routes and Partner's by-id read are pinned, and its create and destroy are driven by their refusals and by the ladder.",
+    "//": "The fixture's subject is the link and unlink commands and each tenant's Partner list; the registry's derived routes and Partner's by-id read are pinned, and its create and destroy are driven by their refusals and by the ladder.",
     "uncalled": {
-      "getOrgById": "tenantRegistryRow",
-      "allOrg": "tenantRegistryRow",
-      "getPartnerById": "getById",
-      "createOrg": "tenantRegistryRow",
-      "destroyOrg": "tenantRegistryRow",
-      "updateOrg": "tenantRegistryRow",
-      "createNotice": "create",
-      "getNoticeById": "getById",
-      "destroyNotice": "destroy",
-      "updateNotice": "crudishUpdate",
-      "destroyBulletin": "destroy",
-      "updateBulletin": "crudishUpdate",
-      "createHeard": "create",
-      "getHeardById": "getById",
-      "destroyHeard": "destroy",
-      "updateHeard": "crudishUpdate",
-      "createSighting": "create",
-      "getSightingById": "getById"
+      "route:GET /api/orgs/{id}": "tenantRegistryRow",
+      "route:GET /api/orgs": "tenantRegistryRow",
+      "route:GET /api/partners/{id}": "getById",
+      "route:POST /api/orgs": "tenantRegistryRow",
+      "route:DELETE /api/orgs/{id}": "tenantRegistryRow",
+      "route:POST /api/orgs/{id}/update": "tenantRegistryRow",
+      "route:POST /api/notices": "create",
+      "route:GET /api/notices/{id}": "getById",
+      "route:DELETE /api/notices/{id}": "destroy",
+      "route:POST /api/notices/{id}/update": "crudishUpdate",
+      "route:DELETE /api/bulletins/{id}": "destroy",
+      "route:POST /api/bulletins/{id}/update": "crudishUpdate",
+      "route:POST /api/heards": "create",
+      "route:GET /api/heards/{id}": "getById",
+      "route:DELETE /api/heards/{id}": "destroy",
+      "route:POST /api/heards/{id}/update": "crudishUpdate",
+      "route:POST /api/sightings": "create",
+      "route:GET /api/sightings/{id}": "getById"
     }
   },
   "authzLadder": {
-    "//": "The permission half of Partner's derived create and destroy: the ladder's authorized principal holds `ops.manage`, the unauthorized one does not.  The seeded row's `other` names a raw-seeded org.",
+    "//": "The permission half of Partner's derived create and destroy: the ladder's authorized principal holds `ops.manage`, the unauthorized one does not.  The seeded row's `other` names a raw-seeded tenant.",
     "seed": {
       "path": "/api/partners",
       "body": {
@@ -66,7 +66,7 @@
     ]
   },
   "authzGate": {
-    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here each org reading only its own links is the e2e body itself.",
+    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here each tenant reading only its own links is the e2e body itself.",
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
     "find GET /api/orgs": "sharedTenancyIdentity",
     "getById GET /api/partners/{id}": "sharedTenancyIdentity",
@@ -93,7 +93,28 @@
     "find GET /api/heards": "sharedTenancyIdentity",
     "create POST /api/sightings": "sharedTenancyIdentity",
     "getById GET /api/sightings/{id}": "sharedTenancyIdentity",
-    "find GET /api/sightings": "sharedTenancyIdentity"
+    "find GET /api/sightings": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/bulletins/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/heards/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/notices/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/bulletins": "sharedTenancyIdentity",
+    "explicitHandler GET /api/bulletins/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/heards": "sharedTenancyIdentity",
+    "explicitHandler GET /api/heards/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/notices": "sharedTenancyIdentity",
+    "explicitHandler GET /api/notices/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/partners": "sharedTenancyIdentity",
+    "explicitHandler GET /api/partners/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/sightings": "sharedTenancyIdentity",
+    "explicitHandler GET /api/sightings/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/bulletins/{id}/tell": "sharedTenancyIdentity",
+    "explicitHandler POST /api/bulletins/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler POST /api/heards/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler POST /api/notices/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orgs/{id}/update": "sharedTenancyIdentity"
   },
   "typing": {
     "unknown{no-rule}": {

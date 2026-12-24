@@ -3,7 +3,7 @@ system Fixture {
 
   context Orders has handlers {
     enum OrderStatus { Draft, Shipped, Cancelled }
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       status: OrderStatus
       operation cancel() when this.status != Shipped && this.status != Cancelled {
         status := Cancelled
@@ -21,4 +21,8 @@ system Fixture {
     dataSources: [OrdersState]
     serves: FixtureApi
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

@@ -3,10 +3,10 @@ system S {
   subdomain D {
     context C has handlers {
       valueObject Cost { amount: decimal  currency: string }
-      aggregate Customer has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: Customer id
         sku: string
         qty: int
@@ -43,4 +43,11 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: python, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+}
+
+language Domain {
+  term Customer { plural: Customers }
+  term Order { plural: Orders }
+  term OrderBoard { plural: OrderBoards }
+  term OrderTotals { plural: OrderTotalses }
 }

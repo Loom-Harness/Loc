@@ -9,7 +9,7 @@ system Helpdesk {
   }
   subdomain Support {
     context Tickets has handlers {
-      aggregate Ticket has crud { subject: string }
+      aggregate Ticket is optimisticallyConcurrent, has crud { subject: string }
     }
   }
   storage primary { type: postgres }
@@ -29,4 +29,8 @@ system Helpdesk {
     }
   }
   deployable web { platform: web design: angularMaterial targets: api ui: WebApp port: 3004 auth: ui }
+}
+
+language Domain {
+  term Ticket { plural: Tickets }
 }

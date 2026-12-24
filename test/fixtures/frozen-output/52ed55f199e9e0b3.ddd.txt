@@ -2,7 +2,7 @@
 system Shop {
   subdomain Sales {
     context Ordering has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         status: string
         operation cancel() { status := "cancelled" }
@@ -14,10 +14,8 @@ system Shop {
       }
       workflow cancelTwice transactional {
         create(src: Order id) {
-          let a = Order.get(src)
-          let b = Order.get(src)
-          a.cancel()
-          b.cancel()
+          send CancelOrderCommand { id: src }
+          send CancelOrderCommand { id: src }
         }
       }
     }
@@ -28,4 +26,9 @@ system Shop {
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg, shape: { Order: document } }
   deployable api { platform: elixir design: coreComponents, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term cancelTwice { plural: cancelTwices }
 }

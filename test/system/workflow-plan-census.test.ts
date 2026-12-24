@@ -65,7 +65,8 @@ import { fenceProblem } from "../_helpers/live-fences.js";
 //   deref-loads the same kind of callback comparing a `kind` with `"op-call"`
 //               and collecting its `.target` into a set (`names.add(st.target)`)
 //               — the hand-rolled "which loads does this body dereference" scan.
-//               → use `dereferencedLoads`.
+//               → none is needed: a `load` answers not-found for a missing row
+//               whether or not a later statement reads it.
 //   send-delivery a `sendDelivery(…)` call outside the validators, or a
 //               `.holdsTransaction` / `.transactional` read in a send renderer
 //               — a backend choosing where a send is delivered or what
@@ -81,11 +82,9 @@ import { fenceProblem } from "../_helpers/live-fences.js";
 //               resolving a body's level itself.
 //               → use `bodyIsolation`.
 //   implicit-tx a `||` over `.transactional` and a `bodyWriteScopeGuards(…)`
-//               or `commandCreateEntryResult(…)` call — a body that runs in a
-//               transaction the source does not declare.  `transactional` is
-//               the only way a workflow gets one; the shapes that need one are
-//               refused without it (`loom.workflow-implicit-transaction`).
-//               → use `workflowRunsInTransaction` / `workflowRequiresTransaction`.
+//               or `commandCreateEntryResult(…)` call — a second answer to
+//               which bodies hold a transaction without the keyword.
+//               → use `workflowRunsInTransaction` / `workflowRollsBackAsOne`.
 //   tx-boundary a read of a workflow's `.transactional` in a generator or a
 //               platform package (not a `db.transactional(…)` call) — a
 //               backend choosing its own transaction boundary.  A workflow
@@ -1014,7 +1013,7 @@ function scan(file: string): Violation[] {
       )
     ) {
       // The outermost `||` of a chain: does it test `.transactional` and ask
-      // for either shape that once implied a transaction — the body's
+      // for a shape that holds a transaction without the keyword — the body's
       // write-scope guards or the create's expected-failure result?
       let transactional = false;
       let guards = false;
@@ -1333,7 +1332,7 @@ describe("workflow-plan census: plan facts are not recomputed outside src/ir/pla
     expect(hits.map((v) => `${v.where}  ${v.text}`)).toEqual([]);
   });
 
-  it("no backend re-scans a body for dereferenced loads (use dereferencedLoads)", () => {
+  it("no backend scans a body for the loads it dereferences (every `load` answers not-found)", () => {
     const hits = violations.filter((v) => v.rule === "deref-loads");
     expect(hits.map((v) => `${v.where}  ${v.text}`)).toEqual([]);
   });

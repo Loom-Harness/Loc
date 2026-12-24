@@ -35,7 +35,9 @@ ${opts.ctxTest ?? ""}
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required }
 ${opts.e2e ?? ""}
-}`;
+}
+language Domain { term Org { plural: Orgs } term Note { plural: Notes } }
+`;
 
 async function codesOf(src: string): Promise<string[]> {
   const r = await validate(src);

@@ -2,7 +2,7 @@
 system S {
   subdomain Orders {
     context Orders has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         status: string
         operation ship() { status := "Shipped"  emit OrderShipped { orderRef: id, at: now() } }
       }
@@ -21,4 +21,9 @@ system S {
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   deployable d { platform: java contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 4000 }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term Fulfilment { plural: Fulfilments }
 }

@@ -42,12 +42,12 @@ system VoXCtx {
     context Owner {
       published valueObject Code { value: string }
       published enum Grade { A, B }
-      aggregate Home has crud { spot: Code  g: Grade }
+      aggregate Home is optimisticallyConcurrent, has crud { spot: Code  g: Grade }
     }
   }
   subdomain S2 {
     context Consumer {
-      aggregate Away has crud { spot: Owner.Code  g: Owner.Grade }
+      aggregate Away is optimisticallyConcurrent, has crud { spot: Owner.Code  g: Owner.Grade }
     }
   }
   storage primary { type: postgres }
@@ -61,6 +61,8 @@ system VoXCtx {
     serves: none
 }
 }
+
+language Domain { term Home { plural: Homes } term Away { plural: Aways } }
 `;
 
 function bySuffix(files: Map<string, string>, suffix: string): string {
@@ -129,12 +131,12 @@ system EnumXCtx {
   subdomain S1 {
     context Owner {
       published enum Grade { A, B }
-      aggregate Home has crud { name: string }
+      aggregate Home is optimisticallyConcurrent, has crud { name: string }
     }
   }
   subdomain S2 {
     context Consumer {
-      aggregate Away has crud {
+      aggregate Away is optimisticallyConcurrent, has crud {
         g: Owner.Grade
         title: string
         invariant title.length > 2
@@ -159,6 +161,8 @@ system EnumXCtx {
     serves: none
 }
 }
+
+language Domain { term Home { plural: Homes } term Away { plural: Aways } }
 `;
 
 describe("a sibling-context enum is imported by the node domain / repository / unit tests", () => {

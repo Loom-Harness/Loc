@@ -23,7 +23,7 @@ import type {
   SystemIR,
 } from "../types/loom-ir.js";
 import { consumedEventNames } from "../util/channel-consumption.js";
-import { backendListenersDurable } from "../util/channels.js";
+import { backendClaimsReplicatedDeliveries, backendListenersDurable } from "../util/channels.js";
 import { type BrokerBinding, brokerChannelBindings, uniqueBindings } from "./channel-bindings.js";
 
 /** How an event this deployable RAISES leaves the raising transaction.
@@ -54,9 +54,10 @@ export interface ChannelPlan {
   /** Events a hosted context's `retention: log | work` channel carries, plus
    *  the events {@link listenerDurableEvents} makes durable. */
   hostedDurable: ReadonlySet<string>;
-  /** Events an in-process listener consumes that no broker carries, on a
-   *  target whose listeners are durable by default
-   *  (`facts.durableListeners`).  Empty elsewhere. */
+  /** Events an in-process listener consumes that no broker carries and that
+   *  not only `retention: ephemeral` channels carry, on a target whose
+   *  listeners are durable by default (`facts.durableListeners`).  Empty
+   *  elsewhere. */
   listenerDurable: ReadonlySet<string>;
   /** Events a wired, non-hosted `retention: log | work` channel carries — the
    *  durable events this deployable can only CONSUME. */
@@ -94,11 +95,9 @@ export interface ChannelPlan {
   /** Consumed events whose redelivery the consumer must dedupe on the
    *  envelope id: every consumed durable event, hosted or foreign. */
   dedupedEvents: ReadonlySet<string>;
-  /** The deployable's consumers claim durably delivered events in the
-   *  consumer inbox (`src/ir/plan/consumer-inbox.ts`): it hosts a durable
-   *  channel, or it consumes a durable event a wired foreign channel carries.
-   *  A broker redelivers a foreign durable event exactly as the local relay
-   *  redelivers a hosted one. */
+  /** Some hosted consumer can be handed one event id twice — a durable
+   *  redelivery, or a copy per replica from a redis broadcast — so consumers
+   *  claim it in the consumer inbox. */
   receivesDurable: boolean;
 }
 
@@ -116,12 +115,24 @@ function durableCarries(channels: readonly ChannelIR[]): Set<string> {
   return out;
 }
 
+/** Events every carrying channel of which is `retention: ephemeral`: the
+ *  model chose at-most-once for them, so their listeners, server-side ones
+ *  included, are at-most-once too.  An event no channel carries is not one,
+ *  and neither is an event some durable channel also carries — durable stays
+ *  durable (docs/target-language.md section 5). */
+export function ephemeralOnlyEvents(channels: readonly ChannelIR[]): Set<string> {
+  const carried = new Set(channels.flatMap((ch) => ch.carries));
+  const durable = durableCarries(channels);
+  return new Set([...carried].filter((ev) => !durable.has(ev)));
+}
+
 /** The events delivered through the outbox for no reason but a listener: every
- *  event a hosted in-process listener consumes that no wired binding carries.
- *  A channel is about crossing deployables, not about durability, so a target
- *  whose listeners are durable (`facts.durableListeners`) retries, dedupes and
- *  parks these like a channel-carried durable event.  Empty without a system
- *  and on a target that keeps the inline at-most-once delivery. */
+ *  event a hosted in-process listener consumes that no wired binding carries
+ *  and that is not carried only by ephemeral channels ({@link
+ *  ephemeralOnlyEvents}).  A target whose listeners are durable
+ *  (`facts.durableListeners`) retries, dedupes and parks these like a
+ *  channel-carried durable event.  Empty without a system and on a target
+ *  that keeps the inline at-most-once delivery. */
 export function listenerDurableEvents(
   contexts: readonly BoundedContextIR[],
   system?: ChannelPlanSystem,
@@ -135,9 +146,12 @@ export function listenerDurableEvents(
   const brokerEvents = new Set(
     brokerChannelBindings(system.deployable, system.sys).flatMap((b) => b.events),
   );
+  const ephemeralOnly = ephemeralOnlyEvents(
+    system.sys.subdomains.flatMap((d) => d.contexts).flatMap((c) => c.channels ?? []),
+  );
   const ctxByName = new Map(contexts.map((c) => [c.name, c] as const));
   const consumed = consumedEventNames({ contextNames: [...ctxByName.keys()] }, ctxByName);
-  return new Set([...consumed].filter((ev) => !brokerEvents.has(ev)));
+  return new Set([...consumed].filter((ev) => !brokerEvents.has(ev) && !ephemeralOnly.has(ev)));
 }
 
 /** The channel plan of the deployable hosting `contexts`.  Without a system
@@ -194,12 +208,27 @@ export function channelPlan(
   const hasOutbox = hostedDurable.size > 0 && (consumed.size > 0 || durableBrokerEvents.size > 0);
   const outboxEvents: ReadonlySet<string> = hasOutbox ? hostedDurable : new Set();
   const producerOnly = hasOutbox && consumed.size === 0;
+  // Redis pub/sub has no consumer group: every replica is handed each message,
+  // so its listeners claim the envelope id and one of them applies it.  (Kafka
+  // and rabbitmq deliver to the deployable's group, one replica.)
+  const replicated = new Set(
+    system && backendClaimsReplicatedDeliveries(system.deployable.platform)
+      ? bindings
+          .filter((b) => b.transport === "redis" && b.delivery === "broadcast")
+          .flatMap((b) => b.events)
+          .filter((ev) => consumed.has(ev))
+      : [],
+  );
   const dedupedEvents = new Set(
-    [...consumed].filter((ev) => hostedDurable.has(ev) || foreignDurable.has(ev)),
+    [...consumed].filter(
+      (ev) => hostedDurable.has(ev) || foreignDurable.has(ev) || replicated.has(ev),
+    ),
   );
 
   const receivesDurable =
-    hostedDurable.size > 0 || [...consumed].some((ev) => foreignDurable.has(ev));
+    hostedDurable.size > 0 ||
+    replicated.size > 0 ||
+    [...consumed].some((ev) => foreignDurable.has(ev));
 
   return {
     bindings,

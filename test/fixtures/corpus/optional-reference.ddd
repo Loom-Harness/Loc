@@ -33,12 +33,12 @@
 system Freight {
   subdomain Ops {
     context Booking has handlers {
-      aggregate Location has crud {
+      aggregate Location is optimisticallyConcurrent, has crud {
         name: string
         derived display: string = name
       }
 
-      aggregate Cargo has crud {
+      aggregate Cargo is optimisticallyConcurrent, has crud {
         code: string
         // The whole point of the fixture.
         lastKnownLocation: Location id?
@@ -94,4 +94,9 @@ system Freight {
     api.locations.destroy(hamburg)
     expect(api.locations.getById(hamburg)).toThrow(404)
   }
+}
+
+language Domain {
+  term Location { plural: Locations }
+  term Cargo { plural: Cargos }
 }

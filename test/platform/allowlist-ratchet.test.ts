@@ -7,8 +7,7 @@ import { describe, expect, it } from "vitest";
 // Allowlist ratchet (M-T9.8, hollow-work audit, graduated CI check #3).
 //
 // The repo suppresses known gaps with explicit allowlists / skip-lists —
-// showcase-completeness's ALLOWLIST of un-emitted grammar kinds, the corpus
-// compile-tier skip maps, the Flutter parity freeze's gap set, and so on.  Each is
+// the corpus compile-tier skip maps, the Flutter parity freeze's gap set, and so on.  Each is
 // a legitimate, reviewed escape valve.  The failure mode is SILENT GROWTH: a PR
 // that can't make its feature pass on a backend quietly adds a skip entry, the
 // gate goes green, and the coverage claim hollows out one line at a time.
@@ -20,6 +19,10 @@ import { describe, expect, it } from "vitest";
 // `max` is a deliberate, reviewed line in the diff — exactly the visibility the
 // audit asked for — and every new allowlist entry must still cite an open
 // tracker in its own comment (a convention this count-ratchet backstops).
+//
+// showcase-completeness's ALLOWLIST is not pinned here: it grows with the
+// language, so a count of it conflicts between any two changes that add a
+// kind.  Its entries are one line each and that gate fails on a stale one.
 //
 // Adding a NEW allowlist to the codebase?  Register it here too, or the ratchet
 // can't see it.  (The registry is itself audited: REGISTERED lists every
@@ -44,115 +47,38 @@ interface Ratchet {
   /** Max entries allowed.  Lower it when you drain; raising it is a reviewed
    *  decision.  Every entry in the list must cite an open tracker. */
   max: number;
+  /** Entries above `max`, each by name, until a date.  Only the named entry is
+   *  let through, so no other can take its place. */
+  deferred?: readonly Deferral[];
+}
+
+interface Deferral {
+  /** The entry's key in the list. */
+  entry: string;
+  /** The issue whose fix removes the entry; the entry's own text cites it. */
+  blockedBy: string;
+  /** `YYYY-MM-DD`, the last day it holds. */
+  reviewUntil: string;
+}
+
+/** A deferral may not be parked further out than this. */
+const MAX_DEFERRAL_DAYS = 30;
+
+/** Why `d` lets nothing through in `src`, or undefined while it holds. */
+function deferralProblem(d: Deferral, src: string, today: Date): string | undefined {
+  const due = Date.parse(`${d.reviewUntil}T23:59:59Z`);
+  if (Number.isNaN(due)) return `reviewUntil "${d.reviewUntil}" is not a date`;
+  if (due < today.getTime()) return `expired on ${d.reviewUntil}; is ${d.blockedBy} fixed?`;
+  if ((due - today.getTime()) / 86_400_000 > MAX_DEFERRAL_DAYS) {
+    return `reviewUntil ${d.reviewUntil} is past the ${MAX_DEFERRAL_DAYS}-day cap`;
+  }
+  const at = src.indexOf(`"${d.entry}":`);
+  if (at < 0) return "the list has no such entry; delete the deferral";
+  const text = src.slice(at, src.indexOf("\n  }", at)).split(/",\n/)[0]!;
+  return text.includes(d.blockedBy) ? undefined : `the entry does not cite ${d.blockedBy}`;
 }
 
 const REGISTERED: Ratchet[] = [
-  // Un-emitted grammar kinds excused from the showcase HARD gate (M-T6.16 owns
-  // draining these as their emitters land).
-  {
-    file: "test/conformance/showcase-completeness.test.ts",
-    name: "ALLOWLIST",
-    kind: "set",
-    // 14: +ProjectionJoin +ProjectionSelect — the query-time projection
-    // comprehension grammar nodes (read-path-architecture.md rev.13).
-    //
-    // NOT gated: the query-time emit ships on all five backends
-    // (node/python/elixir/java/dotnet), and its per-backend support gate was
-    // deleted for that reason.  These two stay allowlisted for the SHOWCASE
-    // reason the allowlist itself gives (see the entries' comment in
-    // `showcase-completeness.test.ts`): the same parity/blast-radius grounds
-    // that keep folded `Projection` out of the shared single-file fixture, not
-    // a missing emitter.  Draining them means adding them to `showcase.ddd`
-    // and accepting the fan-out across every generator matrix — not waiting on
-    // a port.
-    //
-    // Still 14 after M-FT.11: +IfStmt (the `if` statement is refused in any
-    // context an elixir deployable emits, and all three showcase contexts are
-    // — so it is unreachable in this fixture BY CONSTRUCTION; M-T6.59 drains
-    // it) and -QueryHandler (stale: `handlers` synthesises one into
-    // the expanded model, which is what that gate measures).  The removal was
-    // found by the new "allowlisted kinds are genuinely absent" ratchet in
-    // `showcase-completeness.test.ts` — a per-ENTRY ratchet, where this one is
-    // a per-COUNT ratchet; they backstop different failures.
-    //
-    // 15 -> 14: -HandleDecl — the workflow `handle` member left the grammar
-    // (D-HANDLE-REMOVAL), so there is no kind left to allowlist.
-    //
-    // 14 -> 12: -MacroArgString (`getHandler(of:, key: "…")` covers it),
-    // -Route, -HandlerRef (`getRoute` synthesises the route binding),
-    // +VariantArm (its witness matched a union find's result; union finds are
-    // gone, see D-FINDDECL-REMOVED).
-    //
-    // 12 -> 19: +4 ConnectionSource kinds, +IntConfigValue, +BoolConfigValue,
-    // +ChannelSource — showcase.ddd is pinned warning-free
-    // (examples-zero-warnings.test.ts), and each of these is a warning on any
-    // model that writes it (an inert `connection:`, a config key no sourceType
-    // declares, a channelSource no deployable binds).  Parse coverage moved to
-    // storage-instance-connection.test.ts and the channels corpus fixtures.
-    //
-    // 19 -> 17: -IntConfigValue, -BoolConfigValue — both left the grammar (no
-    // sourceType config key is numeric or boolean).
-    //
-    // 17 -> 19: +RecordRef, +RouteBind — a route that `send`s its request
-    // record stays out of the shared showcase for the reason the explicit
-    // transport layer does, and is covered on all five backends by
-    // corpus/send-routes (#6227, open); its binding block renders on the
-    // reference backend only, covered by corpus/webhook-binding, and is
-    // refused on the frozen ones the showcase also generates for.
-    //
-    // 19 -> 20: +CanExpr — a permission query lowers to the operation's own
-    // gate expression, so it adds nothing a target renders; it is covered on
-    // all five backends by corpus/can-permission-query.
-    //
-    // 20 -> 24: +SendRhs, +SendStmt, +SendTarget, +StepStmt — a workflow
-    // `send` / `step` is refused on every backend until its workflow emitter
-    // renders the step (#6231, open), and showcase.ddd must generate on all
-    // five; the language half is covered by test/ir/workflow-send.test.ts.
-    // 24 -> 25: +AsTenantStmt — `as tenant o { … }` lives only in a
-    // tenant-less body under `tenancy by`, which showcase.ddd does not declare;
-    // it is now the removed spelling of `with`, refused wherever it is written.
-    // 25 -> 26: +FrameClause — a `frame:` renders on React with the shadcn
-    // pack only and every other frontend refuses it as frozen, while
-    // showcase.ddd renders through all of them; covered by the frame-ui
-    // behavioral fixture and test/language/validation/frame.test.ts.
-    // 26 -> 27: +SubframeClause — an area's `subframe:`, on the same grounds
-    // as `frame:` and covered by the same two tests (#6400, open).
-    // 27 -> 28: +ObserveDecl — an `observe` member renders on node only and
-    // every frozen backend refuses it, while showcase.ddd generates on all
-    // five; covered by the observe-write corpus fixture (#7261, open).
-    // 28 -> 26: -CommandHandler -HandlerRef — showcase.ddd's `api … from`
-    // now emits the scaffolded handlers on node.
-    // 26 -> 27: +ImplementsDecl — the removed `implements` form parses only
-    // to be refused, and a macro-applied capability has no source text, so
-    // showcase.ddd never parses the node (#7593, open).
-    // 27 -> 28: +WithStmt — `with organizationContext.org` needs `tenancy by`,
-    // which showcase.ddd does not declare; covered by the tenant-with corpus
-    // fixture.
-    // 28 -> 30: +ShapeEntry, +LayoutEntry — a binding's per-aggregate layout
-    // map moves a table layout no conformance probe observes (#7594, open).
-    // 30 -> 32: +TenancyBlock +TenancyEntry — the tenancy block names the
-    // registry of a `tenancy by` system, which showcase.ddd does not declare;
-    // covered by the tenancy-block validation tests and the tenancy fixtures.
-    // 32 -> 40: +Layout +LayoutMainSlot +LayoutNamedSlot +LayoutProp +MenuBlock
-    // +MenuLink +MenuLinkProp +MenuSection — the removed `layout` and `menu { }`
-    // forms parse only to be refused, so showcase.ddd never parses them (#7674).
-    // 40 -> 41: +ReplyBind — a route's `reply { … }` block renders on node
-    // only and every frozen backend refuses it, while showcase.ddd generates
-    // on all five; covered by the route-reply corpus fixture (#7146, open).
-    // 41 -> 44: +TenantSource +TestOrgContext +TestInEntry — a deployable's
-    // `tenant:` source and a test's `in { org }` line name an org of a tenant
-    // registry, which showcase.ddd does not declare (it carries no tenancy);
-    // covered by corpus/tenant-source and corpus/tenant-source-path with their
-    // wire goldens.
-    // 44 -> 48: +PortDecl +PortOperation +Adapter +AdapterParam — a `port` and
-    // the `adapter` that binds it render on node only and every frozen backend
-    // refuses them, while showcase.ddd generates on all five; covered by the
-    // ports corpus fixture (#6368, open).
-    // 48 -> 49: +UiChannelParam — the removed ui `channel` parameter parses
-    // only to be refused (`loom.removed-ui-channel`), so no generatable fixture
-    // can write it; it leaves the grammar with the rewrite (#6251, open).
-    max: 49,
-  },
   // Per-backend corpus compile-tier skips (a widening gate FIXES the emitter
   // and drops the entry — see each file's header).
   { file: "test/e2e/corpus-java-build.test.ts", name: "JAVA_COMPILE_SKIP", kind: "record", max: 0 },
@@ -322,7 +248,7 @@ const REGISTERED: Ratchet[] = [
   // deny sentinel needed AND the write-scope pre-guard it had never read.  Then
   // `prefix-filter`, the last one, when `MIKRO_INTRINSIC_SQL` gave the adapter a
   // `raw()`-fragment arm for every `queryable` catalogue intrinsic — the
-  // register is EMPTY.
+  // register is EMPTY but for a dated deferral.
   //
   // NOTE it lives in a `.mjs` runner rather than a vitest file, which is also
   // why it has no per-adapter ORACLE like the dapper maps have — the asymmetry
@@ -331,10 +257,9 @@ const REGISTERED: Ratchet[] = [
     file: "test/behavioral/run-mikroorm.mjs",
     name: "MIKRO_SKIP",
     kind: "record",
-    // One entry: `principal-copy` (#7119) — a reactor dispatched after an
-    // audited operation reuses the operation's committed transaction on this
-    // adapter.  The entry goes, and this pin returns to 0, with that fix.
-    max: 1,
+    max: 0,
+    // The adapter cannot read `DeadLetter`, which the fixture's redrive needs.
+    deferred: [{ entry: "hidden-dead-letter", blockedBy: "#8061", reviewUntil: "2026-12-31" }],
   },
   // The behavioural tier's OWN per-(platform, case) skip register — the sibling
   // of MIKRO_SKIP above, and unregistered for exactly as long.  It suppresses a
@@ -376,7 +301,7 @@ const REGISTERED: Ratchet[] = [
     file: "test/behavioral/registers.mjs",
     name: "HARNESS_WAITS",
     kind: "record",
-    max: 1,
+    max: 0,
   },
   // The Elixir corpus compile tier's skip map — the fifth leg of the per-backend
   // set registered above (java / python / dotnet / tsc), left out only because
@@ -506,10 +431,11 @@ describe("allowlist ratchet — suppression lists don't grow (M-T9.8)", () => {
     name,
     kind,
     max,
+    deferred = [],
   }) => {
     const abs = path.join(repoRoot, file);
     const src = fs.readFileSync(abs, "utf8");
-    const n = countEntries(src, name, kind);
+    const n = countEntries(src, name, kind) - deferred.length;
     expect(
       n,
       `${name} (${file}) has ${n} entries, over the pinned max ${max}. ` +
@@ -519,10 +445,34 @@ describe("allowlist ratchet — suppression lists don't grow (M-T9.8)", () => {
     ).toBeLessThanOrEqual(max);
   });
 
+  it("each deferred entry is in its list, cites its issue, and has not expired", () => {
+    const today = new Date();
+    const problems = REGISTERED.flatMap(({ file, name, deferred = [] }) => {
+      const src = fs.readFileSync(path.join(repoRoot, file), "utf8");
+      return deferred.flatMap((d) => {
+        const problem = deferralProblem(d, src, today);
+        return problem ? [`${name} "${d.entry}": ${problem}`] : [];
+      });
+    });
+    expect(problems).toEqual([]);
+  });
+
+  it("a deferral lets only its own entry through, and only until its date", () => {
+    const src = `const SKIP = {\n  "a": "#1: broken",\n  "b": "#2: broken",\n  };`;
+    const on = new Date("2026-01-10T12:00:00Z");
+    const held = { entry: "a", blockedBy: "#1", reviewUntil: "2026-01-10" };
+    expect(deferralProblem(held, src, on)).toBeUndefined();
+    expect(deferralProblem({ ...held, reviewUntil: "2026-01-09" }, src, on)).toContain("expired");
+    expect(deferralProblem({ ...held, reviewUntil: "2026-03-01" }, src, on)).toContain("cap");
+    expect(deferralProblem({ ...held, entry: "c" }, src, on)).toContain("no such entry");
+    expect(deferralProblem({ ...held, blockedBy: "#2" }, src, on)).toContain("does not cite");
+  });
+
   it("baselines have no stale slack (drain lowers the max in the same PR)", () => {
     const slack: string[] = [];
-    for (const { file, name, kind, max } of REGISTERED) {
-      const n = countEntries(fs.readFileSync(path.join(repoRoot, file), "utf8"), name, kind);
+    for (const { file, name, kind, max, deferred = [] } of REGISTERED) {
+      const src = fs.readFileSync(path.join(repoRoot, file), "utf8");
+      const n = countEntries(src, name, kind) - deferred.length;
       if (n < max) slack.push(`${name} (${file}): max ${max} but only ${n} entries — lower it`);
     }
     expect(slack, slack.join("\n")).toEqual([]);

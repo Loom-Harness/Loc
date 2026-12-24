@@ -5,7 +5,7 @@
         valueObject Note { text: string  tags: string[] }
         valueObject Stop { label: string  tags: string[] }
         valueObject Route { name: string  tags: string[]  stops: Stop[] }
-        aggregate Venue has crud {
+        aggregate Venue is optimisticallyConcurrent, has crud {
           name: string
           note: Note
           operation plan(route: Route, routes: Route[]) { }
@@ -42,3 +42,7 @@
       port: 3005
     }
   }
+
+language Domain {
+  term Venue { plural: Venues }
+}

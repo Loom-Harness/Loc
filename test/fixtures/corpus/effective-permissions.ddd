@@ -1,4 +1,4 @@
-// Effective permissions with membership: inside an org where the caller holds
+// Effective permissions with membership: inside a tenant where the caller holds
 // an active membership, `currentUser.permissions` is the membership role's
 // catalogue grants, and the token's own `permissions` do not apply there.
 //
@@ -21,14 +21,14 @@ system Perms {
     sensitivity { pii }
     permissions { ordersClose  ordersRead  membersAdd }
     context Sales has handlers {
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
 
       policy ProfileReader(): bool = currentUser.permissions.contains(membersAdd)
-      aggregate Member is tenantOwned { }
+      aggregate Member is tenantOwned, optimisticallyConcurrent { }
 
-      aggregate Order is tenantOwned has crud {
+      aggregate Order is tenantOwned, optimisticallyConcurrent has crud {
         title: string
         open: bool immutable = true
 
@@ -73,8 +73,8 @@ system Perms {
 
   test e2e "the token's permissions do not admit a member to a gate their role does not grant" against d {
     as { id: "ada", tenantId: "acme", permissions: [] }
-    api.members.create({ email: "max@x.test", role: "manager" })
-    as { id: "max", tenantId: "acme", email: "max@x.test", emailVerified: true, permissions: ["shop.membersAdd"] }
+    api.members.create({ email: "mia@x.test", role: "manager" })
+    as { id: "mia", tenantId: "acme", email: "mia@x.test", emailVerified: true, permissions: ["shop.membersAdd"] }
     expect(api.members.create({ email: "zoe@x.test", role: "clerk" })).toThrow(403)
     as { id: "ada", tenantId: "acme", permissions: [] }
     api.members.create({ email: "zoe@x.test", role: "clerk" })
@@ -89,7 +89,17 @@ system Perms {
     let r = api.memberErasures.create({ user: "fay" })
     as { id: "ada", tenantId: "acme", permissions: [] }
     expect(api.members.getById(f).status).toBe("erased")
-    expect(api.memberEraseEverywhere.instances().count()).toBe(1)
-    api.memberEraseEverywhere.instance(r)
+    // A shared event starts the fan-out workflow, so its instance has no tenant
+    // and no reader: its instance reads are closed.
+    expect(api.memberEraseEverywhere.instances()).toThrow(403)
+    expect(api.memberEraseEverywhere.instance(r)).toThrow(403)
   }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Member { plural: Members }
+  term Order { plural: Orders }
+  term MemberErasure { plural: MemberErasures }
+  term MemberEraseEverywhere { plural: MemberEraseEverywheres }
 }

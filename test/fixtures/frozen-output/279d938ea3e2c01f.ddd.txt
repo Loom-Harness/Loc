@@ -17,7 +17,7 @@ system AbsentClaim {
   }
   subdomain Sales {
     context Quoting has handlers {
-      aggregate Quote has crud {
+      aggregate Quote is optimisticallyConcurrent, has crud {
         title: string
         customer: string
         approved: bool
@@ -79,4 +79,8 @@ system AbsentClaim {
     api.quotes.destroy(q)
     expect(api.quotes.all().total).toBe(0)
   }
+}
+
+language Domain {
+  term Quote { plural: Quotes }
 }

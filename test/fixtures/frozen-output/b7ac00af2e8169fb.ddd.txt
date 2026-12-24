@@ -2,7 +2,7 @@
 system Shop {
   subdomain Sales {
     context Catalog has handlers {
-      aggregate Product {
+      aggregate Product is optimisticallyConcurrent {
         name: string
         derived cleanName: string = name.trim()
         invariant name.trim().length > 0
@@ -24,4 +24,8 @@ system Shop {
     serves: CatalogApi
     port: 8081
   }
+}
+
+language Domain {
+  term Product { plural: Products }
 }

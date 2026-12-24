@@ -1,7 +1,7 @@
 system ClearAbsent {
   subdomain S {
     context C has handlers {
-      aggregate Thing {
+      aggregate Thing is optimisticallyConcurrent {
         name: string
         nickname: string?
         score: int?
@@ -25,4 +25,8 @@ system ClearAbsent {
     serves: A
     port: 4000
   }
+}
+
+language Domain {
+  term Thing { plural: Things }
 }

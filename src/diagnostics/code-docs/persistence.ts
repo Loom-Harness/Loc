@@ -5,11 +5,13 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.repository-name-taken": "10-repositories-and-queries.md#reads-go-through-the-aggregate",
   // --- src/language/validators/statements.ts (M-T9.56 drain) ---------------
   "loom.repo-get-criterion": "10-repositories-and-queries.md#the-repository-verbs",
   "loom.repo-find-retrieval": "10-repositories-and-queries.md#the-repository-verbs",
   "loom.repo-all-arg": "10-repositories-and-queries.md#the-repository-verbs",
   "loom.repo-sort-placement": "10-repositories-and-queries.md#sorting-an-all-over-a-criterion",
+  "loom.repo-unknown-call": "10-repositories-and-queries.md#reads-go-through-the-aggregate",
   "loom.repo-unknown-read": "10-repositories-and-queries.md#reads-go-through-the-aggregate",
   "loom.history-read-placement": "10-repositories-and-queries.md#reads-go-through-the-aggregate",
   "loom.history-not-audited": "10-repositories-and-queries.md#reads-go-through-the-aggregate",
@@ -33,9 +35,10 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.retrieval-where-not-queryable": "10-repositories-and-queries.md#the-queryable-subset",
 
   // --- docs-root-relative (no language-reference chapter covers migrations) ---
-  "loom.unique-ignoring-invalid": "../tenancy.md#unique-keys-are-per-org",
+  "loom.unique-ignoring-invalid": "../tenancy.md#unique-keys-are-per-tenant",
   "loom.unique-tpc-not-hierarchy-wide":
     "../inheritance.md#unique-keys-on-a-tpc-base--loomunique-tpc-not-hierarchy-wide",
+  "loom.repository-base-read": "10-repositories-and-queries.md#the-repository-verbs",
   "loom.repository-unknown": "10-repositories-and-queries.md#the-repository-verbs",
   "loom.save-precondition-expr-invalid":
     "11-capabilities-filters-stamps.md#precondition-onupdateondelete--a-save-time-guard",

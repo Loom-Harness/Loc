@@ -16,16 +16,13 @@
 
 import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
-import {
-  ORG_CONTEXT_ACCESSOR,
-  ORG_CONTEXT_MEMBERS,
-  ORG_CONTEXT_REMOVED_ANCESTORS,
-} from "../../util/principal.js";
+import { CURRENT_TENANT_ACCESSOR, REMOVED_ORG_CONTEXT } from "../../util/principal.js";
 import {
   isAggregate,
   isBoundedContext,
   isComponent,
   isLayout,
+  isMacroCall,
   isMemberSuffix,
   isNameRef,
   isPage,
@@ -36,6 +33,7 @@ import {
   type Model,
   type System,
 } from "../generated/ast.js";
+import { declaredTenancies } from "../tenancy-scope.js";
 import { modelContents } from "./model-contents.js";
 
 /** The entry kinds a `tenancy using` block takes. */
@@ -44,24 +42,26 @@ const TENANCY_ENTRY_KINDS = ["membership", "partnership"] as const;
 /** `tenancy using <Registry> { … }` in a subdomain: the registry is declared in
  *  that subdomain, agrees with the system's `tenancy using <Registry>`, and
  *  each entry is one known kind, at most once, binding an aggregate. */
-function checkTenancyBlocks(system: System, accept: ValidationAcceptor): void {
+function checkTenancyBlocks(
+  system: Pick<System, "name" | "members">,
+  accept: ValidationAcceptor,
+): void {
   const aggregates = new Map<string, AstNode>();
   for (const sub of system.members.filter(isSubdomain))
     for (const ctx of sub.contexts.filter(isBoundedContext))
       for (const m of ctx.members) if (isAggregate(m)) aggregates.set(m.name, sub);
-  // One tenant registry per system: each subdomain's first block beyond the
-  // system's first names a second registry.
-  const firsts = system.members.filter(isSubdomain).flatMap((sub) => sub.tenancies.slice(0, 1));
-  for (const block of firsts.slice(1)) {
+  // A context joins a tenancy by its registry's name, so no two share one.
+  const declared = declaredTenancies(system.members);
+  for (const [i, t] of declared.entries()) {
+    const twin = declared.slice(0, i).find((o) => o.registry === t.registry);
+    if (!twin || t.registry === "") continue;
     accept(
       "error",
       diagMessage("loom.tenancy-registry-duplicate", {
-        name: system.name,
-        length: firsts.length,
-        registries: firsts.map((b) => `'${b.registry?.$refText ?? "?"}'`).join(", "),
-        registryName: firsts[0]?.registry?.$refText ?? "?",
+        registry: t.registry,
+        subdomains: `'${twin.subdomain.name}', '${t.subdomain.name}'`,
       }),
-      { node: block, property: "registry", code: "loom.tenancy-registry-duplicate" },
+      { node: t.block, property: "registry", code: "loom.tenancy-registry-duplicate" },
     );
   }
   for (const sub of system.members.filter(isSubdomain)) {
@@ -114,22 +114,62 @@ function checkTenancyBlocks(system: System, accept: ValidationAcceptor): void {
   }
 }
 
-export function checkTenancyDecls(system: System, accept: ValidationAcceptor): void {
+/** `has multitenancy(<Registry>)` names the tenancy a context joins, bare
+ *  (`Lab`) or qualified by its subdomain (`Directory.Lab`).  No other call
+ *  takes a positional name. */
+function checkTenancyJoins(system: Pick<System, "members">, accept: ValidationAcceptor): void {
+  const registries = new Set<string>();
+  for (const sub of system.members.filter(isSubdomain)) {
+    for (const block of sub.tenancies) {
+      const registry = block.registry?.$refText;
+      if (registry) registries.add(registry).add(`${sub.name}.${registry}`);
+    }
+  }
+  // The members come from every file of the project, so there is no one node to
+  // stream them from.
+  const calls = system.members.flatMap((m) => AstUtils.streamAst(m).filter(isMacroCall).toArray());
+  for (const call of calls) {
+    if (!call.registry) continue;
+    if (call.name !== "multitenancy") {
+      accept(
+        "error",
+        diagMessage("loom.macro-positional-arg", { name: call.name, value: call.registry }),
+        { node: call, property: "registry", code: "loom.macro-positional-arg" },
+      );
+    } else if (!registries.has(call.registry)) {
+      const known = [...registries].filter((r) => !r.includes("."));
+      accept(
+        "error",
+        diagMessage("loom.tenancy-join-unknown", {
+          registry: call.registry,
+          known: known.length > 0 ? known.map((r) => `'${r}'`).join(", ") : "none",
+        }),
+        { node: call, property: "registry", code: "loom.tenancy-join-unknown" },
+      );
+    }
+  }
+}
+
+export function checkTenancyDecls(
+  system: Pick<System, "name" | "members">,
+  accept: ValidationAcceptor,
+): void {
   checkTenancyBlocks(system, accept);
+  checkTenancyJoins(system, accept);
 }
 
 // ---------------------------------------------------------------------------
-// `organizationContext` — the OPERATING-scope accessor's surface.
+// `currentTenant` — the OPERATING-scope accessor's surface.
 //
 // The accessor is the peer of `currentUser`: `currentUser` is the principal,
-// `organizationContext` the org the request operates IN (a validated
-// `x-org-context` switch, else the principal's home org).  Its surface is
-// deliberately ONE member — `organizationContext.org`, an id — and it exists only
+// `currentTenant` the tenant the request operates IN (a validated
+// `x-tenant-context` switch, else the principal's home tenant).  Its surface is
+// deliberately ONE member — `currentTenant`, an id — and it exists only
 // where the fail-closed switch gate exists: in BACKEND code, where each
 // backend's auth middleware resolves it once per request.  So two shapes are
-// refused here, by name (`loom.org-context-surface`):
+// refused here, by name (`loom.tenant-context-surface`):
 //
-//   #member   — a bare `organizationContext`, any other member (`.tenantId`,
+//   #member   — a bare `currentTenant`, any other member (`.tenantId`,
 //               a claim), or a call.  The frame is not a value.
 //   #frontend — any read inside a `ui` (page, component, layout, store).  A
 //               frontend has no switch gate and no operating-scope frame: its
@@ -137,34 +177,31 @@ export function checkTenancyDecls(system: System, accept: ValidationAcceptor): v
 //
 // The GATE's own precondition (`auth: required` on every backend deployable
 // that hosts a read) needs the merged multi-file IR
-// and live in phase ⑦ (`tenancy-checks.ts` → `loom.org-context-gate-unmet`).
+// and live in phase ⑦ (`tenancy-checks.ts` → `loom.tenant-context-gate-unmet`).
 // ---------------------------------------------------------------------------
 
-export function checkOrgContextSurface(model: Model, accept: ValidationAcceptor): void {
+export function checkTenantContextSurface(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
-    if (!isNameRef(node) || node.name !== ORG_CONTEXT_ACCESSOR) continue;
+    if (!isNameRef(node)) continue;
+    // The removed spelling points at its replacement.
+    if (node.name === REMOVED_ORG_CONTEXT) {
+      accept("error", diagMessage("loom.removed-organization-context", {}), {
+        node,
+        code: "loom.removed-organization-context",
+      });
+      continue;
+    }
+    if (node.name !== CURRENT_TENANT_ACCESSOR) continue;
     const chain = node.$container;
     const first = isPostfixChain(chain) && chain.head === node ? chain.suffixes[0] : undefined;
-    const wellFormed =
-      !!first && isMemberSuffix(first) && !first.call && ORG_CONTEXT_MEMBERS.includes(first.member);
-    if (!wellFormed) {
-      const shape =
-        first && isMemberSuffix(first)
-          ? `organizationContext.${first.member}${first.call ? "(…)" : ""}`
-          : "organizationContext";
-      const removed =
-        !!first && isMemberSuffix(first) && first.member === ORG_CONTEXT_REMOVED_ANCESTORS;
-      if (removed) {
-        accept("error", diagMessage("loom.org-context-surface#ancestors", { shape }), {
-          node,
-          code: "loom.org-context-surface",
-        });
-      } else {
-        accept("error", diagMessage("loom.org-context-surface#member", { shape }), {
-          node,
-          code: "loom.org-context-surface",
-        });
-      }
+    if (first) {
+      const shape = isMemberSuffix(first)
+        ? `currentTenant.${first.member}${first.call ? "(…)" : ""}`
+        : "currentTenant";
+      accept("error", diagMessage("loom.tenant-context-surface#member", { shape }), {
+        node,
+        code: "loom.tenant-context-surface",
+      });
       continue;
     }
     const uiHost = AstUtils.getContainerOfType(
@@ -172,9 +209,9 @@ export function checkOrgContextSurface(model: Model, accept: ValidationAcceptor)
       (n) => isUi(n) || isPage(n) || isComponent(n) || isLayout(n) || isStoreDecl(n),
     );
     if (uiHost) {
-      accept("error", diagMessage("loom.org-context-surface#frontend"), {
+      accept("error", diagMessage("loom.tenant-context-surface#frontend"), {
         node,
-        code: "loom.org-context-surface",
+        code: "loom.tenant-context-surface",
       });
     }
   }

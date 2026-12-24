@@ -7,7 +7,7 @@ system Banking {
         currency: string
         invariant amount >= 0
       }
-      aggregate Account has crud {
+      aggregate Account is optimisticallyConcurrent, has crud {
         holder: string
         balance: Cost
       }
@@ -28,10 +28,16 @@ system Banking {
           return Cost { amount: amount.amount, currency: amount.currency }
         }
       }
+      command CreateAccount { holder: string  balance: Cost }
+      commandHandler CreateAccount(cmd: CreateAccount): Account id {
+        let o = Account.create(holder: cmd.holder, balance: cmd.balance)
+        return o.id
+      }
+
       workflow RegisterAccount transactional {
         create(source: string, dest: Cost) {
           precondition Registration.isEmailAvailable(source)
-          let acct = Account.create(holder: source, balance: dest)
+          send CreateAccount { holder: source, balance: dest }
         }
       }
     }
@@ -46,4 +52,9 @@ system Banking {
     port: 4000
   serves: none
   }
+}
+
+language Domain {
+  term Account { plural: Accounts }
+  term RegisterAccount { plural: RegisterAccounts }
 }

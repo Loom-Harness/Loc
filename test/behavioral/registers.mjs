@@ -144,6 +144,10 @@ export const ADAPTER_ONLY_CASES = {
     // deletes and re-inserts them and passes.
     "contained-part-rebuild":
       "#4136 — EF loses a rebuilt part's nested owned children (M-T6.96); the Dapper adapter passes it",
+    // EF's query filter cannot spell the membership and is refused; Dapper
+    // writes its own join-table SQL.
+    "exists-ref-membership":
+      "#7770 — the default .NET adapter refuses a membership in a row filter; Dapper emits it",
   },
 };
 
@@ -197,12 +201,18 @@ function baseReads({ passes = [], pins = {} } = {}) {
  *  each to `__authzLadder`; the authz gate census reads the same map.  A
  *  `"//"` key is the ladder's comment and is not part of the spec. */
 export const AUTHZ_LADDERS = Object.fromEntries(
-  corpusSidecars().flatMap(([id, side]) => {
+  [...corpusSidecars(), ...broadCases()].flatMap(([id, side]) => {
     if (side.authzLadder === undefined) return [];
     const { "//": _comment, ...ladder } = side.authzLadder;
     return [[id, ladder]];
   }),
 );
+
+/** `[name, entry]` for every `corpus.json` case, which carries its own ladder
+ *  as `authzLadder`. */
+function broadCases() {
+  return JSON.parse(readFileSync(join(HERE, "corpus.json"), "utf8")).cases.map((c) => [c.name, c]);
+}
 
 /** `[id, parsed sidecar]` for every corpus fixture, sorted by id. */
 function corpusSidecars() {
@@ -275,14 +285,7 @@ export const RACE_PROBE_TEST = "two writers with the same If-Match";
  * in its open-issue set, or whose `reviewUntil` has passed.  Delete the entry
  * (and its read site) in the fix's PR.
  */
-export const HARNESS_WAITS = {
-  "#5712": {
-    reviewUntil: "2027-02-15",
-    ms: 1000,
-    what:
-      "the node leg settles after bootApp for a channel-bound deployable: a producer's broker publisher connects asynchronously and nothing holds boot for it, so a request served at once loses its ephemeral event",
-  },
-};
+export const HARNESS_WAITS = {};
 
 export const BEHAVIOURAL_XFAIL = Object.fromEntries(LEGS.map((leg) => [leg, sidecarExpectedFailures(leg)]));
 

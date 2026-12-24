@@ -50,8 +50,8 @@ system Shared {
     context Catalog has handlers {
       enum Tier { Basic, Pro }
       valueObject Cost { amount: decimal  currency: string }
-      aggregate Tag has crud { label: string }
-      aggregate Item is versioned has crud {
+      aggregate Tag is optimisticallyConcurrent, has crud { label: string }
+      aggregate Item is optimisticallyConcurrent has crud {
         name: string
         note: string?
         tier: Tier
@@ -86,9 +86,11 @@ function persistenceTargets(): { platform: Platform; adapter: string | undefined
 /** The shared DDL, one statement per entry, as `renderPgStep` writes it. */
 async function sharedStatements(): Promise<string[]> {
   const loom = await buildLoomModel(model("node"));
-  const steps = buildMigrations(loom.systems[0]!, memorySnapshotStore({}), {}).flatMap(
-    (d) => d.steps,
-  );
+  // The contexts' tables only: a deployable's runtime tables are its own,
+  // placed per target (`SYSTEM_TABLE_PLACEMENT`), and are not shared.
+  const steps = buildMigrations(loom.systems[0]!, memorySnapshotStore({}), {})
+    .filter((d) => d.chain === "context")
+    .flatMap((d) => d.steps);
   return steps
     .flatMap((s) => renderPgStep(s).split(/;\s*\n/))
     .map((s) => s.trim().replace(/;$/, ""))

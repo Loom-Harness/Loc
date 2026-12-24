@@ -41,7 +41,7 @@ const UI_SOURCE = `
 system Shop {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         status: string
       }
     }

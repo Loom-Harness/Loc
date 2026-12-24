@@ -15,19 +15,19 @@ system WorkflowTxContinuation {
       error Declined { available: int }
       event Released { account: Account id }
 
-      aggregate Account has crud {
+      aggregate Account is optimisticallyConcurrent, has crud {
         owner: string
         balance: int
         operation withdraw(amt: int): int or Insufficient {
           balance := balance - amt
           if balance < 0 {
-            return Insufficient { needed: 0 - balance }
+            fail Insufficient { needed: 0 - balance }
           }
           return balance
         }
       }
 
-      aggregate Note has crud { text: string }
+      aggregate Note is optimisticallyConcurrent, has crud { text: string }
 
       workflow Hold transactional {
         holdOf: Account id
@@ -35,19 +35,18 @@ system WorkflowTxContinuation {
         create(account: Account id, amt: int): Hold or Declined {
           holdOf := account
           amount := amt
-          let a = Account.get(account)
-          let r = a.withdraw(amt)
+          let r = send WithdrawAccountCommand { id: account, amt: amt }
           match r {
             int left => { return this }
             Insufficient e => {
-              let n = Note.create(text: "declined")
-              return Declined { available: amt - e.needed }
+              send CreateNoteCommand { text: "declined" }
+              fail Declined { available: amt - e.needed }
             }
           }
         }
         on(e: Released) by e.account {
           amount := 0
-          let n = Note.create(text: "released")
+          send CreateNoteCommand { text: "released" }
         }
       }
 
@@ -108,4 +107,11 @@ system WorkflowTxContinuation {
     api.accounts.destroy(a)
     expect(api.accounts.getById(a)).toThrow(404)
   }
+}
+
+language Domain {
+  term Account { plural: Accounts }
+  term Note { plural: Notes }
+  term Hold { plural: Holds }
+  term Release { plural: Releases }
 }

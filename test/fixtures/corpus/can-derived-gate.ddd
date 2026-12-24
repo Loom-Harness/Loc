@@ -5,7 +5,7 @@
 system CanDerivedGate {
   subdomain Desk {
     context Support has handlers {
-      aggregate Ticket has crud(updateOnly: true) {
+      aggregate Ticket is optimisticallyConcurrent, has crud(updateOnly: true) {
         title: string
         status: string managed = "open"
         derived isOpen: bool = status == "open"
@@ -39,4 +39,8 @@ system CanDerivedGate {
     api.support.updateTicket({ id: t.id, title: "Scanner" })
     expect(api.support.getTicketById({ id: t.id }).isOpen).toBe(false)
   }
+}
+
+language Domain {
+  term Ticket { plural: Tickets }
 }

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 /**
  * The `extern-user-path` build case shared by the frontend build harnesses.
@@ -38,11 +39,11 @@ const DESIGN_FOR: Record<ExternUserPathFramework, string> = {
 /** The `.ddd` source: one extern component and one extern function, both at
  *  the documented user paths, both used on a page. */
 export function externUserPathSource(framework: ExternUserPathFramework): string {
-  return `
+  return withPlurals(`
     system Shop {
       subdomain Sales {
         context Orders has handlers {
-          aggregate Customer has crud {
+          aggregate Customer is optimisticallyConcurrent, has crud {
             name: string
           }
         }
@@ -66,7 +67,7 @@ export function externUserPathSource(framework: ExternUserPathFramework): string
       deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
       deployable web { platform: web design: ${DESIGN_FOR[framework]}, targets: api, ui: WebApp, port: 3003 }
     }
-  `;
+  `);
 }
 
 const FMT = `import type { FmtFn } from "./_extern/fmt.signature";

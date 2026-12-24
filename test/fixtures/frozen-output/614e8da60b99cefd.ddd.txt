@@ -4,7 +4,7 @@ system Carting {
     context Carts has handlers {
       valueObject Cost { amount: int  currency: string }
       error AlreadyClosed { message: string }
-      aggregate Cart has crud {
+      aggregate Cart is optimisticallyConcurrent, has crud {
         subtotal: Cost
         itemCount: int
         function isCheap(): bool = subtotal.amount < 100
@@ -14,7 +14,7 @@ system Carting {
           itemCount := itemCount + 1
         }
         operation tryClose(): Cart or AlreadyClosed {
-          return AlreadyClosed { message: "closed" }
+          fail AlreadyClosed { message: "closed" }
         }
         operation bumpOrClose(): Cart or AlreadyClosed {
           itemCount := itemCount + 1
@@ -33,4 +33,8 @@ system Carting {
     serves: CartsApi
     port: 4000
   }
+}
+
+language Domain {
+  term Cart { plural: Carts }
 }

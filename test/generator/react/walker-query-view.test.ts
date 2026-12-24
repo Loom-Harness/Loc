@@ -33,7 +33,7 @@ const ordersListBody = (queryViewBody: string) => `
     api SalesApi has routes(of: Sales)
     subdomain Sales {
       context C has handlers {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           customerId: string
           derived display: string = customerId
           status:     string
@@ -49,6 +49,8 @@ const ordersListBody = (queryViewBody: string) => `
     deployable api { platform: node, contexts: [C], dataSources: [cState], serves: SalesApi, port: 3000 }
     deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }
   }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 describe("QueryView macro", () => {

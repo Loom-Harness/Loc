@@ -35,7 +35,7 @@ system Mon {
       valueObject Bid {
         offer: money
       }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         price: money
         due: datetime
@@ -43,7 +43,7 @@ system Mon {
       }
       workflow Settle transactional {
         create(amount: money) {
-          let o = Order.create(code: "x", price: amount, due: now(), best: Bid { offer: amount })
+          send CreateOrderCommand { code: "x", price: amount, due: now(), best: Bid { offer: amount } }
         }
       }
     }
@@ -59,6 +59,8 @@ system Mon {
     port: 4000
   }
 }
+
+language Domain { term Order { plural: Orders } term Settle { plural: Settles } }
 `;
 
 function bySuffix(files: Map<string, string>, suffix: string): string {

@@ -33,6 +33,8 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.migration-step-ambiguous": "../migrations.md#table-steps--renames-and-cross-context-moves",
   "loom.migration-move-across-databases":
     "../migrations.md#table-steps--renames-and-cross-context-moves",
+  "loom.migration-move-across-deployable-databases":
+    "../migrations.md#table-steps--renames-and-cross-context-moves",
   "loom.migration-context-changes-database": "../migrations.md#databases-and-who-migrates-them",
   "loom.migration-fk-cycle": "../migrations.md#how-ir-maps-to-tables",
   "loom.migration-move-cycle": "../migrations.md#where-output-lands-and-boot-time-application",
@@ -44,6 +46,9 @@ export const anchors: Readonly<Record<string, string>> = {
     "../migrations.md#a-unique-index-on-a-populated-table--loommigration-unique-on-existing-table",
   "loom.migration-stored-event":
     "../migrations.md#a-stored-event-changes-only-compatibly--loommigration-stored-event",
+  "loom.migration-projection-column-start": "../migrations.md#a-new-field-on-a-folded-projection",
+  "loom.migration-projection-fill":
+    "../migrations.md#a-new-folded-projection-states-its-initial-fill--loommigration-projection-fill",
   "loom.migration-enum-narrowed":
     "../migrations.md#an-enum-that-loses-a-member--loommigration-enum-narrowed",
   "loom.migration-enum-value-form": "../migrations.md#enum-value-renames--enumold---new",

@@ -8,7 +8,7 @@ system Money {
 
       event OrderRated { order: Order id, factor: decimal, at: datetime }
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         lineCount: int
         total: money
@@ -61,4 +61,10 @@ system Money {
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   deployable api { platform: java, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 5001 }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term FactorTotals { plural: FactorTotalses }
+  term OrdersByFactor { plural: OrdersByFactors }
 }

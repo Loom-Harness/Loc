@@ -41,6 +41,9 @@ export class ApiError extends Error {
 function problemMessage(body: unknown, fallback: string): string {
   if (body && typeof body === "object") {
     const pd = body as { detail?: unknown; title?: unknown };
+    // A find that matched nothing answers the token `not_found`, which is for
+    // programs, not for the reader.
+    if (pd.detail === "not_found") return "No matching record was found.";
     if (typeof pd.detail === "string" && pd.detail.length > 0) return pd.detail;
     if (typeof pd.title === "string" && pd.title.length > 0) return pd.title;
   }
@@ -102,9 +105,17 @@ async function rawFetch(path: string, init?: RequestInit): Promise<unknown> {
 // original error, so the guard falls back to the login handshake.
 let refreshInFlight: Promise<boolean> | null = null;
 
+// Tabs share the cookies, and a refresh token is good for one exchange: a tab
+// waits for another's renewal, then renews with the token that one left.  A
+// browser offers locks on https and localhost only.
+function oneTabAtATime(renew: () => Promise<unknown>): Promise<unknown> {
+  const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
+  return locks ? locks.request("session-refresh", renew) : renew();
+}
+
 function refreshSession(): Promise<boolean> {
   if (!refreshInFlight) {
-    refreshInFlight = rawFetch("/auth/refresh", { method: "POST" })
+    refreshInFlight = oneTabAtATime(() => rawFetch("/auth/refresh", { method: "POST" }))
       .then(() => true)
       .catch(() => false)
       .finally(() => {

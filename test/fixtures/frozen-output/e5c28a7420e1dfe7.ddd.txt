@@ -64,7 +64,7 @@ system VoRootKernel {
         destination: UnLocode
       }
 
-      aggregate Shipment has crud {
+      aggregate Shipment is optimisticallyConcurrent, has crud {
         reference: string
         // root VO -> context-local VO -> aggregate (the ordering-sensitive path)
         route: Outer
@@ -107,5 +107,8 @@ system VoRootKernel {
     api.shipments.destroy(sh)
     expect(api.shipments.getById(sh)).toThrow(404)
   }
+}
+language Domain {
+  term Shipment { plural: Shipments }
 }
 // loom-test-source: test/fixtures/corpus/vo-root-kernel.ddd

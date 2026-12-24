@@ -9,7 +9,6 @@
 // conflict arm.  The log lines name the aggregate only when the router serves
 // exactly one.
 
-import { hasDomainFloorAnswer } from "../../../generator/_i18n/domain-floor.js";
 import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
 import {
   PG_FOREIGN_KEY_VIOLATION,
@@ -27,8 +26,10 @@ import type {
   CommandHandlerIR,
   QueryHandlerIR,
 } from "../../../ir/types/loom-ir.js";
+import { aggregatesHaveUniqueKeys } from "../../../ir/util/aggregate-flags.js";
 import { wireCode, wireFixedDetail, wireStatus, wireTitle } from "../../../ir/util/wire-policy.js";
 import { writesCanTripDanglingReference } from "./dangling-reference.js";
+import { nodeHasDomainFloorAnswer } from "./domain-floor.js";
 import { referencedDeleteArmLines } from "./referenced-delete.js";
 
 type StructuralStatuses = BoundedContextIR["structuralErrorStatuses"];
@@ -74,9 +75,9 @@ export function errorLadderLines(scope: ErrorLadderScope): string[] {
     contexts.flatMap((c) => c.aggregates),
     aggregates,
   );
-  const hasUniqueKeys = aggregates.some((a) => (a.uniqueKeys?.length ?? 0) > 0);
+  const hasUniqueKeys = aggregatesHaveUniqueKeys(aggregates);
   const canConflict = aggregates.some((a) => aggregateCanConflict(a));
-  const floorAnswer = contexts.some(hasDomainFloorAnswer);
+  const floorAnswer = contexts.some(nodeHasDomainFloorAnswer);
 
   const disallowedStatus = wireStatus("state-gate", structuralMap);
   const uniquenessStatus = wireStatus("unique-conflict", structuralMap);

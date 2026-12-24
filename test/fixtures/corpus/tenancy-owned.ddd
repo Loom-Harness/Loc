@@ -10,10 +10,16 @@ system TenantOwned {
 
   subdomain Core {
     tenancy using Organization
-    context Billing has handlers {
+    context Plans has handlers {
+      aggregate Plan is optimisticallyConcurrent, has crud {
+        code: string
+        monthlyPrice: int
+      }
+    }
+    context Billing has handlers, multitenancy {
       payload Settled { note: string }
       payload Deferred { reason: string }
-      aggregate Invoice is tenantOwned has crud {
+      aggregate Invoice is optimisticallyConcurrent has crud {
         number: string
         amountDue: int
         // Returning operations load the row through the tenant scope like
@@ -25,25 +31,21 @@ system TenantOwned {
           return this.amountDue
         }
       }
-      aggregate Plan has crud {
-        code: string
-        monthlyPrice: int
-      }
       // Request-supplied references (docs/tenancy.md → "Reference
       // admission"): every `X id` that enters through a create, an update, an
       // operation parameter or a workflow parameter resolves in the target's
       // scope.  `Invoice` is tenant-owned, so only an invoice of the caller's
       // operating tenant is admitted; `Plan` is `crossTenant`, so any plan is.
       // A foreign tenant's invoice answers exactly like a missing one.
-      aggregate Payment is tenantOwned has crud {
+      aggregate Payment is optimisticallyConcurrent has crud {
         invoice: Invoice id
-        plan: Plan id?
+        plan: Plans.Plan id?
         amount: int
         operation relink(to: Invoice id) { invoice := to }
       }
       workflow payInvoice {
         create(inv: Invoice id, amt: int) {
-          let p = Payment.create(invoice: inv, amount: amt)
+          send CreatePaymentCommand { invoice: inv, amount: amt }
         }
       }
       criterion InvoicesByNumber(n: string) of Invoice = this.number == n
@@ -53,10 +55,10 @@ system TenantOwned {
       }
     }
     context Accounts has handlers {
-      aggregate Organization has crud {
+      aggregate Organization is optimisticallyConcurrent, has crud {
         name: string
       }
-      // Who may found a tenant: the registry's create is the root-org create.
+      // Who may found a tenant: the registry's create is the root-tenant create.
       policy { write Organization requires currentUser.role == admin || currentUser.role == agent }
     }
   }
@@ -64,12 +66,13 @@ system TenantOwned {
     route GET "/invoices/by_number/{n}" -> Billing.ListInvoicesByNumber
   }
   storage primary { type: postgres }
+  resource plansState { for: Plans, kind: state, use: primary }
   resource billingState { for: Billing, kind: state, use: primary }
   resource accountsState { for: Accounts, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Billing, Accounts]
-    dataSources: [billingState, accountsState]
+    contexts: [Plans, Billing, Accounts]
+    dataSources: [plansState, billingState, accountsState]
     serves: BillingApi
     port: 4000
     auth: required
@@ -180,4 +183,12 @@ system TenantOwned {
     expect(orgs.items.length).toBe(0)
     expect(orgs.total).toBe(0)
   }
+}
+
+language Domain {
+  term Invoice { plural: Invoices }
+  term Plan { plural: Plans }
+  term Payment { plural: Payments }
+  term payInvoice { plural: payInvoices }
+  term Organization { plural: Organizations }
 }

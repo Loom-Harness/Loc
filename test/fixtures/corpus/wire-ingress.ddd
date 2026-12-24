@@ -24,7 +24,7 @@ system WireIngress {
   subdomain Shop {
     context Shop has handlers {
       valueObject Offer { price: money  note: string? }
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         name: string
         price: money
         qty: int
@@ -88,4 +88,8 @@ system WireIngress {
     api.products.destroy(p)
     expect(api.products.getById(p)).toThrow(404)
   }
+}
+
+language Domain {
+  term Product { plural: Products }
 }

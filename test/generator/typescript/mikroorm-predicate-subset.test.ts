@@ -40,6 +40,7 @@ import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { parseString } from "../../_helpers/parse.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const system = (body: string, opts?: { auth?: boolean }) => `
   system S {
@@ -64,7 +65,7 @@ const system = (body: string, opts?: { auth?: boolean }) => `
 `;
 
 async function errors(src: string): Promise<string[]> {
-  const { model, errors: parseErrors } = await parseString(src, { validate: true });
+  const { model, errors: parseErrors } = await parseString(withPlurals(src), { validate: true });
   if (parseErrors.length > 0) return parseErrors;
   return validateLoomModel(enrichLoomModel(lowerModel(model)))
     .filter((d) => d.severity === "error")
@@ -72,7 +73,7 @@ async function errors(src: string): Promise<string[]> {
 }
 
 async function file(src: string, suffix: string): Promise<string> {
-  const files = await generateSystemFiles(src);
+  const files = await generateSystemFiles(withPlurals(src));
   const key = [...files.keys()].find((k) => k.endsWith(suffix));
   expect(key, `${suffix} not emitted`).toBeDefined();
   return files.get(key!)!;
@@ -174,7 +175,7 @@ describe("a principal-referencing criterion read agrees with its caller", () => 
     // than the method declares, or fewer than it requires, is TS2554 in the
     // GENERATED project — green in this repo's own `tsc`, red only in the
     // `hono-build` tier.  Either side alone reads as correct.
-    const files = await generateSystemFiles(PRINCIPAL);
+    const files = await generateSystemFiles(withPlurals(PRINCIPAL));
     const pick = (suffix: string): string => {
       const key = [...files.keys()].find((k) => k.endsWith(suffix));
       expect(key, `${suffix} not emitted`).toBeDefined();
@@ -217,7 +218,7 @@ describe("a principal-referencing criterion read agrees with its caller", () => 
       .replace("subdomain D {", "subdomain D {\n    tenancy using Org")
       .replace("auth: required", "auth: required tenant: user.tenantId");
     expect(await file(src, "host/entities.ts")).toContain(
-      "tenantId: requireCurrentUser().operatingOrg",
+      "tenantId: requireCurrentUser().operatingTenant",
     );
     expect(await file(src, "c/doc.repository.ts")).not.toContain("currentUser: User");
   });

@@ -19,12 +19,13 @@ system Shop {
   }
   subdomain Selling {
     context Sales {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
       }
       event Placed {
       }
       channel OrderEvents {
         carries: Placed
+        retention: ephemeral
       }
     }
   }
@@ -36,7 +37,7 @@ const MINIMAL = `// minimal builder fixture — no event, storage or channel
 system Shop {
   subdomain Selling {
     context Sales {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
       }
     }
   }
