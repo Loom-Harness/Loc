@@ -33,6 +33,7 @@ import {
   type Model,
   type System,
 } from "../generated/ast.js";
+import { declaredTenancies } from "../tenancy-scope.js";
 import { modelContents } from "./model-contents.js";
 
 /** The entry kinds a `tenancy using` block takes. */
@@ -49,19 +50,18 @@ function checkTenancyBlocks(
   for (const sub of system.members.filter(isSubdomain))
     for (const ctx of sub.contexts.filter(isBoundedContext))
       for (const m of ctx.members) if (isAggregate(m)) aggregates.set(m.name, sub);
-  // One tenant registry per system: each subdomain's first block beyond the
-  // system's first names a second registry.
-  const firsts = system.members.filter(isSubdomain).flatMap((sub) => sub.tenancies.slice(0, 1));
-  for (const block of firsts.slice(1)) {
+  // A context joins a tenancy by its registry's name, so no two share one.
+  const declared = declaredTenancies(system.members);
+  for (const [i, t] of declared.entries()) {
+    const twin = declared.slice(0, i).find((o) => o.registry === t.registry);
+    if (!twin || t.registry === "") continue;
     accept(
       "error",
       diagMessage("loom.tenancy-registry-duplicate", {
-        name: system.name,
-        length: firsts.length,
-        registries: firsts.map((b) => `'${b.registry?.$refText ?? "?"}'`).join(", "),
-        registryName: firsts[0]?.registry?.$refText ?? "?",
+        registry: t.registry,
+        subdomains: `'${twin.subdomain.name}', '${t.subdomain.name}'`,
       }),
-      { node: block, property: "registry", code: "loom.tenancy-registry-duplicate" },
+      { node: t.block, property: "registry", code: "loom.tenancy-registry-duplicate" },
     );
   }
   for (const sub of system.members.filter(isSubdomain)) {

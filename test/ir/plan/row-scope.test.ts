@@ -248,7 +248,7 @@ describe("authzTruth — an absent claim is unknown", () => {
 
 describe("the composite enrichment stores is the fact's rendering (corpus)", () => {
   const ids = CORPUS.map((f) => f.id).filter((id) =>
-    /policy\s*\{|shareable|tenantOwned/.test(
+    /policy\s*\{|shareable|tenantOwned|multitenancy/.test(
       fs.readFileSync(path.join(CORPUS_DIR, `${id}.ddd`), "utf8"),
     ),
   );

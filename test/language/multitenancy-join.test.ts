@@ -4,7 +4,7 @@
 // call, is refused.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles, parseString } from "../_helpers/index.js";
+import { buildLoomModel, generateSystemFiles, parseString } from "../_helpers/index.js";
 
 const system = (join: string, extra = "") => `
 system Billing {
@@ -43,6 +43,19 @@ describe("has multitenancy(<Registry>)", () => {
     for (const join of ["multitenancy(Org)", "multitenancy(Money.Org)"]) {
       expect(await generateSystemFiles(system(join)), join).toEqual(bare);
     }
+  });
+
+  // Written on the aggregate too, the capability still applies once: a second
+  // stamp and filter do not compile on Dapper.
+  it("generates the same project when an aggregate also says `is tenantOwned`", async () => {
+    const src = system("multitenancy");
+    const both = src.replace("Invoice is optimistic", "Invoice is tenantOwned, optimistic");
+    expect(both).not.toBe(src);
+    const invoice = (await buildLoomModel(both)).systems[0]!.subdomains[0]!.contexts[1]!
+      .aggregates[0]!;
+    expect(invoice.contextStamps).toHaveLength(1);
+    expect(invoice.contextFilters).toHaveLength(1);
+    expect(await generateSystemFiles(both)).toEqual(await generateSystemFiles(src));
   });
 
   it("refuses a name that is no tenancy's registry", async () => {

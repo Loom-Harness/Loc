@@ -1,15 +1,14 @@
 // The still-referenced delete at the request door has one answer:
 // `referencedDeleteAnswer` (`src/ir/plan/referenced-delete.ts`), the
-// `ReferencedInUse` refusal both doors that delete a row answer — the derived
-// destroy route and a command handler's `Repo.remove(o)`.  A door that spells
-// the refusal itself drifts from the other (a handler delete left to the
-// app-wide arm answers the dangling-reference 422 where the derived route
-// answers 409), so this census holds, over the reference backend:
+// `ReferencedInUse` refusal a delete through a command handler's
+// `Repo.remove(o)` answers.  A door that spells the refusal itself drifts from
+// the plan (a delete left to the app-wide arm answers the dangling-reference
+// 422 where the plan says 409), so this census holds, over the reference
+// backend:
 //
 //   - no node emitter spells the `referenced-in-use` wire class: the status,
 //     title, code and detail come from the plan;
-//   - the still-referenced SQLSTATE test lives in one node module, which both
-//     doors render through;
+//   - the still-referenced SQLSTATE test lives in one node module;
 //   - every handler body the node emitter renders goes through
 //     `answersReferencedDelete`, so a handler's delete cannot skip the arm;
 //   - `ReferencedInUseError` is answered by one `onError` arm
@@ -53,15 +52,12 @@ describe("referenced-delete census", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("the still-referenced SQLSTATE test lives in one node module, read by both doors", () => {
+  it("the still-referenced SQLSTATE test lives in one node module", () => {
     const offenders = nodeFiles.filter(
       (f) => f !== SQLSTATE_HOME && /\bPG_REFERENCED_IN_USE_SQLSTATES\b/.test(code(f)),
     );
     expect(offenders).toEqual([]);
     expect(code(SQLSTATE_HOME)).toMatch(/\bPG_REFERENCED_IN_USE_SQLSTATES\b/);
-    const routes = code("src/platform/hono/shared/routes-builder.ts");
-    expect(routes).toMatch(/\breferencedDeleteTest\(/);
-    expect(routes).toMatch(/\breferencedDeleteAnswer\(/);
   });
 
   it("every handler body the node emitter renders answers a still-referenced delete", () => {

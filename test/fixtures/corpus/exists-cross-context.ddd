@@ -16,18 +16,20 @@ system ExistsCrossContext {
 
   subdomain Core {
     tenancy using Org
-    context Desk has handlers {
+    context Directory has handlers {
       aggregate Org is optimisticallyConcurrent, has crud { name: string }
-      aggregate Pass is tenantOwned, optimisticallyConcurrent, has crud {
+      // Who may found a tenant: the registry's create is the root-tenant create.
+      policy { write Org requires currentUser.role == admin }
+    }
+    context Desk has handlers, multitenancy {
+      aggregate Pass is optimisticallyConcurrent, has crud {
         holder: string
         topic: string
         open: bool
       }
-      // Who may found a tenant: the registry's create is the root-tenant create.
-      policy { write Org requires currentUser.role == admin }
     }
-    context Docs has handlers {
-      aggregate Doc is tenantOwned, optimisticallyConcurrent {
+    context Docs has handlers, multitenancy {
+      aggregate Doc is optimisticallyConcurrent {
         title: string
         create(title: string) requires exists Pass as p where p.holder == currentUser.id && p.open {
         }
@@ -43,12 +45,13 @@ system ExistsCrossContext {
     route GET "/docs/passed" -> Docs.PassedDocs
   }
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
   resource deskState { for: Desk, kind: state, use: primary }
   resource docsState { for: Docs, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Desk, Docs]
-    dataSources: [deskState, docsState]
+    contexts: [Directory, Desk, Docs]
+    dataSources: [directoryState, deskState, docsState]
     serves: CoreApi
     port: 4000
     auth: required
