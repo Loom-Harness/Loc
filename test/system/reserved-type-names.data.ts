@@ -15,6 +15,25 @@ import type { BoundTarget } from "../_helpers/generated-bound-names.js";
 
 export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
   node: [
+    // Project names the emitters spell as import symbols; the finalizer imports
+    // each under an alias where the module also binds a model type of that name.
+    "Acted",
+    "Actor",
+    "AggregateModel",
+    "AggregateNotFoundError",
+    "Changed",
+    "CreateInput",
+    "CronBoss",
+    "DomainError",
+    "Loaded",
+    "New",
+    "ReadOnlyRow",
+    "Removed",
+    "RequestTransaction",
+    "ResultOf",
+    "TenantScope",
+    "UuidString",
+    "Wire",
     // The kit's request context, logger and tracing wiring (`kit/node/platform/obs`);
     // those units bind no model name.
     "Logger",
