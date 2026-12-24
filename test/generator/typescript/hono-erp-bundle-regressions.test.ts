@@ -125,7 +125,7 @@ describe("Hono ERP-bundle generator regressions", () => {
     `);
     const events = nodeFile(files, "domain/events.ts") ?? "";
     expect(events, "event uses Decimal").toContain("Decimal");
-    expect(events, "Decimal is imported").toMatch(/import Decimal from "decimal\.js"/);
+    expect(events, "Decimal is imported").toMatch(/import (?:type )?Decimal from "decimal\.js"/);
   });
 
   it("a domain test's `create({…})` coerces ids / value objects / datetimes to their domain types", async () => {
