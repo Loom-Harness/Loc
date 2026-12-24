@@ -1478,8 +1478,10 @@ rejects it.
 
 A ui's navigation is its frame's `nav:`: `frame: Frame { nav: Nav { NavLink { Orders.List() } } }`
 ([`language-reference/15-ui-pages-structure.md`](language-reference/15-ui-pages-structure.md#frames)).
-A ui that declares no `frame:` renders the generated default shell, whose
-sidebar is derived:
+On React/`shadcn`, `scaffold(…)` and `pages(of: …)` write that frame as source
+([`scaffold-macros.md`](scaffold-macros.md#the-scaffolded-frame)).  A ui with
+neither a `frame:` nor a scaffold that writes one renders the generated default
+shell, whose sidebar is derived:
 
 ```
 1. Run the scaffold macro → pages, each carrying section / label / order /
