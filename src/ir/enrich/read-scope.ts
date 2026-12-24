@@ -128,6 +128,10 @@ export interface ReadScopeOptions {
    *  is the composite enrichment stored in `contextFilters`, which is the same
    *  expression (`test/ir/plan/row-scope.test.ts` holds the two equal). */
   policy?: { rules: RowScopePolicy; principalIdType: TypeIR };
+  /** The tenancy restriction as its floor and its reach, the reach with no
+   *  provenance so that no `ignoring` drops it (`AggregateIR.rowScopeSplit`).
+   *  A live backend asks for it. */
+  split?: boolean;
 }
 
 /** Every restriction one read of an aggregate applies. */
@@ -191,12 +195,13 @@ function filterRestrictions(
   agg: AggregateIR,
   pool: AggPool,
   policy?: ReadScopeOptions["policy"],
+  split = false,
 ): ReadRestriction[] {
   const chain = lineage(agg, pool);
   const composed = policy
     ? composeRowScope(rowScope(agg, "read", policy.rules, policy.principalIdType))
     : undefined;
-  return (agg.contextFilters ?? []).map((stored, i): ReadRestriction => {
+  return (agg.contextFilters ?? []).flatMap((stored, i): ReadRestriction[] => {
     const origin = agg.contextFilterOrigins?.[i];
     const tenancy = tenancyStanceOf(origin);
     const predicate = tenancy && composed ? composed : stored;
@@ -209,9 +214,10 @@ function filterRestrictions(
           ? "capability"
           : "filter";
     const criterionRef = agg.contextFilterRefs?.[i];
-    return {
+    const parts = split && tenancy ? agg.rowScopeSplit?.read : undefined;
+    const whole: ReadRestriction = {
       kind,
-      predicate,
+      predicate: parts?.floor ?? predicate,
       ...(criterionRef ? { criterionRef } : {}),
       ...(origin !== undefined ? { capability: origin } : {}),
       bypassable: origin !== undefined,
@@ -220,6 +226,9 @@ function filterRestrictions(
       ...(tenancy ? { tenancy } : {}),
       slot: i,
     };
+    if (!parts) return [whole];
+    const { capability: _dropped, ...rest } = whole;
+    return [whole, { ...rest, predicate: parts.reach, bypassable: false }];
   });
 }
 
@@ -252,13 +261,13 @@ export function readScopeFor(
           },
         ]
       : []),
-    ...filterRestrictions(agg, pool, opts.policy).filter(keep),
+    ...filterRestrictions(agg, pool, opts.policy, opts.split).filter(keep),
   ];
   const subtypeRestrictions: GuardedReadRestriction[] = isTphBase(agg, pool)
     ? tphConcretesOf(agg, pool).flatMap((concrete) => {
         const hosted = agg.contextFilters?.length ?? 0;
         const d = discriminatorValue(concrete, pool)!;
-        return filterRestrictions(concrete, pool, opts.policy)
+        return filterRestrictions(concrete, pool, opts.policy, opts.split)
           .slice(hosted)
           .filter(keep)
           .map((restriction) => ({ discriminator: d, restriction }));
@@ -466,10 +475,11 @@ export function existsScopePredicates(
   aggregate: string,
   pool: AggPool,
   ignoring: readonly string[] = [],
+  opts: Pick<ReadScopeOptions, "split"> = {},
 ): ExprIR[] {
   const agg = pool.find((a) => a.name === aggregate);
   if (!agg) return [];
-  return readFilterRestrictions(readScopeFor(agg, pool))
+  return readFilterRestrictions(readScopeFor(agg, pool, opts))
     .filter((r) => r.capability === undefined || !ignoring.includes(r.capability))
     .map((r) => r.predicate);
 }
