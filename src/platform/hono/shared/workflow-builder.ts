@@ -25,7 +25,6 @@ import {
   SCHEMA_NAMES,
   TS_RUNTIME,
   tsRepoHandle,
-  tsTableConst,
 } from "../../../generator/_symbols/plan.js";
 import { statementSubRegions } from "../../../generator/_trace/sourcemap.js";
 import { commandCreateCorrelationParam } from "../../../generator/_workflow/create-state.js";
