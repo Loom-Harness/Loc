@@ -12,6 +12,7 @@
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { WIRE_ERROR_MESSAGES } from "../../../src/generator/_i18n/wire-error-text.js";
+import { DATABASE_UNAVAILABLE } from "../../../src/ir/plan/database-unavailable.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SYSTEM = (pageBody: string) => `
@@ -68,6 +69,7 @@ const FR: Record<string, string> = {
   "field.rule": "Valeur invalide",
   "field.min": "Au moins {min}",
   "problem.not-found": "Introuvable",
+  "problem.unavailable": "Indisponible, réessayez",
   "Sales.Order.rule.qtyPositive": "Quantité {qty} refusée",
 };
 const frT = (key: string, d: string, v?: Record<string, unknown>) =>
@@ -175,6 +177,24 @@ describe("React — server errors are localized by code", () => {
     });
     expect(outcome).toEqual({ kind: "form" });
     expect(set["root.submit"]?.message).toBe("Introuvable");
+  });
+
+  it("words a server that cannot answer now, whether it or a proxy says so", async () => {
+    const files = await generateSystemFiles(SYSTEM(`Heading { "Storefront" }`));
+    const { applyServerErrors } = load(
+      fileOf(files, "web/src/lib/apply-server-errors.ts"),
+      frT,
+    ) as { applyServerErrors: (a: unknown) => { kind: string } };
+    for (const body of [{ code: "problem.unavailable", detail: "away" }, undefined]) {
+      let shown = "";
+      const setError = (_name: string, e: { message: string }) => {
+        shown = e.message;
+      };
+      applyServerErrors({ error: { status: 503, body }, setError, fieldMap: {} });
+      expect(shown).toBe("Indisponible, réessayez");
+    }
+    const catalog = JSON.parse(fileOf(files, "web/src/locales/en.json")) as Record<string, string>;
+    expect(catalog["problem.unavailable"]).toBe(DATABASE_UNAVAILABLE.detail);
   });
 
   it("an app without a catalog shows the English the server sent", async () => {

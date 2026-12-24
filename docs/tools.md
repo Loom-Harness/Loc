@@ -1501,6 +1501,15 @@ The standalone React web image with the `shadcn` pack does the same: `vite
 preview` runs as uid 1000 and sends the four headers, plus HSTS under
 `SECURE_TRANSPORT`.  The other frontend images do not.
 
+A `platform: node` backend that gets no database connection (the database is
+stopped, restarting, or has no free connection within
+`DATABASE_POOL_TIMEOUT_MS`) answers **503** (`problem.unavailable`) with
+`Retry-After: 2`, and logs `database_unavailable`. A 503 means that nothing of
+the request happened and it can be sent again. A request that may have changed
+something answers 500 instead: one that already sent a changing statement, and
+any request other than a read in an app that calls other systems (a port, an
+api, mail, a queue, files, a channel broker) or runs `extern` code.
+
 ### Proxy CAs (sandboxed builds)
 
 Each generated deployable contains an empty `certs/` directory (with a
