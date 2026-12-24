@@ -10,16 +10,20 @@
 
 import { jsGlobal } from "../../../generator/_imports/ts.js";
 import { kitFile } from "../../../generator/_kit/kit.js";
+import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import {
+  authFile,
   authModule,
   NODE_FILES,
   NODE_MODULES,
   obsModule,
 } from "../../../generator/typescript/layout.js";
+import { T } from "../../../generator/typescript/ts-symbols.js";
 import { lines } from "../../../util/code-builder.js";
+import { renderAnonymousCallers } from "./auth-callers.js";
 
-/** The files a project needs once a repository of it uses a `work`.  The caller module
- *  is the auth emitter's (`emitAuthFiles`, `callers`). */
+/** The files a project needs once a repository of it uses a `work`.  With a sign-in
+ *  the caller module is the auth emitter's (`emitAuthFiles`, `callers`). */
 export function emitWorkFiles(
   out: Map<string, string>,
   plan: Parameters<typeof renderAmbientWork>[0],
@@ -27,6 +31,7 @@ export function emitWorkFiles(
   for (const file of [NODE_FILES.store, NODE_FILES.work] as const)
     if (!out.has(file)) out.set(file, kitFile("node", file));
   out.set(NODE_FILES.ambientWork, renderAmbientWork(plan));
+  if (!plan.signIn) out.set(authFile("callers"), renderAnonymousCallers());
 }
 
 function renderAmbientWork(plan: {
@@ -106,9 +111,13 @@ function renderAmbientWork(plan: {
     "      }",
     "      return rest;",
     "    },",
+    "    deliver: ({ event, origin, on }) =>",
+    "      within(origin, () => {",
+    `        if (on) ${renderHonoStoreLogCall("eventDispatched", "event_type: event.type, aggregate: on.aggregate, id: on.id", T.requestLog)}`,
     plan.crossTenant
-      ? "    deliver: (one) => within(one.origin, () => runAsRaised(one.event, () => events.dispatch(one.event as E))),"
-      : "    deliver: (one) => within(one.origin, () => events.dispatch(one.event as E)),",
+      ? "        return runAsRaised(event, () => events.dispatch(event as E));"
+      : "        return events.dispatch(event as E);",
+    "      }),",
     "    // The dispatcher decides itself which listener's failure to log.",
     "    failed(_raised, error) {",
     "      throw error;",

@@ -18,6 +18,29 @@ import { T } from "../../../generator/typescript/ts-symbols.js";
 import { wireStatus } from "../../../ir/util/wire-policy.js";
 import { lines } from "../../../util/code-builder.js";
 
+/** The module of an app without a sign-in: everything runs for nobody, in no tenant. */
+export function renderAnonymousCallers(): string {
+  return `${lines(
+    "// Auto-generated.",
+    "// Who a body runs for: nobody signs in to this app.",
+    `import type { AnonymousScope } from "${NODE_MODULES.store}";`,
+    `import type { Raised } from "${NODE_MODULES.work}";`,
+    "",
+    "export type Anyone = AnonymousScope;",
+    "",
+    "/** `events`, raised for nobody.  The third argument is the row's tenant in an app that",
+    " *  has them. */",
+    "export function raisedBy<E extends { readonly type: string }>(",
+    "  _caller: Anyone,",
+    "  events: readonly E[],",
+    "  _rowTenant?: undefined,",
+    '  on?: Raised["on"],',
+    "): Raised[] {",
+    "  return events.map((event) => ({ event, origin: null, ...(on ? { on } : {}) }));",
+    "}",
+  )}\n`;
+}
+
 /** What the model decides about the module. */
 export interface CallersPlan {
   /** The tenant a principal `user` works in, as an expression over `user`. */
@@ -178,12 +201,13 @@ export function renderCallers(plan: CallersPlan): string {
     "  caller: Anyone,",
     "  events: readonly E[],",
     "  rowTenant?: unknown,",
+    '  on?: Raised["on"],',
     "): Raised[] {",
     "  let origin = originOf(caller);",
     "  const here = origin?.tenant ?? null;",
     '  const into = rowTenant == null || rowTenant === "" ? here : String(rowTenant);',
     "  if (into !== null && into !== here) origin = delivered(origin, here, into);",
-    "  return events.map((event) => ({ event, origin }));",
+    "  return events.map((event) => ({ event, origin, ...(on ? { on } : {}) }));",
     "}",
     "",
     "/** `events` every tenant shares: their reactions run in no tenant. */",

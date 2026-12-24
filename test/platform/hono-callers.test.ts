@@ -121,7 +121,22 @@ describe("the caller module compiles", () => {
 it("the bridge compiles in an app without a sign-in", () => {
   const app = new TsOutputMap("bridge");
   emitWorkFiles(app, { signIn: false, crossTenant: false });
-  expect(errorsIn(app, [BRIDGE])).toEqual([]);
+  app.set(
+    "platform/obs/als.ts",
+    "export declare const requestLog: () => { info(line: object): void };\n",
+  );
+  // What a repository writes: its `work`, and the events it raises for nobody.
+  app.set(
+    "sales/order.repository.ts",
+    `import { ambientWork } from "../platform/ambient-work";
+import { raisedBy } from "../platform/auth/callers";
+export async function save(events: { type: "Paid" }[]) {
+  const work = ambientWork({ transaction: null }, { dispatch: async (_: { type: "Paid" }) => {} });
+  await work.raise(raisedBy(work.caller, events, undefined, { aggregate: "Order", id: "7" }));
+}
+`,
+  );
+  expect(errorsIn(app, [BRIDGE, CALLERS, "sales/order.repository.ts"])).toEqual([]);
 });
 
 describe("a caller", async () => {
@@ -506,6 +521,20 @@ describe("the ambient functions and this module agree", async () => {
         }
         expect(heard.bridge, `row of ${rowTenant ?? "no tenant"}`).toEqual(heard.today);
       }
+  });
+
+  it("the bridge logs what it delivers, with the row it was raised on", async () => {
+    const db = { transaction: (body: (tx: unknown) => unknown) => body(db) };
+    await ambient.runAsUser(claims, async () => {
+      const work = m.ambientWork(db, { dispatch: async () => {} });
+      await work.raise(m.raisedBy(work.caller, [Paid], undefined, { aggregate: "Bill", id: "7" }));
+      expect(m.lines.at(-1)).toMatchObject({
+        event: "event_dispatched",
+        event_type: "Paid",
+        aggregate: "Bill",
+        id: "7",
+      });
+    });
   });
 
   it("the bridge has a caller where there is none", async () => {

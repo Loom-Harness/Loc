@@ -22,6 +22,8 @@ import type { Db, SystemScope } from "./store";
 export interface Raised {
   readonly event: { readonly type: string };
   readonly origin: unknown;
+  /** The row it was raised on, for the log. */
+  readonly on?: { readonly aggregate: string; readonly id: string };
 }
 
 /** Where raised events go. */
