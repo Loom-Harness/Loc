@@ -69,6 +69,14 @@ describe("the table", () => {
       line: 'import { storedRow } from "../platform/row";',
       admits: ["sales/totals.store.ts", "sales/order.repository.ts"],
     },
+    "only a context's history store": {
+      line: 'import { afterSettled } from "../platform/settled-writes";',
+      admits: ["sales/history.store.ts"],
+    },
+    "only the host app and the event relay": {
+      line: 'import { settling } from "../platform/settled-writes";',
+      admits: ["host/app.ts", "host/workflows.ts"],
+    },
     "only a store module (`*.store.ts`, `*.repository.ts`) names": {
       line: 'import { orders } from "../sales/schema";',
       admits: [
@@ -107,6 +115,26 @@ describe("a door that takes any string", () => {
       "sales/place-order-handler-impl.ts",
     ])
       expect(write(file, line), file).toThrow(/^internal: .* imports/);
+  });
+});
+
+describe("a write that survives a rollback", () => {
+  // One queued from a body would outlive the transaction the body rolled back.
+  it.each([
+    "sales-api/order.routes.ts",
+    "sales/place-order-handler-impl.ts",
+    "sales/place-order.workflow.ts",
+    "sales/order.repository.ts",
+    "sales/totals.store.ts",
+    "host/workflows.ts",
+  ])("is queued by no body and no other store: %s", (file) => {
+    const line = 'import { afterSettled } from "../platform/settled-writes";';
+    expect(write(file, line)).toThrow(/imports 'afterSettled'.*only a context's history store/);
+  });
+
+  it("opens no unit from the history store", () => {
+    const line = 'import { settling } from "../platform/settled-writes";';
+    expect(write("sales/history.store.ts", line)).toThrow(/only the host app and the event relay/);
   });
 });
 
