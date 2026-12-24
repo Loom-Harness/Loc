@@ -220,13 +220,24 @@ time: `correlation_id` (which request), `scope_id` (which frame),
 `actor_id` (the principal's id — the design's "who computed").  These
 are the carrier's [request-context](architecture/request-context.md)
 slices; the same tuple is stamped on `audit_records`, so a forensic
-query can join the two.  On .NET each Mediator dispatch (command,
+query can join the two.  `tenant_id` is the tenant that owns the
+written row, whoever wrote it, and null for a row no tenant owns; the frozen
+backends leave it null.  On .NET each Mediator dispatch (command,
 workflow, or reactor notification) opens a child frame, so `parent_id`
 chains to the originating request; on Hono a workflow opens the child
 frame explicitly, while a direct operation route runs in the root frame
 (null `parent_id`).  Under background/outbox delivery the carrier is a
 fresh root frame, so the row still records the write but with a
 correlation orphaned from the original request.
+
+## How long lineage is kept
+
+Lineage goes with the tenant it is about. Its rows hold the tenant's own field
+values, so [purging a closed tenant](tenancy.md#purging-a-closed-tenant) deletes
+them with the tenant's other rows; they are not audit entries, and the audit
+retention does not touch them. A row written before the table had a `tenant_id`
+names no tenant. No purge can tell whose it is, so it stays, and the job counts
+such rows in `unattributed`.
 
 ## Generated runtime (elixir)
 

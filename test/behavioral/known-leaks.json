@@ -50,6 +50,11 @@
       "app": "projection-abstract-base/d",
       "finding": "tenancy read Shop GET /api/projections/units_ever",
       "why": "the projection reads `ignoring *`"
+    },
+    {
+      "app": "exists-read-gate/d",
+      "finding": "existence read Booking GET /api/occupied",
+      "why": "the criterion asks for a booking inside `exposed(…)`: whether a desk is booked may be seen"
     }
   ],
   "refused": [
@@ -88,12 +93,12 @@
       "why": "the browser event stream is runtime infrastructure outside the document"
     },
     {
-      "route": "POST /files",
-      "why": "the file upload is mounted outside the api and its document (#6280)"
+      "route": "POST /api/files",
+      "why": "the file upload is not in the served document (#6280)"
     },
     {
-      "route": "GET /files/{key}",
-      "why": "the file download is mounted outside the api and its document (#6280)"
+      "route": "GET /api/files/{key}",
+      "why": "the file download is not in the served document (#6280)"
     }
   ],
   "gaps": [

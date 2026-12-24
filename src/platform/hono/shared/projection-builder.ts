@@ -16,6 +16,7 @@ import {
   needsWireProjection,
   RAW_INSTANT_FN,
   rawDecimalFields,
+  rawFileFields,
   rawInstantFields,
   rawRowWireExpr,
   rawRowWireObject,
@@ -588,7 +589,7 @@ function emitProjectionReaders(
     ? rawRowWireObject("row", p.wireShape ?? [], ctx)
     : masks.length > 0 && instants.length === 0 && decimals.length === 0
       ? "{ ...row }"
-      : rawRowWireExpr("row", instants, decimals);
+      : rawRowWireExpr("row", instants, decimals, rawFileFields(p.wireShape));
   return [
     `export async function ${projectionRowsReaderName(p)}(db: ${db}): Promise<${rowType}[]> {`,
     ...principal,
@@ -712,6 +713,7 @@ function emitProjectionRoutes(
       nest ||
       instants.length > 0 ||
       rawDecimalFields(p.wireShape).length > 0 ||
+      rawFileFields(p.wireShape).length > 0 ||
       projectionRowMasks(p).length > 0
         ? `rows.map(${projectionWireName(p)})`
         : "rows";

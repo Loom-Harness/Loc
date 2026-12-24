@@ -43,6 +43,9 @@ const mark = (...contexts) => contexts.map((from) => ({ from, to: {} }));
  *  declarations it takes (an aggregate brings its criteria, seeds and rules). */
 const PLAN = {
   "tenant-closed": [registry("Billing", "Org", ["OrgClosing", "Notice", "notify"])],
+  "fold-operating-org": [
+    { from: "People", to: { Directory: ["Org"], Plans: ["Plan", "PlanViewed", "PlanViews"] } },
+  ],
   "journey/04-saas.ddd": [registry("Work", "Organization")],
   "test/language-corpus/surface/auth.ddd": [registry("Sales")],
   "web/src/examples/oidc-auth-system.ddd": [registry("Notes")],
@@ -55,6 +58,7 @@ const PLAN = {
   "cache-by-id-scaffolded": [registry("Catalog")],
   "cache-by-id": [registry("Catalog")],
   "cross-tenant-write": [registry("Desk")],
+  "effective-permissions": [registry("Sales")],
   "event-org": [
     { from: "Billing", to: { Directory: ["Org"], Plans: ["Plan", "PlanNoted", "Notes"] } },
   ],
@@ -71,9 +75,13 @@ const PLAN = {
   "policy-row-rules-scaffolded": [registry("Catalog")],
   "policy-row-rules": [registry("Catalog")],
   "principal-copy": [{ from: "Notes", to: { Directory: ["Org"], Topics: ["Topic"] } }],
+  "registry-founded": [
+    registry("People", "Org", ["Founding", "InviteLog", "RecordInvite", "RecordFounding"]),
+  ],
   "registry-rung": [registry("Sales", "Org", ["AccessRecord", "Accesses"])],
   "service-principal": [registry("Sales")],
   shareable: [registry("Catalog")],
+  "support-cause": [registry("Sales", "Org", ["AccessRecord"])],
   "system-gate": [registry("Desk")],
   "tenancy-gated": [{ from: "Billing", to: { Plans: ["Plan"] } }],
   "tenancy-hierarchy": [registry("Books")],
@@ -84,7 +92,9 @@ const PLAN = {
   "tenant-membership": [registry("People")],
   "tenant-named-gate-path": [registry("Books", "Org", ["AccessRecord"])],
   "tenant-named-gate": [registry("Books", "Org", ["AccessRecord"])],
+  "tenant-source-path": [registry("People")],
   "tenant-source": [registry("People")],
+  "tenant-with-role": [registry("People")],
   "tenant-with": [
     { from: "Billing", to: { Directory: ["Org"], Pricing: ["Plan", "PlanRepriced"] } },
   ],
@@ -134,6 +144,8 @@ const EDITS = {
       "    // The registry is shared data, so it lives in a context without `multitenancy`.\n    context Directory has",
     ],
   ],
+  // The membership entry writes `MemberInvited` beside `Member`.
+  "registry-founded": [["create(e: MemberInvited)", "create(e: People.MemberInvited)"]],
   "tenant-with": [["      event PlanRepriced ", "      published event PlanRepriced "]],
   "tenancy-registry-document": [
     [", shape: { Org: document } }", " }"],

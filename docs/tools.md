@@ -1510,6 +1510,21 @@ something answers 500 instead: one that already sent a changing statement, and
 any request other than a read in an app that calls other systems (a port, an
 api, mail, a queue, files, a channel broker) or runs `extern` code.
 
+A `platform: node` backend refuses a request body that is too large with **413**
+(`problem.content-too-large`), before it holds the body in memory and before
+sign-in. A body that states its length is refused by that; one sent in chunks is
+counted, and no more than the limit is kept.
+
+| Variable | Default | Applies to |
+| -------- | ------- | ---------- |
+| `MAX_BODY_BYTES` | `1048576` (1 MB) | every request body except an upload |
+| `MAX_UPLOAD_BYTES` | `26214400` (25 MB) | `POST /files` |
+
+Declared [`bytes(max: N)`](language-reference/04-type-system.md#byte-strings--bytesmax-n)
+fields come on top of `MAX_BODY_BYTES`, at their base64 size, so a model that
+allows a 5 MB attachment needs no setting. A proxy in front with a smaller limit
+still refuses first.
+
 ### Proxy CAs (sandboxed builds)
 
 Each generated deployable contains an empty `certs/` directory (with a

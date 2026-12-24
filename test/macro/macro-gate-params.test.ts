@@ -10,10 +10,14 @@ import { buildLoomModel } from "../_helpers/ir.js";
 
 describe("MACROS_WITH_REQUIRES_PARAM", () => {
   it("lists exactly the stdlib macros that declare a `requires` parameter", () => {
-    const declared = shippedMacros()
-      .filter((m) => m.params && "requires" in m.params)
-      .map((m) => m.name)
-      .sort();
+    // `softDelete` is one name on two hosts, an aggregate and a context.
+    const declared = [
+      ...new Set(
+        shippedMacros()
+          .filter((m) => m.params && "requires" in m.params)
+          .map((m) => m.name),
+      ),
+    ].sort();
     expect(declared.length).toBeGreaterThan(0);
     expect([...MACROS_WITH_REQUIRES_PARAM].sort()).toEqual(declared);
   });
