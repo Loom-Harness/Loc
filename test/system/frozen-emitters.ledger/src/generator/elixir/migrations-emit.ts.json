@@ -1,0 +1,6 @@
+{
+  "kind": "refusal",
+  "why": "the Ecto step renderer refuses the foreign-key steps, naming what to do: a frozen host has no cross-context key and no `unchecked`, so only a reference retyped in place reaches it",
+  "reviewUntil": "2027-01-14",
+  "hash": "253921e3fc7a845f6c92cfa56740625241a413e8faca1a1dc35055321d326a4e"
+}

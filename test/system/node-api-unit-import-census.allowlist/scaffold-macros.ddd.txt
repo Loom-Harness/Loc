@@ -1,0 +1,5 @@
+scaffold-macros.ddd d/catalog-api/item.routes.ts repository catalog/item.repository
+scaffold-macros.ddd d/catalog-api/product.routes.ts repository catalog/product.repository
+scaffold-macros.ddd d/catalog-api/routes.ts host-schema host/schema
+scaffold-macros.ddd d/catalog-api/routes.ts repository catalog/item.repository
+scaffold-macros.ddd d/catalog-api/routes.ts repository catalog/product.repository

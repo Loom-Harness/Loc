@@ -1,0 +1,17 @@
+system T {
+  user { id: string  tenantId: string }
+  subdomain D { tenancy using Org context C has handlers {
+    aggregate Org has crud { name: string }
+    aggregate Note is tenantOwned has crud { text: string }
+    seed default raw { Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" } }
+    policy { write Org requires currentUser.tenantId == "root" }
+
+  } }
+
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required tenant: header "x-tenant" }
+
+  test e2e "t" against d { in { tenant: nope } }
+}

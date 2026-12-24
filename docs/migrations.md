@@ -949,6 +949,31 @@ written `exposed(…)`. The same holds for a field's backfill. A step that canno
 be honoured is `loom.projection-fill-invalid`. `--allow-destructive` does not
 answer the refusal; `empty` does. A chain's first generation needs no fill.
 
+### A new field on a folded projection
+
+The rows already there fold no old event again, so `ddd migrate add` fills the
+new column in the same migration:
+
+```ddd
+migration "add-board" {
+  OrderBoard := from Order as o select order = o.id, total = o.total, doubled = o.total * 2
+}
+```
+
+```sql
+ALTER TABLE "sales"."order_board" ADD COLUMN "doubled" INTEGER NULL;
+UPDATE "sales"."order_board" SET "doubled" = (SELECT ("total" * 2) FROM "sales"."order" AS "__src"
+  WHERE ("id") = "sales"."order_board"."order" LIMIT 1) WHERE EXISTS (…);
+UPDATE "sales"."order_board" SET "doubled" = 0 WHERE "doubled" IS NULL;
+```
+
+A field the projection's fill step selects is computed from the stored row under
+the key. Every other row, and every field with no fill, gets what a new row
+starts with (the field's default, else its type's zero), and the command says so
+(`loom.migration-projection-column-start`): a counter that starts at 0 for old
+rows is not the true count. An optional field with no default stays `NULL`. A
+required field whose default has no SQL form is refused.
+
 ### Enum value renames — `Enum.Old -> New`
 
 A stored enum value is the value's **name** (`status = 'Draft'`), so renaming a

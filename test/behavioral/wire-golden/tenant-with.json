@@ -488,7 +488,7 @@
         "detail": "Plan {id} not found",
         "instance": "/api/plans/{id}/reprice",
         "params": {
-          "type": "Billing.Plan"
+          "type": "Pricing.Plan"
         },
         "status": 404,
         "title": "Not Found",
@@ -505,7 +505,7 @@
         "detail": "Plan {id} not found",
         "instance": "/api/plans/{id}/reprice",
         "params": {
-          "type": "Billing.Plan"
+          "type": "Pricing.Plan"
         },
         "status": 404,
         "title": "Not Found",
@@ -522,7 +522,7 @@
         "detail": "Plan {id} not found",
         "instance": "/api/plans/{id}/reprice",
         "params": {
-          "type": "Billing.Plan"
+          "type": "Pricing.Plan"
         },
         "status": 404,
         "title": "Not Found",

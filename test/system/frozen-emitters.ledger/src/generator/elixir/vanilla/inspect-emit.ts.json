@@ -1,0 +1,6 @@
+{
+  "kind": "byte-identical",
+  "why": "comment and import paths only: src/ir/enrich/mask-taint.ts split into mask-members.ts and mask-gates.ts",
+  "reviewUntil": "2027-01-22",
+  "hash": "930d4e8cdea4b56bf2fd884c782d03c770df4d285723a0f51fd2e7ed07722370"
+}
