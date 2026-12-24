@@ -51,7 +51,7 @@ describe("typescript generator — part-in-part containment", () => {
     // Save: labels diff-synced under each shipment, keyed by child.id (the
     // shipment), inserted into schema.labels (mapped to shipment_id).
     expect(repo).toContain("eq(schema.labels.parentId, child.id)");
-    expect(repo).toContain("for (const child1 of child.labels)");
+    expect(repo).toContain("batches(child.labels.map((child1) =>");
 
     // Hydrate: labels loaded by inArray on the shipment row ids, grouped, and
     // referenced from the Shipment rehydrate.

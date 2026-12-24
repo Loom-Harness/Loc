@@ -40,7 +40,7 @@ describe("a part's value-object collection — the part's child table", () => {
       "await tx.delete(schema.ruleConditions).where(eq(schema.ruleConditions.parentId, child.id));",
     );
     expect(repo).toContain(
-      "await tx.insert(schema.ruleConditions).values({ parentId: child.id as string, ordinal: i, attr: e.attr, min: e.min });",
+      "for (const batch of batches(ruleConditionsList.map((e, i) => ({ parentId: child.id as string, ordinal: i, attr: e.attr, min: e.min })))) {",
     );
     // The part row itself carries no `conditions` column.
     expect(repo).not.toContain("conditions: child.conditions");

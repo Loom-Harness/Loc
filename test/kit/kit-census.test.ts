@@ -37,6 +37,8 @@ describe("runtime kit census", () => {
       // The outbox kit ships with a deployable that has a durable channel; its
       // verbatim-copy check is in test/generator/typescript/outbox-emission.test.ts.
       if (f.startsWith("platform/outbox/")) continue;
+      // The batch helpers ship with a drizzle project; checked below.
+      if (f === "platform/batch.ts") continue;
       // The test clock ships with a model whose tests move time; its
       // verbatim-copy check is in test/ir/test-clock.test.ts.
       if (f === "platform/test-clock.ts") continue;
@@ -69,6 +71,9 @@ describe("runtime kit census", () => {
     );
     expect(files.get("d/platform/store.ts")).toBe(
       readFileSync(join(root, "platform/store.ts"), "utf8"),
+    );
+    expect(files.get("d/platform/batch.ts")).toBe(
+      readFileSync(join(root, "platform/batch.ts"), "utf8"),
     );
     expect(files.has("d/platform/route.ts")).toBe(false);
   });

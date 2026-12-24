@@ -49,6 +49,7 @@ export const NODE_FILES = {
   idempotency: "host/idempotency.ts",
   projections: "host/projections.ts",
   queryProjections: "host/query-projections.ts",
+  batch: "platform/batch.ts",
   channels: "host/channels.ts",
   realtime: "host/realtime.ts",
   seed: "host/seed.ts",
