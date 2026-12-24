@@ -131,7 +131,12 @@ class Work<out Caller> extends Handed<Caller> {
 
   /** Run `body` in one transaction, or in a savepoint of the one already open.
    *  What it raises goes out once the outermost one has committed, and never
-   *  after a rollback.  A nested one cannot change the isolation level. */
+   *  after a rollback.  A nested one cannot change the isolation level.
+   *
+   *  The events go out before this returns, so what a store does after it, such as
+   *  giving the saved object its new version, comes after them.  When delivering
+   *  throws, the caller has that error and an object behind its stored row: saving it
+   *  again is a version conflict. */
   async transaction<T>(body: (work: Work<Caller>) => Promise<T>, level?: string): Promise<T> {
     const outer = this.#unit;
     const nested = outer.level !== undefined;
