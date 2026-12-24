@@ -189,6 +189,8 @@ export type PostFreezeConstruct =
    *  `create`: the send starts that workflow (`workflowStartFor`,
    *  `src/ir/plan/workflow-start.ts`). */
   | "send:workflowStart@workflow"
+  /** A `send` of a query from a command or query handler. */
+  | "send:query@handler"
   /** A `route … send <Ctx>.<Record>` whose record a workflow `create`
    *  catches, at a path other than that workflow's own command route: the
    *  route starts the workflow (`routedStart`, `src/ir/plan/route-handler.ts`). */
@@ -253,6 +255,10 @@ export type PostFreezeConstruct =
   /** `mask unless` on a folded projection's column: the projection's rows are
    *  redacted where they leave (`projectionRowMasks`,
    *  `src/ir/plan/mask-points.ts`). */
+  /** A payload-family record flowing into another one with the same fields
+   *  (`structuralCrossings`, `src/ir/plan/structural-crossings.ts`): a frozen
+   *  backend's host types keep the two records apart. */
+  | "type:structuralRecord@body"
   | "mask:projectionRow@projection";
 
 /** Every post-freeze construct, in a stable order. */
@@ -298,6 +304,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "type:bytes@record",
   "ref:unchecked@aggregate",
   "send:workflowStart@workflow",
+  "send:query@handler",
   "route:workflowStart@api",
   "expr:snapshot@body",
   "member:observe@aggregate",
@@ -312,6 +319,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "realtime:rowRuledNotice@channel",
   "default:storedEvent@replay",
   "mask:projectionRow@projection",
+  "type:structuralRecord@body",
   "stmt:advance@e2e",
   "stmt:settle@e2e",
 ];

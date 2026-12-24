@@ -41,7 +41,9 @@ export type RecordShape =
   | { of: "aggregate"; ref: Aggregate }
   | { of: "part"; ref: EntityPart }
   | { of: "event"; ref: EventDecl }
-  | { of: "payload"; ref: PayloadDecl }
+  /** `fields` answers the record's field types, for the structural fit
+   *  (`isAssignable`); absent on records the runtime builds itself. */
+  | { of: "payload"; ref: PayloadDecl; fields?: () => Readonly<Record<string, Ty>> }
   | { of: "workflow"; ref: Workflow }
   | { of: "projection"; ref: Projection }
   /** The authentication principal (`currentUser`). `ref` is undefined when the

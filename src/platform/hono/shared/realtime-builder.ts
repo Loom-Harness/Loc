@@ -156,7 +156,8 @@ function needsEncoding(t: TypeIR, ctx: EnrichedBoundedContextIR): boolean {
       );
     case "entity":
       return recordFields(t.name, ctx).some((f) => needsEncoding(f.type, ctx));
-    // A frame's fields are data: none of these carries a datetime or a money.
+    // Strings already, or nothing an event field holds.  A union field keeps the
+    // value it was raised with.
     case "id":
     case "enum":
     case "union":
@@ -165,8 +166,8 @@ function needsEncoding(t: TypeIR, ctx: EnrichedBoundedContextIR): boolean {
     case "action":
       return false;
     default: {
-      const unhandled: never = t;
-      return unhandled;
+      const _exhaustive: never = t;
+      return _exhaustive;
     }
   }
 }

@@ -362,6 +362,51 @@ describe("the attack sweep", () => {
     });
   }
 
+  /** The app with a trail of its rows, which `auditor` may read. */
+  const TRAIL_MODEL = MODEL.replace("roles { hr staff }", "roles { hr staff auditor }")
+    .replace("Emp is tenantOwned", "Emp is changeAudited, tenantOwned")
+    .replace(
+      "policy { write Org",
+      "policy { read AuditEntry requires currentUser.role == auditor  write Org",
+    );
+  type TrailLeak = "open to everyone" | "a masked field beside it" | "another tenant's";
+  function trailApp(leak?: TrailLeak): SweepHost {
+    const app = fakeApp();
+    return {
+      ...app,
+      openapi: { paths: { ...app.openapi.paths, "/trail": { get: {} } } } as OpenApiDoc,
+      async send(caller, req) {
+        if (req.path !== "/trail" || !caller.claims) return app.send(caller, req);
+        if (caller.claims.role !== "auditor" && leak !== "open to everyone")
+          return { status: 403, headers: {}, body: "" };
+        const rows = [...(await app.snapshot({} as never)).get("work.emps")!.values()]
+          .filter((e) => leak === "another tenant's" || e.tenant_id === caller.claims!.tenantId)
+          .map((e) => ({
+            changes: [{ field: "salary", before: null, after: e.salary }],
+            ...(leak === "a masked field beside it" ? { salary: e.salary } : {}),
+          }));
+        return { status: 200, headers: {}, body: JSON.stringify(rows) };
+      },
+    };
+  }
+
+  it("lets whoever may read the trail read a masked value as recorded", async () => {
+    const { findings } = await runSweep(await facts(TRAIL_MODEL), trailApp());
+    expect(findings).toEqual([]);
+  });
+
+  for (const [leak, rule] of [
+    ["open to everyone", "mask"],
+    ["a masked field beside it", "mask"],
+    ["another tenant's", "tenancy"],
+  ] as const) {
+    it(`finds a planted leak of the trail: ${leak}`, async () => {
+      const { findings } = await runSweep(await facts(TRAIL_MODEL), trailApp(leak));
+      expect(findings.map((f) => f.route)).toContain("GET /trail");
+      expect(findings.map((f) => f.rule)).toContain(rule);
+    });
+  }
+
   it("has something to protect only where the model declares it", async () => {
     const f = await facts();
     expect(hasSomethingToProtect(f)).toBe(true);

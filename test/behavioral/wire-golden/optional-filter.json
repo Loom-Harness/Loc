@@ -40,18 +40,21 @@
             "category": "book",
             "claimed": false,
             "id": "<volatile:key>",
+            "rowVersion": 1,
             "tag": "new"
           },
           {
             "category": "book",
             "claimed": false,
             "id": "<volatile:key>",
+            "rowVersion": 1,
             "tag": "used"
           },
           {
             "category": "pen",
             "claimed": false,
             "id": "<volatile:key>",
+            "rowVersion": 1,
             "tag": "new"
           }
         ],
@@ -72,12 +75,14 @@
             "category": "book",
             "claimed": false,
             "id": "<volatile:key>",
+            "rowVersion": 1,
             "tag": "new"
           },
           {
             "category": "book",
             "claimed": false,
             "id": "<volatile:key>",
+            "rowVersion": 1,
             "tag": "used"
           }
         ],
@@ -98,12 +103,14 @@
             "category": "book",
             "claimed": false,
             "id": "<volatile:key>",
+            "rowVersion": 1,
             "tag": "new"
           },
           {
             "category": "pen",
             "claimed": false,
             "id": "<volatile:key>",
+            "rowVersion": 1,
             "tag": "new"
           }
         ],
@@ -124,6 +131,7 @@
             "category": "book",
             "claimed": false,
             "id": "<volatile:key>",
+            "rowVersion": 1,
             "tag": "used"
           }
         ],
@@ -183,6 +191,7 @@
         "category": "book",
         "claimed": true,
         "id": "<volatile:key>",
+        "rowVersion": 2,
         "tag": "new"
       }
     },
@@ -195,6 +204,7 @@
         "category": "book",
         "claimed": true,
         "id": "<volatile:key>",
+        "rowVersion": 2,
         "tag": "used"
       }
     },
@@ -207,6 +217,7 @@
         "category": "pen",
         "claimed": false,
         "id": "<volatile:key>",
+        "rowVersion": 1,
         "tag": "new"
       }
     },
@@ -228,18 +239,21 @@
             "category": "book",
             "claimed": true,
             "id": "<volatile:key>",
+            "rowVersion": 3,
             "tag": "old"
           },
           {
             "category": "book",
             "claimed": true,
             "id": "<volatile:key>",
+            "rowVersion": 2,
             "tag": "used"
           },
           {
             "category": "pen",
             "claimed": false,
             "id": "<volatile:key>",
+            "rowVersion": 1,
             "tag": "new"
           }
         ],
@@ -267,12 +281,14 @@
             "category": "book",
             "claimed": true,
             "id": "<volatile:key>",
+            "rowVersion": 2,
             "tag": "used"
           },
           {
             "category": "pen",
             "claimed": false,
             "id": "<volatile:key>",
+            "rowVersion": 1,
             "tag": "new"
           }
         ],

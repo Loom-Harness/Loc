@@ -359,7 +359,7 @@ DeadLetter requires …` for the reads, `write DeadLetter requires …` for
 fresh attempt budget and the relay delivers it as its original origin;
 `discard()` drops it, releasing the later rows it held back.  How many rows are parked is scraped from
 `/metrics` as `outbox_parked_deliveries{listener="<destination>"}`, read from
-the outbox at each scrape and summed over every org.
+the outbox at each scrape and summed over every tenant.
 
 A deployable hosts the durable channels of at most one context: a second one
 brings a second `DeadLetter`, which the generated project cannot hold
