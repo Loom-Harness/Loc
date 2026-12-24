@@ -1,0 +1,100 @@
+// `internal` and `secret` where no response record declares the field
+// (docs/language-reference/03-domain-modeling.md → "What `internal` and
+// `secret` promise"): an event's field, a folded projection's column and a
+// workflow's state.  The server keeps and uses each one; its reads leave them
+// out: the event stream, the projection's list and by-key routes, and the
+// workflow's instances.  (`hidden-dead-letter`: the event a dead letter shows.)
+system HiddenRowFields {
+  user { id: string  role: string }
+  subdomain Ops {
+    context Doors has handlers {
+      event Coded { door: Door id, name: string, code: string secret, batch: int internal }
+      event Tried { door: Door id, guess: string secret }
+      aggregate Door persistedAs: eventLog {
+        name: string
+        code: string secret
+        create install(name: string, code: string) {
+          emit Coded { door: id, name: name, code: code, batch: 7 }
+        }
+        operation enter(guess: string) {
+          precondition code == guess
+          emit Tried { door: id, guess: guess }
+        }
+        apply(e: Coded) { name := e.name  code := e.code }
+        apply(e: Tried) { name := name }
+      }
+
+      projection Codes keyed by door {
+        door: Door id
+        name: string
+        last: string secret
+        batch: int internal
+        double: int
+        on(e: Coded) { name := e.name  last := e.code  batch := e.batch  double := e.batch * 2 }
+      }
+
+      workflow Watch {
+        doorId: Door id
+        entries: int
+        last: string secret
+        weight: int internal
+        create(e: Coded) by e.door { last := e.code  weight := e.batch  entries := 0 }
+        on(e: Tried) by e.door {
+          precondition last == e.guess
+          entries := entries + weight
+        }
+      }
+
+      queryHandler AllCodes(): Codes[] {
+        let rows = Codes.all()
+        return rows
+      }
+      queryHandler WeightOf(door: Door id): int {
+        let row = Codes.get(door)
+        return row.batch * 3
+      }
+    }
+  }
+  api DoorsApi has routes(of: Ops) {
+    route GET "/all-codes" -> Doors.AllCodes
+    route GET "/weight-of/{door}" -> Doors.WeightOf
+  }
+  storage pg { type: postgres }
+  resource doorsLog { for: Doors, kind: eventLog, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Doors]
+    dataSources: [doorsLog]
+    serves: DoorsApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "the server uses a hidden field and no read answers it" against d {
+    let door = api.doors.create({ name: "north", code: "k-hidden" })
+    api.doors.enter(door, { guess: "k-hidden" })
+    expect(api.doors.enter(door, { guess: "k-wrong" })).toThrow(422)
+
+    let stream = api.doors.doorEvents(door)
+    expect(stream.total).toBe(2)
+    expect(stream.items.first().type).toBe("Coded")
+    expect(stream.items.first().name).toBe("north")
+
+    // Computed from the `internal` column, which stays out itself.
+    expect(api.codes.byKey(door).double).toBe(14)
+    expect(api.codes.list().first().name).toBe("north")
+    expect(api.doors.allCodes().first().double).toBe(14)
+    expect(api.doors.weightOf(door)).toBe(21)
+
+    // The workflow compared the stored secret and added the internal weight.
+    expect(api.watch.instance(door).entries).toBe(7)
+    expect(api.watch.instances().count()).toBe(1)
+    expect(api.doors.getById(door).name).toBe("north")
+    expect(api.doors.all().count()).toBe(1)
+  }
+}
+
+language Domain {
+  term Door { plural: Doors }
+  term Codes { plural: Codeses }
+}

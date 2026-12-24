@@ -315,6 +315,28 @@ export const LogEvents = {
     level: "warn",
     fields: ["event_type", "tenant_context", "reason"],
   },
+  /** The tenant purge job ran without `--confirm`: what it would delete from one
+   *  database.  Fields as on `tenantPurged`. */
+  tenantPurgePlanned: {
+    event: "tenant_purge_planned",
+    level: "info",
+    fields: ["tenant_context", "database", "rows", "files", "files_kept", "kept", "not_covered"],
+  },
+  /** The tenant purge job deleted a closed tenant's rows from one database and the
+   *  files they held.  `rows` counts them by table, `files_kept` the files a row
+   *  outside the purge holds too, `kept` the rows left that still name the tenant, and `not_covered` names what the job does not reach. */
+  tenantPurged: {
+    event: "tenant_purged",
+    level: "info",
+    fields: ["tenant_context", "database", "rows", "files", "files_kept", "kept", "not_covered"],
+  },
+  /** The audit purge job deleted one database's audit entries and access records
+   *  older than `cutoff`: `rows` counts them by table. */
+  auditPurged: {
+    event: "audit_purged",
+    level: "info",
+    fields: ["cutoff", "database", "rows"],
+  },
   /** A `when` canCommand gate rejected the operation — the aggregate's
    *  current state disallows it (criterion.md use site 2; HTTP 409). */
   disallowed: {

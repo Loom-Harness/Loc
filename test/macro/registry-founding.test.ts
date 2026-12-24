@@ -107,7 +107,7 @@ describe("the tenancy block writes the registry's search", () => {
     expect(got).toEqual([
       "query SearchOrgs {\n  q: string?\n}",
       "criterion SearchOrgsMatch(q: string) of Org = this.name.toLower().contains(q.toLower()) || this.slug.toLower().contains(q.toLower())",
-      'queryHandler SearchOrgs(query: SearchOrgs): Org paged {\n  let r = Org.all(SearchOrgsMatch(query.q ?? ""))\n  return r\n}',
+      'queryHandler SearchOrgs(query: SearchOrgs): Org paged requires !currentUser.isSystem {\n  let r = Org.all(SearchOrgsMatch(query.q ?? ""))\n  return r\n}',
     ]);
   });
 

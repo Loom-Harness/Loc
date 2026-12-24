@@ -37,7 +37,7 @@ export function aggregatesHaveSavePreconditions(aggregates: readonly AggregateIR
 /** True when some aggregate declares a `unique` key — gates each backend's
  *  unique-violation (integrity → 409) handling. */
 export function aggregatesHaveUniqueKeys(aggregates: readonly AggregateIR[]): boolean {
-  return aggregates.some((a) => (a.uniqueKeys?.length ?? 0) > 0);
+  return aggregates.some((a) => (a.uniqueKeys?.length ?? 0) > 0 || a.activeUniqueKey !== undefined);
 }
 
 /** Peel `optional` / `array` wrappers off a field type. */
