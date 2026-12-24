@@ -100,6 +100,10 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/names.ts
   // ----------------------------------------------------------------------
+  "loom.duplicate-declaration": (p: { ctx: unknown; kind: unknown; name: unknown }) =>
+    `context '${p.ctx}' declares ${p.kind} '${p.name}' twice, and a use of the name finds only one. Rename or remove one.`,
+  "loom.duplicate-operation": (p: { name: unknown; owner: unknown }) =>
+    `${p.owner} declares operation '${p.name}' twice; a call names it by its name alone. Rename one.`,
   "loom.unknown-name": (p: { hint: unknown; name: unknown }) =>
     p.hint
       ? `Unknown name '${p.name}' — did you mean '${p.hint}'?`
