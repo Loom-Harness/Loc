@@ -364,7 +364,7 @@ The served document names an operation by the handler its route reaches, so two 
 
 ```ddd
 api OrdersApi has routes(of: Sales) {
-  route POST "/settle/{id}" send Sales.SettleOrderCommand   // loom.route-operation-duplicate
+  route POST "/settle/{id}" send Sales.SettleOrder   // loom.route-operation-duplicate
 }
 ```
 

@@ -1495,6 +1495,10 @@ function mergeScopedMembers(
   // nothing, so it overrides no synthesised member.
   const nameOf = (m: unknown): unknown =>
     (m as { $type?: unknown }).$type === "TestBlock" ? undefined : (m as { name?: unknown }).name;
+  // A handler is named like the record it takes (`command CancelOrder` +
+  // `commandHandler CancelOrder`), so the two never override each other.
+  const isHandlerNode = (m: unknown): boolean =>
+    /^(Command|Query)Handler$/.test((m as { $type?: string }).$type ?? "");
   const isAreaNode = (m: unknown): boolean => (m as { $type?: unknown }).$type === "Area";
   // The canonical (unnamed) `create` / `destroy` has no name to collide on,
   // yet there is one per aggregate: an AUTHORED one replaces a synthesised one.
@@ -1517,7 +1521,10 @@ function mergeScopedMembers(
         continue;
       }
       append(m);
-    } else if (typeof name === "string" && list.some((x) => nameOf(x) === name)) {
+    } else if (
+      typeof name === "string" &&
+      list.some((x) => nameOf(x) === name && isHandlerNode(x) === isHandlerNode(m))
+    ) {
       // suppressed by an existing same-named member at this scope (an explicit
       // override-by-name, or a prior synthesised member) — drop it.
     } else if (
