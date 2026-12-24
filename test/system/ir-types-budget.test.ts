@@ -151,7 +151,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // in a form the frozen targets refuse; `rateLimit` (command
   // handler, query handler, create): present only on a header with a
   // `rateLimited(…)` clause.
-  "workflow.ts": 16,
+  "workflow.ts": 19,
 
   // `projection-let`'s `args` (only a parameterised query-time projection) and
   // `single` (only `P.get()`).
