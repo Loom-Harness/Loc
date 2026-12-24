@@ -11,6 +11,7 @@ import { camelId, opHandler } from "../../util/openapi-ids.js";
 import { PAGING_CONTROLS } from "../../util/paging-controls.js";
 import { isRequiredCreateInput } from "../enrich/wire-projection.js";
 import type { ExprIR, SystemIR, UiIR } from "../types/loom-ir.js";
+import { FORM_OPERAND_KIND, formTarget } from "../util/api-forms.js";
 import { routeReplyPlan } from "../util/routed-handler.js";
 import { walkExprDeep, walkStmtExprsDeep } from "../util/walk.js";
 import { createRequestFields } from "./create-request.js";
@@ -87,9 +88,19 @@ function scanPageCalls(
         }
         return;
       }
-      if (e.name !== "OperationForm") return;
+      if (e.name !== "OperationForm" && e.name !== "WorkflowForm" && !FORM_OPERAND_KIND[e.name]) {
+        return;
+      }
       const first = e.args.find((_, i) => !e.argNames?.[i]);
-      if (first) formOperands.add(first);
+      // Each form takes one operation kind; another kind stays a bare name, refused.
+      if (first?.kind !== "call" || first.callKind !== "page-api-op") return;
+      const fits =
+        e.name === "OperationForm"
+          ? first.pageApiOp.kind === "operation"
+          : formTarget(e.name, first.pageApiOp) !== undefined;
+      if (fits) {
+        formOperands.add(first);
+      }
     };
     const visit = (e: ExprIR): void => {
       if (switchOperands.has(e)) return;

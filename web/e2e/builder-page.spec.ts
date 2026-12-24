@@ -333,20 +333,26 @@ test("surfaces body LSP diagnostics on the canvas", async ({ page }) => {
   await expect(page.getByTestId("c4builder-diagnostics")).toBeVisible();
   await expect(page.getByTestId("c4builder-diagnostics")).toContainText("else");
 
-  // Per-node outlines are baked into the canvas at *mount* (craft's `<Frame
-  // data>` only honours its initial value; see BuilderPane's `initialNodes`
-  // snapshot).  On a slow LSP round-trip the diagnostics can land *after* the
-  // first mount — the live problems bar above updates (its prop is live) but
-  // the already-mounted canvas keeps the pre-diagnostic seed, so the per-node
-  // outline lags.  The supported path that re-bakes the annotated seed is a
-  // re-seed via Apply (bumps `rev` → PageBuilder remounts with the current
-  // diagnostics).  Doing it here makes the outline assertion deterministic
-  // instead of racing the LSP; the bar assertion above already proves the
-  // diagnostic itself reached the builder.
-  await page.getByTestId("c4builder-apply").click();
-
-  // The offending node (the match) is now outlined in place.
+  // The offending node (the match) is outlined in place, whenever the LSP
+  // answers relative to the canvas mount.
   await expect(page.locator('[data-testid="c4node-Match"][data-diag="1"]')).toBeVisible();
+});
+
+test("diagnostics that arrive mid-edit keep the edit and the selection", async ({ page }) => {
+  await page.goto("/");
+  await waitForPlaygroundReady(page);
+  await selectExample(page, /Components storybook/);
+
+  // The storybook body carries two LSP warnings, which reach the builder a
+  // moment after the canvas does.  Edit first, then let them land.
+  await page.getByTestId("doc-tab-builder").click();
+  await page.getByTestId("c4node-Heading").filter({ hasText: "Loom UI Storybook" }).first().click();
+  await page.getByTestId("c4builder-prop-text").fill("Edited before the warnings");
+  await expect(page.locator('[data-testid^="c4node-"][data-diag="1"]').first()).toBeVisible({ timeout: 30_000 });
+
+  await expect(page.getByTestId("c4builder-canvas")).toContainText("Edited before the warnings");
+  await expect(page.getByTestId("c4builder-prop-text")).toHaveValue("Edited before the warnings");
+  await expect(page.getByTestId("c4builder-dirty")).toBeVisible();
 });
 
 const OP_SOURCE = `system S {

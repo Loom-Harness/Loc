@@ -60,12 +60,21 @@ export function moneySumPlan(
   };
 }
 
-/** The built-in `Money` a `Money(m)` page display call reads, or undefined
- *  when its value is not one (a `money` amount, which `Money(x, currency: …)`
- *  formats). */
+/** The built-in `Money` a `Money(m)` page display call reads, present or
+ *  optional, or undefined when its value is not one (a `money` amount, which
+ *  `Money(x, currency: …)` formats). */
 export function moneyDisplayValue(call: Extract<ExprIR, { kind: "call" }>): ExprIR | undefined {
   if (call.name !== "Money") return undefined;
   const named = call.argNames?.indexOf("value") ?? -1;
   const value = named >= 0 ? call.args[named] : call.args.find((_, i) => !call.argNames?.[i]);
-  return value && isMoneyType(bodyTypeOf(value)) ? value : undefined;
+  return value && isMoneyType(present(bodyTypeOf(value))) ? value : undefined;
+}
+
+/** Whether the `Money` a display call reads may be absent. */
+export function moneyDisplayOptional(value: ExprIR): boolean {
+  return bodyTypeOf(value)?.kind === "optional";
+}
+
+function present(t: TypeIR | undefined): TypeIR | undefined {
+  return t?.kind === "optional" ? t.inner : t;
 }
