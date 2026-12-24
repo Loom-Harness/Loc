@@ -53,20 +53,36 @@ export const UPLOAD_COLUMNS: readonly UploadColumn[] = [
 
 export const UPLOAD_PRIMARY_KEY = ["key"] as const;
 
+type FileSystemFacts = Pick<SystemIR, "dataSources" | "storages" | "subdomains" | "deployables">;
+
 /** Whether `d` records its uploads, and so deletes those no row holds: it serves
  *  the file routes, its target takes new behaviour (a frozen one keeps every
- *  upload), and no other deployable keeps files in the same storage.  A row of
- *  that other one could hold a file this one stored, and this one cannot ask. */
-export function recordsUploads(
-  d: DeployableIR,
-  sys: Pick<SystemIR, "dataSources" | "storages" | "subdomains" | "deployables">,
-): boolean {
-  if (SYSTEM_TABLE_PLACEMENT[d.platform] !== "deployableSchema") return false;
-  const store = fileStorage(d, sys);
+ *  upload), and no other deployable keeps files in the same storage. */
+export function recordsUploads(d: DeployableIR, sys: FileSystemFacts): boolean {
   return (
-    store !== undefined &&
-    !sys.deployables.some((o) => o.name !== d.name && fileStorage(o, sys) === store)
+    canRecordUploads(d) &&
+    fileStorage(d, sys) !== undefined &&
+    sharedFileStorage(d, sys) === undefined
   );
+}
+
+const canRecordUploads = (d: DeployableIR): boolean =>
+  SYSTEM_TABLE_PLACEMENT[d.platform] === "deployableSchema";
+
+/** The storage in which `d` and `others` all keep files, when that stops `d`
+ *  from deleting unused uploads: a row of another deployable could hold a file
+ *  `d` stored, and `d` cannot ask.  The model gets a warning
+ *  (`loom.storage-files-shared`). */
+export function sharedFileStorage(
+  d: DeployableIR,
+  sys: FileSystemFacts,
+): { readonly storage: string; readonly others: readonly string[] } | undefined {
+  const storage = canRecordUploads(d) ? fileStorage(d, sys) : undefined;
+  if (storage === undefined) return undefined;
+  const others = sys.deployables
+    .filter((o) => o.name !== d.name && fileStorage(o, sys) === storage)
+    .map((o) => o.name);
+  return others.length > 0 ? { storage, others } : undefined;
 }
 
 /** The storage `d` keeps its files in, when it serves files. */

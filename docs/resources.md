@@ -489,6 +489,8 @@ upload in `"<deployable>".__upload`, so one that is never used does not stay:
   and it is never deleted.
 - Where two deployables keep files in one storage, neither can see the other's
   rows. Their uploads are not recorded, never deleted, and have no time limit.
+  The build warns (`loom.storage-files-shared`): give each deployable its own
+  `storage` for files.
 
 A frozen backend records no uploads and keeps every one.
 
