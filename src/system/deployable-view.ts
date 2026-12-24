@@ -28,8 +28,7 @@ import type {
   ApiIR,
   BoundedContextIR,
   DeployableIR,
-  EnrichedSystemIR,
-  SystemIR,
+  EnrichedDeclaredSystemIR,
 } from "../ir/types/loom-ir.js";
 import { factsFor } from "../platform/metadata.js";
 
@@ -50,16 +49,21 @@ export function contextForEmission<C extends BoundedContextIR>(
 }
 
 /** `sys` as its schema is derived: a context only frozen backends host keeps
- *  the tables those backends write. */
-export function systemForSchema<S extends SystemIR | EnrichedSystemIR>(sys: S): S {
-  return {
-    ...sys,
-    subdomains: sys.subdomains.map((s) => ({
-      ...s,
-      contexts: s.contexts.map((c) =>
+ *  the tables those backends write.  Each tenancy's view is lowered with it, so
+ *  a project and the schema it runs on read the same contexts. */
+export function systemForSchema(sys: EnrichedDeclaredSystemIR): EnrichedDeclaredSystemIR {
+  const lowered = <S extends EnrichedDeclaredSystemIR>(s: S): S => ({
+    ...s,
+    subdomains: s.subdomains.map((sub) => ({
+      ...sub,
+      contexts: sub.contexts.map((c) =>
         onlyFrozenHosted(sys, c.name) ? withChangeAuditAsAudited(c) : c,
       ),
     })),
+  });
+  return {
+    ...lowered(sys),
+    ...(sys.tenancyViews ? { tenancyViews: sys.tenancyViews.map(lowered) } : {}),
   };
 }
 

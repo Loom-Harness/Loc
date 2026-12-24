@@ -815,6 +815,14 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     verified: true,
   },
   {
+    code: "loom.tenancy-e2e-several-unsupported",
+    kind: "scope",
+    site: "src/ir/validate/checks/several-tenancies-checks.ts#validateSeveralTenancies",
+    what: "a `test e2e` block in a system with several tenancies: the generated suite signs in to one",
+    mission: "#7208",
+    verified: true,
+  },
+  {
     code: "loom.tenancy-registry-event-sourced-unsupported",
     kind: "scope",
     site: "src/ir/validate/checks/tenancy-checks.ts#validateTenancy",

@@ -5,8 +5,17 @@
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
-import { readObserversAt } from "../../../src/ir/plan/read-observers.js";
-import { allContexts, type BoundedContextIR } from "../../../src/ir/types/loom-ir.js";
+import {
+  declaredReadObservers,
+  hasReadObservers,
+  readObserversAt,
+} from "../../../src/ir/plan/read-observers.js";
+import {
+  allContexts,
+  type BoundedContextIR,
+  type EnrichedBoundedContextIR,
+} from "../../../src/ir/types/loom-ir.js";
+import { mergeContexts } from "../../../src/ir/util/merge-contexts.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { diagText } from "../../_helpers/diagnostics.js";
 import { parseString } from "../../_helpers/parse.js";
@@ -209,6 +218,20 @@ describe("which observers a served row meets", () => {
     const both = { ctx: "is disclosureAudited", visit: "is readAudited" };
     expect(await count(both, "Visit", "disclose")).toBe(1);
     expect(await count(both, "Visit", "read")).toBe(1);
+  });
+
+  // The merge drops a context's observers, so an answer off it would be "none".
+  it("a merge of contexts is refused, even of one, and however it is passed on", async () => {
+    const one = (await wards({ ctx: "is disclosureAudited" })) as EnrichedBoundedContextIR;
+    const shape = { kind: "aggregate", name: "Visit" } as const;
+    expect(readObserversAt(one, shape, "disclose")).toHaveLength(1);
+    const merged = mergeContexts([one]);
+    // @ts-expect-error a merged context is no declaring context
+    expect(() => readObserversAt(merged, shape, "disclose")).toThrow(/asked of a merge of/);
+    const renamed: EnrichedBoundedContextIR = { ...merged, name: "App" };
+    expect(() => readObserversAt(renamed, shape, "disclose")).toThrow(/asked of a merge of/);
+    expect(() => declaredReadObservers(renamed)).toThrow(/asked of a merge of/);
+    expect(() => hasReadObservers(renamed)).toThrow(/asked of a merge of/);
   });
 
   it("a built-in store fires none, so reading the trail adds nothing to it", async () => {

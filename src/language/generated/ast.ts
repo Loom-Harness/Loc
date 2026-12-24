@@ -3912,12 +3912,16 @@ export function isSelfType(item: unknown): item is SelfType {
 export interface SendRhs extends langium.AstNode {
     readonly $container: LetStmt | SendStmt;
     readonly $type: 'SendRhs';
+    bypass: Array<string>;
+    bypassAll: boolean;
     fields: Array<EmitField>;
     target: SendTarget;
 }
 
 export const SendRhs = {
     $type: 'SendRhs',
+    bypass: 'bypass',
+    bypassAll: 'bypassAll',
     fields: 'fields',
     target: 'target'
 } as const;
@@ -8807,6 +8811,16 @@ export class DddAstReflection extends langium.AbstractAstReflection {
         SendRhs: {
             name: SendRhs.$type,
             properties: {
+                bypass: {
+                    name: SendRhs.bypass,
+                    defaultValue: [],
+                    optional: true
+                },
+                bypassAll: {
+                    name: SendRhs.bypassAll,
+                    defaultValue: false,
+                    optional: true
+                },
                 fields: {
                     name: SendRhs.fields,
                     defaultValue: [],

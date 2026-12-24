@@ -10,16 +10,16 @@ system ProjectionAbstractBase {
 
   subdomain Estate {
     tenancy using Organization
-    context Estate has handlers {
-      aggregate Owner is tenantOwned, optimisticallyConcurrent has crud { name: string }
+    context Estate has handlers, multitenancy {
+      aggregate Owner is optimisticallyConcurrent has crud { name: string }
 
       // ── TPH: one shared `units` table ────────────────────────────────────
-      abstract aggregate Unit is tenantOwned, optimisticallyConcurrent {
+      abstract aggregate Unit is optimisticallyConcurrent {
         code: string
         rent: int
         owner: Owner id?
       }
-      aggregate Flat extends Unit is tenantOwned, softDeletable, optimisticallyConcurrent has crud(updateOnly: true), softDelete {
+      aggregate Flat extends Unit is softDeletable, optimisticallyConcurrent has crud(updateOnly: true), softDelete {
         beds: int
         create(code: string, rent: int, owner: Owner id?, beds: int) {
           code := code
@@ -28,19 +28,19 @@ system ProjectionAbstractBase {
           beds := beds
         }
       }
-      aggregate Shop extends Unit is tenantOwned, optimisticallyConcurrent has crud { useClass: string }
-      aggregate Lease is tenantOwned, optimisticallyConcurrent has crud { unit: Unit id  note: string }
+      aggregate Shop extends Unit is optimisticallyConcurrent has crud { useClass: string }
+      aggregate Lease is optimisticallyConcurrent has crud { unit: Unit id  note: string }
 
       // ── TPC: one table per concrete ──────────────────────────────────────
-      abstract aggregate Crew is tenantOwned, optimisticallyConcurrent { name: string }
-      aggregate Driver extends Crew is tenantOwned, softDeletable, optimisticallyConcurrent has crud(updateOnly: true), softDelete {
+      abstract aggregate Crew is optimisticallyConcurrent { name: string }
+      aggregate Driver extends Crew is softDeletable, optimisticallyConcurrent has crud(updateOnly: true), softDelete {
         licence: string
         create(name: string, licence: string) {
           name := name
           licence := licence
         }
       }
-      aggregate Dispatcher extends Crew is tenantOwned, optimisticallyConcurrent has crud { desk: int }
+      aggregate Dispatcher extends Crew is optimisticallyConcurrent has crud { desk: int }
 
       projection AllUnits {
         unit: Unit id

@@ -28,11 +28,28 @@ export interface ServedShape {
   readonly name: string;
 }
 
+/** The context that declares the shape asked about.  `mergeContexts` gives a
+ *  view of several contexts, on which an observer of one would seem to reach
+ *  its neighbours' shapes, so a merge is refused: by the type, and by a throw
+ *  where it is passed on as a plain context. */
+export type DeclaringContext = Pick<BoundedContextIR, "name" | "readObservers" | "aggregates"> & {
+  readonly mergedFrom?: undefined;
+};
+
+function refuseMerged(ctx: DeclaringContext): void {
+  const merged = ctx.mergedFrom as readonly string[] | undefined;
+  if (merged)
+    throw new Error(
+      `read observers: asked of a merge of ${merged.join(", ")}; ask the context that declares the shape`,
+    );
+}
+
 /** Every read observer `ctx` or one of its aggregates declares, each with the
  *  aggregate it is written on (none for the context's own). */
 export function declaredReadObservers(
-  ctx: Pick<BoundedContextIR, "readObservers" | "aggregates">,
+  ctx: DeclaringContext,
 ): { observer: ReadObserverIR; aggregate?: AggregateIR }[] {
+  refuseMerged(ctx);
   return [
     ...(ctx.readObservers ?? []).map((observer) => ({ observer })),
     ...ctx.aggregates.flatMap((aggregate) =>
@@ -42,9 +59,7 @@ export function declaredReadObservers(
 }
 
 /** True when any read observer is declared in `ctx`. */
-export function hasReadObservers(
-  ctx: Pick<BoundedContextIR, "readObservers" | "aggregates">,
-): boolean {
+export function hasReadObservers(ctx: DeclaringContext): boolean {
   return declaredReadObservers(ctx).length > 0;
 }
 
@@ -69,10 +84,11 @@ const effectOf = (o: ReadObserverIR): string =>
  *  first, each effect once.  A built-in store's rows are the runtime's record
  *  and fire none, so a read of the trail never adds to it. */
 export function readObserversAt(
-  ctx: Pick<BoundedContextIR, "readObservers" | "aggregates">,
+  ctx: DeclaringContext,
   shape: ServedShape,
   event: ReadEventIR,
 ): readonly ReadObserverIR[] {
+  refuseMerged(ctx);
   const agg =
     shape.kind === "aggregate" ? ctx.aggregates.find((a) => a.name === shape.name) : undefined;
   if (agg?.builtin) return [];

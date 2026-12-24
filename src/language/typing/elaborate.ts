@@ -2490,7 +2490,7 @@ export class Elaborator {
         if (name === PRINCIPAL_COPY_MEMBER && AstUtils.getContainerOfType(ms, isObserveDecl))
           return Ty.opt(Ty.prim("json"));
         // The membership role is a string whether or not `user { }` declares it.
-        if (name === PRINCIPAL_ROLE && this.index.hasTenantMembership()) return Ty.prim("string");
+        if (name === PRINCIPAL_ROLE && this.index.hasTenantMembership(ms)) return Ty.prim("string");
         const f = shape.ref?.fields.find((x) => x.name === name);
         return f ? this.resolveType(f.type, scope) : Ty.unknown("unresolved-member");
       }

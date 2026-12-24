@@ -45,7 +45,7 @@ import type {
   EnrichedSystemIR,
 } from "../types/loom-ir.js";
 import type { MigrationStep, MigrationsIR } from "../types/migrations-ir.js";
-import type { SystemIR } from "../types/system.js";
+import type { DeclaredSystemIR, SystemIR } from "../types/system.js";
 import { contextDatabase, databaseOf, databasesOf } from "../util/databases.js";
 import { resolveContextSchema } from "../util/resolve-datasource.js";
 import { FROZEN_SYSTEM_TABLES, systemTablesOfHost } from "./system-tables.js";
@@ -138,7 +138,7 @@ function chainHistorySchema(
   sys: Pick<SystemIR, "dataSources" | "deployables">,
 ): string {
   if (unit.kind === "deployable") return systemTablesOfHost(sys, unit.host).historySchema;
-  return resolveContextSchema(unit.contexts[0]!, sys as SystemIR);
+  return resolveContextSchema(unit.contexts[0]!, sys as DeclaredSystemIR);
 }
 
 /** The databases a chain is applied in, when its host has more than one: a

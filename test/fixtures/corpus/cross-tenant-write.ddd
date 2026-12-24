@@ -9,12 +9,14 @@ system CrossTenantWrite {
 
   subdomain Core {
     tenancy using Org
-    context Desk has handlers {
+    context Directory has handlers {
       aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
       policy { write Org requires currentUser.role == root }
-      aggregate Job is tenantOwned, optimisticallyConcurrent {
+    }
+    context Desk has handlers, multitenancy {
+      aggregate Job is optimisticallyConcurrent {
         code: string
         closed: bool = false
         create(code: string) { code := code }
@@ -49,11 +51,12 @@ system CrossTenantWrite {
     route POST "/close_found_as" -> Desk.CloseFoundAs
   }
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
   resource deskState { for: Desk, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Desk]
-    dataSources: [deskState]
+    contexts: [Directory, Desk]
+    dataSources: [directoryState, deskState]
     serves: DeskApi
     port: 4000
     auth: required

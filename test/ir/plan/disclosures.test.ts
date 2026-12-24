@@ -11,6 +11,7 @@ import {
   type FieldIR,
   type TypeIR,
 } from "../../../src/ir/types/loom-ir.js";
+import { deployableView } from "../../../src/ir/util/tenancy-view.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
 
 const M = "mask unless currentUser.role == medic";
@@ -106,7 +107,8 @@ beforeAll(async () => {
   const loom = await buildLoomModel(SOURCE);
   const sys = loom.systems[0]!;
   contexts = allContexts(loom);
-  entries = entrySurface({ deployable: sys.deployables[0]!, contexts, sys }).entries;
+  const deployable = sys.deployables[0]!;
+  entries = entrySurface({ deployable, contexts, sys: deployableView(sys, deployable) }).entries;
 }, 60_000);
 
 /** `<Shape>: <Owner>.<field>[<members>]=<subject>` for each thing the route at
