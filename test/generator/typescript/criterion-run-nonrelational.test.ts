@@ -34,7 +34,7 @@ system Shelf {
       criterion DocsAny(l: string) of Doc = this.label != l
       retrieval Ranked(l: string) of Doc { where DocsByLabel(l) sort: [rank desc] }
       criterion EmbsByLabel(l: string) of Emb = this.label == l
-      queryHandler ListDocs(l: string): Doc[] {
+      queryHandler LabelledDocs(l: string): Doc[] {
         let r = Doc.all(DocsByLabel(l))
         return r
       }
@@ -46,7 +46,7 @@ system Shelf {
         let r = Doc.all(DocsAny(l)) ignoring hideable
         return r
       }
-      queryHandler ListEmbs(l: string): Emb[] {
+      queryHandler LabelledEmbs(l: string): Emb[] {
         let r = Emb.all(EmbsByLabel(l))
         return r
       }
@@ -59,18 +59,18 @@ system Shelf {
         apply(e: Opened) { label := e.label }
       }
       criterion EntriesByLabel(l: string) of Entry = this.label == l
-      queryHandler ListEntries(l: string): Entry[] {
+      queryHandler LabelledEntries(l: string): Entry[] {
         let r = Entry.all(EntriesByLabel(l))
         return r
       }
     }
   }
   api ShelfApi has routes(of: S) {
-    route GET "/docs/by-label" -> Store.ListDocs
+    route GET "/docs/by-label" -> Store.LabelledDocs
     route GET "/docs/ranked" -> Store.RankedDocs
     route GET "/docs/all" -> Store.AllDocs
-    route GET "/embs/by-label" -> Store.ListEmbs
-    route GET "/entries/by-label" -> Ledger.ListEntries
+    route GET "/embs/by-label" -> Store.LabelledEmbs
+    route GET "/entries/by-label" -> Ledger.LabelledEntries
   }
   storage pg { type: postgres }
   resource st { for: Store, kind: state, use: pg, shape: { Doc: document, Emb: embedded } }
