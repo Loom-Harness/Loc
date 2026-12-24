@@ -33,7 +33,7 @@ import {
   opOperation,
   SCHEMA_NAMES,
 } from "../generator/_symbols/plan.js";
-import { accessRecord, switchLeavesHomeOrg } from "../ir/plan/access-record.js";
+import { accessRecord, switchLeavesHomeTenant } from "../ir/plan/access-record.js";
 import { contractComponents } from "../ir/plan/contract-components.js";
 import { createRequestRecord } from "../ir/plan/create-request.js";
 import { createRequestRequiredNames } from "../ir/plan/create-request-required.js";
@@ -1302,7 +1302,8 @@ function withSecurity(
   // source is a claim.
   const tenantContext = named ? named.kind === "header" : tenantContextDeclared(sys);
   // A switch out of the home tenant must say why (`x-access-reason`), else 400.
-  const accessReason = tenantContext && accessRecord(sys) !== undefined && switchLeavesHomeOrg(sys);
+  const accessReason =
+    tenantContext && accessRecord(sys) !== undefined && switchLeavesHomeTenant(sys);
   const requirement = oidc ? [{ bearerAuth: [] }, { sessionCookie: [] }] : [{ bearerAuth: [] }];
   // A link-only route also reads the tenant from the query, on the backends that do.
   const linkPaths = new Set(

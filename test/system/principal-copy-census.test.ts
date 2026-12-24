@@ -3,7 +3,7 @@
 // fixed shape, and no live emitter spells one of its own.
 //
 // What it checks, and why each is the strongest available tier:
-//   1. The copy's field list is spelled only by the plan: `homeOrg` — the one
+//   1. The copy's field list is spelled only by the plan: `homeTenant` — the one
 //      copy field no principal carries — appears nowhere else under `src/`
 //      except the node auth middleware's own local of that name.  An emitter
 //      that hand-built the copy would have to spell it.
@@ -32,7 +32,7 @@ function tsFiles(dir: string): string[] {
   });
 }
 
-/** Files allowed to spell `homeOrg`, each with why. */
+/** Files allowed to spell `homeTenant`, each with why. */
 const HOME_ORG_SPELLERS: Record<string, string> = {
   "ir/plan/principal-copy.ts": "the fact itself",
   "platform/hono/shared/auth-emit.ts":
@@ -80,7 +80,7 @@ describe("principalCopy census", () => {
     const files = tsFiles(SRC_DIR);
     expectReach("src/ TypeScript files", files.length, 1000);
     const spellers = files
-      .filter((f) => /\bhomeOrg\b/.test(fs.readFileSync(f, "utf8")))
+      .filter((f) => /\bhomeTenant\b/.test(fs.readFileSync(f, "utf8")))
       .map((f) => path.relative(SRC_DIR, f).split(path.sep).join("/"));
     expect(spellers.sort()).toEqual(Object.keys(HOME_ORG_SPELLERS).sort());
   });
