@@ -92,6 +92,7 @@ end
 | `create(p1: T1, p2: T2, …)` | implicit command (positional domain params) | `POST /api/workflows/<snake>` |
 | `create(c: SomeCommand)` | explicit command (single payload param) | `POST /api/workflows/<snake>` |
 | `create(e: SomeEvent) by e.field` | event-triggered starter (single event param + `by`) | in-process dispatch only |
+| `create(e: SomeEvent)` without `by` | refused: it would be a public route taking a forged event (`loom.workflow-event-create-without-by`) | — |
 
 An event is a subscription, never a request body: an event-typed parameter is legal only as the sole parameter of a `by` create, and every other shape is an error (`loom.workflow-create-event-param`).
 

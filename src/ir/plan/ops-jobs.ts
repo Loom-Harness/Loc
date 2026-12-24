@@ -35,6 +35,7 @@ import { eventLogTable } from "./event-log.js";
 import type { ChainHistory } from "./migration-chains.js";
 import { workflowInstanceRowScope } from "./route-scope.js";
 import type { SystemTables } from "./system-tables.js";
+import { scopeTenant } from "./tenant-scope.js";
 
 /** How a table's row names its tenant. */
 export type TenantKey =
@@ -63,6 +64,7 @@ export interface InDatabases<T> {
 }
 
 const TENANT_COLUMN = "tenant_id";
+const PROVENANCE_TABLE = "provenance_records";
 
 interface FinalTable extends InDatabases<TableShape> {
   readonly chain: Pick<ChainHistory, "kind" | "name">;
@@ -93,9 +95,10 @@ function agedColumn(t: TableShape): string | undefined {
   return undefined;
 }
 
-/** The lineage records.  They name neither a tenant nor a row. */
+/** The lineage records: what a tenant's own fields were computed from, so they go
+ *  with the tenant's rows and not by the audit retention. */
 const isProvenance = (t: TableShape): boolean =>
-  t.name === "provenance_records" && t.primaryKey[0] === "trace_id";
+  t.name === PROVENANCE_TABLE && t.primaryKey[0] === "trace_id";
 
 /** The names of `ctx`'s tables whose own rows belong to a tenant. */
 function ownedTables(ctx: BoundedContextIR, sys: Pick<SystemIR, "tenancy">): Set<string> {
@@ -122,6 +125,10 @@ export interface TenantPurge {
    *  aggregate's and its parts'.  A delivery row, a fold or a history entry that
    *  repeats a file's key does not hold the file. */
   readonly holders: readonly TableName[];
+  /** The lineage tables, with the types whose lineage names its tenant: a row of
+   *  one that does not was written before the column existed, and no purge can
+   *  tell whose it is.  The job counts them. */
+  readonly unattributed: readonly InDatabases<TableName & { readonly types: readonly string[] }>[];
 }
 
 export function tenantPurge(
@@ -149,7 +156,7 @@ export function tenantPurge(
         add(t, { kind: "column", column: "tenant" });
       continue;
     }
-    if (!owned.get(t.chain.name)?.has(t.table.name)) continue;
+    if (!owned.get(t.chain.name)?.has(t.table.name) && !isProvenance(t.table)) continue;
     if (has(TENANT_COLUMN)) add(t, { kind: "column", column: TENANT_COLUMN });
     // The one other shape of an aggregate's row: its state as a document.
     else if (has("data")) add(t, { kind: "document", field: TENANT_OWNED_TENANT_ID_FIELD });
@@ -185,6 +192,21 @@ export function tenantPurge(
           !derived.get(chain.name)?.has(table.name),
       )
       .map(({ table }) => ({ schema: table.schema, name: table.name })),
+    unattributed: all.flatMap((t) => {
+      const ctx = contexts.find((c) => c.name === t.chain.name);
+      if (t.chain.kind !== "context" || !ctx || !isProvenance(t.table)) return [];
+      const types = ctx.aggregates
+        .filter((a) => scopeTenant(a) !== undefined)
+        .flatMap((a) => [a.name, ...a.parts.map((p) => p.name)]);
+      if (types.length === 0) return [];
+      const { schema, name } = t.table;
+      return [
+        {
+          table: { schema, name, types },
+          ...(t.databases ? { databases: t.databases } : {}),
+        },
+      ];
+    }),
     purged: [...found.values()],
     kept: all
       .filter((t) => !found.has(keyOf(t.table.schema, t.table.name)))
@@ -254,7 +276,6 @@ export function uncoveredPlaces(
     ...(tables.some((t) => t.name === systemTables.name.sendResult)
       ? ["stored results of sends between this deployable's databases, which name no tenant"]
       : []),
-    ...(tables.some(isProvenance) ? ["provenance records, which name no tenant"] : []),
     ...sys.deployables
       .filter((d) => d.name !== deployable.name && databaseOf(sys, d) !== undefined)
       .map((d) => `deployable '${d.name}': shared data in its own database`),

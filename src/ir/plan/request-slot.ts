@@ -34,6 +34,7 @@ import type {
   PayloadIR,
   QueryHandlerIR,
   RouteIR,
+  TypeIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { deriveContextOperations } from "../util/api-surface.js";
@@ -74,6 +75,14 @@ function patchedField(arg: ExprIR): { param: string; field: string } | undefined
   return { param: arg.receiver.name, field: arg.member };
 }
 
+/** One argument of a patched call.  `unsent`: the record has no such field,
+ *  so the argument is the row's own value. */
+export interface PatchedArg {
+  readonly field: string;
+  readonly record: string;
+  readonly unsent?: true;
+}
+
 /** For an operation call that applies a merge patch, the request field each
  *  argument reads: the call passes, to a merge-patch `update`, the same-named
  *  field of the request record that update declares.  Undefined when the call
@@ -82,17 +91,24 @@ function patchedField(arg: ExprIR): { param: string; field: string } | undefined
 export function mergePatchArgs(
   ctx: BoundedContextIR,
   st: Extract<WorkflowStmtIR, { kind: "op-call" }>,
-): readonly { readonly field: string; readonly record: string }[] | undefined {
+): readonly PatchedArg[] | undefined {
   const agg = ctx.aggregates.find((a) => a.name === st.aggName);
   const op = agg?.operations.find((o) => o.name === st.op);
   const fields = op ? mergePatchFields(op) : null;
-  if (!agg || !op || !fields || st.args.length !== fields.length) return undefined;
-  const out: { field: string; record: string }[] = [];
+  if (!agg || !op || !fields || !st.fromRecord || st.args.length !== fields.length) {
+    return undefined;
+  }
+  const out: PatchedArg[] = [];
+  const unsent: number[] = [];
   let record: PayloadIR | undefined;
   for (let i = 0; i < fields.length; i++) {
     const arg = st.args[i]!;
     const read = patchedField(arg);
     const receiver = arg.kind === "member" ? arg.receiverType : undefined;
+    if (arg.kind === "member" && arg.receiver.kind === "ref" && arg.receiver.name === st.target) {
+      unsent.push(i);
+      continue;
+    }
     if (!read || read.field !== fields[i]!.name) return undefined;
     if (receiver?.kind !== "entity" || receiver.declKind !== "command") return undefined;
     const rec = ctx.payloads.find((p) => p.name === receiver.name);
@@ -101,8 +117,21 @@ export function mergePatchArgs(
     if (rec !== record) return undefined;
     out.push({ field: read.field, record: rec.name });
   }
-  const slot = record ? requestSlotOf(ctx, record) : undefined;
-  return slot?.kind === "operation" && slot.operation === op ? out : undefined;
+  if (!record) return undefined;
+  for (const i of unsent)
+    out.splice(i, 0, { field: fields[i]!.name, record: record.name, unsent: true });
+  return out;
+}
+
+/** True when gate `g` guards a field the call's record does not carry at all,
+ *  so it never runs on this call. */
+export function patchGateNeverRuns(
+  ctx: BoundedContextIR,
+  st: Extract<WorkflowStmtIR, { kind: "op-call" }>,
+  g: RequiresStmtIR,
+): boolean {
+  const i = patchGatePresenceArg(ctx, st, g);
+  return i !== undefined && mergePatchArgs(ctx, st)?.[i]?.unsent === true;
 }
 
 /** For an operation call that applies a merge patch (`mergePatchArgs`), the
@@ -137,7 +166,7 @@ export function handlerMergePatchRecords(
   for (const root of handler.statements) {
     walkWorkflowStmtsDeep(root, (st) => {
       if (st.kind !== "op-call") return;
-      for (const a of mergePatchArgs(ctx, st) ?? []) out.add(a.record);
+      for (const a of mergePatchArgs(ctx, st) ?? []) if (!a.unsent) out.add(a.record);
     });
   }
   return out;
@@ -189,6 +218,32 @@ export function routedRequestSlot(
   return same ? { slot, param: param.name, patched, bodyFields } : undefined;
 }
 
+/** The request type of each patched field: the update PARAMETER's, not the
+ *  record field's.  A record may type a required parameter's field `T?` to say
+ *  it can be left out; a `null` sent for it is still refused. */
+export function handlerPatchedTypes(
+  ctx: BoundedContextIR,
+  handler: CommandHandlerIR | QueryHandlerIR,
+): ReadonlyMap<string, TypeIR> {
+  const out = new Map<string, TypeIR>();
+  if (handler.extern) return out;
+  for (const root of handler.statements) {
+    walkWorkflowStmtsDeep(root, (st) => {
+      if (st.kind !== "op-call") return;
+      const patched = mergePatchArgs(ctx, st);
+      if (!patched) return;
+      const op = ctx.aggregates
+        .find((a) => a.name === st.aggName)
+        ?.operations.find((o) => o.name === st.op);
+      for (const a of patched) {
+        const param = a.unsent ? undefined : op?.params.find((q) => q.name === a.field);
+        if (param) out.set(a.field, param.type);
+      }
+    });
+  }
+  return out;
+}
+
 /** The request fields a handler applies as a merge patch: the arguments its
  *  operation calls take from a merge-patch update's record.  A backend whose
  *  request is a key map leaves these keys out of the map it hands the
@@ -202,7 +257,7 @@ export function handlerPatchedFields(
   for (const root of handler.statements) {
     walkWorkflowStmtsDeep(root, (st) => {
       if (st.kind !== "op-call") return;
-      for (const a of mergePatchArgs(ctx, st) ?? []) out.add(a.field);
+      for (const a of mergePatchArgs(ctx, st) ?? []) if (!a.unsent) out.add(a.field);
     });
   }
   return out;
