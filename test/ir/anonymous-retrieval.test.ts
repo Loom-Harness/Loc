@@ -81,7 +81,7 @@ describe("anonymous retrieval — run(retrieval { where, sort, loads })", () => 
     expect(repo).toContain("const inRegionCriterion = (rgn: string) =>");
     expect(repo).toContain(".where(inRegionCriterion(rgn))");
     expect(wf).toContain(
-      "const ys = await orders.runFindAllByInRegion(c.region, { offset: 0, limit: 10 });",
+      "const ys = await orders.findInRegion(c.region, { offset: 0, limit: 10 });",
     );
   });
 
@@ -146,7 +146,7 @@ describe("S8 — the synthetic name is readable on every backend's public surfac
   const BODY = `let xs = Orders.all(ActiveOrder, sort: [code desc])
        for o in xs { }`;
   const CASES: [string, RegExp][] = [
-    ["node", /runFindAllByActiveOrderByCodeDesc/],
+    ["node", /findActiveOrderByCodeDesc/],
     ["dotnet", /FindAllByActiveOrderByCodeDescSpec/],
     ["java", /runFindAllByActiveOrderByCodeDesc/],
     ["python", /run_find_all_by_active_order_by_code_desc/],

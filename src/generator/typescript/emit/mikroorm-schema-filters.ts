@@ -47,6 +47,9 @@ import { AMBIENT_PRINCIPAL, whereToMikroFilter } from "./mikroorm-filter.js";
 /** Filter names a restriction without a capability provenance takes. */
 const BARE_FILTER_NAME = "loom.filter";
 const DENY_FILTER_NAME = "loom.deny";
+/** The filter that picks a built-in aggregate's rows out of the runtime table
+ *  it reads. */
+export const ROWS_FILTER_NAME = "loom.rows";
 
 /** A condition one concrete's own restriction contributes to a TPH root's
  *  filter, discriminator-guarded. */

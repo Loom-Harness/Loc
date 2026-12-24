@@ -62,6 +62,7 @@ export interface OidcRoutes {
   userinfo: string;
   jwks: string;
   logout: string;
+  revoke: string;
 }
 
 /** The paths a Keycloak realm serves. */
@@ -71,6 +72,7 @@ export const KEYCLOAK_ROUTES: OidcRoutes = {
   userinfo: "/protocol/openid-connect/userinfo",
   jwks: "/protocol/openid-connect/certs",
   logout: "/protocol/openid-connect/logout",
+  revoke: "/protocol/openid-connect/revoke",
 };
 
 export interface OidcProviderOptions {
@@ -124,7 +126,7 @@ export const OIDC_EMULATION_NOTES: readonly string[] = [
   "Passwords are checked only for a persona that declares one; any password signs in a persona without one.",
   'One signing key per provider, never rotated; a forged token (signWith: "foreign") is signed with a second key the JWKS does not publish.',
   "end_session redirects to post_logout_redirect_uri (or answers a signed-out page); there is no IdP session, so the next authorization asks again or signs the auto-login persona straight back in.",
-  "Refresh tokens rotate (each redeems once) and do not expire; access tokens are not revocable.",
+  "Refresh tokens rotate (each redeems once), can be revoked without client authentication, and do not expire; access tokens are not revocable.",
 ];
 
 const b64url = (bytes: Uint8Array): string => {
@@ -201,6 +203,7 @@ export function discovery(
     userinfo_endpoint: `${issuer}${routes.userinfo}`,
     jwks_uri: `${issuer}${routes.jwks}`,
     end_session_endpoint: `${issuer}${routes.logout}`,
+    revocation_endpoint: `${issuer}${routes.revoke}`,
     response_types_supported: ["code"],
     grant_types_supported: ["authorization_code", "refresh_token", "password"],
     subject_types_supported: ["public"],
@@ -667,6 +670,11 @@ export function createOidcProvider(options: OidcProviderOptions = {}): OidcProvi
         if (back) return { status: 302, headers: { location: back }, body: new Uint8Array() };
         return html(200, "<!doctype html><title>Signed out</title><p>Signed out.</p>");
       }
+      case routes.revoke:
+        if (req.method !== "POST") return oauthError(405, "invalid_request", "POST only");
+        // RFC 7009: an unknown token is a success too.
+        refreshTokens.delete(new URLSearchParams(dec.decode(req.body)).get("token") ?? "");
+        return json(200, {});
       case routes.userinfo: {
         const bearer = /^Bearer (.+)$/i.exec(req.headers.authorization ?? "")?.[1];
         const sub = bearer ? subjectOf(bearer) : null;

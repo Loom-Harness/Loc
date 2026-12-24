@@ -31,6 +31,16 @@ export function snake(input: string): string {
     .toLowerCase();
 }
 
+/** The key of a value nested one level down in a flat row: `balance` and
+ *  `amount` → `balanceAmount`.  A column is named by snake-casing its key, so
+ *  where the joined word would snake-case to another column (`unitX` + `y`),
+ *  the two stay apart as `unitX_y`. */
+export function nestedKey(parent: string, name: string): string {
+  const apart = `${parent}_${name}`;
+  const joined = parent + upperFirst(name);
+  return snake(joined) === snake(apart) ? joined : apart;
+}
+
 /** The plurals of the aggregates the compiler declares itself. */
 const BUILTIN_PLURALS: ReadonlyMap<string, string> = new Map([
   [DEAD_LETTER, DEAD_LETTERS],
@@ -318,4 +328,10 @@ export function indent(text: string, level = 1, unit = "  "): string {
     .split("\n")
     .map((l) => (l.length === 0 ? l : pad + l))
     .join("\n");
+}
+
+/** A generated module path spelled with dashes: `workflows/place-order.tsx`.
+ *  The route a page serves keeps its own spelling. */
+export function kebabFile(path: string): string {
+  return path.replace(/_/g, "-");
 }

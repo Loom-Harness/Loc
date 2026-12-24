@@ -3,14 +3,14 @@ import { useState } from "react";
 import { useNavigate, Link as RouterLink } from "react-router";
 import { t } from "../../i18n";
 import { Alert, Anchor, Breadcrumbs, Button, Center, Group, Paper, Skeleton, Stack, Table, Text, Title } from "@mantine/core";
-import { useAllProducts } from "../../api/product";
+import { useProductList } from "../../api/product";
 
 export default function ProductList() {
   const navigate = useNavigate();
   const [sortKey, setSortKey] = useState<string>("");
   const [sortDir, setSortDir] = useState<string>("");
   const [pageNum, setPageNum] = useState<number>(1);
-  const productAll = useAllProducts({ page: pageNum, pageSize: 10, sort: sortKey, dir: sortDir });
+  const products = useProductList({ page: pageNum, pageSize: 10, sort: sortKey, dir: sortDir });
   return (
     <Stack gap="md" data-testid="products-list">
       <Breadcrumbs>
@@ -22,20 +22,20 @@ export default function ProductList() {
         <Button onClick={() => navigate("/products/new")} data-testid="products-list-create">{t("WebApp.page.List.button.j7i5mi", "New product")}</Button>
       </Group>
       <>
-        { productAll.isLoading && (
+        { products.isLoading && (
           <Stack gap="xs" aria-hidden="true">
     { Array.from({ length: 5 }).map((_, i) => (
     <Skeleton key={i} height={ 28 } radius="sm" />
     )) }
     </Stack>
         ) }
-        { productAll.isError && (
+        { products.isError && (
           <Alert color="red" variant="light">{t("WebApp.page.List.alert.qx0ntz", "Couldn't load products")}</Alert>
         ) }
-        { productAll.data && productAll.data.items.length === 0 && (
+        { products.data && products.data.items.length === 0 && (
           <Center mih={200}><Text c="dimmed">{t("WebApp.page.List.empty.nnvlb2", "No products yet.")}</Text></Center>
         ) }
-        { productAll.data && productAll.data.items.length > 0 && (
+        { products.data && products.data.items.length > 0 && (
           <Paper p="md">
             <><div className="app-table-scroll" style={{ width: "100%", overflowX: "auto" }}><Table striped highlightOnHover stickyHeader>
               <Table.Thead>
@@ -44,14 +44,14 @@ export default function ProductList() {
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
-                { productAll.data.items.map((row) => (
+                { products.data.items.map((row) => (
                   <Table.Tr key={ row.id } data-testid={ ("products-row-" + row.id) }>
                     <Table.Td><Anchor component={RouterLink} to={("/products/" + row.id)}>{row.display}</Anchor></Table.Td>
                   </Table.Tr>
                 )) }
               </Table.Tbody>
             </Table></div>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "0.5rem", marginTop: "0.75rem" }} data-testid="pager"><button type="button" disabled={pageNum <= 1} onClick={() => setPageNum(pageNum - 1)}>{t("chrome.prev", "Prev")}</button><span>{t("chrome.pageOf", "Page {page} of {pages}", { page: pageNum, pages: Math.max(1, productAll.data.totalPages) })}</span><button type="button" disabled={pageNum >= Math.max(1, productAll.data.totalPages)} onClick={() => setPageNum(pageNum + 1)}>{t("chrome.next", "Next")}</button></div></>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "0.5rem", marginTop: "0.75rem" }} data-testid="pager"><button type="button" disabled={pageNum <= 1} onClick={() => setPageNum(pageNum - 1)}>{t("chrome.prev", "Prev")}</button><span>{t("chrome.pageOf", "Page {page} of {pages}", { page: pageNum, pages: Math.max(1, products.data.totalPages) })}</span><button type="button" disabled={pageNum >= Math.max(1, products.data.totalPages)} onClick={() => setPageNum(pageNum + 1)}>{t("chrome.next", "Next")}</button></div></>
           </Paper>
         ) }
       </>

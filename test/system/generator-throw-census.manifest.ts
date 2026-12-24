@@ -296,10 +296,6 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "Slot / marker placement is an emitter-authoring contract: every project-relative symbol is finalized under its module's emitted path, a slot is a line of its own, and every slot names a module the emitter references. No .ddd input moves any of it; TsOutputMap.assertFinal and the corpus diff pin the node tree.",
   },
-  "src/generator/_imports/ts.ts#resolveTsModule$3": {
-    invariant:
-      "Every TS symbol is an infrastructure name (a framework export or a generated module's fixed export) or a name derived per module from a declaration the validator already keeps unique (an api slug's router, an objectStore's byte helpers); no two modules export one of them under one local name.",
-  },
   "src/generator/_imports/ts.ts#tsSpecifier": {
     invariant:
       "Slot / marker placement is an emitter-authoring contract: every project-relative symbol is finalized under its module's emitted path, a slot is a line of its own, and every slot names a module the emitter references. No .ddd input moves any of it; TsOutputMap.assertFinal and the corpus diff pin the node tree.",
@@ -1692,6 +1688,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "A record field's value-object type resolves at link time, so it is in the ctx's value-object scope; no .ddd input reaches the throw.",
   },
+  "src/generator/typescript/render-expr.ts#renderCall": {
+    invariant:
+      "a call lowers to a `repoRead` only in a `reading` domain service, a workflow or a handler, and each of those renderers passes `queryMethod`",
+  },
   "src/generator/typescript/render-expr.ts#renderMoneyBinary": {
     guardedBy: ["loom.operator-non-bool-operands"],
     note: "The only BinOps without a MONEY_METHOD entry are && and ||, which the type validator rejects unless both operands are bool, so a money operand never reaches them.",
@@ -1706,9 +1706,25 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "Exhaustive `never` default over the authz-filter discriminated union; tsc guarantees every variant is handled. (src/generator/typescript/repository-find-predicate.ts:222-225)",
   },
 
-  "src/generator/typescript/ts-output.ts#assertAllowedImports": {
+  "src/generator/typescript/restricted-imports.ts#assertAllowedImports": {
     invariant:
-      "An emitter defect, not an input: which kit names a generated module imports is fixed by the emitter that writes it, and no .ddd input picks one.",
+      "The emitters write every import by a literal path; the migrator, which loads two packages by a computed one, is the named exception.  An operation a model calls `import` or `require` is a declaration, not a call (`restricted-imports.test.ts`).",
+  },
+  "src/generator/typescript/restricted-imports.ts#assertAllowedImports$2": {
+    invariant:
+      "Which module an emitter writes an import into is the emitter's choice, never the model's: a restricted import outside its kinds of module is a generator bug.",
+  },
+  "src/generator/typescript/restricted-imports.ts#assertAllowedImports$3": {
+    invariant:
+      "No emitter exports a restricted name but the barrels of the tables, which the rule admits; the model's own exports are declarations.",
+  },
+  "src/generator/typescript/ts-output.ts#assertNoVirtualModules": {
+    invariant:
+      "An emitter defect, not an input: virtual module names are written by the layout module and resolved in the same emission.",
+  },
+  "src/generator/typescript/ts-output.ts#spellingOf": {
+    invariant:
+      "An emitter defect, not an input: the source map asks only for modules the same emission wrote.",
   },
   "src/generator/vue/from-contract.ts#generateVueFromContract": {
     guardedBy: ["loom.web-deployable-missing-ui"],
@@ -1743,6 +1759,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/platform/hono/shared/projection-query-routes-builder.ts#buildQueryProjectionsFile$2": {
     invariant:
       "An aggregation projection `where` Drizzle cannot lower. Every shape the target-neutral predicate oracle admits renders here: test/system/predicate-position-census.test.ts measures each position × adapter × shape and fails on a crash.",
+  },
+  "src/platform/hono/shared/projection-query-routes-builder.ts#emitQueryProjectionRoute": {
+    invariant:
+      "The repository arm is reached only by a query-time projection with an aggregate source, and synthProjectionFinds returns one find per such projection of that source, named by the same stem. (src/generator/typescript/projection-finds.ts)",
   },
   "src/platform/hono/shared/projection-query-routes-builder.ts#groupKeyExpr": {
     invariant:

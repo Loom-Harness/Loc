@@ -1,13 +1,13 @@
 // Auto-generated.  Do not edit by hand.
 import { useParams, Link as RouterLink } from "react-router";
 import { AddLineOrderRequest, ConfirmOrderRequest, OrderResponse, UpdateOrderRequest, type AddLineOrderFormState, useAddLineOrder, useConfirmOrder, useUpdateOrder } from "../../api/order";
-import { useProductsOptions } from "../../api/product";
+import { useProductOptions } from "../../api/product";
 import { t } from "../../i18n";
 import { applyServerErrors } from "../../lib/apply-server-errors";
 import { fieldErrorText } from "../../lib/field-error";
 import { FormFailure } from "../../lib/form-failure";
 import { DateTimeValue, IdValue, KeyValueRow } from "../../lib/format";
-import { LoomRefLabel } from "../../lib/ref-label";
+import { RefLabel } from "../../lib/ref-label";
 import { zodResolver } from "../../lib/zod-resolver";
 import { Alert, Anchor, Badge, Breadcrumbs, Button, Card, Group, Select, Skeleton, Stack, Table, Text, TextInput, Title } from "@mantine/core";
 import { modals } from "@mantine/modals";
@@ -23,7 +23,7 @@ function openAddLineModal(mut: ReturnType<typeof useAddLineOrder>): void {
 }
 
 function AddLineForm({ mut, onClose }: { mut: ReturnType<typeof useAddLineOrder>; onClose: () => void }) {
-  const __products = useProductsOptions();
+  const products = useProductOptions();
   const { handleSubmit, setError, control, formState: { errors } } = useForm<AddLineOrderFormState, unknown, AddLineOrderRequest>({
     resolver: zodResolver(AddLineOrderRequest),
     defaultValues: { productId: "", qty: 0 },
@@ -31,9 +31,9 @@ function AddLineForm({ mut, onClose }: { mut: ReturnType<typeof useAddLineOrder>
   return (
     <form
       data-testid="orders-op-addLine-form"
-      onSubmit={handleSubmit(async (vals) => {
+      onSubmit={handleSubmit(async (values) => {
         try {
-          await mut.mutateAsync(vals);
+          await mut.mutateAsync(values);
           notifications.show({ color: "green", message: t("chrome.operationSucceeded.addLine", "Add Line succeeded") });
           onClose();
         } catch (e) {
@@ -46,7 +46,7 @@ function AddLineForm({ mut, onClose }: { mut: ReturnType<typeof useAddLineOrder>
           control={control}
           name="productId"
           render={({ field }) => (
-            <Select label="Product Id" data-testid="orders-op-addLine-input-productId" placeholder={t("chrome.selectPlaceholder", "Select…")} searchable data={(__products.data ?? []).map((__o) => ({ value: __o.id, label: __o.display }))} renderOption={({ option }) => <div data-testid={`orders-op-addLine-input-productId-option-${option.value}`}>{option.label}</div>} allowDeselect={false} value={field.value as string} onChange={(v) => field.onChange(v ?? "")} error={fieldErrorText(errors.productId)} />
+            <Select label="Product Id" data-testid="orders-op-addLine-input-productId" placeholder={t("chrome.selectPlaceholder", "Select…")} searchable data={(products.data ?? []).map((option) => ({ value: option.id, label: option.display }))} renderOption={({ option }) => <div data-testid={`orders-op-addLine-input-productId-option-${option.value}`}>{option.label}</div>} allowDeselect={false} value={field.value as string} onChange={(v) => field.onChange(v ?? "")} error={fieldErrorText(errors.productId)} />
           )}
         />
 
@@ -83,9 +83,9 @@ function ConfirmForm({ mut, onClose }: { mut: ReturnType<typeof useConfirmOrder>
   return (
     <form
       data-testid="orders-op-confirm-form"
-      onSubmit={handleSubmit(async (vals) => {
+      onSubmit={handleSubmit(async (values) => {
         try {
-          await mut.mutateAsync(vals);
+          await mut.mutateAsync(values);
           notifications.show({ color: "green", message: t("chrome.operationSucceeded.confirm", "Confirm succeeded") });
           onClose();
         } catch (e) {
@@ -120,9 +120,9 @@ function UpdateForm({ mut, record, onClose }: { mut: ReturnType<typeof useUpdate
   return (
     <form
       data-testid="orders-op-update-form"
-      onSubmit={handleSubmit(async (vals) => {
+      onSubmit={handleSubmit(async (values) => {
         try {
-          await mut.mutateAsync(vals);
+          await mut.mutateAsync(values);
           notifications.show({ color: "green", message: t("chrome.operationSucceeded.update", "Update succeeded") });
           onClose();
         } catch (e) {
@@ -155,7 +155,7 @@ function UpdateForm({ mut, record, onClose }: { mut: ReturnType<typeof useUpdate
 
 export default function OrderDetail() {
   const { id } = useParams<{ id: string }>();
-  const orderById = useOrderById(id);
+  const order = useOrderById(id);
   const addLine = useAddLineOrder(id ?? "");
   const confirm = useConfirmOrder(id ?? "");
   const update = useUpdateOrder(id ?? "");
@@ -168,26 +168,26 @@ export default function OrderDetail() {
       </Breadcrumbs>
       <Title order={2}>{t("WebApp.page.Detail.heading.90lkpw", "Order detail")}</Title>
       <>
-        { orderById.isLoading && (
+        { order.isLoading && (
           <Stack gap="xs" aria-hidden="true">
     { Array.from({ length: 3 }).map((_, i) => (
     <Skeleton key={i} height={ 28 } radius="sm" />
     )) }
     </Stack>
         ) }
-        { orderById.isError && (
+        { order.isError && (
           <Alert color="red" variant="light">{t("WebApp.page.Detail.alert.4exfgx", "Couldn't load order")}</Alert>
         ) }
-        { !orderById.isLoading && !orderById.isError && !orderById.data && (
+        { !order.isLoading && !order.isError && !order.data && (
           <Alert color="yellow" variant="light">{t("WebApp.page.Detail.alert.fobqop", "No order matches that id.")}</Alert>
         ) }
-        { orderById.data && (
+        { order.data && (
           <Stack gap="md">
             <Card withBorder padding="md">
               <Stack gap="md">
-                <KeyValueRow label={t("Orders.Order.field.customerId", "Customer Id")} data-testid="orders-detail-customerId"><Text>{orderById.data.customerId}</Text></KeyValueRow>
-                <KeyValueRow label={t("Orders.Order.field.status", "Status")} data-testid="orders-detail-status"><Badge tt="none">{ ((v: string | null | undefined): string => v == null ? "" : ({ "Draft": t("Orders.OrderStatus.value.Draft", "Draft"), "Confirmed": t("Orders.OrderStatus.value.Confirmed", "Confirmed"), "Shipped": t("Orders.OrderStatus.value.Shipped", "Shipped"), "Cancelled": t("Orders.OrderStatus.value.Cancelled", "Cancelled") } as Record<string, string>)[v] ?? v)(orderById.data.status) }</Badge></KeyValueRow>
-                <KeyValueRow label={t("Orders.Order.field.placedAt", "Placed At")} data-testid="orders-detail-placedAt"><DateTimeValue iso={ orderById.data.placedAt } /></KeyValueRow>
+                <KeyValueRow label={t("Orders.Order.field.customerId", "Customer Id")} data-testid="orders-detail-customerId"><Text>{order.data.customerId}</Text></KeyValueRow>
+                <KeyValueRow label={t("Orders.Order.field.status", "Status")} data-testid="orders-detail-status"><Badge tt="none">{ ((v: string | null | undefined): string => v == null ? "" : ({ "Draft": t("Orders.OrderStatus.value.Draft", "Draft"), "Confirmed": t("Orders.OrderStatus.value.Confirmed", "Confirmed"), "Shipped": t("Orders.OrderStatus.value.Shipped", "Shipped"), "Cancelled": t("Orders.OrderStatus.value.Cancelled", "Cancelled") } as Record<string, string>)[v] ?? v)(order.data.status) }</Badge></KeyValueRow>
+                <KeyValueRow label={t("Orders.Order.field.placedAt", "Placed At")} data-testid="orders-detail-placedAt"><DateTimeValue iso={ order.data.placedAt } /></KeyValueRow>
               </Stack>
             </Card>
             <Card withBorder padding="md" data-testid="orders-detail-lines">
@@ -201,9 +201,9 @@ export default function OrderDetail() {
                     </Table.Tr>
                   </Table.Thead>
                   <Table.Tbody>
-                    { orderById.data.lines.map((row, idx) => (
+                    { order.data.lines.map((row, idx) => (
                       <Table.Tr key={ idx }>
-                        <Table.Td><RouterLink to={`/products/${ row.productId }`}><LoomRefLabel path="/products/" id={ row.productId }><IdValue id={ row.productId } /></LoomRefLabel></RouterLink></Table.Td>
+                        <Table.Td><RouterLink to={`/products/${ row.productId }`}><RefLabel path="/products/" id={ row.productId }><IdValue id={ row.productId } /></RefLabel></RouterLink></Table.Td>
                         <Table.Td><Text>{row.quantity}</Text></Table.Td>
                       </Table.Tr>
                     )) }
@@ -216,7 +216,7 @@ export default function OrderDetail() {
     
               <Button variant="light" onClick={() => openConfirmModal(confirm)} data-testid="orders-op-confirm">{t("Orders.Order.op.confirm", "Confirm")}</Button>
     
-              <Button variant="light" onClick={() => openUpdateModal(update, orderById.data!)} data-testid="orders-op-update">{t("Orders.Order.op.update", "Update")}</Button>
+              <Button variant="light" onClick={() => openUpdateModal(update, order.data!)} data-testid="orders-op-update">{t("Orders.Order.op.update", "Update")}</Button>
     
             </Group>
           </Stack>
