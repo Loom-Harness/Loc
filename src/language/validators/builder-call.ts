@@ -103,16 +103,17 @@ export function checkUnpagedTables(model: Model, accept: ValidationAcceptor): vo
     if (!isBuilderCall(node)) continue;
     const site = unpagedTable(node);
     if (!site) continue;
-    accept(
-      "error",
-      diagMessage(
-        node.entries.some((e) => e.name === "filter")
-          ? "loom.table-paged-read#filter"
-          : "loom.table-paged-read",
-        { read: site.read.$cstNode?.text ?? "", rows: site.data.param },
-      ),
-      { node: site.rows, code: "loom.table-paged-read" },
-    );
+    const read = site.read.$cstNode?.text ?? "";
+    if (node.entries.some((e) => e.name === "filter"))
+      accept("error", diagMessage("loom.table-paged-read#filter", { read }), {
+        node: site.rows,
+        code: "loom.table-paged-read",
+      });
+    else
+      accept("error", diagMessage("loom.table-paged-read", { read, rows: site.data.param }), {
+        node: site.rows,
+        code: "loom.table-paged-read",
+      });
   }
 }
 
