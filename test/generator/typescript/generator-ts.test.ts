@@ -981,7 +981,7 @@ language Domain { term Customer { plural: Customers } }
     const wf = files.get("host/workflows.ts")!;
     expect(wf).toMatch(/await db\.transaction\(async \(tx\) => \{/);
     // The command runs on the transaction, and the flush follows the commit.
-    const send = wf.indexOf("dispatchAddCreditCustomerCommand(tx");
+    const send = wf.indexOf("dispatchAddCreditCustomer(tx");
     expect(send).toBeGreaterThan(wf.indexOf("db.transaction(async"));
     expect(wf.indexOf("await deferredEvents.flush();")).toBeGreaterThan(send);
   });

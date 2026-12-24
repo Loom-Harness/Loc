@@ -210,7 +210,7 @@ system Ten {
     // The route sends the query record to the dispatch entry with the actor,
     // which hands both to the handler.
     expect(fileEndingWith(files, "/orders_api_routes_controller.ex")).toContain(
-      "Dispatch.get_order_by_code_query(params, Map.get(conn.assigns, :current_user))",
+      "Dispatch.get_order_by_code(params, Map.get(conn.assigns, :current_user))",
     );
     expect(fileEndingWith(files, "orders/dispatch.ex")).toContain(
       "do: D.Orders.Handlers.GetOrderByCode.run(record, current_user)",

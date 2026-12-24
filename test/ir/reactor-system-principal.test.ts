@@ -76,7 +76,7 @@ describe("loom.reactor-gate-unsatisfiable (ruling D1)", () => {
     expect(hit).toHaveLength(1);
     expect(hit[0]!.severity).toBe("warning");
     expect(hit[0]!.message).toContain("closeOrder.create(e: Shipped)");
-    expect(hit[0]!.message).toContain("the command 'FinishOrderCommand'");
+    expect(hit[0]!.message).toContain("the command 'FinishOrder'");
     expect(hit[0]!.message).toContain(`currentUser.isSystem || ${CLAIMS_GATE}`);
   });
 
@@ -109,7 +109,7 @@ describe("loom.reactor-gate-unsatisfiable (ruling D1)", () => {
     expect(ast).toEqual([]);
     const hit = ir.filter((d) => d.code === "loom.reactor-gate-unsatisfiable");
     expect(hit).toHaveLength(1);
-    expect(hit[0]!.message).toContain("the command 'FinishOrderCommand'");
+    expect(hit[0]!.message).toContain("the command 'FinishOrder'");
     expect(hit[0]!.message).toContain(`\`requires currentUser.isSystem || ${CLAIMS_GATE}\``);
     const admitted = await diags(src(`currentUser.isSystem || ${CLAIMS_GATE}`));
     expect(admitted.ast).toEqual([]);

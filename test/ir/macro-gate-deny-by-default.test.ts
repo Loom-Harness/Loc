@@ -132,9 +132,9 @@ describe("the spliced gate reaches the generated routes", () => {
       file: "api/projects/dispatch.ts",
       gate: 'if (!((!currentUser.isSystem) && (currentUser.role === "manager"))) throw new ForbiddenError("Forbidden: Manager()");',
       markers: [
-        "dispatchCreateProjectCommand",
-        "dispatchUpdateProjectCommand",
-        "dispatchDestroyProjectCommand",
+        "dispatchCreateProject",
+        "dispatchUpdateProject",
+        "dispatchDestroyProject",
       ],
     },
     {

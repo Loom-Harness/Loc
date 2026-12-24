@@ -59,7 +59,7 @@ describe("hono routes — exception-less operation returns (spike)", () => {
 
   it("captures the operation result and translates an error variant to a ProblemDetails (A1 stdlib defaults)", async () => {
     const r = await apiRoutes();
-    expect(r).toContain("const handlerResult = await dispatchReserveOrderCommand(");
+    expect(r).toContain("const handlerResult = await dispatchReserveOrder(");
     expect(r).toContain('if (handlerResult.type === "NotFound") {');
     // RFC-7807 problem+json with the stdlib-derived status / title / type URI
     // and the error payload's own fields riding along.

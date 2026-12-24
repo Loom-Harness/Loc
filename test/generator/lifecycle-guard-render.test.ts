@@ -85,7 +85,7 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
     create: {
       region: {
         file: "warehouse/dispatch.ts",
-        from: "export async function dispatchCreateShipmentCommand(",
+        from: "export async function dispatchCreateShipment(",
         to: "\n}\n",
       },
       gate: 'if (!((!currentUser.isSystem) && ((currentUser.permissions).includes("ops.manage")))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage)");',
@@ -94,7 +94,7 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
     destroy: {
       region: {
         file: "warehouse/dispatch.ts",
-        from: "export async function dispatchDestroyShipmentCommand(",
+        from: "export async function dispatchDestroyShipment(",
         to: "\n}\n",
       },
       gate: 'if (!((!currentUser.isSystem) && ((currentUser.permissions).includes("ops.manage") && shipment.quantity === 0))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage) && quantity == 0");',
@@ -103,13 +103,13 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
     },
     ungatedCreate: {
       file: "warehouse/dispatch.ts",
-      from: "export async function dispatchCreateCrateCommand(",
+      from: "export async function dispatchCreateCrate(",
       to: "\n}\n",
     },
     principalOnlyDestroy: {
       region: {
         file: "warehouse/dispatch.ts",
-        from: "export async function dispatchDestroyCrateCommand(",
+        from: "export async function dispatchDestroyCrate(",
         to: "\n}\n",
       },
       gate: 'if (!((!currentUser.isSystem) && ((currentUser.permissions).includes("ops.manage")))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage)");',

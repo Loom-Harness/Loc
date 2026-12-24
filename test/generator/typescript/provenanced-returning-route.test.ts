@@ -24,8 +24,8 @@ async function emittedFor(src: string): Promise<{ routes: string; dispatch: stri
 
 /** One dispatch function's body. */
 function dispatchFn(dispatch: string, name: string): string {
-  const start = dispatch.indexOf(`export async function dispatch${name}Command(`);
-  expect(start, `no dispatch${name}Command emitted`).toBeGreaterThan(-1);
+  const start = dispatch.indexOf(`export async function dispatch${name}(`);
+  expect(start, `no dispatch${name} emitted`).toBeGreaterThan(-1);
   const end = dispatch.indexOf("\n}\n", start);
   return dispatch.slice(start, end === -1 ? dispatch.length : end);
 }

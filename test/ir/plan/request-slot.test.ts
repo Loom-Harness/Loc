@@ -58,10 +58,10 @@ describe("request slot plan fact", () => {
         .filter((p) => p.kind === "command")
         .map((p) => [p.name, requestSlotOf(ctx, p)] as const),
     );
-    expect(slots.get("CreateNoteCommand")).toMatchObject({ kind: "create" });
-    expect(slots.get("UpdateNoteCommand")?.operation?.name).toBe("update");
-    expect(slots.get("RenameNoteCommand")?.operation?.name).toBe("rename");
-    expect(slots.get("DestroyNoteCommand"), "a destroy carries no body").toBeUndefined();
+    expect(slots.get("CreateNote")).toMatchObject({ kind: "create" });
+    expect(slots.get("UpdateNote")?.operation?.name).toBe("update");
+    expect(slots.get("RenameNote")?.operation?.name).toBe("rename");
+    expect(slots.get("DestroyNote"), "a destroy carries no body").toBeUndefined();
     expect(slots.get("Touch"), "a hand-written record is no derived slot").toBeUndefined();
   });
 
@@ -69,7 +69,7 @@ describe("request slot plan fact", () => {
     const { ctx } = await load();
     const handler = (name: string) => (ctx.commandHandlers ?? []).find((h) => h.name === name)!;
     expect([...handlerMergePatchRecords(ctx, handler("UpdateNote"))]).toEqual([
-      "UpdateNoteCommand",
+      "UpdateNote",
     ]);
     expect([...handlerPatchedFields(ctx, handler("UpdateNote"))].sort()).toEqual(["pokes", "text"]);
     expect(handlerMergePatchRecords(ctx, handler("RenameNote")).size).toBe(0);

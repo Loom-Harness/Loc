@@ -140,7 +140,7 @@ const SITES: Record<string, Site> = {
   "node `find(C)`": {
     platform: "node",
     file: "/c/dispatch.ts",
-    anchor: "export async function dispatchGetOrderByStatusQuery(",
+    anchor: "export async function dispatchGetOrderByStatus(",
     end: "\n}",
     raises: ["if (order === null) {", 'throw new AggregateNotFoundError("not_found");'],
     forbidden: [SPACE_SPELLING],

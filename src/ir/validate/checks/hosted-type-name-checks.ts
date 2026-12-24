@@ -128,25 +128,17 @@ function builtinCollision(
 }
 
 /** The aggregate a contract record (`command` / `query` / `response`) is named
- *  after — `<X>Response` for an aggregate or part `X`, `<Verb><Agg>Command`,
- *  `<Verb><Agg>Query`, `Get<Agg>ByIdQuery` — or undefined.  Every exposed context carries such a
- *  record per aggregate, so when the aggregate itself collides the record
- *  collides with it, and the aggregate's diagnostic already reports that. */
+ *  after — `<X>Response` for an aggregate or part `X`; a `command` / `query` is
+ *  named like the handler that takes it — or undefined.  Every exposed context
+ *  carries such a record per aggregate, so when the aggregate itself collides
+ *  the record collides with it, and the aggregate's diagnostic already reports
+ *  that. */
 function mirroredAggregate(p: PayloadIR, ctx: BoundedContextIR): string | undefined {
-  const suffixes: Record<string, string> = {
-    response: "Response",
-    command: "Command",
-    query: "Query",
-  };
-  const suffix = suffixes[p.kind];
-  if (!suffix || !p.name.endsWith(suffix)) return undefined;
-  const stem = p.name.slice(0, -suffix.length);
-  for (const a of ctx.aggregates) {
-    if (p.kind === "response") {
-      if (stem === a.name || a.parts.some((part) => part.name === stem)) return a.name;
-    } else if (stem.endsWith(a.name) || stem.endsWith(`${a.name}ById`)) return a.name;
-  }
-  return undefined;
+  if (p.kind === "command" || p.kind === "query") return handlerAggregate(p.name, ctx);
+  if (p.kind !== "response" || !p.name.endsWith("Response")) return undefined;
+  const stem = p.name.slice(0, -"Response".length);
+  return ctx.aggregates.find((a) => stem === a.name || a.parts.some((part) => part.name === stem))
+    ?.name;
 }
 
 /** The aggregate a handler is named after — `<Verb><Agg>`, `Get<Agg>ById`,

@@ -145,7 +145,7 @@ describe("folded projection `requires` gate", () => {
     // On the by-key route a gate that ran after the lookup would let a denied
     // caller distinguish "forbidden" from "no such key".
     const byKey = dispatch.slice(
-      dispatch.indexOf("export async function dispatchGetOrderBookQuery("),
+      dispatch.indexOf("export async function dispatchGetOrderBook("),
     );
     expect(byKey.indexOf(NODE_GUARD)).toBeGreaterThan(-1);
     expect(byKey.indexOf("await readOrderBookRow(db, query.key)")).toBeGreaterThan(

@@ -309,8 +309,8 @@ function answerOf(files: Map<string, string>, opName: string, result: unknown): 
     const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022 } });
     return JSON.parse(JSON.stringify(new Function(`${js.outputText}\nreturn answer;`)()(result)));
   };
-  const fnAt = dispatch.indexOf(`export async function dispatch${Op}OrderCommand(`);
-  expect(fnAt, `dispatch${Op}OrderCommand`).toBeGreaterThan(-1);
+  const fnAt = dispatch.indexOf(`export async function dispatch${Op}Order(`);
+  expect(fnAt, `dispatch${Op}Order`).toBeGreaterThan(-1);
   const fn = dispatch.slice(fnAt, dispatch.indexOf("\n}\n", fnAt));
   const scalar = /return \((.*)\) as unknown;/.exec(fn);
   if (scalar) return evaluate("result", scalar[1]!);
