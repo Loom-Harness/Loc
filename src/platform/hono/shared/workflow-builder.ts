@@ -72,11 +72,7 @@ import { deletesByRowVersion } from "../../../generator/typescript/repository-gu
 import { savePreconditionArmLines } from "../../../generator/typescript/save-precondition-arm.js";
 import { refsTsSymbol, T, T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
 import { domainFloorAnswer } from "../../../generator/typescript/value-object-problem.js";
-import {
-  tsErrorVariantExt,
-  tsNotFoundThrow,
-  tsRuleParams,
-} from "../../../generator/typescript/wire-policy-ts.js";
+import { tsNotFoundThrow, tsRuleParams } from "../../../generator/typescript/wire-policy-ts.js";
 import { type BranchAnswer, branchAnswer } from "../../../ir/plan/branch-answer.js";
 import { crossOrgEmits, systemHasCrossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
 import { crossTenantWrites } from "../../../ir/plan/cross-tenant-writes.js";
@@ -206,7 +202,6 @@ import { reactorNeedsPrincipal } from "../../../ir/util/system-principal.js";
 import { TENANT_OWNED_TENANT_ID_FIELD as TENANT_ROW_FIELD } from "../../../ir/util/tenant-stance.js";
 import { walkExprDeep, walkWorkflowStmtsDeep, workflowEmits } from "../../../ir/util/walk.js";
 import {
-  errorVariantResponse,
   notFoundStmtDetail,
   reasonPhrase,
   wireCode,
@@ -2187,29 +2182,6 @@ export function entryResultLines(
     );
   }
   out.push(`${ind}}`);
-  return out;
-}
-
-/** After a rolled-back command: answer the error variant at its mapped status
- *  as problem+json, its fields beside the RFC 7807 members — the operation
- *  route's translation. */
-export function entryErrorAnswer(
-  er: EntryResult,
-  ctx: BoundedContextIR,
-  ind: string,
-  v = "workflowResult",
-  c = "__c",
-): string[] {
-  const out: string[] = [];
-  for (const tag of entryErrorTags(er)) {
-    const r = errorVariantResponse(tag, ctx.errorStatusOverrides);
-    const d = errorVariantResponse(tag);
-    out.push(`${ind}if (${v}.type === ${JSON.stringify(tag)}) {`);
-    out.push(
-      `${ind}  return ${c}.json({ ...${v}, type: ${JSON.stringify(d.type)}, title: ${JSON.stringify(d.title)}, status: ${r.status}, detail: ${JSON.stringify(d.detail)}, instance: ${c}.req.path, ${tsErrorVariantExt(ctx, tag, (f) => `${v}.${f}`)} }, ${r.status}, { "content-type": "application/problem+json" });`,
-    );
-    out.push(`${ind}}`);
-  }
   return out;
 }
 

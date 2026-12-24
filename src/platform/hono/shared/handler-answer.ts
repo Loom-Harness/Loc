@@ -10,6 +10,7 @@
 import { ref } from "../../../generator/_imports/symbol.js";
 import { tsNamed } from "../../../generator/_imports/ts.js";
 import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
+import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
 import { partMaskPlan } from "../../../generator/typescript/aggregate-wire.js";
 import {
   aggregateWireRef,
@@ -23,15 +24,19 @@ import {
   answerWire,
   memberWire,
   recordMembers,
+  renderRecordWires,
 } from "../../../generator/typescript/record-wire.js";
+import { renderModuleExpr } from "../../../generator/typescript/render-module-expr.js";
+import { TT } from "../../../generator/typescript/ts-symbols.js";
 import { tsErrorVariantExt } from "../../../generator/typescript/wire-policy-ts.js";
 import { isWorkflowSelfType } from "../../../ir/plan/index.js";
-import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
+import { aggregateWireMasked, projectionRowMasks } from "../../../ir/plan/mask-points.js";
 import { variantTag } from "../../../ir/stdlib/unions.js";
 import type {
   BoundedContextIR,
   CommandHandlerIR,
   EnrichedBoundedContextIR,
+  ProjectionIR,
   QueryHandlerIR,
   TypeIR,
   WorkflowIR,
@@ -47,6 +52,7 @@ import { responseWireFor } from "../../../ir/util/response-wire.js";
 import { isWriteOnly } from "../../../ir/util/wire-access.js";
 import { errorVariantResponse } from "../../../ir/util/wire-policy.js";
 import { commandCreateResult, commandStarts } from "../../../ir/util/workflow-command-route.js";
+import { lines } from "../../../util/code-builder.js";
 import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { projectionWireName } from "./projection-builder.js";
 
@@ -57,7 +63,16 @@ const kit = (name: string): string => ref(tsNamed(NODE_MODULES.wire, name));
 /** The local holding the principal a mask is answered to. */
 export const MASK_USER = "__maskUser";
 
-function answerEnv(ctx: EnrichedBoundedContextIR, home = ctx.name): AnswerEnv {
+/** Who wrote the body a value comes from: the model, or a person (`extern`).  A
+ *  hand-written body builds a projection's row itself, in domain values, where a
+ *  generated one read it from its store. */
+type BodyKind = "modelled" | "written";
+
+function answerEnv(
+  ctx: EnrichedBoundedContextIR,
+  home = ctx.name,
+  body: BodyKind = "modelled",
+): AnswerEnv {
   return {
     ctx,
     module: contextModules(home).recordWires,
@@ -74,6 +89,8 @@ function answerEnv(ctx: EnrichedBoundedContextIR, home = ctx.name): AnswerEnv {
       }
       if (kind === "projection") {
         const p = (ctx.projections ?? []).find((x) => x.name === name);
+        if (p && body === "written")
+          return `${ref(tsNamed(contextModules(home).recordWires, writtenRowName(p)))}(${expr}${projectionRowMasks(p).length > 0 ? `, ${MASK_USER}` : ""})`;
         // A query-time projection's reader answers serialized rows.
         return p && isQueryTimeProjection(p)
           ? expr
@@ -135,8 +152,9 @@ export function answered(
   ctx: EnrichedBoundedContextIR,
   /** The context that declares the body, where `ctx` pools several. */
   home = ctx.name,
+  body: BodyKind = "modelled",
 ): { pre: string[]; value: string } {
-  return inPlace(value, (at) => answerWire(t, at, answerEnv(ctx, home)));
+  return inPlace(value, (at) => answerWire(t, at, answerEnv(ctx, home, body)));
 }
 
 /** One page of aggregate rows. */
@@ -149,15 +167,19 @@ export function answeredPage(
 }
 
 /** Whether a handler that answers `t` redacts it for its caller. */
-export function answersMasked(t: TypeIR | undefined, ctx: EnrichedBoundedContextIR): boolean {
-  return (
-    !!t &&
-    !!answerNames(t, ctx).some((n) =>
-      ctx.aggregates.some((a) => a.name === n)
-        ? ctx.aggregates.some((a) => a.name === n && aggregateWireMasked(a))
-        : (partHome(n, ctx)?.masked ?? false),
-    )
-  );
+export function answersMasked(
+  t: TypeIR | undefined,
+  ctx: EnrichedBoundedContextIR,
+  body: BodyKind = "modelled",
+): boolean {
+  if (!t) return false;
+  return answerNames(t, ctx).some((n) => {
+    const row = ctx.projections.find((p) => p.name === n);
+    // A generated body's rows were redacted as they were read.
+    if (row) return body === "written" && projectionRowMasks(row).length > 0;
+    const agg = ctx.aggregates.find((a) => a.name === n);
+    return agg ? aggregateWireMasked(agg) : (partHome(n, ctx)?.masked ?? false);
+  });
 }
 
 /** The entities an answer of type `t` hands out, by name. */
@@ -320,7 +342,43 @@ export function refusalAnswers(er: EntryResult, ctx: BoundedContextIR, v: string
  *  context's record serializers have to cover. */
 export function handlerAnswers(ctx: EnrichedBoundedContextIR): TypeIR[] {
   return [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])].flatMap((h) =>
-    h.extern || !h.returnValue || !h.returnType ? [] : [h.returnType],
+    (h.extern || h.returnValue) && h.returnType ? [h.returnType] : [],
+  );
+}
+
+const writtenRowName = (p: { name: string }): string => `${DOMAIN_NAMES.ts.stem(p.name)}RowWire`;
+
+/** `<context>/record-wires.ts`: the serializers of the records `ctx`'s bodies
+ *  answer, and of the projection rows its hand-written ones do. */
+export function contextRecordWires(ctx: EnrichedBoundedContextIR): string | null {
+  const written = [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])].flatMap((h) =>
+    h.extern && h.returnType ? answerNames(h.returnType, ctx) : [],
+  );
+  const parts = [
+    renderRecordWires([...handlerAnswers(ctx), ...workflowAnswers(ctx)], ctx),
+    ...ctx.projections.filter((p) => written.includes(p.name)).map((p) => writtenRowWire(p, ctx)),
+  ].filter((x) => x !== null);
+  return parts.length > 0 ? parts.join("\n") : null;
+}
+
+/** The serializer of a projection row a hand-written body built: its values are in
+ *  domain form, and a masked one is null unless the caller satisfies its
+ *  predicate. */
+function writtenRowWire(p: ProjectionIR, ctx: EnrichedBoundedContextIR): string {
+  const fields = p.wireShape ?? [];
+  const masks = new Map(projectionRowMasks(p).map((m) => [m.name, m.pred] as const));
+  const entries = fields.map((f) => {
+    const value = memberWire(f, ctx);
+    const mask = masks.get(f.name);
+    return mask
+      ? `${f.name}: currentUser !== null && (${renderModuleExpr(mask, { thisName: "this", principalExpr: "currentUser" })}) ? ${value} : null`
+      : `${f.name}: ${value}`;
+  });
+  return lines(
+    `export function ${writtenRowName(p)}(r: { ${recordMembers(fields, ctx).join("; ")} }${masks.size > 0 ? `, currentUser: ${TT.User} | null` : ""}) {`,
+    `  return ${kit("wire")}({ ${entries.join(", ")} });`,
+    "}",
+    "",
   );
 }
 

@@ -168,7 +168,6 @@ import {
   renderReadScopesFile,
   wantsReadScope,
 } from "../../../generator/typescript/read-scopes-builder.js";
-import { renderRecordWires } from "../../../generator/typescript/record-wire.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { buildRepositoryFile } from "../../../generator/typescript/repository-builder.js";
 import { buildDocumentRepositoryFile } from "../../../generator/typescript/repository-document-builder.js";
@@ -335,12 +334,7 @@ import {
   emitExternHandlerImpls,
 } from "./explicit-handlers-builder.js";
 import { buildFilesStore } from "./files-store-builder.js";
-import {
-  answeredParts,
-  answersOwnInstance,
-  handlerAnswers,
-  workflowAnswers,
-} from "./handler-answer.js";
+import { answeredParts, answersOwnInstance, contextRecordWires } from "./handler-answer.js";
 import { renderIdempotencyModule, renderIdempotencyStore } from "./idempotency-builder.js";
 import { renderInboxPurge, renderInboxStore } from "./inbox-builder.js";
 import { renderMembershipsStore } from "./memberships-store-builder.js";
@@ -2299,7 +2293,7 @@ export function generateTypeScriptForContexts(
     // No-op (byte-identical) for a context with none.
     emitExternHandlerImpls(ctx, out, hatchHost);
     // The serializers of the records the context's handlers answer.
-    const recordWires = renderRecordWires([...handlerAnswers(ctx), ...workflowAnswers(ctx)], ctx);
+    const recordWires = contextRecordWires(ctx);
     if (recordWires)
       out.set(
         contextFiles(ctx.name).recordWires,

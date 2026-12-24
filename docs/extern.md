@@ -445,11 +445,22 @@ way. Any other statement belongs in the impl file
 `loom.handler-missing-body`. The gate renders on node; a frozen backend refuses
 it (`loom.target-frozen-unsupported`).
 
-A result that holds an aggregate — `T`, `T?`, `T[]`, `T paged`, or an arm of
-`T or E` — is answered as its response record, not as the object the impl
-returned: the impl hands back domain objects, and on node the wrapper projects
-them through the repository's wire projection, which nulls every `mask unless`
-field the caller may not read.
+On node the impl returns **domain values** and never writes the wire form. The
+generated route puts them on the wire as it does a bodied handler's: an amount at
+its fixed scale, an instant in its canonical spelling, a value object without its
+`secret` fields, and every `mask unless` field the caller may not read as null.
+`<Name>Result` says what to return:
+
+| Declared result | What the impl returns |
+|---|---|
+| `Order`, or its record `OrderResponse` | the `Order` it loaded or created |
+| `Order[]`, `Order?`, `Order paged` | `Order[]`, `Order \| null`, `{ items: Order[], page, pageSize, total, totalPages }` |
+| `Summary`, a record or projection row | an object with its fields: a `Decimal`, a `Date`, a value object's class |
+| `money`, `datetime`, `Price` | `Decimal`, `Date`, the class `Price` |
+| `Order or Summary or OutOfStock` | one variant, tagged by its `type`: `{ type: "Order", value: order }`, `{ type: "Summary", ...fields }`, `{ type: "OutOfStock", sku }` |
+
+In a variant, a record's or value object's fields stand beside `type`; anything
+else goes under `value`. A result that does not fit is a `tsc` error in the impl.
 
 An `extern` handler may declare an expected failure, `T or E`, like a bodied
 one. The impl returns one variant, tagged by its `type`; an `error` variant

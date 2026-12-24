@@ -153,9 +153,8 @@ describe("node hand-written handler wrapper", () => {
       ctxType: "PlaceOrderCtx",
       requestType: "PlaceOrderRequest",
       paramExprs: new Map([["cmd", "cmd"]]),
-      hasReturn: true,
       usingMikro: false,
-      success: { status: 200, idObject: false },
+      exit: () => [],
     });
     const text = spellMarkers(lines.join("\n"));
     const gateAt = text.indexOf('throw new ForbiddenError("Forbidden: role check")');
@@ -170,9 +169,8 @@ describe("node hand-written handler wrapper", () => {
       ctxType: "PlaceOrderCtx",
       requestType: "PlaceOrderRequest",
       paramExprs: new Map([["cmd", "cmd"]]),
-      hasReturn: true,
       usingMikro: false,
-      success: { status: 200, idObject: false },
+      exit: () => [],
     }).join("\n");
     expect(plain).not.toContain("ForbiddenError");
   });
