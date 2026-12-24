@@ -43,7 +43,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     issue: "#7864",
     what: "a `money[]` or `decimal[]` state column takes strings and is given numbers",
     error: /TS2322 Type '(?:Decimal|number)\[\]' is not assignable to type 'string\[\]'/,
-    cells: ["type/{foldedProjection,workflowState}.{money,decimal}.list"],
+    cells: ["type/foldedProjection.{money,decimal}.list"],
   },
   {
     issue: "#7864",
@@ -81,10 +81,10 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   },
   {
     issue: "#7927",
-    what: "two contexts' projections or domain services share a name",
+    what: "two contexts' projections share a name",
     error:
       /(?:query-projections|host\/services|a\/routes)\.ts:\d+ TS(?:2300|2308|2323|2352|2393|2451) /,
-    cells: ["contexts/{projection,domainService}.*"],
+    cells: ["contexts/projection.*"],
   },
 
   // ── Node: `currentUser` ─────────────────────────────────────────────────
@@ -150,7 +150,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   {
     issue: "#7934",
     what: "a fresh saga row leaves out an optional state field",
-    error: /host\/workflows\.ts:\d+ TS2345 .*'FulfilmentRow/,
+    error: /host\/workflows\.ts:\d+ TS2322 .*'FulfilmentRow/,
     cells: ["corpus/projection-implicit-sub"],
   },
   {
