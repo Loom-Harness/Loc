@@ -1121,8 +1121,8 @@ export function buildWorkflowsFile(
     ? [MIKRO_OUTBOX_ROW_CLASS]
     : [];
   // The provenance flush's row entity lookup under MikroORM.
-  const provenanceRowReferenced = new RegExp(`\\b${HISTORY_ROWS_OF.provenance}\\b`).test(bodyStr)
-    ? [HISTORY_ROWS_OF.provenance]
+  const provenanceRowReferenced = new RegExp(`\\b${HISTORY_ROWS_OF}\\b`).test(bodyStr)
+    ? [HISTORY_ROWS_OF]
     : [];
   const entityImports = [
     ...workflowRowsReferenced,
@@ -1310,8 +1310,8 @@ function renderProvFlush(
     ls.push(`${indent}for (const __entry of ${save.name}.drainLineage()) {`);
     ls.push(
       usingMikro
-        ? `${indent}  await ${dbHandle}.insert(${historyRowOf("provenance", historyContextOf(save.aggName), save.aggName)}, {`
-        : `${indent}  await ${dbHandle}.insert(${historyTableOf("provenance", historyContextOf(save.aggName), save.aggName, "schema")}).values({`,
+        ? `${indent}  await ${dbHandle}.insert(${historyRowOf(historyContextOf(save.aggName), save.aggName)}, {`
+        : `${indent}  await ${dbHandle}.insert(${historyTableOf(historyContextOf(save.aggName), save.aggName, "schema")}).values({`,
     );
     ls.push(`${indent}    traceId: randomUUID(),`);
     ls.push(`${indent}    snapshotId: __entry.snapshotId,`);

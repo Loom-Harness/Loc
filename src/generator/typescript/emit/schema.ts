@@ -351,17 +351,14 @@ export function renderSchema(
   }
   // The provenance history: one table per context schema, and the
   // per-aggregate lookup every writer and reader goes through.
-  for (const [kind, targets, render] of [
-    ["provenance", opts.provenance, provenanceTable],
-  ] as const) {
-    if (!targets || targets.length === 0) continue;
-    for (const schemaName of historySchemas(targets)) {
+  if (opts.provenance?.length) {
+    for (const schemaName of historySchemas(opts.provenance)) {
       const factory = registerSchema(schemaName)
         ? `${schemaConstName(schemaName!)}.table`
         : "pgTable";
-      tables.push(render(historyTableConst(kind, schemaName), factory));
+      tables.push(provenanceTable(historyTableConst(schemaName), factory));
     }
-    tables.push(renderHistoryLookup(kind, targets, historyTableConst, HISTORY_TABLES_OF[kind]));
+    tables.push(renderHistoryLookup(opts.provenance, historyTableConst, HISTORY_TABLES_OF));
   }
   // Transactional outbox (docs/channels.md): emitted when any
   // channel asks for durability (`retention: log | work`).  The dispatcher
@@ -504,16 +501,13 @@ export function renderRuntimeSchema(opts: {
 }): string {
   const tables: string[] = [];
   const schemaNames: string[] = [];
-  for (const [kind, targets, render] of [
-    ["provenance", opts.provenance, provenanceTable],
-  ] as const) {
-    if (!targets || targets.length === 0) continue;
-    for (const schemaName of historySchemas(targets)) {
+  if (opts.provenance?.length) {
+    for (const schemaName of historySchemas(opts.provenance)) {
       if (schemaName && !schemaNames.includes(schemaName)) schemaNames.push(schemaName);
       const factory = schemaName ? `${schemaConstName(schemaName)}.table` : "pgTable";
-      tables.push(render(historyTableConst(kind, schemaName), factory));
+      tables.push(provenanceTable(historyTableConst(schemaName), factory));
     }
-    tables.push(renderHistoryLookup(kind, targets, historyTableConst, HISTORY_TABLES_OF[kind]));
+    tables.push(renderHistoryLookup(opts.provenance, historyTableConst, HISTORY_TABLES_OF));
   }
   const registerSystemSchema = (name: string | undefined): string | undefined => {
     if (name && !schemaNames.includes(name)) schemaNames.push(name);

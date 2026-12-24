@@ -1282,7 +1282,7 @@ export function generateTypeScriptForContexts(
   const emitProvenance = contextsHaveProvenancedField(contexts);
   // The aggregates whose provenance rows this deployable writes, each against
   // its context's schema — the tables the schema module declares.
-  const provenanceTargets = historyTargets(contexts, system.sys, "provenance");
+  const provenanceTargets = historyTargets(contexts, system.sys);
 
   // Multi-context Hono deployables (e.g. acme's catalogWeb spanning
   // Catalog + CustomerMgmt) need the shared domain files to UNION
