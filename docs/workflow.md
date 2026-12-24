@@ -710,8 +710,42 @@ the blocks of one instance take turns: the second of two requests, or a request
 and a reaction, waits until the first has committed and then sees its result.
 The turn is taken on the instance's name (workflow, tenant and key), so it
 holds for a start, which has no row or event yet, and for an event-sourced
-workflow too.  Other instances are not affected.  An outside call in such a block is made while
-its transaction is open (`loom.effect-in-transaction`).
+workflow too.  Other instances are not affected.
+
+An outside call in such a block (a port, an `api` resource, a mailer) is made while
+its transaction is open, and costs what the call takes:
+
+- the block holds one pooled database connection until the call has answered.  On
+  node a pool has 10 connections, so ten such blocks waiting at once leave none, and
+  every other request that reads the database waits for one of them.  A port call
+  is cut off after 10 seconds;
+- the next block of the same instance waits the call out, on a connection of its
+  own, before it starts.
+
+`loom.effect-in-transaction` marks the call; it is a hint, and the model is legal.
+Where the call can be slow, make it in a workflow without state, which holds no
+transaction while it runs, and let the workflow with state continue from the
+result.  A command handler is no way out: it is one transaction itself.
+
+```ddd
+event Charged { order: Order id, amount: int }
+workflow TakePayment {
+  create(orderId: Order id, amount: int) {
+    PaymentGateway.charge(token: "t", amount: amount)   // no transaction is open here
+    emit Charged { order: orderId, amount: amount }
+  }
+}
+workflow Pay {
+  orderId: Order id
+  paid: int
+  create(e: Charged) by e.order { paid := paid + e.amount }
+}
+```
+
+The request then answers before `Pay` has run, and a crash between the call and the
+`emit` loses the result.  A client that sent an `Idempotency-Key` and retries with
+it makes the call under the same effect key, so a provider that honours the key
+answers the first charge again.
 
 A plain body without state holds no transaction while it reads.  `transactional` holds it from
 the first read, for a body whose reads must hold until its writes commit
