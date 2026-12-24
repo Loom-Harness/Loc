@@ -100,7 +100,8 @@ function expected(pos: Position, head: Head): string {
     if (["workflow", "serviceBogus", "serviceOp"].includes(head)) return STMT;
     if (["aggBogus", "aggGet", "aggRemove"].includes(head)) return PAGE_OP;
     if (head === "aggCreate") return "loom.missing-effect-marker";
-    if (head === "aggAll") return "ok";
+    // The ui is React on `shadcn`, where a page calls the api, not the aggregate.
+    if (head === "aggAll") return "loom.ui-call-api-shaped";
     if (head === "param") return MEMBER;
     if (head === "bare") return "loom.unresolved-action-ref";
     return PAGE_RECEIVER;

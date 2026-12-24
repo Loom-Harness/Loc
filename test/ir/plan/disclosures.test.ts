@@ -24,7 +24,7 @@ system Clinic {
     context Wards has handlers {
       valueObject Address { street: string sensitive(pii)  town: string }
       valueObject Allergy { drug: string sensitive(phi)  note: string sensitive(phi) internal }
-      valueObject Chart { allergy: Allergy sensitive(pii)  next: Chart? }
+      valueObject Chart { allergy: Allergy sensitive(pii) }
       aggregate Patient has crud {
         name: string sensitive(pii) ${M}
         home: Address ${M}

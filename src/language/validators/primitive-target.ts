@@ -41,6 +41,11 @@ function namedBy(e: Expression): string | undefined {
   return members.includes(undefined) ? undefined : members.at(-1);
 }
 
+/** `Order` of `Order.ship`; empty for a value that is no name chain. */
+function headOf(e: Expression): string {
+  return isPostfixChain(e) && isNameRef(e.head) ? e.head.name : "";
+}
+
 export function checkPrimitiveTargets(model: Model, accept: ValidationAcceptor): void {
   let known: Record<"aggregate" | "workflow", string[]> | undefined;
   for (const node of modelContents(model)) {
@@ -58,6 +63,9 @@ export function checkPrimitiveTargets(model: Model, accept: ValidationAcceptor):
       };
     }
     if (known[target.kind].includes(name)) continue;
+    // `of: Order.ship` names an operation where an aggregate goes: the shape
+    // rule (`loom.page-primitive-arg-invalid`) says how to write it.
+    if (node.type === "OperationForm" && known.aggregate.includes(headOf(entry.value))) continue;
     accept(
       "error",
       diagMessage("loom.ui-target-unknown", {

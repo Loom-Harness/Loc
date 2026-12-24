@@ -1,4 +1,4 @@
-// advice: SalesApi.listOrder(…)
+// advice: A page there reads an api
 system S {
   subdomain Sub { context C has handlers {
     aggregate Order has crud { name: string }
