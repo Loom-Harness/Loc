@@ -8,7 +8,7 @@
 // so the app bundles for a browser; only `index.ts` opens a socket.
 // ---------------------------------------------------------------------------
 
-import { MAX_BODY_BYTES } from "../../ir/plan/body-limit.js";
+import { DEFAULT_BODY_LIMIT } from "../../ir/plan/body-limit.js";
 import type { DeployableIR } from "../../ir/types/loom-ir.js";
 import { API_BASE_PATH, AUTH_BASE_PATH } from "../../util/api-base.js";
 import { lines } from "../../util/code-builder.js";
@@ -209,7 +209,7 @@ export function renderHttpIndex(args: {
     `    c.res.headers.set(${JSON.stringify(MOCK_HEADER)}, ${JSON.stringify(MOCK_HEADER_VALUE)});`,
     "  });",
     '  app.use("*", cors({ origin: (origin) => origin || "*", credentials: true }));',
-    `  app.use("*", limitBody(() => ${MAX_BODY_BYTES}));`,
+    `  app.use("*", limitBody(() => ${DEFAULT_BODY_LIMIT}));`,
     '  app.use("*", emptyBodyAsEmptyObject);',
     '  app.get("/", (c) => c.text(NOTICE));',
     `  app.get(${JSON.stringify(MOCK_HEALTH_PATH)}, (c) => c.json({ status: "ok" }));`,

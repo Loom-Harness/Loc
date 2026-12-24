@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import { Hono } from "hono";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { MAX_BODY_BYTES, MAX_UPLOAD_BYTES } from "../../../src/ir/plan/body-limit.js";
+import { DEFAULT_BODY_LIMIT, DEFAULT_UPLOAD_LIMIT } from "../../../src/ir/plan/body-limit.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 const model = (members: string, extra = "") => `system Shop {
@@ -122,7 +122,7 @@ describe("the limits of the emitted app", () => {
     };
     expect(at("limitBody(() => maxBody)")).toBeLessThan(at('app.use("*", emptyBodyAsEmptyObject)'));
     expect(at("limitBody(() => maxBody)")).toBeLessThan(at("idempotencyKeys(db)"));
-    expect(source).toContain(`process.env.MAX_BODY_BYTES ?? ${MAX_BODY_BYTES})`);
+    expect(source).toContain(`process.env.MAX_BODY_BYTES ?? ${DEFAULT_BODY_LIMIT})`);
   });
 
   it("leave room for the bytes a request declares", async () => {
@@ -132,7 +132,7 @@ describe("the limits of the emitted app", () => {
         commandHandler Attach(cmd: Attach): string { return cmd.note }`),
       "host/app.ts",
     );
-    expect(source).toContain(`${MAX_BODY_BYTES}) + 4000000;`);
+    expect(source).toContain(`${DEFAULT_BODY_LIMIT}) + 4000000;`);
   });
 
   it("give uploads a limit of their own", async () => {
@@ -143,7 +143,7 @@ describe("the limits of the emitted app", () => {
       ),
       "host/app.ts",
     );
-    expect(source).toContain(`process.env.MAX_UPLOAD_BYTES ?? ${MAX_UPLOAD_BYTES})`);
+    expect(source).toContain(`process.env.MAX_UPLOAD_BYTES ?? ${DEFAULT_UPLOAD_LIMIT})`);
     expect(source).toContain('path === "/files" || path === "/api/files" ? maxUpload : maxBody');
   });
 });
