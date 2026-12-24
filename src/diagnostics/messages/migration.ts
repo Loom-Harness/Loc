@@ -215,7 +215,7 @@ export const messages = {
   "loom.migration-rename-inferred": (p: { module: unknown; from: unknown; to: unknown }) =>
     `migration for module "${p.module}": inferred a RENAME of ${p.from} -> ${p.to} (one dropped column, one added column, same type and nullability, no backfill and no default). If these are unrelated columns, the old column's data will land under the new name. Declare the intent either way:\n` +
     `    migration "rename-…" { <Aggregate>.<oldField> -> <newField> }   // yes, a rename\n` +
-    `    migration "backfill-…" { <Aggregate>.<newField> = <value> }     // no — a new column, and this is what its existing rows get`,
+    `    migration "backfill-…" { <Aggregate>.<newField> := <value> }     // no — a new column, and this is what its existing rows get`,
   /** One line of `loom.migration-destructive` for a NOT NULL column a built-in
    *  CAPABILITY adds to an existing table, when Loom cannot know what the rows
    *  already there should hold (`tenantOwned`'s tenant, `timestamped`'s
@@ -266,7 +266,7 @@ export const messages = {
     `    Repair or delete them ahead of the key, in this same entry (it still needs the flag):\n` +
     `      migration "fix-…" { sql before "UPDATE ${p.table} SET ${p.column} = … WHERE ${p.column} NOT IN (SELECT id FROM ${p.target})" }`,
   "loom.migration-destructive#table-dropped":
-    'A dropped table whose aggregate, workflow or projection was renamed or moved to another context keeps its rows with a migration-block table step: migration "…" { <Old> -> <New> } for a rename, migration "…" { <OldContext>.<Old> -> <NewContext>.<New> } for a move.',
+    'A dropped table whose aggregate, workflow or projection was renamed or moved to another context keeps its rows with a migration-block table step: migration "…" { <Old> -> <New> } for a rename, migration "…" { <OldContext>.<Old> -> <NewContext>.<New> } for a move. So does the table of an entity part or of a list field: migration "…" { <Aggregate>.<Old> -> <New> }.',
   /** A dropped table and a created one that differ only in plural. */
   "loom.migration-destructive#plural-changed": (p: {
     from: string;
@@ -311,6 +311,14 @@ export const messages = {
     `migration for module "${p.module}" changes stored events so that the event log no longer reads:\n${p.changes}\n` +
     `Events in the log are never rewritten: a new field must be optional or have a default, and any other change takes a new event name, with the old event still declared and applied. ` +
     `Only when no log can hold the old shape, record it with \`ddd migrate add <name> <file.ddd> --allow-destructive\`.`,
+  "loom.migration-stored-json": (p: { module: unknown; changes: unknown }) =>
+    `migration for module "${p.module}" changes the fields of data stored as JSON, and rows already stored no longer fit:\n${p.changes}\n` +
+    `A migration block with a \`sql\` step naming the table answers it: complete and use the statement above, which is applied once with this migration. ` +
+    `Making a new field optional, or giving it a default, needs no statement. ` +
+    `When no stored row matters, record it with \`ddd migrate add <name> <file.ddd> --allow-destructive\`.`,
+  "loom.migration-shared-table-rows": (p: { module: unknown; changes: unknown }) =>
+    `migration for module "${p.module}" changes a shared table's subtypes, and rows already stored no longer fit:\n${p.changes}\n` +
+    `When no stored row matters, record it with \`ddd migrate add <name> <file.ddd> --allow-destructive\`.`,
   /** A folded projection added to a context whose chain is already recorded:
    *  the events stored before this deployment never reach its fold. */
   "loom.migration-projection-column-start": (p: { name: unknown; fields: unknown }) =>

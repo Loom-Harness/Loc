@@ -119,7 +119,7 @@ import {
   unrecordedMigrations,
 } from "./migration-chain.js";
 import { migrationIntents, pendingMigrations, removedContextHosts } from "./migration-diff.js";
-import { buildMigrations, deltaRecords, type MigrationWarning } from "./migrations-builder.js";
+import { buildMigrations, deltaPending, type MigrationWarning } from "./migrations-builder.js";
 import { renderSystemOpenApi } from "./openapi.js";
 import { renderSystemReadme, SYSTEM_README_PATH } from "./readme.js";
 import { renderSmap } from "./smap.js";
@@ -826,7 +826,7 @@ function systemMigrations(
   // Drift is a fact about the model, not a decision: the check only classifies
   // (a `destructiveRefusals` sink collects what `migrate add` would refuse).
   const drift = pendingMigrations(loom, chain, { destructiveRefusals: [] });
-  const drifted = drift.filter(deltaRecords).map((d) => `${d.chain} ${d.module}`);
+  const drifted = drift.filter(deltaPending).map((d) => `${d.chain} ${d.module}`);
   if (drifted.length > 0 && options.unrecordedChanges !== "render-chain") {
     throw new MigrationDriftError(drifted);
   }

@@ -193,10 +193,18 @@ export function renderAlterColumnTypeSql(step: {
   name: string;
   to: ColumnType;
   schema?: string;
+  wrap?: true;
 }): string {
+  const column = ident(step.name);
+  const type = renderPgType(step.to);
+  // Casting text to an array reads it as an array literal (`{a,b}`), so a
+  // scalar that becomes a list is wrapped instead; NULL stays NULL.
+  const value = step.wrap
+    ? `CASE WHEN ${column} IS NULL THEN NULL ELSE ARRAY[${column}]::${type} END`
+    : `${column}::${type}`;
   return (
-    `ALTER TABLE ${qualified(step.schema, step.table)} ALTER COLUMN ${ident(step.name)} ` +
-    `TYPE ${renderPgType(step.to)} USING ${ident(step.name)}::${renderPgType(step.to)}`
+    `ALTER TABLE ${qualified(step.schema, step.table)} ALTER COLUMN ${column} ` +
+    `TYPE ${type} USING ${value}`
   );
 }
 
@@ -350,7 +358,11 @@ function renderAddForeignKey(table: string, schema: string | undefined, fk: FKSh
 /** Drops the foreign key of `column` whatever it is called: its name depends on
  *  how it was created, and keeps the table's and column's old names after a
  *  rename.  One line, so a statement splitter keeps the block whole. */
-function renderDropForeignKey(table: string, schema: string | undefined, column: string): string {
+export function renderDropForeignKey(
+  table: string,
+  schema: string | undefined,
+  column: string,
+): string {
   const literal = (text: string): string => `'${text.replaceAll("'", "''")}'`;
   const t = literal(qualified(schema, table));
   return (

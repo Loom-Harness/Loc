@@ -221,6 +221,10 @@ column's: it says nothing about rows that already hold NULL.
     Order -> PurchaseOrder
   }
   ```
+  An entity part, and a list field with a table of its own (`Tax[]`, `X id[]`),
+  are renamed on their aggregate: `Shopper.Note -> Memo`, `Basket.friends ->
+  buddies`. Two fields that trade names in one block (`Shopper.first -> last
+  Shopper.last -> first`) have their values exchanged.
   The old table name is read from the chain, so the old name needs no term.
   A [changed plural](language-reference/24-language-dictionary.md#renaming-and-changing-a-plural)
   is a table rename too, derived with no step.
@@ -444,7 +448,7 @@ loom.migration-rename-inferred warning: migration for module "Cat": inferred a R
   nullability, no backfill and no default). If these are unrelated columns, the old column's
   data will land under the new name. Declare the intent either way:
     migration "rename-…" { <Aggregate>.<oldField> -> <newField> }   // yes, a rename
-    migration "backfill-…" { <Aggregate>.<newField> = <value> }     // no — a new column, and this is what its existing rows get
+    migration "backfill-…" { <Aggregate>.<newField> := <value> }     // no — a new column, and this is what its existing rows get
 ```
 
 It is a **warning**, deliberately, and it does not gate the exit code: the
@@ -763,6 +767,9 @@ columns: generation 1 adds the new column and fills it from the old
 (`Order.totalCents = total * 100`); generation 2 drops the old column
 (destructive-gated, deliberate). An in-place `alterColumnType` keeps the
 blind `USING col::type` cast — Postgres fails loudly on impossible casts.
+A scalar that becomes a list of the same type (`note: string` →
+`note: string[]`) is not cast but wrapped: each stored value becomes a
+one-element list, NULL stays NULL, and no flag is needed.
 
 **TPH concrete renames.** Renaming a TPH concrete changes no DDL, but its
 rows keep the old `kind` discriminator — the rename cascade emits a ledgered
@@ -868,6 +875,42 @@ enum gains or loses a member, so the generation records a comment step instead,
 and the chain's baseline moves with the model. A baseline recorded before member
 lists were kept has nothing to compare against, so its first generation is not
 checked on those columns.
+
+### Data stored as JSON changes like a column — `loom.migration-stored-json`
+
+A `shape: document` aggregate is one JSONB value, and `shape: embedded` folds its
+parts and value objects into JSONB columns. A chain's snapshot records the shape
+of each such column (`storedJson`), and a change inside one is treated as the
+same change to a relational column is:
+
+| Change | What `migrate add` does |
+|---|---|
+| a new optional field | records it |
+| a new field with a constant default, or a new list | records it, and fills the stored rows |
+| `migration "…" { Receipt.store -> shop }` on a document's own field | records it, and moves the key in the stored rows |
+| a new required field, a removed or renamed field, an optional one made required, a retype, an enum value removed | refuses, and prints the statement to complete |
+
+```ddd
+aggregate Receipt { store: string  till: int = 1  contains lines: Line[] … }   // shape: document
+```
+```sql
+UPDATE shop.receipts SET data = jsonb_build_object('till', '1'::jsonb) || data WHERE data IS NOT NULL;
+```
+
+A `sql` step that names the table is the author's answer: the printed statement,
+completed. A chain whose head predates the recorded shapes has them added by its
+next entry, and `generate system` does not wait for that.
+
+### A shared table's subtypes — `loom.migration-shared-table-rows`
+
+Under `inheritanceUsing: { Base: sharedTable }` every concrete's own column is
+nullable, and its rows are told apart by `kind`, so the table alone does not show
+two changes the snapshot therefore records per concrete:
+
+- a field a concrete newly requires is null in the rows it has: declare
+  `migration "…" { Card.issuer := "bank" }`, or give the field a default;
+- a concrete that is gone leaves rows no reader selects: declare the rename
+  (`Giro -> Transfer`), or delete its rows in a `sql` step.
 
 ### A stored event changes only compatibly — `loom.migration-stored-event`
 
@@ -1226,8 +1269,23 @@ dedicated **`MigrationShapeChangeError`** (`loom.migration-shape-change`) instea
 of the generic destructive listing. Under `--allow-destructive` there is **no
 drop**: the old table is renamed to `<table>__pre_reshape` (kept for the data
 move), the new shape is created empty, and a `-- TODO reshape …` recipe marks the
-`INSERT … SELECT` the operator runs. The backup is recorded in the written
-snapshot, so its cleanup drop is destructive-gated the *next* generation.
+`INSERT … SELECT` the operator runs.
+
+**The backup waits for you.** It is recorded in the written snapshot and holds the
+only copy of the rows, so its drop is never a pending change by itself and never
+rides along with another entry, a destructive one included. Release the reshape,
+copy the rows, then record the drop as an entry of its own:
+
+```bash
+ddd migrate add reshape app.ddd --allow-destructive       # release this
+ddd migrate status app.ddd                                # "Held from a reshape: …"
+# copy the rows on every database, then, with no other change pending:
+ddd migrate add drop-backup app.ddd --allow-destructive   # and release that
+```
+
+A backup keeps no foreign key into a live table, so it does not refuse a delete
+the running app makes meanwhile. Reshaping the same table again before the drop
+names the second backup `<table>__pre_reshape_2`.
 
 The same goes for every **owned child table** the new shape no longer has. A
 relational aggregate keeps its parts, value collections and `X id[]` join tables
@@ -1237,7 +1295,7 @@ to a backed-up table (directly, or through another child) is renamed to
 `<table>__pre_reshape` beside the root, with its own TODO recipe; the gate's
 listing names them. Its FK follows the root's rename (Postgres and Ecto carry an
 FK across `RENAME`), so the backups still join to each other for the copy, and
-the next generation's cleanup drops the children before the root. An `X id`
+the entry that drops the backups drops the children before the root. An `X id`
 reference is a `restrict` FK, not ownership, so another aggregate removed in the
 same generation is still an ordinary `DROP TABLE`.
 
@@ -1259,9 +1317,9 @@ ALTER TABLE "carts" RENAME TO "carts__pre_reshape";
 ALTER TABLE "cart_lines" RENAME TO "cart_lines__pre_reshape";
 ALTER TABLE "items" RENAME TO "items__pre_reshape";
 CREATE TABLE "carts" ("id" UUID NOT NULL, "data" JSONB NOT NULL, "version" INTEGER NOT NULL, PRIMARY KEY ("id"));
--- TODO reshape (carts: saving shape relational → document): copy data from carts__pre_reshape into the new shape (e.g. INSERT … SELECT), then drop the backup under --allow-destructive
--- TODO reshape (carts: saving shape relational → document): copy data from cart_lines__pre_reshape into the new shape (e.g. INSERT … SELECT), then drop the backup under --allow-destructive
--- TODO reshape (carts: saving shape relational → document): copy data from items__pre_reshape into the new shape (e.g. INSERT … SELECT), then drop the backup under --allow-destructive
+-- TODO reshape (carts: saving shape relational → document): copy data from carts__pre_reshape into the new shape (e.g. INSERT … SELECT), then drop the backup with a `ddd migrate add <name> <file.ddd> --allow-destructive` of its own
+-- TODO reshape (carts: saving shape relational → document): copy data from cart_lines__pre_reshape into the new shape (e.g. INSERT … SELECT), then drop the backup with a `ddd migrate add <name> <file.ddd> --allow-destructive` of its own
+-- TODO reshape (carts: saving shape relational → document): copy data from items__pre_reshape into the new shape (e.g. INSERT … SELECT), then drop the backup with a `ddd migrate add <name> <file.ddd> --allow-destructive` of its own
 ```
 
 ## The migration chain — `migrations/` beside the source
@@ -1309,7 +1367,7 @@ ddd migrate add initial app.ddd             # first recorded generation: each ch
 ddd migrate add rename-order-qty app.ddd    # every later schema change, kebab-case name, in each chain it touches
 ddd migrate status app.ddd [--json]         # each chain's head, what is not recorded yet, and whether recording it is destructive
 ddd migrate remove app.ddd                  # delete the newest entry of any chain (one no database has applied)
-ddd migrate rebase app.ddd                  # after a merge leaves a chain with two heads, re-record one on top of the other
+ddd migrate rebase app.ddd                  # after a merge leaves a chain with two heads, re-record one on top of the other (--allow-destructive when the merge drops something)
 ddd generate system app.ddd -o out          # renders the chains; never records anything
 ```
 
@@ -1388,7 +1446,8 @@ once merged. `generate system` and `migrate status` then refuse the chains
 later-recorded branch's entries in every forked chain (`--move <version>` picks
 the other side) and records the merged model's changes again on top of the
 remaining heads, under the moved migration's name (`--name` to change it) and
-with its `--allow-destructive` decision. The same error covers a missing
+with its `--allow-destructive` decision, or the command's own: a merged model that
+drops what the other branch recorded needs the flag here. The same error covers a missing
 predecessor, an entry numbered at or below the one it follows, a file whose
 path does not match its contents, two entries of one chain sharing a name, and
 unparseable JSON (an unresolved merge conflict).
@@ -1954,6 +2013,13 @@ That makes `when` load-bearing in a way a filename is not. Three requirements:
    and the re-run dies on `already exists`;
 3. **strictly greater**, for a newly appended entry, than for every entry already
    applied — otherwise the watermark hides it forever.
+
+An entry **replaced** after a database applied it (`migrate remove`, `migrate
+rebase`) sits at a position that database has already passed, so it would be
+skipped. The journal and the ledger therefore also hold each entry's identity, a
+hash of its recorded steps (`entry`), and the runner refuses to start when the two
+disagree at an applied position. A ledger row written before the column existed is
+not judged.
 
 `when` is therefore the entry's **position in its chain's order**:
 `when = epochMillis(BASE_VERSION) + ordinal * 2`. The chain only grows at its
