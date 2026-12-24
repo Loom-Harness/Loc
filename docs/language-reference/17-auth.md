@@ -680,7 +680,7 @@ policy { allow share on Category when currentUser.role == manager }
 or(eq(schema.categories.tenantId, requireCurrentUser().operatingTenant), sql`exists (select 1 from ${schema.categoryShares} where ${and(and(and(eq(schema.categoryShares.category, schema.categories.id), eq(schema.categoryShares.tenantId, schema.categories.tenantId)), and(not(eq(schema.categoryShares.revoked, true)), and(eq(schema.categoryShares.user, requireCurrentUser().id), eq(schema.categoryShares.tenantId, requireCurrentUser().operatingTenant)))), /* CategoryShare's own read scope */)})`)
 // <api>/categoryShare.routes.ts — the share gate, then write access to the row
 if (!(currentUser.role === "manager")) throw new ForbiddenError("Forbidden: allow share on Category");
-if (!(((await new CategoryRepository(db, events).existsForCategoryShareCreate0(Ids.CategoryId(body.category), currentUser.operatingTenant, /* … */ currentUser)) !== null))) throw new ForbiddenError("Forbidden: exists Category for write as x where x.id == category && x.tenantId == currentTenant");
+if (!(((await new CategoryRepository(db, events).findWritableByIdAndTenantId(Ids.CategoryId(body.category), currentUser.operatingTenant, /* … */ currentUser)) !== null))) throw new ForbiddenError("Forbidden: exists Category for write as x where x.id == category && x.tenantId == organizationContext.org");
 ```
 ::: end
 
@@ -831,7 +831,7 @@ api Admin {
 == node
 ```ts
 // <ctx>/dispatch.ts — dispatchLinkPartner: both rows in one transaction
-const __response = await db.transaction(async (tx) => {
+const result = await db.transaction(async (tx) => {
   await runInOrg(cmd.a, { site: "Directory" }, async (currentUser) => {
     if (!((currentUser.permissions).includes("ops.orgsLink"))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.orgsLink)");
     const ab = Partner.create({ other: cmd.b });
@@ -922,8 +922,8 @@ toWireMasked(root: Ticket, currentUser: User | null): unknown {
 ```
 ```ts
 // <api>/ticket.routes.ts — every read route projects through it
-const __maskUser = c.get("currentUser") ?? null;
-return c.json(result.map((r) => repo.toWireMasked(r, __maskUser)), 200);
+const viewer = c.get("currentUser") ?? null;
+return c.json(result.map((r) => repo.toWireMasked(r, viewer)), 200);
 ```
 == python
 ```python

@@ -71,7 +71,7 @@ export function buildAngularRealtimeHandlers(ui: UiIR, pack: LoadedPack): string
     "export class RealtimeHandlersComponent {",
     "  constructor() {",
     ...(setup ? [`    ${setup}`] : []),
-    ...(needsQc ? ["    const qc = inject(QueryClient);"] : []),
+    ...(needsQc ? ["    const queryClient = inject(QueryClient);"] : []),
     "    const destroyRef = inject(DestroyRef);",
     "    const unsubscribe = subscribeRealtime((event) => {",
     "      switch (event.type) {",

@@ -431,8 +431,8 @@ export default defineMacro({
         ],
       ),
       queryHandler(n.feed, [], namedType(feedRow, { array: true }), [
-        letStmt("r", memberAccess(nameRef(feedRow), "all", { call: true, args: [] })),
-        returnStmt(nameRef("r")),
+        letStmt("result", memberAccess(nameRef(feedRow), "all", { call: true, args: [] })),
+        returnStmt(nameRef("result")),
       ]),
       command(n.eraseOne, [field("member", idRef(host.name))]),
       commandHandler(

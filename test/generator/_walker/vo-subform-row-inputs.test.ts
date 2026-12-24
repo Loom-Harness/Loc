@@ -75,20 +75,18 @@ describe("value-object subform rows render per type, not as free text (#2864)", 
       expect(page, `${design}: no Leg row was emitted`).toContain("legs.${index}.voyage");
 
       // The hoisted query is READ inside the row — this is the fetch-and-discard
-      // half.  Counting matters: before the fix `__voyages` appeared exactly
-      // once (its own `const` line), so a `toContain` would have passed on the
-      // broken output.
+      // half.  A `toContain("voyages")` would pass on the `const` line alone.
       expect(
-        page.match(/__voyages/g)?.length ?? 0,
-        `${design}: \`__voyages\` is declared but never read — the page fetches the ` +
+        page.match(/\bvoyages\.data\b/g)?.length ?? 0,
+        `${design}: \`voyages\` is declared but never read — the page fetches the ` +
           `picker options and throws them away`,
-      ).toBeGreaterThan(1);
-      expect(page.match(/__locations/g)?.length ?? 0).toBeGreaterThan(1);
+      ).toBeGreaterThan(0);
+      expect(page.match(/\blocations\.data\b/g)?.length ?? 0).toBeGreaterThan(0);
 
       // …and it is bound as a picker, not spliced into a text input.
       // The options hook returns a bare array, so the row reads `.data` itself.
-      expect(page).toContain("(__voyages.data ?? [])");
-      expect(page).not.toMatch(/__voyages\.data\?\.items/);
+      expect(page).toContain("(voyages.data ?? [])");
+      expect(page).not.toMatch(/voyages\w*\.data\?\.items/);
     });
 
     it(`${design}: a \`datetime\` row sub-field carries type="datetime-local"`, async () => {

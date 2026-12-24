@@ -27,6 +27,7 @@
 // enums / aggregate classes the signatures and bodies actually reference are
 // imported, so the file passes `tsc --noEmit` with no unused locals.
 
+import { queryMethodName } from "../../../ir/plan/query-method.js";
 import type {
   BoundedContextIR,
   DomainServiceIR,
@@ -147,8 +148,13 @@ export function domainServiceNamesInExprs(exprs: readonly (ExprIR | undefined)[]
 }
 
 function renderService(svc: DomainServiceIR, ctx: BoundedContextIR): string {
-  const fnName = (op: DomainServiceOperationIR): string => tsServiceOpFn(svc.name, op.name);
-  const scope: TsRenderContext = { thisName: "this", freeCall: tsServiceSiblingScope(svc) };
+  const fnName = (op: DomainServiceOperationIR): string =>
+    tsServiceOpFn(ctx.domainServices, svc.name, op.name);
+  const scope: TsRenderContext = {
+    thisName: "this",
+    freeCall: tsServiceSiblingScope(ctx.domainServices, svc),
+    queryMethod: (retrieval) => queryMethodName(ctx, retrieval),
+  };
   return lines(
     ...svc.operations.map((op) => renderOperation(op, fnName(op), ctx, scope)),
     `export const ${svc.name} = {`,

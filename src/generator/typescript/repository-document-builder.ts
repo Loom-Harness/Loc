@@ -360,7 +360,7 @@ export function documentRunMethods(
 ): string[] {
   const bypasses = runBypassesByRetrieval(ctx, agg.name);
   return aggregateRetrievals(agg, ctx).map((r) =>
-    inMemoryRunMethod(agg, r, {
+    inMemoryRunMethod(agg, ctx, r, {
       loadLines,
       capability: documentCapabilityBody(agg, ctx, "x", bypasses.get(r.name)),
     }),

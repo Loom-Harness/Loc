@@ -20,6 +20,7 @@ import { walkExprDeep } from "../../../ir/util/walk.js";
 import {
   escapeTsIdent,
   humanize,
+  kebabFile,
   lowerFirst,
   plural,
   snake,
@@ -537,7 +538,7 @@ export function renderCustomLayoutPage(
     .join("");
   // RHF wiring when the body included `CreateForm(of:)` /
   // `WorkflowForm(runs:)` / `OperationForm(of:, op:)` primitives.  Emits the
-  // mutation-hook import, per-X id target `useAllX()` hooks, the
+  // mutation-hook import, per-X id target `useXList()` hooks, the
   // `useForm` declaration, and the `react-hook-form` import.  A
   // detail page can host several forms (one per operation modal)
   // plus its QueryView, so wiring is concatenated across every
@@ -747,7 +748,9 @@ export function renderStoreWiring(
   const declLines: string[] = [];
   for (const storeName of [...usedStores.keys()].sort()) {
     const hook = storeHookName(storeName);
-    importLines.push(`import { ${hook} } from "${srcImportPrefix}stores/${snake(storeName)}";`);
+    importLines.push(
+      `import { ${hook} } from "${srcImportPrefix}stores/${kebabFile(snake(storeName))}";`,
+    );
     for (const member of [...usedStores.get(storeName)!].sort()) {
       const local = storeMemberLocal(storeName, member, reserved);
       declLines.push(`  const ${local} = ${hook}((s) => s.${member});`);
@@ -784,7 +787,7 @@ function formGenericsFor(requestType: string, formStateType: string | undefined)
 
 type FormWiring = {
   /** Page-scope const declarations (the `useForm` destructure, the
-   *  mutation hook, idTarget `useAll<X>` calls) emitted above the
+   *  mutation hook, idTarget `use<X>List` calls) emitted above the
    *  `return (` JSX in the page component.  Imports are NOT
    *  carried here — every form variant routes its imports through
    *  the structured `ctx.imports` set (via `addImport` in the

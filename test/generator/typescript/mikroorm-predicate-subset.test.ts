@@ -162,7 +162,7 @@ describe("a principal-referencing criterion read agrees with its caller", () => 
   it("the repository method reads the principal through the ambient accessor", async () => {
     const src = await file(PRINCIPAL, "c/doc.repository.ts");
     expect(src).toContain(
-      "async runFindAllByMine(page?: { offset?: number; limit?: number }): Promise<Doc[]>",
+      "async findMine(page?: { offset?: number; limit?: number }): Promise<Doc[]>",
     );
     expect(src).toContain("em.find(DocRow, { owner: requireCurrentUser().tenantId }");
     // The accessor import goes with it — omitting it is TS2304 in the
@@ -181,27 +181,23 @@ describe("a principal-referencing criterion read agrees with its caller", () => 
       expect(key, `${suffix} not emitted`).toBeDefined();
       return files.get(key!)!;
     };
-    const decl = /async runFindAllByMine\(((?:[^()]|\{[^}]*\})*)\)/.exec(
-      pick("c/doc.repository.ts"),
-    )?.[1];
-    expect(decl, "the repository declares no runFindAllByMine(...)").toBeDefined();
+    const decl = /async findMine\(((?:[^()]|\{[^}]*\})*)\)/.exec(pick("c/doc.repository.ts"))?.[1];
+    expect(decl, "the repository declares no findMine(...)").toBeDefined();
     const params = decl!.split(/,(?![^{]*\})/).filter((x) => x.trim().length > 0);
     const required = params.filter((x) => !/^\s*\w+\?:/.test(x)).length;
-    const calls = [
-      ...pick("/a/routes.ts").matchAll(/await docs\.runFindAllByMine\(([^)]*)\)/g),
-    ].map((m) => m[1]!);
+    const calls = [...pick("/a/routes.ts").matchAll(/await docs\.findMine\(([^)]*)\)/g)].map(
+      (m) => m[1]!,
+    );
     // Both handlers call it: the list read and the single-row read.
     expect(calls).toHaveLength(2);
     for (const args of calls) {
       const n = args.split(/,(?![^{]*\})/).filter((x) => x.trim().length > 0).length;
-      expect(
-        n,
-        `route calls runFindAllByMine(${args}) but it declares (${decl})`,
-      ).toBeGreaterThanOrEqual(required);
-      expect(
-        n,
-        `route calls runFindAllByMine(${args}) but it declares (${decl})`,
-      ).toBeLessThanOrEqual(params.length);
+      expect(n, `route calls findMine(${args}) but it declares (${decl})`).toBeGreaterThanOrEqual(
+        required,
+      );
+      expect(n, `route calls findMine(${args}) but it declares (${decl})`).toBeLessThanOrEqual(
+        params.length,
+      );
     }
   });
 
