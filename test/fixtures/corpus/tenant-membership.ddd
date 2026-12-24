@@ -102,7 +102,7 @@ system Mem {
     as { id: "admin", tenantId: "globex", email: "a@globex.test" }
     let g = api.members.create({ email: "bob@x.test", role: "owner" })
     as { id: "bob", tenantId: "acme", email: "bob@x.test", emailVerified: true }
-    api.memberErasures.create({ user: "bob" })
+    let request = api.memberErasures.create({ user: "bob" })
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
     let ra = api.members.getById(a)
     expect(ra.status).toBe("erased")
@@ -114,7 +114,23 @@ system Mem {
     // The fan-out workflow has no header gate and a shared event starts it: its
     // instance has no tenant, so nobody reads it.
     expect(api.memberEraseEverywhere.instances().count()).toBe(0)
-    expect(api.memberEraseEverywhere.instance(api.memberErasures.all().items.first().id)).toThrow(404)
+    expect(api.memberEraseEverywhere.instance(request)).toThrow(404)
+  }
+
+  test e2e "nobody reads another person's erasure request, in any tenant" against d {
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    api.members.create({ email: "bob@x.test", role: "clerk" })
+    as { id: "bob", tenantId: "acme", email: "bob@x.test", emailVerified: true }
+    let request = api.memberErasures.create({ user: "bob" })
+    // The requests are shared data, one per person who asked to be erased:
+    // with no `read MemberErasure` line their reads are refused, to the person
+    // who filed one and to every tenant's admin alike.
+    expect(api.memberErasures.all()).toThrow(403)
+    as { id: "admin", tenantId: "globex", email: "a@globex.test" }
+    expect(api.memberErasures.all()).toThrow(403)
+    expect(api.memberErasures.getById(request)).toThrow(403)
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    expect(api.memberErasures.getById(request)).toThrow(403)
   }
 
   test e2e "a member's profile is masked for a caller the reader rule refuses" against d {
