@@ -10,7 +10,7 @@ system WorkflowUnionParam {
       aggregate Item is optimisticallyConcurrent { qty: int  create(qty: int) { qty := qty }  operation add(n: int) { qty := qty + n } }
       workflow Adjust {
         create(item: Item id, change: Change) {
-          send AddItemCommand { id: item, n: 1 }
+          send AddItem { id: item, n: 1 }
         }
       }
     }

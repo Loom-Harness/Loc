@@ -26,7 +26,7 @@ describe("byIdLoadScope", () => {
   it("reads a row a workflow loads: the commands it sends load for themselves", async () => {
     expect(
       await scopes(
-        "workflow W { create(x: Doc id) { let a = Doc.get(x)  if a.open { send CloseDocCommand { id: x } } } }",
+        "workflow W { create(x: Doc id) { let a = Doc.get(x)  if a.open { send CloseDoc { id: x } } } }",
       ),
     ).toMatchObject({ a: "read" });
   });

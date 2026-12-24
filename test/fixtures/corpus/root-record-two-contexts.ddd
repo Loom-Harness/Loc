@@ -10,7 +10,7 @@ system RootRecordTwoContexts {
         let parsed = cmd.text.toInt()
         return match parsed { int v => v, ParseError e => 0 }
       }
-      workflow AddLead { create(contact: Contact) { send CreateLeadCommand { email: contact.email, n: 1 } } }
+      workflow AddLead { create(contact: Contact) { send CreateLead { email: contact.email, n: 1 } } }
     }
     context Stock has handlers {
       aggregate Vendor is optimisticallyConcurrent { email: string  n: int  create(email: string, n: int) { email := email  n := n } }
@@ -19,7 +19,7 @@ system RootRecordTwoContexts {
         let parsed = cmd.text.toInt()
         return match parsed { int v => v, ParseError e => 0 }
       }
-      workflow AddVendor { create(contact: Contact) { send CreateVendorCommand { email: contact.email, n: 1 } } }
+      workflow AddVendor { create(contact: Contact) { send CreateVendor { email: contact.email, n: 1 } } }
     }
   }
   api ShopApi has routes(of: Shop) {

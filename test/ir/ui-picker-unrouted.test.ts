@@ -27,7 +27,7 @@ system S {
   deployable w { platform: web design: shadcn targets: d ui: Web port: 8081 }
 }`;
 
-const BY_ID = `route GET "/flow/{id}" send Flows.GetFlowByIdQuery`;
+const BY_ID = `route GET "/flow/{id}" send Flows.GetFlowById`;
 const LIST = `${BY_ID}  route GET "/flow" -> Flows.ListFlow`;
 
 async function refused(routes: string, body: string): Promise<string[]> {

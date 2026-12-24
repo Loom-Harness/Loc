@@ -34,7 +34,7 @@ system PetShop {
       ${o.tenancy ? "aggregate Org has crud { name: string }\n      aggregate Member is tenantOwned { }" : ""}
       policy { ${o.tenancy ? "write Org requires currentUser.permissions.contains(permissions.found)" : ""} }
       aggregate Order has crud { code: string }
-      workflow placeOrder { create(code: string) { send CreateOrderCommand { code: code } } }
+      workflow placeOrder { create(code: string) { send CreateOrder { code: code } } }
     }
   }
   api SalesApi has routes(of: Sales)

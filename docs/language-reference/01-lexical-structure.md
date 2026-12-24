@@ -133,7 +133,7 @@ A union value carries its variant's name under the same key, beside the variant'
 error OutOfStock { type: string }                    // error: loom.reserved-union-field
 error OutOfStock2 { kind: string }                   // fine
 payload Tag { type: string }                         // fine, until a union lists it
-commandHandler Pick(c: PickCommand): Tag or Missing extern;  // error: loom.reserved-union-field
+commandHandler Pick(c: Pick): Tag or Missing extern;  // error: loom.reserved-union-field
 ```
 
 One context name is refused under the same code for a different reason: `context permissions` would make `permissions.<name>` read two ways, since `<Context>.permissions.<name>` is the qualified spelling of a context's permission. That entry is language ambiguity, not a generated-code clash, so it carries no target.

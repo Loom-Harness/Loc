@@ -286,7 +286,7 @@ describe("loom.timer-tenant-read reads every read form", () => {
     timer("scoped")
       .replace(
         `let js = Job.all(ByCode("x"))
-          for j in js { send CloseJobCommand { id: j.id } }`,
+          for j in js { send CloseJob { id: j.id } }`,
         body,
       )
       .replace("workflow sweepRun {", `${members}\n      workflow sweepRun {`);
@@ -310,7 +310,7 @@ describe("loom.timer-tenant-read reads every read form", () => {
 
   it("accepts an `if let` source widened with `ignoring tenantOwned`", async () => {
     const body = `if let j = Job.find(ByCode("x")) ignoring tenantOwned {
-            with currentTenant = j.tenantId { send CloseJobCommand { id: j.id } }
+            with currentTenant = j.tenantId { send CloseJob { id: j.id } }
           }`;
     expect(await hits(withBody(body))).toEqual([]);
   });
@@ -318,7 +318,7 @@ describe("loom.timer-tenant-read reads every read form", () => {
   it("judges an `if let` over a bound local by the read that bound it", async () => {
     const body = `let x = Job.find(ByCode("x")) ignoring tenantOwned
           if let j = x {
-            with currentTenant = j.tenantId { send CloseJobCommand { id: j.id } }
+            with currentTenant = j.tenantId { send CloseJob { id: j.id } }
           }`;
     expect(await hits(withBody(body))).toEqual([]);
   });
@@ -336,7 +336,7 @@ describe("loom.timer-tenant-read reads every read form", () => {
           for o in all {
             with currentTenant = o.tenantId {
               let js = Job.all(ByCode("y"))
-              for j in js { send CloseJobCommand { id: j.id } }
+              for j in js { send CloseJob { id: j.id } }
             }
           }`;
     expect(await hits(withBody(body))).toEqual([]);

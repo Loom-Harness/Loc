@@ -29,7 +29,7 @@ system WorkflowStateValues {
       }
       workflow Sign {
         create(item: Item id): string {
-          send RenameItemCommand { id: item, to: currentUser.name }
+          send RenameItem { id: item, to: currentUser.name }
           return currentUser.name
         }
       }

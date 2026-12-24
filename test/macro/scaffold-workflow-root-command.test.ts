@@ -16,7 +16,7 @@ ${atRoot}
 system M { subdomain D { context C has handlers {
   ${inContext}
   aggregate Item has crud { name: string }
-  workflow Flow { create(c: Ping) { send CreateItemCommand { name: c.note } } } } }
+  workflow Flow { create(c: Ping) { send CreateItem { name: c.note } } } } }
   api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
