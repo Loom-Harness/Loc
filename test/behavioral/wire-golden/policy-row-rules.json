@@ -792,7 +792,7 @@
         "detail": "Org {id} not found",
         "instance": "/api/orgs/{id}",
         "params": {
-          "type": "Catalog.Org"
+          "type": "Directory.Org"
         },
         "status": 404,
         "title": "Not Found",
@@ -822,7 +822,7 @@
         "detail": "Org {id} not found",
         "instance": "/api/orgs/{id}/update",
         "params": {
-          "type": "Catalog.Org"
+          "type": "Directory.Org"
         },
         "status": 404,
         "title": "Not Found",
@@ -839,7 +839,7 @@
         "detail": "Org {id} not found",
         "instance": "/api/orgs/{id}",
         "params": {
-          "type": "Catalog.Org"
+          "type": "Directory.Org"
         },
         "status": 404,
         "title": "Not Found",

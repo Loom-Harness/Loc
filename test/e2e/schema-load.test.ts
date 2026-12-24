@@ -12,6 +12,7 @@ import {
   resetDatabase,
   startPgServer,
 } from "./support/migration-evolution-harness.js";
+import { nodeMigrationChains } from "./support/node-migration-chains.js";
 
 // ---------------------------------------------------------------------------
 // Schema-load gate (LOOM_SCHEMA_LOAD=1) — does the emitted DDL actually LOAD?
@@ -60,16 +61,7 @@ async function migrationChains(
 ): Promise<Map<string, { name: string; sql: string }[]>> {
   const source = corpusSource(featureId).replaceAll("__PLATFORM__", platformSource("node"));
   const files = await generateSystemFiles(source);
-  const byDeployable = new Map<string, { name: string; sql: string }[]>();
-  for (const [p, sql] of [...files].sort(([a], [b]) => a.localeCompare(b))) {
-    const m = /^([^/]+)\/migrations\/.*\.sql$/.exec(p);
-    if (!m) continue;
-    const deployable = m[1]!;
-    const list = byDeployable.get(deployable) ?? [];
-    list.push({ name: path.basename(p), sql });
-    byDeployable.set(deployable, list);
-  }
-  return byDeployable;
+  return nodeMigrationChains(files);
 }
 
 /** Load one SQL file into `db`, surfacing Postgres's own error on failure. */

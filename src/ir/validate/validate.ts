@@ -38,7 +38,7 @@ import { validateExistsQuantifiers } from "./checks/exists-checks.js";
 import { validateFrozenTargets } from "./checks/frozen-target-checks.js";
 import { validateGatewayParts } from "./checks/gateway-checks.js";
 import { validateOneHandlerPerRecord } from "./checks/handler-bus-checks.js";
-import { validateHistoryReads } from "./checks/history-read-checks.js";
+import { validateHistoryReads, validateTrailReadable } from "./checks/history-read-checks.js";
 import { validateHostedTypeNames } from "./checks/hosted-type-name-checks.js";
 import { validateIfStatementPlacement } from "./checks/if-stmt-checks.js";
 import { validateIndexSuggestions } from "./checks/index-suggestion-checks.js";
@@ -489,6 +489,7 @@ export function validateLoomModel(
     validatePagedParamNames(c, diags);
     validateUnknownRepositoryReads(c, diags);
     validateHistoryReads(c, diags);
+    validateTrailReadable(c, diags);
     validateAuditActorReads(c, diags);
     validateEventStreamReads(c, diags);
     validateEventDefaults(c, diags);
@@ -516,7 +517,7 @@ export function validateLoomModel(
     validateEventSourcedDiscipline(c, diags);
     validateApplierBodies(c, diags);
     validatePartConstructionOwner(c, diags);
-    validateProjections(c, diags);
+    validateProjections(c, diags, systemOfContext.get(c));
     validateAggregateConstructible(c, diags);
     validateWorkflowUnusedParams(c, diags);
     validateUnusedLets(c, diags);

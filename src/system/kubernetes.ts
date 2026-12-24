@@ -16,6 +16,7 @@ import type { DeclaredSystemIR, DeployableIR } from "../ir/types/loom-ir.js";
 import { apiResourceBindings } from "../ir/util/api-resource-binding.js";
 import { gatewaysOf } from "../ir/util/gateway.js";
 import { deployableView } from "../ir/util/tenancy-view.js";
+import { oidcClientSecretEnv } from "../platform/operations-env.js";
 import { platformFor } from "../platform/registry.js";
 import {
   API_BASE_PATH,
@@ -258,6 +259,17 @@ export function buildWorkloads(sys: DeclaredSystemIR): WorkloadModel[] {
             secretEnv.push({ name: st.env, secretKey: `${name}-${kName(st.env)}`, value: "" });
         }
       }
+    }
+    // A confidential OIDC client's secret: a Secret slot the operator fills.
+    const clientSecret = platform.isFrontend
+      ? undefined
+      : oidcClientSecretEnv({ deployable: d, sys: view });
+    if (clientSecret) {
+      secretEnv.push({
+        name: clientSecret,
+        secretKey: `${name}-${kName(clientSecret)}`,
+        value: "",
+      });
     }
     // The env contract's `boot` and `deploy` tiers, minus what the groups
     // above already wire (an env(…)-bound OIDC issuer is boot-tier and has no

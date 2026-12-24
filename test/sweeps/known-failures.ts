@@ -112,18 +112,20 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     ],
   },
 
+  {
+    issue: "#8169",
+    what: "the table constant of an aggregate named after a JavaScript reserved word",
+    error:
+      /\/(?:schema\.ts:\d+ TS(?:1389|1109|2364) |new\.repository\.ts:\d+ TS2339 Property 'new' )/,
+    cells: ["name/aggregateType.New"],
+  },
+
   // ── Node on MikroORM: the behavioural corpus ───────────────────────────
   {
     issue: "#7934",
     what: "a workflow answers its saga row through a cast the row class does not allow",
     error: /host\/workflows\.ts:\d+ TS2352 .*'HoldRow'/,
     cells: ["corpus/workflow-tx-continuation"],
-  },
-  {
-    issue: "#7931",
-    what: "a find compares a `decimal` column, a string on its row, with a number",
-    error: /repository\.ts:\d+ TS2345 .*'FilterQuery</,
-    cells: ["corpus/{projection-params,scaffold-projection-params}"],
   },
 
   // ── Node: a type name the modules it lands in already hold ──────────────

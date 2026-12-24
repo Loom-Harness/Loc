@@ -1,4 +1,4 @@
-// The `auth` family of the diagnostic-message catalog: auth, authorization policies, permissions, `requires` gates, field masks, sensitivity and auditing.
+// The `auth` family of the diagnostic-message catalog: auth, authorization policies, permissions, `requires` gates, field masks and auditing.
 //
 // A code lives in the family that owns its first segment (`loom.<segment>-…`),
 // listed in `segments` below; `../messages.ts` merges every family into
@@ -17,8 +17,6 @@ export const segments = [
   "policy",
   "auth",
   "requires",
-  "sensitive",
-  "sensitivity",
   "user",
   "current",
   "currentuser",
@@ -287,6 +285,8 @@ export const messages = {
     "A history read answers a list, so a queryHandler that returns it is declared `: AuditEntry[]` — not a single `AuditEntry`, an optional or a carrier.",
   "loom.audit-actor-compared": (p: { where: unknown }) =>
     `'${p.where}' compares the \`actor\` of an \`AuditEntry\`.  A read shows another tenant's actor as an opaque id, but this runs over the stored copy, so it would tell whether a guessed identity is right.  Test it only for absence (\`actor == null\`), and narrow the trail on \`kind\`, \`targetType\`, \`targetId\`, \`action\` or \`at\`.`,
+  "loom.audit-history-closed": (p: { context: unknown; aggregates: unknown }) =>
+    `context '${p.context}' records every change of ${p.aggregates}, but no line says who may read the trail, so each history read and each read of the audit store answers 403 to everyone.  Add \`policy { read AuditEntry requires <condition on currentUser> }\` to the context, or \`read AuditEntry requires false\` to keep the trail closed.`,
   "loom.audit-history-ungated": (p: { aggregateName: unknown; aggregateName2: unknown }) =>
     `denyByDefault: '${p.aggregateName}' is \`changeAudited\`, so it serves \`GET /${p.aggregateName2}/{id}/history\`, but '${p.aggregateName}' has no read gate — the change history is reachable by any authenticated caller. Add \`policy { read ${p.aggregateName} requires <expr> }\` to its context; history is one of the reads it gates (use \`requires true\` to allow anonymous access).`,
   // M-T6.33.  Two lifecycle-stamp refusals, neither of them backend-specific:
@@ -356,18 +356,6 @@ export const messages = {
     `so its create answers 409 when a guessed value already exists — an existence oracle on a ` +
     `value the caller cannot read. Gate the create with a \`requires\` that includes the mask ` +
     `predicate, or drop the field from the key.`,
-  // ----------------------------------------------------------------------
-  // src/ir/validate/checks/sensitivity-checks.ts
-  // ----------------------------------------------------------------------
-  "loom.sensitive-flow": (p: { workflow: unknown; field: unknown }) =>
-    `workflow '${p.workflow}' routes its events by the \`sensitive\` value '${p.field}', and a routing key is written to log lines.  Route by an id instead.`,
-  "loom.sensitive-tag-unknown": (p: { tag: unknown; field: unknown; subdomain: unknown }) =>
-    p.subdomain === ""
-      ? `'${p.field}' is tagged \`sensitive(${p.tag})\`, but its context sits in no subdomain, so no \`sensitivity { … }\` catalogue declares the tag.  Move the context into a subdomain that declares it.`
-      : `'${p.field}' is tagged \`sensitive(${p.tag})\`, but subdomain '${p.subdomain}' declares no such category.  Add it to the subdomain's catalogue: \`sensitivity { ${p.tag} }\`.`,
-  "loom.sensitive-served-unmasked": (p: { field: unknown; aggregate: unknown; tags: unknown }) =>
-    `'${p.aggregate}.${p.field}' is declared \`sensitive(${p.tags})\` and a read serves it, so it must say who reads it: ` +
-    `add \`mask unless <condition on currentUser>\` to redact it for every other caller, or mark it \`internal\` / \`secret\` so it is never served.`,
   "loom.user-duplicate-field": (p: { name: unknown; fName: unknown }) =>
     `system '${p.name}': user block declares field '${p.fName}' more than once.`,
   "loom.user-reserved-field": (p: { name: unknown; fName: unknown }) =>
