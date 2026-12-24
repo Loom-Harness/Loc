@@ -84,7 +84,7 @@ describe("node — query-time projection over a `shape: document` source", () =>
 
   it("the DRIZZLE document repository declares the method that route calls", async () => {
     const repo = await file(DRIZZLE, "c/article.repository.ts");
-    expect(repo).toContain("async articleTitles(): Promise<Article[]> {");
+    expect(repo).toContain("async articleTitles(): Promise<StoredArticle[]> {");
     // Hydrate-then-filter over the rehydrated blob — the document read shape.
     expect(repo).toContain(
       "const all = rows.map((r) => articleFromDoc(r.data as ArticleDoc, r.rowVersion));",
@@ -110,6 +110,6 @@ describe("node — query-time projection over a `shape: document` source", () =>
 
   it("the derived repository PORT carries it, so `implements` still type-checks", async () => {
     const ports = await file(DRIZZLE, "c/repository-ports.ts");
-    expect(ports).toContain("articleTitles(): Promise<Article[]>;");
+    expect(ports).toContain("articleTitles(): Promise<StoredArticle[]>;");
   });
 });

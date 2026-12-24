@@ -250,7 +250,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       "{",
       `  const save = ${repo}.prototype.save;`,
       `  ${repo}.prototype.save = async function (this: ${repo}, ...args: Parameters<typeof save>) {`,
-      "    const [aggregate] = args;",
+      `    const aggregate = args[0] as Awaited<ReturnType<${repo}["getById"]>>;`,
       `    await assertAttachable(${JSON.stringify(paths)}, this.toWire(aggregate), async () => {`,
       "      const stored = await this.findById(aggregate.id);",
       "      return stored ? this.toWire(stored) : null;",

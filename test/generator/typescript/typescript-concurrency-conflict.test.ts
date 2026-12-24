@@ -53,7 +53,7 @@ describe("hono/drizzle generator — versioned optimistic-concurrency", () => {
 
     // save() accepts the client's expected version (threaded from If-Match).
     expect(repo).toContain(
-      "async save(aggregate: Customer, expectedVersion?: number): Promise<void> {",
+      "async save(row: Customer | ChangedCustomer, expectedVersion?: number): Promise<void> {",
     );
     expect(repo).toContain("const expected = expectedVersion ?? aggregate.rowVersion;");
 
