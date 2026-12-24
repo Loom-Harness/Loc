@@ -1,6 +1,5 @@
 import type { FrontendContract } from "../../ir/contract/frontend-contract.js";
 import type { FrontendHost } from "../../ir/contract/host.js";
-import { namedTypes } from "../../ir/plan/code-layout.js";
 import { navLinkGates } from "../../ir/plan/nav-link-gate.js";
 import { type ExprIR, type PageIR, type UiIR, uiUsesMoney } from "../../ir/types/loom-ir.js";
 import type { OriginRef } from "../../ir/types/origin.js";
@@ -8,6 +7,7 @@ import { uiUsesChart } from "../../ir/util/chart.js";
 import { uiUsesCodeBlock } from "../../ir/util/code-block.js";
 import { forEachUiExpr } from "../../ir/util/model-exprs.js";
 import { namedInstanceWritesOf } from "../../ir/util/named-instance-writes.js";
+import { namedTypes } from "../../ir/util/named-types.js";
 import { classifyPage } from "../../ir/util/page-kind.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { PACK_FAMILY_FACTS, parseBuiltinDesignRef } from "../../util/builtin-formats.js";
