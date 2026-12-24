@@ -1099,7 +1099,7 @@ export function httpEntries(
 
 /** The deployable mounts the file routes: it hosts an aggregate with a `File`
  *  field and binds an objectStore for its bytes. */
-function servesFiles(
+export function servesFiles(
   d: DeployableIR,
   contexts: readonly BoundedContextIR[],
   sys: SystemIR,
