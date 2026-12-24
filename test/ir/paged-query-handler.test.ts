@@ -90,7 +90,7 @@ describe("paged queryHandler — Hono emission", () => {
     expect(joined).not.toContain('path: "/orders/in_region"');
     // Calls the paged repo method with page/pageSize/sort/dir and wraps the
     // envelope, wire-projecting items.
-    expect(joined).toMatch(/findAllByInRegion\([^)]*page[^)]*pageSize[^)]*sort[^)]*dir/);
+    expect(joined).toMatch(/pageInRegion\([^)]*page[^)]*pageSize[^)]*sort[^)]*dir/);
     expect(joined).toMatch(/items:\s*result\.items\.map\(/);
   });
 });

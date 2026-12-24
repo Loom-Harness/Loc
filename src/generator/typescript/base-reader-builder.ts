@@ -47,6 +47,7 @@ import { jsGlobal, tsImportSlot } from "../_imports/ts.js";
 import { camelId, DOMAIN_NAMES, opGetById, opList, SCHEMA_NAMES } from "../_symbols/plan.js";
 import { drizzleImportLine, stripStringLiterals } from "./drizzle-imports.js";
 import { rowClassOf } from "./emit/mikroorm-entities.js";
+import { instanceLocal } from "./instance-names.js";
 import {
   aggregateModule,
   authModule,
@@ -66,7 +67,7 @@ import {
   repoTableName,
 } from "./repository-find-predicate.js";
 import { collectEnums, collectValueObjects } from "./repository-imports-builder.js";
-import { T, TT } from "./ts-symbols.js";
+import { DB, T, TT } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -223,9 +224,9 @@ export function buildBaseReaderFile(
     `// kind-guarded, in one global order; each row hydrates as its \`kind\`.`,
     `// Read-only; writes go through the per-concrete repos.`,
     `export class ${base.name}Repository {`,
-    `  private readonly db: Db;`,
+    `  private readonly db: ${DB};`,
     ...concretes.map((c) => `  private readonly ${repoField(c.name)}: ${repoCtor(c.name)};`),
-    `  constructor(db: Db, events: ${TT.DomainEventDispatcher}) {`,
+    `  constructor(db: ${DB}, events: ${TT.DomainEventDispatcher}) {`,
     `    this.db = ${ownHandle(database)};`,
     ...concretes.map((c) => `    this.${repoField(c.name)} = new ${repoCtor(c.name)}(db, events);`),
     `  }`,
@@ -273,7 +274,7 @@ export function buildBaseReaderFile(
     ...new Set(concretes.flatMap((c) => [...collectValueObjects(c, ctx), ...collectEnums(c, ctx)])),
   ];
   const isValueUsed = (n: string): boolean => new RegExp(`new\\s+${n}\\(|\\b${n}\\.\\w`).test(scan);
-  const fullBody = lines(`type Db = ${TT.NodePgDatabase}<typeof schema>;`, "", body);
+  const fullBody = lines(`type ${DB} = ${TT.NodePgDatabase}<typeof schema>;`, "", body);
   return lines(
     "// Auto-generated.  Do not edit by hand.",
     tsImportSlot("decimal.js"),
@@ -305,7 +306,7 @@ export function buildBaseReaderFile(
   );
 }
 
-/** `toWire(root)` — the row's tagged wire body: `{ type: "<Concrete>", …the
+/** `toWire(<base>)` — the row's tagged wire body: `{ type: "<Concrete>", …the
  *  concrete's own wire fields }`, the tagged-union shape (docs/payloads.md).
  *  A concrete in `masked` serializes through its own `toWireMasked` under the
  *  caller's principal, so the base read redacts exactly what that concrete's
@@ -316,14 +317,15 @@ function toWireLines(
   masked: ReadonlySet<string>,
 ): string[] {
   const param = masked.size > 0 ? `, currentUser: ${TT.User} | null = null` : "";
+  const instance = instanceLocal(base);
   return [
-    `  toWire(root: ${base.name}${param}): unknown {`,
+    `  toWire(${instance}: ${base.name}${param}): unknown {`,
     ...read.variants.map((v) => {
       const repo = `this.${repoField(v.aggregate)}`;
       const wire = masked.has(v.aggregate)
-        ? `${repo}.toWireMasked(root, currentUser)`
-        : `${repo}.toWire(root)`;
-      return `    if (root instanceof ${v.aggregate}) return { type: ${JSON.stringify(v.tag)}, ...(${wire} as object) };`;
+        ? `${repo}.toWireMasked(${instance}, currentUser)`
+        : `${repo}.toWire(${instance})`;
+      return `    if (${instance} instanceof ${v.aggregate}) return { type: ${JSON.stringify(v.tag)}, ...(${wire} as object) };`;
     }),
     `    throw new Error("unknown ${base.name} subtype");`,
     `  }`,
@@ -347,14 +349,16 @@ export function buildTpcBaseReaderFile(
 ): string {
   const mikro = persistence === "mikroorm";
   const body = lines(
-    mikro ? `type Db = ${TT.EntityManager};` : `type Db = ${TT.NodePgDatabase}<typeof schema>;`,
+    mikro
+      ? `type ${DB} = ${TT.EntityManager};`
+      : `type ${DB} = ${TT.NodePgDatabase}<typeof schema>;`,
     "",
     `// Polymorphic ${base.name} reader (TPC / ownTable): each concrete's own read`,
     `// applies that concrete's whole scope; the reads merge in one global \`id\``,
     `// order before paging.  Read-only; writes go through the per-concrete repos.`,
     `export class ${base.name}Repository {`,
     ...concretes.map((c) => `  private readonly ${repoField(c.name)}: ${repoCtor(c.name)};`),
-    `  constructor(db: Db, events: ${TT.DomainEventDispatcher}) {`,
+    `  constructor(db: ${DB}, events: ${TT.DomainEventDispatcher}) {`,
     ...concretes.map((c) => `    this.${repoField(c.name)} = new ${repoCtor(c.name)}(db, events);`),
     `  }`,
     "",
@@ -558,15 +562,16 @@ export function buildBaseRoutesFile(
       : [];
   const wireArgs = masked.size > 0 ? ", currentUser" : "";
   const members = read.variants.map(
-    (v) => `${v.aggregate}Response.extend({ type: z.literal(${JSON.stringify(v.tag)}) })`,
+    (v) =>
+      `${SCHEMA_NAMES.response(v.aggregate)}.extend({ type: z.literal(${JSON.stringify(v.tag)}) })`,
   );
   const body = lines(
-    `const ${B}PageQuery = z.object({`,
+    `const ${SCHEMA_NAMES.pageQuery(B)} = z.object({`,
     `  page: z.coerce.number().int().min(1).max(1000000).default(1),`,
     `  pageSize: z.coerce.number().int().min(1).max(500).default(20),`,
-    `}).openapi("${B}PageQuery");`,
-    `export const ${B}Response = z.discriminatedUnion("type", [${members.join(", ")}]).openapi("${B}Response");`,
-    `export const ${SCHEMA_NAMES.paged(base.name)} = z.object({ items: z.array(${B}Response), page: z.number().int(), pageSize: z.number().int(), total: z.number().int(), totalPages: z.number().int() }).openapi("${SCHEMA_NAMES.paged(base.name)}");`,
+    `}).openapi("${SCHEMA_NAMES.pageQuery(B)}");`,
+    `export const ${SCHEMA_NAMES.response(B)} = z.discriminatedUnion("type", [${members.join(", ")}]).openapi("${SCHEMA_NAMES.response(B)}");`,
+    `export const ${SCHEMA_NAMES.paged(base.name)} = z.object({ items: z.array(${SCHEMA_NAMES.response(B)}), page: z.number().int(), pageSize: z.number().int(), total: z.number().int(), totalPages: z.number().int() }).openapi("${SCHEMA_NAMES.paged(base.name)}");`,
     "",
     `export function ${N.stem(B)}Routes(repo: ${B}Repository): ${T.OpenAPIHono} {`,
     `  const app = newApp();`,
@@ -577,7 +582,7 @@ export function buildBaseRoutesFile(
     `      path: "/",`,
     `      tags: ["${routeSegmentFor(B)}"],`,
     `      operationId: "${camelId(opList(B))}",`,
-    `      request: { query: ${B}PageQuery },`,
+    `      request: { query: ${SCHEMA_NAMES.pageQuery(B)} },`,
     `      responses: {`,
     `        200: { description: "OK", content: { "application/json": { schema: ${SCHEMA_NAMES.paged(base.name)} } } },`,
     ...forbiddenResponse("find"),
@@ -608,7 +613,7 @@ export function buildBaseRoutesFile(
       { from: NODE_MODULES.errors, values: ["AggregateNotFoundError", "ForbiddenError"] },
       ...read.variants.map((v) => ({
         from: `${routesModule(v.aggregate)}`,
-        values: [`${v.aggregate}Response`],
+        values: [SCHEMA_NAMES.response(v.aggregate)],
       })),
     ]),
     "",
@@ -662,7 +667,7 @@ function byIdRouteLines(
     `      operationId: "${camelId(opGetById(B))}",`,
     `      request: { params: z.object({ id: ${T.UuidString} }) },`,
     `      responses: {`,
-    `        200: { description: "OK", content: { "application/json": { schema: ${B}Response } } },`,
+    `        200: { description: "OK", content: { "application/json": { schema: ${SCHEMA_NAMES.response(B)} } } },`,
     ...forbiddenResponse,
     `        ${wireStatus("not-found")}: { description: ${JSON.stringify(reasonPhrase(wireStatus("not-found")))}, content: { "application/problem+json": { schema: ${T.ProblemDetails} } } },`,
     `        ${wireStatus("field-invalid")}: { description: ${JSON.stringify(reasonPhrase(wireStatus("field-invalid")))}, content: { "application/problem+json": { schema: ${T.ProblemDetails} } } },`,
@@ -673,7 +678,7 @@ function byIdRouteLines(
     `      const { id } = c.req.valid("param");`,
     `      const found = await repo.findById(${T.Ids}.${B}Id(id));`,
     `      if (!found) ${tsNotFoundThrow(B, "id")}`,
-    `      return c.json(repo.toWire(found${wireArgs}) as z.infer<typeof ${B}Response>, 200);`,
+    `      return c.json(repo.toWire(found${wireArgs}) as z.infer<typeof ${SCHEMA_NAMES.response(B)}>, 200);`,
     `    },`,
     `  );`,
     "",

@@ -26,8 +26,7 @@ export interface MaskScope extends BodyScope {
  *  reader of its row may read it. */
 type Hides = (f: FieldIR) => ExprIR | undefined;
 
-/** What hides a field of an aggregate, a part or a value object.  An event, a
- *  projection and a workflow serve a `secret` field like any other. */
+/** What hides a declared field, whichever record declares it. */
 const hiddenByDeclaration: Hides = (f) => (f.access === "secret" ? NOBODY : f.maskUnless);
 
 /** The scope of `ctx`'s bodies.  `forOthers` asks for a value somebody else
@@ -48,12 +47,10 @@ export function maskScope(
     name: w.name,
     fields: w.stateFields ?? [],
   }));
-  const hides = (holder: Holder): Hides =>
-    opts.hides ?? (honoured.has(holder) ? hiddenByDeclaration : (f) => f.maskUnless);
+  const hides = opts.hides ?? hiddenByDeclaration;
   const byName = (hs: readonly Holder[]): ReadonlyMap<string, Holder> =>
     new Map([...hs].reverse().map((h) => [h.name, h] as const));
   const entities: readonly Holder[] = [...ctx.aggregates, ...parts, ...ctx.valueObjects];
-  const honoured = new Set(entities);
   const written = byName([...entities, ...rows, ...states]);
   const read = opts.forOthers ? written : byName([...entities, ...projected]);
   const errors = new Set(ctx.payloads.filter((p) => p.kind === "error").map((p) => p.name));
@@ -61,11 +58,7 @@ export function maskScope(
 
   const scope: MaskScope = {
     fieldOf: (owner, field) => written.get(owner)?.fields.find((f) => f.name === field),
-    keepsSecret(owner, field) {
-      const holder = written.get(owner);
-      if (!holder || !honoured.has(holder)) return false;
-      return holder.fields.find((f) => f.name === field)?.access === "secret";
-    },
+    keepsSecret: (owner, field) => scope.fieldOf(owner, field)?.access === "secret",
     memberLabel(owner, member) {
       const holder = owner === undefined ? undefined : read.get(owner);
       if (!holder) return NONE;
@@ -75,7 +68,7 @@ export function maskScope(
       // A `derived` that reaches itself adds nothing the first visit misses.
       known.set(key, NONE);
       const field = holder.fields.find((f) => f.name === member);
-      const hidden = field && hides(holder)(field);
+      const hidden = field && hides(field);
       const label = field
         ? new Map(hidden ? [[key, hidden]] : [])
         : labelOf(holder.derived?.find((d) => d.name === member)?.expr, {

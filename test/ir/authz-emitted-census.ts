@@ -39,6 +39,7 @@
 
 import { maskedReadPredicates } from "../../src/ir/enrich/mask-members.js";
 import { polymorphicReadFor } from "../../src/ir/enrich/read-scope.js";
+import { pageMethodName, queryMethodName } from "../../src/ir/plan/query-method.js";
 import { resolveRoute } from "../../src/ir/plan/route-handler.js";
 import { pagedReturn } from "../../src/ir/stdlib/generics.js";
 import {
@@ -119,6 +120,8 @@ export interface BypassFact {
 
 export interface ReadFact {
   readonly name: string;
+  /** The node repository method that runs it (`findByOwner`). */
+  readonly nodeMethod?: string;
   readonly bypass: BypassFact;
   /** The read's OWN principal predicate — a find / retrieval `where` or a
    *  projection `where` that reads `currentUser` (`find mine() where
@@ -200,6 +203,7 @@ function contextFacts(ctx: BoundedContextIR, contexts: readonly BoundedContextIR
     const finds: ReadFact[] = [
       ...(repo?.finds ?? []).map((f) => ({
         name: f.name,
+        nodeMethod: pageMethodName(ctx, agg.name, f.name),
         bypass: { bypassAll: f.bypassAll === true, bypassCaps: f.bypassCaps ?? [] },
         own: ownPredicate(f.filter),
       })),
@@ -207,6 +211,7 @@ function contextFacts(ctx: BoundedContextIR, contexts: readonly BoundedContextIR
         .filter((r) => (r.targetType as { name?: string }).name === agg.name)
         .map((r) => ({
           name: r.name,
+          nodeMethod: queryMethodName(ctx, r.name),
           // A retrieval carries its read's `ignoring` stance (`Bypassing`).
           bypass: { bypassAll: r.bypassAll === true, bypassCaps: r.bypassCaps ?? [] },
           own: ownPredicate(r.where),
@@ -367,6 +372,8 @@ export interface Helper {
 }
 
 export interface Locator {
+  /** The variant names a read by {@link ReadFact.nodeMethod}. */
+  readonly nodeMethods?: true;
   /** Emitted source files this variant's census reads. */
   readonly files: (path: string) => boolean;
   /** Scope openers — capture group 1 = label. */
@@ -491,7 +498,7 @@ const CS_HELPERS: readonly Helper[] = [
 
 /** A criterion read's predicate is reified ONCE per repository file as a
  *  module-level `const <name>Criterion = (…) => <drizzle expr>;` and the
- *  `run…` method calls it, so its conjuncts live in that definition. */
+ *  `find…` method calls it, so its conjuncts live in that definition. */
 const TS_CRITERION_HELPERS: readonly Helper[] = [
   {
     ref: /\b(\w+Criterion)\(/,
@@ -510,6 +517,7 @@ export const LOCATORS: Record<VariantId, Locator> = {
   // ── Hono + Drizzle ────────────────────────────────────────────────────────
   node: {
     files: TS_FILES,
+    nodeMethods: true,
     openers: [TS_METHOD, TS_FUNCTION, TS_ROUTE_PATH, TS_ROUTE_CALL, TS_REGISTER],
     reads: [/\.from\((schema\.\w+)\)/],
     prepare: (files, text) => inlineDrizzleScope(files, text),
@@ -531,6 +539,7 @@ export const LOCATORS: Record<VariantId, Locator> = {
   // pre-guard, a document aggregate's in-app check) is read off the window.
   mikroorm: {
     files: TS_FILES,
+    nodeMethods: true,
     openers: [TS_METHOD, TS_FUNCTION, TS_ROUTE_PATH, TS_ROUTE_CALL, TS_REGISTER],
     reads: [
       /\bem\.(?:find|findOne|findOneOrFail|count|findAndCount)\((\w+)/,
@@ -1301,6 +1310,7 @@ export function classifySite(variant: VariantId, site: ReadSite, agg: AggFacts):
   const fileLabel = norm(site.fileLabel);
   const byName = (r: ReadFact): boolean => {
     const n = norm(r.name);
+    if (loc.nodeMethods && r.nodeMethod !== undefined && label === norm(r.nodeMethod)) return true;
     if (r.name === "all" && ["findall", "findallpaged", "list", "listall"].includes(label))
       return true;
     return (
@@ -1686,6 +1696,9 @@ export function gateSites(variant: VariantId, files: ReadonlyMap<string, string>
   const out: GateSite[] = [];
   for (const [file, text] of files) {
     if (!loc.files(file)) continue;
+    // A gated function refuses nobody until a body calls it, and none does: the
+    // site that counts is the one in the body.
+    if (file.endsWith(".gates.ts")) continue;
     if (!text.includes("Forbidden: ")) continue;
     const scopes = scopesOf(text, gateOpeners(variant));
     const fileLabel = (file.split("/").pop() ?? file).replace(/\.[^.]+$/, "");
@@ -1863,9 +1876,10 @@ function tsMask(): MaskLocator {
         `(?:\\b(?:repo|this|${esc(lowerFirst(plural(agg)))})\\.|(?<!\\.))\\btoWire\\(|\\b${esc(lowerFirst(agg))}Snapshot\\(`,
       ),
     // The audit writer's named `before:`/`after:` snapshots, the handler's
-    // `__auditBefore<n>` capture of them, or the positional
+    // `auditBefore` capture of them, or the positional
     // `auditSnapshots(type, before, after)` that builds them.
-    snapshot: /\b(?:before|after)\b\s*[:=]|\b__audit(?:Before|After)\d*\s*=|\bauditSnapshots\(/,
+    snapshot:
+      /\b(?:before|after)\b\s*[:=]|\b(?:__)?audit(?:Before|After)\d*\s*=|\bauditSnapshots\(/,
     historyKey: (f) => new RegExp(`auditSnapshotValue\\([^,]+,\\s*"${esc(f)}"\\)`),
   };
 }
@@ -1995,11 +2009,15 @@ export function maskSweep(
           !/=/.test(line.split("(")[0] ?? "")
         )
           continue;
-        if (/^\s*toWire\(root:/.test(line)) continue;
+        const own = `(\\w+): ${esc(fact.aggregate)}\\): unknown \\{$`;
+        if (new RegExp(`^\\s*toWire\\(${own}`).test(line)) continue;
         // node: the snapshot function's declaration, and the one line of the
         // repository's `toWire` that calls it.
         if (/^export function \w+Snapshot\(/.test(line)) continue;
-        if (/^\s*return \w+Snapshot\(root\);$/.test(line)) continue;
+        const above = text.slice(text.lastIndexOf("\n", lineStart - 2) + 1, lineStart - 1);
+        const passed = /^\s*return \w+Snapshot\((\w+)\);$/.exec(line)?.[1];
+        const taken = new RegExp(`^\\s*toWire\\(${own}`).exec(above)?.[1];
+        if (passed !== undefined && passed === taken) continue;
         rawUses++;
         // The masked serializer's own base projection (`const wire =
         // this.toWire(root)`, `d = self.to_wire(root)`) is the one use that is

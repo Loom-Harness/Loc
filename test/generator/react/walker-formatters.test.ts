@@ -127,7 +127,7 @@ describe("formatter primitives", () => {
     
 language Domain { term Customer { plural: Customers } }
 `);
-    const tsx = files.get("web/src/pages/customer_link.tsx")!;
+    const tsx = files.get("web/src/pages/customer-link.tsx")!;
     expect(tsx).toBeDefined();
     expect(tsx).toMatch(/<RouterLink to=\{`\/customers\/\$\{ customerId \}`\}[^>]*>/);
     expect(tsx).toMatch(/<IdValue id=\{ customerId \} \/>/);
@@ -173,8 +173,8 @@ language Domain { term Invoice { plural: Invoices } }
     expect(list).toMatch(/<MoneyValue value=\{ row\.total \}/);
     expect(list).not.toMatch(/<Text>\{row\.total\}<\/Text>/);
     // Detail row too.
-    expect(detail).toMatch(/<MoneyValue value=\{ invoiceById\.data\.total \}/);
-    expect(detail).not.toMatch(/<Text>\{invoiceById\.data\.total\}<\/Text>/);
+    expect(detail).toMatch(/<MoneyValue value=\{ invoice\.data\.total \}/);
+    expect(detail).not.toMatch(/<Text>\{invoice\.data\.total\}<\/Text>/);
     // The MoneyValue helper is imported.
     expect(list).toMatch(/import \{[^}]*\bMoneyValue\b[^}]*\} from "\.\.\/\.\.\/lib\/format"/);
   });
@@ -209,7 +209,7 @@ language Domain { term Invoice { plural: Invoices } }
     
 language Domain { term Customer { plural: Customers } }
 `);
-    const tsx = files.get("web/src/pages/customer_link.tsx")!;
+    const tsx = files.get("web/src/pages/customer-link.tsx")!;
     expect(tsx).toBeDefined();
     expect(tsx).toMatch(/<RouterLink [^>]*\bdata-testid="customer-link"/);
   });
