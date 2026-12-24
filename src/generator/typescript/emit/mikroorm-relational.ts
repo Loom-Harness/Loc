@@ -63,7 +63,6 @@ import {
   valueCollectionRows,
 } from "../repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js";
-import { inRowTenant } from "../row-tenant.js";
 import { expectedParam } from "../save-precondition-repo.js";
 import {
   applySavedVersion,
@@ -82,11 +81,7 @@ import {
   stampUpsertCall,
   updateStampEntries,
 } from "./audit-stamp.js";
-import {
-  MIKRO_OUTBOX_DRAIN_LINES,
-  mikroOutboxRecordLine,
-  mikroSaveTxLines,
-} from "./mikroorm-config.js";
+import { mikroSaveDispatchLines, mikroSaveTxLines } from "./mikroorm-config.js";
 import {
   joinRowClassOf,
   partRowClassOf,
@@ -1030,10 +1025,9 @@ export function renderMikroRepository(
       : versioned
         ? `  async save(aggregate: ${agg.name}, expectedVersion?: number): Promise<void> {`
         : `  async save(aggregate: ${agg.name}): Promise<void> {`,
-    ...MIKRO_OUTBOX_DRAIN_LINES,
     versioned && savedVersionDecl("    "),
     ...refPortLines(foreign),
-    ...mikroSaveTxLines([
+    ...mikroSaveTxLines(agg, [
       // Reference admission first, so a refused reference writes nothing.
       ...mikroRefAdmissionLines(agg, ctx, foreign),
       ...(guarded ? guardedSaveLines : versioned ? versionedSaveLines : [upsertCall]),
@@ -1047,15 +1041,11 @@ export function renderMikroRepository(
         "    ",
         ctx,
       ),
-      mikroOutboxRecordLine(agg),
     ]),
     versioned && applySavedVersion("    "),
     `    requestLog().debug({ event: "repository_save", aggregate: "${agg.name}", id: aggregate.id as string });`,
     "",
-    `    for (const event of dispatchAfterCommit) {`,
-    `      requestLog().info({ event: "event_dispatched", event_type: (event as { type: string }).type, aggregate: "${agg.name}", id: aggregate.id as string });`,
-    `      await ${inRowTenant(agg, "this.events.dispatch(event)")};`,
-    `    }`,
+    ...mikroSaveDispatchLines(agg),
     `  }`,
   ];
 
