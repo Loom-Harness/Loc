@@ -10,25 +10,15 @@
 //      pure helpers the per-aggregate mappers call.  Shape-only: it carries no
 //      aggregate knowledge, so one copy serves every audited aggregate.
 //
-//   2. A per-aggregate `<agg>AuditEntry(row, currentUser)` mapper, emitted into
-//      the aggregate's route file (it needs the aggregate's field set and — the
-//      point of the exercise — its `mask unless` predicates, which render
-//      against the same `User` type the route file already imports).
+//   2. A per-aggregate `<agg>AuditEntry(row)` mapper, emitted into the
+//      aggregate's route file: it knows which fields a change entry may cover.
 //
-// ── Why the mapper is per-aggregate and per-caller ─────────────────────────
-// An audit row's `before`/`after` snapshots are written server-side INSIDE the
-// command's transaction.  There is no caller there to mask against, so they
-// hold RAW values for every field the wire DTO had — including every
-// `mask unless` field.  The mapper is the only place a caller enters the
-// picture, so it is where masking has to happen.
-//
-// A masked field's change entry is DROPPED, never emitted-and-redacted.  A
-// redacted-but-present entry still discloses THAT the field changed, when, and
-// by whom; "the admin changed `salary` on the 3rd" is the leak, not just the
-// number.  Fail-closed on a null principal, exactly like `toWireMasked`.
+// The mapper asks nothing of its caller.  The rows are `AuditEntry` rows, shown
+// as recorded: who may read them is decided ahead of the read, by
+// `policy { read AuditEntry … }` (`auditTrailGate`), and a source field's
+// `mask unless` or `sensitive(…)` is not applied to them again.
 // ---------------------------------------------------------------------------
 
-import { auditSensitiveFields } from "../../../ir/plan/audit-snapshot.js";
 import { CHANGE_KIND } from "../../../ir/plan/change-audit.js";
 import type { CopySource, PrincipalCopyEntry } from "../../../ir/plan/principal-copy.js";
 import type { AggregateIR, EnrichedAggregateIR, PayloadIR } from "../../../ir/types/loom-ir.js";
@@ -36,16 +26,13 @@ import {
   historyDiffFields,
   historySource,
   maskedHistoryFields,
-  unmaskedHistoryFields,
 } from "../../../ir/util/audit-history.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { ref } from "../../_imports/symbol.js";
 import { refType, tsNamed } from "../../_imports/ts.js";
-import { authModule, NODE_MODULES } from "../layout.js";
-import { renderTsExpr } from "../render-expr.js";
+import { NODE_MODULES } from "../layout.js";
 import { canonicalIsoExpr } from "../repository-wire-builder.js";
-import { TT } from "../ts-symbols.js";
 import { HISTORY_ROWS_OF, historyTableOf } from "./history-tables.js";
 
 /** Name of the per-aggregate row → wire-entry mapper emitted into the route
@@ -179,10 +166,7 @@ export function renderAuditHistoryModule(): string {
   );
 }
 
-/** The per-aggregate `row → AuditEntry` mapper, with the masking pass folded
- *  in.  Unmasked diff fields run through one loop; each masked field gets its
- *  own predicate-guarded block, so a caller who fails the predicate sees no
- *  entry for it at all. */
+/** The per-aggregate `row → AuditEntry` mapper: one change per field that moved. */
 export function renderHistoryEntryMapper(
   payloads: readonly PayloadIR[],
   agg: EnrichedAggregateIR,
@@ -190,15 +174,14 @@ export function renderHistoryEntryMapper(
   return historyMapper(payloads, agg, {
     head: `function ${historyMapperName(agg)}`,
     returns: ": AuditEntry",
-    user: `import("${authModule("user-types")}").User`,
     name: (n) => n,
     result: (entry) => entry,
   });
 }
 
 /** The same mapper as an exported serializer, for a serializer module
- *  (`<aggregate>.history.wire.ts`): it masks for its caller already, and marks
- *  the entry as such, so a route can answer it.  The text holds import markers
+ *  (`<aggregate>.history.wire.ts`): it marks the entry as one a route can
+ *  answer.  The text holds import markers
  *  for `finalizeTsModule`. */
 export function renderHistoryWire(
   payloads: readonly PayloadIR[],
@@ -208,7 +191,6 @@ export function renderHistoryWire(
   return historyMapper(payloads, agg, {
     head: `export function ${historyWireName(agg)}`,
     returns: "",
-    user: TT.User,
     name: (n) => (/^[A-Z]/.test(n) ? refType(history(n)) : ref(history(n))),
     result: (entry) => `${ref(tsNamed(NODE_MODULES.wire, "wire"))}(${entry})`,
   });
@@ -222,7 +204,6 @@ const historyWireName = (agg: { name: string }): string => `${lowerFirst(agg.nam
 interface MapperForm {
   readonly head: string;
   readonly returns: string;
-  readonly user: string;
   readonly name: (
     n: "AuditHistoryRow" | "AuditFieldChange" | "auditSnapshotValue" | "auditValueChanged",
   ) => string;
@@ -236,70 +217,16 @@ function historyMapper(
 ): string {
   const snapshotValue = form.name("auditSnapshotValue");
   const valueChanged = form.name("auditValueChanged");
-  // A `sensitive(…)` field's entry is its name alone: the store holds the
-  // value (`src/ir/plan/snapshot.ts`), history says only that it changed.
-  const tagged = new Set(auditSensitiveFields(agg));
-  const unmasked = unmaskedHistoryFields(payloads, agg).filter((f) => !tagged.has(f.name));
-  const unmaskedTagged = unmaskedHistoryFields(payloads, agg).filter((f) => tagged.has(f.name));
-  const masked = maskedHistoryFields(payloads, agg);
-  const changed = (name: string) => {
-    const key = JSON.stringify(name);
-    return `auditValueChanged(auditSnapshotValue(row.before, ${key}), auditSnapshotValue(row.after, ${key}))`;
-  };
+  const keys = historyDiffFields(payloads, agg).map((f) => JSON.stringify(f.name));
   const body: string[] = [
-    // The principal parameter exists only when there is a mask to apply.  A
-    // mask-free aggregate takes none — which also keeps the mapper off
-    // `auth/user-types`, a module that is emitted only under `auth: required`.
-    // (A `mask unless` predicate reads `currentUser`, so a masked aggregate
-    // always has auth and the module is always there.)  The type is referenced
-    // inline rather than via a top-level import, matching how the mask-aware
-    // response routes bind `__maskUser`.
-    masked.length > 0
-      ? `${form.head}(row: ${form.name("AuditHistoryRow")}, currentUser: ${form.user} | null)${form.returns} {`
-      : `${form.head}(row: ${form.name("AuditHistoryRow")})${form.returns} {`,
+    `${form.head}(row: ${form.name("AuditHistoryRow")})${form.returns} {`,
     `  const changes: ${form.name("AuditFieldChange")}[] = [];`,
+    `  for (const key of [${keys.join(", ")}]) {`,
+    `    const before = ${snapshotValue}(row.before, key);`,
+    `    const after = ${snapshotValue}(row.after, key);`,
+    `    if (${valueChanged}(before, after)) changes.push({ field: key, before, after });`,
+    `  }`,
   ];
-  if (unmasked.length > 0) {
-    const keys = unmasked.map((f) => JSON.stringify(f.name)).join(", ");
-    body.push(
-      `  for (const key of [${keys}]) {`,
-      `    const before = ${snapshotValue}(row.before, key);`,
-      `    const after = ${snapshotValue}(row.after, key);`,
-      `    if (${valueChanged}(before, after)) changes.push({ field: key, before, after });`,
-      `  }`,
-    );
-  }
-  for (const f of unmaskedTagged) {
-    body.push(
-      `  if (${changed(f.name)})`,
-      `    changes.push({ field: ${JSON.stringify(f.name)}, before: null, after: null });`,
-    );
-  }
-  for (const f of masked) {
-    // `maskUnless` is a `currentUser`-only predicate — the SAME one
-    // `toWireMasked` applies on the entity read, so history can never disclose
-    // a field the entity read would have hidden.  Fail-closed on a null
-    // principal; the whole block is skipped rather than the value nulled.
-    const pred = renderTsExpr(f.maskUnless!, { thisName: "this", principalExpr: "currentUser" });
-    body.push(
-      `  // \`${f.name}\`: \`mask unless\` — the change entry is DROPPED, not redacted.`,
-      `  // A redacted-but-present entry would still disclose that it changed, when,`,
-      `  // and by whom, which is the disclosure the mask exists to prevent.`,
-      `  if (currentUser !== null && (${pred})) {`,
-      ...(tagged.has(f.name)
-        ? [
-            `    if (${changed(f.name)})`,
-            `      changes.push({ field: ${JSON.stringify(f.name)}, before: null, after: null });`,
-          ]
-        : [
-            `    const before = ${snapshotValue}(row.before, ${JSON.stringify(f.name)});`,
-            `    const after = ${snapshotValue}(row.after, ${JSON.stringify(f.name)});`,
-            `    if (${valueChanged}(before, after))`,
-            `      changes.push({ field: ${JSON.stringify(f.name)}, before, after });`,
-          ]),
-      `  }`,
-    );
-  }
   const entry = lines(
     "{",
     `    auditId: row.auditId,`,

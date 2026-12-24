@@ -1,7 +1,7 @@
 // What the names in a context's bodies resolve against, for the label flow
 // (`src/ir/enrich/mask-flow.ts`).
 
-import { type BodyScope, entityNameOf, type Label, labelOf } from "../enrich/mask-flow.js";
+import { type BodyScope, entityNameOf, type Label, labelOf, NOBODY } from "../enrich/mask-flow.js";
 import type { BoundedContextIR, DerivedIR, ExprIR, FieldIR, FunctionIR } from "../types/loom-ir.js";
 
 /** A record whose fields a body can read or write. */
@@ -18,41 +18,54 @@ export interface MaskScope extends BodyScope {
   /** The declared field `field` of the entity, event, projection or workflow
    *  `owner`. */
   fieldOf: (owner: string, field: string) => FieldIR | undefined;
+  /** Whether no read serves `field` of `owner`, so it may take any value. */
+  keepsSecret: (owner: string, field: string) => boolean;
 }
 
 /** What hides a field: the label a value read from it carries, absent when any
  *  reader of its row may read it. */
 type Hides = (f: FieldIR) => ExprIR | undefined;
 
+/** What hides a field of an aggregate, a part or a value object.  An event, a
+ *  projection and a workflow serve a `secret` field like any other. */
+const hiddenByDeclaration: Hides = (f) => (f.access === "secret" ? NOBODY : f.maskUnless);
+
 /** The scope of `ctx`'s bodies.  `forOthers` asks for a value somebody else
- *  reads later: an event's and a projection row's masks count there, where a
- *  row the present caller is answered has them applied already.  `hides` follows
+ *  reads later: an event's masks count there, where the stream the present
+ *  caller reads has them applied already.  A projection's row is redacted only
+ *  when it is answered whole, so a column a body takes off it carries its mask
+ *  either way.  `hides` follows
  *  another property than the mask. */
 export function maskScope(
   ctx: BoundedContextIR,
   opts: { forOthers?: true; hides?: Hides } = {},
 ): MaskScope {
-  const hides: Hides = opts.hides ?? ((f) => f.maskUnless);
   const aggregates = new Map(ctx.aggregates.map((a) => [a.name, a] as const));
   const parts = ctx.aggregates.flatMap((a) => a.parts);
-  const rows: Holder[] = [
-    ...ctx.events,
-    ...ctx.projections.map((p) => ({ name: p.name, fields: p.stateFields })),
-  ];
+  const projected: Holder[] = ctx.projections.map((p) => ({ name: p.name, fields: p.stateFields }));
+  const rows: Holder[] = [...ctx.events, ...projected];
   const states: Holder[] = ctx.workflows.map((w) => ({
     name: w.name,
     fields: w.stateFields ?? [],
   }));
+  const hides = (holder: Holder): Hides =>
+    opts.hides ?? (honoured.has(holder) ? hiddenByDeclaration : (f) => f.maskUnless);
   const byName = (hs: readonly Holder[]): ReadonlyMap<string, Holder> =>
     new Map([...hs].reverse().map((h) => [h.name, h] as const));
-  const entities: readonly Holder[] = [...ctx.aggregates, ...parts];
+  const entities: readonly Holder[] = [...ctx.aggregates, ...parts, ...ctx.valueObjects];
+  const honoured = new Set(entities);
   const written = byName([...entities, ...rows, ...states]);
-  const read = opts.forOthers ? written : byName(entities);
+  const read = opts.forOthers ? written : byName([...entities, ...projected]);
   const errors = new Set(ctx.payloads.filter((p) => p.kind === "error").map((p) => p.name));
   const known = new Map<string, Label>();
 
   const scope: MaskScope = {
     fieldOf: (owner, field) => written.get(owner)?.fields.find((f) => f.name === field),
+    keepsSecret(owner, field) {
+      const holder = written.get(owner);
+      if (!holder || !honoured.has(holder)) return false;
+      return holder.fields.find((f) => f.name === field)?.access === "secret";
+    },
     memberLabel(owner, member) {
       const holder = owner === undefined ? undefined : read.get(owner);
       if (!holder) return NONE;
@@ -62,7 +75,7 @@ export function maskScope(
       // A `derived` that reaches itself adds nothing the first visit misses.
       known.set(key, NONE);
       const field = holder.fields.find((f) => f.name === member);
-      const hidden = field && hides(field);
+      const hidden = field && hides(holder)(field);
       const label = field
         ? new Map(hidden ? [[key, hidden]] : [])
         : labelOf(holder.derived?.find((d) => d.name === member)?.expr, {
@@ -91,6 +104,11 @@ export function maskScope(
         inside.add(holder);
         const entity = aggregates.get(name) ?? parts.find((p) => p.name === name);
         for (const c of entity?.contains ?? []) enter(c.partName);
+        for (const f of holder.fields) {
+          const t = f.type.kind === "optional" ? f.type.inner : f.type;
+          const held = t.kind === "array" ? t.element : t;
+          if (held.kind === "valueobject") enter(held.name);
+        }
       };
       enter(owner);
       return new Map(

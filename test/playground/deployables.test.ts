@@ -105,12 +105,12 @@ describe("analyzeDeployables lists every frontend", () => {
   it("previews each React, Vue, SvelteKit and Angular frontend against the backend its targets: names", async () => {
     const source = `system Shop {
   subdomain Core {
-    context Sales {
+    context Sales has handlers {
       aggregate Item is optimisticallyConcurrent, has crud { title: string }
     }
   }
   subdomain Back {
-    context Stock {
+    context Stock has handlers {
       aggregate Bin is optimisticallyConcurrent, has crud { label: string }
     }
   }
@@ -121,9 +121,11 @@ describe("analyzeDeployables lists every frontend", () => {
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
   resource bt { for: Stock, kind: state, use: primary }
-  deployable writer { platform: node, contexts: [Sales], dataSources: [st], port: 3000, serves: none
+  api CoreApi has routes(of: Core)
+  deployable writer { platform: node, contexts: [Sales], dataSources: [st], port: 3000, serves: CoreApi
 }
-  deployable reader { platform: node, contexts: [Stock], dataSources: [bt], port: 3002, serves: none
+  api BackApi has routes(of: Back)
+  deployable reader { platform: node, contexts: [Stock], dataSources: [bt], port: 3002, serves: BackApi
 }
   deployable shopWeb { platform: web design: vuetify, targets: reader, ui: ShopApp, port: 3003 }
   deployable adminWeb { platform: web design: mantine, targets: writer, ui: WebApp, port: 3001 }
@@ -174,12 +176,12 @@ describe("analyzeDeployables names every toolchain the browser does not run", ()
   it("lists Java, Python, Feliz and Flutter deployables as files-only", async () => {
     const source = `system Shop {
   subdomain Core {
-    context Sales {
+    context Sales has handlers {
       aggregate Item is optimisticallyConcurrent, has crud { title: string }
     }
   }
   subdomain Back {
-    context Stock {
+    context Stock has handlers {
       aggregate Bin is optimisticallyConcurrent, has crud { label: string }
     }
   }
@@ -188,9 +190,11 @@ describe("analyzeDeployables names every toolchain the browser does not run", ()
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
   resource bt { for: Stock, kind: state, use: primary }
-  deployable jvApi { platform: java, contexts: [Sales], dataSources: [st], port: 3000, serves: none
+  api CoreApi has routes(of: Core)
+  deployable jvApi { platform: java, contexts: [Sales], dataSources: [st], port: 3000, serves: CoreApi
 }
-  deployable pyApi { platform: python, contexts: [Stock], dataSources: [bt], port: 3002, serves: none
+  api BackApi has routes(of: Back)
+  deployable pyApi { platform: python, contexts: [Stock], dataSources: [bt], port: 3002, serves: BackApi
 }
   deployable fzWeb { platform: feliz design: corporate, targets: jvApi, ui: WebApp, port: 3001 }
   deployable flWeb { platform: flutter, targets: pyApi, ui: BackApp, port: 3003 }

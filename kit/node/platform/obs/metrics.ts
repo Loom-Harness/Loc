@@ -1,5 +1,5 @@
 // Auto-generated.
-import { collectDefaultMetrics, Counter, Histogram, Registry } from "prom-client";
+import { collectDefaultMetrics, Counter, Gauge, Histogram, Registry } from "prom-client";
 
 /** The Prometheus registry every metric registers into; serialized as
  *  the text exposition at `GET /metrics`.  Default process/runtime
@@ -80,4 +80,56 @@ export function recordDomainOperation(aggregate: string, op: string): void {
  *  log line. */
 export function recordDomainFault(kind: string): void {
   domainFaultsTotal.inc({ kind });
+}
+
+/** Total event deliveries dropped, by reason. */
+export const deliveriesDroppedTotal = new Counter({
+  name: "deliveries_dropped_total",
+  help: "Total event deliveries dropped, by reason.",
+  labelNames: ["reason"],
+  registers: [registry],
+});
+
+/** Count one event delivery dropped on purpose, by reason.  Called alongside
+ *  the `delivery_dropped` log line. */
+export function recordDroppedDelivery(reason: string): void {
+  deliveriesDroppedTotal.inc({ reason });
+}
+
+/** Reads one outbox's parked rows: how many, per listener. */
+type ParkedCounts = () => Promise<readonly { listener: string; count: number }[]>;
+
+/** The outboxes a running relay drains; each scrape reads them all. */
+const parkedSources = new Set<ParkedCounts>();
+
+/** Delivery rows parked after the retry policy, by listener. */
+export const outboxParkedDeliveries = new Gauge({
+  name: "outbox_parked_deliveries",
+  help: "Delivery rows parked after the retry policy, by listener.",
+  labelNames: ["listener"],
+  registers: [registry],
+  async collect() {
+    const totals = new Map<string, number>();
+    try {
+      for (const read of parkedSources) {
+        for (const { listener, count } of await read()) {
+          totals.set(listener, (totals.get(listener) ?? 0) + count);
+        }
+      }
+    } catch {
+      // An unreachable database must not fail the scrape: the last values stay.
+      return;
+    }
+    // A listener with no parked row left drops out.
+    this.reset();
+    for (const [listener, count] of totals) this.set({ listener }, count);
+  },
+});
+
+/** Add an outbox to the parked gauge; the returned function takes it out. */
+export function trackParkedDeliveries(read: ParkedCounts): () => void {
+  parkedSources.add(read);
+  return () => {
+    parkedSources.delete(read);
+  };
 }

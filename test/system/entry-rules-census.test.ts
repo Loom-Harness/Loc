@@ -73,9 +73,9 @@ describe("entry-rules census", () => {
     expect(spelled).toEqual(Object.keys(GRAMMAR_WAIVERS).sort());
   });
 
-  it("decides the by-id ETag in the plan: node reads getByIdSendsETag", () => {
-    const routes = readFileSync(join(ROOT, "src/platform/hono/shared/routes-builder.ts"), "utf8");
-    expect(routes).toContain("getByIdSendsETag(agg)");
+  it("decides the by-id ETag in the plan: a handler's read asks getByIdSendsETag", () => {
+    const routes = readFileSync(join(ROOT, "src/ir/plan/route-concurrency.ts"), "utf8");
+    expect(routes).toContain("getByIdSendsETag(aggregate)");
     expect(routes).not.toMatch(/sendsETag\s*=\s*readsIfMatch/);
   });
 

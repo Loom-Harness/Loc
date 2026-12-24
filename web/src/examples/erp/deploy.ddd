@@ -75,12 +75,16 @@ ui BackOffice has scaffold(subdomains: [Sales, Inventory, Procurement, Crm]) {
   }
 }
 
+api SalesApi has routes(of: Sales)
+api InventoryApi has routes(of: Inventory)
+api ProcurementApi has routes(of: Procurement)
+api CrmApi has routes(of: Crm)
 deployable coreApi {
   platform: node
   contexts: [Sales, Inventory, Procurement, Crm, Ledger]
   dataSources: [salesState, inventoryState, procurementState, crmState, ledgerState, ledgerEvents]
   port: 3000
-  serves: none
+  serves: [SalesApi, InventoryApi, ProcurementApi, CrmApi]
 }
 deployable webApp {
   platform: web

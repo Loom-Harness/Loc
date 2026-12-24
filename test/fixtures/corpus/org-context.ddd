@@ -29,15 +29,7 @@ system TenantContext {
 
   subdomain Core {
     tenancy using Org
-    context Books has handlers {
-      aggregate Account is tenantOwned, optimisticallyConcurrent has crud {
-        label: string
-        scope: string?
-        // Records the operating tenant the call ran under, on the wire.
-        operation note() {
-          scope := currentTenant
-        }
-      }
+    context Directory has handlers {
       aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
@@ -53,15 +45,26 @@ system TenantContext {
       // Who may found a tenant: the registry's create is the root-tenant create.
       policy { write Org requires currentUser.role == admin }
     }
+    context Books has handlers, multitenancy {
+      aggregate Account is optimisticallyConcurrent has crud {
+        label: string
+        scope: string?
+        // Records the operating tenant the call ran under, on the wire.
+        operation note() {
+          scope := currentTenant
+        }
+      }
+    }
   }
 
   api BooksApi has routes(of: Core)
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
   resource booksState { for: Books, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Books]
-    dataSources: [booksState]
+    contexts: [Directory, Books]
+    dataSources: [directoryState, booksState]
     serves: BooksApi
     port: 4000
     auth: required

@@ -101,7 +101,7 @@ const RENDERERS: Readonly<
   },
   projectionRows: {
     readers: [
-      "src/platform/hono/shared/projection-builder.ts",
+      "src/platform/hono/shared/projection-store-builder.ts",
       "src/generator/dotnet/projection-emit.ts",
       "src/generator/java/emit/projection-reads.ts",
       "src/generator/python/projections-builder.ts",

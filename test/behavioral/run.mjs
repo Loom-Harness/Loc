@@ -49,9 +49,12 @@ import { runRealtimeGateChecks } from "./realtime-gate.mjs";
 import { runRealtimeOrgChecks } from "./realtime-org.mjs";
 import { runTenantGateChecks } from "./tenant-gate.mjs";
 import { runDeadLetterChecks } from "./dead-letters.mjs";
+import { runClosedOrgChecks } from "./closed-org.mjs";
 import { runHandlerHistoryChecks } from "./handler-history.mjs";
 import { runHistoryActorChecks } from "./history-actors.mjs";
+import { runHistoryReadGateChecks } from "./history-read-gate.mjs";
 import { runHistoryStoreChecks } from "./history-store.mjs";
+import { runNestedSensitiveChecks } from "./nested-sensitive.mjs";
 import { runConsumedFoldChecks } from "./consumed-fold.mjs";
 import { runDeliveryChecks } from "./delivery-relay.mjs";
 import { runMixedDurabilityChecks } from "./mixed-durability.mjs";
@@ -759,11 +762,47 @@ if (runsCheck("history-actors")) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
+// The closed-tenant checks (closed-tenant.mjs): the switch header, the live stream and
+// the log line, counter and outbox row of a dropped delivery, which no
+// `test e2e` block can reach.
+if (runsCheck("closed-org")) {
+  process.stdout.write("\n▶ closed-org\n");
+  const checks = await runClosedOrgChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
 // The history-store checks (history-store.mjs): a rendered module no generated
 // app emits.
 if (runsCheck("history-store")) {
   process.stdout.write("\n▶ history-store\n");
   const checks = await runHistoryStoreChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// Who may read a row's history (history-read-gate.mjs): `policy { read AuditEntry … }`.
+if (runsCheck("history-read-gate")) {
+  process.stdout.write("\n▶ history-read-gate\n");
+  const checks = await runHistoryReadGateChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The nested-sensitive checks (nested-sensitive.mjs): what a read and a
+// browser push show of a tagged value inside a value object or a part.
+if (runsCheck("nested-sensitive")) {
+  process.stdout.write("\n▶ nested-sensitive\n");
+  const checks = await runNestedSensitiveChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);

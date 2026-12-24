@@ -1,0 +1,6 @@
+{
+  "kind": "byte-identical",
+  "why": "localeSwitcherImport loses its export: the svelte layouts emitter that imported it is deleted, so only page-shell uses it; no emitted byte changes",
+  "reviewUntil": "2027-01-16",
+  "hash": "3853d1d7638b31120c4b802836eca2f07ef16e375e5cbc00e7f12e71a8b5b3d9"
+}

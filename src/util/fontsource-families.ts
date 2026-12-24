@@ -2,7 +2,7 @@
 //
 // Every font family Fontsource publishes as an npm package (`@fontsource/<id>`):
 // the families a `theme {}` font can name and the generator can bundle.
-// Source: https://api.fontsource.tenant/v1/fonts and each package's npm `latest`.
+// Source: https://api.fontsource.org/v1/fonts and each package's npm `latest`.
 // Listed by the API but not on npm, so left out: chiron-sung-hk.
 
 /** The version every package is pinned at unless its entry names its own. */

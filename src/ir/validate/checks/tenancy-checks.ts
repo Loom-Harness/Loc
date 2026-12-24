@@ -2,6 +2,7 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { platformFamily } from "../../../language/validators/data/platform-rules.js";
 import { backendPlatformNames, descriptorFor, factsFor } from "../../../platform/metadata.js";
 import { foldEventOrgs, foldTenancyVerdict } from "../../enrich/fold-tenancy.js";
+import { servesUnseenClosing } from "../../plan/closed-org.js";
 import { orglessTenantRefs } from "../../plan/event-org.js";
 import { isStatelessWorkflow } from "../../plan/workflow-stateless.js";
 import type { DeclaredSystemIR, ExprIR, SystemIR, TypeIR } from "../../types/loom-ir.js";
@@ -516,6 +517,22 @@ function validateTenantSources(sys: SystemIR, diags: LoomDiagnostic[]): void {
   for (const d of sys.deployables) {
     const t = d.tenant;
     const source = `${sys.name}/${d.name}`;
+    // Without the registry's rows a backend cannot see that a tenant was closed.
+    // A frozen backend refuses a closable registry altogether.
+    if (
+      backendPlatformNames().includes(d.platform) &&
+      factsFor(d.platform)?.frozen === false &&
+      servesUnseenClosing(sys, d.contextNames)
+    )
+      diags.push({
+        severity: "error",
+        code: "loom.tenancy-registry-remote-unsupported",
+        message: diagMessage("loom.tenancy-registry-remote-unsupported#closable", {
+          deployable: d.name,
+          registry: sys.tenancy!.registryName,
+        }),
+        source,
+      });
     if (!t) {
       if (sys.tenancy && hostsTenantData(sys, d)) {
         diags.push({

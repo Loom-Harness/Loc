@@ -241,6 +241,14 @@ export class DddParserErrorMessageProvider extends LangiumParserErrorMessageProv
     previous: IToken;
     ruleName: string;
   }): string {
+    // `aggregate X ignoring tenantOwned { … }` — `ignoring` is a clause of a
+    // statement, never of a declaration header.
+    if (
+      options.actual.image === "ignoring" &&
+      chevrotainRuleName(options.ruleName) === "Aggregate"
+    ) {
+      return diagMessage("loom.parse-error#ignoring-on-aggregate", {});
+    }
     const role = NAME_TERMINALS[options.expected.name];
     if (role && isKeywordToken(options.actual.tokenType)) {
       return diagMessage("loom.parse-error#reserved-name", {
