@@ -17,6 +17,7 @@ import { kName } from "../../src/system/kubernetes.js";
 import { serviceSlug } from "../../src/util/service-slug.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/ir.js";
+import { theSystem } from "../_helpers/system-view.js";
 import { BACKENDS, PLATFORM_CLAUSE, platformSource } from "../fixtures/corpus/backends.js";
 
 /** Fixtures that between them reach every arm of the contract: OIDC
@@ -65,7 +66,7 @@ describe("env contract × compose / k8s", () => {
           .readFileSync(path.join(corpusDir, `${fixture}.ddd`), "utf8")
           .replaceAll("__PLATFORM__", platformSource(PLATFORM_CLAUSE[backend]));
         const files = await generateSystemFiles(src, { emitKubernetes: true });
-        const sys = (await buildLoomModel(src)).systems[0]!;
+        const sys = theSystem(await buildLoomModel(src));
         const compose = files.get("docker-compose.yml")!;
         const missing: string[] = [];
         let checked = 0;

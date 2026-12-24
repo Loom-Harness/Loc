@@ -11,6 +11,7 @@ import { snake } from "../../../util/naming.js";
 import { browserBackplaneEvents } from "../../plan/channel-bindings.js";
 import type {
   BoundedContextIR,
+  DeclaredSystemIR,
   DeployableIR,
   SubdomainIR,
   SystemIR,
@@ -46,7 +47,7 @@ export function validateSystem(sys: SystemIR, diags: LoomDiagnostic[]): void {
 // deploy-time breakage the IR can catch here (finding 20 / B24).
 // ---------------------------------------------------------------------------
 
-export function validateComposeUniqueness(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateComposeUniqueness(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   // Host-port collisions across deployables (plus the bundled Keycloak port).
   const ownersByPort = new Map<number, string[]>();
   const addOwner = (port: number, owner: string): void => {
@@ -111,7 +112,7 @@ export function validateComposeUniqueness(sys: SystemIR, diags: LoomDiagnostic[]
 //     consumer gap is a delivery hole — M-T4.4 design §5.)
 // ---------------------------------------------------------------------------
 
-export function validateChannelWiring(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateChannelWiring(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const ctxByName = new Map<string, BoundedContextIR>();
   for (const m of sys.subdomains) for (const c of m.contexts) ctxByName.set(c.name, c);
   // channel name -> owning context (channels are context members; bare names
@@ -244,7 +245,10 @@ export function validateChannelWiring(sys: SystemIR, diags: LoomDiagnostic[]): v
 // (its `loom.channel-consumer-unwired` skips frontends "consume via M-T1.10
 // realtime").
 
-export function validateRelayTargetNotSubscribed(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateRelayTargetNotSubscribed(
+  sys: DeclaredSystemIR,
+  diags: LoomDiagnostic[],
+): void {
   const byName = new Map(sys.deployables.map((d) => [d.name, d]));
   // channel name -> owning context (channels are context members; bare names
   // are system-unique per the channelSource resolution rule).

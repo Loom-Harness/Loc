@@ -13,7 +13,12 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor } from "../../../platform/metadata.js";
 import { reactedEventNames, timerOwner, timerTickEndpoints } from "../../enrich/hosting-facts.js";
-import type { BoundedContextIR, SystemIR, TimerSourceIR } from "../../types/loom-ir.js";
+import type {
+  BoundedContextIR,
+  DeclaredSystemIR,
+  SystemIR,
+  TimerSourceIR,
+} from "../../types/loom-ir.js";
 import { eachContextBody } from "../../util/bodies.js";
 import { eventOrg } from "../../util/tenant-stance.js";
 import { walkStmtsDeep, workflowEmits } from "../../util/walk.js";
@@ -172,7 +177,7 @@ export function validateTimerSources(sys: SystemIR, diags: LoomDiagnostic[]): vo
   }
 }
 
-function pushUnbound(ts: TimerSourceIR, sys: SystemIR, diags: LoomDiagnostic[]): void {
+function pushUnbound(ts: TimerSourceIR, sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   diags.push({
     severity: "warning",
     code: "loom.timer-source-unbound",

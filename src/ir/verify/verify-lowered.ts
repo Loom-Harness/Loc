@@ -50,7 +50,7 @@ import type {
 } from "../types/loom-ir.js";
 import { aggregateArg, allContexts } from "../types/loom-ir.js";
 import type { OriginRef } from "../types/origin.js";
-import type { SystemIR } from "../types/system.js";
+import type { DeclaredSystemIR } from "../types/system.js";
 import {
   walkExprChildren,
   walkExprDeep,
@@ -1055,7 +1055,7 @@ function checkWorkflowBlocks(block: readonly WorkflowStmtIR[], report: Report): 
 // ---------------------------------------------------------------------------
 
 /** The ui facet of `sys`: each aggregate's operations and finds. */
-function uiFacet(model: LoomModel, sys: SystemIR | undefined): UiFacet {
+function uiFacet(model: LoomModel, sys: DeclaredSystemIR | undefined): UiFacet {
   const operations = new Map<string, Set<string>>();
   const ctxs = sys?.subdomains.flatMap((sd) => sd.contexts) ?? [];
   for (const ctx of [...ctxs, ...model.contexts]) {
@@ -1074,7 +1074,7 @@ function uiFacet(model: LoomModel, sys: SystemIR | undefined): UiFacet {
 
 function verifyUiBodies(
   model: LoomModel,
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   modelWide: ContextIndex["modelWide"],
   out: LoweringViolation[],
 ): void {
@@ -1147,11 +1147,11 @@ function verifyTests(
   modelWide: ContextIndex["modelWide"],
   out: LoweringViolation[],
 ): void {
-  const systemOf = new Map<BoundedContextIR, SystemIR>();
+  const systemOf = new Map<BoundedContextIR, DeclaredSystemIR>();
   for (const sys of model.systems)
     for (const c of sys.subdomains.flatMap((sd) => sd.contexts)) systemOf.set(c, sys);
-  const facets = new Map<SystemIR | undefined, UiFacet>();
-  const facetFor = (sys: SystemIR | undefined): UiFacet => {
+  const facets = new Map<DeclaredSystemIR | undefined, UiFacet>();
+  const facetFor = (sys: DeclaredSystemIR | undefined): UiFacet => {
     let f = facets.get(sys);
     if (!f) {
       f = uiFacet(model, sys);

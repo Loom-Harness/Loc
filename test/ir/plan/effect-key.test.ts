@@ -15,6 +15,7 @@ import {
   remoteCallRetry,
 } from "../../../src/ir/plan/effect-key.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 const SOURCE = readFileSync("test/fixtures/corpus/api-call.ddd", "utf8").replaceAll(
   "__PLATFORM__",
@@ -46,7 +47,7 @@ describe("effect-key plan", () => {
 
   it("keeps the key store on every node deployable that serves; a frozen one only when called", async () => {
     const keeps = async (source: string) => {
-      const sys = (await buildLoomModel(source)).systems[0]!;
+      const sys = theSystem(await buildLoomModel(source));
       return Object.fromEntries(
         sys.deployables.map((d) => [d.name, keepsIdempotencyStore(d, sys)]),
       );
