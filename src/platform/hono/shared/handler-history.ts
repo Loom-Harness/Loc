@@ -12,6 +12,7 @@ import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
 import type { LiveWorkflowStmtTarget } from "../../../generator/_workflow/stmt-target.js";
 import { historyTableOf } from "../../../generator/typescript/emit/history-tables.js";
+import { lineageRowMembers } from "../../../generator/typescript/emit/lineage-row.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
 import { type AnnouncingSave, announcementPlan } from "../../../ir/plan/after-save.js";
 import { leavesLineage } from "../../../ir/plan/handler-audit.js";
@@ -88,7 +89,7 @@ export function handlerAnnouncer(
   const saveLines = (e: SaveEntry, at: AnnouncingSave | undefined, indent: string): string[] => [
     `${indent}await ${scope.handleOf(e.repoName)}.save(${DOMAIN_NAMES.ts.binding(e.name)});`,
     ...announce(at, indent),
-    ...(lineage(e) ? provenanceFlushLines(e, seq++, indent, scope, ctx.name) : []),
+    ...(lineage(e) ? provenanceFlushLines(e, seq++, indent, scope, ctx) : []),
   ];
 
   /** `lines`, a block's rendered body, then the saves the block owes. */
@@ -175,8 +176,10 @@ function provenanceFlushLines(
   n: number,
   indent: string,
   scope: HistoryScope,
-  context: string,
+  ctx: Pick<BoundedContextIR, "name" | "aggregates">,
 ): string[] {
+  const context = ctx.name;
+  const agg = ctx.aggregates.find((a) => a.name === save.aggName)!;
   const v = DOMAIN_NAMES.ts.binding(save.name);
   return [
     `${indent}const __prov${n} = ${v}.drainProv();`,
@@ -185,17 +188,7 @@ function provenanceFlushLines(
     scope.usingMikro
       ? `${indent}  await ${scope.handle}.insert(${T.provenanceRecordRowOf}.${context}.${save.aggName}, {`
       : `${indent}  await ${scope.handle}.insert(${historyTableOf("provenance", context, save.aggName, `${T.schema}`)}).values({`,
-    `${indent}    traceId: ${T.randomUUID}(),`,
-    `${indent}    snapshotId: t.snapshotId,`,
-    `${indent}    targetType: t.target.type,`,
-    `${indent}    field: t.target.field,`,
-    `${indent}    inputs: t.inputs,`,
-    `${indent}    computedValue: t.computedValue,`,
-    `${indent}    at: new Date(),`,
-    `${indent}    correlationId: __provCtx${n}?.correlationId ?? null,`,
-    `${indent}    scopeId: __provCtx${n}?.scopeId ?? null,`,
-    `${indent}    actorId: __provCtx${n}?.actorId ?? null,`,
-    `${indent}    parentId: __provCtx${n}?.parentId ?? null,`,
+    ...lineageRowMembers(agg, v, `__provCtx${n}`).map((m) => `${indent}    ${m}`),
     `${indent}  });`,
     `${indent}}`,
     `${indent}if (__prov${n}.length > 0) {`,
