@@ -367,6 +367,16 @@ export function runtimeTableStore(
   return store?.kind === "outbox" ? store : undefined;
 }
 
+/** The field of `agg` that holds a stored event's wire (a dead letter's
+ *  `payload`): what it answers is the event's fields, not one value. */
+export function storedEventField(agg: {
+  readonly name: string;
+  readonly builtin?: boolean;
+}): string | undefined {
+  if (!keepsRowsInRuntimeTable(agg)) return undefined;
+  return builtinAggregate(agg.name)?.fields.find((f) => f.type === "json")?.name;
+}
+
 /** Whether `agg` keeps its rows in a runtime table (a built-in over the
  *  outbox): it derives no table of its own.  The migration builder and the
  *  persisted-table check both ask this, so they list the same tables. */

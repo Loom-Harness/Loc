@@ -33,6 +33,7 @@
 // npm install + boot), mirroring the other runners' BASE env convention.
 
 import { build } from "esbuild";
+import { runOpsJobChecks } from "./ops-jobs.mjs";
 import pg from "pg";
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -487,6 +488,19 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("dead-letters"))) {
 
 const wireBad = await wire.finish();
 
+// The operator jobs (ops-jobs.mjs), on both adapters: this leg has the Postgres
+// they need, with two roles in it.
+let jobsFailed = 0;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("ops-jobs"))) {
+  process.stdout.write("\n▶ ops-jobs\n");
+  const checks = await runOpsJobChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) jobsFailed = 1;
+}
+
 // `npm run db:migrate` over two databases (db-migrate.mjs), on both adapters:
 // this leg has the Postgres it needs.
 let migrateFailed = 0;
@@ -501,4 +515,4 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("db-migrate"))) {
 }
 
 const failed = loop.finish(wireBad);
-process.exit(deadLettersBad || migrateFailed ? 1 : failed);
+process.exit(failed || deadLettersBad || jobsFailed || migrateFailed ? 1 : 0);
