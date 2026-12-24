@@ -425,7 +425,7 @@ Generated (node, `host/workflows.ts`):
 
 ```ts
 responses: { 200: { description: "OK", content: { "application/json": { schema: z.number().int().openapi({ format: "int32" }) } } }, … },
-async (httpCtx) => {
+async (c) => {
   …
   let workflowResult!: number;
   await db.transaction(async (tx) => {
@@ -435,7 +435,7 @@ async (httpCtx) => {
     const source = await accounts.getById(fromAccount);
     workflowResult = source.balance;
   });
-  return httpCtx.json(workflowResult, 200);
+  return c.json(workflowResult, 200);
 }
 ```
 
@@ -483,7 +483,7 @@ workflow Hold {
 ```ts
 // node — the 200 is the saga row in the instance shape
 workflowResult = state;
-return httpCtx.json(workflowResult as z.infer<typeof HoldInstanceResponse>, 200);
+return c.json(workflowResult as z.infer<typeof HoldInstanceResponse>, 200);
 ```
 
 ### Expected failures — `create(…): T or E`
@@ -513,10 +513,10 @@ workflow Pay transactional {
 if (workflowResult.type === "PaymentDeclined") throw rollback;
 …
 if (workflowResult.type === "PaymentDeclined") {
-  return httpCtx.json({ ...workflowResult, type: "/errors/payment-declined", title: "Payment Declined", status: 409, … }, 409, { "content-type": "application/problem+json" });
+  return c.json({ ...workflowResult, type: "/errors/payment-declined", title: "Payment Declined", status: 409, … }, 409, { "content-type": "application/problem+json" });
 }
 for (const ev of workflowEvents) await events.dispatch(ev);
-return httpCtx.json(workflowResult as unknown as z.infer<typeof ReceiptOrPaymentDeclinedSuccess>, 200);
+return c.json(workflowResult as unknown as z.infer<typeof ReceiptOrPaymentDeclinedSuccess>, 200);
 ```
 
 `commandHandler` / `queryHandler` take the same `T or E` result.  Per-backend
@@ -956,7 +956,7 @@ host/app.ts                   — mounts the workflows router under /workflows
 
 A plain workflow's handler reads on the request's `db` handle and opens
 `db.transaction(async (tx) => {...})` at the first command it sends; each send
-is a call of the target context's `dispatch<Record>(tx, __deferred, {...})`, and
+is a call of the target context's `dispatch<Record>(tx, deferredEvents, {...})`, and
 the state row and the durable outbox rows are written on the same `tx`.  The
 buffered events are flushed after the commit.  A `transactional` workflow holds
 one `db.transaction` around the whole body.

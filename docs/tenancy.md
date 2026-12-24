@@ -223,7 +223,7 @@ aggregate Organization is optimisticallyConcurrent { name: string }   // you wri
 ```ts
 // node — <context>/organization.repository.ts (generated)
 async all(): Promise<Organization[]> {
-  const rootRows = await this.db.select().from(schema.tenants)
+  const tenantRows = await this.db.select().from(schema.tenants)
     .where(eq(schema.organizations.id, requireCurrentUser().tenantId));
   ...
 }
@@ -1199,7 +1199,7 @@ api PeopleApi has routes(of: Core)
 ```ts
 // node: people/tenant.repository.ts — the match ANDs with the registry's read scope
 const searchOrgsMatchCriterion = (q: string) => sql`strpos(${sql`lower(${schema.tenants.name})`}, ${q.toLowerCase()}) > 0`;
-const rootRows = await this.db.select().from(schema.tenants)
+const tenantRows = await this.db.select().from(schema.tenants)
   .where(and(searchOrgsMatchCriterion(q), orgScope())).orderBy(orderBy, asc(schema.tenants.id)).limit(pageSize).offset(offset);
 ```
 

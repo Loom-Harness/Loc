@@ -39,10 +39,10 @@ workflow fulfillment requires currentUser.role == supervisor {
 == node
 ```ts
 // host/workflows.ts — GET /api/workflows/fulfillment/instances
-const currentUser = (httpCtx as unknown as { get(k: "currentUser"): User }).get("currentUser");
+const currentUser = (c as unknown as { get(k: "currentUser"): User }).get("currentUser");
 if (!(currentUser.role === "supervisor")) throw new ForbiddenError("Forbidden: workflow fulfillment instances");
 const rows = await db.select().from(schema.fulfillments);
-return httpCtx.json(rows as unknown as z.infer<typeof FulfillmentInstanceListResponse>, 200);
+return c.json(rows as unknown as z.infer<typeof FulfillmentInstanceListResponse>, 200);
 ```
 == dotnet
 ```csharp
@@ -119,21 +119,21 @@ The handler logs `workflow_started`, runs the body — reads, then its sends in 
 == node
 ```ts
 // host/workflows.ts — POST /api/workflows/place_order
-async (httpCtx) => {
-  const body = httpCtx.req.valid("json");
+async (c) => {
+  const body = c.req.valid("json");
   const customerId = Ids.CustomerId(body.customerId);
   const placedAt = body.placedAt;
   const workflowEvents: Events.DomainEvent[] = [];
-  const __deferred = deferredDispatcher(events);
+  const deferredEvents = deferredDispatcher(events);
   const customers = new CustomerRepository(db, events);
   const customer = await customers.getById(customerId);
   await db.transaction(async (tx) => {
-    const order = (await dispatchCreateOrderCommand(tx, __deferred, { customerId: customerId, status: OrderStatus.Draft, placedAt: placedAt })) as unknown as Ids.OrderId;
+    const order = (await dispatchCreateOrderCommand(tx, deferredEvents, { customerId: customerId, status: OrderStatus.Draft, placedAt: placedAt })) as unknown as Ids.OrderId;
     workflowEvents.push({ type: "OrderPlaced", order: order, at: placedAt });
   });
-  await __deferred.flush();
+  await deferredEvents.flush();
   for (const ev of workflowEvents) await events.dispatch(ev);
-  return httpCtx.body(null, 204);
+  return c.body(null, 204);
 }
 ```
 == dotnet
@@ -236,14 +236,14 @@ workflow openAccount {
 ```ts
 // host/workflows.ts — the 200 is typed from the declared result
 responses: { 200: { description: "OK", content: { "application/json": { schema: z.string() } } }, … },
-async (httpCtx) => {
+async (c) => {
   …
   let workflowResult!: string;
   await db.transaction(async (tx) => {
-    const account = (await dispatchCreateAccountCommand(tx, __deferred, { owner: owner, number: number, balance: 0 })) as unknown as Ids.AccountId;
+    const account = (await dispatchCreateAccountCommand(tx, deferredEvents, { owner: owner, number: number, balance: 0 })) as unknown as Ids.AccountId;
     workflowResult = account;
   });
-  return httpCtx.json(workflowResult, 200);
+  return c.json(workflowResult, 200);
 }
 ```
 == dotnet
@@ -361,10 +361,10 @@ await db.transaction(async (tx) => {
 }
 if (!(workflowResult.type === "PaymentDeclined")) await deferredEvents.flush();
 if (workflowResult.type === "PaymentDeclined") {
-  return httpCtx.json({ ...workflowResult, type: "/errors/payment-declined", title: "Payment Declined", status: 409, detail: "Payment Declined", instance: httpCtx.req.path }, 409, { "content-type": "application/problem+json" });
+  return c.json({ ...workflowResult, type: "/errors/payment-declined", title: "Payment Declined", status: 409, detail: "Payment Declined", instance: c.req.path }, 409, { "content-type": "application/problem+json" });
 }
 for (const ev of workflowEvents) await events.dispatch(ev);
-return httpCtx.json(workflowResult as unknown as z.infer<typeof ReceiptOrPaymentDeclinedSuccess>, 200);
+return c.json(workflowResult as unknown as z.infer<typeof ReceiptOrPaymentDeclinedSuccess>, 200);
 ```
 == dotnet
 ```csharp
@@ -558,7 +558,7 @@ queryHandler BoardRow(accountId: Account id): AccountBoard {
 // <api>/routes.ts — readers and the wire step exported from host/projections.ts
 const one = await readAccountBoardRow(db, accountId);
 if (!one) throw new AggregateNotFoundError(`AccountBoard ${accountId} not found`);
-return httpCtx.json(accountBoardWire(one) as unknown, 200);
+return c.json(accountBoardWire(one) as unknown, 200);
 ```
 == dotnet
 ```csharp
@@ -615,7 +615,7 @@ workflow Labeller {
 const o = (await orders.findByCode(c, { limit: 1 }))[0] ?? null;
 const text = o !== null ? o.status : "missing";
 await db.transaction(async (tx) => {
-  await dispatchCreateNoteCommand(tx, __deferred, { text: text });
+  await dispatchCreateNoteCommand(tx, deferredEvents, { text: text });
 });
 ```
 
@@ -635,13 +635,13 @@ workflow Bump {
 // host/workflows.ts (node)
 const p = await provs.getById(x);
 await db.transaction(async (tx) => {
-  const provs = new ProvRepository(tx, __deferred);
+  const provs = new ProvRepository(tx, deferredEvents);
   if (p.rank > 0) {
-    await dispatchBumpProvCommand(tx, __deferred, { id: x });
+    await dispatchBumpProvCommand(tx, deferredEvents, { id: x });
   }
   const after = await provs.getById(x);
   if (after.bumps >= 2) {
-    await dispatchCreateNoteCommand(tx, __deferred, { text: "bumped twice" });
+    await dispatchCreateNoteCommand(tx, deferredEvents, { text: "bumped twice" });
   }
 });
 ```
@@ -681,7 +681,7 @@ queryHandler CountBig(n: int): int { return Item.all(Big(n)).count }
 ```ts
 // node — the read is the hoisted `let`, the answer reads off it
 const readItems = await items.findBig(n);
-return httpCtx.json(readItems.length as unknown, 200);
+return c.json(readItems.length as unknown, 200);
 ```
 
 A read the statement evaluates only on some paths — inside a lambda, on the right of `&&` / `||` / `??`, in a `?:` branch or in a `match` arm — is not hoisted, because running it ahead of the statement would run it where the source does not (a `get` throws on a miss). It is rejected with `loom.workflow-inline-repository-call`:
@@ -766,7 +766,7 @@ workflow fulfil {
 // host/workflows.ts
 function fulfilSlaDays(priority: number): number { return priority > 5 ? 1 : 5; }
 // …
-await dispatchScheduleShipmentOrderCommand(tx, __deferred, { id: orderId, days: fulfilSlaDays(order.priority) });
+await dispatchScheduleShipmentOrderCommand(tx, deferredEvents, { id: orderId, days: fulfilSlaDays(order.priority) });
 ```
 == dotnet
 ```csharp
@@ -1163,8 +1163,8 @@ The isolation level is threaded into each backend's native transaction API, for 
 // host/workflows.ts — POST /api/workflows/transfer_credit
 await db.transaction(async (tx) => {
   if (!(amount > 0)) throw new DomainError("Business rule violated", "precondition");
-  await dispatchDeductCreditCustomerCommand(tx, __deferred, { id: payer, amount: amount });
-  await dispatchAddCreditCustomerCommand(tx, __deferred, { id: payee, amount: amount });
+  await dispatchDeductCreditCustomerCommand(tx, deferredEvents, { id: payer, amount: amount });
+  await dispatchAddCreditCustomerCommand(tx, deferredEvents, { id: payee, amount: amount });
 }, { isolationLevel: "serializable" });
 ```
 == dotnet

@@ -47,7 +47,7 @@ Drizzle has no global query filter, so the repository builder AND-s the predicat
 // <context>/order.repository.ts
 import { requireCurrentUser } from "../../auth/middleware";
 
-const rootRows = await tx.select().from(schema.orders).where(and(eq(schema.orders.id, id), eq(schema.orders.tenantId, requireCurrentUser().tenantId)));          // findById
+const orderRows = await tx.select().from(schema.orders).where(and(eq(schema.orders.id, id), eq(schema.orders.tenantId, requireCurrentUser().tenantId)));          // findById
 const countRows = await this.db.select({ value: count() }).from(schema.orders).where(eq(schema.orders.tenantId, requireCurrentUser().tenantId));            // all()
 ```
 == dotnet
@@ -496,7 +496,7 @@ The `softDeletable` `filter !this.isDeleted` is **non-principal**, so no auth is
 == node
 ```ts
 // <context>/item.repository.ts — !isDeleted AND-ed into every read
-const rootRows = await this.db.select().from(schema.items).where(not(eq(schema.items.isDeleted, true)));
+const itemRows = await this.db.select().from(schema.items).where(not(eq(schema.items.isDeleted, true)));
 ```
 == dotnet
 ```csharp

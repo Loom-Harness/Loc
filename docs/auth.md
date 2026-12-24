@@ -1350,11 +1350,11 @@ mapper.
 ```csharp
 // generated (.NET) — the read handler's projection, two masked fields
 return found is null ? null : new PersonResponse(found.Id.Value, found.Name,
-    (RequestContext.Current?.CurrentUser is { } __maskUser0 && ((__maskUser0.Permissions).Contains("hr.salaryUnmask"))) ? (decimal?)(found.Salary) : null,
-    (RequestContext.Current?.CurrentUser is { } __maskUser1 && ((__maskUser1.Permissions).Contains("hr.salaryUnmask"))) ? (string?)(found.NationalId) : null);
+    (RequestContext.Current?.CurrentUser is { } viewer && ((viewer.Permissions).Contains("hr.salaryUnmask"))) ? (decimal?)(found.Salary) : null,
+    (RequestContext.Current?.CurrentUser is { } viewer2 && ((viewer2.Permissions).Contains("hr.salaryUnmask"))) ? (string?)(found.NationalId) : null);
 ```
 
-The pattern variable is **numbered** (`__maskUser0`, `__maskUser1`, …) rather
+The pattern variable is **numbered** from the second one on (`viewer`, `viewer2`, …) rather
 than fixed. `x is { } n` declares `n` in the enclosing BLOCK, not in the
 conditional expression that tests it, so a second wrap in the same C# scope
 would redeclare the same local — `CS0128`. Two masked fields on one aggregate

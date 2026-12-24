@@ -1161,7 +1161,7 @@ api LedgerApi has routes(of: Core) {
 const w = await wallets.getById(walletId);
 w.rename(name);
 await wallets.save(w);
-return httpCtx.json(wallets.toWire(w) as z.infer<typeof WalletResponse>, 200);
+return c.json(wallets.toWire(w) as z.infer<typeof WalletResponse>, 200);
 ```
 == dotnet
 ```csharp

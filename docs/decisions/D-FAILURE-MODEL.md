@@ -118,7 +118,7 @@ workflow Pay {
 });
 } catch (err) { if (err !== rollback) throw err; }
 if (!(workflowResult.type === "PaymentDeclined")) await deferredEvents.flush();
-if (workflowResult.type === "PaymentDeclined") return httpCtx.json({ ...workflowResult, … status: 409 … }, 409, …);
+if (workflowResult.type === "PaymentDeclined") return c.json({ ...workflowResult, … status: 409 … }, 409, …);
 ```
 
 (.NET rolls back the `IUnitOfWork` transaction and leaves the event deferral

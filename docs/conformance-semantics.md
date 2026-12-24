@@ -1434,12 +1434,12 @@ the conforming backends, and the fix that established it.
   traded for another, and a worse one (the row disappears from a read that
   never mentioned the join target at all).
 - **Per-backend shape.** .NET: `customerById.TryGetValue(d.CustomerId, out var
-  __j0) ? __j0.Name : default!` — one `out var` PER joined select, all in one
+  joined) ? joined.Name : default!` — one `out var` PER joined select, all in one
   lambda scope (distinct temp names, `CS0128`-safe), the wire coercion sitting
   INSIDE the guarded arm. Node: `const customer = customerById.get(r.customerId as
   string); … customer === undefined ? null : customer.name` — one binding per row
   per join alias, reused across every select reading that alias. Python: a
-  walrus-bound guard inline per select, `(__j0.name if (__j0 :=
+  walrus-bound guard inline per select, `(joined.name if (joined :=
   customer_by_id.get(str(r.customer_id))) is not None else None)`. Elixir: a
   total `__joined/2` reader, `__joined(Map.get(customer_by_id,
   record.customer_id), :name)`, nil-safe by construction. Java (wave-2

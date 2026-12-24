@@ -869,7 +869,7 @@ A single-value read is spelled one of three ways, by what a miss means:
 ```ts
 // node — queryHandler One(id: Order id): Order
 const o = await orders.getById(id);     // absent → AggregateNotFoundError → 404
-return httpCtx.json(orders.toWire(o) as z.infer<typeof OrderResponse>, 200);
+return c.json(orders.toWire(o) as z.infer<typeof OrderResponse>, 200);
 ```
 
 ### `T?` as a query return
@@ -895,7 +895,7 @@ As a query return it answers the success body at `200` and a `404` ProblemDetail
 const readOrders = (await orders.findByRef(ref, { limit: 1 }))[0] ?? null;
 const found = readOrders;
 if (found == null) throw new AggregateNotFoundError("not_found");
-return httpCtx.json(orders.toWire(found) as z.infer<typeof OrderResponse>, 200);
+return c.json(orders.toWire(found) as z.infer<typeof OrderResponse>, 200);
 ```
 == python
 ```python

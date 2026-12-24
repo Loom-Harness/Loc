@@ -84,7 +84,7 @@ request: { body: { content: { "application/json": { schema: z.object({ code: z.s
 const cmd = { code: body.code, region: body.region };
 const o = Order.create({ code: cmd.code, region: cmd.region });
 await orders.save(o);
-return httpCtx.json(o.id as unknown, 200);
+return c.json(o.id as unknown, 200);
 ```
 == dotnet
 ```csharp

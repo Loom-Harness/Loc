@@ -45,7 +45,7 @@ let i = Invoice.getBy(number: n)        // this tenant's invoice `n`
 ```ts
 // node — the key read filters on `number`; `invoiceScope()` is the tenant floor every read ANDs in
 async getByNumber(number: string): Promise<Invoice> {
-  const rootRows = await this.db.select().from(schema.invoices)
+  const invoiceRows = await this.db.select().from(schema.invoices)
     .where(and(eq(schema.invoices.number, number), invoiceScope())).orderBy(asc(schema.invoices.id)).limit(1);
 ```
 
@@ -130,7 +130,7 @@ api OrderingApi has routes(of: Ordering) { route GET "/orders/{orderId}/trail" -
 // http/orderingApi-routes.ts — AuditEntry from audit/history.ts
 const h = await readOrderHistory(db, orders, orderId);
 if (!h) throw new AggregateNotFoundError(`Order ${orderId} not found`);
-return httpCtx.json(h as unknown, 200);
+return c.json(h as unknown, 200);
 ```
 == dotnet
 ```csharp
@@ -242,13 +242,13 @@ Each backend emits **one repository method per used (verb, tuple, `ignoring` sta
 ```ts
 // <context>/product.repository.ts
 async getBySku(sku: string): Promise<Product> {
-  const rootRows = await this.db.select().from(schema.products).where(and(eq(schema.products.sku, sku), not(eq(schema.products.isDeleted, true)))).orderBy(asc(schema.products.id)).limit(1);
-  if (rootRows.length === 0) throw new AggregateNotFoundError("not_found");
+  const productRows = await this.db.select().from(schema.products).where(and(eq(schema.products.sku, sku), not(eq(schema.products.isDeleted, true)))).orderBy(asc(schema.products.id)).limit(1);
+  if (productRows.length === 0) throw new AggregateNotFoundError("not_found");
   // …rehydrate
 }
 async findByRegionAndName(region: string, name: string): Promise<Product | null> { /* …returns null on a miss */ }
 async getBySkuIgnoringAll(sku: string): Promise<Product> {
-  const rootRows = await this.db.select().from(schema.products).where(eq(schema.products.sku, sku)).orderBy(asc(schema.products.id)).limit(1);
+  const productRows = await this.db.select().from(schema.products).where(eq(schema.products.sku, sku)).orderBy(asc(schema.products.id)).limit(1);
   // …
 }
 // host/workflows.ts — the call site
@@ -382,7 +382,7 @@ aggregate Rack is optimisticallyConcurrent {
 if (!(((await new CategoryShareRepository(db, events).findForRackCreate(Ids.CategoryId(body.category), currentUser.id)) !== null))) throw new ForbiddenError("Forbidden: …");
 // …and the synthesized read on CategoryShare's repository
 async findForRackCreate(category: Ids.CategoryId, grantee: string): Promise<CategoryShare | null> {
-  const rootRows = await this.db.select().from(schema.categoryShares)
+  const categoryShareRows = await this.db.select().from(schema.categoryShares)
     .where(and(and(eq(schema.categoryShares.category, category), eq(schema.categoryShares.grantee, grantee)), categoryShareScope()))
     .orderBy(asc(schema.categoryShares.id)).limit(1);
   …
@@ -426,7 +426,7 @@ async findAllByOrdersForCustomer(c: string, page: number, pageSize: number, sort
   const countRows = await this.db.select({ value: count() }).from(schema.orders).where(and(eq(schema.orders.customer, c), not(eq(schema.orders.isDeleted, true))));
   const total = Number(countRows[0]?.value ?? 0);
   const totalPages = pageSize > 0 ? Math.ceil(total / pageSize) : 0;
-  const rootRows = await this.db.select().from(schema.orders).where(and(eq(schema.orders.customer, c), not(eq(schema.orders.isDeleted, true)))).orderBy(orderBy).limit(pageSize).offset(offset);
+  const orderRows = await this.db.select().from(schema.orders).where(and(eq(schema.orders.customer, c), not(eq(schema.orders.isDeleted, true)))).orderBy(orderBy).limit(pageSize).offset(offset);
   // …
   return { items, page, pageSize, total, totalPages };
 }
@@ -675,7 +675,7 @@ api CatalogApi has routes(of: Sales) { route GET "/big" -> Catalog.ListBig }
 request: { query: z.object({ min: moneySchema, page: z.coerce.number().int().min(1).max(1000000).default(1), pageSize: z.coerce.number().int().min(1).max(500).default(20), sort: z.string().default("id"), dir: z.string().default("asc") }) },
 // …
 const result = await orders.findAllByHighValue(min, query.page, query.pageSize, query.sort, query.dir);
-return httpCtx.json({ ...result, items: result.items.map((item) => orders.toWire(item)) }, 200);
+return c.json({ ...result, items: result.items.map((item) => orders.toWire(item)) }, 200);
 ```
 == dotnet
 ```csharp
@@ -777,7 +777,7 @@ domainService ProductQueries {
 == node
 ```ts
 async findFirstProductsInRegionIgnoringSoftDeletable(region: string): Promise<Product | null> {
-  const rootRows = await this.db.select().from(schema.products)
+  const productRows = await this.db.select().from(schema.products)
     .where(productsInRegionCriterion(region)).orderBy(asc(schema.products.id)).limit(1);
   …
 }
@@ -1070,7 +1070,7 @@ const TopRankedQuery = z.object({
   maxRank: z.coerce.number().int().min(-2147483648, "Integer out of range").max(2147483647, "Integer out of range").openapi({ format: "int32" }),
 }).openapi("TopRankedQuery");
 // …
-      const { maxRank } = httpCtx.req.valid("query");
+      const { maxRank } = c.req.valid("query");
       const [row] = await db.select({ providers: count() }).from(schema.matchResults).where(lte(schema.matchResults.rank, maxRank));
 ```
 == python
