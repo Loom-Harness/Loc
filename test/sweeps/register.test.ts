@@ -15,7 +15,6 @@ import { corpusIds } from "./corpus.js";
 import { generate } from "./harness.js";
 import { KNOWN_FAILURES } from "./known-failures.js";
 import {
-  isNightly,
   isTypeSlot,
   LANDINGS,
   LOWERED,
@@ -142,13 +141,14 @@ describe("the sweep's cells", () => {
     }
   });
 
-  it("try every reserved word nightly, and a few of them on a pull request", () => {
-    const files = new Map([["c/schema.ts", "export const zz9 = 1;\nconst rows = 2;\n"]]);
-    expect(loweredNames(files, false)).toEqual(["Class", "Default", "Delete", "New", "Rows"]);
-    expect(loweredNames(files, true)).toEqual(expect.arrayContaining(["Await", "New", "Rows"]));
-    expect(isNightly({ GITHUB_EVENT_NAME: "schedule" })).toBe(true);
-    expect(isNightly({ LOOM_NIGHTLY: "1" })).toBe(true);
-    expect(isNightly({ GITHUB_EVENT_NAME: "pull_request" })).toBe(false);
+  it("try a lower-cased slot under the names it can meet", () => {
+    const names = (text: string): string[] => loweredNames(new Map([["c/x.ts", text]]));
+    const alone = names("export const zz9 = 1;\nconst rows = 2;\n");
+    expect(alone).toEqual(expect.arrayContaining(["Await", "New", "Rows"]));
+    expect(names("const rows = schema.zz9;\n")).toEqual([]);
+    expect(names("const zz9Routes = 1;\nconst authRoutes = 2;\nconst rows = 3;\n")).toEqual([
+      "Auth",
+    ]);
   });
 
   it("put an ordinary type in every landing", async () => {

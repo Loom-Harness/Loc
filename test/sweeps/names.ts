@@ -19,6 +19,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isGrammarKeyword, isSoftKeyword } from "../../src/language/soft-keywords.js";
 import { reservedWords } from "../../src/util/target-identifiers.js";
+import { blankTsLiterals } from "../../src/util/ts-scan.js";
 import { type Point, system } from "./axes.js";
 
 interface Slot {
@@ -269,28 +270,29 @@ export function loweredModel(slot: string, names: readonly string[]): string {
   });
 }
 
-/** The reserved words a pull request tries.  The rest are for the nightly run: a
- *  word starts failing only at a new binding site, and every site reads the
- *  symbol plan (`symbol-plan-census.test.ts`). */
-const SAMPLE_WORDS = ["class", "default", "delete", "new"];
-
-/** Whether this run tries every reserved word: the scheduled workflow run, or a
- *  local one with `LOOM_NIGHTLY=1`. */
-export const isNightly = (env: Readonly<Record<string, string | undefined>>): boolean =>
-  env.LOOM_NIGHTLY === "1" || env.GITHUB_EVENT_NAME === "schedule";
-
-/** The names a slot of `LOWERED` is tried under: reserved words, and every
- *  local, import and member of the modules `files` binds the neutral name in. */
-export function loweredNames(files: ReadonlyMap<string, string>, nightly: boolean): string[] {
+/** The names a slot of `LOWERED` is tried under, read off its harvest `files`.
+ *  A module that names the lower-cased declaration by itself (`const orders`, not
+ *  `schema.orders`) gives every reserved word and everything else it binds.  One
+ *  that builds a name on it (`ordersRoutes`) gives what the declaration would have
+ *  to be called to build a name the module already binds. */
+export function loweredNames(files: ReadonlyMap<string, string>): string[] {
   const neutral = NEUTRAL_TYPE.toLowerCase();
-  const out = new Set<string>(nightly ? reservedWords("ts") : SAMPLE_WORDS);
+  const alone = new RegExp(`(?<![\\w.$])${neutral}(?!\\w)`);
+  const built = new RegExp(`(?<![\\w.$])${neutral}([A-Z]\\w*)`, "g");
+  const out = new Set<string>();
   for (const [f, text] of files) {
-    if (!f.endsWith(".ts") || !new RegExp(`\\b${neutral}`).test(text)) continue;
+    if (!f.endsWith(".ts")) continue;
+    const code = blankTsLiterals(text).replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, "");
     const members = [...text.matchAll(MEMBERS)].map((m) => (m[1] ?? m[2])!);
-    for (const n of [...bindingsOf(text), ...members])
-      if (/^[a-z]\w*$/.test(n) && !n.toLowerCase().includes(neutral) && !/\d$/.test(n)) out.add(n);
+    const bound = [...bindingsOf(text), ...members].filter(
+      (n) => /^[a-z]\w*$/.test(n) && !n.toLowerCase().includes(neutral) && !/\d$/.test(n),
+    );
+    if (alone.test(code)) for (const n of [...reservedWords("ts"), ...bound]) out.add(n);
+    for (const suffix of new Set([...code.matchAll(built)].map((m) => m[1]!)))
+      for (const n of bound) if (n.endsWith(suffix)) out.add(n.slice(0, -suffix.length));
   }
   return [...out]
+    .filter((n) => n.length > 0)
     .map((n) => n[0]!.toUpperCase() + n.slice(1))
     .filter(usable)
     .sort();
