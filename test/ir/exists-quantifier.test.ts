@@ -69,17 +69,23 @@ describe("exists quantifier", () => {
     expect(c).toContain("loom.exists-cross-context");
   });
 
-  const hosted = (storages: [string, string]) => `
+  const hosted = (storages: [string, string], platform = "node") => `
   storage a { type: postgres }
   storage b { type: postgres }
   resource cState { for: C, kind: state, use: ${storages[0]} }
   resource otherState { for: Other, kind: state, use: ${storages[1]} }
-  deployable d { platform: node  contexts: [C, Other]  dataSources: [cState, otherState]  port: 4000 }`;
+  deployable d { platform: ${platform}  contexts: [C, Other]  dataSources: [cState, otherState]  port: 4000 }`;
 
   it("is admitted over another context's aggregate on the same storage", async () => {
     const c = await codes(
       sys(`filter exists Foreign as f where f.doc == this.title`, hosted(["a", "a"])),
     );
+    expect(c).not.toContain("loom.exists-cross-context");
+  });
+
+  it("is admitted over another context's aggregate on MikroORM", async () => {
+    const mikro = hosted(["a", "a"], "node { persistence: mikroorm }");
+    const c = await codes(sys(`filter exists Foreign as f where f.doc == this.title`, mikro));
     expect(c).not.toContain("loom.exists-cross-context");
   });
 
