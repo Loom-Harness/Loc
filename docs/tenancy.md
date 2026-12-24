@@ -642,6 +642,9 @@ aggregate Ledger persistedAs: eventLog is tenantOwned {
   cannot append to a stream it cannot load. `ignoring tenantOwned` drops the
   floor for that read only, as on a table (and raises
   `loom.tenancy-filter-bypass`).
+  On node every other part of the read scope (a `filter`, a `deny`, the
+  `allow … on` rules) is decided on the folded aggregate, since the log has no
+  column for the state it reads.
 - **Events.** A folded event's tenant is its stream's: the stored-event row
   carries it, and so does the CloudEvents channel envelope (`tenantid`), so a
   reactor or a cross-deployable consumer runs in the stream's tenant.

@@ -1,6 +1,6 @@
 import { rowVersionGuarded } from "../../ir/enrich/version-check.js";
 import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
-import { rowScopeWriteGuard } from "../../ir/plan/row-scope.js";
+import { type ReadRestriction, rowScopeWriteGuard } from "../../ir/plan/row-scope.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type {
   AggregateIR,
@@ -406,8 +406,10 @@ export function documentCapabilityBody(
   ctx: EnrichedBoundedContextIR,
   varName: string,
   bypass?: FilterBypass,
+  /** The restrictions to render; absent, every one. */
+  applies?: (r: ReadRestriction) => boolean,
 ): string | null {
-  const preds = allContextFilterEntries(agg, ctx, bypass).map(
+  const preds = allContextFilterEntries(agg, ctx, bypass, applies).map(
     (e) =>
       `(${renderTsExpr(desugarAuthzFilterInApp(e.predicate, agg.name), { thisName: varName })})`,
   );

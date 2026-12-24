@@ -41,5 +41,7 @@ export const UNLOCATED_READ_PINS: Readonly<Record<string, readonly string[]>> = 
     "Entry.all",
     "Entry.findAllByAnyEntryIgnoringTenantOwned",
     "Entry.<byId>",
+    "Secret.all",
+    "Secret.<byId>",
   ],
 };
