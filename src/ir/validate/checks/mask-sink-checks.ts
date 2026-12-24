@@ -24,7 +24,6 @@
 //     is not an oracle (the caller who cannot read it is refused first).
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { entityNameOf } from "../../enrich/mask-flow.js";
 import { conjoins } from "../../enrich/mask-gates.js";
 import { maskedAnswers, servedSecretDerived } from "../../plan/mask-answers.js";
 import { secretFilters } from "../../plan/mask-filters.js";
@@ -44,7 +43,6 @@ import { projectionMaskReads } from "../../plan/projection-mask-reads.js";
 import type { BoundedContextIR, FieldIR, LoomModel, SystemIR } from "../../types/loom-ir.js";
 import { isQueryTimeProjection } from "../../types/projection.js";
 import { canonicalCreate } from "../../util/canonical-lifecycle.js";
-import { forEachContextExpr } from "../../util/model-exprs.js";
 import { lifecycleGates } from "../../util/op-gates.js";
 import { isNeverRead } from "../../util/wire-access.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -398,20 +396,6 @@ export function validateHiddenRowFields(ctx: BoundedContextIR, diags: LoomDiagno
       });
     }
   }
-  // An instance a body reads is the one its route answers.
-  forEachContextExpr(ctx, ({ expr, source }) => {
-    if (expr.kind !== "member" || expr.receiver.kind === "this") return;
-    const owner = entityNameOf(expr.receiverType);
-    const wf = ctx.workflows.find((w) => w.name === owner);
-    if (!hidden(wf?.stateFields).some((f) => f.name === expr.member)) return;
-    diags.push({
-      severity: "error",
-      code: "loom.mask-row-field",
-      message: diagMessage("loom.mask-row-field#instance", { row: owner, field: expr.member }),
-      source,
-      ...(expr.origin ? { origin: expr.origin } : {}),
-    });
-  });
 }
 
 /** Refuse each broker-bound channel that carries a hidden event field, unless

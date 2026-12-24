@@ -73,6 +73,7 @@ import {
   wireTitle,
 } from "../../../ir/util/wire-policy.js";
 import { hatchStub } from "../../../util/hatch.js";
+import { instanceRecordName } from "../../../util/instance-record.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { blankTsLiterals, dropUnusedModuleDecls } from "../../../util/ts-scan.js";
 import { commandMiddlewareLines } from "./command-entry.js";
@@ -253,6 +254,7 @@ import {
   entryErrorAnswer,
   entryResultLines,
   honoWorkflowStmtTarget,
+  instanceWireName,
   maskedAggregates,
   mergeHandlerReadRepoRepos,
   NO_CROSS_ORG,
@@ -1483,27 +1485,29 @@ function emitRouteHandlerBody(
       );
       projected = "__found";
     }
-    // A projection return goes out through the projection's own wire step,
-    // the one its read routes use.
+    // A projection or instance return goes out through the declaration's own
+    // wire step, the one its read routes use.
     const projRet = projectionReturn(h);
+    const rowRet = projRet ?? instanceReturn(h, ctx);
     // A query-time projection's reader answers the wire value, so its rows go
     // out as they are; a folded projection's rows go through its wire step.
     const queryTimeRet =
       projRet !== undefined &&
       (ctx.projections ?? []).some((x) => x.name === projRet.name && isQueryTimeProjection(x));
-    const projWire =
-      projRet && !queryTimeRet
-        ? ref(tsNamed(NODE_MODULES.projections, projectionWireName({ name: projRet.name })))
-        : undefined;
+    const rowWire = !rowRet
+      ? undefined
+      : projRet
+        ? ref(tsNamed(NODE_MODULES.projections, projectionWireName({ name: rowRet.name })))
+        : ref(tsNamed(NODE_MODULES.workflows, instanceWireName({ name: rowRet.name })));
     // The body can move into the dispatch module, which declares no response
     // schemas, so there it answers the plain cast and the route types the answer.
     const bodyCast = dispatchesRecord ? plainCast : looseCast;
     const payload = queryTimeRet
       ? `${retExpr} as ${bodyCast}`
-      : projRet
-        ? projRet.many
-          ? `${retExpr}.map(${projWire}) as ${bodyCast}`
-          : `${projRet.optional ? `((row) => (row == null ? null : ${projWire}(row)))` : projWire}(${retExpr}) as unknown`
+      : rowRet
+        ? rowRet.many
+          ? `${retExpr}.map(${rowWire}) as ${bodyCast}`
+          : `${rowRet.optional ? `((row) => (row == null ? null : ${rowWire}(row)))` : rowWire}(${retExpr}) as ${projRet ? "unknown" : bodyCast}`
         : ret
           ? ret.isCollection
             ? `${projected}.map((__e) => ${wireRespH(retMasked, retRepoVar!, "__e")})`
@@ -2766,16 +2770,40 @@ export function emitExternHandlerImpls(
   if (records !== undefined) out.set(contextFiles(ctx.name).recordTypes, records);
 }
 
-/** The projection a handler's declared return names (`P`, `P?` or `P[]`), if any. */
-function projectionReturn(
+/** The rows a handler answers: of one declaration, one (`R`, `R?`) or many. */
+interface RowReturn {
+  readonly name: string;
+  readonly many: boolean;
+  readonly optional: boolean;
+}
+
+function rowReturn(
   h: Handler,
-): { name: string; many: boolean; optional: boolean } | undefined {
+  named: (el: TypeIR & { kind: "entity" }) => string | undefined,
+): RowReturn | undefined {
   const optional = h.returnType?.kind === "optional";
   const rt = h.returnType?.kind === "optional" ? h.returnType.inner : h.returnType;
   const el = rt?.kind === "array" ? rt.element : rt;
-  if (el?.kind !== "entity" || el.declKind !== "projection") return undefined;
-  return { name: el.name, many: rt?.kind === "array", optional };
+  const name = el?.kind === "entity" ? named(el) : undefined;
+  return name === undefined ? undefined : { name, many: rt?.kind === "array", optional };
 }
+
+/** The projection a handler's declared return names (`P`, `P?` or `P[]`), if any. */
+const projectionReturn = (h: Handler): RowReturn | undefined =>
+  rowReturn(h, (el) => (el.declKind === "projection" ? el.name : undefined));
+
+/** The workflow whose instances a handler answers, if any: they are answered as
+ *  the workflow's instance record and nothing else.  One written out in the
+ *  body (`return WatchInstance { … }`) is no stored instance. */
+const instanceReturn = (h: Handler, ctx: EnrichedBoundedContextIR): RowReturn | undefined =>
+  h.returnValue?.kind === "object"
+    ? undefined
+    : rowReturn(h, (el) =>
+        el.declKind === "response"
+          ? ctx.workflows.find((w) => w.instanceWireShape && instanceRecordName(w.name) === el.name)
+              ?.name
+          : undefined,
+      );
 
 /** `v` spelled on the wire when the handler answers a scalar `money` or
  *  `datetime`: the fixed money scale (RS-12) and the canonical instant

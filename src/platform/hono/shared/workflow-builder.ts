@@ -275,6 +275,7 @@ import {
 import {
   openWorkflowInstances,
   openWorkflowRun,
+  storedInstanceType,
   workflowStateType,
 } from "./workflow-store-builder.js";
 
@@ -2023,10 +2024,11 @@ export function emitInstanceResponseSchemas(wf: WorkflowIR): string[] {
 }
 
 /** `read<Wf>Instances` / `read<Wf>Instance` — the module-scope readers both
- *  instance routes and a query handler's instance read call: what the store
- *  (`host/workflows.store.ts`) lets the frame's principal read.  RS-4: an
- *  instance goes out as the store answers it (no repository `toWire`), so a
- *  `datetime` state column is rewritten to the canonical instant spelling. */
+ *  instance routes and a handler's instance read call: what the store
+ *  (`host/workflows.store.ts`) lets the frame's principal read, as stored, so a
+ *  body reads every state field.  `<wf>InstanceWire` is the one step an instance
+ *  goes out through: it leaves out the state no read discloses, and rewrites a
+ *  `datetime` column to the canonical instant spelling (RS-4). */
 function emitInstanceReaders(
   wf: WorkflowIR,
   usingMikro: boolean,
@@ -2044,19 +2046,21 @@ function emitInstanceReaders(
   );
   const hidden = wf.stateFields.filter(isNeverRead).map((f) => f.name);
   const wireRow = (row: string): string => withoutMembers(rawRowWireExpr(row, instants), hidden);
-  const rowsExpr = wireRow("r") === "r" ? "rows" : `rows.map((r) => (${wireRow("r")}))`;
+  const type = storedInstanceType(wf);
+  const wire = `z.infer<typeof ${SCHEMA_NAMES.instanceResponse(wf.name)}>`;
   return [
-    `export async function ${instancesReaderName(wf)}(db: ${db}): Promise<z.infer<typeof ${SCHEMA_NAMES.instanceListResponse(wf.name)}>> {`,
+    `export async function ${instancesReaderName(wf)}(db: ${db}): Promise<${type}[]> {`,
     ...user,
-    `  const rows = await ${store}.all();`,
-    `  return ${rowsExpr} as unknown as z.infer<typeof ${SCHEMA_NAMES.instanceListResponse(wf.name)}>;`,
+    `  return ${store}.all();`,
     `}`,
     ``,
-    `export async function ${instanceReaderName(wf)}(db: ${db}, id: string): Promise<z.infer<typeof ${SCHEMA_NAMES.instanceResponse(wf.name)}> | null> {`,
+    `export async function ${instanceReaderName(wf)}(db: ${db}, id: string): Promise<${type} | undefined> {`,
     ...user,
-    `  const row = await ${store}.get(id);`,
-    `  if (!row) return null;`,
-    `  return ${wireRow("row")} as unknown as z.infer<typeof ${SCHEMA_NAMES.instanceResponse(wf.name)}>;`,
+    `  return ${store}.get(id);`,
+    `}`,
+    ``,
+    `export function ${instanceWireName(wf)}(row: ${type}): ${wire} {`,
+    `  return ${wireRow("row")} as unknown as ${wire};`,
     `}`,
   ];
 }
@@ -2064,6 +2068,11 @@ function emitInstanceReaders(
 /** `row` as a wire object without `names`: JSON leaves an undefined member out. */
 const withoutMembers = (row: string, names: readonly string[]): string =>
   names.length === 0 ? row : `{ ...${row}, ${names.map((n) => `${n}: undefined`).join(", ")} }`;
+
+/** `<wf>InstanceWire` — an instance as its wire object. */
+export function instanceWireName(wf: { name: string }): string {
+  return `${DOMAIN_NAMES.ts.stem(wf.name)}InstanceWire`;
+}
 
 /** `read<Wf>Instances` — the instance list reader. */
 export function instancesReaderName(wf: { name: string }): string {
@@ -2133,7 +2142,9 @@ function emitInstanceRoutes(
   out.push(`  }),`);
   out.push(`  async (__c) => {`);
   out.push(...gateLines("    "));
-  out.push(`    return __c.json(await ${instancesReaderName(wf)}(db), 200);`);
+  out.push(
+    `    return __c.json((await ${instancesReaderName(wf)}(db)).map(${instanceWireName(wf)}), 200);`,
+  );
   out.push(`  },`);
   out.push(`);`);
   if (routes.list) all.push(...out);
@@ -2164,7 +2175,7 @@ function emitInstanceRoutes(
   // RS-27: an instance read is addressed by id, so its 404 carries the same
   // sentence the aggregate getById route does.
   out.push(`    if (!row) ${tsNotFoundThrow(T, "id")}`);
-  out.push(`    return __c.json(row, 200);`);
+  out.push(`    return __c.json(${instanceWireName(wf)}(row), 200);`);
   out.push(`  },`);
   out.push(`);`);
   if (routes.byId) all.push(...out);
