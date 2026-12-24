@@ -2258,6 +2258,7 @@ export function generateTypeScriptForContexts(
                   ctx,
                   foreignProbesFor(agg, ctx),
                   databaseOfContext(ctx.name),
+                  auditEntryActorTenant(actorHosts, agg)?.field,
                 )
         : agg.persistedAs === "eventLog"
           ? buildEventSourcedRepositoryFile(
@@ -2508,7 +2509,7 @@ export function generateTypeScriptForContexts(
   ) {
     writeStore(
       NODE_FILES.historyActors,
-      renderHistoryActorsModule(system.sys, actorHosts, usingMikro, servesEntries && !usingMikro),
+      renderHistoryActorsModule(system.sys, actorHosts, usingMikro, servesEntries),
     );
   }
   // The rows behind it: each context's audit and provenance history.
