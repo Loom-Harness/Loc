@@ -2653,11 +2653,11 @@ export const QUERY_BOOL = `z.preprocess((v) => (v === "true" || v === "1" ? true
  *  strings too, but each already has a parse or pattern a NUL cannot pass. */
 const NO_NUL = '.refine((s: string) => !s.includes("\\u0000"))';
 
-/** The base a plain `string` field starts from — the marker for "this field is
- *  a bare string and wants the NUL guard".  `guid`/`datetime`/`money` cross as
- *  strings too but each carries a parse or pattern a NUL cannot pass, so they
- *  are deliberately not matched here. */
-const PLAIN_STRING_BASE = "z.string()";
+/** A plain `string` in a request, wherever it sits: a field, an optional, a
+ *  list element, a union arm.  `emitWireSchema` recognises it as a field's base
+ *  and moves the guard behind the field's own checks.  `guid`/`datetime`/`money`
+ *  cross as strings too but each carries a parse or pattern a NUL cannot pass. */
+const REQUEST_STRING = `z.string()${NO_NUL}`;
 
 /** The bound carries the cross-backend range sentence (RS-42) rather than
  *  zod's own text, which is both framework-worded and zod-major-specific
@@ -2698,7 +2698,7 @@ const QUERY_PRIMITIVE: Record<WirePrimitive, string> = {
   money: T.moneySchema,
   // A query string is the same Postgres `text` a body string is, so it gets
   // the same NUL guard — without it a `%00` reached the driver as a 500.
-  string: `z.string()${NO_NUL}`,
+  string: REQUEST_STRING,
   bool: QUERY_BOOL,
   datetime: `z.coerce.date(${queryMismatch("datetime")})`,
   date: QUERY_DATE,
@@ -2716,7 +2716,7 @@ export const BODY_PRIMITIVE: Record<WirePrimitive, string> = {
   long: `z.number().int()${LONG_SAFE}`,
   decimal: "z.number()",
   money: T.moneySchema,
-  string: "z.string()",
+  string: REQUEST_STRING,
   bool: "z.boolean()",
   datetime: BODY_DATETIME,
   date: BODY_DATE,
@@ -3063,8 +3063,8 @@ export function emitWireSchema(
   const out: string[] = [];
   out.push(`${declPrefix} = z.object({`);
   for (const f of fields) {
-    let schema = f.base;
-    const isPlainString = f.base === PLAIN_STRING_BASE;
+    const isPlainString = f.base === REQUEST_STRING;
+    let schema = isPlainString ? "z.string()" : f.base;
     const patterns = chainByField.get(f.name);
     if (patterns) {
       // A DECLARED numeric bound is authoritative and lies inside int32, so the
