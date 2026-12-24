@@ -83,8 +83,9 @@ another one (`ignoring tenantOwned`). That tenant's auditor sees that the read
 happened, when, which row and fields it served, and the id of the tenant the
 reader worked in (`operatingTenant`); not who read it: `actor` is an opaque id.
 The reader's own tenant gets no entry. A workflow's instance is read only in the
-tenant that started it, so its entry is in that trail; one no tenant started is
-recorded for the reader's.
+tenant that started it, so its entry is in that trail. An instance no tenant
+started is recorded in the trail of the tenant the reader works in, where that
+tenant's callers whom the `read AuditEntry` line admits see it.
 
 A read of a dead letter is not recorded. A context that records disclosures and
 opens its dead letters is refused while one can show a `sensitive(…)` field of
