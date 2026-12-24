@@ -11,6 +11,15 @@ system NodeDataSafety {
         total: int provenanced
         operation bump(n: int) { total := total + n }
       }
+      // --- literal-contains-and-optional-ordering ---
+      enum StepKind { Start, Action, Join }
+      aggregate Step is optimisticallyConcurrent, has crud {
+        kind: StepKind
+        note: string?
+        other: string?
+        derived edge: bool = [Start, Join].contains(kind)
+        derived after: bool = note > other
+      }
       // --- ref-collection-set ---
       aggregate Profile is optimisticallyConcurrent, has crud {
         handle: string
@@ -98,6 +107,14 @@ system NodeDataSafety {
     expect(written.total.lineage.computedValue).toBe(9)
     expect(written.total.lineage.inputs.where(i => i.path == "n").count).toBe(0)
   }
+  test e2e "a literal list asks an enum, and an absent text orders after nothing" against d {
+    let a = api.steps.create({ kind: "Join", note: "b", other: "a" })
+    expect(api.steps.getById(a).edge).toBe(true)
+    expect(api.steps.getById(a).after).toBe(true)
+    let b = api.steps.create({ kind: "Action", note: "b" })
+    expect(api.steps.getById(b).edge).toBe(false)
+    expect(api.steps.getById(b).after).toBe(false)
+  }
   test e2e "appending a held member leaves the set unchanged" against d {
     let ann = api.profiles.create({ handle: "ann" })
     let post = api.articles.create({ title: "t", favoritedBy: [] })
@@ -154,4 +171,8 @@ language Domain {
 
 language Domain {
   term Meter { plural: Meters }
+}
+
+language Domain {
+  term Step { plural: Steps }
 }
