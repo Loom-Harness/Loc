@@ -461,7 +461,7 @@ export function workflowsIndexPage(workflows: readonly Workflow[]): Page {
 
 /** The sidebar heading a scaffolded page stands under: the name of the context
  *  its construct is declared in. */
-function contextHeading(node: Aggregate | Workflow): string {
+export function contextHeading(node: Aggregate | Workflow): string {
   return humanize((node.$container as BoundedContext).name);
 }
 
