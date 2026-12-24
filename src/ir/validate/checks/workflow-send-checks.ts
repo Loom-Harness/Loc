@@ -40,6 +40,7 @@ import type {
 } from "../../types/loom-ir.js";
 import { allContexts } from "../../types/loom-ir.js";
 import { eachContextBody } from "../../util/bodies.js";
+import { contextView } from "../../util/tenancy-view.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -71,7 +72,8 @@ export function validateWorkflowSends(loom: EnrichedLoomModel, diags: LoomDiagno
   for (const c of allContexts(loom)) ctxByName.set(c.name, c);
   const sysOf = new Map<string, SystemIR>();
   for (const sys of loom.systems)
-    for (const sd of sys.subdomains) for (const c of sd.contexts) sysOf.set(c.name, sys);
+    for (const sd of sys.subdomains)
+      for (const c of sd.contexts) sysOf.set(c.name, contextView(sys, c.name));
   const contexts = allContexts(loom);
   for (const ctx of contexts) {
     const sys = sysOf.get(ctx.name);

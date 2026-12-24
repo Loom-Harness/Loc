@@ -60,7 +60,6 @@ const BY_AGGREGATE_LOOKUP_READERS = new Set([
   "src/generator/elixir/vanilla/index.ts",
   "src/generator/java/index.ts",
   "src/generator/python/index.ts",
-  "src/platform/hono/shared/adapters/layered-style.ts",
   "src/platform/hono/shared/emit.ts",
 ]);
 

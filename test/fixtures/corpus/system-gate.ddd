@@ -12,14 +12,16 @@ system SystemGate {
   subdomain Core {
     tenancy using Org
     permissions { blocked, found }
-    context Desk has handlers {
+    context Directory has handlers {
       aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
       policy {
         write Org requires currentUser.permissions.contains(permissions.found)
       }
-      aggregate Card is tenantOwned, optimisticallyConcurrent {
+    }
+    context Desk has handlers, multitenancy {
+      aggregate Card is optimisticallyConcurrent {
         title: string
         state: string = "new"
         create(title: string) {
@@ -33,10 +35,10 @@ system SystemGate {
           state := "marked"
         }
       }
-      aggregate Trace is tenantOwned, optimisticallyConcurrent has crud {
+      aggregate Trace is optimisticallyConcurrent has crud {
         label: string
       }
-      event CardFiled is tenantOwned { card: Card id }
+      event CardFiled { card: Card id }
 
       channel DeskEvents {
         carries: CardFiled
@@ -76,11 +78,12 @@ system SystemGate {
   }
   api DeskApi has routes(of: Core)
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
   resource deskState { for: Desk, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Desk]
-    dataSources: [deskState]
+    contexts: [Directory, Desk]
+    dataSources: [directoryState, deskState]
     serves: DeskApi
     port: 4000
     auth: required
