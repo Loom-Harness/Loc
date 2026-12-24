@@ -1,0 +1,5 @@
+context-capability.ddd d/a/note.routes.ts repository shop/note.repository
+context-capability.ddd d/a/order.routes.ts repository shop/order.repository
+context-capability.ddd d/a/routes.ts host-schema host/schema
+context-capability.ddd d/a/routes.ts repository shop/note.repository
+context-capability.ddd d/a/routes.ts repository shop/order.repository
