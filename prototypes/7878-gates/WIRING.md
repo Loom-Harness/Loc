@@ -109,6 +109,13 @@ write (`src/ir/enrich/exists-reads.ts`).
 4. REC1's decision record D-GATED-WRITES (77804c66ca) lands here, every snippet checked
    against emitted code; its paragraphs on hand-written handlers land with W6.
 
+### What W6 leaves alone
+
+A1's head lands first and settles what a hand-written handler answers (`hatchResultTs`,
+`src/platform/hono/shared/hatch-result.ts`): a row is `ReadOnly<Agg>`, a union arm is
+`{ type: "Employee"; value: ReadOnlyEmployee }`. W6 changes only the rows a body holds and
+`ctx` (`callLines` and the ctx part of `renderHatchContract` in `hatch-wrapper.ts`).
+
 ### From ARCHB0's review (#7878, comment 8003567552)
 
 - Request keys, timers, inbox, folded projections, memberships, registry and partners
