@@ -21,6 +21,7 @@ import {
   bodyIsolation,
   channelPlan,
   deployableNeedsInbox,
+  fansOutToReplicas,
   foldsDedupe,
   type MembershipRolePlan,
   membershipFeedRoutes,
@@ -318,7 +319,7 @@ import { RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
 import { serviceSlug } from "../../../util/service-slug.js";
 import { UUID_WIRE_REGEX_LITERAL } from "../../../util/uuid-wire.js";
 import { emitApiClientModule } from "./adapters/api-client.js";
-import { DRIZZLE_CONNECTION_SETUP } from "./adapters/drizzle-persistence.js";
+import { DRIZZLE_CONNECTION_SETUP, drizzlePool } from "./adapters/drizzle-persistence.js";
 import { layeredStyleAdapter } from "./adapters/layered-style.js";
 import { emitPortsRuntime, portKitSource } from "./adapters/ports-runtime.js";
 import { resourceAdapterFor } from "./adapters/resource-clients.js";
@@ -2087,6 +2088,7 @@ export function generateTypeScriptForContexts(
       merged,
       system.sys,
       !!noticeBackplane(channelBindings, system.deployable.name),
+      channelBindings.some((b) => fansOutToReplicas(b, chPlan.streamedFromBroker)),
     );
     if (realtimeFile) {
       out.set(NODE_FILES.realtime, realtimeFile.routes);
@@ -2923,6 +2925,7 @@ export function generateTypeScriptForContexts(
         authRequired,
         orglessEventNames(system.sys),
         chPlan?.outboxEvents,
+        chPlan.streamedFromBroker,
       ),
     );
   }
@@ -3537,7 +3540,7 @@ function renderHonoBootMigrate(
     '    if (typeof code === "string" && BOOT_DB_RETRYABLE.has(code)) {',
     "      return `${code}: ${cause.message}`;",
     "    }",
-    "    if (/Connection terminated/i.test(cause.message)) return cause.message;",
+    "    if (/Connection terminated|timeout exceeded when trying to connect/i.test(cause.message)) return cause.message;",
     "  }",
     "  return undefined;",
     "}",
@@ -3561,7 +3564,9 @@ function renderHonoBootMigrate(
     renderHonoBaseLogCall("migrationsStarting"),
     `for (let attempt = 1, maxAttempts = ${maxAttempts}; ; attempt++) {`,
     "  try {",
-    ...migrateCalls,
+    "    await underBootLock(async () => {",
+    ...migrateCalls.map((l) => `  ${l}`),
+    "    });",
     `    ${renderHonoBaseLogCall("migrationsComplete")}`,
     "    break;",
     "  } catch (err) {",
@@ -3575,6 +3580,39 @@ function renderHonoBootMigrate(
     `    ${renderHonoBaseLogCall("migrationFailed", "error: bootMigrationError(err)")}`,
     "    throw err;",
     "  }",
+    "}",
+    "",
+  );
+}
+
+/** `underBootLock`, the boot entry's one-replica-at-a-time door.  Replicas of a
+ *  deployable start together, and neither the migrator nor the `CREATE … IF NOT
+ *  EXISTS` of the start-up sequence is safe to run twice at once.  The lock is a
+ *  transaction's, so a connection pooler cannot strand it, and it is polled:
+ *  a replica blocked inside a lock call would hold a snapshot, which a
+ *  `CREATE INDEX CONCURRENTLY` in the lock holder's migration waits for. */
+function renderBootLock(usingMikro: boolean): string {
+  const attempt = "select pg_try_advisory_xact_lock(hashtext('boot')) as locked";
+  const wait = "await new Promise((resolve) => setTimeout(resolve, 200));";
+  return lines(
+    "",
+    "// One replica starts at a time: the statements a boot runs to create and",
+    "// fill its tables are not safe to run twice at once.",
+    "function underBootLock<T>(run: () => Promise<T>): Promise<T> {",
+    ...(usingMikro
+      ? [
+          "  const connection = db.getConnection();",
+          "  return connection.transactional(async (trx) => {",
+          `    while (!((await connection.execute(${JSON.stringify(attempt)}, [], "all", trx)) as { locked: boolean }[])[0]?.locked) {`,
+        ]
+      : [
+          "  return db.transaction(async (tx) => {",
+          `    while (!(await tx.execute(${T.sql}\`${attempt}\`)).rows[0]?.locked) {`,
+        ]),
+    `      ${wait}`,
+    "    }",
+    "    return run();",
+    "  });",
     "}",
     "",
   );
@@ -4073,7 +4111,7 @@ function renderProjectIndexTs(cfg: ProjectEntryConfig): string {
         `if (!process.env.${env}) {`,
         `  throw new Error("${env} is required: the connection of database '${dbase.name}'.");`,
         "}",
-        `const pool${i + 1} = new pg.Pool({ connectionString: process.env.${env} });`,
+        `const pool${i + 1} = ${drizzlePool(env)};`,
         `pool${i + 1}.on("error", (err) => {`,
         "  baseLogger.warn({",
         '    event: "db_disconnected",',
@@ -4117,13 +4155,13 @@ import { shutdownTracing } from "${obsModule("tracing")}";`;
 ${importHeader}
 ${resourceImportBlock}
 ${connectionBlock}${extraConnections}
-
+${renderBootLock(usingMikro)}
 const port = Number(process.env.PORT ?? ${nativePort});
 baseLogger.info({ event: "server_starting", port, env: process.env.NODE_ENV ?? "development" });
 ${migCall}
 // Start-up sequence (boot.ts): seeds, verifier, dispatchers, channel
 // consumers, outbox relay, timers — resolved before the port opens.
-const { app, stop } = await bootApp(${bootArgs});
+const { app, stop } = await underBootLock(() => bootApp(${bootArgs}));
 const server = serve({ fetch: app.fetch, port });
 baseLogger.info({ event: "server_listening", port });
 

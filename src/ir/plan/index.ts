@@ -51,6 +51,7 @@ export {
   deliversLocally,
   type EventRoute,
   eventRoute,
+  fansOutToReplicas,
   listenerDurableEvents,
 } from "./channel-plan.js";
 export {
@@ -271,6 +272,7 @@ export {
   refScopeOf,
   type ScopedReference,
   scopedReferences,
+  subtypeReferences,
 } from "./ref-scope.js";
 export {
   bodyReachesDelete,

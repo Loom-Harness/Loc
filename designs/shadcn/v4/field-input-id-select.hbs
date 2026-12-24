@@ -4,13 +4,20 @@
           render={({ field }) => (
             <FormItem>
               <FormLabel>{{#if labelExpr}}{ {{{labelExpr}}} }{{else}}{{label}}{{/if}}</FormLabel>
+              {{#if clearable}}
+              <Select onValueChange={(v) => field.onChange(v === "__none" ? "" : v)} value={(field.value as string) ?? ""}>
+              {{else}}
               <Select onValueChange={field.onChange} value={(field.value as string) ?? ""}>
+              {{/if}}
                 <FormControl>
                   <SelectTrigger data-testid="{{testId}}">
                     <SelectValue {{{selectPlaceholderAttr}}} />
                   </SelectTrigger>
                 </FormControl>
                 <SelectContent>
+                  {{#if clearable}}
+                  <SelectItem value="__none" data-testid="{{testId}}-option-none">—</SelectItem>
+                  {{/if}}
                   {({{{optionsExpr}}}).map((__o) => (
                     <SelectItem key={__o.id} value={__o.id} data-testid={`{{testId}}-option-${__o.id}`}>
                       {__o.{{displayField}} }

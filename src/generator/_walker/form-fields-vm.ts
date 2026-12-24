@@ -115,6 +115,11 @@ function base(c: JsxArmCtx): Omit<FormFieldVM, "template"> {
   return { path: c.path, label: c.label, testId: c.testId, errorExpr: c.errorExpr };
 }
 
+/** A select over an optional field offers the way back to nothing chosen. */
+function clearableOf(f: FormFieldSpec): { clearable?: true } {
+  return f.optional ? { clearable: true } : {};
+}
+
 function refVM(f: FormFieldSpec, c: JsxArmCtx): FormFieldVM {
   const targetName = f.picker!.target;
   const target = c.aggregatesByName.get(targetName);
@@ -138,6 +143,7 @@ function refVM(f: FormFieldSpec, c: JsxArmCtx): FormFieldVM {
   return {
     ...base(c),
     template: "field-input-id-select",
+    ...clearableOf(f),
     hookVar,
     displayField: "display",
     optionsExpr: idSelectOptionsExpr(hookVar),
@@ -191,6 +197,7 @@ export const JSX_FORM_FIELD_ARMS: FormFieldArms<FormFieldVM, JsxArmCtx> = {
   enum: (f, c) => ({
     ...base(c),
     template: "field-input-enum-select",
+    ...clearableOf(f),
     enumValuesJson: JSON.stringify(f.enumValues),
     enumValueKeys: enumValueKeysOf(f.enumName!, f.enumValues!, c.ctx, c.model),
   }),
