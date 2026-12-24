@@ -581,7 +581,7 @@ export interface DataGridChild {
  *    HEEx: emit `MyApp.Sales.create_customer!(args)` inline; no
  *          hoisting — LiveView reads in `mount/3` / `handle_event`. */
 export interface ApiCallSite {
-  /** The local UI api parameter name (e.g. "Sales"). */
+  /** The api the read names (e.g. "SalesApi"). */
   apiHandle: string;
   /** The aggregate accessed off the api handle (e.g. "Customer"). */
   aggregateName: string;

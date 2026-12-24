@@ -208,10 +208,7 @@ import { validateTestThrowShapes } from "./checks/test-throw-checks.js";
 import { validateThemeTokens } from "./checks/theme-token-checks.js";
 import { validateTimerSources } from "./checks/timer-checks.js";
 import { validateTransactionHints } from "./checks/transaction-hint-checks.js";
-import {
-  validateUiBackendBindings,
-  validateUiReadsServed,
-} from "./checks/ui-backend-binding-checks.js";
+import { validateUiReadsServed } from "./checks/ui-backend-binding-checks.js";
 import {
   validateUiBodyRules,
   validateUiBodyVocabulary,
@@ -386,7 +383,6 @@ function validateLoomModelIn(
     // UI ↔ backend wiring: a frontend is generated against the ONE backend in
     // `targets:`, so a ui whose api handles fan out across several is refused
     // rather than emitted half-wired.
-    validateUiBackendBindings(sys, diags);
     // …and a page reading an aggregate the `targets:` backend does not serve
     // (typically a `scaffold(subdomains: …)` selecting an unserved subdomain)
     // is refused here rather than failing on a generated page.

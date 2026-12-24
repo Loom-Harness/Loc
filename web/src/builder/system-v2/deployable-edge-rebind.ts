@@ -2,9 +2,7 @@
 // system view.
 //
 // `targets` and `ui` are single, unambiguous cross-refs — safe to repoint by
-// drag through v1's `setDeployableTargets` / `setDeployableUi`. (`ui` is only
-// included by `view-graph` when the deployable uses the sugar form via
-// `deployableUi`, so we never end up coercing a compose/block form.) The
+// drag through v1's `setDeployableTargets` / `setDeployableUi`. The
 // multi-valued bindings (`modules` / `serves`) stay non-drag — they need a
 // multi-select UI, which is a separate Phase 4d UI concern.
 

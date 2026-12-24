@@ -4921,16 +4921,33 @@ export function isUi(item: unknown): item is Ui {
     return reflection.isInstance(item, Ui.$type);
 }
 
+export interface UiApiBinding extends langium.AstNode {
+    readonly $container: UiComposeBinding;
+    readonly $type: 'UiApiBinding';
+    api: langium.Reference<Api>;
+    source: langium.Reference<Deployable>;
+}
+
+export const UiApiBinding = {
+    $type: 'UiApiBinding',
+    api: 'api',
+    source: 'source'
+} as const;
+
+export function isUiApiBinding(item: unknown): item is UiApiBinding {
+    return reflection.isInstance(item, UiApiBinding.$type);
+}
+
 export interface UiApiParam extends langium.AstNode {
     readonly $container: Ui;
     readonly $type: 'UiApiParam';
-    apiRef: langium.Reference<Api>;
+    api: string;
     name: string;
 }
 
 export const UiApiParam = {
     $type: 'UiApiParam',
-    apiRef: 'apiRef',
+    api: 'api',
     name: 'name'
 } as const;
 
@@ -4960,7 +4977,7 @@ export function isUiChannelParam(item: unknown): item is UiChannelParam {
 export interface UiComposeBinding extends langium.AstNode {
     readonly $container: Deployable;
     readonly $type: 'UiComposeBinding';
-    bindings: Array<UiParamBinding>;
+    bindings: Array<UiApiBinding>;
     ref: langium.Reference<Ui>;
 }
 
@@ -5030,23 +5047,6 @@ export const UiNotification = {
 
 export function isUiNotification(item: unknown): item is UiNotification {
     return reflection.isInstance(item, UiNotification.$type);
-}
-
-export interface UiParamBinding extends langium.AstNode {
-    readonly $container: UiComposeBinding;
-    readonly $type: 'UiParamBinding';
-    name: LooseName;
-    source: langium.Reference<Deployable>;
-}
-
-export const UiParamBinding = {
-    $type: 'UiParamBinding',
-    name: 'name',
-    source: 'source'
-} as const;
-
-export function isUiParamBinding(item: unknown): item is UiParamBinding {
-    return reflection.isInstance(item, UiParamBinding.$type);
 }
 
 export interface UiReadModelUpdate extends langium.AstNode {
@@ -5593,13 +5593,13 @@ export type DddAstType = {
     TypeAtom: TypeAtom
     TypeRef: TypeRef
     Ui: Ui
+    UiApiBinding: UiApiBinding
     UiApiParam: UiApiParam
     UiChannelParam: UiChannelParam
     UiComposeBinding: UiComposeBinding
     UiFunction: UiFunction
     UiMember: UiMember
     UiNotification: UiNotification
-    UiParamBinding: UiParamBinding
     UiReadModelUpdate: UiReadModelUpdate
     UiSugarBinding: UiSugarBinding
     UnaryExpr: UnaryExpr
@@ -9720,12 +9720,25 @@ export class DddAstReflection extends langium.AbstractAstReflection {
             },
             superTypes: [ModelMember.$type, SystemMember.$type, Targetable.$type]
         },
+        UiApiBinding: {
+            name: UiApiBinding.$type,
+            properties: {
+                api: {
+                    name: UiApiBinding.api,
+                    referenceType: Api.$type
+                },
+                source: {
+                    name: UiApiBinding.source,
+                    referenceType: Deployable.$type
+                }
+            },
+            superTypes: []
+        },
         UiApiParam: {
             name: UiApiParam.$type,
             properties: {
-                apiRef: {
-                    name: UiApiParam.apiRef,
-                    referenceType: Api.$type
+                api: {
+                    name: UiApiParam.api
                 },
                 name: {
                     name: UiApiParam.name
@@ -9810,19 +9823,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 }
             },
             superTypes: [UiMember.$type]
-        },
-        UiParamBinding: {
-            name: UiParamBinding.$type,
-            properties: {
-                name: {
-                    name: UiParamBinding.name
-                },
-                source: {
-                    name: UiParamBinding.source,
-                    referenceType: Deployable.$type
-                }
-            },
-            superTypes: []
         },
         UiReadModelUpdate: {
             name: UiReadModelUpdate.$type,

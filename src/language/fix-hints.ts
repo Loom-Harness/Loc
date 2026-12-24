@@ -49,10 +49,12 @@ import {
   type Property,
   type RequiresStmt,
   type Statement,
+  type Ui,
   type Workflow,
 } from "./generated/ast.js";
 import { addressOf, isAddressable } from "./print/outline.js";
 import { apisRouting, scaffoldedContexts } from "./scaffold-api.js";
+import { uiClauseFor } from "./ui-apis.js";
 
 /** The tightest ADDRESSABLE declaration enclosing `node` — the unit a
  *  member-level patch replaces.
@@ -169,11 +171,12 @@ function missingUiFix(
   if (!target || !system) return undefined;
   const uis = system.members.filter(isUi);
   if (uis.length === 0) return undefined;
+  const clause = (ui: Ui) => uiClauseFor(node, ui);
   if (uis.length === 1) {
     return {
       kind: "insert-decl",
       summary: `Bind ui: ${uis[0].name}.`,
-      patch: { op: "add", target, source: `ui: ${uis[0].name}` },
+      patch: { op: "add", target, source: clause(uis[0]) },
     };
   }
   return {
@@ -181,9 +184,34 @@ function missingUiFix(
     summary: "Bind one of the declared ui blocks.",
     options: uis.map((u) => ({
       summary: `ui: ${u.name}`,
-      patch: { op: "add", target, source: `ui: ${u.name}` },
+      patch: { op: "add", target, source: clause(u) },
     })),
   };
+}
+
+/** Write the `ui:` clause that binds every api the hosted ui names, in place of
+ *  the mount the deployable has (`ui: Web`, `ui: Web { … }`, `hosts: Web`). */
+function unboundApiFix(
+  _d: Diagnostic,
+  _doc: LangiumDocument,
+  node: AstNode,
+): JsonFixHint | undefined {
+  if (!isDeployable(node) || !node.$cstNode) return undefined;
+  const binding = node.uiSugar ?? node.uiCompose;
+  if (binding ? node.hosts.length > 0 : node.hosts.length !== 1) return undefined;
+  const ui = binding ? binding.ref.ref : node.hosts[0]?.ref;
+  const mount = binding?.$cstNode ?? GrammarUtils.findNodeForKeyword(node.$cstNode, "hosts");
+  if (!ui || !mount) return undefined;
+  const text = node.$cstNode.text;
+  const clause = uiClauseFor(node, ui);
+  const from = mount.offset - node.$cstNode.offset;
+  // The mount as written, without its separating comma.
+  const written = binding
+    ? mount.text.replace(/\s*,$/, "")
+    : (/^hosts\s*:\s*(\[[^\]]*\]|\w+)/.exec(text.slice(from))?.[0] ?? "");
+  if (!written) return undefined;
+  const to = from + written.length;
+  return replaceNode(node, text.slice(0, from) + clause + text.slice(to), `Write ${clause}.`);
 }
 
 /** True when a `header-end` insert is safe on this declaration.  The applier
@@ -492,6 +520,7 @@ const PROVIDERS: Record<string, FixHintProvider> = {
   // order-independent, so the generic `add` op (append before `}`) is valid —
   // the previous "positional, can't auto-fix" note was stale.  One provider,
   // shared across the four per-platform codes.
+  "loom.ui-binding-missing": unboundApiFix,
   "loom.web-deployable-missing-ui": missingUiFix,
 
   // A `scaffold(...)` on the reference pair that names no api, or whose listed apis route none of

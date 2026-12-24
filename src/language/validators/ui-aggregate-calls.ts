@@ -5,13 +5,13 @@
 //
 // A call reaches an aggregate three ways, and each is read here:
 //
-//   Shop.Order.create(…)   through an api handle of the ui
+//   ShopApi.Order.create(…)  through an api
 //   Order.create(…)        by the aggregate's own name
 //   either, as a STATEMENT of an action body (an `LValue`, not an expression)
 //
 // and an `OperationForm { of: Order, op: … }` names one to submit.
 //
-// A page's expression chains through a handle are `checkApiBodyRefs`'s
+// A page's expression chains through an api are `checkApiBodyRefs`'s
 // (`validators/ui.ts`), which also reads the non-call reads there.
 
 import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
@@ -33,13 +33,13 @@ import {
   isRepository,
   isStore,
   isUi,
-  isUiApiParam,
   isWorkflow,
   type Model,
   type Workflow,
 } from "../generated/ast.js";
 import { resolvePageLink } from "../page-link.js";
 import { envForNode } from "../type-system.js";
+import { apisInScope } from "../ui-apis.js";
 import {
   findAggregateInModule,
   listReadableApiOperations,
@@ -141,13 +141,12 @@ export function checkUiAggregateCalls(model: Model, accept: ValidationAcceptor):
     const ui = AstUtils.getContainerOfType(node, isUi);
     if (!ui && !AstUtils.getContainerOfType(node, isComponent)) continue;
     const [head, second, third] = call.segments as [string, string, string?];
-    const param = ui?.members.find((m) => isUiApiParam(m) && m.name === head);
-    if (param && isUiApiParam(param)) {
-      // `<handle>.<Aggregate>.<op>(…)`.
+    const api = ui && apisInScope(ui).find((a) => a.name === head);
+    if (api) {
+      // `<Api>.<Aggregate>.<op>(…)`.
       if (call.segments.length !== 3 || third === undefined) continue;
       if (!call.statement && AstUtils.getContainerOfType(node, isPage)) continue;
-      const api = param.apiRef?.ref;
-      const sub = api ? apiCoveredSubdomain(api) : undefined;
+      const sub = apiCoveredSubdomain(api);
       const agg = sub ? findAggregateInModule(sub, second) : undefined;
       if (agg && !servesApiOperation(agg, third))
         reportUnknownApiOperation(agg, third, call.node, accept);

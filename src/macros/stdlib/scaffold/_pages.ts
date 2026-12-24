@@ -19,6 +19,7 @@ import {
   type Projection,
 } from "../../../language/generated/ast.js";
 import { apiContexts } from "../../../language/scaffold-api.js";
+import { apisOfUi } from "../../../language/ui-apis.js";
 import { hostReadsThroughApis } from "../../../platform/reads-through-apis.js";
 import { isMoneyTypeRef } from "../../../util/money-algebra.js";
 import { plural, snake, upperFirst } from "../../../util/naming.js";
@@ -55,15 +56,11 @@ import {
 } from "./_handlers-shared.js";
 import { cloneGateInliningPolicies } from "./_policy-inline.js";
 
-/** The ui's first api handle (`api <name>: <Api>`), or `undefined` when the ui
- *  serves no api — the receiver root the scaffolded aggregate queries reach
- *  through (`<handle>.<Agg>.all`).  Macro-time twin of the expander's
- *  `findApiHandleFor` (first-api-param-wins). */
+/** The first api the ui calls or is bound to, or `undefined` when it names
+ *  none — the receiver root the aggregate-shaped scaffold reads go through
+ *  (`SalesApi.Order.all`) on a frozen target. */
 function firstApiHandle(ui: Ui): string | undefined {
-  for (const m of ui.members) {
-    if (m.$type === "UiApiParam") return m.name;
-  }
-  return undefined;
+  return apisOfUi(ui)[0]?.name;
 }
 
 /** Every deployable that hosts the ui, found by name: macros run before linking. */
