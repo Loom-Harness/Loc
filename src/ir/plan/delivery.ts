@@ -188,20 +188,7 @@ export function deliveryRows(
   const rows: DeliveryRow[] = [];
   const carriers = plan.bindings.filter((b) => b.events.includes(event));
   if (!carriers.some((b) => b.retention !== "ephemeral")) {
-    for (const sub of plan.subscriptions) {
-      if (sub.event !== event) continue;
-      const wf = contexts.flatMap((c) => c.workflows).find((w) => w.name === sub.workflow);
-      if (!sub.projection && wf && isContinuation(wf, sub, plan.subscriptions)) continue;
-      const orderKey = listenerOrderKey(sub, contexts, plan.subscriptions);
-      rows.push({
-        kind: "listener",
-        destination: listenerDestination(sys, contexts, sub, plan.subscriptions),
-        event,
-        ...(orderKey ? { orderKey } : {}),
-        tenant: { from: "origin" },
-        subscription: sub,
-      });
-    }
+    rows.push(...listenerRows(plan, contexts, sys, event));
   }
   const addresses = new Set<string>();
   for (const b of carriers) {
@@ -217,6 +204,33 @@ export function deliveryRows(
   }
   if (plan.streamedFromBroker.has(event)) {
     return rows.map((r) => ({ ...r, browsersFromBroker: true }));
+  }
+  return rows;
+}
+
+/** One listener row per local subscription to `event`: what a raise writes for a
+ *  locally delivered event, and what the consumer writes for one it takes off a
+ *  durable broker channel (`plan.queuedFromBroker`). */
+export function listenerRows(
+  plan: Pick<ChannelPlan, "subscriptions">,
+  contexts: readonly BoundedContextIR[],
+  sys: SystemIR | undefined,
+  event: string,
+): DeliveryRow[] {
+  const rows: DeliveryRow[] = [];
+  for (const sub of plan.subscriptions) {
+    if (sub.event !== event) continue;
+    const wf = contexts.flatMap((c) => c.workflows).find((w) => w.name === sub.workflow);
+    if (!sub.projection && wf && isContinuation(wf, sub, plan.subscriptions)) continue;
+    const orderKey = listenerOrderKey(sub, contexts, plan.subscriptions);
+    rows.push({
+      kind: "listener",
+      destination: listenerDestination(sys, contexts, sub, plan.subscriptions),
+      event,
+      ...(orderKey ? { orderKey } : {}),
+      tenant: { from: "origin" },
+      subscription: sub,
+    });
   }
   return rows;
 }
