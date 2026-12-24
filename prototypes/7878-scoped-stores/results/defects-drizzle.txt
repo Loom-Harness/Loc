@@ -1,0 +1,10 @@
+caught  a store outlives its work: mistakes.keptUsedByOtherTenant, mistakes.stored
+caught  a call left running is not waited for: mistakes.forgotAwait, mistakes.stored
+caught  a transaction hands on the outer handle: (hangs)
+caught  events go out before the commit is known: nested.events, eventLost.handWritten, eventLost.workflow, eventLost.storedWithoutEvent
+caught  events are recorded outside the transaction: eventLost.storedWithoutEvent
+caught  a tenant block uses the outer work: nested.notes
+caught  a principal block uses the outer work: callers.sweep, callers.swept, callers.count
+caught  reads take no scope: isolation.other, isolation.otherUpdate, isolation.otherList, concurrent.allOwn, callers.sweepOther
+caught  the stamp takes the wrong tenant: nested.notes, callers.notes
+caught  the stored answer is outside the transaction: keyed.storedThen

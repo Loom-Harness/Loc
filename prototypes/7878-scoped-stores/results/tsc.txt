@@ -1,0 +1,14 @@
+as written: 0 errors
+caller marks removed: 2 errors
+    sales/refused.ts(33,1): error TS2578: Unused '@ts-expect-error' directive.
+    sales/refused.ts(35,1): error TS2578: Unused '@ts-expect-error' directive.
+work's private state removed: 3 errors
+    platform/work.ts(74,35): error TS2345: Argument of type 'Db | undefined' is not assignable to parameter of
+    platform/work.ts(118,21): error TS2345: Argument of type 'Db | undefined' is not assignable to parameter o
+    sales/refused.ts(41,1): error TS2578: Unused '@ts-expect-error' directive.
+stores take any caller: 5 errors
+    sales/refused.ts(25,1): error TS2578: Unused '@ts-expect-error' directive.
+    sales/refused.ts(27,1): error TS2578: Unused '@ts-expect-error' directive.
+    sales/refused.ts(29,1): error TS2578: Unused '@ts-expect-error' directive.
+    sales/refused.ts(33,1): error TS2578: Unused '@ts-expect-error' directive.
+    sales/refused.ts(35,1): error TS2578: Unused '@ts-expect-error' directive.

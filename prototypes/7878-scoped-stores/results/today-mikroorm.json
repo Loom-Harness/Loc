@@ -1,0 +1,101 @@
+{
+  "isolation": {
+    "own": 200,
+    "other": 404,
+    "otherUpdate": 404,
+    "otherList": 0,
+    "signedOut": 400,
+    "foreignSwitch": 403
+  },
+  "concurrent": {
+    "allOwn": true,
+    "stored": [
+      {
+        "tenant_id": "acme",
+        "n": 100
+      },
+      {
+        "tenant_id": "globex",
+        "n": 100
+      }
+    ]
+  },
+  "nested": {
+    "ok": 204,
+    "refused": 422,
+    "orders": [
+      "P-1 | acme | ann | ann | false"
+    ],
+    "notes": [
+      "own P-1 | acme | ann",
+      "partner P-1 | globex | ann",
+      "placed P-1 | acme | ann"
+    ],
+    "events": [
+      {
+        "c": "P-1",
+        "t": "acme",
+        "b": "ann"
+      }
+    ]
+  },
+  "callers": {
+    "noteFor": 200,
+    "notes": [
+      "hello | globex | ann",
+      "sent hello | acme | ann"
+    ],
+    "closeAsClerk": 403,
+    "sweep": 200,
+    "sweepOther": 404,
+    "swept": [
+      "S-1 | acme | ann | fe09ad0e-a90f-83f8-b1f1-dbba2dcbfa40 | true"
+    ],
+    "countAsClerk": 403,
+    "count": 202
+  },
+  "hand": {
+    "ok": 200,
+    "failed": 500,
+    "stored": [
+      "I-1 | acme | ann | ann | false"
+    ],
+    "notes": [
+      "placed I-1 | acme | ann"
+    ]
+  },
+  "mistakes": {
+    "forgotAwait": 200,
+    "forgotAwaitThenFailed": 500,
+    "keptFirst": 200,
+    "keptUsedByOtherTenant": 500,
+    "stored": [
+      "forgot-1 | acme",
+      "forgot-2 | acme",
+      "kept-1 | acme"
+    ]
+  },
+  "keyed": {
+    "commitRefused": 500,
+    "afterwards": 201,
+    "storedThen": 1,
+    "first": 201,
+    "again": 201,
+    "sameId": true,
+    "storedOnce": 1,
+    "answerLost": 500,
+    "retried": 201,
+    "storedAfterRetry": 2
+  },
+  "eventLost": {
+    "handWritten": 500,
+    "workflow": 500,
+    "storedWithoutEvent": [
+      "E-1"
+    ]
+  },
+  "timer": [],
+  "timerErrors": [
+    "currentUser is not available — ensure authMiddleware ran for this route."
+  ]
+}

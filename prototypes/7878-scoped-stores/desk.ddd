@@ -1,0 +1,126 @@
+// Every way a repository is opened, in one small model: a derived route, a
+// command and a query handler, a nested send, a reactor off the outbox, a
+// timer's listener, a hand-written handler, a seed, and each construct that
+// changes the caller (`with currentTenant`, `with currentUser`, `ignoring`).
+system Desk {
+  roles { clerk  janitor }
+  user { id: string  tenantId: string  role: string }
+  user Janitor { role: janitor }
+
+  subdomain Core {
+    tenancy using Org
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      policy { write Org requires currentUser.role == janitor }
+      seed default {
+        Org { name: "Acme" }
+        Org { name: "Globex" }
+      }
+      // A timer has no caller and no tenant: its listener reads the registry as
+      // the system and enters each tenant by name.
+      event NightFell { at: datetime }
+      published event NightIn is tenantOwned { name: string }
+      criterion Every of Org = this.name != ""
+      workflow nightly {
+        on(e: NightFell) {
+          let every = Org.all(Every)
+          for o in every {
+            with currentTenant = o.id { emit NightIn { name: o.name } }
+          }
+        }
+      }
+    }
+    context Sales has handlers, multitenancy {
+      aggregate Order is optimisticallyConcurrent, attributed, has crud {
+        code: string
+        owner: string
+        closed: bool = false
+        operation close() requires currentUser.role == janitor || currentUser.isSystem { closed := true }
+      }
+      aggregate Note is attributed, has crud { text: string }
+
+      criterion Open of Order = !this.closed
+
+      event OrderPlaced { code: string }
+      channel lifecycle { carries: OrderPlaced  delivery: broadcast  retention: log }
+
+      command NoteFor { org: string, text: string }
+      commandHandler NoteForHandler(cmd: NoteFor): int {
+        with currentTenant = cmd.org {
+          let n = Note.create(text: cmd.text)
+        }
+        let here = Note.create(text: "sent " + cmd.text)
+        return 1
+      }
+      command Sweep { order: Order id }
+      commandHandler SweepHandler(cmd: Sweep): int {
+        with currentUser = Janitor {
+          let o = Order.get(cmd.order)
+          o.close()
+        }
+        return 1
+      }
+      query CountOpen { }
+      queryHandler CountOpenHandler(q: CountOpen): int requires currentUser.role == janitor {
+        let all = Order.all(Open) ignoring tenantOwned
+        return all.count
+      }
+      commandHandler ImportOrder(code: string, reject: bool): Order id extern;
+
+      workflow noteNight {
+        on(e: Directory.NightIn) {
+          send CreateNoteCommand { text: "night " + e.name }
+        }
+      }
+      workflow notePlaced {
+        on(e: OrderPlaced) {
+          send CreateNoteCommand { text: "placed " + e.code }
+        }
+      }
+      // Nested sends in one transaction: an order here, a note in another
+      // tenant, a query, then a refusal that must undo both.
+      command PlaceOrder { code: string, partner: string, reject: bool }
+      workflow place {
+        create(cmd: PlaceOrder) {
+          send CreateOrderCommand { code: cmd.code, owner: currentUser.id, closed: false }
+          with currentTenant = cmd.partner {
+            send CreateNoteCommand { text: "partner " + cmd.code }
+          }
+          send CreateNoteCommand { text: "own " + cmd.code }
+          precondition !cmd.reject
+          emit OrderPlaced { code: cmd.code }
+        }
+      }
+    }
+  }
+  api CoreApi has routes(of: Core) {
+    route POST "/place" send Sales.PlaceOrder
+    route POST "/note-for" send Sales.NoteFor
+    route POST "/sweep" send Sales.Sweep
+    route GET "/open-count" send Sales.CountOpen
+    route POST "/import" -> Sales.ImportOrder
+  }
+  storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource salesState { for: Sales, kind: state, use: primary }
+  deployable d {
+    platform: node
+    contexts: [Directory, Sales]
+    dataSources: [directoryState, salesState]
+    serves: CoreApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+  timerSource night { for: NightFell, every: 2s }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Order { plural: Orders }
+  term Note { plural: Notes }
+  term notePlaced { plural: notePlaceds }
+  term nightly { plural: nightlys }
+  term noteNight { plural: noteNights }
+  term place { plural: places }
+}
