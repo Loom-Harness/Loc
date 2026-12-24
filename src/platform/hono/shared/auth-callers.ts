@@ -296,7 +296,7 @@ function renderInTenant(plan: CallersPlan): string[] {
       ? [
           "  if (await lookups().isClosed(work, target)) {",
           `    ${renderHonoStoreLogCall("orgClosedDenied", `tenant_context: target, status: ${wireStatus("forbidden")}`)}`,
-          `    throw new ${T.ForbiddenError}("Forbidden: the organization is closed");`,
+          `    throw new ${T.ForbiddenError}("Forbidden: the tenant is closed");`,
           "  }",
         ]
       : []),
