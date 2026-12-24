@@ -142,6 +142,7 @@ import {
   nameRepositoryInstances,
   nameRouteInstances,
 } from "../../../generator/typescript/instance-names.js";
+import { renderInstanceWire } from "../../../generator/typescript/instance-wire.js";
 import {
   apiFiles,
   apiModules,
@@ -170,7 +171,6 @@ import {
   renderReadScopesFile,
   wantsReadScope,
 } from "../../../generator/typescript/read-scopes-builder.js";
-import { renderRecordWires } from "../../../generator/typescript/record-wire.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { buildRepositoryFile } from "../../../generator/typescript/repository-builder.js";
 import { buildDocumentRepositoryFile } from "../../../generator/typescript/repository-document-builder.js";
@@ -339,9 +339,10 @@ import {
   emitExternHandlerImpls,
 } from "./explicit-handlers-builder.js";
 import { buildFilesStore } from "./files-store-builder.js";
-import { answeredParts, handlerAnswers } from "./handler-answer.js";
+import { answeredParts, answersInstance, contextRecordWires } from "./handler-answer.js";
 import { renderIdempotencyModule, renderIdempotencyStore } from "./idempotency-builder.js";
 import { renderInboxPurge, renderInboxStore } from "./inbox-builder.js";
+import { instanceRecord, servedInstance } from "./instance-answer.js";
 import { renderMembershipsStore } from "./memberships-store-builder.js";
 import { emitObservabilityFiles } from "./observability-builder.js";
 import {
@@ -363,7 +364,7 @@ import { anyTimerUsesCron, renderTimerScheduler, renderTimerStore } from "./sche
 import { renderSendResultPurge, renderSendResultStore } from "./send-result-store-builder.js";
 import { buildWorkflowsFile, type SentRecord, startUsesUser } from "./workflow-builder.js";
 import { resultRevival, structuralResultTs } from "./workflow-send-builder.js";
-import { buildWorkflowStoreFile } from "./workflow-store-builder.js";
+import { buildWorkflowStoreFile, workflowStateType } from "./workflow-store-builder.js";
 
 /** The member of the principal naming the tenant it works in: the operating
  *  tenant where a request may work in another than its token names (a header or
@@ -1811,6 +1812,7 @@ export function generateTypeScriptForContexts(
   if (usesSendFaults(system.sys)) {
     for (const [key, entry] of sentRecords) sentRecords.set(key, { ...entry, fault: key });
   }
+  const callerTenant = system.sys && tenantMemberOf(system.sys, system.deployable);
   // `http/workflows.ts` also carries the outbox machinery, so a deployable
   // with an outbox tier and no workflow still emits it.
   if (merged.workflows.length > 0 || chPlan.hasOutbox) {
@@ -1836,9 +1838,25 @@ export function generateTypeScriptForContexts(
       workflowStarts,
       (wf) => databaseOfContext(owningContextOf((c) => c.workflows, wf.name)),
       new Set(workflowNotices(merged, system.sys).map((w) => w.name)),
-      system.sys && tenantMemberOf(system.sys, system.deployable),
+      callerTenant,
     );
     out.set(NODE_FILES.workflows, workflowsContent);
+    // The instances a workflow's own routes answer, where no record says the same.
+    const wires = merged.workflows
+      .filter((wf) => answersInstance(wf, merged) && !instanceRecord(wf, merged))
+      .map((wf) =>
+        renderInstanceWire(
+          wf,
+          merged,
+          workflowStateType(wf),
+          servedInstance(wf, merged, wf.instanceWireShape ?? [], callerTenant),
+        ),
+      );
+    if (wires.length > 0)
+      out.set(
+        NODE_FILES.workflowWires,
+        `// Auto-generated.  Do not edit by hand.\n${wires.join("\n\n")}\n`,
+      );
     // The relay's schedule ships as kit source (`kit/node/platform/outbox`).
     if (workflowsContent.includes("export function startOutboxRelay(")) {
       out.set(outboxFile("relay-loop"), kitFile("node", outboxFile("relay-loop")));
@@ -2291,7 +2309,7 @@ export function generateTypeScriptForContexts(
     const recorder = renderReadRecorder(ctx, authRequired, databaseOfContext(ctx.name));
     if (recorder) out.set(contextFiles(ctx.name).readRecorder, recorder);
     // The serializers of the records the context's handlers answer.
-    const recordWires = renderRecordWires(handlerAnswers(ctx), ctx);
+    const recordWires = contextRecordWires(ctx, callerTenant);
     if (recordWires)
       out.set(
         contextFiles(ctx.name).recordWires,

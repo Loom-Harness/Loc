@@ -365,7 +365,8 @@ interface Violation {
  *  `bodyIsolation(handlerScope(h, <role>))` with the handler's role, not a
  *  literal. */
 const HANDLER_READERS: readonly string[] = [
-  "src/platform/hono/shared/explicit-handlers-builder.ts",
+  "src/platform/hono/shared/explicit-handlers/route-body.ts",
+  "src/platform/hono/shared/explicit-handlers/route-registration.ts",
 ];
 
 /** Each backend's reaction emitter: it opens the reaction's transaction at
@@ -374,7 +375,10 @@ const REACTION_LEVEL_READERS: readonly string[] = ["src/platform/hono/shared/wor
 
 /** Each backend's hand-written (`extern`) handler emitter: it reads the plan's
  *  `handlerHatch(h, ctx)` and renders the wrapper from it. */
-const HATCH_READERS: readonly string[] = ["src/platform/hono/shared/explicit-handlers-builder.ts"];
+const HATCH_READERS: readonly string[] = [
+  "src/platform/hono/shared/explicit-handlers/extern-files.ts",
+  "src/platform/hono/shared/explicit-handlers/route-hatch.ts",
+];
 
 /** The shared statement spine: the one place that places a created
  *  aggregate's save ahead of the loop or branch whose rows reference it. */

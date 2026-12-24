@@ -40,7 +40,7 @@ export const mergedFrom = (ctx: EnrichedBoundedContextIR): readonly EnrichedBoun
 /** The one of them that declares `item`. */
 export function declarerIn(
   ctx: EnrichedBoundedContextIR,
-  kind: "projections" | "workflows",
+  kind: "aggregates" | "projections" | "workflows",
   item: { readonly name: string },
 ): EnrichedBoundedContextIR {
   return mergedFrom(ctx).find((c) => c[kind].some((x) => x.name === item.name)) ?? ctx;

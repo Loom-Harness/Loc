@@ -342,6 +342,8 @@ export interface StateRowAccess {
   readonly passes: (field: string) => string | undefined;
   /** Whether the stored `field` can be empty. */
   readonly nullable: (field: string) => boolean;
+  /** The row is in domain form: a value object is one member, not its columns. */
+  readonly inDomain?: true;
 }
 
 /** The statement that names one row of `shape`. */
@@ -353,9 +355,11 @@ export function servedStateLines(
   const row = recordedState(shape, ctx);
   if (!row) return [];
   const self = `[${JSON.stringify(shape.name)}, ${at.row}.${at.key}]`;
-  // A value object is kept as its leaf columns.
+  // A stored value object is its leaf columns.
   const column = (m: SubjectMember): string =>
-    `${at.row}.${m.through === undefined ? m.field : nestedKey(m.through, m.field)}`;
+    at.inDomain
+      ? inObject(at.row)(m)
+      : `${at.row}.${m.through === undefined ? m.field : nestedKey(m.through, m.field)}`;
   const of = (f: DisclosedField): string =>
     subjectOf(f, self, column, (m) => at.nullable(m.through ?? m.field));
   return addRow(ctx, {
@@ -584,10 +588,14 @@ export const heldType = (t: string): string => `${kitType("HeldRows")}<${t}>`;
 /** The serializer's argument at an exit. */
 export const servedArg = `, ${SERVED}`;
 
+/** Whether `answer`, a serialized value, names rows that are recorded. */
+export const namesServedRows = (answer: string): boolean =>
+  new RegExp(`\\b${SERVED}\\b`).test(answer);
+
 /** `answer`, a value whose serializers name the rows it holds, recorded before
  *  it is handed on.  An answer that names none stays as it is. */
 export function recordedAnswer(answer: string, name: string, at: ReadsOn): string {
-  if (!new RegExp(`\\b${SERVED}\\b`).test(answer)) return answer;
+  if (!namesServedRows(answer)) return answer;
   const handle = at === "transaction" ? "{ db: tx, events: __deferred }" : "{ db, events }";
   return `await ${kit("recordingReads")}(${handle}, ${JSON.stringify(name)}, async (${SERVED}) => ${answer})`;
 }

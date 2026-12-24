@@ -413,7 +413,7 @@ export function visitWire(visit: Visit, currentUser: User | null, served: Served
 }
 ```
 
-**When.** All the entries of one answer are one `INSERT`, committed before the response: there is no answer without its entry. A command that answers a row writes the entry in its own transaction. When an observer fails the read answers 500, whatever the observer raised, and a command rolls back. A repeated request (`idempotency-key`) gets the stored answer and no second entry.
+**When.** All the entries of one answer are one `INSERT`, committed before the response: there is no answer without its entry. A command that answers a row writes the entry in its own transaction, whoever wrote its body: a hand-written (`extern`) command and a workflow's `create` too. When an observer fails the read answers 500, whatever the observer raised, and a command rolls back. A repeated request (`idempotency-key`) gets the stored answer and no second entry.
 
 - `onRead` fires for every served row, tagged fields or not.
 - `onDisclose` fires only for a field that **passed its mask**. An empty value counts: that there is nothing is a fact about the person. A masked field is in neither entry's `fields`.
@@ -462,7 +462,7 @@ queryHandler Findings(visit: Visit id): FindingResponse[] {   // loom.disclosure
 }
 ```
 
-Answer the `Visit`, or put the reference on the part (`about: Patient id`, `sensitive(phi) of about`). Every served row of a recorded aggregate is recorded. A part inside another part cannot name its aggregate, so on such an aggregate it is refused by itself whether or not it holds a `sensitive(…)` field: the read would go unrecorded. So is a part read `ignoring tenantOwned`, which cannot name the tenant whose trail the entry belongs in. Answer the aggregate.
+Answer the `Visit`, or put the reference on the part (`about: Patient id`, `sensitive(phi) of about`). Every served row of a recorded aggregate is recorded. A part inside another part cannot name its aggregate, so on such an aggregate it is refused by itself whether or not it holds a `sensitive(…)` field: the read would go unrecorded. So is a row of a query-time projection that a hand-written handler builds, which does not say which source row it shows, and a part read `ignoring tenantOwned`, which cannot name the tenant whose trail the entry belongs in. Answer the aggregate.
 
 ## `appendOnly` — rows written once
 

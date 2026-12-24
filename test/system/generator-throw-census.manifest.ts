@@ -1753,15 +1753,15 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "`emit.ts` registers a dispatch entry in `sentRecords` for every start `reachedWorkflowStarts` lists, and that list holds every served route's `routedStart`, so a route reaching a start always finds its entry.",
   },
-  "src/platform/hono/shared/explicit-handlers-builder.ts#contextDispatchBlocks": {
+  "src/platform/hono/shared/explicit-handlers/dispatch-files.ts#contextDispatchBlocks": {
     invariant:
       "`dispatchedHandlers` keeps exactly the handlers `emitRouteHandler` splices a dispatch entry out of (a non-extern, non-paged, non-expected-failure catcher of its record), so the entry is always emitted; a handler without one would be a bus entry the bus cannot call, which this check turns into a build failure instead of a silent gap.",
   },
-  "src/platform/hono/shared/explicit-handlers-builder.ts#emitPagedRunHandler": {
+  "src/platform/hono/shared/explicit-handlers/route.ts#emitPagedRunHandler": {
     invariant:
       "The aggregate is the one the handler's own `X.history(id)` statement names, which lowering resolved in this context; no .ddd input reaches it.",
   },
-  "src/platform/hono/shared/explicit-handlers-builder.ts#emitPagedRunHandler$2": {
+  "src/platform/hono/shared/explicit-handlers/route.ts#emitPagedRunHandler$2": {
     invariant:
       "The paged route is emitted only for a handler `routedPagedRun` names, which is either a row read — an event stream or an audit trail (rendered above the throw) — or a paged run; no .ddd input reaches it.",
   },
@@ -1845,13 +1845,13 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "A `history-let` names a repository of the same context, and lowering takes its aggregate from that repository, so the aggregate is in `ctx.aggregates`.",
   },
+  "src/platform/hono/shared/workflow-builder.ts#instanceLet": {
+    invariant:
+      "An `instance-let` names a workflow of the body's own context: lowering builds it from the resolved `W.instance(…)` / `W.instances()`, whose receiver is one.",
+  },
   "src/platform/hono/shared/workflow-builder.ts#tenantOfUser": {
     invariant:
       "Instances carry a tenant only under a `tenancy using`, and there `tenantSourceOf` answers a source for every deployable: a claim, which names the member, or a header or path, which turns the tenant-switch gate on and with it the operating tenant.",
-  },
-  "src/platform/hono/shared/workflow-builder.ts#workflowResultTsType": {
-    guardedBy: ["loom.workflow-return-type-unsupported"],
-    note: "Reached only through commandCreateResult, whose type phase ④ admits only as an `X id` or a string/int/long/bool primitive (isSupportedWorkflowResult, src/language/validators/structural.ts).",
   },
 
   "src/platform/hono/shared/workflow-eventsourced-builder.ts#renderApplierStmt": {

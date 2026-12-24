@@ -33,7 +33,7 @@ import type {
   ProjectionIR,
   TypeIR,
 } from "../types/loom-ir.js";
-import { aggregateArg } from "../types/projection.js";
+import { aggregateArg, isQueryTimeProjection } from "../types/projection.js";
 import { declaredResponseFor } from "../util/declared-response.js";
 import { projectionSourceContext } from "../util/projection-source.js";
 import { responseWireFor } from "../util/response-wire.js";
@@ -776,6 +776,44 @@ export function recordedPart(
   return { row, ...(unnamed ? { unnamed } : {}) };
 }
 
+/** The entities the declared result of `h` names, a hand-written one's only when
+ *  `written`. */
+function answeredNames(
+  h: BoundedContextIR["queryHandlers"][number] | BoundedContextIR["commandHandlers"][number],
+  written = false,
+): ReadonlySet<string> {
+  const named = new Set<string>();
+  const visit = (t: TypeIR): void => {
+    if (t.kind === "optional") visit(t.inner);
+    else if (t.kind === "array") visit(t.element);
+    else if (t.kind === "genericInstance") visit(t.arg);
+    else if (t.kind === "union") t.variants.forEach(visit);
+    else if (t.kind === "entity") named.add(t.name);
+  };
+  if (h.returnType && !!h.extern === written) visit(h.returnType);
+  return named;
+}
+
+/** Each query-time projection whose rows are recorded that a hand-written handler of
+ *  `ctx` answers: a row it builds names no source row. */
+export function writtenGatheredAnswers(
+  ctx: BoundedContextIR,
+  contexts: readonly BoundedContextIR[],
+): { readonly handler: string; readonly projection: string }[] {
+  const recordedRows = (p: ProjectionIR): boolean => {
+    if (gatheredRecord(p, ctx, contexts)) return true;
+    if (recordedState({ kind: "projection", name: p.name }, ctx)) return true;
+    const source = ctx.aggregates.find((a) => a.name === p.query?.source);
+    return !p.query?.selects?.length && !!source && recordedRow(source, ctx) !== undefined;
+  };
+  return [...ctx.queryHandlers, ...ctx.commandHandlers].flatMap((h) => {
+    const named = answeredNames(h, true);
+    return ctx.projections
+      .filter((p) => isQueryTimeProjection(p) && named.has(p.name) && recordedRows(p))
+      .map((p) => ({ handler: h.name, projection: p.name }));
+  });
+}
+
 /** Each contained part a handler of `ctx` answers by itself. */
 export function partAnswers(ctx: BoundedContextIR): {
   readonly handler: string;
@@ -786,15 +824,7 @@ export function partAnswers(ctx: BoundedContextIR): {
   readonly acrossTenants: boolean;
 }[] {
   return [...ctx.queryHandlers, ...ctx.commandHandlers].flatMap((h) => {
-    const named = new Set<string>();
-    const visit = (t: TypeIR): void => {
-      if (t.kind === "optional") visit(t.inner);
-      else if (t.kind === "array") visit(t.element);
-      else if (t.kind === "genericInstance") visit(t.arg);
-      else if (t.kind === "union") t.variants.forEach(visit);
-      else if (t.kind === "entity") named.add(t.name);
-    };
-    if (h.returnType && !h.extern) visit(h.returnType);
+    const named = answeredNames(h);
     const acrossTenants = answersAcrossTenants(h, ctx);
     return ctx.aggregates.flatMap((root) =>
       root.parts

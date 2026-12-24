@@ -1,5 +1,5 @@
-// The rows a handler body reads that come from a table or a stream as they are
-// stored: a projection's and a workflow's.
+// The projection rows a handler body reads, which come from their table as they are
+// stored.
 //
 // Such a row is not a domain value: its amounts are the numeric column's text,
 // its instants and value objects are not the classes the body computes on.  A
@@ -15,7 +15,7 @@ import { tsNamed } from "../../../generator/_imports/ts.js";
 import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
 import type { WorkflowStmtTarget } from "../../../generator/_workflow/stmt-target.js";
 import { NODE_MODULES } from "../../../generator/typescript/layout.js";
-import { answerHeld, recordsRow, recordsState } from "../../../generator/typescript/read-record.js";
+import { answerHeld, recordsRow } from "../../../generator/typescript/read-record.js";
 import { recordMembers } from "../../../generator/typescript/record-wire.js";
 import {
   type CommandHandlerIR,
@@ -25,7 +25,7 @@ import {
   type QueryHandlerIR,
   type WireField,
 } from "../../../ir/types/loom-ir.js";
-import { declarerIn, mergedFrom } from "../../../ir/util/merge-contexts.js";
+import { mergedFrom } from "../../../ir/util/merge-contexts.js";
 import { walkExprDeep, walkWorkflowStmtExprsDeep } from "../../../ir/util/walk.js";
 import { needsRevival, reviveRecordTs } from "./json-revive.js";
 import {
@@ -67,13 +67,6 @@ export const sentLocal = (name: string): string => `__${name}Sent`;
 /** The local holding the stored row (or rows) of the read bound to `name`. */
 const rowLocal = (name: string): string => `__${name}Row`;
 
-/** Whether `wf`'s instances are recorded when they are answered: its readers
- *  then hand them over held (`HeldRows`). */
-export const recordsInstances = (
-  wf: { readonly name: string },
-  ctx: EnrichedBoundedContextIR,
-): boolean => recordsState({ kind: "workflow", name: wf.name }, declarerIn(ctx, "workflows", wf));
-
 /** Whether a history read of the aggregate `name` hands its entries over held. */
 export const recordsHistory = (name: string, ctx: EnrichedBoundedContextIR): boolean =>
   mergedFrom(ctx).some((c) => c.aggregates.some((a) => a.name === name && recordsRow(a, c)));
@@ -81,7 +74,7 @@ export const recordsHistory = (name: string, ctx: EnrichedBoundedContextIR): boo
 /** The local a body keeps the held rows of the read `name` in. */
 export const heldLocal = (name: string): string => `__${name}Held`;
 
-/** `target` with the body's projection and instance rows bound in domain form,
+/** `target` with the body's projection rows bound in domain form,
  *  and `answered`: what a body that answers such a read whole hands out. */
 export function rowReads<T extends WorkflowStmtTarget>(
   target: T,
@@ -153,17 +146,6 @@ export function rowReads<T extends WorkflowStmtTarget>(
         const lines = target.historyLet(st, indent);
         return recordsHistory(st.aggName, ctx) ? heldAs(st.name, st.name, lines) : lines;
       },
-      instanceLet: (st, indent) =>
-        inDomain(
-          st.name,
-          st.read.op === "all",
-          ctx.workflows.find((w) => w.name === st.workflowName)?.instanceWireShape ?? [],
-          false,
-          recordsInstances({ name: st.workflowName }, ctx),
-          (row) => row,
-          (name) => target.instanceLet({ ...st, name }, indent),
-          indent,
-        ),
     },
   };
 }

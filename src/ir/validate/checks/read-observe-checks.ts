@@ -8,6 +8,7 @@ import {
   entryDisclosures,
   partAnswers,
   recordedPart,
+  writtenGatheredAnswers,
 } from "../../plan/disclosures.js";
 import { entrySurface } from "../../plan/entry-surface.js";
 import {
@@ -244,6 +245,12 @@ export function validateDisclosures(sys: SystemIR, diags: LoomDiagnostic[]): voi
             fix: lacks === "row" ? "" : `, or put the reference its \`of\` names on ${part.name}`,
           }),
           `${ctx.name}/${handler}`,
+        );
+      }
+      for (const w of writtenGatheredAnswers(ctx, contexts)) {
+        reportUnnamed(
+          diagMessage("loom.disclosure-unnamed#written", { ...w }),
+          `${ctx.name}/${w.handler}`,
         );
       }
       for (const c of copiedDisclosures(ctx)) {

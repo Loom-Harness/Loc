@@ -209,6 +209,28 @@ describe("a disclosure no record can name", () => {
     expect(await refused("timestamped", "StepResponse[]", read(across, "j.steps"))).toBe(0);
   });
 
+  it("a hand-written row of a query-time projection, which has no key", async () => {
+    const answered = async (ctx: string, projection: string) =>
+      (
+        await errors({
+          ctx,
+          context: `${projection}
+            queryHandler Written(ward: string): P[] extern;`,
+        })
+      )
+        .filter((e) => e.code === UNNAMED)
+        .map((e) => e.message.split(",")[0]);
+    const gathered =
+      "projection P { doctor: string?  from Visit as v join Doctor as d on v.doctor select doctor = d.name }";
+    const folded =
+      "event Came { visit: Visit id }  projection P keyed by visit { visit: Visit id  n: int  on(e: Came) { n := 1 } }";
+    expect(await answered("is readAudited", gathered)).toEqual([
+      "Written is hand-written and answers a row of P",
+    ]);
+    expect(await answered("is readAudited", folded)).toEqual([]);
+    expect(await answered("", gathered)).toEqual([]);
+  });
+
   it("a dead letter that shows a tagged field of its event", async () => {
     const CODE = "loom.disclosure-dead-letter-unsupported";
     const parked = (
