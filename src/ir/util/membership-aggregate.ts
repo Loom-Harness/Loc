@@ -34,6 +34,9 @@ export function writtenByMembershipEntry(agg: Pick<AggregateIR, "origin">): bool
   return macroNameOf(agg.origin) === TENANT_MEMBERSHIP_CAPABILITY;
 }
 
+/** The predicate of the one-active-membership index, over its columns. */
+export const MEMBERSHIP_ACTIVE_PREDICATE = "status = 'active'";
+
 /** A tenant holds one ACTIVE membership of a person: the membership table's
  *  partial unique index, which every node schema and the migration chain
  *  render.  `fields` are the aggregate's, `where` the Postgres predicate over
@@ -42,5 +45,5 @@ export function membershipActiveKey(
   agg: Pick<AggregateIR, "capabilities">,
 ): { fields: readonly string[]; where: string } | undefined {
   if (!agg.capabilities?.includes(TENANT_MEMBERSHIP_CAPABILITY)) return undefined;
-  return { fields: [TENANT_OWNED_TENANT_ID_FIELD, "user"], where: "status = 'active'" };
+  return { fields: [TENANT_OWNED_TENANT_ID_FIELD, "user"], where: MEMBERSHIP_ACTIVE_PREDICATE };
 }

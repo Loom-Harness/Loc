@@ -10,7 +10,7 @@
 
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -215,6 +215,65 @@ async function ownersOnly({ send, check, memberships, acme }) {
   check("a member and the last owner leave", left.status === 204 && lastLeft.status === 204, [left, lastLeft]);
 }
 
+/** The one-active-membership index on a database that predates it: a chain
+ *  whose first entry has no such index (the recorded entry with the index taken
+ *  out), then the entry that adds it, applied over two active rows of one person
+ *  in one tenant.  It refuses, naming the pair and changing nothing, and applies
+ *  once the rows are repaired. */
+async function migrationGuardChecks(dir) {
+  const checks = [];
+  const check = (name, ok, detail) => checks.push({ name, ok: !!ok, detail });
+  const ddd = join(dir, "model.ddd");
+  writeFileSync(ddd, readFileSync(join(HERE, "membership-default-deny.ddd"), "utf8"));
+  const cli = (...args) =>
+    execFileSync("node", [join(REPO, "bin/cli.js"), ...args], { stdio: "pipe" });
+  cli("migrate", "add", "initial", ddd);
+  const chain = join(dir, "migrations", "contexts", "People");
+  const [first] = readdirSync(chain);
+  const entry = JSON.parse(readFileSync(join(chain, first), "utf8"));
+  const INDEX = "members_tenant_id_user_uq";
+  const without = (t) => {
+    if (t?.name === "members") t.indexes = t.indexes.filter((i) => i.name !== INDEX);
+  };
+  for (const step of entry.steps) without(step.table);
+  for (const table of entry.schema.tables) without(table);
+  writeFileSync(join(chain, first), JSON.stringify(entry, null, 2));
+  cli("migrate", "add", "one-active-member", ddd);
+  cli("generate", "system", ddd, "-o", join(dir, "out"));
+
+  const sqlDir = join(dir, "out", "d", "migrations", "contexts", "People");
+  const files = readdirSync(sqlDir).filter((f) => f.endsWith(".sql")).sort();
+  const sql = (name) => readFileSync(join(sqlDir, name), "utf8");
+  const [initial, guarded, concurrent] = files;
+  const { PGlite } = await import("@electric-sql/pglite");
+  const pglite = new PGlite();
+  const failure = (run) =>
+    run.then(
+      () => "",
+      (err) => String(err?.message ?? err),
+    );
+  try {
+    await pglite.exec(sql(initial));
+    const row = (n) =>
+      `insert into people.members (id, tenant_id, "user", role, name, status, row_version) values ('00000000-0000-4000-8000-00000000000${n}', 'acme', 'ben', 'clerk', '', 'active', 1)`;
+    await pglite.exec(`${row(1)}; ${row(2)}`);
+    const refused = await failure(pglite.exec(sql(guarded)));
+    check("the migration refuses duplicated rows, naming the pair", /\(acme, ben\)/.test(refused) && /nothing was changed/.test(refused), refused);
+    const kept = await pglite.query(`select count(*)::int as n from people.members where status = 'active'`);
+    check("and changes no row", kept.rows[0].n === 2, kept.rows);
+    await pglite.exec(`update people.members set status = 'revoked' where id = '00000000-0000-4000-8000-000000000002'`);
+    await pglite.exec(sql(guarded));
+    for (const statement of sql(concurrent).split("--> statement-breakpoint")) await pglite.exec(statement);
+    const again = await failure(pglite.exec(row(3)));
+    check("after the repair it applies, and the index holds", /duplicate key/.test(again), again);
+  } catch (err) {
+    check("migration harness", false, err instanceof Error ? err.stack : String(err));
+  } finally {
+    await pglite.close().catch(() => undefined);
+  }
+  return checks;
+}
+
 /** Generate, bundle, run; returns the checks. */
 export async function runMembershipDefaultDenyChecks({ model } = {}) {
   const issuer = await start({ personas: PERSONAS });
@@ -231,7 +290,9 @@ export async function runMembershipDefaultDenyChecks({ model } = {}) {
     writeFileSync(entry, appSource(join(genDir, "d")));
     const bundle = join(workDir, `app-${Date.now()}.mjs`);
     await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
-    return await run(await import(pathToFileURL(bundle).href), issuer);
+    const checks = await run(await import(pathToFileURL(bundle).href), issuer);
+    if (!model) checks.push(...(await migrationGuardChecks(mkdtempSync(join(genDir, "chain-")))));
+    return checks;
   } finally {
     for (const k of Object.keys(issuer.env)) {
       if (before[k] === undefined) delete process.env[k];
