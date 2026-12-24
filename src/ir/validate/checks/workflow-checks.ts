@@ -335,7 +335,9 @@ function validateHandlerUnboundNames(
           where,
           name,
           reason: projectionNames.has(name)
-            ? "a projection, which a handler cannot load — it is read through its own GET endpoint"
+            ? ctx.projections.some((p) => p.name === name)
+              ? `a projection, which a handler reads as '${name}.get(…)' or '${name}.all()' bound to a 'let'`
+              : "a projection of another context, which a handler cannot load — it is read through its own GET endpoint"
             : foreignRepos.has(name)
               ? `a repository of context '${foreignRepos.get(name)}', which a handler of '${ctx.name}' cannot reach`
               : "not declared anywhere in the model",
