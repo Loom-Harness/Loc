@@ -13,49 +13,39 @@
   "behavioural": {
     "xfail": {
       "dotnet": {
-        "//": "The frozen lowering records one audit row per public operation call, where the reference records one entry per row change.",
+        "//": "Refused at generate time: a frozen backend renders no audited call inside a loop or a branch of a command handler.",
         "issue": "#7277",
-        "expect": "fail",
-        "tests": {
-          "a workflow saves a row once and delivers what each call's tail owes against d": "expected 7 to be 2"
-        },
-        "reason": "one audit_records row per audited call, not per save"
+        "expect": "error",
+        "reason": "an audited call in a branch of a command handler renders on node only",
+        "match": "loom\\.target-frozen-unsupported"
       },
       "dapper": {
-        "//": "The frozen lowering records one audit row per public operation call, where the reference records one entry per row change.",
+        "//": "Refused at generate time: a frozen backend renders no audited call inside a loop or a branch of a command handler.",
         "issue": "#7277",
-        "expect": "fail",
-        "tests": {
-          "a workflow saves a row once and delivers what each call's tail owes against d": "expected 7 to be 2"
-        },
-        "reason": "one audit_records row per audited call, not per save"
+        "expect": "error",
+        "reason": "an audited call in a branch of a command handler renders on node only",
+        "match": "loom\\.target-frozen-unsupported"
       },
       "java": {
-        "//": "An audited operation called inline from a workflow writes no audit row.",
+        "//": "Refused at generate time: a frozen backend renders no audited call inside a loop or a branch of a command handler.",
         "issue": "#5226",
-        "expect": "fail",
-        "tests": {
-          "a workflow saves a row once and delivers what each call's tail owes against d": "expected 1 to be 2"
-        },
-        "reason": "an audited op called from a workflow body records no audit_records row"
+        "expect": "error",
+        "reason": "an audited call in a branch of a command handler renders on node only",
+        "match": "loom\\.target-frozen-unsupported"
       },
       "python": {
-        "//": "An audited operation called inline from a workflow writes no audit row.",
+        "//": "Refused at generate time: a frozen backend renders no audited call inside a loop or a branch of a command handler.",
         "issue": "#5226",
-        "expect": "fail",
-        "tests": {
-          "a workflow saves a row once and delivers what each call's tail owes against d": "expected 1 to be 2"
-        },
-        "reason": "an audited op called from a workflow body records no audit_records row"
+        "expect": "error",
+        "reason": "an audited call in a branch of a command handler renders on node only",
+        "match": "loom\\.target-frozen-unsupported"
       },
       "elixir": {
-        "//": "The frozen lowering records one audit row per public operation call, where the reference records one entry per row change.",
+        "//": "Refused at generate time: a frozen backend renders no audited call inside a loop or a branch of a command handler.",
         "issue": "#7277",
-        "expect": "fail",
-        "tests": {
-          "a workflow saves a row once and delivers what each call's tail owes against d": "expected 7 to be 2"
-        },
-        "reason": "one audit_records row per audited call, not per save"
+        "expect": "error",
+        "reason": "an audited call in a branch of a command handler renders on node only",
+        "match": "loom\\.target-frozen-unsupported"
       },
       "mikroorm": {
         "//": "The node observer renders on the drizzle save only; the mikroorm adapter refuses the fixture at generate time with loom.observe-persistence-unsupported (registered under #7261).",

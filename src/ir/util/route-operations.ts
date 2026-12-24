@@ -104,28 +104,14 @@ export function resolvedRouteOperations(
   return out;
 }
 
-/** The explicit routes among `routes` that reach a handler in `contexts`, and
- *  the ones that start a workflow. */
+/** The explicit routes among `routes` that reach a handler in `contexts`. */
 export function routeOperationsOf(
   routes: readonly RouteIR[],
   contexts: readonly BoundedContextIR[],
 ): RouteOperation[] {
-  return withWorkflowStarts(
-    resolvedRouteOperations(routes, contexts).map((r) => r.operation),
-    routes,
-    contexts,
-  );
-}
-
-/** `handled`, then each workflow's own command route.  It reaches no handler
- *  (the command route answers its slot), so it is named by the start record it
- *  sends. */
-function withWorkflowStarts(
-  handled: readonly RouteOperation[],
-  routes: readonly RouteIR[],
-  contexts: readonly BoundedContextIR[],
-): RouteOperation[] {
-  const out = [...handled];
+  const out: RouteOperation[] = resolvedRouteOperations(routes, contexts).map((r) => r.operation);
+  // A workflow's own command route reaches no handler (the command route
+  // answers its slot), so it is named by the start record it sends.
   for (const route of routes) {
     const b = route.binding;
     if (b.kind !== "send") continue;
@@ -151,14 +137,16 @@ export function pageRouteOperationsOf(
   routes: readonly RouteIR[],
   contexts: readonly BoundedContextIR[],
 ): RouteOperation[] {
-  const handled = resolvedRouteOperations(routes, contexts).map(({ operation, routed }) => ({
-    ...operation,
-    params: [
-      ...operation.params,
-      ...pageControls(routed.handler).filter(
-        (c) => !operation.params.some((p) => p.name === c.name),
-      ),
-    ],
-  }));
-  return withWorkflowStarts(handled, routes, contexts);
+  const handlers = new Map(
+    resolvedRouteOperations(routes, contexts).map((r) => [r.operation.id, r.routed.handler]),
+  );
+  return routeOperationsOf(routes, contexts).map((operation) => {
+    const h = handlers.get(operation.id);
+    if (!h) return operation;
+    const own = new Set(operation.params.map((p) => p.name));
+    return {
+      ...operation,
+      params: [...operation.params, ...pageControls(h).filter((c) => !own.has(c.name))],
+    };
+  });
 }

@@ -28,7 +28,8 @@
         "issue": "#4023",
         "expect": "fail",
         "tests": {
-          "a value object on a folded read model": "/place → 500"
+          "a value object on a folded read model": "/place → 500",
+          "an event clears an optional value object on the row": "/ship → 500"
         },
         "reason": "the read model does not bridge the flat VO leaf columns to the nested wire shape"
       }
