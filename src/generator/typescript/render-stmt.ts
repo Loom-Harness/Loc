@@ -443,7 +443,7 @@ function precondition(
   const code = traceCtx.domainFloorCodes ? domainFloorCode(message) : undefined;
   const params = code ? tsRuleParams({ expr }, rx, traceCtx.owner) : undefined;
   const thrown = code
-    ? `throw new ${T.DomainError}(${JSON.stringify(detail)}, "precondition", ${JSON.stringify(code)}, ${JSON.stringify(domainFloorPointer({ expr, source }))}${params ? `, ${params}` : ""})`
+    ? `throw new ${T.DomainError}(${JSON.stringify(detail)}, "precondition", ${JSON.stringify(code)}, ${JSON.stringify(domainFloorPointer({ expr, source }, true))}${params ? `, ${params}` : ""})`
     : `throw new ${T.DomainError}(${JSON.stringify(detail)}, "precondition")`;
   if (!traceCtx.emitTrace) {
     return `${INDENT}if (!(${rx(expr)})) ${thrown};`;
