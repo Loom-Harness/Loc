@@ -107,17 +107,17 @@ describe("an outside effect in a returned value is the body's own", () => {
   it.each([
     [
       "a query handler",
-      `queryHandler Peek(c: string): Order id { return ${made} }`,
+      `queryHandler Peek(c: string): Orders.Order id { return ${made} }`,
       "effect-in-query",
     ],
     [
       "a command handler",
-      `commandHandler Run(c: string): Order id { return ${made} }`,
+      `commandHandler Run(c: string): Orders.Order id { return ${made} }`,
       "effect-in-transaction",
     ],
     [
       "a transactional create",
-      `workflow Keep transactional { create(c: string): Order id { return ${made} } }`,
+      `workflow Keep transactional { create(c: string): Orders.Order id { return ${made} } }`,
       "effect-in-transaction",
     ],
   ])("%s", async (_, member, rule) => {
