@@ -106,9 +106,9 @@ describe("svelte generator — project shape", () => {
     // Paged-by-default findAll (M-T2.6): the `all` hook takes a query getter and
     // parses the `<Agg>Paged` envelope (a block body, not the `() => ({` form).
     expect(customer).toContain(
-      "export function useAllCustomers(query: () => AllQueryInput = () => ({})) {",
+      "export function useCustomerList(query: () => CustomerListQueryInput = () => ({})) {",
     );
-    expect(customer).toContain("return CustomerPaged.parse(r);");
+    expect(customer).toContain("return CustomerPaged.parse(response);");
     expect(customer).toContain("export function useCustomerById(id: () => string | undefined) {");
     expect(customer).toContain("export function useCreateCustomer() {");
     // The schema half must match the react module byte-for-byte (the
@@ -139,12 +139,12 @@ describe("svelte generator — project shape", () => {
     // svelte-query handle hoisted in <script>, consumed via {#if}/{#each}.
     // Server-paged (M-T2.6): the hook takes the page window + sort controls.
     expect(list).toContain(
-      "const customerAll = useAllCustomers(() => ({ page: pageNum, pageSize: 10, sort: sortKey, dir: sortDir }));",
+      "const customerList = useCustomerList(() => ({ page: pageNum, pageSize: 10, sort: sortKey, dir: sortDir }));",
     );
-    expect(list).toContain("{#if customerAll.isLoading}");
+    expect(list).toContain("{#if customerList.isLoading}");
     // Since M-T2.6 the scaffold list is server-paged, so rows come straight off
     // the `Paged<T>` envelope's `.items`; the `(… ?? [])` guard still surrounds it.
-    expect(list).toContain("{#each (customerAll.data.items ?? []) as row (row.id)}");
+    expect(list).toContain("{#each (customerList.data.items ?? []) as row (row.id)}");
     expect(list).toContain('data-testid="customers-list"');
     // Explicit page: runes state + plain-assignment writes + $effect title.
     const welcome = out.get("web/src/routes/(app)/welcome/+page.svelte") ?? "";
@@ -161,7 +161,7 @@ describe("svelte generator — project shape", () => {
     expect(newPage).toContain("const create = useCreateCustomer();");
     expect(newPage).toContain("bind:value={form.values.name }");
     expect(newPage).toContain('form.errors["name"]');
-    expect(newPage).toContain("form.submit(async (vals) =>");
+    expect(newPage).toContain("form.submit(async (values) =>");
     // No react-hook-form leakage (the TSX form runtime).
     expect(newPage).not.toContain("react-hook-form");
     expect(newPage).not.toContain("zodResolver");

@@ -46,7 +46,7 @@ export function buildVueRealtimeHandlers(ui: UiIR, pack: LoadedPack): string {
     '  import { subscribeRealtime } from "../api/realtime";',
     ...importLines.map((l) => `  ${l}`),
     "",
-    ...(needsQc ? ["  const qc = useQueryClient();"] : []),
+    ...(needsQc ? ["  const queryClient = useQueryClient();"] : []),
     "  let unsubscribe: (() => void) | undefined;",
     "  onMounted(() => {",
     "    unsubscribe = subscribeRealtime((event) => {",

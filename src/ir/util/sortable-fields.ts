@@ -19,6 +19,7 @@
 // equal to this list by test/macro/scaffold-sortable-allowlist.test.ts.  Change
 // one, change both; never widen this list to match a frontend — that is the leak.
 
+import { storedEventField } from "../../util/builtin-aggregates.js";
 import type { AggregateIR } from "../types/loom-ir.js";
 
 /** The ordered list of field names a paged list may be sorted by — `id` first,
@@ -32,10 +33,14 @@ import type { AggregateIR } from "../types/loom-ir.js";
  *      (binary-searchable through pagination);
  *    - a `mask unless` field: the mask is per caller and the sort enum is
  *      emitted once, so ordering by it would leak the value through row order;
- *    - a `provenanced` field crosses as its carrier, not a scalar. */
+ *    - a `provenanced` field crosses as its carrier, not a scalar;
+ *    - a stored event (a dead letter's `payload`) is redacted as it is read, and
+ *      the database orders by what is stored. */
 export function sortableFields(agg: AggregateIR): string[] {
   const out = ["id"];
+  const storedEvent = storedEventField(agg);
   for (const f of agg.fields) {
+    if (f.name === storedEvent) continue;
     const access = f.access ?? "editable";
     if (access === "token" || access === "secret" || access === "internal") continue;
     if (f.maskUnless || f.provenanced) continue;

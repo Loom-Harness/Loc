@@ -1877,7 +1877,7 @@ ${meRoute}
   // `offline_access` asks the IdP for a refresh token; add it (idempotently)
   // so the /refresh rotation below has something to rotate.  Confidential and
   // public clients both benefit — refresh rotation is the "session depth"
-  // this handshake was missing (M-T3.5).
+  // this handshake was missing.
   const scopeList = scopes.split(/\s+/).filter(Boolean);
   if (!scopeList.includes("offline_access")) scopeList.push("offline_access");
   const finalScopes = scopeList.join(" ");

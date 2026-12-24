@@ -8,7 +8,6 @@
 // targets — the per-frontend byte-identity gates pin this.
 
 import type { TypeIR } from "../../ir/types/loom-ir.js";
-import { plural } from "../../util/naming.js";
 import type { TranslateSpec, VariantMatchSpec } from "./target.js";
 
 /** The JS frontends' call into the generated runtime for a rich-text sentence:
@@ -21,9 +20,9 @@ export function jsRichTranslateCall(spec: TranslateSpec): string {
   return `tRich(${args.join(", ")})`;
 }
 
-/** Hook local-variable name: `customerAll`, `orderCreate`. */
+/** Hook local-variable name: `customerList`, `orderCreate`. */
 export function hookVarName(aggregate: string, op: string): string {
-  return `${lowerFirstName(aggregate)}${upperFirstName(op)}`;
+  return `${lowerFirstName(aggregate)}${op === "all" ? "List" : upperFirstName(op)}`;
 }
 
 /** TanStack-Query hook fn name — the `use<Op><Single>` family shared
@@ -31,12 +30,19 @@ export function hookVarName(aggregate: string, op: string): string {
  *  `walker/api-hooks.ts`). */
 export function hookFnName(aggregate: string, op: string): string {
   const single = upperFirstName(aggregate);
-  if (op === "all") return `useAll${plural(single)}`;
+  if (op === "all") return `use${single}List`;
   if (op === "byId") return `use${single}ById`;
   if (op === "create") return `useCreate${single}`;
   if (op === "update") return `useUpdate${single}`;
   if (op === "delete") return `useDelete${single}`;
   return `use${upperFirstName(op)}${single}`;
+}
+
+/** The query schema of a read, in the aggregate's api module: `OrderListQuery`
+ *  for the list `useOrderList` reads (`ListQuery` would be a find named
+ *  `list`), else the find's own name. */
+export function querySchemaName(aggregate: string, op: string): string {
+  return op === "all" ? `${upperFirstName(aggregate)}ListQuery` : `${upperFirstName(op)}Query`;
 }
 
 /** Zero value per type — JS literals; same table for every JS-family

@@ -34,12 +34,12 @@ export function associationMapLines(
     const rows = `${assoc.fieldName}JoinRows`;
     const map = `${assoc.fieldName}ByOwner`;
     return [
-      `${indent}const ${rows} = await ${dbExpr}.select({ o: schema.${joinConst}.${ownerCol}, t: schema.${joinConst}.${targetCol} }).from(schema.${joinConst}).where(inArray(schema.${joinConst}.${ownerCol}, ${ids})).orderBy(schema.${joinConst}.${ownerCol}, schema.${joinConst}.${targetCol});`,
+      `${indent}const ${rows} = await ${dbExpr}.select({ ownerId: schema.${joinConst}.${ownerCol}, targetId: schema.${joinConst}.${targetCol} }).from(schema.${joinConst}).where(inArray(schema.${joinConst}.${ownerCol}, ${ids})).orderBy(schema.${joinConst}.${ownerCol}, schema.${joinConst}.${targetCol});`,
       `${indent}const ${map} = new Map<string, ${TT.Ids}.${assoc.targetAgg}Id[]>();`,
       `${indent}for (const r of ${rows}) {`,
-      `${indent}  const list = ${map}.get(r.o) ?? [];`,
-      `${indent}  list.push(${T.Ids}.${assoc.targetAgg}Id(r.t));`,
-      `${indent}  ${map}.set(r.o, list);`,
+      `${indent}  const list = ${map}.get(r.ownerId) ?? [];`,
+      `${indent}  list.push(${T.Ids}.${assoc.targetAgg}Id(r.targetId));`,
+      `${indent}  ${map}.set(r.ownerId, list);`,
       `${indent}}`,
     ];
   });

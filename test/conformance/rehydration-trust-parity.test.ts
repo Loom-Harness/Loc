@@ -57,7 +57,7 @@ describe("RS-10 · rehydration trusts the store (static, node + python)", () => 
     expect(domain).toMatch(
       /_rehydrate\(state:.*\): Order \{\s*\n\s*return new Order\(state, true\)/,
     );
-    expect(domain).toMatch(/if \(!trustStore\) \{\s*\n\s*this\._assertInvariants\(\)/);
+    expect(domain).toMatch(/if \(!skipInvariants\) \{\s*\n\s*this\._assertInvariants\(\)/);
     // …while the create factory and the mutating op still assert.
     expect(domain).toMatch(/static create\(/);
     const opBody = domain!.slice(domain!.indexOf("bump("));

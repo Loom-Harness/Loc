@@ -25,7 +25,7 @@
 
 import { ref } from "../../../generator/_imports/symbol.js";
 import { tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
-import { memberNames } from "../../../generator/typescript/file-keys.js";
+import { FILE_KEY_DIGEST_TS, memberNames } from "../../../generator/typescript/file-keys.js";
 import {
   barrel,
   NODE_MODULES,
@@ -227,8 +227,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       "/** The principal of the request in flight; null for an anonymous caller. */",
       `const principal = (): ${user} | null => (requestContext()?.currentUser ?? null) as ${user} | null;`,
       "",
-      "const digest = (uuid: string, id: string): string =>",
-      '  createHash("sha256").update(`${uuid}\\0${id}`).digest("hex").slice(0, 32);',
+      ...FILE_KEY_DIGEST_TS,
       "",
       "/** The two shapes a stored key has: minted here, or a bare uuid. */",
       "const KEY_SHAPE =",

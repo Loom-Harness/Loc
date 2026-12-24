@@ -96,23 +96,25 @@ describe("node folded projection — a value-object row field", () => {
         const proj = files.get("d/host/projections.ts")!;
         // A REQUIRED value object is built unconditionally; its `datetime` leaf
         // rides the RS-4 instant helper exactly as a top-level one does.
-        expect(proj).toContain("st: { atTime: __wireInstant(row.st_atTime), who: row.st_who }");
+        expect(proj).toContain("st: { atTime: wireInstant(row.stAtTime), who: row.stWho }");
         // A DECLARED-OPTIONAL one answers `null` when it was never written —
         // absent exactly when every leaf it requires is NULL (`absenceProbe`).
         expect(proj).toContain(
-          "seen: row.seen_atTime == null && row.seen_who == null ? null : { atTime: __wireInstant(row.seen_atTime), who: row.seen_who }",
+          "seen: row.seenAtTime == null && row.seenWho == null ? null : { atTime: wireInstant(row.seenAtTime), who: row.seenWho }",
         );
         // Nested, and not double-guarded.
         expect(proj).toContain(
-          "au: { made: { atTime: __wireInstant(row.au_made_atTime), who: row.au_made_who }, note: row.au_note }",
+          "au: { made: { atTime: wireInstant(row.auMadeAtTime), who: row.auMadeWho }, note: row.auNote }",
         );
         // The spread cannot serve this shape: it would ship the LEAF props and no
         // `st` at all.
         expect(proj).not.toContain("{ ...row,");
         expect(proj).not.toContain("{ ...r,");
         // Both routes project through the wire function, not just the by-key one.
-        expect(files.get("d/a/routes.ts")!).toContain("r.map(orderBoardWire)");
-        expect(files.get("d/c/dispatch.ts")!).toContain("return orderBoardWire(r) as unknown;");
+        expect(files.get("d/a/routes.ts")!).toContain("result.map(orderBoardWire)");
+        expect(files.get("d/c/dispatch.ts")!).toContain(
+          "return orderBoardWire(result) as unknown;",
+        );
       });
     });
   }
@@ -145,7 +147,7 @@ system N {
 language Domain { term Order { plural: Orders } term Plain { plural: Plains } }
 `)
     ).get("d/host/projections.ts")!;
-    expect(proj).toContain("{ ...row, at: __wireInstant(row.at) }");
+    expect(proj).toContain("{ ...row, at: wireInstant(row.at) }");
     expect(proj).not.toContain("Schema = z.object({");
   });
 
@@ -166,13 +168,13 @@ language Domain { term Order { plural: Orders } term Plain { plural: Plains } }
       for (const l of voLeaves(f.name, f.type, ctx)) derived.add(l.prop);
     }
     expect([...derived].sort()).toEqual([
-      "au_made_atTime",
-      "au_made_who",
-      "au_note",
-      "seen_atTime",
-      "seen_who",
-      "st_atTime",
-      "st_who",
+      "auMadeAtTime",
+      "auMadeWho",
+      "auNote",
+      "seenAtTime",
+      "seenWho",
+      "stAtTime",
+      "stWho",
     ]);
 
     // …and the same names really are the emitted row props, on each adapter.

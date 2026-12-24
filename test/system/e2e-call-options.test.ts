@@ -55,17 +55,17 @@ describe("e2e call options — `{ ifMatch: v }`", () => {
     expect(await codesFor(src)).toEqual([]);
     const e2e = (await generateSystemFiles(src)).get("e2e/Pad.e2e.test.ts")!;
     expect(e2e).toContain(
-      'await __postIfMatch(`${base}/api/notes/${n.id}/update`, ({ text: "b" }), 1)',
+      'await postIfMatch(`${base}/api/notes/${n.id}/update`, { text: "b" }, 1)',
     );
     // The helper is emitted on demand, and sends the version as an entity-tag.
     expect(e2e).toContain('"if-match": `"${String(version)}"`');
   });
 
-  it("a suite without the option carries no `__postIfMatch` helper", async () => {
+  it("a suite without the option carries no `postIfMatch` helper", async () => {
     const e2e = (await generateSystemFiles(sys(`api.notes.update(n, { text: "b" })`))).get(
       "e2e/Pad.e2e.test.ts",
     )!;
-    expect(e2e).not.toContain("__postIfMatch");
+    expect(e2e).not.toContain("postIfMatch");
   });
 
   it("refuses an options object with any other key, rather than dropping it", async () => {
@@ -85,7 +85,7 @@ describe("e2e call options — `{ ifMatch: v }`", () => {
     expect(await codesFor(src)).toEqual([]);
     const e2e = (await generateSystemFiles(src)).get("e2e/Pad.e2e.test.ts")!;
     expect(e2e).toContain(
-      'await __postIfMatch(`${base}/api/notes/${n.id}/retitle`, ({ text: "b" }), 1)',
+      'await postIfMatch(`${base}/api/notes/${n.id}/retitle`, { text: "b" }, 1)',
     );
   });
 
