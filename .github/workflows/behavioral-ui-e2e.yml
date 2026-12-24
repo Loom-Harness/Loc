@@ -103,6 +103,12 @@ jobs:
         working-directory: test/behavioral
         run: node can-ui.mjs
 
+      # A membership's invite form: the role is a select over the declared
+      # roles, and bad input is refused at its field before any request.
+      - name: Run membership-form UI acceptance (browser)
+        working-directory: test/behavioral
+        run: node membership-form-ui.mjs
+
       # A page that reads an api route: `pages(of: [DeskApi])` writes the History
       # and KPI reads as calls on the api's routes, and the built page must
       # render what those routes answer.
