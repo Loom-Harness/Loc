@@ -213,6 +213,96 @@
     },
     {
       "seq": 18,
+      "method": "POST",
+      "path": "/api/doors",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/workflows/fit",
+      "status": 200,
+      "body": {
+        "cost": "5.0000",
+        "doorId": "<volatile:key>",
+        "lock": {
+          "bolts": 3,
+          "brand": "abus"
+        }
+      }
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/workflows/fit/instances/{id}",
+      "status": 200,
+      "body": {
+        "cost": "5.0000",
+        "doorId": "<volatile:key>",
+        "lock": {
+          "bolts": 3,
+          "brand": "abus"
+        }
+      }
+    },
+    {
+      "seq": 21,
+      "method": "GET",
+      "path": "/api/workflows/fit/instances",
+      "status": 200,
+      "body": [
+        {
+          "cost": "5.0000",
+          "doorId": "<volatile:key>",
+          "lock": {
+            "bolts": 3,
+            "brand": "abus"
+          }
+        }
+      ]
+    },
+    {
+      "seq": 22,
+      "method": "POST",
+      "path": "/api/workflows/fit_log",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 23,
+      "method": "GET",
+      "path": "/api/workflows/fit_log/instances/{id}",
+      "status": 200,
+      "body": {
+        "cost": "5.0000",
+        "doorId": "<volatile:key>",
+        "lock": {
+          "bolts": 3,
+          "brand": "abus"
+        }
+      }
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/workflows/fit_log/instances",
+      "status": 200,
+      "body": [
+        {
+          "cost": "5.0000",
+          "doorId": "<volatile:key>",
+          "lock": {
+            "bolts": 3,
+            "brand": "abus"
+          }
+        }
+      ]
+    },
+    {
+      "seq": 25,
       "method": "PATCH",
       "path": "/api/any-code",
       "status": 405,
@@ -226,7 +316,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 26,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -240,7 +330,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 27,
       "method": "GET",
       "path": "/api/projections/codes/{id}",
       "status": 404,
@@ -254,7 +344,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 28,
       "method": "GET",
       "path": "/api/workflows/watch/instances/{id}",
       "status": 404,
@@ -268,7 +358,35 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 29,
+      "method": "GET",
+      "path": "/api/workflows/fit/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Fit {id} not found",
+        "instance": "/api/workflows/fit/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 30,
+      "method": "GET",
+      "path": "/api/workflows/fit_log/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "FitLog {id} not found",
+        "instance": "/api/workflows/fit_log/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 31,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -278,7 +396,7 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 32,
       "method": "POST",
       "path": "/api/doors/{id}/enter",
       "status": 422,
