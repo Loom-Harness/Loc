@@ -11,6 +11,8 @@
 //                and stores nothing
 //   transaction  the lookup sees the rows its own transaction saved
 //   kept         a row keeps the key it holds through an update by someone else
+//   answer       a download carries the stored bytes under the stored type, and
+//                the headers that keep a browser from running or keeping it
 //   index        the lookup's own queries read an index in every table that can
 //                have one, and no file index goes unread
 //
@@ -75,6 +77,34 @@ async function fileAccessChecks({ call, query, persistence, lookups }) {
       const after = { staff: await download(annStaff, file), hr: await download(ann, file) };
       check("holder: " + where, before === 200 && after.staff === 404 && after.hr === 200, { before, after });
     };
+
+    // What a download carries.  The request asks for another type each time.
+    const served = async (type, bytes) => {
+      const form = new FormData();
+      form.set("file", new Blob([bytes], { type }), "a.bin");
+      const up = await call("/api/files", { method: "POST", headers: claims(ann), body: form });
+      const file = await up.json();
+      const down = await call(file.url + "?contentType=text/html", {
+        headers: { ...claims(ann), accept: "text/html", "content-type": "text/html" },
+      });
+      const header = (name) => down.headers.get(name);
+      return {
+        up: [up.status, Object.keys(file).join()], status: down.status,
+        bytes: [...new Uint8Array(await down.arrayBuffer())].join(), type: header("content-type"),
+        disposition: header("content-disposition"), sniff: header("x-content-type-options"), cache: header("cache-control"),
+      };
+    };
+    const png = await served("image/png", new Uint8Array([137, 0, 255, 10]));
+    check("answer: an upload names its file", J(png.up) === J([201, "url,key,contentType,size"]), png);
+    check("answer: the stored bytes", png.status === 200 && png.bytes === "137,0,255,10", png);
+    check("answer: the stored type, whatever the request asks", png.type === "image/png", png);
+    check("answer: an image is shown", png.disposition === "inline", png);
+    check("answer: no type is guessed", png.sniff === "nosniff", png);
+    check("answer: no copy is kept", png.cache === "private, no-store", png);
+    for (const type of ["text/html", "image/svg+xml"]) {
+      const page = await served(type, "<script>1</script>");
+      check("answer: " + type + " is saved, not opened", page.type === type && page.disposition === "attachment", page);
+    }
 
     const rel = await create(ann, "/api/rels", { title: "r", many: [], atts: [] });
     const relWith = (fields) => create(ann, "/api/rels", { title: "r", many: [], atts: [], ...fields });

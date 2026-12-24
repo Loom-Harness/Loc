@@ -479,6 +479,7 @@ export function renderHttpIndex(
   const fileUpload = options.fileUpload;
   const files = fileUpload && {
     upload: ref(tsNamed(NODE_MODULES.filesStore, "uploadFile")),
+    uploaded: ref(tsNamed(NODE_MODULES.filesWire, "fileWire")),
     download: ref(tsNamed(NODE_MODULES.filesStore, "downloadFile")),
   };
   // Persistence selection (D-REALIZATION-AXES) — the `db` handle createApp
@@ -673,7 +674,7 @@ export function renderHttpIndex(
         `    }`,
         `    const bytes = new Uint8Array(await file.arrayBuffer());`,
         `    const contentType = file.type || "application/octet-stream";`,
-        `    return c.json(await ${files!.upload}(bytes, contentType), 201);`,
+        `    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${files!.uploaded}(await ${files!.upload}(bytes, contentType)), 201);`,
         `  });`,
         `  // File download — only to a caller entitled to the row that holds it.`,
         `  app.get("${FILES_PATH}/:key", async (c) => {`,
@@ -686,13 +687,7 @@ export function renderHttpIndex(
         // including the `httpStatus NotFound -> <Code>` override, which a
         // hand-built body would not honour.
         `    if (!obj) ${tsNotFoundThrow("File", "key")}`,
-        `    // Copy into a standalone ArrayBuffer — Hono's c.body() rejects a`,
-        `    // Uint8Array whose backing buffer is only ArrayBufferLike.`,
-        `    const ab = obj.body.buffer.slice(`,
-        `      obj.body.byteOffset,`,
-        `      obj.body.byteOffset + obj.body.byteLength,`,
-        `    ) as ArrayBuffer;`,
-        `    return c.body(ab, 200, { "content-type": obj.contentType });`,
+        `    return ${ref(tsNamed(NODE_MODULES.wire, "answerBytes"))}(c, obj);`,
         `  });`,
       ].join("\n")
     : null;
@@ -821,7 +816,9 @@ export function renderHttpIndex(
       tsImportSlot(NODE_MODULES.projections),
       tsImportSlot(NODE_MODULES.queryProjections),
       ...explicitRouterImports,
-      ...(fileUpload ? [tsImportSlot(NODE_MODULES.filesStore)] : []),
+      ...(fileUpload
+        ? [tsImportSlot(NODE_MODULES.filesStore), tsImportSlot(NODE_MODULES.filesWire)]
+        : []),
       tsImportSlot("@mikro-orm/postgresql"),
       tsImportSlot("drizzle-orm/node-postgres"),
       tsImportSlot(barrel("schema")),

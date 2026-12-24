@@ -132,6 +132,7 @@ async function load(): Promise<Store> {
     "drizzle-orm": { sql: (_: unknown, ...values: unknown[]) => String(values[0]) },
     "../work/doc.repository": { DocRepository },
     "../platform/store": { sqlOf: (handle: unknown) => handle },
+    "../platform/wire": { release: (object: unknown) => object },
     "../platform/obs/als": { requestContext },
     "../kernel/errors": { DomainError: class extends Error {} },
     "../platform/auth/middleware": { requireCurrentUser: () => current },

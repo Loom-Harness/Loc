@@ -438,6 +438,19 @@ touches those objects. The key is not a secret.
 | download a key no row holds | the caller uploaded it, in the same tenant |
 | save a row naming a new key | the key is from the caller's tenant, the caller could download it now, and the object exists (else 422) |
 
+A download answers the stored bytes under the media type recorded at the upload.
+`answerBytes` (`platform/wire.ts`) sets every header, the same for each file:
+
+| Header | Value | Why |
+|---|---|---|
+| `Content-Type` | the recorded type; `application/octet-stream` when that is not a media type | the request has no say in it |
+| `Content-Disposition` | `inline` for images (not SVG), audio, video, PDF and plain text; `attachment` for the rest | the uploader chose the type: an HTML page or an SVG opened from the app's own address would run its scripts there |
+| `X-Content-Type-Options` | `nosniff` | a browser must not guess another type |
+| `Cache-Control` | `private, no-store` | who may read a file changes with the row that holds it |
+
+An `<img>` shows an SVG all the same: the disposition counts only when the address
+itself is opened.
+
 A row holds a key when one of the places it declares a `File` stores it: a
 field, a list, a value object, a contained part. A key written into a text field
 holds nothing, so it changes nobody's access. An event-sourced aggregate holds
