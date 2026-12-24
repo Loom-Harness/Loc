@@ -46,7 +46,6 @@ import type {
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { isMaterializedProjection, isQueryTimeProjection } from "../types/projection.js";
-import { workflowEmitsCommandRoute } from "../types/queries.js";
 import { type ApiOperationIR, aggregateSegment, servedOperations } from "../util/api-surface.js";
 import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
 import { realtimeEventTypes } from "../util/channels.js";
@@ -57,7 +56,7 @@ import { byIdRouteFind } from "../util/read-gates.js";
 import { realtimeRoomPlan } from "../util/realtime-rooms.js";
 import { classifyTenantStance, type TenantStance } from "../util/tenant-stance.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
-import { workflowRunPath } from "../util/workflow-command-route.js";
+import { commandStarts, workflowRunPath } from "../util/workflow-command-route.js";
 import { withoutBaseReadRoutes } from "./base-reads.js";
 import { channelPlan } from "./channel-plan.js";
 import { deployableNeedsInbox } from "./consumer-inbox.js";
@@ -781,28 +780,27 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
 
     for (const wf of ctx.workflows) {
       const base = `${API_BASE_PATH}/workflows/${snake(wf.name)}`;
-      const runPath = `${API_BASE_PATH}${workflowRunPath(wf)}`;
       const owner = { context, workflow: wf.name };
-      if (workflowEmitsCommandRoute(wf) && mounted) {
-        http("workflowStart", "post", runPath, {
+      for (const { wf: start } of mounted ? commandStarts(wf) : []) {
+        http("workflowStart", "post", `${API_BASE_PATH}${workflowRunPath(start)}`, {
           tenancy: callerTenant,
-          gates: workflowGates(wf.statements, ctx, "start"),
+          gates: workflowGates(start.statements, ctx, "start"),
           owner,
           // The gates of a handler the body sends to refuse this route's
           // caller, so the ladder names them; the route's own gates alone say
           // whether it is open to a caller who is not signed in.
           checks: bodyLadder([
-            ...workflowGates(wf.statements, ctx, "start"),
-            ...sentHandlers(wf, contexts).flatMap((s) =>
+            ...workflowGates(start.statements, ctx, "start"),
+            ...sentHandlers(start, contexts).flatMap((s) =>
               routedGates(s.routed, s.context).map((g) => g.expr),
             ),
           ]),
-          maskPoints: responsePoints(wf.returnType, ctx, contexts),
+          maskPoints: responsePoints(start.returnType, ctx, contexts),
           rowScopes: bodyTargets(
             ctx,
             contexts,
-            commandCreates(wf).map((c) => c.statements),
-            commandCreates(wf).flatMap((c) => c.savesAtExit),
+            commandCreates(start).map((c) => c.statements),
+            commandCreates(start).flatMap((c) => c.savesAtExit),
           ),
         });
       }
