@@ -21,15 +21,4 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.frontend-contexts-ignored": "02-systems-and-topology.md#frontend-platforms--targets",
 
   // --- src/language/validators/traceability.ts (M-T9.56 drain) ------------
-
-  "loom.frame-duplicate": "15-ui-pages-structure.md#frames",
-  "loom.frame-local-state": "15-ui-pages-structure.md#frames",
-  "loom.frame-value": "15-ui-pages-structure.md#frames",
-  "loom.frame-misplaced": "15-ui-pages-structure.md#frames",
-  "loom.frame-banner-field": "15-ui-pages-structure.md#frames",
-  "loom.frame-not-found-area": "15-ui-pages-structure.md#frames",
-  "loom.frame-subframe-ui": "15-ui-pages-structure.md#sub-frames",
-  "loom.frame-subframe-value": "15-ui-pages-structure.md#sub-frames",
-  "loom.frame-subframe-with-frame": "15-ui-pages-structure.md#sub-frames",
-  "loom.frame-subframe-region": "15-ui-pages-structure.md#sub-frames",
 };

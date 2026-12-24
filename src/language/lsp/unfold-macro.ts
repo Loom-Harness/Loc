@@ -1,7 +1,7 @@
 // Unfold a `with X(...)` macro call into its expanded source.
 //
 // Unfold is **one level only**: when the macro composes child macros
-// via `invokeMacro` (e.g. `softDeleteByDefault` runs `softDelete` on
+// via `invokeMacro` (e.g. a context `softDelete` runs the aggregate one on
 // the context and `softDeletable` on each child aggregate), those
 // children are NOT executed.  Instead, each `invokeMacro` call
 // becomes a `with <child>(...)` clause on its target.  The user can
@@ -28,7 +28,7 @@
 // structural printer roundtrip guarantees from the print-roundtrip
 // test, the unfolded output re-parses to a working program.
 
-import { AstUtils, type LangiumDocument } from "langium";
+import { type AstNode, AstUtils, type LangiumDocument } from "langium";
 import type { TextEdit } from "vscode-languageserver";
 import type { MacroDefinition, MacroFacts, OriginToken } from "../../macros/api/define.js";
 import { _withOrigin } from "../../macros/api/factories.js";
@@ -36,6 +36,7 @@ import { area } from "../../macros/api/ui-factories.js";
 import { resolveMacroArgs } from "../../macros/expander.js";
 import { builtinCapabilities } from "../../macros/prelude.js";
 import { lookupMacro } from "../../macros/registry.js";
+import { tenancyFacts } from "../../macros/tenancy-facts.js";
 import { renderHeader, wordedCalls } from "../decl-header.js";
 import {
   type Aggregate,
@@ -48,7 +49,6 @@ import {
   isBoundedContext,
   isCapability,
   isImplementsDecl,
-  isTenancyBlock,
   isUserBlock,
   type MacroCall,
   type Model,
@@ -56,20 +56,19 @@ import {
   type Ui,
 } from "../generated/ast.js";
 import { atColumn, joinDecls, printStructural } from "../print/index.js";
+import { declaredTenancies } from "../tenancy-scope.js";
 
 const DEST_PROP = "$destination" as const;
 /** The transient key the expander's `ExpandContext.sibling` sets; the unfold's
  *  own `sibling` sets the same one. */
 const SIBLING_PROP = "$sibling" as const;
 
-/** The workspace facts the expander hands a macro (`ExpandContext.facts`),
- *  read off this document's declarations. */
-function factsFor(document: LangiumDocument): MacroFacts {
+/** The workspace facts the expander hands a macro on `host`
+ *  (`ExpandContext.facts`), read off this document's declarations. */
+function factsFor(document: LangiumDocument, host: AstNode): MacroFacts {
   const model = document.parseResult?.value as Model | undefined;
-  const facts: MacroFacts = {};
+  const facts: MacroFacts = model ? tenancyFacts(host, declaredTenancies(model.members)) : {};
   for (const node of model ? AstUtils.streamAllContents(model) : []) {
-    if (isTenancyBlock(node) && node.registry?.$refText)
-      facts.tenancyRegistry = node.registry.$refText;
     if (isUserBlock(node)) {
       const id = node.fields.find((f) => f.name === "id");
       if (id?.type) facts.userIdType = id.type;
@@ -97,7 +96,7 @@ export function unfoldMacro(document: LangiumDocument, call: MacroCall): UnfoldR
   const hostKind = hostKindOf(host);
   if (!hostKind) return undefined;
 
-  const macro = lookupMacro(call.name);
+  const macro = lookupMacro(call.name, hostKind);
   // No macro by this name — try a typed capability, mirroring the
   // expander's resolution order (`expandOneCall`: macro wins on a name
   // collision, capability is the fallback).
@@ -129,7 +128,7 @@ export function unfoldMacro(document: LangiumDocument, call: MacroCall): UnfoldR
           (node as Record<string, unknown>)[SIBLING_PROP] = true;
           return node;
         },
-        facts: factsFor(document),
+        facts: factsFor(document, host),
       }),
     );
   } catch {
@@ -220,7 +219,7 @@ export function unfoldMacro(document: LangiumDocument, call: MacroCall): UnfoldR
     if (hostHeaderEdit) edits.push(hostHeaderEdit);
   }
 
-  // Non-host targets (e.g. child aggregates for `softDeleteByDefault`) get
+  // Non-host targets (e.g. child aggregates for a context `softDelete`) get
   // their header items added via the simpler path — they aren't entangled
   // with the call-removal logic above.
   for (const [target, added] of additionsByTarget) {
@@ -670,7 +669,7 @@ export function enumerateScaffoldPageUnfolds(
 ): PageUnfoldOption[] {
   const host = findCallHost(call);
   if (!host || hostKindOf(host) !== "ui") return [];
-  const macro = lookupMacro(call.name);
+  const macro = lookupMacro(call.name, "ui");
   if (macro?.target !== "ui") return [];
 
   const args = bindArgsForUnfold(document, macro, call);

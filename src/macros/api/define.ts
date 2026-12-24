@@ -128,7 +128,7 @@ type ParamValue<T extends ParamType> = T extends { kind: "string" }
  * the factories use to tag synthesised nodes for diagnostics.
  * `invokeMacro` lets a context-level macro programmatically run an
  * aggregate-level macro against a child aggregate — the outside-in
- * composition pattern used by `softDeleteByDefault` to fan
+ * composition pattern the context `softDelete` uses to fan
  * `softDeletable` across every aggregate in a context.  Returned
  * AST nodes are tagged with the passed target so the expander
  * splices them into that target's `members[]` rather than the
@@ -168,7 +168,8 @@ export interface ExpandContext<P extends ParamSpec, T extends MacroTarget> {
 
 /** Workspace facts available to `expand` through `ExpandContext.facts`. */
 export interface MacroFacts {
-  /** The `tenancy using <Registry>` aggregate's written name. */
+  /** The registry of the tenancy the macro's host belongs to
+   *  (`tenancy using <Registry>`), by its written name. */
   tenancyRegistry?: string;
   /** The `user { id: <T> }` field's type. */
   userIdType?: TypeRef;
@@ -180,6 +181,11 @@ export interface MacroFacts {
   /** The membership aggregate (the membership macro's host): one person's membership of
    *  one tenant, with its `<H>Status` status enum. */
   membership?: string;
+  /** The membership aggregate of every tenancy the project declares, for a
+   *  macro whose host is no context's (`routes` on an api). */
+  memberships?: ReadonlySet<string>;
+  /** The registry of every tenancy the project declares, for such a macro. */
+  registries?: ReadonlySet<string>;
 }
 
 /** A macro registered with the compiler.  Stdlib ships these

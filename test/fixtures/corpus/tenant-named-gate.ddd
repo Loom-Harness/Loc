@@ -10,18 +10,14 @@ system TenantNamedGate {
 
   subdomain Core {
     tenancy using Org
-    context Books has handlers {
+    context Directory has handlers {
       aggregate Org is optimisticallyConcurrent, has crud {
         name: string
-      }
-      aggregate Note is changeAudited, tenantOwned, optimisticallyConcurrent has crud {
-        text: string
       }
 
       seed default raw {
         Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
         Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
-        Note { id: "00000000-0000-4000-8000-000000000011", tenantId: "00000000-0000-4000-8000-0000000000b2", text: "globex only" }
       }
 
       policy {
@@ -29,6 +25,18 @@ system TenantNamedGate {
         allow write on Org when currentUser.role == support
         write Org requires currentUser.role == support
         read AccessRecord requires currentUser.role == support
+      }
+    }
+    context Books has handlers, multitenancy {
+      aggregate Note is changeAudited, optimisticallyConcurrent has crud {
+        text: string
+      }
+
+      seed default raw {
+        Note { id: "00000000-0000-4000-8000-000000000011", tenantId: "00000000-0000-4000-8000-0000000000b2", text: "globex only" }
+      }
+
+      policy {
         // Admits both roles, so a refused history read below is the tenant gate's.
         read AuditEntry requires currentUser.role == support || currentUser.role == clerk
       }
@@ -36,11 +44,12 @@ system TenantNamedGate {
   }
   api BooksApi has routes(of: Core)
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
   resource booksState { for: Books, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Books]
-    dataSources: [booksState]
+    contexts: [Directory, Books]
+    dataSources: [directoryState, booksState]
     serves: BooksApi
     port: 4000
     auth: required

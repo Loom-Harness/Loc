@@ -197,6 +197,28 @@ export async function run() {
       discarded.status === 204 && gone.status === 404 && (await q("select count(*)::int as n from d.__outbox where id = '" + second?.id + "'"))[0].n === 0 &&
         (await ok(clerk, "GET", "/api/gates/" + shut)).passed === 0,
       { discarded, gone });
+
+    // bulk retry: the hand-written handler over a paged read and a loop.
+    const third = (await ok(clerk, "POST", "/api/orders", { gate: shut })).id;
+    await ok(clerk, "POST", "/api/orders/" + third + "/place", {});
+    await until(async () => (await parkedCount()) === 1);
+    const bulk = (who, qs) => send(who, "POST", "/api/dead_letters/retry" + qs);
+    const noFilter = await bulk(operator, "");
+    const noGrant = await bulk(reader, "?type=OrderPlaced");
+    const foreign = await bulk(stranger, "?type=OrderPlaced");
+    const miss = await bulk(operator, "?destination=nowhere");
+    check("bulk retry: no filter is 422, no write grant 403, another tenant or a filter matching nothing retries none",
+      noFilter.status === 422 && noGrant.status === 403 && foreign.status === 200 && foreign.body.retried === 0 &&
+        miss.status === 200 && miss.body.retried === 0 && (await parkedCount()) === 1,
+      { noFilter, noGrant, foreign, miss });
+    await ok(clerk, "POST", "/api/gates/" + shut + "/update", { open: true });
+    const all = await bulk(operator, "?type=OrderPlaced");
+    await until(async () => (await ok(clerk, "GET", "/api/gates/" + shut)).passed === 1);
+    const twice = await bulk(operator, "?type=OrderPlaced");
+    check("bulk retry: re-queues the matching rows, answers { retried, more }, and a repeat counts none",
+      all.status === 200 && all.body.retried === 1 && all.body.more === false &&
+        twice.body.retried === 0 && (await ok(clerk, "GET", "/api/gates/" + shut)).passed === 1,
+      { all, twice });
   } catch (err) {
     check("harness", false, err instanceof Error ? err.stack : String(err));
   } finally {

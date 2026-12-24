@@ -61,6 +61,11 @@ export type WorkflowStmtIR = (
       name: string;
       aggName: string;
       fields: { name: string; value: ExprIR }[];
+      /** `Agg.create(…) ignoring X` / `ignoring *`: the named capabilities do
+       *  not stamp this row, and `fields` supplies what they would have
+       *  (`ir/plan/imported-stamps.ts`). */
+      bypassAll?: boolean;
+      bypassCaps?: string[];
     }
   | ({
       kind: "repo-let";
@@ -180,6 +185,10 @@ export type WorkflowStmtIR = (
       aggName: string;
       op: string;
       args: ExprIR[];
+      /** Written `n.update(cmd)`: the arguments are the record's fields (a
+       *  parameter the record has no field for reads the row itself), and the
+       *  request's presence travels with them. */
+      fromRecord?: true;
     } & ResultBound)
   | {
       // `<Repo>.remove(o)` — a repository DELETE

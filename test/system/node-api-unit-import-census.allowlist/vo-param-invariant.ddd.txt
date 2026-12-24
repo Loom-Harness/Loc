@@ -1,0 +1,3 @@
+vo-param-invariant.ddd d/shop-api/lot.routes.ts repository lots/lot.repository
+vo-param-invariant.ddd d/shop-api/routes.ts host-schema host/schema
+vo-param-invariant.ddd d/shop-api/routes.ts repository lots/lot.repository

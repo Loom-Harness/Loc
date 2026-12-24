@@ -11,6 +11,7 @@ import {
   repoOpVerb,
   retrievalBaseName,
 } from "../../../util/repository-contract.js";
+import { UNIGNORABLE_STAMP_CAPABILITY } from "../../../util/unignorable-stamp.js";
 import {
   constructionBlockingInvariants,
   createInputFields,
@@ -18,6 +19,11 @@ import {
   isRequiredCreateInput,
   omittableCreateInputs,
 } from "../../enrich/wire-projection.js";
+import {
+  ignoresStamps,
+  importedStampFields,
+  stampingCapabilities,
+} from "../../plan/imported-stamps.js";
 import { hasStateRow, isWorkflowSelfType, refsRead } from "../../plan/index.js";
 import { sendsIn } from "../../plan/workflow-sends.js";
 import { isStatelessWorkflow } from "../../plan/workflow-stateless.js";
@@ -668,8 +674,24 @@ function checkCreateCallContract(
     return;
   }
   const { inputFields, omittable } = createCallInput(agg);
-  const required = inputFields.filter((n) => !omittable.has(n));
   const provided = new Set(st.fields.map((f) => f.name));
+  // `ignoring X`: what X would have stamped is the caller's to supply.
+  const imported = checkIgnoredStamps(ctx, st, agg, where, diags);
+  const required = inputFields.filter((n) => !omittable.has(n) && !imported.includes(n));
+  const missingImports = imported.filter((n) => !provided.has(n));
+  if (missingImports.length > 0) {
+    diags.push({
+      severity: "error",
+      code: "loom.ignoring-create-missing-field",
+      message: diagMessage("loom.ignoring-create-missing-field", {
+        name: wf.name,
+        aggName: st.aggName,
+        fields: missingImports.map((f) => `'${f}'`).join(", "),
+      }),
+      source: `${ctx.name}/${wf.name}`,
+      origin: wf.origin,
+    });
+  }
   for (const r of required) {
     if (!provided.has(r)) {
       diags.push({
@@ -695,7 +717,7 @@ function checkCreateCallContract(
   // A `has handlers` macro body passes every member of its command record,
   // which the factory call drops; only a workflow body is held to the set.
   if (where.ownerKind !== "workflow") return;
-  const allowed = new Set(inputFields);
+  const allowed = new Set([...inputFields, ...imported]);
   for (const p of provided) {
     if (!allowed.has(p)) {
       diags.push({
@@ -712,6 +734,66 @@ function checkCreateCallContract(
       });
     }
   }
+}
+
+/** The `ignoring` clause on a create: every name is a capability that stamps
+ *  the aggregate, never the tenant's, and the aggregate keeps a row to write.
+ *  Returns the fields the caller has to supply in the stamps' place. */
+function checkIgnoredStamps(
+  ctx: BoundedContextIR,
+  st: Extract<WorkflowStmtIR, { kind: "factory-let" }>,
+  agg: AggregateIR,
+  where: { owner: { name: string; origin?: import("../../types/origin.js").OriginRef } },
+  diags: LoomDiagnostic[],
+): string[] {
+  if (!ignoresStamps(st)) return [];
+  const at = { source: `${ctx.name}/${where.owner.name}`, origin: where.owner.origin };
+  const stamping = stampingCapabilities(agg);
+  const noStamp = (cap: string): void => {
+    diags.push({
+      severity: "error",
+      code: "loom.ignoring-create-no-stamp",
+      message: diagMessage("loom.ignoring-create-no-stamp", {
+        name: where.owner.name,
+        aggName: agg.name,
+        cap,
+        stamping: stamping
+          .filter((c) => c !== UNIGNORABLE_STAMP_CAPABILITY)
+          .map((c) => `'${c}'`)
+          .join(", "),
+      }),
+      ...at,
+    });
+  };
+  for (const cap of st.bypassCaps ?? []) {
+    if (cap === UNIGNORABLE_STAMP_CAPABILITY) {
+      diags.push({
+        severity: "error",
+        code: "loom.ignoring-create-tenant",
+        message: diagMessage("loom.ignoring-create-tenant", {
+          name: where.owner.name,
+          aggName: agg.name,
+          cap,
+        }),
+        ...at,
+      });
+    } else if (!stamping.includes(cap)) noStamp(cap);
+  }
+  if (st.bypassAll && importedStampFields(agg, st).length === 0) {
+    noStamp("*");
+  }
+  if (agg.persistedAs === "eventLog") {
+    diags.push({
+      severity: "error",
+      code: "loom.ignoring-create-event-log",
+      message: diagMessage("loom.ignoring-create-event-log", {
+        name: where.owner.name,
+        aggName: agg.name,
+      }),
+      ...at,
+    });
+  }
+  return importedStampFields(agg, st);
 }
 
 /** {@link checkCreateCallContract} over the command / query handler bodies, at
@@ -1083,6 +1165,28 @@ function validateWorkflowCorrelation(
   // for diagnostics.
   const stateless = isStatelessWorkflow(wf);
   const src = `${ctx.name}/${wf.name}`;
+  // A `create` that takes an event but has no `by` lowers as a command: a
+  // public route anyone can post a forged event to.
+  for (const c of wf.creates ?? []) {
+    if (c.triggerKind !== "command") continue;
+    const eventParam = c.params.find(
+      (p) =>
+        p.type.kind === "entity" &&
+        (allEvents ?? ctx.events).some((e) => e.name === (p.type as { name: string }).name),
+    );
+    if (!eventParam) continue;
+    diags.push({
+      severity: "error",
+      source: src,
+      origin: wf.origin,
+      code: "loom.workflow-event-create-without-by",
+      message: diagMessage("loom.workflow-event-create-without-by", {
+        name: wf.name,
+        param: eventParam.name,
+        event: (eventParam.type as { name: string }).name,
+      }),
+    });
+  }
   if (stateless) {
     // A stateless workflow has no instance, so everything that addresses one is
     // refused by name rather than silently ignored.
@@ -1766,7 +1870,9 @@ function validateWorkflowStatements(
   /** Refuse a call of a `private` operation: only the aggregate's own bodies
    *  call one.  Returns whether it did. */
   const refusePrivate = (aggName: string, op: OperationIR | undefined): boolean => {
-    if (op?.visibility !== "private") return false;
+    // The private `patch` operation is the one lowering writes for `n.patch(cmd)`:
+    // that call is its author's, and `patch(…)` is legal in no other private one.
+    if (op?.visibility !== "private" || op.patch) return false;
     diags.push({
       severity: "error",
       code: "loom.workflow-private-operation",

@@ -2120,9 +2120,9 @@ the conforming backends, and the fix that established it.
   wire-gated leg.
 
 ### RS-47 · The generated `update` body is a JSON Merge Patch: an absent key keeps the stored value, `null` clears a `T?` field
-- **Guarantee.** The body of an aggregate's `update` operation that only assigns
-  each parameter to the same-named field (`has crud` writes one) is a
-  [RFC 7396](https://www.rfc-editor.tenant/rfc/rfc7396) merge patch on every
+- **Guarantee.** The body of an aggregate's `update` operation that says
+  `patch(…)` (`has crud` writes one) is a
+  [RFC 7396](https://www.rfc-editor.org/rfc/rfc7396) merge patch on every
   backend:
   - a key the body leaves out keeps the stored value;
   - `null` clears an optional (`T?`) field;
@@ -2199,7 +2199,8 @@ the conforming backends, and the fix that established it.
 - **Relation to [RS-26](#rs-26--an-omitted-update-field-is-a-client-error-never-a-silent-default).**
   RS-26's half that still holds is "never a silent default": an absent key is
   not the declared default, not a zero value and not `null`; it is the stored
-  value. Every operation that is not a merge-patch `update` stays a command with
+  value. Every operation that is not a merge-patch `update`, one that merely
+  assigns each parameter to the same-named field included, stays a command with
   positional parameters, and RS-26 applies to it unchanged.
 - **The split when ruled.** All five backends read the body as a full
   replacement: an `update` omitting `note` cleared it, and one omitting a

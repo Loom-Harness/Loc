@@ -16,11 +16,7 @@ export const segments = [
   "markup",
   "bindable",
   "a11y",
-  "layout",
-  "menu",
   "button",
-  "sub",
-  "link",
 ] as const;
 
 export const messages = {
@@ -32,6 +28,8 @@ export const messages = {
     `ui '${p.ui}' reads '${p.field}' of '${p.event}', whose source not every signed-in user may read (a row rule, or a read gate on an event no tenant owns), so the browser receives a notice with no payload. Show text that reads no field, or \`refetch(<Aggregate>)\` and read the row through the page.`,
   "loom.ui-listener-internal-event": (p: { event: unknown }) =>
     `a ui is outside every context, so it listens only to published events: declare '${p.event}' as \`published event\`.`,
+  "loom.ui-listener-not-read-model": (p: { name: unknown }) =>
+    `'on ${p.name}.updated' listens for what finishes under a key, and '${p.name}' finishes none: it is a projection that folds no event, or a workflow with no state. Listen to the event that changes its source and \`refetch\` there.`,
   "loom.ui-listener-uncarried": (p: { event: unknown }) =>
     `no \`delivery: broadcast\` channel carries '${p.event}', so no browser ever receives it. Add it to a broadcast channel's \`carries:\`.`,
   "loom.ui-tenant-switch-source#no-tenancy": (p: { ui: unknown }) =>
@@ -47,45 +45,11 @@ export const messages = {
     `ui '${p.ui}' places \`OrgSwitch\`, but deployable '${p.deployable}' names the tenant in the URL ` +
     "(`tenant: path`), which the switcher does not drive.  Use `tenant: user.<claim>` or " +
     '`tenant: header "<name>"`.',
-  "loom.link-unknown-page": (p: { link: unknown; ui: unknown }) =>
-    `\`${p.link}(…)\` names no page of ui '${p.ui}'.  A link spells the page's path from the ui: ` +
-    `\`Board()\` for a page declared in the ui, \`Admin.Users()\` for a page in \`area Admin\`.`,
-  "loom.link-position": (p: { link: unknown }) =>
-    `\`${p.link}(…)\` is a page link, and a page link goes only where a link target does: ` +
-    `the \`to:\` of an \`Anchor\` or \`Button\`, the page of a \`NavLink\`, or the first argument of \`navigate(…)\`.`,
-  "loom.link-no-route": (p: { link: unknown }) =>
-    `\`${p.link}(…)\` links to a page with no \`route:\`, so there is no address to go to.  ` +
-    `Give the page a \`route:\`.`,
-  "loom.link-params-undeclared": (p: {
-    link: unknown;
-    page: unknown;
-    route: unknown;
-    placeholders: unknown;
-  }) =>
-    `\`${p.link}(…)\` links to page '${p.page}', whose route '${p.route}' has the placeholders ` +
-    `${p.placeholders} but which declares no parameters, so the link cannot be checked.  ` +
-    `Declare them on the page — \`page ${p.page}(id: Customer id) { … }\` — and pass them in the link.`,
-  "loom.link-args": (p: { link: unknown; expected: unknown; count: unknown }) =>
-    `\`${p.link}(…)\` must pass the page's ${p.count} declared parameter(s), in order and ` +
-    `unnamed: (${p.expected}).`,
-  "loom.link-arg-type": (p: {
-    branch?: unknown;
-    link: unknown;
-    param: unknown;
-    actual: unknown;
-    declared: unknown;
-  }) =>
-    `\`${p.link}(…)\` passes ${p.actual} for parameter '${p.param}', which the page declares as ${p.declared}.${misfitBranch(p.branch)}`,
-  "loom.link-navlink-target": () =>
-    "`NavLink` takes one page link: `NavLink { Settings.Profile() }`, with an optional `label:`.",
-  "loom.link-navlink-params": (p: { page: unknown }) =>
-    `\`NavLink\` links to page '${p.page}', which takes parameters, and a menu link has no value to pass.  ` +
-    "Link to a page without parameters, or use an `Anchor` where the value is at hand.",
-  "loom.link-navlink-label": (p: { page: unknown }) =>
-    `\`NavLink\` to page '${p.page}' has no label: the page's title is not constant text.  ` +
-    'Give the link a `label: "…"`, or the page a constant `title:`.',
   "loom.ui-event-single-replica": (p: { ui: unknown; event: unknown }) =>
     `ui '${p.ui}' listens to '${p.event}', which no broadcast channel bound to a broker carries, so it reaches only the browsers connected to the replica that raised it.  With more than one replica, carry it on a \`delivery: broadcast\` channel, bind that channel to a broker storage with a \`channelSource\`, and list it in the deployable's \`channels:\`.`,
+  "loom.ui-event-single-replica#notice": (p: { ui: unknown; name: unknown; deployable: unknown }) =>
+    `ui '${p.ui}' listens for updates of '${p.name}', and deployable '${p.deployable}' lists no redis broadcast \`channelSource\`, so a completion notice reaches only the browsers connected to the replica that did the work.  With more than one replica, bind a \`delivery: broadcast\` channel to a redis storage with a \`channelSource\` and list it in the deployable's \`channels:\`.`,
+  // ----------------------------------------------------------------------
   // src/language/validators/a11y.ts
   "loom.a11y-missing-alt": (p: { type: unknown }) =>
     `'${p.type}' renders an image but has no text alternative. Add 'alt: "…"' describing it, or 'decorative: true' if it conveys nothing (renders alt=""). Alt text is human content Loom can't derive — a missing alt fails WCAG 1.1.1.`,
@@ -572,10 +536,4 @@ export const messages = {
     `compile error on React and Feliz, and nothing at all on Vue / Svelte / Angular / ` +
     `Flutter.  Move the shared markup into a \`component … { body: … Slot { } }\` and ` +
     `have the page call it with the content as extra positional arguments.`,
-  "loom.sub-primitive-misplaced": (p: { where: unknown; name: unknown; parents: unknown }) =>
-    `\`${p.name}\` is a sub-element of ${p.parents} and has no renderer of its ` +
-    `own — its parent consumes it inline.  Spelled anywhere else it degrades to a comment on ` +
-    `every frontend (\`{/* ${p.name}: not supported … */}\` on React/Vue/Svelte/Angular/Feliz/` +
-    `Flutter, \`<%!-- ${p.name}: … --%>\` on Phoenix LiveView), so the element and everything ` +
-    `nested inside it silently disappear from the page.  Make it a direct child of ${p.parents}.`,
 } satisfies Record<string, MessageEntry>;

@@ -88,6 +88,7 @@ import {
   instanceLadder,
   ladderPredicates,
 } from "../../../ir/plan/gate-ladder.js";
+import { importedStampFields } from "../../../ir/plan/imported-stamps.js";
 import {
   type ByIdLoadScope,
   bodyIsolation,
@@ -131,7 +132,11 @@ import {
   referencedDeleteAnswer,
   workflowsReachDelete,
 } from "../../../ir/plan/referenced-delete.js";
-import { mergePatchArgs, patchGatePresenceArg } from "../../../ir/plan/request-slot.js";
+import {
+  mergePatchArgs,
+  patchGateNeverRuns,
+  patchGatePresenceArg,
+} from "../../../ir/plan/request-slot.js";
 import {
   INSTANCE_NO_TENANT,
   INSTANCE_UNKNOWN_TENANT,
@@ -215,6 +220,7 @@ import {
   OUTBOX_RETENTION_ENV,
 } from "../../../util/channels.js";
 import { plural, repositoryName, snake, workflowFnCamel } from "../../../util/naming.js";
+import { noticeType } from "../../../util/read-model-notice.js";
 import {
   REPOSITORY_CONTRACT,
   type RepoOp,
@@ -498,6 +504,9 @@ export function buildWorkflowsFile(
   /** The database a workflow's code runs on, on a deployable keeping state in
    *  several (`ownHandle`); absent with one. */
   databaseOf: (wf: WorkflowIR) => string | undefined = () => undefined,
+  /** Workflows whose completion notice a ui listens to (\`workflowNotices\`):
+   *  each handler that saves an instance announces its key. */
+  noticed: ReadonlySet<string> = new Set(),
 ): string {
   if (ctx.workflows.length === 0)
     return buildProducerOutboxFile(ctx, tables, usingMikro, carriesOrigin, delivery, durable);
@@ -738,6 +747,7 @@ export function buildWorkflowsFile(
         },
         databaseOf(start.body),
         sys,
+        noticed.has(start.body.name),
       ),
       "",
     );
@@ -766,6 +776,7 @@ export function buildWorkflowsFile(
       undefined,
       databaseOf(wf),
       sys,
+      noticed.has(wf.name),
     ).map((l) => `  ${l}`);
     const database = databaseOf(wf);
     // On a deployable with several databases the route runs on its workflow's
@@ -963,6 +974,7 @@ export function buildWorkflowsFile(
         delivery,
         durable,
         databaseOf,
+        noticed,
       ),
     );
   } else if (durable.size > 0) {
@@ -1080,6 +1092,7 @@ export function buildWorkflowsFile(
         : `import type { DomainEventDispatcher } from "${barrel("events")}";`,
     );
   if (usesEvents) imports.push(`import type * as Events from "${barrel("events")}";`);
+  imports.push(tsImportSlot(NODE_MODULES.realtime));
   // An event-sourced workflow's folded state may carry a money field, whose
   // typed default (`new Decimal(0)`) and arithmetic need decimal.js.
   if (refsTsSymbol(bodyStr, "Decimal")) imports.push(`import Decimal from "decimal.js";`);
@@ -1372,6 +1385,8 @@ function emitWorkflowRoute(
   database?: string,
   /** The system's tenancy, which decides the body's cross-tenant emits. */
   tenancy?: Pick<SystemIR, "tenancy">,
+  /** A ui listens to this workflow's completion notice. */
+  announced = false,
 ): string[] {
   // The body's emits that raise their event across tenants (`crossOrgEmits`).
   const routeCrossOrg = tenancy ? crossOrgEmits(tenancy, wf.statements) : NO_CROSS_ORG;
@@ -1660,7 +1675,7 @@ function emitWorkflowRoute(
           `${ind}const state = (await ${stateHelper("load", wf)}(${handle}, ${corrParam.name}${tenantArg})) ?? ${allocateLiteral(
             wf,
             ctx,
-            { keyExpr: corrParam.name },
+            { keyExpr: corrParam.name, usingMikro },
           )};`,
         ]
       : [];
@@ -1841,6 +1856,11 @@ function emitWorkflowRoute(
   // error short-circuit before reaching here, so the line fires only when the
   // body ran to its terminal 204.
   out.push(`    ${renderHonoStoreLogCall("workflowCompleted", `workflow: "${wf.name}"`)}`);
+  if (announced && corrParam) {
+    const announce = announceInstance(wf, "events", corrParam.name, instanceTenantExpr());
+    // A failed start wrote no instance.
+    out.push(er ? `    if (!(${entryErrorTest(er)})) ${announce.trim()}` : `  ${announce}`);
+  }
   if (dispatch) {
     // What the start answers (`startAnswer`): the create's result, else the
     // started instance's id, else nothing.
@@ -1865,6 +1885,13 @@ function emitWorkflowRoute(
   out.push(`  },`);
   out.push(`);`);
   return out;
+}
+
+/** Announce an instance's key through the dispatcher, which holds it until the
+ *  write commits (`workflowNotice`, `http/realtime.ts`). */
+function announceInstance(wf: WorkflowIR, events: string, key: string, tenant: string): string {
+  const org = workflowInstanceRowScope(wf) ? `, ${tenant}` : "";
+  return `  await ${events}.dispatch(${ref(tsNamed(NODE_MODULES.realtime, "workflowNotice"))}(${JSON.stringify(noticeType(wf.name))}, String(${key})${org}));`;
 }
 
 /** The TS test that the answered `workflowResult` is an `error` variant. */
@@ -2319,6 +2346,7 @@ function emitSubscriptionHandlers(
   durable: ReadonlySet<string> = durableEventTypes(ctx),
   /** The database a workflow's reactors run on, on a deployable with several. */
   databaseOf: (wf: WorkflowIR) => string | undefined = () => undefined,
+  noticed: ReadonlySet<string> = new Set(),
 ): string[] {
   const subs = ctx.eventSubscriptions;
   const out: string[] = [];
@@ -2384,6 +2412,7 @@ function emitSubscriptionHandlers(
             (agg) => resolveStreamContext?.(agg) ?? ctx.name,
             databaseOf(wf),
             sys,
+            noticed.has(wf.name),
           )
         : emitHandlerFn(
             fn,
@@ -2406,6 +2435,7 @@ function emitSubscriptionHandlers(
             (agg) => resolveStreamContext?.(agg) ?? ctx.name,
             databaseOf(wf),
             sys,
+            noticed.has(wf.name),
           )),
     );
     out.push("");
@@ -3219,18 +3249,26 @@ function emitCodecStateHelpers(
 function allocateLiteral(
   wf: WorkflowIR,
   ctx: BoundedContextIR,
-  opts: { keyExpr?: string } = {},
+  opts: { keyExpr?: string; usingMikro?: boolean } = {},
 ): string {
   const corr = wf.correlationField as string;
   // `__key` on the reactor path (it binds one); the command route allocates
   // straight off the correlation param local, which is already domain-typed.
   const parts = [`${corr}: ${opts.keyExpr ?? "__key"}`];
-  for (const f of requiredStateFields(wf)) {
+  const required = requiredStateFields(wf);
+  for (const f of required) {
     parts.push(`${f.name}: ${defaultLiteralFor(f.type, ctx)}`);
   }
   // `__tenant` is the tenant the load was keyed by.
   const scope = workflowInstanceRowScope(wf);
   if (scope) parts.push(`${scope.field}: __tenant`);
+  // A MikroORM state is the Row class, which declares its nullable columns.
+  if (opts.usingMikro) {
+    for (const f of wf.stateFields ?? []) {
+      if (f.name !== corr && f.name !== scope?.field && !required.includes(f))
+        parts.push(`${f.name}: null`);
+    }
+  }
   return `{ ${parts.join(", ")} }`;
 }
 
@@ -3385,6 +3423,8 @@ function emitHandlerFn(
   database?: string,
   /** The system's tenancy, which decides the body's cross-tenant emits. */
   tenancy?: Pick<SystemIR, "tenancy">,
+  /** A ui listens to this workflow's completion notice. */
+  announced = false,
 ): string[] {
   // The body's emits that raise their event across tenants (`crossOrgEmits`).
   const bodyCrossOrg = tenancy ? crossOrgEmits(tenancy, statements) : NO_CROSS_ORG;
@@ -3457,9 +3497,11 @@ function emitHandlerFn(
         out.push(`  if (!__found && (${legacy})) {`);
         out.push(`    ${unresumed}`);
         out.push(`  }`);
-        out.push(`  const state = __found ?? ${allocateLiteral(wf, ctx)};`);
+        out.push(`  const state = __found ?? ${allocateLiteral(wf, ctx, { usingMikro })};`);
       } else {
-        out.push(`  const state = (await ${load}(db, __key)) ?? ${allocateLiteral(wf, ctx)};`);
+        out.push(
+          `  const state = (await ${load}(db, __key)) ?? ${allocateLiteral(wf, ctx, { usingMikro })};`,
+        );
       }
     } else {
       // Route-to-existing, else drop + log: a continuation needs a started
@@ -3547,6 +3589,7 @@ function emitHandlerFn(
   );
   if (wrapsFrame) out.push(`  });`);
   if (persisted) out.push(`  await ${stateHelper("save", wf)}(db, state);`);
+  if (persisted && announced) out.push(announceInstance(wf, "events", "__key", "__tenant"));
   // A reactor runs inside its consumer-claim transaction: a durable emit's
   // outbox row commits with the reactor's writes, the rest dispatch after.
   if (hasEmit)
@@ -3606,6 +3649,8 @@ function emitEventSourcedHandlerFn(
   database?: string,
   /** The system's tenancy, which decides the body's cross-tenant emits. */
   tenancy?: Pick<SystemIR, "tenancy">,
+  /** A ui listens to this workflow's completion notice. */
+  announced = false,
 ): string[] {
   // The body's emits that raise their event across tenants (`crossOrgEmits`).
   const bodyCrossOrg = tenancy ? crossOrgEmits(tenancy, statements) : NO_CROSS_ORG;
@@ -3760,6 +3805,7 @@ function emitEventSourcedHandlerFn(
   out.push(
     `  await ${helpers.append}(db, __key as string, workflowEvents.filter((e) => ${helpers.foldedSet}.has(e.type))${tenantArg});`,
   );
+  if (announced) out.push(announceInstance(wf, "events", "__key", "__tenant"));
   out.push(
     `  workflowEvents.splice(0, workflowEvents.length, ...((await events.recordDurable?.(workflowEvents, db)) ?? workflowEvents));`,
   );
@@ -4179,19 +4225,24 @@ export function honoWorkflowStmtTarget(
     receiver: string,
     paramExpr?: (name: string) => string | undefined,
   ): string[] =>
-    gates.atCall(st).map((g) => gateLine(g, indent, receiver, paramExpr, presentKey(st, g)));
+    gates
+      .atCall(st)
+      .filter((g) => !(st.kind === "op-call" && patchGateNeverRuns(ctx, st, g)))
+      .map((g) => gateLine(g, indent, receiver, paramExpr, presentKey(st, g)));
   // An op-call's arguments as the call passes them.  A merge patch (RS-47)
   // passes the stored value for a field the request leaves out (`undefined`).
   const opCallArgs = (st: Extract<WorkflowStmtIR, { kind: "op-call" }>): string[] => {
     const patch = mergePatchArgs(ctx, st);
     return st.args.map((a, i) => {
       const rendered = renderArg(a);
-      const field = patch?.[i]?.field;
+      const field = patch?.[i]?.unsent ? undefined : patch?.[i]?.field;
       return field === undefined
         ? rendered
         : `(${rendered} === undefined ? ${st.target}.${DOMAIN_NAMES.ts.field(field)} : ${rendered})`;
     });
   };
+  const runs = (h: HoistedGate): boolean =>
+    !(h.call.kind === "op-call" && patchGateNeverRuns(ctx, h.call, h.gate));
   // A gate the plan runs next to a by-id load, bound as its call binds it.
   const hoistedGateLine = (h: HoistedGate, indent: string): string => {
     const call = h.call;
@@ -4299,14 +4350,22 @@ export function honoWorkflowStmtTarget(
     },
     factoryLet: (st, indent) => {
       const rendered = new Map(st.fields.map((f) => [f.name, renderArg(f.value)] as const));
-      const fields = st.fields.map((f) => `${f.name}: ${rendered.get(f.name)}`).join(", ");
+      // `ignoring X`: the values X would have stamped ride beside the create
+      // input, under `_imported`.
+      const createAgg = ctx.aggregates.find((a) => a.name === st.aggName);
+      const imported = new Set(createAgg ? importedStampFields(createAgg, st) : []);
+      const pair = (f: { name: string }) => `${f.name}: ${rendered.get(f.name)}`;
+      const supplied = st.fields.filter((f) => imported.has(f.name)).map(pair);
+      const fields = [
+        ...st.fields.filter((f) => !imported.has(f.name)).map(pair),
+        ...(supplied.length > 0 ? [`_imported: { ${supplied.join(", ")} }`] : []),
+      ].join(", ");
       // At the request door the create runs the canonical create's gates
       // before the factory, as `POST /api/<aggs>` does: a gate parameter is the
       // create-input field of the same name this call passes.
       const repo = ownCopyRepos.get(st.aggName);
       // A create whose body reads `currentUser` takes the in-scope principal
       // as its trailing argument, as an operation call does.
-      const createAgg = ctx.aggregates.find((a) => a.name === st.aggName);
       const userArg = createAgg && createBodyUsesCurrentUser(createAgg) ? ", currentUser" : "";
       return [
         ...callGateLines(st, indent, "this", (name) => rendered.get(name)),
@@ -4340,9 +4399,15 @@ export function honoWorkflowStmtTarget(
       // (`gates`), as the derived route's ladder does.
       return [
         ...gates.beforeRead(st).map((g) => gateLine(g, indent, "this", undefined, undefined, true)),
-        ...gates.beforeLoad(st).map((h) => hoistedGateLine(h, indent)),
+        ...gates
+          .beforeLoad(st)
+          .filter(runs)
+          .map((h) => hoistedGateLine(h, indent)),
         ...load,
-        ...gates.afterLoad(st).map((h) => hoistedGateLine(h, indent)),
+        ...gates
+          .afterLoad(st)
+          .filter(runs)
+          .map((h) => hoistedGateLine(h, indent)),
       ];
     },
     opCall: (st, indent) => {

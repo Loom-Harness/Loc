@@ -1,5 +1,5 @@
 import { ref } from "../../../generator/_imports/symbol.js";
-import { refType, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
+import { refType, tsImportSlot, tsNamed, tsPrivate } from "../../../generator/_imports/ts.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
 import { tsInstantWire } from "../../../generator/typescript/codec-spelling.js";
@@ -24,7 +24,7 @@ import {
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import { redactWire } from "../../../generator/typescript/repository-wire-builder.js";
-import { T, TT } from "../../../generator/typescript/ts-symbols.js";
+import { DB, T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../generator/typescript/wire-policy-ts.js";
 import { type CachedHandlerRead, cachedHandlerRead } from "../../../ir/plan/cache.js";
 import { crossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
@@ -48,7 +48,7 @@ import {
   pagedRunUsesCurrentUser,
 } from "../../../ir/plan/read-principal.js";
 import { handlersDeleteRows } from "../../../ir/plan/referenced-delete.js";
-import { handlerPatchedFields, routedRequestSlot } from "../../../ir/plan/request-slot.js";
+import { handlerPatchedTypes, routedRequestSlot } from "../../../ir/plan/request-slot.js";
 import {
   handlerConcurrency,
   type RouteConcurrency,
@@ -880,11 +880,13 @@ function emitRouteHandlerBody(
     );
     requestImports.set(namedBody, `${routesModule(slot.aggregate.name)}`);
   }
-  const patchedFields = handlerPatchedFields(ctx, h);
+  const patchedTypes = handlerPatchedTypes(ctx, h);
   for (const p of h.params) {
     const rec = requestRecordFor(p.type, ctx);
     if (rec) {
-      for (const f of rec.fields) addSlot(f.name, f.type);
+      const typeOfField = (f: { name: string; type: TypeIR }): TypeIR =>
+        patchedTypes.get(f.name) ?? f.type;
+      for (const f of rec.fields) addSlot(f.name, typeOfField(f));
       const serverDefaulted = new Map(
         serverDefaultedFields(rec.fields).map((f) => [f.name, f.default]),
       );
@@ -893,10 +895,10 @@ function emitRouteHandlerBody(
         name: p.name,
         fields: rec.fields.map((f) => ({
           field: f.name,
-          type: f.type,
+          type: typeOfField(f),
           // A field the handler applies as a merge patch may be absent: the
           // record type says so whichever route (or the bus) builds it.
-          patched: patchedFields.has(f.name),
+          patched: patchedTypes.has(f.name),
           serverDefault: serverDefaulted.get(f.name),
         })),
         readsPrincipal: serverDefaultsReadPrincipal(rec.fields),
@@ -1002,7 +1004,12 @@ function emitRouteHandlerBody(
     );
   }
   if (bodySlots.length > 0) {
-    const inline = `z.object({ ${bodySlots.map((s) => `${s.name}: ${bodyZod(s.type, ctx)}`).join(", ")} })`;
+    // A field the handler passes on to a `patch(…)` update may be left out.
+    const slotZod = (s: Slot): string =>
+      patchedTypes.has(s.name) && s.type.kind !== "optional"
+        ? `${bodyZod(s.type, ctx)}.optional()`
+        : bodyZod(s.type, ctx);
+    const inline = `z.object({ ${bodySlots.map((s) => `${s.name}: ${slotZod(s)}`).join(", ")} })`;
     reqParts.push(`body: { content: { "application/json": { schema: ${namedBody ?? inline} } } }`);
   }
   // A parameterless command that takes over the derived create slot answers
@@ -2489,7 +2496,8 @@ export function buildContextBusFile(
   const db = usingMikro ? TT.EntityManager : `NodePgDatabase<typeof ${TT.schema}>`;
   const user = usesUser ? `, currentUser?: ${userType}` : "";
   const out: string[] = [...imports, ""];
-  out.push(`type Db = ${db};`, "");
+  const results = tsPrivate("BusResults");
+  out.push(`type ${DB} = ${db};`, "");
   out.push(`/** Every request the ${ctx.name} bus accepts, tagged by its record. */`);
   out.push("export type BusRequest =");
   entries.forEach((e, i) => {
@@ -2499,13 +2507,13 @@ export function buildContextBusFile(
   // The result of each record, read off its dispatch function.  `send` answers
   // `BusResults[R["type"]]`, so a caller sees its record's own result type
   // without an overload set (which would declare `send` once per record).
-  out.push("type BusResults = {");
+  out.push(`type ${results} = {`);
   for (const e of entries) {
     out.push(`  ${e.record}: Awaited<ReturnType<typeof ${e.fn}>>;`);
   }
   out.push("};", "");
   out.push(
-    `export async function send<R extends BusRequest>(db: Db, events: DomainEventDispatcher, request: R${user}): Promise<BusResults[R["type"]]> {`,
+    `export async function send<R extends BusRequest>(db: ${DB}, events: DomainEventDispatcher, request: R${user}): Promise<${results}[R["type"]]> {`,
   );
   out.push(`  const bus: BusRequest = request;`);
   out.push(`  const tag = bus.type;`);
@@ -2513,7 +2521,7 @@ export function buildContextBusFile(
   for (const e of entries) {
     out.push(
       `    case "${e.record}":`,
-      `      return (await ${e.fn}(db, events, bus.record${e.usesUser ? ", currentUser" : ""})) as BusResults[R["type"]];`,
+      `      return (await ${e.fn}(db, events, bus.record${e.usesUser ? ", currentUser" : ""})) as ${results}[R["type"]];`,
     );
   }
   out.push(`    default: {`);

@@ -198,6 +198,17 @@ The plan also decides:
   once, on one replica or on two at the same time.  A deployable whose
   consumers claim carries the inbox table and starts its purge at boot
   (`deployableNeedsInbox`).
+- **One application however many replicas.** Rabbitmq and kafka hand a message
+  to one replica of a deployable (its consumer group). Redis pub/sub has no
+  group and hands every replica a copy, so on node the listeners of an event a
+  redis broadcast binding carries claim its envelope id in the consumer inbox,
+  and one replica applies it. The browser stream still writes on every replica.
+
+```ts
+// the fold, on each replica
+const claimed = await tx.execute(sql`insert into __inbox (consumer, event_id, received_at) values (…) on conflict do nothing`);
+if (claimed.rows.length === 0) return;
+```
 
 `test/system/channel-plan-census.test.ts` ratchets the emitter code that still
 derives these answers itself; the count only goes down.
@@ -365,6 +376,38 @@ A deployable hosts the durable channels of at most one context: a second one
 brings a second `DeadLetter`, which the generated project cannot hold
 (`loom.hosted-type-name-collision`).
 
+To retry many at once, write a command handler over a filtered, paged read and
+a loop.  The filters are `DeadLetter`'s own fields, and the `precondition`
+requires at least one:
+
+```ddd
+criterion DeadLetterBy(type: string?, destination: string?) of DeadLetter =
+  (type == null || this.type == type) && (destination == null || this.destination == destination)
+command RetryDeadLettersCommand { type: string?  destination: string? }
+response Retried { retried: int  more: bool }
+commandHandler RetryDeadLetters(cmd: RetryDeadLettersCommand): Retried {
+  precondition cmd.type != null || cmd.destination != null
+  let letters = DeadLetter.all(DeadLetterBy(cmd.type, cmd.destination), page: { limit: 500 })
+  for letter in letters { letter.retry() }
+  return Retried { retried: letters.count, more: letters.count == 500 }
+}
+
+// in the api:
+route POST "/dead_letters/retry" send Orders.RetryDeadLettersCommand {
+  type: query "type", destination: query "destination"
+}
+```
+
+`POST /api/dead_letters/retry?type=OrderPlaced` answers
+`{ "retried": 500, "more": true }`; call it again while `more` is true.  The
+caller needs both grants: `read DeadLetter` for the read and `write
+DeadLetter` for each `retry()`.  Only the caller's tenant's rows are read, and a
+row already retried is no longer a dead letter, so a repeat counts none.  The
+read locks the rows it takes and skips rows another transaction holds, so two
+people retrying at once share the rows and neither counts the other's.
+
+A bulk discard is left out on purpose: it cannot be undone.
+
 On the other backends, replay a dead row by clearing its marker and its attempt
 count. The relay picks it up on the next poll:
 
@@ -439,6 +482,67 @@ the shared chart Secret with an in-cluster default and a per-deployable
 `.Values.<deployable>.channels.<ENV>` override for managed brokers. See
 [`kubernetes.md`](kubernetes.md) § Broker channels.
 
+## Browser listeners on reconnect
+
+The stream replays nothing. When it reopens (a dropped connection, or the
+server closing it after its lifetime), a React ui with a live design pack
+refetches every query on screen once.
+
+```ts
+// src/components/RealtimeHandlers.tsx
+return subscribeRealtime(onEvent, () => {
+  void qc.invalidateQueries();
+});
+```
+
+## Completion notices
+
+A ui listens to a folded projection, or to a workflow with state, with `on <Name>.updated(k)`. After the fold saves a row, or a workflow's command or reaction commits an instance, the producing process tells the browser stream its key and nothing else; the browser reads the row through the authorised read. A handler supports `toast(<expr>)` and `refetch(…)`, with `k` bound to the key as text.
+
+```ddd
+projection OrderBoard keyed by order {
+  order: Order id
+  placed: int
+  on(e: OrderPlaced) { placed := placed + 1 }
+}
+ui Web { on OrderBoard.updated(k) { toast("board " + k)  refetch(OrderBoard) } … }
+```
+
+```ts
+// host/projections.ts
+publishNotice("OrderBoard.updated", await foldOrderPlacedIntoOrderBoard(db, event));
+
+// web/src/components/RealtimeHandlers.tsx
+case "OrderBoard.updated":
+  sonnerToast("board " + String(event.key ?? ""));
+  qc.invalidateQueries({ queryKey: ["projections","order_board"] });
+  qc.invalidateQueries({ queryKey: ["route"] });
+  break;
+```
+
+```ddd
+workflow Shipment requires currentUser.role == agent { orderId: Order id  steps: int … }
+ui Web { on Shipment.updated(k) { refetch(Shipment) } … }
+```
+
+```ts
+// http/workflows.ts — buffered until the writing transaction commits
+await events.dispatch(workflowNotice("Shipment.updated", String(__key)));
+
+// web/src/components/RealtimeHandlers.tsx
+case "Shipment.updated":
+  qc.invalidateQueries({ queryKey: ["workflow_instances","shipment"] });
+```
+
+A notice is under the gates of the read: the projection's `requires` and the read gates of the events it folds, or the workflow's `requires`. A caller those refuse receives nothing. A tenant's row or instance reaches only that tenant's browsers. A notice reaches every replica's browsers when the deployable lists a redis broadcast `channelSource`: the replicas pass notices to each other on a subject of the deployable's own (`noticeBackplane`), whatever that channel carries.
+
+```ts
+// host/boot.ts
+await connectNoticeBackplane(channelTransports.get("liveBus")!, "shop.orders.live.notices.d");
+```
+
+Without one a notice reaches only the browsers connected to the replica that did the work, and the validator warns (`loom.ui-event-single-replica`).
+
 ## Browser listeners across replicas
 
 A ui listener (`on Orders.OrderPlaced(e) { … }`) reads the deployable's browser stream (`GET /api/realtime/events`).  Several replicas of one deployable share that stream through a channel, never through anything else: an event reaches the browsers of every replica when a `delivery: broadcast` channel carries it, a `channelSource` binds that channel to a broker storage, and the deployable lists the source in `channels:`.
@@ -496,6 +600,27 @@ the wiring validators (`loom.channelsource-unbound`,
 structural half.
 
 `loom.channel-consumer-unwired` also fires when the system declares no `channelSource` at all: a deployable that consumes a channel's events while the owning context runs on another deployable would never receive them (events only travel in-process).
+
+## Listing errors
+
+What a deployable lists in `channels:` has to match what it raises and listens
+to. Each mismatch is a compile error:
+
+```ddd
+deployable billing { platform: node, contexts: [Billing], channels: [ordersBus, auditBus] }
+```
+
+| Mistake | Diagnostic |
+|---|---|
+| a listened event reaches the deployable on no listed channel | `loom.channel-consumer-unwired` |
+| two listed channels carry a listened event, so it would arrive twice | `loom.channel-duplicate-carrier` |
+| the deployable raises an event on a broker-bound channel it does not list | `loom.channel-producer-unlisted` |
+| a listed channel the deployable neither publishes to (hosts its context), listens to, nor relays to a ui | `loom.deployable-channel-unrelated` |
+
+One pair is allowed: a durable channel (`retention: log` or `work`) beside a
+`delivery: broadcast` + `retention: ephemeral` one carrying the same event.  The
+durable one feeds the server listeners and the broadcast one feeds browsers. A channel no
+`channelSource` binds travels in-process only, so nothing has to list it.
 
 ## Event origin — the reactor's tenant across the outbox and the broker
 
