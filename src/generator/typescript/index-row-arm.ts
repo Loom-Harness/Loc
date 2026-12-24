@@ -1,5 +1,6 @@
 import { wireStatus } from "../../ir/util/wire-policy.js";
 import { renderHonoLogCall } from "../_obs/render-hono.js";
+import { T } from "./ts-symbols.js";
 
 /** A text too long for a unique or plain index is refused by Postgres with
  *  `program_limit_exceeded` (54000): an index row has a size limit.  It is the
@@ -10,7 +11,7 @@ export function indexRowTooLargeArm(named: string): string[] {
   return [
     `    if (err && typeof err === "object" && ((err as { code?: string }).code ?? (err as { cause?: { code?: string } }).cause?.code) === "54000") {`,
     `      ${renderHonoLogCall("domainError", `${named}message: (err as Error).message, status: ${status}`)}`,
-    `      return c.body(frameworkProblemBody(${status}, ${JSON.stringify(detail)}, c.req.path), ${status}, { "content-type": "application/problem+json", "x-request-id": trace_id });`,
+    `      return c.body(${T.frameworkProblemBody}(${status}, ${JSON.stringify(detail)}, c.req.path), ${status}, { "content-type": "application/problem+json", "x-request-id": traceId });`,
     "    }",
   ];
 }

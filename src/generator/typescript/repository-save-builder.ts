@@ -109,9 +109,8 @@ function valueCollectionSyncLines(
       "",
       `${indent}await tx.delete(schema.${vc.tableConst}).where(eq(schema.${vc.tableConst}.parentId, ${ownerIdExpr}));`,
       `${indent}const ${list} = ${items} ?? [];`,
-      `${indent}for (let i = 0; i < ${list}.length; i++) {`,
-      `${indent}  const e = ${list}[i]!;`,
-      `${indent}  await tx.insert(schema.${vc.tableConst}).values({ ${rowFields} });`,
+      `${indent}for (const __batch of ${T.batches}(${list}.map((e, i) => ({ ${rowFields} })))) {`,
+      `${indent}  await tx.insert(schema.${vc.tableConst}).values(__batch);`,
       `${indent}}`,
     ],
   );
@@ -151,8 +150,6 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
     const currentIds = `__current${part.name}Ids__${nth}`;
     const removedIds = `__removed${part.name}Ids__${nth}`;
     const loopVar = `__${N.stem(part.name)}__${nth}`;
-    const rowVar = `__${N.stem(part.name)}Row__${nth}`;
-    const action = `__${N.stem(part.name)}Action__${nth}`;
     // A collection is already an array; a single containment becomes a 0-or-1
     // list so the same diff-sync (insert new / update existing / delete removed)
     // applies uniformly.
@@ -169,13 +166,27 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
       `${indent}if (${removedIds}.length > 0) {`,
       `${indent}  await tx.delete(schema.${childTable}).where(and(eq(schema.${childTable}.parentId, ${ownerIdExpr}), inArray(schema.${childTable}.id, ${removedIds})));`,
       `${indent}}`,
-      `${indent}for (const ${loopVar} of ${itemsRef}) {`,
-      `${body}const ${rowVar} = ${entityProjection(part, loopVar, ctx, depth > 0 ? ownerIdExpr : undefined)};`,
-      `${body}await tx.insert(schema.${childTable}).values(${rowVar}).onConflictDoUpdate({ target: schema.${childTable}.id, set: ${rowVar} });`,
-      // Classify against the existing ids BEFORE the upsert tells us insert vs
-      // update with no second DB round-trip; ordering matters for the
-      // semantic (they reflect what was on disk, the
-      // upsert is happening now).
+      // Every child in one upsert per batch, then each child's own rows.
+      `${indent}for (const __batch of ${T.batches}(${itemsRef}.map((${loopVar}) => (${entityProjection(part, loopVar, ctx, depth > 0 ? ownerIdExpr : undefined)})))) {`,
+      `${body}await tx.insert(schema.${childTable}).values(__batch).onConflictDoUpdate({ target: schema.${childTable}.id, set: ${T.proposed}(schema.${childTable}, __batch[0]!) });`,
+      `${indent}}`,
+      ...perChild(part, { loopVar, existingIds, nth }, itemsRef, indent, depth),
+    ];
+  };
+  // What is written child by child after the upsert: the trace line, the
+  // child's value collections and its own containments.
+  const perChild = (
+    part: (typeof agg.parts)[number],
+    { loopVar, existingIds, nth }: { loopVar: string; existingIds: string; nth: number },
+    itemsRef: string,
+    indent: string,
+    depth: number,
+  ): string[] => {
+    const body = `${indent}  `;
+    const action = `__${N.stem(part.name)}Action__${nth}`;
+    const inner = [
+      // Classified against the ids read before the upsert: insert or update
+      // without a second round-trip.
       ...(emitTrace
         ? [
             `${body}const ${action} = ${existingIds}.has(${loopVar}.id as string) ? "update" : "insert";`,
@@ -188,8 +199,10 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
       ...part.contains.flatMap((nested) =>
         syncContain(nested, loopVar, `${loopVar}.id`, body, depth + 1),
       ),
-      `${indent}}`,
     ];
+    return inner.length === 0
+      ? []
+      : [`${indent}for (const ${loopVar} of ${itemsRef}) {`, ...inner, `${indent}}`];
   };
   const containBlocks = agg.contains.flatMap((c) =>
     syncContain(c, "aggregate", "aggregate.id", "      ", 0),
@@ -206,11 +219,12 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
     const targetCol = joinColumnName(assoc.targetFk);
     // `customerIds` and `customers` both read as customer ids.
     const stem = N.type(assoc.fieldName).replace(/Ids?$/, "");
-    const [stored, existingIds, currentIds, removedIds] = [
+    const [stored, existingIds, currentIds, removedIds, addedIds] = [
       `stored${stem}Rows`,
       `existing${stem}Ids`,
       `current${stem}Ids`,
       `removed${stem}Ids`,
+      `added${stem}Ids`,
     ];
     return [
       "",
@@ -221,9 +235,10 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
       `      if (${removedIds}.length > 0) {`,
       `        await tx.delete(schema.${joinConst}).where(and(eq(schema.${joinConst}.${ownerCol}, aggregate.id), inArray(schema.${joinConst}.${targetCol}, ${removedIds})));`,
       `      }`,
-      `      for (const id of ${currentIds}) {`,
-      `        const row = { ${ownerCol}: aggregate.id as string, ${targetCol}: id };`,
-      `        await tx.insert(schema.${joinConst}).values(row).onConflictDoNothing({ target: [schema.${joinConst}.${ownerCol}, schema.${joinConst}.${targetCol}] });`,
+      // Only the pairs the table does not hold: an unchanged set writes nothing.
+      `      const ${addedIds} = [...${currentIds}].filter((id) => !${existingIds}.has(id));`,
+      `      for (const __batch of ${T.batches}(${addedIds}.map((id) => ({ ${ownerCol}: aggregate.id as string, ${targetCol}: id })))) {`,
+      `        await tx.insert(schema.${joinConst}).values(__batch).onConflictDoNothing({ target: [schema.${joinConst}.${ownerCol}, schema.${joinConst}.${targetCol}] });`,
       `      }`,
     ];
   });

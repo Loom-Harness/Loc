@@ -55,6 +55,7 @@ export const NODE_FILES = {
   projectionStore: "host/projections.store.ts",
   queryProjections: "host/query-projections.ts",
   queryProjectionWires: "host/query-projections.wire.ts",
+  batch: "platform/batch.ts",
   channels: "host/channels.ts",
   realtime: "host/realtime.ts",
   realtimeWire: "host/realtime.wire.ts",

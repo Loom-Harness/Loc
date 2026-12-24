@@ -2713,6 +2713,10 @@ export function generateTypeScriptForContexts(
         apiClients: apiResourceBindings(system.deployable, system.sys).length > 0,
       }),
   );
+  // The multi-row writes a drizzle save makes.
+  if (system.deployable.persistence !== "mikroorm") {
+    out.set(NODE_FILES.batch, kitFile("node", NODE_FILES.batch));
+  }
   // Persist-time audit-stamp helper (node-persist-time-auditing): emitted once
   // per project when any served aggregate carries lifecycle stamps, so the
   // backend `save()` can stamp the audit columns from the ambient request

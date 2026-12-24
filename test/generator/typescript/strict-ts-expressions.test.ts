@@ -29,8 +29,8 @@ describe("expressions strict TypeScript accepts", () => {
   it("compares against a literal list's members and guards an absent ordering", async () => {
     const files = await generateSystemFiles(SRC);
     const flow = [...files].find(([p]) => p.endsWith("/flow.ts"))![1];
-    expect(flow).toContain(".some((__x) => __x === this._kind)");
+    expect(flow).toContain(".some((item) => item === this._kind)");
     expect(flow).not.toContain(".includes(this._kind)");
-    expect(flow).toContain("__l !== null && __r !== null && __l > __r");
+    expect(flow).toContain("left !== null && right !== null && left > right");
   });
 });

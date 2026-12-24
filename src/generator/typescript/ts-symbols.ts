@@ -157,6 +157,8 @@ const TS_SYM = {
   resolveRowActors: tsNamed(NODE_MODULES.historyActors, "resolveRowActors"),
   provenanceRecordRowOf: tsNamed(barrel("entities"), "provenanceRecordRowOf"),
   sql: tsNamed("drizzle-orm", "sql"),
+  batches: tsNamed(NODE_MODULES.batch, "batches"),
+  proposed: tsNamed(NODE_MODULES.batch, "proposed"),
   SQL: tsNamed("drizzle-orm", "SQL"),
   schema: tsNamespace(barrel("schema"), "schema"),
   NodePgDatabase: tsNamed("drizzle-orm/node-postgres", "NodePgDatabase"),
