@@ -87,7 +87,8 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // Kept: `AssociationIR.unchecked` is absent on a checked collection; the join table
   // reads it to leave the target column without a foreign key.  `UniqueKeyIR.ignoring`
   // is absent on every key but `unique (…) ignoring tenantOwned`.
-  "members.ts": 14,
+  // `OperationIR.rateLimit`: present only under a `rateLimited(…)` clause.
+  "members.ts": 15,
 
   // `UnresolvedTypeSite`/`LoweringViolation` carry `origin` through `Sourced`.
   // Kept: the table move's two contexts (qualified form only), an enum rename's
@@ -149,6 +150,8 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // rows carry a tenant; `branchAnswer` (a create, a command and a query handler):
   // present only on a body that answers from the branches of its last statement
   // in a form the frozen targets refuse.
+  // rows carry a tenant; `rateLimit` (command handler, query handler, create):
+  // present only on a header with a `rateLimited(…)` clause.
   "workflow.ts": 16,
 
   // `projection-let`'s `args` (only a parameterised query-time projection) and

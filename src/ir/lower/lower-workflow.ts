@@ -105,6 +105,7 @@ import {
   lowerField,
   lowerFunction,
 } from "./lower-members.js";
+import { lowerRateLimit } from "./lower-rate-limit.js";
 import { lowerSendFields, lowerSendResult, sendContext } from "./lower-send.js";
 import { emitEventOf, matchStmtHasElse, passThroughMatch, tagAnswer } from "./lower-stmt.js";
 import {
@@ -253,6 +254,11 @@ function lowerWorkflowCreate(
   const { returnValue, returnTags, branchAnswer } = lowered;
   return {
     name: c.name ?? null,
+    ...lowerRateLimit(
+      c.limits,
+      inner,
+      [baseEnv.ctx?.name, c.$container.name, c.name].filter(Boolean).join("."),
+    ),
     triggerKind,
     params,
     ...(correlation ? { correlation } : {}),
@@ -318,6 +324,7 @@ export function lowerCommandHandler(
     return {
       name: h.name,
       params,
+      ...lowerRateLimit(h.limits, inner, `${ctx.name}.${h.name}`),
       extern: true,
       ...(h.returnType ? { returnType: lowerType(h.returnType, env) } : {}),
       ...isolationOf(h),
@@ -343,6 +350,7 @@ export function lowerCommandHandler(
     name: h.name,
     ...(macroNameOf(origin) ? { origin } : {}),
     params,
+    ...lowerRateLimit(h.limits, inner, `${ctx.name}.${h.name}`),
     ...(declared ? { returnType: declared } : {}),
     ...isolationOf(h),
     statements,
@@ -387,6 +395,7 @@ export function lowerQueryHandler(h: QueryHandler, env: Env, ctx: BoundedContext
     return {
       name: h.name,
       params,
+      ...lowerRateLimit(h.limits, inner, `${ctx.name}.${h.name}`),
       extern: true,
       returnType: lowerType(h.returnType, env),
       statements: lowerExternGates(gatedBody(h), inner, ctx),
@@ -407,6 +416,7 @@ export function lowerQueryHandler(h: QueryHandler, env: Env, ctx: BoundedContext
     name: h.name,
     ...(macroNameOf(origin) ? { origin } : {}),
     params,
+    ...lowerRateLimit(h.limits, inner, `${ctx.name}.${h.name}`),
     returnType: declared,
     statements,
     savesAtExit: computeSaves(statements, repoForAgg),

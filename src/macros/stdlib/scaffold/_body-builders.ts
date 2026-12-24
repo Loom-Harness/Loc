@@ -92,7 +92,17 @@ function labelOf(type: string, member?: string): Expression {
 }
 /** `scaffoldNewForm` — scaffolds the create page body:
  *  `Stack(Breadcrumbs, Heading "Create <agg>", Card(CreateForm(of:)))`. */
-export function scaffoldNewForm(aggName: string): Expression {
+export function scaffoldNewForm(
+  aggName: string,
+  opts: {
+    /** The aggregate is the tenant registry: creating one founds a separate
+     *  organization the caller can open only as a member, so the page says so. */
+    registry?: boolean;
+    /** The ui renders `CreateForm`'s `then:`: the registry's create returns to
+     *  the list rather than opening a record the caller may not read. */
+    returnsToList?: boolean;
+  } = {},
+): Expression {
   const slug = routeSegmentFor(aggName);
   const humanAgg = humanize(aggName);
   return callExpr("Stack", [
@@ -103,12 +113,33 @@ export function scaffoldNewForm(aggName: string): Expression {
         { name: "level", value: intLit(2) },
       ]),
     },
+    ...(opts.registry
+      ? [
+          {
+            value: callExpr("Text", [
+              {
+                value: stringLit(
+                  `This creates a separate ${humanAgg.toLowerCase()}. You can open it only as one of its members.`,
+                ),
+              },
+            ]),
+          },
+        ]
+      : []),
     {
       value: callExpr("Card", [
         {
           value: callExpr("CreateForm", [
             { name: "of", value: nameRefExpr(aggName) },
             { name: "testid", value: stringLit(`${slug}-new`) },
+            ...(opts.registry && opts.returnsToList
+              ? [
+                  {
+                    name: "then",
+                    value: callExpr("navigate", [{ value: stringLit(`/${slug}`) }]),
+                  },
+                ]
+              : []),
           ]),
         },
       ]),

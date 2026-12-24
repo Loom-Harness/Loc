@@ -1,3 +1,4 @@
+import { groupOperand } from "../../../generator/_expr/grouping.js";
 import { ref } from "../../../generator/_imports/symbol.js";
 import {
   jsGlobal,
@@ -1125,7 +1126,10 @@ function emitQueryProjectionRoute(
       const t = rowFieldType.get(s.field);
       // DOMAIN values (a hydrated aggregate, or a joined one) — so this is
       // the aggregate's own `toWire` renderer, not the column table below.
-      const wrapped = t ? wireProjectionValue(rendered, t, ctx, false) : rendered;
+      // Grouped first: its wire form reads members off it, and of `c ? a : b`
+      // would read the last branch's alone.
+      const operand = groupOperand(rendered, s.expr, { parent: "postfix" });
+      const wrapped = t ? wireProjectionValue(operand, t, ctx, false) : rendered;
       // A `join <Agg> as c on <idRef>` bulk-loads THROUGH the joined
       // aggregate's repository, so that load carries the joined aggregate's
       // own capability filters: a soft-deleted target, an out-of-tenant

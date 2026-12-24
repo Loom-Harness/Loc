@@ -1,6 +1,6 @@
 {
   "kind": "flow-through",
-  "why": "one word, tenant (#7204): the header, log fields, OpenAPI text and comments a frozen backend spells follow the shared names; nothing else in the emitted code changes",
+  "why": "one word, tenant (#7204): the header, log fields, OpenAPI text, the 403 detail of the switch gate and comments a frozen backend spells follow the shared names; nothing else in the emitted code changes",
   "reviewUntil": "2027-01-22",
-  "hash": "16774b92be88e65d7fa630421cd72bc8116f3f911b88d9bf9084bbda794ae9f6"
+  "hash": "9f6dd568b6e693d609b8f61396bb4c7a8404c5285d442a2a0da0e473cf5018f3"
 }
