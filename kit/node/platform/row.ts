@@ -4,9 +4,9 @@
 //
 //   const order = await orders.getById(id);          // Loaded<…>
 //   // Checks the gate, then ships.                  Changed<…>
-//   await orders.save(await shipOrder(caller, db, order, "DHL"));
-//   await orders.insert(await newOrder(caller, db, { code }));  // New<…>
-//   await orders.remove(await destroyOrder(caller, db, order)); // Removed<…>
+//   await orders.save(await shipOrder(work, order, "DHL"));
+//   await orders.insert(await newOrder(work, { code }));  // New<…>
+//   await orders.remove(await destroyOrder(work, order)); // Removed<…>
 //
 // A store takes a marked row only, and only those functions and the stores mark
 // one, so an act that skipped its gate does not compile.

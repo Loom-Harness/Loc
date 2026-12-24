@@ -65,13 +65,10 @@ describe("runtime kit census", () => {
       // `serve()` ships when the route builders register through it (#7877); the
       // check below pins that nothing ships it.
       if (f === "platform/route.ts") continue;
-      // The row marks and the wait for a queried gate ship with the gates modules
-      // (`src/generator/typescript/gates-builder.ts`); their verbatim-copy check
-      // is below.
-      if (f === "platform/row.ts" || f === "platform/gate.ts") continue;
-      // The unit of work ships where the repositories open with it, MikroORM's today
-      // (#7878, step 10); the verbatim-copy check is below.
-      if (f === "platform/work.ts") continue;
+      // The row marks, the wait for an act and the unit of work ship with the gates
+      // modules (`src/generator/typescript/gates-builder.ts`); their verbatim-copy
+      // check is below.
+      if (["row", "gate", "work"].some((n) => f === `platform/${n}.ts`)) continue;
       expect(out.get(f), `${f} is not emitted by any kit consumer`).toBe(
         readFileSync(join(root, f), "utf8"),
       );
@@ -99,13 +96,13 @@ describe("runtime kit census", () => {
       readFileSync(join(root, "platform/request-transaction.ts"), "utf8"),
     );
     expect(files.has("d/platform/route.ts")).toBe(false);
-    for (const f of ["row", "gate"])
+    for (const f of ["row", "gate", "work"])
       expect(files.get(`d/platform/${f}.ts`)).toBe(
         readFileSync(join(root, `platform/${f}.ts`), "utf8"),
       );
   });
 
-  it("the unit of work and the callers of its row filters ship verbatim, on MikroORM", async () => {
+  it("the callers of its row filters ship verbatim, on MikroORM only", async () => {
     const shipped = (persistence: string) =>
       generateSystemFiles(`system S {
   subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent, has crud { name: string } } }
@@ -115,10 +112,9 @@ describe("runtime kit census", () => {
   deployable d { platform: node${persistence}  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
 }`);
     const mikro = await shipped(" { persistence: mikroorm }");
-    for (const f of ["work", "caller-filters"])
-      expect(mikro.get(`d/platform/${f}.ts`)).toBe(
-        readFileSync(join(root, `platform/${f}.ts`), "utf8"),
-      );
+    expect(mikro.get("d/platform/caller-filters.ts")).toBe(
+      readFileSync(join(root, "platform/caller-filters.ts"), "utf8"),
+    );
     expect((await shipped("")).has("d/platform/caller-filters.ts")).toBe(false);
   });
 
