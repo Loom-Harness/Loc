@@ -2689,7 +2689,13 @@ export function generateTypeScriptForContexts(
     const eventByName = new Map<string, EventIR>(merged.events.map((e) => [e.name, e]));
     out.set(
       NODE_FILES.scheduler,
-      renderTimerScheduler(ownedTimers, eventByName, systemTables, usesTestClock(system.sys)),
+      renderTimerScheduler(
+        ownedTimers,
+        eventByName,
+        systemTables,
+        usesTestClock(system.sys),
+        authRequired,
+      ),
     );
     writeStore(NODE_FILES.timerStore, renderTimerStore(ownedTimers, usingMikro, systemTables));
     // The model-independent halves ship as kit source (`kit/node/platform/scheduler`).
