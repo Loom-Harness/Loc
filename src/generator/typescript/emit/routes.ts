@@ -25,7 +25,7 @@ import {
   wireStatus,
   wireTitle,
 } from "../../../ir/util/wire-policy.js";
-import { API_BASE_PATH, AUTH_BASE_PATH } from "../../../util/api-base.js";
+import { API_BASE_PATH, AUTH_BASE_PATH, FILES_PATH } from "../../../util/api-base.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst, plural } from "../../../util/naming.js";
 import { RUNTIME_ENV } from "../../../util/runtime-wire-names.js";
@@ -690,7 +690,7 @@ export function renderHttpIndex(
     ? [
         `  // File upload — multipart POST, stores raw bytes in the '${fileUpload.resource}' object store,`,
         `  // returns a FileRef { url, key, contentType, size } to persist on a File field.`,
-        `  app.post("/files", async (c) => {`,
+        `  app.post("${FILES_PATH}", async (c) => {`,
         `    const body = await c.req.parseBody();`,
         `    const file = body["file"];`,
         `    if (!(file instanceof File)) {`,
@@ -703,7 +703,7 @@ export function renderHttpIndex(
         `    return c.json(await ${files!.upload}(bytes, contentType), 201);`,
         `  });`,
         `  // File download — only to a caller entitled to the row that holds it.`,
-        `  app.get("/files/:key", async (c) => {`,
+        `  app.get("${FILES_PATH}/:key", async (c) => {`,
         `    const key = c.req.param("key");`,
         `    const obj = await ${files!.download}(db, events, key);`,
         // M-T6.39 — an absent object raises the app's ONE 404 producer instead of

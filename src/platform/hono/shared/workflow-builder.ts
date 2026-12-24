@@ -60,6 +60,7 @@ import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import {
   RAW_INSTANT_FN,
+  rawFileFields,
   rawInstantFields,
   rawRowWireExpr,
   renderRawInstantHelper,
@@ -1578,7 +1579,12 @@ function emitWorkflowRoute(
   }
   const renderValue = (e: ExprIR) =>
     renderExprWithParams(e, paramExprs, wfThis, readRepoResolver(ctx, handleOf));
-  const selfRow = rawRowWireExpr("state", rawInstantFields(wf.instanceWireShape));
+  const selfRow = rawRowWireExpr(
+    "state",
+    rawInstantFields(wf.instanceWireShape),
+    [],
+    rawFileFields(wf.instanceWireShape),
+  );
   const resultAssign = (ind: string): string[] =>
     er
       ? [
@@ -2122,7 +2128,7 @@ function emitInstanceReaders(wf: WorkflowIR, usingMikro: boolean, database?: str
       ]
     : [];
   const wireRow = (row: string): string => {
-    const expr = rawRowWireExpr(row, instants);
+    const expr = rawRowWireExpr(row, instants, [], rawFileFields(wf.instanceWireShape));
     return scope && !wf.eventSourced ? `{ ...${expr}, ${scope!.field}: undefined }` : expr;
   };
   const list = wf.eventSourced

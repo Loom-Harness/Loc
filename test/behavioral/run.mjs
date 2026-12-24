@@ -64,6 +64,7 @@ import { runApiCallStepChecks } from "./api-call-steps.mjs";
 import { runWorkflowReactionChecks } from "./workflow-reactions.mjs";
 import { runCrossDatabaseSendChecks } from "./cross-database-sends.mjs";
 import { runMaskResultChecks } from "./mask-results.mjs";
+import { runFileAccessChecks } from "./file-access.mjs";
 import { runRequestDedupeChecks } from "./request-dedupe.mjs";
 import { coverageProblems, parseShard, partition, shardOf } from "./shard.mjs";
 
@@ -851,6 +852,18 @@ if (runsCheck("mask-results")) {
 if (runsCheck("request-dedupe")) {
   process.stdout.write("\n▶ request-dedupe\n");
   const checks = await runRequestDedupeChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The file-access checks (file-access.mjs): who is answered an uploaded file,
+// which a `test e2e` block cannot upload.
+if (runsCheck("file-access")) {
+  process.stdout.write("\n▶ file-access\n");
+  const checks = await runFileAccessChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);

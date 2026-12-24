@@ -21,6 +21,7 @@
 import {
   API_BASE_PATH,
   AUTH_BASE_PATH,
+  FILES_PATH,
   GATEWAY_APPS_PATH,
   GATEWAY_HEALTH_PATH,
 } from "../../util/api-base.js";
@@ -734,8 +735,8 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
   // File routes: a hosted File-bearing aggregate over an objectStore the
   // deployable binds.  They sit at the root, outside the api base.
   if (servesFiles(d, contexts, sys)) {
-    http("fileUpload", "post", "/files");
-    http("fileDownload", "get", "/files/{key}", {
+    http("fileUpload", "post", FILES_PATH);
+    http("fileDownload", "get", `${FILES_PATH}/{key}`, {
       rowScopes: fileHolderTargets(contexts),
       checks: [{ step: "load" }],
     });
