@@ -11,7 +11,7 @@ import type { ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import { errorVariantResponse } from "../../../ir/util/wire-policy.js";
 import { escapeTsIdent, humanize, lowerFirst, snake, upperFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
-import { typeParsesFormText } from "../../_frontend/api-module.js";
+import { formStateDiffers } from "../../_frontend/api-module.js";
 import {
   clientPrefillSource,
   clockInputJs,
@@ -98,7 +98,7 @@ function formStateTypeFor(
   fields: readonly { type: TypeIR }[],
   home: WalkerHome,
 ): string | undefined {
-  return fields.some((f) => typeParsesFormText(f.type, home)) ? `${action}FormState` : undefined;
+  return fields.some((f) => formStateDiffers(f.type, home)) ? `${action}FormState` : undefined;
 }
 
 export function emitCreateForm(

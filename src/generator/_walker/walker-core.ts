@@ -3027,9 +3027,20 @@ function interpolationAbsence(
   return expr.receiverType.kind === "optional" ? "path" : undefined;
 }
 
+/** Whether `expr` reads a `json` value, which has no text until it is written
+ *  out (`WalkerTarget.renderJsonText`). */
+function readsJson(expr: ExprIR): boolean {
+  const type =
+    expr.kind === "ref" ? expr.type : expr.kind === "member" ? expr.memberType : undefined;
+  const value = type?.kind === "optional" ? type.inner : type;
+  return value?.kind === "primitive" && value.name === "json";
+}
+
 export function renderTextContent(expr: ExprIR, ctx: WalkContext): string | undefined {
   const overridden = ctx.target.renderTextContentOverride?.(expr, ctx);
   if (overridden !== undefined) return overridden;
+  if (ctx.target.renderJsonText && readsJson(expr))
+    return ctx.target.renderInterpolation(ctx.target.renderJsonText(emitExpr(expr, ctx)));
   if (expr.kind === "literal" && expr.lit === "string") {
     return JSON.stringify(expr.value);
   }
