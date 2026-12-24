@@ -10,6 +10,7 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor, factsFor } from "../../../platform/metadata.js";
 import { isStdlibError } from "../../../util/error-defaults.js";
+import { lowerFirst } from "../../../util/naming.js";
 import { RESERVED_WIRE_HEADERS } from "../../../util/runtime-wire-names.js";
 import { handlersOf, sentRecord } from "../../plan/command-bus.js";
 import { withScaffoldedApiDerived } from "../../plan/frozen-scaffold.js";
@@ -74,8 +75,10 @@ function aggregatesTouched(h: CommandHandlerIR | QueryHandlerIR): Set<string> {
       case "event-stream-let":
         aggs.add(s.aggName);
         break;
+      // A loop over no rows binds no aggregate: `loom.workflow-foreach-source`
+      // names that mistake.
       case "for-each":
-        aggs.add(s.varAggName);
+        if (s.varAggName !== "Unknown") aggs.add(s.varAggName);
         break;
       // A `match` arm that binds an aggregate variant touches that aggregate.
       case "variant-match":
@@ -836,6 +839,9 @@ export function validateServedRouteDuplicates(
   for (const d of sys.deployables) {
     if (descriptorFor(d.platform).isFrontend) continue;
     const owner = new Map<string, { api: string; context: string; handler: string }>();
+    // The served document names an operation by the handler its route reaches,
+    // so one handler behind two routes publishes one operationId twice.
+    const operations = new Map<string, { mount: string; label: string }>();
     const shared = new Map<string, { first: string; second: string; labels: string[] }>();
     for (const apiName of new Set(d.serves)) {
       const api = sys.apis.find((a) => a.name === apiName);
@@ -848,6 +854,28 @@ export function validateServedRouteDuplicates(
           handler: routeTarget(route, contexts),
         };
         const seen = owner.get(key);
+        const ctx = contexts.get(mount.context);
+        const name = ctx && !startedWorkflow(route, ctx) && routeHandlerName(route, ctx);
+        if (name) {
+          const operation = `${mount.context}.${name}`;
+          const label = `${route.method} ${route.path}`;
+          const first = operations.get(operation);
+          if (first === undefined) operations.set(operation, { mount: key, label });
+          else if (first.mount !== key) {
+            diags.push({
+              severity: "error",
+              code: "loom.route-operation-duplicate",
+              message: diagMessage("loom.route-operation-duplicate", {
+                name: d.name,
+                first: first.label,
+                second: label,
+                handler: operation,
+                operationId: lowerFirst(name),
+              }),
+              source: `${sys.name}/${d.name}`,
+            });
+          }
+        }
         if (seen === undefined) {
           owner.set(key, mount);
           continue;

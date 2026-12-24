@@ -8,6 +8,7 @@ import {
   answer,
   answerEmpty,
   answerProblem,
+  noValue,
   type Snapshot,
   snapshot,
   type Wire,
@@ -192,5 +193,12 @@ describe("node kit: answerProblem", () => {
       answerProblem(c, 422, { ...head, fields: { at: new Date() } }),
     ];
     expect(rejected).toBeTypeOf("function");
+  });
+});
+
+describe("noValue()", () => {
+  it("refuses to serialize, naming the member", () => {
+    const row: { at: string | null } = { at: null };
+    expect(() => wire({ at: row.at == null ? noValue("at") : row.at })).toThrow(/'at'.*required/);
   });
 });

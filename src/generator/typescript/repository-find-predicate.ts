@@ -44,14 +44,14 @@ import { durationCtorOperand } from "../../ir/util/temporal.js";
 import { guidFromStringSelfScope } from "../../ir/util/tenant-stance.js";
 import { runtimeTableStore } from "../../util/builtin-aggregates.js";
 import { intrinsicFor, intrinsicKey, isQueryableBoolIntrinsic } from "../../util/intrinsics.js";
-import { nestedKey, plural } from "../../util/naming.js";
+import { nestedKey } from "../../util/naming.js";
 import { DURATION_UNIT_MS, type DurationUnit } from "../../util/temporal.js";
 import { pgRoundHalfEven } from "../_expr/pg-intrinsics.js";
 import { renderPrincipalTest } from "../_expr/principal-term.js";
 import { refuseOutOfVocabulary } from "../_expr/target.js";
 import { ref, spellMarkers } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
-import { DOMAIN_NAMES } from "../_symbols/plan.js";
+import { DOMAIN_NAMES, tsTableConst } from "../_symbols/plan.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
 import { columnTypeOf, filterOperand, mayBeNull } from "./filter-operand.js";
 import { barrel } from "./layout.js";
@@ -225,6 +225,15 @@ export interface DrizzleLoweringOptions {
    *  parameter (DEBT-01; the Drizzle analogue of EF Core reading
    *  `RequestContext.Current` inside `HasQueryFilter`). */
   principalAccessor?: string;
+}
+
+/** The aggregates of the hosted context that declares `name`, for an `exists`
+ *  over another context's aggregate; `undefined` when no hosted context does. */
+export function hostedAggregatesWith(name: string): readonly EnrichedAggregateIR[] | undefined {
+  for (const c of hosted.values()) {
+    if (c.aggregates.some((a) => a.name === name)) return c.aggregates;
+  }
+  return undefined;
 }
 
 /** {@link lowerToDrizzle} for a module whose imports are derived from use: each
@@ -464,7 +473,7 @@ export function lowerToDrizzleSymbols(
       e.args.length === 1
     ) {
       const fieldName = refCollectionFieldName(e.receiver);
-      const owner = ctx.aggregates.find((a) => N.stem(plural(a.name)) === tableName);
+      const owner = ctx.aggregates.find((a) => tsTableConst(a.name) === tableName);
       const assoc = owner
         ? associationsOf(owner).find((x) => x.fieldName === fieldName)
         : undefined;
@@ -816,7 +825,7 @@ function drizzleReadScope(
   ctx: BoundedContextIR,
   bypass?: FilterBypass,
 ): ReadScope {
-  return rowScopeRestrictions(agg, ctx.aggregates, { ignoring: bypass });
+  return rowScopeRestrictions(agg, ctx.aggregates, { ignoring: bypass, split: true });
 }
 
 /** The predicate-carrying restrictions of one read of `agg` (the `kind` scope
@@ -1056,7 +1065,7 @@ function drizzleEventLogTable(ctx: { name: string }): string {
 /** True when `agg` has a stream-scope helper: a tenant-scoped stream with at
  *  least one tenancy restriction. */
 export function aggregateHasStreamScope(agg: EnrichedAggregateIR, ctx: BoundedContextIR): boolean {
-  return (streamTenancyFor(agg, ctx.aggregates)?.restrictions.length ?? 0) > 0;
+  return (streamTenancyFor(agg, ctx.aggregates, { split: true })?.restrictions.length ?? 0) > 0;
 }
 
 /** The call of `agg`'s stream-scope helper for one read, or `"undefined"` when
@@ -1067,7 +1076,7 @@ export function drizzleStreamScopeCall(
   ignoring?: FilterBypass,
 ): string {
   if (!aggregateHasStreamScope(agg, ctx)) return "undefined";
-  const kept = streamTenancyFor(agg, ctx.aggregates, { ignoring })?.restrictions ?? [];
+  const kept = streamTenancyFor(agg, ctx.aggregates, { ignoring, split: true })?.restrictions ?? [];
   if (kept.length === 0) return "undefined";
   const fn = drizzleStreamScopeRef(agg);
   return hasIgnoring(ignoring) ? `${fn}({ ignoring: ${ignoringArg(ignoring)} })` : `${fn}()`;
@@ -1091,7 +1100,7 @@ export function drizzleStreamScopeConjuncts(
   ctx: EnrichedBoundedContextIR,
 ): DrizzleScopeConjunct[] {
   const table = drizzleEventLogTable(ctx);
-  return (streamTenancyFor(agg, ctx.aggregates)?.restrictions ?? []).map((r) => ({
+  return (streamTenancyFor(agg, ctx.aggregates, { split: true })?.restrictions ?? []).map((r) => ({
     expr: (
       lowerToDrizzle(r.predicate!, table, ctx, { principalAccessor: "requireCurrentUser()" }) ??
       // Dropping this would ship an unscoped stream — a hard stop, not a fallback.
@@ -1239,7 +1248,7 @@ export function renderCriterionArg(e: ExprIR): string {
  *  `schema.cars.tenantId` against `select().from(schema.vehicles)` — a table
  *  object that does not exist under TPH (`F2-CB-C3`, 7 × TS2339). */
 export function repoTableName(agg: EnrichedAggregateIR, ctx: BoundedContextIR): string {
-  return N.stem(plural(tableOwnerName(agg, ctx.aggregates)));
+  return tsTableConst(tableOwnerName(agg, ctx.aggregates));
 }
 
 /** The read scope of `agg` as a call of its generated scope helper (the `kind`
@@ -1270,7 +1279,7 @@ export function writeScopePredicate(
   ctx: EnrichedBoundedContextIR,
   ops: Set<string>,
 ): string | null {
-  const guard = rowScopeWriteGuard(agg);
+  const guard = rowScopeWriteGuard(agg, { split: true });
   if (!guard) return null;
   const l = lowerToDrizzle(guard.predicate, tableName, ctx, {
     principalAccessor: "requireCurrentUser()",

@@ -230,6 +230,38 @@ system S { subdomain D { context C {
     declares:
       "the sensitivity categories a subdomain declares; `sensitive(<tag>)` is checked against them",
   },
+  "ObserveDecl.tags": {
+    resolves: "loom.sensitive-tag-unknown",
+    fixture: slotFx(
+      `
+system S {
+  subdomain M {
+    sensitivity { phi }
+    context C has handlers {
+      event Seen { what: string }
+      aggregate Person is optimisticallyConcurrent, has crud {
+        name: string
+        observe onDisclose(pii) { emit Seen { what: served.shape } }
+      }
+    }
+  }
+}`,
+      "pii",
+    ),
+  },
+  "SensitivityClause.subject": {
+    resolves: "loom.disclosure-subject-field",
+    fixture: slotFx(
+      `
+system S {
+  subdomain M {
+    sensitivity { phi }
+    context C has handlers { aggregate Person is optimisticallyConcurrent, has crud { ssn: string sensitive(phi) of nobody internal } }
+  }
+}`,
+      "nobody",
+    ),
+  },
   "SensitivityClause.tags": {
     resolves: "loom.sensitive-tag-unknown",
     fixture: slotFx(
@@ -237,7 +269,7 @@ system S { subdomain D { context C {
 system S {
   subdomain M {
     sensitivity { phi }
-    context C has handlers { aggregate Person is optimisticallyConcurrent, has crud { ssn: string sensitive(pii) internal } }
+    context C has handlers { aggregate Person is optimisticallyConcurrent, has crud { ssn: string sensitive(pii) of this internal } }
   }
 }`,
       "pii",

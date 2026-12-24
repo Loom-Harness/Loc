@@ -18,7 +18,7 @@
 // as an operation's `or E` result.
 
 import { variantTag } from "../stdlib/unions.js";
-import type { BoundedContextIR, ExprIR, TypeIR } from "../types/loom-ir.js";
+import type { BoundedContextIR, ExprIR, ReturnTag, TypeIR } from "../types/loom-ir.js";
 
 /** How one declared variant of an entry point's result travels on the wire. */
 export type EntryResultArm =
@@ -47,6 +47,9 @@ export interface EntryResultLeaf {
    *  the value is answered in — absent for its `else` arm, for the variant
    *  form and for a tail `return`. */
   cond?: ExprIR;
+  /** Set where the answered value is itself a `match`: that match's own
+   *  leaves, rendered in place of `value`.  `arm` then says nothing. */
+  nested?: EntryResult;
 }
 
 export interface EntryResult {
@@ -57,7 +60,7 @@ export interface EntryResult {
   leaves: EntryResultLeaf[];
 }
 
-type EntryOwner = { returnType?: TypeIR; returnValue?: ExprIR; returnTags?: string[] };
+type EntryOwner = { returnType?: TypeIR; returnValue?: ExprIR; returnTags?: ReturnTag[] };
 
 /** Classify one declared variant. */
 function entryResultArm(t: TypeIR): EntryResultArm {
@@ -113,8 +116,20 @@ export function entryResult(owner: EntryOwner): EntryResult | undefined {
   const value = owner.returnValue;
   const tags = owner.returnTags ?? [];
   if (!value) return { arms, leaves: [] };
-  const armOf = (tag: string | undefined): EntryResultArm =>
-    arms.find((a) => a.tag === tag) ?? arms[0]!;
+  return answeredBy(arms, value, tags);
+}
+
+/** The leaves of one answered value: a `match` tagged per arm yields one leaf
+ *  per arm, anything else is one leaf. */
+function answeredBy(
+  arms: EntryResultArm[],
+  value: ExprIR,
+  tags: readonly ReturnTag[],
+): EntryResult {
+  const leaf = (v: ExprIR, tag: ReturnTag | undefined): EntryResultLeaf =>
+    Array.isArray(tag)
+      ? { value: v, arm: arms[0]!, nested: answeredBy(arms, v, tag) }
+      : { value: v, arm: arms.find((a) => a.tag === tag) ?? arms[0]! };
   const desugared =
     value.kind === "match" &&
     value.subject !== undefined &&
@@ -122,16 +137,11 @@ export function entryResult(owner: EntryOwner): EntryResult | undefined {
     tags.length === value.variantArms.length + (value.otherwise ? 1 : 0);
   if (value.kind === "match" && desugared) {
     const leaves: EntryResultLeaf[] = value.variantArms.map((a, i) => ({
-      value: a.value,
-      arm: armOf(tags[i]),
+      ...leaf(a.value, tags[i]),
       subjectArm: a,
     }));
     if (value.otherwise) {
-      leaves.push({
-        value: value.otherwise,
-        arm: armOf(tags[value.variantArms.length]),
-        otherwise: true,
-      });
+      leaves.push({ ...leaf(value.otherwise, tags[value.variantArms.length]), otherwise: true });
     }
     return { arms, match: value, leaves };
   }
@@ -145,18 +155,13 @@ export function entryResult(owner: EntryOwner): EntryResult | undefined {
     tags.length === value.arms.length + 1
   ) {
     const leaves: EntryResultLeaf[] = value.arms.map((a, i) => ({
-      value: a.value,
-      arm: armOf(tags[i]),
+      ...leaf(a.value, tags[i]),
       cond: a.cond,
     }));
-    leaves.push({
-      value: value.otherwise,
-      arm: armOf(tags[value.arms.length]),
-      otherwise: true,
-    });
+    leaves.push({ ...leaf(value.otherwise, tags[value.arms.length]), otherwise: true });
     return { arms, leaves };
   }
-  return { arms, leaves: [{ value, arm: armOf(tags[0]) }] };
+  return { arms, leaves: [leaf(value, tags[0])] };
 }
 
 /** True when the answered value is a predicate-form `match` whose arms each

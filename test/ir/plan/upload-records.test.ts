@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { derivedFileTables } from "../../../src/ir/plan/file-columns.js";
 import { recordsUploads } from "../../../src/ir/plan/upload-records.js";
 import { deployableView } from "../../../src/ir/util/tenancy-view.js";
+import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { buildLoomModel, systemContexts } from "../../_helpers/ir.js";
 
 const SOURCE = readFileSync("test/behavioral/upload-cleanup.ddd", "utf8");
@@ -33,6 +34,12 @@ const withSecond = (storage: string): string =>
   deployable d {`,
   );
 
+/** The shared-storage warnings of `source`. */
+const warnings = async (source: string): Promise<string[]> =>
+  validateLoomModel(await buildLoomModel(source))
+    .filter((d) => d.code === "loom.storage-files-shared")
+    .map((d) => `${d.severity} ${d.source}`);
+
 const recording = async (source: string): Promise<string[]> => {
   const sys = await systemOf(source);
   return sys.deployables.filter((d) => recordsUploads(d, sys)).map((d) => d.name);
@@ -46,6 +53,12 @@ describe("recorded uploads", () => {
 
   it("are not kept where another deployable's rows could hold the file", async () => {
     expect(await recording(withSecond("uploads"))).toEqual([]);
+  });
+
+  it("are missed with one warning per shared storage, and none otherwise", async () => {
+    expect(await warnings(withSecond("uploads"))).toEqual(["warning UploadCleanup/e"]);
+    expect(await warnings(withSecond("other"))).toEqual([]);
+    expect(await warnings(SOURCE)).toEqual([]);
   });
 
   it("are not kept on a frozen target or without a file field", async () => {

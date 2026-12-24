@@ -46,12 +46,17 @@ export const NODE_FILES = {
   testFaults: "platform/test-faults.ts",
   scheduler: "host/scheduler.ts",
   workflows: "host/workflows.ts",
+  workflowStore: "host/workflows.store.ts",
   idempotency: "host/idempotency.ts",
+  requestTransaction: "platform/request-transaction.ts",
   projections: "host/projections.ts",
+  projectionWires: "host/projections.wire.ts",
   projectionStore: "host/projections.store.ts",
   queryProjections: "host/query-projections.ts",
+  queryProjectionWires: "host/query-projections.wire.ts",
   channels: "host/channels.ts",
   realtime: "host/realtime.ts",
+  realtimeWire: "host/realtime.wire.ts",
   purgeTenant: "host/purge-tenant.ts",
   purgeAudit: "host/purge-audit.ts",
   closedOrgDelivery: "host/closed-orgs.ts",
@@ -68,9 +73,11 @@ export const NODE_FILES = {
   hostReadScopes: "host/read-scopes.ts",
   problemDetails: "platform/problem-details.ts",
   wire: "platform/wire.ts",
+  writeOnly: "platform/write-only.ts",
   store: "platform/store.ts",
   row: "platform/row.ts",
   gate: "platform/gate.ts",
+  work: "platform/work.ts",
   idempotencyStore: "platform/idempotency.store.ts",
   rateLimitStore: "platform/rate-limit.store.ts",
   timerStore: "platform/timers.store.ts",
@@ -89,9 +96,10 @@ export const NODE_FILES = {
   inboxStore: "platform/inbox.store.ts",
   uploadStore: "platform/uploads.store.ts",
   uploadCleanup: "host/upload-cleanup.ts",
+  outboxStore: "platform/outbox.store.ts",
   auditStamp: "platform/audit-stamp.ts",
   entityHistory: "platform/audit/history.ts",
-  historyActors: "platform/audit/actors.ts",
+  historyActors: "platform/audit/actors.store.ts",
   byIdCache: "platform/cache/by-id-cache.ts",
   libSchemas: "platform/lib/schemas.ts",
   decimalSetup: "platform/lib/decimal-setup.ts",
@@ -159,6 +167,7 @@ export const contextFiles = (context: string) => {
     domainTest: (subject: string) => agg(subject, ".test.ts"),
     repository: (a: string) => agg(a, REPOSITORY_SUFFIX),
     aggregateWire: (a: string) => agg(a, SERIALIZER_SUFFIX),
+    eventStreamWire: (a: string) => agg(a, `.events${SERIALIZER_SUFFIX}`),
     aggregateGates: (a: string) => agg(a, GATES_SUFFIX),
     recordWires: `${dir}/${RECORD_WIRES}`,
     handlerImpl: (slug: string) => `${dir}/${slug}-handler-impl.ts`,
@@ -192,6 +201,7 @@ export const contextModules = (context: string) => {
     aggregateExtern: (a: string) => mod(f.aggregateExtern(a)),
     repository: (a: string) => mod(f.repository(a)),
     aggregateWire: (a: string) => mod(f.aggregateWire(a)),
+    eventStreamWire: (a: string) => mod(f.eventStreamWire(a)),
     recordWires: mod(f.recordWires),
     handlerImpl: (slug: string) => mod(f.handlerImpl(slug)),
     handlerContract: (slug: string) => mod(f.handlerContract(slug)),
@@ -250,6 +260,7 @@ export type HonoArtifactCategory =
   | "domain-test"
   | "drizzle-repository"
   | "aggregate-wire"
+  | "event-stream-wire"
   | "aggregate-gates"
   | "http-routes";
 
@@ -277,6 +288,8 @@ function pathForCategory(a: HonoArtifact): string {
       return ctx.repository(a.aggregateName);
     case "aggregate-wire":
       return ctx.aggregateWire(a.aggregateName);
+    case "event-stream-wire":
+      return ctx.eventStreamWire(a.aggregateName);
     case "aggregate-gates":
       return ctx.aggregateGates(a.aggregateName);
     case "http-routes":
@@ -315,8 +328,8 @@ export const contextLayoutAdapter = {
 //   `~@aggregate/<Name>`, `~@repository/<Name>`
 //       the class / repository module of an aggregate or entity part, in
 //       the context declaring it.
-//   `~@dispatch/<Context>`, `~@bus/<Context>`
-//       a context's command dispatch and bus.
+//   `~@history-store/<Context>`, `~@dispatch/<Context>`, `~@bus/<Context>`
+//       a context's history store, command dispatch and bus.
 // ---------------------------------------------------------------------------
 
 export type ModelBarrel =
@@ -331,12 +344,14 @@ export type ModelBarrel =
 
 /** The virtual module of a model barrel. */
 export const barrel = (b: ModelBarrel): string => `~@${b}`;
-/** Whether a virtual module's exports are named by the model: its value objects
- *  and enums, its domain services, an aggregate's class.  The other barrels
+/** Whether a module's exports are named by the model: its value objects and
+ *  enums (the barrel, or one unit's own module), its domain services, an
+ *  aggregate's class.  The other barrels
  *  also export names the runtime owns (`DomainEventDispatcher`). */
 export const isModelModule = (module: string): boolean =>
   module === barrel("value-objects") ||
   module === barrel("services") ||
+  /^~\/[^/]+\/value-objects$/.test(module) ||
   /^~@aggregate(-base|-extern)?\//.test(module);
 /** The virtual module of aggregate (or part) `name`'s class. */
 export const aggregateModule = (name: string): string => `~@aggregate/${name}`;
@@ -347,12 +362,16 @@ export const aggregateExternModule = (name: string): string => `~@aggregate-exte
 /** The virtual module of aggregate `name`'s repository. */
 export const repositoryModule = (name: string): string => `~@repository/${name}`;
 export const aggregateWireModule = (name: string): string => `~@aggregate-wire/${name}`;
+/** The virtual module of aggregate `name`'s event-stream serializer. */
+export const eventStreamWireModule = (name: string): string => `~@event-stream-wire/${name}`;
 /** The virtual module of aggregate `name`'s derived routes, in the api unit
  *  that serves its context. */
 export const routesModule = (name: string): string => `~@routes/${name}`;
 /** The virtual module of `context`'s extern handler implementation `slug`. */
 export const handlerImplModule = (context: string, slug: string): string =>
   `~@handler-impl/${context}/${slug}`;
+/** The virtual module of `context`'s history store. */
+export const historyStoreModule = (context: string): string => `~@history-store/${context}`;
 /** The virtual module of `context`'s command dispatch. */
 export const dispatchModule = (context: string): string => `~@dispatch/${context}`;
 /** The virtual module of `context`'s command bus. */
@@ -421,6 +440,10 @@ export function nodeModuleResolver(
         return contextModules(owner(name!)).repository(name!);
       case "aggregate-wire":
         return contextModules(owner(name!)).aggregateWire(name!);
+      case "event-stream-wire":
+        return contextModules(owner(name!)).eventStreamWire(name!);
+      case "history-store":
+        return mod(contextFiles(name!).historyStore);
       case "dispatch":
         return contextModules(name!).dispatch;
       case "bus":

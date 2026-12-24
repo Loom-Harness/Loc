@@ -7,6 +7,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { platformOwnsBackend } from "../../../language/validators/data/platform-rules.js";
+import { factsFor } from "../../../platform/metadata.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -338,6 +339,23 @@ function droppedTenancyFilters(read: BypassRead, agg: AggregateIR | undefined): 
   return dropped;
 }
 
+/** The frozen backends that host context `name`. */
+function frozenHosts(sys: SystemIR, name: string): string[] {
+  return sys.deployables
+    .filter((d) => d.contextNames.includes(name) && factsFor(d.platform)?.frozen === true)
+    .map((d) => d.name);
+}
+
+/** What still narrows a read whose `ignoring` drops the tenant floor. */
+function whatStays(agg: AggregateIR | undefined, frozen: readonly string[]): string {
+  if (!agg?.rowScopeSplit?.read)
+    return "A 'deny' and the aggregate's own 'filter's still apply, and nothing else narrows it.";
+  const rules = `The 'allow … on ${agg.name}' rules, a 'deny' and the aggregate's own 'filter's still apply`;
+  return frozen.length === 0
+    ? `${rules}.`
+    : `${rules}, except on ${frozen.map((d) => `'${d}'`).join(", ")}: its frozen backend drops the 'allow' rules too.`;
+}
+
 /** Warn on every read whose `ignoring` clause drops a tenancy filter —
  *  model-level, so it is independent of both the hosting deployable and the
  *  `auth { enforcement: }` mode (see the header above).  Walking contexts
@@ -345,7 +363,6 @@ function droppedTenancyFilters(read: BypassRead, agg: AggregateIR | undefined): 
  *  where the support gate above deliberately reports per hosting deployable. */
 export function validateTenancyFilterBypass(sys: SystemIR, diags: LoomDiagnostic[]): void {
   if (!sys.tenancy) return;
-  const claim = sys.tenancy.claimField;
   const contexts = sys.subdomains.flatMap((m) => m.contexts);
   for (const mod of sys.subdomains) {
     for (const ctx of mod.contexts) {
@@ -362,7 +379,7 @@ export function validateTenancyFilterBypass(sys: SystemIR, diags: LoomDiagnostic
             aggName: read.aggName,
             dropped: dropped.join(" and "),
             clause: read.bypassAll ? "*" : TENANT_OWNED_CAPABILITY,
-            claim,
+            stays: whatStays(agg, frozenHosts(sys, aggCtxName)),
           }),
           source: `${sys.name}/${ctx.name}`,
           origin: ctx.origin,

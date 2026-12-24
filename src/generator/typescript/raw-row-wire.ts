@@ -1,4 +1,5 @@
-// RAW-ORM-ROW wire canonicalisation — the `datetime` half.
+// A stored row's `datetime`s, `decimal`s and files on their way out, for a route
+// that spreads the row.
 //
 // Most node read routes serialise through the owning repository's `toWire()`,
 // which puts every `datetime` through `canonicalIsoExpr` (RS-4 + RS-38: a whole
@@ -39,7 +40,7 @@ import { canonicalIsoExpr, fileUrlExpr } from "./repository-wire-builder.js";
 export const RAW_INSTANT_FN = "__wireInstant";
 
 /** A reference to the emitted helper: a file that calls it declares it. */
-export const RAW_INSTANT = ref(tsLocal(RAW_INSTANT_FN));
+const RAW_INSTANT = ref(tsLocal(RAW_INSTANT_FN));
 
 /** Does a wire field of this type arrive off a raw persistence row as a JS
  *  `Date` (or an array of them)?  `optional` is unwrapped because a read-model
@@ -64,21 +65,6 @@ export function rawInstantFields(shape: readonly WireField[] | undefined): strin
     .map((f) => f.name);
 }
 
-/** A plain `decimal` column: `numeric` arrives off a raw row as a string, and
- *  the wire carries a number (RS-24).  Money stays a string on the wire. */
-function isDecimalWireType(t: TypeIR): boolean {
-  if (t.kind === "optional") return isDecimalWireType(t.inner);
-  if (t.kind === "array") return isDecimalWireType(t.element);
-  return t.kind === "primitive" && t.name === "decimal";
-}
-
-/** The raw-row prop names a read route over `shape` must answer as numbers. */
-export function rawDecimalFields(shape: readonly WireField[] | undefined): string[] {
-  return (shape ?? [])
-    .filter((f) => f.source !== "id" && isDecimalWireType(f.type))
-    .map((f) => f.name);
-}
-
 function isFileWireType(t: TypeIR): boolean {
   if (t.kind === "optional") return isFileWireType(t.inner);
   if (t.kind === "array") return isFileWireType(t.element);
@@ -95,6 +81,21 @@ export function rawFileFields(shape: readonly WireField[] | undefined): string[]
 /** A file, or a list of them, off a raw row, each with the address its key gives. */
 const fileWire = (read: string): string =>
   `((v: unknown) => { const at = (f: { key: string }) => ({ ...f, url: ${fileUrlExpr("f")} }); return v == null ? null : Array.isArray(v) ? v.map(at) : at(v as { key: string }); })(${read})`;
+
+/** A plain `decimal` column: `numeric` arrives off a raw row as a string, and
+ *  the wire carries a number (RS-24).  Money stays a string on the wire. */
+function isDecimalWireType(t: TypeIR): boolean {
+  if (t.kind === "optional") return isDecimalWireType(t.inner);
+  if (t.kind === "array") return isDecimalWireType(t.element);
+  return t.kind === "primitive" && t.name === "decimal";
+}
+
+/** The raw-row prop names a read route over `shape` must answer as numbers. */
+export function rawDecimalFields(shape: readonly WireField[] | undefined): string[] {
+  return (shape ?? [])
+    .filter((f) => f.source !== "id" && isDecimalWireType(f.type))
+    .map((f) => f.name);
+}
 
 const decimalWire = (read: string): string =>
   `((v: unknown) => (v == null ? null : Array.isArray(v) ? v.map(Number) : Number(v)))(${read})`;
@@ -179,20 +180,19 @@ export function rawRowWireObject(
   return `{ ${entries.join(", ")} }`;
 }
 
-/** `rowExpr`, re-spread with each named prop put through the emitted helper —
- *  or `rowExpr` VERBATIM when there is nothing to canonicalise, so the
- *  no-datetime route keeps the exact text it has always had. */
+/** `rowExpr`, re-spread with each named prop in its wire form, or `rowExpr`
+ *  VERBATIM when the shape has none. */
 export function rawRowWireExpr(
   rowExpr: string,
   instants: readonly string[],
-  decimals: readonly string[] = [],
-  files: readonly string[] = [],
+  files: readonly string[],
+  decimals: readonly string[],
 ): string {
-  if (instants.length === 0 && decimals.length === 0 && files.length === 0) return rowExpr;
+  if (instants.length === 0 && files.length === 0 && decimals.length === 0) return rowExpr;
   const conv = [
     ...instants.map((n) => `${n}: ${RAW_INSTANT}(${rowExpr}.${n})`),
-    ...decimals.map((n) => `${n}: ${decimalWire(`${rowExpr}.${n}`)}`),
     ...files.map((n) => `${n}: ${fileWire(`${rowExpr}.${n}`)}`),
+    ...decimals.map((n) => `${n}: ${decimalWire(`${rowExpr}.${n}`)}`),
   ].join(", ");
   return `{ ...${rowExpr}, ${conv} }`;
 }

@@ -23,6 +23,7 @@ import {
   repositoryModule,
   resourceModule,
 } from "../../../generator/typescript/layout.js";
+import { openRepository } from "../../../generator/typescript/open-repository.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
@@ -101,7 +102,8 @@ export function renderHatchWrapper(
           ctx,
           bodyGatePlan(step.gates, ctx, "request"),
           new Map(env.paramExprs),
-          byIdLoadScope(hatch.role === "query" ? "query-handler" : "command-handler"),
+          byIdLoadScope({ statements: step.gates, savesAtExit: [] }, ctx),
+          "db",
         );
         out.push(...renderWorkflowStmtChunks(step.gates, target, "    ").flat());
         if (env.count) out.push(env.count);
@@ -165,9 +167,11 @@ export function renderHatchWrapper(
     }
   }
   if (env.hasReturn && env.project) out.push(...env.project("__result"));
-  if (declaredErrors.length > 0) {
-    // A dispatch entry hands the success back to the route, which answers it.
-    if (env.errorAnswer === "dispatch" || !env.successAnswer) {
+  if (env.errorAnswer === "dispatch") {
+    // A dispatch entry hands the result back to the route, which answers it.
+    if (env.hasReturn) out.push(`    return __result;`);
+  } else if (declaredErrors.length > 0) {
+    if (!env.successAnswer) {
       out.push(`    return __c.json(__result as unknown, 200);`);
     } else out.push(...env.successAnswer("__result"));
   } else if (!env.hasReturn) out.push(`    return __c.body(null, ${env.success.status});`);
@@ -215,7 +219,7 @@ function callLines(
   const owner = JSON.stringify(hatch.owner);
   const repos = hatch.ctx.repositories.map(
     (r) =>
-      `${DOMAIN_NAMES.ts.stem(r.repoName)}: new ${r.aggName}Repository(${handle}, ${dispatcher})`,
+      `${DOMAIN_NAMES.ts.stem(r.repoName)}: ${openRepository(`${r.aggName}Repository`, handle, dispatcher)}`,
   );
   // Typed locals rather than literals in the call: a body that declares its
   // own, narrower type for either argument still accepts a member the model

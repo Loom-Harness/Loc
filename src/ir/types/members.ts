@@ -76,6 +76,10 @@ export interface FieldIR extends Sourced, Defaulted, Masked {
    * redacted synthesized `inspect`; the wire is redacted by `mask unless`
    * (D-SENSITIVE-INSPECT-ONLY). */
   sensitivity?: SensitivityTags;
+  /** `sensitive(…) of <field>`: the `X id` field of the same row that names
+   *  whose data the value is; absent for `of this`, the row itself.  Read
+   *  through `dataSubject` (`src/ir/plan/disclosures.ts`). */
+  subjectField?: string;
   /** Resolved access role.  Populated by `enrichLoomModel`; lowering
    * leaves this undefined when the source declared no modifier so
    * enrichment can apply its precedence (declared > default).
@@ -269,6 +273,9 @@ export interface OperationIR extends Sourced, Returns {
    *  only. */
   rateLimit?: RateLimitIR;
   name: string;
+  /** The body says `patch(…)` (`src/language/patch-stmt.ts`): the parameters
+   *  it names are a partial update, any of which a request may leave out. */
+  patch?: true;
   /** Lifecycle kind discriminator.  `"mutate"` for the `operation`
    * keyword.  `agg.operations` only ever holds `"mutate"` actions; `"create"` /
    * `"destroy"` actions live in `agg.creates` / `agg.destroys`. */

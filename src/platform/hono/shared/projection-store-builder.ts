@@ -13,7 +13,7 @@
 
 import { ref } from "../../../generator/_imports/symbol.js";
 import { refType, tsNamed } from "../../../generator/_imports/ts.js";
-import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
+import { DOMAIN_NAMES, tsTableConst } from "../../../generator/_symbols/plan.js";
 import { mikroProjectionRowClass } from "../../../generator/typescript/emit/mikroorm.js";
 import { barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
@@ -32,7 +32,6 @@ import { isFlattenedValueObject } from "../../../ir/plan/value-object-columns.js
 import type { EnrichedBoundedContextIR, ExprIR, ProjectionIR } from "../../../ir/types/loom-ir.js";
 import { isMaterializedProjection } from "../../../ir/types/loom-ir.js";
 import { lines } from "../../../util/code-builder.js";
-import { plural } from "../../../util/naming.js";
 import { PRINCIPAL_OPERATING_TENANT } from "../../../util/principal.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -137,7 +136,7 @@ function renderStore(
   { usingMikro, tables, dedupe, databaseOf, noticed }: ProjectionStoreArgs,
 ): string[] {
   const type = N.type(p.name);
-  const table = `${TS.schema}.${N.stem(plural(p.name))}`;
+  const table = `${TS.schema}.${tsTableConst(p.name)}`;
   const rowClass = ref(tsNamed(barrel("entities"), mikroProjectionRowClass(p)));
   const corr = p.correlationField;
   const tenancy = foldTenancyFor(p);

@@ -33,6 +33,7 @@ import { isConstantDefault } from "../../../ir/util/constant-default.js";
 import { directParentName } from "../../../ir/util/containment-parent.js";
 import { disallowedDetail } from "../../../ir/util/denial-detail.js";
 import { readsRepository } from "../../../ir/util/in-app-exists.js";
+import { provenancedPatchFields } from "../../../ir/util/merge-patch.js";
 import {
   createBodyParams,
   createBodyStatements,
@@ -60,6 +61,7 @@ import { constructionSeededFields } from "../../construction-default.js";
 import { authModule, barrel, contextFiles, NODE_MODULES, obsModule } from "../layout.js";
 import { tsProvSibling } from "../prov-names.js";
 import { renderTsExpr, renderTsType } from "../render-expr.js";
+import { domainTypeRef } from "../render-module-expr.js";
 import {
   declarationSubRegion,
   renderTsStatementChunks,
@@ -230,7 +232,9 @@ export function renderAggregate(
   // uses `new <Vo>(` (value-object construction) or `<Name>.<member>` (enum
   // value access). Type-only positions (annotation, `as <Name>`) qualify
   // for `type <Name>` inline. Symbols never referenced are dropped.
-  const isValueUsed = (n: string): boolean => new RegExp(`new\\s+${n}\\(|\\b${n}\\.\\w`).test(body);
+  // An observer's body and a stamp's value write such a use as a reference.
+  const isValueUsed = (n: string): boolean =>
+    new RegExp(`new\\s+${n}\\(|\\b${n}\\.\\w`).test(body) || body.includes(domainTypeRef(n));
   const usedVoOrEnum = [...valueObjectAliases, ...enumAliases].filter((n) =>
     new RegExp(`\\b${n}\\b`).test(body),
   );
@@ -716,7 +720,9 @@ function renderEntity(
         )});`
       : null;
   for (const op of e.operations) {
-    const visibility = op.visibility === "public" ? "public" : "private";
+    // A private `patch` operation is a handler's `n.patch(cmd)`
+    // (`lower-patch.ts`): called from outside the class, served by no route.
+    const visibility = op.visibility === "public" || op.patch ? "public" : "private";
     const usesUser = operationBodyUsesCurrentUser(op);
     // The authorization gate is the CALLER's job — the handler evaluates it
     // post-load, before this method is entered (op-gates.ts).
@@ -725,7 +731,14 @@ function renderEntity(
       .map((p) => `${DOMAIN_NAMES.ts.binding(p.name)}: ${renderTsType(p.type)}`)
       .join(", ");
     const userParam = usesUser ? `currentUser: ${TT.User}` : "";
-    const params = [baseParams, userParam].filter(Boolean).join(", ");
+    // A merge patch says which provenanced fields it carries; a call that says
+    // nothing writes them all.
+    const patched = emitProvenance ? provenancedPatchFields(op) : [];
+    const patchParam =
+      patched.length > 0
+        ? `__carries: { ${patched.map((n) => `${n}?: boolean`).join("; ")} } = {}`
+        : "";
+    const params = [baseParams, userParam, patchParam].filter(Boolean).join(", ");
     if (op.extern) {
       // Extern operation (case-1 domain logic): the route/workflow calls
       // `aggregate.<op>(...)`, which runs preconditions → the aggregate-owned
@@ -837,6 +850,12 @@ function renderEntity(
             }),
           }
         : {}),
+    }).map((chunk, i) => {
+      const s = opBody[i]!;
+      const field = s.kind === "assign" ? s.target.segments[0] : undefined;
+      return field !== undefined && patched.includes(field)
+        ? `    if (__carries.${field} !== false) {\n${chunk}\n    }`
+        : chunk;
     });
     const body = chunks.join("\n");
     if (opFragments && chunks.length > 0) {

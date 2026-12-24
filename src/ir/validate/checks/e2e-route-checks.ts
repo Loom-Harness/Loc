@@ -36,10 +36,13 @@
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { factsFor } from "../../../platform/metadata.js";
+import { API_BASE_PATH } from "../../../util/api-base.js";
 import { nearestName } from "../../../util/edit-distance.js";
 import { lowerFirst, plural, snake } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { buildCreateInput, isRequiredCreateInput } from "../../enrich/wire-projection.js";
+import { derivedSurfaceOf } from "../../plan/derived-surface.js";
 import { inputOnlyCreateParams } from "../../plan/input-only-create.js";
 import { polymorphicReadOperations } from "../../plan/repo-polymorphic.js";
 import { workflowRequestParams } from "../../plan/workflow-request.js";
@@ -49,6 +52,7 @@ import type {
   ApiIR,
   BoundedContextIR,
   DeclaredSystemIR,
+  DeployableIR,
   ExprIR,
   LiteralKind,
   ProjectionIR,
@@ -80,7 +84,7 @@ import {
   resolveRoutedHandler,
 } from "../../util/routed-handler.js";
 import { walkTestStmtExprsDeep } from "../../util/walk.js";
-import { emitsCommandRoute } from "../../util/workflow-command-route.js";
+import { emitsCommandRoute, workflowRunPath } from "../../util/workflow-command-route.js";
 import { emitsInstanceRoutes } from "../../util/workflow-instances.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -118,8 +122,10 @@ export function validateE2ERouteContract(
   // complaint about an already-refused call is the double-report this packet
   // exists to remove, not to add to.  The same gate covers the RESPONSE half:
   // a call with no route has no response body either.
+  const { statements } = test;
+  warnFrozenHistoryRead(statements, target, contexts, source, diags);
   const routed = new Set<string>();
-  for (const call of collectMagicCalls(test.statements, "api")) {
+  for (const call of collectMagicCalls(statements, "api")) {
     if (!checkApiVerb(call, contexts, apis, source, diags)) continue;
     routed.add(`${call.slug}.${call.verb}`);
     // A projection read — the renderer's first arm for `byKey` / `list`.
@@ -141,16 +147,67 @@ export function validateE2ERouteContract(
     // The WORKFLOW accessor's body half — `api.<wf>.run({…})`.  Aggregate
     // first, the same precedence every other arm in this file uses.
     const wf = findWorkflowBySlug(call.slug, contexts);
-    if (wf) checkWorkflowPayload(call, wf, contexts, source, diags);
+    if (!wf) continue;
+    // The suite calls a workflow at its default path, which the server has only
+    // where the target mounts it.
+    if (!servesWorkflowPath(call, wf, target, sys, contexts)) {
+      routed.delete(`${call.slug}.${call.verb}`);
+      diags.push({
+        severity: "error",
+        code: "loom.e2e-unrouted-verb",
+        source,
+        message: diagMessage("loom.e2e-unrouted-verb#workflow-unserved", {
+          slug: call.slug,
+          verb: call.verb,
+          workflow: wf.name,
+          deployable: target.name,
+          route: `${call.verb === "run" ? "POST" : "GET"} ${API_BASE_PATH}${workflowVerbPath(wf, call.verb)}`,
+        }),
+      });
+      continue;
+    }
+    checkWorkflowPayload(call, wf, contexts, source, diags);
   }
   checkResponseFields(test, contexts, routed, source, diags);
   // The `ui.` half is scoped to a ui-kind test, mirroring `test-checks.ts`'s
   // single-`magicId` walk: only there does the body actually lower to page
   // objects, so only there is "drives no page object" the right complaint.
   if (test.kind === "ui") {
-    for (const call of collectMagicCalls(test.statements, "ui")) {
+    for (const call of collectMagicCalls(statements, "ui")) {
       checkUiVerb(call, contexts, source, diags);
     }
+  }
+}
+
+/** `loom.e2e-frozen-history-list`: the test reads a row's history as the page a
+ *  handler answers, and its target is a frozen backend, which answers the whole
+ *  trail as a list.  Only a read whose answer the test uses is meant: a
+ *  refusal (`toThrow(403)`) has no body to differ in. */
+function warnFrozenHistoryRead(
+  statements: readonly TestStmtIR[],
+  target: DeployableIR,
+  contexts: BoundedContextIR[],
+  source: string,
+  diags: LoomDiagnostic[],
+): void {
+  if (factsFor(target.platform)?.frozen !== true) return;
+  const answered = statements.filter((s) => s.kind !== "expect-throws");
+  for (const call of collectMagicCalls(answered, "api")) {
+    if (call.verb !== "history") continue;
+    const found = resolveAggregate(call.slug, contexts);
+    // Without a handler the read types as the list the backend answers.
+    if (!found?.ctx.queryHandlers.some((h) => h.name === `Get${found.agg.name}History`)) continue;
+    diags.push({
+      severity: "warning",
+      code: "loom.e2e-frozen-history-list",
+      source,
+      message: diagMessage("loom.e2e-frozen-history-list", {
+        slug: call.slug,
+        deployable: target.name,
+        platform: target.platform,
+      }),
+    });
+    return;
   }
 }
 
@@ -268,6 +325,33 @@ function apiVerbVerdict(
     aggregate: agg.name,
     routed: routedVerbs(agg, repo, ops).join(", ") || "(none)",
   };
+}
+
+/** The default path a workflow verb is called at, under the api base. */
+function workflowVerbPath(wf: WorkflowIR, verb: string): string {
+  if (verb === "run") return workflowRunPath(wf);
+  const list = `/workflows/${snake(wf.name)}/instances`;
+  return verb === "instance" ? `${list}/{id}` : list;
+}
+
+/** Whether the server behind `target` answers the default path of `call`: it
+ *  mounts the derived routes of the workflow's context, or a served api writes
+ *  a route there. */
+function servesWorkflowPath(
+  call: MagicCall,
+  wf: WorkflowIR,
+  target: DeployableIR,
+  sys: DeclaredSystemIR,
+  contexts: BoundedContextIR[],
+): boolean {
+  const server = sys.deployables.find((d) => d.name === target.targetName) ?? target;
+  const owner = contexts.find((c) => c.workflows.some((w) => w.name === wf.name));
+  if (!owner || derivedSurfaceOf(server, sys, owner.name, contexts).mounted) return true;
+  const method = call.verb === "run" ? "POST" : "GET";
+  const path = workflowVerbPath(wf, call.verb);
+  return apisServedBy(server, sys.apis).some((api) =>
+    api.routes.some((r) => r.method.toUpperCase() === method && r.path === path),
+  );
 }
 
 /** The three workflow verbs against the two conditions the backends mount a

@@ -114,10 +114,10 @@ end
 ```
 ::: end
 
-A `queryHandler` returns the trail itself as `AuditEntry[]`, the built-in record of one entry. Its route answers the same entries, in the same order, as `GET /<aggs>/{id}/history`. `AuditEntry` stands only there: in a field, a parameter, a payload or an event it is `loom.audit-entry-position`, as it is for a single `AuditEntry`, an optional or a carrier, and for a context with no audited aggregate.
+A `queryHandler` returns the trail itself as `AuditEntry paged`, a page of the built-in record of one entry; its route takes `page` and `pageSize` and answers the same page as `GET /<aggs>/{id}/history`. Where a frozen target serves or shows the context, it returns the whole trail as `AuditEntry[]` instead; on the live targets alone that spelling is `loom.history-read-unpaged`. A `test e2e` reads `api.<aggs>.history(id)` as a page wherever a handler answers it, so a test that uses the answer of a frozen backend fails there; generating it warns (`loom.e2e-frozen-history-list`). `AuditEntry` stands only there: in a field, a parameter, a payload or an event it is `loom.audit-entry-position`, as it is for a single `AuditEntry`, an optional or another carrier, and for a context with no audited aggregate.
 
 ```ddd
-queryHandler OrderTrail(orderId: Order id): AuditEntry[] {
+queryHandler OrderTrail(orderId: Order id): AuditEntry paged {   // `AuditEntry[]` on a frozen backend
   let h = Order.history(orderId)
   return h
 }
@@ -128,7 +128,7 @@ api OrderingApi has routes(of: Ordering) { route GET "/orders/{orderId}/trail" -
 == node
 ```ts
 // http/orderingApi-routes.ts — AuditEntry from audit/history.ts
-const h = await readOrderHistory(db, orders, orderId);
+const h = await readOrderHistoryPage(db, orders, orderId, page, pageSize);
 if (!h) throw new AggregateNotFoundError(`Order ${orderId} not found`);
 return httpCtx.json(h as unknown, 200);
 ```
@@ -395,7 +395,7 @@ The rules:
 
 - **Where it can read the database.** `exists` is admitted where a predicate is compiled into a query — a `criterion` read through `Agg.all` / `Agg.find`, a `retrieval` `where`, a row `filter` — and in the gates above. Anywhere else (a `precondition`, an operation body, a private operation's gate, a `derived`, a page, a policy `read … requires` gate, a projection `where`) it is refused with `loom.exists-outside-query`.
 - **The gate belongs to the handler.** An operation whose `requires` or `when` holds an `exists` is gated by its own HTTP handler; the aggregate method has no repository. Calling it from a command handler or a workflow is refused (`loom.exists-outside-query`), because the call would run ungated.
-- **Same database.** The subquery reads the same database as the filtered row, so the quantified aggregate is declared in the same context, or in another context that every deployable hosting the enclosing context also hosts, on the same storage (`loom.exists-cross-context` otherwise). The other context's rows are read inside their own read scope, in a query and in an in-app gate alike: its tenant floor and row rules apply. A frozen target, MikroORM persistence and a context no deployable hosts keep the quantifier inside its own context.
+- **Same database.** The subquery reads the same database as the filtered row, so the quantified aggregate is declared in the same context, or in another context that every deployable hosting the enclosing context also hosts, on the same storage (`loom.exists-cross-context` otherwise). The other context's rows are read inside their own read scope, in a query and in an in-app gate alike: its tenant floor and row rules apply. A frozen target and a context no deployable hosts keep the quantifier inside its own context.
 - **Stored as plain rows.** In a query position, quantifying over the filtered row's own aggregate is refused (`loom.exists-unsupported`). In any position, so is either side being event-sourced, stored with `shape: document` / `embedded`, or part of an inheritance hierarchy.
 - **The row's fields are columns.** `s.<field>` and `s.<vo>.<sub>` read the quantified row's columns. The bare row (`s == x`), an intrinsic over its column (`s.name.trim()`) and date arithmetic over its column are refused by the queryable subset.
 
@@ -493,6 +493,8 @@ if (!(currentUser.role === "agent")) throw new ForbiddenError("Forbidden: list o
 ```
 
 A projection keeps its own header gate (`projection P requires <expr> { … }`).
+
+A read of another aggregate that asks whether a row of this one `exists` takes the gate too: see [What an `exists` tells](../auth.md#what-an-exists-tells).
 
 ## `criterion`
 
@@ -890,6 +892,8 @@ customer_by_id = from(row in D.Catalog.Customer, where: row.id in ^Enum.map(rows
 Enum.map(rows, fn record -> %{orderId: record.id, ref: record.ref, customerName: Map.get(customer_by_id, record.customer_id).name} end)
 ```
 ::: end
+
+A field declared required takes a value that is always there: selecting an optional one into it is `loom.projection-select-optional`. Give it a fallback (`nick = e.nick ?? ""`), or declare the field optional (`nick: string?`). A grouping key takes no fallback, so its field is declared optional.
 
 A `select` that names nothing resolvable is `loom.projection-select-unresolved`; a `where` outside the queryable subset is `loom.projection-where-not-queryable`.
 

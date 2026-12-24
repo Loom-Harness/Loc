@@ -164,6 +164,14 @@
       "devStub": true
     },
     {
+      "name": "history-ui",
+      "ddd": "test/behavioral/history-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "history"
+    },
+    {
       "name": "org-switch-ui",
       "ddd": "test/behavioral/org-switch-ui.ddd",
       "api": false,

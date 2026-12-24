@@ -151,12 +151,12 @@ const USE_SITE_EMITTERS: Readonly<Record<string, readonly CasingWaiver[]>> = {
     { call: "snake(p.name)", count: 2, standing: "route segment of the projection's endpoint" },
     {
       call: "snake(k.field)",
-      count: 3,
+      count: 2,
       standing: "SQL alias of a grouped key column, read back off the raw result row",
     },
     {
       call: "snake(sel.field)",
-      count: 6,
+      count: 4,
       standing: "SQL alias of an aggregate column, read back off the raw result row",
     },
     { call: "snake(key.column)", count: 1, standing: "SQL column of a group-by key" },
@@ -385,7 +385,8 @@ const RAW_FUNNEL =
 const CASING = /(?<![\w.])(snake|pascal|camel|lowerFirst|upperFirst)\(/g;
 
 /** The plan's reader surface. */
-const PLAN_READ = /\b(DOMAIN_NAMES|tsServiceOpFn|tsServiceSiblingScope|pythonModuleFnName)\b/;
+const PLAN_READ =
+  /\b(DOMAIN_NAMES|tsServiceOpFn|tsServiceSiblingScope|tsProjectionFind|pythonModuleFnName)\b/;
 
 function stripComments(src: string): string {
   return src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
@@ -455,6 +456,33 @@ describe("symbol-plan census: the use-site emitters spell names through the plan
       "snake(f(a))",
     ]);
     expect(casingCalls("DOMAIN_NAMES.ts.stem(r.repoName)")).toEqual([]);
+  });
+});
+
+// A lower-cased plural is a table's constant or a repository's variable, and both
+// may be a reserved word (`New` → `new`), so the node emitters ask the plan.
+describe("symbol-plan census: no node emitter lower-cases a plural itself", () => {
+  const LOWERED_PLURAL = /\b(?:lowerFirst|stem|camel)\(\s*(?:plural|repositoryName)\(/;
+  const NODE_DIRS = ["src/generator/typescript", "src/platform/hono"];
+
+  it("tsTableConst and tsRepoHandle are the only spellings", () => {
+    const files = NODE_DIRS.flatMap((dir) =>
+      fs
+        .readdirSync(path.join(ROOT, dir), { recursive: true, encoding: "utf8" })
+        .filter((f) => f.endsWith(".ts"))
+        .map((f) => `${dir}/${f}`),
+    );
+    expectReach("node emitter files", files.length, 60);
+    const offenders = files.filter((f) =>
+      LOWERED_PLURAL.test(stripComments(fs.readFileSync(path.join(ROOT, f), "utf8"))),
+    );
+    expect(offenders).toEqual([]);
+  });
+
+  it("sees both spellings", () => {
+    expect(LOWERED_PLURAL.test("N.stem(plural(agg.name))")).toBe(true);
+    expect(LOWERED_PLURAL.test("lowerFirst(plural(agg.name))")).toBe(true);
+    expect(LOWERED_PLURAL.test("tsTableConst(agg.name)")).toBe(false);
   });
 });
 

@@ -52,9 +52,39 @@
       "why": "the projection reads `ignoring *`"
     },
     {
-      "app": "tenant-source-rung/d",
-      "finding": "tenancy read Member GET /api/access_records",
-      "why": "an access record names who entered the tenant, here a member of the other one (docs/tenancy.md)"
+      "app": "exists-read-gate/d",
+      "finding": "existence read Booking GET /api/occupied",
+      "why": "the criterion asks for a booking inside `exposed(…)`: whether a desk is booked may be seen"
+    },
+    {
+      "app": "row-rules-ignoring/d",
+      "finding": "reference write Refund.order POST /api/refunds",
+      "why": "`Refund.order` is `unchecked`: a refund may name an order its writer cannot read"
+    },
+    {
+      "app": "row-rules-ignoring/d",
+      "finding": "tenancy read Memo GET /api/memos/anywhere",
+      "why": "the handler reads `ignoring tenantOwned`, and the `admin` rule admits every row"
+    },
+    {
+      "app": "row-rules-ignoring/d",
+      "finding": "tenancy read Order GET /api/memos/anywhere",
+      "why": "the memo's creator id, who also created the order; the handler reads `ignoring tenantOwned`, and the `admin` rule admits every row"
+    },
+    {
+      "app": "row-rules-ignoring/d",
+      "finding": "tenancy read Order GET /api/orders/anywhere",
+      "why": "the handler reads `ignoring tenantOwned`, and the `admin` rule admits every row"
+    },
+    {
+      "app": "row-rules-ignoring/d",
+      "finding": "tenancy read Order GET /api/orders/unfiltered",
+      "why": "the handler reads `ignoring *`, and the `admin` rule admits every row"
+    },
+    {
+      "app": "row-rules-ignoring-stream/d",
+      "finding": "tenancy read Entry GET /api/entries/anywhere",
+      "why": "the handler reads `ignoring tenantOwned`, and the `admin` rule admits every row"
     }
   ],
   "refused": [
@@ -93,12 +123,12 @@
       "why": "the browser event stream is runtime infrastructure outside the document"
     },
     {
-      "route": "POST /files",
-      "why": "the file upload is mounted outside the api and its document (#6280)"
+      "route": "POST /api/files",
+      "why": "the file upload is not in the served document (#6280)"
     },
     {
-      "route": "GET /files/{key}",
-      "why": "the file download is mounted outside the api and its document (#6280)"
+      "route": "GET /api/files/{key}",
+      "why": "the file download is not in the served document (#6280)"
     }
   ],
   "gaps": [

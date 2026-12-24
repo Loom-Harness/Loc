@@ -30,7 +30,6 @@ const SOURCE = `system SendRoutes {
   }
   api SalesApi has routes(of: Sales) {
     route POST "/orders/{id}/dispatch" send Ordering.ShipOrder
-    route POST "/orders/{id}/dispatch-again" send Ordering.ShipOrder
     route GET "/orders/{id}/carrier" send Ordering.GetOrderCarrier
   }
   storage pg { type: postgres }
@@ -55,7 +54,7 @@ describe("node dispatch<Record> (wiring)", () => {
     const mod = dispatch![1];
 
     const ship = mod.match(/^export async function dispatchShipOrder\(/gm) ?? [];
-    expect(ship, "two routes sending ShipOrder share ONE dispatch function").toHaveLength(1);
+    expect(ship, "ShipOrder has ONE dispatch function").toHaveLength(1);
     expect(mod).toMatch(/^export async function dispatchGetOrderCarrier\(/m);
     expect(src, "the routes module defines no dispatch function").not.toMatch(
       /^export async function dispatch/m,
@@ -120,15 +119,10 @@ describe("java <Ctx>Dispatch (wiring)", () => {
   });
 });
 
-// Elixir's OpenAPI refuses two routes on one action, so its source drops the
-// second ShipOrder route.
 describe("elixir <Ctx>.Dispatch (wiring)", () => {
   it("emits the dispatch module, and the route calls it", async () => {
     const files = await generateSystemFiles(
-      SOURCE.replace("platform: node", "platform: elixir design: coreComponents").replace(
-        /\n\s*route POST "\/orders\/\{id\}\/dispatch-again".*/,
-        "",
-      ),
+      SOURCE.replace("platform: node", "platform: elixir design: coreComponents"),
     );
     const get = (suffix: string) => [...files.entries()].find(([p]) => p.endsWith(suffix))?.[1];
     const mod = get("/ordering/dispatch.ex");

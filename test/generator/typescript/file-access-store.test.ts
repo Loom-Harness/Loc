@@ -137,10 +137,11 @@ async function load(): Promise<Store> {
     },
     "drizzle-orm": { sql: (_: unknown, ...values: unknown[]) => String(values[0]) },
     "../work/doc.repository": { DocRepository },
-    "../platform/store": { sqlOf: (handle: unknown) => handle, systemScope: () => ({}) },
+    "../platform/store": { sqlOf: (handle: unknown) => handle },
     // Every upload is young here; the time limits are `upload-cleanup.mjs`'s.
     "../platform/uploads.store": {
-      openUploads: () => ({ record: async () => undefined, expired: async () => false }),
+      recordUpload: async () => undefined,
+      uploadExpired: async () => false,
     },
     "../platform/obs/als": { requestContext },
     "../kernel/errors": { DomainError: class extends Error {} },
