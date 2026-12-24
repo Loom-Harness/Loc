@@ -313,7 +313,7 @@ export function validateLoomModel(
   validateTestDelivery(loom, diags);
   validateTestThrowShapes(loom, diags);
   for (const sys of loom.systems) {
-    perTenancy(sys, diags, validateSystem);
+    validateSystem(sys, diags);
     validateUnservedApis(sys, diags);
     validateServedApiContexts(sys, diags);
     validateServedRouteDuplicates(sys, diags);

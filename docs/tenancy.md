@@ -979,9 +979,48 @@ const homeOrg = String(claims.labId ?? "");
 
 The IR keeps the two apart by type: the declared system (`DeclaredSystemIR`) has
 `tenancies` and no `tenancy`, and every reader of a tenant fact takes a view
-(`SystemIR`, built by `src/ir/util/tenancy-view.ts`). A frozen target refuses
-several tenancies (`loom.target-frozen-unsupported`), and so does a `test e2e`
-block (`loom.tenancy-e2e-several-unsupported`).
+(`SystemIR`, built by `src/ir/util/tenancy-view.ts`). Reading `tenancy` off the
+declared system throws, for a caller the types don't reach. A frozen target refuses
+several tenancies (`loom.target-frozen-unsupported`).
+
+**Tests.** A `test e2e` block runs in the tenancy of the deployable it names, so
+`in { tenant: … }` names a seed row of that tenancy's registry. A row of the other
+one is an unknown tenant (`loom.tenancy-test-tenant-unknown`), and a block against a
+deployable of shared contexts takes no tenant line
+(`loom.tenancy-test-tenant-no-tenancy`):
+
+```ddd
+subdomain Clinics {
+  tenancy using Clinic
+  context ClinicDirectory {
+    aggregate Clinic has crud { name: string }
+    seed default raw { Clinic north { id: "00000000-0000-4000-8000-00000000c001", name: "North" } }
+  }
+}
+subdomain Labs {
+  tenancy using Lab
+  context LabDirectory {
+    aggregate Lab has crud { name: string }
+    seed default raw { Lab delta { id: "00000000-0000-4000-8000-00000000ab01", name: "Delta" } }
+  }
+}
+test e2e "a visit" against clinics { in { tenant: north }  let v = api.visits.create({ patient: "Eve" }) }
+test e2e "a sample" against labs { in { tenant: delta }  let s = api.samples.create({ code: "S-9" }) }
+```
+```ts
+// e2e/Health.e2e.test.ts
+it("a visit against clinics", async () => {
+  const base = ENDPOINTS.clinics;
+  __orgHeaders = { "x-tenant-context": "…c001" };
+it("a sample against labs", async () => {
+  const base = ENDPOINTS.labs;
+  __orgHeaders = { "x-tenant-context": "…ab01" };
+```
+
+`advance` and `settle` act on every backend of the system, whichever one a block
+names. `ddd conform` judges one deployable by its own tenancy's rules, and
+`--suite` runs only the blocks against that deployable.
+<!-- gate: `test/ir/several-tenancies.test.ts` -->
 
 ## Founding a tenant — `<Registry>Founded`
 
