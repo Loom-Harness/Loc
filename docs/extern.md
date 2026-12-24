@@ -464,6 +464,11 @@ else goes under `value`. A result that does not fit is a `tsc` error in the impl
 `<Name>Result` spells an aggregate `ReadOnlyOrder`, the row without its
 operations; an `Order` fits it, and so does a row a repository loaded.
 
+A body that returns nothing where a value is promised (`return found[0]!`) breaks its
+contract: the request fails with a 500, its writes roll back, and the log names the
+handler. To answer 404, throw `AggregateNotFoundError`; to answer `null`, declare the
+result optional.
+
 A body written before the route serialized its result returned an aggregate's
 fields beside `type`. It returns the row now:
 

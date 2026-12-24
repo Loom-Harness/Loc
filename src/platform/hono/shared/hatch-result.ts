@@ -60,6 +60,10 @@ export function hatchResultTs(t: TypeIR, ctx: BoundedContextIR): string {
   }
 }
 
+/** Whether `null` is a value of the declared result: an optional one, or `json`. */
+export const mayBeNothing = (t: TypeIR): boolean =>
+  t.kind === "optional" || (t.kind === "primitive" && t.name === "json");
+
 /** One arm: a record's or a value object's fields stand beside its `type`, any other
  *  value under `value`, where a row keeps its class. */
 function armTs(v: TypeIR, ctx: BoundedContextIR): string {

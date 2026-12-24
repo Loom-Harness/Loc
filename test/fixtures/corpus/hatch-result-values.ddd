@@ -28,6 +28,7 @@ system HatchResultValues {
       queryHandler Fees(n: int): Fee[] extern;
       queryHandler QuoteOr(n: int): Quote or Declined extern;
       queryHandler AmountOr(n: int): money or Declined extern;
+      commandHandler Forgets(owner: string): Account extern;
       queryHandler PayingRow(account: Account id): Paying extern;
     }
   }
@@ -42,6 +43,7 @@ system HatchResultValues {
     route GET "/fees/{n}" -> Ledger.Fees
     route GET "/quote-or/{n}" -> Ledger.QuoteOr
     route GET "/amount-or/{n}" -> Ledger.AmountOr
+    route POST "/forgets" -> Ledger.Forgets
     route GET "/paying-row/{account}" -> Ledger.PayingRow
   }
   storage primary { type: postgres }
@@ -81,6 +83,13 @@ system HatchResultValues {
     expect(api.ledger.payingRow(a).paid).toBe("2.5000")
     as { id: "s", role: "staff" }
     expect(api.ledger.payingRow(a).paid).toBe(null)
+  }
+
+  test e2e "a body that returns nothing where it promised a row fails, and keeps nothing" against d {
+    as { id: "h", role: "hr" }
+    let before = api.accounts.all().total
+    expect(api.ledger.forgets("Lost")).toThrow(500)
+    expect(api.accounts.all().total).toBe(before)
   }
 
   test e2e "the aggregate and the projection beside them answer as before" against d {

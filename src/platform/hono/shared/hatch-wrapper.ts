@@ -65,6 +65,8 @@ export interface HatchWrapperEnv {
    *  ahead of it. */
   readonly result?: {
     readonly type: string;
+    /** The declared type as the model writes it, where the body must return a value. */
+    readonly promised?: string;
     readonly pre: readonly string[];
     readonly value: string;
   };
@@ -198,6 +200,17 @@ function requestExpr(hatch: HandlerHatch, env: HatchWrapperEnv): string {
   return fields.length === 0 ? "{}" : `{ ${fields.join(", ")} }`;
 }
 
+/** The refusal of a body that returned nothing where its result is `promised`: `!` or
+ *  a cast gets one past the compiler.  It stands inside the unit of work, which
+ *  rolls back. */
+function nothingReturned(hatch: HandlerHatch, promised: string, pad: string): string[] {
+  const [context = "", handler = ""] = hatch.owner.split(".");
+  const cause = `it returned nothing where \`${promised}\` is promised; answer 404 by throwing AggregateNotFoundError, or declare the result optional`;
+  return [
+    `${pad}if (__result == null) throw new ${T.ExternHandlerError}(${[handler, context, cause].map((x) => JSON.stringify(x)).join(", ")});`,
+  ];
+}
+
 /** The log event, the span and the call, at `pad`. */
 function callLines(
   hatch: HandlerHatch,
@@ -233,6 +246,7 @@ function callLines(
       : []),
     `${pad}  };`,
     `${pad}  ${env.result ? "__result = " : ""}await ${env.implFn}(${byParams ? "__request" : requestExpr(hatch, env)}, __ctx);`,
+    ...(env.result?.promised ? nothingReturned(hatch, env.result.promised, `${pad}  `) : []),
   ];
   return [
     `${pad}${renderHonoStoreLogCall("externHandlerInvoked", `handler: ${owner}`, T.requestLog)}`,

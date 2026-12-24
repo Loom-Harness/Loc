@@ -68,6 +68,7 @@ import { bytesType } from "../../../ir/util/bytes-type.js";
 import { commandedOperation, handlerAction } from "../../../ir/util/handler-action.js";
 import { bodyCreatesNeedCurrentUser } from "../../../ir/util/op-gates.js";
 import { wholeRecord } from "../../../ir/util/request-record.js";
+import { typeLabel } from "../../../ir/util/type-label.js";
 import {
   reasonPhrase,
   successPhrase,
@@ -96,7 +97,7 @@ import {
 } from "./handler-answer.js";
 import { handlerAnnouncer } from "./handler-history.js";
 import { answeredSend, readsLocal, rowReads, sentLocal } from "./handler-reads.js";
-import { hatchResultTs } from "./hatch-result.js";
+import { hatchResultTs, mayBeNothing } from "./hatch-result.js";
 import {
   failureArms,
   hatchCtxName,
@@ -1297,7 +1298,13 @@ function emitRouteHandler(
       usingMikro,
       errorAnswer: dispatched ? "dispatch" : "route",
       ...(h.returnType
-        ? { result: { type: contractType(hatchResultName(h)), ...writtenAnswer(h.returnType) } }
+        ? {
+            result: {
+              type: contractType(hatchResultName(h)),
+              ...(mayBeNothing(h.returnType) ? {} : { promised: typeLabel(h.returnType) }),
+              ...writtenAnswer(h.returnType),
+            },
+          }
         : {}),
       exit: (value) =>
         value === undefined ? [answerEmptyLine(success.status)] : exit(wireOf(value)),

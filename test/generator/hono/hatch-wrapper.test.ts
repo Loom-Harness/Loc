@@ -109,6 +109,21 @@ describe("node hand-written handler wrapper", () => {
     expect(contract).toContain("export type BumpRequest = { n: number; note: string };");
   });
 
+  it("only a result that must be there is checked for being there", async () => {
+    // The wording reaches the log alone, and an optional result's missing check
+    // shows nowhere: the refusal itself is booted by `hatch-result-values`.
+    const files = await generateSystemFiles(
+      SRC.replace("GetQuote(q: Quote): string", "GetQuote(q: Quote): string?"),
+    );
+    const dispatch = file(files, /\/c\/dispatch\.ts$/);
+    const at = dispatch.indexOf("export async function dispatchQuote(");
+    const [place, quote] = [dispatch.slice(0, at), dispatch.slice(at)];
+    expect(place).toContain(
+      'if (result == null) throw new ExternHandlerError("PlaceOrder", "C", "it returned nothing where `Order id` is promised;',
+    );
+    expect(quote).not.toContain("returned nothing");
+  });
+
   it("a query handler's ctx carries no emit", async () => {
     // Absence, which no booted tier observes: a query raises no event, so
     // neither its contract nor the object the wrapper passes has `emit`.
