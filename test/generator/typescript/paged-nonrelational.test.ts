@@ -125,10 +125,12 @@ describe("paged reads on an EMBEDDED shape page in SQL (drizzle)", () => {
     // The embedded root keeps real columns, so the page is SQL — the same shape
     // the relational builder emits, not the in-memory fallback.
     expect(emb).toContain(
-      "const countRows = await this.db.select({ value: count() }).from(schema.embs).where(embsByOwnerCriterion(owner));",
+      "const countRows = await this.#query((conn) => conn.select({ value: count() }).from(schema.embs).where(embsByOwnerCriterion(owner)));",
     );
     expect(emb).toContain('const orderBy = dir === "desc" ? desc(sortColumn) : asc(sortColumn);');
-    expect(emb).toContain(".orderBy(orderBy, asc(schema.embs.id)).limit(pageSize).offset(offset);");
+    expect(emb).toContain(
+      ".orderBy(orderBy, asc(schema.embs.id)).limit(pageSize).offset(offset));",
+    );
     // …and the drizzle helpers + column type it names are imported.
     expect(emb).toContain('import type { AnyPgColumn } from "drizzle-orm/pg-core";');
     expect(emb).toContain(

@@ -1,4 +1,4 @@
-// How a MikroORM repository works through its `work` (`repository-work.ddd`), per way a
+// How a repository works, on each adapter, through its `work` (`repository-work.ddd`), per way a
 // row is stored.
 //
 // For its caller, whoever the ambient frame names: each repository is opened here for bo
@@ -19,6 +19,7 @@
 //   after    a listener runs once the row is committed, and its own error is not taken
 //            for the save's
 //   joined   opened on a transaction, it writes in it: a rollback takes the row along
+//   lost     an append that lost the race for its version says so, and stores nothing
 //
 //   node repository-work.mjs     over the Postgres at DATABASE_URL, whose schemas
 //                                  are dropped first
@@ -42,9 +43,52 @@ const J = JSON.stringify;
 const SHAPES = { Plain: "columns", Embedded: "columns and JSON parts", Document: "one JSON document" };
 const stem = (name) => name[0].toLowerCase() + name.slice(1);
 
-const entrySource = (dir) => `
+/** How the entry reaches the database, per adapter: `open()` answers a handle for
+ *  repositories, one transaction on it, a plain query and what closes it. */
+const STORES = {
+  mikroorm: (dir) => `
 import { MikroORM } from "@mikro-orm/postgresql";
 import config from ${J(join(dir, "mikro-orm.config.ts"))};
+const open = async () => {
+  const orm = await MikroORM.init(config);
+  return {
+    db: orm.em,
+    transaction: (body) => orm.em.transactional(body),
+    query: (sql, values = []) => orm.em.execute(sql, values),
+    close: () => orm.close(true),
+  };
+};
+`,
+  drizzle: (dir) => `
+import pg from "pg";
+import { drizzle } from "drizzle-orm/node-postgres";
+import * as schema from ${J(join(dir, "desk/schema.ts"))};
+const open = async () => {
+  const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+  const db = drizzle(pool, { schema });
+  return {
+    db,
+    transaction: (body) => db.transaction(body),
+    query: async (sql, values = []) => (await pool.query(sql.replace("?", "$1"), values)).rows,
+    close: () => pool.end(),
+  };
+};
+`,
+};
+
+/** The model as `adapter` runs it.  Only Drizzle scopes a stream of events by tenant, so
+ *  there the ledger belongs to one. */
+const modelFor = (adapter, text) => {
+  const model = text.replace("platform: node", `platform: node { persistence: ${adapter} }`);
+  if (adapter !== "drizzle") return model;
+  return model
+    .replace("aggregate Ledger persistedAs: eventLog {", "aggregate Ledger persistedAs: eventLog, is tenantOwned {")
+    .replace("event Opened {", "event Opened is tenantOwned {")
+    .replace("event Noted {", "event Noted is tenantOwned {");
+};
+
+const entrySource = (dir, adapter) => `
+${STORES[adapter](dir)}
 import { migrate } from ${J(join(dir, "platform/migrate.ts"))};
 import { runAsUser } from ${J(join(dir, "platform/auth/middleware.ts"))};
 import { anonymousScope, principalScope } from ${J(join(dir, "platform/store.ts"))};
@@ -64,15 +108,15 @@ const bo = { id: "bo", tenantId: GLOBEX, role: "staff" };
 
 export async function run() {
   const checks = [];
-  const orm = await MikroORM.init(config);
+  const store = await open();
   try {
-    await migrate(orm.em, { migrationsFolder: "./migrations" });
+    await migrate(store.db, { migrationsFolder: "./migrations" });
     const events = { dispatch: async () => {} };
     const delivery = { record: async (raised) => raised, deliver: async () => {}, failed: (_r, e) => { throw e; }, unwritten: (_c, e) => { throw e; } };
     const boScope = await runAsUser(bo, async () => principalScope({ ...bo, operatingTenant: GLOBEX }, GLOBEX));
     const opened = (Repository, caller) => {
-      const repo = new Repository(orm.em, events);
-      if (caller) repo.work = unboundedWork(orm.em, () => caller, delivery);
+      const repo = new Repository(store.db, events);
+      if (caller) repo.work = unboundedWork(store.db, () => caller, delivery);
       return repo;
     };
     const items = (list) => (Array.isArray(list) ? list : list.items).map((r) => r.id);
@@ -108,7 +152,7 @@ export async function run() {
         check("read: nobody is answered no row", nobody === "", nobody);
         if (name === "Plain") {
           // ann has the tag, and bo has none.
-          await new TagRepository(orm.em, events).save(Tag.create({ title: "t" }));
+          await new TagRepository(store.db, events).save(Tag.create({ title: "t" }));
           const tagged = [await forBo.findTagged("t"), await ambient.findTagged("t")].map((rows) => rows.map((x) => x.id).join());
           check("read: a row another one must exist for", tagged[0] === "" && tagged[1] === hers.id, tagged);
           const mine = async (repo) => (await repo.findMineTitled("t")).map((x) => x.id).join();
@@ -116,45 +160,73 @@ export async function run() {
         }
       });
     }
-    const other = await MikroORM.init(config);
+    if (${adapter === "drizzle"}) {
+      await runAsUser(ann, async () => {
+        const [ambient, forBo] = [opened(LedgerRepository), opened(LedgerRepository, boScope)];
+        const [hers, his] = [Ledger.create({ title: "t" }), Ledger.create({ title: "t" })];
+        await ambient.save(hers);
+        await forBo.save(his);
+        const ids = async (read) => (await read).map((r) => r?.id ?? null).join();
+        const seen = {
+          tenant: his.tenantId === GLOBEX && hers.tenantId === ACME,
+          byId: (await ids(Promise.all([forBo.findById(his.id), forBo.findById(hers.id)]))) === his.id + ",",
+          byIds: (await ids(forBo.findManyByIds([his.id, hers.id]))) === his.id,
+          list: (await ids(forBo.findAll())) === his.id && (await ids(ambient.findAll())) === hers.id,
+          nobody: (await ids(opened(LedgerRepository, anonymousScope()).findAll()).catch(() => "")) === "",
+        };
+        checks.push({ name: "read and stamp: Ledger", ok: Object.values(seen).every(Boolean), detail: seen });
+      });
+    }
+    const other = await open();
     try {
       const shapes = { ${Object.keys(SHAPES).map((n) => `${n}: [${n}, ${n}Repository]`).join(", ")}, Ledger: [Ledger, LedgerRepository] };
       for (const [name, [Row, Repository]] of Object.entries(shapes)) {
         await runAsUser(bo, async () => {
           const check = (what, ok, detail) => checks.push({ name: what + ": " + name, ok, detail });
-          const reader = new Repository(other.em, events);
+          const reader = new Repository(other.db, events);
           const stored = async (row) => (await reader.findById(row.id)) !== null;
           const raising = () => { const row = Row.create({ title: "t" }); row.announce(); return row; };
           const refused = (run) => run.then(() => null, (e) => e);
 
           const lost = raising();
-          const unrecorded = new Repository(orm.em, { ...events, recordDurable: async () => { throw new Error("no outbox"); } });
+          const unrecorded = new Repository(store.db, { ...events, recordDurable: async () => { throw new Error("no outbox"); } });
           const why = await refused(unrecorded.save(lost));
           check("whole: an event that cannot be recorded", why?.message === "no outbox" && !(await stored(lost)), { why: why?.message, stored: await stored(lost) });
 
           const kept = raising();
           const seen = [];
-          const listening = new Repository(orm.em, { dispatch: async () => { seen.push(await stored(kept)); throw Object.assign(new Error("listener"), { code: "23505" }); } });
+          const listening = new Repository(store.db, { dispatch: async () => { seen.push(await stored(kept)); throw Object.assign(new Error("listener"), { code: "23505" }); } });
           const said = await refused(listening.save(kept));
           check("after: a listener sees the committed row", seen.length > 0 && seen[0], seen);
           check("after: a listener's error is its own", said?.message === "listener" && (await stored(kept)), { said: said?.message });
 
           const joined = Row.create({ title: "t" });
           let inside;
-          await refused(orm.em.transactional(async (tx) => {
+          await refused(store.transaction(async (tx) => {
             const repo = new Repository(tx, events);
             await repo.save(joined);
             inside = (await repo.findById(joined.id)) !== null;
             throw new Error("undo");
           }));
           check("joined: a rollback takes the row along", inside === true && !(await stored(joined)), { inside, stored: await stored(joined) });
+
+          const raced = raising();
+          await new Repository(store.db, events).save(raced);
+          const [first, second] = [await reader.findById(raced.id), await reader.findById(raced.id)];
+          first.announce();
+          second.announce();
+          const heard = [];
+          const writer = new Repository(store.db, { dispatch: async (e) => { heard.push(e.type); } });
+          await writer.save(first);
+          const behind = await refused(writer.save(second));
+          check("lost: the later of two saves", behind?.constructor.name === "ConcurrencyError" && heard.length === 1, { why: behind?.message, heard });
         });
       }
       await runAsUser(bo, async () => {
-        const repo = new PlainRepository(orm.em, events);
+        const repo = new PlainRepository(store.db, events);
         const count = async (id) => [
           (await repo.findById(id)) !== null,
-          Number((await other.em.execute("select count(*) as n from desk.lines where plain_id = ?", [id]))[0].n),
+          Number((await other.query("select count(*) as n from desk.lines where plain_id = ?", [id]))[0].n),
         ].join();
         const broken = Plain.create({ title: "t" });
         broken.addLine("a");
@@ -165,37 +237,37 @@ export async function run() {
         const owner = Plain.create({ title: "t" });
         owner.addLine("a");
         await repo.save(owner);
-        await other.em.execute("create function desk.refuse() returns trigger language plpgsql as $$ begin raise exception 'kept'; end $$");
-        await other.em.execute("create trigger refuse before delete on desk.lines for each row execute function desk.refuse()");
+        await other.query("create function desk.refuse() returns trigger language plpgsql as $$ begin raise exception 'kept'; end $$");
+        await other.query("create trigger refuse before delete on desk.lines for each row execute function desk.refuse()");
         const kept = await repo.delete(owner.id).then(() => null, (e) => e.message);
         checks.push({ name: "whole: a part that cannot be deleted", ok: kept !== null && (await count(owner.id)) === "true,1", detail: { kept, left: await count(owner.id) } });
       });
     } finally {
-      await other.close(true);
+      await other.close();
     }
   } catch (err) {
     checks.push({ name: "harness", ok: false, detail: err instanceof Error ? err.stack : String(err) });
   } finally {
-    await orm.close(true);
+    await store.close();
   }
   return checks;
 }
 `;
 
-/** The checks, over the Postgres at `databaseUrl`. */
-export async function runRepositoryWorkChecks({ databaseUrl }) {
+/** The checks for one adapter, over the Postgres at `databaseUrl`. */
+export async function runRepositoryWorkChecks({ databaseUrl, adapter }) {
   process.env.DATABASE_URL = databaseUrl;
   const genDir = mkdtempSync(join(tmpdir(), "loom-repository-work-"));
   try {
     const src = join(genDir, "system.ddd");
-    writeFileSync(src, readFileSync(join(HERE, "repository-work.ddd"), "utf8").replace("platform: node", "platform: node { persistence: mikroorm }"));
+    writeFileSync(src, modelFor(adapter, readFileSync(join(HERE, "repository-work.ddd"), "utf8")));
     execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", join(genDir, "out")], { stdio: "pipe" });
     const dir = join(genDir, "out", "d");
     execFileSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: dir, stdio: "pipe" });
     await resetDatabase(databaseUrl);
     const entry = join(dir, "work-entry.mts");
     const bundle = join(dir, "work-entry.mjs");
-    writeFileSync(entry, entrySource(dir));
+    writeFileSync(entry, entrySource(dir, adapter));
     await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
     process.env.LOG_LEVEL ??= "silent";
     const { run } = await import(pathToFileURL(bundle).href);
@@ -216,5 +288,10 @@ export async function runRepositoryWorkChecks({ databaseUrl }) {
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const databaseUrl = process.env.DATABASE_URL ?? "postgres://postgres:postgres@127.0.0.1:5432/app";
-  process.exit(reportChecks(await runRepositoryWorkChecks({ databaseUrl })) ? 0 : 1);
+  let ok = true;
+  for (const adapter of process.argv[2] ? [process.argv[2]] : Object.keys(STORES)) {
+    process.stdout.write(`▶ ${adapter}\n`);
+    ok = reportChecks(await runRepositoryWorkChecks({ databaseUrl, adapter })) && ok;
+  }
+  process.exit(ok ? 0 : 1);
 }

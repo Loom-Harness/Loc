@@ -55,15 +55,11 @@ import {
   repositoryClass,
 } from "./emit/read-port.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
-import { openRepository } from "./open-repository.js";
+import { WORK_USER as DRIZZLE_USER, OWN_CALLER, openOnWork } from "./open-repository.js";
 import { renderTsExpr } from "./render-expr.js";
 import { associationsOf } from "./repository-associations-builder.js";
-import {
-  drizzleScopeCall,
-  drizzleScopeFnName,
-  repoTableName,
-} from "./repository-find-predicate.js";
-import { T } from "./ts-symbols.js";
+import { drizzleScopeCall, repoTableName } from "./repository-find-predicate.js";
+import { DB, T } from "./ts-symbols.js";
 
 /** A reference into another context the save checks, with the producer's
  *  context (its tables and read scope, or its read port). */
@@ -134,7 +130,7 @@ export function refAdmissionLines(
     const fresh = `__fresh__${i}`;
     if (throughRepository(target)) {
       const stored = { held, fresh, lines: drizzleHeldLines(r, agg, ctx, "tx", held, "        ") };
-      out.push(...repositoryProbe(target, "tx", values, valuesExpr(r), stored, [], "      "));
+      out.push(...repositoryProbe(target, values, valuesExpr(r), stored, [], "      "));
       return;
     }
     const table = `schema.${repoTableName(target, ctx)}`;
@@ -144,7 +140,7 @@ export function refAdmissionLines(
       ...drizzleHeldLines(r, agg, ctx, "tx", held, "        "),
       `        const ${fresh} = ${values}.filter((v) => !${held}.has(v));`,
       `        if (${fresh}.length > 0) {`,
-      `          const found = await tx.select({ id: ${table}.id }).from(${table}).where(and(inArray(${table}.id, ${fresh}), ${drizzleScopeFnName(target)}()));`,
+      `          const found = await tx.select({ id: ${table}.id }).from(${table}).where(and(inArray(${table}.id, ${fresh}), ${drizzleScopeCall(target, ctx, { by: OWN_CALLER })}));`,
       `          if (new ${jsGlobal("Set")}(found.map((row) => row.id as string)).size !== new ${jsGlobal("Set")}(${fresh}).size) throw ${REFUSE}();`,
       `        }`,
       `      }`,
@@ -160,12 +156,14 @@ export function refAdmissionLines(
         fresh,
         lines: drizzleHeldLines(ref, agg, ctx, "tx", held, "        "),
       };
-      const gate = foreignGateLines(ref, target, "          ");
-      out.push(...repositoryProbe(target, "tx", values, valuesExpr(ref), stored, gate, "      "));
+      const gate = foreignGateLines(ref, target, "          ", DRIZZLE_USER);
+      out.push(...repositoryProbe(target, values, valuesExpr(ref), stored, gate, "      "));
       return;
     }
     const table = `schema.${repoTableName(target, producer)}`;
-    const scope = hasTenantRegistry(target) ? undefined : drizzleScopeCall(target, producer);
+    const scope = hasTenantRegistry(target)
+      ? undefined
+      : drizzleScopeCall(target, producer, { by: OWN_CALLER });
     const where = scope
       ? `and(inArray(${table}.id, ${fresh}), ${scope})`
       : `inArray(${table}.id, ${fresh})`;
@@ -175,7 +173,7 @@ export function refAdmissionLines(
       ...drizzleHeldLines(ref, agg, ctx, "tx", held, "        "),
       `        const ${fresh} = ${values}.filter((v) => !${held}.has(v));`,
       `        if (${fresh}.length > 0) {`,
-      ...foreignGateLines(ref, target, "          "),
+      ...foreignGateLines(ref, target, "          ", DRIZZLE_USER),
       `          const found = await tx.select({ id: ${table}.id }).from(${table}).where(${where});`,
       `          if (new ${jsGlobal("Set")}(found.map((row) => row.id as string)).size !== new ${jsGlobal("Set")}(${fresh}).size) throw ${REFUSE}();`,
       `        }`,
@@ -298,8 +296,7 @@ const probedHere = (foreign: readonly ForeignProbe[]): readonly ForeignProbe[] =
 
 /** The checks of the references whose target lives in another database, ahead
  *  of the save transaction (4-space indent).  The port owns the producer's
- *  database handle; the stored values come off the writer's own (`this.db`, or
- *  MikroORM's `#query`). */
+ *  database handle; the stored values come off the writer's own `work`. */
 export function refPortLines(
   agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
@@ -316,7 +313,13 @@ export function refPortLines(
         `    const ${values} = ${valuesExpr(ref)};`,
         `    if (${values}.length > 0) {`,
         ...(adapter === "drizzle"
-          ? drizzleHeldLines(ref, agg, ctx, "this.db", held, "      ")
+          ? [
+              `      const ${held} = await this.work.run(async (handle) => {`,
+              `        const db = ${T.sqlOf}<${DB}>(handle);`,
+              ...drizzleHeldLines(ref, agg, ctx, "db", held, "        "),
+              `        return ${held};`,
+              `      });`,
+            ]
           : [
               `      const ${held} = await this.#query(async (em) => {`,
               ...mikroHeldLines(ref, agg, held, "        "),
@@ -334,12 +337,10 @@ const throughRepository = (target: AggregateIR): boolean =>
   byIdThroughRepository(target, admitsByExistence(target));
 
 /** A probe of a target its repository reads: the ids it answers, on the save's
- *  own transaction, for the values the stored row does not hold (`stored`).
- *  A read raises no event, so it gets the dispatcher that
- *  drops them. */
+ *  own transaction (its `work`), for the values the stored row does not hold
+ *  (`stored`). */
 function repositoryProbe(
   target: AggregateIR,
-  handle: string,
   values: string,
   read: string,
   stored: { held: string; fresh: string; lines: readonly string[] },
@@ -356,7 +357,7 @@ function repositoryProbe(
     `${pad}  if (${fresh}.length > 0) {`,
     ...gate,
     `${pad}    const wanted = [...new ${set}(${fresh})].map((id) => ${T.Ids}.${target.name}Id(id));`,
-    `${pad}    const found = await ${openRepository(repositoryClass(target.name), handle, T.NoopDomainEventDispatcher)}.findManyByIds(wanted);`,
+    `${pad}    const found = await ${openOnWork(repositoryClass(target.name))}.findManyByIds(wanted);`,
     `${pad}    if (found.length !== wanted.length) throw ${REFUSE}();`,
     `${pad}  }`,
     `${pad}}`,
@@ -369,7 +370,7 @@ function foreignGateLines(
   ref: ForeignReference,
   target: AggregateIR,
   pad: string,
-  caller = "requireCurrentUser()",
+  caller: string,
 ): string[] {
   if (!ref.gate || hasTenantRegistry(target)) return [];
   const gate = renderTsExpr(ref.gate, { thisName: "this", principalExpr: caller });
@@ -421,7 +422,7 @@ export function mikroRefAdmissionLines(
     const own = ctx.aggregates.find((a) => a.name === r.target)!;
     if (throughRepository(own)) {
       const stored = { held, fresh, lines: mikroHeldLines(r, agg, held, "      ") };
-      out.push(...repositoryProbe(own, "em", values, valuesExpr(r), stored, [], "    "));
+      out.push(...repositoryProbe(own, values, valuesExpr(r), stored, [], "    "));
       return;
     }
     out.push(
@@ -443,7 +444,7 @@ export function mikroRefAdmissionLines(
     if (throughRepository(target)) {
       const stored = { held, fresh, lines: mikroHeldLines(ref, agg, held, "      ") };
       const gate = foreignGateLines(ref, target, "        ", WORK_USER);
-      out.push(...repositoryProbe(target, "em", values, valuesExpr(ref), stored, gate, "    "));
+      out.push(...repositoryProbe(target, values, valuesExpr(ref), stored, gate, "    "));
       return;
     }
     out.push(

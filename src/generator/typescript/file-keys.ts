@@ -29,16 +29,10 @@ export const FILE_KEY_DIGEST_TS: readonly string[] = [
 export function attachCheckLines(
   agg: EnrichedAggregateIR,
   ctx: EnrichedBoundedContextIR,
-  handle: "this.db" | "this.em",
 ): string[] {
   const paths = filePaths(agg, ctx);
   if (paths.length === 0) return [];
-  const admit = (db: string, events: string): string =>
-    `${T.admitFiles}(${JSON.stringify(rowPaths(paths))}, aggregate, () => this.findById(aggregate.id), ${db}, ${events})`;
+  const admit = `${T.admitFiles}(${JSON.stringify(rowPaths(paths))}, aggregate, () => this.findById(aggregate.id), db, ${T.NoopDomainEventDispatcher})`;
   // The check only reads, so it raises nothing.
-  return [
-    handle === "this.em"
-      ? `    await this.work.run((db) => ${admit("db", T.NoopDomainEventDispatcher)});`
-      : `    await ${admit(handle, "this.events")};`,
-  ];
+  return [`    await this.work.run((db) => ${admit});`];
 }

@@ -133,7 +133,7 @@ describe("policy deny write — drizzle non-relational shapes (embedded / docume
     // the relational shape emits.
     const emb = pick("emb.repository");
     expect(emb).toContain(
-      "const inScope = await this.db.select({ id: schema.embs.id }).from(schema.embs).where(and(eq(schema.embs.id, id), and(isNull(schema.embs.id), isNotNull(schema.embs.id)))).limit(1);",
+      ".select({ id: schema.embs.id }).from(schema.embs).where(and(eq(schema.embs.id, id), and(isNull(schema.embs.id), isNotNull(schema.embs.id)))).limit(1));",
     );
     expect(emb).toContain(
       "if (inScope.length === 0) throw new AggregateNotFoundError(`Emb ${id} not found`);",

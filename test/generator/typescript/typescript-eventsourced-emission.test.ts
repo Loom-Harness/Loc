@@ -96,7 +96,7 @@ describe("Hono/Drizzle event-sourcing emission (persistedAs: eventLog)", () => {
     // _fromEvents.
     expect(repo).toContain("from(schema.accountsEvents)");
     expect(repo).toContain('eq(schema.accountsEvents.streamType, "Account")');
-    expect(repo).toContain(".orderBy(schema.accountsEvents.version);");
+    expect(repo).toContain(".orderBy(schema.accountsEvents.version)");
     expect(repo).toContain("Account._fromEvents(");
     // Save: append pulled events with gap-free versions continuing the stream.
     expect(repo).toContain("const pending = account.pullEvents();");

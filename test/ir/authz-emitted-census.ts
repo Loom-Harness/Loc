@@ -494,7 +494,10 @@ function tsClassify(label: string): ReadKind | undefined {
 }
 
 const NODE_PRINCIPAL = (claim: string): RegExp =>
-  new RegExp(`\\b(?:requireCurrentUser\\(\\)|currentUser|__cu|user)\\??\\.${esc(claim)}\\b`);
+  // `userOf(…)`: the user of the caller a repository, or a criterion's function, is given.
+  new RegExp(
+    `\\b(?:requireCurrentUser\\(\\)|userOf\\((?:this\\.work\\.)?caller\\)|currentUser|__cu|user)\\??\\.${esc(claim)}\\b`,
+  );
 
 const JAVA_METHOD =
   /^[ \t]*(?:(?:public|private|protected|static|final|synchronized|default)\s+)+[\w<>[\]?,. ]+?\s+(\w+)\s*\([^;{]*\)\s*(?:throws [\w., ]+)?\s*\{/m;
@@ -1173,7 +1176,7 @@ function mikroFilterName(
     body: block.slice(m.index!, starts[i + 1]?.index ?? block.length),
   }));
   if (f.kind === "deny") return entries.find((e) => e.name === "loom.deny")?.name;
-  const principal = entries.filter((e) => /requireCurrentUser\(/.test(e.body));
+  const principal = entries.filter((e) => /\b(?:requireCurrentUser|filterUser)\(/.test(e.body));
   const named = f.origin === undefined ? "loom.filter" : f.origin;
   return (
     principal.find((e) => e.name === named) ?? (f.origin === undefined ? principal[0] : undefined)

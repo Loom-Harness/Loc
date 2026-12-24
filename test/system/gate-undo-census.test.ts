@@ -510,7 +510,14 @@ const ROWS: readonly Row[] = [
   {
     undo: "a by-id load without the row scope",
     on: "node",
-    edits: [{ file: REPOSITORY, after: "async findById(", from: ", orderScope()", to: "" }],
+    edits: [
+      {
+        file: REPOSITORY,
+        after: "async findById(",
+        from: ", orderScope({ by: this.work.caller })",
+        to: "",
+      },
+    ],
     refusedBy: ["census"],
   },
   {

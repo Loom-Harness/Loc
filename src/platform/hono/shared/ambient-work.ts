@@ -115,13 +115,15 @@ function renderAmbientWork(plan: {
     "      }",
     "      return rest;",
     "    },",
-    "    deliver: ({ event, origin, on }) =>",
-    "      within(origin, () => {",
-    `        if (on) ${renderHonoStoreLogCall("eventDispatched", "event_type: event.type, aggregate: on.aggregate, id: on.id", T.requestLog)}`,
+    "    // Logged in the frame that raised it, whichever tenant it is for.",
+    "    deliver({ event, origin, on }) {",
+    `      if (on) ${renderHonoStoreLogCall("eventDispatched", "event_type: event.type, aggregate: on.aggregate, id: on.id", T.requestLog)}`,
+    "      return within(origin, () =>",
     plan.crossTenant
-      ? "        return runAsRaised(event, () => events.dispatch(event as E));"
-      : "        return events.dispatch(event as E);",
-    "      }),",
+      ? "        runAsRaised(event, () => events.dispatch(event as E)),"
+      : "        events.dispatch(event as E),",
+    "      );",
+    "    },",
     "    // The dispatcher decides itself which listener's failure to log.",
     "    failed(_raised, error) {",
     "      throw error;",

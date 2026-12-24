@@ -38,6 +38,13 @@ export function mikroWorkMembers(database: string | undefined): string[] {
   return [
     ...workMember(TT.EntityManager, TT.DomainEventDispatcher, ownHandle(database)),
     "",
+    ...mikroQueryMember(),
+  ];
+}
+
+/** `#query`: the one way a repository reaches the database. */
+export function mikroQueryMember(): string[] {
+  return [
     "  /** One call to the database, answering the rows its caller may see. */",
     `  #query<Answer>(body: (em: ${TT.EntityManager}) => Promise<Answer>, work = this.work): Promise<Answer> {`,
     `    return work.run((db) => body(${ref(tsNamed(NODE_MODULES.callerFilters, "managerFor"))}(${T.sqlOf}<${TT.EntityManager}>(db), work.caller)));`,

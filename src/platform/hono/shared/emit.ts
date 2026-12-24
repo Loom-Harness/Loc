@@ -29,7 +29,6 @@ import {
   orglessEntryRoutes,
   polymorphicReadMasked,
   QUERY_PARAM_MISMATCH_MESSAGES,
-  raisesDurableEvents,
   routedPolymorphicRead,
 } from "../../../ir/plan/index.js";
 import {
@@ -166,7 +165,6 @@ import {
   schedulerFile,
 } from "../../../generator/typescript/layout.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
-import { REPOSITORIES_USE_WORK } from "../../../generator/typescript/open-repository.js";
 import {
   type ReadScopeSpec,
   renderReadScopesFile,
@@ -2388,9 +2386,7 @@ export function generateTypeScriptForContexts(
         construct,
       );
       const shape = effectiveSavingShape(agg, resolveDataSource(agg));
-      const attach = fileUpload
-        ? attachCheckLines(agg, ctx, usingMikro ? "this.em" : "this.db")
-        : [];
+      const attach = fileUpload ? attachCheckLines(agg, ctx) : [];
       const paramNames = new Set(
         [
           ...(repo?.finds ?? []),
@@ -2406,14 +2402,7 @@ export function generateTypeScriptForContexts(
           // whole tree into one jsonb blob; `shape: embedded` folds only the
           // containments into jsonb columns.
           agg.persistedAs === "eventLog"
-          ? renderMikroEventSourcedRepository(
-              agg,
-              repo,
-              ctx,
-              raisesDurableEvents(ctx, chPlan),
-              databaseOfContext(ctx.name),
-              attach,
-            )
+          ? renderMikroEventSourcedRepository(agg, repo, ctx, databaseOfContext(ctx.name), attach)
           : shape === "document"
             ? renderMikroDocumentRepository(agg, repo, ctx, databaseOfContext(ctx.name), attach)
             : shape === "embedded"
@@ -2434,7 +2423,6 @@ export function generateTypeScriptForContexts(
               repo,
               ctx,
               emitTrace,
-              raisesDurableEvents(ctx, chPlan),
               databaseOfContext(ctx.name),
               attach,
             )
@@ -2650,8 +2638,8 @@ export function generateTypeScriptForContexts(
     }
   }
 
-  const usesWork =
-    merged.aggregates.length > 0 && REPOSITORIES_USE_WORK[usingMikro ? "mikroorm" : "drizzle"];
+  // Every repository works through a `work`.
+  const usesWork = merged.aggregates.length > 0;
   // MikroORM's row filters stand on the tables and ask the manager for the caller.
   if (usesWork && usingMikro)
     out.set(NODE_FILES.callerFilters, kitFile("node", NODE_FILES.callerFilters));

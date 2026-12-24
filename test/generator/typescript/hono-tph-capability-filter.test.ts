@@ -152,9 +152,11 @@ describe("TPH × capability filter (Hono/Drizzle)", () => {
       const repo = nodeFile(files, file) ?? "";
       expect(repo, `${file} emitted`).not.toEqual("");
       const fn = `${table.slice(0, -1)}Scope`;
-      expect(repo, `${file} reads through its scope helper`).toContain(`${fn}()`);
+      expect(repo, `${file} reads through its scope helper`).toContain(
+        `${fn}({ by: this.work.caller })`,
+      );
       expect(scopeFn(files, fn), `${fn} scopes by tenant on the shared table`).toContain(
-        "eq(schema.vehicles.tenantId, requireCurrentUser().operatingTenant)",
+        "eq(schema.vehicles.tenantId, whose(use).operatingTenant)",
       );
       expect(repo, `${file} must not name schema.${table}`).not.toContain(`schema.${table}`);
     }

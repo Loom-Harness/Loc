@@ -4,7 +4,7 @@
 // move, no logic change.
 // -------------------------------------------------------------------------
 
-import { eventStreamReadAggregates, hasDurableEvents } from "../../../ir/plan/index.js";
+import { eventStreamReadAggregates } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import { pagedReturn } from "../../../ir/stdlib/generics.js";
 import type {
@@ -66,18 +66,12 @@ export function renderMikroEventSourcedRepository(
   agg: EnrichedAggregateIR,
   repo: RepositoryIR | undefined,
   ctx: EnrichedBoundedContextIR,
-  /** The deployable delivers an event of this context through the outbox
-   *  (`raisesDurableEvents`); absent → the context's own durable channels. */
-  durableOverride?: boolean,
   /** The context's database, on a deployable with several (`ownHandle`). */
   database?: string,
   /** What the save checks before anything else (`attachCheckLines`). */
   attach: readonly string[] = [],
 ): string {
   const eventRow = rowRef(eventRowClassOf(ctx.name));
-  // With a durable channel in the context, the append and the outbox capture
-  // share one transaction.
-  const _durable = durableOverride ?? hasDurableEvents(ctx);
   // This aggregate's slice of the shared per-context event log — discriminated
   // by `stream_type = "<Agg>"` (mirrors the Drizzle ES repo).
   const streamType = agg.name;

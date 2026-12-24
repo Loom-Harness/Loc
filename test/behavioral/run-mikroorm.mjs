@@ -562,11 +562,15 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("workflow-stores"))) {
 }
 
 // How a repository works through its `work` (repository-work.mjs): for its caller,
-// whoever the ambient frame names, and in one transaction.
+// whoever the ambient frame names, and in one transaction.  Both adapters: the reader
+// beside an open transaction needs the real Postgres this leg has.
 let worksBad = false;
 if (!EXTERNAL_BASE && (only.length === 0 || only.includes("repository-work"))) {
-  process.stdout.write("\n▶ repository-work  [mikroorm]\n");
-  worksBad = !reportChecks(await runRepositoryWorkChecks({ databaseUrl: DATABASE_URL }));
+  for (const adapter of ["drizzle", "mikroorm"]) {
+    process.stdout.write(`\n▶ repository-work  [${adapter}]\n`);
+    const ok = reportChecks(await runRepositoryWorkChecks({ databaseUrl: DATABASE_URL, adapter }));
+    worksBad ||= !ok;
+  }
 }
 
 // A deleted row stays deleted when a save races the delete (save-after-delete.mjs),

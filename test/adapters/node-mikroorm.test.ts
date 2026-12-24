@@ -767,7 +767,7 @@ language Domain { term PaymentMethod { plural: PaymentMethods } term CreditCard 
     const { files } = await emit(inh("sharedTable"));
     const reader = files.get("api/o/paymentMethod.repository.ts")!;
     expect(reader).toContain("class PaymentMethodRepository");
-    expect(reader).toContain("new CreditCardRepository(em, events)");
+    expect(reader).toContain("new CreditCardRepository(this.work)");
     expect(reader).toContain('em.find(PaymentMethodRow, {}, { orderBy: { id: "asc" } })');
     expect(reader).toContain("switch (row.kind)");
     expect(reader).toContain("findPage(");

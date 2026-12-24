@@ -77,7 +77,7 @@ describe("typescript generator — retrieval", () => {
     ).get("sales/customer.repository.ts")!;
     expect(repo).toMatch(/async findAllActive\(page\?: /);
     expect(repo).toMatch(
-      /findAllActive[^\n]*\n[^\n]*\.orderBy\(asc\(schema\.customers\.id\)\)\.\$dynamic\(\)/,
+      /findAllActive[^\n]*\n(?:[^\n]*\n){2}[^\n]*\.orderBy\(asc\(schema\.customers\.id\)\)\.\$dynamic\(\)/,
     );
   });
 });
