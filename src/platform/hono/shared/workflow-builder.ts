@@ -2178,7 +2178,7 @@ export function entryErrorAnswer(
     const d = errorVariantResponse(tag);
     out.push(`${ind}if (${v}.type === ${JSON.stringify(tag)}) {`);
     out.push(
-      `${ind}  return ${T.answerProblem}(${c}, ${r.status}, { type: ${JSON.stringify(d.type)}, title: ${JSON.stringify(d.title)}, detail: ${JSON.stringify(d.detail)}, ${tsErrorVariantExt(ctx, tag, (f) => `${v}.${f}`)}, fields: ${v} });`,
+      `${ind}  return ${c}.json({ ...${v}, type: ${JSON.stringify(d.type)}, title: ${JSON.stringify(d.title)}, status: ${r.status}, detail: ${JSON.stringify(d.detail)}, instance: ${c}.req.path, ${tsErrorVariantExt(ctx, tag, (f) => `${v}.${f}`)} }, ${r.status}, { "content-type": "application/problem+json" });`,
     );
     out.push(`${ind}}`);
   }

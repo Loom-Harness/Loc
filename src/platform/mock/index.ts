@@ -47,7 +47,8 @@ export { MOCK_HEALTH_PATH, MOCK_LISTEN_PORT } from "./project.js";
 const mockModules = (text: string): string =>
   text
     .replaceAll(NODE_MODULES.problemDetails, "~/http/problem-details")
-    .replaceAll(NODE_MODULES.libSchemas, "~/lib/schemas");
+    .replaceAll(NODE_MODULES.libSchemas, "~/lib/schemas")
+    .replaceAll(NODE_MODULES.wire, "~/http/wire");
 
 /** The Hono builders reference library and runtime names through `ref()`
  *  markers; the finalizer spells each one and imports what no hand-written
@@ -130,7 +131,8 @@ export function generateMockProject(args: {
     ),
   );
   out.set(NODE_FILES.problemParamsType, kitFile("node", NODE_FILES.problemParamsType));
-  out.set(NODE_FILES.wire, kitFile("node", NODE_FILES.wire));
+  // Beside `problem-details.ts`, so that module imports it as node's does.
+  out.set("http/wire.ts", kitFile("node", NODE_FILES.wire));
   out.set("http/mock-runtime.ts", mockRuntimeTs());
   out.set("http/index.ts", renderHttpIndex({ models, routers, auth }));
   finalizeModules(out);
