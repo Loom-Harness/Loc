@@ -1231,56 +1231,76 @@ export async function runReshapeFkGate(): Promise<void> {
       applyFile(pg, "reshapefk", fs.readFileSync(path.join(migDir, f), "utf8"));
     }
     const oldCart = "11111111-1111-4111-8111-111111111111";
+    const owner = "55555555-5555-4555-8555-555555555555";
     psql(
       pg,
       "reshapefk",
-      `INSERT INTO "ord"."carts" ("id", "label", "row_version") VALUES ('${oldCart}', 'old', 1); ` +
+      `INSERT INTO "ord"."owners" ("id", "name") VALUES ('${owner}', 'Ann'); ` +
+        `INSERT INTO "ord"."carts" ("id", "label", "owner", "row_version") VALUES ('${oldCart}', 'old', '${owner}', 1); ` +
         `INSERT INTO "ord"."orders" ("id", "code", "cart", "row_version") ` +
         `VALUES ('22222222-2222-4222-8222-222222222222', 'O-1', '${oldCart}', 1)`,
     );
 
-    // The reshape, then the backup's cleanup drop — the generation a reshape
-    // always leaves pending, which `generate` waits for — both recorded, as an
-    // operator does once the data move is done.
     const dddPath = path.join(tree, "app.ddd");
-    fs.writeFileSync(
-      dddPath,
-      v2.replaceAll("__PLATFORM__", platformSource(platformClause("node"))),
-    );
-    for (const name of ["reshape", "drop-backup"]) {
-      execSync(`node ${cli} migrate add ${name} ${dddPath} --allow-destructive`, {
-        stdio: "pipe",
-        cwd: repoRoot,
-      });
-    }
-    execSync(
-      `node ${cli} scaffold ${dddPath} -o ${tree} && node ${cli} generate system ${dddPath} -o ${tree}`,
-      { stdio: "pipe", cwd: repoRoot },
-    );
-    const deltas = contextEntries(migDir)
-      .filter((f) => f.endsWith(".sql") && !before.has(f))
-      .sort();
-    if (deltas.length === 0) throw new Error("expected a delta migration reshaping carts");
-    for (const f of deltas) {
-      applyFile(pg, "reshapefk", fs.readFileSync(path.join(migDir, f), "utf8"));
-    }
+    const applied = new Set(before);
+    /** Records `model` as `name`, generates, and applies only what is new. */
+    const release = (model: string, name: string): void => {
+      fs.writeFileSync(
+        dddPath,
+        model.replaceAll("__PLATFORM__", platformSource(platformClause("node"))),
+      );
+      execSync(
+        `node ${cli} migrate add ${name} ${dddPath} --allow-destructive && ` +
+          `node ${cli} scaffold ${dddPath} -o ${tree} && node ${cli} generate system ${dddPath} -o ${tree}`,
+        { stdio: "pipe", cwd: repoRoot },
+      );
+      const added = contextEntries(migDir)
+        .filter((f) => f.endsWith(".sql") && !applied.has(f))
+        .sort();
+      if (added.length === 0) throw new Error(`expected "${name}" to add a migration`);
+      for (const f of added) {
+        applyFile(pg, "reshapefk", fs.readFileSync(path.join(migDir, f), "utf8"));
+        applied.add(f);
+      }
+    };
+    // A reference added by its own entry: its key has another name than one
+    // created with its table.
+    release(v2.replace(", shape: { Cart: document }", ""), "spare");
+    // The reshape is a release of its own: the old rows wait in the backup.
+    release(v2, "reshape");
+    expect(psql(pg, "reshapefk", `SELECT label FROM "ord"."carts__pre_reshape"`)).toBe("old");
     // A cart in the NEW document table, and an order that references it.
     const newCart = "33333333-3333-4333-8333-333333333333";
     psql(
       pg,
       "reshapefk",
       `INSERT INTO "ord"."carts" ("id", "data", "row_version") VALUES ('${newCart}', '{"label":"new"}', 1); ` +
-        `INSERT INTO "ord"."orders" ("id", "code", "cart", "row_version") ` +
-        `VALUES ('44444444-4444-4444-8444-444444444444', 'O-2', '${newCart}', 1)`,
+        `INSERT INTO "ord"."orders" ("id", "code", "cart", "spare", "row_version") ` +
+        `VALUES ('44444444-4444-4444-8444-444444444444', 'O-2', '${newCart}', '${newCart}', 1)`,
     );
     expect(psql(pg, "reshapefk", `SELECT count(*) FROM "ord"."orders"`)).toBe("2");
     expect(
       psql(
         pg,
         "reshapefk",
-        `SELECT confrelid::regclass::text FROM pg_constraint WHERE conname = 'orders_cart_fkey'`,
+        `SELECT string_agg(confrelid::regclass::text, ',') FROM pg_constraint ` +
+          `WHERE contype = 'f' AND conrelid = '"ord"."orders"'::regclass`,
       ),
-    ).toBe("ord.carts");
+    ).toBe("ord.carts,ord.carts");
+    // The backup does not refuse a delete the running app makes.
+    psql(pg, "reshapefk", `DELETE FROM "ord"."owners" WHERE "id" = '${owner}'`);
+    // The data move, then the backup's drop as the next release.
+    psql(
+      pg,
+      "reshapefk",
+      `INSERT INTO "ord"."carts" ("id", "data", "row_version") ` +
+        `SELECT "id", jsonb_build_object('label', "label", 'owner', "owner"), "row_version" FROM "ord"."carts__pre_reshape"`,
+    );
+    release(v2, "drop-backup");
+    expect(psql(pg, "reshapefk", `SELECT to_regclass('"ord"."carts__pre_reshape"') IS NULL`)).toBe(
+      "t",
+    );
+    expect(psql(pg, "reshapefk", `SELECT count(*) FROM "ord"."carts"`)).toBe("2");
   } finally {
     server?.stop();
     try {

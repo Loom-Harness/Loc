@@ -1227,8 +1227,23 @@ dedicated **`MigrationShapeChangeError`** (`loom.migration-shape-change`) instea
 of the generic destructive listing. Under `--allow-destructive` there is **no
 drop**: the old table is renamed to `<table>__pre_reshape` (kept for the data
 move), the new shape is created empty, and a `-- TODO reshape …` recipe marks the
-`INSERT … SELECT` the operator runs. The backup is recorded in the written
-snapshot, so its cleanup drop is destructive-gated the *next* generation.
+`INSERT … SELECT` the operator runs.
+
+**The backup waits for you.** It is recorded in the written snapshot and holds the
+only copy of the rows, so its drop is never a pending change by itself and never
+rides along with another entry, a destructive one included. Release the reshape,
+copy the rows, then record the drop as an entry of its own:
+
+```bash
+ddd migrate add reshape app.ddd --allow-destructive       # release this
+ddd migrate status app.ddd                                # "Held from a reshape: …"
+# copy the rows on every database, then, with no other change pending:
+ddd migrate add drop-backup app.ddd --allow-destructive   # and release that
+```
+
+A backup keeps no foreign key into a live table, so it does not refuse a delete
+the running app makes meanwhile. Reshaping the same table again before the drop
+names the second backup `<table>__pre_reshape_2`.
 
 The same goes for every **owned child table** the new shape no longer has. A
 relational aggregate keeps its parts, value collections and `X id[]` join tables
@@ -1238,7 +1253,7 @@ to a backed-up table (directly, or through another child) is renamed to
 `<table>__pre_reshape` beside the root, with its own TODO recipe; the gate's
 listing names them. Its FK follows the root's rename (Postgres and Ecto carry an
 FK across `RENAME`), so the backups still join to each other for the copy, and
-the next generation's cleanup drops the children before the root. An `X id`
+the entry that drops the backups drops the children before the root. An `X id`
 reference is a `restrict` FK, not ownership, so another aggregate removed in the
 same generation is still an ordinary `DROP TABLE`.
 
@@ -1260,9 +1275,9 @@ ALTER TABLE "carts" RENAME TO "carts__pre_reshape";
 ALTER TABLE "cart_lines" RENAME TO "cart_lines__pre_reshape";
 ALTER TABLE "items" RENAME TO "items__pre_reshape";
 CREATE TABLE "carts" ("id" UUID NOT NULL, "data" JSONB NOT NULL, "version" INTEGER NOT NULL, PRIMARY KEY ("id"));
--- TODO reshape (carts: saving shape relational → document): copy data from carts__pre_reshape into the new shape (e.g. INSERT … SELECT), then drop the backup under --allow-destructive
--- TODO reshape (carts: saving shape relational → document): copy data from cart_lines__pre_reshape into the new shape (e.g. INSERT … SELECT), then drop the backup under --allow-destructive
--- TODO reshape (carts: saving shape relational → document): copy data from items__pre_reshape into the new shape (e.g. INSERT … SELECT), then drop the backup under --allow-destructive
+-- TODO reshape (carts: saving shape relational → document): copy data from carts__pre_reshape into the new shape (e.g. INSERT … SELECT), then drop the backup with a `ddd migrate add <name> <file.ddd> --allow-destructive` of its own
+-- TODO reshape (carts: saving shape relational → document): copy data from cart_lines__pre_reshape into the new shape (e.g. INSERT … SELECT), then drop the backup with a `ddd migrate add <name> <file.ddd> --allow-destructive` of its own
+-- TODO reshape (carts: saving shape relational → document): copy data from items__pre_reshape into the new shape (e.g. INSERT … SELECT), then drop the backup with a `ddd migrate add <name> <file.ddd> --allow-destructive` of its own
 ```
 
 ## The migration chain — `migrations/` beside the source

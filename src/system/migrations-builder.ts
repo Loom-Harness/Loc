@@ -1,5 +1,5 @@
 import { diagMessage } from "../diagnostics/messages.js";
-import { qIdent, renderPgType } from "../generator/sql-pg.js";
+import { qIdent, renderDropForeignKey, renderPgType } from "../generator/sql-pg.js";
 import { renderSqlScalarExpr } from "../generator/sql-pg-expr.js";
 import { idColumn, scalarCodec } from "../ir/enrich/codec.js";
 import { foldTenancyFor } from "../ir/enrich/fold-tenancy.js";
@@ -2992,6 +2992,22 @@ export function applyDestructivePolicy(
  *  `<table>__pre_reshape` (kept for the data move, NOT dropped). */
 const RESHAPE_BACKUP_SUFFIX = "__pre_reshape";
 
+/** Whether `name` is a reshape's backup table. */
+export function isReshapeBackup(name: string): boolean {
+  return /__pre_reshape(_\d+)?$/.test(name);
+}
+
+/** The backup name for `table`: numbered when an earlier reshape's backup of
+ *  the same table is still held. */
+function reshapeBackupName(table: TableShape, baseline: SchemaSnapshot | null): string {
+  const taken = new Set((baseline?.tables ?? []).map((t) => qkey(t.schema, t.name)));
+  let name = `${table.name}${RESHAPE_BACKUP_SUFFIX}`;
+  for (let n = 2; taken.has(qkey(table.schema, name)); n++) {
+    name = `${table.name}${RESHAPE_BACKUP_SUFFIX}_${n}`;
+  }
+  return name;
+}
+
 /** One detected reshape — a saving-shape or inheritance-strategy flip. */
 interface ReshapeEvent {
   /** Human-readable summary for the error message: the flip, plus the owned
@@ -3066,8 +3082,8 @@ export class MigrationShapeChangeError extends Error {
 }
 
 /** The FK re-point steps for every table that survives a reshape while
- *  holding an FK into a reshaped (backed-up) table: the baseline FK named
- *  `<table>_<column>_fkey` is dropped and the next schema's FK on the same
+ *  holding an FK into a reshaped (backed-up) table: the baseline FK of the
+ *  column is dropped and the next schema's FK on the same
  *  column is added `NOT VALID`.  A column whose FK is gone from the next
  *  schema is left to the ordinary column diff. */
 function reshapeFkRepoints(
@@ -3090,8 +3106,10 @@ function reshapeFkRepoints(
       repointed.add(repointKey(t.schema, t.name, fk.column));
       const table = qualifiedSql(t.schema, t.name);
       const constraint = quoteIdent(`${t.name}_${fk.column}_fkey`);
+      // Found by column: a key added with its column, or carried through a
+      // rename, has another name.
       out.push(
-        { op: "sqlExec", sql: `ALTER TABLE ${table} DROP CONSTRAINT IF EXISTS ${constraint};` },
+        { op: "sqlExec", sql: renderDropForeignKey(t.name, t.schema, fk.column) },
         {
           op: "sqlExec",
           sql:
@@ -3220,6 +3238,10 @@ export interface BuildMigrationsOptions {
    *  operator makes the call deliberately (the CLI `--allow-destructive`
    *  flag).  First-run (Initial) migrations are always exempt — nothing
    *  pre-exists to destroy. */
+  /** Keep the backup tables of earlier reshapes in the schema, so their drop
+   *  is not derived.  They hold the only copy of the rows until the data move
+   *  has run; `pendingMigrations` decides when their drop is asked for. */
+  holdReshapeBackups?: boolean;
   allowDestructive?: boolean;
   /** Schema-evolution rename intents (M-T2.1), lowered from top-level
    *  `migration { rename ... }` blocks.  Each module filters these to its own
@@ -3635,9 +3657,18 @@ export function buildMigrations(
     // takes the safe backup path under --allow-destructive) instead of diffing
     // as a pile of dropColumn/dropTable under the generic destructive gate.
     const reshapes = detectReshapes(diffBaseline, next);
+    if (options.holdReshapeBackups) {
+      const held = (diffBaseline?.tables ?? []).filter((t) => isReshapeBackup(t.name));
+      if (held.length > 0) {
+        next = {
+          ...next,
+          tables: [...next.tables, ...held].sort((a, b) => a.name.localeCompare(b.name)),
+        };
+      }
+    }
     const reshapeTableRenames: ResolvedTableRename[] = [];
     const reshapeComments: MigrationStep[] = [];
-    let repointedKeys: ReadonlySet<string> = new Set();
+    const repointedKeys = new Set<string>();
     // Per-module, because a `destructiveRefusals` sink records a refusal and
     // derives just that module as if the flag were on.
     let moduleAllowDestructive = allowDestructive;
@@ -3666,17 +3697,29 @@ export function buildMigrations(
       const injected: TableShape[] = [];
       for (const r of reshapes) {
         const backupOf = new Map(
-          r.backups.map((b) => [qkey(b.schema, b.name), `${b.name}${RESHAPE_BACKUP_SUFFIX}`]),
+          r.backups.map((b) => [qkey(b.schema, b.name), reshapeBackupName(b, diffBaseline)]),
         );
+        // A backup keeps no key into a live table: it stays until its rows are
+        // copied, and would refuse a delete the running app makes meanwhile.
         for (const b of r.backups) {
-          const backupName = `${b.name}${RESHAPE_BACKUP_SUFFIX}`;
+          const withinBackups = (fk: FKShape): boolean =>
+            backupOf.has(qkey(fk.refSchema ?? b.schema, fk.refTable));
+          const backupName = backupOf.get(qkey(b.schema, b.name))!;
           reshapeTableRenames.push({ from: b.name, to: backupName, schema: b.schema });
+          for (const fk of b.foreignKeys) {
+            if (withinBackups(fk)) continue;
+            repointedKeys.add(repointKey(b.schema, backupName, fk.column));
+            reshapeComments.push({
+              op: "sqlExec",
+              sql: renderDropForeignKey(backupName, b.schema, fk.column),
+            });
+          }
           injected.push({
             ...b,
             name: backupName,
-            foreignKeys: b.foreignKeys.map((fk) => ({
+            foreignKeys: b.foreignKeys.filter(withinBackups).map((fk) => ({
               ...fk,
-              refTable: backupOf.get(qkey(b.schema, fk.refTable)) ?? fk.refTable,
+              refTable: backupOf.get(qkey(b.schema, fk.refTable))!,
             })),
             indexes: [],
             savingShape: undefined,
@@ -3684,7 +3727,7 @@ export function buildMigrations(
           });
           reshapeComments.push({
             op: "sqlComment",
-            comment: `TODO reshape (${r.summary}): copy data from ${qualifiedName(b.schema, backupName)} into the new shape (e.g. INSERT … SELECT), then drop the backup under --allow-destructive`,
+            comment: `TODO reshape (${r.summary}): copy data from ${qualifiedName(b.schema, backupName)} into the new shape (e.g. INSERT … SELECT), then drop the backup with a \`ddd migrate add <name> <file.ddd> --allow-destructive\` of its own`,
           });
         }
       }
@@ -3698,7 +3741,7 @@ export function buildMigrations(
       // new table.  Runs after the new shape is created.
       const repoints = reshapeFkRepoints(diffBaseline, next, reshapes);
       reshapeComments.push(...repoints.steps);
-      repointedKeys = repoints.repointed;
+      for (const k of repoints.repointed) repointedKeys.add(k);
       next = {
         ...next,
         tables: [...next.tables, ...injected].sort((a, b) => a.name.localeCompare(b.name)),

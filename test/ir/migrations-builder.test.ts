@@ -2632,7 +2632,12 @@ system Shop {
     );
     const sql = out.steps.flatMap((s) => (s.op === "sqlExec" ? [s.sql] : []));
     expect(sql).toEqual([
-      'ALTER TABLE "orders"."orders" DROP CONSTRAINT IF EXISTS "orders_cart_fkey";',
+      renderPgStep({
+        op: "dropForeignKey",
+        table: "orders",
+        schema: "orders",
+        column: "cart",
+      }),
       'ALTER TABLE "orders"."orders" ADD CONSTRAINT "orders_cart_fkey" FOREIGN KEY ("cart") ' +
         'REFERENCES "orders"."carts" ON DELETE RESTRICT NOT VALID;',
     ]);

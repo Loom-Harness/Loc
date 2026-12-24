@@ -19,6 +19,7 @@ import {
   refusalText,
 } from "../../system/migration-diff.js";
 import {
+  isReshapeBackup,
   MigrationBackfillDiscardedError,
   MigrationDestructiveError,
   MigrationProjectionFillError,
@@ -118,7 +119,7 @@ async function runMigrateStatus(
       );
     }
     const chain = files ? parseChain(files) : EMPTY_CHAIN;
-    const { modules, spentBlocks } = migrationStatus(loom, chain);
+    const { modules, spentBlocks, reshapeBackups } = migrationStatus(loom, chain);
     if (options.json) {
       console.log(
         JSON.stringify(
@@ -128,6 +129,7 @@ async function runMigrateStatus(
             head: chain.entries.at(-1)?.version ?? null,
             modules: modules.map(({ destructiveMessage: _, ...m }) => m),
             spentBlocks,
+            reshapeBackups,
           },
           null,
           2,
@@ -166,6 +168,12 @@ async function runMigrateStatus(
       );
     }
     for (const b of spentBlocks) console.log(`  ${b}`);
+    if (reshapeBackups.length > 0) {
+      console.log(
+        `Held from a reshape: ${reshapeBackups.join(", ")}. Once every database has its rows copied, ` +
+          `and with no other change pending, drop with \`ddd migrate add <name> ${file} --allow-destructive\`.`,
+      );
+    }
     return true;
   });
 }
@@ -242,6 +250,10 @@ async function runMigrateRebase(
       name,
       now: utcVersionNow(),
       allowDestructive,
+      // Only when the dropped tail held that drop itself.
+      dropReshapeBackups: moved.some((e) =>
+        e.steps.some((s) => s.op === "dropTable" && isReshapeBackup(s.name)),
+      ),
       warnings,
     });
     printMigrationWarnings(warnings);

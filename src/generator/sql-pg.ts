@@ -358,7 +358,11 @@ function renderAddForeignKey(table: string, schema: string | undefined, fk: FKSh
 /** Drops the foreign key of `column` whatever it is called: its name depends on
  *  how it was created, and keeps the table's and column's old names after a
  *  rename.  One line, so a statement splitter keeps the block whole. */
-function renderDropForeignKey(table: string, schema: string | undefined, column: string): string {
+export function renderDropForeignKey(
+  table: string,
+  schema: string | undefined,
+  column: string,
+): string {
   const literal = (text: string): string => `'${text.replaceAll("'", "''")}'`;
   const t = literal(qualified(schema, table));
   return (
