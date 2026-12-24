@@ -94,9 +94,9 @@ describe("the API client surfaces ProblemDetails `detail`, not the status text",
       const src = client!;
 
       // The precedence itself, in order.
-      expect(src).toContain('if (typeof pd.detail === "string" && pd.detail.length > 0)');
-      expect(src).toContain('if (typeof pd.title === "string" && pd.title.length > 0)');
-      expect(src).toContain("const message = problemMessage(body, r.statusText);");
+      expect(src).toContain('if (typeof problem.detail === "string" && problem.detail.length > 0)');
+      expect(src).toContain('if (typeof problem.title === "string" && problem.title.length > 0)');
+      expect(src).toContain("const message = problemMessage(body, response.statusText);");
 
       // The dead branch that made every message the reason phrase.
       expect(src, "the `error` key branch is dead — no backend emits it").not.toContain(
@@ -107,7 +107,7 @@ describe("the API client surfaces ProblemDetails `detail`, not the status text",
       // one helper.  Pinned as a COUNT: the duplication is what let the bug live
       // at two line numbers, and a fix applied to only one of them would still
       // satisfy a `toContain`.
-      expect(src.match(/problemMessage\(body, r\.statusText\)/g)?.length).toBe(2);
+      expect(src.match(/problemMessage\(body, response\.statusText\)/g)?.length).toBe(2);
     });
 
     it(`${name} survives a non-JSON error body`, async () => {
@@ -127,14 +127,14 @@ describe("the API client surfaces ProblemDetails `detail`, not the status text",
   // refusal's own sentence), then `title` (only the reason phrase), by the one
   // `classifySubmitFailure` every TS runtime carries.
   const DETAIL_BEFORE_TITLE =
-    /\(typeof pd\.detail === "string" && pd\.detail\) \|\|\s*\(typeof pd\.title === "string" && pd\.title\)/;
+    /\(typeof problem\.detail === "string" && problem\.detail\) \|\|\s*\(typeof problem\.title === "string" && problem\.title\)/;
 
   it("react's applyServerErrors builds its form message from detail", async () => {
     const files = await generateSystemFiles(systemFor("react", 4401));
     const acl = files.get("web_app/src/lib/apply-server-errors.ts");
     expect(acl, "apply-server-errors.ts was not emitted").toBeDefined();
     expect(acl).toMatch(DETAIL_BEFORE_TITLE);
-    expect(acl).not.toContain('return pd.title ? { kind: "global", title: pd.title }');
+    expect(acl).not.toContain('return problem.title ? { kind: "global", title: problem.title }');
   });
 
   it("svelte's form runtime builds its form message from detail", async () => {

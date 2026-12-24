@@ -66,11 +66,11 @@ describe("node embedded capability filter (DEBT-02 slice 2)", () => {
     expect(await repo()).toContain("where(wishlistScope())");
   });
 
-  // An embedded criterion read (`runFindAllBy<C>`) is the relational SQL
+  // An embedded criterion read (`find<C>`) is the relational SQL
   // query, so the scope ANDs into the criterion's predicate.
   it("ANDs the scope into a criterion read's own predicate", async () => {
     expect(await repo()).toMatch(
-      /async runFindAllByWishlistsByLabel\(l: string[\s\S]*?where\(and\(wishlistsByLabelCriterion\(l\), wishlistScope\(\)\)\)/,
+      /async findByLabel\(l: string[\s\S]*?where\(and\(wishlistsByLabelCriterion\(l\), wishlistScope\(\)\)\)/,
     );
   });
 
@@ -150,11 +150,11 @@ describe("node embedded principal (tenancy) capability filter (DEBT-02 Slice A)"
     expect(await principalRepo()).toContain("where(and(eq(schema.orders.id, id), orderScope()))");
   });
 
-  // An embedded criterion read (`runFindAllBy<C>`) is the relational SQL
+  // An embedded criterion read (`find<C>`) is the relational SQL
   // query, so the scope ANDs into the criterion's predicate.
   it("ANDs the scope into a criterion read's own predicate", async () => {
     expect(await principalRepo()).toMatch(
-      /async runFindAllByOrdersByCode\(code: string[\s\S]*?where\(and\(ordersByCodeCriterion\(code\), orderScope\(\)\)\)/,
+      /async findByCode\(code: string[\s\S]*?where\(and\(ordersByCodeCriterion\(code\), orderScope\(\)\)\)/,
     );
   });
 });

@@ -105,7 +105,7 @@ function calledRuns(files: Map<string, string>, handle: string): string[] {
     .filter(([k]) => /\/(shelf-api|host)\/.*\.ts$/.test(k))
     .map(([, v]) => v)
     .join("\n");
-  return [...http.matchAll(new RegExp(`\\b${handle}\\.(run\\w+)\\(`, "g"))].map((m) => m[1]!);
+  return [...http.matchAll(new RegExp(`\\b${handle}\\.(find\\w+)\\(`, "g"))].map((m) => m[1]!);
 }
 
 const AGGS = [
@@ -134,20 +134,20 @@ describe.each(
   it("the document runner re-applies the capability unless the call site ignores it", async () => {
     const files = await generateSystemFiles(src(platform));
     const repo = fileEndingWith(files, "/doc.repository.ts");
-    expect(methodBody(repo, "runFindAllByDocsByLabel")).toContain(
+    expect(methodBody(repo, "findByLabel")).toContain(
       "const result = all.filter((x) => ((x.hidden === false)) && (x.label === l));",
     );
     // `Docs.all(DocsAny(l)) ignoring hideable` runs its own stance-named
     // retrieval: the bypassed conjunct is gone,
     // the criterion stays.
-    const anyBody = methodBody(repo, "runFindAllByDocsAnyIgnoringHideable");
+    const anyBody = methodBody(repo, "findAnyIgnoringHideable");
     expect(anyBody).toContain("const result = all.filter((x) => (x.label !== l));");
     expect(anyBody).not.toContain("hidden");
   });
 
   it("the embedded runner is the SQL query, hydrated per row", async () => {
     const files = await generateSystemFiles(src(platform));
-    const body = methodBody(fileEndingWith(files, "/emb.repository.ts"), "runFindAllByEmbsByLabel");
+    const body = methodBody(fileEndingWith(files, "/emb.repository.ts"), "findByLabel");
     expect(body).toMatch(/limit/);
     expect(body).toContain("lineFromDoc(");
     expect(body).not.toContain(".filter((x) =>");
@@ -155,10 +155,7 @@ describe.each(
 
   it("the event-log runner filters the folded streams", async () => {
     const files = await generateSystemFiles(src(platform));
-    const body = methodBody(
-      fileEndingWith(files, "/entry.repository.ts"),
-      "runFindAllByEntriesByLabel",
-    );
+    const body = methodBody(fileEndingWith(files, "/entry.repository.ts"), "findByLabel");
     expect(body).toContain("const all = await this._loadAll();");
     expect(body).toContain("const result = all.filter((x) => (x.label === l));");
   });
@@ -169,7 +166,7 @@ describe.each(
   it("filters, sorts and pages in memory (executed)", async () => {
     const files = await generateSystemFiles(src(platform));
     const repo = fileEndingWith(files, "/doc.repository.ts");
-    const ranked = "runRanked";
+    const ranked = "findRanked";
     const body = methodBody(repo, ranked);
     const lines = body.split("\n");
     const from = lines.findIndex((l) => l.includes("const result = all.filter"));

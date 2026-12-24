@@ -63,6 +63,18 @@ export const WIRE_WAIVERS: readonly WireWaiver[] = [
     reason:
       "#7821 — a row a workflow wrote is recorded under the workflow's command on the reference and under the operation's name on a frozen backend",
   },
+  // MikroORM's outbox holds one row per event, not one per listener, so a parked
+  // row names no destination.  Everything else of the dead letter agrees.
+  ...(["$.parked[*].destination", "$.items[*].destination"] as const).map(
+    (path): WireWaiver => ({
+      backends: ["mikroorm"],
+      cases: ["hidden-dead-letter"],
+      path,
+      kinds: ["type-mismatch"],
+      reason:
+        "#6867 — the MikroORM outbox keeps one row per event, so a parked row has no destination",
+    }),
+  ),
   // java's workflow route answers a send's still-referenced delete with the
   // generic subject ("This resource …"): the integrity advice that catches it
   // knows no aggregate.  Status, `title`, `type` and `code` agree; node names

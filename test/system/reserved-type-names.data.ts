@@ -25,6 +25,8 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "MiddlewareHandler",
     "RequestLogger",
     "SERVICE_NAME",
+    // Sign-out reads it off `globalThis`, so a model type cannot shadow it.
+    "AbortSignal",
     // The database registry (`platform/databases.ts`) binds no model name; a
     // domain type of either name is imported under an alias beside it.
     "DATABASES",
@@ -41,13 +43,15 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     // The answer door (`platform/wire.ts`) binds no model name.
     "JSONParsed",
     "TypedResponse",
+    // The row marks (`platform/row.ts`) bind no model name; a gates module imports
+    // it under an alias beside a domain type of the same name.
+    "Caller",
     // The route door (`platform/route.ts`) binds no model name.
     "RouteConfig",
     "RouteHandler",
     "SpanKind",
     "ATTR_SERVICE_NAME",
     "AdapterNotImplementedError",
-    "AggregateNotFoundError",
     "Answer",
     "AnyPgColumn",
     "Array",
@@ -102,7 +106,6 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Decimal",
     "DisallowedError",
     "Document",
-    "DomainError",
     // obs/query-error.ts patches drizzle's error class; that unit binds no model name.
     "DrizzleQueryError",
     "Element",
@@ -229,7 +232,6 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Uppercase",
     "User",
     "UserClaims",
-    "UuidString",
     "ValueObjectInvariantError",
     "ValueObjects",
     "WeakMap",

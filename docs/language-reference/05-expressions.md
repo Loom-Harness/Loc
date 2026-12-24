@@ -525,7 +525,7 @@ get lineCount(): number { return this._lines.length; }
 get grandTotal(): Decimal { return (this._lines).reduce((acc, x) => acc.plus(((l) => l.amount)(x)), new Decimal(0)); }
 get allPositive(): boolean { return (this._lines).every((l) => l.amount.gt(new Decimal("0.00"))); }
 get bigLines(): Line[] { return (this._lines).filter((l) => l.amount.gt(new Decimal("10.00"))); }
-get maxAmount(): Decimal | null { return ((this._lines).length ? (this._lines).map((l) => l.amount).reduce((__a, __b) => (__b.gt(__a) ? __b : __a)) : null); }
+get maxAmount(): Decimal | null { return ((this._lines).length ? (this._lines).map((l) => l.amount).reduce((a, b) => (b.gt(a) ? b : a)) : null); }
 get noteList(): string { return (this._notes).join(", "); }
 get hasTag(): boolean { return (this._notes).includes("vip"); }
 ```

@@ -1,5 +1,6 @@
 import { hasSavePreconditions, observerAppendTargets, observesAt } from "../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
+import type { MembershipRolePlan } from "../../ir/plan/membership-role.js";
 import type {
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
@@ -44,11 +45,11 @@ import {
   wrapInTransaction,
 } from "./repository-guarded-write.js";
 import { collectEnums, collectValueObjects } from "./repository-imports-builder.js";
-import { repoPortImportLine, repoPortName } from "./repository-port-builder.js";
+import { repoPortImportSlot, repoPortRef } from "./repository-port-builder.js";
 import { saveMethod } from "./repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { inRowTenant } from "./row-tenant.js";
-import { T, TT } from "./ts-symbols.js";
+import { DB, T, TT, TX } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -85,6 +86,8 @@ export function buildRepositoryFile(
   /** The tenant column whose view decides the rows' actors, for the audit store
    *  (`auditEntryActorTenant`). */
   actorTenant?: string,
+  /** `agg` is the system's membership table. */
+  membership?: MembershipRolePlan,
 ): string {
   // The `drizzle-orm` import is derived from the RENDERED BODY at the bottom of
   // this function (`drizzleImportLine`), not from a candidate walk up here.
@@ -181,7 +184,7 @@ export function buildRepositoryFile(
   // expressions.  Same hydration path as the array-return finds; filter is a
   // single `inArray`.
   const findManyByIdsM = findManyByIdsMethod(agg, ctx, filterPred, actorTenant);
-  const saveM = saveMethod(agg, ctx, emitTrace, foreign, crossOrg);
+  const saveM = saveMethod(agg, ctx, emitTrace, foreign, crossOrg, membership);
   // Hard delete — emitted only when the aggregate has a canonical `destroy`
   // (declared or via `crud`), so plain aggregates' repos are unchanged.
   const deleteM = canonicalDestroy(agg) ? deleteMethod(agg, ctx) : null;
@@ -206,15 +209,15 @@ export function buildRepositoryFile(
   // narrowed to what's actually referenced — keeps the generated header
   // free of dead names (Biome generated-code gate).
   const bodyStr = lines(
-    `export class ${agg.name}Repository implements ${repoPortName(agg.name)} {`,
+    `export class ${agg.name}Repository implements ${repoPortRef(agg.name)} {`,
     // Explicit field declarations + constructor assignments, not
     // parameter properties — the latter is non-erasable sugar Node's
     // type stripping rejects; see docs/debugging.md
     // (the generated TypeScript must stay erasable) and emit/value-objects.ts's renderValueObject.
-    `  private readonly db: Db;`,
+    `  private readonly db: ${DB};`,
     `  private readonly events: ${TT.DomainEventDispatcher};`,
     `  constructor(`,
-    `    db: Db,`,
+    `    db: ${DB},`,
     `    events: ${TT.DomainEventDispatcher},`,
     `  ) {`,
     `    this.db = ${ownHandle(database)};`,
@@ -251,7 +254,7 @@ export function buildRepositoryFile(
   // Strip string contents so symbols mentioned only inside error messages or
   // labels don't register as references for the import narrowing below.
   const bodyScan = stripStringLiterals(renderedBody);
-  const usesTx = /:\s*Tx\b/.test(bodyScan);
+  const usesTx = renderedBody.includes(TX);
   // VO / enum imports: per-symbol. A name needs a runtime value when
   // the body uses `new <Vo>(` (value-object construction) or `<Name>.<member>`
   // (enum value access). Otherwise it's type-only.
@@ -275,7 +278,7 @@ export function buildRepositoryFile(
     "// Auto-generated.  Do not edit by hand.",
     repoUsesMoney && `import Decimal from "decimal.js";`,
     // Domain-side repository PORT this concrete implements (audit S7).
-    repoPortImportLine(agg.name),
+    repoPortImportSlot(),
     `import type { NodePgDatabase } from "drizzle-orm/node-postgres";`,
     // A paged find's server-side ORDER BY types its sort-column whitelist as
     // `Record<string, AnyPgColumn>` (M-T2.6).
@@ -304,8 +307,8 @@ export function buildRepositoryFile(
     `import type { DomainEventDispatcher } from "${barrel("events")}";`,
     `import { requestLog } from "${obsModule("als")}";`,
     "",
-    `type Db = ${TT.NodePgDatabase}<typeof schema>;`,
-    usesTx && `type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];`,
+    `type ${DB} = ${TT.NodePgDatabase}<typeof schema>;`,
+    usesTx && `type ${TX} = Parameters<Parameters<${DB}["transaction"]>[0]>[0];`,
     "",
     // Reified-criterion predicate functions (module-level, ahead of the class
     // that calls them).  Empty when no retrieval reifies a named criterion.

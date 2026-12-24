@@ -89,7 +89,7 @@ describe("scaffold detail page — operation modals", () => {
     // addLine(qty: int) → a NumberInput bound to the param.
     expect(tsx).toMatch(/orders-op-addLine-input-qty/);
     // Submit wired to the mutation + success notification.
-    expect(tsx).toMatch(/await mut\.mutateAsync\(vals\)/);
+    expect(tsx).toMatch(/await mut\.mutateAsync\(values\)/);
     expect(tsx).toMatch(/data-testid="orders-op-confirm-submit"/);
   });
 });
@@ -148,7 +148,7 @@ describe("instance-qualified op-form inside a component", () => {
     expect(tsx!).toMatch(/function openConfirmModal\(/);
     // Trigger button references the (now-defined) opener + hook.
     expect(tsx!).toMatch(/onClick=\{\(\) => openConfirmModal\(confirm\)\}/);
-    expect(tsx!).toMatch(/await mut\.mutateAsync\(vals\)/);
+    expect(tsx!).toMatch(/await mut\.mutateAsync\(values\)/);
   });
 });
 
@@ -201,7 +201,7 @@ language Domain { term Order { plural: Orders } }
 describe("bare op-form (no enclosing Modal) in a hand-written page", () => {
   it("self-registers the modal-shell imports so the emitted component compiles", async () => {
     const files = await buildAndGenerate(BARE_OPFORM_SRC);
-    const tsx = files.get("web/src/pages/order_console.tsx");
+    const tsx = files.get("web/src/pages/order-console.tsx");
     expect(tsx, "OrderConsole page is generated").toBeDefined();
     // The module-scope form component is emitted...
     expect(tsx!).toMatch(/function ConfirmForm\(/);

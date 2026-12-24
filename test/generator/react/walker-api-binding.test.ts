@@ -8,8 +8,8 @@
 //                    a local handle.
 //   3. body refs:    `Sales.Customer.all.data`, `Sales.Customer.create.mutate(...)`.
 //   4. walker auto-emits at page top:
-//        const customerAll    = useAllCustomers();
-//        const customerCreate = useCreateCustomer();
+//        const customers    = useCustomerList();
+//        const createCustomer = useCreateCustomer();
 //      and rewrites the 3-segment ref to the local var name.
 //
 // Naming convention (matches the existing scaffold output in
@@ -58,10 +58,10 @@ language Domain { term Customer { plural: Customers } }
     const content = files.get("web/src/pages/list.tsx")!;
     expect(content).toBeDefined();
     // Hook import + page-top declaration deterministic.
-    expect(content).toMatch(/import \{ useAllCustomers \} from "\.\.\/api\/customer";/);
-    expect(content).toMatch(/const customerAll = useAllCustomers\(\);/);
+    expect(content).toMatch(/import \{ useCustomerList \} from "\.\.\/api\/customer";/);
+    expect(content).toMatch(/const customers = useCustomerList\(\);/);
     // Body ref rewritten to local var.
-    expect(content).toMatch(/<Text>\{customerAll\.isLoading\}<\/Text>/);
+    expect(content).toMatch(/<Text>\{customers\.isLoading\}<\/Text>/);
   });
 
   it("create mutation: `Sales.Customer.create.mutate(...)` in onClick", async () => {
@@ -96,9 +96,9 @@ language Domain { term Customer { plural: Customers } }
 `);
     const content = files.get("web/src/pages/new.tsx")!;
     expect(content).toMatch(/import \{ useCreateCustomer \} from "\.\.\/api\/customer";/);
-    expect(content).toMatch(/const customerCreate = useCreateCustomer\(\);/);
+    expect(content).toMatch(/const createCustomer = useCreateCustomer\(\);/);
     // Body onClick uses the local var's `.mutate(...)`.
-    expect(content).toMatch(/customerCreate\.mutate\(/);
+    expect(content).toMatch(/createCustomer\.mutate\(/);
   });
 
   it("parameterized query: byId(id) hoists with the arg at hook decl time", async () => {
@@ -131,8 +131,8 @@ language Domain { term Customer { plural: Customers } }
     const content = files.get("web/src/pages/detail.tsx")!;
     expect(content).toMatch(/import \{ useCustomerById \} from "\.\.\/api\/customer";/);
     // Hook arg passed through at decl time; the param is in scope from useParams above.
-    expect(content).toMatch(/const customerById = useCustomerById\(slug\);/);
-    expect(content).toMatch(/<Text>\{customerById\.isLoading\}<\/Text>/);
+    expect(content).toMatch(/const customer = useCustomerById\(slug\);/);
+    expect(content).toMatch(/<Text>\{customer\.isLoading\}<\/Text>/);
     // The param consumed by the hook arg gets destructured in the shell.
     expect(content).toMatch(/const \{ slug \} = useParams<\{ slug: string \}>\(\);/);
   });
@@ -169,7 +169,7 @@ language Domain { term Customer { plural: Customers } }
     // leaving the detail page unable to fetch.  It now binds from useParams.
     expect(content).not.toContain("unsupported expr: id");
     expect(content).toMatch(/const \{ id \} = useParams<\{ id: string \}>\(\);/);
-    expect(content).toMatch(/const customerById = useCustomerById\(id\);/);
+    expect(content).toMatch(/const customer = useCustomerById\(id\);/);
   });
 
   it("multiple references to same op de-dupe to one hook decl", async () => {
@@ -202,12 +202,12 @@ language Domain { term Customer { plural: Customers } }
 `);
     const content = files.get("web/src/pages/x.tsx")!;
     // Only one decl emitted despite three refs.
-    const decls = content.match(/const customerAll = useAllCustomers\(\);/g) ?? [];
+    const decls = content.match(/const customers = useCustomerList\(\);/g) ?? [];
     expect(decls).toHaveLength(1);
     // All three accessors read from the local var.
-    expect(content).toMatch(/customerAll\.data/);
-    expect(content).toMatch(/customerAll\.isLoading/);
-    expect(content).toMatch(/customerAll\.error/);
+    expect(content).toMatch(/customers\.data/);
+    expect(content).toMatch(/customers\.isLoading/);
+    expect(content).toMatch(/customers\.error/);
   });
 
   it("multiple ops on same aggregate share a single import line", async () => {
@@ -241,13 +241,13 @@ language Domain { term Customer { plural: Customers } }
 language Domain { term Customer { plural: Customers } }
 `);
     const content = files.get("web/src/pages/x.tsx")!;
-    // useAllCustomers + useCreateCustomer on one import line.
+    // useCustomerList + useCreateCustomer on one import line.
     expect(content).toMatch(
-      /import \{ useAllCustomers, useCreateCustomer \} from "\.\.\/api\/customer";/,
+      /import \{ useCreateCustomer, useCustomerList \} from "\.\.\/api\/customer";/,
     );
     // Both hooks declared.
-    expect(content).toMatch(/const customerAll = useAllCustomers\(\);/);
-    expect(content).toMatch(/const customerCreate = useCreateCustomer\(\);/);
+    expect(content).toMatch(/const customers = useCustomerList\(\);/);
+    expect(content).toMatch(/const createCustomer = useCreateCustomer\(\);/);
   });
 
   it("criterion read: findAllByWithEmail → useFindAllByWithEmailCustomer with the object-shaped query arg", async () => {
@@ -283,7 +283,7 @@ language Domain { term Customer { plural: Customers } }
     // (`use<Find><Agg>(query: <Find>Query)` — api-builder.ts), so the
     // hoist builds `{ email: email, … }` from the positional DSL args.
     expect(content).toContain(
-      "const customerFindAllByWithEmail = useFindAllByWithEmailCustomer({ email: email",
+      "const customersWithEmail = useFindAllByWithEmailCustomer({ email: email",
     );
   });
 

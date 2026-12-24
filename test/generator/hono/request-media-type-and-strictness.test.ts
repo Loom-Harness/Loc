@@ -90,7 +90,7 @@ describe("hono request boundary — media-type gate (F1)", () => {
       const ls = src.split("\n");
       const bodyReads = ls
         .map((l, i) => [l, i] as const)
-        .filter(([l]) => /const (?:__)?body = \w+\.req\.valid\("json"\)/.test(l));
+        .filter(([l]) => /const \w+ = \w+\.req\.valid\("json"\)/.test(l));
       expect(bodyReads.length, `${name} has no validated-body read to guard`).toBeGreaterThan(0);
       for (const [, i] of bodyReads) {
         // The guard is the line immediately above: it has to run BEFORE the
@@ -130,7 +130,7 @@ describe("hono request boundary — media-type gate (F1)", () => {
     // carry a body; the workflow command route does too.
     const declared = (src: string): number => (src.match(/^ +415: \{ description:/gm) ?? []).length;
     const bodies = (src: string): number =>
-      (src.match(/const (?:__)?body = \w+\.req\.valid\("json"\)/g) ?? []).length;
+      (src.match(/const \w+ = \w+\.req\.valid\("json"\)/g) ?? []).length;
     expect(bodies(agg), "the fixture must exercise several body routes").toBeGreaterThan(1);
     expect(declared(agg)).toBe(bodies(agg));
     expect(declared(workflows)).toBe(bodies(workflows));
@@ -164,7 +164,7 @@ describe("hono request boundary — body validators are strict (F7)", () => {
     const { api } = await routers();
     // `GET /orders/projections/orders_by_qty?min=…` — the criterion's param.
     expect(api).toContain(
-      'request: { query: z.object({ min: z.coerce.number({ error: "Expected an integer." }).int({ error: "Expected an integer." })',
+      'request: { query: z.object({ min: z.preprocess((v) => (v === "" ? Number.NaN : v), z.coerce.number({ error: "Expected an integer." }).int({ error: "Expected an integer." })',
     );
     // And a path id stays the uuid-format string it already was.
     expect(api).toContain("z.object({ id: UuidString })");

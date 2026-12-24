@@ -112,7 +112,7 @@ describe("TPH write paths carry the kind discriminator (Hono/Drizzle)", () => {
     const car = files.get("fleet/car.repository.ts") ?? "";
     const probe = car.split("\n").find((l) => l.includes("const existingRow =")) ?? "";
     expect(probe, "existence probe emitted").not.toEqual("");
-    expect(probe).toContain("eq(schema.vehicles.id, aggregate.id)");
+    expect(probe).toContain("eq(schema.vehicles.id, car.id)");
     // A kind-scoped probe would answer "no row" for a foreign id and then
     // INSERT a duplicate primary key.
     expect(probe).not.toContain("kind");
