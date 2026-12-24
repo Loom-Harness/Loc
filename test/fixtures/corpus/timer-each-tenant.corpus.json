@@ -1,0 +1,38 @@
+{
+  "title": "a timer's listener reads every tenant from the registry as the system principal and works in each",
+  "doc": "tenancy",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "apiCaller": {
+    "//": "The notes are created by the timer's listener, through the command.",
+    "uncalled": {
+      "route:POST /api/notes": "create"
+    }
+  },
+  "authzGate": {
+    "//": "The tenant floor's refusal arms are the e2e body itself: each caller reads its own tenant's rows and gets 404 for the other's.",
+    "create POST /api/notes": "sharedTenancyIdentity",
+    "getById GET /api/notes/{id}": "sharedTenancyIdentity",
+    "find GET /api/notes": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/notes": "sharedTenancyIdentity",
+    "explicitHandler GET /api/notes/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity"
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 2,
+      "why": "the two seed rows (`Org`): the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
+  }
+}
