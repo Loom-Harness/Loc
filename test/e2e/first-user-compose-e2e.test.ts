@@ -31,6 +31,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { hasDocker } from "./support/docker-probe.js";
+import { installGeneratedProject } from "./support/npm-install.js";
 import { declareRunPrecondition } from "./support/run-precondition.js";
 
 const RUN = declareRunPrecondition({
@@ -245,7 +246,7 @@ describe.skipIf(!RUN)("first user: sign-in and two tenants", () => {
       Object.entries(process.env).filter(([k]) => !/^(VITEST|E2E_)/.test(k)),
     );
     const cwd = join(app.dir, "e2e");
-    execSync("npm install --no-audit --no-fund", { cwd, env, stdio: "pipe", timeout: 600_000 });
+    installGeneratedProject(cwd, { timeout: 600_000 });
     const report = execSync("npx vitest run", {
       cwd,
       env: { ...env, NO_COLOR: "1" },
