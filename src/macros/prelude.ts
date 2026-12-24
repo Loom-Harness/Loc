@@ -27,7 +27,12 @@ import type {
   TypeRef,
 } from "../language/generated/ast.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../util/builtin-type-names.js";
-import { COMMAND_NAME, PRINCIPAL_COPY_MEMBER } from "../util/observe-ambient.js";
+import {
+  COMMAND_NAME,
+  PRINCIPAL_COPY_MEMBER,
+  SERVED_NAME,
+  type ServedMember,
+} from "../util/observe-ambient.js";
 import { PRINCIPAL_REF_MARK, PRINCIPAL_TYPE_NAME } from "../util/principal.js";
 import { ROW_VERSION_FIELD } from "../util/row-version.js";
 import { SNAPSHOT_FN, TYPE_NAME_FN } from "../util/snapshot-names.js";
@@ -252,6 +257,54 @@ function buildChangeAudited(): Capability {
   ] as CapabilityMember[]);
 }
 
+/** One read observer appending an `AuditEntry` of `kind` for the row served. */
+function servedObserver(event: "onRead" | "onDisclose", kind: string): CapabilityMember {
+  const served = (member: ServedMember) => memberAccess(nameRef(SERVED_NAME), member);
+  const command = (member: string) => memberAccess(nameRef(COMMAND_NAME), member);
+  return observeDecl(
+    [event],
+    [
+      callStmt(
+        [AUDIT_ENTRY_AGGREGATE, "create"],
+        [],
+        [
+          { name: "kind", value: nameRef(kind) },
+          { name: "targetType", value: served("shape") },
+          { name: "targetId", value: served("id") },
+          { name: "action", value: command("name") },
+          { name: "commandId", value: command("id") },
+          { name: "fields", value: served("fields") },
+          { name: "actor", value: memberAccess(nameRef("currentUser"), PRINCIPAL_COPY_MEMBER) },
+          { name: "at", value: nowExpr() },
+        ],
+      ),
+    ],
+  ) as CapabilityMember;
+}
+
+/** `capability disclosureAudited` — every `sensitive(…)` value an answer serves
+ * in clear appends one `AuditEntry` (kind `disclosure`) per row and data
+ * subject, before the answer is sent.
+ *
+ *   observe onDisclose {
+ *     AuditEntry.create(kind: disclosure, targetType: served.shape, targetId: served.id,
+ *       action: command.name, commandId: command.id, fields: served.fields,
+ *       actor: currentUser.copy, at: now())
+ *   } */
+function buildDisclosureAudited(): Capability {
+  return capability("disclosureAudited", [servedObserver("onDisclose", "disclosure")]);
+}
+
+/** `capability readAudited` — every row an answer serves appends one
+ * `AuditEntry` (kind `read`), and what `disclosureAudited` records besides: a
+ * `read` entry says who saw the row, a `disclosure` one whose data was shown. */
+function buildReadAudited(): Capability {
+  return capability("readAudited", [
+    servedObserver("onRead", "read"),
+    servedObserver("onDisclose", "disclosure"),
+  ]);
+}
+
 let _cache: Map<string, Capability> | undefined;
 
 /** The built-in capabilities, built once and cached for the process.  The
@@ -269,6 +322,8 @@ export function builtinCapabilities(): Map<string, Capability> {
       ["optimisticallyConcurrent", buildOptimisticallyConcurrent()],
       ["appendOnly", buildAppendOnly()],
       ["changeAudited", buildChangeAudited()],
+      ["disclosureAudited", buildDisclosureAudited()],
+      ["readAudited", buildReadAudited()],
     ]);
   }
   return _cache;

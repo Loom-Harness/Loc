@@ -97,9 +97,12 @@ describe("a page write through an api operation", () => {
       "web/src/pages/order-detail.tsx",
     );
     expect(viaApi).toBeDefined();
-    const viaAggregate = (await generateSystemFiles(WRITE("Sales.Order.placeOrder()"))).get(
-      "web/src/pages/order-detail.tsx",
-    );
+    const viaAggregate = (
+      await generateSystemFilesUnchecked(
+        WRITE("Sales.Order.placeOrder()"),
+        "the aggregate-shaped call is the comparator for the api call",
+      )
+    ).get("web/src/pages/order-detail.tsx");
     expect(viaApi).toBe(viaAggregate);
   });
 

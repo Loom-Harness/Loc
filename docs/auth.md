@@ -1111,7 +1111,8 @@ write = the same, over the write rules
   write share.
 - **The registry rung** — `allow [write] on <Registry> when <cond>` — lets the
   callers `<cond>` admits read (with `write`, change) every tenant's registry row,
-  and so switch into any tenant. It is valid on the `is tenantRegistry` aggregate
+  and so switch into any tenant. `<cond>` may also ask for a permission
+  (`currentUser.permissions.contains(support)`). It is valid on the `is tenantRegistry` aggregate
   only (`loom.policy-rung-not-registry`); the `when` is required
   (`loom.cross-tenant-rung-ungated`), and the rung only widens. A share record
   and the rung are the only ways a rule widens access across tenants: a row rule

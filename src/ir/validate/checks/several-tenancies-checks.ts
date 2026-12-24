@@ -18,8 +18,7 @@
 //                                       outside its tenancy;
 //   loom.tenancy-source-no-tenancy    — `tenant:` on a deployable of shared
 //                                       contexts only;
-//   loom.tenancy-claim-shared         — one claim read as ids of two registries;
-//   loom.tenancy-e2e-several-unsupported — a `test e2e` block.
+//   loom.tenancy-claim-shared         — one claim read as ids of two registries.
 //
 // They run on the declared system, and only when it declares several tenancies.
 // The checks after them wait until none of these errors is left.
@@ -53,13 +52,6 @@ export function validateSeveralTenancies(sys: DeclaredSystemIR, diags: LoomDiagn
   checkServedTenancies(sys, diags);
   checkSources(sys, diags);
   validateFrozenSystem(sys, diags);
-  for (const t of sys.e2eTests)
-    diags.push({
-      severity: "error",
-      code: "loom.tenancy-e2e-several-unsupported",
-      message: diagMessage("loom.tenancy-e2e-several-unsupported", { test: t.name }),
-      source: `${sys.name}/${t.name}`,
-    });
   return !diags.slice(before).some((d) => d.severity === "error");
 }
 

@@ -8,7 +8,7 @@
 
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { camelId, opHandler } from "../../util/openapi-ids.js";
-import { type RoutedHandler, resolveRoute } from "../plan/route-handler.js";
+import { type RoutedHandler, resolveRoute, startedWorkflow } from "../plan/route-handler.js";
 import type { BoundedContextIR, RouteIR, TypeIR } from "../types/loom-ir.js";
 import { type RoutedParamSource, routedParamBindings } from "./routed-handler.js";
 
@@ -32,6 +32,9 @@ export interface RouteOperation {
   readonly params: readonly RouteOperationParam[];
   /** The handler's declared answer. */
   readonly responseType?: TypeIR;
+  /** The workflow whose command route this is (`POST /workflows/<w>`): a page
+   *  names it only as a `WorkflowForm`'s operand. */
+  readonly startsWorkflow?: string;
 }
 
 /** One route that reaches a handler, with the operation a page sees of it. */
@@ -79,5 +82,24 @@ export function routeOperationsOf(
   routes: readonly RouteIR[],
   contexts: readonly BoundedContextIR[],
 ): RouteOperation[] {
-  return resolvedRouteOperations(routes, contexts).map((r) => r.operation);
+  const out: RouteOperation[] = resolvedRouteOperations(routes, contexts).map((r) => r.operation);
+  // A workflow's own command route reaches no handler (the command route
+  // answers its slot), so it is named by the start record it sends.
+  for (const route of routes) {
+    const b = route.binding;
+    if (b.kind !== "send") continue;
+    const ctx = contexts.find((c) => c.name === b.context);
+    const wf = ctx && startedWorkflow(route, ctx);
+    if (!wf) continue;
+    const id = camelId(opHandler(b.record));
+    if (out.some((o) => o.id === id)) continue;
+    out.push({
+      id,
+      method: "POST",
+      path: `${API_BASE_PATH}${route.path}`,
+      params: [],
+      startsWorkflow: wf.name,
+    });
+  }
+  return out;
 }
