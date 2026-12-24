@@ -99,6 +99,8 @@ export function checkCallableSites(model: Model, accept: ValidationAcceptor): vo
     if (!site) continue;
     checkDroppedParamDefaults(node, site.label, accept);
     for (const feature of CALLABLE_FEATURES) {
+      // `loom.rate-limit-placement` reports it, naming where it does stand.
+      if (feature === "rateLimited") continue;
       const allowed =
         feature === "requires" || feature === "when"
           ? (site.clauses as readonly string[]).includes(feature)
