@@ -731,7 +731,7 @@ describe.skipIf(!ENABLED)(
     // static position with no `currentUser` local, so `currentUser.<field>`
     // must resolve through the ambient accessor (`RequestContext.Current!.
     // CurrentUser!`) the capability filters already use — without it the
-    // generated `MineRichSpec` names an unbound `currentUser` and fails to
+    // generated `AccountsMineRichSpec` names an unbound `currentUser` and fails to
     // compile (CS0103).  This cell is the regression guard for that bug.
     it("system principal `criterion` in a `retrieval` (dotnet) — spec binds the ambient principal under /warnaserror", () => {
       const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-dotnet-tenancy-retrieval-"));
@@ -742,7 +742,7 @@ describe.skipIf(!ENABLED)(
         );
         const proj = path.join(outDir, "api");
         // The spec binds the ambient principal (not an unbound `currentUser`).
-        const spec = dotnetDiskText(proj, "Domain/Accounts/MineRichSpec.cs");
+        const spec = dotnetDiskText(proj, "Domain/Accounts/AccountsMineRichSpec.cs");
         expect(spec).toContain("RequestContext.Current!.CurrentUser!.TenantId");
         expect(spec).not.toMatch(/Where\(x => x\.TenantId == currentUser\./);
         execSync(`dotnet restore --nologo`, { cwd: proj, stdio: "inherit", timeout: 240_000 });
