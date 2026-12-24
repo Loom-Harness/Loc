@@ -1483,8 +1483,8 @@ sidebar is derived:
 
 ```
 1. Run the scaffold macro → pages, each carrying section / label / order /
-   hidden menu metadata (defaults: aggregates → "Aggregates",
-   workflows → "Workflows")
+   hidden menu metadata (defaults: aggregates and workflows → their context's name,
+   the index of workflows from several contexts → "Workflows")
 2. Apply explicit `page X` overrides (by name)
 3. sidebar = the scaffold defaults, MERGED with this ui's own pages:
      - a hand-written page with a parameterless route appends to a "Pages"
