@@ -38,6 +38,7 @@
       "path": "/api/orgs/{id}",
       "status": 200,
       "body": {
+        "deletedAt": null,
         "id": "<volatile:key>",
         "name": "Globex",
         "rowVersion": 1

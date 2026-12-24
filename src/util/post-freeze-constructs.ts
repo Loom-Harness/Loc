@@ -87,6 +87,10 @@ const SORTED = [
    *  own schema (`src/ir/plan/history-tables.ts`), and a frozen backend maps
    *  one table per deployable. */
   "history:multiSchema@deployable",
+  /** A projection `join` whose key is on an earlier join's row (`join Region as
+   *  r on c.region`), which no backend rendered before
+   *  (`src/ir/util/join-read.ts`). */
+  "join:chained@projection",
   /** `unique (…) ignoring tenantOwned`: a key on tenant-owned data unique
    *  across every tenant (`uniqueKeyFields`, `src/ir/plan/unique-key.ts`). */
   "key:ignoringTenant@unique",
@@ -99,6 +103,10 @@ const SORTED = [
    *  redacted where they leave (`projectionRowMasks`,
    *  `src/ir/plan/mask-points.ts`). */
   "mask:projectionRow@projection",
+  /** An `internal` or `secret` field of an event, a folded projection or a
+   *  workflow's state (`isNeverRead`, `src/ir/util/wire-access.ts`): the reads
+   *  of the reference leave it out. */
+  "member:hiddenField@row",
   /** An `internal` / `secret` field on a value object: the live serializers
    *  leave it off every wire (`forApiRead` over the value object's fields). */
   "member:hiddenField@valueObject",

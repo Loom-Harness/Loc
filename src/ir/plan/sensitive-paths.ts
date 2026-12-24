@@ -1,7 +1,7 @@
 // Which `sensitive(…)` values an aggregate or an event holds, at any depth: its
 // own fields, those of the value objects its fields hold and those of its
-// contained parts.  One list, so every rule about tagged data (who reads it, what
-// a push leaves out) covers the nested ones too.
+// contained parts.  One list, so a rule about tagged data covers the nested ones
+// too.
 
 import type { ContainmentIR, EntityPartIR, FieldIR, TypeIR } from "../types/loom-ir.js";
 import { type TypeScope, valueObjectPool } from "../util/reachable-types.js";

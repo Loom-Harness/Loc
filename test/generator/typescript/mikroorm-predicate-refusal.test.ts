@@ -13,7 +13,12 @@ import { mikroFilterOrRefuse } from "../../../src/generator/typescript/emit/mikr
 import { mikroRetrievalMethod } from "../../../src/generator/typescript/emit/mikroorm-relational.js";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
-import type { EnrichedAggregateIR, ExprIR, RetrievalIR } from "../../../src/ir/types/loom-ir.js";
+import type {
+  EnrichedAggregateIR,
+  EnrichedBoundedContextIR,
+  ExprIR,
+  RetrievalIR,
+} from "../../../src/ir/types/loom-ir.js";
 import { BOOL_T, INT_T, paramRef, thisPropRef } from "../../_helpers/ir-builders.js";
 import { parseString } from "../../_helpers/parse.js";
 
@@ -38,9 +43,11 @@ const retrieval = (where: ExprIR): RetrievalIR => ({
   sort: [],
   loadPlan: { kind: "whole" },
 });
+const shopWith = (r: RetrievalIR): EnrichedBoundedContextIR => ({ ...shop, retrievals: [r] });
 const tail = () => ["    return [];"];
 
 let agg: EnrichedAggregateIR;
+let shop: EnrichedBoundedContextIR;
 beforeAll(async () => {
   const { model, errors } = await parseString(`
     context Shop {
@@ -48,16 +55,22 @@ beforeAll(async () => {
     }
   `);
   expect(errors).toEqual([]);
-  const item = enrichLoomModel(lowerModel(model))
-    .contexts.flatMap((c) => c.aggregates)
-    .find((a) => a.name === "Item");
-  if (!item) throw new Error("no Item aggregate");
+  const context = enrichLoomModel(lowerModel(model)).contexts[0];
+  const item = context?.aggregates.find((a) => a.name === "Item");
+  if (!context || !item) throw new Error("no Item aggregate");
+  shop = context;
   agg = item;
 });
 
 describe("mikroorm: an out-of-subset predicate is refused, never stubbed", () => {
   it("renders an in-subset retrieval as a real query", () => {
-    const m = mikroRetrievalMethod(agg, retrieval(inSubset), "ItemRow", tail);
+    const m = mikroRetrievalMethod(
+      agg,
+      shopWith(retrieval(inSubset)),
+      retrieval(inSubset),
+      "ItemRow",
+      tail,
+    );
     expect(m).toContain("{ qty: { $gt: n } }");
     expect(m).not.toContain("not yet supported");
   });
@@ -65,7 +78,13 @@ describe("mikroorm: an out-of-subset predicate is refused, never stubbed", () =>
   it("refuses an out-of-subset retrieval as loom.query-emission-invalid", () => {
     let thrown: unknown;
     try {
-      mikroRetrievalMethod(agg, retrieval(outOfSubset), "ItemRow", tail);
+      mikroRetrievalMethod(
+        agg,
+        shopWith(retrieval(outOfSubset)),
+        retrieval(outOfSubset),
+        "ItemRow",
+        tail,
+      );
     } catch (e) {
       thrown = e;
     }

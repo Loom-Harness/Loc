@@ -11,6 +11,7 @@
 import type { MembershipRolePlan } from "../../ir/plan/membership-role.js";
 import { lowerFirst, plural } from "../../util/naming.js";
 import { rowClassOf } from "./emit/mikroorm-entities.js";
+import { rowRef } from "./emit/mikroorm-shared.js";
 import { T } from "./ts-symbols.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -54,7 +55,7 @@ export function inviteGuardLines(plan: MembershipRolePlan): string[] {
 
 /** The MikroORM twin (4-space indent, the forked `em` in scope). */
 export function mikroInviteGuardLines(plan: MembershipRolePlan): string[] {
-  const row = rowClassOf(plan.aggregate.name);
+  const row = rowRef(rowClassOf(plan.aggregate.name));
   const { bind: b, statusField: status, tenantField: tenant } = plan;
   return [
     `    if (${pending(plan)}) {`,

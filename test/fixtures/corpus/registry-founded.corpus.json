@@ -38,6 +38,9 @@
     }
   },
   "authzGate": {
+    "getById GET /api/member_erasures/{id}": "closedErasureRead",
+    "find GET /api/member_erasures": "closedErasureRead",
+    "explicitHandler GET /api/member_erasures": "closedErasureRead",
     "workflowInstances GET /api/workflows/member_erase_everywhere/instances": "macroClosedGate",
     "workflowInstances GET /api/workflows/member_erase_everywhere/instances/{id}": "macroClosedGate",
     "workflowInstances GET /api/workflows/member_founding/instances": "macroClosedGate",

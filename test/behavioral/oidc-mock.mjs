@@ -47,6 +47,8 @@ export async function startMockIssuer() {
     ...fake,
     token: await fake.mint("agent"),
     unauthorizedToken: await fake.mint("visitor"),
+    // The accepted token with one difference: it says it is an ID token.
+    idToken: await fake.mint("agent", { typ: "ID" }),
   };
 }
 

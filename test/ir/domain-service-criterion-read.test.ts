@@ -104,11 +104,11 @@ describe("B10 — domain-service criterion read carries the criterion", () => {
     expect(services, "accounts/services.ts").toBeDefined();
     // The read renders against the synthesized retrieval method — so the query
     // actually applies `Rich` — instead of the whole-table `findAll()`.
-    expect(services).toContain("runFindAllByRich(");
+    expect(services).toContain("findRich(");
     expect(services).not.toMatch(/\.findAll\(\)/);
     // The generated repository actually exposes that method.
     const repo = [...files.entries()].find(([k]) => /\/account\.repository\.ts$/.test(k))?.[1];
     expect(repo, "account.repository.ts").toBeDefined();
-    expect(repo).toContain("runFindAllByRich");
+    expect(repo).toContain("findRich");
   });
 });

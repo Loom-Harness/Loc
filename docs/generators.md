@@ -110,8 +110,8 @@ which carry no row there.
 | `precondition` | `if (!cond) throw new DomainError(<source>)` | `if (!cond) throw new DomainException(<source>)` | (server-side; HTTP 422 surfaces as a Mantine error notification) |
 | `emit` | `_events.push({ type: "X", … })` | `_events.Add(new X(...))` | (server-side) |
 | `criterion` (inline use-site) | Predicate body re-lowered + substituted at each `where` / invariant / precondition (same Drizzle predicate as a hand-written filter) | Same — inlined into the LINQ `.Where(...)` / guard | (server-side; not surfaced) |
-| `criterion` reified by a `retrieval` or a `find(<Criterion>)` read | Module-level predicate fn `<name>Criterion = (args) => <Drizzle predicate>`, called by `run<Name>` and the matching `find` (one fn, deduped across both) | `Criterion<T>` (`IsSatisfiedBy` + `ToExpression()`) fed into the retrieval's Ardalis `Specification<T>` bundle and a `find`'s `.Where(crit.ToExpression())` (EF); a parameterised SQL fragment on Dapper. (Phoenix/Ecto backend: a shared `<name>_criterion/1` query fragment (an Ecto `dynamic`) the read filters by — one fragment shared by retrieval + find.) | (n/a — wire shape unchanged) |
-| `retrieval` (named query bundle) | `run<Name>(args, page?)` on `<Agg>Repository` — `where` + `.orderBy(...)` + `.limit/.offset` paging | `Run<Name>Async(args, page?, ct)` — `.WithSpecification(spec).ApplyPaging(page).ToListAsync(ct)` (EF) / parameterised SQL (Dapper). (Phoenix/Ecto: a context query function + `limit`/`offset` page.) | (n/a — backend-only) |
+| `criterion` reified by a `retrieval` or a `find(<Criterion>)` read | Module-level predicate fn `<name>Criterion = (args) => <Drizzle predicate>`, called by the retrieval's method and the matching `find` (one fn, deduped across both) | `Criterion<T>` (`IsSatisfiedBy` + `ToExpression()`) fed into the retrieval's Ardalis `Specification<T>` bundle and a `find`'s `.Where(crit.ToExpression())` (EF); a parameterised SQL fragment on Dapper. (Phoenix/Ecto backend: a shared `<name>_criterion/1` query fragment (an Ecto `dynamic`) the read filters by — one fragment shared by retrieval + find.) | (n/a — wire shape unchanged) |
+| `retrieval` (named query bundle) | One method on `<Agg>Repository`, a phrase with its receiver (`orders.findByOwner(owner, page?)`; `src/generator/typescript/query-method.ts`) — `where` + `.orderBy(...)` + `.limit/.offset` paging | `Run<Name>Async(args, page?, ct)` — `.WithSpecification(spec).ApplyPaging(page).ToListAsync(ct)` (EF) / parameterised SQL (Dapper). (Phoenix/Ecto: a context query function + `limit`/`offset` page.) | (n/a — backend-only) |
 | Auto `findById` / `getById` | Yes — load root + parts in a transaction; `getById` throws on missing | Yes — `GetByIdAsync` returns `Order?`, `getById` is implicit via the controller raising 404 | `use<Agg>ById(id)` hook, used by the detail page |
 | Auto `find all` | Yes — `GET /<plural>`, loads with master-detail | Yes — `GET /<plural>` via `GetAllQuery` + handler | `useAll<Agg>()` hook, used by the list page |
 | `test "name" { … }` | Vitest at `domain/<aggregate>.test.ts` | xUnit at `Tests/<Plural>/<Aggregate>Tests.cs` | (n/a — backend-only) |
@@ -362,7 +362,7 @@ web_app/
 │   └── pages/
 │       ├── home.tsx                 # link cards per aggregate
 │       ├── orders/
-│       │   ├── list.tsx             # /orders — Mantine <Table> from useAllOrders
+│       │   ├── list.tsx             # /orders — Mantine <Table> from useOrderList
 │       │   ├── new.tsx              # /orders/new — Mantine form on Create<Agg>Request
 │       │   └── detail.tsx           # /orders/:id — fields + parts + operation buttons (modal-form per op)
 │       └── products/
@@ -662,7 +662,7 @@ generator uses (`src/generator/_walker/walker-core.ts`) with
 | Concern | Emission |
 |---|---|
 | Routing | SvelteKit file routing — `/orders/:id` → `src/routes/(app)/orders/[id]/+page.svelte` (one chunk per route, by SvelteKit's own splitting); route group `(app)` carries the chrome. |
-| Data | `@tanstack/svelte-query` v6 factories with the React hook names (`useAllCustomers`, …) — `createQuery(() => opts)` returns a runes-reactive object with the `.data`/`.isPending`/`.mutate` surface.  Zod schemas are byte-identical with the react modules (shared `src/generator/_frontend/zod-schemas.ts`). |
+| Data | `@tanstack/svelte-query` v6 factories with the React hook names (`useCustomerList`, …) — `createQuery(() => opts)` returns a runes-reactive object with the `.data`/`.isPending`/`.mutate` surface.  Zod schemas are byte-identical with the react modules (shared `src/generator/_frontend/zod-schemas.ts`). |
 | State | `let x = $state<T>(init)`; walker `:=` writes lower to plain assignments; page `title:` becomes a `$effect`.  Money page-state imports `decimal.js` so `Decimal` initial values compile (matches the react fix). |
 | Forms | Hand-rolled runes + zod helper (`src/lib/forms.svelte.ts`): `createForm(schema, defaults)` → `values` (deep-reactive bind targets), `errors` (dotted-path map), `submit`, `applyServerErrors` (RFC 7807 422 decode).  Field templates bind `form.values.<path>`. |
 | Operation modals | Page-scope `{#snippet <op>OpModal(form)}` blocks after the markup — one component per `.svelte` file means module scope lands in the template; `primitive-modal` renders `{@render <op>OpModal(<op>Form)}`. |
@@ -1446,7 +1446,7 @@ history per chain, in the chain's schema — see
 | Backend | Emits | Applied by |
 | --- | --- | --- |
 | Phoenix | `priv/repo/migrations/<chain>/<ts>_<name>.exs` (Ecto DSL) | `<App>.Release.migrate()` at boot via the release config (and the `mix ecto.migrate` alias): `Ecto.Migrator.run` per chain with `prefix:` the chain's schema |
-| Hono | `migrations/<chain>/<version>_<name>.sql` + `<chain>/meta/_journal.json`, and `migrations/chains.json` | the generated `platform/migrate.ts`: `await migrate(db, { migrationsFolder })` in `host/index.ts` reads `chains.json`, then each chain's journal + .sql files, tracking each chain in its own `"<schema>".__migrations` as Drizzle's migrator does, and applies a `-- migrate:no-transaction` file (a `CREATE INDEX CONCURRENTLY` unit) outside a transaction.  `npm run db:migrate` runs the same `migrate` out of band (`tsx platform/migrate-cli.ts`, a pool from `MIGRATOR_DATABASE_URL`, else `DATABASE_URL`); after the chains `migrate` grants `RUNTIME_DB_ROLE` SELECT/INSERT/UPDATE/DELETE on every table of each chain schema, then revokes the refused verb on a table whose aggregate refuses every update or delete (`migrations/runtime-grants.json`), so the REVOKE binds because the runtime role owns nothing; `drizzle-kit migrate` is not wired, since it runs every file inside one transaction |
+| Hono | `migrations/<chain>/<version>_<name>.sql` + `<chain>/meta/_journal.json`, and `migrations/chains.json` | the generated `platform/migrate.ts`: `await migrate(db, { migrationsFolder })` in `host/index.ts` reads `chains.json`, then each chain's journal + .sql files, tracking each chain in its own `"<schema>".__migrations` as Drizzle's migrator does, and applies a `-- migrate:no-transaction` file (a `CREATE INDEX CONCURRENTLY` unit) outside a transaction.  `npm run db:migrate` runs the same `migrate` out of band (`tsx platform/migrate-cli.ts`, a pool from `MIGRATOR_DATABASE_URL`, else `DATABASE_URL`; with several databases it migrates each one, from its own pair of variables, and refuses before the first when one is unset); after the chains `migrate` grants `RUNTIME_DB_ROLE` SELECT/INSERT/UPDATE/DELETE on every table of each chain schema, then revokes the refused verb on a table whose aggregate refuses every update or delete (`migrations/runtime-grants.json`), so the REVOKE binds because the runtime role owns nothing; `drizzle-kit migrate` is not wired, since it runs every file inside one transaction |
 | Java | `src/main/resources/db/migration/<chain>/V<version>__<Module>_<Name>.sql` (Flyway) | one Flyway run per chain at boot |
 | Python | `migrations/<chain>/<version>_<module>_<name>.sql`, and `migrations/chains.json` | `run_migrations()` in the `app/main.py` lifespan |
 | .NET | `Migrations/<chain>/<Version>_<Name>.cs` (`migrationBuilder.Sql(@"...")`) + the chain's migrations DbContext | `Database.Migrate()` on each chain's DbContext in `Program.cs` after `builder.Build()`; no `ModelSnapshot` is emitted — Loom owns SQL generation, so `dotnet ef migrations add` is never run and the runtime migrator is happy without one |
@@ -1473,10 +1473,10 @@ A `test e2e "name" against <deployable> { … }` block lowers via
 
 | DSL form | Lowered to |
 | --- | --- |
-| `api.<aggregate>.create({ … })` | `__post(\`${base}/<plural>\`, {…})` |
-| `api.<aggregate>.getById(idExpr)` | `__get(\`${base}/<plural>/${idExpr}.id\`)` (`.id` auto-appended for known `let`-bindings) |
-| `api.<aggregate>.<op>(idExpr, body?)` | `__post(\`${base}/<plural>/${idExpr}.id/<op_snake>\`, body ?? {})` |
-| `api.<aggregate>.<find>(args)` | `__getQuery(\`${base}/<plural>/<find_snake>\`, args)` |
+| `api.<aggregate>.create({ … })` | `post(\`${base}/<plural>\`, {…})` |
+| `api.<aggregate>.getById(idExpr)` | `get(\`${base}/<plural>/${idExpr}.id\`)` (`.id` auto-appended for known `let`-bindings) |
+| `api.<aggregate>.<op>(idExpr, body?)` | `post(\`${base}/<plural>/${idExpr}.id/<op_snake>\`, body ?? {})` |
+| `api.<aggregate>.<find>(args)` | `getQuery(\`${base}/<plural>/<find_snake>\`, args)` |
 
 `expect(<x>).<matcher>(…)` lowers to the native matcher;
 `expect(<call>).toThrow()` becomes
