@@ -454,6 +454,9 @@ export function renderHttpIndex(
      *  opt-in.  \`outbox\` is false on a deployable with no durable delivery. */
     testDelivery?: { settle: boolean; faults: boolean; outbox: boolean };
     authRequired?: boolean;
+    /** The browser signs in with a cookie (`auth { oidc }`), so a request that
+     *  carries it is checked for its origin. */
+    cookieSession?: boolean;
     /** The deployable's `tenant: path` source: the first path segment of a
      *  request that is a tenant id names the tenant and is stripped before routing. */
     tenantPath?: boolean;
@@ -920,6 +923,12 @@ export function renderHttpIndex(
       "      credentials: true,",
       "    }),",
       "  );",
+      ...(authRequired && options.cookieSession
+        ? [
+            "  // A page of another origin may not use the caller's session cookie.",
+            `  app.use("*", ${T.cookieOriginGuard}());`,
+          ]
+        : []),
       "  // An empty request body reads as `{}` on every route — so a",
       "  // parameterless command answers a body-less POST the way it answers `{}`.",
       '  app.use("*", emptyBodyAsEmptyObject);',
