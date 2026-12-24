@@ -1207,7 +1207,7 @@ function orgClosedForbidden(c: Context, org: string) {
       type: "about:blank",
       title: "Forbidden",
       status: 403,
-      detail: "the organization is closed",
+      detail: "the tenant is closed",
       instance: c.req.path,
       code: ${JSON.stringify(wireCode("forbidden"))},
     }),
@@ -1440,7 +1440,7 @@ function renderSystemPrincipal(
       ? [
           "  if (await orgIsClosed(target, handle)) {",
           `    ${renderHonoStoreLogCall("orgClosedDenied", "tenant_context: target, status: 403", T.requestLog)}`,
-          `    throw new ${T.ForbiddenError}("Forbidden: the organization is closed");`,
+          `    throw new ${T.ForbiddenError}("Forbidden: the tenant is closed");`,
           "  }",
         ]
       : []),
