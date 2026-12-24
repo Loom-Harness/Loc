@@ -1215,7 +1215,7 @@ The rule covers every row a caller can be shown, not only an aggregate's:
 | an event that is pushed to browsers, read from its stream, or read as a dead letter | `internal`: folds, reactions and other deployables still get the field, and all three leave it out. `mask unless …` shows it to the callers it admits in the stream and in a dead letter, never in a push. An event none of the three shows needs nothing |
 | a workflow's state | `internal` or `secret`: its reads apply no mask |
 | a query-time projection | nothing on the column: read it through a `join` of an aggregate that masks the field, or leave it out |
-| a record or value object a handler, a workflow or an operation answers with | nothing on the record: leave the field out, or answer the aggregate that masks it |
+| a record or value object a handler, a workflow or an operation answers with | nothing: a record takes no `mask unless`, `internal` or `secret`, and a gate on the handler does not count as one. Leave the field out, or answer the aggregate that masks it |
 
 ```ddd
 subdomain Support {

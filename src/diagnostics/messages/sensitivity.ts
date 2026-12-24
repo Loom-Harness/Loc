@@ -39,7 +39,7 @@ export const messages = {
     `Mark '${p.holder}' \`internal\`: folds, reactions and other deployables still get it, and all three leave it out.  ` +
     `Or add \`mask unless <condition on currentUser>\`, which shows it to those callers in the stream and in a dead letter, never in a push.`,
   "loom.sensitive-served-unmasked#record": (p: { row: unknown; field: unknown; tags: unknown }) =>
-    `'${p.row}.${p.field}' is declared \`sensitive(${p.tags})\` and is answered as declared, in clear, to every caller of the route.  ` +
+    `'${p.row}.${p.field}' is declared \`sensitive(${p.tags})\` and is answered in clear to every caller of the route: a record cannot say who reads a field.  ` +
     `Leave the field out, or answer the aggregate whose field carries \`mask unless\`.`,
   "loom.sensitive-served-unmasked#query-projection": (p: {
     row: unknown;
