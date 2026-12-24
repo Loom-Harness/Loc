@@ -105,10 +105,10 @@ criterion TicketsSecure of Ticket = status == "open"
   subdomain Core {
     tenancy using Organization
     context Billing {
-      aggregate Invoice is tenantOwned has crud { number: string }
+      aggregate Invoice is tenantOwned, optimisticallyConcurrent has crud { number: string }
     }
     context Accounts {
-      aggregate Organization has crud { name: string }
+      aggregate Organization is optimisticallyConcurrent, has crud { name: string }
       policy { write Organization requires currentUser.isSystem }
     }
   }
@@ -122,7 +122,7 @@ criterion TicketsSecure of Ticket = status == "open"
     // nothing to check against, so the check must stay silent rather than
     // reporting every claim as absent.
     const src = `system S { subdomain M { context C {
-      aggregate Widget has crud { name: string
+      aggregate Widget is optimisticallyConcurrent, has crud { name: string
         operation touch() requires currentUser.anything == "x" { } }
     } } }`;
     const e = (await parseString(src, { validate: true })).errors;

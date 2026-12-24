@@ -19,8 +19,8 @@ const SRC = `
       permissions { view, edit implies view }
       context C has handlers {
       valueObject Price { amount: money  currency: string }
-      aggregate Customer { name: string }
-      aggregate Order {
+      aggregate Customer is optimisticallyConcurrent { name: string }
+      aggregate Order is optimisticallyConcurrent {
         total: money = 0.0
         placedAt: datetime?
         day: date?

@@ -10,11 +10,11 @@
 system WorkflowSaveOnceRelations {
   subdomain Blog {
     context Blog has handlers {
-      aggregate Tag has crud {
+      aggregate Tag is optimisticallyConcurrent, has crud {
         name: string
       }
 
-      aggregate Post has crud {
+      aggregate Post is optimisticallyConcurrent, has crud {
         title: string
         tags: Tag id[]
         contains notes: Note[]
@@ -28,22 +28,20 @@ system WorkflowSaveOnceRelations {
 
       workflow curate {
         create(p: Post id, a: Tag id, b: Tag id) {
-          let x = Post.get(p)
-          x.tag(a)
-          x.tag(b)
-          x.untag(a)
-          x.addNote("first")
-          x.addNote("second")
-          x.dropNote("first")
+          send TagPostCommand { id: p, t: a }
+          send TagPostCommand { id: p, t: b }
+          send UntagPostCommand { id: p, t: a }
+          send AddNotePostCommand { id: p, s: "first" }
+          send AddNotePostCommand { id: p, s: "second" }
+          send DropNotePostCommand { id: p, s: "first" }
         }
       }
 
       workflow prune {
         create(p: Post id, b: Tag id) {
-          let x = Post.get(p)
-          x.untag(b)
-          x.dropNote("second")
-          x.addNote("third")
+          send UntagPostCommand { id: p, t: b }
+          send DropNotePostCommand { id: p, s: "second" }
+          send AddNotePostCommand { id: p, s: "third" }
         }
       }
     }

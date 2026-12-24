@@ -13,7 +13,7 @@ system TenantOwned {
     context Billing has handlers {
       payload Settled { note: string }
       payload Deferred { reason: string }
-      aggregate Invoice has crud {
+      aggregate Invoice is optimisticallyConcurrent, has crud {
         number: string
         amountDue: int
         // Returning operations load the row through the tenant scope like
@@ -25,7 +25,7 @@ system TenantOwned {
           return this.amountDue
         }
       }
-      aggregate Plan has crud {
+      aggregate Plan is optimisticallyConcurrent, has crud {
         code: string
         monthlyPrice: int
       }
@@ -35,7 +35,7 @@ system TenantOwned {
       // scope.  `Invoice` is tenant-owned, so only an invoice of the caller's
       // operating tenant is admitted; `Plan` is `crossTenant`, so any plan is.
       // A foreign tenant's invoice answers exactly like a missing one.
-      aggregate Payment has crud {
+      aggregate Payment is optimisticallyConcurrent, has crud {
         invoice: Invoice id
         plan: Plan id?
         amount: int
@@ -43,7 +43,7 @@ system TenantOwned {
       }
       workflow payInvoice {
         create(inv: Invoice id, amt: int) {
-          let p = Payment.create(invoice: inv, amount: amt)
+          send CreatePaymentCommand { invoice: inv, amount: amt }
         }
       }
       criterion InvoicesByNumber(n: string) of Invoice = this.number == n
@@ -53,10 +53,10 @@ system TenantOwned {
       }
     }
     context Accounts has handlers {
-      aggregate Organization has crud {
+      aggregate Organization is optimisticallyConcurrent, has crud {
         name: string
       }
-      // Who may found a tenant: the registry's create is the root-org create.
+      // Who may found a tenant: the registry's create is the root-tenant create.
       policy { write Organization requires currentUser.role == admin || currentUser.role == agent }
     }
   }

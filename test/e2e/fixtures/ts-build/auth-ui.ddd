@@ -2,7 +2,11 @@
 // auth: required + an auth { oidc } block, and a React frontend that
 // mounts the route guard via auth: ui.  The LOOM_TS_BUILD shard tscs the
 // emitted `web/` project so the generated AuthGate + session client +
-// <App/> wrap compile against the real React / Mantine types.
+// <App/> wrap compile against the real React / shadcn types.
+//
+// The hand-written pages read the session user everywhere outside a render
+// expression — a read hook's argument, a `derived`, a `state` initializer —
+// so the gate also proves `currentUser` is bound ahead of each of them.
 system Helpdesk {
   user {
     id: string
@@ -22,9 +26,14 @@ system Helpdesk {
 
   subdomain Support {
     context Tickets has handlers {
-      aggregate Ticket has crud {
+      aggregate Ticket is optimisticallyConcurrent, has crud {
         subject: string
         open: bool
+      }
+      criterion SubjectIs(who: string) of Ticket = subject == who
+      queryHandler TicketsBySubject(who: string): Ticket[] requires true {
+        let found = Ticket.all(SubjectIs(who))
+        return found
       }
     }
   }
@@ -32,7 +41,9 @@ system Helpdesk {
   storage primary { type: postgres }
   resource ticketState { for: Tickets, kind: state, use: primary }
 
-  api SupportApi has routes(of: Support)
+  api SupportApi has routes(of: Support) {
+    route GET "/tickets_by_subject/{who}" -> Tickets.TicketsBySubject
+  }
   deployable api {
     platform: node
     contexts: [Tickets]
@@ -42,10 +53,33 @@ system Helpdesk {
     auth: required
   }
 
-  ui WebApp has scaffold(subdomains: [Support], api: [SupportApi]) { }
+  ui WebApp has scaffold(subdomains: [Support], api: [SupportApi]) {
+    component Mine() {
+      state { seed: string = currentUser.email }
+      derived who: string = currentUser.role
+      body: QueryView { of: SupportApi.ticketsBySubject(who: who), data: rows => Text { seed } }
+    }
+    page Inbox {
+      route: "/inbox"
+      body: QueryView { of: SupportApi.ticketsBySubject(who: currentUser.id), data: rows => Text { "mine" } }
+    }
+    page Drafts {
+      route: "/drafts"
+      state { who: string = currentUser.id }
+      body: QueryView { of: SupportApi.ticketsBySubject(who: who), data: rows => Text { "drafts" } }
+    }
+    page Role {
+      route: "/role"
+      derived who: string = currentUser.role
+      body: Stack {
+        QueryView { of: SupportApi.ticketsBySubject(who: who), data: rows => Text { who } },
+        Mine()
+      }
+    }
+  }
   deployable web {
     platform: web
-    design: mantine
+    design: shadcn
     targets: api
     ui: WebApp
     port: 3001

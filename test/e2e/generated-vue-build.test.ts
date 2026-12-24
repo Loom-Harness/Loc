@@ -62,7 +62,7 @@ const MINIMAL: Case = {
     system Shop {
       subdomain Sales {
         context Orders has handlers {
-          aggregate Customer has crud {
+          aggregate Customer is optimisticallyConcurrent, has crud {
             name: string
             email: string
           }
@@ -132,7 +132,7 @@ const SCAFFOLD: Case = {
         context Orders has handlers {
           valueObject Address { line1: string  line2: string?  city: string }
           enum Tier { Bronze, Silver, Gold }
-          aggregate Customer has crud {
+          aggregate Customer is optimisticallyConcurrent, has crud {
             name: string
             email: string
             shipping: Address?
@@ -143,13 +143,13 @@ const SCAFFOLD: Case = {
             derived display: string = name
           }
           valueObject LineItem { sku: string  qty: int  price: money }
-          aggregate Order has crud {
+          aggregate Order is optimisticallyConcurrent, has crud {
             total: int
             items: LineItem[]
             placedBy: Customer id?
             customer: Customer id
           }
-          aggregate Product has crud {
+          aggregate Product is optimisticallyConcurrent, has crud {
             name: string
             price: money
             description: string?
@@ -224,7 +224,7 @@ const FILE: Case = {
   source: `
     system VFileUp {
       subdomain Media { context Docs has handlers {
-        aggregate Attachment has crud { title: string  blob: File }
+        aggregate Attachment is optimisticallyConcurrent, has crud { title: string  blob: File }
       } }
       ui WebApp {
         framework: vue

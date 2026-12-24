@@ -22,7 +22,7 @@ const BARE = `system S {
 const FULL = `system S {
   subdomain Sales {
     context Orders {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         total: int
       }
       event OrderPlaced {

@@ -17,8 +17,8 @@ system H {
   subdomain S {
     tenancy using Org
     context Desk has handlers {
-      aggregate Org { name: string }
-      aggregate Ticket is tenantOwned has crud { title: string }
+      aggregate Org is optimisticallyConcurrent { name: string }
+      aggregate Ticket is tenantOwned, optimisticallyConcurrent has crud { title: string }
     }
   }
   api A has routes(of: S)
@@ -79,9 +79,12 @@ describe("conform --suite: principals", () => {
       .replace("(p: Record<string, unknown>): string", "(p)")
       .replace("as Record<string, string>", "")
       .replace(/\) as /, ") ;//");
-    const run = new Function("process", `${fn}; return __principalToken;`) as (
-      p: unknown,
-    ) => (claims: Record<string, unknown>) => string;
+    // The suite also signs principals in at the bundled dev IdP; nothing is
+    // minted and no realm user is listed here.
+    const run = new Function(
+      "process",
+      `const __principalTokens = {}; const __DEV_IDP_USERS = []; ${fn}; return __principalToken;`,
+    ) as (p: unknown) => (claims: Record<string, unknown>) => string;
     for (const [key, p] of e2ePrincipals(loom.systems[0]!)) {
       const claims = Object.fromEntries(p.claims.map((c) => [c.name, c.value]));
       const tokenFor = run({ env: { E2E_PRINCIPAL_TOKENS: JSON.stringify({ [key]: "T" }) } });

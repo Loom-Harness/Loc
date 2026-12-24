@@ -32,7 +32,7 @@ system ProjectionImplicitSub {
     context Orders has handlers {
       enum BoardStatus { Placed Shipped }
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         status: string
         operation place() {

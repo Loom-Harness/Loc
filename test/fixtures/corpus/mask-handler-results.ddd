@@ -8,7 +8,7 @@ system MaskHandlerResults {
   user { id: string  role: string }
   subdomain People {
     context Staff has handlers {
-      aggregate Employee {
+      aggregate Employee is optimisticallyConcurrent {
         name: string
         salary: int mask unless currentUser.role == hr
         create(name: string, salary: int) { name := name  salary := salary }

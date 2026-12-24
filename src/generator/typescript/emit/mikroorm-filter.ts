@@ -11,7 +11,11 @@ import { aggregateTableName } from "../../../ir/enrich/storage-names.js";
 import { rowScopeWriteGuard } from "../../../ir/plan/row-scope.js";
 import type { AssociationIR, EnrichedAggregateIR, ExprIR } from "../../../ir/types/loom-ir.js";
 import { orientComparison } from "../../../ir/util/comparison-operands.js";
-import { idColumnVsOperatingOrg, idColumnVsTenantColumn } from "../../../ir/util/org-context.js";
+import {
+  idColumnVsOperatingTenant,
+  idColumnVsTenantColumn,
+} from "../../../ir/util/current-tenant.js";
+import { isParamTerm } from "../../../ir/util/param-term.js";
 import { principalTerm } from "../../../ir/util/principal-term.js";
 import { refCollectionFieldName } from "../../../ir/util/ref-collection.js";
 import { guidFromStringSelfScope } from "../../../ir/util/tenant-stance.js";
@@ -25,7 +29,7 @@ import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { isReservedIdent } from "../../sql-reserved.js";
 import { TS_INTRINSIC_RENDERERS } from "../render-expr.js";
 import { documentWriteScopeBody, writeScopeDeniesAll } from "../repository-document-builder.js";
-import { GUID_CLAIM_RE_LITERAL } from "../repository-find-predicate.js";
+import { GUID_CLAIM_RE_LITERAL, renderParamTerm } from "../repository-find-predicate.js";
 import { tsNotFoundThrow } from "../wire-policy-ts.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -485,8 +489,8 @@ function predicateEntry(
   // is how the `deny` carve-out becomes unreachable on this adapter.  That is
   // the whole point of giving the sentinel its own `ExprIR.kind`.
   if (inner.kind === "authz-filter") return authzFilterEntry(inner);
-  if (inner.kind === "exists") return existsEntry(inner, acc, aggs);
-  if (idColumnVsOperatingOrg(inner) || idColumnVsTenantColumn(inner)) {
+  if (inner.kind === "exists") return existsEntry(inner, acc, aggs, assocs);
+  if (idColumnVsOperatingTenant(inner) || idColumnVsTenantColumn(inner)) {
     return rawPredicateEntry(inner, acc, aggs);
   }
   const selfScope = guidFromStringSelfScope(inner);
@@ -518,6 +522,8 @@ function predicateEntry(
   // has no FilterQuery key: it is decided in JS against the principal and
   // enters the query as a constant raw condition, built inside the object
   // literal like every other raw fragment here.
+  // A leaf the parameters alone decide is a constant raw condition too.
+  if (isParamTerm(inner)) return `[raw(${renderParamTerm(inner)} ? "1 = 1" : "1 = 0")]: []`;
   const pt = principalTerm(inner);
   if (pt) {
     const test = renderPrincipalTest(pt, {
@@ -698,6 +704,8 @@ interface ExistsSqlScope {
   rows: Map<string, string>;
   acc: string;
   aggs: readonly EnrichedAggregateIR[];
+  /** The reference-collection associations of the row `this` names. */
+  assocs: readonly AssociationIR[];
   params: string[];
 }
 
@@ -705,8 +713,9 @@ function existsEntry(
   e: Extract<ExprIR, { kind: "exists" }>,
   acc: string,
   aggs: readonly EnrichedAggregateIR[],
+  assocs: readonly AssociationIR[],
 ): string {
-  const scope: ExistsSqlScope = { outer: "${a}", rows: new Map(), acc, aggs, params: [] };
+  const scope: ExistsSqlScope = { outer: "${a}", rows: new Map(), acc, aggs, assocs, params: [] };
   const sql = existsSql(e, scope);
   if (sql === null) throw new Error(`mikroorm: unsupported 'exists ${e.aggregate}' predicate`);
   // A JS template literal: the outer alias is spliced in at query time.
@@ -717,7 +726,14 @@ function existsEntry(
 /** A predicate with no FilterQuery spelling, as one raw fragment over the
  *  root alias (see `existsEntry`). */
 function rawPredicateEntry(e: ExprIR, acc: string, aggs: readonly EnrichedAggregateIR[]): string {
-  const scope: ExistsSqlScope = { outer: "${a}", rows: new Map(), acc, aggs, params: [] };
+  const scope: ExistsSqlScope = {
+    outer: "${a}",
+    rows: new Map(),
+    acc,
+    aggs,
+    assocs: [],
+    params: [],
+  };
   const sql = rawPredicateSql(e, scope);
   if (sql === null) throw new Error(`mikroorm: unsupported '${e.kind}' predicate`);
   const body = sql.replace(/`/g, "\\`");
@@ -737,7 +753,13 @@ function existsSql(e: Extract<ExprIR, { kind: "exists" }>, sc: ExistsSqlScope): 
   terms.push(pred);
   // The quantified aggregate's own read scope, over its own alias, reading the
   // AMBIENT principal: the enclosing read may not have threaded one.
-  const own: ExistsSqlScope = { ...sc, outer: alias, rows, acc: AMBIENT_PRINCIPAL };
+  const own: ExistsSqlScope = {
+    ...sc,
+    outer: alias,
+    rows,
+    acc: AMBIENT_PRINCIPAL,
+    assocs: inner.associations ?? [],
+  };
   for (const pred of existsScopePredicates(inner.name, sc.aggs, e.ignoring)) {
     const t = rawPredicateSql(pred, own);
     if (t === null) return null;
@@ -820,9 +842,9 @@ function rawPredicateSql(e: ExprIR, sc: ExistsSqlScope): string | null {
         });
         return test === null ? null : `\${(${test}) ? "1 = 1" : "1 = 0"}`;
       }
-      // An id column against the operating org compares as text (see
-      // `idColumnVsOperatingOrg`).
-      const orgCmp = idColumnVsOperatingOrg(e);
+      // An id column against the operating tenant compares as text (see
+      // `idColumnVsOperatingTenant`).
+      const orgCmp = idColumnVsOperatingTenant(e);
       if (orgCmp) {
         const col = rawColumnSql(orgCmp.column, sc);
         if (col === null) return null;
@@ -860,8 +882,19 @@ function rawPredicateSql(e: ExprIR, sc: ExistsSqlScope): string | null {
     }
     case "literal":
       return e.lit === "bool" ? (e.value === "true" ? "1 = 1" : "1 = 0") : null;
-    case "method-call":
-      return null;
+    case "method-call": {
+      // `this.<refColl>.contains(x)` inside a quantifier's predicate: the join
+      // table correlated to the filtered row, `x` a value or a quantified
+      // row's column.
+      if (e.member !== "contains" || e.args.length !== 1) return null;
+      const field = refCollectionFieldName(e.receiver);
+      const assoc = field ? sc.assocs.find((a) => a.fieldName === field) : undefined;
+      if (!assoc) return null;
+      const target = rawOperandSql(e.args[0]!, sc);
+      return target === null
+        ? null
+        : `exists (select 1 from ${assoc.joinTable} __j where __j.${assoc.ownerFk} = ${sc.outer}.id and __j.${assoc.targetFk} = ${target})`;
+    }
     case "this":
     case "id":
     case "call":

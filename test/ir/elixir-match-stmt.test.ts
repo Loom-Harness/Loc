@@ -84,10 +84,9 @@ describe("loom.elixir-match-stmt-unsupported — what renders", () => {
       }
       workflow Settle {
         create(orderId: Order id, code: string) {
-          let o = Order.get(orderId)
           let q = Pricing.quote(code)
           match q {
-            Receipt rc => { o.touch() }
+            Receipt rc => { send TouchOrderCommand { id: orderId } }
             Rejected e => { precondition e.reason.length > 0 }
           }
         }

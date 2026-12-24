@@ -38,7 +38,7 @@ const src = (frontend: string, design: string) => `
 system Wellformed {
   subdomain S { context C has handlers {
     enum Visibility { Private, Public }
-    aggregate Product has crud {
+    aggregate Product is optimisticallyConcurrent, has crud {
       name: string
       price: money
       visibility: Visibility

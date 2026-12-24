@@ -14,13 +14,13 @@ system Shop {
     subdomain Sales {
         context Orders has handlers {
             enum OrderStatus { Draft, Confirmed, Cancelled }
-            aggregate Customer has crud {
+            aggregate Customer is optimisticallyConcurrent, has crud {
                 name: string
                 email: string
                 invariant name.length > 0
                 derived display: string = name
             }
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
                 customerId: Customer id
                 status: OrderStatus
                 placedAt: datetime
@@ -30,13 +30,15 @@ system Shop {
                 }
                 derived display: string = "Order"
             }
+            command CreateOrder { customerId: Customer id  status: OrderStatus  placedAt: datetime }
+            commandHandler CreateOrder(cmd: CreateOrder): Order id {
+              let o = Order.create(customerId: cmd.customerId, status: cmd.status, placedAt: cmd.placedAt)
+              return o.id
+            }
+
             workflow placeOrder {
                 create(customerId: Customer id) {
-                    let order = Order.create(
-                        customerId: customerId,
-                        status: Draft,
-                        placedAt: now()
-                    )
+                    send CreateOrder { customerId: customerId, status: Draft, placedAt: now() }
                 }
             }
         }
@@ -200,7 +202,7 @@ describe("svelte generator — project shape", () => {
         api SalesApi has routes(of: Sales)
         subdomain Sales {
           context Orders has handlers {
-            aggregate Item { name: string }
+            aggregate Item is optimisticallyConcurrent { name: string }
           }
         }
         ui WebApp {

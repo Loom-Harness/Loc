@@ -275,7 +275,7 @@ type-zero placeholder — a *suggestion* the user can still override (unlike a
 `stamp`, which the server owns and hides from the form entirely).
 
 ```ddd
-aggregate Shipment {
+aggregate Shipment is optimisticallyConcurrent {
   eta:    datetime
   status: string
   // constant default → seeds the op form's input
@@ -343,7 +343,7 @@ defaultValues: { placedAt: new Date(Date.now() - new Date().getTimezoneOffset() 
 ```
 
 ```ddd
-aggregate Order has crud { customerId: string  createdAt: datetime = now() }
+aggregate Order is optimisticallyConcurrent, has crud { customerId: string  createdAt: datetime = now() }
 ```
 ```ts
 // Hono — the create field is optional; the factory coalesces per-request

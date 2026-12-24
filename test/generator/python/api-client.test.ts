@@ -27,16 +27,22 @@ function system(paramType: string): string {
 system Acme {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order has crud { code: string  status: string }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string  status: string }
     }
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment has crud { orderCode: string  status: string }
+      aggregate Shipment is optimisticallyConcurrent, has crud { orderCode: string  status: string }
+      command CreateShipment { orderCode: string  status: string }
+      commandHandler CreateShipment(cmd: CreateShipment): Shipment id {
+        let o = Shipment.create(orderCode: cmd.orderCode, status: cmd.status)
+        return o.id
+      }
+
       workflow fulfil {
         create(orderId: ${paramType}) {
           let o = orders.getOrderById(orderId)
-          let s = Shipment.create(orderCode: o.code, status: "Pending")
+          send CreateShipment { orderCode: o.code, status: "Pending" }
         }
       }
     }
@@ -75,16 +81,22 @@ function fileSystem(): string {
 system Acme {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order has crud { code: string  status: string  spec: File? }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string  status: string  spec: File? }
     }
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment has crud { orderCode: string  status: string }
+      aggregate Shipment is optimisticallyConcurrent, has crud { orderCode: string  status: string }
+      command CreateShipment { orderCode: string  status: string }
+      commandHandler CreateShipment(cmd: CreateShipment): Shipment id {
+        let o = Shipment.create(orderCode: cmd.orderCode, status: cmd.status)
+        return o.id
+      }
+
       workflow fulfil {
         create(orderId: string) {
           let o = orders.getOrderById(orderId)
-          let s = Shipment.create(orderCode: o.code, status: "Pending")
+          send CreateShipment { orderCode: o.code, status: "Pending" }
         }
       }
     }

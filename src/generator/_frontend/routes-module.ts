@@ -30,13 +30,11 @@ export function routeHookName(operationId: string): string {
 }
 
 /** `exports` maps each schema name to the module (`./order`) that exports it;
- *  `lists` names the schemas that already are the array (a grouped projection's
- *  `<Name>Response`), which a list read parses with as it stands. */
+ *  `listSchemas` names the ones that are themselves arrays. */
 export function buildRoutesApiModule(
   reads: readonly RouteRead[],
   exports: ReadonlyMap<string, string>,
-  lists: ReadonlySet<string>,
-  options: { queryPackage?: string } = {},
+  options: { queryPackage?: string; listSchemas?: ReadonlySet<string> } = {},
 ): string {
   const queryPackage = options.queryPackage ?? "@tanstack/react-query";
   const body: string[] = [];
@@ -47,14 +45,16 @@ export function buildRoutesApiModule(
       r.returnType.kind === "genericInstance" && r.returnType.ctor === "paged"
         ? r.returnType.arg
         : undefined;
-    const rowSchema = zodForResponse(paged ?? r.returnType, false);
+    // A list-shaped projection's `<P>Response` is already the array, where
+    // every other `<X>Response` names one row.
+    let rowSchema = zodForResponse(paged ?? r.returnType, false);
+    for (const name of options.listSchemas ?? []) {
+      rowSchema = rowSchema.replaceAll(`z.array(${name})`, name);
+    }
     // A paged read answers the page envelope the aggregate modules' paged finds do.
-    const listed = /^z\.array\((\w+)\)$/.exec(rowSchema)?.[1];
     const schema = paged
       ? `z.object({ items: z.array(${rowSchema}), page: z.number().int(), pageSize: z.number().int(), total: z.number().int(), totalPages: z.number().int() })`
-      : listed && lists.has(listed)
-        ? listed
-        : rowSchema;
+      : rowSchema;
     for (const name of schema.match(
       new RegExp(`\\b(?:[A-Z]\\w*(?:Schema|Response)|${AUDIT_ENTRY_TYPE})\\b`, "g"),
     ) ?? []) {

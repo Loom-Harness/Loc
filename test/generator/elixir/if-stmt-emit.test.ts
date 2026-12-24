@@ -208,7 +208,7 @@ system Grading {
   subdomain Learning {
     context Tracker has handlers {
       event Graded { taskId: Task id }
-      aggregate Task has crud {
+      aggregate Task is optimisticallyConcurrent, has crud {
         title: string
         score: int
         operation grade(bonus: int) {

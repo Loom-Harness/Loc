@@ -24,7 +24,7 @@ describe("python generator — lifecycle stamps", () => {
       system PS {
         user { id: guid  name: string }
         subdomain D { context Shop has handlers {
-          aggregate Order is auditable { code: string }
+          aggregate Order is timestamped, attributed, optimisticallyConcurrent { code: string }
         }}
         api A has routes(of: D)
         storage primary { type: postgres }

@@ -58,7 +58,7 @@ describe("runtime kit census", () => {
 
   it("the answer door and the store vocabulary ship verbatim", async () => {
     const files = await generateSystemFiles(`system S {
-  subdomain M { context C has handlers { aggregate A has crud { name: string } } }
+  subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent, has crud { name: string } } }
   api A has routes(of: M)
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }

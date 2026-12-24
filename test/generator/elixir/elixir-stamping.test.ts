@@ -22,7 +22,7 @@ const NON_PRINCIPAL = `system ST {
     context Shop has handlers {
       stamp onCreate { createdAt := now() }
       stamp onUpdate { updatedAt := now() }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         createdAt: datetime
         updatedAt: datetime
@@ -37,13 +37,13 @@ const NON_PRINCIPAL = `system ST {
 language Domain { term Order { plural: Orders } }
 `;
 
-// Principal stamps (`is auditable` → createdBy/updatedBy := currentUser) on an
+// Principal stamps (`is timestamped, attributed` → createdBy/updatedBy := currentUser) on an
 // auth deployable with a system `user { id: guid }` block.
 const PRINCIPAL = `system PS {
   user { id: guid  name: string }
   subdomain D {
     context Shop has handlers {
-      aggregate Order is auditable has crud { code: string }
+      aggregate Order is timestamped, attributed, optimisticallyConcurrent has crud { code: string }
     }
   }
   api A has routes(of: D)
@@ -117,7 +117,7 @@ describe("elixir/vanilla generator — lifecycle stamps", () => {
       user { id: guid  tenantId: string }
       subdomain D { context Ledger has handlers {
         stamp onCreate { tenantId := currentUser.tenantId }
-        aggregate Account {
+        aggregate Account is optimisticallyConcurrent {
           tenantId: string internal
           balance: int
           filter this.tenantId == currentUser.tenantId

@@ -149,6 +149,13 @@ resource ordersDb {
 }
 ```
 
+An entry names a field stored as a column of that name. A field with none is
+refused (`loom.resource-index-no-column`): a reference collection (`X id[]`, a
+join table already indexed on the referenced id), a value object (one column per
+field) or a value-object collection (a child table), any field of a
+`shape: document` or event-sourced aggregate, and a contained part's field under
+`shape: embedded`.
+
 These feed `manualIndexes` in the IR and land as `CREATE INDEX` in the derived
 migration. The advisory lint `loom.index-suggestion` (D-INDEX-SUGGEST) flags
 frequently-filtered columns that have no covering index — a hint to add one here.
@@ -405,6 +412,10 @@ unset or empty, the client dials the real provider.
 | `rabbitmq` | `<RESOURCE>_URL` | the storage's broker sidecar |
 | `localDisk` | `<RESOURCE>_DIR` (a directory, not a host) | `data/<resource>` |
 
+A call's path is appended to the base URL, keeping any path the base carries:
+`baseUrl: "https://pay.example.com/v1"` and `payments.get("/x")` request
+`https://pay.example.com/v1/x`.
+
 Credentials stay on each provider's standard variables (`AWS_ACCESS_KEY_ID` /
 `AWS_SECRET_ACCESS_KEY` / `AWS_REGION`, `SENDGRID_API_KEY`) or in the
 connection URL's userinfo. `test/system/resource-endpoint-env-census.test.ts`
@@ -515,7 +526,7 @@ The node read, for `Item is tenantOwned` and a `cost` masked unless
 
 ```ts
 // <api>/item.routes.ts — GET /{id}
-const __scope = JSON.stringify([requireCurrentUser().operatingOrg, requireCurrentUser().role]);
+const __scope = JSON.stringify([requireCurrentUser().operatingTenant, requireCurrentUser().role]);
 const __hit = await itemCache.read(id, __scope);
 if (__hit) {
   if (__hit.etag !== null) c.header("etag", __hit.etag);
@@ -548,14 +559,14 @@ So when the callee is another Loom deployable, bind the **api**, not a storage:
 system Acme {
   subdomain Core {
     context Orders has handlers {
-      aggregate Order has crud { code: string  status: string }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string  status: string }
     }
     context Shipping has handlers {
-      aggregate Shipment has crud { orderCode: string  status: string }
+      aggregate Shipment is optimisticallyConcurrent, has crud { orderCode: string  status: string }
       workflow fulfil {
         create(orderId: Orders.Order id) {
           let o = orders.getOrderById(orderId)     // typed in-system call
-          let s = Shipment.create(orderCode: o.code, status: "Pending")
+          send CreateShipmentCommand { orderCode: o.code, status: "Pending" }
         }
       }
     }

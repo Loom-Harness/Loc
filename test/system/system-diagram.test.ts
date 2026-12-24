@@ -161,8 +161,8 @@ describe("deployment.mmd", () => {
 // which is exactly what the declaration block exists to prevent.
 //
 // The model below is the smallest one that reproduces it: a workflow whose
-// only read is a `repo-run` (`StockItems`) and whose only operation call is
-// nested in a `for-each` body (`StockItem`) — neither kind the old collector
+// only read is a `repo-run` (`StockItems`) and whose only send is nested in a
+// `for-each` body (`Inventory`) — neither kind the old collector
 // looked at.
 // ---------------------------------------------------------------------------
 
@@ -170,7 +170,7 @@ const SWEEP = `
 system Sweep {
   subdomain Ops {
     context Inventory {
-      aggregate StockItem {
+      aggregate StockItem is optimisticallyConcurrent {
         warehouseId: string
         counted: bool
         operation markCounted() { counted := true }
@@ -178,11 +178,17 @@ system Sweep {
       retrieval ItemsToRecount(w: string) of StockItem {
         where this.warehouseId == w
       }
+      command MarkCountedStockItem { id: StockItem id }
+      commandHandler MarkCountedStockItem(cmd: MarkCountedStockItem) {
+        let o = StockItem.get(cmd.id)
+        o.markCounted()
+      }
+
       workflow recountWarehouse {
         create(w: string) {
           let items = StockItem.all(ItemsToRecount(w), page: { offset: 0, limit: 100 })
           for s in items {
-            s.markCounted()
+            send MarkCountedStockItem { id: s.id }
           }
         }
       }
@@ -213,9 +219,9 @@ describe("sequence.mmd participants", () => {
     );
 
     // Both halves of the defect: `StockItems` arrives via `repo-run`,
-    // `StockItem` via an `op-call` nested in a `for-each` body.
+    // `Inventory` via a `send` nested in a `for-each` body.
     expect(named).toContain("StockItems");
-    expect(named).toContain("StockItem");
+    expect(named).toContain("Inventory");
     for (const lifeline of named) expect([...declared]).toContain(lifeline);
   });
 });

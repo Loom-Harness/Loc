@@ -18,7 +18,7 @@ system WorkflowSend {
       event Collected { acct: Account id, other: Account id }
       event WithdrawRefused { acct: Account id }
 
-      aggregate Account has crud {
+      aggregate Account is optimisticallyConcurrent, has crud {
         name: string
         bal: int
         last: int
@@ -44,12 +44,12 @@ system WorkflowSend {
         }
       }
 
-      aggregate Entry has crud { n: int }
+      aggregate Entry is optimisticallyConcurrent, has crud { n: int }
 
       workflow Noter {
         a: Account id
         create(e: Credited) by e.acct {
-          let x = Entry.create(n: e.n)
+          send CreateEntryCommand { n: e.n }
         }
       }
 
@@ -101,8 +101,7 @@ system WorkflowSend {
         create(acct: Account id) {
           send Credit { acct: acct, n: 100 }
           send Credit { acct: acct, n: 1 }
-          let a = Account.get(acct)
-          a.credit(-1)
+          send CreditAccountCommand { id: acct, n: -1 }
         }
       }
 
@@ -130,8 +129,7 @@ system WorkflowSend {
       workflow Doubled {
         create(acct: Account id, n: int) {
           let r = send Quote { n: n }
-          let a = Account.get(acct)
-          a.credit(r)
+          send CreditAccountCommand { id: acct, n: r }
         }
       }
 

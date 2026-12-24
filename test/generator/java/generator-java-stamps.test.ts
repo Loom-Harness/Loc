@@ -36,7 +36,7 @@ describe("java generator — lifecycle stamps (persist-time JPA auditing)", () =
       user { id: guid  tenantId: string }
       subdomain D { context Ledger has handlers {
         stamp onCreate { tenantId := currentUser.tenantId }
-        aggregate Account {
+        aggregate Account is optimisticallyConcurrent {
           tenantId: string internal
           balance: int
           filter this.tenantId == currentUser.tenantId

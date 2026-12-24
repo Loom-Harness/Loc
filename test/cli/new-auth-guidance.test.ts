@@ -27,12 +27,14 @@ const starter = renderStarter({ ...opts, template: "crud" });
 /** The ```ddd fences of the README, in order. */
 const fences = [...readme.matchAll(/```ddd\n([\s\S]*?)```/g)].map((m) => m[1] ?? "");
 
-/** The crud starter with `blocks` pasted at the top of `system { … }` and the
- *  backend deployable marked `auth: required`, as the README instructs. */
+/** The crud starter with `blocks` pasted at the top of `system { … }`, the
+ *  backend deployable marked `auth: required` and the frontend `auth: ui`, as
+ *  the README instructs. */
 function withAuth(blocks: string): string {
   const out = starter
     .replace(/(system \w+ \{\n)/, `$1${blocks}\n`)
-    .replace(/(deployable api \{\n[^}]*?port: \d+)/, "$1,\n    auth: required");
+    .replace(/(deployable api \{\n[^}]*?port: \d+)/, "$1,\n    auth: required")
+    .replace(/(deployable webApp \{\n)/, "$1    auth: ui,\n");
   expect(out).toMatch(/port: \d+,\n {4}auth: required\n/);
   return out;
 }
@@ -64,7 +66,14 @@ describe("ddd new — auth guidance under the denyByDefault language default", (
   it("the README's plain auth block is deny-by-default in the real starter", async () => {
     const codes = await denyCodes(withAuth(fences[0] ?? ""));
     expect(codes.length).toBeGreaterThan(0);
-    expect(new Set(codes)).toEqual(new Set(["loom.default-deny-ungated"]));
+    // Ungated commands and ungated reads are both errors.
+    expect(new Set(codes)).toEqual(
+      new Set([
+        "loom.default-deny-ungated",
+        "loom.default-deny-list-ungated",
+        "loom.default-deny-by-id-ungated",
+      ]),
+    );
   });
 
   it("the scaffolded paged read is gated like any handler, and `requires:` gates it", async () => {

@@ -63,7 +63,7 @@ describe("the modules not converted yet", async () => {
       .replaceAll("__PLATFORM__", "node");
   // Between them these apps need every entry.
   const apps = await Promise.all(
-    ["multitenancy", "tenant-links", "projection-aggregation", "audited"].map((name) =>
+    ["multitenancy", "tenant-links", "projection-aggregation", "provenance"].map((name) =>
       generateSystemFiles(corpus(name)),
     ),
   );
@@ -81,4 +81,21 @@ describe("the modules not converted yet", async () => {
       `no app needs it: delete the entry for ${u.rows}`,
     ).toBe(true);
   });
+});
+
+// `read<P>Rows` / `read<P>Row` open a projection's store for whoever the frame
+// runs as, so their caller never says whose rows it reads.  Only workflow and
+// handler bodies still read that way; anything new opens the store itself.
+it("no new emitter reads a folded projection without naming its caller", () => {
+  const src = path.resolve(__dirname, "../../../src");
+  const callers = fs
+    .readdirSync(src, { recursive: true, encoding: "utf8" })
+    .filter((file) => file.endsWith(".ts"))
+    .filter((file) =>
+      /\bprojectionRows?ReaderName\b/.test(fs.readFileSync(path.join(src, file), "utf8")),
+    );
+  expect(callers.sort()).toEqual([
+    "platform/hono/shared/projection-builder.ts",
+    "platform/hono/shared/workflow-builder.ts",
+  ]);
 });

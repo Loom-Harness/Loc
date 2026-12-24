@@ -287,12 +287,6 @@ const DANGER_WAIVERS: ReadonlyArray<{ file: string; arg: string; reason: string 
       "translateExpr's fallback: reached only when ctx.target.renderTranslate is undefined (the four JS-family targets — Feliz/Flutter override it and never reach this line, per _walker/target.ts's renderTranslate doc). `message` is the i18n-off ENGLISH SOURCE text, which IS the .ddd-authored default for a JS-family t() call — JSON.stringify is the correct JS string-literal rule there.",
   },
   {
-    file: "src/generator/_walker/form-fields-vm.ts",
-    arg: "`<id> — ${reason}`",
-    reason:
-      "`reason` is a fixed, developer-authored diagnostic string built from a compiler identifier (inner.targetName) — never `.ddd`-authored text.",
-  },
-  {
     file: "src/generator/elixir/vanilla/operation-returns-emit.ts",
     arg: "v.title",
     reason:

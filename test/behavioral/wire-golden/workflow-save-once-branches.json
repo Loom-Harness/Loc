@@ -35,7 +35,7 @@
     {
       "seq": 3,
       "method": "POST",
-      "path": "/api/workflows/credit_bonus",
+      "path": "/api/credit-bonus",
       "status": 204,
       "body": ""
     },
@@ -54,7 +54,7 @@
     {
       "seq": 5,
       "method": "POST",
-      "path": "/api/bonuses",
+      "path": "/api/accts",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
@@ -63,7 +63,7 @@
     {
       "seq": 6,
       "method": "POST",
-      "path": "/api/workflows/credit_bonus",
+      "path": "/api/credit-bonus",
       "status": 204,
       "body": ""
     },
@@ -82,7 +82,7 @@
     {
       "seq": 8,
       "method": "POST",
-      "path": "/api/workflows/settle",
+      "path": "/api/settle",
       "status": 204,
       "body": ""
     },
@@ -113,7 +113,7 @@
     {
       "seq": 11,
       "method": "POST",
-      "path": "/api/workflows/settle",
+      "path": "/api/settle",
       "status": 204,
       "body": ""
     },
@@ -174,7 +174,7 @@
     {
       "seq": 17,
       "method": "POST",
-      "path": "/api/workflows/move_twice",
+      "path": "/api/move-twice",
       "status": 204,
       "body": ""
     },
@@ -205,12 +205,12 @@
     {
       "seq": 20,
       "method": "POST",
-      "path": "/api/workflows/move_twice",
+      "path": "/api/move-twice",
       "status": 422,
       "body": {
         "code": "problem.domain-floor",
         "detail": "Business rule violated",
-        "instance": "/api/workflows/move_twice",
+        "instance": "/api/move-twice",
         "status": 422,
         "title": "Unprocessable Entity",
         "type": "about:blank"
@@ -273,59 +273,20 @@
     },
     {
       "seq": 27,
-      "method": "GET",
-      "path": "/api/bonuses",
-      "status": 200,
-      "body": {
-        "items": [
-          {
-            "acct": "<uuid>",
-            "id": "<volatile:key>",
-            "n": 10,
-            "rowVersion": 1
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 1,
-        "totalPages": 1
-      }
-    },
-    {
-      "seq": 28,
-      "method": "GET",
-      "path": "/api/bonuses/{id}",
-      "status": 200,
-      "body": {
-        "acct": "<uuid>",
-        "id": "<volatile:key>",
-        "n": 10,
-        "rowVersion": 1
-      }
-    },
-    {
-      "seq": 29,
-      "method": "POST",
-      "path": "/api/bonuses/{id}/update",
-      "status": 204,
-      "body": ""
-    },
-    {
-      "seq": 30,
-      "method": "DELETE",
-      "path": "/api/bonuses/{id}",
-      "status": 204,
-      "body": ""
-    },
-    {
-      "seq": 31,
       "method": "DELETE",
       "path": "/api/accts/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 32,
+      "seq": 28,
+      "method": "DELETE",
+      "path": "/api/accts/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 29,
       "method": "GET",
       "path": "/api/accts",
       "status": 200,
@@ -357,7 +318,7 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 30,
       "method": "PATCH",
       "path": "/api/accts",
       "status": 405,
@@ -371,7 +332,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 31,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -385,7 +346,7 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 32,
       "method": "POST",
       "path": "/api/accts",
       "status": 400,
@@ -399,7 +360,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 33,
       "method": "POST",
       "path": "/api/accts/{id}/deposit",
       "status": 422,

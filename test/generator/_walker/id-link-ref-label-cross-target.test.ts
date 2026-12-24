@@ -34,7 +34,7 @@ const frameworkClause = (target: string): string =>
 const displaySystem = (target: string): string => `
   system Library {
     subdomain Core {
-      context Projects {
+      context Projects has handlers {
         aggregate Project has crud {
           name: string
           derived display: string = name
@@ -49,7 +49,8 @@ const displaySystem = (target: string): string => `
     ui WebApp has scaffold(subdomains: [Core]) { ${frameworkClause(target)} }
     storage primary { type: postgres }
     resource appState { for: Projects, kind: state, use: primary }
-    deployable api { platform: node, contexts: [Projects], dataSources: [appState], port: 3000, serves: none }
+    api CoreApi has routes(of: Core)
+    deployable api { platform: node, contexts: [Projects], dataSources: [appState], port: 3000, serves: CoreApi }
     deployable web { platform: ${platformOf(target)}${designClauseFor(target)}, targets: api, ui: WebApp, port: 3001 }
   }
 
@@ -62,7 +63,7 @@ language Domain { term Project { plural: Projects } term Task { plural: Tasks } 
 const noDisplaySystem = (target: string): string => `
   system S {
     subdomain M {
-      context C {
+      context C has handlers {
         aggregate Customer { name: string }
       }
     }
@@ -75,7 +76,8 @@ const noDisplaySystem = (target: string): string => `
     }
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
-    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none }
+    api MApi has routes(of: M)
+    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
     deployable web { platform: ${platformOf(target)}${designClauseFor(target)}, targets: api, ui: WebApp, port: 3001 }
   }
 

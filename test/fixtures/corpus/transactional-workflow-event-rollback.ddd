@@ -13,10 +13,9 @@
 // Why `debitTwice` and not the unique-reference repro: the behavioural tier's
 // PGlite database is synthesised from the drizzle schema, which carries no
 // unique index (that lives in the emitted migration), so a duplicate reference
-// would not fail there.  An optimistic-concurrency conflict needs nothing but
-// the `version` column: two handles on the same row, both debited, so the
-// SECOND save is stale and 409s after the first save has already drained
-// `Debited`.
+// would not fail there.  The second debit asks for more than the balance, so
+// its handler refuses (422) after the first command has already saved and
+// drained its `Debited`.
 //
 // Pre-fix, on that tier's single-connection PGlite, the run does not even
 // miscount — the reactor queries the connection the open transaction holds and
@@ -27,7 +26,7 @@ system TransactionalWorkflowEventRollback {
     context Ledger has handlers {
       event Debited { acct: Acct id, amount: int }
 
-      aggregate Acct has crud {
+      aggregate Acct is optimisticallyConcurrent, has crud {
         name: string
         balance: int
 
@@ -38,30 +37,33 @@ system TransactionalWorkflowEventRollback {
         }
       }
 
-      aggregate Audit { note: string }
+      aggregate Audit is optimisticallyConcurrent { note: string }
+
+      command CreateAudit { note: string }
+      commandHandler CreateAudit(cmd: CreateAudit): Audit id {
+        let o = Audit.create(note: cmd.note)
+        return o.id
+      }
 
       // The consumer whose side effect must not survive a rollback.
       workflow onDebit {
         a: Acct id
-        create(e: Debited) by e.acct { let x = Audit.create(note: "debited") }
+        create(e: Debited) by e.acct { send CreateAudit { note: "debited" } }
       }
 
       // Commits: its `Debited` reaches the reactor once, after the commit.
       workflow debitOnce transactional {
         create(src: Acct id) {
-          let s = Acct.get(src)
-          s.debit(10)
+          send DebitAcctCommand { id: src, amount: 10 }
         }
       }
 
-      // Always rolls back: the second handle's save is stale (409), after the
-      // first handle's save has already drained its `Debited`.
+      // Always rolls back: the second debit is refused (422), after the first
+      // command's save has already drained its `Debited`.
       workflow debitTwice transactional {
         create(src: Acct id) {
-          let first = Acct.get(src)
-          let second = Acct.get(src)
-          first.debit(10)
-          second.debit(10)
+          send DebitAcctCommand { id: src, amount: 10 }
+          send DebitAcctCommand { id: src, amount: 1000 }
         }
       }
     }
@@ -91,7 +93,7 @@ system TransactionalWorkflowEventRollback {
 
     // The rolled-back run: neither debit survives, and neither `Debited` may
     // reach the reactor.
-    expect(api.debitTwice.run({ src: a.id })).toThrow(409)
+    expect(api.debitTwice.run({ src: a.id })).toThrow(422)
     let twice = api.accts.getById(a)
     expect(twice.balance).toBe(90)
     let afterTwice = api.audits.all()

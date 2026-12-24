@@ -18,7 +18,7 @@ system Ledgerfront {
 
   subdomain Billing {
     context Invoicing has handlers {
-      aggregate Invoice has crud {
+      aggregate Invoice is optimisticallyConcurrent, has crud {
         label: string
         amount: money
         total: int provenanced

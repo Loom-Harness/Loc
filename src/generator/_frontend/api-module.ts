@@ -339,6 +339,8 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
   // never receives the error variant at 200 (it's intercepted into a
   // ProblemDetails non-2xx and reified from the thrown `ApiError` at the call
   // site), but the type carries every arm so the `switch (result.type)` narrows.
+  // The success payloads those unions `.extend(…)`, and the records they nest.
+  for (const r of agg.unionRecords) lines.push(...emitRecordSchema(r));
   let emittedUnionResponse = false;
   for (const op of agg.operations) {
     if (!op.union) continue;
@@ -731,6 +733,18 @@ export function emitResponseSchema(
   return lines;
 }
 
+/** The `<Record>Response` zod schema of a declared record a union return
+ *  serves. */
+function emitRecordSchema(record: FrontendAggregate["unionRecords"][number]): string[] {
+  const name = `${record.name}Response`;
+  return [
+    `export const ${name} = z.object({`,
+    ...record.fields.map((f) => `  ${f.name}: ${zodForResponse(f.type, f.optional)},`),
+    `});`,
+    `export type ${name} = z.infer<typeof ${name}>;`,
+  ];
+}
+
 /** A response record field's wire type: the carrier around a provenanced
  *  field, and a contained part named by its entity rather than its
  *  `<Part>Response` record (the schema emitter appends the suffix). */
@@ -858,6 +872,11 @@ function zodForResponseInner(t: TypeIR): string {
   // Inline discriminated union (`A or B`) → its emitted `<Name>Schema` (the
   // schema is emitted per find return that uses it).
   if (t.kind === "union") return unionInstanceName(t.variants);
+  // A `T paged` answer read off an explicit route: the envelope, inline.
+  const paged = pagedReturn(t);
+  if (paged) {
+    return `z.object({ items: z.array(${zodForResponseInner(paged.arg)}), page: z.number().int(), pageSize: z.number().int(), total: z.number().int(), totalPages: z.number().int() })`;
+  }
   const info = wireTypeInfo(t, "response");
   if (info.isNullable) return `${zodForResponseInner(peelNullable(t))}.nullish()`;
   if (info.isCollection) return `z.array(${zodForResponseInner(peelCollection(t))})`;

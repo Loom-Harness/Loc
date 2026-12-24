@@ -18,10 +18,10 @@ const FIXTURE = `
 system NS {
   subdomain D {
     context Shop has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         note: string?
-        contains shipment: Shipment
+        contains shipment: Shipment?
         entity Shipment { carrier: string  trackingCode: string }
         operation ship(carrier: string, tracking: string) {
           shipment := Shipment { carrier: carrier, trackingCode: tracking }

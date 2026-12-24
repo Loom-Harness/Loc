@@ -10,7 +10,7 @@
 system CompoundVanillaSys {
   subdomain Fulfillment {
     context Fulfillment has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customerId: string
         status: string
       }

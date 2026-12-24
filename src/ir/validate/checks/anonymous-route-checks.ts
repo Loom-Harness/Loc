@@ -5,9 +5,17 @@
 // deployable (`admitsAnonymous`, `src/ir/plan/entry-surface.ts`).  Such a caller
 // has no principal and no tenant, so there is no tenant floor its reads could
 // take and no tenant its writes could stamp: a route that reaches a
-// `tenantOwned` aggregate (its own rows, or through its body) is refused here.
+// `tenantOwned` aggregate (its own rows, through its body, or through a command
+// the body sends) is refused here, and so is one that starts a workflow keeping
+// an instance (`entryWrites`): the instance carries its starter's tenant, so one
+// with none would be shared by every anonymous starter.  A route that reads a
+// folded projection's rows is refused unless every event the projection folds
+// belongs to no tenant (`foldTenancyVerdict` answers `exempt`): such rows carry no
+// tenant and are shared data.
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { foldTenancyVerdict } from "../../enrich/fold-tenancy.js";
+import { entryWrites } from "../../plan/entry-rules.js";
 import { entrySurface, requiresSignIn } from "../../plan/entry-surface.js";
 import type { BoundedContextIR, SystemIR } from "../../types/loom-ir.js";
 import { classifyTenantStance } from "../../util/tenant-stance.js";
@@ -24,11 +32,13 @@ export function validateAnonymousRoutes(sys: SystemIR, diags: LoomDiagnostic[]):
     if (contexts.length === 0) continue;
     for (const e of entrySurface({ deployable: d, contexts, sys }).entries) {
       if (e.principal !== "anonymous" || e.role !== "api" || e.trigger.via !== "http") continue;
-      const tenantOwned = e.rowScopes.flatMap((t) => {
-        // A workflow's instance rows and a folded projection's rows carry the
-        // tenant of the caller who wrote them under a system with a tenancy.
+      const tenantOwned = [...e.rowScopes, ...entryWrites(e, contexts)].flatMap((t) => {
+        // A workflow's instance rows carry the tenant of what started them.
         if (t.kind === "workflowInstance") return [t.workflow];
-        if (t.kind === "projectionRows") return [t.projection];
+        if (t.kind === "projectionRows") {
+          const fold = ctxByName.get(t.context)?.projections.find((p) => p.name === t.projection);
+          return fold && foldTenancyVerdict(fold, sys) === "exempt" ? [] : [t.projection];
+        }
         const agg = ctxByName.get(t.context)?.aggregates.find((a) => a.name === t.aggregate);
         return agg && classifyTenantStance(agg, sys) === "tenantOwned" ? [t.aggregate] : [];
       });
@@ -46,7 +56,7 @@ export function validateAnonymousRoutes(sys: SystemIR, diags: LoomDiagnostic[]):
           names: names.map((n) => `'${n}'`).join(", "),
         }),
         source: e.owner.context
-          ? `${e.owner.context}/${e.owner.aggregate ?? e.owner.handler ?? ""}`
+          ? `${e.owner.context}/${e.owner.aggregate ?? e.owner.handler ?? e.owner.workflow ?? ""}`
           : d.name,
       });
     }

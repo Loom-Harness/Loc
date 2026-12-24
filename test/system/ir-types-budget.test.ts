@@ -34,7 +34,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `observers` are absent when it declares none (every builtin and test-built
   // aggregate), an observer's `guard` without a `when`, and its
   // `capabilityOrigin` on a hand-written one, as for a precondition, and an
-  // `in { … }` test line's `org` and `reason` (each absent when the line omits it).
+  // `in { … }` test line's `tenant` and `reason` (each absent when the line omits it).
   // A `fail send` test line's `context` is absent when the author writes the
   // record unqualified.
   "aggregate.ts": 21,
@@ -71,16 +71,18 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `exists` carries `forWrite` (only on `for write`), `read` (only in an
   // in-app gate position; a query-position quantifier has no read) and
   // `ignoring` (only on the registry's derived member read); a `paren`
-  // carries `can` only where a permission query `can o.op()` lowered to it; a
+  // carries `can` only where a permission query `can o.op()` lowered to it, and
+  // `exposed` only where the author wrote `exposed(…)`; a
   // page's api call carries `paged` only on a list read that answers one page and
-  // `responseType` only on an explicit route.
-  "expr.ts": 40,
+  // `responseType` only on an explicit route, `answersId` only on a `create` call,
+  // and `tenantLink` only on a link to a link-only route in a ui with a tenant
+  // switcher.
+  "expr.ts": 43,
 
   // Kept: `AssociationIR.unchecked` is absent on a checked collection; the join table
   // reads it to leave the target column without a foreign key.  `UniqueKeyIR.ignoring`
   // is absent on every key but `unique (…) ignoring tenantOwned`.
-  // `FieldIR.exposed` is set only where the author wrote the opt-out.
-  "members.ts": 15,
+  "members.ts": 14,
 
   // `UnresolvedTypeSite`/`LoweringViolation` carry `origin` through `Sourced`.
   // Kept: the table move's two contexts (qualified form only), an enum rename's
@@ -97,8 +99,8 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   "queries.ts": 0,
 
   // Kept: an operation `emit`'s `inOrg`, absent on every emit outside a
-  // `with organizationContext.org = …` block (the event is raised in the
-  // operation's own org).
+  // `with currentTenant = …` block (the event is raised in the
+  // operation's own tenant).
   "stmt.ts": 10,
 
   // Kept: the declared-or-absent system blocks (`user`, `auth`, `tenancy`,
@@ -108,7 +110,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // tenancy registry, the tenancy block's two bindings (a block may bind
   // neither, and a system may declare no block) and the membership entry's
   // `inviteTtl:` (absent = the default lifetime) and `founderRole:` (absent =
-  // a founded org invites nobody), a timer's inert clauses, and a storage's instance /
+  // a founded tenant invites nobody), a timer's inert clauses, and a storage's instance /
   // connection (absent = derived by the orchestrator), the system's
   // `adapters` (absent when it declares none) and an adapter's `use:` storage
   // (absent when it reaches no `restApi`).
@@ -122,7 +124,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
 
   // `TypeIR.primitive.max`: present only on a `bytes(max: N)`.
   // Kept: `unchecked` on the `id` arm is absent on a checked reference.
-  "types.ts": 4,
+  "types.ts": 5, // `entity.createAnswer`: set only on what a `create` over an api answers
 
   // `RouteIR.sends`: present only on a `send <Ctx>.<Record>` route;
   // `UiIR.frames`: absent when the ui declares no `frame:`; `FrameIR.markup`:
@@ -135,7 +137,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `QueryHandlerIR.origin`: present only on a handler a macro wrote;
   // `CommandHandlerIR.isolation`: present only on `isolation(<level>)`;
   // `WorkflowIR.instanceTenancy`: present only on a workflow whose instance
-  // rows carry an org.
+  // rows carry a tenant.
   "workflow.ts": 13,
 
   // `projection-let`'s `args` (only a parameterised query-time projection) and

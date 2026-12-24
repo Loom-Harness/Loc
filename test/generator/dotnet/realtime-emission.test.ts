@@ -28,15 +28,20 @@ system RealtimeShop {
     event OrderPlaced is tenantOwned { order: Order id, at: datetime }
     event ShipmentRequested is tenantOwned { shipment: Shipment id, order: Order id, at: datetime }
 ${channel}
+    command CreateShipment { orderRef: Order id  status: string }
+    commandHandler CreateShipment(cmd: CreateShipment): Shipment id {
+      let o = Shipment.create(orderRef: cmd.orderRef, status: cmd.status)
+      return o.id
+    }
+
     workflow OrderFulfillment {
       orderId: Order id
       create(p: OrderPlaced) by p.order {
-        let ship = Shipment.create(orderRef: p.order, status: "Pending")
-        emit ShipmentRequested { shipment: ship.id, order: p.order, at: now() }
+        let ship: Shipment id = send CreateShipment { orderRef: p.order, status: "Pending" }
+        emit ShipmentRequested { shipment: ship, order: p.order, at: now() }
       }
       on(s: ShipmentRequested) by s.order {
-        let ship = Shipment.get(s.shipment)
-        ship.markTracked()
+        send MarkTrackedShipmentCommand { id: s.shipment }
       }
     }
   }
@@ -135,14 +140,14 @@ system TenantShop {
   subdomain Core {
     tenancy using Organization
     context Fulfillment has handlers {
-      aggregate Order is tenantOwned has crud { status: string }
-      aggregate Plan has crud { title: string }
+      aggregate Order is tenantOwned, optimisticallyConcurrent has crud { status: string }
+      aggregate Plan is optimisticallyConcurrent, has crud { title: string }
       event OrderPlaced is tenantOwned { order: Order id, at: datetime }
       event PlanPublished { plan: Plan id, at: datetime }
       channel Lifecycle { carries: [OrderPlaced, PlanPublished]  delivery: broadcast  retention: ephemeral }
     }
     context Accounts has handlers {
-      aggregate Organization has crud { name: string }
+      aggregate Organization is optimisticallyConcurrent, has crud { name: string }
       policy { write Organization requires currentUser.isSystem }
     }
   }

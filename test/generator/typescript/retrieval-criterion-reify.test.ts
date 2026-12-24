@@ -46,7 +46,7 @@ system Tenancy {
   user { id: guid  tenantId: string }
   subdomain Core {
     context Ledger has handlers {
-      aggregate Account {
+      aggregate Account is optimisticallyConcurrent {
         tenantId: string
         balance: int
       }

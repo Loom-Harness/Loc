@@ -50,7 +50,7 @@ of default-deny errors), so compile early and often.
 | --- | --- |
 | "How do I …" | `docs/how-do-i.md` |
 | A function on a string, date, list, money | `docs/stdlib.md` (authoritative for what exists today) |
-| `is …` capabilities (versioned, auditable, softDeletable, tenantOwned) | `docs/capabilities.md` |
+| `is …` capabilities (versioned, timestamped, attributed, softDeletable, tenantOwned) | `docs/capabilities.md` |
 | Who may call what; row visibility; masks | `docs/auth.md` |
 | Workflows, sagas, timers | `docs/workflow.md`, `examples/timers.ddd` |
 | Records, `T or E`, paging | `docs/payloads.md` |

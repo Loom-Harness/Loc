@@ -1,10 +1,10 @@
-// The realtime room is keyed on the org the request operates in, checked on the
-// generated code of `realtime-org.ddd` (`tenant: header`, so no home org): two
-// members of two orgs each stream `/api/realtime/events`, and a note touched in
-// one org reaches that org's browser only.  A room keyed on the token's tenant
+// The realtime room is keyed on the tenant the request operates in, checked on the
+// generated code of `realtime-tenant.ddd` (`tenant: header`, so no home tenant): two
+// members of two tenants each stream `/api/realtime/events`, and a note touched in
+// one tenant reaches that tenant's browser only.  A room keyed on the token's tenant
 // claim — the same for both callers — would deliver it to both.
 //
-//   node realtime-org.mjs     (from test/behavioral, after `npm ci`)
+//   node realtime-tenant.mjs     (from test/behavioral, after `npm ci`)
 //
 // `run.mjs` runs it after the corpus, so the node behavioural leg gates it.
 
@@ -45,7 +45,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const claimsOf = (id) =>
   Buffer.from(JSON.stringify({ id, tenantId: "shared", email: `${id}@x.test` })).toString("base64");
 
-/** A browser of `org` on the stream: counts the frames it reads per event type. */
+/** A browser of `tenant` on the stream: counts the frames it reads per event type. */
 async function browser(app, user, org) {
   const abort = new AbortController();
   const res = await app.fetch(
@@ -56,7 +56,7 @@ async function browser(app, user, org) {
   );
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
-  const state = { frames: 0, notices: 0, status: res.status };
+  const state = { frames: 0, notices: 0, notice: null, frame: null, status: res.status };
   let text = "";
   void (async () => {
     for (;;) {
@@ -66,6 +66,10 @@ async function browser(app, user, org) {
       const lines = text.split("\n");
       state.frames = lines.filter((l) => l === "event: NoteTouched").length;
       state.notices = lines.filter((l) => l === "event: ProductNotice").length;
+      const touched = lines[lines.indexOf("event: NoteTouched") + 1];
+      if (state.frames > 0 && touched?.startsWith("data: ")) state.frame = JSON.parse(touched.slice(6));
+      const data = lines[lines.indexOf("event: ProductNotice") + 1];
+      if (state.notices > 0 && data?.startsWith("data: ")) state.notice = JSON.parse(data.slice(6));
     }
   })();
   return {
@@ -105,9 +109,15 @@ async function run(mod) {
     };
     const onAcme = await browser(booted.app, "ann", ACME);
     const onGlobex = await browser(booted.app, "gil", GLOBEX);
-    browsers.push(onAcme, onGlobex);
+    // eve is a member of Acme whom `read Note` refuses.
+    const refused = await browser(booted.app, "eve", ACME);
+    browsers.push(onAcme, onGlobex, refused);
     const made = await post("/api/notes", "ann", ACME, { text: "hello" });
-    await post(`/api/notes/${made.body.id}/touch`, "ann", ACME);
+    // A whole second and an unscaled amount, as below.
+    await post(`/api/notes/${made.body.id}/touch`, "ann", ACME, {
+      atTime: "2026-03-04T05:06:07Z",
+      charge: "7.5",
+    });
     for (let i = 0; i < 100 && onAcme.state.frames < 1; i += 1) await sleep(20);
     await sleep(150);
     check(
@@ -120,8 +130,34 @@ async function run(mod) {
       onGlobex.state.status === 200 && onGlobex.state.frames === 0,
       { globex: onGlobex.state },
     );
+    check(
+      "a member the source's read gate refuses gets no frame",
+      refused.state.status === 200 && refused.state.frames === 0,
+      { eve: refused.state },
+    );
+    const noteRead = await (
+      await booted.app.fetch(
+        new Request(`http://x/api/notes/${made.body.id}`, {
+          headers: { "x-dev-claims": claimsOf("ann"), "x-tenant": ACME },
+        }),
+      )
+    ).json();
+    check(
+      "a gated source's frame spells datetime and money as the read does, without its masked field",
+      noteRead.fee === "7.5000" &&
+        onAcme.state.frame?.fee === noteRead.fee &&
+        onAcme.state.frame?.at === noteRead.at &&
+        !("margin" in onAcme.state.frame),
+      { frame: onAcme.state.frame, read: noteRead },
+    );
     const product = await post("/api/products", "ann", ACME, { title: "Widget" });
-    await post(`/api/products/${product.body.id}/announce`, "ann", ACME, { text: "back in stock" });
+    // A whole second and an unscaled amount: `JSON.stringify` of the domain
+    // values would spell both differently from a read.
+    await post(`/api/products/${product.body.id}/announce`, "ann", ACME, {
+      text: "back in stock",
+      atTime: "2026-01-02T03:04:05Z",
+      charge: "12.5",
+    });
     for (let i = 0; i < 100 && (onAcme.state.notices < 1 || onGlobex.state.notices < 1); i += 1)
       await sleep(20);
     await sleep(150);
@@ -129,6 +165,20 @@ async function run(mod) {
       "an org-less event on a broadcast channel reaches every org's browser once",
       onAcme.state.notices === 1 && onGlobex.state.notices === 1,
       { acme: onAcme.state, globex: onGlobex.state },
+    );
+    const read = await booted.app.fetch(
+      new Request(`http://x/api/products/${product.body.id}`, {
+        headers: { "x-dev-claims": claimsOf("ann"), "x-tenant": ACME },
+      }),
+    );
+    const row = await read.json();
+    const spelled = (o) => ({ at: o?.at, fee: o?.fee, price: o?.price });
+    check(
+      "a frame spells datetime and money as the REST read does",
+      row.fee === "12.5000" &&
+        row.at === "2026-01-02T03:04:05Z" &&
+        JSON.stringify(spelled(onAcme.state.notice)) === JSON.stringify(spelled(row)),
+      { frame: onAcme.state.notice, read: row },
     );
   } catch (err) {
     check("harness", false, err instanceof Error ? err.stack : String(err));
