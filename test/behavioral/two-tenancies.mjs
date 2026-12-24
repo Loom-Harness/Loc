@@ -10,14 +10,17 @@
 //               a read and on a write, and nothing is stored           → each app's own membership
 //   switch      naming a clinic in `x-tenant-context` at the labs app is
 //               refused 403                                            → each app's own registry
+//   suite       the generated `test e2e` suite, each block against the app it
+//               names, `in { tenant }` read in that app's tenancy         → the rendered suite
 //   shared      a rename of a shared country, raised in the shared
 //               app, reaches a fold of each tenancy, and every tenant
 //               reads the same row                                     → an event of no tenancy
 //
 //   node two-tenancies.mjs        (from test/behavioral, after `npm ci`)
 //
-// `run.mjs` runs it after the corpus, so the node behavioural leg gates it.  A
-// `test e2e` block signs in to one deployable, so it can't drive this.
+// `run.mjs` runs it after the corpus, so the node behavioural leg gates it.
+// A `test e2e` block calls one deployable, so what involves two is checked here
+// and not in the model.
 
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
@@ -25,6 +28,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { optInTestReset } from "./proc.mjs";
 import { MIGRATOR_IMPORT, applyMigrationsStmt } from "./emitted-schema.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -40,6 +44,10 @@ import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
 ${APPS.map((a) => `import * as ${a}Schema from ${at(a, "host/schema.ts")};
 import { bootApp as ${a}Boot } from ${at(a, "host/boot.ts")};`).join("\n")}
+import { loadApiTests } from ${J(join(REPO, "web/src/testing/run-api-tests.ts"))};
+import { runTests } from ${J(join(REPO, "web/src/testing/harness.ts"))};
+import { transform } from "esbuild";
+import { readFileSync } from "node:fs";
 import { createInProcessTransport } from ${at("reference", "host/channels.ts")};
 
 const NORTH = "00000000-0000-4000-8000-00000000c001";
@@ -58,15 +66,6 @@ export async function run() {
     ${APPS.map((a) => `pg.${a} = new PGlite();
     { const db = pg.${a}; ${applyMigrationsStmt(join(genDir, a), "db")} }
     booted.${a} = await ${a}Boot(drizzle(pg.${a}, { schema: ${a}Schema }), opts);`).join("\n    ")}
-
-    // The two registries and one member each, as an onboarded system holds them.
-    await pg.clinics.query("insert into clinic_directory.clinics (id, name) values ($1, 'North'), ($2, 'South')", [NORTH, SOUTH]);
-    await pg.labs.query("insert into lab_directory.labs (id, name) values ($1, 'Delta')", [DELTA]);
-    const member = (app, table, tenant, user, role) =>
-      pg[app].query(\`insert into \${table} (id, tenant_id, "user", role, name, email, invited_at, status) values ($1, $2, $3, $4, $3, $3 || '@example.com', now(), 'active')\`, [crypto.randomUUID(), tenant, user, role]);
-    await member("clinics", "clinic_people.doctors", NORTH, "nora", "doctor");
-    await member("clinics", "clinic_people.doctors", SOUTH, "sam", "doctor");
-    await member("labs", "lab_people.technicians", DELTA, "lena", "technician");
 
     const who = { nora: NORTH, sam: SOUTH, lena: DELTA };
     const send = async (app, user, method, path, body, headers = {}) => {
@@ -126,6 +125,23 @@ export async function run() {
     for (let i = 0; i < 400 && !arrived(folds); i += 1) { await sleep(25); folds = await reads(); }
     check("shared: an event of the shared context reaches a fold of each tenancy, one row for every tenant",
       country.status === 201 && renamed.status < 300 && arrived(folds), { country, renamed, folds });
+
+    // suite: last, since each block may start on emptied tables.
+    const source = readFileSync(${J(join(genDir, "e2e", "TwoTenancies.e2e.test.ts"))}, "utf8");
+    const ports = { 4000: "clinics", 4001: "labs", 4002: "reference" };
+    const cases = await loadApiTests({
+      source,
+      compile: async (ts) => (await transform(ts, { loader: "ts", format: "cjs" })).code,
+      env: { TEST_RESET_TOKEN: process.env.TEST_RESET_TOKEN },
+      dispatch: async (req) => {
+        const app = booted[ports[new URL(req.url).port]].app;
+        const r = await app.fetch(new Request(req.url, { method: req.method, headers: req.headers, body: req.body ?? undefined }));
+        return { ok: true, response: { status: r.status, statusText: r.statusText, headers: Object.fromEntries(r.headers), body: await r.text() }, durationMs: 0 };
+      },
+    });
+    const ran = await runTests(cases);
+    check("suite: the generated tests pass, each in its own app's tenancy (" + ran.length + ")",
+      ran.length === 4 && ran.every((t) => t.status === "pass"), ran.filter((t) => t.status !== "pass"));
   } catch (err) {
     check("harness", false, err instanceof Error ? err.stack : String(err));
   } finally {
@@ -139,6 +155,7 @@ export async function run() {
 
 /** Generate the model, bundle the entry, run the checks; returns the checks. */
 export async function runTwoTenancyChecks() {
+  optInTestReset();
   const genDir = mkdtempSync(join(tmpdir(), "loom-two-tenancies-"));
   const workDir = join(HERE, ".work", "two-tenancies");
   mkdirSync(workDir, { recursive: true });

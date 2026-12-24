@@ -30,6 +30,7 @@ import { angularTarget } from "../../src/generator/angular/walker/angular-target
 import { tsxTarget } from "../../src/generator/react/walker/tsx-target.js";
 import { svelteTarget } from "../../src/generator/svelte/walker/svelte-target.js";
 import { vueTarget } from "../../src/generator/vue/walker/vue-target.js";
+import { forReferencePair } from "../_helpers/api-reads.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
@@ -127,7 +128,9 @@ describe("pack-chrome i18n — error-boundary heading", () => {
   it("stays byte-identical (raw heading, both positions) with i18n off", async () => {
     const mantine = await generateSystemFiles(SYSTEM("react", "mantine", `Text { status }`));
     expect(appOf(mantine)).toContain(`<Alert color="red" title="Something went wrong">`);
-    const shadcn = await generateSystemFiles(SYSTEM("react", "shadcn", `Text { status }`));
+    const shadcn = await generateSystemFiles(
+      forReferencePair(SYSTEM("react", "shadcn", `Text { status }`)),
+    );
     expect(appOf(shadcn)).toContain(`<AlertTitle>Something went wrong</AlertTitle>`);
     const vuetify = await generateSystemFiles(SYSTEM("vue", "vuetify", `Text { status }`));
     expect(shellOf(vuetify, "src/App.vue")).toContain(
@@ -144,7 +147,9 @@ describe("pack-chrome i18n — nav-toggle aria", () => {
   it("stays byte-identical (raw aria, both wordings) with i18n off", async () => {
     const chakra = await generateSystemFiles(SYSTEM("react", "chakra", `Text { status }`));
     expect(appOf(chakra)).toContain(`aria-label="Open menu"`);
-    const shadcn = await generateSystemFiles(SYSTEM("react", "shadcn", `Text { status }`));
+    const shadcn = await generateSystemFiles(
+      forReferencePair(SYSTEM("react", "shadcn", `Text { status }`)),
+    );
     expect(appOf(shadcn)).toContain(`aria-label="Toggle navigation"`);
     const shadcnVue = await generateSystemFiles(SYSTEM("vue", "shadcnVue", `Text { status }`));
     expect(shellOf(shadcnVue, "src/App.vue")).toContain(
@@ -165,7 +170,7 @@ describe("pack-chrome i18n — loader aria-label", () => {
     // translatable: the extractor yields `chrome.loading`, the runtime ships, and
     // the spinner aria binds through t().  Chrome + emission stay in lockstep.
     const files = await generateSystemFiles(
-      SYSTEM("react", "shadcn", `Stack { Text { status }, Loader() }`),
+      forReferencePair(SYSTEM("react", "shadcn", `Stack { Text { status }, Loader() }`)),
     );
     const page = pageOf(files, "home.tsx");
     expect(page).toContain(`aria-label={t("chrome.loading", "Loading")}`);
@@ -175,7 +180,9 @@ describe("pack-chrome i18n — loader aria-label", () => {
   it("stays byte-identical (no runtime) for a page with neither strings nor chrome", async () => {
     // No authored literal and no chrome-bearing primitive → nothing to extract →
     // no runtime, no t import.  The pre-i18n output is unchanged.
-    const files = await generateSystemFiles(SYSTEM("react", "shadcn", `Text { status }`));
+    const files = await generateSystemFiles(
+      forReferencePair(SYSTEM("react", "shadcn", `Text { status }`)),
+    );
     const page = pageOf(files, "home.tsx");
     expect(page).not.toContain("import { t }");
     expect([...files].some(([p]) => p.endsWith("locales/en.json"))).toBe(false);
@@ -189,7 +196,7 @@ describe("pack-chrome i18n — loader aria-label", () => {
     // carries, or a locale-less app would render one thing and the catalog
     // would document another.
     const files = await generateSystemFiles(
-      SYSTEM("react", "shadcn", `Stack { Heading { "Welcome" }, Loader() }`),
+      forReferencePair(SYSTEM("react", "shadcn", `Stack { Heading { "Welcome" }, Loader() }`)),
     );
     const catalog = catalogOf(files);
     const chromeKeys = Object.keys(catalog).filter((k) => k.startsWith("chrome."));
@@ -549,7 +556,7 @@ describe("pack-chrome i18n — select placeholder", () => {
     );
 
   it("React (shadcn): binds the placeholder through t() keyed to the catalog", async () => {
-    const files = await generateSystemFiles(SELECT_SYSTEM("react", "shadcn"));
+    const files = await generateSystemFiles(forReferencePair(SELECT_SYSTEM("react", "shadcn")));
     const page = pageOf(files, "home.tsx");
     expect(page).toContain(`placeholder={t("chrome.selectPlaceholder", "Select…")}`);
     // Renders into the PAGE, so `t` must be on the page's own import block —
@@ -590,7 +597,7 @@ describe("pack-chrome i18n — select placeholder", () => {
     // Heading).  Both halves answer the same question, so the binding can never
     // outrun the key.
     const files = await generateSystemFiles(
-      PICKER_FORM(`Stack { Heading { "New order" }, CreateForm { of: Order } }`),
+      forReferencePair(PICKER_FORM(`Stack { Heading { "New order" }, CreateForm { of: Order } }`)),
     );
     const page = pageOf(files, "home.tsx");
     expect(page).toContain(`placeholder={t("chrome.selectPlaceholder", "Select…")}`);
@@ -604,7 +611,9 @@ describe("pack-chrome i18n — select placeholder", () => {
     // shipping `src/i18n.ts`, `locales/en.json` and the `intl-messageformat`
     // dependency into an app with nothing to translate.  `FORM_CHROME` is merged
     // only for an ALREADY-enabled UI precisely so this case stays untouched.
-    const files = await generateSystemFiles(PICKER_FORM(`CreateForm { of: Order }`));
+    const files = await generateSystemFiles(
+      forReferencePair(PICKER_FORM(`CreateForm { of: Order }`)),
+    );
     const page = pageOf(files, "home.tsx");
     expect(page).toContain(`placeholder="Select…"`);
     expect(page).not.toContain("chrome.selectPlaceholder");
@@ -619,7 +628,9 @@ describe("pack-chrome i18n — select placeholder", () => {
     // for the aggregate the `DestroyForm` names, merged for an app that is
     // ALREADY i18n-enabled rather than flipping i18n on for a form-only page.
     const files = await generateSystemFiles(
-      SYSTEM("react", "shadcn", `Stack { Heading { "Welcome" }, DestroyForm { of: Order } }`),
+      forReferencePair(
+        SYSTEM("react", "shadcn", `Stack { Heading { "Welcome" }, DestroyForm { of: Order } }`),
+      ),
     );
     const catalog = catalogOf(files);
     expect(catalog[chromeKey("deleteEntity.Order")]).toBe("Delete Order");
@@ -871,7 +882,7 @@ describe("pack-chrome i18n — non-literal column header fallback", () => {
   const TABLE = `Stack { Heading { "Orders" }, Table { rows: Sales.Order.all, Column { "Code", o => o.status }, Column { status, o => o.status } } }`;
 
   it("React: the `Column N` header binds through t() and is catalogued", async () => {
-    const files = await generateSystemFiles(SYSTEM("react", "shadcn", TABLE));
+    const files = await generateSystemFiles(forReferencePair(SYSTEM("react", "shadcn", TABLE)));
     expect(pageOf(files, "home.tsx")).toContain(`t("chrome.column.2", "Column 2")`);
     expect(catalogOf(files)["chrome.column.2"]).toBe("Column 2");
     // The literal header is content-keyed, so it takes no positional key.
@@ -880,10 +891,12 @@ describe("pack-chrome i18n — non-literal column header fallback", () => {
 
   it("stays the raw `Column N` text when the app carries no translatable string", async () => {
     const files = await generateSystemFiles(
-      SYSTEM(
-        "react",
-        "shadcn",
-        `Table { rows: Sales.Order.all, Column { status, o => o.status } }`,
+      forReferencePair(
+        SYSTEM(
+          "react",
+          "shadcn",
+          `Table { rows: Sales.Order.all, Column { status, o => o.status } }`,
+        ),
       ),
     );
     expect(pageOf(files, "home.tsx")).toContain("Column 1");

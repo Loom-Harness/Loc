@@ -305,8 +305,10 @@ language Domain { term Order { plural: Orders } }
     const found = await problems("SalesApi.shipOrder");
     expect(found).toHaveLength(1);
     expect(found[0]).toMatch(/^loom\.unhandled-result: .*drops its Rejected case/);
-    // The aggregate-shaped form keeps its default handling.
-    expect(await problems("of: Order, op: ship")).toEqual([]);
+    // The aggregate-shaped form is refused on the reference pair, not for its result.
+    const shaped = await problems("of: Order, op: ship");
+    expect(shaped).toHaveLength(1);
+    expect(shaped[0]).toMatch(/^loom\.ui-call-api-shaped/);
   });
 
   it("refuses onResult on a form that names no api operation", async () => {
