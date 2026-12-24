@@ -12,9 +12,9 @@ import type { BoundedContextIR } from "../types/loom-ir.js";
 import { bytesType } from "../util/bytes-type.js";
 
 /** The largest body, declared `bytes` aside. */
-export const MAX_BODY_BYTES = 1024 * 1024;
+export const DEFAULT_BODY_LIMIT = 1024 * 1024;
 /** The largest upload to the file routes. */
-export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+export const DEFAULT_UPLOAD_LIMIT = 25 * 1024 * 1024;
 
 /** What declared `bytes` may add to one request: the most any record of the
  *  hosted contexts carries, at its base64 size. */

@@ -1,4 +1,4 @@
-import { MAX_BODY_BYTES, MAX_UPLOAD_BYTES } from "../../../ir/plan/body-limit.js";
+import { DEFAULT_BODY_LIMIT, DEFAULT_UPLOAD_LIMIT } from "../../../ir/plan/body-limit.js";
 import { isChangeAudited } from "../../../ir/plan/change-audit.js";
 import type { PartnerLinkPlan } from "../../../ir/plan/cross-org-emit.js";
 import { INFO_PATH, SCRAPE_PATHS } from "../../../ir/plan/entry-surface.js";
@@ -921,10 +921,10 @@ export function renderHttpIndex(
       "    }),",
       "  );",
       `  // No request body over ${RUNTIME_ENV.maxBodyBytes} is read${fileUpload ? `, nor an upload over ${RUNTIME_ENV.maxUploadBytes}` : ""}.`,
-      `  const maxBody = Number(process.env.${RUNTIME_ENV.maxBodyBytes} ?? ${MAX_BODY_BYTES})${options.bytesAllowance ? ` + ${options.bytesAllowance}` : ""};`,
+      `  const maxBody = Number(process.env.${RUNTIME_ENV.maxBodyBytes} ?? ${DEFAULT_BODY_LIMIT})${options.bytesAllowance ? ` + ${options.bytesAllowance}` : ""};`,
       ...(fileUpload
         ? [
-            `  const maxUpload = Number(process.env.${RUNTIME_ENV.maxUploadBytes} ?? ${MAX_UPLOAD_BYTES});`,
+            `  const maxUpload = Number(process.env.${RUNTIME_ENV.maxUploadBytes} ?? ${DEFAULT_UPLOAD_LIMIT});`,
             '  app.use("*", limitBody((path) => (path === "/files" || path === "/api/files" ? maxUpload : maxBody)));',
           ]
         : ['  app.use("*", limitBody(() => maxBody));']),
