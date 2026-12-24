@@ -30,7 +30,7 @@
 
 import { ref } from "../../../generator/_imports/symbol.js";
 import { jsGlobal, tsNamed } from "../../../generator/_imports/ts.js";
-import { barrel, obsModule } from "../../../generator/typescript/layout.js";
+import { barrel, NODE_MODULES, obsModule } from "../../../generator/typescript/layout.js";
 import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
 import { wireProjectionValue } from "../../../generator/typescript/repository-wire-builder.js";
 import { TT } from "../../../generator/typescript/ts-symbols.js";
@@ -145,10 +145,11 @@ ${deliver}${doc}export function publishNotice(type: string, row: { key: string; 
     "/** Dispatcher decorator:",
     () => `${helper}/** Dispatcher decorator:`,
   );
+  const eventsImport = `import type * as Events from "${barrel("events")}";`;
   return backplane
     ? announced.replace(
-        'import type * as Events from "./events";',
-        'import type { ChannelTransport, LoomEventEnvelope } from "./channels";\nimport type * as Events from "./events";',
+        eventsImport,
+        `import type { ChannelTransport, LoomEventEnvelope } from "${NODE_MODULES.channels}";\n${eventsImport}`,
       )
     : announced;
 }
