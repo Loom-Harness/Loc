@@ -10,19 +10,14 @@ import { ENTRY_KINDS, type EntryReads } from "../../../src/ir/plan/entry-surface
 const rows = Object.entries(ENTRY_KINDS) as [string, { masks: string; reads: EntryReads }][];
 
 describe("entry read join points", () => {
-  it("a kind that answers rows fires both, or says why it fires none", () => {
+  it("a kind that answers rows fires both, or leaves it to its body, or says why it fires none", () => {
     const silent: string[] = [];
     for (const [kind, { masks, reads }] of rows) {
-      if (masks !== "always") continue;
+      if (masks === "none") continue;
       if (typeof reads === "object" && "none" in reads) silent.push(kind);
-      else expect(reads, kind).toEqual(["read", "disclose"]);
+      else expect(reads, kind).toEqual(masks === "body" ? "body" : ["read", "disclose"]);
     }
     expect(silent).toEqual(["realtimeEvents"]);
-  });
-
-  it("a kind whose body decides what it answers leaves it to the body", () => {
-    for (const [kind, { masks, reads }] of rows)
-      if (masks === "body") expect(reads, kind).toBe("body");
   });
 
   it("a kind that answers no row fires none", () => {

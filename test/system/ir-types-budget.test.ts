@@ -136,7 +136,8 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // extern frame; `FrameIR.externPath`: present only on
   // `frame: extern from "<path>"`; `UiIR.subframes`: absent when the ui declares
   // no `subframe:`; `RouteIR.origin`: present only on a route a macro wrote.
-  "ui.ts": 18,
+  // `UiIR.readModelListeners`: absent when the ui listens to no read model.
+  "ui.ts": 19,
 
   // `QueryHandlerIR.origin`: present only on a handler a macro wrote;
   // `CommandHandlerIR.isolation`: present only on `isolation(<level>)`;
