@@ -507,6 +507,8 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("workflow-stores"))) {
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
   }
   if (checks.length === 0 || checks.some((c) => !c.ok)) storesFailed = 1;
+}
+
 // Folds of one row over two connections are each kept (fold-concurrency.mjs), on
 // both adapters: the row lock needs the real Postgres this leg has.
 let foldsBad = false;
