@@ -153,7 +153,11 @@ export function nodeCalls(files: ReadonlyMap<string, string>, root: string): Nod
   }
   const open: Open[] = [];
   const byNode = new Map<ts.Node, Body>();
+  /** What a body can be called by.  Any other name leads to none, so it is not
+   *  worth the checker's time: most names are locals and columns. */
+  const callable = new Set<string>();
   const begin = (file: string, label: string, node: ts.Node, owner?: string): Open => {
+    callable.add(label);
     const calls: Call[] = [];
     const o: Open = {
       body: { file, label, node, calls, ...(owner ? { owner } : {}) },
@@ -172,6 +176,11 @@ export function nodeCalls(files: ReadonlyMap<string, string>, root: string): Nod
     if (ts.isTypeNode(node) && !ts.isExpressionWithTypeArguments(node)) return;
     if (ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node)) return;
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+      const names = ts.isImportDeclaration(node)
+        ? node.importClause?.namedBindings
+        : node.exportClause;
+      if (names && !ts.isNamespaceImport(names) && !ts.isNamespaceExport(names))
+        for (const n of names.elements) if (n.propertyName) callable.add(n.name.text);
       if (node.moduleSpecifier && !(ts.isImportDeclaration(node) && node.importClause?.isTypeOnly))
         into.names.push(node.moduleSpecifier);
       return;
@@ -209,7 +218,14 @@ export function nodeCalls(files: ReadonlyMap<string, string>, root: string): Nod
     }
     if (ts.isCallExpression(node)) {
       const callee = calledName(node);
-      if (callee) into.calls.push({ node, targets: declarationsOf(callee) });
+      if (callee) {
+        into.calls.push({
+          node,
+          get targets() {
+            return callable.has(callee.getText()) ? declarationsOf(callee) : [];
+          },
+        });
+      }
       const route = routeLabel(node);
       if (route !== undefined) {
         visit(node.expression, into, file);
@@ -247,6 +263,7 @@ export function nodeCalls(files: ReadonlyMap<string, string>, root: string): Nod
         if (at && modules.has(at)) out.push(modules.get(at)!);
         continue;
       }
+      if (!callable.has((name as ts.Identifier).text)) continue;
       for (const d of declarationsOf(name)) {
         const body = byNode.get(d);
         if (body) out.push(body);
