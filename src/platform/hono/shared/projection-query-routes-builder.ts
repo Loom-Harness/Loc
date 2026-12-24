@@ -50,7 +50,6 @@ import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { openRepository } from "../../../generator/typescript/open-repository.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import { synthProjectionFinds } from "../../../generator/typescript/projection-finds.js";
-import { isInstantWireType } from "../../../generator/typescript/raw-row-wire.js";
 import {
   answerHeld,
   concreteName,
@@ -66,7 +65,14 @@ import {
 } from "../../../generator/typescript/read-record.js";
 import { absent, present } from "../../../generator/typescript/record-wire.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
-import { renderModuleExpr } from "../../../generator/typescript/render-module-expr.js";
+import {
+  domainTypeRef,
+  renderModuleExpr,
+} from "../../../generator/typescript/render-module-expr.js";
+import {
+  hydrateFieldExpr,
+  storedUnlikeDomain,
+} from "../../../generator/typescript/repository-find-hydrate.js";
 import {
   DRIZZLE_INTRINSIC_SQL,
   drizzleOp,
@@ -97,6 +103,7 @@ import type { ReadMask } from "../../../ir/plan/mask-points.js";
 import { queryProjectionRouteStatuses } from "../../../ir/plan/read-route-status.js";
 import { readCall } from "../../../ir/plan/read-signature.js";
 import { rowScopeDiscriminator } from "../../../ir/plan/row-scope.js";
+import { absenceProbe } from "../../../ir/plan/value-object-columns.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -697,9 +704,11 @@ function emitQueryProjectionRoute(
   const rowWire = (
     args: RowArg[],
     fields: readonly string[],
+    /** Whether the caller sees each masked member the row reads. */
     binds: readonly string[] = [],
     /** The statements naming the row to the answer it goes into. */
     served: readonly string[] = [],
+    locals: readonly string[] = [],
   ) => {
     const selects = (p.query!.selects ?? []).filter((sel) => !sel.aggregate);
     const scope: RowArg[] = [
@@ -721,7 +730,7 @@ function emitQueryProjectionRoute(
       `export function ${name}(`,
       ...scope.map((a) => `  ${a.name}: ${a.type},`),
       `) {`,
-      ...binds.map((b) => `  ${b}`),
+      ...[...binds, ...locals].map((b) => `  ${b}`),
       ...served,
       `  return ${ref(tsNamed(NODE_MODULES.wire, "wire"))}({`,
       ...fields.map((f) => `    ${f},`),
@@ -979,18 +988,22 @@ function emitQueryProjectionRoute(
     ? ctx.projections.find((q) => q.name === source)?.correlationField
     : undefined;
   /** The serializer over a row read straight off a table, as the store holds it.
-   *  A selected column goes out the way an instance row's does. */
-  const storedRowWire = (type: string): string =>
-    rowWire(
+   *  A selected column goes out the way an instance row's does; an expression is
+   *  computed on the domain values of the columns it reads. */
+  const storedRowWire = (type: string): string => {
+    const values = storedValues(p, ctx, readModelKey);
+    return rowWire(
       [{ name: "r", type, value: "r" }],
       (p.query!.selects ?? []).map((sel) => {
         const e = evaluates(sel.expr);
-        const rendered = renderProjectionSelect(e, aliasMap);
         const t = rowFieldType.get(sel.field);
         const column = sourceColumn(e);
-        if (!t) return `${sel.field}: ${rendered}`;
-        if (column === undefined)
-          return `${sel.field}: ${isInstantWireType(t) ? wireProjectionValue(rendered, t, ctx, false) : rendered}`;
+        if (!t || column === undefined) {
+          const rendered = renderModuleExpr(e, { thisName: values ? STORED_VALUES : "r" });
+          const operand = groupOperand(rendered, e, { parent: "postfix" });
+          const encoded = t ? wireProjectionValue(operand, t, ctx, false) : operand;
+          return `${sel.field}: ${encoded === operand ? rendered : encoded}`;
+        }
         // Every column of a read model but its key is nullable, whatever its
         // field declares.
         const optional = t.kind === "optional";
@@ -1001,7 +1014,9 @@ function emitQueryProjectionRoute(
       }),
       [],
       gatheredLines(() => ({ row: "r", sees: () => undefined })),
+      values ? [`const ${STORED_VALUES} = ${values};`] : [],
     );
+  };
   // RAW-TABLE source on the mikro adapter (completed after an
   // owner review): a WORKFLOW source reads its saga-state Row, a PROJECTION
   // source the folded read-model Row.  `em.find` hands back ENTITIES whose
@@ -1337,6 +1352,45 @@ function groupedRowType(
 function groupKeyStoredType(t: TypeIR): string {
   if (t.kind !== "primitive" || t.name === "money" || t.name === "decimal") return "string";
   return renderTsType(t);
+}
+
+/** The row a stored-row serializer computes on, in domain form. */
+const STORED_VALUES = "__row__0";
+
+/** The stored row `r` with every column a computed `select` of `p` reads in its
+ *  domain form, or undefined when each already is.
+ *
+ *  Every column of a read model but its `key` can hold NULL: one declared
+ *  required is refused when it does. */
+function storedValues(
+  p: ProjectionIR,
+  ctx: EnrichedBoundedContextIR,
+  key: string | undefined,
+): string | undefined {
+  const { source, sourceKind, selects = [] } = p.query!;
+  const readModel = sourceKind === "projection";
+  const fields = (readModel ? ctx.projections : ctx.workflows).find(
+    (d) => d.name === source,
+  )?.stateFields;
+  const reads = new Set<string>();
+  for (const sel of selects) {
+    if (sourceColumn(sel.expr) !== undefined) continue;
+    walkExprDeep(sel.expr, (e) => {
+      const column = sourceColumn(e);
+      if (column !== undefined) reads.add(column);
+    });
+  }
+  const values = (fields ?? []).flatMap((f) => {
+    if (!reads.has(f.name)) return [];
+    const nullable = readModel && f.name !== key && !absent(f);
+    if (!nullable && !storedUnlikeDomain(f.type, ctx)) return [];
+    const value = hydrateFieldExpr(f, "r", ctx, nullable, domainTypeRef);
+    if (!nullable) return [`${f.name}: ${value}`];
+    const leaves = absenceProbe(f.name, f.type, ctx).map((l) => l.prop);
+    const unset = (leaves.length > 0 ? leaves : [f.name]).map((c) => `r.${c} == null`);
+    return [`${f.name}: ${unset.join(" && ")} ? ${refusal(f.name)} : ${value}`];
+  });
+  return values.length === 0 ? undefined : `{ ...r, ${values.join(", ")} }`;
 }
 
 /** The column of the source row `e` names, when it is that and nothing more. */

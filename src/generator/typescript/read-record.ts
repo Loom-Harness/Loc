@@ -73,6 +73,7 @@ import {
   obsModule,
   repositoryModule,
 } from "./layout.js";
+import { openRepository } from "./open-repository.js";
 import { ownHandle } from "./own-handle.js";
 import { domainTypeRef, renderModuleExpr } from "./render-module-expr.js";
 import { OBSERVER_APPENDED, renderTsStatements } from "./render-stmt.js";
@@ -712,7 +713,7 @@ function writeLines(targets: readonly string[], raises: boolean): string[] {
       ? OBSERVER_APPENDED
       : `${OBSERVER_APPENDED}.filter((r) => r instanceof ${cls(t)})`;
   const append = (on: string): string =>
-    `await new ${repo(AUDIT_ENTRY_AGGREGATE)}(${on}, events).appendAll(${rows(AUDIT_ENTRY_AGGREGATE)});`;
+    `await ${openRepository(repo(AUDIT_ENTRY_AGGREGATE), on, "events")}.appendAll(${rows(AUDIT_ENTRY_AGGREGATE)});`;
   if (!raises && targets.every((t) => t === AUDIT_ENTRY_AGGREGATE))
     return targets.length > 0 ? [`    ${append("db")}`] : [];
   return [
@@ -721,7 +722,7 @@ function writeLines(targets: readonly string[], raises: boolean): string[] {
     ...targets.map((t) =>
       t === AUDIT_ENTRY_AGGREGATE
         ? `      ${append("tx")}`
-        : `      for (const row of ${rows(t)}) await new ${repo(t)}(tx, events).save(row);`,
+        : `      for (const row of ${rows(t)}) await ${openRepository(repo(t), "tx", "events")}.save(row);`,
     ),
     ...(raises
       ? [`      after = (await events.recordDurable?.(${RAISED}, tx)) ?? ${RAISED};`]
