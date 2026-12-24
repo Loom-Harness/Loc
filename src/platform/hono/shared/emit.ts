@@ -1875,9 +1875,10 @@ export function generateTypeScriptForContexts(
   // (`loom.file-field-needs-object-storage`) guarantees the binding exists, so
   // a missing objectStore here means simply no File field — emit nothing.
   let fileUpload: { resource: string; sourceType: string } | undefined;
-  const hasFileField = contexts.some((ctx) =>
-    ctx.aggregates.some((agg) => aggregateHasFileField(agg)),
-  );
+  const hasFileField = contexts.some((ctx) => {
+    const valueObjects = [...ctx.valueObjects, ...(ctx.siblingValueObjects ?? [])];
+    return ctx.aggregates.some((agg) => aggregateHasFileField(agg, valueObjects));
+  });
   if (hasFileField) {
     const wired = new Set(system.deployable.dataSourceNames);
     const storeType = new Map(system.sys.storages.map((s) => [s.name, s.type] as const));

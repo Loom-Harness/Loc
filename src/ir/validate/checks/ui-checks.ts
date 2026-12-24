@@ -46,6 +46,7 @@ import {
   checkDataGridSelection,
   checkFixedSlotArity,
   checkFrontendCollectionOps,
+  checkOperationFormShape,
   checkPrimitiveNamedArgs,
   checkPrimitiveNamedArgValues,
   checkTableFilterSupport,
@@ -296,6 +297,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         checkSlotOutsideComponent(page, pageWhere(page), diags);
         checkUnresolvedPageRefs(page, pageWhere(page), callableNames, diags);
         checkFixedSlotArity(page, pageWhere(page), diags);
+        checkOperationFormShape(page, pageWhere(page), diags);
         checkPrimitiveNamedArgs(page, pageWhere(page), diags);
         checkPrimitiveNamedArgValues(page, pageWhere(page), diags);
         checkOfReadResolves(
@@ -413,6 +415,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         checkUnknownPageElements(comp, `component '${comp.name}'`, callableNames, diags);
         checkUnresolvedPageRefs(comp, `component '${comp.name}'`, callableNames, diags);
         checkFixedSlotArity(comp, `component '${comp.name}'`, diags);
+        checkOperationFormShape(comp, `component '${comp.name}'`, diags);
         checkOfReadResolves(
           comp,
           `component '${comp.name}'`,
