@@ -810,8 +810,8 @@ function indexedColumnsFor(
 }
 
 /** The column keys of the checked `X id` leaves of `fields` — the migration
- *  puts a covering index on each.  A value object flattens into
- *  `<field>_<member>` columns. */
+ *  puts a covering index on each.  A value object flattens into one column per
+ *  member, keyed as `drizzleColumnLines` keys it (`nestedKey`). */
 function idColumnKeys(fields: readonly FieldIR[], ctx: BoundedContextIR): Set<string> {
   const out = new Set<string>();
   const walk = (name: string, type: TypeIR): void => {
@@ -819,7 +819,7 @@ function idColumnKeys(fields: readonly FieldIR[], ctx: BoundedContextIR): Set<st
     if (base.kind === "id" && !base.unchecked) out.add(name);
     if (base.kind !== "valueobject") return;
     for (const m of findValueObjectInScope(ctx, base.name)?.fields ?? []) {
-      walk(`${name}_${m.name}`, m.type);
+      walk(nestedKey(name, m.name), m.type);
     }
   };
   for (const f of fields) walk(f.name, f.type);
