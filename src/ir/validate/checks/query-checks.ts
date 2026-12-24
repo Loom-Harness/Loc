@@ -695,7 +695,10 @@ export function firstNonGateRef(e: ExprIR, allowed: ReadonlySet<RefKind>): strin
   // `.display`, a block lambda) is seen the same as one under a binary.
   let found: string | null = null;
   walkExprDeep(e, (n) => {
-    if (found === null && n.kind === "ref" && !allowed.has(n.refKind)) found = n.name;
+    if (found !== null) return;
+    if (n.kind === "ref" && !allowed.has(n.refKind)) found = n.name;
+    // A bare `id` and `this` read the row a gate runs without.
+    if (n.kind === "id" || n.kind === "this") found = n.kind;
   });
   return found;
 }
