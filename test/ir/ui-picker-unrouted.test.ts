@@ -12,6 +12,10 @@ system S {
   subdomain A { context Runs has handlers {
     aggregate Run has crud { flow: Flows.Flow id  name: string  derived display: string = name
       operation move(to: Flows.Flow id) { flow := to } }
+    workflow Rerun {
+      run: Run id
+      create(run: Run id, flow: Flows.Flow id) { run := run }
+    }
   } }
   api RunApi has routes(of: A)
   api Engine { ${routes} }
@@ -33,13 +37,18 @@ async function refused(routes: string, body: string): Promise<string[]> {
 
 describe("a form picker over an unrouted list", () => {
   it.each([
-    "CreateForm { of: Run }",
-    "OperationForm { of: Run, op: move }",
+    "CreateForm { RunApi.createRun }",
+    "OperationForm { RunApi.moveRun }",
+    "WorkflowForm { RunApi.startRerun }",
   ])("is refused in %s", async (body) => {
     expect(await refused(BY_ID, body)).toEqual(["loom.ui-aggregate-unserved"]);
   });
 
-  it("is admitted where the api routes the list", async () => {
-    expect(await refused(LIST, "CreateForm { of: Run }")).toEqual([]);
+  it.each([
+    "CreateForm { RunApi.createRun }",
+    "OperationForm { RunApi.moveRun }",
+    "WorkflowForm { RunApi.startRerun }",
+  ])("is admitted in %s where the api routes the list", async (body) => {
+    expect(await refused(LIST, body)).toEqual([]);
   });
 });

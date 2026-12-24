@@ -217,7 +217,7 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
       forReferencePair(baseOrderSystem(`CreateForm { of: Order }`)),
     );
     const tsx = files.get("web/src/pages/create-order.tsx")!;
-    expect(tsx).toMatch(/await create\.mutateAsync\(vals\)/);
+    expect(tsx).toMatch(/await create\.mutateAsync\(values\)/);
     expect(tsx).toMatch(/notifications\.show\(\{ color: "green", message: "Order created" \}\)/);
     expect(tsx).toMatch(/navigate\(`\/orders\/\$\{created\.id\}`\)/);
     // Default flow needs the notifications import too.

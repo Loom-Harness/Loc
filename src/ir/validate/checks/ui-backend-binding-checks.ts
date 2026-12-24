@@ -140,6 +140,12 @@ function pickerTargets(
     if (!ctx || !wf) return [];
     form = `WorkflowForm { runs: ${wf.name} }`;
     types = workflowRequestParams(wf, ctx).map((p) => p.type);
+  } else if (call.name === "OperationForm" && call.args[0]?.kind === "call") {
+    // `OperationForm { SalesApi.shipOrder }`: the operand carries its request.
+    const operand = call.args[0];
+    if (operand.callKind !== "page-api-op") return [];
+    form = `OperationForm { ${operand.pageApiOp.apiName}.${operand.name} }`;
+    types = operand.pageApiOp.params.filter((p) => p.location === "body").map((p) => p.type);
   } else if (call.name === "CreateForm" || call.name === "OperationForm") {
     const name = named("of", 0);
     const ctx = contexts.find((c) => c.aggregates.some((a) => a.name === name));
