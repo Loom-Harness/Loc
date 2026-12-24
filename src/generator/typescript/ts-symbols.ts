@@ -162,6 +162,7 @@ const TS_SYM = {
   moneySchema: tsNamed(NODE_MODULES.libSchemas, "moneySchema"),
   Events: tsNamespace(barrel("events"), "Events"),
   EntityManager: tsNamed("@mikro-orm/postgresql", "EntityManager"),
+  LockMode: tsNamed("@mikro-orm/postgresql", "LockMode"),
 } as const;
 
 type Name = keyof typeof TS_SYM;

@@ -44,6 +44,7 @@ import { AUTHZ_LADDERS, declaresE2e, DEV_CLAIMS, featureCases, mountsFileRoutes,
 import { copyHatches, writeCaseSource } from "./case-source.mjs";
 import { optInTestReset, stopServer, waitForPort, waitForPortFree } from "./proc.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
+import { runFoldConcurrencyChecksOnPostgres } from "./fold-concurrency.mjs";
 import { makeCaseLoop } from "./case-loop.mjs";
 import { makeWireGate, recorderPreamble } from "./wire-differential.mjs";
 import { startMockIssuer } from "./oidc-mock.mjs";
@@ -480,6 +481,19 @@ await oidc?.stop();
 
 const wireBad = await wire.finish();
 
+// Folds of one row over two connections are each kept (fold-concurrency.mjs), on
+// both adapters: the row lock needs the real Postgres this leg has.
+let foldsFailed = 0;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("fold-concurrency"))) {
+  process.stdout.write("\n▶ fold-concurrency  [drizzle and mikroorm]\n");
+  const checks = await runFoldConcurrencyChecksOnPostgres({ databaseUrl: DATABASE_URL });
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) foldsFailed = 1;
+}
+
 // The operator jobs (ops-jobs.mjs), on both adapters: this leg has the Postgres
 // they need, with two roles in it.
 let jobsFailed = 0;
@@ -506,4 +520,4 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("db-migrate"))) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) migrateFailed = 1;
 }
 
-process.exit(loop.finish(wireBad) || jobsFailed || migrateFailed);
+process.exit(loop.finish(wireBad) || foldsFailed || jobsFailed || migrateFailed);
