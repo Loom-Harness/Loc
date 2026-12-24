@@ -225,6 +225,10 @@ export const messages = {
   }) =>
     `projection '${p.name}': 'select ${p.field} = …' fills no declared field, so the value is ` +
     `never read and the declared row is left unfilled. Declared fields: ${p.declared}.`,
+  "loom.projection-select-optional": (p: { name: unknown; field: unknown; type: unknown }) =>
+    `projection '${p.name}': 'select ${p.field} = …' may be absent, but '${p.field}: ${p.type}' is ` +
+    `required, so a row without the value would answer null against its own schema. Declare ` +
+    `'${p.field}: ${p.type}?', or give the select a fallback (\`… ?? <value>\`).`,
   "loom.projection-select-unresolved": (p: {
     name: unknown;
     field: unknown;

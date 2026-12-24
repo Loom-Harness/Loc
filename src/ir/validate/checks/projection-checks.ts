@@ -36,6 +36,7 @@ import {
   isQueryTimeProjection,
   isShorthandProjection,
 } from "../../types/loom-ir.js";
+import { joinReadFieldNames } from "../../util/join-read.js";
 import { type GroupKey, groupKeyOf, sameGroupKey } from "../../util/projection-aggregate.js";
 import { typeLabel } from "../../util/type-label.js";
 import { walkExprDeep, walkStmtExprsDeep } from "../../util/walk.js";
@@ -415,6 +416,7 @@ function validateQueryComprehension(
       });
     }
   }
+  const joinRead = joinReadFieldNames(proj);
   for (const s of selects) {
     if (s.aggregate) {
       // An aggregation ARGUMENT must be a plain source column (`sum(o.total)`)
@@ -508,7 +510,33 @@ function validateQueryComprehension(
       continue;
     }
     const unresolved = firstUnresolvedRefName(s.expr);
-    if (!unresolved) continue;
+    if (!unresolved) {
+      // The row's schema says a required field is never null, so a value that may
+      // be absent cannot fill it.  A field read through a `join` is published
+      // nullable whatever it declares (`joinReadFieldNames`), and an aggregate's
+      // NULL is the author's choice (`checkAggregateDeclaredType`).
+      const target = proj.stateFields.find((f) => f.name === s.field);
+      if (
+        s.type?.kind === "optional" &&
+        target &&
+        !target.optional &&
+        target.type.kind !== "optional" &&
+        !joinRead.has(s.field)
+      ) {
+        diags.push({
+          severity: "error",
+          code: "loom.projection-select-optional",
+          message: diagMessage("loom.projection-select-optional", {
+            name: proj.name,
+            field: s.field,
+            type: typeLabel(target.type),
+          }),
+          source: `${ctx.name}/${proj.name}`,
+          origin: proj.origin,
+        });
+      }
+      continue;
+    }
     const hint = !WHOLE_TABLE_AGGREGATIONS.has(unresolved)
       ? ""
       : unresolved === "count"
