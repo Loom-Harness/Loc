@@ -29,6 +29,7 @@ import { createDddServices } from "../../language/ddd-module.js";
 import type { Model } from "../../language/generated/ast.js";
 import { loadProject } from "../../language/project-loader.js";
 import { buildMessageCatalog, buildMessageSites } from "../../system/i18n-catalog.js";
+import { InputError } from "../input-error.js";
 import { type DirOption, loadSourceOverrides } from "./tree.js";
 
 /** What extraction learns about a project. */
@@ -95,7 +96,7 @@ export async function extractProject(
   const services = createDddServices(NodeFileSystem);
   const absolute = path.resolve(entryFile);
   if (!fs.existsSync(absolute)) {
-    throw new Error(`File not found: ${absolute}`);
+    throw new InputError(`File not found: ${absolute}`);
   }
   const { all } = await loadProject(URI.file(absolute), services.shared);
   const loom = enrichLoomModel(lowerProject(all.map((doc) => doc.parseResult.value as Model)));

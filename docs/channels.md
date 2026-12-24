@@ -51,7 +51,8 @@ system Acme {
   }
   subdomain Fulfilment {
     context Shipping has handlers {
-      aggregate Shipment is optimisticallyConcurrent, has crud { orderRef: Orders.Order id  status: string }
+      // `unchecked`: the order lives in another deployable, so the save stores the id as given
+      aggregate Shipment is optimisticallyConcurrent, has crud { orderRef: Orders.Order id unchecked  status: string }
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {          // starts on the foreign event

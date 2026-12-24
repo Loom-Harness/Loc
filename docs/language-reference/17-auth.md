@@ -65,6 +65,7 @@ system Helpdesk {
         allow local on Ticket
         deny on Secret
         read Ticket requires currentUser.role == agent
+        write Organization requires IsAgent()   // founding a tenant is gated
       }
     }
   }
@@ -754,9 +755,11 @@ system Shop {
   subdomain Core {
     tenancy using Org { membership using Member(manage: membersManage, founderRole: admin) }
     permissions { membersManage }
-    context People {
+    sensitivity { pii }
+    context People has handlers {
       aggregate Org is optimisticallyConcurrent, has crud { name: string }
       aggregate Member is tenantOwned, optimisticallyConcurrent { }
+      policy { write Org requires true }   // any signed-in caller may found a tenant
       // unfold:
       //   command MemberInviteFounder { email: string?  role: string }
       //   commandHandler MemberInviteFounderHandler(cmd: MemberInviteFounder) {
@@ -773,6 +776,13 @@ system Shop {
       //     }
       //   }
     }
+  }
+  api ShopApi has routes(of: Core)
+  storage primary { type: postgres }
+  resource state { for: People, kind: state, use: primary }
+  deployable api {
+    platform: node  contexts: [People]  dataSources: [state]  port: 3000
+    auth: required  tenant: user.tenantId  serves: ShopApi
   }
 }
 ```
