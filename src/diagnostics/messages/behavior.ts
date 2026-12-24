@@ -410,7 +410,7 @@ export const messages = {
     service: unknown;
     op: unknown;
   }) =>
-    `${p.where}: call to domain service '${p.service}.${p.op}(…)' reads a repository, which the domain layer may not do from inside an aggregate operation.  Move the call into the orchestrating workflow / command handler, which loads the aggregates and owns the commit.`,
+    `${p.where}: call to domain service '${p.service}.${p.op}(…)' reads a repository, which the domain layer may not do from inside an aggregate.  Move the call into the orchestrating workflow / command handler, which loads the aggregates and owns the commit.`,
   "loom.domain-service-cross-context-read": (p: {
     where: unknown;
     recvName: unknown;
