@@ -55,6 +55,25 @@ system NodeDataSafety {
           for s in rows { send CreateLineCommand { batch: b, label: s.label } }
         }
       }
+      // --- projection-fold-reads-value-object ---
+      valueObject Mark { n: int  note: string? }
+      event Hit { acct: Account id, m: Mark }
+      projection Last keyed by acct {
+        acct: Account id
+        mark: Mark = Mark { n: 0 }
+        seen: Mark?
+        total: int
+        on(e: Hit) {
+          total := total + mark.n + e.m.n
+          mark := e.m
+          seen := mark
+        }
+      }
+      aggregate Source is optimisticallyConcurrent, has crud {
+        name: string
+        operation hit(acct: Account id, n: int) { emit Hit { acct: acct, m: Mark { n: n } } }
+      }
+      channel Hits { carries: Hit  retention: ephemeral }
       // --- workflow-union-param ---
       payload Add { n: int }
       payload Drop { m: int }
@@ -106,6 +125,15 @@ system NodeDataSafety {
     expect(row.paid).toBe("11.7500")
     expect(row.rates).toBe(0.75)
   }
+  test e2e "a fold reads the value object it wrote" against d {
+    let a = api.accounts.create({ owner: "bea" })
+    let src = api.sources.create({ name: "s" })
+    api.sources.hit(src.id, { acct: a.id, n: 3 })
+    api.sources.hit(src.id, { acct: a.id, n: 4 })
+    let row = api.last.byKey(a.id)
+    expect(row.total).toBe(10)
+    expect(row.mark.n).toBe(4)
+  }
   test e2e "a reactor saves the parent before the rows that reference it" against d {
     api.seeds.create({ label: "a" })
     api.seeds.create({ label: "b" })
@@ -153,5 +181,7 @@ language Domain {
   term Unit { plural: Units }
   term Flat { plural: Flats }
   term Roomy { plural: Roomys }
+  term Source { plural: Sources }
+  term Last { plural: Lasts }
   term amend { plural: amends }
 }
