@@ -58,6 +58,7 @@ import { staticNginxRuntime } from "../_frontend/static-nginx.js";
 import { workflowPageObjectsOfContract } from "../_frontend/workflow-page-object.js";
 import { sourceText } from "../_i18n/source-text.js";
 import { wireErrorMessage } from "../_i18n/wire-error-text.js";
+import { spellLocals } from "../_symbols/ts-locals.js";
 import type { SourceMapRecorder } from "../_trace/sourcemap.js";
 import {
   APP_SHELL_CHROME,
@@ -127,7 +128,6 @@ import {
   renderFelizRealtime,
 } from "./realtime.js";
 import { FELIZ_REF_LABEL, FELIZ_REF_LABEL_MARKER } from "./ref-label-runtime.js";
-import { spellLocals } from "../_symbols/ts-locals.js";
 import { spellAppNames } from "./spell-names.js";
 import {
   felizPersistedStores,

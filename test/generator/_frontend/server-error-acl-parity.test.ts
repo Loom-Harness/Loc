@@ -264,7 +264,9 @@ export const loaded = { ApiError, run };`;
       );
       expect(forms).toContain("final message = entry['message'];");
       expect(forms).toContain("final pointer = entry['pointer'];");
-      expect(forms, "the form must keep the decoded rejection").toContain("_serverErrors = server;");
+      expect(forms, "the form must keep the decoded rejection").toContain(
+        "_serverErrors = server;",
+      );
       expect(forms, "what no field takes is the form-level message").toContain(
         "_formError = server.formLevel(_fieldNames);",
       );
