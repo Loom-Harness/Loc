@@ -38,8 +38,7 @@
             "sku": "sku-1"
           }
         ],
-        "name": "p",
-        "rowVersion": 2
+        "name": "p"
       }
     },
     {
@@ -81,8 +80,7 @@
             "sku": "sku-1"
           }
         ],
-        "name": "q",
-        "rowVersion": 4
+        "name": "q"
       }
     },
     {
@@ -107,8 +105,7 @@
                 "sku": "sku-1"
               }
             ],
-            "name": "q",
-            "rowVersion": 4
+            "name": "q"
           }
         ],
         "page": 1,
