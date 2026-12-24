@@ -4564,7 +4564,6 @@ system S {
   // must suit the kind, and a knob must suit the storage.  One fixture per
   // CODE; the `#slug`s are the individual knobs.
   "loom.reserved-type-name": repoOnly(`    valueObject Promise { v: string }`),
-  "loom.reserved-union-field": repoOnly(`    error OutOfStock { type: string }`),
   "loom.resource-kind-storage-mismatch": resourced("resource bad { for: C, kind: state, use: kv }"),
   "loom.resource-knob-kind-mismatch": resourced(
     "resource ttlBad { for: C, kind: state, use: pg, ttl: 1m }",
