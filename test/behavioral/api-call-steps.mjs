@@ -16,7 +16,7 @@
 //                retried with its own key, calls again with the same
 //                effect key: the callee replays and holds ONE order  → the effect key + the key store
 //   effect-key   the key the callee stored is `<base>:<step>:<position>`
-//                with the request's key as base                      → `effectKeyOf`
+//                with the request's base                           → `effectKeyOf`
 //   retry        a 503 and a 429 are tried again with the same key,
 //                and the body completes with one order               → `remoteCallRetry` (row 787)
 //   final-4xx    any other 4xx is tried once and fails the body      → `remoteCallRetry`
@@ -157,8 +157,8 @@ export async function run() {
 
     // effect-key
     const stored = (await keysOf()).map((r) => r.key);
-    check("effect-key: the callee stored <base>:<step>:<position> with the request's key as base",
-      stored.includes("place-1:orders.createOrder:0"),
+    check("effect-key: the callee stored <base>:<step>:<position> with the request's base",
+      stored.some((k) => /^request-key:[0-9a-f]{64}:orders\\.createOrder:0$/.test(k)),
       { stored });
     // retry
     faults.T1 = [503, 429];

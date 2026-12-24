@@ -122,7 +122,7 @@ describe("redis broker transport (M-T4.4 slice 2)", () => {
     expect(boot, "the consumer must start at boot").toContain(
       "const stopChannelConsumers = await startChannelConsumers(",
     );
-    const bootAt = index.indexOf("await bootApp(db)");
+    const bootAt = index.indexOf("await underBootLock(() => bootApp(db");
     const serveAt = index.indexOf("const server = serve(");
     expect(bootAt, "index.ts must await the boot sequence").toBeGreaterThan(-1);
     expect(serveAt).toBeGreaterThan(bootAt);

@@ -42,10 +42,17 @@ system Billder {
       // read-only API.  `tenancy-owned.ddd` — the fixture that pins the
       // bootstrap end-to-end — declares it the same way.
       aggregate Organization is optimisticallyConcurrent, has crud { name: string }
+      // Founding a tenant is gated like any write; `true` is self-service signup.
+      policy { write Organization requires true }
     }
   }
+  storage primary { type: postgres }
+  resource catalogState { for: Catalog, kind: state, use: primary }
+  resource invoicingState { for: Invoicing, kind: state, use: primary }
+  resource accountsState { for: Accounts, kind: state, use: primary }
   deployable api {
     platform: node  contexts: [Catalog, Invoicing, Accounts]  port: 3000
+    dataSources: [catalogState, invoicingState, accountsState]
     auth: required                // the filter/stamp read the principal
     tenant: user.tenantId         // the claim that carries the caller's tenant
     serves: none
@@ -1728,6 +1735,7 @@ system TenantContext {
       aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
+      policy { write Org requires true }   // any signed-in caller may found a tenant
     }
   }
   // … an `auth: required`, `tenant: user.tenantId` deployable hosting Books

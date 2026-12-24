@@ -70,6 +70,7 @@ import { runApiCallStepChecks } from "./api-call-steps.mjs";
 import { runNamedStartChecks } from "./named-starts.mjs";
 import { runWorkflowReactionChecks } from "./workflow-reactions.mjs";
 import { runCrossDatabaseSendChecks } from "./cross-database-sends.mjs";
+import { runEffectKeyOwnerChecks } from "./effect-key-owners.mjs";
 import { runTwoTenancyChecks } from "./two-tenancies.mjs";
 import { runMaskResultChecks } from "./mask-results.mjs";
 import { runFileAccessChecks } from "./file-access.mjs";
@@ -898,6 +899,18 @@ if (runsCheck("api-call-steps")) {
 if (runsCheck("cross-database-sends")) {
   process.stdout.write("\n▶ cross-database-sends\n");
   const checks = await runCrossDatabaseSendChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// Whose an effect key is (effect-key-owners.mjs): one `Idempotency-Key` from two
+// callers and at two workflows, which a `test e2e` block cannot send.
+if (runsCheck("effect-key-owners")) {
+  process.stdout.write("\n▶ effect-key-owners\n");
+  const checks = await runEffectKeyOwnerChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
