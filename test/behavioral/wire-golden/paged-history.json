@@ -1234,6 +1234,73 @@
         "total": 1,
         "totalPages": 1
       }
+    },
+    {
+      "seq": 46,
+      "method": "POST",
+      "path": "/api/slips",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 47,
+      "method": "GET",
+      "path": "/api/slips/{id}/history",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/slips/{id}/history",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 48,
+      "method": "GET",
+      "path": "/api/slips/{id}/history",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": "agent"
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "ladder",
+                "before": null,
+                "field": "label"
+              },
+              {
+                "after": "0000",
+                "before": null,
+                "field": "pin"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     }
   ]
 }

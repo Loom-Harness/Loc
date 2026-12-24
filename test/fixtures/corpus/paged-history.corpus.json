@@ -112,6 +112,23 @@
           "unauthorized": 403,
           "authorized": 200
         }
+      },
+      {
+        "label": "the scaffolded history read of an ungated row",
+        "seed": {
+          "path": "/api/slips",
+          "body": {
+            "label": "ladder",
+            "pin": "0000"
+          }
+        },
+        "method": "GET",
+        "path": "/api/slips/{id}/history",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 200
+        }
       }
     ],
     "arms": {
@@ -124,6 +141,9 @@
   "authzGate": {
     "getById GET /api/slips/{id}": "maskIsNotAStatus",
     "find GET /api/slips": "maskIsNotAStatus",
-    "history GET /api/slips/{id}/history": "maskIsNotAStatus"
+    "explicitHandler GET /api/audit_entries": "trailGate",
+    "explicitHandler GET /api/audit_entries/{id}": "trailGate",
+    "find GET /api/audit_entries": "trailGate",
+    "getById GET /api/audit_entries/{id}": "trailGate"
   }
 }

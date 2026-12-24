@@ -72,7 +72,6 @@
     "explicitHandler GET /api/memos/{memoId}/change-count": "trailGate",
     "explicitHandler GET /api/orders/{id}/history": "trailGate",
     "explicitHandler GET /api/orders/{orderId}/change-count": "trailGate",
-    "explicitHandler GET /api/orders/{orderId}/trail": "trailGate",
     "find GET /api/audit_entries": "trailGate",
     "getById GET /api/audit_entries/{id}": "trailGate",
     "history GET /api/invoices/{id}/history": "trailGate",
