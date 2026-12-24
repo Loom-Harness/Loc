@@ -11,10 +11,13 @@
 //   * the step sends an `Idempotency-Key` that is the EFFECT KEY: a base, the
 //     step's name and its position (the ordinal of the call among the api
 //     calls the body has made so far, counted from 0), spelled
-//     `<base>:<step>:<position>` (`effectKeyOf`).  The base is the first of:
-//     the id of the message that started it, the
-//     `Idempotency-Key` its own request carried, else a fresh id for the one
-//     execution (`EFFECT_KEY_BASES`).  A body re-run under the same base —
+//     `<base>:<step>:<position>` (`effectKeyOf`).  The base is made from the
+//     first of: the id of the message that started it, the `Idempotency-Key`
+//     its own request carried, else it is a fresh id for the one execution
+//     (`EFFECT_KEY_BASES`).  A message's id is shared by every handler it
+//     starts and a request's key is chosen by the client, so neither is a base
+//     by itself: the base also names the handler, and for a request the caller
+//     (`EFFECT_KEY_PARTS`).  A body re-run under the same base —
 //     a message redelivered, a request retried with its key —
 //     therefore sends the same keys in the same order;
 //   * a network error, a 5xx or a 429 is tried again with the same key under
@@ -49,11 +52,13 @@
 // Backends read these answers; none spells the header, the key or the table
 // itself (`test/system/effect-key-census.test.ts`).
 
+import { OUTBOX_RETENTION_DEFAULT_DAYS, OUTBOX_RETENTION_ENV } from "../../util/channels.js";
 import { RUNTIME_HEADERS } from "../../util/runtime-wire-names.js";
 import { SYSTEM_TABLE_PLACEMENT } from "../../util/system-table-placement.js";
 import type { DeployableIR, ExprIR, SystemIR, WorkflowStmtIR } from "../types/loom-ir.js";
 import { apiResourceBindings } from "../util/api-resource-binding.js";
 import { walkWorkflowStmtExprsDeep } from "../util/walk.js";
+import type { SystemTables } from "./system-tables.js";
 
 /** The request header that carries an effect key, as HTTP/2 spells it. */
 export const EFFECT_KEY_HEADER = RUNTIME_HEADERS.idempotencyKey;
@@ -61,6 +66,46 @@ export const EFFECT_KEY_HEADER = RUNTIME_HEADERS.idempotencyKey;
 /** Where the base of an effect key comes from, in the order a body takes the
  *  first one it has. */
 export const EFFECT_KEY_BASES = ["message", "request-key", "execution"] as const;
+
+/** What the base of a body's effect keys is told apart by, in the order it is
+ *  digested; the base is then `<kind>:<digest>` (`effectKeyBase`).
+ *
+ *  - `handler`: which body runs (`workflowConsumerKey`, `workflowStartKey`,
+ *    `commandHandlerKey`).  Two workflows that react to one message each act.
+ *  - `caller`: whose request it is, by the digest the key store's `scope`
+ *    holds.  Two callers who choose one key never share a result.
+ *  - `id`: the message's id, or the request's key. */
+export const EFFECT_KEY_PARTS = {
+  message: ["handler", "id"],
+  "request-key": ["handler", "caller", "id"],
+} as const satisfies Record<
+  Exclude<(typeof EFFECT_KEY_BASES)[number], "execution">,
+  readonly ("handler" | "caller" | "id")[]
+>;
+
+export type KeyedBase = keyof typeof EFFECT_KEY_PARTS;
+
+/** What every base of `kind` starts with. */
+function effectKeyBasePrefix(kind: KeyedBase): string {
+  return `${kind}${EFFECT_KEY_SEPARATOR}`;
+}
+
+/** The one spelling of a base: its parts, as a JSON list in the order of
+ *  `EFFECT_KEY_PARTS`, digested.  The digest keeps the key short enough for an
+ *  outside provider and names no caller to it.  `parts` and `digest` are the
+ *  values, or the target's source text for them. */
+export function effectKeyBase(
+  kind: KeyedBase,
+  parts: Readonly<Record<"handler" | "caller" | "id", string>>,
+  digest: (parts: readonly string[]) => string,
+): string {
+  return effectKeyBasePrefix(kind) + digest(EFFECT_KEY_PARTS[kind].map((p) => parts[p]));
+}
+
+/** The handler part of a command handler's keys. */
+export function commandHandlerKey(context: string, handler: string): string {
+  return `${context}/command/${handler}`;
+}
 
 /** The base of the effect key of a send to another database is the first of
  *  `EFFECT_KEY_BASES` a body has. */
@@ -205,6 +250,23 @@ export const SEND_RESULT_COLUMNS: readonly SendResultColumn[] = [
   { name: "result", type: "json", nullable: true },
   { name: "created_at", type: "datetime", nullable: false, default: "now()" },
 ];
+
+/** How long a stored result is kept.  One under a request's key goes with the
+ *  key itself: past `IDEMPOTENCY_KEY_TTL_HOURS` the key store takes a repeated
+ *  key for a new request.  One under a message's id is kept as long as the
+ *  outbox keeps the message (`OUTBOX_RETENTION_DAYS`), so a redelivery finds it;
+ *  never for less than a request's. */
+export const SEND_RESULT_RETENTION = {
+  message: { env: OUTBOX_RETENTION_ENV, defaultDays: OUTBOX_RETENTION_DEFAULT_DAYS },
+  otherwiseHours: IDEMPOTENCY_KEY_TTL_HOURS,
+} as const;
+
+/** The purge of `_send_result`: `message` and `other` are the backend's
+ *  placeholders for the two cutoffs.  A row under no message's id is a request's,
+ *  one execution's, or one stored before a base named its kind. */
+export function sendResultPurgeSql(message: string, other: string, tables: SystemTables): string {
+  return `delete from ${tables.ref("sendResult")} where created_at < case when key like '${effectKeyBasePrefix("message")}%' then ${message} else ${other} end`;
+}
 
 /** The primary key of `_send_result`. */
 export const SEND_RESULT_PRIMARY_KEY = ["key"] as const;

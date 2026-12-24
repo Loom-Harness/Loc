@@ -24,6 +24,7 @@ import {
   deployableNeedsInbox,
   fansOutToReplicas,
   foldsDedupe,
+  keepsSendResults,
   type MembershipRolePlan,
   membershipAdmitsSwitch,
   membershipFeedRoutes,
@@ -330,6 +331,7 @@ import {
 } from "./closed-org-builder.js";
 import { asModule, renderContextBarrels, withReexports } from "./context-barrels.js";
 import { renderDatabasesModule } from "./databases-builder.js";
+import { renderEffectKeys } from "./effect-key-builder.js";
 import { raisesNotImplemented } from "./error-ladder.js";
 import {
   buildContextBusFile,
@@ -355,6 +357,7 @@ import { buildProjectionStoreFile } from "./projection-store-builder.js";
 import { renderRateLimitStore } from "./rate-limit-builder.js";
 import { buildRealtimeFile } from "./realtime-builder.js";
 import { anyTimerUsesCron, renderTimerScheduler, renderTimerStore } from "./scheduler-builder.js";
+import { renderSendResultPurge, renderSendResultStore } from "./send-result-store-builder.js";
 import { buildWorkflowsFile, type SentRecord, startUsesUser } from "./workflow-builder.js";
 import { resultRevival, structuralResultTs } from "./workflow-send-builder.js";
 
@@ -1392,6 +1395,7 @@ export function generateTypeScriptForContexts(
   // Some consumer here claims in the consumer inbox: the deployable maps the
   // table and its boot runs the inbox purge.
   const inboxPurge = deployableNeedsInbox(contexts, chPlan);
+  const sendResultPurge = !!system && keepsSendResults(system.deployable, system.sys);
 
   // Foreign id brands: id targets referenced by broker-consumed
   // foreign events (and the correlating workflow state fields) whose owning
@@ -1870,6 +1874,11 @@ export function generateTypeScriptForContexts(
   if (inboxPurge) {
     out.set(NODE_FILES.inboxPurge, renderInboxPurge());
     writeStore(NODE_FILES.inboxStore, renderInboxStore(usingMikro, systemTables));
+  }
+  // The purge of what the sends to another database stored.
+  if (sendResultPurge) {
+    out.set(NODE_FILES.sendResultPurge, renderSendResultPurge());
+    writeStore(NODE_FILES.sendResultStore, renderSendResultStore(systemTables));
   }
   // Query-time projections (read-path-architecture.md rev.13) — the always-
   // current read model of the query-time projection read.  Emitted to a distinct
@@ -2756,6 +2765,9 @@ export function generateTypeScriptForContexts(
   const portFiles = emitPortsRuntime(system.sys, system.deployable, contexts);
   for (const [path, content] of portFiles) out.set(path, content);
   if (portFiles.size > 0) resourceImports.push(`import "${resourceModule("ports")}";`);
+  // What effect keys start with, where the request-key check or a body reads it.
+  if ([...out.values()].some((text) => text.includes('/effect-keys"')))
+    out.set(NODE_FILES.effectKeys, renderEffectKeys());
   const wiresMailer = [...bySourceType.values()].flat().some((r) => r.kind === "mailer");
   if (portFiles.size > 0 || wiresMailer || contextsCallUpstream(contexts)) {
     out.set(resourceFile("port-kit"), portKitSource());
@@ -2911,6 +2923,7 @@ export function generateTypeScriptForContexts(
     outboxRelay: chPlan.hasOutbox,
     // The consumer inbox's retention purge, wherever a consumer claims.
     inboxPurge,
+    sendResultPurge,
     // Realtime tee: the relay's inner dispatcher rides through it so
     // relayed (durable) events reach the SSE wire too.  Persistence-neutral.
     hasRealtime: contexts.some(
@@ -3522,6 +3535,8 @@ interface ProjectEntryConfig {
   readonly usingMikro: boolean;
   readonly outboxRelay: boolean;
   readonly inboxPurge: boolean;
+  /** Some body sends to another database (`keepsSendResults`). */
+  readonly sendResultPurge: boolean;
   readonly hasRealtime: boolean;
   readonly oidc: boolean;
   readonly hasTimers: boolean;
@@ -3666,6 +3681,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     runSeedsAtBoot,
     outboxRelay,
     inboxPurge,
+    sendResultPurge,
     hasRealtime,
     oidc,
     hasTimers,
@@ -4011,6 +4027,7 @@ const stopTimers = await ${T.startTimerScheduler}(db, ${
   const stopLines = [
     outboxRelay ? "stopOutboxRelay();" : null,
     inboxPurge ? "stopInboxPurge();" : null,
+    sendResultPurge ? "stopSendResultPurge();" : null,
     hasTimers ? "await stopTimers();" : null,
     hasChannelConsumers
       ? "await stopChannelConsumers();"
@@ -4048,11 +4065,25 @@ const stopTimers = await ${T.startTimerScheduler}(db, ${
       /^\n/,
       "",
     );
-  const purge = !inboxPurge
-    ? ""
-    : cfg.databases
-      ? `const purgeStops = ${T.DATABASES}.map(({ name }) => ${T.startInboxPurge}(${T.databaseHandle}(name)));\nconst stopInboxPurge = (): void => {\n  for (const stopPurge of purgeStops) stopPurge();\n};\n`
-      : `const stopInboxPurge = ${T.startInboxPurge}(db);\n`;
+  // A platform table's purge runs on every database the deployable keeps it in.
+  const purges = lines(
+    ...(
+      [
+        [inboxPurge, "InboxPurge", "inboxPurges", T.startInboxPurge],
+        [sendResultPurge, "SendResultPurge", "sendResultPurges", T.startSendResultPurge],
+      ] as const
+    ).flatMap(([on, name, stops, start]) => {
+      if (!on) return [];
+      if (!cfg.databases) return [`const stop${name} = ${start}(db);`];
+      return [
+        `const ${stops} = ${T.DATABASES}.map(({ name }) => ${start}(${T.databaseHandle}(name)));`,
+        `const stop${name} = (): void => {`,
+        `  for (const stopPurge of ${stops}) stopPurge();`,
+        "};",
+      ];
+    }),
+  );
+  const purge = purges ? `${purges}\n` : "";
   const body = `${preamble}${preamble ? "\n" : ""}${wiring}${purge}return {\n  app,\n${stopBody}};\n`;
   // A deployable that wires nothing option-driven (no auth, no channels, no
   // timers) never reads `opts`.
