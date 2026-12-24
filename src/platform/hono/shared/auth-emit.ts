@@ -23,7 +23,6 @@ import {
 } from "../../../generator/typescript/layout.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
-import { accessRecord } from "../../../ir/plan/access-record.js";
 import { hostedClosableRegistry } from "../../../ir/plan/closed-org.js";
 import { systemHasCrossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
 import {
@@ -31,11 +30,12 @@ import {
   effectivePermissions,
   roleGrantsTable,
 } from "../../../ir/plan/effective-permissions.js";
+import { type MembershipBindPlan, membershipRole } from "../../../ir/plan/membership-role.js";
 import {
-  type MembershipBindPlan,
-  membershipAdmitsSwitch,
-  membershipRole,
-} from "../../../ir/plan/membership-role.js";
+  type OrgAdmission,
+  type OrgAdmissionRule,
+  orgAdmission,
+} from "../../../ir/plan/org-admission.js";
 import {
   copiesHomeOrg,
   copiesOperatingTenant,
@@ -85,6 +85,7 @@ import {
   SECURE_TRANSPORT_ENV,
   SECURE_TRANSPORT_OFF_VALUES,
 } from "../../../util/security-headers.js";
+import { type CallersPlan, renderCallers } from "./auth-callers.js";
 
 // ---------------------------------------------------------------------------
 // Hono-side auth scaffolding emitted per deployable when `auth: required`.
@@ -128,6 +129,9 @@ export function emitAuthFiles(
   /** `METHOD /path` of the caller's own memberships feed, which binds pending
    *  invites whether or not the caller is a member (`membershipFeedRoutes`). */
   membershipFeed: readonly string[] = [],
+  /** Also write `platform/auth/callers.ts`, for a project whose entries hand their
+   *  body a `work`. */
+  callers = false,
 ): void {
   if (!sys.user) return;
   const membership = membershipRole(sys) !== undefined;
@@ -142,9 +146,8 @@ export function emitAuthFiles(
   out.set(authFile("user-types"), renderUserTypes(sys.user, plan, membership));
   out.set(authFile("verifier"), renderVerifier());
   out.set(authFile("principal-copy"), renderPrincipalCopyModule(principalCopy(sys) ?? []));
-  // A switch to a tenant other than the home tenant records itself where the registry
-  // is hosted (the access record lives in the registry's context).
-  const recordsAccess = plan.registry !== undefined && accessRecord(sys) !== undefined;
+  // What admits a tenant other than the caller's own, and whether it is recorded.
+  const admission = orgAdmission(sys, hostedContextNames, tenantSource);
   const closable = hostedClosableRegistry(sys, hostedContextNames) !== undefined;
   out.set(
     authFile("middleware"),
@@ -156,8 +159,7 @@ export function emitAuthFiles(
       anonymous,
       membership,
       membershipExempt,
-      recordsAccess,
-      membershipAdmitsSwitch(sys, hostedContextNames) !== undefined,
+      admission,
       effectivePermissions(sys),
       membershipRole(sys)?.bind,
       {
@@ -170,8 +172,10 @@ export function emitAuthFiles(
       closable ? orgless : undefined,
       tenantSource?.kind === "path" ? [] : linkPaths,
       membershipFeed,
+      callers,
     ),
   );
+  if (callers) out.set(authFile("callers"), renderCallers(callersPlan(sys, plan, closable)));
   out.set(
     authFile("openapi-security"),
     renderOpenApiSecurity(
@@ -185,7 +189,8 @@ export function emitAuthFiles(
   // when an `auth { oidc }` block is present) are emitted whenever a
   // backend has auth — the frontend `auth: ui` guard probes `/auth/me`,
   // which works for both the OIDC verifier and the dev stub.
-  out.set(authFile("handshake"), renderHandshake(sys.user, oidc, membership));
+  out.set(authFile("handshake"), renderHandshake(oidc));
+  out.set(authFile("principal.wire"), renderPrincipalWire(sys.user, !!oidc, membership));
   // Only the OIDC sign-in issues a cookie, so only it needs the origin check.
   if (oidc) out.set(authFile("cookie-origin"), kitFile("node", authFile("cookie-origin")));
   if (oidc) out.set(authFile("oidc"), renderOidcVerifier(sys.user, oidc, usesTestClock(sys)));
@@ -661,8 +666,7 @@ function renderMiddleware(
   anonymous: readonly string[],
   membership: boolean,
   membershipExempt: readonly string[],
-  recordsAccess: boolean,
-  admitsMember: boolean,
+  admission: OrgAdmission | undefined,
   grants: EffectivePermissionsPlan | undefined,
   bindPlan: MembershipBindPlan | undefined,
   principals: PrincipalsSeam,
@@ -672,9 +676,13 @@ function renderMiddleware(
   closedOrgless: readonly string[] | undefined,
   linkPaths: readonly string[],
   membershipFeed: readonly string[],
+  /** `callers.ts` shares the role tables and helpers. */
+  shared = false,
 ): string {
   const tenantContext = plan.gate;
-  const host = !!plan.registry;
+  const host = admission !== undefined;
+  const recordsAccess = admission?.recorded ?? false;
+  const admitsMember = admission?.by.includes("activeMembership") ?? false;
   // A closed tenant is refused once the operating tenant is known and before the entry
   // is recorded or the principal attached.
   const refuseClosed = (org: string): string[] =>
@@ -844,17 +852,14 @@ async function recordAccess(actor: string, org: string, reason: string): Promise
 /** RFC 7807 400 for a switch to a tenant other than the caller's own that gives no reason
  *  (or one too long) — answered before any handler runs, with nothing written. */
 function accessReasonRefused(c: Context) {
-  return c.body(
-    JSON.stringify({
-      type: "about:blank",
-      title: "Bad Request",
-      status: 400,
-      detail: "switching to an organization outside your own requires a reason of 1 to ${ACCESS_REASON_MAX_LENGTH} characters in the ${ACCESS_REASON_HEADER} header",
-      instance: c.req.path,
-      code: ${JSON.stringify(wireCode("malformed-body"))},
-    }),
+  return answerProblem(
+    c,
     400,
-    { "content-type": "application/problem+json" },
+    {
+      title: "Bad Request",
+      detail: "switching to a tenant outside your own requires a reason of 1 to ${ACCESS_REASON_MAX_LENGTH} characters in the ${ACCESS_REASON_HEADER} header",
+      code: ${JSON.stringify(wireCode("malformed-body"))},
+    },
   );
 }
 `
@@ -867,6 +872,23 @@ export function registerOrgRegistry(registry: OrgRegistry): void {
 }
 `
     : "";
+  const admittedBy = (rule: OrgAdmissionRule): string[] => {
+    switch (rule) {
+      case "registryRow":
+        return ["if (await orgRegistry.canRead(requested)) return requested;"];
+      case "activeMembership":
+        return [
+          "if (await orgRegistry.isMember(userId, requested)) return requested;",
+          "// An invite this request's verified e-mail claims is bound first, so the",
+          "// switch admits the caller into the tenant that just invited them.",
+          "if ((await bindPendingInvites(principal)) && (await orgRegistry.isMember(userId, requested))) return requested;",
+        ];
+      default: {
+        const _exhaustive: never = rule;
+        return _exhaustive;
+      }
+    }
+  };
   const tenantContextSeam = tenantContext
     ? `${registrySeam}
 /** The request's operating tenant (\`currentTenant\`): the caller's
@@ -883,17 +905,13 @@ async function tenantContextFor(homeOrg: string, requested: string | undefined${
   ${named ? "" : 'if (homeOrg === "") return null;'}
   if (requested === homeOrg) return requested;
   ${
-    !host
+    !admission
       ? "return null;"
-      : admitsMember
-        ? `if (orgRegistry === null) return null;
-  if (await orgRegistry.canRead(requested)) return requested;
-  if (await orgRegistry.isMember(userId, requested)) return requested;
-  // An invite this request's verified e-mail claims is bound first, so the
-  // switch admits the caller into the tenant that just invited them.
-  if (!(await bindPendingInvites(principal))) return null;
-  return (await orgRegistry.isMember(userId, requested)) ? requested : null;`
-        : "return orgRegistry !== null && (await orgRegistry.canRead(requested)) ? requested : null;"
+      : [
+          "if (orgRegistry === null) return null;",
+          ...admission.by.flatMap(admittedBy),
+          "return null;",
+        ].join("\n  ")
   }
 }
 
@@ -901,17 +919,14 @@ async function tenantContextFor(homeOrg: string, requested: string | undefined${
  *  principal is attached, so no handler runs and nothing is written. */
 function tenantContextForbidden(c: Context, requested: string, homeOrg: string) {
   ${renderHonoStoreLogCall("tenantContextDenied", 'tenant_context: requested, reason: homeOrg === "" ? "no_principal_scope" : "outside_scope", status: 403')}
-  return c.body(
-    JSON.stringify({
-      type: "about:blank",
-      title: "Forbidden",
-      status: 403,
-      detail: "the requested organization context is outside the caller's organization scope",
-      instance: c.req.path,
-      code: ${JSON.stringify(wireCode("forbidden"))},
-    }),
+  return answerProblem(
+    c,
     403,
-    { "content-type": "application/problem+json" },
+    {
+      title: "Forbidden",
+      detail: "the requested tenant context is outside the caller's tenant scope",
+      code: ${JSON.stringify(wireCode("forbidden"))},
+    },
   );
 }
 `
@@ -931,17 +946,14 @@ function tenantContextForbidden(c: Context, requested: string, homeOrg: string) 
  *  as the built-in identity, so a test meant for a narrow principal could pass
  *  as the broad one. */
 function malformedDevClaims(c: Context, detail: string) {
-  return c.body(
-    JSON.stringify({
-      type: "about:blank",
-      title: "Bad Request",
-      status: 400,
-      detail,
-      instance: c.req.path,
-      code: ${JSON.stringify(wireCode("malformed-body"))},
-    }),
+  return answerProblem(
+    c,
     400,
-    { "content-type": "application/problem+json" },
+    {
+      title: "Bad Request",
+      detail,
+      code: ${JSON.stringify(wireCode("malformed-body"))},
+    },
   );
 }
 `;
@@ -1036,17 +1048,14 @@ export function membershipRoleMiddleware(roles: MembershipRoles) {
 
 /** RFC 7807 403 for a caller with no active membership in the operating tenant. */
 function membershipForbidden(c: Context) {
-  return c.body(
-    JSON.stringify({
-      type: "about:blank",
-      title: "Forbidden",
-      status: 403,
-      detail: "the caller has no active membership in the operating organization",
-      instance: c.req.path,
-      code: ${JSON.stringify(wireCode("forbidden"))},
-    }),
+  return answerProblem(
+    c,
     403,
-    { "content-type": "application/problem+json" },
+    {
+      title: "Forbidden",
+      detail: "the caller has no active membership in the operating tenant",
+      code: ${JSON.stringify(wireCode("forbidden"))},
+    },
   );
 }
 `;
@@ -1057,6 +1066,7 @@ import { createMiddleware } from "hono/factory";
 import { matchedRoutes } from "hono/route";
 import { ${tenantContext ? "requestContext, requestContextStore, requestLog" : "requestContext, requestContextStore"} } from "${obsModule("als")}";
 import { baseLogger } from "${obsModule("log")}";
+import { answerProblem } from "${NODE_MODULES.wire}";
 ${oidc ? "" : `import { MalformedDevClaimsError } from "${authModule("dev-stub")}";\n`}import { principalCopy } from "${authModule("principal-copy")}";
 import type { User, UserClaims } from "${authModule("user-types")}";
 import { verifyUserOrThrow } from "${authModule("verifier")}";
@@ -1072,7 +1082,7 @@ export function routeKey(method: string, path: string): string {
 }
 
 ${tenantContextSeam}${closedOrgless === undefined ? "" : renderClosedOrgSeam(closedOrgless)}
-${grants ? renderRoleGrantsSeam(grants) : ""}
+${grants ? renderRoleGrantsSeam(grants, shared) : ""}
 /** Hono middleware that decodes the request's JWT into a User, attaches it
  *  to the ambient RequestContext (the one source of truth, readable by
  *  non-HTTP code via \`requireCurrentUser()\`), and also stashes it on the
@@ -1089,20 +1099,15 @@ ${grants ? renderRoleGrantsSeam(grants) : ""}
  *  failed.  The challenge is the RFC 6750 §3 bearer form. */
 function unauthorized(c: Context) {
   const detail = \`no valid credentials for \${c.req.method} \${c.req.path}\`;
-  return c.body(
-    JSON.stringify({
-      type: "about:blank",
-      title: "Unauthorized",
-      status: 401,
-      detail,
-      instance: c.req.path,
-      code: ${JSON.stringify(wireCode("unauthenticated"))},
-    }),
+  return answerProblem(
+    c,
     401,
     {
-      "content-type": "application/problem+json",
-      "www-authenticate": 'Bearer realm="api", error="invalid_token"',
+      title: "Unauthorized",
+      detail,
+      code: ${JSON.stringify(wireCode("unauthenticated"))},
     },
+    { "www-authenticate": 'Bearer realm="api", error="invalid_token"' },
   );
 }
 ${oidc ? "" : malformedDevClaimsFn}
@@ -1198,7 +1203,7 @@ export async function actAsUser(claims: UserClaims): Promise<void> {
       : ""
   }
 }
-${renderSystemPrincipal(user, tenantClaim, plan, grants, principals, crossOrg, closedOrgless !== undefined)}`;
+${renderSystemPrincipal(user, tenantClaim, plan, grants, principals, crossOrg, closedOrgless !== undefined, shared)}`;
 }
 
 /** The closed-tenant section of the middleware module: the read `createApp` binds,
@@ -1209,7 +1214,7 @@ function renderClosedOrgSeam(orgless: readonly string[]): string {
  *  reaches them. */
 const ORGLESS_ENTRY_ROUTES: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify(orgless)});
 
-/** The closed-tenant read (\`platform/tenants.store.ts\`), bound to the database
+/** The closed-tenant read (\`platform/orgs.store.ts\`), bound to the database
  *  by \`createApp\`. */
 let closedOrgs: ((org: string, handle?: unknown) => Promise<boolean>) | null = null;
 export function bindClosedOrgs(f: (org: string, handle?: unknown) => Promise<boolean>): void {
@@ -1228,17 +1233,14 @@ export async function orgIsClosed(org: string | null, handle?: unknown): Promise
  *  is attached, so no handler runs and nothing is written. */
 function orgClosedForbidden(c: Context, org: string) {
   ${renderHonoStoreLogCall("orgClosedDenied", "tenant_context: org, status: 403", T.requestLog)}
-  return c.body(
-    JSON.stringify({
-      type: "about:blank",
-      title: "Forbidden",
-      status: 403,
-      detail: "the organization is closed",
-      instance: c.req.path,
-      code: ${JSON.stringify(wireCode("forbidden"))},
-    }),
+  return answerProblem(
+    c,
     403,
-    { "content-type": "application/problem+json" },
+    {
+      title: "Forbidden",
+      detail: "the tenant is closed",
+      code: ${JSON.stringify(wireCode("forbidden"))},
+    },
   );
 }
 `;
@@ -1246,7 +1248,8 @@ function orgClosedForbidden(c: Context, org: string) {
 
 /** The role-grants module section (`effectivePermissions`): the catalogue's
  *  grants table and the helpers that compose a frame's permissions from it. */
-function renderRoleGrantsSeam(plan: EffectivePermissionsPlan): string {
+function renderRoleGrantsSeam(plan: EffectivePermissionsPlan, shared: boolean): string {
+  const fn = shared ? "export function" : "function";
   const field = plan.field;
   const table = `/** The grants of each role of the \`roles { … }\` catalogue. */
 const ROLE_GRANTS: Readonly<Record<string, readonly string[]>> = ${JSON.stringify(roleGrantsTable(plan))};
@@ -1256,7 +1259,7 @@ const ROLE_GRANTS: Readonly<Record<string, readonly string[]>> = ${JSON.stringif
 /** Without a membership aggregate the token's \`role\` is the caller's role:
  *  its catalogue grants join the token's permissions.  A role outside the
  *  catalogue grants nothing. */
-function addTokenRoleGrants(user: User): void {
+${fn} addTokenRoleGrants(user: User): void {
   const role = (user as { role?: unknown }).role;
   const extra = typeof role === "string" && Object.hasOwn(ROLE_GRANTS, role) ? ROLE_GRANTS[role] : [];
   if (extra.length > 0) user.${field} = [...new ${jsGlobal("Set")}([...(user.${field} ?? []), ...extra])];
@@ -1273,7 +1276,7 @@ const TOKEN_PERMISSIONS: unique symbol = Symbol("tokenPermissions");
  *  no membership there (an exempt tenant-less route, a registry-rung entry, a
  *  \`with currentTenant\` frame in a tenant they do not belong to) keeps the
  *  token's.  A role outside the catalogue grants nothing. */
-function applyRolePermissions(user: User, role: string | null): void {
+${fn} applyRolePermissions(user: User, role: string | null): void {
   const own = user as unknown as { [TOKEN_PERMISSIONS]?: string[] };
   if (own[TOKEN_PERMISSIONS] === undefined) own[TOKEN_PERMISSIONS] = [...(user.${field} ?? [])];
   const token = own[TOKEN_PERMISSIONS];
@@ -1301,6 +1304,7 @@ function renderSystemPrincipal(
   principals: PrincipalsSeam,
   crossOrg: boolean,
   closable: boolean,
+  shared: boolean,
 ): string {
   const tenantContext = plan.gate;
   const idField = actorIdField(user);
@@ -1314,11 +1318,7 @@ function renderSystemPrincipal(
   const tenantSlots = [...(tenantContext ? ['    operatingTenant: origin?.tenant ?? "",'] : [])];
   // The event's tenant is the OPERATING tenant of the raising request: a reactor
   // runs in the tenant the triggering write happened in, switched or not.
-  const tenantOf = tenantContext
-    ? `user.operatingTenant === "" ? null : user.operatingTenant`
-    : tenantClaim
-      ? `user.${tenantClaim} == null || String(user.${tenantClaim}) === "" ? null : String(user.${tenantClaim})`
-      : "null";
+  const tenantOf = tenantOfUser(tenantClaim, tenantContext);
   const causedByOf = idField
     ? `user.isSystem ? (user.causedBy ?? null) : String(user.${idField})`
     : "user.causedBy ?? null";
@@ -1482,7 +1482,7 @@ function renderSystemPrincipal(
       ? [
           "  if (await orgIsClosed(target, handle)) {",
           `    ${renderHonoStoreLogCall("orgClosedDenied", "tenant_context: target, status: 403", T.requestLog)}`,
-          `    throw new ${T.ForbiddenError}("Forbidden: the organization is closed");`,
+          `    throw new ${T.ForbiddenError}("Forbidden: the tenant is closed");`,
           "  }",
         ]
       : []),
@@ -1531,7 +1531,13 @@ function renderSystemPrincipal(
       ? "  return requestContextStore.run({ ...ctx, currentUser: next, actorId: next.isSystem ? (next.causedBy ?? null) : ctx.actorId }, () => fn(next));"
       : "  return requestContextStore.run({ ...ctx, currentUser: next }, () => fn(next));",
     "}",
-    ...renderRunAsPrincipal(user, grants, principals, plan.registry ? { tenantClaim } : undefined),
+    ...renderRunAsPrincipal(
+      user,
+      grants,
+      principals,
+      plan.registry ? { tenantClaim } : undefined,
+      shared,
+    ),
     ...(crossOrg ? renderCrossOrgEmit(closable) : []),
     "",
     "/** Run `fn` with the event origin of a tenant-owned ROW: the outbox capture,",
@@ -1548,6 +1554,40 @@ function renderSystemPrincipal(
     "  return runAsEventOrigin(deliveredInto(origin, origin?.tenant ?? null, String(tenant)), fn);",
     "}",
   );
+}
+
+/** The tenant the principal `user` works in, as an expression over it; null when it
+ *  has none. */
+function tenantOfUser(tenantClaim: string | undefined, operating: boolean): string {
+  if (operating) return `user.operatingTenant === "" ? null : user.operatingTenant`;
+  return tenantClaim
+    ? `user.${tenantClaim} == null || String(user.${tenantClaim}) === "" ? null : String(user.${tenantClaim})`
+    : "null";
+}
+
+function callersPlan(sys: SystemIR, plan: TenantContextPlan, closable: boolean): CallersPlan {
+  const user = sys.user!;
+  const claim = sys.tenancy?.claimField;
+  const member = claim === undefined ? undefined : snakeToCamel(claim);
+  const id = actorIdField(user);
+  const named = (name: string) => user.fields.some((f) => f.name === name);
+  return {
+    tenantOf: tenantOfUser(claim, plan.gate),
+    tenantMembers: [
+      ...(member ? [{ name: member, cast: ` as unknown as UserClaims["${member}"]` }] : []),
+      ...(plan.gate ? [{ name: "operatingTenant", cast: "" }] : []),
+    ],
+    idField: id === null ? null : snakeToCamel(id),
+    membership: membershipRole(sys) !== undefined,
+    grants: effectivePermissions(sys)?.source,
+    closable,
+    crossTenant: systemHasCrossOrgEmits(sys),
+    principals: usesWithUser(sys) || servicePrincipals(sys).length > 0,
+    keepsHome: copiesHomeOrg(principalCopy(sys)),
+    entersTenants: copiesOperatingTenant(principalCopy(sys)),
+    registry: plan.registry !== undefined,
+    causeMembers: ([PRINCIPAL_ROLE, "permissions"] as const).filter(named),
+  };
 }
 
 const copyFn = (name: string): string => ref(tsNamed(authModule("principal-copy"), name));
@@ -1848,6 +1888,36 @@ export function registerOidcVerifier(): void {${bootRequired.length > 0 ? "\n  a
 `;
 }
 
+/** `auth/principal.wire.ts` — what the session routes answer: the declared
+ *  `user { … }` shape by declared name, and the renewed-session
+ *  acknowledgement.  The principal object also carries server-side members (the
+ *  derived `operatingTenant`, the system principal's slots) that are no part of
+ *  the contract, so each answered field is named here. */
+function renderPrincipalWire(user: UserIR, oidc: boolean, membership: boolean): string {
+  // A membership system's `role` is the active membership row's, so the probe
+  // reports it (null for a caller with none) whether or not `user` declares it.
+  const fields = user.fields.map((f) => f.name);
+  if (membership && !fields.includes("role")) fields.push("role");
+  return lines(
+    "// Auto-generated.",
+    `import { wire } from "${NODE_MODULES.wire}";`,
+    "",
+    "/** The caller, as `GET /auth/me` answers them. */",
+    "export function principalWire(user: Record<string, unknown>) {",
+    "  return wire({",
+    fields.map((f) => `    ${f}: user.${f} ?? null,`),
+    "  });",
+    "}",
+    oidc && [
+      "",
+      "/** `POST /auth/refresh` renewed the session. */",
+      "export function sessionRenewedWire() {",
+      "  return wire({ ok: true });",
+      "}",
+    ],
+  );
+}
+
 // ---------------------------------------------------------------------------
 // OIDC redirect handshake (D-AUTH-OIDC) — /auth/login starts the
 // authorization-code flow, /auth/callback exchanges the code and issues a
@@ -1855,25 +1925,13 @@ export function registerOidcVerifier(): void {${bootRequired.length > 0 ? "\n  a
 // hosts the credential pages.
 // ---------------------------------------------------------------------------
 
-function renderHandshake(user: UserIR, auth?: AuthIR, membership = false): string {
+function renderHandshake(auth?: AuthIR): string {
   // `/auth/me` (the session probe the frontend guard reads) is always
   // emitted when a backend has auth — it works for both the OIDC verifier
   // and the dev stub.  The OIDC redirect handshake (login/callback/logout)
   // is added only when an `auth { oidc }` block is present; the dev-stub
   // path (e.g. the in-browser playground, where no IdP is reachable) has
   // no IdP to redirect to.
-  // The DECLARED `user { … }` shape, by declared name — nothing else.  The
-  // principal object also carries server-side members (the derived
-  // `operatingTenant`, the system principal's slots) that are not part of the
-  // contract.  The projection is the same rule the dev-stub identity follows —
-  // the declared shape is the contract, and a derived member is not part of it.
-  // Field names are grammar identifiers, so dot access + a bare key keep the
-  // emitted object Biome-clean (useLiteralKeys / complexity.useLiteralKeys).
-  // A membership system's `role` is the active membership row's, so the probe
-  // reports it (null for a caller with none) whether or not `user` declares it.
-  const meFields = user.fields.map((f) => f.name);
-  if (membership && !meFields.includes("role")) meFields.push("role");
-  const meProjection = meFields.map((f) => `      ${f}: user.${f} ?? null,`).join("\n");
   const meRoute = `  // Session probe for the frontend guard — NOT bypassed, so the auth
   // middleware has already verified the principal (or returned 401) by
   // the time this runs.  Answers the declared \`user { … }\` shape as plain
@@ -1883,15 +1941,15 @@ function renderHandshake(user: UserIR, auth?: AuthIR, membership = false): strin
     const user = (c as unknown as { get(k: "currentUser"): Record<string, unknown> | undefined }).get(
       "currentUser",
     );
-    if (!user) return c.json(null);
-    return c.json({
-${meProjection}
-    });
+    if (!user) return answer(c, null, 200);
+    return answer(c, principalWire(user), 200);
   });`;
 
   if (!auth) {
     return `// Auto-generated.
 import { Hono } from "hono";
+import { principalWire } from "${authModule("principal.wire")}";
+import { answer } from "${NODE_MODULES.wire}";
 
 /** Auth session routes.  Mounted at "/auth" by createApp. */
 export function authRoutes(): Hono {
@@ -1929,7 +1987,9 @@ ${meRoute}
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { type Context, Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import { principalWire, sessionRenewedWire } from "${authModule("principal.wire")}";
 import { requestLog } from "${obsModule("als")}";
+import { answer, answerRedirect, answerAuthError } from "${NODE_MODULES.wire}";
 
 const ISSUER = ${issuerExpr};
 const CLIENT_ID = ${clientIdExpr};
@@ -2097,7 +2157,7 @@ export function authRoutes(): Hono {
     url.searchParams.set("state", state);
     url.searchParams.set("code_challenge", challenge);
     url.searchParams.set("code_challenge_method", "S256");
-    return c.redirect(url.toString());
+    return answerRedirect(c, url.toString());
   });
 
   // Exchange the code for tokens and issue the local session.
@@ -2106,7 +2166,7 @@ export function authRoutes(): Hono {
     const state = c.req.query("state");
     const verifier = getCookie(c, "oidc_verifier");
     if (!code || !state || state !== getCookie(c, "oidc_state") || !verifier) {
-      return c.json({ error: "invalid_state" }, 400);
+      return answerAuthError(c, { error: "invalid_state" }, 400);
     }
     const { token_endpoint } = await disco();
     const body = new URLSearchParams({
@@ -2121,7 +2181,7 @@ export function authRoutes(): Hono {
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body,
     });
-    if (!res.ok) return c.json({ error: "token_exchange_failed" }, 401);
+    if (!res.ok) return answerAuthError(c, { error: "token_exchange_failed" }, 401);
     const tokens = (await res.json()) as TokenResponse;
     // Session: stash the access token in an HttpOnly cookie; the SPA
     // forwards it as a Bearer that auth/oidc.ts verifies.  The refresh
@@ -2131,7 +2191,7 @@ export function authRoutes(): Hono {
     deleteCookie(c, "oidc_verifier", { path: "/" });
     const returnTo = getCookie(c, ${JSON.stringify(RETURN_TO_COOKIE)});
     deleteCookie(c, ${JSON.stringify(RETURN_TO_COOKIE)}, { path: "/" });
-    return c.redirect(returnable(returnTo) ? returnTo : POST_LOGIN);
+    return answerRedirect(c, returnable(returnTo) ? returnTo : POST_LOGIN);
   });
 
   // Silent renewal — exchange the stored refresh token for a fresh access
@@ -2141,7 +2201,7 @@ export function authRoutes(): Hono {
   // Bypassed by the auth middleware — the caller has no valid access token yet.
   app.post("/refresh", async (c) => {
     const refresh = getCookie(c, "refresh");
-    if (!refresh) return c.json({ error: "no_refresh_token" }, 401);
+    if (!refresh) return answerAuthError(c, { error: "no_refresh_token" }, 401);
     let exchange = refreshing.get(refresh);
     if (!exchange) {
       exchange = redeem(refresh).finally(() => refreshing.delete(refresh));
@@ -2153,10 +2213,10 @@ export function authRoutes(): Hono {
       // SPA falls back to a full /login rather than looping on a dead token.
       deleteCookie(c, "session", { path: "/" });
       deleteCookie(c, "refresh", { path: "/" });
-      return c.json({ error: "refresh_failed" }, 401);
+      return answerAuthError(c, { error: "refresh_failed" }, 401);
     }
     storeTokens(c, tokens);
-    return c.json({ ok: true });
+    return answer(c, sessionRenewedWire(), 200);
   });
 
   // End the session: the refresh token is revoked at the IdP, so a copy of it
@@ -2168,7 +2228,7 @@ export function authRoutes(): Hono {
     if (refresh) await revoke(refresh);
     deleteCookie(c, "session", { path: "/" });
     deleteCookie(c, "refresh", { path: "/" });
-    return c.redirect(POST_LOGIN);
+    return answerRedirect(c, POST_LOGIN);
   });
 
 ${meRoute}
@@ -2262,6 +2322,7 @@ function renderRunAsPrincipal(
   /** Present when this deployable hosts the registry: a cause with no live
    *  membership is re-checked against its read rules. */
   registry: { tenantClaim: string | undefined } | undefined,
+  shared: boolean,
 ): string[] {
   if (!principals.used && principals.list.length === 0) return [];
   const idField = actorIdField(user);
@@ -2292,7 +2353,7 @@ function renderRunAsPrincipal(
     "",
     "/** The declared service principals by id: each one's name and the catalogue",
     " *  role it holds in every tenant (implied, no membership row). */",
-    `const SERVICE_PRINCIPALS: Readonly<Record<string, { name: string; role: string }>> = ${JSON.stringify(table)};`,
+    `${shared ? "export " : ""}const SERVICE_PRINCIPALS: Readonly<Record<string, { name: string; role: string }>> = ${JSON.stringify(table)};`,
     "",
     "/** `with currentUser = Janitor | cause { … }`: run `fn` as another",
     " *  principal.  A service principal acts with its role's grants in the frame's",
@@ -2425,7 +2486,7 @@ function renderCauseRecheck(
   ];
 }
 
-/** The cross-tenant emit runtime (`src/ir/plan/cross-tenant-emit.ts`): the tenant each
+/** The cross-tenant emit runtime (`src/ir/plan/cross-org-emit.ts`): the tenant each
  *  `with` frame was entered from, the partner check an emit inside it runs,
  *  and the origin its event is raised with. */
 function renderCrossOrgEmit(closable: boolean): string[] {

@@ -3,7 +3,7 @@
 // A durably delivered event is not one message to "whoever listens": it is one
 // delivery row per destination, written in the raising transaction.  A
 // destination is a listener (a projection fold, a workflow `on`, an
-// event-started `create`) or a listed broker channel.  Each row is then
+// event-started `create` with the `on`s that continue it) or a listed broker channel.  Each row is then
 // delivered on its own: in its own transaction with the listener's inbox
 // claim, retried with backoff, parked after the retry policy is spent, and —
 // when the listener is keyed — only after every older undelivered row of the
@@ -25,6 +25,7 @@
 // and which a broker carries is `channel-plan.ts`.
 // `test/system/delivery-plan-census.test.ts` refuses a re-derived copy.
 
+import { runtimeTableStore } from "../../util/builtin-aggregates.js";
 import type {
   BoundedContextIR,
   EventSubscriptionIR,
@@ -37,7 +38,11 @@ import type { BrokerBinding } from "./channel-bindings.js";
 import type { ChannelPlan } from "./channel-plan.js";
 import { foldConsumerKey, workflowConsumerKey } from "./consumer-inbox.js";
 import type { SystemTables } from "./system-tables.js";
-import { subscriptionHandler, subscriptionOrdinal } from "./workflow-subscriptions.js";
+import {
+  isContinuation,
+  subscriptionHandler,
+  subscriptionOrdinal,
+} from "./workflow-subscriptions.js";
 
 // ---------------------------------------------------------------------------
 // Order key
@@ -182,6 +187,8 @@ export function deliveryRows(
   if (!carriers.some((b) => b.retention !== "ephemeral")) {
     for (const sub of plan.subscriptions) {
       if (sub.event !== event) continue;
+      const wf = contexts.flatMap((c) => c.workflows).find((w) => w.name === sub.workflow);
+      if (!sub.projection && wf && isContinuation(wf, sub, plan.subscriptions)) continue;
       const orderKey = listenerOrderKey(sub, contexts, plan.subscriptions);
       rows.push({
         kind: "listener",
@@ -369,4 +376,12 @@ export function brokerStartPosition(
   return b.transport === "kafka" && (b.retention === "work" || b.delivery === "queue")
     ? "earliest"
     : "latest";
+}
+
+/** Whether a criterion read of `agg` claims the rows it returns, skipping those
+ *  another transaction holds: a read over a runtime table (dead letters) is made
+ *  to act on its rows, and two concurrent bulk retries must not count one twice.
+ *  Each adapter renders the claim in its own spelling. */
+export function claimsReadRows(agg: { name: string; builtin?: true }): boolean {
+  return !!agg.builtin && runtimeTableStore(agg.name) !== undefined;
 }

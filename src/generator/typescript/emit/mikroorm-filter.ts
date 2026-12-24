@@ -31,7 +31,11 @@ import { isReservedIdent } from "../../sql-reserved.js";
 import { columnTypeOf, filterOperand, isTextOperandColumn, mayBeNull } from "../filter-operand.js";
 import { TS_INTRINSIC_RENDERERS } from "../render-expr.js";
 import { documentWriteScopeBody, writeScopeDeniesAll } from "../repository-document-builder.js";
-import { GUID_CLAIM_RE_LITERAL, renderParamTerm } from "../repository-find-predicate.js";
+import {
+  GUID_CLAIM_RE_LITERAL,
+  hostedAggregatesWith,
+  renderParamTerm,
+} from "../repository-find-predicate.js";
 import { T } from "../ts-symbols.js";
 import { tsNotFoundThrow } from "../wire-policy-ts.js";
 
@@ -770,7 +774,12 @@ function rawPredicateEntry(e: ExprIR, acc: string, aggs: readonly EnrichedAggreg
 }
 
 function existsSql(e: Extract<ExprIR, { kind: "exists" }>, sc: ExistsSqlScope): string | null {
-  const inner = sc.aggs.find((a) => a.name === e.aggregate);
+  // The enclosing context's aggregate, else another hosted context's: MikroORM
+  // maps every context's tables into one schema, so the table name is enough.
+  const pool = sc.aggs.some((a) => a.name === e.aggregate)
+    ? sc.aggs
+    : (hostedAggregatesWith(e.aggregate) ?? []);
+  const inner = pool.find((a) => a.name === e.aggregate);
   if (!inner) return null;
   const alias = `loom_${snake(e.binding)}`;
   const rows = new Map(sc.rows);
@@ -787,14 +796,15 @@ function existsSql(e: Extract<ExprIR, { kind: "exists" }>, sc: ExistsSqlScope): 
     outer: alias,
     rows,
     acc: `${T.requireCurrentUser}()`,
+    aggs: pool,
     assocs: inner.associations ?? [],
   };
-  for (const pred of existsScopePredicates(inner.name, sc.aggs, e.ignoring)) {
+  for (const pred of existsScopePredicates(inner.name, pool, e.ignoring, { split: true })) {
     const t = rawPredicateSql(pred, own);
     if (t === null) return null;
     terms.push(t);
   }
-  const table = aggregateTableName(inner, sc.aggs);
+  const table = aggregateTableName(inner, pool);
   return `exists (select 1 from ${table} ${alias} where ${terms.map((t) => `(${t})`).join(" and ")})`;
 }
 
@@ -1020,7 +1030,7 @@ function mikroWriteScopeFilter(
   agg: EnrichedAggregateIR,
   aggs: readonly EnrichedAggregateIR[],
 ): string | null {
-  const guard = rowScopeWriteGuard(agg);
+  const guard = rowScopeWriteGuard(agg, { split: true });
   if (!guard) return null;
   return whereToMikroFilter(guard.predicate, AMBIENT_PRINCIPAL, agg.associations, aggs);
 }
@@ -1074,7 +1084,7 @@ export function mikroBlobGetByIdLines(agg: EnrichedAggregateIR, idVar: string): 
   }
   const pred = documentWriteScopeBody(agg, "found");
   const bind =
-    pred && rowScopeWriteGuard(agg)?.usesPrincipal
+    pred && rowScopeWriteGuard(agg, { split: true })?.usesPrincipal
       ? [`    const currentUser = requireCurrentUser();`]
       : [];
   return [

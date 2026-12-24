@@ -30,6 +30,7 @@ import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { findParamBindings, pagedLocalNames } from "./paged-locals.js";
 import { renderTsExpr, renderTsType } from "./render-expr.js";
 import { aggregateRetrievals, inMemoryFieldCompare } from "./repository-document-builder.js";
+import { streamRowFilter } from "./stream-row-filter.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -105,7 +106,7 @@ export function inMemoryRunMethod(
  *  aggregate, on either adapter.  A stream has no state columns, so the runner
  *  filters the folded aggregates — the same `_loadAll()` fold the declared
  *  finds read (ordered by stream id).  A tenant-scoped stream's tenancy is
- *  applied by that load, so there is no conjunct to re-apply: `loadArg`
+ *  applied by that load, and every other row filter here: `loadArg`
  *  renders what a retrieval's `ignoring` passes to it (one method serves every
  *  call site, so it takes their union — `run-bypass.ts`), and is empty for the
  *  default stream scope. */
@@ -118,8 +119,10 @@ export function eventLogRunMethods(
   return aggregateRetrievals(agg, ctx).map((r) => {
     const bypass = bypasses.get(r.name);
     const arg = bypass ? loadArg(bypass) : "";
+    const capability = streamRowFilter(agg, ctx, "x", bypass);
     return inMemoryRunMethod(agg, ctx, r, {
       loadLines: ({ all }) => [`    const ${all} = await this._loadAll(${arg});`],
+      capability,
     });
   });
 }

@@ -29,16 +29,20 @@
 // Two further sweeps ride the same scope machinery:
 //   * `requires` GATES — every `requires` gate the IR census enumerates is
 //     located in the emitted source by its 403 detail literal, inside a scope
-//     the gate's surface names (op / find / projection / …);
+//     the gate's surface names (op / find / projection / …).  On node a site is
+//     a guard the running app reaches, or an awaited call of a gated function
+//     holding one: a gate no body calls protects nothing (`node-calls.ts`);
 //   * `mask unless` CLOSURE — every emitted serializer that writes a masked
 //     field's wire key must also carry that field's mask predicate.
 //
 // This file is the engine; the gates and the pins are in
-// `authz-emitted-census.test.ts` / `authz-emitted-census-pins.ts`.  Pure text
-// over `generateSystems` output — no boot, no docker.
+// `authz-emitted-census.test.ts` / `authz-emitted-census-pins.ts`.  It reads
+// `generateSystems` output alone — text, and for node the calls the TypeScript
+// checker resolves in it.  No boot, no docker.
 
 import { maskedReadPredicates } from "../../src/ir/enrich/mask-members.js";
 import { polymorphicReadFor } from "../../src/ir/enrich/read-scope.js";
+import { routedGates } from "../../src/ir/plan/gate-ladder.js";
 import { pageMethodName, queryMethodName } from "../../src/ir/plan/query-method.js";
 import { resolveRoute } from "../../src/ir/plan/route-handler.js";
 import { pagedReturn } from "../../src/ir/stdlib/generics.js";
@@ -52,6 +56,7 @@ import {
   type WorkflowStmtIR,
 } from "../../src/ir/types/loom-ir.js";
 import { canonicalCreate, canonicalDestroy } from "../../src/ir/util/canonical-lifecycle.js";
+import { requestRecordFor } from "../../src/ir/util/handler-contracts.js";
 import { tableOwnerName } from "../../src/ir/util/inheritance.js";
 import { lifecycleGates } from "../../src/ir/util/op-gates.js";
 import { principalTerm } from "../../src/ir/util/principal-term.js";
@@ -67,6 +72,14 @@ import {
 import { lowerFirst, plural, snake } from "../../src/util/naming.js";
 import { inlineDapperScope } from "../_helpers/dapper-scope.js";
 import { inlineDrizzleScope } from "../_helpers/drizzle-scope.js";
+import {
+  type NodeGates,
+  nodeAppsOf,
+  nodeGates,
+  unguardedActs,
+} from "../_helpers/node-gate-sites.js";
+import { owedRefusals } from "../_helpers/node-refusals.js";
+import { droppedScopes, storeScopes } from "../_helpers/node-store-scopes.js";
 import type { Backend } from "../fixtures/corpus/backends.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -331,6 +344,8 @@ export interface ReadSite {
    *  read site in the same scope, or the scope's end, with any referenced
    *  helper's body appended (see `Locator.helpers`). */
   readonly window: string;
+  /** Whether the running app gets to it.  Told for node only. */
+  readonly unreached?: boolean;
 }
 
 /** Does storage token `tok` name aggregate `agg`'s storage? */
@@ -452,17 +467,18 @@ function tsClassify(label: string): ReadKind | undefined {
       "findpage",
       "history",
       "auditrows",
-      // The `x-tenant-context` switch gate's admission read of the registry
-      // (boot.ts `registerOrgRegistry`): it must carry the registry's full
-      // read scope, exactly like a by-id read.
-      "canread",
+      // The tenant gate's admission read of the registry (`platform/orgs.store.ts`
+      // `orgReadable`): it must carry the registry's full read scope, exactly
+      // like a by-id read.
+      "orgreadable",
       // The membership lookup behind `currentUser.role`
-      // (`membershipRoleMiddleware`): the membership table read through its
-      // own read scope, like a by-id read.
-      "roleof",
-      // The partner read behind a cross-tenant emit (`bindPartnerLookup`): the
-      // partnership table read through its own read scope, like a by-id read.
-      "bindpartnerlookup",
+      // (`platform/memberships.store.ts` `activeRole`): the membership table
+      // read through its own read scope, like a by-id read.
+      "activerole",
+      // The partner read behind a cross-tenant emit (`platform/partners.store.ts`
+      // `isPartner`): the partnership table read through its own read scope,
+      // like a by-id read.
+      "ispartner",
     ].includes(l)
   )
     return "root";
@@ -1282,13 +1298,15 @@ export function readSites(variant: VariantId, files: ReadonlyMap<string, string>
           if (def) window += `\n/*helper*/ ${def}`;
         }
       }
+      const line = lineOf(text, h.at);
       out.push({
         file,
-        line: lineOf(text, h.at),
+        line,
         storage: h.storage,
         scope: scope.label,
         fileLabel,
         window,
+        ...(isNodeVariant(variant) && !reachedAt(files, file, line) ? { unreached: true } : {}),
       });
     });
   }
@@ -1361,21 +1379,24 @@ export function classifySite(variant: VariantId, site: ReadSite, agg: AggFacts):
   }
   // The history reader selects one target's `audit_entries` rows by (kind,
   // targetType, targetId), with no predicate of the store's own: it runs only
-  // after that target row's filtered load, which the target's sites judge.
-  if (agg.name === "AuditEntry" && /^read\w+History$/.test(site.scope))
+  // after that target row's filtered load, which the target's sites judge.  The
+  // history store's `trail` and `trailPage` are the same read, and take the
+  // loaded row itself.
+  const trail = /^trail(Page)?$/.test(site.scope) && site.file.endsWith("/history.store.ts");
+  if (agg.name === "AuditEntry" && (trail || /^read\w+History$/.test(site.scope)))
     return { ...site, aggregate: agg.name, kind: "helper", bypass: NO_BYPASS };
   const k = loc.classify(site.scope, site.fileLabel);
   if (k) return { ...site, aggregate: agg.name, kind: k, bypass: NO_BYPASS };
   return { ...site, aggregate: agg.name, kind: "unclassified", bypass: NO_BYPASS };
 }
 
-/** The switch gate's admission read (`canRead`) of a tenancy with no claim
+/** The switch gate's admission read (`orgReadable`) of a tenancy with no claim
  *  names the conjunct it drops: the registry's self-scope keys on the
  *  operating tenant, the value the gate is deciding, so the read passes
  *  `{ ignoring: ["tenancy"] }` and a membership admits the switch.  Read off
  *  the site's raw source line (the window has the scope call expanded). */
 function gateBypass(site: ClassifiedSite, files: ReadonlyMap<string, string>): BypassFact {
-  if (norm(site.scope) !== "canread") return site.bypass;
+  if (norm(site.scope) !== "orgreadable") return site.bypass;
   const line = files.get(site.file)?.split("\n")[site.line - 1] ?? "";
   const m = /\{\s*ignoring:\s*\[([^\]]*)\]\s*\}/.exec(line);
   if (!m) return site.bypass;
@@ -1418,7 +1439,8 @@ export function uncoveredReads(
 ): string[] {
   const out: string[] = [];
   for (const agg of facts) {
-    const mine = sites.filter((s) => s.aggregate === agg.name);
+    // A read nothing calls serves no request, so it proves nothing about one.
+    const mine = sites.filter((s) => s.aggregate === agg.name && !s.unreached);
     for (const r of [...agg.finds, ...agg.projections]) {
       if (r.onConcretes) {
         const concretes = facts.filter(
@@ -1427,7 +1449,17 @@ export function uncoveredReads(
         if (concretes.length === 0) out.push(`${agg.name}.${r.name}`);
         continue;
       }
-      if (!mine.some((s) => s.read === r.name)) out.push(`${agg.name}.${r.name}`);
+      // A shared table answers a base's projection in one read of the base's own,
+      // so the concrete's copy of it stands uncalled beside that one.
+      const byBase = sites.some(
+        (s) =>
+          s.aggregate === agg.table && agg.table !== agg.name && s.read === r.name && !s.unreached,
+      );
+      const uncalled = sites.some(
+        (s) => s.aggregate === agg.name && s.read === r.name && s.unreached,
+      );
+      if (!mine.some((s) => s.read === r.name) && !(uncalled && byBase))
+        out.push(`${agg.name}.${r.name}`);
     }
     if (
       !agg.abstract &&
@@ -1514,6 +1546,9 @@ export function scopeFilterSweep(
 // gate's aggregate.  A gate emitted as NOTHING — the #2446 shape — loses its
 // literal from exactly the scope that should hold it, even when an identical
 // predicate guards a sibling operation elsewhere.
+//
+// On node the sites come from `test/_helpers/node-gate-sites.ts` instead, and
+// `nodeCallFindings` adds what only a followed call can tell.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export interface GateFact {
@@ -1527,25 +1562,34 @@ export interface GateFact {
   /** A token the context must ALSO contain when set — the owning aggregate,
    *  so `destroy` on `Crate` cannot be satisfied by `destroy` on `Shipment`. */
   readonly owner?: string;
+  /** The model wrote `requires true`: a guard that refuses nobody applies it. */
+  readonly open?: boolean;
 }
 
-function requiresIn(stmts: readonly StmtIR[]): string[] {
-  const out: string[] = [];
+type Requires = Extract<StmtIR | WorkflowStmtIR, { kind: "requires" }>;
+
+function requiresIn(stmts: readonly StmtIR[]): Requires[] {
+  const out: Requires[] = [];
   for (const s of stmts)
     walkStmtsDeep(s, (n) => {
-      if (n.kind === "requires") out.push(n.source);
+      if (n.kind === "requires") out.push(n);
     });
   return out;
 }
 
-function workflowRequiresIn(stmts: readonly WorkflowStmtIR[]): string[] {
-  const out: string[] = [];
+function workflowRequiresIn(stmts: readonly WorkflowStmtIR[]): Requires[] {
+  const out: Requires[] = [];
   for (const s of stmts)
     walkWorkflowStmtsDeep(s, (n) => {
-      if (n.kind === "requires") out.push(n.source);
+      if (n.kind === "requires") out.push(n);
     });
   return out;
 }
+
+const gateDetail = (g: Pick<Requires, "source" | "expr">) => ({
+  details: [`Forbidden: ${g.source}`],
+  open: isLiteralTrue(g.expr),
+});
 
 const isLiteralTrue = (e: ExprIR): boolean =>
   e.kind === "literal" && e.lit === "bool" && e.value === "true";
@@ -1567,10 +1611,10 @@ export function gateFacts(model: LoomModel): GateFact[] {
         for (const agg of ctx.aggregates) {
           for (const op of agg.operations ?? []) {
             if (op.visibility !== undefined && op.visibility !== "public") continue;
-            for (const src of requiresIn(op.statements)) {
+            for (const g of requiresIn(op.statements)) {
               out.push({
                 key: `operation ${agg.name}.${op.name}`,
-                details: [`Forbidden: ${src}`],
+                ...gateDetail(g),
                 anchors: [op.name],
                 owner: agg.name,
               });
@@ -1579,7 +1623,7 @@ export function gateFacts(model: LoomModel): GateFact[] {
           for (const g of lifecycleGates(canonicalCreate(agg))) {
             out.push({
               key: `create ${agg.name}`,
-              details: [`Forbidden: ${g.source}`],
+              ...gateDetail(g),
               anchors: ["create"],
               owner: agg.name,
             });
@@ -1587,7 +1631,7 @@ export function gateFacts(model: LoomModel): GateFact[] {
           for (const g of lifecycleGates(canonicalDestroy(agg))) {
             out.push({
               key: `destroy ${agg.name}`,
-              details: [`Forbidden: ${g.source}`],
+              ...gateDetail(g),
               anchors: ["destroy", "delete"],
               owner: agg.name,
             });
@@ -1636,10 +1680,10 @@ export function gateFacts(model: LoomModel): GateFact[] {
               .map((c) => ({ name: c.name ?? "create", stmts: c.statements })),
           ];
           for (const e of entries) {
-            for (const src of workflowRequiresIn(e.stmts)) {
+            for (const g of workflowRequiresIn(e.stmts)) {
               out.push({
                 key: `workflow ${wf.name}.${e.name}`,
-                details: [`Forbidden: ${src}`],
+                ...gateDetail(g),
                 anchors: [e.name, wf.name],
               });
             }
@@ -1654,11 +1698,15 @@ export function gateFacts(model: LoomModel): GateFact[] {
             !routedHandlers.has(`${ctx.name}.${h.name}`)
           )
             continue;
-          for (const src of workflowRequiresIn(h.statements)) {
+          for (const g of workflowRequiresIn(h.statements)) {
             out.push({
               key: `handler ${h.name}`,
-              details: [`Forbidden: ${src}`],
-              anchors: [h.name],
+              ...gateDetail(g),
+              // A handler a `send` reaches is emitted under its record's name.
+              anchors: [
+                h.name,
+                ...h.params.map((p) => requestRecordFor(p.type, ctx)?.name ?? h.name),
+              ],
             });
           }
         }
@@ -1672,6 +1720,8 @@ export interface GateSite {
   readonly file: string;
   readonly line: number;
   readonly detail: string;
+  /** Its condition is constant: it refuses nobody.  Told for node only. */
+  readonly vacuous?: boolean;
   /** Normalized `<file label>|<enclosing scope label>` — what anchors match. */
   readonly context: string;
 }
@@ -1684,25 +1734,145 @@ const FORBIDDEN_LITERAL =
 
 const unescapeLiteral = (s: string): string => s.replace(/\\(.)/g, "$1");
 
-/** Scope openers for the gate sweep — the read sweep's, plus the TS route's
- *  `operationId` (a Hono route's handler is an anonymous closure; its
- *  operationId names the surface). */
-function gateOpeners(variant: VariantId): readonly RegExp[] {
-  const base = LOCATORS[variant].openers;
-  if (variant === "node" || variant === "mikroorm") return [...base, /\boperationId:\s*"(\w+)"/m];
-  return base;
+/** The variants whose output is TypeScript: what they apply is read from what
+ *  their code calls (`test/_helpers/node-calls.ts`), not from its text. */
+export const isNodeVariant = (variant: VariantId): boolean =>
+  variant === "node" || variant === "mikroorm";
+
+/** The rules only a followed call can tell, over a node emission.  Empty when the
+ *  app is sound: every act behind its gate (A), every handler running what it owes
+ *  (B), every other refusal the plan decides (R), every scoped store narrowed (O),
+ *  no scope built and dropped (D). */
+export function nodeCallFindings(
+  files: ReadonlyMap<string, string>,
+  gates: readonly GateFact[],
+  model: LoomModel,
+): string[] {
+  return [
+    ...ungatedActs(files, gates).map((f) => `A ${f}`),
+    ...handlerGaps(files, model).map((f) => `B ${f}`),
+    ...owedRefusals(nodeAppsOf(files), model).findings.map((f) => `R ${f}`),
+    ...nodeAppsOf(files).flatMap((app) => [
+      ...storeScopes(app).findings.map((f) => `O ${f}`),
+      ...droppedScopes(app).map((f) => `D ${f}`),
+    ]),
+  ];
+}
+
+/** Whether the running app reaches the code at `line` of `file`. */
+function reachedAt(files: ReadonlyMap<string, string>, file: string, line: number): boolean {
+  return nodeAppsOf(files).some((app) => {
+    if (!file.startsWith(app.root)) return false;
+    const body = app.bodyAt(file.slice(app.root.length), line);
+    return body !== undefined && app.reached(body);
+  });
+}
+
+const NODE_GATES = new WeakMap<ReadonlyMap<string, string>, NodeGates[]>();
+function nodeGatesOf(files: ReadonlyMap<string, string>): NodeGates[] {
+  const hit = NODE_GATES.get(files);
+  if (hit) return hit;
+  const made = nodeAppsOf(files).map(nodeGates);
+  NODE_GATES.set(files, made);
+  return made;
+}
+
+function nodeGateSites(files: ReadonlyMap<string, string>): GateSite[] {
+  return nodeGatesOf(files).flatMap((app) =>
+    app.sites.map(({ file, line, detail, vacuous, body }) => {
+      const label = (file.split("/").pop() ?? file).replace(/\.[^.]+$/, "");
+      const folder = file.split("/").slice(-3, -1).join("");
+      return {
+        file,
+        line,
+        detail,
+        vacuous,
+        context: `${norm(folder)}|${norm(label)}|${norm(body.label)}`,
+      };
+    }),
+  );
+}
+
+/** Sweep A (node): the acts a request reaches that run without a gate the IR
+ *  gives them, wherever in the app they run. */
+export function ungatedActs(
+  files: ReadonlyMap<string, string>,
+  gates: readonly GateFact[],
+): string[] {
+  const acts = gates.flatMap((g) =>
+    g.details.map((detail) => ({ act: g.key, detail, open: g.open === true })),
+  );
+  return nodeGatesOf(files).flatMap((app) => unguardedActs(app, acts));
+}
+
+/** Sweep B (node): what a handler's body owes that its emitted body does not run:
+ *  the acts its statements name, and every gate the plan puts on it, the read gate
+ *  ahead of a write's load included.  `context.handler: <act or refusal>`. */
+export function handlerGaps(files: ReadonlyMap<string, string>, model: LoomModel): string[] {
+  const out: string[] = [];
+  const apps = nodeGatesOf(files);
+  for (const sys of model.systems) {
+    for (const ctx of sys.subdomains.flatMap((sd) => sd.contexts)) {
+      const routed = [
+        ...(ctx.commandHandlers ?? []).map((handler) => ({ kind: "command" as const, handler })),
+        ...(ctx.queryHandlers ?? []).map((handler) => ({ kind: "query" as const, handler })),
+      ];
+      for (const r of routed) {
+        const h = r.handler;
+        // The function dispatching its record, or the route it is bound to.
+        const record = h.params.map((p) => requestRecordFor(p.type, ctx)?.name).find((n) => n);
+        const names = [`dispatch${record}`, lowerFirst(h.name)];
+        const emitted = apps.flatMap((app) =>
+          [...app.runs]
+            .filter(([b]) => names.includes(b.label))
+            .map(([body, ran]) => ({
+              ran: [...ran].map(norm),
+              sites: app.sites.filter((s) => s.body === body),
+            })),
+        );
+        const owes = new Set<string>();
+        for (const s of h.statements)
+          walkWorkflowStmtsDeep(s, (n) => {
+            if (n.kind === "op-call") owes.add(`operation ${n.aggName}.${n.op}`);
+            else if (n.kind === "factory-let") owes.add(`create ${n.aggName}`);
+            else if (n.kind === "repo-delete") owes.add(`destroy ${n.aggName}`);
+          });
+        for (const act of owes) {
+          if (!emitted.some((e) => e.ran.includes(norm(act))))
+            out.push(`${ctx.name}.${h.name}: ${act}`);
+        }
+        // A handler nothing emits serves no request: its acts, if any, say so above.
+        if (emitted.length === 0) continue;
+        // Two gates may refuse with one detail (a row's read gate and its trail's),
+        // so a detail is owed once per predicate the plan gives it.
+        const byDetail = new Map<string, { open: boolean; predicates: Set<string> }>();
+        for (const g of routedGates(r, ctx)) {
+          const { details, open } = gateDetail(g);
+          const owed = byDetail.get(details[0]!) ?? { open, predicates: new Set() };
+          owed.predicates.add(JSON.stringify(g.expr, (k, x) => (k === "origin" ? undefined : x)));
+          byDetail.set(details[0]!, { ...owed, open: owed.open || open });
+        }
+        for (const [detail, { open, predicates }] of byDetail) {
+          const passes = (e: (typeof emitted)[number]): boolean => {
+            const guards = e.sites.filter((s) => s.detail === detail && (open || !s.vacuous));
+            return new Set(guards.map((s) => s.when)).size >= predicates.size;
+          };
+          if (!emitted.some(passes)) out.push(`${ctx.name}.${h.name}: ${detail}`);
+        }
+      }
+    }
+  }
+  return [...new Set(out)];
 }
 
 export function gateSites(variant: VariantId, files: ReadonlyMap<string, string>): GateSite[] {
+  if (isNodeVariant(variant)) return nodeGateSites(files);
   const loc = LOCATORS[variant];
   const out: GateSite[] = [];
   for (const [file, text] of files) {
     if (!loc.files(file)) continue;
-    // A gated function refuses nobody until a body calls it, and none does: the
-    // site that counts is the one in the body.
-    if (file.endsWith(".gates.ts")) continue;
     if (!text.includes("Forbidden: ")) continue;
-    const scopes = scopesOf(text, gateOpeners(variant));
+    const scopes = scopesOf(text, loc.openers);
     const fileLabel = (file.split("/").pop() ?? file).replace(/\.[^.]+$/, "");
     for (const m of text.matchAll(FORBIDDEN_LITERAL)) {
       const at = m.index ?? 0;
@@ -1721,6 +1891,7 @@ export function gateSites(variant: VariantId, files: ReadonlyMap<string, string>
  *  surface (and the owner, when the gate has one)? */
 export function siteAppliesGate(s: GateSite, g: GateFact): boolean {
   if (!g.details.includes(s.detail)) return false;
+  if (s.vacuous && !g.open) return false;
   // The owner may be spelled singular or plural in the path (`Categories/`).
   if (g.owner && !s.context.includes(norm(g.owner)) && !s.context.includes(norm(plural(g.owner))))
     return false;
@@ -1937,7 +2108,7 @@ export function maskSweep(
       const names = (a: string) => [norm(a), norm(plural(a))];
       // A scaffolded unit file (`<api>/routes.ts`, `<context>/dispatch.ts`)
       // serves several aggregates: it is about the one whose repository it
-      // reads through (`employees.toWireMasked(…)`).
+      // reads through (`employees.getById(…)`).
       const viaRepository =
         /^(?:routes|dispatch)ts$/.test(base) &&
         new RegExp(`\\b${esc(lowerFirst(plural(fact.aggregate)))}\\.`).test(text);
@@ -1958,7 +2129,8 @@ export function maskSweep(
           : scopeAt(scopes, at + 1).end;
         const window = text.slice(at, end);
         maskedSpans.push([at, end]);
-        masked++;
+        // A serializer nothing calls masks no answer.
+        if (!isNodeVariant(variant) || reachedAt(files, file, lineOf(text, at))) masked++;
         // Every masked field the window must redact: the root's, plus each
         // contained part's where the backend inlines the part's redaction.
         const expected =

@@ -43,18 +43,19 @@ const READER = "policy MemberProfileReader(): bool = currentUser.email != null";
 const HAND = `
       ${READER}
       enum MemberStatus { invited active left revoked erased }
-      published event MemberInvited is tenantOwned { member: Member id  email: string sensitive(pii)  role: string }
+      published event MemberInvited is tenantOwned { member: Member id  email: string sensitive(pii) of member  role: string }
       aggregate Member is tenantOwned {
         user: string?
         role: string
-        name: string sensitive(pii) = "" mask unless MemberProfileReader()
-        email: string? sensitive(pii) mask unless MemberProfileReader()
+        name: string sensitive(pii) of this = "" mask unless MemberProfileReader()
+        email: string? sensitive(pii) of this mask unless MemberProfileReader()
         invitedAt: datetime? managed = now()
         derived tenant: string = tenantId
         status: MemberStatus managed = MemberStatus.invited
         stamp onCreate { invitedAt := now() }
         create(email: string?, role: string) requires currentUser.isSystem || currentUser.permissions.contains(membersManage) {
-          precondition emailMustBeAnAddress: email != null && email.matches("^[^@\\\\s]+@[^@\\\\s]+$")
+          precondition emailMustBeGiven: email != null && email.matches("\\\\S")
+          precondition emailMustBeAnAddress: email == null || currentUser.isSystem || email.matches("^[^@\\\\s]+@[^@\\\\s]+$")
           precondition roleMustBeDeclared: role.matches("^(admin)$")
           email := email
           role := role

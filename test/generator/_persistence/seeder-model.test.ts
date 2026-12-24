@@ -156,6 +156,14 @@ describe("seederAggregate — omission values", () => {
     expect(note.omission).toEqual({ kind: "null" });
   });
 
+  it("an optional bool omits to null, as a create without it stores", async () => {
+    const ctx = await contextOf(
+      wrap("aggregate Vote has crud { agreed: bool? }", "shape: relational"),
+    );
+    const model = seederAggregate(ctx.aggregates.find((a) => a.name === "Vote")!)!;
+    expect(model.createParams.map((p) => p.omission)).toEqual([{ kind: "null" }]);
+  });
+
   it("a bare non-optional bool field/param omits to false", async () => {
     const ctx = await contextOf(
       wrap(`

@@ -39,6 +39,8 @@ system D { subdomain M { context C {
         "optimisticallyConcurrent",
         "appendOnly",
         "changeAudited",
+        "disclosureAudited",
+        "readAudited",
         "orgScoped",
       ],
       disposeAfterCheck: true,

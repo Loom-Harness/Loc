@@ -18,13 +18,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const SEED_EMITTERS = [
-  "src/generator/typescript/emit/seed.ts",
-  "src/generator/dotnet/emit/seed.ts",
-  "src/generator/python/emit/seed.ts",
-  "src/generator/java/emit/seed.ts",
-  "src/generator/elixir/vanilla/seed-emit.ts",
-] as const;
+const SEED_EMITTERS = ["src/generator/typescript/emit/seed.ts"] as const;
 
 /** file:line of the first match, or `null`. */
 function findLine(src: string, re: RegExp): string | null {

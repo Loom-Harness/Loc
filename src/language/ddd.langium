@@ -1338,6 +1338,7 @@ Aggregate:
           | ('inheritanceUsing' ':' legacyInheritanceUsing=InheritanceLayout ','?)
           | (crossTenant?='crossTenant' ','?)
           | (audited?='audited' ','?)
+          | (limits+=RateLimit ','?)
         )*
         header=DeclHeader? '{'
         (members+=AggregateMember (','? members+=AggregateMember)* ','?)?
@@ -1504,13 +1505,20 @@ SavePreconditionEvent returns string:
 // transaction.  It may `emit`, `let`, `if` and `match`; it never assigns the
 // host, reads a repository or sends (`loom.observe-body-*`).  Inside it
 // `this` is the row after the write and `persisted` the row before it.
+//
+// The read join points fire at the response instead: `onRead` for each row of
+// the shape an answer serves, `onDisclose` for the `sensitive(…)` fields of it
+// that passed their mask, optionally only those with a listed tag
+// (`observe onDisclose(phi) { … }`).  Their body reads `served` in place of
+// `this`.  One member lists write join points or read ones, never both.
 ObserveDecl:
-    'observe' events+=ObserveEvent (',' events+=ObserveEvent)* ('when' guard=Expression)? '{'
+    'observe' events+=ObserveEvent (',' events+=ObserveEvent)*
+    ('(' tags+=ID (',' tags+=ID)* ','? ')')? ('when' guard=Expression)? '{'
         body+=Statement*
     '}';
 
 ObserveEvent returns string:
-    'onCreate' | 'onUpdate' | 'onDelete';
+    'onCreate' | 'onUpdate' | 'onDelete' | 'onRead' | 'onDisclose';
 
 // ---- policy block ------------------------------------------------
 //
@@ -2339,9 +2347,12 @@ fragment PropertyTail:
 // identifiers, opaque to the compiler — `pii`, `phi`, `cred` are
 // conventional choices but any identifier is accepted.  Multiple tags
 // (`sensitive(pii, audited)`) declare the value carries every listed
-// classification simultaneously.
+// classification simultaneously.  The clause says whose data the value is:
+// `of <field>` names the `X id` field of the same row that points at the person
+// it is about, `of this` the row itself.  Leaving it out parses, so the error
+// can say what to write (`loom.sensitive-subject-missing`).
 SensitivityClause:
-    'sensitive' '(' tags+=ID (',' tags+=ID)* ','? ')';
+    'sensitive' '(' tags+=ID (',' tags+=ID)* ','? ')' ('of' (subject=Name | subject='this'))?;
 
 // The name takes the soft keywords a field name does (`contains label: Label`).
 Containment:
@@ -2419,9 +2430,17 @@ fragment CallableSigModifiers:
 // (`loom.requires-in-body`).  A gate is a `CondExpr`, as an `if` condition is:
 // the declaration's body block follows it, and a full `Expression` would read
 // `requires currentUser.role == admin { … }` as a builder call `admin { … }`.
-// A `??` or ternary gate is parenthesised.
+// A `??` or ternary gate is parenthesised.  A `rateLimited` clause comes last:
+// it is not a gate but a count, taken once every gate has passed.
 fragment CallableGates:
-    ('requires' gates+=CondExpr)* ('when' when=Expression)?;
+    ('requires' gates+=CondExpr)* ('when' when=Expression)? (limits+=RateLimit)*;
+
+// `rateLimited(5, per: hours(1), by: currentUser.id)`: at most 5 calls per hour
+// and key.  The arguments are ordinary call arguments, checked by
+// `loom.rate-limit-invalid`; the list lets a second clause be refused with a
+// reason instead of a parse error.
+RateLimit:
+    'rateLimited' '(' (args+=CallArg (',' args+=CallArg)* ','?)? ')';
 
 // A pure helper over its parameters.  Two body forms:
 //   `= Expression`        — expression form; SQL-inlinable like a `criterion`.
@@ -2574,10 +2593,10 @@ SoftKeywordsExceptSort returns string:
       | 'keyPrefix' | 'kind' | 'label' | 'language' | 'layout' | 'link' | 'literal' | 'loads' | 'local' 
        | 'main' | 'managed' | 'mask' | 'menu' | 'migration' | 'mock'
       | 'modules' | 'money' | 'node' | 'none'  | 'observe' | 'of' | 'ogImage' | 'oidc'
-      | 'onCreate' | 'onDelete' | 'onUpdate'  | 'or' | 'origins' | 'overlap' | 'own'  | 'paged' | 'parent'
+      | 'onCreate' | 'onDelete' | 'onDisclose' | 'onRead' | 'onUpdate'  | 'or' | 'origins' | 'overlap' | 'own'  | 'paged' | 'parent'
       | 'part' | 'path' | 'payload' | 'permissions' | 'persistedAs' | 'persistence'  | 'platform' | 'plural' | 'policy'
       | 'port' | 'projection' | 'provenanced' | 'provider' | 'published'
-      | 'python' | 'query' | 'queryHandler'  | 'raw'  
+      | 'python' | 'query' | 'queryHandler' | 'rateLimited' | 'raw'  
       | 'readonly'     | 'reply'
        | 'requirement' | 'resource' | 'response' | 'retain' | 'retention'
       | 'retrieval' | 'roles' | 'route' | 'schema' | 'scopes' | 'secret' | 'section' | 'seed' | 'select'

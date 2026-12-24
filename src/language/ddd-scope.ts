@@ -50,6 +50,11 @@ import {
 } from "./generated/ast.js";
 import { namedTypePosition, positionAdmits } from "./type-positions.js";
 
+/** An index manager that counts the changes to the symbols it holds. */
+export interface VersionedIndex {
+  readonly contentVersion: number;
+}
+
 /**
  * Custom scope provider that enforces aggregate-local visibility for
  * entity parts: a `Containment.partType` reference can only resolve to a
@@ -66,6 +71,21 @@ export class DddScopeProvider extends DefaultScopeProvider {
     super(services);
     this.documents = services.shared.workspace.LangiumDocuments;
     this.locator = services.workspace.AstNodeLocator;
+  }
+
+  private indexVersion = -1;
+
+  /** Langium caches the global scope until the next update.  An update removes a
+   *  document's symbols and re-indexes it a build phase later, so a scope asked
+   *  for in between would be cached without them and linked against.  The cache
+   *  therefore lives only as long as the index it was read from. */
+  protected override getGlobalScope(referenceType: string, context: ReferenceInfo): Scope {
+    const version = (this.indexManager as Partial<VersionedIndex>).contentVersion ?? 0;
+    if (version !== this.indexVersion) {
+      this.globalScopeCache.clear();
+      this.indexVersion = version;
+    }
+    return super.getGlobalScope(referenceType, context);
   }
 
   override getScope(context: ReferenceInfo): Scope {
@@ -165,6 +185,13 @@ export class DddScopeProvider extends DefaultScopeProvider {
         ),
         all,
       );
+    }
+    // `aggregate Company extends Contact` — the base of the aggregate's own
+    // context wins: two contexts may each declare a `Contact`.
+    if (context.container.$type === "Aggregate" && context.property === "superType") {
+      const own = AstUtils.getContainerOfType(context.container, isBoundedContext);
+      const all = super.getScope(context);
+      return own ? this.createScopeForNodes(own.members.filter(isAggregate), all) : all;
     }
     // `on Orders.OrderShipped(e) { … }` — the event resolves only within the
     // named context.

@@ -40,7 +40,7 @@ import { provenancedEntries } from "../_payload/provenanced-wire.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { barrel, NODE_MODULES } from "./layout.js";
 import { renderTsType } from "./render-expr.js";
-import { wireProjectionValue } from "./repository-wire-builder.js";
+import { fileUrlExpr, wireProjectionValue } from "./repository-wire-builder.js";
 
 const kit = (name: string): string => ref(tsNamed(NODE_MODULES.wire, name));
 
@@ -113,8 +113,10 @@ export function answerWire(t: TypeIR, expr: string, env: AnswerEnv): string {
       return declared(t.name);
     case "optional":
       return `(${expr} == null ? null : ${answerWire(t.inner, expr, env)})`;
-    case "array":
-      return `${kit("wireList")}(${expr}.map((e) => ${answerWire(t.element, "e", env)}))`;
+    case "array": {
+      const row = answerWire(t.element, "e", env);
+      return `${kit("wireList")}(${row === "e" ? expr : `${expr}.map((e) => ${row})`})`;
+    }
     case "genericInstance":
       switch (t.ctor) {
         case "paged":
@@ -129,6 +131,8 @@ export function answerWire(t: TypeIR, expr: string, env: AnswerEnv): string {
     case "entity":
       if (isPayloadDeclKind(t.declKind)) {
         const own = responseOwner(t, env.ctx);
+        const variants = env.ctx.payloads.find((p) => p.name === t.name)?.variants;
+        if (!own && variants) return answerWire({ kind: "union", variants }, expr, env);
         return own ? answerWire(own, expr, env) : declared(t.name);
       }
       switch (t.declKind) {
@@ -185,7 +189,7 @@ function taggedArmWire(v: TypeIR, expr: string, env: AnswerEnv): string {
 }
 
 /** One arm of a union, built from the bare value `expr` of variant `v`. */
-function answerArm(v: TypeIR, expr: string, env: AnswerEnv): string {
+export function answerArm(v: TypeIR, expr: string, env: AnswerEnv): string {
   const tag = JSON.stringify(variantTag(v));
   if (v.kind === "none") return `${kit("wireUnit")}(${tag})`;
   const value = answerWire(v, expr, env);
@@ -277,7 +281,7 @@ export function renderRecordWires(
   if (declared.file) {
     const file: TypeIR = { kind: "primitive", name: "File" };
     fns.push(
-      `export function ${FILE_WIRE}(r: ${renderTsType(file)}) {\n  return ${kit("wire")}({ url: r.url, key: r.key, contentType: r.contentType, size: r.size });\n}`,
+      `export function ${FILE_WIRE}(r: ${renderTsType(file)}) {\n  return ${kit("wire")}({ url: ${fileUrlExpr("r")}, key: r.key, contentType: r.contentType, size: r.size });\n}`,
     );
   }
   if (declared.json) {
@@ -303,9 +307,14 @@ export function recordWireFunction(
 ): string {
   return wireFunction(
     name,
-    `{ ${fields.map((f) => memberType(f, ctx)).join("; ")} }`,
+    `{ ${recordMembers(fields, ctx).join("; ")} }`,
     `{ ${fields.map((f) => `${f.name}: ${memberWire(f, ctx)}`).join(", ")} }`,
   );
+}
+
+/** The members of a record's type, its values in their domain form. */
+export function recordMembers(fields: readonly Member[], ctx: BoundedContextIR): string[] {
+  return fields.map((f) => memberType(f, ctx));
 }
 
 function memberType(f: Member, ctx: BoundedContextIR): string {
@@ -335,8 +344,8 @@ export function wireType(t: TypeIR, ctx: BoundedContextIR): string {
 
 /** One record field's wire expression.  An absent field is `null`, as an
  *  aggregate's is. */
-function memberWire(f: Member, ctx: BoundedContextIR): string {
-  const at = `r.${f.name}`;
+export function memberWire(f: Member, ctx: BoundedContextIR, record = "r"): string {
+  const at = `${record}.${f.name}`;
   const value = fieldWire(present(f.type), at, ctx);
   return absent(f) ? `${at} == null ? null : ${value}` : value;
 }

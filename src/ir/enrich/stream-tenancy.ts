@@ -88,7 +88,10 @@ export function isTenancyStampAssignment(
 }
 
 /** The stream-tenancy fact of `agg` (resolved within its context's aggregate
- *  `pool`), or undefined when its stream carries no tenant. */
+ *  `pool`), or undefined when its stream carries no tenant.  Its restrictions
+ *  are the tenant half of the read scope: with `split` the caller's reach is no
+ *  part of it, since that reads the row's state, which the log has no column
+ *  for (a live backend applies it after the fold). */
 export function streamTenancyFor(
   agg: AggregateIR,
   pool: AggPool,
@@ -100,7 +103,7 @@ export function streamTenancyFor(
     .flatMap((s) => s.assignments)
     .filter((a) => isTenancyStampAssignment(agg, a));
   const restrictions = readScopeFor(agg, pool, opts).restrictions.filter(
-    (r) => r.kind === "tenancy",
+    (r) => r.kind === "tenancy" && r.bypassable,
   );
   return { aggregate: agg.name, metadata: STREAM_TENANT_METADATA, stamp, restrictions };
 }

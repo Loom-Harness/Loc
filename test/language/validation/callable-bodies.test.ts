@@ -89,23 +89,28 @@ describe("callable returns", () => {
     expect(await codes("", guard.replace("notFound", ""))).toContain(MISSING);
   });
 
-  it("refuses a handler `return` anywhere but last or in the trailing guard", async () => {
+  it("refuses a handler `return` anywhere but last or at the end of a last branch", async () => {
     expect(
       await codes("", "queryHandler q(b: bool): int { if b { return 1 } else { return 2 } }"),
     ).toContain(NOT_LAST);
     expect(await codes("", "queryHandler q(): int { return 1 }")).not.toContain(NOT_LAST);
-    // A guard whose then-branch holds more than the return is not the guard.
-    const busy = `
+    // Each branch of the last `if let` may run statements before its return …
+    const branches = (after: string, miss: string): string => `
        criterion Rich(n: int) of Account = this.balance > n
-       queryHandler q(n: int): Account {
+       queryHandler q(n: int): int {
          if let a = Account.find(Rich(n)) {
            let m = n
-           return a
+           return m
          } else {
-           notFound
+           ${miss}
          }
+         ${after}
        }`;
-    expect(await codes("", busy)).toContain(NOT_LAST);
+    expect(await codes("", branches("", "notFound"))).toEqual([]);
+    expect(await codes("", branches("", "let k = 0  return k"))).toEqual([]);
+    // … but a statement after it, or a branch that falls through, leaves no one answer.
+    expect(await codes("", branches("return 0", "notFound"))).toContain(NOT_LAST);
+    expect(await codes("", branches("", "let k = 0"))).toContain(NOT_LAST);
   });
 
   it("lets an operation whose result includes its aggregate fall through to `this`", async () => {

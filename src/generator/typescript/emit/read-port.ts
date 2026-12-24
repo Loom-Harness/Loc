@@ -16,6 +16,7 @@ import {
   type ReadPortRows,
 } from "../../../ir/plan/read-port.js";
 import type {
+  AggregateIR,
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
   ExprIR,
@@ -28,6 +29,7 @@ import { ref as symbolRef } from "../../_imports/symbol.js";
 import { jsGlobal, refType, tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { barrel, contextModules, repositoryModule } from "../layout.js";
+import { openRepository } from "../open-repository.js";
 import { renderTsExpr, renderTsType } from "../render-expr.js";
 import { drizzleOp, drizzleScopeCallSymbol, repoTableName } from "../repository-find-predicate.js";
 import { T, TT } from "../ts-symbols.js";
@@ -127,11 +129,22 @@ export function renderReadPort(
   )}\n`;
 }
 
+/** Whether a lookup of `agg`'s rows by id goes through its repository rather than
+ *  its table: its rows live in no table (an event stream), or its read scope is
+ *  evaluated in its repository (`shape: document`).  `existsOnly` applies no
+ *  scope, so a document is then read off its table. */
+export function byIdThroughRepository(
+  agg: Pick<AggregateIR, "persistedAs" | "savingShape">,
+  existsOnly: boolean,
+): boolean {
+  return agg.persistedAs === "eventLog" || (agg.savingShape === "document" && !existsOnly);
+}
+
 const handleOf = (e: PortEmission): string => `${T.databaseHandle}(${JSON.stringify(e.database)})`;
 
 /** Aggregate `name`'s repository and MikroORM row classes, as importable symbols
  *  of the producer's own folder. */
-const repositoryClass = (name: string): string =>
+export const repositoryClass = (name: string): string =>
   symbolRef(tsNamed(repositoryModule(name), `${name}Repository`));
 const rowClass = (name: string): string => symbolRef(tsNamed(barrel("entities"), rowClassOf(name)));
 
@@ -145,7 +158,7 @@ function paramType(t: TypeIR): string {
 /** The producer's repository on its own database.  A read raises no event, so
  *  the repository gets the dispatcher that drops them. */
 const repositoryOf = (agg: EnrichedAggregateIR, e: PortEmission): string =>
-  `new ${repositoryClass(agg.name)}(${handleOf(e)}, ${T.NoopDomainEventDispatcher})`;
+  `${openRepository(repositoryClass(agg.name), handleOf(e), T.NoopDomainEventDispatcher)}`;
 
 const PRINCIPAL_LINE = `    const currentUser = ${T.requestContext}()?.currentUser as ${TT.User} | null | undefined;`;
 
@@ -160,7 +173,7 @@ function admitsLines(a: PortAggregate, e: PortEmission): string[] {
   const agg = a.aggregate;
   const gate = a.gate ? asCaller(a.gate) : undefined;
   const read = (): string[] => {
-    if (e.inProcess(agg) && !a.existsOnly)
+    if (byIdThroughRepository(agg, !!a.existsOnly))
       return [
         `    const repo = ${repositoryOf(agg, e)};`,
         `    return (await repo.findManyByIds([...wanted].map((id) => ${T.Ids}.${agg.name}Id(id)))).length === wanted.size;`,
@@ -200,7 +213,7 @@ function admitsLines(a: PortAggregate, e: PortEmission): string[] {
 function rowsLines(a: ReadPortRows<EnrichedAggregateIR>, e: PortEmission): string[] {
   const agg = a.aggregate;
   const gate = a.gate ? asCaller(a.gate) : undefined;
-  const masks = a.masks.map((m) => ({ key: hiddenKey(m), sees: asCaller(m.maskUnless) }));
+  const masks = a.masks.map((m) => ({ key: hiddenKey(m), sees: asCaller(m.seenWhen) }));
   const usesCaller = [gate ?? "", ...masks.map((m) => m.sees)].some((t) =>
     /\bcurrentUser\b/.test(t),
   );

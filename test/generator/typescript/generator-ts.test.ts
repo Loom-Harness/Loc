@@ -269,33 +269,31 @@ language Domain { term Cart { plural: Carts } }
       );
     });
 
-    it("--trace on: success responses bind the payload + emit wire_out before c.json", async () => {
+    it("--trace on: success responses bind the payload + emit wire_out before the answer", async () => {
       const files = await generateBackendFromFile("examples/sales.ddd", "node", {
         emitTrace: true,
       });
       const routes = apiRoutes(files);
-      // create: payload bound to `__wire` so c.json doesn't re-evaluate, +
+      // create: the answer bound to `wire`, so it is made once, +
       // wire_out fires immediately before the return.
       expect(routes).toMatch(
-        /const wire = \{ id: result as string \};\n\s+.*\.get\("log"\)\.trace\(\{ event: "wire_out", keys: Object\.keys\(wire as Record<string, unknown>\) \}\);\n\s+return c\.json\(wire, 201\);/,
+        /const wire = wireId\(result\);\n\s+.*\.get\("log"\)\.trace\(\{ event: "wire_out", keys: Object\.keys\(wire\) \}\);\n\s+return answer\(c, wire, 201\);/,
       );
-      // get-by-id success: same pattern, with the existing z.infer cast
-      // kept at the binding so the response shape still typechecks.
+      // get-by-id success: same pattern.
       expect(routes).toMatch(
-        /const wire = result as z\.infer<typeof OrderResponse>;\n\s+.*"wire_out"[^\n]+\n\s+return c\.json\(wire, 200\);/,
+        /const wire = result;\n\s+.*"wire_out"[^\n]+\n\s+return answer\(c, wire, 200\);/,
       );
       const wireOuts = routes.match(/event: "wire_out"/g) ?? [];
       expect(wireOuts.length).toBeGreaterThanOrEqual(2);
     });
 
-    it("--trace off: success responses keep the original one-line c.json (no binding, no wire_out)", async () => {
+    it("--trace off: success responses answer in one line (no binding, no wire_out)", async () => {
       const files = await generateBackendFromFile("examples/sales.ddd", "node"); // no emitTrace
       const routes = apiRoutes(files);
       expect(routes).not.toMatch(/event: "wire_out"/);
       expect(routes).not.toMatch(/const wire =/);
-      // Original one-line returns unchanged.
-      expect(routes).toMatch(/return c\.json\(\{ id: result as string \}, 201\);/);
-      expect(routes).toMatch(/return c\.json\(result as z\.infer<typeof OrderResponse>, 200\);/);
+      expect(routes).toMatch(/return answer\(c, wireId\(result\), 201\);/);
+      expect(routes).toMatch(/return answer\(c, result, 200\);/);
     });
 
     it("boot script wires pool.on('error') to a db_disconnected warn line", async () => {
@@ -1716,7 +1714,7 @@ language Domain { term User { plural: Users } }
       expect(userClass).toMatch(/\/\^\[\^@\]\+@\.\+\$\/\.test\(this\._email\)/);
     });
 
-    it("emits cross-field invariants as `.refine()` with field-path attribution", async () => {
+    it("emits a cross-field invariant as a form-level `.refine()`", async () => {
       // Use an in-memory model with a synthetic cross-field invariant
       // since sales.ddd's only cross-field rule is non-translatable.
       const src = `
@@ -1733,9 +1731,10 @@ language Domain { term Reservation { plural: Reservations } }
 `;
       const files = await generateBackendFromSource(src, "node");
       const routes = nodeFile(files, "http/reservation.routes.ts")!;
-      // `fromTime < toTime` is cross-field — falls through to .refine.
+      // `fromTime < toTime` is cross-field — falls through to .refine, and a rule
+      // over two fields names neither (no `path`).
       expect(routes).toMatch(
-        /CreateReservationRequest = z\.object\(\{[\s\S]*?\}\)\.openapi\("CreateReservationRequest"\)\.refine\(\(data: any\) => data\.fromTime < data\.toTime, \{ path: \["fromTime"\], message: "Business rule violated", params: \{ code: "problem\.domain-floor" \} \}\)/,
+        /CreateReservationRequest = z\.object\(\{[\s\S]*?\}\)\.openapi\("CreateReservationRequest"\)\.refine\(\(data: any\) => data\.fromTime < data\.toTime, \{ message: "Business rule violated", params: \{ code: "problem\.domain-floor" \} \}\)/,
       );
     });
   });

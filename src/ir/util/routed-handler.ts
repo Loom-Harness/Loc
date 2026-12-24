@@ -26,15 +26,20 @@
 import { resolveErrorStatus } from "../../util/error-defaults.js";
 import { lowerFirst, snake } from "../../util/naming.js";
 import { routedGates } from "../plan/gate-ladder.js";
+import { UPSTREAM_FAILED } from "../plan/ports.js";
+import { entryLimits, RATE_LIMITED_STATUS } from "../plan/rate-limit.js";
 import { bodyReachesDelete, referencedDeleteAnswer } from "../plan/referenced-delete.js";
 import { routeConcurrency } from "../plan/route-concurrency.js";
 import { resolveRoute, routeHandler } from "../plan/route-handler.js";
+import { bodyCanRepeatKey, uniqueConflictStatus } from "../plan/unique-conflict.js";
+import { bodyCallsUpstream } from "../plan/upstream-answer.js";
 import { pagedReturn } from "../stdlib/generics.js";
 import type {
   ApiIR,
   BoundedContextIR,
   CommandHandlerIR,
   DeployableIR,
+  ExprIR,
   FieldIR,
   ParamIR,
   PayloadIR,
@@ -46,7 +51,7 @@ import type {
 import { workflowCanAnswerNotFound } from "../types/queries.js";
 import { deriveContextOperations, explicitRouteSlot, routeSlot } from "./api-surface.js";
 import { bytesType } from "./bytes-type.js";
-import { requestRecordFor } from "./handler-contracts.js";
+import { requestRecordFor, routedAbsenceAnswers404 } from "./handler-contracts.js";
 import { routePathTokens } from "./route-path.js";
 import { savePreconditionsOf } from "./save-preconditions.js";
 import { walkWorkflowStmtsDeep } from "./walk.js";
@@ -239,6 +244,8 @@ export interface RoutedRequestSlot {
   /** The name the value carries on the wire (`routedWireName`): the field's
    *  own unless its binding names another.  The raw body's is the field's. */
   readonly wire: string;
+  /** The record field's declared default: the value may be left off the wire. */
+  readonly default?: ExprIR;
 }
 
 /** How one handler param binds from the request: a flat param is one slot;
@@ -262,12 +269,15 @@ export function routedParamBindings(
   const paged = routedPagedRun(h);
   return h.params.map((p) => {
     const rec = requestRecordFor(p.type, ctx);
-    const fields = rec ? rec.fields.map((f) => ({ name: f.name, type: f.type })) : [p];
+    const fields: readonly { name: string; type: TypeIR; default?: ExprIR }[] = rec
+      ? rec.fields
+      : [p];
     const slots = fields.map((f) => ({
       name: f.name,
       type: f.type,
       source: routedParamSource(f.name, route, paged),
       wire: routedWireName(f.name, route) ?? f.name,
+      ...(rec && f.default ? { default: f.default } : {}),
     }));
     return rec ? { param: p, record: rec.name, slots } : { param: p, slots };
   });
@@ -385,7 +395,8 @@ function bodyAnswers(h: CommandHandlerIR | QueryHandlerIR, ctx: BoundedContextIR
  *   - 400 and 415 where a JSON body is read (the media-type guard and the body
  *     parse run only then);
  *   - the context's not-found status (`httpStatus NotFound` resolved), where
- *     the body loads a row that may be absent;
+ *     the body loads a row that may be absent, or the route refuses the
+ *     `null` of a single-row `T?` result (`routedAbsenceAnswers404`);
  *   - 403 where the body refuses a caller (`routedGates`: its own
  *     `requires`, its call-site gates, a query's by-id read deny);
  *   - 409 where the route reads `If-Match` (`routeConcurrency`) and where an
@@ -393,11 +404,14 @@ function bodyAnswers(h: CommandHandlerIR | QueryHandlerIR, ctx: BoundedContextIR
  *   - the context's `ReferencedInUse` status where the body reaches a delete
  *     of a row another row can still name, itself or through a `send`
  *     (`referenced-delete.ts`);
+ *   - the context's `UniquenessConflict` status where the body writes a row
+ *     under a `unique (…)` key (`unique-conflict.ts`);
  *   - 422 where any request part is parsed — a typed path / query param, a
  *     body field, or a paged run's `page` / `pageSize` — since a value that
  *     fails its type answers the shared wire-validation 422, and for every
  *     command, whose body can refuse on the domain floor.  A param-less,
- *     un-paged query parses nothing and declares none. */
+ *     un-paged query parses nothing and declares none;
+ *   - 502 on a live backend where the body calls a port or sends a mail. */
 export function routedErrorStatuses(
   route: RouteIR,
   h: CommandHandlerIR | QueryHandlerIR,
@@ -414,17 +428,24 @@ export function routedErrorStatuses(
   const overrides = ctx.structuralErrorStatuses;
   const statuses = [
     ...(hasBody ? [wireStatus("malformed-body"), wireStatus("unsupported-media-type")] : []),
-    ...(answers.notFound ? [wireStatus("not-found", overrides)] : []),
+    ...(answers.notFound || routedAbsenceAnswers404(h, ctx)
+      ? [wireStatus("not-found", overrides)]
+      : []),
     ...(gated ? [wireStatus("forbidden", overrides)] : []),
     ...(answers.stateGate ? [wireStatus("state-gate", overrides)] : []),
     ...(answers.referencedInUse || (!h.extern && bodyReachesDelete(h.statements, [ctx]))
       ? [referencedDeleteAnswer(ctx).status]
+      : []),
+    ...(!h.extern && bodyCanRepeatKey(h.statements, [ctx])
+      ? [uniqueConflictStatus(ctx.structuralErrorStatuses)]
       : []),
     ...answers.saveErrors,
     ...(validates ? [wireStatus("field-invalid")] : []),
     ...(isQuery ? [] : [wireStatus("domain-floor", overrides)]),
     ...(routeConcurrency(route, ctx, h)?.readsIfMatch ? [wireStatus("version-conflict")] : []),
     ...(routeTakesRawBody(route) ? [RAW_BODY_TOO_LARGE] : []),
+    ...(ctx.readsBeforeWrites && bodyCallsUpstream(h.statements) ? [UPSTREAM_FAILED.status] : []),
+    ...(entryLimits(h, ctx).length > 0 ? [RATE_LIMITED_STATUS] : []),
   ];
   return [...new Set(statuses)].sort((a, b) => a - b);
 }

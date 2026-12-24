@@ -9,6 +9,12 @@ const SORTED = [
    *  named anywhere in a context or a page: its reader and its operations'
    *  runtime effects render on the live targets only. */
   "aggregate:builtin@context",
+  /** `CreateForm { of: …, then: … }`: what the page does after a create,
+   *  in place of opening the new record. */
+  "arg:createFormThen@ui",
+  /** A `QueryView`'s `forbidden:` arm: what the page shows, in place of
+   *  `error:`, when the server refuses the read (403). */
+  "arm:forbidden@QueryView",
   /** An audited create or operation inside a loop or a branch of a command
    *  handler that saves the aggregate at its exit: one audit row per call,
    *  written after that save (`queuedAuditSubjects`,
@@ -75,6 +81,9 @@ const SORTED = [
    *  run that gate (`callGates` at the `request` door,
    *  `src/ir/plan/gate-ladder.ts`). */
   "gate:lifecycle@sentHandler",
+  /** A `rateLimited(…)` clause on a handler or command create
+   *  (`src/ir/plan/rate-limit.ts`): the database counter and the 429. */
+  "gate:rateLimited@entry",
   /** `policy { read <resource> requires … }` — a read gate on a resource,
    *  run ahead of a handler that reads it (`bodyReadResources`). */
   "gate:read@resource",
@@ -114,6 +123,10 @@ const SORTED = [
    *  its join points, in the save's transaction (`observersOf`,
    *  `src/ir/plan/observers.ts`). */
   "member:observe@aggregate",
+  /** An `observe onRead | onDisclose` member, on a context or an aggregate: its
+   *  body runs before an answer is sent (`readObserversAt`,
+   *  `src/ir/plan/read-observers.ts`). */
+  "member:observeRead@context",
   /** A member named by a word only the one name rule admits: an operation,
    *  function, `create` or enum value called by a grammar keyword or a
    *  contract verb (`operation find()`, `enum E { import }`).  Only the live
@@ -152,6 +165,10 @@ const SORTED = [
    *  caller's active membership there, and `currentUser.role` is that
    *  membership's role, not a token claim (`src/ir/plan/membership-role.ts`). */
   "read:membershipRole@principal",
+  /** A queryHandler that returns `AuditEntry paged` over `X.history(id)`: one
+   *  row's audit trail, a page at a time (`pagedRowRead`,
+   *  `src/ir/util/paged-run.ts`). */
+  "read:pagedHistory@queryHandler",
   /** A projection reading another context's aggregate under its read gate,
    *  or joining an aggregate with a `mask unless` field: the read applies the
    *  producer's read contract (`producerReadContract`, `src/ir/plan/gathered-read.ts`). */
@@ -182,6 +199,13 @@ const SORTED = [
    *  attachment }`): the route writes result-record fields to the raw body, the
    *  response headers and the attachment's file name. */
   "reply:route@api",
+  /** A command or query handler, or a workflow `create`, that answers from the
+   *  branches of its last statement: an `if let … else` whose branches
+   *  `return`, a `match` that does for a result with no expected failure, or a
+   *  `return` reading a `let` of its own arm (`terminalReturns`,
+   *  `src/language/handler-return.ts`; `branchAnswer`,
+   *  `src/ir/plan/branch-answer.ts`). */
+  "result:branchReturn@entry",
   /** A hand-written (`extern`) command or query handler declaring a `T or E`
    *  result: the wrapper rolls a declared error back and answers it at its
    *  status (the call step's `declaredErrors`, `src/ir/plan/handler-hatch.ts`). */
@@ -191,11 +215,18 @@ const SORTED = [
    *  tagged `type` wire tells the variants apart, which the frozen backends'
    *  handler results do not carry. */
   "result:multiSuccess@handler",
+  /** A returned `match` of a union result with another `match` — written, or a
+   *  union-typed value re-dispatched — in one of its arms
+   *  (`ReturnVariantIR.arms`, `EntryResultLeaf.nested`). */
+  "result:nestedMatch@return",
   /** A command or query handler, or a workflow `create`, whose answered
    *  `return match { cond => value, …, else => value }` yields different
    *  variants of a `T or E` result: each arm answers its own tag
    *  (`EntryResultLeaf.cond`, `src/ir/util/entry-result.ts`). */
   "result:perArmMatch@entry",
+  /** A named command `create` beside the workflow's own start, routed at
+   *  `/workflows/<workflow>/<name>` (`commandStarts`). */
+  "route:namedStart@workflow",
   /** A `route … send <Ctx>.<Record>` whose record a workflow `create`
    *  catches, at a path other than that workflow's own command route: the
    *  route starts the workflow (`routedStart`, `src/ir/plan/route-handler.ts`). */
@@ -220,6 +251,9 @@ const SORTED = [
    *  that row, and the call supplies the fields
    *  (`src/ir/plan/imported-stamps.ts`). */
   "stmt:ignoring@create",
+  /** An `update` with `patch(…)` whose body does more than gates and the
+   *  patch: the frozen backends' update seam runs the patch alone. */
+  "stmt:patch@operationBody",
   /** `settle`, `expect(settle).toPark()` and `fail send X` in a `test e2e`
    *  body: the delivery hooks the reference renders
    *  (`src/ir/plan/test-delivery.ts`). */

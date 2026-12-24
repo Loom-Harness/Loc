@@ -259,13 +259,15 @@ ${body("B")}
   it("refuses a root-level record as a workflow create parameter, and accepts the recommended fixes", async () => {
     const wf = (param: string) => (a: string) =>
       `      workflow flow${a} { create(${param}) { let z = 1 } }`;
-    const ds = codes(await irDiagnostics(sharing(wf("c: Contact"))));
+    const ds = codes(await irDiagnostics(sharing(wf("c: Contact"), "dotnet")));
     expect(ds).toHaveLength(1);
     expect(ds[0].message).toContain("root-level payload 'Contact' is the `create` parameter");
-    expect(codes(await irDiagnostics(sharing(wf("email: string"))))).toEqual([]);
+    expect(codes(await irDiagnostics(sharing(wf("email: string"), "dotnet")))).toEqual([]);
     const own = (a: string) =>
       `      payload Contact${a} { email: string }\n${wf(`c: Contact${a}`)(a)}`;
-    expect(codes(await irDiagnostics(sharing(own, "node", "")))).toEqual([]);
+    expect(codes(await irDiagnostics(sharing(own, "dotnet", "")))).toEqual([]);
+    // Node declares the shared record's schema once.
+    expect(codes(await irDiagnostics(sharing(wf("c: Contact"))))).toEqual([]);
   });
 
   it("refuses one `T or E` result answered by two contexts on a frozen backend only", async () => {
@@ -330,14 +332,16 @@ system S {
           match i { int v => { n := v }  ParseError e => { n := null } }
         }
       }`;
-    const ds = codes(await irDiagnostics(sharing(parse, "node", "")));
+    // Node keeps the two copies apart; a frozen project does not.
+    expect(codes(await irDiagnostics(sharing(parse, "node", "")))).toEqual([]);
+    const ds = codes(await irDiagnostics(sharing(parse, "dotnet", "")));
     expect(ds).toHaveLength(1);
     expect(ds[0].message).toContain("both parse text");
     expect(ds[0].message).not.toContain("Rename");
     // The recommended fix: one context parses.
     const one = sharing(
       (a) => (a === "A" ? parse(a) : "      aggregate AggB has crud { z: int }"),
-      "node",
+      "dotnet",
       "",
     );
     expect(codes(await irDiagnostics(one))).toEqual([]);

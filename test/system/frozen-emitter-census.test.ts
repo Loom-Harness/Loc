@@ -1,3 +1,6 @@
+// The frozen targets' source files are locked.  This also holds the elixir
+// emitters to the one schema's composed value-object columns (D-ONE-SCHEMA).
+
 import { describe, expect, it } from "vitest";
 import {
   type Declaration,
