@@ -2,7 +2,7 @@
 // the wrapped handle is the open transaction only inside `run`, and events wait
 // for `flush`.
 import { describe, expect, it } from "vitest";
-import { requestTransaction } from "~/platform/request-transaction";
+import { atIsolation, declaredIsolation, requestTransaction } from "~/platform/request-transaction";
 
 class Handle {
   private readonly name: string;
@@ -72,5 +72,48 @@ describe("the request transaction", () => {
     const seen: string[] = [];
     await request.events(dispatcher(seen, new Handle("base"))).dispatch("placed");
     expect(seen).toEqual(["placed on base"]);
+  });
+
+  it("reads the level a route declares off its registered handlers", async () => {
+    const route = atIsolation("serializable");
+    expect(declaredIsolation([() => undefined, route])).toBe("serializable");
+    expect(declaredIsolation([() => undefined])).toBeUndefined();
+    let ran = false;
+    await route(undefined, async () => {
+      ran = true;
+    });
+    expect(ran).toBe(true);
+  });
+
+  it.each([
+    "transaction",
+    "transactional",
+  ] as const)("refuses a nested %s at a level the outer one does not run at", async (method) => {
+    const request = requestTransaction();
+    const seen: unknown[][] = [];
+    const open = (...args: unknown[]) => {
+      seen.push(args);
+      return "nested";
+    };
+    const db = request.db({ [method]: open });
+    const call = (level?: string) =>
+      (db[method] as typeof open)("body", level ? { isolationLevel: level } : undefined);
+    await request.run({ [method]: open }, async () => {
+      expect(() => call("serializable")).toThrow(/cannot open inside/);
+    });
+    await request.run(
+      { [method]: open },
+      async () => {
+        expect(call("serializable")).toBe("nested");
+        expect(call()).toBe("nested");
+        expect(() => call("repeatable read")).toThrow(/serializable/);
+      },
+      "serializable",
+    );
+    // The level never reaches the nested call, which would drop it.
+    expect(seen).toEqual([["body"], ["body"]]);
+    // Outside a request transaction the option passes through.
+    call("serializable");
+    expect(seen[2]).toEqual(["body", { isolationLevel: "serializable" }]);
   });
 });
