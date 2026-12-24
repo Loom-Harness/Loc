@@ -55,6 +55,7 @@ import {
   servesDerivedRoute,
 } from "../../../ir/plan/index.js";
 import { inputOnlyCreateParams } from "../../../ir/plan/input-only-create.js";
+import { wireMaskable } from "../../../ir/plan/mask-of.js";
 import { observerAppendTargets } from "../../../ir/plan/observers.js";
 import { historyRouteStatuses } from "../../../ir/plan/read-route-status.js";
 import { serverDefaultedFields } from "../../../ir/plan/server-default.js";
@@ -689,7 +690,7 @@ export function emitResponseDtoSchema(
       // takes, so the OpenAPI required set agrees with the other backends
       // (a nullable property is not required on any of them).
       const z = zodForResponse(wf.type, wf.optional);
-      const masked = wf.maskUnless !== undefined && !isNullishZod(z) ? nullishZod(z) : z;
+      const masked = wireMaskable(wf) && !isNullishZod(z) ? nullishZod(z) : z;
       lines.push(`  ${wf.name}: ${masked},`);
     }
   }

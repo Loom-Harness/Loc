@@ -7,6 +7,7 @@ import {
   routedPolymorphicRead,
   workflowRouteErrorStatuses,
 } from "../../../ir/plan/index.js";
+import { wireMaskable } from "../../../ir/plan/mask-of.js";
 import { routeContext, routeHandler } from "../../../ir/plan/route-handler.js";
 import { answersIdOf, routeSuccess } from "../../../ir/plan/route-success.js";
 import { PAGED_MAX_PAGE, PAGED_MAX_PAGE_SIZE, pagedReturn } from "../../../ir/stdlib/generics.js";
@@ -1430,7 +1431,7 @@ function wireFieldsToProps(
   return fields.map((f) => ({
     name: f.name,
     type: f.type,
-    optional: f.optional || f.maskUnless !== undefined,
+    optional: f.optional || wireMaskable(f),
   }));
 }
 

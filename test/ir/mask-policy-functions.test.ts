@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { joinedMembers, maskCovers } from "../../src/ir/plan/gathered-read.js";
+import { wireMask } from "../../src/ir/plan/mask-of.js";
 import { echoedParams, readMasks } from "../../src/ir/plan/mask-points.js";
 import { responseWireFor } from "../../src/ir/util/response-wire.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
@@ -91,7 +92,7 @@ describe("a policy function on a masked value", () => {
       "derived rich: bool = Over(this.pay)",
     );
     const rich = responseWireFor(ctx.payloads, p).find((f) => f.name === "rich")!;
-    expect(rich.maskUnless).toBeDefined();
+    expect(wireMask(rich)).toBeDefined();
     const [read] = joinedMembers(ctx.projections[0]!, "p");
     expect(readMasks(p).some((m) => maskCovers(m, read!))).toBe(true);
   });

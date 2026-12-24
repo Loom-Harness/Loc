@@ -10,6 +10,7 @@
 // that description from the IR, once, at emit time.
 // ---------------------------------------------------------------------------
 
+import { wireMaskable } from "../../ir/plan/mask-of.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -145,7 +146,7 @@ export function wireSpecs(
         ? root
           ? { k: "self" }
           : { k: "guid" }
-        : fieldSpec(wf.type, wf.optional || wf.maskUnless !== undefined, ctx, depth),
+        : fieldSpec(wf.type, wf.optional || wireMaskable(wf), ctx, depth),
   }));
 }
 

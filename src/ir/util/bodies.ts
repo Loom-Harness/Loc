@@ -91,7 +91,12 @@ import type {
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { aggregateArg } from "../types/loom-ir.js";
-import { type LoweredFieldIR, loweredField } from "../types/lowered.js";
+import {
+  type LoweredFieldIR,
+  type LoweredWireField,
+  loweredField,
+  loweredWireField,
+} from "../types/lowered.js";
 import type { OriginRef } from "../types/origin.js";
 
 // ---------------------------------------------------------------------------
@@ -302,7 +307,7 @@ const FIELD: Slots<LoweredFieldIR> = {
 const fields = (fs: readonly FieldIR[] | undefined, at: Ctx, e: Emit): void =>
   each(FIELD, fs?.map(loweredField), at, byName, e);
 
-const WIRE_FIELD: Slots<WireField> = {
+const WIRE_FIELD: Slots<LoweredWireField> = {
   maskUnless: (w, at, e) => exprBody(e, at, "field-mask", w, "WireField.maskUnless", w.maskUnless),
 };
 
@@ -499,7 +504,12 @@ const ON: Slots<OnIR> = {
     }),
 };
 
-const WORKFLOW: Slots<WorkflowIR> = {
+/** A holder of wire fields, as its bodies are walked: the rows carry their
+ *  masks, so the property that holds them is one that leads to a body. */
+type WorkflowBodies = WorkflowIR & { instanceWireShape?: LoweredWireField[] };
+type ProjectionBodies = ProjectionIR & { wireShape?: LoweredWireField[] };
+
+const WORKFLOW: Slots<WorkflowBodies> = {
   params: (w, at, e) => params(w.params, at, e),
   statements: (w, at, e) =>
     body(
@@ -512,7 +522,8 @@ const WORKFLOW: Slots<WorkflowIR> = {
       true,
     ),
   stateFields: (w, at, e) => fields(w.stateFields, at, e),
-  instanceWireShape: (w, at, e) => each(WIRE_FIELD, w.instanceWireShape, at, byName, e),
+  instanceWireShape: (w, at, e) =>
+    each(WIRE_FIELD, w.instanceWireShape?.map(loweredWireField), at, byName, e),
   instanceReadGate: (w, at, e) =>
     exprBody(e, at, "workflow-read-gate", w, "WorkflowIR.instanceReadGate", w.instanceReadGate),
   functions: (w, at, e) => functions(w.functions, at, e),
@@ -562,10 +573,10 @@ const PROJECTION_ON: Slots<ProjectionOnIR> = {
     }),
 };
 
-const PROJECTION: Slots<ProjectionIR> = {
+const PROJECTION: Slots<ProjectionBodies> = {
   params: (p, at, e) => params(p.params, at, e),
   stateFields: (p, at, e) => fields(p.stateFields, at, e),
-  wireShape: (p, at, e) => each(WIRE_FIELD, p.wireShape, at, byName, e),
+  wireShape: (p, at, e) => each(WIRE_FIELD, p.wireShape?.map(loweredWireField), at, byName, e),
   query: (p, at, e) => {
     if (p.query) visit(PROJECTION_QUERY, p.query, at, e);
   },

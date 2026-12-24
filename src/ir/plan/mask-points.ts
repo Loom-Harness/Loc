@@ -49,7 +49,7 @@ import type {
 import { responseWireFor } from "../util/response-wire.js";
 import { ruleParamRefs } from "../util/rule-params.js";
 import { forApiRead, isNeverRead } from "../util/wire-access.js";
-import { fieldMask } from "./mask-of.js";
+import { fieldMask, type MaskedWireField, maskedWireFields } from "./mask-of.js";
 
 export type MaskPoint = MaskPlace & {
   /** The query-time projection the rows are read through: what its `select`
@@ -121,8 +121,8 @@ export function readMasks(agg: AggregateIR): ReadMask[] {
 export function responseMaskedFields(
   agg: Parameters<typeof responseWireFor>[1],
   payloads: readonly PayloadIR[],
-): WireField[] {
-  return responseWireFor(payloads, agg).filter((wf) => wf.maskUnless !== undefined);
+): MaskedWireField[] {
+  return maskedWireFields(responseWireFor(payloads, agg));
 }
 
 /** The fields of a folded projection's rows a `projectionRows` point redacts:

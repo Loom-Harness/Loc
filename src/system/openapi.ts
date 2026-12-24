@@ -43,6 +43,7 @@ import { anonymousRoutes, entrySurface, requiresSignIn } from "../ir/plan/entry-
 import { sharedContexts } from "../ir/plan/event-org.js";
 import { eventStreamUnionAggregate } from "../ir/plan/event-stream.js";
 import { linkOnlyRoutes } from "../ir/plan/link-tenant.js";
+import { wireMaskable } from "../ir/plan/mask-of.js";
 import { projectionQueryParams } from "../ir/plan/projection-params.js";
 import {
   historyRouteStatuses,
@@ -1164,7 +1165,7 @@ function entityResponses(ctx: EnrichedBoundedContextIR, doc: Document): void {
     const properties: Record<string, Schema> = {};
     const required: string[] = [];
     for (const r of rows) {
-      const masked = r.maskUnless !== undefined;
+      const masked = wireMaskable(r);
       const s = schemaFor(r.type, "response", doc.used);
       // An optional contained part is a row the record marks optional rather
       // than an optional type: the server answers `null` for an unset one.

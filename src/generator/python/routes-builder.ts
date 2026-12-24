@@ -15,6 +15,7 @@ import {
   operationLadder,
   probeUndecided,
 } from "../../ir/plan/gate-ladder.js";
+import { wireMaskable } from "../../ir/plan/mask-of.js";
 import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
 import { answersIdOf } from "../../ir/plan/route-success.js";
 import { rowScopeWriteGuard } from "../../ir/plan/row-scope.js";
@@ -491,7 +492,7 @@ function responseModel(
       // A `mask unless` field can be redacted to null on a response (fail-closed),
       // so the wire schema must admit null even when the field is declared
       // non-optional (authorization.md §5).
-      const optional = wf.optional || wf.type.kind === "optional" || wf.maskUnless !== undefined;
+      const optional = wf.optional || wf.type.kind === "optional" || wireMaskable(wf);
       const suffix =
         optional && !t.endsWith("| None") ? " | None = None" : optional ? " = None" : "";
       return withFieldConstraint(wf.name, `${t}${suffix}`, undefined);

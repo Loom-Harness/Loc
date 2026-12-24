@@ -31,7 +31,7 @@ import type {
   ValueObjectIR,
   WireField,
 } from "../types/loom-ir.js";
-import { loweredField } from "../types/lowered.js";
+import { loweredField, loweredWireField } from "../types/lowered.js";
 import { declaredResponseFor } from "./declared-response.js";
 import { forApiRead } from "./wire-access.js";
 
@@ -122,8 +122,11 @@ export function responseMaskPlan(
   const inner = new Set([...seen, ent.name]);
   const rows = responseWireFor(payloads, ent);
   const fields = rows
-    .filter((r) => r.maskUnless !== undefined && r.source !== "containment")
-    .map((r) => ({ name: r.name, pred: r.maskUnless! }));
+    .filter((r) => r.source !== "containment")
+    .flatMap((r) => {
+      const pred = loweredWireField(r).maskUnless;
+      return pred ? [{ name: r.name, pred }] : [];
+    });
   const nested: WireMaskPlan["nested"] = [];
   for (const r of rows) {
     if (r.source !== "containment") continue;

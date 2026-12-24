@@ -43,6 +43,7 @@
 import { maskedReadPredicates } from "../../src/ir/enrich/mask-members.js";
 import { polymorphicReadFor } from "../../src/ir/enrich/read-scope.js";
 import { routedGates } from "../../src/ir/plan/gate-ladder.js";
+import { wireMask } from "../../src/ir/plan/mask-of.js";
 import { pageMethodName, queryMethodName } from "../../src/ir/plan/query-method.js";
 import { resolveRoute } from "../../src/ir/plan/route-handler.js";
 import { pagedReturn } from "../../src/ir/stdlib/generics.js";
@@ -1952,14 +1953,14 @@ export function maskFacts(model: LoomModel): MaskFact[] {
           const parts = agg.parts
             .map((p) => ({
               name: p.name,
-              wire: responseWireFor(ctx.payloads, p).filter((w) => w.maskUnless !== undefined),
+              wire: responseWireFor(ctx.payloads, p).filter((w) => wireMask(w) !== undefined),
             }))
             .filter((p) => p.wire.length > 0);
           if (masked.length === 0 && parts.length === 0) continue;
           const markers = new Set<string>();
           const preds = [
             ...masked.map(([, pred]) => pred),
-            ...parts.flatMap((p) => p.wire.map((w) => w.maskUnless!)),
+            ...parts.flatMap((p) => p.wire.map((w) => wireMask(w)!)),
           ];
           for (const pred of preds) {
             walkExprDeep(pred, (n) => {

@@ -15,7 +15,7 @@
 // stays in each backend (which owns its primitive mapping), so this module
 // only resolves *which* fields each variant contributes.
 
-import { declaresMask } from "../../ir/plan/mask-of.js";
+import { declaresMask, wireMaskable } from "../../ir/plan/mask-of.js";
 import { unionInstanceName, variantTag } from "../../ir/stdlib/unions.js";
 import {
   type BoundedContextIR,
@@ -126,7 +126,7 @@ function wireToMembers(wire: readonly WireField[] | undefined): UnionMemberField
     type: wf.type,
     optional: wf.optional,
     isId: wf.source === "id",
-    ...(wf.maskUnless ? { masked: true as const } : {}),
+    ...(wireMaskable(wf) ? { masked: true as const } : {}),
   }));
 }
 

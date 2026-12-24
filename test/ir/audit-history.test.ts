@@ -15,6 +15,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { withChangeAuditAsAudited } from "../../src/ir/plan/frozen-change-audit.js";
+import { wireMask } from "../../src/ir/plan/mask-of.js";
 import { snapshotMembers } from "../../src/ir/plan/snapshot.js";
 import type { EnrichedBoundedContextIR, RepositoryIR } from "../../src/ir/types/loom-ir.js";
 import {
@@ -147,14 +148,14 @@ describe("entity history — the diff boundary (security)", () => {
     expect(maskedHistoryFields(ctx.payloads, agg)).toEqual([]);
     // A `snapshot(row)` a body takes is not behind that gate and keeps the mask.
     const member = snapshotMembers(ctx, agg).find((m) => m.name === "salary");
-    expect(member?.wire.maskUnless).toBeDefined();
+    expect(wireMask(member!.wire)).toBeDefined();
   });
 
   it("flags the `mask unless` field on a frozen backend, which drops its change per caller", async () => {
     const ctx = withChangeAuditAsAudited(await contextOf(FROZEN));
     const agg = ctx.aggregates.find((a) => a.name === "Employee")!;
     expect(maskedHistoryFields(ctx.payloads, agg).map((f) => f.name)).toEqual(["salary"]);
-    expect(maskedHistoryFields(ctx.payloads, agg)[0].maskUnless).toBeDefined();
+    expect(maskedHistoryFields(ctx.payloads, agg)[0].seenWhen).toBeDefined();
   });
 });
 

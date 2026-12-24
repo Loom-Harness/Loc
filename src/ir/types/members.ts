@@ -1,5 +1,4 @@
 import type { ExprIR } from "./expr.js";
-import type { Masked } from "./lowered.js";
 import type { Messaged, StmtIR } from "./stmt.js";
 import type { SensitivityTags, Sourced, TypeIR } from "./types.js";
 import type { StateFieldIR } from "./ui.js";
@@ -351,8 +350,7 @@ export interface EntityPartIR {
  * wire shape.  See `src/ir/enrich/enrichments.ts`. */
 export type WireFieldSource = "id" | "property" | "containment" | "derived";
 
-/** A `property` wire field carries its originating `FieldIR.maskUnless`. */
-export interface WireField extends Masked {
+export interface WireField {
   /** JSON key on the wire.  Stays as the user wrote it in the
    * `.ddd` source — backends that prefer PascalCase / camelCase
    * decide their own casing rule. */
