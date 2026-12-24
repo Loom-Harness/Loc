@@ -3,6 +3,8 @@
 // local's spelling has no wire effect, so no booted tier observes it.
 
 import { describe, expect, it } from "vitest";
+import { ref } from "../../../src/generator/_imports/symbol.js";
+import { tsNamed } from "../../../src/generator/_imports/ts.js";
 import { renameBindings, spellLocals } from "../../../src/generator/_symbols/ts-locals.js";
 import { kebabFile, nestedKey } from "../../../src/util/naming.js";
 
@@ -28,6 +30,14 @@ describe("the words for an aggregate's instances", () => {
     const src = "function f(aggregate: A) {\n  return { aggregate: aggregate.id };\n}\n";
     expect(named(src, { aggregate: "order" })).toBe(
       "function f(order: A) {\n  return { aggregate: order.id };\n}\n",
+    );
+  });
+
+  it("leaves the module path inside an unresolved import marker", () => {
+    const wire = tsNamed("~@aggregate-wire/Order", "orderWire");
+    const src = `function f(aggregate: A): ${ref(wire)} {\n  return ${ref(wire)}(aggregate);\n}\n`;
+    expect(named(src, { aggregate: "order" })).toBe(
+      `function f(order: A): ${ref(wire)} {\n  return ${ref(wire)}(order);\n}\n`,
     );
   });
 

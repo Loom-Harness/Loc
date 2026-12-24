@@ -1714,6 +1714,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "An emitter defect, not an input: which kit names a generated module imports is fixed by the emitter that writes it, and no .ddd input picks one.",
   },
+  "src/generator/typescript/ts-output.ts#assertNoVirtualModules": {
+    invariant:
+      "An emitter defect, not an input: virtual module names are written by the layout module and resolved in the same emission.",
+  },
   "src/generator/typescript/ts-output.ts#spellingOf": {
     invariant:
       "An emitter defect, not an input: the source map asks only for modules the same emission wrote.",
