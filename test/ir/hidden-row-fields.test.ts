@@ -14,6 +14,7 @@ import { onlyTenancyView } from "../../src/ir/util/tenancy-view.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { toLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
+import { theSystem } from "../_helpers/system-view.js";
 
 const model = (context: string, system = "", sources = "") => `system S {
   user { id: guid  role: string }
@@ -100,7 +101,7 @@ describe("a field no read answers", () => {
       channel Bells { carries: Rung  delivery: broadcast  retention: ephemeral }
       projection P keyed by note { note: Note id  n: int internal  t: string secret
         on(r: Rung) { n := r.volume  t := r.tone } }`);
-    const sys = loom.systems[0]!;
+    const sys = theSystem(loom);
     const contexts = sys.subdomains[0]!.contexts;
     const ctx = contexts[0]!;
     const served = (p: MaskPoint): string[] | undefined => {
