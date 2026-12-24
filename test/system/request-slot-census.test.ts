@@ -15,17 +15,17 @@ const ROOT = path.resolve(__dirname, "../..");
 
 /** Explicit-route emitter → the plan reads it must keep. */
 const READERS: Record<string, readonly string[]> = {
-  "src/platform/hono/shared/explicit-handlers-builder.ts": ["routedRequestSlot"],
+  "src/platform/hono/shared/explicit-handlers/route-registration.ts": ["routedRequestSlot"],
 };
 
 /** Statement renderers that apply a merge patch to an operation call. */
-const OP_CALL_RENDERERS = ["src/platform/hono/shared/workflow-builder.ts"];
+const OP_CALL_RENDERERS = ["src/platform/hono/shared/workflow/statements.ts"];
 
 /** Operation-call renderers that judge a merge-patch call's gates from the
  *  plan (`patchGatePresenceArg`): a mask write gate runs only when the request
  *  carries the masked key.  The frozen backends' renderers do not render it;
  *  the `merge-patch-gate-scaffolded` corpus fixture runs on node only. */
-const PATCH_GATE_READERS = ["src/platform/hono/shared/workflow-builder.ts"];
+const PATCH_GATE_READERS = ["src/platform/hono/shared/workflow/statements.ts"];
 
 describe("request-slot census", () => {
   it("reaches every explicit-route emitter and operation-call renderer", () => {

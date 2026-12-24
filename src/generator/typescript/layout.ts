@@ -51,6 +51,7 @@ export const NODE_FILES = {
   requestTransaction: "platform/request-transaction.ts",
   projections: "host/projections.ts",
   projectionWires: "host/projections.wire.ts",
+  workflowWires: "host/workflows.wire.ts",
   projectionStore: "host/projections.store.ts",
   queryProjections: "host/query-projections.ts",
   queryProjectionWires: "host/query-projections.wire.ts",

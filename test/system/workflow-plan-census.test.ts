@@ -182,8 +182,9 @@ import { liveSourceFiles } from "../_helpers/live-sources.js";
 //               aggregate is saved relative to the loops and branches that
 //               write rows against it.  The spine
 //               (`src/generator/_workflow/stmt-target.ts`) must read both,
-//               and each live backend's workflow command route
-//               (`PARENT_FIRST_READERS`) must hand it the body's end saves.
+//               and each live backend's body that saves rows
+//               (`PARENT_FIRST_READERS`: its command handlers, since a workflow
+//               body changes no row) must hand it the body's end saves.
 //               → render the spine's `saveBefore` leaf.
 //
 //   command-bus in a generator or platform package: a `.find` / `.findIndex`
@@ -218,13 +219,6 @@ import { liveSourceFiles } from "../_helpers/live-sources.js";
 //               backends still render the saves where the body reaches them (a
 //               listed known difference).
 //               → render `workflowWritePoint`.
-//
-//   own-reads   a live backend's workflow command envelope
-//               (`WRITE_POINT_READERS`) must read `ownCopyAggregates`: which
-//               repositories a plain body reads through its own copies is the
-//               plan's, and only the frozen backends read the database as
-//               committed (a listed known difference).
-//               → call `ownCopyAggregates`.
 //
 // READERS.  Each live backend's workflow route document (`ROUTE_STATUS_READERS`)
 // must read `workflowRouteErrorStatuses`: a file that never asks cannot be
@@ -365,7 +359,8 @@ interface Violation {
  *  `bodyIsolation(handlerScope(h, <role>))` with the handler's role, not a
  *  literal. */
 const HANDLER_READERS: readonly string[] = [
-  "src/platform/hono/shared/explicit-handlers-builder.ts",
+  "src/platform/hono/shared/explicit-handlers/route-body.ts",
+  "src/platform/hono/shared/explicit-handlers/route-registration.ts",
 ];
 
 /** Each backend's reaction emitter: it opens the reaction's transaction at
@@ -374,16 +369,21 @@ const REACTION_LEVEL_READERS: readonly string[] = ["src/platform/hono/shared/wor
 
 /** Each backend's hand-written (`extern`) handler emitter: it reads the plan's
  *  `handlerHatch(h, ctx)` and renders the wrapper from it. */
-const HATCH_READERS: readonly string[] = ["src/platform/hono/shared/explicit-handlers-builder.ts"];
+const HATCH_READERS: readonly string[] = [
+  "src/platform/hono/shared/explicit-handlers/extern-files.ts",
+  "src/platform/hono/shared/explicit-handlers/route-hatch.ts",
+];
 
 /** The shared statement spine: the one place that places a created
  *  aggregate's save ahead of the loop or branch whose rows reference it. */
 const PARENT_FIRST_SPINE = "src/generator/_workflow/stmt-target.ts";
 
-/** Each sequence backend's workflow command route: it hands the spine the
- *  body's end saves (`wf.savesAtExit`), which the plan reads to place the
- *  early save.  Elixir saves a created aggregate where it is created. */
-const PARENT_FIRST_READERS: readonly string[] = ["src/platform/hono/shared/workflow-builder.ts"];
+/** Each live backend's body that saves rows, a command handler: it hands the
+ *  spine the body's end saves (`savesAtExit`), which the plan reads to place
+ *  the early save. */
+const PARENT_FIRST_READERS: readonly string[] = [
+  "src/platform/hono/shared/explicit-handlers/route-body.ts",
+];
 
 /** Each backend's reaction (reactor / event-triggered create) emitter: it
  *  reads `reactionBoundary`. */
@@ -403,13 +403,13 @@ const ITERATION_METHODS = new Set([
 /** Each backend's workflow command-route document: it declares
  *  `workflowRouteErrorStatuses`. */
 const ROUTE_STATUS_READERS: Readonly<Record<string, string>> = {
-  "src/platform/hono/shared/workflow-builder.ts": "workflowRouteErrorStatuses",
+  "src/platform/hono/shared/workflow/route.ts": "workflowRouteErrorStatuses",
 };
 
 /** Each LIVE backend's workflow command envelope: it renders the body's one
  *  write point.  Keyed by the platform whose `TARGET_FACTS` row must be live. */
 const WRITE_POINT_READERS: Readonly<Record<string, { platform: Platform; file: string }>> = {
-  node: { platform: "node", file: "src/platform/hono/shared/workflow-builder.ts" },
+  node: { platform: "node", file: "src/platform/hono/shared/workflow/route.ts" },
 };
 
 /** The source roots of the live backends: none of their files may call a fact
@@ -469,8 +469,6 @@ function writePointViolations(): Violation[] {
           where: file,
           text: "never calls workflowWritePoint",
         });
-      if (!/\bownCopyAggregates\(/.test(text))
-        out.push({ rule: "own-reads", where: file, text: "never calls ownCopyAggregates" });
     }
   }
   return out;
@@ -1173,13 +1171,13 @@ describe("workflow-plan census: plan facts are not recomputed outside src/ir/pla
       })),
     ...PARENT_FIRST_READERS.filter(
       (rel) =>
-        !/renderWorkflowStmtChunks\([^;]*\n\s+wf\.savesAtExit,\s*\);/.test(
+        !/renderWorkflowStmtChunks\([^;]*,\s*h\.savesAtExit,?\s*\)/.test(
           fs.readFileSync(path.join(repoRoot, rel), "utf8"),
         ),
     ).map((rel) => ({
       rule: "parent-first" as const,
       where: rel,
-      text: "never hands the spine wf.savesAtExit",
+      text: "never hands the spine savesAtExit",
     })),
     ...HANDLER_READERS.filter(
       (rel) =>
@@ -1374,11 +1372,6 @@ describe("workflow-plan census: plan facts are not recomputed outside src/ir/pla
     const hits = violations.filter(
       (v) => v.rule === "write-point" || v.rule === "write-point-reader",
     );
-    expect(hits.map((v) => `${v.where}  ${v.text}`)).toEqual([]);
-  });
-
-  it("a live backend reads a plain body's own copies where the plan says (ownCopyAggregates)", () => {
-    const hits = violations.filter((v) => v.rule === "own-reads");
     expect(hits.map((v) => `${v.where}  ${v.text}`)).toEqual([]);
   });
 

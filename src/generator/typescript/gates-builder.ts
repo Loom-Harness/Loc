@@ -50,8 +50,9 @@ import { enumPool, valueObjectPool } from "../../ir/util/reachable-types.js";
 import { gateForAnyPrincipal } from "../../ir/util/row-scope.js";
 import { lines } from "../../util/code-builder.js";
 import { lowerFirst, upperFirst } from "../../util/naming.js";
+import { refType, tsNamed } from "../_imports/ts.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
-import { aggregateModule, barrel } from "./layout.js";
+import { aggregateGatesModule, aggregateModule, barrel } from "./layout.js";
 import { renderTsExpr, renderTsType } from "./render-expr.js";
 import { T, TT } from "./ts-symbols.js";
 
@@ -80,7 +81,7 @@ export interface GateNames {
 }
 
 /** The operations a body may run. */
-const publicOperations = (agg: EnrichedAggregateIR): readonly OperationIR[] =>
+const publicOperations = (agg: Pick<EnrichedAggregateIR, "operations">): readonly OperationIR[] =>
   agg.operations.filter((op) => op.visibility === "public");
 
 /** The model names a gate or a parameter spells plainly. */
@@ -89,10 +90,20 @@ const modelNames = (ctx: BoundedContextIR) => ({
   services: (ctx.domainServices ?? []).map((s) => s.name),
 });
 
+/** The row as a body holds it, `ReadOnlyOrder`: what a serializer takes, and what a
+ *  hand-written handler returns. */
+export const readOnlyRow = (
+  agg: Pick<EnrichedAggregateIR, "name" | "operations">,
+  ctx: BoundedContextIR,
+): string => refType(tsNamed(aggregateGatesModule(agg.name), gateNames(agg, ctx).readOnly));
+
 /** The names of `agg`'s gates module.  A model may declare operations whose
  *  functions would meet (`ship` and `mayShip`), or a type the module imports
  *  (an enum `LoadedOrder`); the later one, the module's own, steps aside. */
-export function gateNames(agg: EnrichedAggregateIR, ctx: BoundedContextIR): GateNames {
+export function gateNames(
+  agg: Pick<EnrichedAggregateIR, "name" | "operations">,
+  ctx: BoundedContextIR,
+): GateNames {
   const A = agg.name;
   const model = modelNames(ctx);
   const taken = new Set(["writable", A, ...model.types, ...model.services]);

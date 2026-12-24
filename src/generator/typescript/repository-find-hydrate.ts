@@ -178,7 +178,7 @@ export function hydrateFieldExpr(
   rowVar: string,
   ctx: BoundedContextIR,
   forceNonNull = false,
-  /** How a value object's class is written where the read lands. */
+  /** How a value object's class, or an enum, is written where the read lands. */
   typeName: (name: string) => string = (name) => name,
 ): string {
   return hydrateValueExpr(f.name, f.type, rowVar, ctx, f.optional, forceNonNull, false, typeName);
@@ -264,7 +264,7 @@ const COLUMN_READ: PositionTable<"columnRead", ColumnRead, string, ((v: string) 
       // A VO subfield's pgEnum column already carries the literal-union type,
       // and repositories don't import enum names for VO subfields — casting
       // would reference an unimported type name (tsc TS2304).
-      enum: (t, cx) => (cx.voSubfield ? cx.col : `${cx.col} as ${t.name}`),
+      enum: (t, cx) => (cx.voSubfield ? cx.col : `${cx.col} as ${cx.typeName(t.name)}`),
       valueobject: (t, cx) => hydrateValueObject(t.name, cx),
     },
     element: {

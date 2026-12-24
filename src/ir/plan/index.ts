@@ -363,7 +363,6 @@ export {
   handlerNeedsCurrentUser,
   workflowNeedsCurrentUser,
 } from "./workflow-needs.js";
-export { ownCopyAggregates } from "./workflow-own-reads.js";
 export {
   type DeferredCreate,
   deferredCreates,
@@ -436,8 +435,6 @@ export {
   workflowTransactionBodies,
 } from "./workflow-transaction.js";
 export {
-  bodyWritesBeforeEnd,
   type WritePoint,
-  type WritePointStep,
   workflowWritePoint,
 } from "./workflow-write-point.js";
