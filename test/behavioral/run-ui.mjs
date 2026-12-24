@@ -45,6 +45,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromiumLaunchOptions, playwrightFallbackArgs } from "./browser-fallback.mjs";
 import { copyLocales, localesBeside } from "./case-source.mjs";
+import { uploadTimeProbe } from "./upload-time-ui.mjs";
 import {
   driveAddRider,
   driveAddVehicle,
@@ -389,6 +390,21 @@ async function signOutUiProbe(origin) {
   return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
 }
 
+async function uploadTimeUiProbe(origin) {
+  const name =
+    "upload-time probe: a picked file is stored and downloaded, and a typed time keeps its zone";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  let why;
+  try {
+    why = await uploadTimeProbe(browser, origin);
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
 async function staticTextProbe(origin, probe) {
   const { name } = probe;
   execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], {
@@ -578,6 +594,8 @@ async function runCase(c) {
     //    emitted suite's global setup fills.  The handshake reads its redirect
     //    URIs when the bundle loads, so the port is chosen first.
     let port = 0;
+    // The `localDisk` store of the upload case writes under the case's own dir.
+    if (c.textProbe === "upload-time") process.env.UPLOADS_DIR = join(workDir, "uploads");
     if (c.oidcLogin) {
       issuer = await startLoginIssuer();
       port = await freePort();
@@ -644,6 +662,16 @@ async function runCase(c) {
           await orgSwitchUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
             tier: "ui-probe",
             name: "org-switch probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "upload-time") {
+        results.push(
+          await uploadTimeUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "upload-time probe",
             status: "fail",
             error: String(err?.message ?? err),
           })),
