@@ -8,6 +8,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { expectReach } from "../_helpers/census-reach.js";
 
 const ROOT = path.resolve(__dirname, "../..");
 const DERIVATION =
@@ -45,7 +46,9 @@ const code = (src: string): string => src.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/
 
 describe("the derived aggregate surface", () => {
   it("gains no reader outside the frozen emitters", () => {
-    const readers = sources("src")
+    const all = sources("src");
+    expectReach("source files", all.length, 500);
+    const readers = all
       .filter((f) => f !== HOME && !FROZEN.test(f))
       .filter((f) => DERIVATION.test(code(fs.readFileSync(path.join(ROOT, f), "utf8"))))
       .sort();

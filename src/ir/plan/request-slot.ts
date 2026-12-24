@@ -38,12 +38,13 @@ import type {
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { emitsRestCreate } from "../util/canonical-lifecycle.js";
-import { declaredCreateCommandFor, declaredOperationCommandFor } from "../util/declared-request.js";
+import { declaredOperationCommandFor } from "../util/declared-request.js";
 import { requestRecordFor } from "../util/handler-contracts.js";
 import { mergePatchFields } from "../util/merge-patch.js";
 import { maskWritePresenceParam, type RequiresStmtIR } from "../util/op-gates.js";
 import { routedParamSource } from "../util/routed-handler.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
+import { createRequestRecord } from "./create-request.js";
 
 /** What a request record is the request of. */
 export interface RequestSlot {
@@ -60,10 +61,7 @@ export function requestSlotOf(ctx: BoundedContextIR, record: PayloadIR): Request
   for (const aggregate of ctx.aggregates) {
     // An abstract base has no request of its own.
     if (aggregate.isAbstract) continue;
-    if (
-      emitsRestCreate(aggregate) &&
-      declaredCreateCommandFor(ctx.payloads, aggregate) === record
-    ) {
+    if (emitsRestCreate(aggregate) && createRequestRecord(ctx.payloads, aggregate) === record) {
       return { kind: "create", aggregate, operation: undefined, record };
     }
     const operation = aggregate.operations.find(
