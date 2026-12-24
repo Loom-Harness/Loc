@@ -51,6 +51,7 @@ import { runWorkflowStoreChecksOnMikroorm } from "./workflow-stores.mjs";
 import { makeCaseLoop } from "./case-loop.mjs";
 import { makeWireGate, recorderPreamble } from "./wire-differential.mjs";
 import { startMockIssuer } from "./oidc-mock.mjs";
+import { runDbMigrateChecks } from "./db-migrate.mjs";
 
 /** In-process mock OIDC issuer, started when the corpus has an `auth {}` case. */
 let oidc = null;
@@ -519,5 +520,18 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("fold-concurrency"))) 
 
 const wireBad = await wire.finish();
 
+// `npm run db:migrate` over two databases (db-migrate.mjs), on both adapters:
+// this leg has the Postgres it needs.
+let migrateFailed = 0;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("db-migrate"))) {
+  process.stdout.write("\n▶ db-migrate\n");
+  const checks = await runDbMigrateChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) migrateFailed = 1;
+}
+
 const failed = loop.finish(wireBad);
-process.exit(deadLettersBad || freshnessBad || storesFailed || foldsBad ? 1 : failed);
+process.exit(failed || deadLettersBad || freshnessBad || storesFailed || foldsBad || migrateFailed ? 1 : 0);
