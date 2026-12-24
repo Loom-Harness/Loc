@@ -54,6 +54,7 @@ import { ignoresStamps } from "../../plan/imported-stamps.js";
 import { inputOnlyCreateParams } from "../../plan/input-only-create.js";
 import { linkOnlyRoutes } from "../../plan/link-tenant.js";
 import { projectionRowMasks } from "../../plan/mask-points.js";
+import { contextsOf } from "../../plan/mask-stores.js";
 import { membershipRole } from "../../plan/membership-role.js";
 import { moneyDisplayValue, moneyOpPlan, moneySumPlan } from "../../plan/money-ops.js";
 import { hasObservers } from "../../plan/observers.js";
@@ -67,6 +68,7 @@ import {
 import { scopedReferences } from "../../plan/ref-scope.js";
 import { resolveRoute, routeContext, routedStart, sentBody } from "../../plan/route-handler.js";
 import { rowRuledEvents } from "../../plan/row-ruled-events.js";
+import { servedRows } from "../../plan/served-rows.js";
 import { storedEventNames } from "../../plan/stored-events.js";
 import { structuralCrossings } from "../../plan/structural-crossings.js";
 import { movingTests } from "../../plan/test-clock.js";
@@ -188,30 +190,20 @@ function keywordNamedMembers(ctx: BoundedContextIR): ConstructUse[] {
   return uses;
 }
 
-/** Every `internal` or `secret` field of `ctx`'s events, folded projections and
- *  workflow states. */
-function hiddenRowFields(ctx: BoundedContextIR): ConstructUse[] {
-  const rows = [
-    ...ctx.events.map((e) => ({ what: "event", at: e.name, name: e.name, fields: e.fields })),
-    ...ctx.projections.map((p) => ({
-      what: "projection",
-      at: `projection/${p.name}`,
-      name: p.name,
-      fields: p.stateFields,
-    })),
-    ...ctx.workflows.map((w) => ({
-      what: "workflow",
-      at: w.name,
-      name: w.name,
-      fields: w.stateFields ?? [],
-    })),
-  ];
-  return rows.flatMap((r) =>
-    r.fields.filter(isNeverRead).map((f) => ({
-      what: `${r.what} field '${ctx.name}.${r.name}.${f.name}'`,
-      source: `${ctx.name}/${r.at}.${f.name}`,
-      origin: f.origin,
-    })),
+/** The rows of `servedRows` whose hidden fields only a live target leaves out. */
+const HIDING_ROWS = { event: "", projection: "projection/", workflow: "" } as const;
+
+/** Every `internal` or `secret` field of an event, a folded projection or a
+ *  workflow's state that `ctx` serves. */
+function hiddenRowFields(ctx: BoundedContextIR, sys: SystemIR): ConstructUse[] {
+  return servedRows(ctx, contextsOf(sys, ctx)).flatMap(({ kind, name, fields }) =>
+    kind === "event" || kind === "projection" || kind === "workflow"
+      ? fields.filter(isNeverRead).map((f) => ({
+          what: `${kind} field '${ctx.name}.${name}.${f.name}'`,
+          source: `${ctx.name}/${HIDING_ROWS[kind]}${name}.${f.name}`,
+          origin: f.origin,
+        }))
+      : [],
   );
 }
 
@@ -654,7 +646,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
   },
   "member:hiddenField@row": {
     label: "an `internal` or `secret` field of an event, a projection or a workflow's state",
-    backend: (ctx) => hiddenRowFields(ctx),
+    backend: (ctx, sys) => hiddenRowFields(ctx, sys),
   },
   "member:hiddenField@valueObject": {
     label: "an `internal` or `secret` value object field",

@@ -48,7 +48,6 @@ import type {
 import { responseWireFor } from "../util/response-wire.js";
 import { ruleParamRefs } from "../util/rule-params.js";
 import { forApiRead, isNeverRead } from "../util/wire-access.js";
-import { type SensitiveScope, sensitivePaths } from "./sensitive-paths.js";
 
 export type MaskPoint =
   | {
@@ -220,19 +219,20 @@ export function eventHiddenFields(ctx: {
 }
 
 /** The fields of each carried event a browser push omits: a `mask unless`
- *  field, one that is or holds a `sensitive(...)` value, or one no read discloses.  A push
- *  has no caller to evaluate a mask for, so the frame leaves the field out and the ui refetches
- *  through the authorized read.  Events with no such field are absent. */
+ *  field, or one no read discloses.  A push has no caller to evaluate a mask
+ *  for, so the frame leaves the field out and the ui refetches through the
+ *  authorized read.  A `sensitive(...)` field of a pushed event declares one of
+ *  the two (`loom.sensitive-served-unmasked`).  Events with no such field are
+ *  absent. */
 export function realtimeFrameOmittedFields(
-  ctx: SensitiveScope & { events: readonly EventIR[] },
+  ctx: { events: readonly EventIR[] },
   carried: ReadonlySet<string>,
 ): Record<string, string[]> {
   const out: Record<string, string[]> = {};
   for (const ev of ctx.events) {
     if (!carried.has(ev.name)) continue;
-    const tagged = new Set(sensitivePaths(ev, ctx).map((p) => p.path[0]));
     const names = ev.fields
-      .filter((f) => f.maskUnless !== undefined || tagged.has(f.name) || isNeverRead(f))
+      .filter((f) => f.maskUnless !== undefined || isNeverRead(f))
       .map((f) => f.name);
     if (names.length > 0) out[ev.name] = names;
   }
