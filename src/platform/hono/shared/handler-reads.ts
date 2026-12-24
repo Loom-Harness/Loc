@@ -1,5 +1,5 @@
-// The rows a handler body reads that come from a table or a stream as they are
-// stored: a projection's and a workflow's.
+// The projection rows a handler body reads, which come from their table as they are
+// stored.
 //
 // Such a row is not a domain value: its amounts are the numeric column's text,
 // its instants and value objects are not the classes the body computes on.  A
@@ -58,8 +58,8 @@ export const sentLocal = (name: string): string => `__${name}Sent`;
 /** The local holding the stored row (or rows) of the read bound to `name`. */
 const rowLocal = (name: string): string => `__${name}Row`;
 
-/** `target` with the body's projection and instance rows bound in domain form,
- *  and `answered`: what a body that answers such a read whole hands out. */
+/** `target` with the body's projection rows bound in domain form, and `answered`:
+ *  what a body that answers such a read whole hands out. */
 export function rowReads<T extends WorkflowStmtTarget>(
   target: T,
   h: Handler,
@@ -111,16 +111,6 @@ export function rowReads<T extends WorkflowStmtTarget>(
           indent,
         );
       },
-      instanceLet: (st, indent) =>
-        inDomain(
-          st.name,
-          st.read.op === "all",
-          ctx.workflows.find((w) => w.name === st.workflowName)?.instanceWireShape ?? [],
-          false,
-          (row) => row,
-          (name) => target.instanceLet({ ...st, name }, indent),
-          indent,
-        ),
     },
   };
 }

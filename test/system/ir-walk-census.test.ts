@@ -801,7 +801,6 @@ const WAIVERS: Record<string, Waiver> = {
   "src/generator/typescript/repository-imports-builder.ts#visit$2": TYPE_IMPORT_COLLECTOR,
   "src/generator/typescript/repository-save-builder.ts#projectValueEntries": TYPE_POSITION,
   "src/generator/typescript/filter-operand.ts#mayBeNull": SHAPE_PREDICATE,
-  "src/generator/typescript/instance-wire.ts#storedType": TYPE_POSITION,
   "src/generator/typescript/instance-wire.ts#storedValue": TYPE_POSITION,
   "src/generator/typescript/record-wire.ts#wireType": TYPE_POSITION,
   "src/platform/hono/shared/adapters/api-client.ts#tsParamType": TYPE_POSITION,

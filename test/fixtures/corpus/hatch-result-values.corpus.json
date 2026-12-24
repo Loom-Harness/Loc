@@ -1,0 +1,14 @@
+{
+  "title": "amounts, instants, value objects, a declared error and a masked projection row returned by hand-written handlers",
+  "doc": "extern",
+  "backends": [
+    "node"
+  ],
+  "note": "Node only: the hand-written bodies are under hatches/hatch-result-values/node/, and a `T or E` result of a hand-written handler is refused on every frozen backend (`loom.target-frozen-unsupported`).",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
+}
