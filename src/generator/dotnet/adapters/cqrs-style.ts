@@ -25,7 +25,8 @@ import type {
   OperationIR,
   RepositoryIR,
 } from "../../../ir/types/loom-ir.js";
-import { apiStatusContext, deriveAggregateOperations } from "../../../ir/util/api-surface.js";
+import { apiStatusContext } from "../../../ir/util/api-surface.js";
+import { deriveAggregateOperations } from "../../../ir/util/derived-operations.js";
 import { tableOwnerName } from "../../../ir/util/inheritance.js";
 import { apiRoutePrefix } from "../../../util/api-base.js";
 import { plural } from "../../../util/naming.js";

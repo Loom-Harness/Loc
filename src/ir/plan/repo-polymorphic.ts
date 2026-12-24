@@ -3,12 +3,9 @@
 import { carriesFieldMask } from "../enrich/mask-members.js";
 import { type PolymorphicRead, polymorphicReadFor } from "../enrich/read-scope.js";
 import type { AggregateIR, BoundedContextIR, ExprIR, FindIR } from "../types/loom-ir.js";
-import {
-  type ApiOperationIR,
-  apiStatusContext,
-  deriveContextOperations,
-  derivePolymorphicReadOperations,
-} from "../util/api-surface.js";
+import { type ApiOperationIR, apiStatusContext } from "../util/api-surface.js";
+import { deriveContextOperations } from "../util/derived-operations.js";
+import { derivePolymorphicReadOperations } from "../util/operation-shape.js";
 
 /** One concrete's list-read gate, as the base read evaluates it. */
 export interface PolymorphicReadGate {
