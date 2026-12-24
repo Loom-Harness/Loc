@@ -1,4 +1,4 @@
-import type { SystemIR } from "../ir/types/loom-ir.js";
+import type { DeclaredSystemIR } from "../ir/types/loom-ir.js";
 
 // ---------------------------------------------------------------------------
 // `contracts/asyncapi.yaml` — a derived AsyncAPI 3.0 view of the system's
@@ -16,7 +16,7 @@ import type { SystemIR } from "../ir/types/loom-ir.js";
 
 const yamlStr = (s: string): string => JSON.stringify(s); // safe double-quoted scalar
 
-export function renderAsyncApi(sys: SystemIR): string {
+export function renderAsyncApi(sys: DeclaredSystemIR): string {
   const out: string[] = [];
   out.push("asyncapi: 3.0.0");
   out.push("info:");

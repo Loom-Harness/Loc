@@ -1,0 +1,5 @@
+workflow-send.ddd d/bank-api/account.routes.ts repository ledger/account.repository
+workflow-send.ddd d/bank-api/entry.routes.ts repository ledger/entry.repository
+workflow-send.ddd d/bank-api/routes.ts host-schema host/schema
+workflow-send.ddd d/bank-api/routes.ts repository ledger/account.repository
+workflow-send.ddd d/bank-api/routes.ts repository ledger/entry.repository

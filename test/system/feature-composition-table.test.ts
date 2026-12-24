@@ -35,6 +35,7 @@ import {
   tupleFeatures,
 } from "../../src/util/target-capabilities.js";
 import { parseString } from "../_helpers/index.js";
+import { theSystem } from "../_helpers/system-view.js";
 import {
   BEHAVIOURAL_SKIP,
   BEHAVIOURAL_XFAIL,
@@ -249,7 +250,7 @@ describe("feature tuples — every cell is witnessed (fixture) or refused (code)
       it(`${cell.id}: refused — raises loom.target-unsupported#${v.slug}`, async () => {
         const model = await lowered(tupleWitness(cell.tuple, cell.platform));
         const diags = validateLoomModel(model);
-        const sys = model.systems[0]!;
+        const sys = theSystem(model);
         const ctx = sys.subdomains[0]!.contexts[0]!;
         const use = tupleUses(cell.tuple, ctx, sys)[0];
         expect(use, `the witness for ${cell.tuple} carries no such aggregate`).toBeDefined();
@@ -281,7 +282,7 @@ describe("feature tuples — every cell is witnessed (fixture) or refused (code)
   for (const tuple of FEATURE_TUPLES) {
     it(`${tuple}: the witness model carries the pair`, async () => {
       const model = await lowered(tupleWitness(tuple, "node"));
-      const sys = model.systems[0]!;
+      const sys = theSystem(model);
       expect(tupleUses(tuple, sys.subdomains[0]!.contexts[0]!, sys).length).toBeGreaterThan(0);
     });
   }

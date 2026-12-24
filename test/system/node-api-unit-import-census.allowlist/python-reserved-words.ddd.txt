@@ -1,0 +1,3 @@
+python-reserved-words.ddd d/sales-api/routes.ts host-schema host/schema
+python-reserved-words.ddd d/sales-api/routes.ts repository things/thing.repository
+python-reserved-words.ddd d/sales-api/thing.routes.ts repository things/thing.repository

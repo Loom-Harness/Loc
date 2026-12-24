@@ -37,7 +37,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `in { … }` test line's `tenant` and `reason` (each absent when the line omits it).
   // A `fail send` test line's `context` is absent when the author writes the
   // record unqualified.
-  "aggregate.ts": 21,
+  // A stamp assignment's `capability` is absent on one an aggregate's own
+  // `stamp` block writes.
+  "aggregate.ts": 22,
 
   // Kept: the read clauses a find may lack (`requires`, `filter`,
   // `criterionRef`, `defaultSort`) and its four synthesis flags, the history
@@ -50,11 +52,13 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // context), the shared `Bypassing`
   // stance, `readsDefaultDenied`, `readsBeforeWrites` (absent on a frozen
   // backend's view of the context), and the enrichment-derived maps and sibling
-  // pools (absent on a loose, single-context lowering), and a seed row's
-  // `label` (absent on an unlabelled row), and the marks of a declaration that
+  // pools (absent on a loose, single-context lowering), a seed row's
+  // `label` (absent on an unlabelled row), the marks of a declaration that
   // belongs to no one context: a payload's `systemLevel` and the `builtin` of an
-  // enum, value object and payload (absent on a context's own declaration).
-  "context.ts": 31,
+  // enum, value object and payload (absent on a context's own declaration), and
+  // `joinsTenancy` with its registry (absent on a context that writes no
+  // `has multitenancy`, or names none).
+  "context.ts": 33,
 
   // Kept: a binding's per-kind knobs (absent = not declared, which the
   // capability check tells apart from a declared knob), a frontend's target /
@@ -90,11 +94,12 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // Kept: the table move's two contexts (qualified form only), an enum rename's
   // context (absent at root level), the raw brand, a subscription's channel
   // (absent = implicit in-process) and projection (absent = workflow saga),
-  // and the enriched overlay's sibling value objects.
+  // the enriched overlay's sibling value objects, and an enriched system's
+  // `tenancyViews` (absent unless it declares several tenancies).
   // A projection fill step is one of `empty`, a copy (with an optional
   // `where`), or a word the validator refuses: three members absent on the
   // other forms.
-  "model.ts": 10,
+  "model.ts": 11,
 
   "projection.ts": 10,
 
@@ -105,7 +110,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // operation's own tenant).
   "stmt.ts": 10,
 
-  // Kept: the declared-or-absent system blocks (`user`, `auth`, `tenancy`,
+  // Kept: the declared-or-absent system blocks (`user`, `auth`,
   // `theme`, the service principals — absent keeps a system that declares
   // none byte-identical), each theme token (absent = the design pack's default), the OIDC
   // endpoints a preset may leave unset, the auth preset name, the principal's
@@ -116,7 +121,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // connection (absent = derived by the orchestrator), the system's
   // `adapters` (absent when it declares none) and an adapter's `use:` storage
   // (absent when it reaches no `restApi`).
-  "system.ts": 34,
+  "system.ts": 33,
 
   // A requirement's long-form body: every key but `type` and `title` is
   // optional in the source.  A promise's `sweepNotRun` is absent wherever the
@@ -134,7 +139,8 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // extern frame; `FrameIR.externPath`: present only on
   // `frame: extern from "<path>"`; `UiIR.subframes`: absent when the ui declares
   // no `subframe:`; `RouteIR.origin`: present only on a route a macro wrote.
-  "ui.ts": 18,
+  // `UiIR.readModelListeners`: absent when the ui listens to no read model.
+  "ui.ts": 19,
 
   // `QueryHandlerIR.origin`: present only on a handler a macro wrote;
   // `CommandHandlerIR.isolation`: present only on `isolation(<level>)`;
@@ -144,7 +150,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
 
   // `projection-let`'s `args` (only a parameterised query-time projection) and
   // `single` (only `P.get()`).
-  "workflow-stmt.ts": 16,
+  // A `factory-let`'s `bypassAll` / `bypassCaps` are absent on a create
+  // written without `ignoring`.
+  "workflow-stmt.ts": 18,
 };
 
 /** `name?:` property signatures anywhere in one module's text. */

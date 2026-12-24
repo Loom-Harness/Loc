@@ -27,6 +27,7 @@ import { snake } from "../../src/util/naming.js";
 import { buildLoomModel } from "../_helpers/index.js";
 import { chainStore, contextDeltas } from "../_helpers/migration-chains.js";
 import { withPlurals } from "../_helpers/plurals.js";
+import { theSystem } from "../_helpers/system-view.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
@@ -768,8 +769,8 @@ system Shop {
   it("renames the root table + owned child tables and their FK columns — no data-losing drop", async () => {
     const { baseline, newLoom } = await buildBaselineAndNext();
     const out = contextDeltas(
-      newLoom.systems[0]!,
-      chainStore(newLoom.systems[0]!, { Sales: baseline }),
+      theSystem(newLoom),
+      chainStore(theSystem(newLoom), { Sales: baseline }),
       {
         tableRenameIntents: newLoom.tableRenameIntents,
       },
@@ -818,8 +819,8 @@ system Shop {
       ...schemaFromModule(newLoom.systems[0]!.subdomains[0]!),
     };
     const out = contextDeltas(
-      newLoom.systems[0]!,
-      chainStore(newLoom.systems[0]!, { Sales: baked }),
+      theSystem(newLoom),
+      chainStore(theSystem(newLoom), { Sales: baked }),
       {
         tableRenameIntents: newLoom.tableRenameIntents,
       },
@@ -868,8 +869,8 @@ system Shop {
       ),
     );
     const out = contextDeltas(
-      newLoom.systems[0]!,
-      chainStore(newLoom.systems[0]!, { Sales: baseSales, Fulfilment: baseFulfilment }),
+      theSystem(newLoom),
+      chainStore(theSystem(newLoom), { Sales: baseSales, Fulfilment: baseFulfilment }),
       { tableRenameIntents: newLoom.tableRenameIntents },
     );
     return out;
@@ -931,7 +932,7 @@ migration "rename-qty" { Order.qty -> quantity }
 
   it("emits an explicit renameColumn (no drop) when a migration block renames a field", async () => {
     const loom = await buildLoomModel(withPlurals(RENAME_SRC));
-    const sys = loom.systems[0]!;
+    const sys = theSystem(loom);
     // Baseline still carries the OLD column name `qty`.
     const next = schemaFromModule(sys.subdomains[0]!);
     const baseline = withModifiedTable(next, "orders", (t) => ({
@@ -951,7 +952,7 @@ migration "rename-qty" { Order.qty -> quantity }
 
   it("is inert once the rename is baked into the baseline (ledger idempotency)", async () => {
     const loom = await buildLoomModel(withPlurals(RENAME_SRC));
-    const sys = loom.systems[0]!;
+    const sys = theSystem(loom);
     // Baseline already has the NEW name — the ledger block must be a no-op now.
     const baseline: SchemaSnapshot = {
       ...schemaFromModule(sys.subdomains[0]!),
@@ -989,7 +990,7 @@ migration "rename-credit" { Customer.creditLimit -> creditCap }
 
   it("routes a TPH concrete rename onto the base's shared table", async () => {
     const loom = await buildLoomModel(withPlurals(TPH_RENAME_SRC));
-    const sys = loom.systems[0]!;
+    const sys = theSystem(loom);
     // Baseline carries the OLD column name `credit_limit` on the SHARED base
     // table `parties` (the concrete has no table).
     const next = schemaFromModule(sys.subdomains[0]!);
@@ -1080,7 +1081,7 @@ describe("buildMigrations — workflow saga tables land in the context schema", 
   // `schemaOf` + the new context `contextSchemaOf`) is exercised together.
   async function sagaSchemas(src: string) {
     const loom = await buildLoomModel(withPlurals(src));
-    const out = contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!));
+    const out = contextDeltas(theSystem(loom), chainStore(theSystem(loom)));
     return out[0]!.next.tables;
   }
 
@@ -1290,7 +1291,7 @@ system Shop {
 }
 `),
     );
-    const sys = loom.systems[0]!;
+    const sys = theSystem(loom);
     const migs = contextDeltas(sys, chainStore(sys));
     const sales = migs.find((mi) => mi.module === "Orders")!;
     const carts = sales.next.tables.find((t) => t.name === "carts")!;
@@ -1371,7 +1372,7 @@ system Shop {
     expect(diags.filter((d) => d.code === "loom.duplicate-table")).toEqual([]);
     // And the migration derives two correctly-qualified `orders` relations,
     // one per schema — the identity-based resolution (not name-only).
-    const migs = contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!));
+    const migs = contextDeltas(theSystem(loom), chainStore(theSystem(loom)));
     const orders = migs.flatMap((m) => m.next.tables).filter((t) => t.name === "orders");
     expect(orders.map((t) => t.schema).sort()).toEqual(["billing", "sales"]);
   });
@@ -1903,7 +1904,7 @@ migration "add-status" { Order.status := quantity > 0 ? "open" : "pending" }
 
   it("weaves a declared expression backfill into a NOT-NULL add — no --allow-destructive needed", async () => {
     const loom = await buildLoomModel(withPlurals(BF_SRC));
-    const sys = loom.systems[0]!;
+    const sys = theSystem(loom);
     const next = schemaFromModule(sys.subdomains[0]!);
     // Baseline WITHOUT the status column — this generation adds it NOT NULL.
     const baseline = withModifiedTable(next, "orders", (t) => ({
@@ -1936,7 +1937,7 @@ migration "add-status" { Order.status := quantity > 0 ? "open" : "pending" }
 
   it("is inert once the column exists in the baseline (ledger semantics)", async () => {
     const loom = await buildLoomModel(withPlurals(BF_SRC));
-    const sys = loom.systems[0]!;
+    const sys = theSystem(loom);
     const baseline: SchemaSnapshot = {
       ...schemaFromModule(sys.subdomains[0]!),
     };
@@ -2042,7 +2043,7 @@ migration "fixup" { sql "UPDATE orders SET status = 'x' WHERE status IS NULL" }
 
   it("emits a sql step exactly once across generations (appliedDataMigrations)", async () => {
     const loom = await buildLoomModel(withPlurals(SQL_SRC));
-    const sys = loom.systems[0]!;
+    const sys = theSystem(loom);
     const baseline: SchemaSnapshot = {
       ...schemaFromModule(sys.subdomains[0]!),
     };
@@ -2103,8 +2104,8 @@ migration "evolve" {
     const loom = await buildLoomModel(withPlurals(src));
     const warnings: MigrationWarning[] = [];
     const out = contextDeltas(
-      loom.systems[0]!,
-      chainStore(loom.systems[0]!, baseline ? { Sales: baseline } : {}),
+      theSystem(loom),
+      chainStore(theSystem(loom), baseline ? { Sales: baseline } : {}),
       {
         renameIntents: loom.renameIntents,
         tableRenameIntents: loom.tableRenameIntents,
@@ -2193,7 +2194,7 @@ migration "vendor-to-sponsor" { Vendor -> Sponsor }
 
   it("renaming a TPH concrete rewrites its kind rows via a ledgered sqlExec", async () => {
     const loom = await buildLoomModel(withPlurals(TPH_SRC));
-    const sys = loom.systems[0]!;
+    const sys = theSystem(loom);
     const baseline: SchemaSnapshot = {
       ...schemaOfBound(sys.subdomains[0]!),
     };
@@ -2229,8 +2230,8 @@ describe("buildMigrations — shape-coverage rename cascade (M-T2.1 c)", () => {
     );
     const module = newLoom.systems[0]!.subdomains[0]!.name;
     const out = contextDeltas(
-      newLoom.systems[0]!,
-      chainStore(newLoom.systems[0]!, { [module]: baseline }),
+      theSystem(newLoom),
+      chainStore(theSystem(newLoom), { [module]: baseline }),
       {
         tableRenameIntents: newLoom.tableRenameIntents,
       },
@@ -2354,8 +2355,8 @@ system Tally {
       withPlurals(`${ES("Tally")}\nmigration "rename-tally" { Counter -> Tally }`),
     );
     const gen1 = contextDeltas(
-      newLoom.systems[0]!,
-      chainStore(newLoom.systems[0]!, { Core: baseline }),
+      theSystem(newLoom),
+      chainStore(theSystem(newLoom), { Core: baseline }),
       {
         tableRenameIntents: newLoom.tableRenameIntents,
       },
@@ -2372,8 +2373,8 @@ system Tally {
     expect(gen1.next.appliedDataMigrations).toEqual(["rename-tally#eventlog:Counter->Tally"]);
     // Exactly once — the next generation is a no-op.
     const gen2 = contextDeltas(
-      newLoom.systems[0]!,
-      chainStore(newLoom.systems[0]!, { Core: gen1.next }),
+      theSystem(newLoom),
+      chainStore(theSystem(newLoom), { Core: gen1.next }),
       {
         tableRenameIntents: newLoom.tableRenameIntents,
       },
@@ -3087,7 +3088,7 @@ ${extra}
         ),
       ),
     );
-    const sys = loom.systems[0]!;
+    const sys = theSystem(loom);
     const baseline: SchemaSnapshot = {
       ...(await snapOf(BASE)),
     };
@@ -3106,13 +3107,9 @@ ${extra}
         src('name: string  status: string = "pending"', 'migration "m1" { A.status := name }'),
       ),
     );
-    const exprSteps = contextDeltas(
-      expr.systems[0]!,
-      chainStore(expr.systems[0]!, { S: baseline }),
-      {
-        backfillIntents: expr.backfillIntents,
-      },
-    )[0]!.steps;
+    const exprSteps = contextDeltas(theSystem(expr), chainStore(theSystem(expr), { S: baseline }), {
+      backfillIntents: expr.backfillIntents,
+    })[0]!.steps;
     expect(exprSteps.map(renderPgStep)).toEqual([
       `ALTER TABLE "as" ADD COLUMN "status" TEXT NULL;`,
       [
@@ -3487,7 +3484,7 @@ system M {
 
   it("refuses instead of emitting RENAME COLUMN bin_code TO supplier_ref", async () => {
     const loom = await buildLoomModel(withPlurals(V2_SRC));
-    const sys = loom.systems[0]!;
+    const sys = theSystem(loom);
     const baseline = v1Baseline(schemaFromModule(sys.subdomains[0]!));
     expect(() =>
       contextDeltas(sys, chainStore(sys, { S: baseline }), {
@@ -3499,7 +3496,7 @@ system M {
 
   it("under --allow-destructive the declared backfill actually runs", async () => {
     const loom = await buildLoomModel(withPlurals(V2_SRC));
-    const sys = loom.systems[0]!;
+    const sys = theSystem(loom);
     const baseline = v1Baseline(schemaFromModule(sys.subdomains[0]!));
     const out = contextDeltas(sys, chainStore(sys, { S: baseline }), {
       backfillIntents: loom.backfillIntents,
@@ -3704,7 +3701,7 @@ system M {
       ...schemaFromModule(v1.systems[0]!.subdomains[0]!),
     };
     const warnings: MigrationWarning[] = [];
-    const out = contextDeltas(v2.systems[0]!, chainStore(v2.systems[0]!, { S: baseline }), {
+    const out = contextDeltas(theSystem(v2), chainStore(theSystem(v2), { S: baseline }), {
       warnings,
     });
 
@@ -3724,10 +3721,10 @@ system M {
       ...schemaFromModule(v1.systems[0]!.subdomains[0]!),
     };
     const withSink: MigrationWarning[] = [];
-    const a = contextDeltas(v2.systems[0]!, chainStore(v2.systems[0]!, { S: baseline }), {
+    const a = contextDeltas(theSystem(v2), chainStore(theSystem(v2), { S: baseline }), {
       warnings: withSink,
     });
-    const b = contextDeltas(v2.systems[0]!, chainStore(v2.systems[0]!, { S: baseline }), {});
+    const b = contextDeltas(theSystem(v2), chainStore(theSystem(v2), { S: baseline }), {});
     expect(b[0]!.steps).toEqual(a[0]!.steps);
     expect(withSink).toHaveLength(1);
   });
