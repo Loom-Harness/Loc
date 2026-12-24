@@ -63,7 +63,7 @@ export function buildRealtimeHandlers(ui: UiIR, pack: LoadedPack, reconnects: bo
     "      }",
     // A reopened stream missed what was sent while it was down: every query
     // on screen refetches once.
-    ...(reconnects ? ["    }, () => {", "      void qc.invalidateQueries();"] : []),
+    ...(reconnects ? ["    }, () => {", "      void queryClient.invalidateQueries();"] : []),
     "    });",
     "  }, []);",
     "  return null;",
