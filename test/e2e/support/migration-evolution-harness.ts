@@ -1774,7 +1774,7 @@ export async function runJournalOrderingGate(driver: BackendDriver): Promise<voi
 //       the migration applies and a duplicate is a 409 again.
 // ---------------------------------------------------------------------------
 
-const ACCOUNT_V1 = "aggregate Account has crud {";
+const ACCOUNT_V1 = "aggregate Account is optimisticallyConcurrent, has crud {";
 
 /** Remove one column from the recorded baseline under `tree` — the head
  *  migration-chain entry whose schema has `table` — the "this database
@@ -1798,7 +1798,7 @@ function dropBaselineColumn(tree: string, table: string, column: string): void {
   }
   throw new Error(`no recorded migration has table ${table}`);
 }
-const ACCOUNT_SOFT = "aggregate Account is softDeletable has crud {";
+const ACCOUNT_SOFT = "aggregate Account is optimisticallyConcurrent, softDeletable, has crud {";
 
 export async function runUniqueIndexEvolutionGate(driver: BackendDriver): Promise<void> {
   if (!driver.toolchain.check()) {
@@ -1916,11 +1916,10 @@ migration "harden" { sql before "DELETE FROM ledger.accounts WHERE is_deleted = 
     v1.stop();
     await settle();
 
-    // --- between v1 and v2: a POPULATED TPH table from before `versioned` --
-    // Every aggregate is versioned by default (M-T3.4), so no `.ddd` can spell
-    // "v1 without `versioned`" any more — but a database created before that
-    // has a populated TPH shared table with no `version` column, and the next
-    // generation must add it.  Recreate exactly that state, the way the
+    // --- between v1 and v2: a POPULATED TPH table with no version counter --
+    // An aggregate that gains `optimisticallyConcurrent` has a populated TPH
+    // shared table with no `row_version` column, and the next generation must
+    // add it.  Recreate exactly that state, the way the
     // money-bounds catch-up gate recreates a pre-#2575 one: drop the column
     // from the database AND from the committed baseline snapshot.  The v2
     // diff then adds `version` to a table holding rows.  It applies with no
@@ -1935,7 +1934,7 @@ migration "harden" { sql before "DELETE FROM ledger.accounts WHERE is_deleted = 
     generate(v2Src, driver.platform, tree);
     driver.rebuild?.(appDir);
     const v2 = await boot(pg);
-    // `versioned` re-added to the populated TPH table: applied with no flag,
+    // `row_version` added to the populated TPH table: applied with no flag,
     // every pre-existing row seeded at version 1, and the row still reads 200.
     expect(
       psql(
@@ -2420,7 +2419,7 @@ export async function runStoredEventEvolutionGate(
  *  the fill step copies them.  Without the step `migrate add` refuses. */
 export async function runProjectionFillEvolutionGate(
   driver: BackendDriver,
-): Promise<{ board: unknown; large: string }> {
+): Promise<{ board: unknown; started: unknown; computed: unknown; large: string }> {
   const v1 = readFixture("projection-fill-base");
   const v2 = readFixture("projection-fill-evolved");
   const tree = fs.mkdtempSync(path.join(os.tmpdir(), "loom-mev-projection-fill-"));
@@ -2464,9 +2463,31 @@ export async function runProjectionFillEvolutionGate(
 
     generate(v2, driver.platform, tree);
     await boot();
-    const r = await fetch(`${base}/api/projections/order_board`);
-    expect(r.status).toBe(200);
-    return { board: await r.json(), large };
+    const read = async (): Promise<unknown> => {
+      const r = await fetch(`${base}/api/projections/order_board`);
+      expect(r.status, `board: ${await r.clone().text()}`).toBe(200);
+      return r.json();
+    };
+    const board = await read();
+    await app?.stop();
+
+    // Release 3 adds a field to the read model, with no fill for it: the row
+    // already there starts where a new row starts.
+    const v3 = unfilled.replace("note: string?", "note: string?\n        seen: int");
+    expect(v3).not.toBe(unfilled);
+    generate(v3, driver.platform, tree);
+    await boot();
+    const started = await read();
+    await app?.stop();
+
+    // Release 4 adds another, computed from the stored order.
+    const v4 = v2
+      .replace("note: string?", "note: string?\n        seen: int\n        doubled: int")
+      .replace("note = null", "note = null, seen = 1, doubled = o.total * 2");
+    expect(v4).toContain("doubled = o.total * 2");
+    generate(v4, driver.platform, tree);
+    await boot();
+    return { board, started, computed: await read(), large };
   } finally {
     await app?.stop();
     server?.stop();

@@ -10,7 +10,7 @@ system WhenShop {
   subdomain Sales {
     context Orders has handlers {
       enum OrderStatus { Draft, Shipped, Cancelled }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         status: OrderStatus
         operation cancel() when this.status != Shipped && this.status != Cancelled {

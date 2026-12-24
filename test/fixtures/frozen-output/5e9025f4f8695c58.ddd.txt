@@ -28,8 +28,8 @@ system TestAssertions {
     context Selling has handlers {
       valueObject Price { amount: money  currency: string }
       error Closed { reason: string }
-      aggregate Customer has crud { name: string }
-      aggregate Order has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud { name: string }
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         total: money
         status: string = "new"
@@ -46,7 +46,7 @@ system TestAssertions {
         operation discount(d: money) { total := total - d }
         operation sign() { precondition currentUser.email.length > 0  signedBy := currentUser.email }
         operation checkOpen(): string or Closed {
-          if status == "closed" { return Closed { reason: "already" } }
+          if status == "closed" { fail Closed { reason: "already" } }
           return "open"
         }
         operation refund() requires currentUser.permissions.contains(permissions.refund) {

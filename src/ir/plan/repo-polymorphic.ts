@@ -1,6 +1,6 @@
 // The routed polymorphic base read — `GET /api/<bases>`.
 
-import { carriesFieldMask } from "../enrich/mask-taint.js";
+import { carriesFieldMask } from "../enrich/mask-members.js";
 import { type PolymorphicRead, polymorphicReadFor } from "../enrich/read-scope.js";
 import type { AggregateIR, BoundedContextIR, ExprIR, FindIR } from "../types/loom-ir.js";
 import {

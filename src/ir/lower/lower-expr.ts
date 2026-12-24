@@ -82,7 +82,7 @@ import { type Ty, type TypingSession, toTypeIR } from "../../language/typing/ind
 import { typingFor } from "../../language/typing/shared.js";
 import { AUDIT_FIELD_CHANGE_TYPE } from "../../util/audit-names.js";
 import { CURRENCY, MONEY } from "../../util/builtin-type-names.js";
-import { isCollectionOp } from "../../util/collection-ops.js";
+import { collectionOp, isCollectionOp } from "../../util/collection-ops.js";
 import { bodyTypeOf } from "../../util/expr-body-type.js";
 import { isIntrinsicMatcher, isThrowKind } from "../../util/intrinsic-matchers.js";
 import { intrinsicFor } from "../../util/intrinsics.js";
@@ -97,11 +97,7 @@ import {
   PRINCIPAL_COPY_MEMBER,
 } from "../../util/observe-ambient.js";
 import { PARSE_SERVICE, parseMethod } from "../../util/parse-methods.js";
-import {
-  ORG_CONTEXT_ACCESSOR,
-  ORG_CONTEXT_ORG,
-  PRINCIPAL_OPERATING_ORG,
-} from "../../util/principal.js";
+import { CURRENT_TENANT_ACCESSOR, PRINCIPAL_OPERATING_TENANT } from "../../util/principal.js";
 import { QUEUE_STATS_TYPE } from "../../util/queue-stats.js";
 import {
   CHANGES_FN,
@@ -132,6 +128,7 @@ import { lit, type UnresolvedTypeSite } from "../types/loom-ir.js";
 import { type ApiOperationIR, operationCallName } from "../util/api-surface.js";
 import { gateRungs, type RequiresStmtIR } from "../util/op-gates.js";
 import { snapshotIdFor } from "../util/prov-id.js";
+import type { RouteOperation } from "../util/route-operations.js";
 import { UNRESOLVED_LAMBDA_PARAM_SHAPE } from "../util/unresolved-lambda-param.js";
 import { mapExprChildren } from "../util/walk.js";
 import {
@@ -165,13 +162,6 @@ import {
 } from "./lower-types.js";
 import { originFor } from "./origin.js";
 import { matchRepoRead } from "./repo-read.js";
-
-/** No-arg collection ops that are call-style on every backend (`lines.first()`)
- *  and are NOT special-cased as property-style member access (unlike
- *  `count` / `length` / `distinct`).  Written property-style (`lines.first`)
- *  they must lower to the method-call IR, not a member IR, or the backends
- *  emit a `.first` field access on a list. */
-const NO_PAREN_CALL_COLLECTION_OPS = new Set(["first", "firstOrNull"]);
 
 /** Synthetic entity name used to type the `currentUser` magic
  *  identifier.  Member access on the user shape resolves through
@@ -691,40 +681,6 @@ function lowerPostfixChain(chain: PostfixChain, env: Env): ExprIR {
     }
     return recv;
   }
-  // Probe: `organizationContext.org` — the OPERATING-scope accessor.  One
-  // accessor on the surface, one execution-context frame underneath: `.org`
-  // lowers to the derived principal member `currentUser.operatingOrg`, so every
-  // backend's existing principal threading (the `current-user` ref — auth params, ambient
-  // accessors, `usesUser` detection) carries it with no new plumbing, and the
-  // value itself is set in exactly one place per backend — the auth
-  // middleware's fail-closed switch gate.  Unshadowable, like `currentUser`.
-  // Any other shape (a bare `organizationContext`, another member, a call) is
-  // refused at the AST (`loom.org-context-surface`) and left to fall through.
-  if (
-    first &&
-    isMemberSuffix(first) &&
-    !first.call &&
-    isNameRef(chain.head) &&
-    chain.head.name === ORG_CONTEXT_ACCESSOR &&
-    first.member === ORG_CONTEXT_ORG
-  ) {
-    const userShape: TypeIR = { kind: "entity", name: USER_SHAPE_NAME, declKind: "principal" };
-    const memberType: TypeIR = { kind: "primitive", name: "string" };
-    let recv: ExprIR = {
-      kind: "member",
-      receiver: { kind: "ref", name: "currentUser", refKind: "current-user", type: userShape },
-      member: PRINCIPAL_OPERATING_ORG,
-      receiverType: userShape,
-      memberType,
-    };
-    let recvType: TypeIR = memberType;
-    for (let i = 1; i < chain.suffixes.length; i++) {
-      const out = applySuffixToRecv(recv, recvType, chain.suffixes[i]!, env);
-      recv = out.recv;
-      recvType = out.recvType;
-    }
-    return recv;
-  }
   // Named policy-function CALL at the chain head (`IsManager()` /
   // `CanApprove(amount)`, auth) — inline the ambient predicate body with
   // the call arguments, then apply any trailing suffixes.  Handled here (not
@@ -1084,6 +1040,18 @@ function applySuffixToRecv(
       };
     }
   }
+  // `<Api>.<handler>` without parentheses, in a page or component: a named
+  // route as a value (`OrgSwitch { mine: DeskApi.myMemberships }`), supplied
+  // its arguments by whoever reads it.
+  if (!ms.call && env.ui && recv.kind === "ref" && recv.refKind === "unknown") {
+    const route = findApiRouteOperation(recv.name, ms.member);
+    if (route) {
+      return {
+        recv: routeOpCall(recv.name, route, [], []),
+        recvType: route.responseType ?? { kind: "primitive", name: "string" },
+      };
+    }
+  }
   if (ms.call && ms.member === "sortBy" && ms.sorted)
     return lowerMultiKeySort(recv, recvType, ms, env);
   if (ms.call) {
@@ -1205,38 +1173,8 @@ function applySuffixToRecv(
     if (env.ui && recv.kind === "ref" && recv.refKind === "unknown") {
       const route = findApiRouteOperation(recv.name, ms.member);
       if (route) {
-        const callIR: ExprIR = {
-          kind: "call",
-          callKind: "page-api-op",
-          name: ms.member,
-          args,
-          ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
-          pageApiOp: {
-            apiName: recv.name,
-            operationId: route.id,
-            method: route.method,
-            path: route.path,
-            params: route.params.flatMap((p) =>
-              p.location === "path" || p.location === "query"
-                ? [
-                    {
-                      name: p.name,
-                      location: p.location,
-                      type: p.type,
-                      wire: p.wire,
-                    },
-                  ]
-                : [],
-            ),
-            errorStatuses: [],
-            kind: "route",
-            aggregate: "",
-            verb: route.id,
-            ...(route.responseType ? { responseType: route.responseType } : {}),
-          },
-        };
         return {
-          recv: callIR,
+          recv: routeOpCall(recv.name, route, args, argNames),
           recvType: route.responseType ?? { kind: "primitive", name: "string" },
         };
       }
@@ -1259,6 +1197,7 @@ function applySuffixToRecv(
             path: opDef.path,
             params: opDef.params.map((p) => ({ name: p.name, location: p.location, type: p.type })),
             errorStatuses: [...opDef.errorStatuses],
+            ...(opDef.kind === "create" ? { answersId: true as const } : {}),
           },
         };
         // A 204 (destroy) has no success body.  There is no `void` primitive in
@@ -1564,10 +1503,7 @@ function applySuffixToRecv(
   // `method-call` IR the working `lines.first()` form produces, so every
   // backend emits the op.  (Gated on a collection receiver so an entity/VO
   // field literally named `first` stays an ordinary member access.)
-  if (
-    NO_PAREN_CALL_COLLECTION_OPS.has(ms.member) &&
-    collectionElementType(recvType) !== undefined
-  ) {
+  if (collectionOp(ms.member)?.bare === "call" && collectionElementType(recvType) !== undefined) {
     const mcIR: ExprIR = {
       kind: "method-call",
       receiver: recv,
@@ -1874,7 +1810,10 @@ function lowerExprInner(expr: Expression | undefined, env: Env): ExprIR {
     }
     return inner;
   }
-  if (isParenExpr(expr)) return { kind: "paren", inner: lowerExpr(expr.inner, env) };
+  if (isParenExpr(expr)) {
+    const inner = lowerExpr(expr.inner, env);
+    return expr.exposed ? { kind: "paren", inner, exposed: true } : { kind: "paren", inner };
+  }
   if (isUnaryExpr(expr)) {
     return {
       kind: "unary",
@@ -2122,6 +2061,15 @@ function lowerBuilderCall(expr: BuilderCall, env: Env): ExprIR {
     const fields = expr.entries
       .filter((e) => e.name !== undefined)
       .map((e) => ({ name: e.name as string, value: lowerExpr(e.value, env) }));
+    // An optional field the construction leaves out is an explicit `null`, as
+    // in a value object or an `emit`: the record type declares the field and
+    // the wire carries the key.  A `command` keeps it absent: absence is what a
+    // partial update reads as "keep the stored value", and `null` as "clear".
+    const given = new Set(fields.map((f) => f.name));
+    for (const f of payload.fields) {
+      if (payload.kind !== "command" && f.type.optional && !given.has(f.name))
+        fields.push({ name: f.name, value: lit("null", "null") });
+    }
     return { kind: "object", fields };
   }
   const call = lowerBuilderCallAsCall(expr, env, name, "free");
@@ -3143,6 +3091,25 @@ function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
   // A page's `use` handle is the read it names.
   const use = env.uses?.get(name);
   if (use) return use;
+  // `currentTenant` — the OPERATING-scope accessor: the id of the tenant the
+  // request operates in.  One accessor on the surface, one execution-context
+  // frame underneath: it lowers to the derived principal member
+  // `currentUser.operatingTenant`, so every backend's existing principal
+  // threading (the `current-user` ref — auth params, ambient accessors,
+  // `usesUser` detection) carries it with no new plumbing, and the value is set
+  // in exactly one place per backend — the auth middleware's fail-closed switch
+  // gate.  Unshadowable, like `currentUser`.  A member or call on it is refused
+  // at the AST (`loom.tenant-context-surface`).
+  if (name === CURRENT_TENANT_ACCESSOR) {
+    const userShape: TypeIR = { kind: "entity", name: USER_SHAPE_NAME, declKind: "principal" };
+    return {
+      kind: "member",
+      receiver: { kind: "ref", name: "currentUser", refKind: "current-user", type: userShape },
+      member: PRINCIPAL_OPERATING_TENANT,
+      receiverType: userShape,
+      memberType: { kind: "primitive", name: "string" },
+    };
+  }
   // `currentUser` magic identifier — resolves to a synthetic entity
   // shape backed by the system's `user { ... }` block.  Always wins
   // over locals so a let-binding can't shadow it.  When no user block
@@ -3168,7 +3135,10 @@ function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
   // to `this.region` and stays SQL-queryable.
   if (name === env.candidateAlias) return { kind: "this" };
   const local = env.locals.get(name);
-  if (local) {
+  // A component's `action` param is a handler, not a value: it falls through to
+  // the action-ref arm, so every handler slot binds it.
+  const handlerParam = local?.type.kind === "action" && env.actions?.has(name) === true;
+  if (local && !handlerParam) {
     const refKind = local.kind;
     return { kind: "ref", name, refKind, type: local.type };
   }
@@ -3302,7 +3272,7 @@ function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
   //   `exprUsesCurrentUser()` tests `refKind === "current-user"`, so an
   //   `unknown` here makes `loom.stamp-principal-without-auth` (phase ⑦,
   //   principal-guard-checks.ts) blind to the very model it exists to refuse.
-  //   `aggregate X is auditable` on a deployable with no auth then validated
+  //   `aggregate X is attributed` on a deployable with no auth then validated
   //   `0 error(s), 0 warning(s)` and emitted a DANGLING principal reference on
   //   all five backends — elixir `undefined variable "current_user"`, node
   //   `TS2304`, dotnet `CS0103`, java `cannot find symbol`, python a
@@ -3846,6 +3816,39 @@ function pageApiVerb(op: ApiOperationIR): string {
     case "find":
       return op.find?.name ?? op.id;
   }
+}
+
+/** `<Api>.<handler>(args)` for an explicit route of the api: only its path and
+ *  query slots are arguments. */
+function routeOpCall(
+  api: string,
+  route: RouteOperation,
+  args: ExprIR[],
+  argNames: (string | undefined)[],
+): ExprIR {
+  return {
+    kind: "call",
+    callKind: "page-api-op",
+    name: route.id,
+    args,
+    ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
+    pageApiOp: {
+      apiName: api,
+      operationId: route.id,
+      method: route.method,
+      path: route.path,
+      params: route.params.flatMap((p) =>
+        p.location === "path" || p.location === "query"
+          ? [{ name: p.name, location: p.location, type: p.type, wire: p.wire }]
+          : [],
+      ),
+      errorStatuses: [],
+      kind: "route",
+      aggregate: "",
+      verb: route.id,
+      ...(route.responseType ? { responseType: route.responseType } : {}),
+    },
+  };
 }
 
 /** `<Api>.<operationId>(args)` from a page or component body, resolved against

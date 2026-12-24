@@ -37,6 +37,7 @@ import {
   migrationChains,
 } from "../ir/plan/migration-chains.js";
 import { resolveProjectionFill } from "../ir/plan/projection-fill.js";
+import { type FoldRowSeed, foldRowSeeds } from "../ir/plan/projection-fold.js";
 import { INSTANCE_UNKNOWN_TENANT, workflowInstanceRowScope } from "../ir/plan/route-scope.js";
 import {
   eventCompatibility,
@@ -54,8 +55,10 @@ import type {
   AggregateIR,
   AssociationIR,
   BackfillIntentIR,
+  DeclaredSystemIR,
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
+  EnrichedDeclaredSystemIR,
   EnrichedSubdomainIR,
   EnrichedSystemIR,
   EntityPartIR,
@@ -70,7 +73,6 @@ import type {
   SavingShape,
   SqlStepIR,
   SubdomainIR,
-  SystemIR,
   TableRenameIntentIR,
   TypeIR,
   WorkflowIR,
@@ -104,6 +106,12 @@ import {
   tphConcretesOf,
   uniqueKeyIndex,
 } from "../ir/util/inheritance.js";
+import {
+  MEMBERSHIP_ACTIVE_PREDICATE,
+  MEMBERSHIP_ISSUED_COLUMN,
+  MEMBERSHIP_REVOKED_COLUMN,
+  MEMBERSHIP_REVOKING_STATUSES,
+} from "../ir/util/membership-aggregate.js";
 import { enumPool, valueObjectPool } from "../ir/util/reachable-types.js";
 import {
   effectiveSavingShape,
@@ -111,8 +119,9 @@ import {
   resolveDataSourceConfig,
   resolveDataSourceForAggregate,
 } from "../ir/util/resolve-datasource.js";
-import { sqlLiteralColumnDefault } from "../ir/util/sql-renderable-expr.js";
+import { sqlLiteralColumnDefault, sqlRenderableExpr } from "../ir/util/sql-renderable-expr.js";
 import { resolveTableStepTarget } from "../ir/util/table-step-target.js";
+import { contextView, deployableView } from "../ir/util/tenancy-view.js";
 import {
   isValueCollectionType,
   type ValueCollectionIR,
@@ -136,6 +145,7 @@ import {
   workflowStateTableName,
 } from "../util/naming.js";
 import { ROW_VERSION_COLUMN } from "../util/row-version.js";
+import { systemForSchema } from "./deployable-view.js";
 import {
   enumJsonPlaces,
   enumRenameKey,
@@ -872,7 +882,7 @@ function workflowStateTableShape(
       columns.push(mapped.column);
     }
   }
-  // The instance's org leads its key.  A row the column is added under takes
+  // The instance's tenant leads its key.  A row the column is added under takes
   // the unknown-tenant marker, which no read admits.
   const scope = workflowInstanceRowScope(wf);
   if (scope) {
@@ -1166,7 +1176,7 @@ interface DiffBuckets {
 }
 
 /** Replace the primary key of a surviving table whose key may change (a
- *  workflow's instance table, which gains its org), once the new key columns
+ *  workflow's instance table, which gains its tenant), once the new key columns
  *  exist. */
 function rekeyTableSteps(prev: TableShape, next: TableShape): MigrationStep[] {
   if (!next.rekeyable || prev.primaryKey.join(",") === next.primaryKey.join(",")) return [];
@@ -1730,7 +1740,7 @@ export function uniqueOnExistingTableWarnings(
     }
     const cols = new Set(s.index.columns);
     // A baseline unique key over a SUBSET of the new columns already proves
-    // every row unique on the new ones (a per-org key replacing a global one,
+    // every row unique on the new ones (a per-tenant key replacing a global one,
     // or the same key rebuilt).  A baseline FULL unique proves it for a
     // partial one too.
     const rebuild = before.indexes.some(
@@ -2023,6 +2033,129 @@ function projectionFillSteps(
   return out;
 }
 
+/** The columns this generation adds to folded projections that already hold
+ *  rows.  An old row gets what the model says it can: the value a `P := from …`
+ *  step computes from the stored row under its key, else what a new row starts
+ *  with (`foldRowSeeds`).  A start value is not the history the row never
+ *  folded, so each column filled that way is reported. */
+function projectionColumnSteps(
+  module: EnrichedSubdomainIR,
+  steps: readonly MigrationStep[],
+  options: BuildMigrationsOptions,
+  contexts: readonly EnrichedBoundedContextIR[],
+  schemaOf: (agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR) => string | undefined,
+): MigrationStep[] {
+  const table = (schema: string | undefined, name: string) =>
+    schema ? `${qIdent(schema)}.${qIdent(name)}` : qIdent(name);
+  const sql = (e: ExprIR) => renderSqlScalarExpr(e, { columnFor: (n) => snake(n) });
+  const voLookup: VoLookup = new Map(
+    module.contexts.flatMap((c) => valueObjectPool(c).map((v) => [v.name, v.fields] as const)),
+  );
+  const out: MigrationStep[] = [];
+  for (const ctx of module.contexts) {
+    for (const proj of ctx.projections.filter(isMaterializedProjection)) {
+      const added = new Map(
+        steps.flatMap((s) =>
+          s.op === "addColumn" && s.table === projectionTableName(proj)
+            ? [[s.column.name, s] as const]
+            : [],
+        ),
+      );
+      if (added.size === 0) continue;
+      const first = [...added.values()][0]!;
+      const target = table(first.schema, first.table);
+      const res = options.projectionFillIntents?.find((i) => i.projection === proj.name);
+      const resolved = res && resolveProjectionFill(contexts, res);
+      const fill = resolved?.ok ? resolved.plan.fill : undefined;
+      const key = fill?.columns.find((c) => c.field === proj.correlationField);
+      const seeds = new Map(foldRowSeeds(proj).map((s) => [s.field.name, s]));
+      const fromStart: string[] = [];
+      for (const field of proj.stateFields) {
+        if (field.name === proj.correlationField) continue;
+        const columns = isReferenceCollection(field.type)
+          ? [snake(field.name)]
+          : columnsForField({ ...field, optional: true }, voLookup, proj.name).map(
+              (m) => m.column.name,
+            );
+        const news = columns.filter((c) => added.has(c));
+        if (news.length === 0) continue;
+        const computed = key && fill?.columns.find((c) => c.field === field.name);
+        if (computed && fill) {
+          const sourceCtx = fill.sourceCtx;
+          const source = sourceCtx.aggregates.find((a) => a.name === fill.source)!;
+          const from = table(
+            schemaOf(source, sourceCtx),
+            aggregateTableName(source, sourceCtx.aggregates),
+          );
+          const match = [
+            `(${sql(key.value)}) = ${target}.${qIdent(snake(key.field))}`,
+            ...(fill.filter ? [`(${sql(fill.filter)})`] : []),
+            ...fill.tenantColumns.map((c) => `"__src".${qIdent(c)} = ${target}.${qIdent(c)}`),
+          ].join(" AND ");
+          const row = `FROM ${from} AS "__src" WHERE ${match}`;
+          out.push({
+            op: "sqlExec",
+            sql:
+              `UPDATE ${target} SET ${qIdent(news[0]!)} = (SELECT ${sql(computed.value)} ${row} LIMIT 1) ` +
+              `WHERE EXISTS (SELECT 1 ${row})`,
+          });
+        }
+        const seed = seeds.get(field.name);
+        // An optional field with no default starts null on a new row too.
+        if (!seed) continue;
+        // The add already carries a column default: Postgres filled the rows.
+        const bare = news.filter((c) => added.get(c)!.column.default === undefined);
+        if (bare.length > 0) {
+          const values = startValues(
+            seed,
+            bare.map((c) => added.get(c)!.column),
+          );
+          if (!values) throw new MigrationProjectionFillError(proj.name);
+          for (const [i, column] of bare.entries()) {
+            out.push({
+              op: "sqlExec",
+              sql: `UPDATE ${target} SET ${qIdent(column)} = ${values[i]} WHERE ${qIdent(column)} IS NULL`,
+            });
+          }
+        }
+        if (!computed) fromStart.push(field.name);
+      }
+      if (fromStart.length > 0) {
+        const message = diagMessage("loom.migration-projection-column-start", {
+          name: proj.name,
+          fields: fromStart.join("', '"),
+        });
+        out.push({ op: "sqlComment", comment: message });
+        options.warnings?.push({
+          code: "loom.migration-projection-column-start",
+          module: module.name,
+          message,
+        });
+      }
+    }
+  }
+  return out;
+}
+
+/** The SQL a new row's start of one field is, per column; `undefined` when
+ *  the default has no SQL form. */
+function startValues(seed: FoldRowSeed, columns: readonly ColumnShape[]): string[] | undefined {
+  const sql = (e: ExprIR) => renderSqlScalarExpr(e, { columnFor: (n) => snake(n) });
+  if (seed.kind === "zero") {
+    const zero = { int: "0", decimal: "0", money: "0", bool: "false", string: "''" } as const;
+    return columns.map((c) =>
+      seed.zero === "list" ? (emptyCollectionDefault(c) ?? "'[]'") : zero[seed.zero],
+    );
+  }
+  const expr = seed.expr;
+  if (columns.length === 1 && sqlRenderableExpr(expr) === true) return [sql(expr)];
+  // A value object's default is a constructor: one column per argument.
+  if (expr.kind === "call" && expr.args.length === columns.length) {
+    if (expr.args.every((a) => sqlRenderableExpr(a) === true)) return expr.args.map(sql);
+  }
+  return undefined;
+}
+
 /** Raised when a generation changes a stored event so that payloads already in
  *  the log no longer read (`eventCompatibility`).  Breaking-for-data: a
  *  {@link MigrationDestructiveError}, so `ddd diff` classifies it and
@@ -2203,8 +2336,10 @@ function capabilityBackfillRefusal(capability: string | undefined): string | und
   switch (capability) {
     case "tenantOwned":
       return diagMessage("loom.migration-destructive#capability-tenant-owned");
-    case "auditable":
-      return diagMessage("loom.migration-destructive#capability-auditable");
+    case "timestamped":
+      return diagMessage("loom.migration-destructive#capability-timestamped");
+    case "attributed":
+      return diagMessage("loom.migration-destructive#capability-attributed");
     default:
       return undefined;
   }
@@ -3118,10 +3253,11 @@ export function deltaRecords(d: MigrationDelta): boolean {
 }
 
 export function buildMigrations(
-  sys: EnrichedSystemIR,
+  authored: EnrichedDeclaredSystemIR,
   snapshots: SnapshotStore,
   options: BuildMigrationsOptions = {},
 ): MigrationDelta[] {
+  const sys = systemForSchema(authored);
   const allowDestructive = options.allowDestructive ?? false;
   const out: MigrationDelta[] = [];
   // Raw-sql scope pinning (M-T2.3): a block's sql steps run on the module its
@@ -3187,12 +3323,19 @@ export function buildMigrations(
   // the backend schema emitters use), not `public`.
   const contextSchemaOf = (ctx: EnrichedBoundedContextIR): string | undefined =>
     resolveContextSchema(ctx, sys);
+  // The system as the deployable that hosts `ctx` sees it: the schema a context
+  // chain records is the one that deployable's project reads.
+  const hosts = contextHosts(sys);
+  const hostViewOf = (ctx: EnrichedBoundedContextIR): EnrichedSystemIR => {
+    const host = sys.deployables.find((d) => d.name === hosts.get(ctx.name));
+    return host ? deployableView(sys, host) : contextView(sys, ctx.name);
+  };
   // Every owning module's baseline and next schema, up front: a table step can
   // move tables between modules, so each module's derivation reads the others'
   // (a move finds its source tables in another module's baseline, and an event
   // log's fate depends on whether any module still declares it).
   const receivesDurable = (ctx: EnrichedBoundedContextIR): boolean =>
-    contextReceivesDurable(ctx, sys);
+    contextReceivesDurable(ctx, hostViewOf(ctx));
   // The view the authored intents (renames, moves, backfills, enum renames)
   // resolve against: a context chain's own context, and nothing for a
   // deployable chain, whose runtime tables no intent names.
@@ -3201,11 +3344,11 @@ export function buildMigrations(
   const allSystemContexts = sys.subdomains.flatMap((md) => md.contexts);
   const keepsIdempotencyHost = (host: string | undefined): boolean => {
     const d = sys.deployables.find((x) => x.name === host);
-    return d !== undefined && keepsIdempotencyStore(d, sys);
+    return d !== undefined && keepsIdempotencyStore(d, deployableView(sys, d));
   };
   const keepsSendResultHost = (host: string | undefined): boolean => {
     const d = sys.deployables.find((x) => x.name === host);
-    return d !== undefined && keepsSendResults(d, sys);
+    return d !== undefined && keepsSendResults(d, deployableView(sys, d));
   };
   // The tables a context's references hold a foreign key to in another
   // context (`crossContextForeignKeys`), as the writing deployable sees them.
@@ -3217,7 +3360,7 @@ export function buildMigrations(
     const frozen = factsFor(dep.platform)?.frozen !== false;
     for (const agg of ctx.aggregates) {
       for (const ref of crossContextForeignKeys(agg, ctx, allSystemContexts, {
-        sys,
+        sys: deployableView(sys, dep),
         dep,
         frozen,
       })) {
@@ -3253,7 +3396,7 @@ export function buildMigrations(
         ownsIntervalTimer,
         u.kind === "context" ? "context" : "runtime",
         u.kind === "deployable" && keepsIdempotencyHost(u.host),
-        (ctx) => contextHasOutbox(ctx, sys),
+        (ctx) => contextHasOutbox(ctx, hostViewOf(ctx)),
         systemTablesOfHost(sys, u.host),
         crossContextRefs,
         u.kind === "deployable" && keepsSendResultHost(u.host),
@@ -3641,22 +3784,35 @@ export function buildMigrations(
       if (!options.destructiveRefusals) throw refusal;
       options.destructiveRefusals.push(refusal);
     }
-    const steps: MigrationStep[] = markConcurrentIndexes(
-      [
-        ...newData.filter((d) => d.before).map(toExec),
-        ...structuralSteps,
-        // A projection new to a recorded chain is filled from current rows.
-        ...(baseline === null || unit.kind !== "context"
-          ? []
-          : projectionFillSteps(m, structuralSteps, options, allSystemContexts, schemaOf)),
-        ...reshapeComments,
-        ...memberChanges.map(enumMemberComment),
-        ...[...(leaving?.values() ?? [])].map(
-          (comment): MigrationStep => ({ op: "sqlComment", comment }),
+    const steps: MigrationStep[] = stampMembershipTimes(
+      guardActiveMemberships(
+        markConcurrentIndexes(
+          [
+            ...newData.filter((d) => d.before).map(toExec),
+            ...structuralSteps,
+            // A projection new to a recorded chain is filled from current rows.
+            ...(baseline === null || unit.kind !== "context"
+              ? []
+              : [
+                  ...projectionFillSteps(m, structuralSteps, options, allSystemContexts, schemaOf),
+                  ...projectionColumnSteps(
+                    m,
+                    structuralSteps,
+                    options,
+                    allSystemContexts,
+                    schemaOf,
+                  ),
+                ]),
+            ...reshapeComments,
+            ...memberChanges.map(enumMemberComment),
+            ...[...(leaving?.values() ?? [])].map(
+              (comment): MigrationStep => ({ op: "sqlComment", comment }),
+            ),
+            ...newData.filter((d) => !d.before).map(toExec),
+          ],
+          baseline,
         ),
-        ...newData.filter((d) => !d.before).map(toExec),
-      ],
-      baseline,
+      ),
     );
     const storageName = findPrimaryStorageBinding(sys, unit.module, unit.host) ?? "";
     // The version is NOT decided here: it belongs to the migration chain,
@@ -3746,6 +3902,74 @@ function markConcurrentIndexes(
     const key = qkey(s.schema, s.index.table);
     return existing.has(key) && !created.has(key) ? { ...s, concurrently: true } : s;
   });
+}
+
+/** Ahead of the one-active-membership index (`AggregateIR.activeUniqueKey`) built on a
+ *  table that already holds rows: refuse, naming the duplicated (tenant, user)
+ *  pairs, instead of letting the index build fail on the first of them.  No row
+ *  is changed — which membership a person keeps is the operator's call.  It runs
+ *  in the ordinary migration file, ahead of the concurrent build, so a refusal
+ *  rolls back and the same migration applies once the rows are repaired.  One
+ *  statement on one line, so a statement splitter keeps the block whole. */
+function guardActiveMemberships(steps: readonly MigrationStep[]): MigrationStep[] {
+  return steps.flatMap((s): MigrationStep[] => {
+    if (s.op !== "addIndex" || !s.concurrently) return [s];
+    const where = s.index.predicate ?? "";
+    if (!s.index.unique || !where.endsWith(MEMBERSHIP_ACTIVE_PREDICATE)) return [s];
+    const table = qualifiedName(s.schema, s.index.table)
+      .split(".")
+      .map((part) => `"${part}"`)
+      .join(".");
+    const cols = s.index.columns.map((c) => `"${c}"`).join(", ");
+    const pair = s.index.columns.map(() => "%s").join(", ");
+    const sql =
+      `DO $$ DECLARE pairs text; total bigint; BEGIN ` +
+      `SELECT count(*), string_agg(format('(${pair})', ${cols}), ', ') FILTER (WHERE n <= 20) INTO total, pairs ` +
+      `FROM (SELECT ${cols}, row_number() OVER (ORDER BY ${cols}) AS n FROM ${table} ` +
+      `WHERE ${where} AND "${s.index.columns[1]}" IS NOT NULL GROUP BY ${cols} HAVING count(*) > 1) d; ` +
+      `IF total > 0 THEN RAISE EXCEPTION 'membership: % (tenant, user) pair(s) hold more than one active row, and nothing was changed. Revoke all but one of each, then apply this migration again. Pairs: %', total, pairs; END IF; END $$;`;
+    return [{ op: "sqlExec", sql }, s];
+  });
+}
+
+/** The database side of the revocation rule, behind the step that first builds
+ *  the one-active-membership index: the two time columns, the trigger that
+ *  fills them from the database clock, and on rows already revoked or erased a
+ *  revocation time of now, so an invite that predates the columns does not
+ *  bind past them.  One statement per step, one line each. */
+function stampMembershipTimes(steps: readonly MigrationStep[]): MigrationStep[] {
+  const isActiveKey = (i: IndexShape) =>
+    i.unique && (i.predicate ?? "").endsWith(MEMBERSHIP_ACTIVE_PREDICATE);
+  const tables = new Map<string, { schema?: string; name: string }>();
+  for (const s of steps) {
+    if (s.op === "addIndex" && isActiveKey(s.index))
+      tables.set(qualifiedName(s.schema, s.index.table), { schema: s.schema, name: s.index.table });
+    if (s.op === "createTable" && s.table.indexes.some(isActiveKey))
+      tables.set(qualifiedName(s.table.schema, s.table.name), s.table);
+  }
+  const out: MigrationStep[] = [...steps];
+  for (const t of tables.values()) {
+    const quoted = (name: string) => (t.schema ? `"${t.schema}"."${name}"` : `"${name}"`);
+    const table = quoted(t.name);
+    const fn = quoted(`__${t.name}_times`);
+    const issued = `"${MEMBERSHIP_ISSUED_COLUMN}"`;
+    const revoked = `"${MEMBERSHIP_REVOKED_COLUMN}"`;
+    const revoking = MEMBERSHIP_REVOKING_STATUSES.map((v) => `'${v}'`).join(", ");
+    for (const sql of [
+      `ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS ${issued} TIMESTAMPTZ, ADD COLUMN IF NOT EXISTS ${revoked} TIMESTAMPTZ;`,
+      `UPDATE ${table} SET ${revoked} = clock_timestamp() WHERE "status" IN (${revoking}) AND ${revoked} IS NULL;`,
+      `CREATE OR REPLACE FUNCTION ${fn}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN ` +
+        `IF TG_OP = 'INSERT' THEN NEW.${issued} := clock_timestamp(); NEW.${revoked} := NULL; ` +
+        `ELSE NEW.${issued} := OLD.${issued}; ` +
+        `IF NEW."status" IN (${revoking}) AND NEW."status" IS DISTINCT FROM OLD."status" ` +
+        `THEN NEW.${revoked} := clock_timestamp(); ELSE NEW.${revoked} := OLD.${revoked}; END IF; ` +
+        `END IF; RETURN NEW; END $$;`,
+      `DROP TRIGGER IF EXISTS "__membership_times" ON ${table};`,
+      `CREATE TRIGGER "__membership_times" BEFORE INSERT OR UPDATE ON ${table} FOR EACH ROW EXECUTE FUNCTION ${fn}();`,
+    ])
+      out.push({ op: "sqlExec", sql });
+  }
+  return out;
 }
 
 /** Judge each `migration` block's steps for ONE module against that module's
@@ -4449,8 +4673,9 @@ function withTenantIndex(
 const CAPABILITY_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   softDeletable: ["is_deleted", "deleted_at"],
   tenantOwned: ["tenant_id"],
-  auditable: ["created_at", "updated_at", "created_by", "updated_by"],
-  versioned: [ROW_VERSION_COLUMN],
+  timestamped: ["created_at", "updated_at"],
+  attributed: ["created_by", "updated_by"],
+  optimisticallyConcurrent: [ROW_VERSION_COLUMN],
 };
 
 /** The value an EXISTING row unambiguously holds for a capability column the
@@ -4461,8 +4686,8 @@ const CAPABILITY_COLUMNS: Readonly<Record<string, readonly string[]>> = {
  *    - `tenantOwned.tenant_id` — which tenant owns a pre-tenancy row is a
  *      business fact Loom cannot know (a wrong guess leaks the row to another
  *      tenant), so the gate keeps refusing and says so;
- *    - `auditable`'s stamps — the true creation time and author of an old row
- *      are unknown, and `created_by` has no defensible placeholder;
+ *    - `timestamped` / `attributed` stamps — the true times and author of an old
+ *      row are unknown, and `created_by` has no defensible placeholder;
  *    - `versioned.row_version` — a real `DEFAULT 1` column (`CAPABILITY_DB_DEFAULT`), so the
  *      add is never blocking;
  *    - the nullable `deleted_at` — a nullable add needs none.
@@ -4512,9 +4737,20 @@ function isSoftDeletable(agg: AggregateIR): boolean {
 }
 
 function uniqueIndexesFor(agg: AggregateIR, tableName: string): IndexShape[] {
-  if (!agg.uniqueKeys || agg.uniqueKeys.length === 0) return [];
   const softDeletable = isSoftDeletable(agg);
-  return agg.uniqueKeys.map((uk) => {
+  const member = agg.activeUniqueKey;
+  const active: IndexShape[] = member
+    ? [
+        {
+          name: uniqueIndexName(tableName, member.fields.map(snake)),
+          table: tableName,
+          columns: member.fields.map(snake),
+          unique: true,
+          predicate: softDeletable ? `is_deleted = false AND ${member.where}` : member.where,
+        },
+      ]
+    : [];
+  const declared = (agg.uniqueKeys ?? []).map((uk) => {
     const columns = uniqueKeyFields(agg, uk).map((c) => snake(c));
     return {
       name: uniqueIndexName(tableName, columns),
@@ -4524,6 +4760,7 @@ function uniqueIndexesFor(agg: AggregateIR, tableName: string): IndexShape[] {
       ...(softDeletable ? { predicate: "is_deleted = false" } : {}),
     };
   });
+  return [...declared, ...active];
 }
 
 /** Stamp the aggregate ROOT table with its reshape-detection metadata
@@ -5410,7 +5647,7 @@ function decimalBoundWidens(from: ColumnType, to: ColumnType): boolean {
 }
 
 function findPrimaryStorageBinding(
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   m: SubdomainIR,
   ownerName: string,
 ): string | null {
@@ -5486,7 +5723,11 @@ function renamedFromSchema(s: Extract<MigrationStep, { op: "renameTable" }>): st
 
 /** A context chain's \`database\` field: the name of its host's database it
  *  is recorded in, when the host keeps state in several. */
-function contextDatabaseField(sys: SystemIR, host: string, context: string): { database?: string } {
+function contextDatabaseField(
+  sys: DeclaredSystemIR,
+  host: string,
+  context: string,
+): { database?: string } {
   const d = sys.deployables.find((x) => x.name === host);
   if (!d || databasesOf(sys, d).length < 2) return {};
   const db = contextDatabase(sys, d, context);

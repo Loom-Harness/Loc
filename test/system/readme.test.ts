@@ -18,7 +18,7 @@ const BACKEND_ONLY = `
   system Ledger {
     subdomain Core {
       context Accounting {
-        aggregate Entry has crud {
+        aggregate Entry is optimisticallyConcurrent, has crud {
           memo: string
           amount: int
 
@@ -42,8 +42,8 @@ const BACKEND_ONLY = `
 const BACKEND_AND_UI = `
   system Storefront {
     subdomain Core {
-      context Catalog {
-        aggregate Product has crud {
+      context Catalog has handlers {
+        aggregate Product is optimisticallyConcurrent, has crud {
           sku: string
         }
       }
@@ -51,9 +51,10 @@ const BACKEND_AND_UI = `
     storage pg { type: postgres }
     resource catalogState { for: Catalog, kind: state, use: pg }
     ui WebApp has scaffold(subdomains: [Core]) { }
+    api CoreApi has routes(of: Core)
     deployable api {
       platform: node, contexts: [Catalog],
-      dataSources: [catalogState], port: 3000, serves: none
+      dataSources: [catalogState], port: 3000, serves: CoreApi
 }
     deployable webApp { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
     test e2e "create a product" against api {
@@ -68,8 +69,8 @@ const BACKEND_AND_UI = `
 const TWO_BACKENDS = `
   system Split {
     subdomain Core {
-      context Orders { aggregate Order has crud { ref: string } }
-      context Billing { aggregate Invoice has crud { ref: string } }
+      context Orders { aggregate Order is optimisticallyConcurrent, has crud { ref: string } }
+      context Billing { aggregate Invoice is optimisticallyConcurrent, has crud { ref: string } }
     }
     storage ordersDb { type: postgres }
     storage billingDb { type: postgres }
@@ -93,7 +94,7 @@ const TWO_BACKENDS = `
 const DOTNET_BACKEND = `
   system Ledger {
     subdomain Core {
-      context Accounting { aggregate Entry has crud { memo: string } }
+      context Accounting { aggregate Entry is optimisticallyConcurrent, has crud { memo: string } }
     }
     storage pg { type: postgres }
     resource accountingState { for: Accounting, kind: state, use: pg }
@@ -353,7 +354,7 @@ system Shop {
   auth { enforcement: opt  provider: auth0  oidc { issuer: "https://shop.eu.auth0.com/"  clientId: env("OIDC_CLIENT_ID") } }
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order has crud { code: string }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string }
     }
   }
   storage primary { type: postgres }
@@ -443,8 +444,8 @@ describe("README.md — what the in-process suites need", () => {
     expect(md).toContain("npm test -- -t 'an entry keeps its memo'   # just one test");
     const dotnet = await readme(
       DOTNET_BACKEND.replace(
-        "context Accounting { aggregate Entry has crud { memo: string } }",
-        `context Accounting { aggregate Entry has crud { memo: string
+        "context Accounting { aggregate Entry is optimisticallyConcurrent, has crud { memo: string } }",
+        `context Accounting { aggregate Entry is optimisticallyConcurrent, has crud { memo: string
         test "an entry keeps its memo" { let e = Entry.create(memo: "rent")  expect(e.memo).toBe("rent") } } }`,
       ),
     );

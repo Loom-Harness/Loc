@@ -1,0 +1,60 @@
+// The tenancy registry stored `shape: document`.  Its read scope is evaluated
+// in its repository, so the switch gate (`x-tenant-context`) reads the requested
+// tenant through that: support, whom the registry rung lets read every tenant, may
+// enter one, and a clerk may not.  Its tenants can be closed (`softDeletable`) and
+// it declares no event, so the delivery that drops a closed tenant's events is
+// compiled here with none to drop.
+system TenancyRegistryDocument {
+  roles { founder support clerk }
+  user { id: string  tenantId: string  role: string }
+  subdomain Core {
+    tenancy using Org
+    context Directory has handlers {
+      aggregate Org is softDeletable, optimisticallyConcurrent { name: string  create(name: string) { name := name } }
+      policy {
+        write Org requires currentUser.role == founder
+        allow on Org when currentUser.role == support
+        read AccessRecord requires currentUser.role == support
+      }
+    }
+    context Books has handlers, multitenancy {
+      aggregate Note is optimisticallyConcurrent { text: string  create(text: string) { text := text } }
+    }
+  }
+  api BooksApi has routes(of: Core)
+  storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary, shape: { Org: document } }
+  resource booksState { for: Books, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Directory, Books]
+    dataSources: [directoryState, booksState]
+    serves: BooksApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a switch is admitted by the document registry's own read scope" against d {
+    as { id: "fay", tenantId: "00000000-0000-4000-8000-0000000000f0", role: "founder" }
+    let globex = api.orgs.create({ name: "Globex" })
+
+    // A clerk reads no tenant but the one the claim names, so enters no other.
+    as { id: "carl", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    expect(api.orgs.all().length).toBe(0)
+    in { tenant: globex, reason: "curious" }
+    expect(api.notes.all()).toThrow(403)
+
+    as { id: "sam", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "support" }
+    in { tenant: globex, reason: "ticket 1" }
+    expect(api.orgs.getById(globex).name).toBe("Globex")
+    let note = api.notes.create({ text: "entered" })
+    expect(api.notes.getById(note).text).toBe("entered")
+    expect(api.notes.all().items.length).toBe(1)
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Note { plural: Notes }
+}

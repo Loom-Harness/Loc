@@ -4,12 +4,19 @@
 
 import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
+import {
+  type CollectionOpSignature,
+  collectionOp,
+  collectionOpArity,
+  renderCollectionSignature,
+} from "../../util/collection-ops.js";
 import { parseFormatPattern, TIME_FIELDS } from "../../util/format-pattern.js";
 import { intrinsicMatcherSig, isIntrinsicMatcher } from "../../util/intrinsic-matchers.js";
 import { intrinsicFor, intrinsicMinArity, intrinsicsForReceiver } from "../../util/intrinsics.js";
+import { isMoneyZeroCall } from "../../util/money-algebra.js";
 import { PRINCIPAL_COPY_MEMBER } from "../../util/observe-ambient.js";
 import { parseMethod } from "../../util/parse-methods.js";
-import { ORG_CONTEXT_ACCESSOR, ORG_CONTEXT_ORG } from "../../util/principal.js";
+import { CURRENT_TENANT_ACCESSOR } from "../../util/principal.js";
 import {
   isValueObjectEqualsIntrinsic,
   valueObjectEqualsSignature,
@@ -35,6 +42,7 @@ import type {
 import {
   isAggregate,
   isBinaryChain,
+  isBoolLit,
   isBoundedContext,
   isComponent,
   isCreate,
@@ -56,13 +64,13 @@ import {
   isRequiresStmt,
   isReturnStmt,
   isStringLit,
-  isTenancyBlock,
   isTernaryExpr,
   isTestE2E,
   isUi,
   isValueObject,
 } from "../generated/ast.js";
 import { isWellFormedMoneyLiteral, moneyLiteralText } from "../money-literal.js";
+import { tenancyAt, tenancyDecls } from "../tenancy-scope.js";
 import {
   absentPrimitiveMember,
   absentRecordMember,
@@ -80,6 +88,7 @@ import {
   typeOf,
   typeToString,
 } from "../type-system.js";
+import { moneyOperand } from "../typing/elaborate.js";
 import { typingFor } from "../typing/shared.js";
 import {
   canPromoteLiteralTo,
@@ -88,7 +97,7 @@ import {
   envForPart,
   isInfallibleConversion,
 } from "./_shared.js";
-import { misfit, notBool } from "./branch-values.js";
+import { type Misfit, misfit, notBool } from "./branch-values.js";
 import { modelContents } from "./model-contents.js";
 import { checkConstructionArgTypes, checkExprCallArgs } from "./statements.js";
 
@@ -195,17 +204,16 @@ export function checkSlotMemberAccess(model: Model, accept: ValidationAcceptor):
  *  an `X id` resolving to one) and the member is definitively absent — never
  *  on arrays (collection ops), primitives (`.length`), magic identifiers, or
  *  any receiver that already typed as `unknown`. */
-/** Collection aggregations that fold the collection through a lambda and have
- *  NO renderable bare form — `prices.sum` types as a value but emits a
- *  non-existent `.sum` property on every backend.  The documented form is
- *  `xs.sum(x => …)`.  `count` (→ `.length`) is the only bare collection
- *  accessor any backend renders, so it stays legal (C11). */
-const BARE_REJECTED_COLLECTION_ACCESSORS: ReadonlySet<string> = new Set([
-  "sum",
-  "avg",
-  "min",
-  "max",
-]);
+/** The ops that fold a collection into one value through a lambda.  None has a
+ *  renderable bare form — `prices.sum` types as a value but emits a
+ *  non-existent `.sum` property; the documented form is `xs.sum(x => …)`. */
+const isReducer = (op: CollectionOpSignature): boolean =>
+  op.returns === "total" || op.returns === "extremum" || op.returns === "mean";
+
+const isReducerName = (name: string): boolean => {
+  const op = collectionOp(name);
+  return op !== undefined && isReducer(op);
+};
 
 /** A chain `E.m` whose head is a bare name that is not a typed binding but
  *  names enum(s) declared in this document, none of which declares `m`.
@@ -247,11 +255,11 @@ export function checkUnknownMemberAccess(model: Model, accept: ValidationAccepto
   for (const node of modelContents(model)) {
     if (!isPostfixChain(node)) continue;
     const chain = node as PostfixChain;
-    // `organizationContext.<m>` — the operating-scope accessor's surface is
-    // owned by `loom.org-context-surface` (validators/tenancy.ts), which
-    // admits `.org` only; it types against the principal record, so
+    // `currentTenant.<m>` — the operating-scope accessor's surface is
+    // owned by `loom.tenant-context-surface` (validators/tenancy.ts), which
+    // admits no member; it types against the principal record, so
     // without this an unknown member would ALSO read as an undeclared claim.
-    if (isNameRef(chain.head) && chain.head.name === ORG_CONTEXT_ACCESSOR) continue;
+    if (isNameRef(chain.head) && chain.head.name === CURRENT_TENANT_ACCESSOR) continue;
     // A `test e2e` body reads RESPONSE fields through the generated client;
     // `loom.e2e-unknown-response-field` (IR) owns those, and its message names
     // the call and what the body can carry.
@@ -290,11 +298,7 @@ export function checkUnknownMemberAccess(model: Model, accept: ValidationAccepto
         }
         // Bare collection aggregation (`prices.sum`, no lambda call) — admitted
         // by the type system but unrenderable.  Reject with the lambda form (C11).
-        if (
-          recvType.kind === "array" &&
-          !ms.call &&
-          BARE_REJECTED_COLLECTION_ACCESSORS.has(ms.member)
-        ) {
+        if (recvType.kind === "array" && !ms.call && isReducerName(ms.member)) {
           accept("error", diagMessage("loom.bare-collection-accessor", { member: ms.member }), {
             node: ms,
             property: "member",
@@ -322,7 +326,11 @@ export function checkUnknownMemberAccess(model: Model, accept: ValidationAccepto
           ms.member === PRINCIPAL_COPY_MEMBER && !!AstUtils.getContainerOfType(ms, isObserveDecl);
         const claims =
           ms.$cstNode && !observerCopy
-            ? absentUserClaim(recvType, ms.member, typingFor(chain).index.hasTenantMembership())
+            ? absentUserClaim(
+                recvType,
+                ms.member,
+                typingFor(chain).index.hasTenantMembership(chain),
+              )
             : undefined;
         if (claims) {
           const declared =
@@ -614,6 +622,137 @@ function checkValueObjectEquals(
   return false;
 }
 
+/** The one call check of a collection op, read off its catalogue row
+ *  (src/util/collection-ops.ts): arity, named arguments and argument types.
+ *  Lowering and every renderer read only the parameters a row declares, so
+ *  anything else — `xs.first(pred)`, `xs.count(pred)` — would validate and
+ *  answer as if it were not there.  `result` is the call's own type.  Returns
+ *  true when it reported. */
+function checkCollectionCall(
+  ms: MemberSuffix,
+  element: Ty,
+  result: Ty,
+  env: Env,
+  accept: ValidationAcceptor,
+): boolean {
+  const report = (
+    code: "loom.intrinsic-arity" | "loom.intrinsic-arg-type" | "loom.intrinsic-named-arg",
+    message: string,
+    node: AstNode = ms,
+  ): boolean => {
+    accept("error", message, { node, code });
+    return true;
+  };
+  if (ms.member === "length") {
+    return report("loom.intrinsic-arity", diagMessage("loom.intrinsic-arity#length-call"));
+  }
+  const op = collectionOp(ms.member);
+  if (!op) return false;
+  const named = new Set(op.params.filter((p) => p.named).map((p) => p.name));
+  const positional = ms.args.filter((a) => !a.name || !named.has(a.name));
+  const stray = positional.find((a) => a.name);
+  if (stray) {
+    return report(
+      "loom.intrinsic-named-arg",
+      diagMessage("loom.intrinsic-named-arg", { member: ms.member }),
+      stray,
+    );
+  }
+  const got = positional.length;
+  // The multi-key form carries its keys in the `sort:` slot and reads nothing else.
+  if (op.sortKeys && ms.sorted) {
+    return (
+      got > 0 &&
+      report("loom.intrinsic-arity", diagMessage("loom.intrinsic-arity#sort-keys", { got }))
+    );
+  }
+  const { min, max } = collectionOpArity(op);
+  if (got > max && max === 0 && (op.returns === "element" || op.returns === "element?")) {
+    return report(
+      "loom.intrinsic-arity",
+      diagMessage("loom.intrinsic-arity#element-pick", { member: ms.member, got }),
+    );
+  }
+  if (got < min || got > max) {
+    return report(
+      "loom.intrinsic-arity",
+      diagMessage("loom.intrinsic-arity#collection", {
+        member: ms.member,
+        expected: min === max ? `${min}` : `${min}–${max}`,
+        got,
+        signature: renderCollectionSignature(op),
+      }),
+    );
+  }
+  let next = 0;
+  for (const arg of ms.args) {
+    const param = arg.name
+      ? op.params.find((p) => p.named && p.name === arg.name)
+      : op.params.filter((p) => !p.named)[next++];
+    if (!param) continue;
+    if (param.kind === "flag") {
+      if (isBoolLit(arg.value)) continue;
+      return report(
+        "loom.intrinsic-arg-type",
+        diagMessage("loom.intrinsic-arg-type#desc-literal"),
+        arg,
+      );
+    }
+    if (param.kind === "result") {
+      const t = result.kind === "optional" ? result.inner : result;
+      // `zero:` is read by the Money fold alone.
+      if (t.kind === "unknown" || moneyOperand(t) === "money") continue;
+      return report("loom.intrinsic-arity", diagMessage("loom.intrinsic-arity#zero"), arg);
+    }
+    const expected: Ty =
+      param.kind === "int" ? T.prim("int") : param.kind === "string" ? T.prim("string") : element;
+    const bad: Misfit | undefined =
+      param.kind === "lambda"
+        ? isLambda(arg.value)
+          ? undefined
+          : { node: arg.value, type: typeOf(arg.value, env) }
+        : misfit(
+            arg.value,
+            env,
+            (t, e) =>
+              isAssignable(t, expected) ||
+              canPromoteLiteralTo(e, expected) ||
+              (param.kind === "element" && comparable(t, expected)),
+          );
+    if (!bad) continue;
+    return report(
+      "loom.intrinsic-arg-type",
+      diagMessage("loom.intrinsic-arg-type", {
+        member: ms.member,
+        i: next,
+        actual: typeToString(bad.type),
+        signature: renderCollectionSignature(op),
+        expected: param.kind === "lambda" ? "a lambda" : typeToString(expected),
+        branch: bad.branch,
+      }),
+      arg,
+    );
+  }
+  return false;
+}
+
+/** A collection op written without the parentheses it needs: it lowers to a
+ *  property read the collection does not have.  The reducers are
+ *  `loom.bare-collection-accessor`'s site, which names the lambda form. */
+function checkBareCollectionOp(ms: MemberSuffix, accept: ValidationAcceptor): boolean {
+  const op = collectionOp(ms.member);
+  if (!op || op.bare || isReducer(op)) return false;
+  accept(
+    "error",
+    diagMessage("loom.intrinsic-arity#bare", {
+      member: ms.member,
+      signature: renderCollectionSignature(op),
+    }),
+    { node: ms, property: "member", code: "loom.intrinsic-arity" },
+  );
+  return true;
+}
+
 /** Validate scalar-intrinsic calls (src/util/intrinsics.ts) against their
  *  catalogue signature — call form, arity, no named args, and argument
  *  primitive types.  Fail-open everywhere the receiver or an argument
@@ -631,12 +770,44 @@ export function checkIntrinsicCalls(model: Model, accept: ValidationAcceptor): v
     const chain = node as PostfixChain;
     const env = envForNode(chain);
     let recvType = typeOf(chain.head, env);
+    // `Money.zero(c)` is built from the currency alone, so lowering reads
+    // the first argument and no other.
+    const factory = chain.suffixes[0];
+    if (
+      isNameRef(chain.head) &&
+      factory &&
+      isMemberSuffix(factory) &&
+      factory.call &&
+      isMoneyZeroCall(chain.head.name, factory.member) &&
+      factory.args.length !== 1
+    ) {
+      accept(
+        "error",
+        diagMessage("loom.intrinsic-arity", {
+          member: "Money.zero",
+          expected: "1",
+          signature: "(currency: Currency): Money",
+        }),
+        { node: factory, property: "args", code: "loom.intrinsic-arity" },
+      );
+      continue;
+    }
     for (const suffix of chain.suffixes) {
       // A single optional level is transparent to member RESOLUTION (as it
       // already is in `absentRecordMember` / `membersOfType`).
       const bare = recvType.kind === "optional" ? recvType.inner : recvType;
       const nullableReceiver = recvType.kind === "optional";
-      if (
+      if (isMemberSuffix(suffix) && bare.kind === "array") {
+        const ms = suffix as MemberSuffix;
+        // A `T[]?` receiver is `checkNullableReceivers`' site.
+        if (
+          !nullableReceiver &&
+          (ms.call
+            ? checkCollectionCall(ms, bare.element, suffixType(suffix), env, accept)
+            : checkBareCollectionOp(ms, accept))
+        )
+          break;
+      } else if (
         isMemberSuffix(suffix) &&
         bare.kind === "valueobject" &&
         bare.ref !== undefined &&
@@ -792,26 +963,20 @@ export function checkIntrinsicCalls(model: Model, accept: ValidationAcceptor): v
  *  more than one name.  A suffix-less chain is admitted too: the grammar
  *  leaves a no-suffix head as a plain `NameRef`, but callers that build one
  *  by hand may not. */
-/** `organizationContext.org` — the operating org's id, typed as the tenancy
+/** `currentTenant` — the operating tenant's id, typed as the tenancy
  *  claim (`string`) so it compares with the `tenantOwned` floor's `tenantId`.
  *  It also names a registry row, so `==` / `!=` against a `<Registry> id`
- *  (a share's grantee org) is admitted: every query renderer compares that
+ *  (a share's grantee tenant) is admitted: every query renderer compares that
  *  pair as text, so a claim that is not an id matches nothing. */
-function isOrgContextOrg(e: Expression | undefined): boolean {
-  if (!e || !isPostfixChain(e) || e.suffixes.length !== 1) return false;
-  const head = e.head;
-  const suffix = e.suffixes[0]!;
-  return (
-    isNameRef(head) &&
-    head.name === ORG_CONTEXT_ACCESSOR &&
-    isMemberSuffix(suffix) &&
-    !suffix.call &&
-    suffix.member === ORG_CONTEXT_ORG
-  );
+function isCurrentTenantRead(e: Expression | undefined): boolean {
+  if (!e) return false;
+  if (isPostfixChain(e))
+    return e.suffixes.length === 0 && isNameRef(e.head) && e.head.name === CURRENT_TENANT_ACCESSOR;
+  return isNameRef(e) && e.name === CURRENT_TENANT_ACCESSOR;
 }
 
-/** `<row>.tenantId` — a tenant-owned row's org, the tenancy claim's text.  Like
- *  `organizationContext.org` it names a registry row, so `==` / `!=` against a
+/** `<row>.tenantId` — a tenant-owned row's tenant, the tenancy claim's text.  Like
+ *  `currentTenant` it names a registry row, so `==` / `!=` against a
  *  `<Registry> id` (a link row's `other`) is admitted and compared as text. */
 function isRowTenantId(e: Expression | undefined): boolean {
   if (!e || !isPostfixChain(e) || e.suffixes.length === 0) return false;
@@ -823,11 +988,8 @@ function isRowTenantId(e: Expression | undefined): boolean {
 function isRegistryIdTy(t: Ty, from: AstNode): boolean {
   const inner = t.kind === "optional" ? t.inner : t;
   if (inner.kind !== "id") return false;
-  const root = AstUtils.findRootNode(from);
-  for (const node of modelContents(root)) {
-    if (isTenancyBlock(node)) return node.registry?.$refText === inner.name;
-  }
-  return false;
+  const root = AstUtils.findRootNode(from) as Model;
+  return tenancyAt(from, tenancyDecls(root.members))?.registry === inner.name;
 }
 
 function bareOperandName(e: Expression | undefined): string | undefined {
@@ -920,8 +1082,8 @@ export function checkSingleBinaryOperands(chain: BinaryChain, accept: Validation
     if (op === "==" || op === "!=" || op === "<" || op === "<=" || op === ">" || op === ">=") {
       const orgBridge =
         (op === "==" || op === "!=") &&
-        (((isOrgContextOrg(rhsExpr) || isRowTenantId(rhsExpr)) && isRegistryIdTy(lt, chain)) ||
-          ((isOrgContextOrg(leftExprForPromotion) || isRowTenantId(leftExprForPromotion)) &&
+        (((isCurrentTenantRead(rhsExpr) || isRowTenantId(rhsExpr)) && isRegistryIdTy(lt, chain)) ||
+          ((isCurrentTenantRead(leftExprForPromotion) || isRowTenantId(leftExprForPromotion)) &&
             isRegistryIdTy(rt, chain)));
       if (!orgBridge && !comparable(lt, rt)) {
         // The shadowed-enum-case case (finding F13).  `status == Open` reads
@@ -1653,6 +1815,8 @@ function checkFunctionBlock(
     if (isReturnStmt(stmt)) {
       sawReturn = true;
       const bad =
+        // A `fail` is checked against the declared errors (`fail-statement.ts`).
+        !stmt.fail &&
         declared.kind !== "unknown" &&
         misfit(
           stmt.value,

@@ -82,8 +82,7 @@ Open parity gaps are tracked as GitHub issues (label `gap`).
 | Capability `filter` — relational (non-principal) | ✓ | ✓ | ✓ | ✓ | ✓ | (universal) |
 | Capability `filter` — principal (`currentUser`/tenancy) | ✓ | ✓ | ✓ | ✓ | ✓ | system-checks.ts |
 | Provenanced fields (runtime trace) | ✓ | ✓ | ✓ | ✓ | ✓ | (universal) |
-| Per-operation `audited` | ✓ | ✓ | ✓ | ✓ | ✓ | (universal) |
-| Audited **lifecycle** (`audited create`/`destroy`) | ✓ | ✓ | ✓ | ✓ | ✓ | (universal) |
+| `is changeAudited` | ✓ | ✓ (public commands only) | ✓ (public commands only) | ✓ (public commands only) | ✓ (public commands only) | [`audit.md`](audit.md) |
 | Audit/context stamping (`with audit`) | ✓ | ✓ | ✓ | ✓ | ✓ | (universal) |
 
 `(universal)` means no validator gate refuses the feature on any of the five.
@@ -1164,7 +1163,7 @@ snake_cased domain/ORM spelling, `def` → `def_`) and `pythonWireIdent(name)`
 world sees are pinned back on:
 
 ```ddd
-aggregate Thing has crud {
+aggregate Thing is optimisticallyConcurrent, has crud {
   def: string
   unique (def)
   operation class(except: int) { this.def := "x" }
@@ -1447,7 +1446,7 @@ history per chain, in the chain's schema — see
 | Backend | Emits | Applied by |
 | --- | --- | --- |
 | Phoenix | `priv/repo/migrations/<chain>/<ts>_<name>.exs` (Ecto DSL) | `<App>.Release.migrate()` at boot via the release config (and the `mix ecto.migrate` alias): `Ecto.Migrator.run` per chain with `prefix:` the chain's schema |
-| Hono | `migrations/<chain>/<version>_<name>.sql` + `<chain>/meta/_journal.json`, and `migrations/chains.json` | the generated `platform/migrate.ts`: `await migrate(db, { migrationsFolder })` in `host/index.ts` reads `chains.json`, then each chain's journal + .sql files, tracking each chain in its own `"<schema>".__migrations` as Drizzle's migrator does, and applies a `-- migrate:no-transaction` file (a `CREATE INDEX CONCURRENTLY` unit) outside a transaction.  `npm run db:migrate` runs the same `migrate` out of band (`tsx platform/migrate-cli.ts`, a pool from `MIGRATOR_DATABASE_URL`, else `DATABASE_URL`); after the chains `migrate` grants `RUNTIME_DB_ROLE` SELECT/INSERT/UPDATE/DELETE on every table of each chain schema, then revokes the refused verb on a table whose aggregate refuses every update or delete (`migrations/runtime-grants.json`), so the REVOKE binds because the runtime role owns nothing; `drizzle-kit migrate` is not wired, since it runs every file inside one transaction |
+| Hono | `migrations/<chain>/<version>_<name>.sql` + `<chain>/meta/_journal.json`, and `migrations/chains.json` | the generated `platform/migrate.ts`: `await migrate(db, { migrationsFolder })` in `host/index.ts` reads `chains.json`, then each chain's journal + .sql files, tracking each chain in its own `"<schema>".__migrations` as Drizzle's migrator does, and applies a `-- migrate:no-transaction` file (a `CREATE INDEX CONCURRENTLY` unit) outside a transaction.  `npm run db:migrate` runs the same `migrate` out of band (`tsx platform/migrate-cli.ts`, a pool from `MIGRATOR_DATABASE_URL`, else `DATABASE_URL`; with several databases it migrates each one, from its own pair of variables, and refuses before the first when one is unset); after the chains `migrate` grants `RUNTIME_DB_ROLE` SELECT/INSERT/UPDATE/DELETE on every table of each chain schema, then revokes the refused verb on a table whose aggregate refuses every update or delete (`migrations/runtime-grants.json`), so the REVOKE binds because the runtime role owns nothing; `drizzle-kit migrate` is not wired, since it runs every file inside one transaction |
 | Java | `src/main/resources/db/migration/<chain>/V<version>__<Module>_<Name>.sql` (Flyway) | one Flyway run per chain at boot |
 | Python | `migrations/<chain>/<version>_<module>_<name>.sql`, and `migrations/chains.json` | `run_migrations()` in the `app/main.py` lifespan |
 | .NET | `Migrations/<chain>/<Version>_<Name>.cs` (`migrationBuilder.Sql(@"...")`) + the chain's migrations DbContext | `Database.Migrate()` on each chain's DbContext in `Program.cs` after `builder.Build()`; no `ModelSnapshot` is emitted — Loom owns SQL generation, so `dotnet ef migrations add` is never run and the runtime migrator is happy without one |

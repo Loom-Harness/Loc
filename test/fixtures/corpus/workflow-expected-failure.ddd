@@ -22,47 +22,49 @@
 system WorkflowExpectedFailure {
   subdomain Banking {
     context Ledger has handlers {
+      // No caller signs in here, so everyone may read the trail.
+      policy { read AuditEntry requires true }
+
       error Insufficient { needed: int }
       error PaymentDeclined { available: int }
       error NegativeDeposit { amount: int }
       payload Receipt { left: int }
       event Attempted { account: Account id, amt: int }
 
-      aggregate Account has crud {
+      aggregate Account is optimisticallyConcurrent, has crud {
         owner: string
         balance: int
         operation withdraw(amt: int): int or Insufficient {
           balance := balance - amt
           if balance < 0 {
-            return Insufficient { needed: 0 - balance }
+            fail Insufficient { needed: 0 - balance }
           }
           return balance
         }
       }
 
-      aggregate Wallet audited has crud {
+      aggregate Wallet is changeAudited, optimisticallyConcurrent, has crud {
         funds: int
         operation deposit(amt: int): int or NegativeDeposit {
           if amt < 0 {
-            return NegativeDeposit { amount: amt }
+            fail NegativeDeposit { amount: amt }
           }
           funds := funds + amt
           return funds
         }
       }
 
-      aggregate Note has crud { text: string }
+      aggregate Note is optimisticallyConcurrent, has crud { text: string }
 
       workflow Pay transactional {
         create(account: Account id, amt: int): Receipt or PaymentDeclined {
           emit Attempted { account: account, amt: amt }
-          let a = Account.get(account)
-          let r = a.withdraw(amt)
+          let r = send WithdrawAccountCommand { id: account, amt: amt }
           match r {
             int left => { return Receipt { left: left } }
             Insufficient e => {
-              let n = Note.create(text: "declined")
-              return PaymentDeclined { available: amt - e.needed }
+              send CreateNoteCommand { text: "declined" }
+              fail PaymentDeclined { available: amt - e.needed }
             }
           }
         }
@@ -71,7 +73,7 @@ system WorkflowExpectedFailure {
       workflow Audit {
         attemptOf: Account id
         create(e: Attempted) by e.account {
-          let n = Note.create(text: "attempted")
+          send CreateNoteCommand { text: "attempted" }
         }
       }
 
@@ -81,11 +83,10 @@ system WorkflowExpectedFailure {
         create(account: Account id, amt: int): Hold or PaymentDeclined {
           holdOf := account
           amount := amt
-          let a = Account.get(account)
-          let r = a.withdraw(amt)
+          let r = send WithdrawAccountCommand { id: account, amt: amt }
           match r {
             int left => { return this }
-            Insufficient e => { return PaymentDeclined { available: amt - e.needed } }
+            Insufficient e => { fail PaymentDeclined { available: amt - e.needed } }
           }
         }
       }
@@ -95,7 +96,7 @@ system WorkflowExpectedFailure {
         let r = a.withdraw(amt)
         match r {
           int left => { return a }
-          Insufficient e => { return PaymentDeclined { available: amt - e.needed } }
+          Insufficient e => { fail PaymentDeclined { available: amt - e.needed } }
         }
       }
 
@@ -104,7 +105,7 @@ system WorkflowExpectedFailure {
         let r = w.deposit(amt)
         match r {
           int f => { return w }
-          NegativeDeposit e => { return PaymentDeclined { available: e.amount } }
+          NegativeDeposit e => { fail PaymentDeclined { available: e.amount } }
         }
       }
 
@@ -112,7 +113,7 @@ system WorkflowExpectedFailure {
         let found = Account.find(account)
         match found {
           Account x => { return x.balance - limit }
-          else => { return PaymentDeclined { available: limit } }
+          else => { fail PaymentDeclined { available: limit } }
         }
       }
     }
@@ -181,7 +182,6 @@ system WorkflowExpectedFailure {
     let topped = api.ledger.topup(w.id, 4)
     expect(topped.type).toBe("Wallet")
     expect(topped.funds).toBe(5)
-    expect(api.wallets.history(w).count).toBe(2)
     expect(api.ledger.topup(w.id, -2)).toThrow(409)
     expect(api.wallets.getById(w).funds).toBe(5)
 
@@ -210,6 +210,12 @@ system WorkflowExpectedFailure {
     api.accounts.destroy(b)
     api.accounts.destroy(a)
     expect(api.accounts.getById(a)).toThrow(404)
+  }
+
+  test e2e "an audited operation a handler calls leaves its entry" against d {
+    let w = api.wallets.create({ funds: 1 })
+    api.ledger.topup(w.id, 4)
+    expect(api.wallets.history(w).count).toBe(2)
   }
 }
 

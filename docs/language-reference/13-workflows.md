@@ -103,15 +103,15 @@ There is no workflow `handle name(params) { body }` member: a named command entr
 workflow placeOrder {
   create(customerId: Customer id, placedAt: datetime) {
     let customer = Customer.get(customerId)        // load (must exist → 404)
-    let order = Order.create(                          // factory — saved at exit
+    let order: Order id = send CreateOrderCommand {    // the handler creates and saves it
       customerId: customerId, status: Draft, placedAt: placedAt
-    )
-    emit OrderPlaced { order: order.id, at: placedAt }  // workflow-level event
+    }
+    emit OrderPlaced { order: order, at: placedAt }    // workflow-level event
   }
 }
 ```
 
-The handler builds each repository, logs `workflow_started`, runs the body, `save`s in declaration order, drains workflow-level events, and logs `workflow_completed` ([Observability](20-observability-provenance.md)).
+The handler logs `workflow_started`, runs the body — reads, then its sends in one transaction — drains workflow-level events after the commit, and logs `workflow_completed` ([Observability](20-observability-provenance.md)).
 
 **The parameter list is the request contract, so an unread parameter is a lie.** Every param becomes a REQUIRED field of the emitted request schema and is destructured into a local; if the body never reads it, the caller is obliged to send data the system discards. `loom.workflow-param-unused` (a warning) names it. Two parameters are exempt because something other than the body consumes them: the event binding of `create(e: Event) by e.field`, which the header routes on, and the command create's correlation parameter (`create(orderId: Order id)` where `orderId` is a workflow state field), which the runtime uses to load-or-allocate the saga row before the first statement runs. A wholly EMPTY body is not flagged either — that is "not wired yet", not "wired wrong".
 
@@ -124,12 +124,14 @@ async (httpCtx) => {
   const customerId = Ids.CustomerId(body.customerId);
   const placedAt = body.placedAt;
   const workflowEvents: Events.DomainEvent[] = [];
+  const __deferred = deferredDispatcher(events);
   const customers = new CustomerRepository(db, events);
-  const orders = new OrderRepository(db, events);
   const customer = await customers.getById(customerId);
-  const order = Order.create({ customerId: customerId, status: OrderStatus.Draft, placedAt: placedAt });
-  workflowEvents.push({ type: "OrderPlaced", order: order.id, at: placedAt });
-  await orders.save(order);
+  await db.transaction(async (tx) => {
+    const order = (await dispatchCreateOrderCommand(tx, __deferred, { customerId: customerId, status: OrderStatus.Draft, placedAt: placedAt })) as unknown as Ids.OrderId;
+    workflowEvents.push({ type: "OrderPlaced", order: order, at: placedAt });
+  });
+  await __deferred.flush();
   for (const ev of workflowEvents) await events.dispatch(ev);
   return httpCtx.body(null, 204);
 }
@@ -140,10 +142,17 @@ async (httpCtx) => {
 public async ValueTask<Unit> Handle(PlaceOrderCommand command, CancellationToken cancellationToken)
 {
     var _workflowEvents = new List<IDomainEvent>();
-    var customer = await _customers.GetByIdAsync(command.CustomerId, cancellationToken);
-    var order = Order.Create(customerId: command.CustomerId, status: OrderStatus.Draft, placedAt: command.PlacedAt);
-    _workflowEvents.Add(new OrderPlaced(Order: order.Id, At: command.PlacedAt));
-    await _orders.SaveAsync(order, cancellationToken);
+    using var __deferral = DomainEventDeferral.Begin();
+    await using var tx = await _uow.BeginTransactionAsync(cancellationToken);
+    try
+    {
+        var customer = await _customers.GetByIdAsync(command.CustomerId, cancellationToken);
+        var order = await _sender.Send(new CreateOrderCommand(command.CustomerId, OrderStatus.Draft, command.PlacedAt), cancellationToken);
+        _workflowEvents.Add(new OrderPlaced(Order: order, At: command.PlacedAt));
+        await tx.CommitAsync(cancellationToken);
+    }
+    catch { await tx.RollbackAsync(cancellationToken); throw; }
+    await __deferral.FlushAsync(cancellationToken);
     foreach (var ev in _workflowEvents)
         await _events.DispatchAsync(ev, cancellationToken);
     return Unit.Value;
@@ -156,12 +165,10 @@ async def place_order_workflow(body: PlaceOrderRequest, session: SessionDep) -> 
     customer_id = CustomerId(body.customerId)
     placed_at = body.placedAt
     customers = CustomerRepository(session, make_dispatcher(session))
-    orders = OrderRepository(session, make_dispatcher(session))
     workflow_events: list[DomainEvent] = []
-    customer = await customers.get_by_id(customer_id)
-    order = Order.create(customer_id=customer_id, status=OrderStatus.Draft, placed_at=placed_at)
-    workflow_events.append(OrderPlaced(order=order.id, at=placed_at))
-    await orders.save(order)
+    await customers.get_by_id(customer_id)
+    order = await send_sales(session, CreateOrderCommand(customer_id=customer_id, status=OrderStatus.Draft, placed_at=placed_at))
+    workflow_events.append(OrderPlaced(order=order, at=placed_at))
     dispatcher = make_dispatcher(session)
     for ev in workflow_events:
         await dispatcher.dispatch(ev)
@@ -176,23 +183,22 @@ public void placeOrder(PlaceOrderRequest request) {
         var customerId = new CustomerId(request.customerId());
         var placedAt = Instant.parse(request.placedAt());
         var customer = customersRepository.getById(customerId);
-        var order = Order.create(customerId, OrderStatus.Draft, placedAt, 0);
-        { var __ev = new OrderPlaced(order.id(), placedAt); CatalogLog.event("event_dispatched", "info", "event_type", __ev.getClass().getSimpleName()); }
-        ordersRepository.save(order);
+        OrderId order = salesBus.send(new CreateOrderCommand(customerId, OrderStatus.Draft, placedAt));
+        eventPublisher.publishEvent(new OrderPlaced(order, placedAt));
         CatalogLog.event("workflow_completed", "info", "workflow", "placeOrder");
     }
 }
 ```
 == elixir
 ```elixir
-# lib/api_elixir/sales/workflows/place_order.ex — a `with` chain over the context API
-def run(params) when is_map(params) do
+# lib/api_elixir/sales/workflows/place_order.ex — a `with` chain over the reads and the command bus
+def run(params, current_user) when is_map(params) do
   ApiElixir.Platform.RequestContext.with_child_frame(fn ->
   Logger.info("workflow_started", event: "workflow_started", workflow: "placeOrder")
   %{"customerId" => customer_id, "placedAt" => placed_at} = params
   with {:ok, _customer} <- Context.get_customer(customer_id),
-       {:ok, order} <- Context.create_order(%{customer_id: customer_id, status: :Draft, placed_at: placed_at, priority: 0}) do
-    Phoenix.PubSub.broadcast(ApiElixir.PubSub, "events", %Context.Events.OrderPlaced{order: order.id, at: placed_at})
+       {:ok, order} <- ApiElixir.WorkflowSends.join(fn -> Context.Bus.join({:create_order_command, %{"customerId" => customer_id, "status" => :Draft, "placedAt" => placed_at}}, current_user) end) do
+    Context.Dispatcher.AfterCommit.dispatch(%Context.Events.OrderPlaced{order: order, at: placed_at})
     Logger.info("workflow_completed", event: "workflow_completed", workflow: "placeOrder")
     {:ok, order}
   end
@@ -208,8 +214,8 @@ A command-triggered `create` may answer its caller: declare a result type after 
 ```ddd
 workflow openAccount {
   create(owner: Customer id, number: string): Account id {
-    let account = Account.create(owner: owner, number: number, balance: 0)
-    return account.id
+    let account: Account id = send CreateAccountCommand { owner: owner, number: number, balance: 0 }
+    return account
   }
 }
 ```
@@ -233,10 +239,10 @@ responses: { 200: { description: "OK", content: { "application/json": { schema: 
 async (httpCtx) => {
   …
   let workflowResult!: string;
-  const accounts = new AccountRepository(db, events);
-  const account = Account.create({ owner: owner, number: number, balance: 0 });
-  await accounts.save(account);
-  workflowResult = account.id;
+  await db.transaction(async (tx) => {
+    const account = (await dispatchCreateAccountCommand(tx, __deferred, { owner: owner, number: number, balance: 0 })) as unknown as Ids.AccountId;
+    workflowResult = account;
+  });
   return httpCtx.json(workflowResult, 200);
 }
 ```
@@ -247,9 +253,10 @@ public sealed record OpenAccountCommand(CustomerId Owner, string Number) : IComm
 public async ValueTask<AccountId> Handle(OpenAccountCommand command, CancellationToken cancellationToken)
 {
     AccountId workflowResult = default!;
-    var account = Account.Create(owner: command.Owner, number: command.Number, balance: 0);
-    await _accounts.SaveAsync(account, cancellationToken);
-    workflowResult = account.Id;
+    …
+    var account = await _sender.Send(new CreateAccountCommand(command.Owner, command.Number, 0), cancellationToken);
+    workflowResult = account;
+    …
     return workflowResult;
 }
 // <Api>/Controllers/BankingWorkflowsController.cs
@@ -264,9 +271,8 @@ return Ok(result.Value);
 @router.post("/open_account", status_code=200, operation_id="openAccountWorkflow", …)
 async def open_account_workflow(body: OpenAccountRequest, session: SessionDep) -> str:
     …
-    account = Account.create(owner=owner, number=number, balance=0)
-    await accounts.save(account)
-    workflow_result = account.id
+    account = await send_banking(session, CreateAccountCommand(owner=owner, number=number, balance=0))
+    workflow_result = account
     return workflow_result
 ```
 == java
@@ -274,9 +280,8 @@ async def open_account_workflow(body: OpenAccountRequest, session: SessionDep) -
 // <context>/application/BankingWorkflows.java — the service returns the wire value
 public UUID openAccount(OpenAccountRequest request) {
     …
-    var account = Account.create(owner, number, 0);
-    accountsRepository.save(account);
-    var workflowResult = account.id().value();
+    AccountId account = bankingBus.send(new CreateAccountCommand(owner, number, 0));
+    var workflowResult = account.value();
     return workflowResult;
 }
 // api/BankingWorkflowsController.java
@@ -288,8 +293,8 @@ public UUID openAccount(@Valid @RequestBody OpenAccountRequest request) {
 == elixir
 ```elixir
 # lib/d/banking/workflows/open_account.ex — the declared result closes the `with` chain
-with {:ok, account} <- Context.create_account(%{owner: owner, number: number, balance: 0}) do
-  {:ok, account.id}
+with {:ok, account} <- D.WorkflowSends.join(fn -> Context.Bus.join({:create_account_command, %{"owner" => owner, "number" => number, "balance" => 0}}, current_user) end) do
+  {:ok, account}
 end
 # lib/d_web/<api>/workflows_controller.ex
 def open_account(conn, params), do: respond_result(conn, D.Banking.Workflows.OpenAccount.run(params))
@@ -298,11 +303,11 @@ def respond_result(conn, other), do: respond(conn, other)
 ```
 ::: end
 
-Elixir's operations return the updated struct rather than mutating in place, so on this path an operation rebinds its receiver (`{:ok, source} <- Context.__apply_withdraw_account(source, …)`) and the save that closes the body rebinds it to the saved row (`{:ok, source} <- Context.__save_account(source)`) — `return source.balance` answers the post-operation value, as on the other four backends. The generated workflow form pages on all six frontends accept a 2xx with or without a body, so a result changes nothing on the UI side.
+A binding does not follow a later send, so a result that depends on what a command did reads the row again after it: `send WithdrawAccountCommand { id: src, amount: n }  let source = Account.get(src)  return source.balance`. The generated workflow form pages on all six frontends accept a 2xx with or without a body, so a result changes nothing on the UI side.
 
 ### Expected failures
 
-A routed command entry point — the workflow `create` the `POST` serves, a `commandHandler`, a `queryHandler` — may declare a result that is an **expected failure**: a union with at least one `error` variant, `T or E`.  Its success variants may be an `X id`, a scalar, a payload record, an aggregate (answered as its `<Agg>Response`) or — on a create — the workflow itself (`return this`, the instance state `GET /workflows/<name>/instances/{id}` serves).  The body answers either from a tail `return` of one variant, or from the arms of its **terminal `match`**: every arm (and the `else`) ends in `return <expr>` or `notFound`.
+A routed command entry point — the workflow `create` the `POST` serves, a `commandHandler`, a `queryHandler` — may declare a result that is an **expected failure**: a union with at least one `error` variant, `T or E`.  Its success variants may be an `X id`, a scalar, a payload record, an aggregate (answered as its `<Agg>Response`) or — on a create — the workflow itself (`return this`, the instance state `GET /workflows/<name>/instances/{id}` serves).  The body answers either from a tail `return` of one success, or from the arms of its **terminal `match`**: every arm (and the `else`) ends in `return <expr>`, `fail <error>` or `notFound`.  A [`fail`](06-behavior-and-statements.md#fail--the-declared-error) may also stand earlier, in any block, where it stops the body.
 
 ```ddd
 error PaymentDeclined { available: int }
@@ -311,13 +316,12 @@ payload Receipt { left: int }
 workflow Pay transactional {
   create(account: Account id, amt: int): Receipt or PaymentDeclined {
     emit Attempted { account: account, amt: amt }
-    let a = Account.get(account)
-    let r = a.withdraw(amt)                       // int or Insufficient
+    let r = send WithdrawAccountCommand { id: account, amt: amt }   // int or Insufficient
     match r {
       int left => { return Receipt { left: left } }
       Insufficient e => {
-        let n = Note.create(text: "declined")
-        return PaymentDeclined { available: amt - e.needed }
+        send CreateNoteCommand { text: "declined" }
+        fail PaymentDeclined { available: amt - e.needed }
       }
     }
   }
@@ -327,7 +331,7 @@ api BankApi has routes(of: Banking) { httpStatus PaymentDeclined -> 409 }
 
 The answer is the operation's `or E` translation: a success variant answers **200** with its tagged body (`{"type": "Receipt", "left": 70}`), an error variant answers its `httpStatus` (else the stdlib default) as `application/problem+json` with its fields beside the RFC 7807 members.  The OpenAPI document splits the union exactly as an operation's: 200 → `ReceiptOrPaymentDeclinedSuccess`, 409 → ProblemDetails or `PaymentDeclinedProblem`.
 
-**An error answer rolls the whole command back** (D-FAILURE-MODEL).  The entry point runs in ONE transaction, so the workflow must be declared `transactional`; without the keyword it is refused with `loom.workflow-implicit-transaction`: the aggregates it saved, the saga row, outbox / audit / provenance rows and the error arm's own writes (the `Note` above) are discarded, and no event is dispatched — neither the workflow's `emit`s nor the aggregates' events.  A success commits, then dispatches.
+**An error answer rolls the whole command back** (D-FAILURE-MODEL).  The block is ONE transaction, with or without `transactional`: the rows its commands saved, the saga row, outbox / audit / provenance rows and the error arm's own sends (the `Note` above) are discarded, and no event is dispatched — neither the workflow's `emit`s nor the aggregates' events.  A success commits, then dispatches.
 
 The body answers once, after the `match`: lowering keeps each arm's statements in the statement `match` and answers a value `match` over the same subject, so an arm's `return` may read the arm's binding and the lets declared before the `match`, not a `let` declared inside the arm (`loom.workflow-return-not-last#arm-local-let`; `loom.handler-return-not-last#arm-local-let` on a handler).  A union with no `error` variant stays a transport shape out of place (`loom.union-position`), and an `on(…)` reactor, an event-triggered or named create, and an `persistedAs: eventLog` workflow keep refusing a result.
 
@@ -454,7 +458,7 @@ def respond_entry(conn, {:error, {:variant, "PaymentDeclined", data}}),
 ```
 ::: end
 
-A `commandHandler` / `queryHandler` answers the same way (`commandHandler Charge(account: Account id, amt: int): Account or PaymentDeclined { … match r { int left => { return a } Insufficient e => { return PaymentDeclined { … } } } }` answers `{"type": "Account", "id": …, "owner": …, "balance": …, "version": …}` at 200), and a correlated create may answer its own instance state: `create(account: Account id, amt: int): Hold or PaymentDeclined { holdOf := account … int left => { return this } … }` answers `{"type": "Hold", "holdOf": …, "amount": …}`.  The corpus case `workflow-expected-failure` drives all of it over the wire.
+A `commandHandler` / `queryHandler` answers the same way (`commandHandler Charge(account: Account id, amt: int): Account or PaymentDeclined { … match r { int left => { return a } Insufficient e => { fail PaymentDeclined { … } } } }` answers `{"type": "Account", "id": …, "owner": …, "balance": …, "version": …}` at 200), and a correlated create may answer its own instance state: `create(account: Account id, amt: int): Hold or PaymentDeclined { holdOf := account … int left => { return this } … }` answers `{"type": "Hold", "holdOf": …, "amount": …}`.  The corpus case `workflow-expected-failure` drives all of it over the wire.
 
 ## Body vocabulary
 
@@ -470,7 +474,7 @@ The workflow body draws from a narrowed statement set — distinct from an aggre
 | `if let x = Agg.find(<Criterion>) { … } else { … }` / `if let x = Agg.find(id) { … }` / `if let x = y { … }` | Single-result lookup — a criterion, `findById`, `findBy`, or an optional binding already in scope; `x` bound (non-null) only in the then-branch. |
 | `if cond { … } else if cond { … } else { … }` | Branch on a boolean. Each branch is its own scope (a `let` in it does not leak out) and may hold any statement of this table, nested `for` / `if let` / `match` / `if` included. Each branch saves, at its own end, every binding it dirties — the ones it declares and the ones declared before the `if` — so a row the taken branch leaves alone is not written. A `return` in a branch is `loom.workflow-return-not-last` / `loom.handler-return-not-last`. |
 | `name.op(args)` | Invoke a public operation on a let-bound aggregate (its own preconditions / invariants run inside the call). `private` ops are rejected (`loom.workflow-private-operation`). |
-| `let r = name.op(args)` / `let r = Svc.op(args)` | The same call, its result bound to `r`. Saved exactly like the statement — except a result with an `error` variant, which must be matched (see [below](#matching-a-mutating-calls-result)). |
+| `let r = name.op(args)` | The same call, its result bound to `r`. Saved exactly like the statement — except a result with an `error` variant, which must be matched (see [below](#matching-a-mutating-calls-result)). |
 | `precondition Expr` / `requires Expr` | Guard → 400 (`DomainError`) / 403 (`ForbiddenError`). |
 | `emit Event { … }` | Workflow-level event; a durable one writes its outbox rows in the workflow's commit, the rest drain after it. |
 
@@ -602,7 +606,7 @@ workflow Labeller {
   create(c: string) {
     let o = Order.find(ByCode(c))
     let text = o != null ? o.status : "missing"
-    let n = Note.create(text: text)
+    send CreateNoteCommand { text: text }
   }
 }
 ```
@@ -610,69 +614,47 @@ workflow Labeller {
 // host/workflows.ts (node)
 const o = (await orders.runFindAllByByCode(c, { limit: 1 }))[0] ?? null;
 const text = o !== null ? o.status : "missing";
-const n = Note.create({ text: text });
-await notes.save(n);
+await db.transaction(async (tx) => {
+  await dispatchCreateNoteCommand(tx, __deferred, { text: text });
+});
 ```
 
-A plain `if` branches on a boolean; each branch saves what it dirtied at its own end:
+A plain `if` branches on a boolean:
 
 ```ddd
 workflow Bump {
   create(x: Prov id) {
     let p = Prov.get(x)
-    if p.rank > 0 { p.bump() }
-    if p.bumps >= 2 { let n = Note.create(text: "bumped twice") }
+    if p.rank > 0 { send BumpProvCommand { id: x } }
+    let after = Prov.get(x)
+    if after.bumps >= 2 { send CreateNoteCommand { text: "bumped twice" } }
   }
 }
 ```
 ```ts
 // host/workflows.ts (node)
 const p = await provs.getById(x);
-if (p.rank > 0) {
-  p.bump();
-  await provs.save(p);
-}
-if (p.bumps >= 2) {
-  const n = Note.create({ text: "bumped twice" });
-  await notes.save(n);
-}
-```
-```elixir
-# lib/d/ranks/workflows/bump.ex — a branch answers the handle it rebound
-with {:ok, p} <- Context.get_prov(x),
-     {:ok, {p}} <- (
-       if p.rank > 0 do
-         with {:ok, p} <- Context.bump_prov(p, %{}) do
-           {:ok, {p}}
-         else
-           err -> err
-         end
-       else
-         {:ok, {p}}
-       end
-     ),
-     {:ok, _} <- (
-       if p.bumps >= 2 do
-         with {:ok, _n} <- Context.create_note(%{text: "bumped twice"}) do
-           {:ok, nil}
-         else
-           err -> err
-         end
-       else
-         {:ok, nil}
-       end
-     ) do
-  {:ok, p}
-end
+await db.transaction(async (tx) => {
+  const provs = new ProvRepository(tx, __deferred);
+  if (p.rank > 0) {
+    await dispatchBumpProvCommand(tx, __deferred, { id: x });
+  }
+  const after = await provs.getById(x);
+  if (after.bumps >= 2) {
+    await dispatchCreateNoteCommand(tx, __deferred, { text: "bumped twice" });
+  }
+});
 ```
 
-.NET, Java and Python render the same `if` / `else` with each branch's saves at its end (`await _provs.SaveAsync(p, cancellationToken);`, `provsRepository.save(p);`, `await provs.save(p)`).  The corpus case `workflow-if` drives `else if`, an `if` in a `for`, a `commandHandler`, an event-triggered starter and an `on` reactor over the wire on every backend.
+The corpus case `workflow-if` drives `else if`, an `if` in a `for`, a `commandHandler`, an event-triggered starter and an `on` reactor over the wire on every backend.
+
+**A workflow body changes no aggregate itself.** `Agg.create(…)`, `Agg.remove(x)` and an operation call on a loaded row are `loom.workflow-changes-aggregate` in a `create` / `on` body; they belong in a `commandHandler`, and the workflow [sends](#send) its command. The rules on saving below are about handler bodies.
 
 A loaded aggregate is saved **only if** an operation was invoked on it inside the body; fresh `Agg.create` results always save. See [`../workflow.md`](../workflow.md) §"Save + event drain semantics".
 
 There is no save statement: `Agg.save(x)` (or `insert` / `update` / `add` / `commit`) in a workflow or handler body is `loom.workflow-explicit-save`. `Agg.remove(x)` is the one write a body states; it is the aggregate's `destroy`, so it needs one (`loom.workflow-remove-without-destroy`) and, on node, runs its `requires` gates first.
 
-Which effects a body may have depends on where it sits, not on how a statement is spelled. A `queryHandler` may load, call and return, and nothing else (`loom.query-handler-saves`). A command `create` of a workflow with no id-shaped state field can neither assign nor read that state (`loom.workflow-uncorrelated-state-write` / `loom.workflow-uncorrelated-state-read`). In every body, an aggregate the body mutates must be one a save covers: a mutating call written as a statement, or bound with `let` to the call itself (`let r = a.withdraw(x)`, `let r = Transfer.run(…)` over a `mutating` domain service), is saved; one nested inside a larger expression (`let r = a.withdraw(x) + 1`) is not, and is `loom.workflow-mutation-unsaved`. A factory call is positional or named — `Agg.create(a, b)` and `Agg.create(x: a, y: b)` create and save the same aggregate (the record form `Agg.create({ x: a })` is `loom.create-record-form`), positions binding to the declared `create(…)` parameters in order — with no declared signature, name each argument; an argument list that maps onto no record is `loom.create-args`.
+Which effects a body may have depends on where it sits, not on how a statement is spelled. A `queryHandler` may load, call and return, and nothing else (`loom.query-handler-saves`). A command `create` of a workflow with no id-shaped state field can neither assign nor read that state (`loom.workflow-uncorrelated-state-write` / `loom.workflow-uncorrelated-state-read`). In every body, an aggregate the body mutates must be one a save covers: a mutating call written as a statement, or bound with `let` to the call itself (`let r = a.withdraw(x)`), is saved; one nested inside a larger expression (`let r = a.withdraw(x) + 1`) is not, and is `loom.workflow-mutation-unsaved`. A factory call is positional or named — `Agg.create(a, b)` and `Agg.create(x: a, y: b)` create and save the same aggregate (the record form `Agg.create({ x: a })` is `loom.create-record-form`), positions binding to the declared `create(…)` parameters in order — with no declared signature, name each argument; an argument list that maps onto no record is `loom.create-args`.
 
 ```ddd
 // rejected — the exit save already writes `i`
@@ -715,24 +697,22 @@ precondition job.skill == "" || tech.skills.contains(asset.requiredSkill)
 
 ### Matching a mutating call's result
 
-An operation that answers its `error` variant leaves no trace (D-FAILURE-MODEL), so a body that binds such a call's result — `let r = a.withdraw(amt)` over `withdraw(amt: int): int or Insufficient` — holds a **tentative** change to `a`. It must `match r` in the same body; each arm that is not an `error` variant saves `a` at its end (publishing what it drained, as every save does), and an `error` arm saves nothing for it, so the change and its events are dropped. A `mutating` domain service bound the same way (`let r = Transfer.tryRun(src, dst, amt)`) treats the aggregates it mutates (`src`, `dst`) the same way. A result with no `error` variant (`let n = a.deposit(1)` over `: int`) is saved at the body's exit, like the call statement.
+An operation that answers its `error` variant leaves no trace (D-FAILURE-MODEL), so a command handler that binds such a call's result — `let r = a.withdraw(amt)` over `withdraw(amt: int): int or Insufficient` — holds a **tentative** change to `a`. It must `match r` in the same body; each arm that is not an `error` variant saves `a` at its end (publishing what it drained, as every save does), and an `error` arm saves nothing for it, so the change and its events are dropped. A result with no `error` variant (`let n = a.deposit(1)` over `: int`) is saved at the body's exit, like the call statement.
 
 ```ddd
-workflow Pay {
-  create(id: Account id, amt: int) {
-    let a = Account.get(id)
-    let r = a.withdraw(amt)
-    match r {
-      int left => { }
-      Insufficient e => { notFound }
-    }
+commandHandler Pay(cmd: Pay) {
+  let a = Account.get(cmd.id)
+  let r = a.withdraw(cmd.amt)
+  match r {
+    int left => { }
+    Insufficient e => { notFound }
   }
 }
 ```
 ```ts
-// host/workflows.ts (node)
-const a = await accounts.getById(id);
-const r = a.withdraw(amt);
+// ledger/dispatch.ts (node)
+const a = await accounts.getById(cmd.id);
+const r = a.withdraw(cmd.amt);
 switch (r.type) {
   case "int": {
     const left = r.value;
@@ -747,7 +727,7 @@ switch (r.type) {
 }
 ```
 ```java
-// LedgerWorkflows.java (java) — a JPA entity is flushed at commit whether or not
+// PayHandler.java (java) — a JPA entity is flushed at commit whether or not
 // it was saved, so the error arm detaches it first
 switch (r) {
     case intOrInsufficient_int leftCarrier -> {
@@ -764,7 +744,7 @@ switch (r) {
 
 .NET renders `_accounts.Discard(a);` in the error arm for the same reason (EF Core writes a tracked entity at the next `SaveChanges`); python writes only on a save, as node does. The `Discard` / `discard` repository method exists only for an aggregate some body drops.
 
-`loom.workflow-mutation-result-unmatched` refuses the three shapes that cannot place the save: a result no `match` reads (returning it from a workflow is not supported yet); an `else` arm that covers both a success and an error variant (give one of them arms of its own); and any other change to the same aggregate in that body — another call on it, or creating it there — since that change would be saved outside the match. An elixir deployable refuses the bound form only for a `mutating` domain service (`loom.elixir-bound-mutating-call-unsupported`), which it inlines clause by clause.
+`loom.workflow-mutation-result-unmatched` refuses the three shapes that cannot place the save: a result no `match` reads (returning it unmatched is `loom.return-error`); an `else` arm that covers both a success and an error variant (give one of them arms of its own); and any other change to the same aggregate in that body — another call on it, or creating it there — since that change would be saved outside the match.
 
 ## `function` — the private pure helper
 
@@ -775,7 +755,7 @@ workflow fulfil {
   function slaDays(priority: int): int = priority > 5 ? 1 : 5
   create(orderId: Order id) {
     let order = Order.get(orderId)
-    order.scheduleShipment(slaDays(order.priority))
+    send ScheduleShipmentOrderCommand { id: orderId, days: slaDays(order.priority) }
   }
 }
 ```
@@ -786,14 +766,14 @@ workflow fulfil {
 // host/workflows.ts
 function fulfilSlaDays(priority: number): number { return priority > 5 ? 1 : 5; }
 // …
-order.scheduleShipment(fulfilSlaDays(order.priority));
+await dispatchScheduleShipmentOrderCommand(tx, __deferred, { id: orderId, days: fulfilSlaDays(order.priority) });
 ```
 == dotnet
 ```csharp
 // <Context>/Application/Workflows/FulfilFunctions.cs
 public static int SlaDays(int priority) => priority > 5 ? 1 : 5;
 // FulfilHandler.cs
-order.ScheduleShipment(FulfilFunctions.SlaDays(order.Priority));
+await _sender.Send(new ScheduleShipmentOrderCommand(command.OrderId, FulfilFunctions.SlaDays(order.Priority)), cancellationToken);
 ```
 == python
 ```python
@@ -801,14 +781,14 @@ order.ScheduleShipment(FulfilFunctions.SlaDays(order.Priority));
 def fulfil_sla_days(priority: int) -> int:
     return (1 if priority > 5 else 5)
 # …
-order.schedule_shipment(fulfil_sla_days(order.priority))
+await send_c(session, ScheduleShipmentOrderCommand(id=order_id, days=fulfil_sla_days(order.priority)))
 ```
 == java
 ```java
 // <context>/application/CWorkflows.java
 private int fulfilSlaDays(int priority) { return priority > 5 ? 1 : 5; }
 // …
-order.scheduleShipment(this.fulfilSlaDays(order.priority()));
+cBus.send(new ScheduleShipmentOrderCommand(orderId, this.fulfilSlaDays(order.priority())));
 ```
 == elixir
 ```elixir
@@ -834,8 +814,7 @@ workflow fulfillment {
     let order = Order.get(placed.order)
   }
   on(paid: PaymentReceived) by paid.order {        // routed by paid.order
-    let order = Order.get(orderId)            // orderId = the loaded instance's correlation
-    order.markSettled()
+    send MarkSettledOrderCommand { id: orderId }   // orderId = the loaded instance's correlation
   }
 }
 ```
@@ -857,10 +836,7 @@ export async function fulfillmentOnPaymentReceived(
     requestLog().warn({ event: "event_unrouted", workflow: "fulfillment", event_type: "PaymentReceived", key: __key });
     return;
   }
-  const orders = new OrderRepository(db, events);
-  const order = await orders.getById(state.orderId);
-  order.markSettled();
-  await orders.save(order);
+  await dispatchMarkSettledOrderCommand(db, events, { id: state.orderId });
   await saveFulfillment(db, state);
 }
 
@@ -896,7 +872,7 @@ A workflow that declares **no state field** keeps no instance: nothing to correl
 
 ```ddd
 workflow ShipOnPlacement {
-  on(e: OrderPlaced) { let s = Shipment.create(orderRef: e.ref, status: "Pending") }
+  on(e: OrderPlaced) { send CreateShipmentCommand { orderRef: e.ref, status: "Pending" } }
 }
 ```
 
@@ -912,18 +888,14 @@ export async function shipOnPlacementOnOrderPlaced(db, events, e: Events.OrderPl
   await __deferred.flush();
 }
 async function shipOnPlacementOnOrderPlacedApply(db, events, e: Events.OrderPlaced): Promise<void> {
-  const shipments = new ShipmentRepository(db, events);
-  const s = Shipment.create({ orderRef: e.ref, status: "Pending" });
-  await shipments.save(s);
+  await dispatchCreateShipmentCommand(db, events, { orderRef: e.ref, status: "Pending" });
 }
 ```
 == java
 ```java
 public void onShipOnPlacementOnOrderPlaced(OrderPlaced e) {
     try (var _ = RequestContext.openChild()) {
-        var s = Shipment.create(e.ref(), "Pending");
-        shipmentsRepository.save(s);
-        for (var __e : s.pullEvents()) events.publishEvent(__e);
+        ordersBus.send(new CreateShipmentCommand(e.ref(), "Pending"));
     }
 }
 ```
@@ -1119,7 +1091,7 @@ A full multi-backend `persistedAs: eventLog` workflow lives in [`test/fixtures/c
 
 ## `send`
 
-A workflow changes aggregates by **sending** a `command` record to the one handler that catches it, and reads through a `query` record the same way. `send Reserve { qty: n }` names a record of the workflow's own context; `send Billing.Charge { amount: n }` names one of another context. `let r = send Reserve { … }` binds the handler's declared result; a result that can be an error (`T or E`) is matched (`loom.workflow-send-result-unmatched`).
+A workflow changes aggregates **only** by sending a `command` record to the one handler that catches it (`loom.workflow-changes-aggregate`), and reads through a `query` record the same way. `send Reserve { qty: n }` names a record of the workflow's own context; `send Billing.Charge { amount: n }` names one of another context. `let r = send Reserve { … }` binds the handler's declared result; a result that can be an error (`T or E`) is matched (`loom.workflow-send-result-unmatched`).
 
 Every block of a workflow (`create`, `on(e) by key`, `on(cmd) by key`) is one transaction: the sends into the workflow's own database, its state write and the outbox rows of its `emit`s commit together, and a failure keeps none of them. There are no steps in `version 1`: `step`, `undo` and `final` belong to a later language version and are refused, and a sequence of stages is written as reactions to events, with compensation as an explicit reaction to the failure event ([`../workflow.md`](../workflow.md#sequences-and-compensation)).
 
@@ -1135,7 +1107,7 @@ workflow PlaceOrder {
 
 The rules the compiler checks (`D-WORKFLOW-STEPS`):
 
-- Only a workflow sends. A send in a handler, an operation or any other body is `loom.workflow-send-placement`. Inside a workflow body a send may sit anywhere a statement may: in an `if`, a loop or a match arm too.
+- A workflow sends commands and queries; a `commandHandler` or `queryHandler` sends queries only. A command send from a handler, and any send from an operation or another body, is `loom.workflow-send-placement`. Inside a workflow body a send may sit anywhere a statement may: in an `if`, a loop or a match arm too.
 - The record is a `command` or `query` of the named context, and the send sets its fields (`loom.workflow-send-record`). Exactly one declaration catches it, and `let r = send` needs that handler to declare a result (`loom.workflow-send-handler`). A query whose handler answers a `paged` envelope is never sent (`loom.workflow-send-handler`). A record whose one catcher is a workflow `create` starts that workflow: the create runs inside the sending block's transaction, and `let w = send StartX { … }` binds the create's declared result, else the started instance's id (its correlation field), else nothing (`loom.workflow-send-handler`).
 
   ```ddd
@@ -1147,21 +1119,38 @@ The rules the compiler checks (`D-WORKFLOW-STEPS`):
     }
   }
   ```
+- A sent query runs under the caller's principal (the system principal for event-started work): the producer's `requires`, row rules and `mask unless` apply to it as to its route. `let p = send` types from the producer's declared result, so an aggregate response keeps its mask; a hand-built payload carries what the producer's handler puts in it. Query sends between contexts, and between a context's handlers, form no cycle (`loom.query-send-cycle`). A handler `send` renders on the node backend; a frozen backend refuses it (`loom.target-frozen-unsupported`).
+
+  ```ddd
+  context Sales {
+    queryHandler QuoteForHandler(q: QuoteFor): Quote {
+      let p = send Catalog.ProductInfo { product: q.product }
+      return Quote { name: p.name, price: p.price }
+    }
+  }
+  ```
+
+  ```ts
+  // node: http/sales-dispatch.ts
+  const p = (await dispatchProductInfo(db, events, { product: q.product })) as unknown as { name: string; price: number };
+  return ({ name: p.name, price: p.price }) as unknown;
+  ```
+
 - A send runs now when the deployable hosts the record's context on the sending context's storage. A send never crosses deployables: another deployable is asked through its api (a `resource … kind: api` call inside a reaction, a durable listener) or told through an event it listens to. A send to another deployable is refused (`loom.workflow-send-outbox-unsupported`); a send to another database of the same deployable is not part of the block's transaction: it runs as one transaction in the target's database and commits there by itself, under a generated effect key whose stored result a re-run of the block returns instead of sending again. A `transactional` workflow cannot hold such a send (`loom.workflow-step-cross-storage`), and the `loom.effect-in-transaction` hint marks it.
 - A sent command's `requires` is checked against the workflow's caller, or the system principal in a reaction.
 
 ## `transactional` & isolation
 
-A workflow body writes once, at its end: its state row, every aggregate change and its durable emits' outbox rows commit together in one short transaction, and a failure anywhere before it keeps nothing of the body's own. `transactional` holds that transaction from the body's first read instead. A workflow whose `create` answers an expected failure (`T or E`), re-checks a held row's write scope or sends a command (a `query` send commits nothing and needs none) needs that, and without the keyword is refused with `loom.workflow-implicit-transaction`. A bare `transactional` keyword wraps the body, all saves, and the workflow-event drain in one DB transaction (one EF `BeginTransactionAsync` / one Drizzle `db.transaction` / a `@Transactional` method / a session transaction). It accepts an optional SQL-92 isolation level — `readUncommitted` · `readCommitted` · `repeatableRead` · `serializable` — emitted explicitly only when supplied; bare `transactional` keeps the connection default. A `transactional` workflow that mutates nothing is `loom.transactional-no-effect` (warning); an isolation level outside the keyword is `loom.isolation-requires-transactional`.
+Every workflow block is one transaction, and no keyword asks for it: its state row, the commands it sends into its own database and its durable emits' outbox rows commit together or not at all. A block without `transactional` holds no transaction while it reads: it opens one at the first command it sends, or a short one at its end when it sends none. `transactional` holds the transaction from the body's first read instead, for a check-then-act across rows. A bare `transactional` keyword wraps the whole body in one DB transaction (one EF `BeginTransactionAsync` / one Drizzle `db.transaction` / a `@Transactional` method / a session transaction). It accepts an optional SQL-92 isolation level — `readUncommitted` · `readCommitted` · `repeatableRead` · `serializable` — emitted explicitly only when supplied; bare `transactional` keeps the connection default. A `transactional` workflow that sends nothing, emits nothing and writes no state is `loom.transactional-no-effect` (warning); an isolation level outside the keyword is `loom.isolation-requires-transactional`.
+
+A command handler is one transaction too, and pins its level with `commandHandler Reserve(cmd: Reserve) isolation(serializable) { … }`; without it the state data source's `isolationLevel:` applies. A handler sent from a workflow runs in the block's transaction, so naming a level that transaction does not have is refused (`loom.workflow-send-isolation`). The frozen backends refuse `isolation(…)` (`clause:isolation@commandHandler`).
 
 ```ddd
 workflow transferCredit transactional(serializable) {
   create(payer: Customer id, payee: Customer id, amount: int) {
     precondition amount > 0
-    let srcCust = Customer.get(payer)
-    let dstCust = Customer.get(payee)
-    srcCust.deductCredit(amount)
-    dstCust.addCredit(amount)
+    send DeductCreditCustomerCommand { id: payer, amount: amount }
+    send AddCreditCustomerCommand { id: payee, amount: amount }
   }
 }
 ```
@@ -1173,14 +1162,9 @@ The isolation level is threaded into each backend's native transaction API, for 
 ```ts
 // host/workflows.ts — POST /api/workflows/transfer_credit
 await db.transaction(async (tx) => {
-  const customers = new CustomerRepository(tx, events);
-  if (!(amount > 0)) throw new DomainError("Invalid value");
-  const srcCust = await customers.getById(payer);
-  const dstCust = await customers.getById(payee);
-  srcCust.deductCredit(amount);
-  dstCust.addCredit(amount);
-  await customers.save(srcCust);
-  await customers.save(dstCust);
+  if (!(amount > 0)) throw new DomainError("Business rule violated", "precondition");
+  await dispatchDeductCreditCustomerCommand(tx, __deferred, { id: payer, amount: amount });
+  await dispatchAddCreditCustomerCommand(tx, __deferred, { id: payee, amount: amount });
 }, { isolationLevel: "serializable" });
 ```
 == dotnet
@@ -1190,14 +1174,8 @@ await using var tx = await _uow.BeginTransactionAsync(IsolationLevel.Serializabl
 try
 {
     if (!(command.Amount > 0)) throw new DomainException("Invalid value");
-    var srcCust = await _customers.GetByIdAsync(command.Payer, cancellationToken)
-        ?? throw new AggregateNotFoundException($"Customer {command.Payer} not found");
-    var dstCust = await _customers.GetByIdAsync(command.Payee, cancellationToken)
-        ?? throw new AggregateNotFoundException($"Customer {command.Payee} not found");
-    srcCust.DeductCredit(command.Amount);
-    dstCust.AddCredit(command.Amount);
-    await _customers.SaveAsync(srcCust, cancellationToken);
-    await _customers.SaveAsync(dstCust, cancellationToken);
+    await _sender.Send(new DeductCreditCustomerCommand(command.Payer, command.Amount), cancellationToken);
+    await _sender.Send(new AddCreditCustomerCommand(command.Payee, command.Amount), cancellationToken);
     await tx.CommitAsync(cancellationToken);
 }
 catch { await tx.RollbackAsync(cancellationToken); throw; }
@@ -1210,15 +1188,10 @@ async def transfer_credit_workflow(body: TransferCreditRequest, session: Session
     payer = CustomerId(body.payer)
     payee = CustomerId(body.payee)
     amount = body.amount
-    customers = CustomerRepository(session, make_dispatcher(session))
     if not (amount > 0):
         raise DomainError("Invalid value")
-    src_cust = await customers.get_by_id(payer)
-    dst_cust = await customers.get_by_id(payee)
-    src_cust.deduct_credit(amount)
-    dst_cust.add_credit(amount)
-    await customers.save(src_cust)
-    await customers.save(dst_cust)
+    await send_sales(session, DeductCreditCustomerCommand(id=payer, amount=amount))
+    await send_sales(session, AddCreditCustomerCommand(id=payee, amount=amount))
     return Response(status_code=204)
 ```
 == java
@@ -1230,12 +1203,8 @@ public void transferCredit(TransferCreditRequest request) {
     var payee = new CustomerId(request.payee());
     var amount = request.amount();
     if (!(amount > 0)) throw new DomainException("Invalid value");
-    var srcCust = customersRepository.getById(payer);
-    var dstCust = customersRepository.getById(payee);
-    srcCust.deductCredit(amount);
-    dstCust.addCredit(amount);
-    customersRepository.save(srcCust);
-    customersRepository.save(dstCust);
+    salesBus.send(new DeductCreditCustomerCommand(payer, amount));
+    salesBus.send(new AddCreditCustomerCommand(payee, amount));
 }
 ```
 ::: end

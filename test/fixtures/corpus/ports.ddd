@@ -17,8 +17,8 @@ system Ports {
   subdomain Billing {
     context Billing has handlers {
       // The context keeps state of its own; the port's answers are not stored.
-      aggregate Receipt has crud { ref: string }
-      aggregate Order has crud {
+      aggregate Receipt is optimisticallyConcurrent, has crud { ref: string }
+      aggregate Order is optimisticallyConcurrent, has crud {
         token: string
         operation checkout() {
           emit CheckedOut { order: id, token: token }
@@ -39,7 +39,10 @@ system Ports {
       }
       commandHandler Pay(cmd: PayCharge): ChargeRef or CardDeclined {
         let r = PaymentGateway.charge(token: cmd.token, amount: 500)
-        return r
+        match r {
+          ChargeRef c => { return c }
+          CardDeclined d => { fail d }
+        }
       }
       // A hand-written body reaches the port through `ctx.ports`, keyed like a
       // Loom body's call, and the key's base as `ctx.idempotencyKey`.
@@ -59,7 +62,7 @@ system Ports {
           match r {
             ChargeRef c => {
               PaymentGateway.notify(ref: c.ref)
-              let rc = Receipt.create(ref: c.ref)
+              send CreateReceiptCommand { ref: c.ref }
             }
             CardDeclined d => { }
           }

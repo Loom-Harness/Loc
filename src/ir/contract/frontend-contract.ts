@@ -24,7 +24,10 @@ import { isBuiltinShared } from "../../util/builtin-type-names.js";
 import { snake } from "../../util/naming.js";
 import { PRINCIPAL_ROLE } from "../../util/principal.js";
 import { createRequestRecord } from "../plan/create-request.js";
+import { instanceReadsOf } from "../plan/instance-view.js";
+import { linkOnlyRoutes } from "../plan/link-tenant.js";
 import { membershipRole } from "../plan/membership-role.js";
+import { type OrgSwitchFacts, orgSwitchCallsOf, orgSwitchFacts } from "../plan/org-switch.js";
 import { createWireInvariants, operationWireInvariants } from "../plan/wire-invariants.js";
 import { workflowRequestParams } from "../plan/workflow-request.js";
 import { pagedReturn, pagedSortDefault } from "../stdlib/generics.js";
@@ -32,6 +35,7 @@ import type {
   AggregateIR,
   ApiIR,
   ComponentIR,
+  EnrichedAggregateIR,
   EnrichedBoundedContextIR,
   EnrichedLoomModel,
   EnrichedSystemIR,
@@ -47,6 +51,7 @@ import type {
   UiIR,
   ValueObjectIR,
 } from "../types/loom-ir.js";
+import { isMaterializedProjection } from "../types/loom-ir.js";
 import {
   type ApiOperationIR,
   type ApiOperationParamIR,
@@ -60,11 +65,14 @@ import {
 import { exposedContexts } from "../util/exposed-contexts.js";
 import { classifyForWire } from "../util/invariant-classify.js";
 import { joinReadFieldNames } from "../util/join-read.js";
+import { forEachUiExpr } from "../util/model-exprs.js";
 import { clientActionGates, maskedPatchParams } from "../util/op-gates.js";
 import { pagedFindRoutes } from "../util/paged-find-routes.js";
 import { isFrontendReadableProjection, projectionReadShape } from "../util/projection-read.js";
 import { requestNamesForContexts } from "../util/request-names.js";
 import { aggregateIsVersioned } from "../util/versioned-capability.js";
+import { walkExprDeep } from "../util/walk.js";
+import { forApiRead } from "../util/wire-access.js";
 import {
   emitsCommandRoute,
   workflowResultSegment,
@@ -85,6 +93,8 @@ export interface FrontendContract {
     components: ComponentIR[];
     /** The `currentUser` claim shape page expressions read. */
     user?: { fields: ContractField[]; registry?: string };
+    /** The tenant switchers the uis place (`OrgSwitch`), one per ui. */
+    orgSwitches?: OrgSwitchFacts[];
   };
   wire: {
     apis: ApiIR[];
@@ -107,6 +117,9 @@ export interface FrontendContract {
     /** Every projection of an exposed context a client reads, in declaration
      *  order. */
     projections: ContractProjection[];
+    /** Every folded projection of an exposed context: a client has no hook for
+     *  one, but reads its rows through a route.  Absent with none. */
+    foldedProjections?: ContractProjection[];
     valueObjects: ContractValueObject[];
     enums: ContractEnum[];
   };
@@ -177,6 +190,10 @@ export interface ContractWorkflow {
   /** The instance row of an observable workflow
    *  (`GET /workflows/<wf>/instances`). */
   instance?: ContractInstanceField[];
+  /** The query handlers that answer one of its instances (`instanceReadOf`):
+   *  the operation a page calls once an api routes it, and the record it
+   *  answers. */
+  instanceReads?: { operation: string; record: string }[];
 }
 
 export interface ContractInstanceField {
@@ -228,7 +245,9 @@ export interface ContractValueObject {
   context?: string;
   /** A built-in (`Money`, `Currency`): the contexts that carry a copy of it. */
   carriers?: string[];
-  fields: ContractField[];
+  /** An `internal` field is not here.  `writeOnly`: a `secret` field, which a
+   *  client sends and no read answers. */
+  fields: (ContractField & { writeOnly?: true })[];
   derived: ContractField[];
   /** The invariants a client validates before sending (`classifyForWire`). */
   invariants: { expr: ExprIR; guard?: ExprIR; message?: MessageIR }[];
@@ -269,6 +288,43 @@ export interface ContractInvariant {
   message?: MessageIR;
 }
 
+/** In a ui with a tenant switcher, a link to a link-only route carries the
+ *  tab's tenant.  Marked on the contract's copy of the call. */
+const uiSwitchesTenant = (ui: UiIR): boolean => orgSwitchCallsOf(ui).length > 0;
+
+function markTenantLinks(sys: EnrichedSystemIR, uis: readonly UiIR[]): void {
+  const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
+  const linkOnly = new Set(
+    linkOnlyRoutes(sys.apis, contexts, sys.subdomains).map((r) => `${r.api}.${r.operationId}`),
+  );
+  for (const ui of uis) {
+    if (!uiSwitchesTenant(ui)) continue;
+    forEachUiExpr(ui, ({ expr }) =>
+      walkExprDeep(expr, (e) => {
+        if (e.kind !== "call" || e.callKind !== "page-api-op") return;
+        const op = e.pageApiOp;
+        if (linkOnly.has(`${op.apiName}.${op.operationId}`)) op.tenantLink = true;
+      }),
+    );
+  }
+}
+
+const orgSwitchRule = record<OrgSwitchFacts>("OrgSwitchFacts", {
+  ui: keep,
+  mine: keep,
+  others: keep,
+  registryLabelField: keep,
+  searchParam: keep,
+  tenantlessPaths: list(keep),
+});
+
+function orgSwitchesOf(sys: EnrichedSystemIR): { orgSwitches?: OrgSwitchFacts[] } {
+  const found = sys.uis
+    .flatMap((ui) => orgSwitchFacts(sys, ui) ?? [])
+    .map((f) => as<OrgSwitchFacts>(orgSwitchRule, f, `${sys.name}.ui ${f.ui}.orgSwitch`));
+  return found.length > 0 ? { orgSwitches: found } : {};
+}
+
 const field = record<ContractField>("ContractField", {
   name: keep,
   type: typeRule,
@@ -285,7 +341,6 @@ const fieldIR = record<FieldIR>("FieldIR", {
   accessSource: drop,
   default: exprRule,
   maskUnless: drop,
-  exposed: drop,
   origin: drop,
 });
 
@@ -375,6 +430,12 @@ const workflowRule = record<ContractWorkflow>("ContractWorkflow", {
       id: keep,
     }),
   ),
+  instanceReads: list(
+    record<{ operation: string; record: string }>("ContractInstanceRead", {
+      operation: keep,
+      record: keep,
+    }),
+  ),
 });
 
 const projectionRule = record<ContractProjection>("ContractProjection", {
@@ -461,12 +522,46 @@ function isDerivedWireRecord(p: PayloadIR): boolean {
   return p.synthesized && p.generic === undefined && p.variants === undefined;
 }
 
+/** `contexts` as a client of `reads` sees them.  The contract's aggregate,
+ *  response, operation, find and request-record entries resolve by name alone,
+ *  so a context the client does not read contributes nothing that a read one
+ *  also names — a `DeadLetter` store each producing backend hosts, or two
+ *  backends' own `Note`.  Without a clash every context is returned as is. */
+function unshadowed(
+  contexts: readonly EnrichedBoundedContextIR[],
+  reads: ReadonlySet<string>,
+): EnrichedBoundedContextIR[] {
+  const rowTypes = (a: EnrichedAggregateIR) => [a.name, ...a.parts.map((p) => p.name)];
+  const read = contexts.filter((c) => reads.has(c.name));
+  const readTypes = new Set(read.flatMap((c) => c.aggregates.flatMap(rowTypes)));
+  const readPayloads = new Set(read.flatMap((c) => c.payloads.map((p) => p.name)));
+  return contexts.map((c) => {
+    if (reads.has(c.name)) return c;
+    const shadowed = new Set(
+      c.aggregates.filter((a) => rowTypes(a).some((n) => readTypes.has(n))).map((a) => a.name),
+    );
+    const payloads = c.payloads.filter((p) => !readPayloads.has(p.name));
+    if (shadowed.size === 0 && payloads.length === c.payloads.length) return c;
+    return {
+      ...c,
+      aggregates: c.aggregates.filter((a) => !shadowed.has(a.name)),
+      repositories: c.repositories.filter((r) => !shadowed.has(r.aggregateName)),
+      payloads,
+    };
+  });
+}
+
+/** The contract of `sys`.  `reads` names the contexts one client reaches, when
+ *  the contract is built for a deployable: a same-named declaration of a
+ *  context outside them is left out. */
 export function buildFrontendContract(
   model: EnrichedLoomModel,
   sys: EnrichedSystemIR,
+  reads?: ReadonlySet<string>,
 ): FrontendContract {
   const at = `system ${sys.name}`;
-  const contexts = exposedContexts(sys);
+  const served = exposedContexts(sys);
+  const contexts = reads ? unshadowed(served, reads) : served;
   // A membership role is not a session claim: the session probe never carries
   // it unless the `user { }` block declares `role`, so a gate reading it is the
   // server's to decide.
@@ -549,12 +644,14 @@ export function buildFrontendContract(
 
   const workflows: ContractWorkflow[] = [];
   const projections: ContractProjection[] = [];
+  const foldedProjections: ContractProjection[] = [];
   const requestNames = requestNamesForContexts(contexts);
   for (const ctx of contexts) {
     for (const wf of ctx.workflows) {
       const command = emitsCommandRoute(wf);
       const resultSegment = command ? workflowResultSegment(wf) : undefined;
       const runPath = command ? workflowRunPath(wf) : undefined;
+      const instanceReads = instanceReadsOf(ctx, wf.name);
       workflows.push(
         as(
           workflowRule,
@@ -584,12 +681,30 @@ export function buildFrontendContract(
                   })),
                 }
               : {}),
+            ...(instanceReads.length > 0 ? { instanceReads } : {}),
           },
           `${at}.workflows.${wf.name}`,
         ),
       );
     }
     for (const proj of ctx.projections ?? []) {
+      if (isMaterializedProjection(proj)) {
+        foldedProjections.push(
+          as(
+            projectionRule,
+            {
+              name: proj.name,
+              context: ctx.name,
+              fields: (proj.wireShape ?? []).map((f) => ({
+                name: f.name,
+                type: f.type,
+                optional: !!f.optional,
+              })),
+            },
+            `${at}.projections.${proj.name}`,
+          ),
+        );
+      }
       if (!isFrontendReadableProjection(proj)) continue;
       const joined = joinReadFieldNames(proj);
       projections.push(
@@ -613,6 +728,7 @@ export function buildFrontendContract(
   workflows.sort((a, b) => a.name.localeCompare(b.name));
 
   const uis = sys.uis.map((u) => as<UiIR>(uiRule, u, `${at}.ui ${u.name}`));
+  markTenantLinks(sys, uis);
   const eventNames = new Set(sys.uis.flatMap((u) => u.notifications.map((n) => n.eventType)));
   // A client decodes the events its contexts declare (Flutter's wire models)
   // as well as the ones a notification names.
@@ -623,7 +739,11 @@ export function buildFrontendContract(
       if (!exposed.has(ctx.name) && !eventNames.has(ev.name)) continue;
       if (events.some((e) => e.name === ev.name)) continue;
       events.push({
-        ...as<ContractRecord>(eventRule, ev, `${at}.events.${ev.name}`),
+        ...as<ContractRecord>(
+          eventRule,
+          { ...ev, fields: forApiRead(ev.fields) },
+          `${at}.events.${ev.name}`,
+        ),
         context: ctx.name,
       });
     }
@@ -647,6 +767,7 @@ export function buildFrontendContract(
             },
           }
         : {}),
+      ...orgSwitchesOf(sys),
     },
     wire: {
       apis: sys.apis.map((a) => as<ApiIR>(apiRule, a, `${at}.api ${a.name}`)),
@@ -658,6 +779,7 @@ export function buildFrontendContract(
       events,
       workflows,
       projections,
+      ...(foldedProjections.length > 0 ? { foldedProjections } : {}),
       valueObjects: [],
       enums: [],
     },
@@ -786,12 +908,16 @@ function valueObjectContract(
   at: string,
   carriers?: readonly string[],
 ): ContractValueObject {
-  const available = new Set(vo.fields.map((f) => f.name));
+  const fields = vo.fields.filter((f) => f.access !== "internal");
+  const available = new Set(fields.map((f) => f.name));
   return {
     name: vo.name,
     ...(context !== undefined ? { context } : {}),
     ...(carriers !== undefined ? { carriers: [...carriers] } : {}),
-    fields: vo.fields.map((f) => as<ContractField>(fieldIR, f, `${at}.${f.name}`)),
+    fields: fields.map((f) => ({
+      ...as<ContractField>(fieldIR, f, `${at}.${f.name}`),
+      ...(f.access === "secret" ? { writeOnly: true as const } : {}),
+    })),
     derived: vo.derived.map((d) =>
       as<ContractField>(
         field,

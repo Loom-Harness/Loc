@@ -56,7 +56,7 @@ system AcmeVue {
     subdomain Catalog {
         context Products has handlers {
 
-            aggregate Product has crud {
+            aggregate Product is optimisticallyConcurrent, has crud {
                 sku: string check skuMustBeUpToFortyUppercaseLettersDigitsOrDashes: sku.matches("^[A-Z0-9][A-Z0-9-]*$") && sku.length <= 40
                 price: Money
                 invariant skuIsRequired: sku.trim().length > 0
@@ -84,7 +84,7 @@ system AcmeVue {
                 retention: ephemeral
             }
 
-            aggregate Order has crud {
+            aggregate Order is optimisticallyConcurrent, has crud {
                 customerId: string check customerIdIsRequired: customerId.trim().length > 0
                 status: OrderStatus
                 placedAt: datetime
@@ -157,12 +157,8 @@ system AcmeVue {
             workflow placeOrder {
               create(customerId: string, productId: Products.Product id, quantity: int) {
                 precondition quantityMustBePositive: quantity > 0
-                  let order = Order.create(
-                      customerId: customerId,
-                      status: Draft,
-                      placedAt: now()
-                  )
-                  order.addLine(productId, quantity)
+                  let order: Order id = send CreateOrderCommand { customerId: customerId, status: Draft, placedAt: now() }
+                  send AddLineOrderCommand { id: order, productId: productId, qty: quantity }
               }
             }
         }
@@ -195,7 +191,7 @@ system AcmeVue {
     subdomain CustomerMgmt {
         context Customers has handlers {
 
-            aggregate Customer has crud {
+            aggregate Customer is optimisticallyConcurrent, has crud {
 
                 // Inline `check` per-property sugar — desugars to an
                 // invariant on the parent.  Single-field shapes get

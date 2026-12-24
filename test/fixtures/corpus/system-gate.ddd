@@ -12,14 +12,16 @@ system SystemGate {
   subdomain Core {
     tenancy using Org
     permissions { blocked, found }
-    context Desk has handlers {
-      aggregate Org has crud {
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
       policy {
         write Org requires currentUser.permissions.contains(permissions.found)
       }
-      aggregate Card is tenantOwned {
+    }
+    context Desk has handlers, multitenancy {
+      aggregate Card is optimisticallyConcurrent {
         title: string
         state: string = "new"
         create(title: string) {
@@ -33,10 +35,10 @@ system SystemGate {
           state := "marked"
         }
       }
-      aggregate Trace is tenantOwned has crud {
+      aggregate Trace is optimisticallyConcurrent has crud {
         label: string
       }
-      event CardFiled is tenantOwned { card: Card id }
+      event CardFiled { card: Card id }
 
       channel DeskEvents {
         carries: CardFiled
@@ -48,40 +50,40 @@ system SystemGate {
       workflow markCard {
         card: Card id
         create(e: CardFiled) by e.card {
-          let c = Cards.get(e.card)
-          c.mark()
+          send MarkCardCommand { id: e.card }
         }
       }
       // Its own gate, with the same test: nothing is written.
       workflow traceRefused {
         card: Card id
         create(e: CardFiled) by e.card requires !currentUser.permissions.contains(permissions.blocked) {
-          let t = Trace.create(label: "refused")
+          send CreateTraceCommand { label: "refused" }
         }
       }
       // The gate says the system principal passes it.
       workflow traceAdmitted {
         card: Card id
         create(e: CardFiled) by e.card requires currentUser.isSystem || !currentUser.permissions.contains(permissions.blocked) {
-          let t = Trace.create(label: "admitted")
+          send CreateTraceCommand { label: "admitted" }
         }
       }
       // `isSystem` alone is not enough when a claim test stands beside it.
       workflow traceBoth {
         card: Card id
         create(e: CardFiled) by e.card requires currentUser.isSystem && !currentUser.permissions.contains(permissions.blocked) {
-          let t = Trace.create(label: "both")
+          send CreateTraceCommand { label: "both" }
         }
       }
     }
   }
   api DeskApi has routes(of: Core)
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
   resource deskState { for: Desk, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Desk]
-    dataSources: [deskState]
+    contexts: [Directory, Desk]
+    dataSources: [directoryState, deskState]
     serves: DeskApi
     port: 4000
     auth: required

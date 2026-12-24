@@ -67,7 +67,7 @@ describe("strip-erasable constructors (Node type-stripping compatibility)", () =
               amount: int
               currency: string
             }
-            aggregate Item has crud {
+            aggregate Item is optimisticallyConcurrent, has crud {
               price: Cost
             }
           }

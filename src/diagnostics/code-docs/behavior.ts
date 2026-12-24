@@ -28,6 +28,12 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.can-operation": "05-expressions.md#can--the-permission-query",
   "loom.can-args": "05-expressions.md#can--the-permission-query",
   "loom.handler-duplicate": "03-domain-modeling.md#commandhandler--queryhandler",
+  "loom.return-error": "06-behavior-and-statements.md#fail--the-declared-error",
+  "loom.return-type-mismatch": "06-behavior-and-statements.md#return--the-exception-less-outcome",
+  "loom.return-missing": "06-behavior-and-statements.md#return--the-exception-less-outcome",
+  "loom.fail-not-error": "06-behavior-and-statements.md#fail--the-declared-error",
+  "loom.fail-undeclared": "06-behavior-and-statements.md#fail--the-declared-error",
+  "loom.fail-unreachable": "06-behavior-and-statements.md#fail--the-declared-error",
   "loom.handler-return-untyped":
     "06-behavior-and-statements.md#handler-bodies--commandhandler--queryhandler",
   "loom.handler-return-not-last":
@@ -44,6 +50,12 @@ export const anchors: Readonly<Record<string, string>> = {
     "09-payloads-and-unions.md#error--httpstatus--exception-less-problemdetails",
   "loom.ignoring-clause-placement":
     "10-repositories-and-queries.md#ignoring--capability-filter-bypass",
+  "loom.ignoring-create-missing-field":
+    "../capabilities.md#ignoring-on-a-create--keep-imported-values",
+  "loom.ignoring-create-tenant": "../capabilities.md#ignoring-on-a-create--keep-imported-values",
+  "loom.ignoring-create-no-stamp": "../capabilities.md#ignoring-on-a-create--keep-imported-values",
+  "loom.ignoring-create-event-log": "../capabilities.md#ignoring-on-a-create--keep-imported-values",
+  "loom.ignoring-send": "../capabilities.md#ignoring-on-a-create--keep-imported-values",
   "loom.handler-unrecognised-statement": "13-workflows.md#body-vocabulary",
   "loom.handler-starts-workflow":
     "06-behavior-and-statements.md#handler-bodies--commandhandler--queryhandler",
@@ -55,11 +67,11 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.throw-kind-integration-unsupported": "18-testing.md#tothrow--the-throw-assertion",
   "loom.extern-component-has-body": "21-externs.md#extern-component",
   "loom.extern-function-shadows-stdlib": "21-externs.md#extern-function",
-  "loom.domain-service-gated-operation":
-    "23-domain-services-and-seeds.md#the-no-infra-contract-phase-⑦-ir-validator",
   "loom.domain-service-no-principal":
     "23-domain-services-and-seeds.md#the-no-infra-contract-phase-⑦-ir-validator",
   "loom.domain-service-no-emit":
+    "23-domain-services-and-seeds.md#the-no-infra-contract-phase-⑦-ir-validator",
+  "loom.domain-service-changes-aggregate":
     "23-domain-services-and-seeds.md#the-no-infra-contract-phase-⑦-ir-validator",
   "loom.domain-service-no-mutation":
     "23-domain-services-and-seeds.md#the-no-infra-contract-phase-⑦-ir-validator",

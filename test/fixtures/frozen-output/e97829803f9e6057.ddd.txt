@@ -27,7 +27,7 @@ system TransactionalWorkflowEventRollback {
     context Ledger has handlers {
       event Debited { acct: Acct id, amount: int }
 
-      aggregate Acct has crud {
+      aggregate Acct is optimisticallyConcurrent, has crud {
         name: string
         balance: int
 
@@ -38,19 +38,24 @@ system TransactionalWorkflowEventRollback {
         }
       }
 
-      aggregate Audit { note: string }
+      aggregate Audit is optimisticallyConcurrent { note: string }
+
+      command CreateAudit { note: string }
+      commandHandler CreateAudit(cmd: CreateAudit): Audit id {
+        let o = Audit.create(note: cmd.note)
+        return o.id
+      }
 
       // The consumer whose side effect must not survive a rollback.
       workflow onDebit {
         a: Acct id
-        create(e: Debited) by e.acct { let x = Audit.create(note: "debited") }
+        create(e: Debited) by e.acct { send CreateAudit { note: "debited" } }
       }
 
       // Commits: its `Debited` reaches the reactor once, after the commit.
       workflow debitOnce transactional {
         create(src: Acct id) {
-          let s = Acct.get(src)
-          s.debit(10)
+          send DebitAcctCommand { id: src, amount: 10 }
         }
       }
 
@@ -58,10 +63,8 @@ system TransactionalWorkflowEventRollback {
       // first handle's save has already drained its `Debited`.
       workflow debitTwice transactional {
         create(src: Acct id) {
-          let first = Acct.get(src)
-          let second = Acct.get(src)
-          first.debit(10)
-          second.debit(10)
+          send DebitAcctCommand { id: src, amount: 10 }
+          send DebitAcctCommand { id: src, amount: 10 }
         }
       }
     }

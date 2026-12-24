@@ -9,7 +9,7 @@
 system ChannelsBrokerMixedDurableSys {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customerId: string
         status: string
         operation place() {
@@ -19,7 +19,7 @@ system ChannelsBrokerMixedDurableSys {
           emit OrderNoted { order: id }
         }
       }
-      aggregate Note {
+      aggregate Note is optimisticallyConcurrent {
         orderRef: string
       }
       event OrderPlaced { order: Order id, at: datetime }
@@ -34,10 +34,16 @@ system ChannelsBrokerMixedDurableSys {
         delivery: queue
         retention: work
       }
+      command CreateNote { orderRef: string }
+      commandHandler CreateNote(cmd: CreateNote): Note id {
+        let o = Note.create(orderRef: cmd.orderRef)
+        return o.id
+      }
+
       workflow noteIt {
         orderId: Order id
         create(e: OrderNoted) by e.order {
-          let n = Note.create(orderRef: "noted")
+          send CreateNote { orderRef: "noted" }
         }
       }
     }

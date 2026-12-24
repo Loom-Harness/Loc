@@ -1,0 +1,6 @@
+{
+  "kind": "refusal",
+  "why": "the Ecto step renderer refuses the cross-context foreign-key steps; crossContextForeignKeys gives a frozen host none, so no elixir chain holds one",
+  "reviewUntil": "2027-01-14",
+  "hash": "086b3791438703401774a16d32670d0be852b7abfa280d138beceb9e198b3f7f"
+}

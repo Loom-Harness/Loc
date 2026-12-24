@@ -15,11 +15,13 @@ system CacheById {
 
   subdomain Core {
     tenancy using Org
-    context Catalog has handlers {
-      aggregate Org {
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent {
         name: string
       }
-      aggregate Item is tenantOwned, softDeletable has crud(updateOnly: true), softDelete {
+    }
+    context Catalog has handlers, multitenancy {
+      aggregate Item is softDeletable, optimisticallyConcurrent has crud(updateOnly: true), softDelete {
         name: string
         cost: int mask unless currentUser.role == manager
         create(name: string, cost: int) {
@@ -30,13 +32,12 @@ system CacheById {
           name := to
         }
       }
-      aggregate Note is tenantOwned, auditable has crud {
+      aggregate Note is timestamped, attributed, optimisticallyConcurrent has crud {
         body: string
       }
       workflow relabel {
         create(item: Item id, to: string) {
-          let i = Item.get(item)
-          i.rename(to)
+          send RenameItemCommand { id: item, to: to }
         }
       }
       policy {
@@ -48,12 +49,13 @@ system CacheById {
   api CatalogApi has routes(of: Core)
   storage primary { type: postgres }
   storage hot { type: inMemory }
+  resource directoryState { for: Directory, kind: state, use: primary }
   resource catalogState { for: Catalog, kind: state, use: primary }
   resource catalogCache { for: Catalog, kind: cache, use: hot, ttl: 5m }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Catalog]
-    dataSources: [catalogState, catalogCache]
+    contexts: [Directory, Catalog]
+    dataSources: [directoryState, catalogState, catalogCache]
     serves: CatalogApi
     port: 4000
     auth: required

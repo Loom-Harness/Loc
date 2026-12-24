@@ -27,6 +27,7 @@ import { numericEncode } from "../_numeric/target.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { runBypassesByRetrieval } from "../_persistence/run-bypass.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
+import { type PositionTable, renderAt, renderElementAt } from "../_type/position.js";
 import { drizzleImportLine } from "./drizzle-imports.js";
 import {
   aggregateIsAudited,
@@ -49,6 +50,7 @@ import {
   drizzleOrderBy,
   readScopeUsesPrincipal,
 } from "./repository-find-predicate.js";
+import { deletesByRowVersion, rowVersionDeleteMethod } from "./repository-guarded-write.js";
 import { collectEnums, collectValueObjects } from "./repository-imports-builder.js";
 import { repoPortImportLine, repoPortName } from "./repository-port-builder.js";
 import { saveTransaction } from "./repository-save-builder.js";
@@ -214,7 +216,7 @@ export function buildDocumentRepositoryFile(
     ...saveTransaction(agg, [
       `      const existing = await tx.select({ ${ROW_VERSION_FIELD}: schema.${tableName}.${ROW_VERSION_FIELD} }).from(schema.${tableName}).where(eq(schema.${tableName}.id, aggregate.id));`,
       `      if (existing.length === 0) {`,
-      // The `onCreate` stamps (`auditable`, `tenantOwned`'s tenantId, a
+      // The `onCreate` stamps (`timestamped` / `attributed`, `tenantOwned`'s tenantId, a
       // hand-written `stamp onCreate`) land HERE, on the doc payload, exactly as
       // the relational path lands them on the row (`.values(stampInsert(row))`,
       // emit/audit-stamp.ts).  A document aggregate has one opaque jsonb column,
@@ -256,12 +258,14 @@ export function buildDocumentRepositoryFile(
     // inside the jsonb, so there's nothing to cascade.  Gated on a reachable
     // `destroy` (the routes only call `repo.delete` then).
     ...(emitsDelete
-      ? [
-          `  async delete(id: ${idVar}): Promise<void> {`,
-          `    await this.db.delete(schema.${tableName}).where(eq(schema.${tableName}.id, id));`,
-          `  }`,
-          "",
-        ]
+      ? deletesByRowVersion(agg)
+        ? [...rowVersionDeleteMethod(agg, { idType: idVar, tableName }), ""]
+        : [
+            `  async delete(id: ${idVar}): Promise<void> {`,
+            `    await this.db.delete(schema.${tableName}).where(eq(schema.${tableName}.id, id));`,
+            `  }`,
+            "",
+          ]
       : []),
     ...findMethods.flatMap((m) => [m, ""]),
     ...runMethods.flatMap((m) => [m, ""]),
@@ -586,7 +590,7 @@ function documentFindMethod(
 ): string {
   const tableName = N.stem(plural(agg.name));
   const usesUser = findUsesCurrentUser(find);
-  const baseParams = find.params.map((p) => `${N.binding(p.name)}: ${tsParamType(p.type)}`);
+  const baseParams = find.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`);
   const params = (usesUser ? [...baseParams, `currentUser: ${TT.User}`] : baseParams).join(", ");
   const pred = findPredicate(agg, find, ctx);
   const isArray = find.returnType.kind === "array";
@@ -837,54 +841,42 @@ export function deserializeField(
   return accessor;
 }
 
+/** The TypeScript type a stored field has inside a JSON document. */
 export function docFieldType(t: TypeIR, ctx: EnrichedBoundedContextIR): string {
-  if (t.kind === "optional") return `${docFieldType(t.inner, ctx)} | null`;
-  if (t.kind === "primitive") {
-    switch (t.name) {
-      case "int":
-      case "long":
-      case "decimal":
-        return "number";
-      case "bool":
-        return "boolean";
-      case "json":
-        return "unknown";
-      default:
-        // string / guid / money / datetime — all carried as strings in JSON.
-        return "string";
-    }
-  }
-  if (t.kind === "id" || t.kind === "enum") return "string";
-  if (t.kind === "valueobject") {
+  return renderAt("documentField", DOCUMENT_FIELD, t, ctx);
+}
+
+const asNumber = (): string => "number";
+/** Text in JSON: also money, an instant, an id and an enum. */
+const asText = (): string => "string";
+
+type DocumentTable = PositionTable<"documentField", EnrichedBoundedContextIR, string>;
+
+const DOCUMENT_VALUE: DocumentTable["value"] = {
+  int: asNumber,
+  long: asNumber,
+  decimal: asNumber,
+  bool: () => "boolean",
+  json: () => "unknown",
+  string: asText,
+  guid: asText,
+  money: asText,
+  date: asText,
+  datetime: asText,
+  id: asText,
+  enum: asText,
+  // Stored as the object it is.
+  File: (t) => renderTsType(t),
+  valueobject: (t, ctx) => {
     const vo = findValueObjectInScope(ctx, t.name);
     if (!vo) return "unknown";
     return `{ ${vo.fields.map((vf) => `${vf.name}: ${docFieldType(vf.type, ctx)}`).join("; ")} }`;
-  }
-  if (t.kind === "array") return `${docFieldType(t.element, ctx)}[]`;
-  return "unknown";
-}
+  },
+};
 
-export function tsParamType(t: TypeIR): string {
-  // A collection keeps its element type (`string[]`, `Ids.XId[]`); the shared
-  // TS type renderer owns the element mapping.
-  if (t.kind === "array") return renderTsType(t);
-  if (t.kind === "id") return `${TT.Ids}.${t.targetName}Id`;
-  if (t.kind === "enum") return t.name;
-  if (t.kind === "primitive") {
-    switch (t.name) {
-      case "int":
-      case "long":
-      case "decimal":
-        return "number";
-      case "money":
-        return TT.Decimal;
-      case "bool":
-        return "boolean";
-      case "datetime":
-        return "Date";
-      default:
-        return "string";
-    }
-  }
-  return "string";
-}
+const DOCUMENT_FIELD: DocumentTable = {
+  value: DOCUMENT_VALUE,
+  element: DOCUMENT_VALUE,
+  optional: (inner, ctx) => `${docFieldType(inner, ctx)} | null`,
+  list: (element, ctx) => `${renderElementAt("documentField", DOCUMENT_FIELD, element, ctx)}[]`,
+};

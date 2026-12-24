@@ -34,7 +34,15 @@
 import { blankTsLiterals } from "../../util/ts-scan.js";
 import { UndeclaredNameError } from "../../util/undeclared-name.js";
 import { tsClashAlias } from "../_symbols/plan.js";
-import { hasMarkers, type ImportSymbol, ref, resolveMarkers, spelling } from "./symbol.js";
+import {
+  CLOSE,
+  hasMarkers,
+  type ImportSymbol,
+  OPEN,
+  ref,
+  resolveMarkers,
+  spelling,
+} from "./symbol.js";
 
 /** `import { <name> [as <alias>] } from "<module>"`. */
 export function tsNamed(module: string, name: string, alias?: string): ImportSymbol {
@@ -121,6 +129,15 @@ const LOCAL_MODULE = ".";
 export function tsLocal(name: string, construct?: string): ImportSymbol {
   const module = construct === undefined ? LOCAL_MODULE : `${LOCAL_MODULE}/_${construct}_`;
   return { lang: "ts", module, name };
+}
+
+/** Whether `text` is exactly one reference to a local `<Name>Schema` standing
+ *  for the model type `Name`: a named wire schema of an enum or value object. */
+export function isLocalSchemaRef(text: string): boolean {
+  const m = /^ts\|([^|]*)\|([^|]*)\|/.exec(text.slice(OPEN.length, -CLOSE.length));
+  if (!text.startsWith(OPEN) || !text.endsWith(CLOSE) || text.indexOf(CLOSE) !== text.length - 1)
+    return false;
+  return m !== null && m[1] === `${LOCAL_MODULE}/_${m[2]!.replace(/Schema$/, "")}_`;
 }
 
 const isLocal = (s: ImportSymbol): boolean =>

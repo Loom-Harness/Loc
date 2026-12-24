@@ -26,8 +26,8 @@ system S {
     context C has handlers {
       enum Status { Draft, Live }
       valueObject Address { street: string  zip: string? }
-      aggregate Other has crud { name: string }
-      aggregate Thing has crud {
+      aggregate Other is optimisticallyConcurrent, has crud { name: string }
+      aggregate Thing is optimisticallyConcurrent, has crud {
         title: string
         status: Status
         price: money
@@ -51,7 +51,7 @@ system S {
       id: "00000000-0000-4000-8000-000000000001",
       title: "sample",
       status: "Draft",
-      price: "sample",
+      price: "1.00",
       ratio: 1,
       count: 1,
       ok: false,

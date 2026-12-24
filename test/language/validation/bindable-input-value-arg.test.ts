@@ -21,7 +21,7 @@ async function parse(source: string) {
 
 const sys = (input: string) => `
 system S {
-  subdomain M { context C has handlers { aggregate Order { sku: string } } }
+  subdomain M { context C has handlers { aggregate Order is optimisticallyConcurrent { sku: string } } }
   api SalesApi has routes(of: M)
   ui WebApp {
     page P {

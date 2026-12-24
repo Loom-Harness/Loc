@@ -17,7 +17,7 @@ system Shop {
   api A has routes(of: S)
   subdomain S { context C has handlers {
     error Rejected { reason: string }
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       code: string  status: string
       operation confirm(): Order or Rejected { status := "confirmed" }
     }

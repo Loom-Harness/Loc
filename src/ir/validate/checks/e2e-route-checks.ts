@@ -48,12 +48,12 @@ import type {
   AggregateIR,
   ApiIR,
   BoundedContextIR,
+  DeclaredSystemIR,
   ExprIR,
   LiteralKind,
   ProjectionIR,
   RepositoryIR,
   SubdomainIR,
-  SystemIR,
   TestE2EIR,
   TestStmtIR,
   TypeIR,
@@ -95,7 +95,7 @@ interface MagicCall {
 
 export function validateE2ERouteContract(
   test: TestE2EIR,
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   modulesByName: Map<string, SubdomainIR>,
   diags: LoomDiagnostic[],
 ): void {
@@ -130,7 +130,11 @@ export function validateE2ERouteContract(
     }
     const resolved = resolveAggregate(call.slug, contexts);
     if (resolved) {
-      if (call.verb === "all") checkListQuery(call, resolved.agg, source, diags);
+      // A bare `all()` is the list read even beside an `operation all()`.
+      const listRead =
+        call.verb === "all" &&
+        (call.args.length === 0 || !resolved.agg.operations.some((o) => o.name === "all"));
+      if (listRead) checkListQuery(call, resolved.agg, source, diags);
       else checkApiPayload(call, resolved.agg, contexts, source, diags);
       continue;
     }
@@ -558,11 +562,14 @@ function apiRouteExists(
   // derived history read deliberately sits beside `finds` on
   // `RepositoryIR.historyFind` — so it is checked against that field, exactly
   // as the renderer gates it.
-  if (verb === "history") return repo?.historyFind != null;
+  // A declared `operation history()` wins over the derived read, as it does
+  // in the renderer.
+  const declared = ops.some((o) => o.kind === "operation" && o.operation?.name === verb);
+  if (verb === "history") return declared || repo?.historyFind != null;
   // The canonical destroy only: a NAMED `destroy archive { }` has no DELETE
   // route, and the renderer lets it fall through to the operation arm.
   if (verb === "destroy" && canonicalDestroy(agg)) return ops.some((o) => o.kind === "destroy");
-  if (ops.some((o) => o.kind === "operation" && o.operation?.name === verb)) return true;
+  if (declared) return true;
   // A find must be one the derivation LISTS.  `findRepoQuery` in the renderer
   // matches any `repo.finds` entry by name, including a `synthesized: true`
   // retrieval (the criterion-backed reads enrichment materialises for

@@ -1,12 +1,13 @@
-// The realtime room is keyed on the org the request operates in (realtime-org.mjs).
-// `tenant: header` has no home org, so the token's tenant claim is the same for
-// every caller: a stream keyed on the claim would put every org's browsers in one
-// room.  Two members, one org each, stream the same event type; a note touched in
+// The realtime room is keyed on the tenant the request operates in (realtime-tenant.mjs).
+// `tenant: header` has no home tenant, so the token's tenant claim is the same for
+// every caller: a stream keyed on the claim would put every tenant's browsers in one
+// room.  Two members, one tenant each, stream the same event type; a note touched in
 // `acme` reaches `acme`'s browser and never `globex`'s.
 //
-// An org-less event on a `delivery: broadcast` channel is one message to every
+// A tenant-less event on a `delivery: broadcast` channel is one message to every
 // signed-in browser: a product notice raised in the shared `Catalog` context
-// reaches both orgs' browsers.
+// reaches both tenants' browsers.  Its frame spells each `datetime` and `money` as
+// the REST read of the same values does (RS-38, RS-12).
 system RealtimeOrg {
   roles { admin grants [membersManage] }
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
@@ -16,36 +17,55 @@ system RealtimeOrg {
     permissions { membersManage }
     sensitivity { pii }
     context People has handlers {
-      aggregate Org has crud { name: string }
-      aggregate Note is tenantOwned has crud {
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      aggregate Note is tenantOwned, optimisticallyConcurrent has crud {
         text: string
-        operation touch() { emit NoteTouched { note: id } }
+        at: datetime?
+        fee: money?
+        operation touch(atTime: datetime, charge: money) {
+          at := atTime
+          fee := charge
+          emit NoteTouched { note: id, at: atTime, fee: charge, margin: charge }
+        }
       }
       policy MemberProfileReader(): bool = currentUser.email != null
-      aggregate Member is tenantOwned { }
+      aggregate Member is tenantOwned, optimisticallyConcurrent { }
 
-      event NoteTouched is tenantOwned { note: Note id }
+      event NoteTouched is tenantOwned { note: Note id  at: datetime  fee: money
+        margin: money mask unless currentUser.id == "ann"  }
       channel Live { carries: NoteTouched  delivery: broadcast  retention: ephemeral }
 
       seed default raw {
         Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
         Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
         Member { id: "00000000-0000-4000-8000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "ann", role: "admin", name: "Ann", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000003", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "eve", role: "admin", name: "Eve", status: "active" }
         Member { id: "00000000-0000-4000-8000-000000000002", tenantId: "00000000-0000-4000-8000-0000000000b2", user: "gil", role: "admin", name: "Gil", status: "active" }
       }
 
       policy {
         write Org requires currentUser.tenantId == "root"
+        // The frames' source is read-gated: one member receives none of them.
+        read Note requires currentUser.id != "eve"
       }
     }
   }
   subdomain Shop {
     context Catalog has handlers {
-      aggregate Product has crud {
+      published valueObject Price { amount: money  since: datetime }
+      aggregate Product is optimisticallyConcurrent, has crud {
         title: string
-        operation announce(text: string) { emit ProductNotice { product: id, text: text } }
+        at: datetime?
+        fee: money?
+        price: Price?
+        operation announce(text: string, atTime: datetime, charge: money) {
+          at := atTime
+          fee := charge
+          price := Price { amount: charge, since: atTime }
+          emit ProductNotice { product: id, text: text, at: atTime, fee: charge, price: Price { amount: charge, since: atTime } }
+        }
       }
-      published event ProductNotice { product: Product id  text: string }
+      published event ProductNotice { product: Product id  text: string  at: datetime  fee: money  price: Price }
       channel Notices { carries: ProductNotice  delivery: broadcast  retention: ephemeral }
     }
   }

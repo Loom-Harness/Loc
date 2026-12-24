@@ -34,7 +34,7 @@ system TransactionalWorkflowPostCommitDispatch {
     context Ledger has handlers {
       event Debited { acct: Acct id, peer: Acct id, amount: int }
 
-      aggregate Acct has crud {
+      aggregate Acct is optimisticallyConcurrent, has crud {
         name: string
         balance: int
 
@@ -51,14 +51,20 @@ system TransactionalWorkflowPostCommitDispatch {
 
       criterion Named(n: string) of Acct = this.name == n
 
-      aggregate Audit { note: string, peerBalance: int }
+      aggregate Audit is optimisticallyConcurrent { note: string, peerBalance: int }
+
+      command CreateAudit { note: string  peerBalance: int }
+      commandHandler CreateAudit(cmd: CreateAudit): Audit id {
+        let o = Audit.create(note: cmd.note, peerBalance: cmd.peerBalance)
+        return o.id
+      }
 
       // The consumer: records the peer's balance as it reads it.
       workflow onDebit {
         a: Acct id
         create(e: Debited) by e.acct {
           let p = Acct.get(e.peer)
-          let x = Audit.create(note: "debited", peerBalance: p.balance)
+          send CreateAudit { note: "debited", peerBalance: p.balance }
         }
       }
 
@@ -66,11 +72,10 @@ system TransactionalWorkflowPostCommitDispatch {
       // before `d` is credited.
       workflow debitOnce transactional {
         create(name: string, dst: Acct id) {
-          let d = Acct.get(dst)
           if let s = Acct.find(Named(name)) {
-            s.debit(10, dst)
+            send DebitAcctCommand { id: s.id, amount: 10, peer: dst }
           }
-          d.credit(10)
+          send CreditAcctCommand { id: dst, amount: 10 }
         }
       }
 
@@ -78,11 +83,10 @@ system TransactionalWorkflowPostCommitDispatch {
       // fails.
       workflow debitThenOverdraw transactional {
         create(name: string, dst: Acct id) {
-          let d = Acct.get(dst)
           if let s = Acct.find(Named(name)) {
-            s.debit(10, dst)
+            send DebitAcctCommand { id: s.id, amount: 10, peer: dst }
           }
-          d.debit(1000, dst)
+          send DebitAcctCommand { id: dst, amount: 1000, peer: dst }
         }
       }
     }

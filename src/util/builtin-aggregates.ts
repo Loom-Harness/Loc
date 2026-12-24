@@ -147,7 +147,7 @@ export const DEAD_LETTER_AGGREGATE: BuiltinAggregate = {
       type: "json",
       optional: false,
       column: "payload",
-      doc: "the event's wire JSON; each event field declared `mask unless` is null for a caller its predicate does not admit",
+      doc: "the event's wire JSON; each event field declared `mask unless` is null for a caller its predicate does not admit, and an `internal` or `secret` one is left out (the stored row keeps it, so `retry` delivers it)",
       // The delivery row's origin snapshot (`DELIVERY_ENVELOPE.originKey`):
       // the relay's, not the event's.
       hiddenKeys: ["__origin"],
@@ -273,11 +273,18 @@ export const AUDIT_STORE: BuiltinAggregate = {
       doc: "the principal as recorded at command time",
     },
     {
-      name: "operatingOrg",
+      name: "operatingTenant",
       type: "string",
       optional: true,
-      column: "operating_org",
-      doc: "the org the actor operated in",
+      column: "operating_tenant",
+      doc: "the tenant the actor operated in",
+    },
+    {
+      name: "correlationId",
+      type: "string",
+      optional: true,
+      column: "correlation_id",
+      doc: "the request the line was written in, as the logs name it",
     },
     {
       name: "at",
@@ -290,8 +297,8 @@ export const AUDIT_STORE: BuiltinAggregate = {
   operations: [],
 };
 
-/** The access record: what a switch of the operating org into an org other
- *  than the caller's home org leaves behind, in the operating org's own
+/** The access record: what a switch of the operating tenant into a tenant other
+ *  than the caller's home tenant leaves behind, in the operating tenant's own
  *  `access_records` table.  One row per actor, reason and UTC day: the switch
  *  gate inserts the day's first row and moves `lastSeen` and `count` on every
  *  repeat. */
@@ -300,7 +307,7 @@ export const ACCESS_RECORD_AGGREGATE: BuiltinAggregate = {
   repository: ACCESS_RECORDS,
   response: ACCESS_RECORD_RESPONSE,
   seenBy:
-    "the tenancy registry's context, where the registry rung (`allow on <Registry> when …`) lets a caller switch into a foreign org",
+    "the tenancy registry's context, where the registry rung (`allow on <Registry> when …`) lets a caller switch into a foreign tenant",
   store: { kind: "context", indexes: [["actor", "reason"]] },
   capabilities: [],
   fields: [
@@ -358,6 +365,16 @@ export function runtimeTableStore(
 ): Extract<BuiltinStore, { kind: "outbox" }> | undefined {
   const store = builtinAggregate(name)?.store;
   return store?.kind === "outbox" ? store : undefined;
+}
+
+/** The field of `agg` that holds a stored event's wire (a dead letter's
+ *  `payload`): what it answers is the event's fields, not one value. */
+export function storedEventField(agg: {
+  readonly name: string;
+  readonly builtin?: boolean;
+}): string | undefined {
+  if (!keepsRowsInRuntimeTable(agg)) return undefined;
+  return builtinAggregate(agg.name)?.fields.find((f) => f.type === "json")?.name;
 }
 
 /** Whether `agg` keeps its rows in a runtime table (a built-in over the

@@ -1395,7 +1395,7 @@ function aggregateView(ast: Model, name: string): ViewGraph {
     .map((b) => b.key)
     .filter((k) => !k.startsWith("op:"));
   let lifecycleIndex = 0;
-  // `is auditable, has tenantOwned(...)` on the aggregate header — one compact
+  // `is timestamped, attributed, has tenantOwned(...)` on the aggregate header — one compact
   // node listing the capability mixins, so the members the macro layer splices
   // in aren't attributed to thin air.
   const headerItems = wordedCalls(agg.header);
@@ -1494,7 +1494,6 @@ function aggregateView(ast: Model, name: string): ViewGraph {
           summary: [
             `(${c.params.map((p) => cstText(p)).join(", ")})`,
             plural(c.body.length, "stmt"),
-            ...(c.audited ? ["audited"] : []),
           ],
         });
         break;

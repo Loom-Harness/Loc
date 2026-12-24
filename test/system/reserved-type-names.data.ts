@@ -25,6 +25,8 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "MiddlewareHandler",
     "RequestLogger",
     "SERVICE_NAME",
+    // Sign-out reads it off `globalThis`, so a model type cannot shadow it.
+    "AbortSignal",
     // The database registry (`platform/databases.ts`) binds no model name; a
     // domain type of either name is imported under an alias beside it.
     "DATABASES",
@@ -34,6 +36,9 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     // beside a domain type of the same name.
     "UpstreamFailed",
     "PortCallsOf",
+    // MikroORM's enum, named by a transaction that pins a level; it is imported
+    // under an alias beside a domain type of the same name.
+    "IsolationLevel",
     "DatabaseName",
     // The answer door (`platform/wire.ts`) binds no model name.
     "JSONParsed",
@@ -100,6 +105,8 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "DisallowedError",
     "Document",
     "DomainError",
+    // obs/query-error.ts patches drizzle's error class; that unit binds no model name.
+    "DrizzleQueryError",
     "Element",
     "EntityManager",
     "Error",
@@ -116,6 +123,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Extract",
     "ForbiddenError",
     "Function",
+    "Gauge",
     "Generator",
     "Global",
     "HTTPException",
@@ -184,6 +192,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Redis",
     "ReferenceError",
     "ReferencedInUseError",
+    "RecordTypes",
     "Reflect",
     "RegExp",
     "Registry",

@@ -55,6 +55,9 @@ const DELIBERATELY_DROPPED: Readonly<Record<string, string>> = {
   // member's origin would mis-attribute every diagnostic raised against the
   // merge.
   origin: "synthetic context has no single source span",
+  // Which tenancy a context joins is read off the declared contexts, by name
+  // (`tenancyOfContext`), before any merge.
+  joinsTenancy: "a merge happens inside one tenancy's view",
 };
 
 /** Field names a top-level IR interface / object type declares, including

@@ -199,15 +199,17 @@ describe("parsing & validation of examples", () => {
         }
         event OrderPlaced { order: Order id, at: datetime }
 
+        command CreateOrder { customerId: Customer id  status: OrderStatus  placedAt: datetime }
+        commandHandler CreateOrder(cmd: CreateOrder): Order id {
+          let o = Order.create(customerId: cmd.customerId, status: cmd.status, placedAt: cmd.placedAt)
+          return o.id
+        }
+
         workflow placeOrder {
       create(customerId: Customer id, placedAt: datetime) {
           let customer = Customer.get(customerId)
-          let order = Order.create(
-            customerId: customerId,
-            status: Draft,
-            placedAt: placedAt
-          )
-          emit OrderPlaced { order: order.id, at: placedAt }
+          let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: placedAt }
+          emit OrderPlaced { order: order, at: placedAt }
         }
     }
 
@@ -244,7 +246,7 @@ describe("parsing & validation of examples", () => {
 
         subdomain Sales {
           context Orders {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               customerId: string
               status: string
             }
@@ -292,7 +294,7 @@ describe("parsing & validation of examples", () => {
         }
         subdomain Sales {
           context Orders {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               status: string
               operation cancel() requires currentUser.role == manager {
                 status := "cancelled"
@@ -321,7 +323,7 @@ describe("parsing & validation of examples", () => {
             ordersRead
           }
           context Orders {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               customerId: string
               status: string
             }
@@ -607,7 +609,7 @@ describe("page metamodel — grammar smoke tests", () => {
         subdomain M {
           context C {
             enum Status { Draft, Confirmed }
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               status: Status
               derived label: string = match {
                 status == Draft => "Pending"
@@ -629,7 +631,7 @@ describe("page metamodel — grammar smoke tests", () => {
       system Acme {
         subdomain M {
           context C {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               total: int
               operation noop() {
                 let f = x => {
@@ -702,7 +704,7 @@ describe("page metamodel — grammar smoke tests", () => {
               label: string,
               hidden: bool
             }
-            aggregate X { name: string }
+            aggregate X is optimisticallyConcurrent { name: string }
           }
         }
       }
@@ -721,7 +723,7 @@ describe("page metamodel — grammar smoke tests", () => {
         subdomain M {
           context C {
             enum Status { Open, Closed }
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               state: Status
               total: int
             }
@@ -741,7 +743,7 @@ describe("page metamodel — grammar smoke tests", () => {
       system Acme {
         subdomain M {
           context C {
-            aggregate Post {
+            aggregate Post is optimisticallyConcurrent {
               title: string
               body: string
             }
@@ -762,7 +764,7 @@ describe("page metamodel — grammar smoke tests", () => {
         theme { primary: "#3b82f6" }
         subdomain M {
           context C {
-            aggregate Metric {
+            aggregate Metric is optimisticallyConcurrent {
               primary: bool
               search: string
               events: int

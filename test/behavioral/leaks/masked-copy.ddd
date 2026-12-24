@@ -1,0 +1,46 @@
+// A masked value stored in a field of another aggregate, whose own routes show
+// it to every caller.  `Whole` answers the aggregate itself, which the
+// serializer masks: it must stay clean.
+system LeakMaskedCopy {
+  roles { hr staff }
+  user { id: guid  tenantId: string  role: string }
+
+  subdomain Core {
+    tenancy using Org
+    context Work has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      policy { write Org requires currentUser.role == hr }
+      aggregate Emp is tenantOwned, optimisticallyConcurrent has crud {
+        name: string
+        pay: int mask unless currentUser.role == hr
+      }
+      aggregate Note is tenantOwned, optimisticallyConcurrent has crud { amount: int }
+
+      queryHandler Whole(emp: Emp id): Emp { let e = Emp.get(emp) return e }
+      workflow CopyPay {
+        create(emp: Emp id) { let e = Emp.get(emp) send CreateNoteCommand { amount: e.pay } }
+      }
+    }
+  }
+  api WorkApi has routes(of: Core) {
+    route GET "/exits/whole/{emp}" -> Work.Whole
+  }
+  storage pg { type: postgres }
+  resource state { for: Work, kind: state, use: pg }
+  deployable d {
+    platform: node
+    contexts: [Work]
+    dataSources: [state]
+    serves: WorkApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Emp { plural: Emps }
+  term Note { plural: Notes }
+  term CopyPay { plural: CopyPays }
+}

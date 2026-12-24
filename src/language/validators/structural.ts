@@ -417,7 +417,7 @@ function checkWorkflow(wf: Workflow, accept: ValidationAcceptor): void {
 }
 
 /** True for a `Ty` naming an `error` payload. */
-function isErrorTy(t: Ty): boolean {
+export function isErrorTy(t: Ty): boolean {
   return t.kind === "record" && t.shape.of === "payload" && t.shape.ref.kind === "error";
 }
 
@@ -507,7 +507,7 @@ function checkWorkflowCreateReturn(c: WorkflowCreateDecl, accept: ValidationAcce
   const last = c.body[c.body.length - 1];
   if (last && isReturnStmt(last)) allowed.add(last);
   for (const n of AstUtils.streamAst(c)) {
-    if (!isReturnStmt(n) || allowed.has(n)) continue;
+    if (!isReturnStmt(n) || n.fail || allowed.has(n)) continue;
     accept(
       "error",
       inMatchArm(n)
@@ -538,7 +538,7 @@ function checkWorkflowCreateReturn(c: WorkflowCreateDecl, accept: ValidationAcce
   }
   const returns = armForm ? armForm.returns : last && isReturnStmt(last) ? [last] : [];
   if (!c.returnType || !declared) {
-    for (const ret of returns) {
+    for (const ret of returns.filter((r) => !r.fail)) {
       accept(
         "error",
         diagMessage("loom.workflow-return-untyped", { workflow: wfName, create: label }),
@@ -566,7 +566,8 @@ function checkWorkflowCreateReturn(c: WorkflowCreateDecl, accept: ValidationAcce
     );
     return;
   }
-  for (const ret of returns) {
+  // A `fail` is checked against the declared errors (`fail-statement.ts`).
+  for (const ret of returns.filter((r) => !r.fail)) {
     const bad =
       declared.kind !== "unknown" &&
       misfit(
@@ -772,22 +773,6 @@ export function checkAggregate(agg: Aggregate, accept: ValidationAcceptor): void
   // `validateEventSourcedDiscipline` (ir/validate), so the contract shows
   // live in the editor as you type, not only at `generate` time.
   checkEventSourcedDiscipline(agg, accept);
-  // `aggregate X audited` covers every PUBLIC command action.  With none, the
-  // trail is silently empty — and an empty audit trail is worse than an absent
-  // one, because a history view over it still reads as authoritative.  Warn so
-  // the mistake surfaces at authoring time rather than as a blank History tab.
-  if (agg.audited) {
-    const hasPublicCommand = agg.members.some(
-      (m) => (isOperation(m) && !m.private) || isCreate(m) || isDestroy(m),
-    );
-    if (!hasPublicCommand) {
-      accept("warning", diagMessage("loom.audited-no-command", { name: agg.name }), {
-        node: agg,
-        property: "audited",
-        code: "loom.audited-no-command",
-      });
-    }
-  }
   // Ensure unique part names within the aggregate
   const partNames = new Set<string>();
   let displayDerived: DerivedProp | undefined;

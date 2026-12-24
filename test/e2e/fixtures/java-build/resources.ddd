@@ -1,7 +1,7 @@
 system RC {
   subdomain D {
     context Sales has handlers {
-      aggregate Order has crud { name: string }
+      aggregate Order is optimisticallyConcurrent, has crud { name: string }
       workflow archive {
         create(name: string) {
           let prev = salesFiles.get("orders/" + name)

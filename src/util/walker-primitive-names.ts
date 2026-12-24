@@ -57,6 +57,7 @@ export const WALKER_LAYOUT_PRIMITIVES: ReadonlySet<string> = new Set([
   // Display.
   "Loader",
   "LocaleSwitcher",
+  "OrgSwitch",
   "Apps",
   "Anchor",
   "Image",
@@ -90,6 +91,7 @@ export const WALKER_LAYOUT_PRIMITIVES: ReadonlySet<string> = new Set([
   "Skeleton",
   "Alert",
   "QueryView",
+  "InstanceView",
   "Modal",
   // Code rendering — syntax-highlighted via highlight.js CDN at runtime.
   "CodeBlock",
@@ -225,6 +227,7 @@ export const WALKER_PRIMITIVE_SLOTS: ReadonlyMap<string, WalkerPrimitiveSlots> =
   ["Avatar", { max: 0 }],
   ["Loader", { max: 0 }],
   ["LocaleSwitcher", { max: 0 }],
+  ["OrgSwitch", { max: 0 }],
   ["Apps", { max: 0 }],
   ["Divider", { max: 0 }],
   // `Frame` is configured through named regions only; `NavLink` takes the one
@@ -237,6 +240,7 @@ export const WALKER_PRIMITIVE_SLOTS: ReadonlyMap<string, WalkerPrimitiveSlots> =
   ["Icon", { max: 0 }],
   ["Chart", { max: 0 }],
   ["QueryView", { max: 0 }],
+  ["InstanceView", { max: 0 }],
 ]);
 
 /** Primitives that carry an `of:` API/PROJECTION READ.
@@ -249,4 +253,8 @@ export const WALKER_PRIMITIVE_SLOTS: ReadonlyMap<string, WalkerPrimitiveSlots> =
  *  the two sets above: `walker-stdlib-completeness.test.ts` compares this set
  *  against the registry's `readsOf` entries, so a new read-bearing primitive
  *  fails CI until it is added. */
-export const WALKER_READ_PRIMITIVES: ReadonlySet<string> = new Set(["Chart", "QueryView"]);
+export const WALKER_READ_PRIMITIVES: ReadonlySet<string> = new Set([
+  "Chart",
+  "InstanceView",
+  "QueryView",
+]);

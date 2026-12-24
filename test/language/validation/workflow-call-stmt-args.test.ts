@@ -18,7 +18,7 @@ system Demo {
   subdomain S {
     context C {
       valueObject Coin { amount: decimal  currency: string  function scaled(f: int): decimal = amount * f }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         qty: int
         operation bump(n: int) { qty := qty + n }
       }

@@ -15,9 +15,9 @@ import {
   aggregatesNeedConcurrency,
 } from "../../../ir/util/aggregate-flags.js";
 import { contextStaticSubpathRoutes } from "../../../ir/util/api-surface.js";
-import { canonicalCreate, canonicalDestroy } from "../../../ir/util/canonical-lifecycle.js";
 import { realtimeEventTypes } from "../../../ir/util/channels.js";
 import { existsReadAggregates } from "../../../ir/util/in-app-exists.js";
+import { revokedSinceInviteSql } from "../../../ir/util/membership-aggregate.js";
 import { opHasProvSite } from "../../../ir/util/prov-id.js";
 import {
   MISSING_FILE_PART_DETAIL,
@@ -49,9 +49,10 @@ import {
 } from "../../../util/test-reset.js";
 import { TOOLCHAIN_VERSION } from "../../../util/toolchain-version.js";
 import { ref } from "../../_imports/symbol.js";
-import { tsImportSlot, tsNamed } from "../../_imports/ts.js";
+import { jsGlobal, tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { renderHonoBaseLogCall, renderHonoLogCall } from "../../_obs/render-hono.js";
 import { CHAIN_MANIFEST } from "../../_persistence/chain-folders.js";
+import { PG_UNIQUE_VIOLATION } from "../../_persistence/pg-sqlstate.js";
 import { baseRoutesImports, baseRoutesMount } from "../base-reader-builder.js";
 import {
   authModule,
@@ -176,12 +177,18 @@ function renderTestFailSendRoute(): string[] {
  *  `{ ms }` moves this process's clock forward and runs the timers that came
  *  due, `{ reset: true }` puts it back on the wall clock.  A production process
  *  registers neither, so it has no way to move time. */
-function renderTestClockRoute(usingMikro: boolean, timerTables: readonly string[]): string[] {
+function renderTestClockRoute(
+  usingMikro: boolean,
+  timerTables: readonly string[],
+  noMigrator: boolean,
+): string[] {
   const clear = timerTables.map((t) => {
     const statement = JSON.stringify(`delete from ${t}`);
     return usingMikro
       ? `        await db.getConnection().execute(${statement});`
-      : `        await ${T.asMigrator}(db, async (db) => { await db.execute(${T.sql}.raw(${statement})); });`;
+      : noMigrator
+        ? `        await db.execute(${T.sql}.raw(${statement}));`
+        : `        await ${T.asMigrator}(db, async (db) => { await db.execute(${T.sql}.raw(${statement})); });`;
   });
   return [
     `    ${T.installTestClock}();`,
@@ -258,9 +265,16 @@ function renderTestResetRoute(
   /** Clear every database of a deployable that keeps state in several, each
    *  as its own migrator. */
   severalDatabases = false,
+  /** The project ships no migrator module (it owns no migrations): the reset
+   *  runs on the handle it was given. */
+  noMigrator = false,
   testClock?: { timerTables: readonly string[] },
   testDelivery?: { settle: boolean; faults: boolean; outbox: boolean },
 ): string[] {
+  // `await asMigrator(<handle>, async (db) => { … }[, url])`, or the same
+  // body called on the handle itself.
+  const asOwner = (handle: string): string =>
+    noMigrator ? "await (async () => {" : `await ${T.asMigrator}(${handle}, async (db) => {`;
   // MikroORM spells raw SQL `em.getConnection().execute(sql)` and hands back
   // the rows directly; drizzle spells it `db.execute(sql\`…\`)` and wraps them
   // in `{ rows }`.  The same two-line seam the timer scheduler's store uses
@@ -310,10 +324,11 @@ function renderTestResetRoute(
       : severalDatabases
         ? [
             "      const targets: string[] = [];",
-            `      for (const { name, migratorUrl } of ${T.DATABASES}) {`,
-            `      targets.push(...(await ${T.asMigrator}(${T.databaseHandle}(name), async (db) => {`,
+            `      for (const { name${noMigrator ? "" : ", migratorUrl"} } of ${T.DATABASES}) {`,
+            ...(noMigrator ? [`      const db = ${T.databaseHandle}(name);`] : []),
+            `      targets.push(...(${asOwner(`${T.databaseHandle}(name)`)}`,
           ]
-        : [`      const targets = await ${T.asMigrator}(db, async (db) => {`]),
+        : [`      const targets = ${asOwner("db")}`]),
     ...discover,
     "      const targets = found.map(",
     '        (t) => `"${t.schemaname}"."${t.tablename}"`,',
@@ -341,11 +356,15 @@ function renderTestResetRoute(
         ? ["      resetTables.push(...targets);", "      }", "      const targets = resetTables;"]
         : []
       : severalDatabases
-        ? ["      return targets;", "      }, migratorUrl)));", "      }"]
-        : ["      return targets;", "      });"]),
+        ? [
+            "      return targets;",
+            noMigrator ? "      })()));" : "      }, migratorUrl)));",
+            "      }",
+          ]
+        : ["      return targets;", noMigrator ? "      })();" : "      });"]),
     '      return c.json({ status: "reset", tables: targets.length });',
     "    });",
-    ...(testClock ? renderTestClockRoute(usingMikro, testClock.timerTables) : []),
+    ...(testClock ? renderTestClockRoute(usingMikro, testClock.timerTables, noMigrator) : []),
     ...(testDelivery?.settle
       ? renderTestSettleRoute(usingMikro, tables, severalDatabases, testDelivery.outbox)
       : []),
@@ -355,50 +374,85 @@ function renderTestResetRoute(
 }
 
 /** The registry-style object `membershipRoleMiddleware` is given: `roleOf` reads
- *  the role of the user's active membership row in the request's operating org,
- *  or null; `bind` claims the pending rows invited by the caller's e-mail.
- *  Under drizzle `roleOf` reads through the aggregate's own read scope — the
- *  tenant floor, which is the operating org — like every other read of the
- *  table; `bind` crosses orgs by design (an invite binds wherever it was made),
+ *  the role of the user's active membership row in the tenant it is given (the
+ *  request's operating tenant, or the one a `with` block enters), or null; `bind` claims the pending rows invited by the caller's e-mail.
+ *  `roleOf` names that tenant AND reads through the aggregate's own read scope,
+ *  whose tenant floor is the ambient operating tenant: a caller asking from
+ *  another tenant's frame gets no role, never a role held elsewhere.  `bind` crosses tenants by design (an invite binds wherever it was made),
  *  so under mikroorm it turns the entity's tenant filter off — left on, the
- *  filter narrows the update to the operating org and an invite made in any
- *  other org never binds. */
-function renderMembershipRoleLookup(plan: MembershipRolePlan, usingMikro: boolean): string {
+ *  filter narrows the update to the operating tenant and an invite made in any
+ *  other tenant never binds. */
+function renderMembershipRoleLookup(
+  plan: MembershipRolePlan,
+  usingMikro: boolean,
+  /** The membership's database, on a deployable with several. */
+  database: string | undefined,
+): string {
   const { aggregate: agg, bind: b } = plan;
   const ttlMs = b.ttlDays * 24 * 60 * 60 * 1000;
   const cutoff = `new Date(Date.now() - ${ttlMs})`;
   const nameSet = (name: string) => `...(${name} === null ? {} : { ${b.nameField}: ${name} })`;
+  // A concurrent request of the same person may claim a tenant first: the
+  // active-row unique index refuses the second claim, which is then done.
+  const claimed = `.catch((err: unknown) => {\n          const e = err as { code?: string; cause?: { code?: string } };\n          if ((e.code ?? e.cause?.code) !== "${PG_UNIQUE_VIOLATION}") throw err;\n        })`;
   if (usingMikro) {
-    const row = JSON.stringify(`${agg.name}Row`);
+    const row = ref(tsNamed(barrel("entities"), `${agg.name}Row`));
     return [
       "{",
       "    async roleOf(userId, org) {",
-      `      return (await db.fork().findOne<{ ${plan.roleField}: string }>(${row}, { ${plan.tenantField}: org, ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)} }))?.${plan.roleField} ?? null;`,
+      `      return (await db.fork().findOne(${row}, { ${plan.tenantField}: org, ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)} }))?.${plan.roleField} ?? null;`,
       "    },",
       "    async bind(userId, email, name) {",
-      `      await db.fork().nativeUpdate(${row}, { ${plan.statusField}: ${JSON.stringify(b.invitedValue)}, ${b.emailField}: { $ilike: email.replace(/[\\\\%_]/g, (m) => "\\\\" + m) }, $or: [{ ${b.invitedAtField}: null }, { ${b.invitedAtField}: { $gt: ${cutoff} } }] }, { ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)}, ${nameSet("name")} }, { filters: false });`,
+      "      const em = db.fork();",
+      `      const address = email.replace(/[\\\\%_]/g, (m) => "\\\\" + m);`,
+      `      const rows = await em.find(${row}, { ${plan.statusField}: ${JSON.stringify(b.invitedValue)}, ${b.emailField}: { $ilike: address }, $or: [{ ${b.invitedAtField}: null }, { ${b.invitedAtField}: { $gt: ${cutoff} } }] }, { filters: false, orderBy: [{ ${b.invitedAtField}: "asc" }, { id: "asc" }] });`,
+      `      const held = new ${jsGlobal("Set")}((await em.find(${row}, { ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)} }, { filters: false })).map((m) => m.${plan.tenantField}));`,
+      // An invite issued before the caller's latest revocation in its tenant
+      // stays pending (`revokedSinceInviteSql`).
+      `      const meta = em.getMetadata().get(${row});`,
+      '      const table = [meta.schema, meta.tableName].filter(Boolean).map((part) => `"${part}"`).join(".");',
+      `      const stale = new ${jsGlobal("Set")}((await em.getConnection().execute<{ id: string }[]>(\`select i."id" from \${table} i where ${revokedSinceInviteSql("i", "${table}", "?")}\`, [userId])).map((r) => r.id));`,
+      "      for (const invite of rows) {",
+      "        if (stale.has(invite.id)) continue;",
+      `        if (held.has(invite.${plan.tenantField})) continue;`,
+      `        held.add(invite.${plan.tenantField});`,
+      `        await db.fork().nativeUpdate(${row}, { id: invite.id, ${plan.statusField}: ${JSON.stringify(b.invitedValue)} }, { ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)}, ${nameSet("name")} }, { filters: false })${claimed};`,
+      "      }",
       "    },",
       "  }",
     ].join("\n");
   }
   const t = `${T.schema}.${lowerFirst(plural(agg.name))}`;
   const scope = ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName(agg)));
+  const on =
+    database === undefined
+      ? "((handle ?? db) as typeof db)"
+      : `${ref(tsNamed(NODE_MODULES.databases, "readingOn"))}(${JSON.stringify(database)}, handle)`;
   return [
     "{",
-    // A cause's lookup inside a body reads through the body's transaction.
-    "    async roleOf(userId, _org, handle) {",
-    `      return (await ((handle ?? db) as typeof db).select({ role: ${t}.${plan.roleField} }).from(${t}).where(${T.and}(${T.eq}(${t}.${plan.userField}, userId), ${T.eq}(${t}.${plan.statusField}, ${JSON.stringify(plan.activeValue)}), ${scope}())).limit(1))[0]?.role ?? null;`,
+    // A lookup inside a body reads through the body's transaction.
+    "    async roleOf(userId, org, handle) {",
+    `      return (await ${on}.select({ role: ${t}.${plan.roleField} }).from(${t}).where(${T.and}(${T.eq}(${t}.${plan.userField}, userId), ${T.eq}(${t}.${plan.tenantField}, org), ${T.eq}(${t}.${plan.statusField}, ${JSON.stringify(plan.activeValue)}), ${scope}())).limit(1))[0]?.role ?? null;`,
     "    },",
     "    async bind(userId, email, name) {",
-    `      await db.update(${t}).set({ ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)}, ${nameSet("name")} }).where(${T.and}(${T.eq}(${t}.${plan.statusField}, ${JSON.stringify(b.invitedValue)}), ${T.sql}\`lower(\${${t}.${b.emailField}}) = lower(\${email})\`, ${T.sql}\`(\${${t}.${b.invitedAtField}} is null or \${${t}.${b.invitedAtField}} > \${${cutoff}})\`));`,
+    // One row per tenant, the oldest invite, and none in a tenant where the
+    // caller is already active: a person holds one membership there.
+    `      const open = ${T.and}(${T.eq}(${t}.${plan.statusField}, ${JSON.stringify(b.invitedValue)}), ${T.sql}\`lower(\${${t}.${b.emailField}}) = lower(\${email})\`, ${T.sql}\`(\${${t}.${b.invitedAtField}} is null or \${${t}.${b.invitedAtField}} > \${${cutoff}})\`, ${T.sql}\`not ${revokedSinceInviteSql(`\${${t}}`, `\${${t}}`, "${userId}")}\`);`,
+    `      const invites = await db.select({ id: ${t}.id, tenant: ${t}.${plan.tenantField} }).from(${t}).where(open).orderBy(${t}.${b.invitedAtField}, ${t}.id);`,
+    `      const held = new ${jsGlobal("Set")}((await db.select({ tenant: ${t}.${plan.tenantField} }).from(${t}).where(${T.and}(${T.eq}(${t}.${plan.userField}, userId), ${T.eq}(${t}.${plan.statusField}, ${JSON.stringify(plan.activeValue)})))).map((m) => m.tenant));`,
+    "      for (const invite of invites) {",
+    "        if (held.has(invite.tenant)) continue;",
+    "        held.add(invite.tenant);",
+    `        await db.update(${t}).set({ ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)}, ${nameSet("name")} }).where(${T.and}(${T.eq}(${t}.id, invite.id), ${T.eq}(${t}.${plan.statusField}, ${JSON.stringify(b.invitedValue)})))${claimed};`,
+    "      }",
     "    },",
     "  }",
   ].join("\n");
 }
 
-/** The partner read `bindPartnerLookup` is given: does the operating org hold
+/** The partner read `bindPartnerLookup` is given: does the operating tenant hold
  *  a partner row naming `from`?  Under drizzle it reads through the
- *  aggregate's own read scope, whose tenant floor is the operating org. */
+ *  aggregate's own read scope, whose tenant floor is the operating tenant. */
 function renderPartnerLookup(plan: PartnerLinkPlan, usingMikro: boolean): string {
   const { aggregate: agg } = plan;
   if (usingMikro) {
@@ -425,8 +479,11 @@ export function renderHttpIndex(
      *  opt-in.  \`outbox\` is false on a deployable with no durable delivery. */
     testDelivery?: { settle: boolean; faults: boolean; outbox: boolean };
     authRequired?: boolean;
+    /** The browser signs in with a cookie (`auth { oidc }`), so a request that
+     *  carries it is checked for its origin. */
+    cookieSession?: boolean;
     /** The deployable's `tenant: path` source: the first path segment of a
-     *  request that is an org id names the org and is stripped before routing. */
+     *  request that is a tenant id names the tenant and is stripped before routing. */
     tenantPath?: boolean;
     persistence?: string;
     /** The boot migrator ships with drizzle: `/ready` also compares the
@@ -448,6 +505,9 @@ export function renderHttpIndex(
      *  Absent (a single-context emit) → captured when a hosted workflow
      *  subscribes and the context carries a durable channel. */
     outbox?: boolean;
+    /** The deployable announces read-model completion notices
+     *  (\`readModelNotices\`), so the stream is mounted for them too. */
+    notices?: boolean;
     /** A typed in-system call to an `auth: required` callee forwards the
      *  caller's credential, so the request's credential is captured right
      *  after the auth middleware.  Absent → byte-identical output. */
@@ -463,9 +523,17 @@ export function renderHttpIndex(
      *  context: `currentUser.role` is read off the caller's active membership
      *  row (`membershipRoleMiddleware`).  Absent → byte-identical output. */
     membershipRole?: MembershipRolePlan;
-    /** The partner rows a cross-org emit's check reads (`hostedPartnerLink`),
+    /** The database its rows are in, on a deployable with several. */
+    membershipDatabase?: string;
+    /** The partner rows a cross-tenant emit's check reads (`hostedPartnerLink`),
      *  bound to this deployable's db.  Absent → byte-identical output. */
     partnerLink?: PartnerLinkPlan;
+    /** A tenant can be closed: the statement binding the middleware's closed-tenant
+     *  read to this deployable's db.  Present → the default dispatcher drops a
+     *  closed tenant's events.  Absent → byte-identical output. */
+    bindClosedOrgs?: string;
+    /** The project ships no migrator module.  Absent → byte-identical. */
+    noMigrator?: boolean;
   },
 ): string {
   const authRequired = !!options.authRequired;
@@ -497,18 +565,12 @@ export function renderHttpIndex(
   const baseImports = routedBases.flatMap(baseRoutesImports);
   const baseRoutes = routedBases.map(baseRoutesMount);
   const aggregateRoutes = aggregates.map((a) => {
-    // Aggregates with an audited OR provenanced public operation — or an
-    // audited lifecycle action (`create(...) audited` / `destroy audited`) —
-    // also receive `db` + `events` so the route can run its save + audit
-    // insert + provenance flush in one transaction (matches the
-    // transactional router signature in routes-builder; the lifecycle gate
-    // mirrors `auditCreate` / `auditDestroy` there).
-    const auditedCreateAction =
-      a.persistedAs === "eventLog" ? (a.creates?.[0] ?? null) : (canonicalCreate(a) ?? null);
+    // Aggregates with a provenanced public operation also receive `db` +
+    // `events` so the route can run its save + provenance flush in one
+    // transaction (matches the transactional router signature in
+    // routes-builder).
     const needsTx =
-      a.operations.some((o) => o.visibility === "public" && (o.audited || opHasProvSite(o))) ||
-      !!auditedCreateAction?.audited ||
-      !!canonicalDestroy(a)?.audited ||
+      a.operations.some((o) => o.visibility === "public" && opHasProvSite(o)) ||
       existsReadAggregates(a).length > 0 ||
       isChangeAudited(a);
     const repoArg = `new ${a.name}Repository(db, events)`;
@@ -565,7 +627,7 @@ export function renderHttpIndex(
   // default dispatcher with the realtime tee and mounts GET /realtime/events.
   // Persistence-neutral: `http/realtime.ts` emits on both adapters (it reads no
   // `db`), so the tee + the `/realtime` mount are NOT drizzle-gated.
-  const wireRealtime = realtimeEventTypes(ctx).size > 0;
+  const wireRealtime = realtimeEventTypes(ctx).size > 0 || !!options.notices;
   const realtimeMount = wireRealtime
     ? `  app.route("${API_BASE_PATH}/realtime", ${T.realtimeRoutes}());`
     : null;
@@ -588,7 +650,9 @@ export function renderHttpIndex(
     : T.NoopDomainEventDispatcher;
   // The projection tee wraps the in-process/Noop base so folds run on every
   // dispatched event before the (workflow) fan-out; realtime + outbox wrap that.
-  const defaultEventsExpr = layered(inProcessExpr);
+  const defaultEventsExpr = options.bindClosedOrgs
+    ? `${T.dropClosedOrgs}(${layered(inProcessExpr)})`
+    : layered(inProcessExpr);
   const workflowMount = hasWorkflows
     ? `  app.route("${API_BASE_PATH}/workflows", ${T.workflowsRoutes}(db, events));`
     : null;
@@ -625,7 +689,7 @@ export function renderHttpIndex(
     : null;
   const membershipMount =
     authRequired && options.membershipRole
-      ? `  app.use("*", ${T.membershipRoleMiddleware}(${renderMembershipRoleLookup(options.membershipRole, usingMikro)}));`
+      ? `  app.use("*", ${T.membershipRoleMiddleware}(${renderMembershipRoleLookup(options.membershipRole, usingMikro, options.membershipDatabase)}));`
       : null;
   const partnerMount =
     authRequired && options.partnerLink
@@ -642,6 +706,7 @@ export function renderHttpIndex(
     hasSeeds,
     options.systemTables,
     !!options.severalDatabases,
+    !!options.noMigrator,
     options.testClock,
     options.testDelivery,
   );
@@ -883,12 +948,19 @@ export function renderHttpIndex(
       "      credentials: true,",
       "    }),",
       "  );",
+      ...(authRequired && options.cookieSession
+        ? [
+            "  // A page of another origin may not use the caller's session cookie.",
+            `  app.use("*", ${T.cookieOriginGuard}());`,
+          ]
+        : []),
       "  // An empty request body reads as `{}` on every route (RS-39) — so a",
       "  // parameterless command answers a body-less POST the way it answers `{}`.",
       '  app.use("*", emptyBodyAsEmptyObject);',
       authMount,
       membershipMount,
       partnerMount,
+      options.bindClosedOrgs ?? null,
       options.idempotencyKeys
         ? `  app.use("*", ${ref(tsNamed(NODE_MODULES.idempotency, "idempotencyKeys"))}(db));`
         : null,
@@ -1157,21 +1229,21 @@ export function renderHttpIndex(
   );
 }
 
-/** `tenant: path` — an org id leading the path names the org: it is stripped
+/** `tenant: path` — a tenant id leading the path names the tenant: it is stripped
  *  before routing and carried to the auth middleware in an internal header
- *  (never trusted from the client).  A path with no leading org id is an org-less
+ *  (never trusted from the client).  A path with no leading tenant id is a tenant-less
  *  route and routes unchanged. */
 function renderTenantPathRewrite(): string[] {
   return [
-    "  // `tenant: path`: `/<org id>/…` names the org; the rest is the route.",
+    "  // `tenant: path`: `/<org id>/…` names the tenant; the rest is the route.",
     "  const routeFetch = app.fetch;",
     "  app.fetch = ((req: Request, ...rest: unknown[]) => {",
     "    const url = new URL(req.url);",
     "    const headers = new Headers(req.headers);",
-    '    headers.delete("x-org-from-path");',
+    '    headers.delete("x-tenant-from-path");',
     "    const m = /^\\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(\\/.*)?$/i.exec(url.pathname);",
     "    if (m) {",
-    '      headers.set("x-org-from-path", m[1]);',
+    '      headers.set("x-tenant-from-path", m[1]);',
     '      url.pathname = m[2] ?? "/";',
     "    }",
     "    return (routeFetch as (r: Request, ...a: unknown[]) => unknown)(new Request(url, new Request(req, { headers })), ...rest);",

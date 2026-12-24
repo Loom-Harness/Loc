@@ -1,0 +1,6 @@
+{
+  "title": "`create(…) ignoring <capability>`: an imported row keeps the supplied times and author, a later write stamps again",
+  "doc": "capabilities",
+  "backends": ["node"],
+  "frozenRefused": ["dotnet", "java", "python", "vanilla"]
+}

@@ -81,13 +81,13 @@ describe("capability LSP navigation (typed-capabilities.md Phase 5)", () => {
   it("go-to-definition returns nothing for a built-in capability (no source decl)", async () => {
     const src = `
 system D { subdomain M { context C {
-  aggregate Order is auditable { subject: string }
+  aggregate Order is timestamped, attributed, optimisticallyConcurrent { subject: string }
 }}}
 `;
     const Ddd = freshServices();
     const { document } = await validationHelper(Ddd)(src);
     const uri = document.textDocument.uri;
-    const pos = posAt(src, "auditable", src.indexOf("is auditable"));
+    const pos = posAt(src, "timestamped", src.indexOf("is timestamped"));
     const links = await Ddd.lsp.DefinitionProvider!.getDefinition(document, {
       textDocument: { uri },
       position: pos,

@@ -27,7 +27,7 @@ const SRC = (platform: string) => `
   system S {
     subdomain D {
       context C has handlers {
-        aggregate Article has crud, is softDeletable {
+        aggregate Article has crud, is softDeletable, optimisticallyConcurrent {
           title: string
           viewCount: int
         }

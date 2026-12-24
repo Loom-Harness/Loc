@@ -24,7 +24,7 @@ system Conduit {
       // The public face of a signed-in person. Credentials and e-mail live in
       // the identity provider; `createdBy` (auditable) is the owner, and
       // `unique (createdBy)` keeps it to one profile per person.
-      aggregate Profile is auditable {
+      aggregate Profile is timestamped, attributed, optimisticallyConcurrent {
         username: string
         bio: string?
         image: string?
@@ -40,7 +40,7 @@ system Conduit {
         }
       }
 
-      aggregate Follow is auditable {
+      aggregate Follow is timestamped, attributed, optimisticallyConcurrent {
         followee: Profile id
         unique (createdBy, followee)
         create(followee: Profile id) { }
@@ -52,7 +52,7 @@ system Conduit {
       // gate reads only the caller — so each owned member carries
       // `requires createdBy == currentUser.id` by hand, and `crud`
       // (whose `requires:` takes a parameterless policy) cannot carry it.
-      aggregate Article is auditable {
+      aggregate Article is timestamped, attributed, optimisticallyConcurrent {
         slug: string
         title: string
         description: string
@@ -77,7 +77,7 @@ system Conduit {
 
       // A tag on an article is its own row: `string[]` membership is not
       // queryable and a `string[]` cannot be grouped, a row can.
-      aggregate Tagging is auditable {
+      aggregate Tagging is timestamped, attributed, optimisticallyConcurrent {
         article: Article id
         tag: string
         unique (article, tag)
@@ -88,14 +88,14 @@ system Conduit {
         destroy requires createdBy == currentUser.id { }
       }
 
-      aggregate Favorite is auditable {
+      aggregate Favorite is timestamped, attributed, optimisticallyConcurrent {
         article: Article id
         unique (createdBy, article)
         create(article: Article id) { }
         destroy requires createdBy == currentUser.id { }
       }
 
-      aggregate Comment is auditable {
+      aggregate Comment is timestamped, attributed, optimisticallyConcurrent {
         article: Article id
         author: Profile id
         body: string

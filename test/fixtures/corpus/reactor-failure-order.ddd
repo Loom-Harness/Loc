@@ -9,7 +9,7 @@ system ReactorFailureOrder {
     context Desk has handlers {
       event TicketResolved { ticket: Ticket id, email: string, score: int }
 
-      aggregate Ticket has crud {
+      aggregate Ticket is optimisticallyConcurrent, has crud {
         email: string
         status: string
         score: int
@@ -21,7 +21,7 @@ system ReactorFailureOrder {
         }
       }
 
-      aggregate Survey has crud {
+      aggregate Survey is optimisticallyConcurrent, has crud {
         ticket: Ticket id
         email: string
         rating: int
@@ -43,9 +43,10 @@ system ReactorFailureOrder {
       workflow AskForRating {
         ticket: Ticket id
         create(e: TicketResolved) by e.ticket {
-          let s = Survey.create(ticket: e.ticket, email: e.email, rating: 0)
-          precondition s.email != "boom@example.test"
-          s.rate(e.score)
+          let s: Survey id = send CreateSurveyCommand { ticket: e.ticket, email: e.email, rating: 0 }
+          let sNow = Survey.get(s)
+          precondition sNow.email != "boom@example.test"
+          send RateSurveyCommand { id: s, r: e.score }
         }
       }
     }

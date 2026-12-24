@@ -35,7 +35,7 @@ describe("realtime SSE wire — Hono (delivery: broadcast)", () => {
       "export function realtimeTee(inner: DomainEventDispatcher): DomainEventDispatcher {",
     );
     expect(rt).toContain('import { streamSSE } from "hono/streaming";');
-    expect(rt).toContain("stream.writeSSE({ data: JSON.stringify(event), event: event.type })");
+    expect(rt).toContain("stream.writeSSE({ data: realtimeWire(event), event: event.type })");
     expect(rt).toContain('await stream.writeSSE({ data: "", event: "ping" });');
   });
 
@@ -86,9 +86,9 @@ system TenantRealtime {
   subdomain Core {
     tenancy using Organization
   context Fulfillment has handlers {
-    aggregate Order is tenantOwned has crud { status: string }
-    aggregate Plan has crud { code: string }
-    aggregate Organization has crud { name: string }
+    aggregate Order is tenantOwned, optimisticallyConcurrent has crud { status: string }
+    aggregate Plan is optimisticallyConcurrent, has crud { code: string }
+    aggregate Organization is optimisticallyConcurrent, has crud { name: string }
 
     published event OrderPlaced is tenantOwned { order: Order id, at: datetime }
     event PlanPublished { plan: Plan id, at: datetime }
@@ -172,11 +172,11 @@ const REALTIME_SYSTEM = `
 system RealtimeShop {
   subdomain Shipping {
   context Fulfillment has handlers {
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       customerId: string  status: string  total: int
       derived display: string = customerId
     }
-    aggregate Shipment {
+    aggregate Shipment is optimisticallyConcurrent {
       orderRef: Order id
       status: string
       operation markTracked() { status := "Tracked" }
@@ -191,15 +191,20 @@ system RealtimeShop {
       retention: ephemeral
     }
 
+    command CreateShipment { orderRef: Order id  status: string }
+    commandHandler CreateShipment(cmd: CreateShipment): Shipment id {
+      let o = Shipment.create(orderRef: cmd.orderRef, status: cmd.status)
+      return o.id
+    }
+
     workflow OrderFulfillment {
       orderId: Order id
       create(p: OrderPlaced) by p.order {
-        let ship = Shipment.create(orderRef: p.order, status: "Pending")
-        emit ShipmentRequested { shipment: ship.id, order: p.order, at: now() }
+        let ship: Shipment id = send CreateShipment { orderRef: p.order, status: "Pending" }
+        emit ShipmentRequested { shipment: ship, order: p.order, at: now() }
       }
       on(s: ShipmentRequested) by s.order {
-        let ship = Shipment.get(s.shipment)
-        ship.markTracked()
+        send MarkTrackedShipmentCommand { id: s.shipment }
       }
     }
   }
@@ -339,11 +344,11 @@ system Clin {
   subdomain Care {
   sensitivity { phi }
   context Clinic {
-  aggregate Visit {
+  aggregate Visit is optimisticallyConcurrent {
     notes: string
     operation note(text: string) { notes := text  emit VisitNoted { visit: id, notes: text, ref: text } }
   }
-  event VisitNoted is tenantOwned { visit: Visit id  notes: string sensitive(phi)  ref: string mask unless currentUser.role == doctor }
+  event VisitNoted is tenantOwned { visit: Visit id  notes: string internal sensitive(phi)  ref: string mask unless currentUser.role == doctor }
   channel Live { carries: VisitNoted  delivery: broadcast  retention: ephemeral }
   }
   }
@@ -355,7 +360,7 @@ system Clin {
 language Domain { term Visit { plural: Visits } }
 `;
 
-  it("drops sensitive and masked fields from every frame", async () => {
+  it("drops `internal` and masked fields from every frame", async () => {
     const files = await generateBackendFromSource(source, "node");
     const rt = files.get("host/realtime.ts") ?? "";
     expect(rt).toContain('VisitNoted: ["notes","ref"],');

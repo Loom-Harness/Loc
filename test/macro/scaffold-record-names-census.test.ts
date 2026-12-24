@@ -49,7 +49,7 @@ describe("scaffold record names census", () => {
       system S {
         subdomain D {
           context C has handlers {
-            aggregate Order { code: string  create(code: string) { code := code } }
+            aggregate Order is optimisticallyConcurrent { code: string  create(code: string) { code := code } }
             event Opened { amount: int }
             aggregate Ledger persistedAs: eventLog {
               total: int

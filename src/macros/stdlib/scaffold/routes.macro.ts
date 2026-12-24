@@ -1,10 +1,12 @@
 import {
   type Api,
   type ApiStatus,
+  type BoundedContext,
   isAggregate,
   type Route,
   type Subdomain,
 } from "../../../language/generated/ast.js";
+import { plural } from "../../../util/naming.js";
 import { MEMBERSHIP_FEED_HANDLER, MEMBERSHIP_FEED_PATH } from "../../../util/principal.js";
 import { defineMacro, handlerRef, httpStatus, route, sendRoute } from "../../api/index.js";
 import {
@@ -43,6 +45,25 @@ import {
   workflowStartRoutePath,
   workflowStartTargets,
 } from "./_handlers-shared.js";
+
+/** The handler or record a route the author wrote reaches. */
+const routedName = (r: Route): string | undefined => r.target?.handler ?? r.sends?.record;
+
+/** `GET /<registry>/search`, where `ctx` holds the registry's `Search<Registries>`
+ *  query and handler (`src/macros/stdlib/registry-search.ts`). */
+function registrySearchOf(
+  ctx: BoundedContext,
+  registries: ReadonlySet<string> | undefined,
+): { name: string; path: string } | undefined {
+  const members = ctx.members ?? [];
+  const registry = members.find((m) => isAggregate(m) && registries?.has(m.name));
+  if (!registry || !isAggregate(registry)) return undefined;
+  const name = `Search${plural(registry.name)}`;
+  const has = (type: string) =>
+    members.some((m) => m.$type === type && "name" in m && m.name === name);
+  if (!has("QueryHandler") || !has("PayloadDecl")) return undefined;
+  return { name, path: `${collectionPath(registry.name)}/search` };
+}
 
 /** Emit a `route <METHOD> <path> -> <Context>.<Handler>` for every eligible
  * source of every aggregate across the named subdomain's contexts
@@ -95,6 +116,16 @@ export default defineMacro({
       // A name an authored declaration holds is refused by `handlers`,
       // which emits nothing under it; the route to it is not emitted either.
       const taken = new Set(scaffoldNameConflicts(ctx).map((c) => c.name));
+      // The registry search, before the registry's `/{id}` read so `search` is
+      // never taken for an id.  The tenancy block writes its handler.
+      const search = registrySearchOf(ctx, facts?.registries);
+      if (
+        search &&
+        !authored.has(routeSlotOf("GET", search.path)) &&
+        !((target as Api).routes ?? []).some((r) => routedName(r) === search.name)
+      ) {
+        out.push(sendRoute("GET", search.path, ctx.name, search.name));
+      }
       for (const t of handlerTargets(ctx)) {
         if (authored.has(routeSlotOf(targetMethod(t), targetPath(t)))) continue;
         out.push(sendRoute(targetMethod(t), targetPath(t), ctx.name, targetRecordName(t)));
@@ -183,10 +214,10 @@ export default defineMacro({
             : route("GET", path, handlerRef(ctx.name, handler)),
         );
       }
-      // The tenancy's membership feed, org-less: the org switcher's "your
-      // orgs" source.  The membership macro emits its handler.
+      // The tenancy's membership feed, tenant-less: the tenant switcher's "your
+      // tenants" source.  The membership macro emits its handler.
       const holdsMembership = (ctx.members ?? []).some(
-        (m) => isAggregate(m) && m.name === facts?.membership,
+        (m) => isAggregate(m) && facts?.memberships?.has(m.name),
       );
       if (holdsMembership && !authored.has(routeSlotOf("GET", MEMBERSHIP_FEED_PATH))) {
         out.push(route("GET", MEMBERSHIP_FEED_PATH, handlerRef(ctx.name, MEMBERSHIP_FEED_HANDLER)));

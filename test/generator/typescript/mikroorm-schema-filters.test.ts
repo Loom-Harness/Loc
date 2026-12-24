@@ -70,7 +70,7 @@ describe("mikroorm entities — the read scope as named default filters", () => 
     );
     // Capability filters take the capability's name, so `ignoring` can name them.
     expect(root).toContain(
-      '"tenantOwned": { name: "tenantOwned", cond: () => ({ tenantId: requireCurrentUser().operatingOrg }), default: true },',
+      '"tenantOwned": { name: "tenantOwned", cond: () => ({ tenantId: requireCurrentUser().operatingTenant }), default: true },',
     );
     expect(root).toContain('"softDeletable": {');
     // Car's own restrictions, guarded by its discriminator.
@@ -145,7 +145,9 @@ describe("mikroorm repositories — reads state only their own where", () => {
     );
     expect(drivers).toContain("{ filters: false });");
     const trucks = file(f, "/truck.repository.ts");
-    expect(trucks).toContain("nativeDelete(TruckRow, { id: id as string }, { filters: false })");
+    expect(trucks).toMatch(
+      /nativeDelete\(TruckRow, \{ id: id as string, [^\n]*\}, \{ filters: false \}\)/,
+    );
   });
 });
 

@@ -26,6 +26,12 @@ export interface AggregateIR extends Sourced {
    * index (partial under `softDeletable`) from each entry; backends derive
    * the constraint-name → field map for the 23505 → 409 conflict mapping. */
   uniqueKeys: UniqueKeyIR[];
+  /** A uniqueness that holds over the rows `where` selects only, as a partial
+   *  unique index (`fields` are the aggregate's, `where` the Postgres predicate
+   *  over its columns).  Enrichment sets it on the system's membership table: a
+   *  tenant holds one ACTIVE membership of a person.  It follows from the
+   *  tenancy binding, which an emitter holding one aggregate cannot read. */
+  activeUniqueKey?: { fields: readonly string[]; where: string };
   functions: FunctionIR[];
   /** Mutate-kind actions only (the legacy `operation` keyword).
    * `create` / `destroy` actions are intentionally NOT here — they live
@@ -75,7 +81,7 @@ export interface AggregateIR extends Sourced {
    *  satisfy, on top of the read filter the load already reuses on every
    *  backend.  Set by enrichment for a `policy { deny write on X }` carve-out
    *  (the always-false `buildDenyFilter` sentinel), a policy-composed write
-   *  scope, and the registry's member read (a write keeps the operating org's
+   *  scope, and the registry's member read (a write keeps the operating tenant's
    *  row); `undefined` keeps the mutation seam identical to a read. */
   writeScopeFilter?: ExprIR;
   /** The tenancy restriction exactly as `tenantOwned` (or the registry
@@ -259,6 +265,10 @@ export interface ContextStampAssignmentIR {
   field: string;
   /** Lowered expression whose result is assigned to `field`. */
   value: ExprIR;
+  /** The capability that contributed this assignment (set when the expander
+   *  spliced it from a `capability`), else undefined.  What an `ignoring` on a
+   *  create resolves against. */
+  capability?: string;
 }
 
 /** The clauses every test block may carry, declared once.  Both are
@@ -302,8 +312,8 @@ export type TestStmtIR =
    *  until the next such line.  Context integration and api e2e tests only
    *  (`loom.test-principal-placement` / `loom.e2e-principal-ui`). */
   | { kind: "principal"; principal: TestPrincipalIR }
-  /** An `in { org: <seed name>, reason: "…" }` line: the requests after it
-   *  operate in that org (e2e only).  `org` is the registry seed row's `name`. */
+  /** An `in { tenant: <seed name>, reason: "…" }` line: the requests after it
+   *  operate in that tenant (e2e only).  `tenant` is the registry seed row's `name`. */
   | { kind: "org-context"; org?: string; reason?: string }
   /** `advance 31d` — the runtime's clock moves forward by `ms` (e2e only).
    *  `text` is the authored duration literal. */

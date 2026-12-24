@@ -7,7 +7,11 @@ import {
 import { isTenantScopedStream, STREAM_TENANT_METADATA } from "../../../ir/enrich/stream-tenancy.js";
 import { DELIVERY_COLUMNS, type DeliveryColumn } from "../../../ir/plan/delivery.js";
 import { eventLogTable, hasDurableEvents, hasStateRow } from "../../../ir/plan/index.js";
-import { type EventPayloadMask, eventPayloadMasks } from "../../../ir/plan/mask-points.js";
+import {
+  type EventPayloadMask,
+  eventHiddenFields,
+  eventPayloadMasks,
+} from "../../../ir/plan/mask-points.js";
 import { INSTANCE_UNKNOWN_TENANT, workflowInstanceRowScope } from "../../../ir/plan/route-scope.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { uniqueKeyFields } from "../../../ir/plan/unique-key.js";
@@ -102,10 +106,6 @@ export function renderSchema(
   opts: {
     /** Where the deployable keeps its system tables. */
     systemTables: SystemTables;
-    /** The aggregates whose audit rows this deployable writes, each against
-     *  its context's schema (`historyTargets`): one `audit_records` table per
-     *  schema, plus the `auditRecordsOf` lookup the writers go through. */
-    audit?: readonly HistoryTarget[];
     /** The same for `provenance_records` and `provenanceRecordsOf`. */
     provenance?: readonly HistoryTarget[];
     /** The deployable maps the outbox table (`ChannelPlan.hostedDurable` is
@@ -179,7 +179,7 @@ export function renderSchema(
         emitBuiltinTable(
           agg,
           runtimeStore,
-          eventPayloadMasks(ctx),
+          { masks: eventPayloadMasks(ctx), hidden: eventHiddenFields(ctx) },
           opts.systemTables,
           systemFactory(opts.systemTables, registerSchema),
         ),
@@ -341,10 +341,9 @@ export function renderSchema(
   for (const [owner, info] of eventLogs) {
     tables.push(emitEventLogTable(owner, info));
   }
-  // The audit and provenance history: one table per context schema, and the
+  // The provenance history: one table per context schema, and the
   // per-aggregate lookup every writer and reader goes through.
   for (const [kind, targets, render] of [
-    ["audit", opts.audit, auditTable],
     ["provenance", opts.provenance, provenanceTable],
   ] as const) {
     if (!targets || targets.length === 0) continue;
@@ -494,15 +493,13 @@ export function renderRuntimeSchema(opts: {
   readonly systemTables: SystemTables;
   readonly enums: readonly { name: string; values: readonly string[] }[];
   readonly outbox: boolean;
-  /** The audit / provenance history: one table per context schema and the
+  /** The provenance history: one table per context schema and the
    *  lookup every writer and reader goes through (`renderSchema`'s). */
-  readonly audit?: readonly HistoryTarget[];
   readonly provenance?: readonly HistoryTarget[];
 }): string {
   const tables: string[] = [];
   const schemaNames: string[] = [];
   for (const [kind, targets, render] of [
-    ["audit", opts.audit, auditTable],
     ["provenance", opts.provenance, provenanceTable],
   ] as const) {
     if (!targets || targets.length === 0) continue;
@@ -683,6 +680,13 @@ ${DELIVERY_COLUMNS.map((c) => `  ${camelizeSnake(c.name)}: ${drizzleDeliveryColu
 });`;
 }
 
+/** What a stored event's wire leaves out for every reader, and for a caller a
+ *  mask refuses. */
+interface StoredEventRedaction {
+  readonly masks: readonly EventPayloadMask[];
+  readonly hidden: ReturnType<typeof eventHiddenFields>;
+}
+
 /** The drizzle constant of a built-in aggregate: its fields (and, under
  *  tenancy, its `tenantId`) over the columns of the runtime table its rows
  *  live in (`src/util/builtin-aggregates.ts`).  No DDL derives from it — the
@@ -690,7 +694,7 @@ ${DELIVERY_COLUMNS.map((c) => `  ${camelizeSnake(c.name)}: ${drizzleDeliveryColu
 function emitBuiltinTable(
   agg: AggregateIR,
   b: Extract<BuiltinStore, { kind: "outbox" }>,
-  masks: readonly EventPayloadMask[],
+  events: StoredEventRedaction,
   systemTables: SystemTables,
   factory: string,
 ): string {
@@ -713,7 +717,7 @@ function emitBuiltinTable(
     ...tenant,
     ...descriptor.fields.map((f) =>
       f.hiddenKeys
-        ? `  ${f.name}: ${storedEventJson(f.hiddenKeys, masks, f.column)}${f.optional ? "" : ".notNull()"},`
+        ? `  ${f.name}: ${storedEventJson(f.hiddenKeys, events, f.column)}${f.optional ? "" : ".notNull()"},`
         : `  ${f.name}: ${column(kinds[f.type as keyof typeof kinds], f.column, !f.optional)},`,
     ),
     `});`,
@@ -721,15 +725,21 @@ function emitBuiltinTable(
 }
 
 /** A read-only `jsonb` column holding a stored event's wire: it drops `keys`
- *  (the runtime's own) and redacts each `mask unless` field of the event the
- *  object names in its `type`, unless the caller passes the field's predicate
+ *  (the runtime's own) and the fields no read discloses, and redacts each
+ *  `mask unless` field of the event the object names in its `type`, unless the caller passes the field's predicate
  *  (`eventPayloadMasks`).  A read with no caller redacts every masked field. */
 function storedEventJson(
   keys: readonly string[],
-  masks: readonly EventPayloadMask[],
+  { masks, hidden }: StoredEventRedaction,
   col: string,
 ): string {
-  const drop = keys.map((k) => `delete c[${JSON.stringify(k)}];`).join(" ");
+  const del = (k: string): string => `delete c[${JSON.stringify(k)}];`;
+  const drop = [
+    ...keys.map(del),
+    ...hidden.map(
+      (h) => `if (c.type === ${JSON.stringify(h.event)}) { ${h.fields.map(del).join(" ")} }`,
+    ),
+  ].join(" ");
   const arms = masks.map((m) => {
     const lines = m.fields.map((f) => {
       const pred = renderTsExpr(f.pred, { thisName: "this", principalExpr: "currentUser" });
@@ -749,36 +759,6 @@ function storedEventJson(
 function drizzleDeliveryColumn(c: DeliveryColumn): string {
   const base = drizzleRuntimeColumn({ kind: c.type }, c.name);
   return c.nullable ? base : `${base}.notNull()`;
-}
-
-/** One schema's audit table — `tableFactory` is `pgTable` or the schema's
- *  `<schema>Schema.table`. */
-function auditTable(name: string, tableFactory: string): string {
-  return `export const ${name} = ${tableFactory}("audit_records", {
-  auditId: text("audit_id").primaryKey(),
-  operationId: text("operation_id").notNull(),
-  action: text("action").notNull(),
-  targetType: text("target_type").notNull(),
-  targetId: text("target_id").notNull(),
-  actor: jsonb("actor"),
-  // NULLABLE like the shared MigrationsIR auditTableShape: a lifecycle action
-  // only has one side — create has no before, destroy has no after — and the
-  // writers pass null on exactly those paths.  On PGlite the Drizzle table IS
-  // the DDL (no migration runs), so a .notNull() here turns every audited
-  // create into a not-null violation that rolls the aggregate save back.
-  before: jsonb("before"),
-  after: jsonb("after"),
-  at: timestamp("at", { withTimezone: true }).notNull(),
-  status: text("status").notNull(),
-  correlationId: text("correlation_id"),
-  scopeId: text("scope_id"),
-  parentId: text("parent_id"),
-  tenantId: text("tenant_id"),
-  operatingOrg: text("operating_org"),
-}, (t) => [
-  index("audit_records_target_idx").on(t.targetType, t.targetId),
-  index("audit_records_correlation_idx").on(t.correlationId),
-]);`;
 }
 
 // Provenance history table.  Emitted only when the model declares at least
@@ -946,7 +926,7 @@ function emitWorkflowStateTable(
       lines.push(...drizzleColumnLines(f, ctx).map((s) => `  ${s}`));
     }
   }
-  // The instance's org, which leads its key (`workflowInstanceRowScope`).
+  // The instance's tenant, which leads its key (`workflowInstanceRowScope`).
   if (scope) {
     const unknown = JSON.stringify(INSTANCE_UNKNOWN_TENANT);
     lines.push(`  ${scope.field}: text("${scope.column}").notNull().default(${unknown}),`);
@@ -1214,14 +1194,21 @@ function pascalize(s: string): string {
  *  against a migrated one proposes dropping the index. */
 function uniqueIndexEntries(agg: AggregateIR, tableName: string): string[] {
   const softDeletable = agg.capabilities?.includes("softDeletable") ?? false;
-  return (agg.uniqueKeys ?? []).map((uk) => {
-    const fields = uniqueKeyFields(agg, uk);
+  const entry = (fields: readonly string[], predicate: string | undefined): string => {
     const cols = fields.map((c) => snake(c));
     const key = `${lowerFirst(agg.name)}${fields.map(pascalize).join("")}Uq`;
     const on = fields.map((c) => `table.${c}`).join(", ");
-    const where = softDeletable ? ".where(sql`is_deleted = false`)" : "";
+    const where = predicate ? `.where(sql\`${predicate}\`)` : "";
     return `    ${key}: uniqueIndex("${tableName}_${cols.join("_")}_uq").on(${on})${where},`;
-  });
+  };
+  const deleted = softDeletable ? "is_deleted = false" : undefined;
+  const member = agg.activeUniqueKey;
+  return [
+    ...(agg.uniqueKeys ?? []).map((uk) => entry(uniqueKeyFields(agg, uk), deleted)),
+    ...(member
+      ? [entry(member.fields, deleted ? `${deleted} AND ${member.where}` : member.where)]
+      : []),
+  ];
 }
 
 function drizzleColumnLines(f: FieldIR, ctx: BoundedContextIR): string[] {

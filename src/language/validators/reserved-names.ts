@@ -9,13 +9,7 @@ import type { ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { MONEY_DECLARATION_NAMES, RESERVED_BUILTIN_NAMES } from "../../util/builtin-type-names.js";
 import { CONTRACT_VERBS } from "../../util/repository-contract.js";
-import {
-  isAggregate,
-  isBoundedContext,
-  isCreate,
-  isOperation,
-  type Model,
-} from "../generated/ast.js";
+import { isAggregate, isBoundedContext, isCreate, type Model } from "../generated/ast.js";
 import { isAuthorsDeclaration } from "../macro-origin.js";
 import { modelContents } from "./model-contents.js";
 
@@ -53,13 +47,14 @@ export function checkReservedBuiltinNames(model: Model, accept: ValidationAccept
   }
 }
 
-/** An aggregate's contract verbs (`get`, `all`, …) are its static reads; a
- *  callable of the same name would shadow them. */
+/** An aggregate's contract verbs (`get`, `all`, …) are its static reads, so no
+ *  `create` (a static member) may take one.  An instance `operation` may: it is
+ *  called on a loaded row, never on the aggregate. */
 export function checkReservedAggregateVerbs(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
     if (!isAggregate(node)) continue;
     for (const m of node.members ?? []) {
-      if (!(isCreate(m) || isOperation(m)) || !m.name || !CONTRACT_VERBS.has(m.name)) continue;
+      if (!isCreate(m) || !m.name || !CONTRACT_VERBS.has(m.name)) continue;
       if (!isAuthorsDeclaration(m)) continue;
       accept(
         "error",

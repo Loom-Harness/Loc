@@ -51,9 +51,9 @@ import type {
   TestBlock,
   TestCase,
   TestE2E,
-  TestOrgContext,
   TestPrincipal,
   TestStatement,
+  TestTenantContext,
   ThemeBlock,
   Ui,
   UiApiParam,
@@ -322,6 +322,8 @@ export function printStructural(node: AstNode): string {
       return printUiApiParam(node as UiApiParam);
     case "UiChannelParam":
       return printUiChannelParam(node as import("../generated/ast.js").UiChannelParam);
+    case "UiReadModelUpdate":
+      return printUiReadModelUpdate(node as import("../generated/ast.js").UiReadModelUpdate);
     case "UiNotification":
       return printUiNotification(node as import("../generated/ast.js").UiNotification);
     case "UiFunction":
@@ -671,6 +673,10 @@ function printUiNotification(node: import("../generated/ast.js").UiNotification)
   return block(`on ${node.context.$refText}.${node.event.$refText}(${node.bind})`, () =>
     node.body.map(printStmt),
   );
+}
+
+function printUiReadModelUpdate(node: import("../generated/ast.js").UiReadModelUpdate): string {
+  return block(`on ${node.source.$refText}.updated(${node.bind})`, () => node.body.map(printStmt));
 }
 
 function printPage(node: Page): string {
@@ -1279,7 +1285,6 @@ function printProperty(node: Property): string {
     node.sensitivity && node.sensitivity.tags.length > 0
       ? ` sensitive(${node.sensitivity.tags.join(", ")})`
       : "";
-  const exposed = node.exposed ? " exposed" : "";
   const access = node.access ? ` ${node.access}` : "";
   // `= <expr>` default clause — grammar places it after the access modifier
   // and before `check` (ddd.langium Property rule), so the expression can't
@@ -1290,7 +1295,7 @@ function printProperty(node: Property): string {
     : "";
   // `mask unless <expr>` — the read mask, grammar-last (after `check`).
   const mask = node.maskUnless ? ` mask unless ${printExpr(node.maskUnless)}` : "";
-  return `${node.name}: ${printTypeRef(node.type)}${provenanced}${exposed}${sensitivity}${access}${def}${check}${mask}`;
+  return `${node.name}: ${printTypeRef(node.type)}${provenanced}${sensitivity}${access}${def}${check}${mask}`;
 }
 
 function printContainment(node: Containment): string {
@@ -1380,7 +1385,7 @@ function printOperation(node: Operation): string {
   );
 }
 
-// `commandHandler name(params)[: T] [requires …] [extern] { … } | ;`
+// `commandHandler name(params)[: T] [isolation(<level>)] [requires …] [extern] { … } | ;`
 // application-layer context member (unfoldable-api-derivation.md, Layer 3).
 // Return type is optional; the gates precede `extern`.  An `extern` handler is
 // bodyless (`;`) — the impl is a scaffold-once user file the generated
@@ -1389,7 +1394,8 @@ function printCommandHandler(node: import("../generated/ast.js").CommandHandler)
   const params = node.params.map(printParameter).join(", ");
   const ret = node.returnType ? `: ${printTypeRef(node.returnType)}` : "";
   const sig = callableSig(node);
-  const head = `${callableLead(node)}commandHandler ${node.name}(${params})${ret}${callableGates(node)}${sig}`;
+  const level = node.isolation ? ` isolation(${node.isolation})` : "";
+  const head = `${callableLead(node)}commandHandler ${node.name}(${params})${ret}${level}${callableGates(node)}${sig}`;
   return node.extern && node.body.length === 0
     ? `${head};`
     : block(head, () => node.body.map(printStmt));
@@ -1464,8 +1470,8 @@ function printTestStatement(node: TestStatement): string {
       return `expect ${printExpr(node.expr)}`;
     case "TestPrincipal":
       return printTestPrincipal(node).trimStart();
-    case "TestOrgContext":
-      return printTestOrgContext(node);
+    case "TestTenantContext":
+      return printTestTenantContext(node);
     case "TestFailSend": {
       const context = node.target.context ? `${node.target.context.$refText}.` : "";
       return `${node.verb} send ${context}${node.target.record}`;
@@ -1479,8 +1485,8 @@ function printTestStatement(node: TestStatement): string {
   }
 }
 
-/** A test body's `in { org: acme, reason: "…" }` operating-context line. */
-function printTestOrgContext(node: TestOrgContext): string {
+/** A test body's `in { tenant: acme, reason: "…" }` operating-context line. */
+function printTestTenantContext(node: TestTenantContext): string {
   const entries = node.entries.map((e) => `${e.key}: ${e.orgName ?? quote(e.text ?? "")}`);
   return `in { ${entries.join(", ")} }`;
 }

@@ -172,7 +172,7 @@ system DevPlatform {
                 }
             }
 
-            aggregate Project has crud {
+            aggregate Project is optimisticallyConcurrent, has crud {
                 // `immutable` (FieldAccess) — settable at creation, then only by
                 // the gated operations that assign them (`rename` / `archive`),
                 // so crud's generic update cannot bypass their `requires`.
@@ -261,7 +261,7 @@ system DevPlatform {
                 // async-actions-and-effects.md).  Always returns the error
                 // variant here; the success arm rides the declared union type.
                 operation reserve(): Project or ProjectNotFound {
-                    return ProjectNotFound { resource: name }
+                    fail ProjectNotFound { resource: name }
                 }
 
                 entity Pipeline {
@@ -295,15 +295,8 @@ system DevPlatform {
             workflow registerProject {
               create(name: string, visibility: Visibility) requires currentUser.permissions.contains(permissions.manageProjects) {
                   precondition nameIsRequired: name.length > 0
-                  let proj = Project.create(
-                      name: name,
-                      visibility: visibility,
-                      active: true,
-                      sequence: 0,
-                          budget: 0.0,
-                      createdAt: now()
-                  )
-                  proj.addPipeline("default")
+                  let proj: Project id = send CreateProjectCommand { name: name, visibility: visibility, active: true, sequence: 0, budget: 0.0, createdAt: now() }
+                  send AddPipelineProjectCommand { id: proj, label: "default" }
               }
             }
 
@@ -312,7 +305,7 @@ system DevPlatform {
             workflow resolveProject {
               create(name: string) {
                   if let p = Project.findBy(name: name) {
-                      p.addPipeline("resolved")
+                      send AddPipelineProjectCommand { id: p.id, label: "resolved" }
                   } else {
                       notFound
                   }
@@ -326,9 +319,9 @@ system DevPlatform {
                   // A body `requires` after a binding gates on what the body read.
                   requires matched.count <= 100
                   for p in matched {
-                      p.addPipeline("scan")
+                      send AddPipelineProjectCommand { id: p.id, label: "scan" }
                   }
-                  let adhoc = Project.all(ActiveNamed(needle), sort: [sequence desc], page: { offset: 0, limit: 100 })  for q in adhoc { q.addPipeline("adhoc") }
+                  let adhoc = Project.all(ActiveNamed(needle), sort: [sequence desc], page: { offset: 0, limit: 100 })  for q in adhoc { send AddPipelineProjectCommand { id: q.id, label: "adhoc" } }
               }
             }
 
@@ -364,7 +357,7 @@ system DevPlatform {
             workflow touchActive {
               create(needle: string) {
                   if let p = Project.find(ActiveNamed(needle)) {
-                      p.addPipeline("found")
+                      send AddPipelineProjectCommand { id: p.id, label: "found" }
                   } else {
                       notFound "no active project"
                   }
@@ -394,7 +387,7 @@ system DevPlatform {
 
             event BuildPromoted { build: Build id, env: string, at: datetime }
 
-            aggregate Build is versioned has crud {
+            aggregate Build is optimisticallyConcurrent has crud {
                 commitSha: string
                 buildState: BuildState
                 // `total` is a plain field here to keep the showcase's wire shape
@@ -435,8 +428,7 @@ system DevPlatform {
             // Transactional workflow with explicit isolation level.
             workflow promoteToProduction transactional(serializable) {
               create(buildId: Build id) requires currentUser.role == admin {
-                  let b = Build.get(buildId)
-                  b.promote("production")
+                  send PromoteBuildCommand { id: buildId, env: "production" }
               }
             }
         }
@@ -451,7 +443,7 @@ system DevPlatform {
         sensitivity { pii }
         context People has handlers, getHandler(of: ByHandle) {
 
-            aggregate Engineer has crud is ownerStamped {
+            aggregate Engineer has crud is ownerStamped, optimisticallyConcurrent {
                 handle: string
                   check handleMustBeThreeToThirtyTwoCharacters: handle.length >= 3 && handle.length <= 32
                 // SensitivityClause — PII tagging on a field, redacted on the
@@ -471,7 +463,7 @@ system DevPlatform {
 
             // MacroArgBool — `crud(updateOnly: true)` composes with
             // softDeletable (which owns the create/destroy lifecycle).
-            aggregate Squad is softDeletable has crud(updateOnly: true) {
+            aggregate Squad is softDeletable, optimisticallyConcurrent has crud(updateOnly: true) {
                 name: string
                 invariant squadNameIsRequired: name.length > 0
                 derived display: string = name

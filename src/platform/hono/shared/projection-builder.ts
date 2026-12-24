@@ -1,4 +1,5 @@
-import { spellMarkers } from "../../../generator/_imports/symbol.js";
+import { ref } from "../../../generator/_imports/symbol.js";
+import { tsDeclSlot, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { renderHonoLogCall, renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import {
@@ -8,10 +9,8 @@ import {
   opProjectionList,
   SCHEMA_NAMES,
 } from "../../../generator/_symbols/plan.js";
-import { mikroProjectionRowClass } from "../../../generator/typescript/emit/mikroorm.js";
 import { authModule, barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
-import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import {
   needsWireProjection,
   RAW_INSTANT_FN,
@@ -21,15 +20,11 @@ import {
   rawRowWireObject,
   renderRawInstantHelper,
 } from "../../../generator/typescript/raw-row-wire.js";
-import { renderTsExpr, type TsRenderContext } from "../../../generator/typescript/render-expr.js";
-import { refsTsSymbol, T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
+import type { TsRenderContext } from "../../../generator/typescript/render-expr.js";
+import { renderModuleExpr as renderTsExpr } from "../../../generator/typescript/render-module-expr.js";
+import { T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../generator/typescript/wire-policy-ts.js";
-import {
-  type FoldTenancy,
-  foldFloorTerms,
-  foldTenancyFor,
-  foldTenantColumns,
-} from "../../../ir/enrich/fold-tenancy.js";
+import { foldTenancyFor } from "../../../ir/enrich/fold-tenancy.js";
 import {
   DELIVERY_ENVELOPE,
   type DeliveryRow,
@@ -42,34 +37,23 @@ import {
   type FoldRowSeed,
   type FoldStep,
   foldConsumerKey,
-  foldRowHoldsValue,
   foldRowSeeds,
   foldSteps,
   foldsDedupe,
-  inboxClaimSql,
-  inboxPurgeSql,
 } from "../../../ir/plan/index.js";
 import { projectionRowMasks } from "../../../ir/plan/mask-points.js";
 import { projectionRouteStatuses } from "../../../ir/plan/read-route-status.js";
-import { foldReadRungs } from "../../../ir/plan/row-scope.js";
-import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { isFlattenedValueObject, voLeaves } from "../../../ir/plan/value-object-columns.js";
 import type {
   EnrichedBoundedContextIR,
-  ExprIR,
   ProjectionIR,
   ProjectionOnIR,
   SystemIR,
   TypeIR,
-  ValueObjectIR,
 } from "../../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser, isMaterializedProjection } from "../../../ir/types/loom-ir.js";
-import {
-  collectReachableTypes,
-  enumPool,
-  orderValueObjectsByDependency,
-  valueObjectPool,
-} from "../../../ir/util/reachable-types.js";
+import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
+import { isNeverRead } from "../../../ir/util/wire-access.js";
 import {
   reasonPhrase,
   wireCode,
@@ -78,75 +62,17 @@ import {
   wireTitle,
 } from "../../../ir/util/wire-policy.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
+import { snake } from "../../../util/naming.js";
+import { noticeType } from "../../../util/read-model-notice.js";
 import {
-  OUTBOX_PURGE_INTERVAL_SECONDS,
-  OUTBOX_RETENTION_DEFAULT_DAYS,
-  OUTBOX_RETENTION_ENV,
-} from "../../../util/channels.js";
-import { plural, snake } from "../../../util/naming.js";
-import { PRINCIPAL_OPERATING_ORG } from "../../../util/principal.js";
-import { emitWireSchema, zodFor, zodForResponse } from "./routes-builder.js";
+  foldIntoProjectionStore,
+  openProjectionStore,
+  storedProjectionRow,
+} from "./projection-store-builder.js";
+import { zodForResponse } from "./routes-builder.js";
+import { enumSchemaDecls, valueObjectSchemaDecls } from "./wire-schema-decls.js";
 
 const N = DOMAIN_NAMES.ts;
-
-/** The principal member a fold's tenant floor compares against.  With the
- *  operating-scope switch gate on, that is the org the request operates in, as
- *  every `tenantOwned` table's filter reads it; a header or path tenant has no
- *  claim at all.  Without the gate the home org's claim is the only org. */
-const floorMember = (claim: string, operatingScope: boolean): string =>
-  operatingScope ? PRINCIPAL_OPERATING_ORG : claim;
-
-/** A scoped fold row's read scope as a drizzle condition over `table`
- *  (`eq(table.tenantId, String(requireCurrentUser().<member>))`), or null when
- *  the fold is unscoped. */
-function drizzleFoldScope(
-  t: FoldTenancy | undefined,
-  table: string,
-  rungs: readonly ExprIR[],
-  operatingScope: boolean,
-): string | null {
-  if (!t) return null;
-  const terms = foldFloorTerms(t).map(
-    (f) =>
-      `${TS.eq}(${table}.${f.field}, String(${TS.requireCurrentUser}().${floorMember(f.claim, operatingScope)}))`,
-  );
-  const floor = terms.length === 1 ? terms[0]! : `${TS.and}(${terms.join(", ")})`;
-  const across = foldRungTest(rungs);
-  return across === undefined ? floor : `(${across} ? undefined : ${floor})`;
-}
-
-/** The `crossTenant` rungs on a fold as one TS boolean over the request
- *  principal, or undefined when the fold has none. */
-function foldRungTest(rungs: readonly ExprIR[]): string | undefined {
-  if (rungs.length === 0) return undefined;
-  return rungs
-    .map(
-      (r) =>
-        `(${renderTsExpr(r, { thisName: "this", principalExpr: `${TS.requireCurrentUser}()` })})`,
-    )
-    .join(" || ");
-}
-
-/** The same scope as MikroORM filter-object entries. */
-function mikroFoldScope(
-  t: FoldTenancy | undefined,
-  rungs: readonly ExprIR[],
-  operatingScope: boolean,
-): string[] {
-  if (!t) return [];
-  const terms = foldFloorTerms(t).map(
-    (f) => `${f.field}: String(${TS.requireCurrentUser}().${floorMember(f.claim, operatingScope)})`,
-  );
-  const across = foldRungTest(rungs);
-  return across === undefined ? terms : [`...(${across} ? {} : { ${terms.join(", ")} })`];
-}
-
-/** The `db` handle's TS type in an emitted projection function signature —
- *  `EntityManager` under the MikroORM adapter (`persistence: mikroorm`), the
- *  Drizzle `NodePgDatabase` otherwise.  Threaded from `buildProjectionsFile`
- *  (mirrors the workflow builder's `wfDbType`). */
-const projDbType = (usingMikro: boolean): string =>
-  usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof schema>`;
 
 // ---------------------------------------------------------------------------
 // Hono projection emission (projection.md) — `http/projections.ts`.
@@ -154,10 +80,11 @@ const projDbType = (usingMikro: boolean): string =>
 // A projection is the passive read-half of an event-sourced workflow, so this
 // mirrors the workflow saga runtime (`workflow-builder.ts`) with the command
 // side removed:
-//   - one pure FOLD handler per (projection, event): load-or-allocate the row
-//     keyed by the correlation column, apply the fold assignments against a
-//     `state` object, upsert.  Every handler allocates (a projection has no
-//     route-or-drop split — the first event for a key creates the row).
+//   - one FOLD handler per (projection, event): the row's key, the row it
+//     starts from and the assignments against a `state` object, handed to the
+//     store, which loads or starts the row and saves it.  Every handler
+//     allocates (a projection has no route-or-drop split — the first event for
+//     a key creates the row).
 //   - `projectionTee(db, inner)` — a dispatcher DECORATOR (like `realtimeTee`)
 //     that routes each dispatched event to the matching folds, then delegates.
 //     Composing rather than modifying the workflow dispatcher keeps saga output
@@ -173,15 +100,11 @@ const projDbType = (usingMikro: boolean): string =>
 /** Emit `http/projections.ts` for a context that declares ≥1 projection.
  *  Empty string when none (the file is then not written).
  *
- *  `usingMikro` (`persistence: mikroorm`): the read-model store runs on the
- *  MikroORM EntityManager over the generated `<Proj>Row` entities (db/entities.ts)
- *  instead of Drizzle — load/save via `em.findOne`/`em.upsert`, routes via
- *  `em.find`/`em.findOne` (mirrors the workflow builder's `usingMikro` branch). */
+ *  The rows are the store's (`projection-store-builder.ts`): a fold here works
+ *  out the key, the starting row and the assignments, and a route the gate and
+ *  the wire shape. */
 export function buildProjectionsFile(
   ctx: EnrichedBoundedContextIR,
-  /** Where the deployable keeps its system tables. */
-  tables: SystemTables,
-  usingMikro = false,
   /** The deployable's consumers run the redelivery dedupe
    *  (`channelPlan(...).receivesDurable`).  Absent → this context hosts a
    *  durable channel. */
@@ -192,15 +115,15 @@ export function buildProjectionsFile(
   /** The delivery rows each durable event writes (`deliveryRows`), by event:
    *  a relayed event names its row's destination and runs only that fold. */
   delivery: ReadonlyMap<string, readonly DeliveryRow[]> = new Map(),
-  /** The database a projection's folds and readers run on, on a deployable
-   *  keeping state in several (`ownHandle`); absent with one. */
-  databaseOf: (p: ProjectionIR) => string | undefined = () => undefined,
   /** The deployable runs a broker consumer (`channelPlan(...).runsBrokerConsumer`),
    *  which must see a fold's failure to retry and park the message. */
   consumed = false,
   /** The deployable emits the operating-scope switch gate
-   *  (`orgContextPlan(...).gate`). */
+   *  (`tenantContextPlan(...).gate`). */
   operatingScope = false,
+  /** Projections whose completion notice a ui listens to (`readModelNotices`):
+   *  their folds answer the row they wrote and the tee announces it. */
+  noticed: ReadonlySet<string> = new Set(),
 ): string {
   // FOLDED (materialized) projections only — the event-folded read model with a
   // physical row table + by-key routes.  Query-time projections
@@ -237,131 +160,39 @@ export function buildProjectionsFile(
     // generated-project lint rejects.
     const hs = foldHandlers(p);
     if (hs.length === 0) continue;
-    body.push(...emitStateHelpers(p, ctx, usingMikro), "");
     for (const h of hs) {
       const key = dedupe ? foldConsumerKey(sys, ctx, p.name, h.event) : undefined;
-      body.push(...emitFoldHandler(p, h, tables, usingMikro, ctx, key, databaseOf(p)), "");
+      body.push(...emitFoldHandler(p, h, ctx, key, noticed.has(p.name)), "");
     }
   }
-  body.push(...emitProjectionTee(folded, foldHandlers, usingMikro, delivery, consumed), "");
-  body.push(...emitProjectionRoutes(folded, usingMikro, ctx, databaseOf, operatingScope));
-  const bodyText = body.join("\n");
-
-  // Enum zod schemas are inlined (a `<E>Schema` referenced by a response DTO);
-  // enum VALUE objects (`<E>.Case` in a fold) are imported from the domain.
-  // Both derived by intersecting the ctx enums with the emitted text so the
-  // import/decl lines stay free of dead names (the generated-code Biome gate).
-  // Value-object schemas the response DTOs reference.  Emitted BEFORE the enum
-  // scan below reads `bodyText`, because a `<Vo>Schema` body may itself name a
-  // `<Enum>Schema` — an enum reachable only THROUGH a value object would
-  // otherwise go undeclared, the same TS2304 one level down.
-  const voSchemaDecls = collectUsedValueObjects(folded, ctx).flatMap((vo) =>
-    emitWireSchema(
-      `const ${vo.name}Schema`,
-      `${vo.name}`,
-      vo.fields.map((f) => ({ name: f.name, base: zodFor(f.type) })),
-      vo.invariants,
-      new Set(vo.fields.map((f) => f.name)),
-    ),
-  );
-  const bodyAndVos = `${voSchemaDecls.join("\n")}\n${bodyText}`;
-  const enumSchemaDecls = enumPool(ctx)
-    .filter((e) => bodyAndVos.includes(`${e.name}Schema`))
-    .map(
-      (e) =>
-        `const ${e.name}Schema = z.enum([${e.values.map((v) => `"${v}"`).join(", ")}]).openapi("${e.name}");`,
-    );
-  // Enum values read in the body, and value-object classes a fold seed
-  // constructs (`new Stamp(...)`), both live in the domain value-objects module.
-  const enumValueImports = [
-    ...enumPool(ctx)
-      .filter((e) => new RegExp(`\\b${e.name}\\.`).test(bodyText))
-      .map((e) => e.name),
-    ...valueObjectPool(ctx)
-      .filter((vo) => new RegExp(`\\bnew ${vo.name}\\(`).test(bodyText))
-      .map((vo) => vo.name),
-  ];
-  const enumValueImportLine =
-    enumValueImports.length > 0
-      ? `import { ${enumValueImports.join(", ")} } from "${barrel("value-objects")}";`
-      : null;
-
-  // Persistence-layer imports: the MikroORM store branch reads/upserts the
-  // generated `<Proj>Row` entities via the EntityManager (db/entities.ts); the
-  // default Drizzle branch selects/inserts the `<Proj>` table (db/schema.ts).
-  const persistenceImports = usingMikro
-    ? [`import { ${folded.map(mikroProjectionRowClass).join(", ")} } from "${barrel("entities")}";`]
-    : [
-        'import type { NodePgDatabase } from "drizzle-orm/node-postgres";',
-        `import * as schema from "${barrel("schema")}";`,
-      ];
-
+  body.push(...emitProjectionTee(folded, foldHandlers, delivery, consumed, noticed), "");
+  body.push(...emitProjectionRoutes(folded, ctx, operatingScope));
+  const enums = enumPool(ctx);
+  const valueObjects = valueObjectPool(ctx);
   return (
     [
       "// Auto-generated.",
       'import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";',
-      ...persistenceImports,
-      `import { type DomainEventDispatcher } from "${barrel("events")}";`,
-      // The `Events.<Name>` namespace is referenced only by fold handlers and
-      // the tee's `switch`.  With no CARRIED fold the tee is the identity
-      // decorator, so nothing names it — and an unused import is an error under
-      // the generated-project Biome config (`noUnusedImports`).
-      bodyText.includes("Events.") ? `import type * as Events from "${barrel("events")}";` : null,
-      // `ForbiddenError` only when a projection actually declares a `requires`
-      // gate — an unused import fails the generated-code Biome gate.
-      spellMarkers(bodyText).includes("ForbiddenError")
-        ? `import { AggregateNotFoundError, ForbiddenError } from "${NODE_MODULES.errors}";`
-        : `import { AggregateNotFoundError } from "${NODE_MODULES.errors}";`,
+      tsImportSlot(NODE_MODULES.realtime),
+      tsImportSlot(barrel("events"), {
+        order: ["DomainEventDispatcher"],
+        exclusive: true,
+        inlineType: true,
+      }),
+      tsImportSlot(barrel("events")),
+      tsImportSlot(NODE_MODULES.errors),
       `import { ProblemDetails, problemParams } from "${NODE_MODULES.problemDetails}";`,
-      // decimal.js only when a money column is actually folded through
-      // `Decimal` arithmetic — an unused import is an error under the
-      // generated-project Biome config.
-      refsTsSymbol(bodyText, "Decimal") ? 'import Decimal from "decimal.js";' : null,
-      enumValueImportLine,
+      tsImportSlot("decimal.js"),
+      tsImportSlot(barrel("value-objects"), {
+        order: [...enums, ...valueObjects].map((t) => t.name),
+      }),
       "",
-      ...(enumSchemaDecls.length > 0 ? [...enumSchemaDecls, ""] : []),
-      ...(voSchemaDecls.length > 0 ? [...voSchemaDecls, ""] : []),
-      // The raw-row canonical-instant helper, only when a route actually calls it
-      // — an unused function is an error under the generated-project Biome config
-      // (the same rule that gates every import line above).
-      ...(bodyText.includes(`${RAW_INSTANT_FN}(`) ? [...renderRawInstantHelper(), ""] : []),
-      bodyText,
-    ]
-      .filter((l) => l !== null)
-      .join("\n") + "\n"
+      tsDeclSlot(enumSchemaDecls(enums), [""]),
+      tsDeclSlot(valueObjectSchemaDecls(valueObjects), [""]),
+      tsDeclSlot([{ name: RAW_INSTANT_FN, lines: renderRawInstantHelper() }], [""]),
+      ...body,
+    ].join("\n") + "\n"
   );
-}
-
-/** Type seeds this file names a `<Vo>Schema` / `<Enum>Schema` for: the folded
- *  projections' response DTOs (`emitResponseSchemas` → `zodForResponse` over
- *  `wireShape`).  The id-source row is the correlation token, emitted as a bare
- *  `z.string()`, so it names no schema and is not seeded — over-seeding would
- *  emit an unused `const` and trip the generated-code Biome gate.
- *
- *  The WORKFLOW emitter grew exactly this (`workflowSchemaSeeds`, #2864 D4: a
- *  workflow whose state carried an enum emitted `ClaimStateSchema` with nothing
- *  declaring it, TS2304).  The projection emitter never did — its enum schemas
- *  are derived by scanning the assembled body text for `<Enum>Schema`, which
- *  catches an enum but has no value-object equivalent at all, so `st: Stamp`
- *  emitted `st: StampSchema.nullish()` over an undeclared name. */
-function* projectionSchemaSeeds(folded: readonly ProjectionIR[]): Generator<TypeIR> {
-  for (const p of folded) {
-    for (const f of p.wireShape ?? []) {
-      if (f.source !== "id") yield f.type;
-    }
-  }
-}
-
-/** The value objects those seeds reach, transitively (a `<Vo>Schema` body names
- *  the schema of each of its own fields). */
-function collectUsedValueObjects(
-  folded: readonly ProjectionIR[],
-  ctx: EnrichedBoundedContextIR,
-): ValueObjectIR[] {
-  const pool = valueObjectPool(ctx);
-  const { valueObjects } = collectReachableTypes(projectionSchemaSeeds(folded), pool);
-  // Dependency order — see `collectUsedValueObjects` in routes-builder.ts.
-  return orderValueObjectsByDependency(pool.filter((v) => valueObjects.has(v.name)));
 }
 
 /** The response DTO (one row) + its list carrier, over the projection's wire
@@ -380,115 +211,36 @@ function emitResponseSchemas(p: ProjectionIR): string[] {
   return out;
 }
 
-/** `type <T>State` + load/save helpers over the projection's read-model store
- *  (mirrors `emitWorkflowStateHelpers`).  MikroORM: the correlation Row IS the
- *  state type — load reads by the correlation PK (`findOne`), save upserts on it
- *  (`em.upsert`).  Drizzle: the `$inferInsert` row type over the projection table. */
-function emitStateHelpers(
-  p: ProjectionIR,
-  ctx: EnrichedBoundedContextIR,
-  usingMikro = false,
-): string[] {
-  const T = N.type(p.name);
-  const corr = p.correlationField;
-  const dbType = projDbType(usingMikro);
-  // A tenant-scoped fold row is keyed by `(tenant, key)`: the load takes the
-  // event's tenant beside the key, and the upsert conflicts on both.
-  const tenancy = foldTenancyFor(p);
-  const tenantCol = tenancy ? foldTenantColumns(tenancy).tenant.field : undefined;
-  const tenantParam = tenantCol ? [`  tenant: string,`] : [];
-  if (usingMikro) {
-    const rowClass = mikroProjectionRowClass(p);
-    const where = tenantCol ? `{ ${corr}: key, ${tenantCol}: tenant }` : `{ ${corr}: key }`;
-    return [
-      `type ${T}State = ${rowClass};`,
-      `async function load${T}(`,
-      `  db: ${dbType},`,
-      `  key: string,`,
-      ...tenantParam,
-      `): Promise<${T}State | undefined> {`,
-      `  const row = await db.findOne(${rowClass}, ${where});`,
-      `  return row ?? undefined;`,
-      `}`,
-      `async function save${T}(db: ${dbType}, state: ${T}State): Promise<void> {`,
-      `  await db.upsert(${rowClass}, state);`,
-      `}`,
-    ];
-  }
-  const table = `schema.${N.stem(plural(p.name))}`;
-  const where = tenantCol
-    ? `${TS.and}(${TS.eq}(${table}.${corr}, key), ${TS.eq}(${table}.${tenantCol}, tenant))`
-    : `${TS.eq}(${table}.${corr}, key)`;
-  const target = tenantCol ? `[${table}.${tenantCol}, ${table}.${corr}]` : `${table}.${corr}`;
-  // The fold seeds every field it holds, so a handler body reads those as their
-  // declared non-null type though the insert row types the column optional and
-  // nullable (the same narrowing `<T>Row` applies to a read).
-  const ins = `typeof ${table}.$inferInsert`;
-  const held = p.stateFields
-    .filter((f) => foldRowHoldsValue(f) && !isFlattenedValueObject(f.type, ctx))
-    .map((f) => JSON.stringify(f.name));
-  const stateType =
-    held.length === 0
-      ? ins
-      : `Omit<${ins}, ${held.join(" | ")}> & { [K in ${held.join(" | ")}]-?: NonNullable<(${ins})[K]> }`;
-  return [
-    `type ${T}State = ${stateType};`,
-    `async function load${T}(`,
-    `  db: ${dbType},`,
-    `  key: string,`,
-    ...tenantParam,
-    `): Promise<${T}State | undefined> {`,
-    `  const rows = await db.select().from(${table}).where(${where}).limit(1);`,
-    `  return rows[0] as ${T}State | undefined;`,
-    `}`,
-    `async function save${T}(db: ${dbType}, state: ${T}State): Promise<void> {`,
-    `  await db.insert(${table}).values(state).onConflictDoUpdate({ target: ${target}, set: state });`,
-    `}`,
-  ];
-}
-
-/** One pure fold: load-or-allocate the row for the event's key, apply the
- *  assignment folds against `state` (this-props render as `state.<field>`),
- *  upsert. */
+/** One fold handler: the event's key, the row it starts from and the assignment
+ *  folds against `state` (this-props render as `state.<field>`).  Loading,
+ *  claiming the delivery and saving are the store's (`foldInto<P>`). */
 function emitFoldHandler(
   p: ProjectionIR,
   h: ProjectionOnIR,
-  tables: SystemTables,
-  usingMikro = false,
-  ctxDecls?: EnrichedBoundedContextIR,
+  ctxDecls: EnrichedBoundedContextIR,
   /** The fold's consumer-inbox key (`foldConsumerKey`) when it claims durably
    *  delivered events; absent, it claims nothing. */
   consumerKey?: string,
-  /** The projection's database, on a deployable with several: the fold takes
-   *  its handle through `onDatabase` at entry. */
-  database?: string,
+  /** The fold answers the row it wrote, for the completion notice. */
+  announced = false,
 ): string[] {
   const T = N.type(p.name);
-  const corr = p.correlationField;
   // Key: the `by <expr>` extractor, else the event field name-matching the key.
   const orderKey = projectionOrderKey(p, h);
   const keyExpr =
     orderKey?.kind === "expr"
       ? renderTsExpr(orderKey.expr, { thisName: "state" })
-      : `${N.binding(h.param)}.${corr}`;
-  // Allocate for a not-yet-seen key: the correlation column plus each column's
-  // starting value (`foldRowSeeds`); every other column starts null.  Under
-  // MikroORM the state type is the `<Proj>Row` class (definite-assignment
-  // fields), so a bare `{ corr }` literal doesn't satisfy it — seed a fresh
-  // UNMANAGED instance via `Object.assign` (typed `Row & { corr }` → `Row`, no
-  // cast; unmanaged, so no identity-map entry until the upsert).  Drizzle's
-  // `$inferInsert` makes nullable columns optional and accepts the bare literal.
-  // A tenant-scoped fold (`fold-tenancy.ts`) reads the event's tenant from
-  // its metadata — the dispatching frame's event origin (the raising request,
-  // or the frame the relay / consumer / stream append opened) — keys the row
-  // by it and stamps it on allocation.  An event with no tenant (raised
-  // outside any principal) has no tenant's row to fold into.
-  const tenancy = foldTenancyFor(p);
-  const cols = tenancy ? foldTenantColumns(tenancy) : undefined;
+      : `${N.binding(h.param)}.${p.correlationField}`;
+  // A tenant-scoped fold (`fold-tenancy.ts`) reads the event's tenant from its
+  // metadata — the dispatching frame's event origin (the raising request, or
+  // the frame the relay / consumer / stream append opened) — and folds into
+  // that tenant's row.  An event with no tenant (raised outside any principal)
+  // has no tenant's row to fold into.
+  const scoped = foldTenancyFor(p) !== undefined;
   // A value-object default is bound once and spread over its leaf columns,
   // exactly as a fold write of the same field stores it.
   const seeds = foldRowSeeds(p).map((sd) => {
-    if (sd.kind === "default" && ctxDecls && isFlattenedValueObject(sd.field.type, ctxDecls)) {
+    if (sd.kind === "default" && isFlattenedValueObject(sd.field.type, ctxDecls)) {
       const tmp = `__seed_${sd.field.name}`;
       return {
         pre: [`  const ${tmp} = ${renderTsExpr(sd.expr, { thisName: "state" })};`],
@@ -499,74 +251,36 @@ function emitFoldHandler(
     }
     return { pre: [] as string[], entries: [`${sd.field.name}: ${tsRowSeed(sd)}`] };
   });
-  const seed = [
-    `${corr}: __key`,
-    ...(cols ? [`${cols.tenant.field}: __tenant`] : []),
-    ...seeds.flatMap((sd) => sd.entries),
-  ].join(", ");
-  const allocate = usingMikro
-    ? `Object.assign(new ${mikroProjectionRowClass(p)}(), { ${seed} })`
-    : `{ ${seed} }`;
-  const out = [
+  const seed = seeds.flatMap((sd) => sd.entries).join(", ");
+  const event =
+    consumerKey === undefined
+      ? ""
+      : `{ consumer: ${JSON.stringify(consumerKey)}, id: (${N.binding(h.param)} as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey} }, `;
+  const why = `fold ${h.event} into ${p.name}`;
+  return [
     `export async function fold${h.event}Into${T}(`,
-    `  ${database === undefined ? "db" : "__given"}: ${projDbType(usingMikro)},`,
-    `  ${N.binding(h.param)}: Events.${h.event},`,
-    `): Promise<void> {`,
-    ...(database === undefined ? [] : [`  const db = ${ownHandle(database, "__given")};`]),
-    ...(cols
+    `  db: ${TT.Db},`,
+    `  ${N.binding(h.param)}: ${TT.Events}.${h.event},`,
+    announced ? `): Promise<{ key: string; tenant?: string } | undefined> {` : `): Promise<void> {`,
+    ...(scoped
       ? [
-          `  const __origin = ${TS.currentEventOrigin}();`,
-          `  const __tenant = __origin?.tenant;`,
-          `  if (__tenant == null) return;`,
+          `  const __tenant = ${TS.currentEventOrigin}()?.tenant;`,
+          `  if (__tenant == null) return${announced ? " undefined" : ""};`,
         ]
       : []),
-    `  const __key = ${keyExpr};`,
     ...seeds.flatMap((sd) => sd.pre),
-    // MikroORM: the fold loads and upserts through its own fork, so a write
-    // the database refuses is dropped with the fork instead of staying in a
-    // shared identity map where a later read would serve it.
-    ...(usingMikro ? [`  const __em = db.fork();`] : []),
+    ...(announced ? [`  const __key = ${keyExpr};`] : []),
+    `  ${announced ? "const __saved = " : ""}await ${foldIntoProjectionStore(p, "db", "__tenant", why)}${announced ? "__key" : keyExpr}, ${event}{${seed === "" ? "" : ` ${seed} `}}, (state) => {`,
+    ...foldSteps(p, h).map((step) => `  ${renderFoldStep(step, foldContext(p), ctxDecls)}`),
+    `  });`,
+    // A redelivered event saves nothing, so it announces nothing.
+    ...(announced
+      ? [
+          `  return __saved ? { key: String(__key)${scoped ? ", tenant: __tenant" : ""} } : undefined;`,
+        ]
+      : []),
+    `}`,
   ];
-  const apply = (handle: string, indent: string): string[] => [
-    `${indent}const state = (await load${T}(${handle}, __key${cols ? ", __tenant" : ""})) ?? ${allocate};`,
-    ...foldSteps(p, h).map(
-      (step) => `${indent}${renderFoldStep(step, foldContext(p), ctxDecls).trimStart()}`,
-    ),
-    `${indent}await save${T}(${handle}, state);`,
-  ];
-  if (consumerKey === undefined) {
-    out.push(...apply(usingMikro ? "__em" : "db", "  "), `}`);
-    return out;
-  }
-  // The inbox claim and the row save commit together: a redelivered event
-  // finds its claim and changes nothing; a failed save releases it.
-  out.push(
-    `  const __eventId = (${N.binding(h.param)} as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey};`,
-  );
-  if (usingMikro) {
-    out.push(
-      `  await __em.transactional(async (__tx) => {`,
-      `    if (__eventId !== undefined) {`,
-      `      const __claimed = await __tx.execute(${JSON.stringify(inboxClaimSql("?", "?", true, tables))}, [${JSON.stringify(consumerKey)}, __eventId]);`,
-      `      if (__claimed.length === 0) return;`,
-      `    }`,
-      ...apply("__tx", "    "),
-      `  });`,
-    );
-  } else {
-    out.push(
-      `  await db.transaction(async (__tx) => {`,
-      `    const __db = __tx as unknown as ${TT.NodePgDatabase}<typeof schema>;`,
-      `    if (__eventId !== undefined) {`,
-      `      const __claimed = await __db.execute(${TS.sql}\`${inboxClaimSql(`\${${JSON.stringify(consumerKey)}}`, "${__eventId}", true, tables)}\`);`,
-      `      if (__claimed.rows.length === 0) return;`,
-      `    }`,
-      ...apply("__db", "    "),
-      `  });`,
-    );
-  }
-  out.push(`}`);
-  return out;
 }
 
 /** A fresh row's starting value for one column, in the column's stored
@@ -735,9 +449,9 @@ function _lastSegment(target: { segments: string[] }): string {
 function emitProjectionTee(
   projections: ProjectionIR[],
   foldHandlers: (p: ProjectionIR) => ProjectionOnIR[],
-  usingMikro = false,
   delivery: ReadonlyMap<string, readonly DeliveryRow[]> = new Map(),
   consumed = false,
+  noticed: ReadonlySet<string> = new Set(),
 ): string[] {
   const relayed = delivery.size > 0;
   // event type → the fold calls it triggers.  One case per declared handler:
@@ -757,7 +471,7 @@ function emitProjectionTee(
       // reaches the command or the folds and reactors after it.
       const isolated = [
         `try {`,
-        `            await ${fn}(db, event as Events.${h.event});`,
+        `            await ${fn}(db, event as ${TT.Events}.${h.event});`,
         `          } catch (err) {`,
         `            const event_id = (event as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey} ?? ${TS.randomUUID}();`,
         `            ${renderHonoStoreLogCall("reactorFailed", `handler: "${fn}", event_type: event.type, event_id, error: err instanceof Error ? err.message : String(err)`).replace(/^requestLog\(\)/, `${TS.requestLog}()`)}`,
@@ -768,9 +482,17 @@ function emitProjectionTee(
         ? isolated
         : dest === undefined
           ? `if (__destination === undefined) {\n            ${isolated.replace(/\n/g, "\n  ")}\n          }`
-          : `if (__destination === ${JSON.stringify(dest)}) {\n            await ${fn}(db, event as Events.${h.event});\n          } else if (__destination === undefined) {\n            ${isolated.replace(/\n/g, "\n  ")}\n          }`;
+          : `if (__destination === ${JSON.stringify(dest)}) {\n            await ${fn}(db, event as ${TT.Events}.${h.event});\n          } else if (__destination === undefined) {\n            ${isolated.replace(/\n/g, "\n  ")}\n          }`;
       const calls = byEvent.get(h.event) ?? [];
-      calls.push(call);
+      // The notice goes out after the fold's row is committed.
+      calls.push(
+        noticed.has(p.name)
+          ? call.replaceAll(
+              `await ${fn}(db, event as ${TT.Events}.${h.event});`,
+              `${ref(tsNamed(NODE_MODULES.realtime, "publishNotice"))}("${noticeType(p.name)}", await ${fn}(db, event as ${TT.Events}.${h.event}));`,
+            )
+          : call,
+      );
       byEvent.set(h.event, calls);
     }
   }
@@ -781,7 +503,7 @@ function emitProjectionTee(
   if (byEvent.size === 0) {
     return [
       `export function projectionTee(`,
-      `  _db: ${projDbType(usingMikro)},`,
+      `  _db: ${TT.Db},`,
       `  inner: ${TT.DomainEventDispatcher},`,
       ...(consumed ? [`  _opts: { propagateFailures?: boolean } = {},`] : []),
       `): ${TT.DomainEventDispatcher} {`,
@@ -791,12 +513,12 @@ function emitProjectionTee(
   }
   const out = [
     `export function projectionTee(`,
-    `  db: ${projDbType(usingMikro)},`,
+    `  db: ${TT.Db},`,
     `  inner: ${TT.DomainEventDispatcher},`,
     ...(consumed ? [`  opts: { propagateFailures?: boolean } = {},`] : []),
     `): ${TT.DomainEventDispatcher} {`,
     `  return {`,
-    `    async dispatch(event: Events.DomainEvent): Promise<void> {`,
+    `    async dispatch(event: ${TT.Events}.DomainEvent): Promise<void> {`,
     ...(consumed ? [`      let __failure: { err: unknown } | undefined;`] : []),
     ...(relayed
       ? [
@@ -843,61 +565,22 @@ function gateLines(p: ProjectionIR, pad: string): string[] {
   return out;
 }
 
-/** The folded read bodies, shared by the read routes below and a query
- *  handler's `P.all()` / `P.get(k)`: every row and one row by key, each under
- *  the fold's read scope, and the row's wire object. */
+/** What a handler body reads a folded projection through (`P.all()` /
+ *  `P.get(k)`), and the row's wire object. */
 function emitProjectionReaders(
   p: ProjectionIR,
-  usingMikro: boolean,
   ctx: EnrichedBoundedContextIR,
-  database?: string,
-  operatingScope = false,
+  operatingScope: boolean,
 ): string[] {
-  const table = `schema.${N.stem(plural(p.name))}`;
-  const rowClass = mikroProjectionRowClass(p);
-  const corr = p.correlationField;
+  const db = TT.Db;
+  const rowType = storedProjectionRow(p);
   const instants = rawInstantFields(p.wireShape);
   const decimals = rawDecimalFields(p.wireShape);
-  const tenancy = foldTenancyFor(p);
-  const rungs = foldReadRungs(p.name, ctx);
-  const mikroScope = mikroFoldScope(tenancy, rungs, operatingScope);
-  const drizzleScope = drizzleFoldScope(tenancy, table, rungs, operatingScope);
-  const nest = needsWireProjection(p.wireShape, ctx) || tenancy !== undefined;
-  const db = projDbType(usingMikro);
-  const stored = usingMikro ? rowClass : `typeof ${table}.$inferSelect`;
-  // A handler body reads a field the row always holds as its declared,
-  // non-null type, though the column stays nullable.  A value-object field
-  // has no column of its own name (its leaves are the columns), so the
-  // row view narrows only the fields stored as one column.
-  const required = p.stateFields
-    .filter((f) => foldRowHoldsValue(f) && !isFlattenedValueObject(f.type, ctx))
-    .map((f) => JSON.stringify(f.name));
-  const rowType = `${N.type(p.name)}Row`;
-  const rowAlias =
-    required.length === 0
-      ? `export type ${rowType} = ${stored};`
-      : `export type ${rowType} = Omit<${stored}, ${required.join(" | ")}> & { [K in ${required.join(" | ")}]: NonNullable<${stored}[K]> };`;
-  const all = usingMikro
-    ? `  return (await db.fork().find(${rowClass}, {${mikroScope.length > 0 ? ` ${mikroScope.join(", ")} ` : ""}})) as ${N.type(p.name)}Row[];`
-    : drizzleScope
-      ? `  return (await db.select().from(${table}).where(${drizzleScope})) as ${N.type(p.name)}Row[];`
-      : `  return (await db.select().from(${table})) as ${N.type(p.name)}Row[];`;
-  const one = usingMikro
-    ? [
-        `  return ((await db.fork().findOne(${rowClass}, { ${[`${corr}: key`, ...mikroScope].join(", ")} })) ?? undefined) as ${N.type(p.name)}Row | undefined;`,
-      ]
-    : [
-        `  const rows = await db.select().from(${table}).where(${
-          drizzleScope
-            ? `${TS.and}(${TS.eq}(${table}.${corr}, key), ${drizzleScope})`
-            : `${TS.eq}(${table}.${corr}, key)`
-        }).limit(1);`,
-        `  return rows[0] as ${N.type(p.name)}Row | undefined;`,
-      ];
-  // On a deployable with several databases a reader takes its handle through
-  // `onDatabase` before it reads.
-  const param = database === undefined ? "db" : "__given";
-  const swap = database === undefined ? [] : [`  const db = ${ownHandle(database, "__given")};`];
+  const nest = answersNamedColumns(p, ctx);
+  // The principal is read once: whoever the frame runs as.
+  const scoped = foldTenancyFor(p) !== undefined;
+  const principal = scoped ? [`  const user = ${TS.requireCurrentUser}();`] : [];
+  const store = openProjectionStore(p, "db", "user", operatingScope);
   const masks = projectionRowMasks(p);
   // A masked row is copied before it is redacted, never nulled in place.
   const wire = nest
@@ -906,16 +589,14 @@ function emitProjectionReaders(
       ? "{ ...row }"
       : rawRowWireExpr("row", instants, decimals);
   return [
-    rowAlias,
-    "",
-    `export async function ${projectionRowsReaderName(p)}(${param}: ${db}): Promise<${rowType}[]> {`,
-    ...swap,
-    all,
+    `export async function ${projectionRowsReaderName(p)}(db: ${db}): Promise<${rowType}[]> {`,
+    ...principal,
+    `  return ${store}.all();`,
     "}",
     "",
-    `export async function ${projectionRowReaderName(p)}(${param}: ${db}, key: string): Promise<${rowType} | undefined> {`,
-    ...swap,
-    ...one,
+    `export async function ${projectionRowReaderName(p)}(db: ${db}, key: string): Promise<${rowType} | undefined> {`,
+    ...principal,
+    `  return ${store}.get(key);`,
     "}",
     "",
     `export function ${projectionWireName(p)}(row: ${rowType}): unknown {`,
@@ -938,6 +619,14 @@ function emitProjectionReaders(
   ];
 }
 
+/** Whether a stored row holds more than the projection serves, or in another
+ *  form (a tenant column, a flattened value object, a column no read
+ *  discloses): each served column is then named. */
+const answersNamedColumns = (p: ProjectionIR, ctx: EnrichedBoundedContextIR): boolean =>
+  needsWireProjection(p.wireShape, ctx) ||
+  foldTenancyFor(p) !== undefined ||
+  p.stateFields.some(isNeverRead);
+
 /** `read<P>Rows` — every row of a folded projection, under its read scope. */
 export function projectionRowsReaderName(p: { name: string }): string {
   return `read${N.type(p.name)}Rows`;
@@ -957,10 +646,8 @@ export function projectionWireName(p: { name: string }): string {
  *  Mounted under `/api/projections` by createApp. */
 function emitProjectionRoutes(
   projections: ProjectionIR[],
-  usingMikro: boolean,
   ctx: EnrichedBoundedContextIR,
-  databaseOf: (p: ProjectionIR) => string | undefined = () => undefined,
-  operatingScope = false,
+  operatingScope: boolean,
 ): string[] {
   const forbiddenStatus = wireStatus("forbidden", ctx.structuralErrorStatuses);
   // RS-27: a projection row read by its correlation KEY is a by-id read, so its
@@ -969,10 +656,8 @@ function emitProjectionRoutes(
   const notFoundStatus = wireStatus("not-found", ctx.structuralErrorStatuses);
   const anyGate = projections.some((p) => ladderPredicates(projectionLadder(p)).length > 0);
   const out = [
-    ...projections.flatMap((p) =>
-      emitProjectionReaders(p, usingMikro, ctx, databaseOf(p), operatingScope),
-    ),
-    `export function projectionsRoutes(db: ${projDbType(usingMikro)}): ${TS.OpenAPIHono} {`,
+    ...projections.flatMap((p) => emitProjectionReaders(p, ctx, operatingScope)),
+    `export function projectionsRoutes(db: ${TT.Db}): ${TS.OpenAPIHono} {`,
     `  const app = new ${TS.OpenAPIHono}();`,
     "",
   ];
@@ -985,7 +670,7 @@ function emitProjectionRoutes(
     // `Date` canonicalised on the way out), a flattened value object, or a
     // scoped fold's tenant columns; otherwise the rows go out as they are.
     const instants = rawInstantFields(p.wireShape);
-    const nest = needsWireProjection(p.wireShape, ctx) || foldTenancyFor(p) !== undefined;
+    const nest = answersNamedColumns(p, ctx);
     const problemLine = (status: number): string =>
       `        ${status}: { description: ${JSON.stringify(reasonPhrase(status))}, content: { "application/problem+json": { schema: ${TS.ProblemDetails} } } },`;
     // A read is mounted only where the deployable serves it
@@ -1097,7 +782,7 @@ function emitProjectionRoutes(
   );
   // Same tail as the query-projection router: an unexpected fault is logged and
   // answered as problem+json, never as hono's text/plain default.
-  out.push(`    console.error(err);`);
+  out.push(`    console.error(err instanceof Error ? err.stack : String(err));`);
   out.push(
     `    return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: trace_id });`,
   );
@@ -1106,41 +791,4 @@ function emitProjectionRoutes(
   out.push(`  return app;`);
   out.push(`}`);
   return out;
-}
-
-/** `http/inbox-purge.ts`: the consumer inbox's retention purge, started at
- *  boot wherever the deployable carries the inbox.  It deletes claims older
- *  than the outbox's retention window. */
-export function buildInboxPurgeFile(usingMikro: boolean, tables: SystemTables): string {
-  const del = usingMikro
-    ? `db.fork().getConnection().execute(${JSON.stringify(inboxPurgeSql("?", tables))}, [cutoff])`
-    : `db.execute(${TS.sql}\`${inboxPurgeSql("${cutoff}", tables)}\`)`;
-  const imports = usingMikro
-    ? []
-    : [
-        'import type { NodePgDatabase } from "drizzle-orm/node-postgres";',
-        `import type * as schema from "${barrel("schema")}";`,
-      ];
-  return (
-    [
-      "// Auto-generated.",
-      ...imports,
-      "",
-      `export function startInboxPurge(db: ${projDbType(usingMikro)}): () => void {`,
-      `  const days = Number(process.env.${OUTBOX_RETENTION_ENV});`,
-      `  const retentionMs = (Number.isFinite(days) && days > 0 ? days : ${OUTBOX_RETENTION_DEFAULT_DAYS}) * 86_400_000;`,
-      `  const purge = (): void => {`,
-      `    const cutoff = new Date(Date.now() - retentionMs);`,
-      `    ${del}.catch((err: unknown) => {`,
-      `      ${TS.baseLogger}.warn({ event: "outbox_relay_error", error: err instanceof Error ? err.message : String(err) });`,
-      `    });`,
-      `  };`,
-      `  // A start prunes at once, so a restart never waits a whole interval.`,
-      `  purge();`,
-      `  const timer = setInterval(purge, ${OUTBOX_PURGE_INTERVAL_SECONDS * 1000});`,
-      `  timer.unref();`,
-      `  return () => clearInterval(timer);`,
-      `}`,
-    ].join("\n") + "\n"
-  );
 }

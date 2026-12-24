@@ -69,6 +69,181 @@
     },
     {
       "seq": 5,
+      "method": "POST",
+      "path": "/api/payslips",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/payslips",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "amount": 3000,
+            "id": "<volatile:key>",
+            "period": "2026-10",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/payslips/{id}",
+      "status": 200,
+      "body": {
+        "amount": 3000,
+        "id": "<volatile:key>",
+        "period": "2026-10",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/workflows/promote_if_present",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/employees/{id}",
+      "status": 200,
+      "body": {
+        "createdAt": "<timestamp>",
+        "createdBy": "admin",
+        "grade": 2,
+        "id": "<volatile:key>",
+        "name": "Ada L",
+        "rowVersion": 4,
+        "salary": 1050,
+        "updatedAt": "<timestamp>",
+        "updatedBy": "admin"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/employees/{id}/promote",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/employees/{id}",
+      "status": 200,
+      "body": {
+        "createdAt": "<timestamp>",
+        "createdBy": "admin",
+        "grade": 3,
+        "id": "<volatile:key>",
+        "name": "Ada L",
+        "rowVersion": 5,
+        "salary": 1050,
+        "updatedAt": "<timestamp>",
+        "updatedBy": "admin"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/employees/{id}/promote-now",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/employees/{id}",
+      "status": 200,
+      "body": {
+        "createdAt": "<timestamp>",
+        "createdBy": "admin",
+        "grade": 4,
+        "id": "<volatile:key>",
+        "name": "Ada L",
+        "rowVersion": 6,
+        "salary": 1050,
+        "updatedAt": "<timestamp>",
+        "updatedBy": "admin"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/desks",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/desks/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "label": "D-1",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/desks",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "label": "D-1",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/employees",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/employees/{id}/rename",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/employees/{id}/raise",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 20,
       "method": "GET",
       "path": "/api/employees/{id}/history",
       "status": 200,
@@ -80,7 +255,7 @@
             "homeOrg": null,
             "id": "<volatile:key>",
             "isSystem": false,
-            "operatingOrg": null,
+            "operatingTenant": null,
             "permissions": [
               "ops.manage"
             ],
@@ -95,14 +270,14 @@
               "field": "name"
             },
             {
-              "after": 1,
-              "before": null,
-              "field": "grade"
-            },
-            {
               "after": 1000,
               "before": null,
               "field": "salary"
+            },
+            {
+              "after": 1,
+              "before": null,
+              "field": "grade"
             }
           ],
           "correlationId": "<volatile:key>",
@@ -115,7 +290,7 @@
             "homeOrg": null,
             "id": "<volatile:key>",
             "isSystem": false,
-            "operatingOrg": null,
+            "operatingTenant": null,
             "permissions": [
               "ops.manage"
             ],
@@ -140,7 +315,7 @@
             "homeOrg": null,
             "id": "<volatile:key>",
             "isSystem": false,
-            "operatingOrg": null,
+            "operatingTenant": null,
             "permissions": [
               "ops.manage"
             ],
@@ -161,7 +336,7 @@
       ]
     },
     {
-      "seq": 6,
+      "seq": 21,
       "method": "POST",
       "path": "/api/payslips",
       "status": 201,
@@ -170,7 +345,7 @@
       }
     },
     {
-      "seq": 7,
+      "seq": 22,
       "method": "GET",
       "path": "/api/payslips/{id}/history",
       "status": 200,
@@ -182,7 +357,7 @@
             "homeOrg": null,
             "id": "<volatile:key>",
             "isSystem": false,
-            "operatingOrg": null,
+            "operatingTenant": null,
             "permissions": [
               "ops.manage"
             ],
@@ -208,150 +383,7 @@
       ]
     },
     {
-      "seq": 8,
-      "method": "GET",
-      "path": "/api/payslips",
-      "status": 200,
-      "body": {
-        "items": [
-          {
-            "amount": 3000,
-            "id": "<volatile:key>",
-            "period": "2026-10",
-            "rowVersion": 1
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 1,
-        "totalPages": 1
-      }
-    },
-    {
-      "seq": 9,
-      "method": "GET",
-      "path": "/api/payslips/{id}",
-      "status": 200,
-      "body": {
-        "amount": 3000,
-        "id": "<volatile:key>",
-        "period": "2026-10",
-        "rowVersion": 1
-      }
-    },
-    {
-      "seq": 10,
-      "method": "POST",
-      "path": "/api/workflows/promote_if_present",
-      "status": 204,
-      "body": ""
-    },
-    {
-      "seq": 11,
-      "method": "GET",
-      "path": "/api/employees/{id}",
-      "status": 200,
-      "body": {
-        "createdAt": "<timestamp>",
-        "createdBy": "admin",
-        "grade": 2,
-        "id": "<volatile:key>",
-        "name": "Ada L",
-        "rowVersion": 4,
-        "salary": 1050,
-        "updatedAt": "<timestamp>",
-        "updatedBy": "admin"
-      }
-    },
-    {
-      "seq": 12,
-      "method": "POST",
-      "path": "/api/employees/{id}/promote",
-      "status": 204,
-      "body": ""
-    },
-    {
-      "seq": 13,
-      "method": "GET",
-      "path": "/api/employees/{id}",
-      "status": 200,
-      "body": {
-        "createdAt": "<timestamp>",
-        "createdBy": "admin",
-        "grade": 3,
-        "id": "<volatile:key>",
-        "name": "Ada L",
-        "rowVersion": 5,
-        "salary": 1050,
-        "updatedAt": "<timestamp>",
-        "updatedBy": "admin"
-      }
-    },
-    {
-      "seq": 14,
-      "method": "POST",
-      "path": "/api/employees/{id}/promote-now",
-      "status": 204,
-      "body": ""
-    },
-    {
-      "seq": 15,
-      "method": "GET",
-      "path": "/api/employees/{id}",
-      "status": 200,
-      "body": {
-        "createdAt": "<timestamp>",
-        "createdBy": "admin",
-        "grade": 4,
-        "id": "<volatile:key>",
-        "name": "Ada L",
-        "rowVersion": 6,
-        "salary": 1050,
-        "updatedAt": "<timestamp>",
-        "updatedBy": "admin"
-      }
-    },
-    {
-      "seq": 16,
-      "method": "POST",
-      "path": "/api/desks",
-      "status": 201,
-      "body": {
-        "id": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 17,
-      "method": "GET",
-      "path": "/api/desks/{id}",
-      "status": 200,
-      "body": {
-        "id": "<volatile:key>",
-        "label": "D-1",
-        "rowVersion": 1
-      }
-    },
-    {
-      "seq": 18,
-      "method": "GET",
-      "path": "/api/desks",
-      "status": 200,
-      "body": {
-        "items": [
-          {
-            "id": "<volatile:key>",
-            "label": "D-1",
-            "rowVersion": 1
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 1,
-        "totalPages": 1
-      }
-    },
-    {
-      "seq": 19,
+      "seq": 23,
       "method": "PATCH",
       "path": "/api/employees",
       "status": 405,
@@ -365,7 +397,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 24,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -379,7 +411,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 25,
       "method": "POST",
       "path": "/api/employees",
       "status": 400,
@@ -393,7 +425,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 26,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -404,7 +436,7 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 27,
       "method": "POST",
       "path": "/api/employees/{id}/promote",
       "status": 404,
@@ -421,7 +453,7 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 28,
       "method": "POST",
       "path": "/api/employees/{id}/promote",
       "status": 404,
@@ -438,7 +470,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 29,
       "method": "POST",
       "path": "/api/employees/{id}/promote",
       "status": 404,
@@ -455,7 +487,7 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 30,
       "method": "POST",
       "path": "/api/employees/{id}/rename",
       "status": 422,
@@ -476,7 +508,7 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 31,
       "method": "POST",
       "path": "/api/employees",
       "status": 201,
@@ -485,71 +517,28 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 32,
       "method": "POST",
       "path": "/api/employees/{id}/raise",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 29,
+      "seq": 33,
       "method": "GET",
       "path": "/api/employees/{id}/history",
-      "status": 200,
-      "body": [
-        {
-          "action": "create",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": null,
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "operatingOrg": null,
-            "permissions": [
-              "ops.manage"
-            ],
-            "role": "agent"
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "Ladder",
-              "before": null,
-              "field": "name"
-            },
-            {
-              "after": 1,
-              "before": null,
-              "field": "grade"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "raise",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": null,
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "operatingOrg": null,
-            "permissions": [
-              "ops.manage"
-            ],
-            "role": "agent"
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        }
-      ]
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/employees/{id}/history",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
     },
     {
-      "seq": 30,
+      "seq": 34,
       "method": "GET",
       "path": "/api/employees/{id}/history",
       "status": 200,
@@ -561,7 +550,7 @@
             "homeOrg": null,
             "id": "<volatile:key>",
             "isSystem": false,
-            "operatingOrg": null,
+            "operatingTenant": null,
             "permissions": [
               "ops.manage"
             ],
@@ -574,16 +563,16 @@
               "after": "Ladder",
               "before": null,
               "field": "name"
-            },
-            {
-              "after": 1,
-              "before": null,
-              "field": "grade"
             },
             {
               "after": 10,
               "before": null,
               "field": "salary"
+            },
+            {
+              "after": 1,
+              "before": null,
+              "field": "grade"
             }
           ],
           "correlationId": "<volatile:key>",
@@ -596,7 +585,7 @@
             "homeOrg": null,
             "id": "<volatile:key>",
             "isSystem": false,
-            "operatingOrg": null,
+            "operatingTenant": null,
             "permissions": [
               "ops.manage"
             ],
@@ -617,7 +606,7 @@
       ]
     },
     {
-      "seq": 31,
+      "seq": 35,
       "method": "POST",
       "path": "/api/employees/{id}/raise",
       "status": 403,
@@ -631,14 +620,14 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 36,
       "method": "POST",
       "path": "/api/employees/{id}/raise",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 33,
+      "seq": 37,
       "method": "POST",
       "path": "/api/employees/{id}/promote",
       "status": 403,
@@ -652,14 +641,14 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 38,
       "method": "POST",
       "path": "/api/employees/{id}/promote",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 35,
+      "seq": 39,
       "method": "GET",
       "path": "/api/payslips",
       "status": 403,
@@ -673,7 +662,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 40,
       "method": "GET",
       "path": "/api/payslips",
       "status": 200,
@@ -684,16 +673,22 @@
             "id": "<volatile:key>",
             "period": "2026-10",
             "rowVersion": 1
+          },
+          {
+            "amount": 3000,
+            "id": "<volatile:key>",
+            "period": "2026-10",
+            "rowVersion": 1
           }
         ],
         "page": 1,
         "pageSize": 20,
-        "total": 1,
+        "total": 2,
         "totalPages": 1
       }
     },
     {
-      "seq": 37,
+      "seq": 41,
       "method": "POST",
       "path": "/api/payslips",
       "status": 201,
@@ -702,7 +697,7 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 42,
       "method": "GET",
       "path": "/api/payslips/{id}/history",
       "status": 403,
@@ -716,7 +711,7 @@
       }
     },
     {
-      "seq": 39,
+      "seq": 43,
       "method": "GET",
       "path": "/api/payslips/{id}/history",
       "status": 200,
@@ -728,7 +723,7 @@
             "homeOrg": null,
             "id": "<volatile:key>",
             "isSystem": false,
-            "operatingOrg": null,
+            "operatingTenant": null,
             "permissions": [
               "ops.manage"
             ],
@@ -754,7 +749,7 @@
       ]
     },
     {
-      "seq": 40,
+      "seq": 44,
       "method": "POST",
       "path": "/api/payslips",
       "status": 201,
@@ -763,7 +758,7 @@
       }
     },
     {
-      "seq": 41,
+      "seq": 45,
       "method": "GET",
       "path": "/api/payslips/{id}",
       "status": 403,
@@ -777,7 +772,7 @@
       }
     },
     {
-      "seq": 42,
+      "seq": 46,
       "method": "GET",
       "path": "/api/payslips/{id}",
       "status": 200,
@@ -789,7 +784,7 @@
       }
     },
     {
-      "seq": 43,
+      "seq": 47,
       "method": "GET",
       "path": "/api/payslips/{id}/history",
       "status": 403,
@@ -803,7 +798,7 @@
       }
     },
     {
-      "seq": 44,
+      "seq": 48,
       "method": "GET",
       "path": "/api/payslips/{id}/history",
       "status": 404,
@@ -820,7 +815,7 @@
       }
     },
     {
-      "seq": 45,
+      "seq": 49,
       "method": "POST",
       "path": "/api/desks",
       "status": 201,
@@ -829,7 +824,7 @@
       }
     },
     {
-      "seq": 46,
+      "seq": 50,
       "method": "GET",
       "path": "/api/desks/{id}/history",
       "status": 404,
@@ -843,7 +838,7 @@
       }
     },
     {
-      "seq": 47,
+      "seq": 51,
       "method": "GET",
       "path": "/api/desks/{id}/history",
       "status": 404,

@@ -67,7 +67,7 @@ const PAY = (ret: string, arms: string, before = "") => `
   }`;
 
 const OK_ARMS = `int left => { return Receipt { left: left } }
-  Insufficient e => { return Declined { available: e.needed } }`;
+  Insufficient e => { fail Declined { available: e.needed } }`;
 
 describe("expected-failure result — lowering", () => {
   it("desugars a terminal match whose arms return into the statement match plus a value match", async () => {
@@ -118,7 +118,7 @@ describe("expected-failure result — lowering", () => {
     const ctx = await enriched(
       SYS(`workflow W {
         create(n: int): int or Declined {
-          return Declined { available: n }
+          fail Declined { available: n }
         }
       }`),
     );
@@ -132,7 +132,7 @@ describe("expected-failure result — lowering", () => {
         let r = a.withdraw(amt)
         match r {
           int left => { return a }
-          Insufficient e => { return Declined { available: e.needed } }
+          Insufficient e => { fail Declined { available: e.needed } }
         }
       }`),
     );
@@ -144,14 +144,28 @@ describe("expected-failure result — lowering", () => {
 
 describe("expected-failure result — validation", () => {
   it("accepts a terminal match whose arms return, on a create and on both handlers", async () => {
-    expect(await errorCodes(SYS(PAY("Receipt or Declined", OK_ARMS)))).toEqual([]);
+    expect(
+      await errorCodes(
+        SYS(`commandHandler Pay(account: Account id, amt: int): Receipt or Declined {
+          let a = Account.get(account)
+          let r = a.withdraw(amt)
+          match r { ${OK_ARMS} }
+        }
+        workflow Ask { create(n: string?): Receipt or Declined {
+          match n {
+            string s => { return Receipt { left: s.length } }
+            else => { fail Declined { available: 0 } }
+          }
+        } }`),
+      ),
+    ).toEqual([]);
     expect(
       await errorCodes(
         SYS(`queryHandler Peek(account: Account id): int or Declined {
           let found = Account.find(account)
           match found {
             Account x => { return x.balance }
-            else => { return Declined { available: 0 } }
+            else => { fail Declined { available: 0 } }
           }
         }`),
       ),
@@ -164,7 +178,7 @@ describe("expected-failure result — validation", () => {
         PAY(
           "Receipt or Declined",
           `int left => { let k = left + 1  return Receipt { left: k } }
-           Insufficient e => { return Declined { available: e.needed } }`,
+           Insufficient e => { fail Declined { available: e.needed } }`,
         ),
       ),
     );
@@ -187,7 +201,7 @@ describe("expected-failure result — validation", () => {
 
   it("refuses a value-object success variant", async () => {
     const codes = await errorCodes(
-      SYS(`workflow W { create(n: int): Amount or Declined { return Declined { available: n } } }`),
+      SYS(`workflow W { create(n: int): Amount or Declined { fail Declined { available: n } } }`),
     );
     expect(codes).toContain("loom.workflow-return-type-unsupported");
   });

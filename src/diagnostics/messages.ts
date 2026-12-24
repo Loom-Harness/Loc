@@ -47,8 +47,10 @@ import * as behavior from "./messages/behavior.js";
 import * as bytes from "./messages/bytes.js";
 import * as core from "./messages/core.js";
 import * as eventing from "./messages/eventing.js";
+import * as frame from "./messages/frame.js";
 import * as frontends from "./messages/frontends.js";
 import * as hosted from "./messages/hosted.js";
+import * as intrinsics from "./messages/intrinsics.js";
 import * as lifecycle from "./messages/lifecycle.js";
 import * as mask from "./messages/mask.js";
 import * as migration from "./messages/migration.js";
@@ -62,6 +64,7 @@ import * as projection from "./messages/projection.js";
 import * as removed from "./messages/removed.js";
 import * as roles from "./messages/roles.js";
 import * as routes from "./messages/routes.js";
+import * as sensitivity from "./messages/sensitivity.js";
 import * as snapshot from "./messages/snapshot.js";
 import * as system from "./messages/system.js";
 import * as tenancy from "./messages/tenancy.js";
@@ -98,12 +101,15 @@ export const MESSAGE_FAMILIES = {
   roles,
   mask,
   migration,
+  sensitivity,
   snapshot,
   routes,
   system,
   backends,
   frontends,
+  intrinsics,
   ui,
+  frame,
   page,
   testing,
 };
@@ -132,12 +138,15 @@ export const DIAGNOSTIC_MESSAGES = {
   ...roles.messages,
   ...mask.messages,
   ...migration.messages,
+  ...sensitivity.messages,
   ...snapshot.messages,
   ...routes.messages,
   ...system.messages,
   ...backends.messages,
   ...frontends.messages,
+  ...intrinsics.messages,
   ...ui.messages,
+  ...frame.messages,
   ...page.messages,
   ...testing.messages,
 };

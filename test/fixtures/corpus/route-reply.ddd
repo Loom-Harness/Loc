@@ -6,8 +6,8 @@
 // with no reply block.
 system RouteReply {
   subdomain Sales {
-    context Sales {
-      aggregate Order {
+    context Sales has handlers {
+      aggregate Order is optimisticallyConcurrent {
         ref: string
       }
       response OrdersCsv {
@@ -32,7 +32,7 @@ system RouteReply {
       }
     }
   }
-  api SalesApi {
+  api SalesApi has routes(of: Sales) {
     route GET "/orders.csv" send Sales.ExportOrders reply { content: raw body "text/csv", name: attachment }
     route GET "/orders/count" send Sales.CountOrders reply { total: header "X-Total-Count" }
   }

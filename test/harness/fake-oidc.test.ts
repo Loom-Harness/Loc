@@ -294,7 +294,11 @@ type Defect =
   | "no-rotation"
   | "no-return-to"
   | "open-return-to"
-  | "prefix-origin";
+  | "prefix-origin"
+  | "any-origin"
+  | "one-tab-wins"
+  | "keeps-cookies"
+  | "no-revoke";
 
 async function backend(
   o: FakeOidc,
@@ -312,6 +316,15 @@ async function backend(
     return r.ok ? r.json() : null;
   };
   let lastRefresh = "";
+  const renewing = new Map<string, ReturnType<typeof tokenCall>>();
+  const renew = (refresh: string) => {
+    const params = { grant_type: "refresh_token", refresh_token: refresh };
+    if (defect === "one-tab-wins") return tokenCall(params);
+    const running =
+      renewing.get(refresh) ?? tokenCall(params).finally(() => renewing.delete(refresh));
+    renewing.set(refresh, running);
+    return running;
+  };
   const server: Server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://b");
     const c = cookies(req.headers.cookie);
@@ -377,7 +390,11 @@ async function backend(
       return res.end();
     }
     if (url.pathname === "/api/auth/refresh") {
-      const t = await tokenCall({ grant_type: "refresh_token", refresh_token: c.refresh ?? "" });
+      if (req.headers.origin && defect !== "any-origin") {
+        res.writeHead(403);
+        return res.end();
+      }
+      const t = await renew(c.refresh ?? "");
       // The "no-rotation" defect keeps answering from the first refresh token's grant.
       if (!t && !(defect === "no-rotation" && c.refresh === lastRefresh)) {
         res.writeHead(401);
@@ -391,6 +408,18 @@ async function backend(
         ],
       });
       return res.end("{}");
+    }
+    if (url.pathname === "/api/auth/logout") {
+      if (defect !== "no-revoke")
+        await fetch(`${o.issuer}${KC}/revoke`, form({ token: c.refresh ?? "" }));
+      res.writeHead(302, {
+        location: "/",
+        "set-cookie":
+          defect === "keeps-cookies"
+            ? []
+            : ["session=; Max-Age=0; Path=/", "refresh=; Max-Age=0; Path=/"],
+      });
+      return res.end();
     }
     if (url.pathname === "/api/auth/me") {
       const r = await fetch(`${o.issuer}${KC}/userinfo`, {
@@ -421,12 +450,13 @@ async function backend(
   return handle;
 }
 
-const run = async (defect: Defect) => {
+const run = async (defect: Defect, sessionDepth = false) => {
   const o = await issuer();
   const b = await backend(o, defect);
   const results = await probeCodeFlow({
     request: (p, init) => fetch(b.base + p, { ...init, redirect: "manual" }),
     oidc: o,
+    sessionDepth,
     checkMe: (me) =>
       (me as { role?: string }).role === "agent"
         ? null
@@ -454,6 +484,20 @@ describe("probeCodeFlow", () => {
         ]),
       ),
     });
+  });
+
+  it("session depth: passes on a correct handshake, and each defect fails its own step", async () => {
+    const steps = {
+      "any-origin": "another origin's page cannot renew the session",
+      "one-tab-wins": "two tabs renewing at once both stay signed in",
+      "keeps-cookies": "sign-out clears both cookies",
+      "no-revoke": "sign-out revokes the refresh token",
+    } as const;
+    const good = await run("none", true);
+    for (const [defect, step] of Object.entries(steps)) {
+      expect(good[step], step).toBe("pass");
+      expect((await run(defect as Defect, true))[step], defect).toBe("fail");
+    }
   });
 
   it("fails the return step when the callback ignores returnTo", async () => {

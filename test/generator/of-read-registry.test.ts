@@ -38,9 +38,9 @@ describe("read-bearing primitives come from the registry", () => {
       .filter(([, def]) => def.readsOf)
       .map(([name]) => name)
       .sort();
-    // Both of today's read-bearing primitives, and nothing else.  A new one
-    // shows up here the moment it is declared — which is the point.
-    expect(flagged).toEqual(["Chart", "QueryView"]);
+    // The read-bearing primitives, and nothing else.  A new one shows up here
+    // the moment it is declared — which is the point.
+    expect(flagged).toEqual(["Chart", "InstanceView", "QueryView"]);
     for (const name of flagged) expect(isOfReadPrimitive(name)).toBe(true);
   });
 

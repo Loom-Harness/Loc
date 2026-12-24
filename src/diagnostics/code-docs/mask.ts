@@ -6,6 +6,12 @@
 
 export const anchors: Readonly<Record<string, string>> = {
   "loom.mask-flow": "07-invariants-derived-functions.md#mask-unless--field-read-redaction",
+  "loom.mask-exposed": "07-invariants-derived-functions.md#mask-unless--field-read-redaction",
+  "loom.mask-exposed-nothing":
+    "07-invariants-derived-functions.md#mask-unless--field-read-redaction",
+  "loom.mask-row-field": "03-domain-modeling.md#what-internal-and-secret-promise",
+  "loom.mask-value-object-field":
+    "07-invariants-derived-functions.md#mask-unless--field-read-redaction",
   "loom.mask-unless-not-bool":
     "07-invariants-derived-functions.md#mask-unless--field-read-redaction",
 };

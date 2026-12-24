@@ -42,6 +42,9 @@
 //     service read lowers through, reads the stance off the chain for exactly
 //     these: the single-row reads call their own widened method, the list
 //     read runs its own widened retrieval);
+//   - in a workflow, reactor or handler body, a `let` over a create
+//     (`Agg.create(…)`), where it skips the capability's stamp rather than a
+//     filter (`ir/plan/imported-stamps.ts`);
 //   - in a context integration `test`, `let o = Agg.find(id) ignoring …`
 //     (`lower-test.ts` names the widened method on the read).
 //
@@ -57,10 +60,12 @@ import {
   isIfLetStmt,
   isLetStmt,
   isMemberSuffix,
+  isNameRef,
   isOnDecl,
   isPostfixChain,
   isProjection,
   isQueryHandler,
+  isSendRhs,
   isTestBlock,
   isWorkflowCreateDecl,
   type Model,
@@ -129,6 +134,15 @@ function consumed(chain: PostfixChain): boolean {
   if (projection && projectionBypassCarrier(projection) === chain) return true;
   const call = trailingCall(chain);
   if (!call) return false;
+  // `let o = Agg.create(…) ignoring X` skips X's stamp for that row.
+  if (call.member === "create" && chain.suffixes.length === 1) {
+    return (
+      isLetStmt(chain.$container) &&
+      chain.$containerProperty === "expr" &&
+      isNameRef(chain.head) &&
+      inWorkflowBody(chain)
+    );
+  }
   const positional = call.args.find((a) => !a.name)?.value;
   const names = queryNamesOf(AstUtils.getContainerOfType(chain, isBoundedContext));
   const c = repositoryVerbFor(call.member, classifyRepoArg(positional, names) === "criterion");
@@ -159,6 +173,15 @@ function consumed(chain: PostfixChain): boolean {
 
 export function checkBypassPlacement(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
+    // A `send` reaches another unit's handler, so it carries values, never a
+    // clause over that handler's stamps.
+    if (isSendRhs(node) && (node.bypassAll === true || node.bypass.length > 0)) {
+      accept("error", diagMessage("loom.ignoring-send", { record: node.target.record }), {
+        node,
+        code: "loom.ignoring-send",
+      });
+      continue;
+    }
     if (!isPostfixChain(node) || !carriesIgnoring(node) || consumed(node)) continue;
     accept("error", diagMessage("loom.ignoring-clause-placement", { clause: spelling(node) }), {
       node,

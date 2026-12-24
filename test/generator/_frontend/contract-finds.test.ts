@@ -15,6 +15,7 @@ import { pagedFindRoutes, servedFindRoute } from "../../../src/ir/util/paged-fin
 import { dddSourceOf, trackedDddFiles } from "../../_helpers/ddd-corpus.js";
 import { toLoomModel } from "../../_helpers/ir.js";
 import { parseString } from "../../_helpers/parse.js";
+import { systemsOf } from "../../_helpers/system-view.js";
 
 describe("contract client finds", () => {
   it("agree with the routes every backend serves", async () => {
@@ -26,7 +27,7 @@ describe("contract client finds", () => {
       const { model, errors } = await parseString(src, { validate: true });
       if (errors.length > 0) continue;
       const loom = toLoomModel(model);
-      for (const sys of loom.systems) {
+      for (const sys of systemsOf(loom)) {
         const contract = buildFrontendContract(loom, sys);
         for (const backend of sys.deployables.filter((d) => d.serves.length > 0)) {
           const routes = pagedFindRoutes(sys, backend);

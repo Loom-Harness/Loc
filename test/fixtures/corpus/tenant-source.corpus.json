@@ -1,5 +1,5 @@
 {
-  "title": "`tenant: header` — a header source names the org (no home org): a member enters it, a non-member is refused, and the tenant floor reads the named org",
+  "title": "`tenant: header` — a header source names the tenant (no home tenant): a member enters it, a non-member is refused, and the tenant floor reads the named tenant",
   "doc": "tenancy",
   "backends": [
     "node"
@@ -12,6 +12,7 @@
   ],
   "apiCaller": {
     "uncalled": {
+      "route:GET /api/orgs/search": "declaredFind",
       "route:POST /api/member_erasures": "create",
       "route:GET /api/member_erasures/{id}": "getById",
       "route:GET /api/member_erasures": "autoFindAll",
@@ -36,6 +37,11 @@
     }
   },
   "authzGate": {
+    "workflowInstances GET /api/workflows/member_erase_everywhere/instances": "macroClosedGate",
+    "workflowInstances GET /api/workflows/member_erase_everywhere/instances/{id}": "macroClosedGate",
+    "explicitHandler GET /api/workflows/member_erase_everywhere/instances": "macroClosedGate",
+    "explicitHandler GET /api/workflows/member_erase_everywhere/instances/{id}": "macroClosedGate",
+    "explicitHandler GET /api/me/memberships": "signedInGate",
     "create POST /api/orgs": "sharedTenancyIdentity",
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
     "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
@@ -68,7 +74,8 @@
     "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
     "explicitHandler GET /api/notes": "sharedTenancyIdentity",
     "explicitHandler GET /api/members": "sharedTenancyIdentity",
-    "explicitHandler GET /api/me/memberships": "sharedTenancyIdentity"
+    "projectionQuery GET /api/projections/my_org": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/search": "sharedTenancyIdentity"
   },
   "typing": {
     "ir-differs": {

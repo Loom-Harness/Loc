@@ -19,7 +19,7 @@ import { buildLoomModel, enrichedContexts } from "../_helpers/ir.js";
 
 const SRC = `
   system S { subdomain M { context C {
-    aggregate Product is softDeletable has crud {
+    aggregate Product is softDeletable, optimisticallyConcurrent has crud {
       sku: string  name: string  region: string  price: int
       unique (sku)
       unique (region, name)
@@ -28,13 +28,19 @@ const SRC = `
     domainService Q {
       operation taken(sku: string): bool { return Product.findBy(sku: sku) != null }
     }
+    command RepriceProduct { id: Product id  to: int }
+    commandHandler RepriceProduct(cmd: RepriceProduct) {
+      let o = Product.get(cmd.id)
+      o.reprice(cmd.to)
+    }
+
     workflow byKey {
       create(s: string, n: string, r: string) {
         let p = Product.getBy(sku: s)
-        p.reprice(1)
+        send RepriceProduct { id: p.id, to: 1 }
         let q = Product.getBy(name: n, region: r) ignoring *
-        q.reprice(2)
-        if let o = Product.findBy(name: n, region: r) { o.reprice(3) }
+        send RepriceProduct { id: q.id, to: 2 }
+        if let o = Product.findBy(name: n, region: r) { send RepriceProduct { id: o.id, to: 3 } }
       }
     }
   }}}`;
@@ -174,7 +180,7 @@ describe("refused shapes", () => {
 
   it("a findBy bound by a `let` binds `T?`, so an op-call on it un-narrowed is refused", async () => {
     const loom = await buildLoomModel(
-      SRC.replace("let p = Product.getBy(sku: s)", "let p = Product.findBy(sku: s)"),
+      SRC.replace("let o = Product.get(cmd.id)", 'let o = Product.findBy(sku: "a")'),
     ).catch((e: Error) => e);
     const codes =
       loom instanceof Error ? [loom.message] : validateLoomModel(loom).map((d) => d.code ?? "");

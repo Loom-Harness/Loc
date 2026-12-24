@@ -35,6 +35,7 @@ import type {
   UiFunctionIR,
   UiIR,
   UiNotificationIR,
+  UiReadModelListenerIR,
 } from "../types/loom-ir.js";
 import {
   deny,
@@ -57,7 +58,7 @@ export const typeRule: Rule = union<TypeIR>("TypeIR", {
   id: { targetName: keep, unchecked: keep },
   enum: { name: keep },
   valueobject: { name: keep },
-  entity: { name: keep, declKind: keep },
+  entity: { name: keep, declKind: keep, createAnswer: keep },
   array: { element: lazy(() => typeRule) },
   optional: { inner: lazy(() => typeRule) },
   genericInstance: { ctor: keep, arg: lazy(() => typeRule) },
@@ -170,6 +171,7 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
         }),
       ),
       errorStatuses: keep,
+      tenantLink: keep,
       kind: keep,
       aggregate: keep,
       verb: keep,
@@ -196,7 +198,7 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
   list: { elements: exprs, elementType: typeRule, origin: drop },
   "authz-filter": { deny: "a capability filter never ships to a frontend" },
   exists: { deny: DOMAIN_READ },
-  paren: { inner: expr, can: drop, origin: drop },
+  paren: { inner: expr, can: drop, exposed: drop, origin: drop },
   unary: { op: keep, operand: expr, origin: drop },
   binary: {
     op: keep,
@@ -344,6 +346,11 @@ const pageSpec: Spec<PageIR> = {
   origin: drop,
 };
 
+const refetchTarget = record<RefetchTargetIR>("RefetchTargetIR", {
+  aggregate: keep,
+  queryTag: keep,
+});
+
 const componentSpec: Spec<ComponentIR> = {
   name: keep,
   params: list(param),
@@ -378,9 +385,19 @@ export const uiRule = record<UiIR>("UiIR", {
       eventType: keep,
       bind: keep,
       toasts: exprs,
-      refetches: list(
-        record<RefetchTargetIR>("RefetchTargetIR", { aggregate: keep, queryTag: keep }),
-      ),
+      refetches: list(refetchTarget),
+    }),
+  ),
+  readModelListeners: list(
+    record<UiReadModelListenerIR>("UiReadModelListenerIR", {
+      contextName: keep,
+      source: keep,
+      sourceKind: keep,
+      bind: keep,
+      toasts: exprs,
+      refetches: list(refetchTarget),
+      readModels: keep,
+      workflows: keep,
     }),
   ),
   functions: list(

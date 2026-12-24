@@ -67,7 +67,7 @@ export function printStmt(node: Statement): string {
       return stmtBlock(`${head} else`, node.elseBody);
     }
     case "ReturnStmt":
-      return `return ${printExpr(node.value)}`;
+      return `${node.fail ? "fail" : "return"} ${printExpr(node.value)}`;
     case "NotFoundStmt":
       return node.detail !== undefined ? `notFound ${JSON.stringify(node.detail)}` : "notFound";
     case "MatchStmt": {
@@ -123,7 +123,12 @@ function printSendRhs(rhs: SendRhs): string {
     ? `${rhs.target.context.$refText}.${rhs.target.record}`
     : rhs.target.record;
   const fields = withIndent(() => rhs.fields.map((f) => `${f.name}: ${printExpr(f.value)}`));
-  return wrapBraced(`send ${record} `, fields);
+  const ignoring = rhs.bypassAll
+    ? " ignoring *"
+    : rhs.bypass.length > 0
+      ? ` ignoring ${rhs.bypass.join(", ")}`
+      : "";
+  return wrapBraced(`send ${record} `, fields) + ignoring;
 }
 
 function printLValue(lv: LValue): string {

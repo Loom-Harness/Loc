@@ -4,13 +4,14 @@
 //
 // It lives apart from `walker-model.ts` because it reads each aggregate's
 // declared response through `contractResponsesFor`, which taints masked fields
-// with the mask analysis (`ir/enrich/mask-taint.ts`).  A contract-built
+// with the mask analysis (`ir/enrich/mask-members.ts`).  A contract-built
 // frontend imports `walker-model.ts` and never this module, so its generator
 // reaches no build pass (`test/system/frontend-contract-layering.test.ts`).
 // This is the only place under `_walker/` that reads a bounded context
 // (`test/system/walker-model-census.test.ts`).
 
 import { createRequestFields } from "../../ir/plan/create-request.js";
+import { instanceFields, instanceReadsOf } from "../../ir/plan/instance-view.js";
 import { createWireInvariants, operationWireInvariants } from "../../ir/plan/wire-invariants.js";
 import { workflowRequestParams } from "../../ir/plan/workflow-request.js";
 import type {
@@ -162,6 +163,19 @@ function buildModel(opts: {
         ?.repositories.find((r) => r.aggregateName === aggregate)
         ?.finds.find((f) => f.name === name),
     isPagedAll: (aggregate) => isPagedAllRead(aggregate, bcByAggregate),
+    instanceRead: (operation) => {
+      for (const { wf, home } of [...workflows.values()].sort((a, b) =>
+        a.wf.name.localeCompare(b.wf.name),
+      )) {
+        const bc = bcOf(home);
+        const read = instanceReadsOf(bc, wf.name).find((r) => r.operation === operation);
+        const record = read && bc.payloads.find((p) => p.name === read.record);
+        if (!record) continue;
+        const instance = bc.workflows.find((x) => x.name === wf.name)?.instanceWireShape;
+        return { workflow: wf.name, home, fields: instanceFields(record.fields, instance) };
+      }
+      return undefined;
+    },
     readableProjectionSet: readableProjectionNames(contexts),
     listShapedProjections: listShapedProjectionNames(contexts),
     createRequestFields: (home, aggregate) => {

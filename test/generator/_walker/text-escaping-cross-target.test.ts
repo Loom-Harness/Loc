@@ -151,6 +151,7 @@ const NON_TEXT_PRIMITIVES: Record<string, string> = {
   Nav: "menu container — its label is an aria attribute, its items walk",
   NavSection:
     "menu container — its heading is a localized attribute value on the one target that renders it (React/shadcn)",
+  OrgSwitch: "generated tenant switcher — its operands name api reads, its words are chrome",
   NavLink: "page link — its label is a localized attribute value, not a text literal",
   Card: "layout container",
   Paper: "layout container",
@@ -169,6 +170,7 @@ const NON_TEXT_PRIMITIVES: Record<string, string> = {
   // call to escape.  The wire values ride each framework's own interpolation
   // ({} / {{ }} / <%= %>), which escapes them.
   Timeline: "renders wire values, not a text literal",
+  InstanceView: "renders wire values and catalog labels, not a text literal",
   // Attribute-valued media — literal lands in an attr (src/alt), covered by
   // attribute escaping, not the text funnel.
   Image: "literal renders in an attribute, not text position",
@@ -264,7 +266,7 @@ const phoenixSystem = (): string => `
   system Demo {
     subdomain S {
       context C has handlers {
-        aggregate Doc { name: string  derived display: string = name }
+        aggregate Doc is optimisticallyConcurrent { name: string  derived display: string = name }
       }
     }
     api DemoApi has routes(of: S)

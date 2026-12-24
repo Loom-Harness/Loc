@@ -5,7 +5,7 @@
 system WorkflowOpTwiceEmitting {
   subdomain Stock {
     context Stock has handlers {
-      aggregate Bin has crud {
+      aggregate Bin is optimisticallyConcurrent, has crud {
         name: string
         stock: int
 
@@ -20,9 +20,8 @@ system WorkflowOpTwiceEmitting {
 
       workflow drain {
         create(b: Bin id) {
-          let x = Bin.get(b)
-          let a = x.take(1)
-          x.take(2)
+          let a: int = send TakeBinCommand { id: b, n: 1 }
+          send TakeBinCommand { id: b, n: 2 }
           precondition a >= 0
         }
       }

@@ -55,14 +55,14 @@ system SalesSystem {
 
       event OrderConfirmed { order: Order id, at: datetime }
 
-      aggregate Customer has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud {
         name: string
         email: string
         invariant email.length > 0
         derived display: string = name
       }
 
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         sku: string
         price: Money
         // The NUMERIC surface (M-T9.15, after M-T9.38).  Four host types whose
@@ -82,7 +82,7 @@ system SalesSystem {
         derived display: string = sku
       }
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: Customer id
         status: OrderStatus
         placedAt: datetime
@@ -139,15 +139,10 @@ system SalesSystem {
       workflow placeOrder transactional {
         create(customerId: Customer id, productId: Product id, qty: int) {
           precondition qty > 0
-          let customer = Customer.get(customerId)
           let product = Product.get(productId)
-          let order = Order.create(
-            customerId: customer.id,
-            status: Draft,
-            placedAt: now()
-          )
-          order.addLine(productId, qty)
-          order.confirm()
+          let order: Order id = send CreateOrderCommand { customerId: customerId, status: Draft, placedAt: now() }
+          send AddLineOrderCommand { id: order, productId: productId, qty: qty }
+          send ConfirmOrderCommand { id: order }
         }
       }
     }

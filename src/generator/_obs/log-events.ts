@@ -119,6 +119,9 @@ export const LogEvents = {
   // leave a misconfigured `aud` / issuer with no trace in the log at all —
   // `debug`, because an expired token is routine traffic, not an incident.
   authTokenRejected: { event: "auth_token_rejected", level: "debug", fields: ["reason"] },
+  // Sign-out could not revoke the refresh token at the IdP (unreachable, slow or
+  // refused).  The browser is signed out; the token lives until it expires.
+  authRevokeFailed: { event: "auth_revoke_failed", level: "warn", fields: ["reason"] },
 
   // ─── domain — info (business narrative) ──────────────────────────────
   // A hand-written (`extern`) handler's body is about to run, inside the
@@ -162,8 +165,8 @@ export const LogEvents = {
   // An inbound event reached an `on(...)` reactor but no persisted workflow
   // instance existed for its correlation key — the continuation is dropped
   // (channels.md drop+log policy).  `event_type` mirrors `event_dispatched`.
-  /** An event found no instance of its own org, while a row stored before
-   *  instances carried an org holds its correlation key: that row is not
+  /** An event found no instance of its own tenant, while a row stored before
+   *  instances carried a tenant holds its correlation key: that row is not
    *  resumed, so the event is dropped or starts a new instance. */
   instanceUnresumed: {
     event: "workflow_instance_unresumed",
@@ -277,15 +280,52 @@ export const LogEvents = {
     fields: ["aggregate", "op", "message", "status"],
   },
   /** The auth middleware's fail-closed OPERATING-scope switch gate refused a
-   *  request (`organizationContext`, docs/tenancy.md): its `x-org-context`
-   *  header named an org the caller may not operate in
-   *  (`reason: "outside_scope"`), or the caller has no home org to anchor a
+   *  request (`currentTenant`, docs/tenancy.md): its `x-tenant-context`
+   *  header named a tenant the caller may not operate in
+   *  (`reason: "outside_scope"`), or the caller has no home tenant to anchor a
    *  switch on (`reason: "no_principal_scope"`).  Answered 403 before any
-   *  handler runs.  `org_context` is the requested org id as submitted. */
-  orgContextDenied: {
-    event: "org_context_denied",
+   *  handler runs.  `tenant_context` is the requested tenant id as submitted. */
+  tenantContextDenied: {
+    event: "tenant_context_denied",
     level: "warn",
-    fields: ["org_context", "reason", "status"],
+    fields: ["tenant_context", "reason", "status"],
+  },
+  /** A request, or a `with` block, named a tenant whose registry row is
+   *  soft-deleted (docs/tenancy.md → "Closing a tenant").  Answered 403 before
+   *  the body runs in it. */
+  orgClosedDenied: {
+    event: "org_closed_denied",
+    level: "warn",
+    fields: ["tenant_context", "status"],
+  },
+  /** Delivery dropped an event raised in a tenant that is closed: no listener,
+   *  fold, stream or channel gets it, and it is not retried. */
+  deliveryDropped: {
+    event: "delivery_dropped",
+    level: "warn",
+    fields: ["event_type", "tenant_context", "reason"],
+  },
+  /** The tenant purge job ran without `--confirm`: what it would delete from one
+   *  database.  Fields as on `tenantPurged`. */
+  tenantPurgePlanned: {
+    event: "tenant_purge_planned",
+    level: "info",
+    fields: ["tenant_context", "database", "rows", "files", "files_kept", "kept", "not_covered"],
+  },
+  /** The tenant purge job deleted a closed tenant's rows from one database and the
+   *  files they held.  `rows` counts them by table, `files_kept` the files a row
+   *  outside the purge holds too, `kept` the rows left that still name the tenant, and `not_covered` names what the job does not reach. */
+  tenantPurged: {
+    event: "tenant_purged",
+    level: "info",
+    fields: ["tenant_context", "database", "rows", "files", "files_kept", "kept", "not_covered"],
+  },
+  /** The audit purge job deleted one database's audit entries and access records
+   *  older than `cutoff`: `rows` counts them by table. */
+  auditPurged: {
+    event: "audit_purged",
+    level: "info",
+    fields: ["cutoff", "database", "rows"],
   },
   /** A `when` canCommand gate rejected the operation — the aggregate's
    *  current state disallows it (criterion.md use site 2; HTTP 409). */
@@ -320,6 +360,9 @@ export const LogEvents = {
     fields: ["aggregate", "op", "error"],
   },
   internalError: { event: "internal_error", level: "error", fields: ["error", "status"] },
+  /** Boot, once: no key is set for the opaque ids of another tenant's actors in
+   *  a history, so those actors are hidden without one. */
+  historyPseudonymsOff: { event: "history_pseudonyms_off", level: "warn", fields: ["reason"] },
   /** The by-id read cache's store refused a call (`kind: cache`).  A read
    *  falls back to the database; a failed eviction leaves an entry that
    *  expires at its ttl. */

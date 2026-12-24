@@ -9,7 +9,7 @@ import { parseRaw as parse, parseRawOk } from "../../_helpers/index.js";
 const SRC = `system Sales {
   subdomain SalesMod {
     context Orders {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         status: string
         operation confirm() {
           status := "Confirmed"
@@ -21,7 +21,7 @@ const SRC = `system Sales {
   }
   subdomain Billing {
     context Invoices {
-      aggregate Invoice {
+      aggregate Invoice is optimisticallyConcurrent {
       }
     }
   }
@@ -41,7 +41,7 @@ const childNodes = (g: ReturnType<typeof buildViewGraph>) => g.nodes.filter((n) 
 describe("Model v2 — view-graph per level", () => {
   it("root containment skips redundant children — events (already pointed to by their emitting aggregate) and repositories (already in the support column) get no `contains` edge", () => {
     const D = `context Sales {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     status: string
   }
   repository Orders for Order { }
@@ -99,7 +99,7 @@ describe("Model v2 — view-graph per level", () => {
 
   it("context view emits a `reads` edge from each repository to its aggregate", () => {
     const D = `context Sales {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     sku: string
   }
   repository Orders for Order { }
@@ -115,7 +115,7 @@ describe("Model v2 — view-graph per level", () => {
 
   it("context view emits a `reads` edge from a workflow to every repository it uses", () => {
     const D = `context Sales {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     status: string
     operation confirm() {
       status := "ok"
@@ -123,10 +123,16 @@ describe("Model v2 — view-graph per level", () => {
   }
   repository Orders for Order { }
   criterion OrdersById(id: int) of Order = this.id == id
+  command ConfirmOrder { id: Order id }
+  commandHandler ConfirmOrder(cmd: ConfirmOrder) {
+    let o = Order.get(cmd.id)
+    o.confirm()
+  }
+
   workflow place {
       create(x: int) {
     let o = Orders.find(OrdersById(x))
-    o.confirm()
+    send ConfirmOrder { id: o.id }
   }
     }
 }`;
@@ -142,7 +148,7 @@ describe("Model v2 — view-graph per level", () => {
     const D = `context Sales {
   event Placed {
   }
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     status: string
     operation confirm() {
       status := "ok"
@@ -168,21 +174,21 @@ describe("Model v2 — view-graph per level", () => {
   it("aggregate view lists operations + fields", () => {
     const g = buildViewGraph(parse(SRC), [{ kind: "aggregate", name: "Order" }]);
     expect(g.title).toBe("aggregate Order");
-    expect(ids(g).sort()).toEqual(["field:status", "operation:confirm"].sort());
+    expect(ids(g).sort()).toEqual(["field:status", "operation:confirm", "with:0"].sort());
     expect(g.nodes.find((n) => n.id === "operation:confirm")?.drillable).toBe(true);
     expect(g.nodes.find((n) => n.id === "field:status")?.drillable).toBe(false);
   });
 
   it("aggregate view exposes derived props as nodes and emits read edges into the fields they reference", () => {
     const D = `context C {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     amount: decimal
     qty: int
     derived total: decimal = amount * qty
   }
 }`;
     const g = buildViewGraph(parse(D), [{ kind: "aggregate", name: "Order" }]);
-    expect(ids(g).sort()).toEqual(["derived:total", "field:amount", "field:qty"].sort());
+    expect(ids(g).sort()).toEqual(["derived:total", "field:amount", "field:qty", "with:0"].sort());
     const reads = g.edges.filter((e) => e.kind === "reads");
     expect(reads.map((e) => `${e.source}->${e.target}`).sort()).toEqual(
       ["derived:total->field:amount", "derived:total->field:qty"].sort(),
@@ -191,7 +197,7 @@ describe("Model v2 — view-graph per level", () => {
 
   it("aggregate view emits a `writes` edge per assigned field and a `reads` edge per accessed field on operations", () => {
     const D = `context C {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     status: string
     note: string
     operation confirm() {
@@ -210,7 +216,7 @@ describe("Model v2 — view-graph per level", () => {
 
   it("containments drill into the entity they reference; entity view lists the entity's own members", () => {
     const D = `context C {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     status: string
     contains lines: OrderLine[]
     entity OrderLine {
@@ -256,13 +262,13 @@ describe("Model v2 — view-graph per level", () => {
     // in the SAME aggregate, so the drill path (aggregate:Order →
     // entity:Line) is enough to disambiguate which `Line` is meant.
     const D = `context C {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     contains items: Line[]
     entity Line {
       sku: string
     }
   }
-  aggregate Invoice {
+  aggregate Invoice is optimisticallyConcurrent {
     contains items: Line[]
     entity Line {
       amount: decimal
@@ -285,7 +291,7 @@ describe("Model v2 — view-graph per level", () => {
 
   it("aggregate view emits `constrains` edges from invariants to the fields they reference", () => {
     const D = `context C {
-  aggregate Money {
+  aggregate Money is optimisticallyConcurrent {
     amount: decimal
     currency: string
     invariant amount >= 0
@@ -300,7 +306,7 @@ describe("Model v2 — view-graph per level", () => {
 
   it("aggregate view surfaces invariants as indexed nodes carrying a preview", () => {
     const INV = `context C {
-  aggregate Money {
+  aggregate Money is optimisticallyConcurrent {
     amount: decimal
     currency: string
     invariant amount >= 0
@@ -350,7 +356,7 @@ describe("Model v2 — view-graph per level", () => {
   // the `name` of the `body` step they drill into.
   const LIFECYCLE_SRC = `context C {
   event Paid { at: datetime }
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     status: string
     total: decimal = 0
     create(initial: decimal) {
@@ -496,7 +502,7 @@ describe("Model v2 — view-graph per level", () => {
 
   it("a repository is a leaf: it declares no reads of its own", () => {
     const REPO_SRC = `context C {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     sku: string
   }
   repository Orders for Order
@@ -510,7 +516,7 @@ describe("Model v2 — view-graph per level", () => {
     const SRC_D = `system S {
   subdomain Sales {
     context Orders {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
       }
     }
   }
@@ -535,7 +541,7 @@ describe("Model v2 — view-graph per level", () => {
 
 describe("Model v2 — deleteContainment", () => {
   const D = `context C {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     status: string
     contains lines: OrderLine[]
     entity OrderLine {

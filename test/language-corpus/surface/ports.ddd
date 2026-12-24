@@ -3,7 +3,7 @@
 system PortsSurface {
   subdomain Billing {
     context Billing has handlers {
-      aggregate Receipt has crud { ref: string }
+      aggregate Receipt is optimisticallyConcurrent, has crud { ref: string }
       error CardDeclined { reason: string }
       payload ChargeRef { ref: string }
       command PayCharge { token: string }
@@ -11,9 +11,12 @@ system PortsSurface {
         effect charge(token: string, amount: int): ChargeRef or CardDeclined
         read quote(amount: int): int
       }
-      commandHandler Pay(cmd: PayCharge): ChargeRef or CardDeclined {
+      commandHandler Pay(cmd: PayCharge): ChargeRef or CardDeclined isolation(serializable) {
         let r = PaymentGateway.charge(token: cmd.token, amount: PaymentGateway.quote(amount: 5))
-        return r
+        match r {
+          ChargeRef c => { return c }
+          CardDeclined d => { fail d }
+        }
       }
     }
   }

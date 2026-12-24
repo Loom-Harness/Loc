@@ -37,12 +37,12 @@
       "body": {
         "email": null,
         "id": "<volatile:key>",
-        "invitedAt": null,
+        "invitedAt": "<timestamp>",
         "name": "",
-        "org": "acme",
         "role": "clerk",
         "rowVersion": 2,
         "status": "erased",
+        "tenant": "acme",
         "user": "bob"
       }
     },
@@ -54,12 +54,12 @@
       "body": {
         "email": null,
         "id": "<volatile:key>",
-        "invitedAt": null,
+        "invitedAt": "<timestamp>",
         "name": "",
-        "org": "globex",
         "role": "owner",
         "rowVersion": 2,
         "status": "erased",
+        "tenant": "globex",
         "user": "bob"
       }
     },
@@ -67,49 +67,54 @@
       "seq": 5,
       "method": "GET",
       "path": "/api/workflows/member_erase_everywhere/instances",
-      "status": 200,
-      "body": []
-    },
-    {
-      "seq": 6,
-      "method": "GET",
-      "path": "/api/member_erasures",
-      "status": 200,
+      "status": 403,
       "body": {
-        "items": [
-          {
-            "id": "<volatile:key>",
-            "rowVersion": 1,
-            "user": "bob"
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 1,
-        "totalPages": 1
-      }
-    },
-    {
-      "seq": 7,
-      "method": "GET",
-      "path": "/api/workflows/member_erase_everywhere/instances/{id}",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "MemberEraseEverywhere {id} not found",
-        "instance": "/api/workflows/member_erase_everywhere/instances/{id}",
-        "status": 404,
-        "title": "Not Found",
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/workflows/member_erase_everywhere/instances",
+        "status": 403,
+        "title": "Forbidden",
         "type": "about:blank"
       }
     },
     {
-      "seq": 8,
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/workflows/member_erase_everywhere/instances/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/workflows/member_erase_everywhere/instances/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 7,
       "method": "POST",
       "path": "/api/members",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/members/{id}",
+      "status": 200,
+      "body": {
+        "email": "carol@x.test",
+        "id": "<volatile:key>",
+        "invitedAt": "<timestamp>",
+        "name": "",
+        "role": "clerk",
+        "rowVersion": 1,
+        "status": "invited",
+        "tenant": "acme",
+        "user": null
       }
     },
     {
@@ -118,36 +123,19 @@
       "path": "/api/members/{id}",
       "status": 200,
       "body": {
-        "email": "carol@x.test",
+        "email": null,
         "id": "<volatile:key>",
-        "invitedAt": null,
-        "name": "",
-        "org": "acme",
+        "invitedAt": "<timestamp>",
+        "name": null,
         "role": "clerk",
         "rowVersion": 1,
         "status": "invited",
+        "tenant": "acme",
         "user": null
       }
     },
     {
       "seq": 10,
-      "method": "GET",
-      "path": "/api/members/{id}",
-      "status": 200,
-      "body": {
-        "email": null,
-        "id": "<volatile:key>",
-        "invitedAt": null,
-        "name": null,
-        "org": "acme",
-        "role": "clerk",
-        "rowVersion": 1,
-        "status": "invited",
-        "user": null
-      }
-    },
-    {
-      "seq": 11,
       "method": "POST",
       "path": "/api/members",
       "status": 201,
@@ -156,40 +144,51 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 11,
       "method": "GET",
       "path": "/api/members/{id}",
       "status": 200,
       "body": {
         "email": "Hana@X.test",
         "id": "<volatile:key>",
-        "invitedAt": null,
+        "invitedAt": "<timestamp>",
         "name": "",
-        "org": "acme",
         "role": "clerk",
         "rowVersion": 1,
         "status": "invited",
+        "tenant": "acme",
         "user": null
       }
     },
     {
-      "seq": 13,
+      "seq": 12,
       "method": "GET",
       "path": "/api/me/memberships",
       "status": 200,
       "body": [
         {
-          "email": "Hana@X.test",
-          "id": "<volatile:key>",
-          "invitedAt": null,
-          "name": "",
-          "org": "acme",
+          "name": null,
           "role": "clerk",
-          "rowVersion": 1,
-          "status": "active",
-          "user": "hana"
+          "tenant": "acme"
         }
       ]
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/members/{id}",
+      "status": 200,
+      "body": {
+        "email": "Hana@X.test",
+        "id": "<volatile:key>",
+        "invitedAt": "<timestamp>",
+        "name": "",
+        "role": "clerk",
+        "rowVersion": 1,
+        "status": "active",
+        "tenant": "acme",
+        "user": "hana"
+      }
     },
     {
       "seq": 14,
@@ -199,34 +198,17 @@
       "body": {
         "email": "Hana@X.test",
         "id": "<volatile:key>",
-        "invitedAt": null,
+        "invitedAt": "<timestamp>",
         "name": "",
-        "org": "acme",
         "role": "clerk",
         "rowVersion": 1,
         "status": "active",
+        "tenant": "acme",
         "user": "hana"
       }
     },
     {
       "seq": 15,
-      "method": "GET",
-      "path": "/api/members/{id}",
-      "status": 200,
-      "body": {
-        "email": "Hana@X.test",
-        "id": "<volatile:key>",
-        "invitedAt": null,
-        "name": "",
-        "org": "acme",
-        "role": "clerk",
-        "rowVersion": 1,
-        "status": "active",
-        "user": "hana"
-      }
-    },
-    {
-      "seq": 16,
       "method": "POST",
       "path": "/api/members",
       "status": 201,
@@ -235,7 +217,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 16,
       "method": "GET",
       "path": "/api/members/{id}",
       "status": 403,
@@ -249,31 +231,31 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 17,
       "method": "GET",
       "path": "/api/me/memberships",
       "status": 200,
       "body": []
     },
     {
-      "seq": 19,
+      "seq": 18,
       "method": "GET",
       "path": "/api/members/{id}",
       "status": 200,
       "body": {
         "email": "ivy@x.test",
         "id": "<volatile:key>",
-        "invitedAt": null,
+        "invitedAt": "<timestamp>",
         "name": "",
-        "org": "acme",
         "role": "clerk",
         "rowVersion": 1,
         "status": "invited",
+        "tenant": "acme",
         "user": null
       }
     },
     {
-      "seq": 20,
+      "seq": 19,
       "method": "POST",
       "path": "/api/members",
       "status": 201,
@@ -282,7 +264,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 20,
       "method": "POST",
       "path": "/api/members",
       "status": 403,
@@ -296,7 +278,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 21,
       "method": "POST",
       "path": "/api/members/{id}/change_role",
       "status": 403,
@@ -310,28 +292,41 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 22,
       "method": "POST",
       "path": "/api/members",
       "status": 422,
       "body": {
-        "code": "problem.domain-floor",
-        "detail": "Business rule violated",
+        "code": "People.Member.rule.emailMustBeAnAddress",
+        "detail": "Email must be an address",
+        "errors": [
+          {
+            "code": "People.Member.rule.emailMustBeAnAddress",
+            "message": "Email must be an address",
+            "params": {
+              "email": null
+            },
+            "pointer": "/email"
+          }
+        ],
         "instance": "/api/members",
+        "params": {
+          "email": null
+        },
         "status": 422,
         "title": "Unprocessable Entity",
         "type": "about:blank"
       }
     },
     {
-      "seq": 24,
+      "seq": 23,
       "method": "POST",
       "path": "/api/members/{id}/change_role",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 25,
+      "seq": 24,
       "method": "POST",
       "path": "/api/members",
       "status": 201,
@@ -340,38 +335,38 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 25,
       "method": "POST",
       "path": "/api/members/{id}/revoke",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 27,
+      "seq": 26,
       "method": "GET",
       "path": "/api/members/{id}",
       "status": 200,
       "body": {
         "email": "dan@x.test",
         "id": "<volatile:key>",
-        "invitedAt": null,
+        "invitedAt": "<timestamp>",
         "name": "",
-        "org": "acme",
         "role": "clerk",
         "rowVersion": 2,
         "status": "revoked",
+        "tenant": "acme",
         "user": null
       }
     },
     {
-      "seq": 28,
+      "seq": 27,
       "method": "POST",
       "path": "/api/members/{id}/revoke",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 29,
+      "seq": 28,
       "method": "GET",
       "path": "/api/members/{id}",
       "status": 403,
@@ -385,7 +380,7 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 29,
       "method": "POST",
       "path": "/api/members",
       "status": 201,
@@ -394,61 +389,75 @@
       }
     },
     {
+      "seq": 30,
+      "method": "POST",
+      "path": "/api/members",
+      "status": 409,
+      "body": {
+        "code": "problem.unique-conflict",
+        "detail": "A resource with these values already exists.",
+        "instance": "/api/members",
+        "params": {
+          "type": "People.Member"
+        },
+        "status": 409,
+        "title": "Conflict",
+        "type": "about:blank"
+      }
+    },
+    {
       "seq": 31,
+      "method": "GET",
+      "path": "/api/members/{id}",
+      "status": 200,
+      "body": {
+        "email": "pat@x.test",
+        "id": "<volatile:key>",
+        "invitedAt": "<timestamp>",
+        "name": "",
+        "role": "clerk",
+        "rowVersion": 1,
+        "status": "invited",
+        "tenant": "acme",
+        "user": null
+      }
+    },
+    {
+      "seq": 32,
       "method": "GET",
       "path": "/api/me/memberships",
       "status": 200,
       "body": [
         {
-          "email": "dave@x.test",
-          "id": "<volatile:key>",
-          "invitedAt": null,
-          "name": "",
-          "org": "acme",
+          "name": null,
           "role": "clerk",
-          "rowVersion": 1,
-          "status": "active",
-          "user": "dave"
+          "tenant": "acme"
         }
       ]
     },
     {
-      "seq": 32,
+      "seq": 33,
       "method": "POST",
-      "path": "/api/members/{id}/leave",
-      "status": 403,
+      "path": "/api/members",
+      "status": 409,
       "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/members/{id}/leave",
-        "status": 403,
-        "title": "Forbidden",
+        "code": "problem.unique-conflict",
+        "detail": "A resource with these values already exists.",
+        "instance": "/api/members",
+        "params": {
+          "type": "People.Member"
+        },
+        "status": 409,
+        "title": "Conflict",
         "type": "about:blank"
       }
     },
     {
-      "seq": 33,
+      "seq": 34,
       "method": "POST",
-      "path": "/api/members/{id}/leave",
+      "path": "/api/members/{id}/revoke",
       "status": 204,
       "body": ""
-    },
-    {
-      "seq": 34,
-      "method": "GET",
-      "path": "/api/members/{id}",
-      "status": 200,
-      "body": {
-        "email": "dave@x.test",
-        "id": "<volatile:key>",
-        "invitedAt": null,
-        "name": "",
-        "org": "acme",
-        "role": "clerk",
-        "rowVersion": 2,
-        "status": "left",
-        "user": "dave"
-      }
     },
     {
       "seq": 35,
@@ -461,19 +470,29 @@
     },
     {
       "seq": 36,
+      "method": "GET",
+      "path": "/api/members/{id}",
+      "status": 200,
+      "body": {
+        "email": "pat@x.test",
+        "id": "<volatile:key>",
+        "invitedAt": "<timestamp>",
+        "name": "",
+        "role": "clerk",
+        "rowVersion": 1,
+        "status": "invited",
+        "tenant": "acme",
+        "user": null
+      }
+    },
+    {
+      "seq": 37,
       "method": "POST",
       "path": "/api/members",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
       }
-    },
-    {
-      "seq": 37,
-      "method": "POST",
-      "path": "/api/members/{id}/rename",
-      "status": 204,
-      "body": ""
     },
     {
       "seq": 38,
@@ -481,39 +500,38 @@
       "path": "/api/members/{id}",
       "status": 200,
       "body": {
-        "email": "tess@x.test",
+        "email": "pat@x.test",
         "id": "<volatile:key>",
-        "invitedAt": null,
-        "name": "Tessa",
-        "org": "acme",
-        "role": "admin",
-        "rowVersion": 2,
-        "status": "active",
-        "user": "tess"
+        "invitedAt": "<timestamp>",
+        "name": "",
+        "role": "clerk",
+        "rowVersion": 1,
+        "status": "invited",
+        "tenant": "globex",
+        "user": null
       }
     },
     {
       "seq": 39,
-      "method": "POST",
-      "path": "/api/members/{id}/rename",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/members/{id}/rename",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 40,
       "method": "POST",
       "path": "/api/members",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
       }
+    },
+    {
+      "seq": 40,
+      "method": "GET",
+      "path": "/api/me/memberships",
+      "status": 200,
+      "body": [
+        {
+          "name": null,
+          "role": "clerk",
+          "tenant": "acme"
+        }
+      ]
     },
     {
       "seq": 41,
@@ -527,160 +545,127 @@
     {
       "seq": 42,
       "method": "POST",
-      "path": "/api/members/{id}/leave",
-      "status": 204,
-      "body": ""
+      "path": "/api/members",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
     },
     {
       "seq": 43,
-      "method": "POST",
-      "path": "/api/members/{id}/rename",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "the caller has no active membership in the operating organization",
-        "instance": "/api/members/{id}/rename",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
+      "method": "GET",
+      "path": "/api/me/memberships",
+      "status": 200,
+      "body": [
+        {
+          "name": null,
+          "role": "clerk",
+          "tenant": "acme"
+        },
+        {
+          "name": null,
+          "role": "clerk",
+          "tenant": "globex"
+        }
+      ]
     },
     {
       "seq": 44,
-      "method": "POST",
-      "path": "/api/members/{id}/rename",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "the caller has no active membership in the operating organization",
-        "instance": "/api/members/{id}/rename",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
+      "method": "GET",
+      "path": "/api/me/memberships",
+      "status": 200,
+      "body": [
+        {
+          "name": null,
+          "role": "clerk",
+          "tenant": "acme"
+        },
+        {
+          "name": null,
+          "role": "clerk",
+          "tenant": "globex"
+        }
+      ]
     },
     {
       "seq": 45,
       "method": "GET",
       "path": "/api/members/{id}",
-      "status": 403,
+      "status": 200,
       "body": {
-        "code": "problem.forbidden",
-        "detail": "the caller has no active membership in the operating organization",
-        "instance": "/api/members/{id}",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
+        "email": "kit@work.test",
+        "id": "<volatile:key>",
+        "invitedAt": "<timestamp>",
+        "name": "",
+        "role": "admin",
+        "rowVersion": 1,
+        "status": "invited",
+        "tenant": "acme",
+        "user": null
       }
     },
     {
       "seq": 46,
       "method": "POST",
       "path": "/api/members",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 47,
+      "method": "GET",
+      "path": "/api/me/memberships",
+      "status": 200,
+      "body": [
+        {
+          "name": null,
+          "role": "clerk",
+          "tenant": "acme"
+        }
+      ]
+    },
+    {
+      "seq": 48,
+      "method": "POST",
+      "path": "/api/members/{id}/leave",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the caller has no active membership in the operating organization",
-        "instance": "/api/members",
+        "detail": "Forbidden",
+        "instance": "/api/members/{id}/leave",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
       }
     },
     {
-      "seq": 47,
-      "method": "POST",
-      "path": "/api/members",
-      "status": 201,
-      "body": {
-        "id": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 48,
-      "method": "POST",
-      "path": "/api/members",
-      "status": 201,
-      "body": {
-        "id": "<volatile:key>"
-      }
-    },
-    {
       "seq": 49,
-      "method": "POST",
-      "path": "/api/members",
-      "status": 201,
-      "body": {
-        "id": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 50,
-      "method": "POST",
-      "path": "/api/members",
-      "status": 201,
-      "body": {
-        "id": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 51,
       "method": "POST",
       "path": "/api/members/{id}/leave",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 52,
+      "seq": 50,
       "method": "GET",
-      "path": "/api/me/memberships",
+      "path": "/api/members/{id}",
       "status": 200,
-      "body": [
-        {
-          "email": "bob@x.test",
-          "id": "<volatile:key>",
-          "invitedAt": null,
-          "name": "",
-          "org": "acme",
-          "role": "clerk",
-          "rowVersion": 1,
-          "status": "active",
-          "user": "bob"
-        },
-        {
-          "email": "bob@x.test",
-          "id": "<volatile:key>",
-          "invitedAt": null,
-          "name": "",
-          "org": "globex",
-          "role": "owner",
-          "rowVersion": 1,
-          "status": "active",
-          "user": "bob"
-        }
-      ]
+      "body": {
+        "email": "dave@x.test",
+        "id": "<volatile:key>",
+        "invitedAt": "<timestamp>",
+        "name": "",
+        "role": "clerk",
+        "rowVersion": 2,
+        "status": "left",
+        "tenant": "acme",
+        "user": "dave"
+      }
     },
     {
-      "seq": 53,
-      "method": "GET",
-      "path": "/api/me/memberships",
-      "status": 200,
-      "body": [
-        {
-          "email": "eve@x.test",
-          "id": "<volatile:key>",
-          "invitedAt": null,
-          "name": "",
-          "org": "acme",
-          "role": "owner",
-          "rowVersion": 1,
-          "status": "active",
-          "user": "eve"
-        }
-      ]
-    },
-    {
-      "seq": 54,
+      "seq": 51,
       "method": "POST",
       "path": "/api/members",
       "status": 201,
@@ -689,14 +674,47 @@
       }
     },
     {
-      "seq": 55,
-      "method": "GET",
+      "seq": 52,
+      "method": "POST",
       "path": "/api/members",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 53,
+      "method": "POST",
+      "path": "/api/members/{id}/rename",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 54,
+      "method": "GET",
+      "path": "/api/members/{id}",
+      "status": 200,
+      "body": {
+        "email": "tess@x.test",
+        "id": "<volatile:key>",
+        "invitedAt": "<timestamp>",
+        "name": "Tessa",
+        "role": "admin",
+        "rowVersion": 2,
+        "status": "active",
+        "tenant": "acme",
+        "user": "tess"
+      }
+    },
+    {
+      "seq": 55,
+      "method": "POST",
+      "path": "/api/members/{id}/rename",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the caller has no active membership in the operating organization",
-        "instance": "/api/members",
+        "detail": "Forbidden",
+        "instance": "/api/members/{id}/rename",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -704,22 +722,12 @@
     },
     {
       "seq": 56,
-      "method": "GET",
-      "path": "/api/me/memberships",
-      "status": 200,
-      "body": [
-        {
-          "email": "nina@x.test",
-          "id": "<volatile:key>",
-          "invitedAt": null,
-          "name": "",
-          "org": "globex",
-          "role": "clerk",
-          "rowVersion": 1,
-          "status": "active",
-          "user": "nina"
-        }
-      ]
+      "method": "POST",
+      "path": "/api/members",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
     },
     {
       "seq": 57,
@@ -733,233 +741,65 @@
     {
       "seq": 58,
       "method": "POST",
-      "path": "/api/members/{id}/rename",
+      "path": "/api/members/{id}/leave",
       "status": 204,
       "body": ""
     },
     {
       "seq": 59,
-      "method": "GET",
-      "path": "/api/members/{id}/history",
-      "status": 200,
-      "body": [
-        {
-          "action": "create",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": "acme",
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "kind": "member",
-            "name": "Admin",
-            "operatingOrg": "acme",
-            "permissions": [
-              "core.membersManage"
-            ],
-            "role": null
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "admin",
-              "before": null,
-              "field": "role"
-            },
-            {
-              "after": "acme",
-              "before": null,
-              "field": "org"
-            },
-            {
-              "after": null,
-              "before": null,
-              "field": "name"
-            },
-            {
-              "after": null,
-              "before": null,
-              "field": "email"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "rename",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": "acme",
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "kind": "member",
-            "name": "Tessa",
-            "operatingOrg": "acme",
-            "permissions": [
-              "core.membersManage"
-            ],
-            "role": null
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": null,
-              "before": null,
-              "field": "name"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        }
-      ]
+      "method": "POST",
+      "path": "/api/members/{id}/rename",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "the caller has no active membership in the operating organization",
+        "instance": "/api/members/{id}/rename",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
     },
     {
       "seq": 60,
-      "method": "GET",
-      "path": "/api/members/{id}/history",
-      "status": 200,
-      "body": [
-        {
-          "action": "create",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": "acme",
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "kind": "member",
-            "name": null,
-            "operatingOrg": "acme",
-            "permissions": [
-              "core.membersManage"
-            ],
-            "role": null
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "admin",
-              "before": null,
-              "field": "role"
-            },
-            {
-              "after": "acme",
-              "before": null,
-              "field": "org"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "rename",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": "acme",
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "kind": "member",
-            "name": null,
-            "operatingOrg": "acme",
-            "permissions": [
-              "core.membersManage"
-            ],
-            "role": null
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        }
-      ]
+      "method": "POST",
+      "path": "/api/members/{id}/rename",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "the caller has no active membership in the operating organization",
+        "instance": "/api/members/{id}/rename",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
     },
     {
       "seq": 61,
-      "method": "POST",
-      "path": "/api/member_erasures",
-      "status": 201,
+      "method": "GET",
+      "path": "/api/members/{id}",
+      "status": 403,
       "body": {
-        "id": "<volatile:key>"
+        "code": "problem.forbidden",
+        "detail": "the caller has no active membership in the operating organization",
+        "instance": "/api/members/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
       }
     },
     {
       "seq": 62,
-      "method": "GET",
-      "path": "/api/members/{id}/history",
-      "status": 200,
-      "body": [
-        {
-          "action": "create",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": "acme",
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "kind": "member",
-            "name": "Admin",
-            "operatingOrg": "acme",
-            "permissions": [
-              "core.membersManage"
-            ],
-            "role": null
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "admin",
-              "before": null,
-              "field": "role"
-            },
-            {
-              "after": "acme",
-              "before": null,
-              "field": "org"
-            },
-            {
-              "after": null,
-              "before": null,
-              "field": "name"
-            },
-            {
-              "after": null,
-              "before": null,
-              "field": "email"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "rename",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": "acme",
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "kind": "unknown",
-            "name": null,
-            "operatingOrg": "acme",
-            "permissions": [
-              "core.membersManage"
-            ],
-            "role": null
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": null,
-              "before": null,
-              "field": "name"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        }
-      ]
+      "method": "POST",
+      "path": "/api/members",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "the caller has no active membership in the operating organization",
+        "instance": "/api/members",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
     },
     {
       "seq": 63,
@@ -973,25 +813,19 @@
     {
       "seq": 64,
       "method": "POST",
-      "path": "/api/members/{id}/erase",
-      "status": 204,
-      "body": ""
+      "path": "/api/members",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
     },
     {
       "seq": 65,
-      "method": "GET",
-      "path": "/api/members/{id}",
-      "status": 200,
+      "method": "POST",
+      "path": "/api/members",
+      "status": 201,
       "body": {
-        "email": null,
-        "id": "<volatile:key>",
-        "invitedAt": null,
-        "name": "",
-        "org": "acme",
-        "role": "clerk",
-        "rowVersion": 2,
-        "status": "erased",
-        "user": null
+        "id": "<volatile:key>"
       }
     },
     {
@@ -1006,20 +840,27 @@
     {
       "seq": 67,
       "method": "POST",
-      "path": "/api/members",
-      "status": 201,
-      "body": {
-        "id": "<volatile:key>"
-      }
+      "path": "/api/members/{id}/leave",
+      "status": 204,
+      "body": ""
     },
     {
       "seq": 68,
-      "method": "POST",
-      "path": "/api/docs",
-      "status": 201,
-      "body": {
-        "id": "<volatile:key>"
-      }
+      "method": "GET",
+      "path": "/api/me/memberships",
+      "status": 200,
+      "body": [
+        {
+          "name": null,
+          "role": "clerk",
+          "tenant": "acme"
+        },
+        {
+          "name": null,
+          "role": "owner",
+          "tenant": "globex"
+        }
+      ]
     },
     {
       "seq": 69,
@@ -1028,34 +869,30 @@
       "status": 200,
       "body": [
         {
-          "email": "gus@x.test",
-          "id": "<volatile:key>",
-          "invitedAt": null,
-          "name": "",
-          "org": "acme",
-          "role": "clerk",
-          "rowVersion": 1,
-          "status": "active",
-          "user": "gus"
+          "name": null,
+          "role": "owner",
+          "tenant": "acme"
         }
       ]
     },
     {
       "seq": 70,
       "method": "POST",
-      "path": "/api/members/{id}/leave",
-      "status": 204,
-      "body": ""
+      "path": "/api/members",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
     },
     {
       "seq": 71,
-      "method": "POST",
-      "path": "/api/doc_shares",
+      "method": "GET",
+      "path": "/api/members",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/doc_shares",
+        "detail": "the caller has no active membership in the operating organization",
+        "instance": "/api/members",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -1063,6 +900,385 @@
     },
     {
       "seq": 72,
+      "method": "GET",
+      "path": "/api/me/memberships",
+      "status": 200,
+      "body": [
+        {
+          "name": null,
+          "role": "clerk",
+          "tenant": "globex"
+        }
+      ]
+    },
+    {
+      "seq": 73,
+      "method": "POST",
+      "path": "/api/members",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 74,
+      "method": "POST",
+      "path": "/api/members/{id}/rename",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 75,
+      "method": "GET",
+      "path": "/api/members/{id}/history",
+      "status": 200,
+      "body": [
+        {
+          "action": "create",
+          "actor": {
+            "causedBy": null,
+            "homeOrg": "acme",
+            "id": "<volatile:key>",
+            "isSystem": false,
+            "kind": "member",
+            "name": "Admin",
+            "operatingTenant": "acme",
+            "permissions": [
+              "core.membersManage"
+            ],
+            "role": null
+          },
+          "at": "<timestamp>",
+          "auditId": "<volatile:key>",
+          "changes": [
+            {
+              "after": "admin",
+              "before": null,
+              "field": "role"
+            },
+            {
+              "after": "",
+              "before": null,
+              "field": "name"
+            },
+            {
+              "after": "tia@x.test",
+              "before": null,
+              "field": "email"
+            },
+            {
+              "after": "acme",
+              "before": null,
+              "field": "tenant"
+            }
+          ],
+          "correlationId": "<volatile:key>",
+          "operationId": "<volatile:key>"
+        },
+        {
+          "action": "rename",
+          "actor": {
+            "causedBy": null,
+            "homeOrg": "acme",
+            "id": "<volatile:key>",
+            "isSystem": false,
+            "kind": "member",
+            "name": "Tessa",
+            "operatingTenant": "acme",
+            "permissions": [
+              "core.membersManage"
+            ],
+            "role": null
+          },
+          "at": "<timestamp>",
+          "auditId": "<volatile:key>",
+          "changes": [
+            {
+              "after": "Tessa",
+              "before": "",
+              "field": "name"
+            }
+          ],
+          "correlationId": "<volatile:key>",
+          "operationId": "<volatile:key>"
+        }
+      ]
+    },
+    {
+      "seq": 76,
+      "method": "GET",
+      "path": "/api/members/{id}/history",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/members/{id}/history",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 77,
+      "method": "POST",
+      "path": "/api/member_erasures",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 78,
+      "method": "GET",
+      "path": "/api/members/{id}/history",
+      "status": 200,
+      "body": [
+        {
+          "action": "create",
+          "actor": {
+            "causedBy": null,
+            "homeOrg": "acme",
+            "id": "<volatile:key>",
+            "isSystem": false,
+            "kind": "member",
+            "name": "Admin",
+            "operatingTenant": "acme",
+            "permissions": [
+              "core.membersManage"
+            ],
+            "role": null
+          },
+          "at": "<timestamp>",
+          "auditId": "<volatile:key>",
+          "changes": [
+            {
+              "after": "admin",
+              "before": null,
+              "field": "role"
+            },
+            {
+              "after": "",
+              "before": null,
+              "field": "name"
+            },
+            {
+              "after": "tia@x.test",
+              "before": null,
+              "field": "email"
+            },
+            {
+              "after": "acme",
+              "before": null,
+              "field": "tenant"
+            }
+          ],
+          "correlationId": "<volatile:key>",
+          "operationId": "<volatile:key>"
+        },
+        {
+          "action": "rename",
+          "actor": {
+            "causedBy": null,
+            "homeOrg": "acme",
+            "id": "<volatile:key>",
+            "isSystem": false,
+            "kind": "unknown",
+            "name": null,
+            "operatingTenant": "acme",
+            "permissions": [
+              "core.membersManage"
+            ],
+            "role": null
+          },
+          "at": "<timestamp>",
+          "auditId": "<volatile:key>",
+          "changes": [
+            {
+              "after": "Tessa",
+              "before": "",
+              "field": "name"
+            }
+          ],
+          "correlationId": "<volatile:key>",
+          "operationId": "<volatile:key>"
+        },
+        {
+          "action": "MemberEraseEverywhere",
+          "actor": {
+            "causedBy": "tia",
+            "homeOrg": null,
+            "id": "<volatile:key>",
+            "isSystem": true,
+            "kind": "unknown",
+            "name": null,
+            "operatingTenant": "acme",
+            "permissions": null,
+            "role": null
+          },
+          "at": "<timestamp>",
+          "auditId": "<volatile:key>",
+          "changes": [
+            {
+              "after": "",
+              "before": "Tessa",
+              "field": "name"
+            },
+            {
+              "after": null,
+              "before": "tia@x.test",
+              "field": "email"
+            }
+          ],
+          "correlationId": "<volatile:key>",
+          "operationId": "<volatile:key>"
+        }
+      ]
+    },
+    {
+      "seq": 79,
+      "method": "POST",
+      "path": "/api/members",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 80,
+      "method": "POST",
+      "path": "/api/members/{id}/erase",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 81,
+      "method": "GET",
+      "path": "/api/members/{id}",
+      "status": 200,
+      "body": {
+        "email": null,
+        "id": "<volatile:key>",
+        "invitedAt": "<timestamp>",
+        "name": "",
+        "role": "clerk",
+        "rowVersion": 2,
+        "status": "erased",
+        "tenant": "acme",
+        "user": null
+      }
+    },
+    {
+      "seq": 82,
+      "method": "POST",
+      "path": "/api/members",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 83,
+      "method": "POST",
+      "path": "/api/members",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 84,
+      "method": "POST",
+      "path": "/api/members/{id}/erase",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/members/{id}/erase",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 85,
+      "method": "POST",
+      "path": "/api/members/{id}/erase",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/members/{id}/erase",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 86,
+      "method": "GET",
+      "path": "/api/members/{id}",
+      "status": 200,
+      "body": {
+        "email": "vic@x.test",
+        "id": "<volatile:key>",
+        "invitedAt": "<timestamp>",
+        "name": "",
+        "role": "viewer",
+        "rowVersion": 1,
+        "status": "invited",
+        "tenant": "acme",
+        "user": null
+      }
+    },
+    {
+      "seq": 87,
+      "method": "POST",
+      "path": "/api/members",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 88,
+      "method": "POST",
+      "path": "/api/members",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 89,
+      "method": "POST",
+      "path": "/api/docs",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 90,
+      "method": "GET",
+      "path": "/api/me/memberships",
+      "status": 200,
+      "body": [
+        {
+          "name": null,
+          "role": "clerk",
+          "tenant": "acme"
+        }
+      ]
+    },
+    {
+      "seq": 91,
+      "method": "POST",
+      "path": "/api/members/{id}/leave",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 92,
       "method": "POST",
       "path": "/api/doc_shares",
       "status": 403,
@@ -1076,7 +1292,21 @@
       }
     },
     {
-      "seq": 73,
+      "seq": 93,
+      "method": "POST",
+      "path": "/api/doc_shares",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/doc_shares",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 94,
       "method": "GET",
       "path": "/api/docs/{id}",
       "status": 404,
@@ -1093,7 +1323,7 @@
       }
     },
     {
-      "seq": 74,
+      "seq": 95,
       "method": "POST",
       "path": "/api/doc_shares",
       "status": 201,
@@ -1102,7 +1332,7 @@
       }
     },
     {
-      "seq": 75,
+      "seq": 96,
       "method": "GET",
       "path": "/api/docs/{id}",
       "status": 200,
@@ -1117,7 +1347,99 @@
       }
     },
     {
-      "seq": 76,
+      "seq": 97,
+      "method": "POST",
+      "path": "/api/members",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 98,
+      "method": "POST",
+      "path": "/api/members",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 99,
+      "method": "GET",
+      "path": "/api/audit/trail?row=<uuid>",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": "acme",
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "kind": "member",
+              "name": "Admin",
+              "operatingTenant": "acme",
+              "permissions": [
+                "core.membersManage"
+              ],
+              "role": null
+            },
+            "after": {
+              "email": "ours@x.test",
+              "name": "",
+              "role": "clerk",
+              "tenant": "acme",
+              "user": null
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingTenant": "acme",
+            "targetId": "<volatile:key>",
+            "targetType": "Member"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 100,
+      "method": "GET",
+      "path": "/api/audit/trail?row=<uuid>",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 101,
+      "method": "GET",
+      "path": "/api/audit/trail?row=<uuid>",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/audit/trail",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 102,
       "method": "PATCH",
       "path": "/api/members",
       "status": 405,
@@ -1131,7 +1453,7 @@
       }
     },
     {
-      "seq": 77,
+      "seq": 103,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -1145,7 +1467,7 @@
       }
     },
     {
-      "seq": 78,
+      "seq": 104,
       "method": "POST",
       "path": "/api/members",
       "status": 400,
@@ -1159,21 +1481,21 @@
       }
     },
     {
-      "seq": 79,
+      "seq": 105,
       "method": "GET",
       "path": "/api/workflows/member_erase_everywhere/instances/{id}",
-      "status": 404,
+      "status": 403,
       "body": {
-        "code": "problem.not-found",
-        "detail": "MemberEraseEverywhere {id} not found",
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
         "instance": "/api/workflows/member_erase_everywhere/instances/{id}",
-        "status": 404,
-        "title": "Not Found",
+        "status": 403,
+        "title": "Forbidden",
         "type": "about:blank"
       }
     },
     {
-      "seq": 80,
+      "seq": 106,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -1187,7 +1509,7 @@
       }
     },
     {
-      "seq": 81,
+      "seq": 107,
       "method": "POST",
       "path": "/api/members/{id}/revoke",
       "status": 404,
@@ -1204,7 +1526,7 @@
       }
     },
     {
-      "seq": 82,
+      "seq": 108,
       "method": "POST",
       "path": "/api/members/{id}/revoke",
       "status": 404,
@@ -1221,7 +1543,7 @@
       }
     },
     {
-      "seq": 83,
+      "seq": 109,
       "method": "POST",
       "path": "/api/members/{id}/revoke",
       "status": 404,
@@ -1238,7 +1560,7 @@
       }
     },
     {
-      "seq": 84,
+      "seq": 110,
       "method": "POST",
       "path": "/api/members/{id}/change_role",
       "status": 422,
@@ -1259,7 +1581,7 @@
       }
     },
     {
-      "seq": 85,
+      "seq": 111,
       "method": "POST",
       "path": "/api/members",
       "status": 201,
@@ -1268,7 +1590,7 @@
       }
     },
     {
-      "seq": 86,
+      "seq": 112,
       "method": "POST",
       "path": "/api/members/{id}/leave",
       "status": 403,
@@ -1282,7 +1604,7 @@
       }
     },
     {
-      "seq": 87,
+      "seq": 113,
       "method": "POST",
       "path": "/api/members/{id}/leave",
       "status": 403,
@@ -1296,7 +1618,7 @@
       }
     },
     {
-      "seq": 88,
+      "seq": 114,
       "method": "POST",
       "path": "/api/member_erasures",
       "status": 403,
@@ -1310,7 +1632,7 @@
       }
     },
     {
-      "seq": 89,
+      "seq": 115,
       "method": "POST",
       "path": "/api/member_erasures",
       "status": 403,

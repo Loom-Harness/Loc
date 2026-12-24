@@ -241,9 +241,9 @@ export const messages = {
     "value, which is read, never called, so the assertion could only fail.  Pass the call " +
     "that should be refused: `expect(o.close()).toThrow()`, `expect(Order.create(…)).toThrow()`.",
   "loom.test-throw-returned-error": (p: { test: unknown; operation: unknown; errors: unknown }) =>
-    `test '${p.test}': '${p.operation}' answers ${p.errors} by returning it, and nothing on its ` +
+    `test '${p.test}': '${p.operation}' answers ${p.errors} with 'fail', and nothing on its ` +
     "path throws, so this 'toThrow' could only fail: 'toThrow' asserts a thrown rejection (an " +
-    "invariant, a precondition, a 'when' gate, a 'requires').  Assert the returned arm with " +
+    "invariant, a precondition, a 'when' gate, a 'requires').  Assert the answered arm with " +
     "`expect(<call>).toBe(<ErrorArm>)`, which checks which arm came back; over the wire, a " +
     "'test e2e' block asserts it at its mapped status: `expect(api.<aggregates>.<op>(…)).toThrow(<status>)`.",
   "loom.test-throw-unsupported": (p: {
@@ -371,7 +371,7 @@ export const messages = {
     verb: unknown;
     aggregate: unknown;
   }) =>
-    `e2e: 'api.${p.slug}.${p.verb}(…, { ifMatch: … })' — only a write of a 'versioned' ` +
+    `e2e: 'api.${p.slug}.${p.verb}(…, { ifMatch: … })' — only a write of an 'optimisticallyConcurrent' ` +
     `aggregate reads 'If-Match', and '${p.aggregate}.${p.verb}' is not one (an event-sourced ` +
     `aggregate is checked against its stream version, never the header). Drop the options argument.`,
   "loom.e2e-unrouted-verb#destroy": (p: { slug: unknown; aggregate: unknown }) =>
@@ -380,8 +380,8 @@ export const messages = {
     `'${p.aggregate}', or give it an unnamed 'destroy { … }' (a NAMED destroy is a domain ` +
     `command and gets no DELETE route).`,
   "loom.e2e-unrouted-verb#history": (p: { slug: unknown; aggregate: unknown }) =>
-    `e2e: 'api.${p.slug}.history(…)' has no route — '${p.aggregate}' is not audited, so no ` +
-    `backend mounts 'GET /api/${p.slug}/{id}/history'. Add 'is auditable' to '${p.aggregate}'.`,
+    `e2e: 'api.${p.slug}.history(…)' has no route — '${p.aggregate}' keeps no change trail, so no ` +
+    `backend mounts 'GET /api/${p.slug}/{id}/history'. Add 'is changeAudited' to the header of '${p.aggregate}'.`,
   "loom.e2e-unrouted-verb#find": (p: { slug: unknown; verb: unknown; aggregate: unknown }) =>
     `e2e: 'api.${p.slug}.${p.verb}(…)' has no route — the find '${p.verb}' on '${p.aggregate}' is ` +
     `compiler-synthesized (an internal retrieval materialised behind a criterion read), and the ` +
