@@ -357,3 +357,27 @@ describe("`membership using` under denyByDefault", () => {
     expect(anonymousRoutes(surface).filter((r) => /member|org/i.test(r))).toEqual([]);
   });
 });
+
+describe("an authored unnamed `create` on the member aggregate", () => {
+  const authored = `aggregate Member is tenantOwned {
+    create(email: string?, role: string) requires currentUser.isSystem { email := email  role := role }
+  }`;
+
+  it("replaces the generated invite", async () => {
+    const decls = await declarations(system(authored, "manage: membersManage"));
+    const member = decls.get("Aggregate Member")!;
+    expect(member.match(/create\(/g)).toHaveLength(1);
+    expect(member).toContain("requires currentUser.isSystem {");
+    expect(member).not.toContain("emit MemberInvited");
+  });
+
+  it("does not let a second macro's `create` drop the invite", async () => {
+    const { diagnostics } = await parseString(
+      withPlurals(system("aggregate Member is tenantOwned has crud { }", "manage: membersManage")),
+      { validate: true },
+    );
+    expect(diagnostics.filter((d) => d.severity === 1).map((d) => d.message)).toContainEqual(
+      expect.stringContaining("more than one canonical"),
+    );
+  });
+});

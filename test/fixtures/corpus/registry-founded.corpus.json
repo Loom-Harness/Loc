@@ -16,8 +16,6 @@
       "route:GET /api/member_erasures/{id}": "getById",
       "route:GET /api/member_erasures": "autoFindAll",
       "route:DELETE /api/orgs/{id}": "tenantRegistryRow",
-      "route:GET /api/members/{id}": "getById",
-      "route:POST /api/members": "create",
       "route:POST /api/members/{id}/change_role": "domainOp",
       "route:POST /api/members/{id}/revoke": "domainOp",
       "route:POST /api/members/{id}/leave": "domainOp",

@@ -4,12 +4,9 @@
 
 import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
-import { defineMacro, operation } from "../../src/macros/api/index.js";
-import { registerMacro } from "../../src/macros/registry.js";
 import { shippedMacros } from "../../src/macros/stdlib/index.js";
 import { MACROS_WITH_REQUIRES_PARAM } from "../../src/util/macro-gate-params.js";
 import { buildLoomModel } from "../_helpers/ir.js";
-import { withPlurals } from "../_helpers/plurals.js";
 
 describe("MACROS_WITH_REQUIRES_PARAM", () => {
   it("lists exactly the stdlib macros that declare a `requires` parameter", () => {
@@ -24,23 +21,13 @@ describe("MACROS_WITH_REQUIRES_PARAM", () => {
 
 describe("the hint for an ungated member of a macro with no `requires` parameter", () => {
   it("names no argument the macro does not take", async () => {
-    registerMacro(
-      defineMacro({
-        name: "bareTouch",
-        target: "aggregate",
-        params: {},
-        description: "one ungated operation",
-        expand: () => [operation("touch", [], [])],
-      }),
-    );
-    const loom = await buildLoomModel(
-      withPlurals(`
+    const loom = await buildLoomModel(`
 system S {
   user { id: string }
   auth { provider: keycloak  enforcement: denyByDefault  oidc { issuer: env("I")  clientId: env("C")  audience: env("A") } }
   subdomain D {
     context C {
-      aggregate Note has bareTouch { text: string }
+      aggregate Note has crud { text: string }
       policy { read Note requires true }
     }
   }
@@ -48,13 +35,17 @@ system S {
   storage primary { type: postgres }
   resource state { for: C, kind: state, use: primary }
   deployable d { platform: node  contexts: [C]  dataSources: [state]  serves: A  port: 4000  auth: required }
-}`),
-    );
-    const hints = validateLoomModel(loom)
-      .filter((d) => d.source === "Note/touch")
-      .map((d) => d.message);
-    expect(hints).toHaveLength(1);
-    expect(hints[0]).toContain("takes no gate argument");
-    expect(hints[0]).not.toContain("requires: <Policy>");
+}
+language Domain { term Note { plural: Notes } }`);
+    // Every shipped macro without the parameter gates what it writes, so the
+    // arm is reached by relabelling a `crud` member's origin.
+    const note = loom.systems[0]!.subdomains[0]!.contexts[0]!.aggregates[0]!;
+    const update = note.operations.find((o) => o.name === "update")!;
+    const hint = () =>
+      validateLoomModel(loom).find((d) => d.source === "Note/update")?.message ?? "";
+    expect(hint()).toContain("requires: <Policy>");
+    (update.origin as { macro: string }).macro = "bareTouch";
+    expect(hint()).toContain("takes no gate argument");
+    expect(hint()).not.toContain("requires: <Policy>");
   });
 });

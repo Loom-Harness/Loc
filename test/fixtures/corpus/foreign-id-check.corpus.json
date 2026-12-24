@@ -1,4 +1,5 @@
 {
+  "//": "Gates D-REF-ADMISSION: only a reference a save changes is checked (the second `test e2e`).",
   "title": "a foreign id is checked on save through the producer's by-id read as the caller: its gate, then its row scope (another tenant's row, a gated row and a missing row are refused alike)",
   "doc": "tenancy",
   "backends": [
