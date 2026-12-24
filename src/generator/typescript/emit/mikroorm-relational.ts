@@ -633,6 +633,8 @@ export function mikroRetrievalMethod(
   ignoring: string | null = null,
   /** The context's aggregates — resolves an `exists` quantifier in `r.where`. */
   pool: readonly EnrichedAggregateIR[] = [],
+  /** How the root rows are read (`rowReads`). */
+  reads: RowReads = rowReads(undefined),
 ): string {
   const methodName = queryMethodName(ctx, r.name);
   const baseParams = r.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`);
@@ -655,11 +657,30 @@ export function mikroRetrievalMethod(
   return lines(
     `  async ${methodName}(${params}): Promise<${agg.name}[]> {`,
     `    const ${L.em} = this.em.fork({ keepTransactionContext: true });`,
-    `    const ${L.rows} = await ${L.em}.find(${row}, ${filter}, { limit: ${L.page}?.limit, offset: ${L.page}?.offset${orderBy}${claim}${ignoring ? `, ${ignoring}` : ""} });`,
+    `    const ${L.rows} = ${reads.many(L.em, `${L.em}.find(${row}, ${filter}, { limit: ${L.page}?.limit, offset: ${L.page}?.offset${orderBy}${claim}${ignoring ? `, ${ignoring}` : ""} })`)};`,
     `    requestLog().debug({ event: "find_executed", aggregate: "${agg.name}", find: "${r.name}", rows: ${L.rows}.length });`,
     ...hydrateTail(L),
     `  }`,
   );
+}
+
+/** A read of an aggregate's root rows, awaited: several, or one or null. */
+interface RowReads {
+  many(em: string, query: string): string;
+  one(em: string, query: string): string;
+}
+
+/** With `actorTenant` (the audit store's, `auditEntryActorTenant`) each row's
+ *  actor is shown as the tenant that field names may see it. */
+function rowReads(actorTenant: string | undefined): RowReads {
+  if (actorTenant === undefined)
+    return { many: (_em, query) => `await ${query}`, one: (_em, query) => `await ${query}` };
+  const resolved = (em: string, rows: string) =>
+    `await ${T.resolveRowActors}(${em}, ${rows}, (r) => r.${actorTenant})`;
+  return {
+    many: (em, query) => resolved(em, `await ${query}`),
+    one: (em, query) => `(${resolved(em, `[await ${query}].flatMap((r) => r ?? [])`)})[0] ?? null`,
+  };
 }
 
 export function renderMikroRepository(
@@ -670,11 +691,15 @@ export function renderMikroRepository(
   foreign: readonly ForeignProbe[] = [],
   /** The context's database, on a deployable with several (`ownHandle`). */
   database?: string,
+  /** The field naming the tenant whose view decides a row's actor, on the audit
+   *  store (`auditEntryActorTenant`). */
+  actorTenant?: string,
   /** What the save checks before anything else (`attachCheckLines`). */
   attach: readonly string[] = [],
   /** `agg` is the system's membership table. */
   membership?: MembershipRolePlan,
 ): string {
+  const reads = rowReads(actorTenant);
   // TPH (aggregate-inheritance.md, sharedTable): a concrete subtype is a
   // subclass schema of the base's single-table-inheritance root, so `row` is
   // the concrete's own Row class — the ORM scopes every read, count and native
@@ -930,7 +955,7 @@ export function renderMikroRepository(
         `    const ${L.orderBy}: Record<string, "asc" | "desc">[] = ${declaredOrder ? `${L.sortField} === null ? [${declaredOrder}] : ` : ""}[${mikroClientSortEntry(L.sortField, sortableFields(agg), codePoint)}, ${mikroClientSortTieBreak()}];`,
         `    const ${L.total} = await ${L.em}.count(${row}, ${readArgs(filter, ignoring ? `{ ${ignoring} }` : null)});`,
         `    const ${L.totalPages} = pageSize > 0 ? Math.ceil(${L.total} / pageSize) : 0;`,
-        `    const ${L.rows} = await ${L.em}.find(${row}, ${filter}, { limit: pageSize, offset: (page - 1) * pageSize, ${L.orderBy === "orderBy" ? "orderBy" : `orderBy: ${L.orderBy}`}${ignoring ? `, ${ignoring}` : ""} });`,
+        `    const ${L.rows} = ${reads.many(L.em, `${L.em}.find(${row}, ${filter}, { limit: pageSize, offset: (page - 1) * pageSize, ${L.orderBy === "orderBy" ? "orderBy" : `orderBy: ${L.orderBy}`}${ignoring ? `, ${ignoring}` : ""} })`)};`,
         dbg(f.name, `${L.rows}.length`),
         ...assocHydrateBind(agg, ctx, L.em, L.items, "const", "    ", L),
         `    return ${pagedEnvelopeLiteral(L)};`,
@@ -942,7 +967,7 @@ export function renderMikroRepository(
       return lines(
         `  async ${name}(${params}): Promise<${agg.name}[]> {`,
         `    const ${L.em} = this.em.fork({ keepTransactionContext: true });`,
-        `    const ${L.rows} = await ${L.em}.find(${row}, ${readArgs(filter, ignoring ? `{ ${ignoring} }` : null)});`,
+        `    const ${L.rows} = ${reads.many(L.em, `${L.em}.find(${row}, ${readArgs(filter, ignoring ? `{ ${ignoring} }` : null)})`)};`,
         dbg(f.name, `${L.rows}.length`),
         ...assocHydrateBind(agg, ctx, L.em, "", "return", "    ", L),
         `  }`,
@@ -963,7 +988,7 @@ export function renderMikroRepository(
       return lines(
         `  async ${name}(${params}): Promise<${rowType}> {`,
         `    const em = this.em.fork({ keepTransactionContext: true });`,
-        `    const row = await em.findOne(${row}, ${readArgs(filter, mikroFindOneOptions(f, ignoring))});`,
+        `    const row = ${reads.one("em", `em.findOne(${row}, ${readArgs(filter, mikroFindOneOptions(f, ignoring))})`)};`,
         `    if (row === null) ${onMiss};`,
         ...assocInlineLoadLines(agg, "em", "row.id", "    "),
         ...containInlineLoadLines(agg, ctx, "em", "row.id", "    "),
@@ -975,7 +1000,7 @@ export function renderMikroRepository(
     return lines(
       `  async ${name}(${params}): Promise<${rowType}> {`,
       `    const em = this.em.fork({ keepTransactionContext: true });`,
-      `    const row = await em.findOne(${row}, ${readArgs(filter, mikroFindOneOptions(f, ignoring))});`,
+      `    const row = ${reads.one("em", `em.findOne(${row}, ${readArgs(filter, mikroFindOneOptions(f, ignoring))})`)};`,
       optional
         ? `    return row === null ? null : ${hydrate("row")};`
         : [`    if (row === null) ${onMiss};`, `    return ${hydrate("row")};`],
@@ -1001,6 +1026,7 @@ export function renderMikroRepository(
         (n) => assocHydrateBind(agg, ctx, n.em, "", "return", "    ", n),
         mikroFilterOption(agg, pool, { bypassAll: r.bypassAll, bypassCaps: r.bypassCaps }),
         pool,
+        reads,
       ),
     );
 
@@ -1102,7 +1128,7 @@ export function renderMikroRepository(
     "",
     `  async findById(id: ${TT.Ids}.${agg.name}Id): Promise<${agg.name} | null> {`,
     `    const em = this.em.fork({ keepTransactionContext: true });`,
-    `    const row = await em.findOne(${row}, { id: id as string });`,
+    `    const row = ${reads.one("em", `em.findOne(${row}, { id: id as string })`)};`,
     `    if (row === null) {`,
     `      requestLog().debug({ event: "aggregate_loaded", aggregate: "${agg.name}", id: id as string, found: false });`,
     `      return null;`,
@@ -1120,7 +1146,7 @@ export function renderMikroRepository(
     `  async findManyByIds(ids: ${TT.Ids}.${agg.name}Id[]): Promise<${agg.name}[]> {`,
     `    if (ids.length === 0) return [];`,
     `    const em = this.em.fork({ keepTransactionContext: true });`,
-    `    const rows = await em.find(${row}, { id: { $in: ids as string[] } });`,
+    `    const rows = ${reads.many("em", `em.find(${row}, { id: { $in: ids as string[] } })`)};`,
     ...assocHydrateBind(agg, ctx, "em", "", "return", "    "),
     `  }`,
     "",

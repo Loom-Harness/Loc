@@ -1,3 +1,4 @@
+tenant-with.ddd d/core-api/auditEntry.routes.ts repository billing/auditEntry.repository
 tenant-with.ddd d/core-api/deadLetter.routes.ts repository billing/deadLetter.repository
 tenant-with.ddd d/core-api/flyer.routes.ts repository billing/flyer.repository
 tenant-with.ddd d/core-api/heard.routes.ts repository billing/heard.repository
@@ -6,6 +7,7 @@ tenant-with.ddd d/core-api/org.routes.ts repository directory/org.repository
 tenant-with.ddd d/core-api/plan.routes.ts repository pricing/plan.repository
 tenant-with.ddd d/core-api/reminder.routes.ts repository billing/reminder.repository
 tenant-with.ddd d/core-api/routes.ts host-schema host/schema
+tenant-with.ddd d/core-api/routes.ts repository billing/auditEntry.repository
 tenant-with.ddd d/core-api/routes.ts repository billing/deadLetter.repository
 tenant-with.ddd d/core-api/routes.ts repository billing/flyer.repository
 tenant-with.ddd d/core-api/routes.ts repository billing/heard.repository

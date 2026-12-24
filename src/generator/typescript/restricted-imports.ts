@@ -65,6 +65,10 @@ const KINDS = {
   auth: (path) => path.startsWith(authFile("x").slice(0, -"x.ts".length)),
   /** The host app: its probes, metrics and test hooks answer for no context. */
   hostApp: (path) => path === NODE_FILES.hostApp,
+  /** `<context>/history.store.ts`: what happened to the context's rows. */
+  historyStore: (path) => base(path) === "history.store.ts",
+  /** Runs a request, or a delivered event, as one unit of work. */
+  settles: (path) => path === NODE_FILES.hostApp || path === NODE_FILES.workflows,
   /** Starts work: a request, a tick, a delivered event. */
   entry: (path) => ENTRIES.has(path),
   /** Says who a request, a reaction or a `with` block runs as. */
@@ -193,6 +197,20 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     names: ["storedRow", "isStored"],
     only: ["store"],
     why: "only a store module (`*.store.ts`, `*.repository.ts`) says whether a row is stored",
+  },
+  {
+    // Its write survives a rollback, the one way around all-or-nothing.
+    from: kit("settledWrites"),
+    names: ["afterSettled"],
+    only: ["historyStore"],
+    why: "only a context's history store (`history.store.ts`) queues a write that survives a rollback",
+  },
+  {
+    // Whoever opened the unit would decide when such writes are made.
+    from: kit("settledWrites"),
+    names: ["settling", "settledWrites"],
+    only: ["settles"],
+    why: "only the host app and the event relay (`host/workflows.ts`) run a unit of work",
   },
   {
     // The tables themselves, and the barrels that join each context's.  A type

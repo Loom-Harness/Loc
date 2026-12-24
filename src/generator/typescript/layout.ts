@@ -76,6 +76,7 @@ export const NODE_FILES = {
   writeOnly: "platform/write-only.ts",
   probeWires: "platform/probes.wire.ts",
   store: "platform/store.ts",
+  settledWrites: "platform/settled-writes.ts",
   row: "platform/row.ts",
   gate: "platform/gate.ts",
   work: "platform/work.ts",
