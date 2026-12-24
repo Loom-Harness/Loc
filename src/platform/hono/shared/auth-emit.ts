@@ -79,6 +79,7 @@ import {
   RETURN_TO_PARAM,
   RETURN_TO_PATH_PATTERN,
   RETURN_TO_URL_PATTERN,
+  SIGN_IN_FAILED_PARAM,
 } from "../../../util/return-to.js";
 import { RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
 import {
@@ -186,8 +187,10 @@ export function emitAuthFiles(
   // backend has auth — the frontend `auth: ui` guard probes `/auth/me`,
   // which works for both the OIDC verifier and the dev stub.
   out.set(authFile("handshake"), renderHandshake(sys.user, oidc, membership));
+  out.set(authFile("session-cookie"), kitFile("node", authFile("session-cookie")));
   // Only the OIDC sign-in issues a cookie, so only it needs the origin check.
   if (oidc) out.set(authFile("cookie-origin"), kitFile("node", authFile("cookie-origin")));
+  if (oidc) out.set(authFile("provider"), kitFile("node", authFile("provider")));
   if (oidc) out.set(authFile("oidc"), renderOidcVerifier(sys.user, oidc, usesTestClock(sys)));
   // The dev stub gets its own module for the same reason the OIDC verifier
   // does: anything that boots this project WITHOUT running `index.ts` — the
@@ -1133,8 +1136,8 @@ export const authMiddleware = createMiddleware<{
   let claims: UserClaims;
   try {
     claims = await verifyUserOrThrow(c.req.raw);
-  } catch${oidc ? "" : " (err)"} {
-${oidc ? "" : "    if (err instanceof MalformedDevClaimsError) return malformedDevClaims(c, err.message);\n"}    return unauthorized(c);
+  } catch (err) {
+${oidc ? `    if (err instanceof ${T.ProviderUnavailable}) return err.answer(c);\n` : "    if (err instanceof MalformedDevClaimsError) return malformedDevClaims(c, err.message);\n"}    return unauthorized(c);
   }
   ${buildUser}${tokenRoleGrants}
   // Attach the principal to the ambient frame (read by non-HTTP code via
@@ -1577,7 +1580,14 @@ function systemValueFor(f: FieldIR): string {
 // ---------------------------------------------------------------------------
 
 function renderOidcVerifier(user: UserIR, auth: AuthIR, testClock: boolean): string {
-  const bootRequired = bootRequiredAuthEnv(auth);
+  const bootRequired = [
+    ...bootRequiredAuthEnv(auth).map((r) => [r.setting, r.vars]),
+    // This backend also runs the sign-in, which needs two more: without them
+    // every sign-in would fail at the identity provider.
+    ...(auth.oidc.clientId?.kind === "env"
+      ? [["clientId", [...new Set(["OIDC_CLIENT_ID", auth.oidc.clientId.env])]]]
+      : []),
+  ];
   // Deploy env overrides the declared value — see envOverridableExpr (the
   // 401-from-the-bundled-IdP failure mode caught live by the parity 403 test).
   const issuerExpr = envOverridableExpr("OIDC_ISSUER", auth.oidc.issuer);
@@ -1687,34 +1697,35 @@ function claimList(value: unknown, format: ClaimFormat): string[] {
     ? "(format === null ? claim(payload, path) : claimAs(claim(payload, path), format)) == null"
     : "claim(payload, path) == null";
   return `// Auto-generated.
-import { createRemoteJWKSet, type JWTPayload, jwtVerify } from "jose";${
+import { createRemoteJWKSet, errors, type JWTPayload, type JWTVerifyGetKey, jwtVerify } from "jose";${
     testClock ? `\nimport { realNow } from "${NODE_MODULES.testClock}";` : ""
   }
-${idsImport(user).join("\n")}import { requestLog } from "${obsModule("als")}";${bootRequired.length > 0 ? `\nimport { baseLogger } from "${obsModule("log")}";` : ""}
+${idsImport(user).join("\n")}import { requestLog } from "${obsModule("als")}";
+import { baseLogger } from "${obsModule("log")}";
 import type { UserClaims } from "${authModule("user-types")}";
 import { registerUserVerifier } from "${authModule("verifier")}";
 
 // Resolved from the system \`auth { oidc { … } }\` block.  Env-bound values
 // read process.env at boot; an empty issuer fails loudly at first verify.
 const ISSUER = ${issuerExpr};${audienceConst}
-${
-  bootRequired.length > 0
-    ? `
-// The model binds these settings to env(…), so there is no fallback: boot
-// refuses to register the verifier without them rather than answer every
-// request with a 401.  The check runs in \`registerOidcVerifier\`, never at
-// import, so loading this module (to read the served document) needs no env.
-const REQUIRED_AUTH_ENV: readonly (readonly [string, readonly string[]])[] = ${JSON.stringify(bootRequired.map((r) => [r.setting, r.vars]))};
+// Settings with no fallback: boot refuses to register the verifier without
+// them rather than answer every request with a 401, or send every sign-in to
+// the identity provider with a blank.  The check runs in
+// \`registerOidcVerifier\`, never at import, so loading this module (to read
+// the served document) needs no env.
+const REQUIRED_AUTH_ENV: readonly (readonly [string, readonly string[]])[] = ${JSON.stringify(bootRequired)};
 function assertAuthEnv(): void {
-  for (const [setting, vars] of REQUIRED_AUTH_ENV) {
-    if (!vars.some((v) => process.env[v])) {
-      baseLogger.error({ event: "config_missing", setting, vars: vars.join(", ") });
-      process.exit(1);
-    }
+  const missing = REQUIRED_AUTH_ENV.filter(([, vars]) => !vars.some((v) => process.env[v]));
+  // The callback address falls back to localhost, which is right only on a
+  // developer's machine.
+  const redirectUri = process.env.OIDC_REDIRECT_URI;
+  if (redirectUri === "" || (redirectUri === undefined && process.env.NODE_ENV === "production")) {
+    missing.push(["redirectUri", ["OIDC_REDIRECT_URI"]]);
   }
-}
-`
-    : ""
+  for (const [setting, vars] of missing) {
+    baseLogger.error({ event: "config_missing", setting, vars: vars.join(", ") });
+  }
+  if (missing.length > 0) process.exit(1);
 }
 ${
   declared
@@ -1729,21 +1740,37 @@ const VERIFY_OPTIONS = { issuer: ISSUER, audience: AUDIENCE };`
 const VERIFY_OPTIONS = AUDIENCE ? { issuer: ISSUER, audience: AUDIENCE } : { issuer: ISSUER };`
 }
 
+/** Does a failed key lookup say something about the token (no key matches it),
+ *  or only that the keys could not be read?  jose has a class or code of its
+ *  own for the first; a timeout, a bad answer (the generic code) and a network
+ *  error are the second. */
+function aboutTheToken(err: unknown): boolean {
+  return (
+    err instanceof errors.JOSEError &&
+    !(err instanceof errors.JWKSTimeout) &&
+    err.code !== errors.JOSEError.code
+  );
+}
+
 // Lazily discover the issuer's JWKS endpoint via the OIDC discovery
 // document, then cache a remote JWK set (jose refreshes + caches keys).
 // Only a SUCCESSFUL discovery is cached: a failed fetch resets the slot so
 // the next request retries — caching the rejected promise would poison
 // every later verify with a permanent 401 (e.g. one request racing the
 // IdP's boot/realm import; caught live by the parity 403 test).
-let jwksPromise: Promise<ReturnType<typeof createRemoteJWKSet>> | null = null;
-async function getJwks(): Promise<ReturnType<typeof createRemoteJWKSet>> {
+let jwksPromise: Promise<JWTVerifyGetKey> | null = null;
+async function getJwks(): Promise<JWTVerifyGetKey> {
   if (!jwksPromise) {
-    jwksPromise = (async () => {
-      const base = ISSUER.replace(/\\/$/, "");
-      const res = await fetch(\`\${base}/.well-known/openid-configuration\`);
-      if (!res.ok) throw new Error(\`OIDC discovery failed: \${res.status}\`);
-      const doc = (await res.json()) as { jwks_uri: string };
-      return createRemoteJWKSet(new URL(doc.jwks_uri));
+    jwksPromise = (async (): Promise<JWTVerifyGetKey> => {
+      const { jwks_uri } = await ${T.discover}<{ jwks_uri: string }>(ISSUER);
+      const keys = createRemoteJWKSet(new URL(jwks_uri));
+      return async (header, token) => {
+        try {
+          return await keys(header, token);
+        } catch (err) {
+          throw aboutTheToken(err) ? err : ${T.providerUnavailable}(jwks_uri, err);
+        }
+      };
     })();
     jwksPromise.catch(() => {
       jwksPromise = null;
@@ -1767,16 +1794,7 @@ function bearer(req: Request): string | null {
   const header = req.headers.get("authorization") ?? req.headers.get("Authorization");
   const match = header ? /^Bearer\\s+(.+)$/i.exec(header) : null;
   if (match) return match[1]!;
-  const cookies = req.headers.get("cookie");
-  if (!cookies) return null;
-  for (const pair of cookies.split(";")) {
-    const eq = pair.indexOf("=");
-    if (eq < 0) continue;
-    if (pair.slice(0, eq).trim() !== "session") continue;
-    const value = decodeURIComponent(pair.slice(eq + 1).trim());
-    return value.length > 0 ? value : null;
-  }
-  return null;
+  return ${T.sessionToken}(req.headers.get("cookie"));
 }
 
 /** Read a dotted claim path (e.g. \`realm_access.roles\`) off a payload. */
@@ -1833,6 +1851,8 @@ export const oidcVerifier = async (req: Request): Promise<UserClaims | null> => 
     if (payload.typ === "ID") throw new Error("an ID token is not an access token");
     return toUser(payload);
   } catch (err) {
+    // No keys to check the token with: that says nothing about the token.
+    if (err instanceof ${T.ProviderUnavailable}) throw err;
     // A rejected token is a 401, never a 500 — but say WHY at debug, so a
     // misconfigured issuer / audience is diagnosable from the log stream.
     ${renderHonoStoreLogCall("authTokenRejected", "reason: err instanceof Error ? err.message : String(err)")}
@@ -1842,7 +1862,8 @@ export const oidcVerifier = async (req: Request): Promise<UserClaims | null> => 
 
 /** Register the generated verifier.  Called from index.ts at boot,
  *  BEFORE \`serve(...)\`.  Override by registering your own afterwards. */
-export function registerOidcVerifier(): void {${bootRequired.length > 0 ? "\n  assertAuthEnv();" : ""}
+export function registerOidcVerifier(): void {
+  assertAuthEnv();
   registerUserVerifier(oidcVerifier);
 }
 `;
@@ -1964,11 +1985,14 @@ const SECURE_TRANSPORT = ![${SECURE_TRANSPORT_OFF_VALUES.map((v) => JSON.stringi
   (process.env.${SECURE_TRANSPORT_ENV} ?? "").trim().toLowerCase(),
 );
 const COOKIE = { httpOnly: true, secure: SECURE_TRANSPORT, sameSite: "Lax", path: "/" } as const;
+// A sign-in left open longer than this starts over.
+const LOGIN_COOKIE = { ...COOKIE, maxAge: 1800 } as const;
 
 interface Endpoints {
   authorization_endpoint: string;
   token_endpoint: string;
   revocation_endpoint?: string;
+  end_session_endpoint?: string;
 }
 
 // Only a SUCCESSFUL discovery is cached: a sign-in that raced the IdP's boot
@@ -1976,12 +2000,7 @@ interface Endpoints {
 let discoPromise: Promise<Endpoints> | null = null;
 async function disco(): Promise<Endpoints> {
   if (!discoPromise) {
-    discoPromise = (async () => {
-      const base = ISSUER.replace(/\\/$/, "");
-      const res = await fetch(\`\${base}/.well-known/openid-configuration\`);
-      if (!res.ok) throw new Error(\`OIDC discovery failed: \${res.status}\`);
-      return (await res.json()) as Endpoints;
-    })();
+    discoPromise = ${T.discover}<Endpoints>(ISSUER);
     discoPromise.catch(() => {
       discoPromise = null;
     });
@@ -2000,14 +2019,27 @@ function base64url(buf: Buffer): string {
 interface TokenResponse {
   access_token: string;
   refresh_token?: string;
+  id_token?: string;
 }
+
+/** Only sign-out reads the ID token: it tells the IdP whose session to end, so
+ *  the IdP does not have to ask.  The path keeps it off every other request. */
+const ID_TOKEN_COOKIE = { ...COOKIE, path: "${AUTH_BASE_PATH}/logout" } as const;
+/** Set by a sign-out that could not end the IdP's session: the next sign-in
+ *  asks for the password.  It outlives the IdP's session, which may be kept
+ *  for weeks. */
+const ASK_AGAIN_COOKIE = { ...COOKIE, path: "${AUTH_BASE_PATH}", maxAge: 30 * 24 * 3600 } as const;
 
 /** Persist the access token as the browser session and the refresh token (when
  *  present) for the /refresh rotation.  Both are HttpOnly — the SPA never sees
  *  the raw tokens, it only rides the session cookie as a Bearer. */
 function storeTokens(c: Context, tokens: TokenResponse): void {
-  setCookie(c, "session", tokens.access_token, COOKIE);
+  ${T.setSessionCookie}(c, tokens.access_token, COOKIE);
   if (tokens.refresh_token) setCookie(c, "refresh", tokens.refresh_token, COOKIE);
+  // A browser drops a longer cookie; the IdP then asks before it signs out.
+  if (tokens.id_token && tokens.id_token.length <= 4000) {
+    setCookie(c, "id_token", tokens.id_token, ID_TOKEN_COOKIE);
+  }
 }
 
 /** Redeem a refresh token; null when the IdP refuses it. */
@@ -2018,7 +2050,7 @@ async function redeem(refresh: string): Promise<TokenResponse | null> {
     refresh_token: refresh,
     client_id: CLIENT_ID,
   });${refreshSecretLine}
-  const res = await fetch(token_endpoint, {
+  const res = await ${T.askProvider}(token_endpoint, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body,
@@ -2032,12 +2064,20 @@ async function redeem(refresh: string): Promise<TokenResponse | null> {
 const refreshing = new Map<string, Promise<TokenResponse | null>>();
 
 /** How long sign-out waits for the IdP. */
-const REVOKE_TIMEOUT_MS = 2000;
+const SIGN_OUT_TIMEOUT_MS = 2000;
+
+/** \`work\`, given up when \`signal\` aborts. */
+function before<R>(signal: AbortSignal, work: Promise<R>): Promise<R> {
+  const late = new Promise<never>((_, reject) => {
+    if (signal.aborted) reject(signal.reason);
+    signal.addEventListener("abort", () => reject(signal.reason));
+  });
+  return Promise.race([work, late]);
+}
 
 /** Revoke a refresh token (RFC 7009) where the IdP offers it.  Never throws and
  *  never waits longer than the timeout: sign-out goes ahead either way. */
-async function revoke(refresh: string): Promise<void> {
-  const signal = globalThis.AbortSignal.timeout(REVOKE_TIMEOUT_MS);
+async function revoke(refresh: string, signal: AbortSignal): Promise<void> {
   const send = async (): Promise<void> => {
     const { revocation_endpoint } = await disco();
     if (!revocation_endpoint) return;
@@ -2054,20 +2094,47 @@ async function revoke(refresh: string): Promise<void> {
     });
     if (!res.ok) throw new Error(\`the identity provider answered \${res.status}\`);
   };
-  const late = new Promise<never>((_, reject) => {
-    signal.addEventListener("abort", () => reject(signal.reason));
-  });
   try {
-    await Promise.race([send(), late]);
+    await before(signal, send());
   } catch (err) {
     ${renderHonoStoreLogCall("authRevokeFailed", "reason: err instanceof Error ? err.message : String(err)")}
   }
+}
+
+/** Where the browser ends the IdP's own session (OpenID Connect RP-Initiated
+ *  Logout), which then sends it back to the app; null when the IdP offers no
+ *  such place or does not say in time. */
+async function endSessionUrl(idToken: string | undefined, signal: AbortSignal): Promise<string | null> {
+  try {
+    const { end_session_endpoint } = await before(signal, disco());
+    if (!end_session_endpoint) return null;
+    const url = new URL(end_session_endpoint);
+    url.searchParams.set("client_id", CLIENT_ID);
+    url.searchParams.set("post_logout_redirect_uri", new URL(POST_LOGIN, REDIRECT_URI).toString());
+    if (idToken) url.searchParams.set("id_token_hint", idToken);
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+/** Send the browser back to the app, which offers Sign in again; the mark in the
+ *  query lets it say why it is asking. */
+function signInFailed(c: Context, to: string, reason: string) {
+  ${renderHonoStoreLogCall("authSignInFailed", "reason")}
+  const [page, hash] = to.split("#", 2) as [string, string?];
+  const mark = \`\${page.includes("?") ? "&" : "?"}${SIGN_IN_FAILED_PARAM}=1\`;
+  return c.redirect(page + mark + (hash === undefined ? "" : \`#\${hash}\`));
 }
 
 /** The /auth/* redirect handshake + session probe.  Mounted at "/auth"
  *  by createApp. */
 export function authRoutes(): Hono {
   const app = new Hono();
+  app.onError((err, c) => {
+    if (err instanceof ${T.ProviderUnavailable}) return err.answer(c);
+    throw err;
+  });
 
   // Start the authorization-code flow — redirect to the IdP's login page.
   // PKCE (RFC 7636): mint a per-login code verifier, send only its SHA-256
@@ -2080,15 +2147,12 @@ export function authRoutes(): Hono {
     const state = randomUUID();
     const verifier = base64url(randomBytes(32));
     const challenge = base64url(createHash("sha256").update(verifier).digest());
-    setCookie(c, "oidc_state", state, COOKIE);
-    setCookie(c, "oidc_verifier", verifier, COOKIE);
+    // Named for this login, so a second one in another tab does not replace it.
+    setCookie(c, \`oidc_state.\${state}\`, state, LOGIN_COOKIE);
+    setCookie(c, \`oidc_verifier.\${state}\`, verifier, LOGIN_COOKIE);
     // Remember where the user was, when it is a path this origin may return to.
     const returnTo = c.req.query(${JSON.stringify(RETURN_TO_PARAM)});
-    if (returnable(returnTo)) {
-      setCookie(c, ${JSON.stringify(RETURN_TO_COOKIE)}, returnTo, COOKIE);
-    } else {
-      deleteCookie(c, ${JSON.stringify(RETURN_TO_COOKIE)}, { path: "/" });
-    }
+    if (returnable(returnTo)) setCookie(c, \`${RETURN_TO_COOKIE}.\${state}\`, returnTo, LOGIN_COOKIE);
     const url = new URL(authorization_endpoint);
     url.searchParams.set("response_type", "code");
     url.searchParams.set("client_id", CLIENT_ID);
@@ -2097,6 +2161,7 @@ export function authRoutes(): Hono {
     url.searchParams.set("state", state);
     url.searchParams.set("code_challenge", challenge);
     url.searchParams.set("code_challenge_method", "S256");
+    if (getCookie(c, "ask_again")) url.searchParams.set("prompt", "login");
     return c.redirect(url.toString());
   });
 
@@ -2104,11 +2169,18 @@ export function authRoutes(): Hono {
   app.get("/callback", async (c) => {
     const code = c.req.query("code");
     const state = c.req.query("state");
-    const verifier = getCookie(c, "oidc_verifier");
-    if (!code || !state || state !== getCookie(c, "oidc_state") || !verifier) {
-      return c.json({ error: "invalid_state" }, 400);
+    if (!state || state !== getCookie(c, \`oidc_state.\${state}\`)) {
+      return signInFailed(c, POST_LOGIN, "the state matches no sign-in this browser started");
     }
-    const { token_endpoint } = await disco();
+    const verifier = getCookie(c, \`oidc_verifier.\${state}\`);
+    const asked = getCookie(c, \`${RETURN_TO_COOKIE}.\${state}\`);
+    const returnTo = returnable(asked) ? asked : POST_LOGIN;
+    for (const name of ["oidc_state", "oidc_verifier", ${JSON.stringify(RETURN_TO_COOKIE)}]) {
+      deleteCookie(c, \`\${name}.\${state}\`, { path: "/" });
+    }
+    if (!code || !verifier) {
+      return signInFailed(c, returnTo, \`the identity provider answered \${c.req.query("error") ?? "no code"}\`);
+    }
     const body = new URLSearchParams({
       grant_type: "authorization_code",
       code,
@@ -2116,22 +2188,31 @@ export function authRoutes(): Hono {
       client_id: CLIENT_ID,
       code_verifier: verifier,
     });${secretBodyLine}
-    const res = await fetch(token_endpoint, {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      body,
-    });
-    if (!res.ok) return c.json({ error: "token_exchange_failed" }, 401);
+    const exchange = async (): Promise<Response | null> => {
+      try {
+        return await ${T.askProvider}((await disco()).token_endpoint, {
+          method: "POST",
+          headers: { "content-type": "application/x-www-form-urlencoded" },
+          body,
+        });
+      } catch (err) {
+        if (err instanceof ${T.ProviderUnavailable}) return null;
+        throw err;
+      }
+    };
+    const res = await exchange();
+    if (!res) return signInFailed(c, returnTo, "the identity provider cannot be reached");
+    if (!res.ok) return signInFailed(c, returnTo, \`the code exchange answered \${res.status}\`);
     const tokens = (await res.json()) as TokenResponse;
-    // Session: stash the access token in an HttpOnly cookie; the SPA
-    // forwards it as a Bearer that auth/oidc.ts verifies.  The refresh
-    // token (when granted) rides its own HttpOnly cookie for /refresh.
+    if (!${T.fitsSessionCookie}(tokens.access_token)) {
+      return signInFailed(c, returnTo, \`the access token is too large for a cookie: \${tokens.access_token.length} bytes\`);
+    }
+    // Session: stash the access token in an HttpOnly cookie, which the
+    // verifier (auth/oidc.ts) reads.  The refresh token (when granted) rides
+    // its own HttpOnly cookie for /refresh.
     storeTokens(c, tokens);
-    deleteCookie(c, "oidc_state", { path: "/" });
-    deleteCookie(c, "oidc_verifier", { path: "/" });
-    const returnTo = getCookie(c, ${JSON.stringify(RETURN_TO_COOKIE)});
-    deleteCookie(c, ${JSON.stringify(RETURN_TO_COOKIE)}, { path: "/" });
-    return c.redirect(returnable(returnTo) ? returnTo : POST_LOGIN);
+    if (getCookie(c, "ask_again")) deleteCookie(c, "ask_again", ASK_AGAIN_COOKIE);
+    return c.redirect(returnTo);
   });
 
   // Silent renewal — exchange the stored refresh token for a fresh access
@@ -2148,10 +2229,11 @@ export function authRoutes(): Hono {
       refreshing.set(refresh, exchange);
     }
     const tokens = await exchange;
-    if (!tokens) {
-      // The refresh token is spent or revoked — clear both cookies so the
-      // SPA falls back to a full /login rather than looping on a dead token.
-      deleteCookie(c, "session", { path: "/" });
+    if (!tokens || !${T.fitsSessionCookie}(tokens.access_token)) {
+      // The refresh token is spent or revoked, or the new access token no
+      // longer fits — clear the cookies so the SPA
+      // falls back to a full /login rather than looping on a dead token.
+      ${T.clearSessionCookie}(c);
       deleteCookie(c, "refresh", { path: "/" });
       return c.json({ error: "refresh_failed" }, 401);
     }
@@ -2160,14 +2242,24 @@ export function authRoutes(): Hono {
   });
 
   // End the session: the refresh token is revoked at the IdP, so a copy of it
-  // cannot open a new one, and both cookies are cleared whatever the IdP
-  // answers.  The access token stays valid until it expires, and the IdP's own
-  // session stays open.
+  // cannot open a new one, the cookies are cleared whatever the IdP answers, and
+  // the browser goes on to the IdP to end the session there.  Otherwise the next
+  // person at this browser would be signed straight back in.  The access token
+  // stays valid until it expires.
   app.get("/logout", async (c) => {
     const refresh = getCookie(c, "refresh");
-    if (refresh) await revoke(refresh);
-    deleteCookie(c, "session", { path: "/" });
+    const idToken = getCookie(c, "id_token");
+    const signedIn = refresh || idToken || ${T.sessionToken}(c.req.header("cookie"));
+    ${T.clearSessionCookie}(c);
     deleteCookie(c, "refresh", { path: "/" });
+    deleteCookie(c, "id_token", ID_TOKEN_COOKIE);
+    // Signed out already, in another tab: the IdP has nothing to end.
+    if (!signedIn) return c.redirect(POST_LOGIN);
+    const signal = globalThis.AbortSignal.timeout(SIGN_OUT_TIMEOUT_MS);
+    if (refresh) await revoke(refresh, signal);
+    const end = await endSessionUrl(idToken, signal);
+    if (end) return c.redirect(end);
+    setCookie(c, "ask_again", "1", ASK_AGAIN_COOKIE);
     return c.redirect(POST_LOGIN);
   });
 

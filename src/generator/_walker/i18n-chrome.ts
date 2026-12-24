@@ -431,6 +431,9 @@ export interface FormSentenceScope {
    *  a sign-in screen and the forbidden view), so {@link SESSION_VIEW_CHROME}
    *  belongs in the catalog. */
   readonly sessionView?: boolean;
+  /** The session view says that a sign-in failed ({@link SIGN_IN_NOTICE_CHROME});
+   *  React only. */
+  readonly signInNotice?: boolean;
   /** The rendering frontend draws the crash panel (a page that crashed, its
    *  correlation id and a reload action), so {@link CRASH_PANEL_CHROME} belongs
    *  in the catalog. */
@@ -820,12 +823,17 @@ export const SESSION_VIEW_CHROME: Record<string, string> = {
   [chromeKey("forbiddenBody")]: AUTH_GATE_CHROME[chromeKey("forbiddenBody")]!,
 };
 
+/** What the sign-in screen says after a sign-in that did not finish. */
+const SIGN_IN_NOTICE_CHROME: Record<string, string> = {
+  [chromeKey("signInFailed")]: "Signing in did not work. Please try again.",
+};
+
 /** The source-language text of a session-gate or session-view chrome string, as
  *  the emitted `t(key, default)` carries it (the translator's source override
  *  applies). */
 export function authGateMessage(name: string): string {
   const key = chromeKey(name);
-  const message = AUTH_GATE_CHROME[key] ?? SESSION_VIEW_CHROME[key];
+  const message = AUTH_GATE_CHROME[key] ?? SESSION_VIEW_CHROME[key] ?? SIGN_IN_NOTICE_CHROME[key];
   if (message === undefined) throw new Error(`i18n-chrome: unknown auth-gate string "${name}"`);
   return sourceText(key, message);
 }
@@ -920,6 +928,7 @@ export function chromeMergedWhenEnabled(
   };
   if (scope?.authGate) Object.assign(out, AUTH_GATE_CHROME);
   if (scope?.sessionView) Object.assign(out, SESSION_VIEW_CHROME);
+  if (scope?.signInNotice) Object.assign(out, SIGN_IN_NOTICE_CHROME);
   if (scope?.crashPanel) Object.assign(out, CRASH_PANEL_CHROME);
   if (ui && uiUsesProvenanceInfo(ui)) Object.assign(out, PROVENANCE_CHROME);
   if (ui) {
