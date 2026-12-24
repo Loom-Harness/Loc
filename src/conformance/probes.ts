@@ -763,18 +763,31 @@ class Generator {
    *  the reader's tenant claim is the seeded row's own id (`idVar`): a
    *  registry row is visible only to the tenant it is. */
   private reader(aggregate: string, idVar = "row_id"): PrincipalSpec {
-    const gates = this.grantAll(
+    return this.asRegistryRow(this.sight(aggregate).spec, aggregate, idVar);
+  }
+
+  /** The reader, and the masked fields it is not sure to see: a predicate no
+   *  claim value satisfies (with the gates, and with the masks granted before
+   *  it) answers the field as null, so no read-back may expect a value there. */
+  private sight(aggregate: string): { spec: PrincipalSpec; blind: ReadonlySet<string> } {
+    const wants = this.grantAll(
       this.entryOf("getById", aggregate),
       this.entryOf("find", aggregate),
     );
-    let spec: PrincipalSpec;
-    try {
-      spec = this.principal([...gates, ...this.maskWants(aggregate)], "A");
-    } catch (err) {
-      if (!(err instanceof NotDerivable)) throw err;
-      spec = this.principal(gates, "A");
+    let spec = this.principal(wants, "A");
+    const blind = new Set<string>();
+    for (const f of this.maskedFields(aggregate)) {
+      if (!f.pred) continue;
+      const more = [...wants, { expr: f.pred, want: true }];
+      try {
+        spec = this.principal(more, "A");
+        wants.push({ expr: f.pred, want: true });
+      } catch (err) {
+        if (!(err instanceof NotDerivable)) throw err;
+        blind.add(f.name);
+      }
     }
-    return this.asRegistryRow(spec, aggregate, idVar);
+    return { spec, blind };
   }
 
   /** On the tenant registry a caller is the row it reads: its tenant claim is
@@ -793,13 +806,6 @@ class Generator {
    *  tenant claim is the seeded row's id, so it can reach the row. */
   private owner(aggregate: string, wants: readonly Want[], idVar = "row_id"): PrincipalSpec {
     return this.asRegistryRow(this.principal(wants, "A"), aggregate, idVar);
-  }
-
-  /** The aggregate's mask predicates, each wanted true. */
-  private maskWants(aggregate: string): Want[] {
-    return this.maskedFields(aggregate).flatMap((f) =>
-      f.pred ? [{ expr: f.pred, want: true }] : [],
-    );
   }
 
   private maskedFields(aggregate: string): { name: string; pred?: ExprIR }[] {
@@ -947,7 +953,7 @@ class Generator {
       // An invite: the e-mail is optional on the wire and required by the rule.
       const address = `invite-${name}-{{run}}@probe.example`;
       body[this.membership.bind.emailField] = address;
-      body[this.membership.roleField] = catalogueRoleNames(this.a.sys)[0] ?? "member";
+      body[this.membership.roleField] = this.memberRole();
       markers.push(address);
     }
     const idVar = `${name}_id`;
@@ -1204,7 +1210,7 @@ class Generator {
         expect: [
           { kind: "status", in: [200] },
           ...Object.entries(s.body)
-            .filter(([, v]) => typeof v !== "object")
+            .filter(([k, v]) => typeof v !== "object" && !this.sight(aggName).blind.has(k))
             .map(
               ([k, v]): Check => ({
                 kind: "json",
@@ -1699,13 +1705,15 @@ class Generator {
             as: { principal: "C" },
             method: "GET",
             path: rowPath(read).replace("{id}", `{{${s.idVar}}}`),
-            expect: fields.map(
-              (f): Check => ({
-                kind: "json",
-                pointer: this.answerPointer(read, f),
-                value: s.body[f],
-              }),
-            ),
+            expect: fields
+              .filter((f) => !this.sight(owner.agg.name).blind.has(f))
+              .map(
+                (f): Check => ({
+                  kind: "json",
+                  pointer: this.answerPointer(read, f),
+                  value: s.body[f],
+                }),
+              ),
           });
         }
       }
@@ -2000,6 +2008,15 @@ class Generator {
     return type?.kind === "primitive" && type.name === "guid" ? SAMPLE_GUID : "probe";
   }
 
+  /** A role the model declares, for a membership row.  Not the founder's where
+   *  there is another: a rule of its own refuses that one, and would answer for
+   *  a missing gate. */
+  private memberRole(): string {
+    const roles = catalogueRoleNames(this.a.sys);
+    const founder = this.a.sys.tenancy?.founderRole;
+    return roles.find((r) => r !== founder) ?? roles[0] ?? "member";
+  }
+
   /** A valid request body for `entry`'s attack, or `undefined` for none. */
 
   private requestBody(entry: Entry, name: string, every = false): Json | undefined {
@@ -2027,12 +2044,15 @@ class Generator {
       if (v === undefined) throw new NotDerivable(`no sample value for ${field}`);
       body[field] = v;
     }
-    if (
-      this.membership &&
-      entry.kind === "create" &&
-      entry.owner.aggregate === this.membership.aggregate.name
-    ) {
-      body[this.membership.bind.emailField] = `invite-${name}-{{run}}@probe.example`;
+    if (this.membership && entry.owner.aggregate === this.membership.aggregate.name) {
+      if (entry.kind === "create") {
+        body[this.membership.bind.emailField] = `invite-${name}-{{run}}@probe.example`;
+      }
+      // An invite and a role change refuse a role the model does not declare,
+      // before any rule the probe is about.
+      if (this.membership.roleField in body) {
+        body[this.membership.roleField] = this.memberRole();
+      }
     }
     const owner = this.aggregateOf(entry);
     const save = owner && this.rulesOf(entry).saves.find((s) => s.aggregate === owner.agg.name);

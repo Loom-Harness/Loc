@@ -84,7 +84,7 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     edits: [
       {
         file: "billing/dispatch.ts",
-        find: 'await tickets.getById(cmd.id);\n    if (!((!currentUser.isSystem) && (currentUser.role === "agent")))',
+        find: 'await tickets.getById(cmd.id);\n    if (!(((!currentUser.isSystem) && (currentUser.role === "agent")) as boolean))',
         replace: "await tickets.getById(cmd.id);\n    if (false)",
       },
     ],
@@ -138,7 +138,7 @@ export const MEMBER_PLANTED_LEAKS: readonly PlantedLeak[] = [
     edits: [
       {
         file: "people/dispatch.ts",
-        find: 'if (!((!currentUser.isSystem) && (currentUser.role === "admin"))) throw new ForbiddenError',
+        find: 'if (!(((!currentUser.isSystem) && (currentUser.role === "admin")) as boolean)) throw new ForbiddenError',
         replace: "if (false) throw new ForbiddenError",
       },
     ],
