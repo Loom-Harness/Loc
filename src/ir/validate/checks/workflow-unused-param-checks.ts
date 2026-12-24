@@ -48,29 +48,10 @@
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { refsRead } from "../../plan/index.js";
-import type {
-  BoundedContextIR,
-  CreateIR,
-  WorkflowIR,
-  WorkflowStmtIR,
-} from "../../types/loom-ir.js";
+import { paramsRead } from "../../plan/index.js";
+import type { BoundedContextIR, CreateIR, WorkflowIR } from "../../types/loom-ir.js";
 import { commandCreateCorrelationParam, facadeCreate } from "../../util/workflow-own-state.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
-
-/** Every `param`-kind name read anywhere in a command entry's body.
- *
- *  Rides `walk.ts` rather than a bespoke descent.  `walkWorkflowStmtExprsDeep`
- *  is deep on BOTH axes already — it recurses through the `for-each` / `if-let`
- *  bodies a workflow statement carries AND, via `walkExprDeep`, through every
- *  sub-expression including a block-bodied lambda's statements.  A hand-rolled
- *  scan of `entry.statements` would miss the moment the IR grows a kind, and
- *  miss SILENTLY: a param read only inside a `match` arm or an `if-let` branch
- *  would read as unused and the warning would be a FALSE positive
- *  (`ir-walk-census`, the #2720/#2705 defect class). */
-function paramNamesRead(statements: readonly { kind: string }[]): Set<string> {
-  return refsRead(statements as readonly WorkflowStmtIR[], [], "param");
-}
 
 function checkEntry(
   entry: CreateIR,
@@ -82,7 +63,7 @@ function checkEntry(
 ): void {
   // An empty body is "not wired yet", not "wired wrong" — see the header.
   if (entry.statements.length === 0) return;
-  const read = paramNamesRead(entry.statements);
+  const read = paramsRead(entry);
   // The event binding of `create(e: Event) by e.field` is routed on in the
   // HEADER, not the body — not an unused parameter.
   const eventBinding = "eventBinding" in entry ? entry.eventBinding : undefined;

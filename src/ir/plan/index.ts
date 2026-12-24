@@ -344,7 +344,7 @@ export {
   type ResourceOpRef,
   resourceCalls,
 } from "./workflow-calls.js";
-export { namesBound, namesUsed, refsRead } from "./workflow-names.js";
+export { namesBound, namesUsed, paramsRead, refsRead } from "./workflow-names.js";
 export {
   auditedOpCallAggregates,
   callsAuditedOp,

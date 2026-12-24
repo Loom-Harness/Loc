@@ -101,7 +101,7 @@ const LEFT_TO_MIGRATE: Readonly<Record<string, number>> = {
   "src/ir/validate/checks/with-tenant-checks.ts": 5,
   "src/ir/validate/checks/workflow-checks.ts": 23,
   "src/ir/validate/checks/workflow-send-checks.ts": 2,
-  "src/ir/validate/checks/workflow-unused-param-checks.ts": 2,
+  "src/ir/validate/checks/workflow-unused-param-checks.ts": 1,
 };
 
 /** The declaring type of a property: the interface or alias around it. */
