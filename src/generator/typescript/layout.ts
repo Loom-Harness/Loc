@@ -97,6 +97,7 @@ export const NODE_FILES = {
   inboxPurge: "platform/inbox-purge.ts",
   inboxStore: "platform/inbox.store.ts",
   outboxStore: "platform/outbox.store.ts",
+  sendResultStore: "platform/send-results.store.ts",
   auditStamp: "platform/audit-stamp.ts",
   entityHistory: "platform/audit/history.ts",
   historyActors: "platform/audit/actors.store.ts",

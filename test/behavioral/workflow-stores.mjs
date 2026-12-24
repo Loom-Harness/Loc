@@ -16,6 +16,8 @@
 //   per key     (drizzle) a parked message holds back its key for its listener
 //               only, the done mark commits with the listener's effects, and a
 //               pinned listener runs at its level
+//   inbox       a delivery is claimed once per consumer; a body that throws leaves
+//               no claim; a second claim made meanwhile waits for the first body
 //
 //   node workflow-stores.mjs              drizzle, on PGlite
 //   node workflow-stores.mjs --mikroorm   MikroORM, on the Postgres at DATABASE_URL,
@@ -98,6 +100,7 @@ import Decimal from "decimal.js";
 import { principalScope, reactionScope, systemScope } from ${J(join(dir, "platform/store.ts"))};
 import * as W from ${J(join(dir, "host/workflows.store.ts"))};
 import { openOutbox } from ${J(join(dir, "platform/outbox.store.ts"))};
+import { openInbox } from ${J(join(dir, "platform/inbox.store.ts"))};
 
 const BILL = "b0000000-0000-4000-8000-000000000001";
 const RULE = "c0000000-0000-4000-8000-000000000001";
@@ -278,6 +281,36 @@ export async function run() {
       await box.parkUndestined();
       check("per key: a row that names no destination is parked, not sent", lost.length === 0 && (await stored("lost")).dead_at !== null, lost);
     }
+
+    // --- the inbox
+    const claim = (h, consumer, id) => openInbox(h, reaction("acme")).claim(consumer, id);
+    const claims = async (id) => (await q("select consumer from d.__inbox where event_id = '" + id + "' order by consumer")).map((r) => r.consumer);
+    check("inbox: a consumer claims a delivery once, and another consumer its own",
+      same([await tx((h) => claim(h, "one", "e1")), await tx((h) => claim(h, "one", "e1")), await tx((h) => claim(h, "two", "e1")), await claims("e1")],
+        [true, false, true, ["one", "two"]]), await claims("e1"));
+    await undo((h) => claim(h, "one", "e2"));
+    const left = await claims("e2");
+    check("inbox: a body that throws leaves no claim, so the redelivery applies", left.length === 0 && (await tx((h) => claim(h, "one", "e2"))), left);
+    if (MIKRO) {
+      // PGlite has one connection, so only here do two bodies overlap.
+      const body = (ms, fails) => tx(async (h) => {
+        const won = await claim(h, "one", "e" + ms);
+        await new Promise((r) => setTimeout(r, ms));
+        if (fails) throw new Error("no");
+        return won;
+      }).catch((e) => e.message);
+      const pair = async (ms, fails) => {
+        const first = body(ms, fails);
+        await new Promise((r) => setTimeout(r, 100));
+        return [await tx((h) => claim(h, "one", "e" + ms)), await first];
+      };
+      const [kept, undone] = [await pair(400, false), await pair(401, true)];
+      check("inbox: a claim made meanwhile waits, and gets the delivery only if the first body failed",
+        same([kept, undone], [[false, true], [true, "no"]]), { kept, undone });
+    }
+    await q("update d.__inbox set received_at = now() - interval '30 days' where event_id = 'e1'");
+    await openInbox(db, systemScope("a check")).prune(new Date(Date.now() - 86_400_000));
+    check("inbox: a prune drops the claims received before the cutoff only", same([await claims("e1"), await claims("e2")], [[], ["one"]]));
   } catch (err) {
     check("harness", false, err instanceof Error ? err.stack : String(err));
   } finally {
