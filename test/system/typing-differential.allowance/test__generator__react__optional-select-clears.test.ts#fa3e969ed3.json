@@ -1,0 +1,3 @@
+{
+  "test/generator/react/optional-select-clears.test.ts#fa3e969ed3 :: ir-differs": {"n": 8, "why": "the frame the ui scaffold writes (Frame / Anchor / Group / LocaleSwitcher / Nav / NavSection / NavLink) lowers each builder call to a component record where the pass types a slot: the page-body IR representation"}
+}

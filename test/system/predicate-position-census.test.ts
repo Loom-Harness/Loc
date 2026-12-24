@@ -104,8 +104,7 @@ ${shapes.map((i) => criterionRead(tag(i), "", at(i, "this"), "Order", "Orders").
         aggregate Order${tag(i)} has crud {
           ${FIELDS}
           filter ${at(i, "this")}
-        }
-        repository Orders${tag(i)} for Order${tag(i)} { }`,
+        }`,
         )
         .join("\n");
     case "projection-where":
