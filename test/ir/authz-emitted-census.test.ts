@@ -1206,7 +1206,10 @@ describe("mutation proofs — a refusal the plan decides, taken out of the emitt
           const lines = got.files.get(file!)!.split("\n");
           const at = lines.findIndex((l) => line.test(l) && l.includes("ForbiddenError"));
           expect(at, "nothing to take out").toBeGreaterThan(-1);
-          const without = new Map(got.files).set(file!, lines.filter((_, i) => i !== at).join("\n"));
+          const without = new Map(got.files).set(
+            file!,
+            lines.filter((_, i) => i !== at).join("\n"),
+          );
           const found = nodeCallFindings(without, got.gates, got.emitted);
           expect(found.length, found.join("\n")).toBeGreaterThan(0);
           expect(found.every((f) => f.startsWith("R "))).toBe(true);
