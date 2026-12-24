@@ -26,7 +26,7 @@ import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
 import { ref } from "../../_imports/symbol.js";
 import { refType, tsNamed } from "../../_imports/ts.js";
 import { aggregateModule, authModule, obsModule, repositoryModule } from "../layout.js";
-import { MODULE_TYPES, renderModuleExpr } from "../render-module-expr.js";
+import { MODULE_BODY, renderModuleExpr } from "../render-module-expr.js";
 import { OBSERVER_APPENDED, renderTsStatements } from "../render-stmt.js";
 import { TT } from "../ts-symbols.js";
 
@@ -51,12 +51,6 @@ function observerUsesUser(o: ObserverIR): boolean {
  *  then takes the ambient principal. */
 function eventUsesUser(agg: AggregateIR, event: ObserveEventIR): boolean {
   return observersAt(agg, event).some(observerUsesUser);
-}
-
-/** True when any observer of `agg` reads `currentUser` (the class then
- *  imports the `User` type). */
-export function observersUseCurrentUser(agg: AggregateIR): boolean {
-  return observedEvents(agg).some((e) => eventUsesUser(agg, e));
 }
 
 /** Whether `agg` is the built-in audit store under a tenancy. */
@@ -107,7 +101,7 @@ export function observerMethodLines(
           o.body,
           emitProvenance,
           undefined,
-          { thisName: "this", ...MODULE_TYPES },
+          MODULE_BODY,
           auditOwner,
         );
         if (!o.guard) return stmts.length > 0 ? [stmts] : [];
