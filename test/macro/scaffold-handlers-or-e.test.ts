@@ -39,9 +39,7 @@ const squash = (s: string) => s.replace(/\s+/g, " ").trim();
 describe("handlers over an operation answering `T or E`", () => {
   it("declares the result and answers every variant from its own arm", async () => {
     const settle = squash(await handler(SOURCE, "SettleOrder"));
-    expect(settle).toContain(
-      "commandHandler SettleOrder(cmd: SettleOrder): int or Unsettled",
-    );
+    expect(settle).toContain("commandHandler SettleOrder(cmd: SettleOrder): int or Unsettled");
     expect(settle).toContain("let order = Orders.get(cmd.id)");
     expect(settle).toContain("let result = order.settle()");
     expect(settle).toContain(
@@ -49,9 +47,7 @@ describe("handlers over an operation answering `T or E`", () => {
     );
 
     const close = squash(await handler(SOURCE, "CloseOrder"));
-    expect(close).toContain(
-      "commandHandler CloseOrder(cmd: CloseOrder): Order or Unsettled",
-    );
+    expect(close).toContain("commandHandler CloseOrder(cmd: CloseOrder): Order or Unsettled");
     expect(close).toContain(
       "match result { Order value => { return value } Unsettled value => { fail value } }",
     );
