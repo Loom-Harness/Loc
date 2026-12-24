@@ -44,7 +44,7 @@ language Domain { term Task { plural: Tasks } }
 
 const pageTsx = async (pageBody: string, repoBody = "", aggBody = ""): Promise<string> => {
   const files = await generateSystemFiles(sys(pageBody, repoBody, aggBody));
-  return files.get("web/src/pages/task_list.tsx") ?? "";
+  return files.get("web/src/pages/task-list.tsx") ?? "";
 };
 
 /** The bare spelling — the thing an author actually writes. */
@@ -63,7 +63,7 @@ describe("auto-paged table", () => {
     // …fed back into the request, which is what makes the pager REAL rather
     // than a control that writes state nothing reads.
     expect(tsx).toContain(
-      "useAllTasks({ page: pageNum, pageSize: 20, sort: sortKey, dir: sortDir })",
+      "useTaskList({ page: pageNum, pageSize: 20, sort: sortKey, dir: sortDir })",
     );
   });
 
@@ -72,13 +72,13 @@ describe("auto-paged table", () => {
     expect(tsx).toContain('data-testid="pager"');
     // The count comes from the SERVER's `totalPages`, not from the length of
     // the rows in hand — the whole point, since the rows in hand are one page.
-    expect(tsx).toContain("taskAll.data.totalPages");
+    expect(tsx).toContain("tasks.data.totalPages");
     expect(tsx).not.toMatch(/Math\.ceil\(.*\.length \/ /);
   });
 
   it("iterates the envelope's rows, and is single-rooted so it fits a conditional slot", async () => {
     const tsx = await pageTsx(BARE);
-    expect(tsx).toContain("taskAll.data.items.map((row) =>");
+    expect(tsx).toContain("tasks.data.items.map((row) =>");
     // The table and the pager are adjacent siblings; JSX rejects that in a
     // `{cond && ( … )}` slot (TS2657), so the pair is fragment-wrapped.
     // (the table itself now opens with its own horizontal-scroll container —
@@ -130,7 +130,7 @@ describe("auto-paged table", () => {
       data: rows => Table { rows: rows.items, Column { "Title", o => Text { o.title } } }
     }`);
     expect(tsx).not.toContain("pageNum");
-    expect(tsx).toContain("useAllTasks()");
+    expect(tsx).toContain("useTaskList()");
   });
 
   it("leaves a Table that already binds `page:` alone", async () => {
@@ -139,7 +139,7 @@ describe("auto-paged table", () => {
       data: rows => Table { rows: rows, page: pageNum, pageSize: 5, Column { "Title", o => Text { o.title } } }
     }`);
     // The author is driving the pager themselves — the read stays paramless.
-    expect(tsx).toContain("useAllTasks()");
+    expect(tsx).toContain("useTaskList()");
   });
 
   it("leaves a read that already passes arguments alone", async () => {
@@ -159,7 +159,7 @@ describe("auto-paged table", () => {
     // No Table bound to the rows ⇒ nothing to upgrade; the metadata read still
     // resolves (M-T1.3 Defect B), it just isn't a paged table.
     expect(tsx).not.toContain("pageNum");
-    expect(tsx).toContain("taskAll.data.total");
+    expect(tsx).toContain("tasks.data.total");
   });
 
   // -------------------------------------------------------------------------
@@ -182,10 +182,10 @@ describe("auto-paged table", () => {
     // The rewrite fired…
     expect(tsx).toContain("const [pageNum, setPageNum] = useState<number>(1);");
     // …and BOTH readers iterate the row array.
-    expect(tsx).toContain("taskAll.data.items.map((r, rIdx)");
-    expect(tsx).toContain("taskAll.data.items.map((row)");
+    expect(tsx).toContain("tasks.data.items.map((r, rIdx)");
+    expect(tsx).toContain("tasks.data.items.map((row)");
     // The envelope is never iterated directly.
-    expect(tsx).not.toMatch(/taskAll\.data\.map\(/);
+    expect(tsx).not.toMatch(/tasks\.data\.map\(/);
   });
 
   it("leaves the envelope members the pager reads exactly as written", async () => {
@@ -197,10 +197,10 @@ describe("auto-paged table", () => {
       }
     }`);
     // `total` is an envelope field — a `.items` hop would be wrong here.
-    expect(tsx).toContain("taskAll.data.total");
-    expect(tsx).not.toContain("taskAll.data.items.total");
+    expect(tsx).toContain("tasks.data.total");
+    expect(tsx).not.toContain("tasks.data.items.total");
     // …while the table still reads the rows.
-    expect(tsx).toContain("taskAll.data.items.map((row)");
+    expect(tsx).toContain("tasks.data.items.map((row)");
   });
 
   it("re-points a CHAINED read off the binding (`rows.count()`) through .items", async () => {
@@ -211,7 +211,7 @@ describe("auto-paged table", () => {
         Table { rows: rows, Column { "Title", o => Text { o.title } } }
       }
     }`);
-    expect(tsx).toContain("taskAll.data.items.length");
-    expect(tsx).not.toMatch(/taskAll\.data\.length/);
+    expect(tsx).toContain("(tasks.data.items).length");
+    expect(tsx).not.toMatch(/tasks\.data\.length/);
   });
 });

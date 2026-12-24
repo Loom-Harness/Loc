@@ -310,7 +310,7 @@ page OrderDetail {
 ```
 
 ```tsx
-// src/pages/order_detail.tsx — the marker lowers to await + a tagged-union switch
+// src/pages/order-detail.tsx — the marker lowers to await + a tagged-union switch
 const orderConfirm = useConfirmOrder(id ?? "");
 const confirm = async () => {
   let result: ConfirmOrderResponse;
@@ -428,18 +428,18 @@ page OrderConsole {
 ::: tabs frontend
 == react
 ```tsx
-// src/pages/order_console.tsx
+// src/pages/order-console.tsx
 export default function OrderConsole() {
   const { id } = useParams<{ id: string }>();
-  const orderById = useOrderById(id);
+  const order = useOrderById(id);
   return (
     <>
       { orderById.isLoading && ( <Loader /> ) }
       { orderById.isError && ( null ) }
-      { !orderById.isLoading && !orderById.isError && !orderById.data && (
+      { !order.isLoading && !order.isError && !order.data && (
         <Center mih={200}><Text c="dimmed">Order not found</Text></Center>
       ) }
-      { orderById.data && ( <OrderActions order={orderById.data} /> ) }
+      { order.data && ( <OrderActions order={order.data} /> ) }
     </>
   );
 }
@@ -773,7 +773,7 @@ So `scaffold(aggregates: [Order])` alone produces `OrderList`, `OrderNew`, `Orde
 // src/pages/orders/list.tsx (excerpt) — synthesised by the scaffold macro
 export default function OrderList() {
   const navigate = useNavigate();
-  const orderAll = useAllOrders();
+  const orders = useOrderList();
   return (
     <Stack data-testid="orders-list">
       <Breadcrumbs>
@@ -785,13 +785,13 @@ export default function OrderList() {
         <Button onClick={() => navigate("/orders/new")} data-testid="orders-list-create">New order</Button>
       </Group>
       {/* QueryView arms: Skeleton / Alert / Empty / Table … */}
-      { orderAll.data && orderAll.data.length > 0 && (
+      { orders.data && orders.data.length > 0 && (
         <Table striped highlightOnHover stickyHeader>
           <Table.Thead><Table.Tr>
             <Table.Th>ID</Table.Th><Table.Th>Customer Id</Table.Th><Table.Th>Status</Table.Th>
           </Table.Tr></Table.Thead>
           <Table.Tbody>
-            { orderAll.data.map((row) => (
+            { orders.data.map((row) => (
               <Table.Tr key={row.id} data-testid={"orders-row-" + row.id}>
                 <Table.Td><RouterLink to={`/orders/${row.id}`}><IdValue id={row.id} /></RouterLink></Table.Td>
                 <Table.Td><Text>{row.customerId}</Text></Table.Td>
@@ -819,11 +819,11 @@ template: `
       <h2>Orders</h2>
       <button mat-button (click)='router.navigateByUrl("/orders/new")' data-testid="orders-list-create">New order</button>
     </div>
-    @if ((orderAll.data() ?? []).length > 0) {
+    @if ((orders.data() ?? []).length > 0) {
       <table class="app-table app-table-striped">
         <thead><tr><th>ID</th><th>Customer Id</th><th>Status</th></tr></thead>
         <tbody>
-          @for (row of (orderAll.data() ?? []); track row.id) {
+          @for (row of (orders.data() ?? []); track row.id) {
             <tr [attr.data-testid]='("orders-row-" + row.id)'>
               <td><a [routerLink]='"/orders/" + row.id'>{{ shortId(row.id) }}</a></td>
               <td>{{ row.customerId }}</td><td>{{ row.status }}</td>

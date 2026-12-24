@@ -43,9 +43,11 @@ import { AUTHZ_LADDERS, declaresE2e, DEV_CLAIMS, featureCases, mountsFileRoutes,
 import { copyHatches, writeCaseSource } from "./case-source.mjs";
 import { optInTestReset, stopServer, waitForPort, waitForPortFree } from "./proc.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
+import { reportChecks, runMikroDeadLetterChecks } from "./dead-letters-mikroorm.mjs";
 import { makeCaseLoop } from "./case-loop.mjs";
 import { makeWireGate, recorderPreamble } from "./wire-differential.mjs";
 import { startMockIssuer } from "./oidc-mock.mjs";
+import { runDbMigrateChecks } from "./db-migrate.mjs";
 
 /** In-process mock OIDC issuer, started when the corpus has an `auth {}` case. */
 let oidc = null;
@@ -474,6 +476,29 @@ for (const c of active) {
 
 await oidc?.stop();
 
+// Reading, retrying and discarding a dead letter (dead-letters-mikroorm.mjs):
+// a row parks only after five failed attempts, which outlasts a `test e2e`
+// block's per-request settle.
+let deadLettersBad = false;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("dead-letters"))) {
+  process.stdout.write("\n▶ dead-letters  [mikroorm]\n");
+  deadLettersBad = !reportChecks(await runMikroDeadLetterChecks(DATABASE_URL, PORT));
+}
+
 const wireBad = await wire.finish();
 
-process.exit(loop.finish(wireBad));
+// `npm run db:migrate` over two databases (db-migrate.mjs), on both adapters:
+// this leg has the Postgres it needs.
+let migrateFailed = 0;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("db-migrate"))) {
+  process.stdout.write("\n▶ db-migrate\n");
+  const checks = await runDbMigrateChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) migrateFailed = 1;
+}
+
+const failed = loop.finish(wireBad);
+process.exit(failed || deadLettersBad || migrateFailed ? 1 : 0);

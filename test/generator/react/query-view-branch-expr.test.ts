@@ -6,8 +6,8 @@
 // `{rows.map((r, i) => …)}`, and in expression position that leading `{` opens
 // an OBJECT LITERAL:
 //
-//   { itemAll.data && itemAll.data.items.length > 0 && (
-//     {itemAll.data.items.map((r, rIdx) => ( … ))}     // <-- does not parse
+//   { item.data && item.data.items.length > 0 && (
+//     {item.data.items.map((r, rIdx) => ( … ))}     // <-- does not parse
 //   ) }
 //
 // So `QueryView { of: X.all, data: rows => For { each: rows, r => … } }` — the
@@ -61,7 +61,7 @@ const ELEMENT_BODY = `QueryView { of: C.Item.all, data: rows => Text { "ok" } }`
 describe("QueryView branch in expression position", () => {
   it("react: a `For` data branch is fragment-wrapped so the page parses", async () => {
     const tsx = await pageFor("react", FOR_BODY);
-    expect(tsx).toContain("<>{itemAll.data.items.map((r, rIdx) => (");
+    expect(tsx).toContain("<>{item.data.items.map((r, rIdx) => (");
     expect(tsx).toContain("))}</>");
     // The bare brace block in expression position is what did not parse:
     // `&& (` on one line followed by a line whose first non-space char is `{`.
@@ -78,13 +78,13 @@ describe("QueryView branch in expression position", () => {
   // The markup-block frameworks never had the defect and must not change.
   it("vue: renders the `For` inside a v-for template, unwrapped", async () => {
     const vue = await pageFor("vue", FOR_BODY);
-    expect(vue).toContain('<template v-for="(r, rIdx) in itemAll.data.items" :key="rIdx">');
+    expect(vue).toContain('<template v-for="(r, rIdx) in itemList.data.items" :key="rIdx">');
     expect(vue).not.toContain("<>");
   });
 
   it("svelte: renders the `For` as an {#each} block, unwrapped", async () => {
     const sv = await pageFor("svelte", FOR_BODY);
-    expect(sv).toContain("{#each itemAll.data.items as r, rIdx (rIdx)}");
+    expect(sv).toContain("{#each itemList.data.items as r, rIdx (rIdx)}");
     expect(sv).not.toContain("<>");
   });
 });

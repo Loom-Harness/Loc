@@ -203,10 +203,17 @@ describe("idTargetsInFields", () => {
       f(idOf("Customer")),
       f(opt(idOf("Product"))),
     ];
-    expect(idTargetsInFields(fields, ctxOf(), all).map((a) => a.name)).toEqual([
+    const shown = aggMap(products, agg("Customer", true));
+    expect(idTargetsInFields(fields, ctxOf(), shown).map((a) => a.name)).toEqual([
       "Product",
       "Customer",
     ]);
+  });
+
+  it("skips a single reference to a target without a display, which is a text input", () => {
+    const row = vo("Row", [{ name: "customer", type: idOf("Customer"), optional: false }]);
+    expect(idTargetsInFields([f(idOf("Customer"))], ctxOf(), all)).toEqual([]);
+    expect(idTargetsInFields([f(arr(voOf("Row")))], ctxOf([row]), all)).toEqual([]);
   });
 
   it("recurses through value objects and arrays", () => {

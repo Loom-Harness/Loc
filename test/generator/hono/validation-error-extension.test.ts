@@ -99,7 +99,7 @@ describe("Hono validation-error extension — emission", () => {
     expect(src).toMatch(/"about:blank"/);
     expect(src).toMatch(/"application\/problem\+json"/);
     // x-request-id correlation header.
-    expect(src).toMatch(/"x-request-id":\s*trace_id/);
+    expect(src).toMatch(/"x-request-id":\s*traceId/);
     // RFC 6901 segment escaping — `~` → `~0`, `/` → `~1`.
     expect(src).toMatch(/replace\(\/~\/g,\s*"~0"\)/);
     expect(src).toMatch(/replace\(\/\\\/\/g,\s*"~1"\)/);
@@ -109,7 +109,7 @@ describe("Hono validation-error extension — emission", () => {
     // stringified.  (The path element type is `PropertyKey` so the hook
     // typechecks under both zod 3 and zod 4 — zod 4's issue path includes
     // `symbol`.)
-    expect(src).toMatch(/typeof seg === "string"/);
+    expect(src).toMatch(/typeof segment === "string"/);
     // newApp() factory — the public surface used by all router files.
     expect(src).toMatch(/export function newApp\(\)/);
     expect(src).toMatch(/new OpenAPIHono\(\{\s*defaultHook\s*\}\)/);

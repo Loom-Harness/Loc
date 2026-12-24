@@ -31,6 +31,7 @@ import type { OriginRef } from "../types/origin.js";
 import { type Body, type BodyKind, eachContextBody } from "../util/bodies.js";
 import { forEachContextExpr } from "../util/model-exprs.js";
 import { walkExprDeep, walkStmtsDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
+import { isNeverRead } from "../util/wire-access.js";
 import { brokerChannelBindings } from "./channel-bindings.js";
 import { secretFilters } from "./mask-filters.js";
 import { type MaskScope, maskScope } from "./mask-scope.js";
@@ -232,7 +233,7 @@ export function maskedStores(ctx: BoundedContextIR): MaskedStore[] {
       const carriable = TAKES[store.exit] === "field";
       const secret = revealsToNobody(pred);
       // `unservedLineageInputs` refuses this one, and no `exposed(…)` helps.
-      if (secret && store.exit === "field" && field?.provenanced && !neverServed(field)) continue;
+      if (secret && store.exit === "field" && field?.provenanced && !isNeverRead(field)) continue;
       out.set(key, { exit: store.exit, unit: store.at ?? unit, target, via, carriable, secret });
     }
   }
@@ -255,11 +256,9 @@ export interface UnservedInput {
   hidden: "masked" | "never";
 }
 
-const neverServed = (f: FieldIR): boolean => f.access === "internal" || f.access === "secret";
-
 /** What hides an input of a lineage, by the reason a refusal names. */
 const HIDDEN: Record<UnservedInput["hidden"], (f: FieldIR) => ExprIR | undefined> = {
-  never: (f) => (neverServed(f) ? NOBODY : undefined),
+  never: (f) => (isNeverRead(f) ? NOBODY : undefined),
   masked: (f) => f.maskUnless,
 };
 
@@ -277,7 +276,7 @@ export function unservedLineageInputs(ctx: BoundedContextIR): UnservedInput[] {
     const scope = maskScope(ctx, { forOthers: true, hides });
     for (const { store, unit } of follow(ctx, scope).stores) {
       const field = store.field === undefined ? undefined : scope.fieldOf(store.owner, store.field);
-      if (store.exit !== "field" || !field?.provenanced || neverServed(field)) continue;
+      if (store.exit !== "field" || !field?.provenanced || isNeverRead(field)) continue;
       const target = `${store.owner}.${field.name}`;
       const listed = hidden === "never" ? [store.carried, store.named] : [store.named];
       for (const [via, pred] of listed.flatMap((l) => [...(l ?? [])])) {
@@ -397,7 +396,8 @@ export function maskedStateLoggedInClear(ctx: BoundedContextIR): {
           const fromEvent =
             n.kind === "member" && n.receiver.kind === "ref" && n.receiver.name === ap.param;
           const clear = fromEvent && event?.fields.find((f) => f.name === n.member);
-          if (clear && (secret || !clear.maskUnless)) reads.push(clear.name);
+          if (!clear || clear.access === "secret" || (!secret && clear.maskUnless)) return;
+          reads.push(clear.name);
         });
         if (reads.length === 0) return;
         if (isExposed(e)) {
@@ -425,7 +425,7 @@ export function maskedStateLoggedInClear(ctx: BoundedContextIR): {
 
 // ── The broker ───────────────────────────────────────────────────────────────
 
-/** One masked event field a broker carries. */
+/** One masked or `secret` event field a broker carries. */
 export interface BrokerMask {
   context: string;
   channel: string;
@@ -442,7 +442,9 @@ export interface BrokerMask {
 export const brokerAccepted = (m: BrokerMask): boolean =>
   m.writes.length > 0 && m.writes.every(isExposed);
 
-/** Every masked field of an event a deployable's broker carries.  The message
+/** Every masked or `secret` field of an event a deployable's broker carries.  An
+ *  `internal` one may cross: the deployable that reads it serves it no more
+ *  than this one does.  The message
  *  is published in clear, and the deployable that reads it applies its own
  *  rules; delivery inside one deployable is not affected. */
 export function brokerMasks(sys: SystemIR): BrokerMask[] {
@@ -452,7 +454,7 @@ export function brokerMasks(sys: SystemIR): BrokerMask[] {
     for (const b of brokerChannelBindings(d, sys)) {
       const ctx = contexts.get(b.contextName);
       for (const event of ctx?.events.filter((e) => b.events.includes(e.name)) ?? []) {
-        for (const field of event.fields.filter((f) => f.maskUnless)) {
+        for (const field of event.fields.filter((f) => f.maskUnless || f.access === "secret")) {
           const key = `${b.contextName}/${b.channelName}/${event.name}/${field.name}`;
           if (out.has(key)) continue;
           out.set(key, {

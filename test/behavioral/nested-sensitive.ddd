@@ -16,7 +16,7 @@ system NestedSensitive {
       valueObject Home { zip: string  street: string sensitive(pii) }
       valueObject Contact { city: string  phone: string sensitive(pii)  rank: int sensitive(pii)  home: Home }
 
-      event Moved is tenantOwned { account: Account id  label: string  contact: Contact }
+      event Moved is tenantOwned { account: Account id  label: string  contact: Contact internal }
 
       aggregate Account is tenantOwned {
         label: string

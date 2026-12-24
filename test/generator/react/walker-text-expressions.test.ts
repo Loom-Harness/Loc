@@ -132,7 +132,7 @@ describe("expressions in text positions", () => {
         }
       }
     `);
-    const content = files.get("web/src/pages/user_card.tsx")!;
+    const content = files.get("web/src/pages/user-card.tsx")!;
     // Card title slot picks up the interpolated template → ICU t() (not the inner Text).
     expect(content).toMatch(
       /<Title order=\{3\}>\{t\("[^"]*", "Profile: \{name\}", \{ name: name \}\)\}<\/Title>/,
