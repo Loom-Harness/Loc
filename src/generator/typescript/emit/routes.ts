@@ -503,7 +503,7 @@ export function renderHttpIndex(
 ): string {
   const authRequired = !!options.authRequired;
   const explicitRouters = options.explicitRouters ?? [];
-  // File upload/download (M-T1.2) — global `POST /files` + `GET /files/:key`
+  // File upload/download (M-T1.2) — global `POST /api/files` + `GET /api/files/:key`
   // over the deployable's bound objectStore adapter.  Absent → no import, no
   // routes (byte-identical).
   const fileUpload = options.fileUpload;

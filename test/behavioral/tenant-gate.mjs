@@ -105,8 +105,8 @@ async function run(mod, source) {
       "GET /api/notes/{id}/history",
       "POST /api/workflows/jot",
       "GET /api/projections/note_touches",
-      "POST /files",
-      "GET /files/{key}",
+      "POST /api/files",
+      "GET /api/files/{key}",
       "GET /api/realtime/events",
       "GET /api/auth/me",
     ]) {
@@ -178,15 +178,15 @@ async function run(mod, source) {
     check("the admitted caller starts a workflow", jot.status >= 200 && jot.status < 300, jot.status);
     const form = new FormData();
     form.set("file", new File(["bytes"], "a.txt", { type: "text/plain" }));
-    const up = await json(await send("sam", GLOBEX, "POST", "/files", { form }));
+    const up = await json(await send("sam", GLOBEX, "POST", "/api/files", { form }));
     check("the admitted caller uploads a file", up.status === 201, up);
-    const down = await send("sam", GLOBEX, "GET", up.body?.url ?? "/files/none");
+    const down = await send("sam", GLOBEX, "GET", up.body?.url ?? "/api/files/none");
     check(
       "the admitted caller downloads it",
       down.status === 200 && (await down.text()) === "bytes",
       down.status,
     );
-    const stranger = await send("ann", GLOBEX, "GET", up.body?.url ?? "/files/none");
+    const stranger = await send("ann", GLOBEX, "GET", up.body?.url ?? "/api/files/none");
     check("a caller who only names the org does not", stranger.status === 403, stranger.status);
     void reader.cancel().catch(() => undefined);
   } catch (err) {

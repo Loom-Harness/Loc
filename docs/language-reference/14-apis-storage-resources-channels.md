@@ -597,8 +597,8 @@ The `File` primitive is [chapter 4](04-type-system.md#file--a-stored-object-refe
 
 ```ts
 // orders_svc/host/app.ts
-app.post("/files", async (c) => { /* multipart → ordersFiles$putBytes(key, bytes, contentType) */ });
-app.get("/files/:key", async (c) => { /* → ordersFiles$getBytes(key) */ });
+app.post("/api/files", async (c) => { /* multipart → ordersFiles$putBytes(key, bytes, contentType) */ });
+app.get("/api/files/:key", async (c) => { /* → ordersFiles$getBytes(key) */ });
 
 // orders_svc/resources/localDisk.ts — the `type: localDisk` client
 export const ordersFilesDir = process.env.ORDERS_FILES_URL_DIR ?? path.join(process.cwd(), "data", "ordersFiles");

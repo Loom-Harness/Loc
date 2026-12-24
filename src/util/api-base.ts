@@ -19,7 +19,7 @@ export const API_BASE_PATH = "/api";
 
 /** Where a node app serves uploaded files.  A stored file's address is this path
  *  and its key, derived wherever one is answered. */
-export const FILES_PATH = "/files";
+export const FILES_PATH = `${API_BASE_PATH}/files`;
 
 /** `/api/` — leading + trailing slash, for backends that combine a relative
  *  route segment (ASP.NET `[Route("api/widgets")]`, FastAPI `prefix="/api"`). */
