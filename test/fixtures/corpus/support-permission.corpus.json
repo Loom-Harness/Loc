@@ -78,16 +78,6 @@
     "find GET /api/access_records": "sharedTenancyIdentity",
     "getById GET /api/access_records/{id}": "oneSeededId"
   },
-  "behavioural": {
-    "xfail": {
-      "mikroorm": {
-        "issue": "#7652",
-        "expect": "error",
-        "match": "loom\\.exists-cross-context",
-        "reason": "the registry's read scope asks for a membership in another context, which `persistence: mikroorm` refuses"
-      }
-    }
-  },
   "typing": {
     "ir-differs": {
       "n": 2,

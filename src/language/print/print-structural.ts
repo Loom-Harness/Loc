@@ -849,7 +849,8 @@ function printSavePrecondition(node: import("../generated/ast.js").SavePrecondit
 /** `observe <event>, … [when <expr>] { ... }` — the observe lifecycle verb. */
 function printObserveDecl(node: import("../generated/ast.js").ObserveDecl): string {
   const guard = node.guard ? ` when ${printExpr(node.guard)}` : "";
-  return block(`observe ${node.events.join(", ")}${guard}`, () =>
+  const tags = node.tags.length > 0 ? `(${node.tags.join(", ")})` : "";
+  return block(`observe ${node.events.join(", ")}${tags}${guard}`, () =>
     (node.body ?? []).map((st) => printStmt(st)),
   );
 }
@@ -1283,7 +1284,7 @@ function printProperty(node: Property): string {
   const provenanced = `${node.provenanced ? " provenanced" : ""}${node.unchecked ? " unchecked" : ""}`;
   const sensitivity =
     node.sensitivity && node.sensitivity.tags.length > 0
-      ? ` sensitive(${node.sensitivity.tags.join(", ")})`
+      ? ` sensitive(${node.sensitivity.tags.join(", ")})${node.sensitivity.subject ? ` of ${node.sensitivity.subject}` : ""}`
       : "";
   const access = node.access ? ` ${node.access}` : "";
   // `= <expr>` default clause — grammar places it after the access modifier

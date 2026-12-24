@@ -82,6 +82,11 @@ import {
   validateReactorGates,
   validateTimerTenantReads,
 } from "./checks/reactor-principal-checks.js";
+import {
+  validateDisclosures,
+  validateReadObservers,
+  validateSubjectFields,
+} from "./checks/read-observe-checks.js";
 import { validateMemberRepositoryAccess } from "./checks/repo-access-checks.js";
 import { validateReservedFieldNames } from "./checks/reserved-field-name-checks.js";
 import { validateReservedSurfaces } from "./checks/reserved-surfaces.js";
@@ -378,6 +383,7 @@ export function validateLoomModel(
     perTenancy(sys, diags, validateFrozenTargets);
     perTenancy(sys, diags, validateBrokerEventMasks);
     perTenancy(sys, diags, validateAnonymousRoutes);
+    perTenancy(sys, diags, validateDisclosures);
     validateLiveViewHoisting(sys, diags);
     validateFrontendPropTypes(sys, diags);
     validateFlutterActionBodies(sys, diags);
@@ -566,6 +572,8 @@ export function validateLoomModel(
     validateSavePreconditions(c, loom, diags);
     validateAppendOnlyWrites(c, diags);
     validateObservers(c, loom, systemOfContext.get(c), diags);
+    validateReadObservers(c, loom, systemOfContext.get(c), diags);
+    validateSubjectFields(c, diags);
     validatePersistedCollectionPositions(c, diags, systemOfContext.get(c));
     validateInheritanceStorage(
       c,

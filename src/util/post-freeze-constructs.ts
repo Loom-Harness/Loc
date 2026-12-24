@@ -114,6 +114,10 @@ const SORTED = [
    *  its join points, in the save's transaction (`observersOf`,
    *  `src/ir/plan/observers.ts`). */
   "member:observe@aggregate",
+  /** An `observe onRead | onDisclose` member, on a context or an aggregate: its
+   *  body runs before an answer is sent (`readObserversAt`,
+   *  `src/ir/plan/read-observers.ts`). */
+  "member:observeRead@context",
   /** A member named by a word only the one name rule admits: an operation,
    *  function, `create` or enum value called by a grammar keyword or a
    *  contract verb (`operation find()`, `enum E { import }`).  Only the live

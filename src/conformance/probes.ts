@@ -303,6 +303,9 @@ export const GATE_STEP_PROBES = {
 export const MASK_POINT_PROBES = {
   response: { families: ["mask"] },
   history: { families: ["mask"] },
+  eventStream: {
+    none: "deferred: a stored event's masked field, on the stream read; tracked on #6380",
+  },
   projectionSource: { none: "deferred: a projection over another aggregate; tracked on #6380" },
   projectionJoin: { none: "deferred: a projection over another aggregate; tracked on #6380" },
   projectionRows: { none: "deferred: folded rows need settle (#6379)" },

@@ -91,6 +91,7 @@ import {
   checkMigrations,
   checkModelText,
   checkNullableReceivers,
+  checkObserveJoinPoints,
   checkPageLinks,
   checkPayloads,
   checkPermissionImplies,
@@ -327,6 +328,7 @@ export class DddValidator {
     guard("predicate-slot-args", model, () => checkPredicateSlotArgs(model, accept));
     // A save-time precondition is a predicate on every aggregate it reaches.
     guard("save-preconditions", model, () => checkSavePreconditions(model, accept));
+    guard("observe-join-points", model, () => checkObserveJoinPoints(model, accept));
     // Store-action calls (`Cart.add(42)`) in page/component/store action bodies —
     // never walked by the aggregate statement checker, so arity + arg types went
     // unchecked. Resolve `<store>.<action>` and check both invocation forms.

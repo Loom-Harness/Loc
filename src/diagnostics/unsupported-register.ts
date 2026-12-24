@@ -124,6 +124,16 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     mission: "#7261",
   },
   {
+    code: "loom.observe-read-unsupported",
+    kind: "gap",
+    site: "src/ir/validate/checks/read-observe-checks.ts#validateReadObservers",
+    what:
+      "an `observe onRead | onDisclose` member (`is readAudited`, `is disclosureAudited`) a live " +
+      "backend hosts: no generated read runs one, so a model using it is refused rather than " +
+      "served unrecorded",
+    mission: "#7283",
+  },
+  {
     code: "loom.datasource-several-databases-unsupported",
     kind: "gap",
     site: "src/ir/validate/checks/workflow-send-checks.ts#checkDelivery",
