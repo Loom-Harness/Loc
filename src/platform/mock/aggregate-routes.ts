@@ -70,6 +70,7 @@ import {
   honoPath,
   preconditionsAsInvariants,
   problemResponseLines,
+  SORT_DIR_ZOD,
   wireDefaultLiteral,
   zodFor,
   zodForResponse,
@@ -192,7 +193,7 @@ function findQueryLines(agg: EnrichedAggregateIR, find: FindIR): string[] {
           `  page: z.coerce.number().int().min(1).max(${PAGED_MAX_PAGE}).default(${PAGED_DEFAULT_PAGE}),`,
           `  pageSize: z.coerce.number().int().min(1).max(${PAGED_MAX_PAGE_SIZE}).default(${PAGED_DEFAULT_PAGE_SIZE}),`,
           `  sort: z.enum([${[...sortableFields(agg), ""].map((f) => JSON.stringify(f)).join(", ")}]).default("id"),`,
-          `  dir: z.string().default("asc"),`,
+          `  dir: ${SORT_DIR_ZOD},`,
         ]
       : []),
     `}).openapi("${upperFirst(find.name)}Query");`,

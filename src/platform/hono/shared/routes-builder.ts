@@ -125,6 +125,7 @@ import { getByIdSendsETag } from "../../../ir/plan/version-rung.js";
 import {
   PAGED_DEFAULT_PAGE,
   PAGED_DEFAULT_PAGE_SIZE,
+  PAGED_DIRECTIONS,
   PAGED_MAX_PAGE,
   PAGED_MAX_PAGE_SIZE,
   pagedReturn,
@@ -904,7 +905,7 @@ export function buildRoutesFile(
           `  page: z.coerce.number().int().min(1).max(${PAGED_MAX_PAGE}).default(${PAGED_DEFAULT_PAGE}),`,
           `  pageSize: z.coerce.number().int().min(1).max(${PAGED_MAX_PAGE_SIZE}).default(${PAGED_DEFAULT_PAGE_SIZE}),`,
           `  sort: z.enum([${[...sortableFields(agg), ""].map((f) => JSON.stringify(f)).join(", ")}]).default("id"),`,
-          `  dir: z.string().default("asc"),`,
+          `  dir: ${SORT_DIR_ZOD},`,
         );
       }
       lines.push(`}).openapi("${upperFirst(find.name)}Query");`);
@@ -2710,6 +2711,9 @@ const QUERY_PRIMITIVE: Record<WirePrimitive, string> = {
   // A request never carries the history entry record (`loom.audit-entry-position`).
   AuditEntry: "z.never()",
 };
+
+/** The `dir` parameter of a paged read. */
+export const SORT_DIR_ZOD = `z.enum(${JSON.stringify(PAGED_DIRECTIONS).replace(",", ", ")}).default("asc")`;
 
 export const BODY_PRIMITIVE: Record<WirePrimitive, string> = {
   int: `z.number().int()${INT32}`,
