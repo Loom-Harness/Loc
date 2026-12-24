@@ -20,6 +20,7 @@
 //     source and each joined aggregate;
 //   - `projectionRows` — a folded projection's own rows;
 //   - `workflowInstance` — a workflow's instance rows;
+//   - `eventStream` — an event-sourced row's stored events, read as a page;
 //   - `eventFrame` — an event relayed on the live-events stream;
 //   - a dead letter's `payload` — an event's stored wire, redacted per event
 //     by `eventPayloadMasks`.
@@ -49,7 +50,13 @@ import { responseWireFor } from "../util/response-wire.js";
 import { ruleParamRefs } from "../util/rule-params.js";
 import { type SensitiveScope, sensitivePaths } from "./sensitive-paths.js";
 
-export type MaskPoint =
+export type MaskPoint = MaskPlace & {
+  /** The query-time projection the rows are read through: what its `select`
+   *  takes is all that leaves of them. */
+  readonly through?: { readonly context: string; readonly projection: string };
+};
+
+type MaskPlace =
   | {
       readonly kind: "response" | "history" | "projectionSource" | "projectionJoin";
       readonly context: string;
@@ -57,6 +64,7 @@ export type MaskPoint =
     }
   | { readonly kind: "projectionRows"; readonly context: string; readonly projection: string }
   | { readonly kind: "workflowInstance"; readonly context: string; readonly workflow: string }
+  | { readonly kind: "eventStream"; readonly context: string; readonly aggregate: string }
   | { readonly kind: "eventFrame"; readonly context: string; readonly event: string };
 
 export type MaskPointKind = MaskPoint["kind"];

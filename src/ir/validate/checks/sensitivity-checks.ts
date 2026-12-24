@@ -15,6 +15,7 @@
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { declaredReadObservers } from "../../plan/read-observers.js";
 import { sensitivePathName, sensitivePaths } from "../../plan/sensitive-paths.js";
 import type {
   EnrichedBoundedContextIR,
@@ -124,6 +125,23 @@ export function validateSensitivityCatalogue(
         });
   for (const ctx of loom.contexts) scoped.push({ prefix: "", ctx, tags: new Set() });
   for (const { prefix, ctx, subdomain, tags } of scoped) {
+    for (const { observer, aggregate } of declaredReadObservers(ctx)) {
+      for (const tag of observer.tags ?? []) {
+        if (tags.has(tag)) continue;
+        const owner = aggregate?.name ?? ctx.name;
+        diags.push({
+          severity: "error",
+          code: "loom.sensitive-tag-unknown",
+          message: diagMessage("loom.sensitive-tag-unknown", {
+            tag,
+            field: `${owner}'s onDisclose`,
+            subdomain: subdomain ?? "",
+          }),
+          source: `${prefix}${ctx.name}/${owner}`,
+          origin: observer.origin,
+        });
+      }
+    }
     for (const { owner, field } of taggedFields(ctx)) {
       for (const tag of field.sensitivity ?? []) {
         if (tags.has(tag)) continue;

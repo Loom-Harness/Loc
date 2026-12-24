@@ -92,6 +92,11 @@ const PINNED: Record<string, Pin> = {
     reason:
       "WeakMap keyed by the enriched system, which nothing mutates after enrichment; a re-lowered model is a fresh object, so the entry dies with the one it describes.",
   },
+  "src/ir/plan/disclosures.ts:tagScopes": {
+    discipline: "keyed-cache",
+    reason:
+      "WeakMap keyed by the enriched context the label flow was read from, which nothing mutates after enrichment; a re-lowered model is a fresh object, so the entry dies with the one it describes.",
+  },
   "src/ir/enrich/exists-reads.ts:DERIVED": {
     discipline: "keyed-cache",
     reason:

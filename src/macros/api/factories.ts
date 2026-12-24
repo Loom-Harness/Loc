@@ -58,6 +58,7 @@ import type {
   ObjectFieldInit,
   ObjectLit,
   ObserveDecl,
+  ObserveEvent,
   Operation,
   Parameter,
   ParenExpr,
@@ -1901,10 +1902,11 @@ export function savePreconditionDecl(
   return node as SavePreconditionAst & AggregateMember;
 }
 
-/** `observe <events> [when <guard>] { <body> }` — an observer, a body run
- * after the write of each listed join point, in the save's transaction. */
+/** `observe <events> [when <guard>] { <body> }` — an observer: a body run
+ * after the write of each listed join point, in the save's transaction, or for
+ * `onRead` / `onDisclose` before an answer is sent. */
 export function observeDecl(
-  events: readonly ("onCreate" | "onUpdate" | "onDelete")[],
+  events: readonly ObserveEvent[],
   body: readonly Statement[],
   guard?: Expression,
 ): ObserveDecl & AggregateMember {
@@ -1913,6 +1915,7 @@ export function observeDecl(
     mkAst<ObserveDecl>({
       $type: "ObserveDecl",
       events: [...events],
+      tags: [],
       body: [...body],
       ...(guard ? { guard } : {}),
     }),

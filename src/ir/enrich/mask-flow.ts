@@ -55,6 +55,9 @@ export interface FlowScope {
   /** The label of one member read off `owner`. */
   memberLabel: (owner: string | undefined, member: string) => Label;
   functionOf: (owner: string | undefined, name: string) => FunctionIR | undefined;
+  /** Set where `exposed(…)` hides nothing, in any body entered too: the asker
+   *  records that a value left, and a waiver accepts that it does. */
+  unwaived?: true;
 }
 
 /** What a routed body's names resolve against on top of that. */
@@ -234,7 +237,8 @@ function namedIn(e: ExprIR, f: Frame): Label {
  *  runs at an exit that takes one.  A value object keeps its declaration, and
  *  so its `secret` fields, inside the model; `outside` nothing reads it. */
 function contentTaken(e: ExprIR, f: Frame, outside = false): Label {
-  if (e.kind === "paren") return e.exposed ? NONE : contentTaken(e.inner, f, outside);
+  if (e.kind === "paren")
+    return e.exposed && !f.scope.unwaived ? NONE : contentTaken(e.inner, f, outside);
   if (e.kind === "this") return f.owner === undefined ? NONE : (f.body?.contentOf(f.owner) ?? NONE);
   let t: TypeIR | undefined =
     e.kind === "ref"
@@ -616,7 +620,7 @@ function flowOf(e: ExprIR, f: Frame): Flow {
       return plus(either(flowOf(e.left, f), flowOf(e.fallback, f)), whole(flowOf(e.left, f)));
     case "paren": {
       const inner = flowOf(e.inner, f);
-      if (!e.exposed || f.callerSent || f.raw) return inner;
+      if (!e.exposed || f.callerSent || f.raw || f.scope.unwaived) return inner;
       f.sinks?.accept(e, union(whole(inner), contentTaken(e.inner, f, f.outside)));
       return CLEAN;
     }

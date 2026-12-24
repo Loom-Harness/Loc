@@ -49,6 +49,7 @@ import {
   isImplementsDecl,
   isMemberSuffix,
   isNameRef,
+  isObserveDecl,
   isPolicyDecl,
   isPostfixChain,
   isRetrieval,
@@ -78,6 +79,7 @@ import {
 } from "../language/tenancy-scope.js";
 import { CAPABILITIES_TAG, FILTER_ORIGIN_TAG } from "../util/capability-tag.js";
 import { setDeclaredPlurals, snake } from "../util/naming.js";
+import { observesReads } from "../util/observe-ambient.js";
 import { PLANNED_MACRO_NAMES } from "../util/planned-builtin-names.js";
 import { ACCESS_RECORD_CAPABILITY, CURRENT_TENANT_ACCESSOR } from "../util/principal.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../util/row-version.js";
@@ -1189,6 +1191,16 @@ function expandCapability(
       : ((host as import("../language/generated/ast.js").BoundedContext).members ?? []).filter(
           isAggregate,
         );
+  // A read observer reaches every shape the context serves (projections and
+  // workflow instances too), so a context-level application puts it on the
+  // context, once, and not on each aggregate.
+  const onContext = (m: AstNode): boolean =>
+    hostKind === "context" && isObserveDecl(m) && observesReads(m.events);
+  if (hostKind === "context") {
+    const read = cap.members.filter(onContext).map((m) => AstUtils.copyAstNode(m, buildRef));
+    for (const m of read) (m as { [FILTER_ORIGIN_TAG]?: string })[FILTER_ORIGIN_TAG] = cap.name;
+    if (read.length > 0) spliceMembers(host, "context", read, at, doc);
+  }
   for (const agg of targets) {
     // Written on the aggregate and applied by its context (`is tenantOwned` in
     // a `has multitenancy` context): one application.  A second would add the
@@ -1244,7 +1256,9 @@ function expandCapability(
         continue;
       }
     }
-    const cloned: unknown[] = (cap.members ?? []).map((m) => AstUtils.copyAstNode(m, buildRef));
+    const cloned: unknown[] = (cap.members ?? [])
+      .filter((m) => !onContext(m))
+      .map((m) => AstUtils.copyAstNode(m, buildRef));
     for (const m of cloned) {
       resolveSelfTypes(m as AstNode, agg.name, buildRef);
       if (cap.name === "tenantOwned")

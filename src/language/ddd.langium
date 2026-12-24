@@ -1504,13 +1504,20 @@ SavePreconditionEvent returns string:
 // transaction.  It may `emit`, `let`, `if` and `match`; it never assigns the
 // host, reads a repository or sends (`loom.observe-body-*`).  Inside it
 // `this` is the row after the write and `persisted` the row before it.
+//
+// The read join points fire at the response instead: `onRead` for each row of
+// the shape an answer serves, `onDisclose` for the `sensitive(…)` fields of it
+// that passed their mask, optionally only those with a listed tag
+// (`observe onDisclose(phi) { … }`).  Their body reads `served` in place of
+// `this`.  One member lists write join points or read ones, never both.
 ObserveDecl:
-    'observe' events+=ObserveEvent (',' events+=ObserveEvent)* ('when' guard=Expression)? '{'
+    'observe' events+=ObserveEvent (',' events+=ObserveEvent)*
+    ('(' tags+=ID (',' tags+=ID)* ','? ')')? ('when' guard=Expression)? '{'
         body+=Statement*
     '}';
 
 ObserveEvent returns string:
-    'onCreate' | 'onUpdate' | 'onDelete';
+    'onCreate' | 'onUpdate' | 'onDelete' | 'onRead' | 'onDisclose';
 
 // ---- policy block ------------------------------------------------
 //
@@ -2339,9 +2346,10 @@ fragment PropertyTail:
 // identifiers, opaque to the compiler — `pii`, `phi`, `cred` are
 // conventional choices but any identifier is accepted.  Multiple tags
 // (`sensitive(pii, audited)`) declare the value carries every listed
-// classification simultaneously.
+// classification simultaneously.  `of <field>` names whose data the value is:
+// the `X id` field of the same row that points at the person it is about.
 SensitivityClause:
-    'sensitive' '(' tags+=ID (',' tags+=ID)* ','? ')';
+    'sensitive' '(' tags+=ID (',' tags+=ID)* ','? ')' ('of' subject=Name)?;
 
 // The name takes the soft keywords a field name does (`contains label: Label`).
 Containment:
@@ -2574,7 +2582,7 @@ SoftKeywordsExceptSort returns string:
       | 'keyPrefix' | 'kind' | 'label' | 'language' | 'layout' | 'link' | 'literal' | 'loads' | 'local' 
        | 'main' | 'managed' | 'mask' | 'menu' | 'migration' | 'mock'
       | 'modules' | 'money' | 'node' | 'none'  | 'observe' | 'of' | 'ogImage' | 'oidc'
-      | 'onCreate' | 'onDelete' | 'onUpdate'  | 'or' | 'origins' | 'overlap' | 'own'  | 'paged' | 'parent'
+      | 'onCreate' | 'onDelete' | 'onDisclose' | 'onRead' | 'onUpdate'  | 'or' | 'origins' | 'overlap' | 'own'  | 'paged' | 'parent'
       | 'part' | 'path' | 'payload' | 'permissions' | 'persistedAs' | 'persistence'  | 'platform' | 'plural' | 'policy'
       | 'port' | 'projection' | 'provenanced' | 'provider' | 'published'
       | 'python' | 'query' | 'queryHandler'  | 'raw'  

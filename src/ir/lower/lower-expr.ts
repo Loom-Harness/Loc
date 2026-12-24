@@ -94,7 +94,11 @@ import {
   COMMAND_NAME,
   type CommandMember,
   isCommandMember,
+  isServedMember,
   PRINCIPAL_COPY_MEMBER,
+  SERVED_MEMBERS,
+  SERVED_NAME,
+  type ServedMember,
 } from "../../util/observe-ambient.js";
 import { PARSE_SERVICE, parseMethod } from "../../util/parse-methods.js";
 import { CURRENT_TENANT_ACCESSOR, PRINCIPAL_OPERATING_TENANT } from "../../util/principal.js";
@@ -158,6 +162,7 @@ import {
   lowerCandidate,
   lowerType,
   markUnchecked,
+  SERVED_TYPE,
   USER_SHAPE_NAME,
   withLocal,
 } from "./lower-types.js";
@@ -641,7 +646,7 @@ function lowerPostfixChain(chain: PostfixChain, env: Env): ExprIR {
     }
     return recv;
   }
-  // Probe: `command.<member>` and `currentUser.copy` in an `observe` body,
+  // Probe: `served.<member>`, `command.<member>` and `currentUser.copy` in an `observe` body,
   // where `command` is bound (`src/util/observe-ambient.ts`).  `command.<m>`
   // is a typed member of the invocation; `currentUser.copy` is its own ref,
   // not a principal member: it is null with no principal bound, so it
@@ -653,11 +658,23 @@ function lowerPostfixChain(chain: PostfixChain, env: Env): ExprIR {
     isNameRef(chain.head) &&
     env.locals.get(COMMAND_NAME)?.kind === "command" &&
     ((chain.head.name === COMMAND_NAME && isCommandMember(first.member)) ||
+      (chain.head.name === SERVED_NAME &&
+        env.locals.get(SERVED_NAME)?.kind === "served" &&
+        isServedMember(first.member)) ||
       (chain.head.name === "currentUser" && first.member === PRINCIPAL_COPY_MEMBER))
   ) {
     let recv: ExprIR;
     let recvType: TypeIR;
-    if (chain.head.name === COMMAND_NAME) {
+    if (chain.head.name === SERVED_NAME) {
+      recvType = { kind: "primitive", name: SERVED_MEMBERS[first.member as ServedMember] };
+      recv = {
+        kind: "member",
+        receiver: { kind: "ref", name: SERVED_NAME, refKind: "served", type: SERVED_TYPE },
+        member: first.member,
+        receiverType: SERVED_TYPE,
+        memberType: recvType,
+      };
+    } else if (chain.head.name === COMMAND_NAME) {
       recvType = { kind: "primitive", name: COMMAND_MEMBERS[first.member as CommandMember] };
       recv = {
         kind: "member",

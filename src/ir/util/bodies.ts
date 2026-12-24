@@ -64,6 +64,7 @@ import type {
   ProjectionOnIR,
   ProjectionQueryIR,
   QueryHandlerIR,
+  ReadObserverIR,
   RepositoryIR,
   RetrievalIR,
   ReturnTag,
@@ -104,6 +105,8 @@ export interface BodyDecls {
   destroy: OperationIR;
   applier: ApplyIR;
   observer: ObserverIR;
+  /** An `observe onRead | onDisclose` body, on an aggregate or a context. */
+  "read-observer": ReadObserverIR;
   "domain-service": DomainServiceOperationIR;
   "command-handler": CommandHandlerIR;
   "query-handler": QueryHandlerIR;
@@ -132,6 +135,7 @@ export interface BodyDecls {
   stamp: ContextStampIR;
   "save-precondition": SavePreconditionIR;
   "observer-guard": ObserverIR;
+  "read-observer-guard": ReadObserverIR;
   "find-gate": FindIR;
   "find-filter": FindIR;
   /** An argument of the named criterion a read reifies. */
@@ -371,6 +375,15 @@ const OBSERVER: Slots<ObserverIR> = {
     body(e, at, "observer", o, "ObserverIR.body", { form: "stmts", stmts: o.body }),
 };
 
+const READ_OBSERVER: Slots<ReadObserverIR> = {
+  guard: (o, at, e) => exprBody(e, at, "read-observer-guard", o, "ReadObserverIR.guard", o.guard),
+  body: (o, at, e) =>
+    body(e, at, "read-observer", o, "ReadObserverIR.body", { form: "stmts", stmts: o.body }),
+};
+
+const readObservers = (os: readonly ReadObserverIR[] | undefined, at: Ctx, e: Emit): void =>
+  each(READ_OBSERVER, os, at, (o) => `observe(${o.events.join(",")})`, e);
+
 const PART: Slots<EntityPartIR> = {
   fields: (p, at, e) => fields(p.fields, at, e),
   derived: (p, at, e) => deriveds(p.derived, at, e),
@@ -418,6 +431,7 @@ const AGGREGATE: Slots<AggregateIR> = {
     each(SAVE_PRECONDITION, a.savePreconditions, at, (p) => `precondition(${p.event})`, e),
   observers: (a, at, e) =>
     each(OBSERVER, observersOf(a), at, (o) => `observe(${o.events.join(",")})`, e),
+  readObservers: (a, at, e) => readObservers(a.readObservers, at, e),
   parts: (a, at, e) => each(PART, a.parts, at, byName, e),
 };
 
@@ -645,6 +659,7 @@ const CONTEXT: Slots<BoundedContextIR> = {
   tests: (c, at, e) => tests(c.tests, at, e),
   commandHandlers: (c, at, e) => each(COMMAND_HANDLER, c.commandHandlers, at, byName, e),
   queryHandlers: (c, at, e) => each(QUERY_HANDLER, c.queryHandlers, at, byName, e),
+  readObservers: (c, at, e) => readObservers(c.readObservers, at, e),
   // Every entry is the `ValueObjectIR` its declaring context lists as its own.
   siblingValueObjects: () => {},
 };
