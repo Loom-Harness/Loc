@@ -1409,47 +1409,56 @@ const typeOfField = (declared: readonly DeclaredField[], name: string): TypeIR |
 
 /** The object a call sends, whose members `declared` types. */
 function renderBody(arg: ExprIR, declared: readonly DeclaredField[], ctx: RenderCtx): string {
-  if (arg.kind !== "object") return renderE2EExpr(arg, ctx);
-  const fields = arg.fields.map((f) => ({
-    ...f,
-    value: withRecordIds(f.value, typeOfField(declared, f.name), ctx),
-  }));
-  return renderE2EExpr({ ...arg, fields }, ctx);
+  return renderE2EExpr(arg.kind === "object" ? withMemberIds(arg, declared, ctx) : arg, ctx);
 }
 
 /** `value`, sent where `type` is declared, with a record standing for its row's
  *  id wherever the type is an `X id` — alone, in a list, or in a value
  *  object's member — as the positional id of a call does (`renderIdArg`). */
 function withRecordIds(value: ExprIR, type: TypeIR | undefined, ctx: RenderCtx): ExprIR {
-  if (type?.kind === "optional") return withRecordIds(value, type.inner, ctx);
-  if (type?.kind === "id" && value.kind === "ref" && ctx.recordLocals.has(value.name)) {
-    return {
-      kind: "member",
-      receiver: value,
-      member: "id",
-      receiverType: { kind: "entity", name: type.targetName, declKind: "aggregate" },
-      memberType: type,
-    };
+  switch (type?.kind) {
+    case "optional":
+      return withRecordIds(value, type.inner, ctx);
+    case "id":
+      return value.kind === "ref" && ctx.recordLocals.has(value.name)
+        ? {
+            kind: "member",
+            receiver: value,
+            member: "id",
+            receiverType: { kind: "entity", name: type.targetName, declKind: "aggregate" },
+            memberType: type,
+          }
+        : value;
+    case "array":
+      return value.kind === "list"
+        ? { ...value, elements: value.elements.map((e) => withRecordIds(e, type.element, ctx)) }
+        : value;
+    case "valueobject":
+      return value.kind === "object"
+        ? withMemberIds(value, valueObjectFields(type.name, ctx), ctx)
+        : value;
+    default:
+      return value;
   }
-  if (type?.kind === "array" && value.kind === "list") {
-    return {
-      ...value,
-      elements: value.elements.map((e) => withRecordIds(e, type.element, ctx)),
-    };
-  }
-  if (type?.kind === "valueobject" && value.kind === "object") {
-    const declared =
-      ctx.contexts.flatMap((c) => c.valueObjects).find((v) => v.name === type.name)?.fields ?? [];
-    return {
-      ...value,
-      fields: value.fields.map((f) => ({
-        ...f,
-        value: withRecordIds(f.value, typeOfField(declared, f.name), ctx),
-      })),
-    };
-  }
-  return value;
 }
+
+/** An object literal with `withRecordIds` applied to each member. */
+function withMemberIds(
+  value: Extract<ExprIR, { kind: "object" }>,
+  declared: readonly DeclaredField[],
+  ctx: RenderCtx,
+): ExprIR {
+  return {
+    ...value,
+    fields: value.fields.map((f) => ({
+      ...f,
+      value: withRecordIds(f.value, typeOfField(declared, f.name), ctx),
+    })),
+  };
+}
+
+const valueObjectFields = (name: string, ctx: RenderCtx): readonly DeclaredField[] =>
+  ctx.contexts.flatMap((c) => c.valueObjects).find((v) => v.name === name)?.fields ?? [];
 
 /** `api.<aggs>.create(…)` / `.getById(…)`: the call answers an aggregate's
  *  record, which carries its `id`. */

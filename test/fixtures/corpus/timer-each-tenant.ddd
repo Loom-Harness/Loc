@@ -10,18 +10,16 @@
 // The deployable platform is substituted per leg.
 system TimerEachTenant {
   user { id: string  tenantId: string  role: string }
-  roles { admin }
 
   subdomain Core {
     tenancy using Org
     context Directory has handlers {
-      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      aggregate Org is optimisticallyConcurrent { name: string }
       // The registry ids are fixed, so a caller's tenant claim names a real one.
       seed default raw {
         Org { id: "a0000000-0000-4000-8000-000000000001", name: "Acme" }
         Org { id: "a0000000-0000-4000-8000-000000000002", name: "Globex" }
       }
-      policy { write Org requires currentUser.role == admin }
 
       event NightFell { at: datetime }
       criterion Every of Org = this.name != ""
@@ -35,7 +33,10 @@ system TimerEachTenant {
       }
     }
     context Work has handlers, multitenancy {
-      aggregate Note is optimisticallyConcurrent, has crud { text: string }
+      aggregate Note is optimisticallyConcurrent {
+        text: string
+        create(text: string) { text := text }
+      }
       published command AddNote { text: string }
       commandHandler AddNoteHandler(cmd: AddNote) { let n = Note.create(text: cmd.text) }
     }
@@ -57,13 +58,21 @@ system TimerEachTenant {
 
   test e2e "a timer's listener does each tenant's work" against d {
     as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk" }
+    // A caller reads its own tenant's registry row alone; the listener reads all.
+    expect(api.orgs.all().items.map(o => o.name).join("|")).toBe("Acme")
+    expect(api.orgs.getById("a0000000-0000-4000-8000-000000000002")).toThrow(404)
     let before = api.notes.all().items.where(n => n.text == "Acme").count
     advance 25h
     // One catch-up tick, so one note more, and only the tenant's own.
     expect(api.notes.all().items.where(n => n.text == "Acme").count).toBe(before + 1)
     expect(api.notes.all().items.where(n => n.text == "Globex").count).toBe(0)
     as { id: "bob", tenantId: "a0000000-0000-4000-8000-000000000002", role: "clerk" }
+    let globex = api.notes.all().items.where(n => n.text == "Globex").first()
     expect(api.notes.all().items.where(n => n.text == "Globex").count).toBe(before + 1)
+    // Each note belongs to the tenant the listener entered: nobody else reads it.
+    expect(api.notes.getById(globex.id).text).toBe("Globex")
+    as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk" }
+    expect(api.notes.getById(globex.id)).toThrow(404)
   }
 }
 
