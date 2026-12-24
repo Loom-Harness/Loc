@@ -1,0 +1,6 @@
+{
+  "title": "an optional contained part is cleared with null and read under a null test",
+  "doc": "language",
+  "backends": ["node"],
+  "note": "node only: the live backend is what the case was written for"
+}
