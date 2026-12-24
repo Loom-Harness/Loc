@@ -36,6 +36,9 @@ describe("Hono: context integration test emission (Phase 3a)", () => {
     // Provisioning-agnostic boot: reads a PG_URL and migrates once; each test
     // wires its repositories inside a transaction rolled back at its end.
     expect(f).toContain("process.env.TEST_DATABASE_URL");
+    // Its own database, never the shared `postgres` one.
+    expect(f).toContain('?? "postgres://postgres:postgres@localhost:5432/api" });');
+    expect(files.get("db-init/00-create-databases.sql")).toContain('CREATE DATABASE "api"');
     expect(f).toContain(
       'await migrate(drizzle(pool, { schema }), { migrationsFolder: "./migrations" });',
     );

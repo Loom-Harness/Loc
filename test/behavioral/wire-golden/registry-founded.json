@@ -745,7 +745,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the caller has no active membership in the operating organization",
+        "detail": "the caller has no active membership in the operating tenant",
         "instance": "/api/workflows/member_founding/instances/{id}",
         "status": 403,
         "title": "Forbidden",
