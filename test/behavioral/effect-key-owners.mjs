@@ -13,8 +13,8 @@
 //   purge      a result is dropped with what it answers: 24 hours for a request's,
 //              the outbox's window for a message's        → `SEND_RESULT_RETENTION`
 //
-// A request key is forgotten by ageing its row: the key store then takes the next
-// request that carries it for a new one, and its own expiry has checks elsewhere.
+// A request key is forgotten by deleting its row, as the key store does once it has
+// expired: it then takes the next request that carries the key for a new one.
 //
 //   node effect-key-owners.mjs              drizzle, on PGlite
 //   node effect-key-owners.mjs --mikroorm   MikroORM, on the Postgres at DATABASE_URL,
@@ -115,7 +115,7 @@ export async function run() {
     stop = booted.stop;
     const call = caller(booted.app);
     const keysOf = (...refs) => calls.filter((c) => refs.includes(c.ref)).map((c) => c.key);
-    const forget = () => q("update shop.__idempotency_key set created_at = now() - interval '25 hours'");
+    const forget = () => q("delete from shop.__idempotency_key");
 
     await call("acme", "/workflows/ask", { ref: "a1" }, "k1");
     await forget();
@@ -181,7 +181,7 @@ export async function run() {
     const q = async (text) => (await mainPg.query(text)).rows;
     const l = async (text) => (await ledgerPg.query(text)).rows;
     const bills = async (...refs) => (await l("select tenant_id, ref, id from billing.bills order by ref, tenant_id")).filter((b) => refs.includes(b.ref));
-    const forget = () => q("update shop.__idempotency_key set created_at = now() - interval '25 hours'");
+    const forget = () => q("delete from shop.__idempotency_key");
     const run = (tenant, ref) => call(tenant, "/workflows/open_only", { ref, amt: 1 }, "k1");
 
     const mine = await run("acme", "r1");
