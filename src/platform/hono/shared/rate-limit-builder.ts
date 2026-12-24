@@ -5,7 +5,9 @@
 // `RateLimitedError`, which the error ladder answers 429 with `Retry-After`.
 //
 // The counters are platform rows: no tenant owns one, and the key a limit
-// counts by is an expression of the model.
+// counts by is an expression of the model.  Counting is the same for every caller,
+// so the store takes none: it is opened in routes and bodies, which may not make a
+// system caller (`restricted-imports.ts`).
 
 import { ref } from "../../../generator/_imports/symbol.js";
 import { refType, tsNamed } from "../../../generator/_imports/ts.js";
@@ -45,7 +47,7 @@ export function renderRateLimitStore(
     `  }`,
     `}`,
     ``,
-    `export function openRateLimits(db: ${storeType("Db")}, _within: ${storeType("SystemScope")}) {`,
+    `export function openRateLimits(db: ${storeType("Db")}) {`,
     `  const conn = ${ownHandle(database, `${ref(tsNamed(NODE_MODULES.store, "sqlOf"))}<${mikro ? TT.EntityManager : TT.NodePgDatabase}>(db)`)};`,
     `  return {`,
     `    /** Count one call of \`bucket\` for \`key\` in the current window of`,
