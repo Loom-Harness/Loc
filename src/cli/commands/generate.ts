@@ -2,7 +2,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import type { Command } from "commander";
 import ignore from "ignore";
-import { applyPatches, generate as generateModel } from "../../api/index.js";
+import { applyPatches, generateDocuments } from "../../api/index.js";
 import { hatchViews } from "../../api/render.js";
 import { LOOM_VERSION } from "../../api/report.js";
 import { planTestStubs, type TestStub } from "../../api/test-stubs.js";
@@ -34,9 +34,9 @@ import { readMigrationChain } from "../migrate.js";
 import { escapesOutDir } from "../output-containment.js";
 import {
   hostValidateOptions,
+  loadDocuments,
   type ProjectParseResult,
   parseProject,
-  readSource,
   withJsonStdout,
 } from "../project.js";
 import {
@@ -52,14 +52,17 @@ import { isMigrationRefusal } from "./migrate.js";
 
 /**
  * `ddd generate system --json` — the GenerateReport contract (§4).  Thin
- * wrapper over the toolkit `generate()`: validates and reports the deployable
+ * wrapper over the toolkit `generateDocuments()`: validates and reports the deployable
  * manifest as JSON.  It does not write a project tree — run `generate system
  * -o <dir>` (without `--json`) to emit files.
  */
 async function runGenerateJson(file: string): Promise<void> {
-  const { absolute, source } = readSource(file);
-  const report = await withJsonStdout(() =>
-    generateModel(source, { path: absolute, ...hostValidateOptions(absolute) }),
+  const absolute = path.resolve(file);
+  const report = await withJsonStdout(async () =>
+    generateDocuments(await loadDocuments(absolute), {
+      path: absolute,
+      ...hostValidateOptions(absolute),
+    }),
   );
   process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
   if (!report.ok) process.exit(1);

@@ -531,7 +531,7 @@ export function validateBareListReads(ctx: BoundedContextIR, diags: LoomDiagnost
           severity: "error",
           code: "loom.workflow-load-array-unsupported",
           message: diagMessage("loom.workflow-load-array-unsupported#handler", {
-            repoName: st.repoName,
+            aggName: st.aggName,
           }),
           source: `${ctx.name}/${h.name}`,
           ...(h.origin ? { origin: h.origin } : {}),
@@ -1888,6 +1888,16 @@ function validateWorkflowStatements(
   /** `let`s bound to an optional read (`T?`): not op-call receivers until an
    *  `if let` narrows them. */
   const optionalBindings = new Set<string>();
+  // A call statement whose head is a declaration, not a binding, is refused on
+  // the AST (`loom.statement-receiver`, `loom.repo-unknown-call`); an
+  // aggregate's name reaches the IR spelled as its repository's.
+  const declarationHeads = new Set<string>(
+    [...ctx.repositories, ...ctx.aggregates, ...ctx.enums, ...ctx.valueObjects, ...ctx.events].map(
+      (d) => d.name,
+    ),
+  );
+  /** `let` names bound to a list read this body refuses. */
+  const refusedListReads = new Set<string>();
   const checkCriterionRead = (
     repoName: string,
     critName: string,
@@ -2031,7 +2041,8 @@ function validateWorkflowStatements(
           if (
             !bindingAgg.get(inner.target) &&
             !crossContextBindings.has(inner.target) &&
-            !optionalBindings.has(inner.target)
+            !optionalBindings.has(inner.target) &&
+            !declarationHeads.has(inner.target)
           ) {
             if (nesting === "if") {
               diags.push({
@@ -2290,12 +2301,12 @@ function validateWorkflowStatements(
             code: "loom.workflow-load-array-unsupported",
             message: diagMessage("loom.workflow-load-array-unsupported", {
               owner: wf.owner,
-              repoName: st.repoName,
-              method: st.method,
+              aggName: st.aggName,
             }),
             source: `${ctx.name}/${wf.name}`,
             origin: wf.origin,
           });
+          refusedListReads.add(st.name);
           break;
         }
         // An optional read binds `T?`: it is not an op-call receiver until
@@ -2442,7 +2453,9 @@ function validateWorkflowStatements(
         // binding is the supported shape.
         const iterableBinding = st.iterable.kind === "ref" ? st.iterable.name : undefined;
         const isArrayBinding = iterableBinding ? arrayBindingAgg.has(iterableBinding) : false;
-        if (st.varAggName === "Unknown" || !isArrayBinding) {
+        // A binding whose read is already refused above is not refused twice.
+        const readRefused = iterableBinding ? refusedListReads.has(iterableBinding) : false;
+        if (!readRefused && (st.varAggName === "Unknown" || !isArrayBinding)) {
           diags.push({
             severity: "error",
             code: "loom.workflow-foreach-source",
@@ -2533,6 +2546,10 @@ function validateWorkflowStatements(
           // An op-call on an un-narrowed optional binding is reported by the
           // nullable-receiver check, which names the actual defect.
           if (optionalBindings.has(st.target)) {
+            markMutated();
+            break;
+          }
+          if (declarationHeads.has(st.target)) {
             markMutated();
             break;
           }

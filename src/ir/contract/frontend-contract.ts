@@ -21,7 +21,7 @@
 // its own `JSON.parse(JSON.stringify(…))`.
 
 import { isBuiltinShared } from "../../util/builtin-type-names.js";
-import { snake } from "../../util/naming.js";
+import { inLanguageOf, snake } from "../../util/naming.js";
 import { PRINCIPAL_ROLE } from "../../util/principal.js";
 import { createRequestRecord } from "../plan/create-request.js";
 import { instanceReadsOf } from "../plan/instance-view.js";
@@ -562,6 +562,14 @@ export function buildFrontendContract(
   model: EnrichedLoomModel,
   sys: EnrichedSystemIR,
   reads?: ReadonlySet<string>,
+): FrontendContract {
+  return inLanguageOf(model, () => buildFrontendContractIn(model, sys, reads));
+}
+
+function buildFrontendContractIn(
+  model: EnrichedLoomModel,
+  sys: EnrichedSystemIR,
+  reads: ReadonlySet<string> | undefined,
 ): FrontendContract {
   const at = `system ${sys.name}`;
   const served = exposedContexts(sys);

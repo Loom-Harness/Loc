@@ -17,10 +17,9 @@ and tooling see [`tools.md`](tools.md).
 - **Comments**: `// line` and `/* block */` (hidden terminals — never reach
   the AST).
 - **Identifiers**: `ID` is `/[_a-zA-Z][\w_]*/`.  Case-sensitive, ASCII-word.
-  One lexical gotcha: the `TRACE_ID` terminal (`US-001`, `AC-12` — used by
-  `requirement` / `testCase` / `verifies`) is tried before `ID`, so an
-  **unspaced** `x-1` lexes as a trace id, not a subtraction.  House style
-  spaces binary operators (`x - 1`), which sidesteps it.
+  The `TRACE_ID` terminal (`US-001`, `AC-12`) exists only where a trace id
+  stands (`requirement` / `solution` / `testCase` / `verifies`), so `x-1` is a
+  subtraction everywhere else.  House style spaces binary operators (`x - 1`).
 - **String literals**: `STRING` is `/"(\\.|[^"\\])*"/` — double-quoted,
   standard backslash escapes.  Langium strips the delimiters (`"USD"`
   arrives as the 3-char `USD`); emitters re-quote.
@@ -215,9 +214,11 @@ Rules:
   (`Context.Name id`); a bare `X id` names the enclosing context's
   aggregate.
 - Workspace-level uniqueness: root-level VO / enum names, system
-  names, and context names must each be unique across the whole
-  project.  A context-local VO / enum that shadows a root-level one
-  is a hard error.
+  names, context names and top-level `function` names must each be
+  unique across the whole project (a repeated function is
+  `loom.duplicate-toplevel-function`).  A context's aggregate, value
+  object, enum, event or record may not take the name of a root-level
+  value object, enum or record (`loom.duplicate-context-type`).
 - `generate system <main.ddd>` is the multi-file-aware entry point.
 
 See [`tools.md`](tools.md) for the CLI side; the original design
@@ -1104,9 +1105,11 @@ Deliberately **not** narrowed — each is conservative, never unsound:
   narrows, since it names no stable location.
 - **A branch containing a call that could mutate the field.** A ternary branch
   is an expression and cannot assign, but it *can* call a sibling `operation`,
-  whose body assigns freely — so a branch carrying any call other than a scalar
-  intrinsic or a collection op does not narrow.  (A block-form `function`
-  is gated pure by the IR validator, but is still excluded for now.)
+  whose body assigns freely — so a branch that calls an operation, or any
+  member that is not a scalar intrinsic or a collection op, does not narrow.  A
+  bare call of anything but an operation changes nothing (a `function`, a
+  value-object constructor, `minutes(n)`), so
+  `limit != null ? t + minutes(limit) : null` narrows.
 
 #### Comparing a nullable money or decimal
 
@@ -1550,9 +1553,9 @@ ordinary value-object and enum emission.
 | `helperName(args)` / `this.op(args)` | Call a helper `function` or `private operation` of the same aggregate (`loom.call-arg-count` / `loom.call-arg-type`). |
 | `return Expression` | The success an operation / handler answers (200, tagged when the declared result is an `or`-union).  Never an `error`: that is `loom.return-error`.  See [`payloads.md`](payloads.md).  Also the result of a workflow `create(…): T` — last top-level statement only, answered as the `POST`'s 200 body (`loom.workflow-return-*`; [`workflow.md`](workflow.md#returning-a-result--create-t)). |
 | `match subject { Variant [b] => { … }, else => { … } }` | Statement-form variant match — arms run statements (state writes, `navigate(...)`) rather than yield a value.  In a page `action`, `match await Agg.op(...) { Ok r => …, Err e => … }` is how a remote command is awaited and its Result handled — a remote mutating call *without* the marker is `loom.missing-effect-marker`; `loom.match-await*` gates the awaited call's shape ([`actions.md`](actions.md)). |
-| `let xs = Agg.all(R(args))` then `for x in xs { … }` | **Workflow / handler bodies only** — iterate an aggregate array, saving each element's mutations per iteration ([`workflow.md`](workflow.md)).  The iterable must be a `let`-bound `Agg.all(...)` result; iterating the call inline (`for x in Agg.all(...)`) is refused with `loom.workflow-foreach-source`. |
+| `let xs = Agg.all(R(args))` then `for x in xs { … }` | **Workflow / handler bodies only** — iterate an aggregate array, saving each element's mutations per iteration ([`workflow.md`](workflow.md)).  The iterable is a criterion or retrieval read, `let`-bound or written straight after `in` (`for x in Agg.all(R(args)) { … }`). A bare `Agg.all()` is refused (`loom.workflow-load-array-unsupported`), and any other value with `loom.workflow-foreach-source`. |
 | `if let x = Agg.find(C(args)) { … } else { … }` | **Workflow / handler bodies only** — bind an optional read (`find(C)`, `find(id)`, `findBy`, a `T?` find, or an optional `let` binding) and branch on presence. |
-| `if Expression { … } else { … }` | Boolean branch; `else` is optional and `else if` chains.  The condition is a full boolean expression EXCEPT that a `{`-opening form (a part / value-object construction, an object literal, a `match`) must be parenthesised — otherwise it would claim the `if`'s own body block.  **Rendered on all five backends** in every domain body.  A `return` or `fail` inside a branch is an early exit: lowering moves the statements after the `if` into the branch that does not return, so every backend receives each `return` as the last statement of its block.  Refused with `loom.if-stmt-page-body-unsupported` in a `ui` body — a page expresses a condition as a VALUE (`cond ? a : b` or `match`). |
+| `if Expression { … } else { … }` | Boolean branch; `else` is optional and `else if` chains.  The condition is a full boolean expression EXCEPT that a `{`-opening form (a part / value-object construction, an object literal, a `match`) and a ternary must be parenthesised — otherwise it would claim the `if`'s own body block.  **Rendered on all five backends** in every domain body.  A `return` or `fail` inside a branch is an early exit: lowering moves the statements after the `if` into the branch that does not return, so every backend receives each `return` as the last statement of its block.  Refused with `loom.if-stmt-page-body-unsupported` in a `ui` body — a page expresses a condition as a VALUE (`cond ? a : b` or `match`). |
 
 ```ddd
 operation finish(fallback: string) {

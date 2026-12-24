@@ -107,6 +107,7 @@ import {
   ownFieldsOf,
   ownUniqueKeysOf,
   rootBaseOf,
+  storingAggregates,
   tableOwnerName,
   tpcConcretesOf,
   tphConcretesOf,
@@ -143,6 +144,7 @@ import {
 import { builtinAggregate, keepsRowsInRuntimeTable } from "../util/builtin-aggregates.js";
 import { OUTBOX_PENDING_PREDICATE } from "../util/channels.js";
 import {
+  inLanguageOf,
   legacyWorkflowStateTableName,
   snake,
   undeclaredEraTableName,
@@ -407,7 +409,10 @@ export function schemaFromModule(
     // on its EXPLICITLY-named entity's table (an aggregate root or a contained
     // part).  A spec whose entity isn't one of this aggregate's tables belongs
     // to a sibling aggregate — skipped here, applied on its own iteration.
-    applyManualIndexes(produced, [...manualIndexesOf(agg, ctxFor(agg)), ...builtinIndexesOf(agg)]);
+    applyManualIndexes(produced, [
+      ...onStoringEntities(manualIndexesOf(agg, ctxFor(agg)), ctxFor(agg).aggregates),
+      ...builtinIndexesOf(agg),
+    ]);
     tables.push(...produced);
   }
   // Persisted workflow-correlation state tables (workflow-and-applier.md A2-S2):
@@ -3332,6 +3337,14 @@ export function buildMigrations(
   snapshots: SnapshotStore,
   options: BuildMigrationsOptions = {},
 ): MigrationDelta[] {
+  return inLanguageOf(authored, () => buildMigrationsIn(authored, snapshots, options));
+}
+
+function buildMigrationsIn(
+  authored: EnrichedDeclaredSystemIR,
+  snapshots: SnapshotStore,
+  options: BuildMigrationsOptions = {},
+): MigrationDelta[] {
   const sys = systemForSchema(authored);
   const allowDestructive = options.allowDestructive ?? false;
   const out: MigrationDelta[] = [];
@@ -4690,6 +4703,19 @@ function applyManualIndexes(tables: readonly TableShape[], specs: readonly Manua
     if (table.indexes.some((i) => i.name === name)) continue;
     table.indexes.push({ name, table: table.name, columns, unique: false });
   }
+}
+
+/** A manual index moved to the entities whose tables hold its columns
+ *  (`storingAggregates`); one naming a contained part stays on the part. */
+function onStoringEntities(
+  specs: readonly ManualIndexIR[],
+  pool: readonly AggregateIR[],
+): ManualIndexIR[] {
+  return specs.flatMap((spec): ManualIndexIR[] => {
+    const agg = pool.find((a) => a.name === spec.entity);
+    if (!agg) return [spec];
+    return storingAggregates(agg, pool).map((a) => ({ ...spec, entity: a.name }));
+  });
 }
 
 /** The indexes a built-in aggregate with a table of its own declares, as the

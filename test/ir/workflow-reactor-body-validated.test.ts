@@ -102,7 +102,7 @@ describe("workflow reactor / handler bodies are validated (not just the create f
     // The diagnostic must name the loop variable and the remedy, so the author
     // can act on it without reading the compiler.
     expect(hit?.message).toContain("for f in");
-    expect(hit?.message).toContain("Repo.all(...)");
+    expect(hit?.message).toContain("'<Aggregate>.all(<Criterion>(…))'");
   });
 
   it("accepts the supported `let xs = Repo.all(...)` + `for x in xs` spelling in a reactor", async () => {

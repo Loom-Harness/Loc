@@ -12,6 +12,6 @@ valueObject Percentage {
   value: decimal
   invariant percentageCannotBeNegative: value >= 0
   invariant percentageCannotExceedOneHundred: value <= 100
-  derived display: string = value + "%"
+  derived label: string = value + "%"
   function asFraction(): decimal = value / 100
 }

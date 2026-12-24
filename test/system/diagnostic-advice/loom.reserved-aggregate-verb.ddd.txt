@@ -1,0 +1,4 @@
+// advice: Drop its name
+system S { subdomain M { context C {
+  aggregate Order { code: string  create (code: string) { this.code := code } }
+} } }

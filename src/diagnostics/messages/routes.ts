@@ -118,7 +118,7 @@ export const messages = {
     record: unknown;
     variant: unknown;
   }) =>
-    `route '${p.label}': handler '${p.handler}' takes '${p.param}: ${p.record}', whose variant '${p.variant}' cannot be read from a request body.  A union a route takes holds records, value objects and scalars: replace an aggregate with its '<Aggregate> id', list a nested union's variants in this one, and wrap a list of records in a record of its own.`,
+    `route '${p.label}': handler '${p.handler}' takes '${p.param}: ${p.record}', whose variant '${p.variant}' cannot be read from a request body.  A union a route takes holds records, value objects and scalars: replace an aggregate with its '<Aggregate> id', list a nested union's variants in this one, and take a list of value objects instead of a list of records.`,
   "loom.route-param-undecodable#nested": (p: {
     label: unknown;
     handler: unknown;

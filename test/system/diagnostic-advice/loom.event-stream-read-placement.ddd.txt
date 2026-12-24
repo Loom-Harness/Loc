@@ -1,0 +1,18 @@
+// advice: let e = X.events(id)
+system S {
+  subdomain Sub { context C has handlers {
+    event Opened is tenantOwned { account: Account id, owner: string }
+    aggregate Account persistedAs: eventLog {
+      owner: string
+      create open(owner: string) { emit Opened { account: id, owner: owner } }
+      apply(e: Opened) { owner := e.owner }
+    }
+    queryHandler Peek(id: Account id): AccountEvent paged {
+      let e = Account.events(id)
+      return e
+    }
+  } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: eventLog, use: pg }
+  deployable d { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none }
+}

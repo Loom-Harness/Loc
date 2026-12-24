@@ -238,7 +238,7 @@ export interface RepositoryIR extends Sourced {
  *  rebound to the host receiver, so no backend consumes `CriterionIR`
  *  directly today.  The IR record is retained for tooling, traceability
  *  and the forthcoming `Repo.all(criterion, …)` surface. */
-export interface CriterionIR {
+export interface CriterionIR extends Sourced {
   name: string;
   params: ParamIR[];
   /** The `of <T>` candidate type.  `kind: "entity"` for an aggregate

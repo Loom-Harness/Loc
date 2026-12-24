@@ -25,6 +25,7 @@ import {
   isTestBlock,
   type Model,
 } from "../../language/generated/ast.js";
+import { localDeclarations } from "../../language/local-decl.js";
 import { BUILTIN_AGGREGATES } from "../../util/builtin-aggregates.js";
 import { repositoryName } from "../../util/naming.js";
 import { CONTRACT_VERBS } from "../../util/repository-contract.js";
@@ -112,6 +113,10 @@ export function rewriteAggregateReads(model: Model): void {
     // a ui page reads the aggregate by its own name through its api handle
     const ctx = AstUtils.getContainerOfType(node, isBoundedContext);
     if (!ctx) return undefined;
+    // a projection, value object, … of this context is what the name means
+    // here, whatever another context declares under it (`local-decl.ts`)
+    const local = localDeclarations(node, name);
+    if (local.length > 0 && !local.some(isAggregate)) return undefined;
     // another context's aggregate is read through its repository the same way,
     // when no two contexts declare the name
     if (byContext.get(ctx)?.has(name) || contextsOf.get(name) === 1) return repositoryName(name);

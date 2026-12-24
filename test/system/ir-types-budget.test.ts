@@ -85,8 +85,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `responseType` only on an explicit route, `answersId` only on a `create` call,
   // `tenantLink` only on a link to a link-only route in a ui with a tenant
   // switcher, and `startsWorkflow` only on a workflow's start route named as a
-  // `WorkflowForm` operand.
-  "expr.ts": 44,
+  // `WorkflowForm` operand; a literal carries `origin` only where it is the
+  // unknown-permission sentinel.
+  "expr.ts": 45,
 
   // Kept: `AssociationIR.unchecked` is absent on a checked collection; the join table
   // reads it to leave the target column without a foreign key.  `UniqueKeyIR.ignoring`
