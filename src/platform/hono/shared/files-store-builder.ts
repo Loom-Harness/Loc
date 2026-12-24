@@ -56,7 +56,6 @@ import {
   resolveDataSourceConfig,
 } from "../../../ir/util/resolve-datasource.js";
 import { valueCollectionsFor } from "../../../ir/util/value-collections.js";
-import { FILES_PATH } from "../../../util/api-base.js";
 import { lines } from "../../../util/code-builder.js";
 import { snake } from "../../../util/naming.js";
 
@@ -310,7 +309,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       "  const uuid = randomUUID();",
       `  const key = \`\${digest(uuid, ${tenantOf})}~\${digest(uuid, ${idOf})}~\${uuid}\`;`,
       `  await ${put}(key, bytes, contentType);`,
-      `  return { url: ${JSON.stringify(`${FILES_PATH}/`)} + key, key, contentType, size: bytes.byteLength };`,
+      `  return { url: ${T.fileAddress}(key), key, contentType, size: bytes.byteLength };`,
       "}",
       "",
       "interface FileRef { url: string; key: string; contentType: string; size: number }",

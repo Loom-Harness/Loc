@@ -428,6 +428,22 @@ A node deployable with a `File` field serves `POST /api/files` and
 `GET /api/files/{key}`. Both go through `host/files.store.ts`, the only module that
 touches those objects. The key is not a secret.
 
+A file's `url` opens it as a link, which a browser follows with the session
+cookie and no header. So on node the address names the request's tenant whenever
+the cookie doesn't imply it (`platform/file-address.ts`):
+
+| The deployable's `tenant:` | `url` |
+|---|---|
+| `user.<claim>`, in the caller's own tenant | `/api/files/<key>` |
+| `user.<claim>`, after a tenant switch | `/api/files/<key>?tenant=<tenant id>` |
+| `header "x-tenant"` | `/api/files/<key>?tenant=<tenant id>` |
+| `path "org"` | `/<tenant id>/api/files/<key>` |
+
+The tenant in the address only names it: the caller still has to be a member. A
+caller admitted by a registry rung instead gets 400, because that entry needs a
+reason (`x-access-reason`) and a link can't send one.
+<!-- gate: `test/behavioral/file-link.mjs` -->
+
 | Ask | Answered when |
 |---|---|
 | download a key a row holds | the caller can read that row: its read scope and `policy { read … requires }`, with the `File` field visible under `mask unless` |

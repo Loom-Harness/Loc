@@ -12,7 +12,6 @@ import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import type { WireMaskPlan } from "../../ir/util/response-wire.js";
 import { responseWireFor } from "../../ir/util/response-wire.js";
 import { forApiRead } from "../../ir/util/wire-access.js";
-import { FILES_PATH } from "../../util/api-base.js";
 import { lines } from "../../util/code-builder.js";
 import { numericEncode } from "../_numeric/target.js";
 import { provenancedEntries } from "../_payload/provenanced-wire.js";
@@ -22,7 +21,7 @@ import { tsInstantWire } from "./codec-spelling.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
 import { tsProvSibling } from "./prov-names.js";
 import { renderTsExpr } from "./render-expr.js";
-import { TT } from "./ts-symbols.js";
+import { T, TT } from "./ts-symbols.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -179,8 +178,7 @@ export function canonicalIsoExpr(dateExpr: string): string {
 }
 
 /** The address of the stored file `expr` names, as a JS expression. */
-export const fileUrlExpr = (expr: string): string =>
-  `${JSON.stringify(`${FILES_PATH}/`)} + ${expr}.key`;
+export const fileUrlExpr = (expr: string): string => `${T.fileAddress}(${expr}.key)`;
 
 /** Render one DOMAIN value to its wire form.  Exported because the query-time
  *  projection route emitter must serialise a `select`ed domain value EXACTLY as
