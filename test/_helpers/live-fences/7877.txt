@@ -1,1 +1,0 @@
-Rework A: typed exits in the generated node app — one pure serializer per aggregate, one `answer()`, no casts
