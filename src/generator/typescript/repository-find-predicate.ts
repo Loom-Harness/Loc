@@ -18,6 +18,7 @@ import { isMoneyType } from "../../ir/plan/money-ops.js";
 import {
   hasIgnoring,
   type ReadBypass,
+  type ReadRestriction,
   type ReadScope,
   readDiscriminator,
   readFilterRestrictions,
@@ -849,11 +850,11 @@ export function allContextFilterEntries(
   agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
   bypass?: FilterBypass,
+  applies: (r: ReadRestriction) => boolean = () => true,
 ): { predicate: ExprIR; criterionRef?: { name: string; args: ExprIR[] } }[] {
-  return readFilterRestrictions(drizzleReadScope(agg, ctx, bypass)).map((r) => ({
-    predicate: r.predicate,
-    criterionRef: r.criterionRef,
-  }));
+  return readFilterRestrictions(drizzleReadScope(agg, ctx, bypass))
+    .filter(applies)
+    .map((r) => ({ predicate: r.predicate, criterionRef: r.criterionRef }));
 }
 
 /** The WRITE scope of `agg` as a call of its generated scope helper
