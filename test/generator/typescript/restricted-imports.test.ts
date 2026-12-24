@@ -29,6 +29,10 @@ describe("the table", () => {
       line: 'import { gatedAsync } from "../platform/gate";',
       admits: ["sales/order.gates.ts"],
     },
+    "only a store module (`*.store.ts`, `*.repository.ts`) says": {
+      line: 'import { storedRow } from "../platform/row";',
+      admits: ["sales/totals.store.ts", "sales/order.repository.ts"],
+    },
     "only a store module (`*.store.ts`, `*.repository.ts`) names": {
       line: 'import { orders } from "../sales/schema";',
       admits: [

@@ -43,7 +43,10 @@ export function rowGone(indent: string, when: string, aggregate: string): string
 }
 
 /** Remembers the saved row as stored, so a second save of it only updates.  Runs
- *  with `applySavedVersion`, once the write has succeeded. */
+ *  with `applySavedVersion`, once the write has succeeded, which inside a caller's
+ *  transaction is before the commit.  That is safe: a refused commit fails the
+ *  whole request or reaction, nothing runs its body again with the same objects,
+ *  and a retried one loads its own. */
 export function rowSaved(indent: string): string {
   return `${indent}${T.storedRow}(aggregate);`;
 }
