@@ -180,7 +180,7 @@ describe("playground project loader (VFS-backed)", () => {
         system Tiny {
           subdomain M {
             context Catalog has handlers {
-              aggregate Product {
+              aggregate Product is optimisticallyConcurrent {
                 sku: string
                 price: Cost
                 create(sku: string, price: Cost) { sku := sku  price := price }

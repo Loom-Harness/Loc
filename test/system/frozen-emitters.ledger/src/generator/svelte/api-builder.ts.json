@@ -1,0 +1,6 @@
+{
+  "kind": "flow-through",
+  "why": "Flow-through of a shared builder: _frontend's zod schemas are references now, so svelte's two api builders pass their text through declareLocals, which spells them and refuses one nothing declares. Output unchanged on every pack.",
+  "reviewUntil": "2027-01-22",
+  "hash": "99496cf2f90a9ee70c405ad4fd07bc378f06678c757a9657e85229ba7f05a8af"
+}

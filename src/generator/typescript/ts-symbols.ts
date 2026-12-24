@@ -13,7 +13,7 @@
 // ---------------------------------------------------------------------------
 
 import { ref } from "../_imports/symbol.js";
-import { refType, tsDefault, tsNamed, tsNamespace } from "../_imports/ts.js";
+import { refType, tsDefault, tsNamed, tsNamespace, tsPrivate } from "../_imports/ts.js";
 import {
   authModule,
   barrel,
@@ -82,7 +82,17 @@ const TS_SYM = {
   createInProcessDispatcher: tsNamed(NODE_MODULES.workflows, "createInProcessDispatcher"),
   createOutboxDispatcher: tsNamed(NODE_MODULES.workflows, "createOutboxDispatcher"),
   startOutboxRelay: tsNamed(NODE_MODULES.workflows, "startOutboxRelay"),
+  dropClosedOrgs: tsNamed(NODE_MODULES.closedOrgDelivery, "dropClosedOrgs"),
   realtimeTee: tsNamed(NODE_MODULES.realtime, "realtimeTee"),
+  Db: tsNamed(NODE_MODULES.store, "Db"),
+  SystemScope: tsNamed(NODE_MODULES.store, "SystemScope"),
+  sqlOf: tsNamed(NODE_MODULES.store, "sqlOf"),
+  systemScope: tsNamed(NODE_MODULES.store, "systemScope"),
+  PrincipalScope: tsNamed(NODE_MODULES.store, "PrincipalScope"),
+  principalScope: tsNamed(NODE_MODULES.store, "principalScope"),
+  TenantScope: tsNamed(NODE_MODULES.store, "TenantScope"),
+  tenantScope: tsNamed(NODE_MODULES.store, "tenantScope"),
+  openTimers: tsNamed(NODE_MODULES.timerStore, "openTimers"),
   startTimerScheduler: tsNamed(NODE_MODULES.scheduler, "startTimerScheduler"),
   channelPublishTee: tsNamed(NODE_MODULES.channels, "channelPublishTee"),
   createChannelTransports: tsNamed(NODE_MODULES.channels, "createChannelTransports"),
@@ -97,6 +107,7 @@ const TS_SYM = {
   realtimeRoutes: tsNamed(NODE_MODULES.realtime, "realtimeRoutes"),
   projectionsRoutes: tsNamed(NODE_MODULES.projections, "projectionsRoutes"),
   projectionTee: tsNamed(NODE_MODULES.projections, "projectionTee"),
+  openInbox: tsNamed(NODE_MODULES.inboxStore, "openInbox"),
   startInboxPurge: tsNamed(NODE_MODULES.inboxPurge, "startInboxPurge"),
   DATABASES: tsNamed(NODE_MODULES.databases, "DATABASES"),
   registerDatabase: tsNamed(NODE_MODULES.databases, "registerDatabase"),
@@ -112,15 +123,14 @@ const TS_SYM = {
   randomUUID: tsNamed("node:crypto", "randomUUID"),
   requestLog: tsNamed(obsModule("als"), "requestLog"),
   recordDomainOperation: tsNamed(obsModule("metrics"), "recordDomainOperation"),
+  recordDroppedDelivery: tsNamed(obsModule("metrics"), "recordDroppedDelivery"),
   recordDomainFault: tsNamed(obsModule("metrics"), "recordDomainFault"),
+  trackParkedDeliveries: tsNamed(obsModule("metrics"), "trackParkedDeliveries"),
   requestContext: tsNamed(obsModule("als"), "requestContext"),
   tracer: tsNamed(obsModule("tracing"), "tracer"),
   SpanStatusCode: tsNamed("@opentelemetry/api", "SpanStatusCode"),
-  auditActor: tsNamed(NODE_MODULES.auditActor, "auditActor"),
-  auditSnapshots: tsNamed(NODE_MODULES.auditActor, "auditSnapshots"),
-  auditOperatingOrg: tsNamed(NODE_MODULES.auditActor, "auditOperatingOrg"),
   resolveHistoryActors: tsNamed(NODE_MODULES.historyActors, "resolveHistoryActors"),
-  auditRecordRowOf: tsNamed(barrel("entities"), "auditRecordRowOf"),
+  resolveRowActors: tsNamed(NODE_MODULES.historyActors, "resolveRowActors"),
   provenanceRecordRowOf: tsNamed(barrel("entities"), "provenanceRecordRowOf"),
   sql: tsNamed("drizzle-orm", "sql"),
   SQL: tsNamed("drizzle-orm", "SQL"),
@@ -156,6 +166,17 @@ const TS_SYM = {
   Events: tsNamespace(barrel("events"), "Events"),
   raw: tsNamed("@mikro-orm/core", "raw"),
   EntityManager: tsNamed("@mikro-orm/postgresql", "EntityManager"),
+  Caller: tsNamed(NODE_MODULES.store, "Caller"),
+  Actor: tsNamed(NODE_MODULES.row, "Actor"),
+  Loaded: tsNamed(NODE_MODULES.row, "Loaded"),
+  Changed: tsNamed(NODE_MODULES.row, "Changed"),
+  Acted: tsNamed(NODE_MODULES.row, "Acted"),
+  New: tsNamed(NODE_MODULES.row, "New"),
+  Removed: tsNamed(NODE_MODULES.row, "Removed"),
+  ReadOnlyRow: tsNamed(NODE_MODULES.row, "ReadOnlyRow"),
+  CreateInput: tsNamed(NODE_MODULES.row, "CreateInput"),
+  ResultOf: tsNamed(NODE_MODULES.row, "ResultOf"),
+  gatedAsync: tsNamed(NODE_MODULES.gate, "gatedAsync"),
 } as const;
 
 type Name = keyof typeof TS_SYM;
@@ -175,3 +196,8 @@ export const TT: Readonly<Record<Name, string>> = map(refType);
 export function refsTsSymbol(text: string, name: Name): boolean {
   return text.includes(T[name]) || text.includes(TT[name]);
 }
+
+/** The database handle type, and a transaction on it, as a module that opens
+ *  its own names them. */
+export const DB = tsPrivate("Db");
+export const TX = tsPrivate("Tx");

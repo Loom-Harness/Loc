@@ -29,12 +29,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   },
   {
     issue: "#7864",
-    what: "a criterion compares a `money[]` or `decimal[]` column with numbers",
-    error: /repository\.ts:\d+ TS2769 /,
-    cells: ["type/criterionParam.{money,decimal}.list"],
-  },
-  {
-    issue: "#7864",
     what: "an enum a relayed event carries is revived by a name nothing imports",
     error: /host\/workflows\.ts:\d+ TS2304 Cannot find name 'Colour'/,
     cells: ["type/foldedProjection.enum.{opt,list}", "type/foldedProjection.voNest.opt"],
@@ -68,12 +62,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     what: "the MikroORM row hydrates a list column as its element type",
     error: /host\/entities\.ts:\d+ TS23(?:58|67) /,
     cells: ["storage/mikroorm.{datetime,bool}.list"],
-  },
-  {
-    issue: "#7794",
-    what: "a value-object list has no storage under this shape",
-    error: /repository\.ts:\d+ TS(?:18004|2345|2353|2769) /,
-    cells: ["storage/{embedded,mikroorm}.{vo,voMoney,voNest}.list"],
   },
 
   // ── Node: what an entry answers or receives ─────────────────────────────
@@ -124,71 +112,37 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     ],
   },
 
+  {
+    issue: "#8169",
+    what: "the table constant of an aggregate named after a JavaScript reserved word",
+    error:
+      /\/(?:schema\.ts:\d+ TS(?:1389|1109|2364) |new\.repository\.ts:\d+ TS2339 Property 'new' )/,
+    cells: ["name/aggregateType.New"],
+  },
+
   // ── Node on MikroORM: the behavioural corpus ───────────────────────────
-  {
-    issue: "#7934",
-    what: "a fold reads a seeded count off a row that types it nullable",
-    error: /(?:host\/projections|routes)\.ts:\d+ TS18047 /,
-    cells: ["corpus/{event-org,mask-reads,multitenancy,projection-fold-statements}"],
-  },
-  {
-    issue: "#7794",
-    what: "a value-object list is a required property of a row the insert does not give it",
-    error: /repository\.ts:\d+ TS2345 .*RequiredEntityData</,
-    cells: [
-      "corpus/{contained-part-removal,datetime-wire,decimal-call-reductions,empty-list-ternary}",
-      "corpus/{guarded-not-null,list-equality,money-ops,shadowed-runtime-names,vo-id-reference}",
-      "corpus/{value-collections,value-collection-copy,value-collection-invariants}",
-      "corpus/value-collection-op-param",
-    ],
-  },
-  {
-    issue: "#7934",
-    what: "the membership lookup names its entity by a string",
-    error: /host\/app\.ts:\d+ TS2345 .*'EntityName</,
-    cells: [
-      "corpus/{effective-permissions,registry-founded,support-cause,tenant-membership}",
-      "corpus/tenant-source-path",
-    ],
-  },
-  {
-    issue: "#7934",
-    what: "an aggregated money column is read from a row typed `unknown`",
-    error: /host\/query-projections\.ts:\d+ TS2345 .*parameter of type 'Value'/,
-    cells: [
-      "corpus/{projection-agg-filters,projection-aggregation,projection-groupby}",
-      "corpus/projection-tph-source",
-    ],
-  },
   {
     issue: "#7934",
     what: "a workflow answers its saga row through a cast the row class does not allow",
     error: /host\/workflows\.ts:\d+ TS2352 .*'HoldRow'/,
-    cells: ["corpus/{workflow-expected-failure,workflow-tx-continuation}"],
+    cells: ["corpus/workflow-tx-continuation"],
+  },
+
+  // ── Node: a type name the modules it lands in already hold ──────────────
+  {
+    issue: "#8065",
+    what: "an author's type named like one the workflows module also holds",
+    error: /^(?:host\/app|host\/boot|host\/workflows)\.ts:\d+ TS\d+ /,
+    cells: [
+      "landing/event.NoopDomainEventDispatcher",
+      "landing/workflow.{DELIVERY_TARGETS,DURABLE_EVENT_TYPES,DeliveryTarget,EventOrigin,FRAME_DESTINATION,InProcessDispatchOptions,OutboxClaim,PARK_UNDESTINED,PICK_DELIVERY,ReferencedInUseError,WState}",
+    ],
   },
   {
-    issue: "#7931",
-    what: "a find compares a `decimal` column, a string on its row, with a number",
-    error: /repository\.ts:\d+ TS2345 .*'FilterQuery</,
-    cells: ["corpus/{projection-params,scaffold-projection-params}"],
-  },
-  {
-    issue: "#7934",
-    what: "a fresh saga row leaves out an optional state field",
-    error: /host\/workflows\.ts:\d+ TS2345 .*'FulfilmentRow/,
-    cells: ["corpus/projection-implicit-sub"],
-  },
-  {
-    issue: "#7934",
-    what: "an entity part's row class is named like a value object",
-    error: /repository\.ts:\d+ TS2300 Duplicate identifier 'LineRow'/,
-    cells: ["corpus/admitted-type-names"],
-  },
-  {
-    issue: "#8050",
-    what: "a repository declares a `Db` of its own beside the author's",
-    error: /c\/(?:dispatch|\w+\.repository)\.ts:\d+ TS2\d+ /,
-    cells: ["name/{enumType,valueObjectType,aggregateType}.Db"],
+    issue: "#8065",
+    what: "an author's type named like one the bus also holds",
+    error: /^(?:c\/bus)\.ts:\d+ TS\d+ /,
+    cells: ["landing/commandRecord.{BusRequest,NodePgDatabase}"],
   },
 
   // ── React on shadcn ─────────────────────────────────────────────────────
@@ -214,11 +168,5 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     what: "a form over a required `File` starts it at null",
     error: /TS2(?:322 Type '(?:null'|Control<).*\{ url|345 .*'TFieldValues')/,
     cells: ["react/{valueObjectField,workflowParam}.File.plain"],
-  },
-  {
-    issue: "#7864",
-    what: "a link on a detail or instance page is given an absent id",
-    error: /(?:detail|instances)\.tsx:\d+ TS2322 .*'undefined' is not assignable to type 'string'/,
-    cells: ["react/{valueObjectField,workflowState}.id.opt"],
   },
 ];

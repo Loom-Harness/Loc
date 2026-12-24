@@ -22,9 +22,10 @@ import {
   type ScopeEnum,
 } from "../../ir/util/reachable-types.js";
 import { AUDIT_ENTRY_TYPE, AUDIT_HISTORY_FIND } from "../../util/audit-names.js";
-import { plural, snake, upperFirst } from "../../util/naming.js";
+import { lowerFirst, plural, snake, upperFirst } from "../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
+import { declareLocals } from "../_imports/ts.js";
 import { SCHEMA_NAMES } from "../_symbols/plan.js";
 import { hookFnName } from "../_walker/js-target-helpers.js";
 import type { FrontendAggregate } from "./aggregate-model.js";
@@ -38,6 +39,7 @@ import {
   isOptionalRequest,
   NO_RECORD_SCHEMAS,
   provenancedZod,
+  schemaRef,
   zodForRequest,
 } from "./zod-schemas.js";
 // ---------------------------------------------------------------------------
@@ -647,10 +649,9 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
     lines.push("");
   }
 
-  return withFormTextImports(
-    narrowSegImport(lines.join("\n")),
-    "../lib/form-text",
-    "../lib/schemas",
+  return declareLocals(
+    withFormTextImports(narrowSegImport(lines.join("\n")), "../lib/form-text", "../lib/schemas"),
+    `src/api/${lowerFirst(agg.name)}.ts`,
   );
 }
 
@@ -687,7 +688,7 @@ export function emitOperationUnionResponse(
       // Success entity (typically the aggregate) — extend its response schema.
       return `${v.name}Response.extend({ ${literal} })`;
     }
-    if (v.kind === "valueobject") return `${v.name}Schema.extend({ ${literal} })`;
+    if (v.kind === "valueobject") return `${schemaRef(v.name)}.extend({ ${literal} })`;
     // Scalar / id / none variant — the tagged `{ type, value? }` carrier.
     if (v.kind === "none") return `z.object({ ${literal} })`;
     return `z.object({ ${literal}, value: ${zodForResponse(v, false)} })`;
@@ -887,7 +888,7 @@ function zodForResponseInner(t: TypeIR): string {
       return "z.string()";
     case "enum":
     case "valueObject":
-      return `${info.base}Schema`;
+      return schemaRef(info.base);
     case "entity":
       return `${info.base}Response`;
     case "provenanced":

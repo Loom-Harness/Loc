@@ -38,7 +38,11 @@ import { enumPool, findValueObjectInScope } from "../../../ir/util/reachable-typ
 import { isRefCollectionType } from "../../../ir/util/ref-collection.js";
 import type { ResolvedDataSource } from "../../../ir/util/resolve-datasource.js";
 import { effectiveSavingShape } from "../../../ir/util/resolve-datasource.js";
-import { type ValueCollectionIR, valueCollectionsFor } from "../../../ir/util/value-collections.js";
+import {
+  isValueCollectionType,
+  type ValueCollectionIR,
+  valueCollectionsFor,
+} from "../../../ir/util/value-collections.js";
 import {
   type BuiltinField,
   type BuiltinStore,
@@ -51,7 +55,6 @@ import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../../../util/row-version
 import { TS_RUNTIME } from "../../_symbols/plan.js";
 import { drizzleIdColumn, drizzleRuntimeColumn, drizzleScalarColumn } from "../codec-spelling.js";
 import { authModule, NODE_MODULES } from "../layout.js";
-import { renderTsExpr } from "../render-expr.js";
 import {
   HISTORY_TABLES_OF,
   type HistoryTarget,
@@ -59,6 +62,7 @@ import {
   historyTableConst,
   renderHistoryLookup,
 } from "./history-tables.js";
+import { storedEventReader } from "./stored-event.js";
 /** Per-aggregate dataSource lookup the orchestrator passes in.  Lets
  *  the schema emitter ask "what schema / tablePrefix does THIS
  *  aggregate's storage binding say?" without coupling to the
@@ -102,10 +106,6 @@ export function renderSchema(
   opts: {
     /** Where the deployable keeps its system tables. */
     systemTables: SystemTables;
-    /** The aggregates whose audit rows this deployable writes, each against
-     *  its context's schema (`historyTargets`): one `audit_records` table per
-     *  schema, plus the `auditRecordsOf` lookup the writers go through. */
-    audit?: readonly HistoryTarget[];
     /** The same for `provenance_records` and `provenanceRecordsOf`. */
     provenance?: readonly HistoryTarget[];
     /** The deployable maps the outbox table (`ChannelPlan.hostedDurable` is
@@ -341,10 +341,9 @@ export function renderSchema(
   for (const [owner, info] of eventLogs) {
     tables.push(emitEventLogTable(owner, info));
   }
-  // The audit and provenance history: one table per context schema, and the
+  // The provenance history: one table per context schema, and the
   // per-aggregate lookup every writer and reader goes through.
   for (const [kind, targets, render] of [
-    ["audit", opts.audit, auditTable],
     ["provenance", opts.provenance, provenanceTable],
   ] as const) {
     if (!targets || targets.length === 0) continue;
@@ -465,10 +464,7 @@ export function renderSchema(
       // A built-in's stored-event column redacts by the caller (`storedEventJson`).
       ...(ctx.aggregates.some((a) => a.builtin && runtimeTableStore(a.name)) &&
       eventPayloadMasks(ctx).length > 0
-        ? [
-            `import { requireCurrentUser } from "${authModule("middleware")}";`,
-            `import type { User } from "${authModule("user-types")}";`,
-          ]
+        ? [`import { requireCurrentUser } from "${authModule("middleware")}";`]
         : []),
       `import { ${imports} } from "drizzle-orm/pg-core";`,
       ...[...new Set(shared.map((e) => opts.context!.enumModule(e.name)))].map(
@@ -494,15 +490,13 @@ export function renderRuntimeSchema(opts: {
   readonly systemTables: SystemTables;
   readonly enums: readonly { name: string; values: readonly string[] }[];
   readonly outbox: boolean;
-  /** The audit / provenance history: one table per context schema and the
+  /** The provenance history: one table per context schema and the
    *  lookup every writer and reader goes through (`renderSchema`'s). */
-  readonly audit?: readonly HistoryTarget[];
   readonly provenance?: readonly HistoryTarget[];
 }): string {
   const tables: string[] = [];
   const schemaNames: string[] = [];
   for (const [kind, targets, render] of [
-    ["audit", opts.audit, auditTable],
     ["provenance", opts.provenance, provenanceTable],
   ] as const) {
     if (!targets || targets.length === 0) continue;
@@ -720,28 +714,14 @@ function emitBuiltinTable(
   ].join("\n");
 }
 
-/** A read-only `jsonb` column holding a stored event's wire: it drops `keys`
- *  (the runtime's own) and redacts each `mask unless` field of the event the
- *  object names in its `type`, unless the caller passes the field's predicate
- *  (`eventPayloadMasks`).  A read with no caller redacts every masked field. */
+/** A read-only `jsonb` column holding a stored event's wire, as a caller reads
+ *  it (`storedEventReader`). */
 function storedEventJson(
   keys: readonly string[],
   masks: readonly EventPayloadMask[],
   col: string,
 ): string {
-  const drop = keys.map((k) => `delete c[${JSON.stringify(k)}];`).join(" ");
-  const arms = masks.map((m) => {
-    const lines = m.fields.map((f) => {
-      const pred = renderTsExpr(f.pred, { thisName: "this", principalExpr: "currentUser" });
-      return `if (!(currentUser !== null && (${pred}))) c[${JSON.stringify(f.name)}] = null;`;
-    });
-    return `if (c.type === ${JSON.stringify(m.event)}) { ${lines.join(" ")} }`;
-  });
-  const redact =
-    arms.length > 0
-      ? `let currentUser: User | null = null; try { currentUser = requireCurrentUser(); } catch { currentUser = null; } ${arms.join(" else ")} `
-      : "";
-  return `customType<{ data: unknown; driverData: unknown }>({ dataType: () => "jsonb", fromDriver: (v) => { const o = typeof v === "string" ? JSON.parse(v) : v; if (o === null || typeof o !== "object" || Array.isArray(o)) return o; const c = { ...(o as Record<string, unknown>) }; ${drop} ${redact}return c; } })(${JSON.stringify(col)})`;
+  return `customType<{ data: unknown; driverData: unknown }>({ dataType: () => "jsonb", fromDriver: ${storedEventReader(keys, masks)} })(${JSON.stringify(col)})`;
 }
 
 /** A delivery column of the outbox as a drizzle column builder — on PGlite
@@ -749,36 +729,6 @@ function storedEventJson(
 function drizzleDeliveryColumn(c: DeliveryColumn): string {
   const base = drizzleRuntimeColumn({ kind: c.type }, c.name);
   return c.nullable ? base : `${base}.notNull()`;
-}
-
-/** One schema's audit table — `tableFactory` is `pgTable` or the schema's
- *  `<schema>Schema.table`. */
-function auditTable(name: string, tableFactory: string): string {
-  return `export const ${name} = ${tableFactory}("audit_records", {
-  auditId: text("audit_id").primaryKey(),
-  operationId: text("operation_id").notNull(),
-  action: text("action").notNull(),
-  targetType: text("target_type").notNull(),
-  targetId: text("target_id").notNull(),
-  actor: jsonb("actor"),
-  // NULLABLE like the shared MigrationsIR auditTableShape: a lifecycle action
-  // only has one side — create has no before, destroy has no after — and the
-  // writers pass null on exactly those paths.  On PGlite the Drizzle table IS
-  // the DDL (no migration runs), so a .notNull() here turns every audited
-  // create into a not-null violation that rolls the aggregate save back.
-  before: jsonb("before"),
-  after: jsonb("after"),
-  at: timestamp("at", { withTimezone: true }).notNull(),
-  status: text("status").notNull(),
-  correlationId: text("correlation_id"),
-  scopeId: text("scope_id"),
-  parentId: text("parent_id"),
-  tenantId: text("tenant_id"),
-  operatingOrg: text("operating_org"),
-}, (t) => [
-  index("audit_records_target_idx").on(t.targetType, t.targetId),
-  index("audit_records_correlation_idx").on(t.correlationId),
-]);`;
 }
 
 // Provenance history table.  Emitted only when the model declares at least
@@ -879,6 +829,11 @@ function emitEmbeddedTable(
   lines.push(`export const ${lowerFirst(plural(agg.name))} = ${tableFactory}("${tableName}", {`);
   lines.push(`  id: ${drizzleIdColumn("id")}.primaryKey(),`);
   for (const f of agg.fields) {
+    if (isValueCollectionType(f.type)) {
+      const not = f.optional ? "" : ".notNull()";
+      lines.push(`  ${f.name}: jsonb("${snake(f.name)}").array()${not},`);
+      continue;
+    }
     if (isRefCollectionType(f.type)) {
       const not = f.optional ? "" : ".notNull()";
       lines.push(`  ${f.name}: jsonb("${snake(f.name)}")${not},`);
@@ -946,7 +901,7 @@ function emitWorkflowStateTable(
       lines.push(...drizzleColumnLines(f, ctx).map((s) => `  ${s}`));
     }
   }
-  // The instance's org, which leads its key (`workflowInstanceRowScope`).
+  // The instance's tenant, which leads its key (`workflowInstanceRowScope`).
   if (scope) {
     const unknown = JSON.stringify(INSTANCE_UNKNOWN_TENANT);
     lines.push(`  ${scope.field}: text("${scope.column}").notNull().default(${unknown}),`);

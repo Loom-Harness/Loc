@@ -52,7 +52,7 @@ describe("typed page parameters in walker-rendered pages", () => {
       system S {
         subdomain M {
           context C {
-            aggregate Customer { name: string }
+            aggregate Customer is optimisticallyConcurrent { name: string }
           }
         }
         ui WebApp {

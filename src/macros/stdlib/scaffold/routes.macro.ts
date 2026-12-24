@@ -53,16 +53,16 @@ const routedName = (r: Route): string | undefined => r.target?.handler ?? r.send
  *  query and handler (`src/macros/stdlib/registry-search.ts`). */
 function registrySearchOf(
   ctx: BoundedContext,
-  registry: string | undefined,
+  registries: ReadonlySet<string> | undefined,
 ): { name: string; path: string } | undefined {
-  if (!registry) return undefined;
   const members = ctx.members ?? [];
-  if (!members.some((m) => isAggregate(m) && m.name === registry)) return undefined;
-  const name = `Search${plural(registry)}`;
+  const registry = members.find((m) => isAggregate(m) && registries?.has(m.name));
+  if (!registry || !isAggregate(registry)) return undefined;
+  const name = `Search${plural(registry.name)}`;
   const has = (type: string) =>
     members.some((m) => m.$type === type && "name" in m && m.name === name);
   if (!has("QueryHandler") || !has("PayloadDecl")) return undefined;
-  return { name, path: `${collectionPath(registry)}/search` };
+  return { name, path: `${collectionPath(registry.name)}/search` };
 }
 
 /** Emit a `route <METHOD> <path> -> <Context>.<Handler>` for every eligible
@@ -118,7 +118,7 @@ export default defineMacro({
       const taken = new Set(scaffoldNameConflicts(ctx).map((c) => c.name));
       // The registry search, before the registry's `/{id}` read so `search` is
       // never taken for an id.  The tenancy block writes its handler.
-      const search = registrySearchOf(ctx, facts?.tenancyRegistry);
+      const search = registrySearchOf(ctx, facts?.registries);
       if (
         search &&
         !authored.has(routeSlotOf("GET", search.path)) &&
@@ -214,10 +214,10 @@ export default defineMacro({
             : route("GET", path, handlerRef(ctx.name, handler)),
         );
       }
-      // The tenancy's membership feed, org-less: the org switcher's "your
-      // orgs" source.  The membership macro emits its handler.
+      // The tenancy's membership feed, tenant-less: the tenant switcher's "your
+      // tenants" source.  The membership macro emits its handler.
       const holdsMembership = (ctx.members ?? []).some(
-        (m) => isAggregate(m) && m.name === facts?.membership,
+        (m) => isAggregate(m) && facts?.memberships?.has(m.name),
       );
       if (holdsMembership && !authored.has(routeSlotOf("GET", MEMBERSHIP_FEED_PATH))) {
         out.push(route("GET", MEMBERSHIP_FEED_PATH, handlerRef(ctx.name, MEMBERSHIP_FEED_HANDLER)));

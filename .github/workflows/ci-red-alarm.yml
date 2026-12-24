@@ -59,6 +59,7 @@ on:
       - "Channels (broker runtime e2e)"
       - "Cleanup old workflow artifacts"
       - "Conformance full (nightly)"
+      - "Conformance gate and attack sweep (nightly)"
       - "Conformance parity (per-PR)"
       - "Context integration (runtime e2e)"
       - "Corpus compile gate (Elixir)"

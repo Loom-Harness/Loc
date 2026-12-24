@@ -18,7 +18,9 @@ capability softDeletable {
 aggregate Order is softDeletable { subject: string }   // gains the field + filter
 ```
 
-`softDeletable`, `auditable`, `tenantOwned`, `tenantRegistry`, and `versioned`
+## Built-in capabilities
+
+`softDeletable`, `timestamped`, `attributed`, `tenantOwned`, `tenantRegistry`, and `optimisticallyConcurrent`
 ship **built in** (the toolchain prelude, `src/macros/prelude.ts`) — available by
 name with nothing declared.  `sharing` is not a capability: it is a macro that
 tags its host like one (see [Relationship to macros](#relationship-to-macros)). The `softDelete()`/`restore()` operations stay in the `softDelete`
@@ -30,17 +32,19 @@ stays a hard delete (the advisory `loom.crud-hard-delete` says so; see
 additionally requires a `tenancy using <Registry>` block — see
 [`tenancy.md`](tenancy.md).
 
-`auditable` **requires a principal**, for the same reason: it stamps
-`createdBy`/`updatedBy` from `currentUser`, so the system needs a `user { ... }`
-block and the hosting deployable needs `auth: required`. Without them there is
-nothing to stamp from and the model is rejected
-(`loom.stamp-principal-without-auth`):
+`timestamped` stamps `createdAt` / `updatedAt` and needs nothing.
+`attributed` stamps `createdBy` / `updatedBy` from `currentUser`, so it
+**requires a principal**: the system needs a `user { ... }` block and the hosting
+deployable needs `auth: required`. Without them there is nothing to stamp from and
+the model is rejected (`loom.stamp-principal-without-auth`). `auditable` is not a
+name in the language; writing it is an error (`loom.removed-auditable`) that names
+the two:
 
 ```ddd
 system Shop {
   user { id: string  email: string }                       // the principal …
   subdomain S { context S {
-    aggregate Widget is auditable has crud { code: string }
+    aggregate Widget is attributed has crud { code: string }
   } }
   deployable api { platform: node  contexts: [S]  …  auth: required  serves: none }   // … and auth
 }
@@ -51,7 +55,9 @@ no `aggregate User` and none is needed. The two fields are `managed`, so they
 never appear as form inputs, and a scaffolded list/detail page renders them as
 read-only stamped values rather than as links to an aggregate detail route.
 
-`versioned` (optimistic concurrency) adds a single `rowVersion: int token = 1`
+`optimisticallyConcurrent` is opt-in: write it last in the `is` list of each
+row-stored aggregate that needs it (or on a context). `ddd new` writes it and no
+macro adds it; an aggregate without it is last-write-wins. It adds a single `rowVersion: int token = 1`
 field (SQL column `row_version`, wire key `rowVersion`). Every backend's save
 path emits a guarded write (`UPDATE … WHERE id = $1 AND row_version = $2`,
 bumping `row_version`) and returns HTTP
@@ -64,7 +70,7 @@ the column plainly and drives the bump itself rather than delegating to JPA
 `@Version`:
 
 ```ddd
-aggregate Order is versioned { subject: string }
+aggregate Order is optimisticallyConcurrent { subject: string }
 ```
 
 The predicate `aggregateIsVersioned()` (`src/ir/util/versioned-capability.ts`) is
@@ -81,7 +87,7 @@ it is what the structural printer and the "unfold macro" action eject for an
 expanded aggregate, so it re-parses as the counter itself:
 
 ```ddd
-aggregate RuleSet has crud {
+aggregate RuleSet is optimisticallyConcurrent, has crud {
   version: int immutable = 1   // plain data — fine
   rowVersion: string           // loom.version-field-collision (`rowVersion: int` is the counter)
 }
@@ -103,11 +109,11 @@ rather than decide:
 
 | Write path | `checksVersion` | Guard |
 |---|---|---|
-| any named operation of a `versioned` aggregate — `update`, every other command, value-returning or not, any saving shape | `if-match` (the header, falling back to the loaded version) | the row's `row_version` column |
+| any named operation of an `optimisticallyConcurrent` aggregate — `update`, every other command, value-returning or not, any saving shape | `if-match` (the header, falling back to the loaded version) | the row's `row_version` column |
 | an operation of a `persistedAs: eventLog` aggregate | `handle` (the stream version the fold reached) | the `(stream_id, version)` key (RS-41) |
 | a workflow / handler save of a row or stream the body **loaded** | `handle` | as above |
 | a `create`, or a workflow save of a row the body **created** | `none` (an insert) | the primary key |
-| the canonical `destroy` of a `versioned` aggregate | `if-match` (a stale tag is a 409 before the delete; no tag, or `*`, checks against the loaded version) | the row's `row_version` column |
+| the canonical `destroy` of an `optimisticallyConcurrent` aggregate | `if-match` (a stale tag is a 409 before the delete; no tag, or `*`, checks against the loaded version) | the row's `row_version` column |
 | the canonical `destroy` of an event-sourced aggregate | `none` | — |
 
 A write that loses its check answers 409 whether or not it carried a tag; the
@@ -148,7 +154,7 @@ of the host aggregate.  The expression has `this` in scope and is
 type-checked exactly like an invariant body.
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   isDeleted: bool
   subject: string
 
@@ -167,8 +173,8 @@ capability softDeletable {
 }
 
 context Sales {
-  aggregate Order  is softDeletable { subject: string }  // gains the filter
-  aggregate Public { name: string }                        // no filter
+  aggregate Order  is softDeletable, optimisticallyConcurrent { subject: string }  // gains the filter
+  aggregate Public is optimisticallyConcurrent { name: string }                        // no filter
 }
 ```
 
@@ -180,7 +186,7 @@ column on either side.  This is how a filter branches on role — "agents see
 every ticket, customers see their own":
 
 ```ddd
-aggregate Ticket {
+aggregate Ticket is optimisticallyConcurrent {
   customer: Customer id
   filter currentUser.role == agent || this.customer == currentUser.customerId
 }
@@ -206,14 +212,14 @@ not give, so no backend leaves the comparison to SQL), and the term is never
 true without a principal.  Because a capability filter is installed on every
 read of the aggregate, the synthesised `GET /<plural>/{id}` included, a
 principal term is the way to scope single-record reads by role today (the
-by-id route has no `requires` surface; see `loom.default-deny-by-id-ungated`
-in [auth.md](auth.md)).  A filtered-out row reads 404 there.
+by-id route takes its `requires` from `policy { read … }` alone; see
+[auth.md](auth.md)).  A filtered-out row reads 404 there.
 
 A typed `kind: api` call to another deployable forwards the caller's own
-credential and its `x-org-context` org switch
+credential and its `x-tenant-context` tenant switch
 ([auth.md](auth.md#calling-an-api-that-requires-auth)), so the callee's
-capability filters and stamps (`currentUser` and `organizationContext`
-included) run against that forwarded principal and operating org.
+capability filters and stamps (`currentUser` and `currentTenant`
+included) run against that forwarded principal and operating tenant.
 
 Only `==` / `!=` qualify — an ordering between two host values has no single
 meaning across the host languages — and only in a capability `filter` (inline,
@@ -357,7 +363,7 @@ A non-optional `updatedAt`-style column is filled on insert only by the
 fresh row.
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   subject: string
   createdAt: datetime
   updatedAt: datetime
@@ -373,11 +379,11 @@ aggregate Order {
 ```
 
 To apply stamps to some aggregates and not others, bundle them in a
-`capability` (the built-in `auditable` is exactly this) and opt in per
-aggregate with `is auditable`, which contributes the four audit fields
-(`createdAt`, `updatedAt`, `createdBy`, `updatedBy`) and both stamps — nothing
-is declared by hand. The principal-typed `createdBy` / `updatedBy` come only
-from `auditable`: a hand-written `createdBy: User id` does not resolve.
+`capability` (the built-ins `timestamped` and `attributed` are exactly this) and
+opt in per aggregate with `is timestamped, attributed`, which contributes the four
+fields (`createdAt`, `updatedAt`, `createdBy`, `updatedBy`) and both stamps —
+nothing is declared by hand. The principal-typed `createdBy` / `updatedBy` come
+only from `attributed`: a hand-written `createdBy: User id` does not resolve.
 
 ### Stamp targets are server-owned wire fields
 
@@ -461,6 +467,36 @@ event-sourced aggregate), `loom.stamp-read-before-flush` and, for one elixir
 shape, `loom.stamp-reads-aggregate-unsupported`.  See chapter 11
 ([Validator-gated stamp cases](language-reference/11-capabilities-filters-stamps.md#validator-gated-stamp-cases)).
 
+### `ignoring` on a create — keep imported values
+
+A create in a workflow, reactor or handler body may skip a capability's stamp
+for that one row. The call then supplies every field the capability stamps:
+
+```ddd
+let e = Entry.create(memo: cmd.memo, createdAt: cmd.at, updatedAt: cmd.at) ignoring timestamped
+```
+
+On `platform: node` the factory takes the values beside its input, and the
+insert writes them instead of stamping over them:
+
+```ts
+const e = Entry.create({ memo: cmd.memo, _imported: { createdAt: cmd.at, updatedAt: cmd.at } });
+```
+
+A later write of the row stamps as usual. A `send` takes no `ignoring`: carry
+the values on the command and write the clause on the handler's create. `ignoring *` skips every capability
+stamp except the tenant's. An aggregate's own `stamp` block belongs to no
+capability and always runs.
+
+| Refusal | When |
+|---|---|
+| `loom.ignoring-create-missing-field` | a field the ignored capability stamps is not passed |
+| `loom.ignoring-create-tenant` | `ignoring tenantOwned` (create in another tenant with `with currentTenant = … { }`) |
+| `loom.ignoring-create-no-stamp` | the name stamps nothing on this aggregate |
+| `loom.ignoring-create-event-log` | the aggregate is `persistedAs: eventLog` |
+| `loom.ignoring-send` | `ignoring` is written on a `send` |
+| `loom.target-frozen-unsupported` | the context is hosted by a frozen backend |
+
 ## `precondition <event> <expr> [else <Error>]` — save-time preconditions
 
 A save-time precondition is a predicate the store checks **atomically with
@@ -529,8 +565,8 @@ come in any order, either word may repeat, and a bare name after a comma
 continues the previous word:
 
 ```ddd
-aggregate Order is tenantOwned, softDeletable has crud, softDelete { subject: string }
-aggregate Order is tenantOwned, softDeletable has crud, softDelete { subject: string }
+aggregate Order is tenantOwned, softDeletable, optimisticallyConcurrent has crud, softDelete { subject: string }
+aggregate Order is tenantOwned, softDeletable, optimisticallyConcurrent has crud, softDelete { subject: string }
 ```
 
 The formatter prints one canonical form: the `is` items first, then the
@@ -601,8 +637,8 @@ The two mechanisms split by what they add:
 | Defined in | `capability Name { … }` (`.ddd`), or the prelude | TypeScript via `defineMacro` ([`macro-api.md`](macro-api.md)), or the stdlib |
 | `unfold` shows | the mixed-in fields, filter and stamps | the generated source |
 
-A `capability` subsumes the field/filter/stamp macros: `auditable`,
-`softDeletable`, `tenantOwned`, `tenantRegistry` and `versioned` are built-in
+A `capability` subsumes the field/filter/stamp macros: `timestamped`, `attributed`,
+`softDeletable`, `tenantOwned`, `tenantRegistry` and `optimisticallyConcurrent` are built-in
 capabilities, not macros.  Macros remain for **operations and structure** —
 `softDelete` (operations), `crud`, `scaffold*`.  See
 [`scaffold-macros.md`](scaffold-macros.md).
@@ -643,12 +679,12 @@ at the aggregate with `loom.target-unsupported`:
 
 | pair | verdict |
 |---|---|
-| `persistedAs: eventLog` with `versioned` | refused on every backend (`#feature-composition-broken`). The stream is the concurrency control, and nothing folds the spliced `version`. |
+| `persistedAs: eventLog` with `optimisticallyConcurrent` | refused (`loom.target-unsupported`). The stream is the concurrency control. |
 | `persistedAs: eventLog` with `softDeletable` | refused on every backend (`#feature-composition-broken`). No event-sourced read filters `isDeleted`. |
-| `persistedAs: eventLog` with `auditable` | refused by `loom.stamp-on-event-sourced-invalid`. |
+| `persistedAs: eventLog` with `timestamped` / `attributed` | refused by `loom.stamp-on-event-sourced-invalid`. |
 | `persistedAs: eventLog` with `tenantOwned` | supported, except on node's `persistence: mikroorm`: the stream carries its tenant as stored-event metadata ([`tenancy.md`](tenancy.md#event-sourced-aggregates--the-tenant-lives-on-the-stream)). |
 | `shape: document` with `softDeletable` | supported, except on elixir (`#feature-composition-broken`): the declared create there demands `isDeleted`. |
-| `persistedAs: eventLog` / `shape: document` with a `provenanced` field; `shape: document` with `auditable`; `auditable` or a `provenanced` field anywhere in a hierarchy; `softDeletable` on an abstract base | refused on every backend (`#feature-composition-unwitnessed`): no behavioural fixture runs the pair yet. |
+| `persistedAs: eventLog` / `shape: document` with a `provenanced` field; `shape: document` with `timestamped` / `attributed`; `timestamped` / `attributed` or a `provenanced` field anywhere in a hierarchy; `softDeletable` on an abstract base | refused on every backend (`#feature-composition-unwitnessed`): no behavioural fixture runs the pair yet. |
 
 Every other pair of these axes is supported on all five backends.
 
@@ -665,13 +701,13 @@ Pairs whose features meet at a deployable, a resource or a field, rather than on
 
 ```ddd
 event Opened { account: Account id, owner: string }
-aggregate Account persistedAs: eventLog, is versioned {
+aggregate Account persistedAs: eventLog, is optimisticallyConcurrent {
   owner: string
   create open(owner: string) { emit Opened { account: id, owner: owner } }
   apply(e: Opened) { owner := e.owner }
 }
 // loom.target-unsupported: aggregate 'Account' (`persistence:eventLog` with
-// `capability:versioned`) — deployable 'd' (backend 'node') generates code for
+// `capability:optimisticallyConcurrent`) — deployable 'd' (backend 'node') generates code for
 // this combination that compiles but does not behave as either feature promises.
 ```
 

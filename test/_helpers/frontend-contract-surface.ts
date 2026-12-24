@@ -83,6 +83,12 @@ const ENVELOPE_KEYS = [
   "events",
   "workflows",
   "projections",
+  "foldedProjections",
+  "readModelListeners",
+  "readModels",
+  "source",
+  "sourceKind",
+  "projection",
   "valueObjects",
   "enums",
   "values",
@@ -97,6 +103,8 @@ const ENVELOPE_KEYS = [
   "name",
   "type",
   "optional",
+  // A `secret` value object member, which a client sends and no read answers.
+  "writeOnly",
   "kind",
 ];
 
@@ -304,6 +312,7 @@ export function surfaceViolations(
       out.push(`wire.workflows.${w.name}: a request base on a workflow no command starts`);
   }
   against(wire.projections, "projections", s.projections);
+  against(wire.foldedProjections, "foldedProjections", s.projections);
   for (const a of (wire.aggregates as Json[]) ?? []) {
     if (a.createRequest !== undefined && !s.records.has(a.createRequest as string))
       out.push(

@@ -135,7 +135,7 @@ describe("loom.update-gate-suggestion", () => {
     subdomain Claims {
       context Core has handlers {
         enum ClaimStatus { Submitted, UnderReview, Approved, Denied }
-        aggregate Claim {
+        aggregate Claim is optimisticallyConcurrent {
           status: ClaimStatus
           description: string
           derived display: string = description

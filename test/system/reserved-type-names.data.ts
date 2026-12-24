@@ -41,6 +41,9 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     // The answer door (`platform/wire.ts`) binds no model name.
     "JSONParsed",
     "TypedResponse",
+    // The row marks (`platform/row.ts`) bind no model name; a gates module imports
+    // it under an alias beside a domain type of the same name.
+    "Caller",
     // The route door (`platform/route.ts`) binds no model name.
     "RouteConfig",
     "RouteHandler",
@@ -101,6 +104,8 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Decimal",
     "DisallowedError",
     "Document",
+    // obs/query-error.ts patches drizzle's error class; that unit binds no model name.
+    "DrizzleQueryError",
     "Element",
     "EntityManager",
     "Error",
@@ -117,13 +122,13 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Extract",
     "ForbiddenError",
     "Function",
+    "Gauge",
     "Generator",
     "Global",
     "HTTPException",
     "Headers",
     "Histogram",
     "History",
-    "HistoryWrite",
     // imported by the mock's http/auth.ts, which binds no model name.
     "Hono",
     "Image",

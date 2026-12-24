@@ -1,0 +1,7 @@
+workflow-create-gate.ddd d/desk-api/badge.routes.ts repository desk/badge.repository
+workflow-create-gate.ddd d/desk-api/grant.routes.ts repository desk/grant.repository
+workflow-create-gate.ddd d/desk-api/org.routes.ts repository directory/org.repository
+workflow-create-gate.ddd d/desk-api/routes.ts host-schema host/schema
+workflow-create-gate.ddd d/desk-api/routes.ts repository desk/badge.repository
+workflow-create-gate.ddd d/desk-api/routes.ts repository desk/grant.repository
+workflow-create-gate.ddd d/desk-api/routes.ts repository directory/org.repository

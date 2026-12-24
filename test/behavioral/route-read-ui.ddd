@@ -10,13 +10,14 @@
 system RouteReadUiSystem {
   subdomain Desk {
     context Support has handlers, dashboard {
-      aggregate Ticket audited has crud {
+      aggregate Ticket is changeAudited, optimisticallyConcurrent, has crud {
         title: string
         closed: bool managed = false
         operation close() when !closed {
           closed := true
         }
       }
+      policy { read AuditEntry requires true }
     }
   }
 

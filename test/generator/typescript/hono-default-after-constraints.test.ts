@@ -13,7 +13,7 @@ const SRC = `
   system Sys {
     subdomain Ops {
       context Ops {
-        aggregate Widget has crud {
+        aggregate Widget is optimisticallyConcurrent, has crud {
           name: string
           rating: int = 3
           invariant rating >= 1

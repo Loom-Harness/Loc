@@ -1,5 +1,5 @@
 import { ref } from "../../../generator/_imports/symbol.js";
-import { refType, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
+import { refType, tsImportSlot, tsNamed, tsPrivate } from "../../../generator/_imports/ts.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
 import { tsInstantWire } from "../../../generator/typescript/codec-spelling.js";
@@ -24,7 +24,7 @@ import {
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import { redactWire } from "../../../generator/typescript/repository-wire-builder.js";
-import { T, TT } from "../../../generator/typescript/ts-symbols.js";
+import { DB, T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../generator/typescript/wire-policy-ts.js";
 import { type CachedHandlerRead, cachedHandlerRead } from "../../../ir/plan/cache.js";
 import { crossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
@@ -62,7 +62,7 @@ import {
 } from "../../../ir/plan/server-default.js";
 import type { PayloadIR } from "../../../ir/types/loom-ir.js";
 import { bytesType } from "../../../ir/util/bytes-type.js";
-import { handlerAction } from "../../../ir/util/handler-action.js";
+import { commandedOperation, handlerAction } from "../../../ir/util/handler-action.js";
 import { bodyCreatesNeedCurrentUser } from "../../../ir/util/op-gates.js";
 import { wholeRecord } from "../../../ir/util/request-record.js";
 import { responseMaskPlan, responseWireFor } from "../../../ir/util/response-wire.js";
@@ -93,6 +93,7 @@ import {
 import { projectionWireName } from "./projection-builder.js";
 import { bodyZod, recordFieldSeeds, recordSchemaDecl } from "./record-body.js";
 import { answersReferencedDelete } from "./referenced-delete.js";
+import { voSchemaFields } from "./wire-schema-decls.js";
 
 /** A route handler body's binding of the request principal. */
 /** The route's masking principal read off the Hono context, which a dispatch
@@ -245,6 +246,7 @@ import {
 } from "./routes-builder.js";
 import { PROVENANCE_LINEAGE_DECL } from "./wire-schema-decls.js";
 import {
+  bodySends,
   collectReposForWorkflow,
   dispatchWorkflowEvents,
   entryErrorAnswer,
@@ -256,6 +258,7 @@ import {
   readRepoResolver,
   renderExprWithParams,
   repoHandles,
+  sendsNeedUser,
   transactionOpts,
 } from "./workflow-builder.js";
 import type { SentRecord } from "./workflow-send-builder.js";
@@ -797,12 +800,15 @@ function emitRouteHandlerBody(
   /** The route reaches a workflow start (`routedStart`): the body is the
    *  workflow's, run through its record's `dispatch<Record>`. */
   start?: { readonly dispatch: SentRecord; readonly whole: boolean },
+  /** The records a handler's `send` of a query dispatches.  A query commits
+   *  nothing, so it needs no database here: its dispatch takes its own. */
+  records: ReadonlyMap<string, SentRecord> = NO_RECORDS,
 ): string[] {
   // Whether the route's caller is resolved: a deployable with no sign-in emits
   // no principal module, so a body there is handed no principal.
   const hostPrincipal =
     hatchHost === undefined || requiresSignIn(hatchHost.deployable, hatchHost.sys);
-  // The emits of the body that raise their event across orgs.
+  // The emits of the body that raise their event across tenants.
   const tenancyHost = cacheHost?.sys ?? hatchHost?.sys;
   const routeCrossOrg = tenancyHost ? crossOrgEmits(tenancyHost, h.statements) : NO_CROSS_ORG;
   // paged-run queryHandler: `queryHandler H(...): <Agg> paged { let r =
@@ -1171,7 +1177,8 @@ function emitRouteHandlerBody(
     !start &&
     hostPrincipal &&
     (handlerNeedsCurrentUser(h, ctx) ||
-      (!h.extern && bodyCreatesNeedCurrentUser(h.statements, ctx))) &&
+      (!h.extern && bodyCreatesNeedCurrentUser(h.statements, ctx)) ||
+      sendsNeedUser(h.statements, records)) &&
     !principalAtDoor
   )
     out.push(CURRENT_USER_BIND);
@@ -1325,6 +1332,7 @@ function emitRouteHandlerBody(
         cc,
         hostPrincipal,
         tenancyHost,
+        records,
       );
       dispatchSink.push(
         dispatchFunction(ctx.name, recordParam.name, onlyParam, body, usingMikro, ENTRY_RESULT_TS),
@@ -1351,6 +1359,7 @@ function emitRouteHandlerBody(
           cc,
           hostPrincipal,
           tenancyHost,
+          records,
         ),
       );
     }
@@ -1402,7 +1411,6 @@ function emitRouteHandlerBody(
   const announcer = handlerAnnouncer(ctx, h.statements, h.savesAtExit, {
     handle,
     handleOf,
-    repoVarByAgg,
     usingMikro,
   });
   const chunks = renderWorkflowStmtChunks(
@@ -1418,7 +1426,7 @@ function emitRouteHandlerBody(
           undefined,
           writeScope,
           undefined,
-          undefined,
+          bodySends(h.statements, { handle, events: dispatcher }, records),
           false,
           undefined,
           undefined,
@@ -1636,6 +1644,8 @@ function dispatchName(record: string): string {
   return `dispatch${record}`;
 }
 
+const NO_RECORDS: ReadonlyMap<string, SentRecord> = new Map();
+
 /** One `dispatch<Record>` entry: its function text, the named record type it
  *  takes, and whether it takes the caller's user. */
 export interface DispatchBlock {
@@ -1740,8 +1750,9 @@ function entryHandlerBody(
   cc?: RouteConcurrency,
   /** False in a deployable that resolves no caller (`requiresSignIn`). */
   principal = true,
-  /** The system's tenancy, which decides the body's cross-org emits. */
+  /** The system's tenancy, which decides the body's cross-tenant emits. */
   sys?: Pick<SystemIR, "tenancy" | "dataSources">,
+  records: ReadonlyMap<string, SentRecord> = NO_RECORDS,
 ): string[] {
   const crossOrg = sys ? crossOrgEmits(sys, h.statements) : NO_CROSS_ORG;
   const out: string[] = [];
@@ -1771,7 +1782,6 @@ function entryHandlerBody(
   const announcer = handlerAnnouncer(ctx, h.statements, h.savesAtExit, {
     handle: "tx",
     handleOf,
-    repoVarByAgg,
     usingMikro,
   });
   const body = renderWorkflowStmtChunks(
@@ -1787,7 +1797,7 @@ function entryHandlerBody(
           undefined,
           undefined,
           undefined,
-          undefined,
+          bodySends(h.statements, { handle: "tx", events: "__deferred" }, records),
           false,
           undefined,
           undefined,
@@ -1857,9 +1867,15 @@ function entryHandlerBody(
 function handlerEntryKey(
   h: Handler,
   ctx: EnrichedBoundedContextIR,
-): { kind: EntryKind; owner: { handler: string; operation?: string } } {
+): { kind: EntryKind; owner: { handler: string; operation?: string; commandOperation?: string } } {
   const action = handlerAction(h, ctx);
-  if (!action) return { kind: "explicitRoute", owner: { handler: h.name } };
+  if (!action) {
+    const commandOperation = commandedOperation(h, ctx);
+    return {
+      kind: "explicitRoute",
+      owner: { handler: h.name, ...(commandOperation ? { commandOperation } : {}) },
+    };
+  }
   return {
     kind: action.kind,
     owner: {
@@ -2155,6 +2171,7 @@ export function buildExplicitRoutesFile(
                 h.params[0]!.type.name === routedStart.record,
             }
           : undefined,
+        sentRecords,
       ),
     );
   }
@@ -2189,9 +2206,9 @@ export function buildExplicitRoutesFile(
       ...emitWireSchema(
         `const ${vo.name}Schema`,
         `${vo.name}`,
-        vo.fields.map((f) => ({ name: f.name, base: zodFor(f.type) })),
+        voSchemaFields(vo),
         vo.invariants,
-        new Set(vo.fields.map((f) => f.name)),
+        new Set(voSchemaFields(vo).map((f) => f.name)),
       ),
     );
   }
@@ -2344,6 +2361,7 @@ function contextDispatchBlocks(
   ctx: EnrichedBoundedContextIR,
   usingMikro: boolean,
   hatchHost: HatchHost | undefined,
+  records: ReadonlyMap<string, SentRecord>,
 ): { handler: Handler; block: DispatchBlock }[] {
   return dispatchedHandlers(ctx).map((h) => {
     const sink: DispatchBlock[] = [];
@@ -2362,6 +2380,11 @@ function contextDispatchBlocks(
       usingMikro,
       sink,
       hatchHost,
+      undefined,
+      undefined,
+      false,
+      undefined,
+      records,
     );
     const block = sink[0];
     if (sink.length !== 1 || block?.record !== dispatchedRecord(ctx, h.name)?.record) {
@@ -2382,8 +2405,9 @@ export function buildContextDispatchFile(
   hatchHost: HatchHost | undefined = undefined,
   /** The context's database, on a deployable with several (`ownHandle`). */
   database?: string,
+  sentRecords: ReadonlyMap<string, SentRecord> = new Map(),
 ): { path: string; content: string; entries: DispatchBlock[] } | undefined {
-  const blocks = contextDispatchBlocks(ctx, usingMikro, hatchHost);
+  const blocks = contextDispatchBlocks(ctx, usingMikro, hatchHost, sentRecords);
   if (blocks.length === 0) return undefined;
   const resourceHelperByModule = new Map<string, Set<string>>();
   const apiHelpers = new Set<string>();
@@ -2465,7 +2489,8 @@ export function buildContextBusFile(
   const db = usingMikro ? TT.EntityManager : `NodePgDatabase<typeof ${TT.schema}>`;
   const user = usesUser ? `, currentUser?: ${userType}` : "";
   const out: string[] = [...imports, ""];
-  out.push(`type Db = ${db};`, "");
+  const results = tsPrivate("BusResults");
+  out.push(`type ${DB} = ${db};`, "");
   out.push(`/** Every request the ${ctx.name} bus accepts, tagged by its record. */`);
   out.push("export type BusRequest =");
   entries.forEach((e, i) => {
@@ -2475,13 +2500,13 @@ export function buildContextBusFile(
   // The result of each record, read off its dispatch function.  `send` answers
   // `BusResults[R["type"]]`, so a caller sees its record's own result type
   // without an overload set (which would declare `send` once per record).
-  out.push("type BusResults = {");
+  out.push(`type ${results} = {`);
   for (const e of entries) {
     out.push(`  ${e.record}: Awaited<ReturnType<typeof ${e.fn}>>;`);
   }
   out.push("};", "");
   out.push(
-    `export async function send<R extends BusRequest>(db: Db, events: DomainEventDispatcher, request: R${user}): Promise<BusResults[R["type"]]> {`,
+    `export async function send<R extends BusRequest>(db: ${DB}, events: DomainEventDispatcher, request: R${user}): Promise<${results}[R["type"]]> {`,
   );
   out.push(`  const bus: BusRequest = request;`);
   out.push(`  const tag = bus.type;`);
@@ -2489,7 +2514,7 @@ export function buildContextBusFile(
   for (const e of entries) {
     out.push(
       `    case "${e.record}":`,
-      `      return (await ${e.fn}(db, events, bus.record${e.usesUser ? ", currentUser" : ""})) as BusResults[R["type"]];`,
+      `      return (await ${e.fn}(db, events, bus.record${e.usesUser ? ", currentUser" : ""})) as ${results}[R["type"]];`,
     );
   }
   out.push(`    default: {`);

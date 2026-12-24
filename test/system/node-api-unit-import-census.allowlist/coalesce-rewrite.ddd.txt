@@ -1,0 +1,3 @@
+coalesce-rewrite.ddd d/notes-api/note.routes.ts repository notes/note.repository
+coalesce-rewrite.ddd d/notes-api/routes.ts host-schema host/schema
+coalesce-rewrite.ddd d/notes-api/routes.ts repository notes/note.repository

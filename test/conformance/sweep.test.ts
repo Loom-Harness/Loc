@@ -21,6 +21,7 @@ import { httpSweepHost, mergedDocument, notSweepable } from "../../src/conforman
 import { setDeclaredPlurals } from "../../src/util/naming.js";
 import { buildLoomModel } from "../_helpers/index.js";
 import { withPlurals } from "../_helpers/plurals.js";
+import { theSystem } from "../_helpers/system-view.js";
 
 const BEHAVIORAL = join(__dirname, "..", "behavioral");
 
@@ -31,9 +32,9 @@ system Fake {
   subdomain Core {
     tenancy using Org
     context Work has handlers {
-      aggregate Org has crud { name: string }
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
       policy { write Org requires currentUser.role == hr }
-      aggregate Emp is tenantOwned {
+      aggregate Emp is tenantOwned, optimisticallyConcurrent {
         name: string
         salary: int mask unless currentUser.role == hr
         create(name: string, salary: int) { }
@@ -58,7 +59,7 @@ system Fake {
 
 async function facts(model = MODEL) {
   const loom = await buildLoomModel(withPlurals(model));
-  const sys = loom.systems[0]!;
+  const sys = theSystem(loom);
   return sweepFacts(
     sys,
     sys.deployables[0]!,
@@ -350,8 +351,8 @@ describe("the attack sweep", () => {
   for (const [rule, keys] of ROW_RULES) {
     it(`finds a row rule nobody keeps: ${rule}`, async () => {
       const model = MODEL.replace("policy {", `policy {\n        ${rule}\n`).replace(
-        "Emp is tenantOwned {",
-        "Emp is tenantOwned, auditable {",
+        "Emp is tenantOwned, optimisticallyConcurrent {",
+        "Emp is tenantOwned, timestamped, attributed, optimisticallyConcurrent {",
       );
       const f = await facts(model);
       const r = await runSweep(f, fakeApp());
@@ -359,6 +360,51 @@ describe("the attack sweep", () => {
         expect.arrayContaining([...keys]),
       );
       expect(r.findings.filter((x) => x.rule !== "row" && x.rule !== "gate")).toEqual([]);
+    });
+  }
+
+  /** The app with a trail of its rows, which `auditor` may read. */
+  const TRAIL_MODEL = MODEL.replace("roles { hr staff }", "roles { hr staff auditor }")
+    .replace("Emp is tenantOwned", "Emp is changeAudited, tenantOwned")
+    .replace(
+      "policy { write Org",
+      "policy { read AuditEntry requires currentUser.role == auditor  write Org",
+    );
+  type TrailLeak = "open to everyone" | "a masked field beside it" | "another tenant's";
+  function trailApp(leak?: TrailLeak): SweepHost {
+    const app = fakeApp();
+    return {
+      ...app,
+      openapi: { paths: { ...app.openapi.paths, "/trail": { get: {} } } } as OpenApiDoc,
+      async send(caller, req) {
+        if (req.path !== "/trail" || !caller.claims) return app.send(caller, req);
+        if (caller.claims.role !== "auditor" && leak !== "open to everyone")
+          return { status: 403, headers: {}, body: "" };
+        const rows = [...(await app.snapshot({} as never)).get("work.emps")!.values()]
+          .filter((e) => leak === "another tenant's" || e.tenant_id === caller.claims!.tenantId)
+          .map((e) => ({
+            changes: [{ field: "salary", before: null, after: e.salary }],
+            ...(leak === "a masked field beside it" ? { salary: e.salary } : {}),
+          }));
+        return { status: 200, headers: {}, body: JSON.stringify(rows) };
+      },
+    };
+  }
+
+  it("lets whoever may read the trail read a masked value as recorded", async () => {
+    const { findings } = await runSweep(await facts(TRAIL_MODEL), trailApp());
+    expect(findings).toEqual([]);
+  });
+
+  for (const [leak, rule] of [
+    ["open to everyone", "mask"],
+    ["a masked field beside it", "mask"],
+    ["another tenant's", "tenancy"],
+  ] as const) {
+    it(`finds a planted leak of the trail: ${leak}`, async () => {
+      const { findings } = await runSweep(await facts(TRAIL_MODEL), trailApp(leak));
+      expect(findings.map((f) => f.route)).toContain("GET /trail");
+      expect(findings.map((f) => f.rule)).toContain(rule);
     });
   }
 
@@ -442,8 +488,8 @@ describe("the attack sweep", () => {
           permissions { manage }
           context C {
             event Done { at: datetime }
-            aggregate Log { n: int  create(n: int) requires currentUser.isSystem { n := n } }
-            aggregate Kept { n: int  create(n: int) requires currentUser.permissions.contains(permissions.manage) { n := n } }
+            aggregate Log is optimisticallyConcurrent { n: int  create(n: int) requires currentUser.isSystem { n := n } }
+            aggregate Kept is optimisticallyConcurrent { n: int  create(n: int) requires currentUser.permissions.contains(permissions.manage) { n := n } }
             command Write { n: int }
             commandHandler DoWrite(c: Write) { let l = Log.create(n: c.n) }
             command Relay { n: int }
@@ -606,7 +652,7 @@ describe("the attack sweep", () => {
       gaps: { what: string; why: string }[];
     };
     expect(known.leaks.length).toBe(0);
-    expect(known.declared.length).toBe(8);
+    expect(known.declared.length).toBe(10);
     for (const g of known.gaps) expect(g.why.length, g.what).toBeGreaterThan(20);
     for (const l of known.leaks) expect(l.issue, l.finding).toMatch(/^#\d+$/);
     for (const d of known.declared) expect(d.why.length, d.finding).toBeGreaterThan(20);

@@ -592,7 +592,7 @@
               "homeOrg": "<uuid>",
               "id": "<volatile:key>",
               "isSystem": true,
-              "operatingOrg": "<uuid>",
+              "operatingTenant": "<uuid>",
               "permissions": null,
               "role": null
             },
@@ -606,7 +606,7 @@
               "homeOrg": "<uuid>",
               "id": "<volatile:key>",
               "isSystem": true,
-              "operatingOrg": "<uuid>",
+              "operatingTenant": "<uuid>",
               "permissions": null,
               "role": null
             },

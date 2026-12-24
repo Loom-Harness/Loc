@@ -98,7 +98,7 @@ describe("loom.member-unresolved", () => {
     const src = `
 system X {
   subdomain S { context C has handlers {
-    aggregate Order has crud { total: int  derived display: string = "x" }
+    aggregate Order is optimisticallyConcurrent, has crud { total: int  derived display: string = "x" }
   } }
   api OrderApi has routes(of: S)
   ui Web has scaffold(subdomains: [S], api: [OrderApi]) {

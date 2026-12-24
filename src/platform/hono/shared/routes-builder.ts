@@ -7,7 +7,6 @@ import {
 } from "../../../generator/_payload/provenanced-wire.js";
 import {
   discriminatedUnionZod,
-  type OpUnionResponses,
   opUnionResponses,
   type UnionMemberField,
   type UnionMoneyKey,
@@ -100,13 +99,8 @@ import {
   wireTypeInfo,
 } from "../../../ir/types/wire-types.js";
 import { type ApiOperationIR, relativeOpPath } from "../../../ir/util/api-surface.js";
-import { historySource } from "../../../ir/util/audit-history.js";
 import { bytesType } from "../../../ir/util/bytes-type.js";
-import {
-  canonicalCreate,
-  canonicalDestroy,
-  emitsRestCreate,
-} from "../../../ir/util/canonical-lifecycle.js";
+import { emitsRestCreate } from "../../../ir/util/canonical-lifecycle.js";
 import { partsChildrenFirst } from "../../../ir/util/containment-parent.js";
 import { existsReadAggregates } from "../../../ir/util/in-app-exists.js";
 import type { ClassifyContext, SingleFieldPattern } from "../../../ir/util/invariant-classify.js";
@@ -313,34 +307,10 @@ export function honoPath(entry: ApiOperationIR): string {
   return rel === "" ? "/" : rel;
 }
 
-/** The declared non-2xx `responses:` lines of a derived operation —
- *  `entry.errorStatuses` is already httpStatus-resolved, sorted, deduped
- *  (base matrix + when/versioned conflicts + union error arms + the gated
- *  403s), so the route renders it verbatim.  THE UNIFICATION SEAM: the
- *  numbers come from `deriveAggregateOperations`; only the line idiom
- *  (description text via `reasonPhrase`, ProblemDetails content) is
- *  Hono's. */
-export function problemResponseLines(
-  entry: ApiOperationIR,
-  pad: string,
-  /** An operation-return union's split (M-FT.24): a status one of its error
-   *  arms answers declares `ProblemDetails` OR that arm's problem body. */
-  split?: OpUnionResponses | null,
-): string[] {
-  return entry.errorStatuses.map((s) => {
-    const arms = split?.errorStatuses.find((e) => e.status === s)?.arms ?? [];
-    const schema = arms.length
-      ? `z.union([${T.ProblemDetails}, ${arms.map((a) => a.problemName).join(", ")}])`
-      : T.ProblemDetails;
-    return `${pad}${s}: { description: ${JSON.stringify(reasonPhrase(s))}, content: { "application/problem+json": { schema: ${schema} } } },`;
-  });
-}
-
 export function buildRoutesFile(
   agg: EnrichedAggregateIR,
   repo: RepositoryIR | undefined,
   ctx: EnrichedBoundedContextIR,
-  emitAudit = false,
   emitProvenance = false,
   // `persistence: mikroorm` — the audited / provenanced history flush runs on
   // the MikroORM EntityManager (`db.transactional` + `em.insert(<Row>, …)`)
@@ -354,44 +324,22 @@ export function buildRoutesFile(
    *  (`ownHandle`): the router's handle is taken through `onDatabase`. */
   database?: string,
 ): string {
-  // An audited public command action instruments its route handler with an
-  // `audit_records` insert; the schema table is only emitted when some
-  // action is audited, so the imports are gated on the same presence to keep
-  // "auditing off pays nothing".
-  const auditOps = emitAudit
-    ? agg.operations.filter((o) => o.audited && o.visibility === "public")
-    : [];
-  // Audited LIFECYCLE actions (`create(...) audited` / `destroy audited`).
-  // The canonical create/destroy drive the POST `/` and DELETE `/{id}`
-  // routes; an ES aggregate's create action is `agg.creates?.[0]`.  A named
-  // create has no route, so only the route-driving action's flag matters.
-  const auditedCreateAction =
-    agg.persistedAs === "eventLog" ? (agg.creates?.[0] ?? null) : (canonicalCreate(agg) ?? null);
-  const auditCreate = emitAudit && !!auditedCreateAction?.audited;
-  const auditDestroy = emitAudit && !!canonicalDestroy(agg)?.audited;
-  const fileHasAudit = auditOps.length > 0 || auditCreate || auditDestroy;
   // A provenanced write needs the same save+flush transaction: the
   // operation's `provenance_records` history rows must commit atomically
   // with the state change.  Detected by presence of a write-site (mirrors
-  // emitProvenance), so an op that's neither audited nor provenanced keeps
+  // emitProvenance), so an op that isn't provenanced keeps
   // the plain non-transactional handler.
   const provOps = emitProvenance
     ? agg.operations.filter((o) => o.visibility === "public" && opHasProvSite(o))
     : [];
-  const fileHasProv = provOps.length > 0;
   // A router that may write history takes the database and the dispatcher.
-  const needsTx = fileHasAudit || fileHasProv;
+  const needsTx = provOps.length > 0;
   const existsReads = existsReadAggregates(agg);
-  // Entity history (docs/audit.md) — the read side of the trail those inserts
-  // write.  Driven by the enrichment-derived `historyFind` rather than by
-  // re-deriving "is this audited" here, so the read surface can never disagree
-  // with the gate/`ignoring` stance enrichment resolved.  `emitAudit` gates it
-  // too: a deployable with auditing off writes no rows, and a route serving an
-  // always-empty timeline reads as authoritative while saying nothing.
-  // A change-audited aggregate's trail is the built-in store's, written by its
-  // observers whatever `emitAudit` says.
-  const historyFind =
-    emitAudit || historySource(agg) === "audit-entries" ? repo?.historyFind : undefined;
+  // Entity history (docs/audit.md): a change-audited aggregate's trail is the
+  // built-in store's, written by its observers.  Driven by the
+  // enrichment-derived `historyFind`, so the read surface can never disagree
+  // with the gate/`ignoring` stance enrichment resolved.
+  const historyFind = repo?.historyFind;
   // Lifecycle stamps (audit / softDelete) do NOT touch the route handler:
   // stamping happens persist-time in the drizzle save() (db/audit-stamp.ts),
   // reading the principal from the ambient request context.
@@ -1024,10 +972,26 @@ const queryMismatch = (kind: QueryParamMismatchKind): string =>
  *  query mismatch sentence. */
 const QUERY_DATE = `z.string().date(${queryMismatch("date")})`;
 
+/** A required `json` value.  `z.unknown()` alone accepts `undefined`, so a
+ *  request that omits the field would pass, and the served document would call
+ *  it optional.  An optional one adds `.nullish()` back. */
+const REQUIRED_JSON = "z.unknown().nonoptional()";
+
+/** A number read off a query or path value.  `Number("")` is `0`, so an empty
+ *  value is turned into one that does not parse and refused as the mismatch it
+ *  is.  Query schemas take no chained refinements; bodies, which do, never
+ *  coerce. */
+const blankIsNoNumber = (parse: string): string =>
+  `z.preprocess((v) => (v === "" ? Number.NaN : v), ${parse})`;
+
 const QUERY_PRIMITIVE: Record<WirePrimitive, string> = {
-  int: `z.coerce.number(${queryMismatch("integer")}).int(${queryMismatch("integer")})${INT32}`,
-  long: `z.coerce.number(${queryMismatch("integer")}).int(${queryMismatch("integer")})${LONG_SAFE}`,
-  decimal: `z.coerce.number(${queryMismatch("decimal")})`,
+  int: blankIsNoNumber(
+    `z.coerce.number(${queryMismatch("integer")}).int(${queryMismatch("integer")})${INT32}`,
+  ),
+  long: blankIsNoNumber(
+    `z.coerce.number(${queryMismatch("integer")}).int(${queryMismatch("integer")})${LONG_SAFE}`,
+  ),
+  decimal: blankIsNoNumber(`z.coerce.number(${queryMismatch("decimal")})`),
   money: T.moneySchema,
   // A query string is the same Postgres `text` a body string is, so it gets
   // the same NUL guard — without it a `%00` reached the driver as a 500.
@@ -1038,7 +1002,7 @@ const QUERY_PRIMITIVE: Record<WirePrimitive, string> = {
   // A `guid` lands in a `uuid` column: a value that is none is a 422 here, not
   // a driver error.
   guid: T.UuidString,
-  json: "z.unknown()",
+  json: REQUIRED_JSON,
   File: FILE_REF_ZOD,
   // A request never carries the history entry record (`loom.audit-entry-position`).
   AuditEntry: "z.never()",
@@ -1054,7 +1018,7 @@ export const BODY_PRIMITIVE: Record<WirePrimitive, string> = {
   datetime: BODY_DATETIME,
   date: BODY_DATE,
   guid: T.UuidString,
-  json: "z.unknown()",
+  json: REQUIRED_JSON,
   File: FILE_REF_ZOD,
   // A request never carries the history entry record (`loom.audit-entry-position`).
   AuditEntry: "z.never()",
@@ -1070,10 +1034,7 @@ const RESPONSE_PRIMITIVE: Record<WirePrimitive, string> = {
   datetime: "z.string()",
   date: "z.string()",
   guid: "z.string()",
-  // `z.unknown()` alone accepts `undefined`, so zod-openapi publishes the
-  // field as optional; a required `json` field is required on the wire, as
-  // the reference contract says.  An optional one adds `.nullish()` back.
-  json: "z.unknown().nonoptional()",
+  json: REQUIRED_JSON,
   File: FILE_REF_ZOD,
   // The entry schema the history route serves (`audit/history.ts`).
   AuditEntry: T.AuditEntryResponse,
@@ -1509,7 +1470,7 @@ export function tsMoneyEntry(k: UnionMoneyKey, recv: string): string {
   const access = `${recv}.${k.key}`;
   const wire =
     k.kind === "vo"
-      ? `{ ...${access}, ${k.fields.flatMap((f) => (f.money && tsNeedsEncode(f.money) ? [tsMoneyEntry(f.money, access)] : [])).join(", ")} }`
+      ? `{ ...${k.redacts ? `(${access} as unknown as { toJSON(): object }).toJSON()` : access}, ${k.fields.flatMap((f) => (f.money && tsNeedsEncode(f.money) ? [tsMoneyEntry(f.money, access)] : [])).join(", ")} }`
       : k.kind === "instant"
         ? tsInstantWire(access)
         : numericEncode(TS_NUMERIC, "money", "dto-map", access);

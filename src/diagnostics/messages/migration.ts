@@ -218,7 +218,7 @@ export const messages = {
     `    migration "backfill-…" { <Aggregate>.<newField> = <value> }     // no — a new column, and this is what its existing rows get`,
   /** One line of `loom.migration-destructive` for a NOT NULL column a built-in
    *  CAPABILITY adds to an existing table, when Loom cannot know what the rows
-   *  already there should hold (`tenantOwned`'s tenant, `auditable`'s
+   *  already there should hold (`tenantOwned`'s tenant, `timestamped`'s
    *  creation stamps).  The author never spelled the column, so the line names
    *  the capability and the field and says why there is no automatic backfill
    *  (`softDeletable`'s flag has one and never reaches this). */
@@ -253,8 +253,10 @@ export const messages = {
     `Table "${p.from}" would be dropped and "${p.to}" created: only the plural differs, and names are not inflected by rule. To keep "${p.from}", declare it: language Domain { term ${p.name} { plural: ${p.plural} } }`,
   "loom.migration-destructive#capability-tenant-owned":
     "Loom cannot infer which tenant owns a row written before tenancy, and a wrong guess hands it to another tenant, so there is no automatic backfill.",
-  "loom.migration-destructive#capability-auditable":
-    "The real creation time and author of a row written before auditing are unknown, so there is no automatic backfill.",
+  "loom.migration-destructive#capability-timestamped":
+    "The real creation and update times of a row written before timestamping are unknown, so there is no automatic backfill.",
+  "loom.migration-destructive#capability-attributed":
+    "The real author of a row written before attribution is unknown, so there is no automatic backfill.",
   /** B-20b — a `unique (…)` index added to a table the baseline already has.
    *  Rows may already violate it, which fails the migration at boot and
    *  queues every later generation behind it.  Silenced by declaring a
@@ -282,6 +284,8 @@ export const messages = {
     `Only when no log can hold the old shape, record it with \`ddd migrate add <name> <file.ddd> --allow-destructive\`.`,
   /** A folded projection added to a context whose chain is already recorded:
    *  the events stored before this deployment never reach its fold. */
+  "loom.migration-projection-column-start": (p: { name: unknown; fields: unknown }) =>
+    `projection '${p.name}' already holds rows, so the new field(s) '${p.fields}' are filled with their start value: that is not what the rows would hold had they folded them from the beginning. To compute them from stored rows, select them in a \`migration\` block step \`${p.name} := from … select …\` before recording the migration.`,
   "loom.migration-projection-fill": (p: { name: unknown }) =>
     `folded projection '${p.name}' is new, and its fold sees only events raised after this deployment, so it would start empty beside rows that already exist. Say what it starts with, in a migration block:\n` +
     `    migration "add-${p.name}" { ${p.name} := from <Aggregate> as x select <key> = x.id, … }\n` +

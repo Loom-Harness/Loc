@@ -58,7 +58,7 @@ function bodyOf(impl: string, method: string): string {
   return impl.slice(start, end);
 }
 
-const TENANT_INAPP = "Objects.equals(x.tenantId(), currentUser.operatingOrg())";
+const TENANT_INAPP = "Objects.equals(x.tenantId(), currentUser.operatingTenant())";
 const DELETED_INAPP = "!x.isDeleted()";
 
 describe("java — `find(C) … ignoring` drops the principal conjunct", () => {
@@ -69,7 +69,7 @@ describe("java — `find(C) … ignoring` drops the principal conjunct", () => {
     it("the tenant restriction is the entity's filter, in no @Query", async () => {
       const files = await generateSystemFiles(SRC);
       expect(javaFile(files, `${ROOT}/orders/Order.java`)!).toContain(
-        '@Filter(name = "Order_tenantOwned", condition = "tenant_id = :__cuOperatingOrg")',
+        '@Filter(name = "Order_tenantOwned", condition = "tenant_id = :__cuOperatingTenant")',
       );
       const jpa = javaFile(files, `${ROOT}/orders/OrderJpaRepository.java`)!;
       expect(jpqlOf(jpa, "findFirstByCodeIgnoringTenantOwned")).toBe(
@@ -165,7 +165,7 @@ describe("java — `find(C) … ignoring` drops the principal conjunct", () => {
         `${ROOT}/notes/NoteRepositoryImpl.java`,
       )!;
       const body = bodyOf(impl, "findById");
-      expect(body).toContain("Objects.equals(rec.tenantId(), currentUser.operatingOrg())");
+      expect(body).toContain("Objects.equals(rec.tenantId(), currentUser.operatingTenant())");
       expect(body).toContain("!rec.isDeleted()");
     });
   });

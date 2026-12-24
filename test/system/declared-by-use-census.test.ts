@@ -18,6 +18,7 @@ import { expectReach } from "../_helpers/census-reach.js";
 const ROOT = path.resolve(__dirname, "../..");
 
 const DECLARED_BY_USE = [
+  "src/generator/typescript/emit/value-objects.ts",
   "src/platform/hono/shared/projection-builder.ts",
   "src/platform/hono/shared/projection-query-routes-builder.ts",
   "src/platform/hono/shared/routes-builder.ts",
@@ -47,7 +48,7 @@ describe("emitters that declare and import by use", () => {
     expectReach("migrated emitters", DECLARED_BY_USE.length, 1);
     for (const file of DECLARED_BY_USE) {
       const src = fs.readFileSync(path.join(ROOT, file), "utf8");
-      expect(src, `${file} places no declaration slot`).toContain("tsDeclSlot(");
+      expect(src, `${file} places no slot`).toMatch(/\bts(Decl|Import)Slot\(/);
       expect(refusals(src), file).toEqual([]);
     }
   });

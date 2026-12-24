@@ -33,8 +33,8 @@ const buildAndGenerate = generateSystemFiles;
 const baseOrderSystem = (body: string) => `
   system S {
     subdomain M {
-      context C {
-        aggregate Order has crud {
+      context C has handlers {
+        aggregate Order is optimisticallyConcurrent, has crud {
           customerId: string
           derived display: string = customerId
           quantity:   int
@@ -49,7 +49,8 @@ const baseOrderSystem = (body: string) => `
     }
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
-    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+    api MApi has routes(of: M)
+    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
     deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
   }
@@ -87,8 +88,8 @@ describe("CreateForm { of: <Aggregate> } auto-dispatch", () => {
     const files = await buildAndGenerate(`
       system S {
         subdomain M {
-          context C {
-            aggregate Order has crud {
+          context C has handlers {
+            aggregate Order is optimisticallyConcurrent, has crud {
               customerId: string
               derived display: string = customerId
               note:       string?
@@ -100,7 +101,8 @@ describe("CreateForm { of: <Aggregate> } auto-dispatch", () => {
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+        api MApi has routes(of: M)
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
@@ -119,12 +121,12 @@ language Domain { term Order { plural: Orders } }
     const files = await buildAndGenerate(`
       system S {
         subdomain M {
-          context C {
-            aggregate Customer {
+          context C has handlers {
+            aggregate Customer is optimisticallyConcurrent {
               name: string
               derived display: string = name
             }
-            aggregate Order has crud {
+            aggregate Order is optimisticallyConcurrent, has crud {
               customerId: Customer id
               quantity:   int
             }
@@ -135,7 +137,8 @@ language Domain { term Order { plural: Orders } }
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+        api MApi has routes(of: M)
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
@@ -161,13 +164,13 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
     const files = await buildAndGenerate(`
       system S {
         subdomain M {
-          context C {
-            aggregate Customer {
+          context C has handlers {
+            aggregate Customer is optimisticallyConcurrent {
               firstName: string
               lastName: string
               derived display: string = firstName + " " + lastName
             }
-            aggregate Order has crud {
+            aggregate Order is optimisticallyConcurrent, has crud {
               customerId: Customer id
               quantity:   int
             }
@@ -178,7 +181,8 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+        api MApi has routes(of: M)
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
@@ -234,11 +238,12 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
   it("missing 'of:' or unknown aggregate emits a visible TSX comment placeholder", async () => {
     const files = await buildAndGenerate(`
       system S {
-        subdomain M { context C { } }
+        subdomain M { context C has handlers { } }
         ui WebApp {
           page Broken { route: "/x"  body: CreateForm {} }
         }
-        deployable api { platform: node, contexts: [C], port: 3000, serves: none
+        api MApi has routes(of: M)
+        deployable api { platform: node, contexts: [C], port: 3000, serves: MApi
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
@@ -257,8 +262,8 @@ describe("CreateForm renders the create-input contract, not raw fields (S1b)", (
       system S {
         user { id: guid  role: string }
         subdomain M {
-          context C {
-            aggregate Order has crud {
+          context C has handlers {
+            aggregate Order is optimisticallyConcurrent, has crud {
               customerId: string
               createdByRole: string
               stamp onCreate { createdByRole := currentUser.role }
@@ -273,7 +278,8 @@ describe("CreateForm renders the create-input contract, not raw fields (S1b)", (
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, auth: required, serves: none
+        api MApi has routes(of: M)
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, auth: required, serves: MApi
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
@@ -300,9 +306,9 @@ language Domain { term Order { plural: Orders } }
     const files = await buildAndGenerate(`
       system S {
         subdomain M {
-          context C {
+          context C has handlers {
             enum Priority { High Low }
-            aggregate Order has crud {
+            aggregate Order is optimisticallyConcurrent, has crud {
               customerId: string
               derived display: string = customerId
               quantity:   int      = 3
@@ -317,7 +323,8 @@ language Domain { term Order { plural: Orders } }
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+        api MApi has routes(of: M)
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
@@ -346,8 +353,8 @@ describe("CreateForm { of: <Aggregate> } on shadcn — scalar array", () => {
     const files = await buildAndGenerate(`
       system S {
         subdomain M {
-          context C {
-            aggregate Order has crud {
+          context C has handlers {
+            aggregate Order is optimisticallyConcurrent, has crud {
               customerId: string
               derived display: string = customerId
               tags:       string[]
@@ -359,7 +366,8 @@ describe("CreateForm { of: <Aggregate> } on shadcn — scalar array", () => {
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+        api MApi has routes(of: M)
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
         deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
       }

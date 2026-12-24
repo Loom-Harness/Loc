@@ -44,11 +44,11 @@ import {
   wrapInTransaction,
 } from "./repository-guarded-write.js";
 import { collectEnums, collectValueObjects } from "./repository-imports-builder.js";
-import { repoPortImportLine, repoPortName } from "./repository-port-builder.js";
+import { repoPortImportSlot, repoPortRef } from "./repository-port-builder.js";
 import { saveMethod } from "./repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { inRowTenant } from "./row-tenant.js";
-import { T, TT } from "./ts-symbols.js";
+import { DB, T, TT, TX } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -79,9 +79,12 @@ export function buildRepositoryFile(
   foreign: readonly ForeignProbe[] = [],
   /** The context's database, on a deployable with several (`ownHandle`). */
   database?: string,
-  /** An operation of `agg` raises events in another org
-   *  (`aggregateCrossOrgEmits`): the save checks them and keeps their org. */
+  /** An operation of `agg` raises events in another tenant
+   *  (`aggregateCrossOrgEmits`): the save checks them and keeps their tenant. */
   crossOrg = false,
+  /** The tenant column whose view decides the rows' actors, for the audit store
+   *  (`auditEntryActorTenant`). */
+  actorTenant?: string,
 ): string {
   // The `drizzle-orm` import is derived from the RENDERED BODY at the bottom of
   // this function (`drizzleImportLine`), not from a candidate walk up here.
@@ -172,23 +175,27 @@ export function buildRepositoryFile(
   // exact headers, so `implements` always type-checks).  `toWire` is
   // presentation, not part of the repository contract, so it is excluded from
   // the port.
-  const findByIdM = findByIdMethod(agg, ctx, emitTrace, filterPred);
+  const findByIdM = findByIdMethod(agg, ctx, emitTrace, filterPred, actorTenant);
   const getByIdM = getByIdMethod(agg, ctx, drizzleOps);
   // Bulk loader used by views that follow `X id` references in bind
   // expressions.  Same hydration path as the array-return finds; filter is a
   // single `inArray`.
-  const findManyByIdsM = findManyByIdsMethod(agg, ctx, filterPred);
+  const findManyByIdsM = findManyByIdsMethod(agg, ctx, filterPred, actorTenant);
   const saveM = saveMethod(agg, ctx, emitTrace, foreign, crossOrg);
   // Hard delete — emitted only when the aggregate has a canonical `destroy`
   // (declared or via `crud`), so plain aggregates' repos are unchanged.
   const deleteM = canonicalDestroy(agg) ? deleteMethod(agg, ctx) : null;
   // Find queries — capability filter AND-ed into each read.
-  const findMs = (repo?.finds ?? []).map((find) => findQueryMethod(agg, find, ctx, filterPred));
+  const findMs = (repo?.finds ?? []).map((find) =>
+    findQueryMethod(agg, find, ctx, filterPred, actorTenant),
+  );
   const viewFindMs = [...projectionFinds].map((find) =>
-    findQueryMethod(agg, find, ctx, filterPred),
+    findQueryMethod(agg, find, ctx, filterPred, actorTenant),
   );
   // `run<Name>` per context retrieval targeting this aggregate.
-  const runMs = aggRetrievals.map((r) => runMethod(agg, r, ctx, filterPred));
+  const runMs = aggRetrievals.map((r) =>
+    runMethod(agg, r, ctx, filterPred, undefined, actorTenant),
+  );
   const toWireM = toWireMethod(agg, ctx);
   // Response-boundary read masking (`mask unless`): a sibling serializer that
   // redacts masked fields per the caller.  Only for aggregates that declare a
@@ -199,15 +206,15 @@ export function buildRepositoryFile(
   // narrowed to what's actually referenced — keeps the generated header
   // free of dead names (Biome generated-code gate).
   const bodyStr = lines(
-    `export class ${agg.name}Repository implements ${repoPortName(agg.name)} {`,
+    `export class ${agg.name}Repository implements ${repoPortRef(agg.name)} {`,
     // Explicit field declarations + constructor assignments, not
     // parameter properties — the latter is non-erasable sugar Node's
     // type stripping rejects; see docs/debugging.md
     // (the generated TypeScript must stay erasable) and emit/value-objects.ts's renderValueObject.
-    `  private readonly db: Db;`,
+    `  private readonly db: ${DB};`,
     `  private readonly events: ${TT.DomainEventDispatcher};`,
     `  constructor(`,
-    `    db: Db,`,
+    `    db: ${DB},`,
     `    events: ${TT.DomainEventDispatcher},`,
     `  ) {`,
     `    this.db = ${ownHandle(database)};`,
@@ -244,7 +251,7 @@ export function buildRepositoryFile(
   // Strip string contents so symbols mentioned only inside error messages or
   // labels don't register as references for the import narrowing below.
   const bodyScan = stripStringLiterals(renderedBody);
-  const usesTx = /:\s*Tx\b/.test(bodyScan);
+  const usesTx = renderedBody.includes(TX);
   // VO / enum imports: per-symbol. A name needs a runtime value when
   // the body uses `new <Vo>(` (value-object construction) or `<Name>.<member>`
   // (enum value access). Otherwise it's type-only.
@@ -268,7 +275,7 @@ export function buildRepositoryFile(
     "// Auto-generated.  Do not edit by hand.",
     repoUsesMoney && `import Decimal from "decimal.js";`,
     // Domain-side repository PORT this concrete implements (audit S7).
-    repoPortImportLine(agg.name),
+    repoPortImportSlot(),
     `import type { NodePgDatabase } from "drizzle-orm/node-postgres";`,
     // A paged find's server-side ORDER BY types its sort-column whitelist as
     // `Record<string, AnyPgColumn>` (M-T2.6).
@@ -297,8 +304,8 @@ export function buildRepositoryFile(
     `import type { DomainEventDispatcher } from "${barrel("events")}";`,
     `import { requestLog } from "${obsModule("als")}";`,
     "",
-    `type Db = ${TT.NodePgDatabase}<typeof schema>;`,
-    usesTx && `type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];`,
+    `type ${DB} = ${TT.NodePgDatabase}<typeof schema>;`,
+    usesTx && `type ${TX} = Parameters<Parameters<${DB}["transaction"]>[0]>[0];`,
     "",
     // Reified-criterion predicate functions (module-level, ahead of the class
     // that calls them).  Empty when no retrieval reifies a named criterion.
@@ -407,12 +414,12 @@ function deleteObserve(agg: EnrichedAggregateIR): DeleteObserve | undefined {
             `        ${observerCall(agg, "delete", PERSISTED_NAME, PERSISTED_NAME, principal)}`,
             `        const pendingEvents = persisted.pullEvents();`,
           ]),
-      `        dispatchAfterCommit = (await ${inRowTenant(agg, "this.events.recordDurable?.(pendingEvents, tx)")}) ?? pendingEvents;`,
+      `        dispatchAfterCommit = (await ${inRowTenant(agg, "this.events.recordDurable?.(pendingEvents, tx)", PERSISTED_NAME)}) ?? pendingEvents;`,
       `      }`,
     ],
     after: [
       `    for (const event of dispatchAfterCommit) {`,
-      `      await ${inRowTenant(agg, "this.events.dispatch(event)")};`,
+      `      await ${inRowTenant(agg, "this.events.dispatch(event)", `${PERSISTED_NAME}?`)};`,
       `    }`,
     ],
   };

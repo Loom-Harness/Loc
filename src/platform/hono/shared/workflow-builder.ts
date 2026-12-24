@@ -20,7 +20,6 @@ import { PG_FOREIGN_KEY_VIOLATION } from "../../../generator/_persistence/pg-sql
 import {
   camelId,
   DOMAIN_NAMES,
-  opOperation,
   opWorkflow,
   opWorkflowInstanceById,
   opWorkflowInstances,
@@ -43,8 +42,6 @@ import {
 import { tsTodayCalendarDate } from "../../../generator/typescript/codec-spelling.js";
 import type { OpFragment } from "../../../generator/typescript/emit/aggregate.js";
 import {
-  auditSnapshotMembers,
-  auditTenancyMembers,
   historyNeedsPrincipal,
   historyReaderArgs,
   historyReaderName,
@@ -91,6 +88,7 @@ import {
   instanceLadder,
   ladderPredicates,
 } from "../../../ir/plan/gate-ladder.js";
+import { importedStampFields } from "../../../ir/plan/imported-stamps.js";
 import {
   type ByIdLoadScope,
   bodyIsolation,
@@ -218,6 +216,7 @@ import {
   OUTBOX_RETENTION_ENV,
 } from "../../../util/channels.js";
 import { plural, repositoryName, snake, workflowFnCamel } from "../../../util/naming.js";
+import { noticeType } from "../../../util/read-model-notice.js";
 import {
   REPOSITORY_CONTRACT,
   type RepoOp,
@@ -239,6 +238,7 @@ import {
   zodForResponse,
   zodForResponseInner,
 } from "./routes-builder.js";
+import { voSchemaFields } from "./wire-schema-decls.js";
 
 /** The `db` handle's TS type in an emitted workflow function signature —
  *  `EntityManager` under the MikroORM adapter (`persistence: mikroorm`), the
@@ -264,6 +264,7 @@ import {
   deliveryPickSql,
   frameDestination,
   type ListenerOrderKey,
+  parkedCountSql,
   parkUndestinedSql,
   workflowOrderKey,
 } from "../../../ir/plan/delivery.js";
@@ -290,7 +291,7 @@ function hasSend(statements: readonly WorkflowStmtIR[]): boolean {
 }
 
 /** True when a body sends a record whose dispatch takes the caller's user. */
-function sendsNeedUser(
+export function sendsNeedUser(
   statements: readonly WorkflowStmtIR[],
   records: ReadonlyMap<string, SentRecord>,
 ): boolean {
@@ -299,7 +300,7 @@ function sendsNeedUser(
 
 /** The send rendering of one body: the scope its sends run on, or `undefined`
  *  when it sends nothing. */
-function bodySends(
+export function bodySends(
   statements: readonly WorkflowStmtIR[],
   scope: SendScope,
   records: ReadonlyMap<string, SentRecord>,
@@ -499,6 +500,9 @@ export function buildWorkflowsFile(
   /** The database a workflow's code runs on, on a deployable keeping state in
    *  several (`ownHandle`); absent with one. */
   databaseOf: (wf: WorkflowIR) => string | undefined = () => undefined,
+  /** Workflows whose completion notice a ui listens to (\`workflowNotices\`):
+   *  each handler that saves an instance announces its key. */
+  noticed: ReadonlySet<string> = new Set(),
 ): string {
   if (ctx.workflows.length === 0)
     return buildProducerOutboxFile(ctx, tables, usingMikro, carriesOrigin, delivery, durable);
@@ -542,9 +546,9 @@ export function buildWorkflowsFile(
       ...emitWireSchema(
         `const ${vo.name}Schema`,
         `${vo.name}`,
-        vo.fields.map((f) => ({ name: f.name, base: zodFor(f.type) })),
+        voSchemaFields(vo),
         vo.invariants,
-        new Set(vo.fields.map((f) => f.name)),
+        new Set(voSchemaFields(vo).map((f) => f.name)),
         // Exact decimal refines: this file's decimal.js import is body-scanned.
         "exact",
       ),
@@ -739,6 +743,7 @@ export function buildWorkflowsFile(
         },
         databaseOf(start.body),
         sys,
+        noticed.has(start.body.name),
       ),
       "",
     );
@@ -767,6 +772,7 @@ export function buildWorkflowsFile(
       undefined,
       databaseOf(wf),
       sys,
+      noticed.has(wf.name),
     ).map((l) => `  ${l}`);
     const database = databaseOf(wf);
     // On a deployable with several databases the route runs on its workflow's
@@ -964,6 +970,7 @@ export function buildWorkflowsFile(
         delivery,
         durable,
         databaseOf,
+        noticed,
       ),
     );
   } else if (durable.size > 0) {
@@ -1081,6 +1088,7 @@ export function buildWorkflowsFile(
         : `import type { DomainEventDispatcher } from "${barrel("events")}";`,
     );
   if (usesEvents) imports.push(`import type * as Events from "${barrel("events")}";`);
+  imports.push(tsImportSlot(NODE_MODULES.realtime));
   // An event-sourced workflow's folded state may carry a money field, whose
   // typed default (`new Decimal(0)`) and arithmetic need decimal.js.
   if (refsTsSymbol(bodyStr, "Decimal")) imports.push(`import Decimal from "decimal.js";`);
@@ -1111,11 +1119,7 @@ export function buildWorkflowsFile(
   const outboxRowReferenced = new RegExp(`\\b${MIKRO_OUTBOX_ROW_CLASS}\\b`).test(bodyStr)
     ? [MIKRO_OUTBOX_ROW_CLASS]
     : [];
-  // An inline audited op-call's row entity lookup under MikroORM
-  // (`auditRecordRowOf`), and the provenance flush's.
-  const auditRowReferenced = new RegExp(`\\b${HISTORY_ROWS_OF.audit}\\b`).test(bodyStr)
-    ? [HISTORY_ROWS_OF.audit]
-    : [];
+  // The provenance flush's row entity lookup under MikroORM.
   const provenanceRowReferenced = new RegExp(`\\b${HISTORY_ROWS_OF.provenance}\\b`).test(bodyStr)
     ? [HISTORY_ROWS_OF.provenance]
     : [];
@@ -1123,7 +1127,6 @@ export function buildWorkflowsFile(
     ...workflowRowsReferenced,
     ...eventRowsReferenced,
     ...outboxRowReferenced,
-    ...auditRowReferenced,
     ...provenanceRowReferenced,
   ];
   if (entityImports.length > 0)
@@ -1149,9 +1152,6 @@ export function buildWorkflowsFile(
   ].filter((x): x is string => x !== null);
   if (alsImports.length > 0)
     imports.push(`import { ${alsImports.join(", ")} } from "${obsModule("als")}";`);
-  // An audited op-call's row carries the principal's declared shape.
-  if (/(?<!\.)\bauditActor\(/.test(bodyStr))
-    imports.push(`import { auditActor } from "${NODE_MODULES.auditActor}";`);
   // A reactor that reads the principal binds the system principal (ruling D1).
   const authImports = [
     /(?<!\.)\bcurrentEventOrigin\(/.test(bodyStr) ? "currentEventOrigin" : null,
@@ -1379,10 +1379,12 @@ function emitWorkflowRoute(
   /** The workflow's database, on a deployable with several: a dispatch takes
    *  its handle through `onDatabase` at entry. */
   database?: string,
-  /** The system's tenancy, which decides the body's cross-org emits. */
+  /** The system's tenancy, which decides the body's cross-tenant emits. */
   tenancy?: Pick<SystemIR, "tenancy">,
+  /** A ui listens to this workflow's completion notice. */
+  announced = false,
 ): string[] {
-  // The body's emits that raise their event across orgs (`crossOrgEmits`).
+  // The body's emits that raise their event across tenants (`crossOrgEmits`).
   const routeCrossOrg = tenancy ? crossOrgEmits(tenancy, wf.statements) : NO_CROSS_ORG;
   const out: string[] = [];
   if (dispatch) {
@@ -1669,7 +1671,7 @@ function emitWorkflowRoute(
           `${ind}const state = (await ${stateHelper("load", wf)}(${handle}, ${corrParam.name}${tenantArg})) ?? ${allocateLiteral(
             wf,
             ctx,
-            { keyExpr: corrParam.name },
+            { keyExpr: corrParam.name, usingMikro },
           )};`,
         ]
       : [];
@@ -1712,9 +1714,9 @@ function emitWorkflowRoute(
           ? `${ind}await new ${save.aggName}Repository(tx, __deferred).save(${DOMAIN_NAMES.ts.binding(save.name)});`
           : `${ind}await ${handleOf(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`,
       ),
-    auditFlush: () => [
-      `${ind}for (const __audit of ${AUDIT_AFTER_SAVE}) await __audit(${endTx ? "tx" : ""});`,
-    ],
+    // The plan owes an after-save audit flush to a command-audited write only,
+    // which node never sees (`changeAudited` records through observers).
+    auditFlush: () => [],
     stateRowSave: () => stateSave(handle, ind),
     provenanceFlush: (st) => renderProvFlush(st.saves, ind, handle, usingMikro, historyContextOf),
     // A durable workflow emit is owed with the workflow's writes: its outbox
@@ -1819,13 +1821,6 @@ function emitWorkflowRoute(
   const answerRepos = (er?.arms ?? []).flatMap((a) =>
     a.kind === "aggregate" ? [repoVarByAgg.get(a.name) ?? handleOf(plural(a.name))] : [],
   );
-  if (steps.some((st) => st.kind === "audit-flush")) {
-    out.push(
-      endTx
-        ? `${bodyInd}const ${AUDIT_AFTER_SAVE}: ((tx: typeof db) => Promise<void>)[] = [];`
-        : `${bodyInd}const ${AUDIT_AFTER_SAVE}: (() => Promise<void>)[] = [];`,
-    );
-  }
   if (opensAt === undefined) {
     out.push(...stmtChunks.flat());
   } else {
@@ -1857,6 +1852,11 @@ function emitWorkflowRoute(
   // error short-circuit before reaching here, so the line fires only when the
   // body ran to its terminal 204.
   out.push(`    ${renderHonoStoreLogCall("workflowCompleted", `workflow: "${wf.name}"`)}`);
+  if (announced && corrParam) {
+    const announce = announceInstance(wf, "events", corrParam.name, instanceTenantExpr());
+    // A failed start wrote no instance.
+    out.push(er ? `    if (!(${entryErrorTest(er)})) ${announce.trim()}` : `  ${announce}`);
+  }
   if (dispatch) {
     // What the start answers (`startAnswer`): the create's result, else the
     // started instance's id, else nothing.
@@ -1881,6 +1881,13 @@ function emitWorkflowRoute(
   out.push(`  },`);
   out.push(`);`);
   return out;
+}
+
+/** Announce an instance's key through the dispatcher, which holds it until the
+ *  write commits (`workflowNotice`, `http/realtime.ts`). */
+function announceInstance(wf: WorkflowIR, events: string, key: string, tenant: string): string {
+  const org = workflowInstanceRowScope(wf) ? `, ${tenant}` : "";
+  return `  await ${events}.dispatch(${ref(tsNamed(NODE_MODULES.realtime, "workflowNotice"))}(${JSON.stringify(noticeType(wf.name))}, String(${key})${org}));`;
 }
 
 /** The TS test that the answered `workflowResult` is an `error` variant. */
@@ -2096,13 +2103,13 @@ function emitInstanceReaders(wf: WorkflowIR, usingMikro: boolean, database?: str
   const param = database === undefined ? "db" : "__given";
   const swap = database === undefined ? [] : [`  const db = ${ownHandle(database, "__given")};`];
   // The instance reads apply the tenant floor, the one a `tenantOwned` row
-  // read applies.  The row's org never leaves on the wire.
+  // read applies.  The row's tenant never leaves on the wire.
   const scope = workflowInstanceRowScope(wf);
-  // The orgs whose rows the caller reads: their own, and no org when the
+  // The tenants whose rows the caller reads: their own, and no tenant when the
   // header gate reads token permissions alone.  The two stored markers never
-  // match a caller's org claim.  The caller's org is the one their frame
+  // match a caller's tenant claim.  The caller's tenant is the one their frame
   // raises events in, as for the writes: the principal carries no
-  // `operatingOrg` unless something else in the system reads it.
+  // `operatingTenant` unless something else in the system reads it.
   const none = JSON.stringify(INSTANCE_NO_TENANT);
   const unknown = JSON.stringify(INSTANCE_UNKNOWN_TENANT);
   const own = instanceTenantExpr();
@@ -2335,6 +2342,7 @@ function emitSubscriptionHandlers(
   durable: ReadonlySet<string> = durableEventTypes(ctx),
   /** The database a workflow's reactors run on, on a deployable with several. */
   databaseOf: (wf: WorkflowIR) => string | undefined = () => undefined,
+  noticed: ReadonlySet<string> = new Set(),
 ): string[] {
   const subs = ctx.eventSubscriptions;
   const out: string[] = [];
@@ -2400,6 +2408,7 @@ function emitSubscriptionHandlers(
             (agg) => resolveStreamContext?.(agg) ?? ctx.name,
             databaseOf(wf),
             sys,
+            noticed.has(wf.name),
           )
         : emitHandlerFn(
             fn,
@@ -2422,6 +2431,7 @@ function emitSubscriptionHandlers(
             (agg) => resolveStreamContext?.(agg) ?? ctx.name,
             databaseOf(wf),
             sys,
+            noticed.has(wf.name),
           )),
     );
     out.push("");
@@ -2559,12 +2569,12 @@ function emitOutboxMachinery(
 ): string[] {
   // The outbox row payload: the event, plus its origin under the reserved
   // key when the deployable carries auth (ruling D1).  An event raised across
-  // orgs keeps the origin it was raised with (`crossOrgEmits`).
+  // tenants keeps the origin it was raised with (`crossOrgEmits`).
   const crossOrg = carriesOrigin && sys !== undefined && systemHasCrossOrgEmits(sys);
   const raised = crossOrg
     ? `${ref(tsNamed(authModule("middleware"), "raisedOrigin"))}(event)`
     : "currentEventOrigin()";
-  // An org-less event carries no org: its relayed reaction runs tenant-less.
+  // A tenant-less event carries no tenant: its relayed reaction runs tenant-less.
   const orgless = carriesOrigin && sys !== undefined ? orglessEventNames(sys) : new Set<string>();
   const shared = [...durable].filter((t) => orgless.has(t)).sort();
   const originOf =
@@ -2923,7 +2933,21 @@ function emitDeliveryRelay(
   out.push(`        if (halted) throw halted;`);
   out.push(`        if (!more) break;`);
   out.push(`      }`);
-  out.push(...relayPassTail());
+  // While the relay runs, its parked rows are counted on each scrape.
+  const tail = relayPassTail();
+  tail.pop();
+  out.push(
+    ...tail,
+    `  const untrackParked = ${T.trackParkedDeliveries}(async () => {`,
+    `    const parked = await db.execute(sql.raw(${JSON.stringify(parkedCountSql(tables))}));`,
+    `    return parked.rows as unknown as { listener: string; count: number }[];`,
+    `  });`,
+    `  const stop = ${T.startRelayLoop}(drain, intervalMs);`,
+    `  return () => {`,
+    `    untrackParked();`,
+    `    stop();`,
+    `  };`,
+  );
   out.push(`}`);
   return out;
 }
@@ -3044,7 +3068,7 @@ function emitMikroOutboxMachinery(
 }
 
 /** How `loadX` / `saveX` address one instance row: by the correlation key, or
- *  by (org, correlation key) when the rows are tenant-scoped. */
+ *  by (tenant, correlation key) when the rows are tenant-scoped. */
 function instanceKey(
   wf: WorkflowIR,
   table: string,
@@ -3067,7 +3091,7 @@ function instanceKey(
   };
 }
 
-/** The org a body starts or continues an instance in: the dispatching
+/** The tenant a body starts or continues an instance in: the dispatching
  *  frame's, the request's for a command and the event's for a trigger. */
 function instanceTenantExpr(): string {
   return `${TS.currentEventOrigin}()?.tenant ?? ${JSON.stringify(INSTANCE_NO_TENANT)}`;
@@ -3221,18 +3245,26 @@ function emitCodecStateHelpers(
 function allocateLiteral(
   wf: WorkflowIR,
   ctx: BoundedContextIR,
-  opts: { keyExpr?: string } = {},
+  opts: { keyExpr?: string; usingMikro?: boolean } = {},
 ): string {
   const corr = wf.correlationField as string;
   // `__key` on the reactor path (it binds one); the command route allocates
   // straight off the correlation param local, which is already domain-typed.
   const parts = [`${corr}: ${opts.keyExpr ?? "__key"}`];
-  for (const f of requiredStateFields(wf)) {
+  const required = requiredStateFields(wf);
+  for (const f of required) {
     parts.push(`${f.name}: ${defaultLiteralFor(f.type, ctx)}`);
   }
-  // `__tenant` is the org the load was keyed by.
+  // `__tenant` is the tenant the load was keyed by.
   const scope = workflowInstanceRowScope(wf);
   if (scope) parts.push(`${scope.field}: __tenant`);
+  // A MikroORM state is the Row class, which declares its nullable columns.
+  if (opts.usingMikro) {
+    for (const f of wf.stateFields ?? []) {
+      if (f.name !== corr && f.name !== scope?.field && !required.includes(f))
+        parts.push(`${f.name}: null`);
+    }
+  }
   return `{ ${parts.join(", ")} }`;
 }
 
@@ -3385,10 +3417,12 @@ function emitHandlerFn(
   historyContextOf: HistoryContextOf = () => ctx.name,
   /** The workflow's database, on a deployable with several. */
   database?: string,
-  /** The system's tenancy, which decides the body's cross-org emits. */
+  /** The system's tenancy, which decides the body's cross-tenant emits. */
   tenancy?: Pick<SystemIR, "tenancy">,
+  /** A ui listens to this workflow's completion notice. */
+  announced = false,
 ): string[] {
-  // The body's emits that raise their event across orgs (`crossOrgEmits`).
+  // The body's emits that raise their event across tenants (`crossOrgEmits`).
   const bodyCrossOrg = tenancy ? crossOrgEmits(tenancy, statements) : NO_CROSS_ORG;
   const out: string[] = [];
   // A durably delivered event is claimed in the consumer inbox in the same
@@ -3444,7 +3478,7 @@ function emitHandlerFn(
     );
     const tenantArg = workflowInstanceRowScope(wf) ? ", __tenant" : "";
     if (tenantArg) out.push(`  const __tenant = ${instanceTenantExpr()};`);
-    // A row stored before instances carried an org is never resumed
+    // A row stored before instances carried a tenant is never resumed
     // (`INSTANCE_UNKNOWN_TENANT`); the event that would have continued it says
     // so.
     const unresumed = renderHonoStoreLogCall(
@@ -3459,9 +3493,11 @@ function emitHandlerFn(
         out.push(`  if (!__found && (${legacy})) {`);
         out.push(`    ${unresumed}`);
         out.push(`  }`);
-        out.push(`  const state = __found ?? ${allocateLiteral(wf, ctx)};`);
+        out.push(`  const state = __found ?? ${allocateLiteral(wf, ctx, { usingMikro })};`);
       } else {
-        out.push(`  const state = (await ${load}(db, __key)) ?? ${allocateLiteral(wf, ctx)};`);
+        out.push(
+          `  const state = (await ${load}(db, __key)) ?? ${allocateLiteral(wf, ctx, { usingMikro })};`,
+        );
       }
     } else {
       // Route-to-existing, else drop + log: a continuation needs a started
@@ -3523,8 +3559,6 @@ function emitHandlerFn(
     bi,
     saves,
   );
-  const audits = auditAfterSaveLines(stmtChunks.flat(), bi);
-  out.push(...audits.head);
   out.push(...stmtChunks.flat());
   if (opFragments) {
     const chunkTexts = stmtChunks.map((ls) => ls.join("\n"));
@@ -3540,7 +3574,6 @@ function emitHandlerFn(
   const owed = new Set(savesOwedAtExit(statements, saves).map((s) => s.name));
   for (const save of saves.filter((s) => owed.has(s.name)))
     out.push(`${bi}await ${handleOf(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`);
-  out.push(...audits.tail);
   out.push(
     ...renderProvFlush(
       provSaves.filter((s) => owed.has(s.name)),
@@ -3552,6 +3585,7 @@ function emitHandlerFn(
   );
   if (wrapsFrame) out.push(`  });`);
   if (persisted) out.push(`  await ${stateHelper("save", wf)}(db, state);`);
+  if (persisted && announced) out.push(announceInstance(wf, "events", "__key", "__tenant"));
   // A reactor runs inside its consumer-claim transaction: a durable emit's
   // outbox row commits with the reactor's writes, the rest dispatch after.
   if (hasEmit)
@@ -3609,10 +3643,12 @@ function emitEventSourcedHandlerFn(
   historyContextOf: HistoryContextOf = () => ctx.name,
   /** The workflow's database, on a deployable with several. */
   database?: string,
-  /** The system's tenancy, which decides the body's cross-org emits. */
+  /** The system's tenancy, which decides the body's cross-tenant emits. */
   tenancy?: Pick<SystemIR, "tenancy">,
+  /** A ui listens to this workflow's completion notice. */
+  announced = false,
 ): string[] {
-  // The body's emits that raise their event across orgs (`crossOrgEmits`).
+  // The body's emits that raise their event across tenants (`crossOrgEmits`).
   const bodyCrossOrg = tenancy ? crossOrgEmits(tenancy, statements) : NO_CROSS_ORG;
   const out: string[] = [];
   const helpers = esHelperNames(wf);
@@ -3735,8 +3771,6 @@ function emitEventSourcedHandlerFn(
     bi,
     saves,
   );
-  const audits = auditAfterSaveLines(stmtChunks.flat(), bi);
-  out.push(...audits.head);
   out.push(...stmtChunks.flat());
   if (opFragments) {
     const chunkTexts = stmtChunks.map((ls) => ls.join("\n"));
@@ -3752,7 +3786,6 @@ function emitEventSourcedHandlerFn(
   const owed = new Set(savesOwedAtExit(statements, saves).map((s) => s.name));
   for (const save of saves.filter((s) => owed.has(s.name)))
     out.push(`${bi}await ${handleOf(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`);
-  out.push(...audits.tail);
   out.push(
     ...renderProvFlush(
       provSaves.filter((s) => owed.has(s.name)),
@@ -3768,6 +3801,7 @@ function emitEventSourcedHandlerFn(
   out.push(
     `  await ${helpers.append}(db, __key as string, workflowEvents.filter((e) => ${helpers.foldedSet}.has(e.type))${tenantArg});`,
   );
+  if (announced) out.push(announceInstance(wf, "events", "__key", "__tenant"));
   out.push(
     `  workflowEvents.splice(0, workflowEvents.length, ...((await events.recordDurable?.(workflowEvents, db)) ?? workflowEvents));`,
   );
@@ -3846,16 +3880,16 @@ function emitDispatcherFactory(
    *  is the system principal of the dispatching frame (ruling D1), as a
    *  relayed delivery does: audit and history rows it writes name the system
    *  principal `causedBy` the caller, never the caller.  The dispatching
-   *  frame of an event raised in another org is the org it was raised in
+   *  frame of an event raised in another tenant is the tenant it was raised in
    *  (`runAsRaised` at the dispatch site), so the reactor runs there, with
    *  no user. */
   systemFrame: (event: string) => boolean = () => false,
   /** The command each handler runs in, by handler name; a handler absent
    *  from it runs in none. */
   commands: ReadonlyMap<string, string> = new Map(),
-  /** The org-less (shared) events: a reaction to one runs in a frame of its
-   *  own whose principal is the system principal with no org
-   *  (docs/tenancy.md → "Tenant-less bodies"), whichever org raised it. */
+  /** The tenant-less (shared) events: a reaction to one runs in a frame of its
+   *  own whose principal is the system principal with no tenant
+   *  (docs/tenancy.md → "Tenant-less bodies"), whichever tenant raised it. */
   orgless: ReadonlySet<string> = new Set(),
 ): string[] {
   const out: string[] = [];
@@ -3970,12 +4004,6 @@ function collectReposFromStmts(
 // `paramExprs` / `thisName` in scope (the route handler and the saga handler
 // pass different bindings); the dispatch + `for-each` recursion live in the
 // spine.
-/** The queue an inline audited op-call stages its audit row on: one thunk per
- *  call, run after the body's saves so each row's `after` snapshot is the saved
- *  aggregate.  A thunk closes over its own `before` snapshot and target, so a
- *  call inside a loop body queues one row per iteration. */
-const AUDIT_AFTER_SAVE = "__auditAfterSave";
-
 /** The module helper `ownCopies`: a repository an `end` body reads through
  *  (`ownCopyAggregates`).  The first read of a row keeps that copy; every later
  *  read of the same id returns it, so the body sees its own changes.  `keep`
@@ -4033,24 +4061,10 @@ function ownCopiesHelperLines(): string[] {
  *  transaction. */
 const STAGED_WRITES = "__writes";
 
-/** The queue declaration (`head`) and drain (`tail`) for a rendered command
- *  body, both empty unless `body` queued an audit row.  `tail` goes after the
- *  body's exit saves, inside the same transaction. */
-function auditAfterSaveLines(
-  body: readonly string[],
-  indent: string,
-): { head: string[]; tail: string[] } {
-  if (!body.some((l) => l.includes(`${AUDIT_AFTER_SAVE}.push(`))) return { head: [], tail: [] };
-  return {
-    head: [`${indent}const ${AUDIT_AFTER_SAVE}: (() => Promise<void>)[] = [];`],
-    tail: [`${indent}for (const __audit of ${AUDIT_AFTER_SAVE}) await __audit();`],
-  };
-}
-
 /** The loop that dispatches a body's collected events once it has succeeded.
- *  A body that raises an event across orgs (`crossOrgEmits`) dispatches each
+ *  A body that raises an event across tenants (`crossOrgEmits`) dispatches each
  *  event in the frame it was raised in: the `with` block has closed by now. */
-/** No emit crosses orgs. */
+/** No emit crosses tenants. */
 export const NO_CROSS_ORG: ReadonlySet<WorkflowStmtIR> = new Set();
 
 export function dispatchWorkflowEvents(indent: string, crossOrg: boolean): string {
@@ -4129,7 +4143,7 @@ export function honoWorkflowStmtTarget(
    *  principal module is not emitted there, so a query-time projection reader
    *  is handed no principal. */
   principal = true,
-  /** The body's emits that raise their event across orgs (`crossOrgEmits`). */
+  /** The body's emits that raise their event across tenants (`crossOrgEmits`). */
   crossOrg: ReadonlySet<WorkflowStmtIR> = NO_CROSS_ORG,
   /** The variable each repository is held in (`repoHandles`). */
   handleOf: RepoHandle = stemHandle,
@@ -4237,9 +4251,6 @@ export function honoWorkflowStmtTarget(
       presentKey(call, h.gate),
     );
   };
-  // Unique suffix per in-body audit capture so multiple audited op-calls in one
-  // workflow don't collide on the before/after temp-var names.
-  let auditSeq = 0;
   // A block's dirty bindings save at the block's end; a provenanced one then
   // drains its lineage there too (one flush per block, so one `reqCtx`).
   const blockSaves = (
@@ -4318,8 +4329,8 @@ export function honoWorkflowStmtTarget(
         ...st.fields.map((f) => `${f.name}: ${renderArg(f.value)}`),
       ].join(", ");
       if (!crossOrg.has(st)) return [`${indent}workflowEvents.push({ ${fieldList} });`];
-      // Raised inside a `with` block: the event is raised in the block's org,
-      // on behalf of the org the block was entered from, so the two must be
+      // Raised inside a `with` block: the event is raised in the block's tenant,
+      // on behalf of the tenant the block was entered from, so the two must be
       // partners (403 otherwise), and it keeps the block's origin for the
       // delivery and dispatch that run after the block has closed.
       const mw = (name: string) => ref(tsNamed(authModule("middleware"), name));
@@ -4330,14 +4341,22 @@ export function honoWorkflowStmtTarget(
     },
     factoryLet: (st, indent) => {
       const rendered = new Map(st.fields.map((f) => [f.name, renderArg(f.value)] as const));
-      const fields = st.fields.map((f) => `${f.name}: ${rendered.get(f.name)}`).join(", ");
+      // `ignoring X`: the values X would have stamped ride beside the create
+      // input, under `_imported`.
+      const createAgg = ctx.aggregates.find((a) => a.name === st.aggName);
+      const imported = new Set(createAgg ? importedStampFields(createAgg, st) : []);
+      const pair = (f: { name: string }) => `${f.name}: ${rendered.get(f.name)}`;
+      const supplied = st.fields.filter((f) => imported.has(f.name)).map(pair);
+      const fields = [
+        ...st.fields.filter((f) => !imported.has(f.name)).map(pair),
+        ...(supplied.length > 0 ? [`_imported: { ${supplied.join(", ")} }`] : []),
+      ].join(", ");
       // At the request door the create runs the canonical create's gates
       // before the factory, as `POST /api/<aggs>` does: a gate parameter is the
       // create-input field of the same name this call passes.
       const repo = ownCopyRepos.get(st.aggName);
       // A create whose body reads `currentUser` takes the in-scope principal
       // as its trailing argument, as an operation call does.
-      const createAgg = ctx.aggregates.find((a) => a.name === st.aggName);
       const userArg = createAgg && createBodyUsesCurrentUser(createAgg) ? ", currentUser" : "";
       return [
         ...callGateLines(st, indent, "this", (name) => rendered.get(name)),
@@ -4417,59 +4436,6 @@ export function honoWorkflowStmtTarget(
       // `let r = a.op(…)` binds the call's value; the bare statement discards it.
       const bind = st.result ? `const ${DOMAIN_NAMES.ts.binding(st.result.name)} = ` : "";
       const callLine = `${indent}${bind}${st.target}.${DOMAIN_NAMES.ts.op(st.op)}(${callArgs});`;
-      // Audited op invoked inline → stage an audit_records row bracketing the
-      // call with before/after wire snapshots, mirroring the per-operation
-      // route.  The `before` snapshot is taken here; the row is queued and
-      // written once the body's saves have run (`auditAfterSaveLines`), so its
-      // `after` snapshot is the SAVED state — the save advances the
-      // aggregate's version, exactly as the per-operation route records it.
-      // Only on the command-route path (audit context present) and when the
-      // aggregate's repo var is known (needed for `toWire`); otherwise the
-      // plain call is emitted (no audit), never a reference to a missing repo.
-      const repoVar = audit && op?.audited ? audit.repoVarByAgg.get(st.aggName) : undefined;
-      if (audit && op?.audited && repoVar) {
-        const n = auditSeq++;
-        const before = `__auditBefore${n}`;
-        const after = `__auditAfter${n}`;
-        const c = `__auditCtx${n}`;
-        return [
-          ...gateLines,
-          `${indent}const ${before} = ${repoVar}.toWire(${st.target});`,
-          callLine,
-          `${indent}${AUDIT_AFTER_SAVE}.push(async (${staging ? "tx" : ""}) => {`,
-          `${indent}  const ${after} = ${repoVar}.toWire(${st.target});`,
-          `${indent}  const ${c} = ${T.requestContext}();`,
-          // drizzle inserts through the table, MikroORM through the row entity
-          // (the routes' `historyInsertCall` spelling).
-          audit.usingMikro
-            ? `${indent}  await ${audit.dbHandle}.insert(${T.auditRecordRowOf}.${historyContextOf(st.aggName)}.${st.aggName}, {`
-            : `${indent}  await ${audit.dbHandle}.insert(${historyTableOf("audit", historyContextOf(st.aggName), st.aggName, `${T.schema}`)}).values({`,
-          `${indent}    auditId: ${T.randomUUID}(),`,
-          `${indent}    operationId: "${camelId(opOperation(st.aggName, st.op))}",`,
-          `${indent}    action: "${st.op}",`,
-          `${indent}    targetType: "${st.aggName}",`,
-          `${indent}    targetId: (${after} as { id: string }).id,`,
-          `${indent}    actor: ${T.auditActor}(),`,
-          ...auditSnapshotMembers(
-            ctx.aggregates.find((a) => a.name === st.aggName) ?? { name: st.aggName, fields: [] },
-            before,
-            after,
-            `${T.auditSnapshots}`,
-          ).map((m) => `${indent}    ${m}`),
-          ...auditTenancyMembers(
-            ctx.aggregates.find((a) => a.name === st.aggName),
-            st.target,
-            `${T.auditOperatingOrg}()`,
-          ).map((m) => `${indent}    ${m}`),
-          `${indent}    at: new Date(),`,
-          `${indent}    status: "ok",`,
-          `${indent}    correlationId: ${c}?.correlationId ?? null,`,
-          `${indent}    scopeId: ${c}?.scopeId ?? null,`,
-          `${indent}    parentId: ${c}?.parentId ?? null,`,
-          `${indent}  });`,
-          `${indent}});`,
-        ];
-      }
       return [...gateLines, callLine];
     },
     repoDelete: (st, indent) => {
@@ -4590,9 +4556,9 @@ export function honoWorkflowStmtTarget(
       }
       return out;
     },
-    withOrg: (st, indent, bodyLines) => {
-      // `with organizationContext.org = x { … }` → the body, and the saves it
-      // owes, run in a frame whose operating org is `x`.  The frame's
+    withTenant: (st, indent, bodyLines) => {
+      // `with currentTenant = x { … }` → the body, and the saves it
+      // owes, run in a frame whose operating tenant is `x`.  The frame's
       // principal is handed to the body as `currentUser`, so every filter,
       // stamp, gate and mask below reads `x`.
       const site = st.origin?.kind === "source" ? `${ctx.name}:${st.origin.span.start}` : ctx.name;
@@ -4601,7 +4567,8 @@ export function honoWorkflowStmtTarget(
         `${indent}  void currentUser;`,
         ...bodyLines,
         ...blockSaves(`${indent}  `, st.savesInScope),
-        `${indent}});`,
+        // The entry's own reads run in the body's transaction.
+        `${indent}}, ${existsHandle ?? "db"});`,
       ];
     },
     withUser: (st, indent, bodyLines) => {

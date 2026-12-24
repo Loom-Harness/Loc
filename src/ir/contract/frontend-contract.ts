@@ -51,6 +51,7 @@ import type {
   UiIR,
   ValueObjectIR,
 } from "../types/loom-ir.js";
+import { isMaterializedProjection } from "../types/loom-ir.js";
 import {
   type ApiOperationIR,
   type ApiOperationParamIR,
@@ -115,6 +116,9 @@ export interface FrontendContract {
     /** Every projection of an exposed context a client reads, in declaration
      *  order. */
     projections: ContractProjection[];
+    /** Every folded projection of an exposed context: a client has no hook for
+     *  one, but reads its rows through a route.  Absent with none. */
+    foldedProjections?: ContractProjection[];
     valueObjects: ContractValueObject[];
     enums: ContractEnum[];
   };
@@ -240,7 +244,9 @@ export interface ContractValueObject {
   context?: string;
   /** A built-in (`Money`, `Currency`): the contexts that carry a copy of it. */
   carriers?: string[];
-  fields: ContractField[];
+  /** An `internal` field is not here.  `writeOnly`: a `secret` field, which a
+   *  client sends and no read answers. */
+  fields: (ContractField & { writeOnly?: true })[];
   derived: ContractField[];
   /** The invariants a client validates before sending (`classifyForWire`). */
   invariants: { expr: ExprIR; guard?: ExprIR; message?: MessageIR }[];
@@ -637,6 +643,7 @@ export function buildFrontendContract(
 
   const workflows: ContractWorkflow[] = [];
   const projections: ContractProjection[] = [];
+  const foldedProjections: ContractProjection[] = [];
   const requestNames = requestNamesForContexts(contexts);
   for (const ctx of contexts) {
     for (const wf of ctx.workflows) {
@@ -680,6 +687,23 @@ export function buildFrontendContract(
       );
     }
     for (const proj of ctx.projections ?? []) {
+      if (isMaterializedProjection(proj)) {
+        foldedProjections.push(
+          as(
+            projectionRule,
+            {
+              name: proj.name,
+              context: ctx.name,
+              fields: (proj.wireShape ?? []).map((f) => ({
+                name: f.name,
+                type: f.type,
+                optional: !!f.optional,
+              })),
+            },
+            `${at}.projections.${proj.name}`,
+          ),
+        );
+      }
       if (!isFrontendReadableProjection(proj)) continue;
       const joined = joinReadFieldNames(proj);
       projections.push(
@@ -750,6 +774,7 @@ export function buildFrontendContract(
       events,
       workflows,
       projections,
+      ...(foldedProjections.length > 0 ? { foldedProjections } : {}),
       valueObjects: [],
       enums: [],
     },
@@ -878,12 +903,16 @@ function valueObjectContract(
   at: string,
   carriers?: readonly string[],
 ): ContractValueObject {
-  const available = new Set(vo.fields.map((f) => f.name));
+  const fields = vo.fields.filter((f) => f.access !== "internal");
+  const available = new Set(fields.map((f) => f.name));
   return {
     name: vo.name,
     ...(context !== undefined ? { context } : {}),
     ...(carriers !== undefined ? { carriers: [...carriers] } : {}),
-    fields: vo.fields.map((f) => as<ContractField>(fieldIR, f, `${at}.${f.name}`)),
+    fields: fields.map((f) => ({
+      ...as<ContractField>(fieldIR, f, `${at}.${f.name}`),
+      ...(f.access === "secret" ? { writeOnly: true as const } : {}),
+    })),
     derived: vo.derived.map((d) =>
       as<ContractField>(
         field,

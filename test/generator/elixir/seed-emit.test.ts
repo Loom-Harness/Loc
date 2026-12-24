@@ -24,7 +24,7 @@ const SEEDED = `system SeedSys {
   subdomain D {
     context Catalog has handlers {
       enum Tier { Free, Pro }
-      aggregate Part has crud {
+      aggregate Part is optimisticallyConcurrent, has crud {
         name: string
         size: int
         tier: Tier

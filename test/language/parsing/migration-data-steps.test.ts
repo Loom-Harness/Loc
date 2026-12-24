@@ -12,7 +12,7 @@ system Shop {
   subdomain Sales {
     context Orders {
       enum OrderStatus { Pending, Confirmed }
-      aggregate Order { quantity: int  status: OrderStatus  firstName: string  lastName: string }
+      aggregate Order is optimisticallyConcurrent { quantity: int  status: OrderStatus  firstName: string  lastName: string }
     }
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none

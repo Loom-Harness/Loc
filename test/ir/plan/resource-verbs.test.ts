@@ -8,6 +8,7 @@ import { bodyReadResources } from "../../../src/ir/enrich/policy-read-gates.js";
 import type { LoomDiagnostic } from "../../../src/ir/validate/checks/diagnostic.js";
 import { validateFrozenTargets } from "../../../src/ir/validate/checks/frozen-target-checks.js";
 import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
+import { systemsOf } from "../../_helpers/system-view.js";
 
 const fixture = (platform: string) =>
   readFileSync("test/fixtures/corpus/resource-verbs.ddd", "utf8").replaceAll(
@@ -38,7 +39,7 @@ describe("resource reads in handler bodies", () => {
 describe("the frozen backends refuse each construct", () => {
   const refusals = async (construct: string) => {
     const diags: LoomDiagnostic[] = [];
-    for (const sys of (await buildLoomModel(fixture("java"))).systems)
+    for (const sys of systemsOf(await buildLoomModel(fixture("java"))))
       validateFrozenTargets(sys, diags, [construct]);
     return diags.map((d) => d.source);
   };
@@ -53,7 +54,7 @@ describe("the frozen backends refuse each construct", () => {
 
   it("refuses nothing on node", async () => {
     const diags: LoomDiagnostic[] = [];
-    for (const sys of (await buildLoomModel(fixture("node"))).systems)
+    for (const sys of systemsOf(await buildLoomModel(fixture("node"))))
       validateFrozenTargets(sys, diags, ["verb:stats@queue", "gate:read@resource"]);
     expect(diags).toEqual([]);
   });

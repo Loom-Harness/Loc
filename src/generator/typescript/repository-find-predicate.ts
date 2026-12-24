@@ -35,8 +35,9 @@ import type {
 } from "../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { nullComparison, orientComparison } from "../../ir/util/comparison-operands.js";
+import { idColumnVsOperatingTenant, idColumnVsTenantColumn } from "../../ir/util/current-tenant.js";
 import { tableOwnerName } from "../../ir/util/inheritance.js";
-import { idColumnVsOperatingOrg, idColumnVsTenantColumn } from "../../ir/util/org-context.js";
+import { isParamTerm } from "../../ir/util/param-term.js";
 import { principalTerm } from "../../ir/util/principal-term.js";
 import { refCollectionFieldName } from "../../ir/util/ref-collection.js";
 import { durationCtorOperand } from "../../ir/util/temporal.js";
@@ -52,8 +53,10 @@ import { ref, spellMarkers } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
+import { columnTypeOf, filterOperand, mayBeNull } from "./filter-operand.js";
 import { barrel } from "./layout.js";
 import { TS_INTRINSIC_RENDERERS } from "./render-expr.js";
+import { renderModuleExpr } from "./render-module-expr.js";
 import { associationsOf } from "./repository-associations-builder.js";
 import { T, TT } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
@@ -202,6 +205,18 @@ function quantified(
   return undefined;
 }
 
+/** A parameter-only leaf as a JS condition.  A null test is loose (\`== null\`),
+ *  so an absent argument and a null one read alike. */
+export function renderParamTerm(e: ExprIR): string {
+  const inner = e.kind === "paren" ? e.inner : e;
+  if (inner.kind === "binary" && (inner.op === "==" || inner.op === "!=")) {
+    const nullTest = nullComparison(inner.op, inner.left, inner.right);
+    if (nullTest)
+      return `${renderModuleExpr(nullTest.operand)} ${nullTest.negated ? "!=" : "=="} null`;
+  }
+  return renderModuleExpr(e);
+}
+
 export interface DrizzleLoweringOptions {
   /** How a `currentUser.<field>` reference renders.  Defaults to the bare
    *  `currentUser` parameter (the per-find `where` path threads it in).  The
@@ -284,6 +299,12 @@ export function lowerToDrizzleSymbols(
         );
       }
     }
+    // A leaf the parameters alone decide (`type == null`) is decided in JS and
+    // enters the query as a constant.
+    if (isParamTerm(e)) {
+      const sql = op("sql");
+      return `(${renderParamTerm(e)} ? ${sql}\`true\` : ${sql}\`false\`)`;
+    }
     if (e.kind === "exists") return lowerExists(e);
     if (e.kind === "binary") {
       if (e.op === "&&" || e.op === "||") {
@@ -293,10 +314,10 @@ export function lowerToDrizzleSymbols(
         const fn = e.op === "&&" ? "and" : "or";
         return `${op(fn)}(${l}, ${r})`;
       }
-      // An id column against the operating org compares as text (see
-      // `idColumnVsOperatingOrg`).
+      // An id column against the operating tenant compares as text (see
+      // `idColumnVsOperatingTenant`).
       {
-        const orgCmp = idColumnVsOperatingOrg(e);
+        const orgCmp = idColumnVsOperatingTenant(e);
         if (orgCmp) {
           const col = renderColumnRef(orgCmp.column);
           const org = renderValue(orgCmp.org);
@@ -415,9 +436,9 @@ export function lowerToDrizzleSymbols(
         // capability-filter accessor), so the non-null branch asserts what the
         // ternary just tested.
         const narrowed = valueExpr.includes("(") ? `${valueExpr}!` : valueExpr;
-        return `(${valueExpr} == null ? ${onNull} : ${op(orientedFn)}(${colExpr}, ${numericBinding(oriented.value, narrowed, colExpr)}))`;
+        return `(${valueExpr} == null ? ${onNull} : ${op(orientedFn)}(${colExpr}, ${boundValue(oriented.value, narrowed, oriented.column, colExpr, true)}))`;
       }
-      return `${op(orientedFn)}(${colExpr}, ${numericBinding(oriented.value, valueExpr, colExpr)})`;
+      return `${op(orientedFn)}(${colExpr}, ${boundValue(oriented.value, valueExpr, oriented.column, colExpr)})`;
     }
     if (e.kind === "unary" && e.op === "!") {
       // A bare boolean column under `!` — `!this.isDeleted` — has no
@@ -634,26 +655,27 @@ export function lowerToDrizzleSymbols(
     return false;
   }
 
-  /** A value bound against a column, in the column's JS type.  Drizzle types
-   *  a `numeric()` column — every money and decimal field — as `string`, while
-   *  the runtime value is a `Decimal` (money) or a `number` (decimal), so a
-   *  money / decimal param, `let` or claim binds as its string form (a money
-   *  literal already renders quoted).  Binding it bare fails the generated
-   *  project's `tsc` (TS2769).  Against an `sql` fragment (a column under an
-   *  intrinsic, `round(price, 2)`) drizzle takes any value, so it binds as
-   *  rendered — as does anything else. */
-  function numericBinding(e: ExprIR, rendered: string, column: string): string {
-    if (column.startsWith(T.sql)) return rendered;
-    if (e.kind === "paren") return numericBinding(e.inner, rendered, column);
+  /** A value bound against a column, in the column's JS type
+   *  (`filter-operand.ts`).  A literal is already spelled for its column, a
+   *  `money` one quoted and a `decimal` one quoted here.  Against an `sql`
+   *  fragment (a column under an intrinsic, `round(price, 2)`) drizzle takes
+   *  any value, so it binds as rendered. */
+  function boundValue(
+    e: ExprIR,
+    rendered: string,
+    column: ExprIR,
+    colExpr: string,
+    /** The caller has already taken the null case (`isNull(col)`). */
+    present = false,
+  ): string {
+    if (colExpr.startsWith(T.sql)) return rendered;
+    if (e.kind === "paren") return boundValue(e.inner, rendered, column, colExpr, present);
     if (e.kind === "literal") {
       return e.lit === "decimal" && rendered === e.value ? JSON.stringify(e.value) : rendered;
     }
-    const t = e.kind === "ref" ? e.type : e.kind === "member" ? e.memberType : undefined;
-    const scalar = t?.kind === "optional" ? t.inner : t;
-    const numeric =
-      scalar?.kind === "primitive" && (scalar.name === "money" || scalar.name === "decimal");
-    if (!numeric || renderColumnRef(e) !== null) return rendered;
-    return `String(${rendered})`;
+    const type = columnTypeOf(column);
+    if (!type || renderColumnRef(e) !== null) return rendered;
+    return filterOperand(type, rendered, !present && mayBeNull(e));
   }
 
   function renderValue(e: ExprIR): string | null {

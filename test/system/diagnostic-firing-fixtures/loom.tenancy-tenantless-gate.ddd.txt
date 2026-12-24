@@ -1,0 +1,17 @@
+// A gate on shared (`crossTenant`) data reading the caller's role in a tenant.
+system S {
+  roles { admin }
+  user { id: guid  tenantId: string  role: string }
+  subdomain D { tenancy using Org context C has handlers {
+    aggregate Org has crud { name: string }
+    aggregate Plan has crud { code: string }
+    policy {
+      write Plan requires currentUser.role == admin
+      write Org requires currentUser.isSystem
+    }
+  } }
+  api Api has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
+}

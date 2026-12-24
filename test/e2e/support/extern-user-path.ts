@@ -43,7 +43,7 @@ export function externUserPathSource(framework: ExternUserPathFramework): string
     system Shop {
       subdomain Sales {
         context Orders has handlers {
-          aggregate Customer has crud {
+          aggregate Customer is optimisticallyConcurrent, has crud {
             name: string
           }
         }

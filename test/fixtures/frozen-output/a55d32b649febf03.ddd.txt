@@ -3,7 +3,7 @@ system Acme {
   user { id: string  role: string }
   subdomain Sales {
     context Sales has handlers {
-      aggregate Customer {
+      aggregate Customer is optimisticallyConcurrent {
         name: string
         status: string
         operation confirm() requires status == "draft" {  status := "confirmed" }

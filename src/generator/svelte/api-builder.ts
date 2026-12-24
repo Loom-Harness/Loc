@@ -6,7 +6,7 @@ import {
   pagedReturn,
 } from "../../ir/stdlib/generics.js";
 import type { InvariantIR } from "../../ir/types/loom-ir.js";
-import { plural, snake, upperFirst } from "../../util/naming.js";
+import { lowerFirst, plural, snake, upperFirst } from "../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import type { FrontendAggregate } from "../_frontend/aggregate-model.js";
@@ -31,6 +31,7 @@ import {
   zodForRequest,
   zodForResponseInner,
 } from "../_frontend/zod-schemas.js";
+import { declareLocals } from "../_imports/ts.js";
 import { SCHEMA_NAMES } from "../_symbols/plan.js";
 // ---------------------------------------------------------------------------
 // Per-aggregate API module: Zod schemas + svelte-query factories.
@@ -419,7 +420,10 @@ export function buildSvelteApiModule(
     lines.push("");
   }
 
-  return withFormTextImports(narrowSegImport(lines.join("\n")), "../form-text", "../schemas");
+  return declareLocals(
+    withFormTextImports(narrowSegImport(lines.join("\n")), "../form-text", "../schemas"),
+    `src/lib/api/${lowerFirst(agg.name)}.ts`,
+  );
 }
 
 /** Drop the `seg` specifier when the module emitted no path interpolation —

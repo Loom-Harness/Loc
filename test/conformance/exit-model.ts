@@ -34,11 +34,11 @@ const AUTH = `
 `;
 
 const BILLING_ADDITIONS = `
-      aggregate Note is tenantOwned has crud {
+      aggregate Note is tenantOwned, optimisticallyConcurrent has crud {
         title: string
         secret: string mask unless currentUser.role == agent
       }
-      aggregate Ticket is tenantOwned {
+      aggregate Ticket is tenantOwned, optimisticallyConcurrent {
         subject: string
         create(subject: string) { }
         destroy requires currentUser.role == agent {
@@ -68,7 +68,7 @@ export function exitGateSource(): string {
   const base = corpusSourceFor("tenancy-gated", "node");
   const user = "  user { id: guid  tenantId: string  role: string }\n";
   const api = "  api BillingApi has routes(of: Core) {\n";
-  const billing = "    context Billing has handlers {\n";
+  const billing = "    context Billing has handlers, multitenancy {\n";
   if (!base.includes(user) || !base.includes(billing) || !base.includes(api)) {
     throw new Error("tenancy-gated changed shape: update test/conformance/exit-model.ts");
   }

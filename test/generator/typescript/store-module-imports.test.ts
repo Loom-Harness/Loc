@@ -14,7 +14,7 @@ const write = (file: string, text: string) => () => new TsOutputMap("t").set(fil
 const refused = /only a store module/;
 
 describe("the database handle", () => {
-  const opened = `export const x = ${ref(tsNamed("~/platform/store", "sqlOf"))};`;
+  const opened = `const x = ${ref(tsNamed("~/platform/store", "sqlOf"))};`;
 
   it("is opened by a store", () => {
     expect(write("sales/totals.store.ts", opened)).not.toThrow();
@@ -34,6 +34,18 @@ describe("the database handle", () => {
   });
 });
 
+describe("an act whose gate queries", () => {
+  const run = `const x = ${ref(tsNamed("~/platform/gate", "gatedAsync"))};`;
+
+  it("is started by a gates module only; a store may ask whether it settled", () => {
+    expect(write("sales/order.gates.ts", run)).not.toThrow();
+    for (const file of ["sales/order.repository.ts", "sales/dispatch.ts", "host/workflows.ts"])
+      expect(write(file, run), file).toThrow(/only a gates module/);
+    const asks = 'import { assertSettled } from "../platform/gate";';
+    expect(write("sales/order.repository.ts", asks)).not.toThrow();
+  });
+});
+
 describe("the tables", () => {
   it("are refused outside a store, however they are imported", () => {
     for (const line of [
@@ -46,7 +58,9 @@ describe("the tables", () => {
       'const s = await import("./schema");',
     ]) {
       expect(write("sales/bus.ts", line), line).toThrow(refused);
-      expect(write("sales/order.repository.ts", line), line).not.toThrow();
+      // A store may import a table and never hands one on.
+      if (!line.startsWith("export"))
+        expect(write("sales/order.repository.ts", line), line).not.toThrow();
     }
   });
 
@@ -63,8 +77,8 @@ describe("the modules not converted yet", async () => {
       .replaceAll("__PLATFORM__", "node");
   // Between them these apps need every entry.
   const apps = await Promise.all(
-    ["multitenancy", "tenant-links", "projection-aggregation", "audited"].map((name) =>
-      generateSystemFiles(corpus(name)),
+    ["multitenancy", "tenant-links", "projection-aggregation", "provenance", "change-audited"].map(
+      (name) => generateSystemFiles(corpus(name)),
     ),
   );
   const naming = apps.flatMap((files) =>
@@ -81,4 +95,21 @@ describe("the modules not converted yet", async () => {
       `no app needs it: delete the entry for ${u.rows}`,
     ).toBe(true);
   });
+});
+
+// `read<P>Rows` / `read<P>Row` open a projection's store for whoever the frame
+// runs as, so their caller never says whose rows it reads.  Only workflow and
+// handler bodies still read that way; anything new opens the store itself.
+it("no new emitter reads a folded projection without naming its caller", () => {
+  const src = path.resolve(__dirname, "../../../src");
+  const callers = fs
+    .readdirSync(src, { recursive: true, encoding: "utf8" })
+    .filter((file) => file.endsWith(".ts"))
+    .filter((file) =>
+      /\bprojectionRows?ReaderName\b/.test(fs.readFileSync(path.join(src, file), "utf8")),
+    );
+  expect(callers.sort()).toEqual([
+    "platform/hono/shared/projection-builder.ts",
+    "platform/hono/shared/workflow-builder.ts",
+  ]);
 });

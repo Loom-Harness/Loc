@@ -14,6 +14,10 @@ export const segments = ["projection", "query", "read", "paged", "instance"] as 
 export const messages = {
   "loom.projection-row-ruled-source": (p: { name: unknown; event: unknown }) =>
     `folded projection '${p.name}' folds '${p.event}', whose source has a row rule: the projection's rows carry no rule, so a user the source excludes would read them. Use a query-time projection (\`from … select\`), which reads under the source's rules.`,
+  "loom.query-send-cycle#context": (p: { path: unknown }) =>
+    `query sends form a cycle between contexts: ${p.path}.  A query send must end: break the cycle, so the contexts read one way.`,
+  "loom.query-send-cycle#handler": (p: { path: unknown }) =>
+    `query sends form a cycle between handlers: ${p.path}.  Such a send never returns: break the cycle.`,
   // src/ir/validate/checks/migration-checks.ts
   "loom.projection-fill-invalid": (p: { name: unknown; why: unknown }) =>
     `initial fill of projection '${p.name}': ${p.why}.`,
@@ -161,10 +165,6 @@ export const messages = {
     `projection '${p.name}' declares \`mask unless\` on its key '${p.field}' — the key is ` +
     `how a row is addressed, so it cannot be hidden from a caller who reads the row. Mask ` +
     `another column, or gate the projection with \`requires\`.`,
-  "loom.projection-mask-invalid#source": (p: { name: unknown; src: unknown }) =>
-    `projection '${p.name}' reads the rows of projection '${p.src}', which has a ` +
-    `\`mask unless\` column this read does not redact. Read '${p.src}' through its own ` +
-    `routes, or drop the mask.`,
   "loom.projection-groupby-missing": (p: {
     name: unknown;
     aggregating: unknown;

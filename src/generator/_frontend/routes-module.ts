@@ -13,6 +13,7 @@ import type { TypeIR } from "../../ir/types/loom-ir.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { AUDIT_ENTRY_TYPE } from "../../util/audit-names.js";
 import { upperFirst } from "../../util/naming.js";
+import { declareLocals } from "../_imports/ts.js";
 import { zodForResponse } from "./api-module.js";
 
 /** One route a page reads. */
@@ -29,11 +30,12 @@ export function routeHookName(operationId: string): string {
   return `use${upperFirst(operationId)}`;
 }
 
-/** `exports` maps each schema name to the module (`./order`) that exports it. */
+/** `exports` maps each schema name to the module (`./order`) that exports it;
+ *  `listSchemas` names the ones that are themselves arrays. */
 export function buildRoutesApiModule(
   reads: readonly RouteRead[],
   exports: ReadonlyMap<string, string>,
-  options: { queryPackage?: string } = {},
+  options: { queryPackage?: string; listSchemas?: ReadonlySet<string> } = {},
 ): string {
   const queryPackage = options.queryPackage ?? "@tanstack/react-query";
   const body: string[] = [];
@@ -44,7 +46,12 @@ export function buildRoutesApiModule(
       r.returnType.kind === "genericInstance" && r.returnType.ctor === "paged"
         ? r.returnType.arg
         : undefined;
-    const rowSchema = zodForResponse(paged ?? r.returnType, false);
+    // A list-shaped projection's `<P>Response` is already the array, where
+    // every other `<X>Response` names one row.
+    let rowSchema = zodForResponse(paged ?? r.returnType, false);
+    for (const name of options.listSchemas ?? []) {
+      rowSchema = rowSchema.replaceAll(`z.array(${name})`, name);
+    }
     // A paged read answers the page envelope the aggregate modules' paged finds do.
     const schema = paged
       ? `z.object({ items: z.array(${rowSchema}), page: z.number().int(), pageSize: z.number().int(), total: z.number().int(), totalPages: z.number().int() })`
@@ -107,5 +114,5 @@ export function buildRoutesApiModule(
     lines.push(`import { ${[...names].sort().join(", ")} } from "${from}";`);
   }
   lines.push("", ...body);
-  return lines.join("\n");
+  return declareLocals(lines.join("\n"), "src/api/routes.ts");
 }

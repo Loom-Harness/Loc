@@ -56,14 +56,11 @@ import {
 } from "../../../language/generated/ast.js";
 import { originOf } from "../../../language/macro-origin.js";
 import { gatesReadRepository, hasPermissionQuery } from "../../../language/op-gate-params.js";
-import {
-  astProjectionReadShape,
-  astProjectionWireShape,
-} from "../../../language/typing/projection-shape.js";
+import { astProjectionReadShape } from "../../../language/typing/projection-shape.js";
 import { aggregateServesHistory } from "../../../util/audit-ast.js";
 import { plural, snake, upperFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
-import { createInputProperties } from "../../api/index.js";
+import { createInputProperties, entityPartNames } from "../../api/index.js";
 /** The id parameter name a generated handler takes, and the path parameter
  * its route binds: `id`, the spelling the derived surface serves, so a
  * scaffolded route and a frozen backend's derived route declare the same
@@ -248,6 +245,8 @@ export function scaffoldNameConflicts(ctx: BoundedContext): ScaffoldNameConflict
   }
   for (const agg of (ctx.members ?? []).filter(isAggregate)) {
     claim(`${agg.name}Response`, `the response record of ${agg.name}`);
+    for (const part of entityPartNames(agg))
+      claim(`${part}Response`, `the response record of ${part}`);
   }
   for (const { agg } of listReadTargets(ctx)) {
     claim(listHandlerName(agg), `the list read of ${agg.name}`);
@@ -661,7 +660,12 @@ export function queryProjectionReadTargets(ctx: BoundedContext): readonly {
   const enums = new Set((ctx.members ?? []).filter(isEnumDecl).map((e) => e.name));
   for (const projection of (ctx.members ?? []).filter(isProjection)) {
     const shape = astProjectionReadShape(projection);
-    if (shape === undefined || shape !== astProjectionWireShape(projection)) continue;
+    if (shape === undefined) continue;
+    // A per-row `select` has no scaffolded handler: the derived route serves
+    // it, with the 403 its gate declares.
+    if (shape === "many" && projection.groupBys.length === 0 && projection.selects.length > 0) {
+      continue;
+    }
     const params = projection.params ?? [];
     if (!params.every((p) => p.type && isQueryStringParam(p.type, enums))) continue;
     out.push({

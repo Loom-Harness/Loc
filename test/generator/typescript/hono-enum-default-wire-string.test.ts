@@ -20,7 +20,7 @@ const SRC = `
         enum OrderStatus { Draft, Confirmed, Cancelled }
         valueObject Channel { status: OrderStatus }
         valueObject Origin { channel: Channel, region: string }
-        aggregate Order has crud {
+        aggregate Order is optimisticallyConcurrent, has crud {
           origin: Origin = Origin { channel: Channel { status: Confirmed }, region: "eu" }
           reference: string
           status: OrderStatus = Draft
