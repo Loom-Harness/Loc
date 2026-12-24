@@ -13,6 +13,8 @@
 //               event, destination, attempts and error  → the built-in reader
 //   masks       the payload's masked event field is null unless the caller
 //               passes its predicate                     → eventPayloadMasks
+//   sort        no list orders by the payload, whose masked fields the
+//               database would compare                   → sortableFields
 //   handler     a queryHandler reads it through `DeadLetter.all()`
 //                                                        → the ambient repository
 //   read gate   a caller without `opsRead` gets 403      → `read DeadLetter requires`
@@ -148,6 +150,12 @@ export async function run() {
     const asOperator = await send(operator, "GET", "/api/dead_letters/" + letter?.id);
     check("masks: an event field's mask unless redacts the payload for a caller it does not admit",
       letter?.payload?.note === null && asOperator.body?.payload?.note === "confidential", { reader: letter?.payload, operator: asOperator.body?.payload });
+
+    // sort: the database would order by the event as stored, masked note included.
+    const sorted = await Promise.all(["/api/dead_letters", "/api/ops/stuck"].flatMap((path) =>
+      ["payload", "deadAt"].map(async (key) => (await send(reader, "GET", path + "?sort=" + key)).status)));
+    check("sort: neither list orders by the payload, and both order by when it parked",
+      sorted[0] >= 400 && sorted[0] < 500 && sorted[1] === 200 && sorted[2] >= 400 && sorted[2] < 500 && sorted[3] === 200, sorted);
 
     // handler
     const stuck = await send(reader, "GET", "/api/ops/stuck");
