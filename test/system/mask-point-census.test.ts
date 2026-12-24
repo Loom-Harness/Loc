@@ -226,6 +226,18 @@ describe("mask-point census: the plan decides where masks apply", () => {
     ).toEqual([]);
   });
 
+  it("readers: no live emitter or platform names the field", () => {
+    // The type refuses `field.maskUnless`; an emitter that declares the member
+    // on a type of its own could still destructure it, so the bare name is
+    // refused too.
+    const files = ["src/generator", "src/platform"].flatMap(liveSourceFiles);
+    expectReach("live emitters and platforms", files.length, 100);
+    expect(
+      files.filter((f) => /\bmaskUnless\b/.test(code(f))),
+      "take the predicate from the plan (`seenWhen`) or ask `declaresMask` / `wireMaskable`",
+    ).toEqual([]);
+  });
+
   it("rendered: every mask-point kind has a renderer on every live backend or a live deferral", () => {
     const today = new Date();
     const problems: string[] = [];

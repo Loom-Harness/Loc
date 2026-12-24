@@ -83,7 +83,7 @@ describe("a policy function on a masked value", () => {
     expect(refused).toEqual([]);
     const rule = p.invariants.find((i) => i.message !== undefined)!;
     const params = echoedParams(rule, p);
-    expect(params.map((x) => [x.name, x.maskUnless !== undefined])).toEqual([["pay", true]]);
+    expect(params.map((x) => [x.name, x.seenWhen !== undefined])).toEqual([["pay", true]]);
   });
 
   it("hides a `derived` built on it, and a projection column read over a join", async () => {

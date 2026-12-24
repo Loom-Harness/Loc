@@ -42,11 +42,11 @@ export function tsRuleParams(
 ): string | undefined {
   const refs = echoedParams(rule, owner);
   if (refs.length === 0) return undefined;
-  const entries = refs.map(({ name, ref, maskUnless }) => {
+  const entries = refs.map(({ name, ref, seenWhen }) => {
     const entry = `${JSON.stringify(name)}: ${render(ref)}`;
-    if (!maskUnless) return entry;
+    if (!seenWhen) return entry;
     const viewer = "__viewer";
-    const holds = renderTsExpr(maskUnless, { thisName: "this", principalExpr: viewer });
+    const holds = renderTsExpr(seenWhen, { thisName: "this", principalExpr: viewer });
     return `...(((${viewer}: ${TT.User} | null) => ${viewer} !== null && (${holds}))((${T.requestContext}()?.currentUser ?? null) as ${TT.User} | null) ? { ${entry} } : {})`;
   });
   return `{ ${entries.join(", ")} }`;

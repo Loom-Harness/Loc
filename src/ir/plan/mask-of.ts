@@ -1,5 +1,13 @@
 // What a declaration's `mask unless` says, for a reader outside `src/ir/`:
-// `FieldIR` does not carry the predicate (`src/ir/types/lowered.ts`).
+// `FieldIR` and `WireField` do not carry the predicate
+// (`src/ir/types/lowered.ts`).
+//
+// The type stops the direct read; it does not stop a call.  `fieldMask`,
+// `wireMask` and `maskedWireFields` hand the predicate to whoever imports this
+// module, and which files may call them is held by the mask-point census
+// (`test/system/mask-point-census.test.ts`).  A live emitter calls none of
+// them: it asks `declaresMask` / `wireMaskable`, or is handed `seenWhen` by the
+// plan function for the place it redacts.
 
 import type { ExprIR, FieldIR, WireField } from "../types/loom-ir.js";
 import { loweredField, loweredWireField } from "../types/lowered.js";

@@ -178,7 +178,7 @@ export interface EchoedParam {
   name: string;
   ref: ExprIR & { kind: "ref" };
   /** The predicate the caller must satisfy for the value to be there. */
-  maskUnless?: ExprIR;
+  seenWhen?: ExprIR;
 }
 
 /** What `rule` echoes when it refuses, `owner` being the entity whose members
@@ -195,8 +195,8 @@ export function echoedParams(
   return ruleParamRefs(rule).flatMap(({ name, ref }) => {
     const ofRow = ref.refKind !== "param";
     if (ofRow && secrets?.has(name)) return [];
-    const maskUnless = ofRow ? masks?.get(name) : undefined;
-    return [{ name, ref, ...(maskUnless ? { maskUnless } : {}) }];
+    const seenWhen = ofRow ? masks?.get(name) : undefined;
+    return [{ name, ref, ...(seenWhen ? { seenWhen } : {}) }];
   });
 }
 
