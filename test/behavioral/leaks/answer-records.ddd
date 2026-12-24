@@ -1,0 +1,75 @@
+// The records a handler answers with, written by hand: each names what its row
+// shows and none of what the row hides.  (A record that names a hidden field is
+// refused, `test/ir/hidden-row-fields.test.ts`.)  A serializer that copied the
+// row instead of the record would show the rest.
+system AnswerRecords {
+  user { id: string  role: string }
+  subdomain Ops {
+    context Desk {
+      event Opened { note: Note id, code: string secret, batch: int internal }
+      aggregate Note {
+        text: string
+        code: string secret
+        contains lines: Line[]
+        entity Line { label: string  maker: string secret }
+        create(text: string, code: string) {
+          text := text  code := code
+          emit Opened { note: id, code: code, batch: 11 }
+        }
+        operation add(label: string, maker: string) { lines += Line { label: label, maker: maker } }
+      }
+      criterion Named(t: string) of Note = text != t
+      workflow Run {
+        noteId: Note id
+        steps: int
+        last: string secret
+        weight: int internal
+        create(e: Opened) by e.note { last := e.code  weight := e.batch  steps := 1 }
+      }
+      response NoteResponse { text: string }
+      response LineResponse { label: string }
+      response RunInstance { noteId: Note id  steps: int }
+      command OpenNote { text: string  code: string }
+      commandHandler Open(cmd: OpenNote): Note id {
+        let n = Note.create(cmd.text, cmd.code)
+        return n.id
+      }
+      command AddLine { id: Note id  label: string  maker: string }
+      commandHandler Add(cmd: AddLine) {
+        let n = Note.get(cmd.id)
+        n.add(cmd.label, cmd.maker)
+      }
+      queryHandler AllNotes(t: string): NoteResponse[] { let r = Note.all(Named(t))  return r }
+      queryHandler OneNote(id: Note id): NoteResponse { let n = Note.get(id)  return n }
+      queryHandler LinesOf(id: Note id): LineResponse[] { let n = Note.get(id)  return n.lines }
+      queryHandler Runs(): RunInstance[] { let r = Run.instances()  return r }
+      queryHandler AnyRun(): RunInstance? { let r = Run.instances()  return r.firstOrNull }
+      queryHandler RunOf(id: Note id): RunInstance { let r = Run.instance(id)  return r }
+    }
+  }
+  api DeskApi {
+    route POST "/notes" -> Desk.Open
+    route POST "/notes/{id}/lines" -> Desk.Add
+    route GET "/notes" -> Desk.AllNotes
+    route GET "/notes/{id}" -> Desk.OneNote
+    route GET "/notes/{id}/lines" -> Desk.LinesOf
+    route GET "/runs" -> Desk.Runs
+    route GET "/runs/any" -> Desk.AnyRun
+    route GET "/runs/{id}" -> Desk.RunOf
+  }
+  storage pg { type: postgres }
+  resource deskState { for: Desk, kind: state, use: pg }
+  deployable d {
+    platform: node
+    contexts: [Desk]
+    dataSources: [deskState]
+    serves: DeskApi
+    port: 4000
+    auth: required
+  }
+}
+
+language Domain {
+  term Note { plural: Notes }
+  term Line { plural: Lines }
+}
