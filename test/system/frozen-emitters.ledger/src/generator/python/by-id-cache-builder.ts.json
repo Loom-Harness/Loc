@@ -1,0 +1,6 @@
+{
+  "kind": "flow-through",
+  "why": "one word, tenant (#7204): the header, log fields, OpenAPI text and comments a frozen backend spells follow the shared names; nothing else in the emitted code changes",
+  "reviewUntil": "2027-01-22",
+  "hash": "904001a7fab2689746507539dc4d23fb04a0c64d305bc15d86ca1887559b6fc9"
+}

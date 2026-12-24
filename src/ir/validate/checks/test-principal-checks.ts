@@ -101,7 +101,7 @@ function checkClaims(
       });
       continue;
     }
-    // The node dev stub carries every JSON claim; a `bool` is carried there.
+    // The node dev stub carries a `bool` claim too (`nodeDevClaimKind`).
     if (e2e && shape !== "bool" && devClaimKind(field) === undefined) {
       diags.push({
         severity: "error",

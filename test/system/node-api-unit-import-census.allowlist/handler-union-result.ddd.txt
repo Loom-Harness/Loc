@@ -1,0 +1,3 @@
+handler-union-result.ddd d/desk-api/routes.ts host-schema host/schema
+handler-union-result.ddd d/desk-api/routes.ts repository desk/ticket.repository
+handler-union-result.ddd d/desk-api/ticket.routes.ts repository desk/ticket.repository
