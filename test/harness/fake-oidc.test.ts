@@ -300,7 +300,8 @@ type Defect =
   | "any-origin"
   | "one-tab-wins"
   | "keeps-cookies"
-  | "no-revoke";
+  | "no-revoke"
+  | "local-sign-out";
 
 async function backend(
   o: FakeOidc,
@@ -428,7 +429,10 @@ async function backend(
       if (defect !== "no-revoke")
         await fetch(`${o.issuer}${KC}/revoke`, form({ token: c.refresh ?? "" }));
       res.writeHead(302, {
-        location: "/",
+        location:
+          defect === "local-sign-out"
+            ? "/"
+            : `${o.issuer}${KC}/logout?id_token_hint=${c.session}&post_logout_redirect_uri=%2F`,
         "set-cookie":
           defect === "keeps-cookies"
             ? []
@@ -509,6 +513,7 @@ describe("probeCodeFlow", () => {
       "one-tab-wins": "two tabs renewing at once both stay signed in",
       "keeps-cookies": "sign-out clears both cookies",
       "no-revoke": "sign-out revokes the refresh token",
+      "local-sign-out": "sign-out ends the provider's session and names whose",
     } as const;
     const good = await run("none", true);
     for (const [defect, step] of Object.entries(steps)) {

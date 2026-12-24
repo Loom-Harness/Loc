@@ -2567,12 +2567,24 @@ The handshake is hardened by default (no knobs):
   {"level":"error","event":"identity_provider_unavailable","host":"id.example.com","path":"/realms/shop/.well-known/openid-configuration","reason":"getaddrinfo ENOTFOUND id.example.com"}
   ```
   <!-- gate: `test/generator/typescript/auth-oidc-keys-outage.test.ts` -->
-- **Sign-out revokes the refresh token** (node) — `/api/auth/logout` sends the
-  refresh token to the IdP's revocation endpoint (RFC 7009) when discovery names
-  one, so a copy of it cannot open a new session. Both cookies are cleared
-  whatever the IdP answers, and sign-out waits for it 2 seconds at most; a
-  failure is logged as `auth_revoke_failed`. The access token stays valid until
-  it expires, and the IdP's own session stays open.
+- **Sign-out ends the session everywhere it can** (node) — `/api/auth/logout`
+  clears the cookies, sends the refresh token to the IdP's revocation endpoint
+  (RFC 7009) when discovery names one, and then sends the browser on to the IdP's
+  `end_session_endpoint` (OpenID Connect RP-Initiated Logout), which ends the
+  IdP's own session and returns to the app. Without that, the next person at the
+  browser would be signed straight back in. When the IdP offers no such endpoint,
+  or doesn't say so in time, the next sign-in from this browser sends
+  `prompt=login`, so the IdP asks for the password. There is no setting for this.
+  - The request carries the ID token as `id_token_hint`, so the IdP doesn't ask
+    whether to sign out. It is kept in an HttpOnly cookie that only
+    `/api/auth/logout` receives.
+  - `post_logout_redirect_uri` is `OIDC_POST_LOGIN_REDIRECT`, read against the
+    origin of `OIDC_REDIRECT_URI`. **Register it with the IdP**; Keycloak uses the
+    client's valid redirect URIs unless you list others.
+  - Other apps that share the IdP's session are signed out of it as well.
+  - Sign-out waits 2 seconds at most for the IdP; a failed revocation is logged
+    as `auth_revoke_failed`. The access token stays valid until it expires.
+  <!-- gate: `test/e2e/auth-oidc-e2e.test.ts` -->
 - **`Secure` cookies, gated on the deploy flag** — the session, refresh and
   PKCE cookies carry `Secure` (and `SameSite=Lax`, so the IdP's redirect back
   to `/callback` still carries them) unless `SECURE_TRANSPORT` is

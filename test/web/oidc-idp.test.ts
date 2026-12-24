@@ -428,6 +428,18 @@ describe("followNavigation — the sign-in redirect chain", () => {
     ).toEqual({ kind: "cancelled" });
   });
 
+  it("walks sign-out through the provider's logout endpoint back to the app", async () => {
+    const end = `${ISSUER}/protocol/openid-connect/logout?client_id=desk-app&post_logout_redirect_uri=${encodeURIComponent("http://localhost:3001/")}`;
+    const out = await followNavigation("/api/auth/logout", {
+      dispatch: async () => res(302, { location: end }),
+      issuers: [ISSUER],
+      apiBase: "/api",
+      choosePersona: async () => expect.unreachable("sign-out shows no login page"),
+      authorize: async () => "",
+    });
+    expect(out).toEqual({ kind: "app", path: "/" });
+  });
+
   it("reports a backend error instead of landing on the app", async () => {
     const out = await followNavigation("/api/auth/callback?code=x", {
       dispatch: async () => res(400, {}, '{"error":"invalid_state"}'),

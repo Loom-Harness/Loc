@@ -87,6 +87,9 @@ export async function signOutProbe(page, origin) {
     }
     throw new Error(`/auth/me still answers ${status} after sign-out`);
   });
+  await check("sign-out passes the provider and comes back to the app", () =>
+    page.waitForURL((u) => u.origin === new URL(origin).origin, { timeout: 10000 }),
+  );
   await check("signed out: the app shows its Sign in screen, not the banner button", async () => {
     await page.goto(`${origin}/`);
     await page.getByRole("button", { name: "Sign in", exact: true }).waitFor({ timeout: 30000 });

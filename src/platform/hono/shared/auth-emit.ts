@@ -1983,6 +1983,7 @@ interface Endpoints {
   authorization_endpoint: string;
   token_endpoint: string;
   revocation_endpoint?: string;
+  end_session_endpoint?: string;
 }
 
 // Only a SUCCESSFUL discovery is cached: a sign-in that raced the IdP's boot
@@ -2009,7 +2010,16 @@ function base64url(buf: Buffer): string {
 interface TokenResponse {
   access_token: string;
   refresh_token?: string;
+  id_token?: string;
 }
+
+/** Only sign-out reads the ID token: it tells the IdP whose session to end, so
+ *  the IdP does not have to ask.  The path keeps it off every other request. */
+const ID_TOKEN_COOKIE = { ...COOKIE, path: "${AUTH_BASE_PATH}/logout" } as const;
+/** Set by a sign-out that could not end the IdP's session: the next sign-in
+ *  asks for the password.  It outlives the IdP's session, which may be kept
+ *  for weeks. */
+const ASK_AGAIN_COOKIE = { ...COOKIE, path: "${AUTH_BASE_PATH}", maxAge: 30 * 24 * 3600 } as const;
 
 /** Persist the access token as the browser session and the refresh token (when
  *  present) for the /refresh rotation.  Both are HttpOnly — the SPA never sees
@@ -2017,6 +2027,10 @@ interface TokenResponse {
 function storeTokens(c: Context, tokens: TokenResponse): void {
   ${T.setSessionCookie}(c, tokens.access_token, COOKIE);
   if (tokens.refresh_token) setCookie(c, "refresh", tokens.refresh_token, COOKIE);
+  // A browser drops a longer cookie; the IdP then asks before it signs out.
+  if (tokens.id_token && tokens.id_token.length <= 4000) {
+    setCookie(c, "id_token", tokens.id_token, ID_TOKEN_COOKIE);
+  }
 }
 
 /** Redeem a refresh token; null when the IdP refuses it. */
@@ -2041,12 +2055,20 @@ async function redeem(refresh: string): Promise<TokenResponse | null> {
 const refreshing = new Map<string, Promise<TokenResponse | null>>();
 
 /** How long sign-out waits for the IdP. */
-const REVOKE_TIMEOUT_MS = 2000;
+const SIGN_OUT_TIMEOUT_MS = 2000;
+
+/** \`work\`, given up when \`signal\` aborts. */
+function before<R>(signal: AbortSignal, work: Promise<R>): Promise<R> {
+  const late = new Promise<never>((_, reject) => {
+    if (signal.aborted) reject(signal.reason);
+    signal.addEventListener("abort", () => reject(signal.reason));
+  });
+  return Promise.race([work, late]);
+}
 
 /** Revoke a refresh token (RFC 7009) where the IdP offers it.  Never throws and
  *  never waits longer than the timeout: sign-out goes ahead either way. */
-async function revoke(refresh: string): Promise<void> {
-  const signal = globalThis.AbortSignal.timeout(REVOKE_TIMEOUT_MS);
+async function revoke(refresh: string, signal: AbortSignal): Promise<void> {
   const send = async (): Promise<void> => {
     const { revocation_endpoint } = await disco();
     if (!revocation_endpoint) return;
@@ -2063,13 +2085,27 @@ async function revoke(refresh: string): Promise<void> {
     });
     if (!res.ok) throw new Error(\`the identity provider answered \${res.status}\`);
   };
-  const late = new Promise<never>((_, reject) => {
-    signal.addEventListener("abort", () => reject(signal.reason));
-  });
   try {
-    await Promise.race([send(), late]);
+    await before(signal, send());
   } catch (err) {
     ${renderHonoStoreLogCall("authRevokeFailed", "reason: err instanceof Error ? err.message : String(err)")}
+  }
+}
+
+/** Where the browser ends the IdP's own session (OpenID Connect RP-Initiated
+ *  Logout), which then sends it back to the app; null when the IdP offers no
+ *  such place or does not say in time. */
+async function endSessionUrl(idToken: string | undefined, signal: AbortSignal): Promise<string | null> {
+  try {
+    const { end_session_endpoint } = await before(signal, disco());
+    if (!end_session_endpoint) return null;
+    const url = new URL(end_session_endpoint);
+    url.searchParams.set("client_id", CLIENT_ID);
+    url.searchParams.set("post_logout_redirect_uri", new URL(POST_LOGIN, REDIRECT_URI).toString());
+    if (idToken) url.searchParams.set("id_token_hint", idToken);
+    return url.toString();
+  } catch {
+    return null;
   }
 }
 
@@ -2116,6 +2152,7 @@ export function authRoutes(): Hono {
     url.searchParams.set("state", state);
     url.searchParams.set("code_challenge", challenge);
     url.searchParams.set("code_challenge_method", "S256");
+    if (getCookie(c, "ask_again")) url.searchParams.set("prompt", "login");
     return c.redirect(url.toString());
   });
 
@@ -2165,6 +2202,7 @@ export function authRoutes(): Hono {
     // verifier (auth/oidc.ts) reads.  The refresh token (when granted) rides
     // its own HttpOnly cookie for /refresh.
     storeTokens(c, tokens);
+    if (getCookie(c, "ask_again")) deleteCookie(c, "ask_again", ASK_AGAIN_COOKIE);
     return c.redirect(returnTo);
   });
 
@@ -2195,14 +2233,24 @@ export function authRoutes(): Hono {
   });
 
   // End the session: the refresh token is revoked at the IdP, so a copy of it
-  // cannot open a new one, and both cookies are cleared whatever the IdP
-  // answers.  The access token stays valid until it expires, and the IdP's own
-  // session stays open.
+  // cannot open a new one, the cookies are cleared whatever the IdP answers, and
+  // the browser goes on to the IdP to end the session there.  Otherwise the next
+  // person at this browser would be signed straight back in.  The access token
+  // stays valid until it expires.
   app.get("/logout", async (c) => {
     const refresh = getCookie(c, "refresh");
-    if (refresh) await revoke(refresh);
+    const idToken = getCookie(c, "id_token");
+    const signedIn = refresh || idToken || ${T.sessionToken}(c.req.header("cookie"));
     ${T.clearSessionCookie}(c);
     deleteCookie(c, "refresh", { path: "/" });
+    deleteCookie(c, "id_token", ID_TOKEN_COOKIE);
+    // Signed out already, in another tab: the IdP has nothing to end.
+    if (!signedIn) return c.redirect(POST_LOGIN);
+    const signal = globalThis.AbortSignal.timeout(SIGN_OUT_TIMEOUT_MS);
+    if (refresh) await revoke(refresh, signal);
+    const end = await endSessionUrl(idToken, signal);
+    if (end) return c.redirect(end);
+    setCookie(c, "ask_again", "1", ASK_AGAIN_COOKIE);
     return c.redirect(POST_LOGIN);
   });
 

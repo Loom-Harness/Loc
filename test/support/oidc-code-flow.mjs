@@ -115,7 +115,8 @@ const pathOf = (loc) => {
  * @param {boolean} [args.sessionDepth]  also check what the node backend adds
  *   around the session: two sign-ins at once both finish, a failed one goes back
  *   to the app, the cookie is refused from another origin's page, two
- *   tabs may renew at once, and sign-out revokes the refresh token.  The frozen backends do not have these.
+ *   tabs may renew at once, and sign-out revokes the refresh token and goes on
+ *   to the provider to end its session.  The frozen backends do not have these.
  */
 export async function probeCodeFlow({ request, oidc, authBase = "/api/auth", principal = "agent", checkMe, sessionDepth = false }) {
   const out = [];
@@ -318,7 +319,8 @@ export async function probeCodeFlow({ request, oidc, authBase = "/api/auth", pri
   }
 
   const held = jar.clone();
-  jar.absorb(await request(`${authBase}/logout`, { method: "GET", headers: { cookie: jar.header() } }));
+  const signOut = await request(`${authBase}/logout`, { method: "GET", headers: { cookie: jar.header() } });
+  jar.absorb(signOut);
   step(
     "sign-out clears both cookies",
     jar.get("session") === undefined && jar.get("refresh") === undefined,
@@ -326,6 +328,13 @@ export async function probeCodeFlow({ request, oidc, authBase = "/api/auth", pri
   );
   const after = await renew(held);
   step("sign-out revokes the refresh token", after.status === 401, `→ ${after.status}`);
+  const end = signOut.headers.get("location") ?? "";
+  const asked = isRedirect(signOut.status) && end.startsWith(`${oidc.issuer}/`) ? new URL(end).searchParams : null;
+  step(
+    "sign-out ends the provider's session and names whose",
+    !!asked?.get("id_token_hint") && !!asked.get("post_logout_redirect_uri"),
+    `→ ${signOut.status} ${end.slice(0, 200)}`,
+  );
   return out;
 }
 
