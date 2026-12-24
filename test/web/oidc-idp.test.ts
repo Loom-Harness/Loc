@@ -25,7 +25,7 @@ const EXAMPLE = readFileSync(
   path.resolve(__dirname, "../../web/src/examples/oidc-auth-system.ddd"),
   "utf8",
 );
-const ISSUER = "http://host.docker.internal:8081/realms/desk";
+const ISSUER = "http://keycloak.localhost:8081/realms/desk";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 async function exampleSetup() {

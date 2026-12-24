@@ -182,6 +182,28 @@ describe(CODE, () => {
       ),
     ).toEqual([]);
   });
+
+  // Both contexts declare `Note` on their own backend, so the name is read
+  // from whichever one the frontend targets, in either declaration order.
+  it.each(["b1", "b2"])("accepts a name two backends declare, targeting %s", async (target) => {
+    const source = `
+system M {
+  subdomain D2 { context C2 has handlers { aggregate Note has crud { body: string } } }
+  subdomain D1 { context C1 has handlers { aggregate Note has crud { title: string } } }
+  api X1 has routes(of: D1)
+  api X2 has routes(of: D2)
+  ui W { page P { route: "/" body: Stack { CreateForm { of: Note } } } }
+  storage pg { type: postgres }
+  resource s1 { for: C1, kind: state, use: pg }
+  resource s2 { for: C2, kind: state, use: pg }
+  deployable b1 { platform: node contexts: [C1] dataSources: [s1] serves: X1 port: 4000 }
+  deployable b2 { platform: node contexts: [C2] dataSources: [s2] serves: X2 port: 4001 }
+  deployable web { platform: web design: shadcn targets: ${target} ui: W port: 3000 }
+}
+language Domain { term Note { plural: Notes } }
+`;
+    expect(await hits(source)).toEqual([]);
+  });
 });
 
 // A hosted context no served api covers mounts no route, so the client the

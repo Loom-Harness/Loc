@@ -14,6 +14,7 @@
 // module stays the single import surface the sibling repository builders
 // already reference.
 
+import { claimsReadRows } from "../../ir/plan/delivery.js";
 import { queryMethodName } from "../../ir/plan/query-method.js";
 import { hasIgnoring } from "../../ir/plan/row-scope.js";
 import { codePointSortFields } from "../../ir/plan/sort-order.js";
@@ -772,11 +773,12 @@ export function runMethod(
   // and the author's half rode along.  This fixture deliberately declares no
   // tenancy capability, so nothing masks it.
   const bindsPrincipal = exprUsesCurrentUser(retrieval.where);
+  const claim = claimsReadRows(agg) ? `.for("update", { skipLocked: true })` : "";
   return lines(
     `  async ${methodName}(${params}): Promise<${agg.name}[]> {`,
     bindsPrincipal && `    const ${L.currentUser} = requireCurrentUser();`,
     // `page` is optional — apply limit / offset only when supplied.
-    `    let ${L.query} = this.db.select().from(schema.${tableName})${whereClause}${orderByClause}.$dynamic();`,
+    `    let ${L.query} = this.db.select().from(schema.${tableName})${whereClause}${orderByClause}${claim}.$dynamic();`,
     `    if (${L.page}?.limit !== undefined) ${L.query} = ${L.query}.limit(${L.page}.limit);`,
     `    if (${L.page}?.offset !== undefined) ${L.query} = ${L.query}.offset(${L.page}.offset);`,
     `    const ${L.rootRows} = ${rootRowsOf(L.query, "this.db", actorTenant)};`,

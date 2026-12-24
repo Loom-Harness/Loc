@@ -54,7 +54,7 @@ export interface HandlerBinding {
 
 export type CommandBusContext = Pick<
   BoundedContextIR,
-  "name" | "payloads" | "commandHandlers" | "queryHandlers" | "workflows"
+  "name" | "payloads" | "commandHandlers" | "queryHandlers" | "workflows" | "derivedSurface"
 >;
 
 /** The record a handler or create takes as its only parameter, when it is a

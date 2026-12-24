@@ -82,6 +82,7 @@ const TS_SYM = {
   isNull: tsNamed("drizzle-orm", "isNull"),
   and: tsNamed("drizzle-orm", "and"),
   AsyncLocalStorage: tsNamed("node:async_hooks", "AsyncLocalStorage"),
+  MikroLockMode: tsNamed("@mikro-orm/core", "LockMode"),
   MikroTransactionContext: tsNamed(
     "@mikro-orm/core",
     "TransactionContext",
@@ -175,6 +176,7 @@ const TS_SYM = {
   Events: tsNamespace(barrel("events"), "Events"),
   raw: tsNamed("@mikro-orm/core", "raw"),
   EntityManager: tsNamed("@mikro-orm/postgresql", "EntityManager"),
+  LockMode: tsNamed("@mikro-orm/postgresql", "LockMode"),
   Caller: tsNamed(NODE_MODULES.store, "Caller"),
   Actor: tsNamed(NODE_MODULES.row, "Actor"),
   Loaded: tsNamed(NODE_MODULES.row, "Loaded"),
