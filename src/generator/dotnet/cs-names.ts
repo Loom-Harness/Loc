@@ -19,11 +19,12 @@
 // Lexical, not a parse, over `csCodeMask`: strings and comments are not code,
 // the holes of an interpolated string are.  Text only moves within its line.
 // The anonymous-object keys a Dapper query binds (`new { __take = … }`) name
-// SQL placeholders, so they stay as written.
+// SQL placeholders, so those two passes leave them as written; the ones that
+// carry the caller are `spellCsSqlParams`'s, which reads the SQL text too.
 // ---------------------------------------------------------------------------
 
 import { emissionSink } from "../../util/emission-sink.js";
-import { escapeCsharpIdent } from "../../util/naming.js";
+import { escapeCsharpIdent, upperFirst } from "../../util/naming.js";
 import { csCodeMask } from "./cs-code-scan.js";
 
 /** The word for a reserved local whose own stem is not one a person would
@@ -428,6 +429,53 @@ export function spellCsMembers(
     });
     const comments = commentEdits(src, mask, (name) => words.get(name));
     if (edits.length + comments.length > 0) out.set(path, edited(src, [...edits, ...comments]));
+  }
+  return out;
+}
+
+/** The words a reserved SQL parameter asks for (`emit/dapper.ts`): a claim
+ *  (`__cu_tenantId`), the claim read as a guid (`__cu_tenantId__uuid`), or a
+ *  test of the caller (`__pt_RoleIsManager__a79bf83a`). */
+function sqlParamWord(name: string): string {
+  const test = /^__pt_(\w*?)__[0-9a-f]{8}$/.exec(name);
+  if (test) return `currentUser${test[1]}`;
+  const [, claim, guid] = /^__cu_(\w+?)(__uuid)?$/.exec(name)!;
+  return `currentUser${upperFirst(claim!)}${guid ? "Guid" : ""}`;
+}
+
+/** Every `.cs` file of `files` with the SQL parameters that carry the caller
+ *  spelled as words.  A parameter is named in SQL text, in the object that
+ *  binds it and in a scope constant another file reads, so one word serves the
+ *  whole project.  Npgsql matches a placeholder without regard to case, and a
+ *  row column or a find parameter of the same name would bind over the caller,
+ *  so a word the project uses in any spelling is numbered past.  Returns the
+ *  files that changed. */
+export function spellCsSqlParams(
+  files: ReadonlyMap<string, string>,
+  modelNames: ReadonlySet<string> = new Set(),
+): Map<string, string> {
+  const RESERVED = /\b__(?:cu|pt)_\w+/g;
+  const reserved = new Set<string>();
+  const taken = new Set<string>();
+  for (const [path, src] of files) {
+    if (!path.endsWith(".cs")) continue;
+    for (const m of src.matchAll(RESERVED)) if (!modelNames.has(m[0])) reserved.add(m[0]);
+    for (const m of src.matchAll(/\w+/g)) taken.add(m[0].toLowerCase());
+  }
+  const words = new Map<string, string>();
+  for (const name of [...reserved].sort()) {
+    const wanted = sqlParamWord(name);
+    let word = wanted;
+    for (let k = 2; taken.has(word.toLowerCase()); k++) word = `${wanted}${k}`;
+    taken.add(word.toLowerCase());
+    words.set(name, word);
+  }
+  const out = emissionSink("dotnet sql parameters");
+  if (words.size === 0) return out;
+  for (const [path, src] of files) {
+    if (!path.endsWith(".cs")) continue;
+    const spelled = src.replace(RESERVED, (name) => words.get(name) ?? name);
+    if (spelled !== src) out.set(path, spelled);
   }
   return out;
 }

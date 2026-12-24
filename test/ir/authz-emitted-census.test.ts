@@ -801,7 +801,7 @@ const LEAK_AGG: Record<VariantId, Edit[]> = {
   dapper: [
     {
       file: /OrderVolumeQpHandler\.cs$/,
-      from: " WHERE (tenant_id = @__cu_operatingTenant)",
+      from: " WHERE (tenant_id = @currentUserOperatingTenant)",
       to: "",
     },
   ],

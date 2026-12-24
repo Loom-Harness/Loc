@@ -65,7 +65,7 @@ import {
   walkStmtsDeep,
   walkWorkflowStmtsDeep,
 } from "../../src/ir/util/walk.js";
-import { lowerFirst, plural, snake } from "../../src/util/naming.js";
+import { lowerFirst, plural, snake, upperFirst } from "../../src/util/naming.js";
 import { inlineDapperScope } from "../_helpers/dapper-scope.js";
 import { inlineDrizzleScope } from "../_helpers/drizzle-scope.js";
 import type { Backend } from "../fixtures/corpus/backends.js";
@@ -638,12 +638,12 @@ export const LOCATORS: Record<VariantId, Locator> = {
         return /\b1\s*=\s*0\b/.test(site.window) || INAPP_FALSE.test(site.window);
       return (
         // The SQL must REFERENCE the principal parameter — binding
-        // `new { __cu_tenantId = … }` beside a WHERE that never names it is
+        // `new { currentUserTenantId = … }` beside a WHERE that never names it is
         // exactly the aggregation leak's Dapper shape (mutation-proved).
         carriesClaims(
           site.window,
           f,
-          (c) => new RegExp(`"[^"\\n]*@__cu_${esc(c)}(?:__\\w+)?\\b[^"\\n]*"`),
+          (c) => new RegExp(`"[^"\\n]*@currentUser${esc(upperFirst(c))}(?:Guid)?\\d*\\b[^"\\n]*"`),
         ) ||
         (/CapabilityVisible/.test(site.window) && carriesClaims(site.window, f, CS_PRINCIPAL)) ||
         // A criterion read over a document blob filters in-app with the

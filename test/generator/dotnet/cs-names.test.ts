@@ -7,6 +7,7 @@ import {
   renameCsBindings,
   spellCsLocals,
   spellCsMembers,
+  spellCsSqlParams,
   underscoredModelNames,
 } from "../../../src/generator/dotnet/cs-names.js";
 
@@ -66,6 +67,38 @@ describe("spellCsMembers", () => {
         ]),
       ).get("Wallet.cs"),
     ).toBe("class Wallet { class StoredState { } static Wallet Restore(StoredState s) => null; }");
+  });
+});
+
+describe("spellCsSqlParams", () => {
+  it("names the caller's parameters alike in every file that spells the SQL", () => {
+    const out = spellCsSqlParams(
+      new Map([
+        ["Scope.cs", 'const string Where = "tenant_id = @__cu_tenantId";'],
+        [
+          "Notes.cs",
+          'Run("id = @__cu_tenantId__uuid AND @__pt_RoleIsAgent__02d781c0", new { __cu_tenantId = a, __cu_tenantId__uuid = b, __pt_RoleIsAgent__02d781c0 = c });',
+        ],
+      ]),
+    );
+    expect(out.get("Scope.cs")).toBe('const string Where = "tenant_id = @currentUserTenantId";');
+    expect(out.get("Notes.cs")).toBe(
+      'Run("id = @currentUserTenantIdGuid AND @currentUserRoleIsAgent", new { currentUserTenantId = a, currentUserTenantIdGuid = b, currentUserRoleIsAgent = c });',
+    );
+  });
+
+  it("numbers past a name the project uses in any case, and never merges two tests", () => {
+    // The row's own `CurrentUserId` and the caller's id are one placeholder to
+    // Npgsql, so a shared word would filter by the wrong value.
+    const clash =
+      'Run("owner = @__cu_id AND x = @currentuserid", new { currentuserid, __cu_id = u.Id });';
+    expect(spellCsSqlParams(new Map([["A.cs", clash]])).get("A.cs")).toBe(
+      'Run("owner = @currentUserId2 AND x = @currentuserid", new { currentuserid, currentUserId2 = u.Id });',
+    );
+    const two = "@__pt_RoleIsAgent__00000001 @__pt_RoleIsAGENT__00000002";
+    expect(spellCsSqlParams(new Map([["B.cs", two]])).get("B.cs")).toBe(
+      "@currentUserRoleIsAgent2 @currentUserRoleIsAGENT",
+    );
   });
 });
 

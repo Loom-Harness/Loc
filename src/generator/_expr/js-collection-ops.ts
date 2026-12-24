@@ -99,7 +99,7 @@ export function jsCollectionRenderers(decimal: string): JsCollectionRenderers {
       const ordered = key.optional
         ? `__keyA == null || __keyB == null ? (__keyA == null ? (__keyB == null ? 0 : 1) : -1) : ${cmp}`
         : cmp;
-      return `[...${recv}].sort((__a, __b) => { const __keyA = (${args[0]})(__a), __keyB = (${args[0]})(__b); const c = ${ordered}; return ${desc ? "-c" : "c"}; })`;
+      return `[...${recv}].sort((__a, __b) => { const __keyA = (${args[0]})(__a); const __keyB = (${args[0]})(__b); const c = ${ordered}; return ${desc ? "-c" : "c"}; })`;
     },
     // `new Set` dedupes by SameValueZero — reference identity for objects — so a
     // `money[]` (decimal.js `Decimal` instances) or a value-object collection

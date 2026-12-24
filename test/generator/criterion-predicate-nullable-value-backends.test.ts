@@ -141,13 +141,13 @@ describe(".NET dapper — nullable value operand + value-object leaf", () => {
   it("a nullable claim / optional param compares null-aware and binds the id's .Value", async () => {
     const r = await repo();
     expect(r).toContain(
-      "WHERE (technician_id = @__cu_technicianId OR (@__cu_technicianId IS NULL AND technician_id IS NULL))",
+      "WHERE (technician_id = @currentUserTechnicianId OR (@currentUserTechnicianId IS NULL AND technician_id IS NULL))",
     );
     expect(r).toContain(
-      'parameters.Add("__cu_technicianId", RequestContext.Current!.CurrentUser!.TechnicianId?.Value);',
+      'parameters.Add("currentUserTechnicianId", RequestContext.Current!.CurrentUser!.TechnicianId?.Value);',
     );
     expect(r).toContain(
-      "WHERE (@__cu_technicianId <> technician_id OR (@__cu_technicianId IS NULL AND technician_id IS NOT NULL))",
+      "WHERE (@currentUserTechnicianId <> technician_id OR (@currentUserTechnicianId IS NULL AND technician_id IS NOT NULL))",
     );
     expect(r).toContain("WHERE (technician_id = @t OR (@t IS NULL AND technician_id IS NULL))");
     expect(r).toContain('parameters.Add("t", t?.Value);');
@@ -159,9 +159,9 @@ describe(".NET dapper — nullable value operand + value-object leaf", () => {
     const r = await repo();
     expect(r).toContain('WHERE (technician_id = @t) ORDER BY id ASC";');
     expect(r).toContain('parameters.Add("t", t.Value);');
-    expect(r).toContain('WHERE (technician_id = @__cu_boss) ORDER BY id ASC";');
+    expect(r).toContain('WHERE (technician_id = @currentUserBoss) ORDER BY id ASC";');
     expect(r).toContain(
-      'parameters.Add("__cu_boss", RequestContext.Current!.CurrentUser!.Boss.Value);',
+      'parameters.Add("currentUserBoss", RequestContext.Current!.CurrentUser!.Boss.Value);',
     );
   });
 });

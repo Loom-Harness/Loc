@@ -145,6 +145,7 @@ import {
   reservedLocal,
   spellCsLocals,
   spellCsMembers,
+  spellCsSqlParams,
   underscoredModelNames,
 } from "./cs-names.js";
 import { DotnetOutputMap } from "./cs-output.js";
@@ -399,6 +400,7 @@ export function generateDotnetForContexts(
   // moves within its line only.
   const modelNames = underscoredModelNames(contexts);
   for (const [path, src] of spellCsMembers(placed, modelNames)) rewrite(placed, path, src);
+  for (const [path, src] of spellCsSqlParams(placed, modelNames)) rewrite(placed, path, src);
   for (const [path, src] of [...placed]) {
     if (!path.endsWith(".cs")) continue;
     const spelled = spellCsLocals(src, modelNames);

@@ -201,7 +201,7 @@ the query as a constant:
 | node / Drizzle | `(requireCurrentUser().role === "agent" ? sql\`true\` : sql\`false\`)` |
 | node / MikroORM | `{ [raw(requireCurrentUser().role === "agent" ? "1 = 1" : "1 = 0")]: [] }`, inside the entity's default schema filter (`cond: () => (…)`, evaluated per query) |
 | .NET / EF Core | `_currentUser.User.Role == "agent"` inside `HasQueryFilter` (EF binds it as a parameter) |
-| .NET / Dapper | `@__pt_<hash>`, bound to `(RequestContext.Current!.CurrentUser!.Role == "agent")` |
+| .NET / Dapper | `@currentUserRoleIsAgent`, bound to `(RequestContext.Current!.CurrentUser!.Role == "agent")` |
 | Java / JPA | `:#{@currentUserAccessor.user() != null and (@currentUserAccessor.user().role() == 'agent')} = true` (`cb.conjunction()` / `cb.disjunction()` in a Criteria `Specification`) |
 | Python / SQLAlchemy | `literal(user.role == "agent")`, built in the read-scope hook from the request principal |
 | Phoenix / Ecto | `^(not is_nil(current_user) and current_user.role == "agent")` |

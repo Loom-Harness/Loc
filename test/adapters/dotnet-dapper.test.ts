@@ -1237,7 +1237,7 @@ describe("dapper capability filters", () => {
 // `RequestContext.Current!.CurrentUser!` accessor — the raw-SQL mirror of the EF
 // AuditableInterceptor + per-request HasQueryFilter.  A bare `currentUser` stamp
 // → the principal id; `currentUser.<claim>` → the claim; a principal `filter`
-// lowers `currentUser.<claim>` to a `@__cu_<claim>` Dapper param bound on every
+// lowers `currentUser.<claim>` to a `@currentUser<Claim>` Dapper param bound on every
 // SELECT.
 describe("dapper principal stamps + filters (auth)", () => {
   const AUTH_SRC = `
@@ -1280,14 +1280,14 @@ language Domain { term Invoice { plural: Invoices } term Org { plural: Orgs } }
       dotnetFile(files, "api/Infrastructure/Repositories/InvoiceRepository.cs")!,
       { runtime: true },
     );
-    // Principal filter → a `@__cu_operatingTenant` param bound from the request
+    // Principal filter → a `@currentUserOperatingTenant` param bound from the request
     // principal, spliced into every SELECT (GetById shown).
-    expect(repo).toContain("WHERE id = @id AND (tenant_id = @__cu_operatingTenant)");
+    expect(repo).toContain("WHERE id = @id AND (tenant_id = @currentUserOperatingTenant)");
     expect(repo).toContain(
-      "__cu_operatingTenant = RequestContext.Current!.CurrentUser!.OperatingTenant",
+      "currentUserOperatingTenant = RequestContext.Current!.CurrentUser!.OperatingTenant",
     );
     // The criterion read carries it too.
-    expect(repo).toContain("WHERE (number = @n) AND (tenant_id = @__cu_operatingTenant)");
+    expect(repo).toContain("WHERE (number = @n) AND (tenant_id = @currentUserOperatingTenant)");
     // Member-access principal stamp (tenantId := currentTenant) → the
     // claim; bare `currentUser` stamp (createdBy/updatedBy := currentUser) → the
     // principal id — both as bound upsert params (no private-setter mutation).
@@ -1309,12 +1309,16 @@ language Domain { term Invoice { plural: Invoices } term Org { plural: Orgs } }
       dotnetFile(files, "api/Infrastructure/Repositories/InvoiceRepository.cs")!,
       { runtime: true },
     );
-    // The criterion's retrieval binds its own `@__cu_id` ref and the inherited
-    // capability filter's `@__cu_operatingTenant` from the request principal.
-    expect(repo).toContain("WHERE (created_by = @__cu_id) AND (tenant_id = @__cu_operatingTenant)");
-    expect(repo).toContain('parameters.Add("__cu_id", RequestContext.Current!.CurrentUser!.Id);');
+    // The criterion's retrieval binds its own `@currentUserId` ref and the inherited
+    // capability filter's `@currentUserOperatingTenant` from the request principal.
     expect(repo).toContain(
-      'parameters.Add("__cu_operatingTenant", RequestContext.Current!.CurrentUser!.OperatingTenant);',
+      "WHERE (created_by = @currentUserId) AND (tenant_id = @currentUserOperatingTenant)",
+    );
+    expect(repo).toContain(
+      'parameters.Add("currentUserId", RequestContext.Current!.CurrentUser!.Id);',
+    );
+    expect(repo).toContain(
+      'parameters.Add("currentUserOperatingTenant", RequestContext.Current!.CurrentUser!.OperatingTenant);',
     );
   });
 });
@@ -1488,16 +1492,16 @@ language Domain { term Account { plural: Accounts } term Org { plural: Orgs } }
       expect(
         line,
         `a read over accounts with no tenant floor: ${line.trim().slice(0, 120)}`,
-      ).toContain("tenant_id = @__cu_operatingTenant");
+      ).toContain("tenant_id = @currentUserOperatingTenant");
     }
     expect(repo).toContain(
-      "__cu_operatingTenant = RequestContext.Current!.CurrentUser!.OperatingTenant",
+      "currentUserOperatingTenant = RequestContext.Current!.CurrentUser!.OperatingTenant",
     );
     // Visibility is flat: no path column is read (D-TENANCY-FLAT).
     expect(repo).not.toContain("data_key");
     // No statement may name a parameter its own anonymous object does not bind.
     for (const line of selects) {
-      for (const param of [...line.matchAll(/@(__cu_[A-Za-z0-9_]+)/g)].map((m) => m[1])) {
+      for (const param of [...line.matchAll(/@(currentUser[A-Za-z0-9_]+)/g)].map((m) => m[1])) {
         expect(line, `${param} is referenced but never bound`).toMatch(
           new RegExp(`\\b${param} = `),
         );
@@ -1507,8 +1511,8 @@ language Domain { term Account { plural: Accounts } term Org { plural: Orgs } }
 
   // The registry SELF-SCOPE comparison (`this.id == currentUser.tenantId`) is
   // the one place a raw-SQL adapter compares two DIFFERENT Postgres types.
-  // Rendering the claim as the plain text `@__cu_operatingTenant` produced `id =
-  // @__cu_operatingTenant` → `42883: operator does not exist: uuid = text`, a 500 on
+  // Rendering the claim as the plain text `@currentUserOperatingTenant` produced `id =
+  // @currentUserOperatingTenant` → `42883: operator does not exist: uuid = text`, a 500 on
   // EVERY read of the registry — reproduced on a booted generated app, and
   // invisible to `dotnet build /warnaserror` because the predicate is a string.
   it("binds the registry self-scope claim as a PARSED uuid, not the text claim", async () => {
@@ -1519,21 +1523,21 @@ language Domain { term Account { plural: Accounts } term Org { plural: Orgs } }
     );
     expect(repo, "no Dapper OrgRepository emitted").toBeDefined();
     // The comparison names the uuid param…
-    expect(repo).toContain("id = @__cu_tenantId__uuid");
+    expect(repo).toContain("id = @currentUserTenantIdGuid");
     // …bound through the fail-closed parse (a malformed claim reads empty, the
     // same answer a foreign-but-well-formed one gives — never a FormatException).
     expect(repo).toContain(
-      "__cu_tenantId__uuid = ParseGuid(RequestContext.Current!.CurrentUser!.TenantId)",
+      "currentUserTenantIdGuid = ParseGuid(RequestContext.Current!.CurrentUser!.TenantId)",
     );
     expect(repo).toContain(
       "private static Guid? ParseGuid(string? text) => Guid.TryParse(text, out var parsed) ? parsed : (Guid?)null;",
     );
     // The uuid-typed comparison must not ALSO drag in the text claim parameter:
     // a bound parameter the SQL never names is the F2-ADP-9 shape.
-    expect(repo).not.toContain("id = @__cu_operatingTenant)");
+    expect(repo).not.toContain("id = @currentUserOperatingTenant)");
     for (const line of repo.split("\n").filter((l) => /SELECT[^"]*FROM orgs/.test(l))) {
       expect(line, `text claim bound but not referenced: ${line.trim().slice(0, 120)}`).not.toMatch(
-        /__cu_operatingTenant = /,
+        /currentUserOperatingTenant = /,
       );
     }
   });

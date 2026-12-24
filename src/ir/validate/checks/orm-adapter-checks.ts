@@ -165,7 +165,7 @@ export function validateDapperSupport(sys: SystemIR, diags: LoomDiagnostic[]): v
         // The `deny` authorization sentinel renders `1 = 0`.
         // Capability filters are supported too (spliced into every SELECT's
         // WHERE); a principal-referencing one lowers `currentUser.<claim>` to a
-        // `@__cu_<claim>` Dapper param bound from the same ambient principal.
+        // `@currentUser<Claim>` Dapper param bound from the same ambient principal.
         // Access modifiers (`managed` / `token` / `internal` / `secret`) are
         // wire-projection concerns handled by the shared Domain/CQRS layers
         // (create-input shaping, `forApiRead` response stripping) — the Dapper

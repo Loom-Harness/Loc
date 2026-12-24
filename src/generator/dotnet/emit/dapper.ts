@@ -72,7 +72,11 @@ import { findUsesCurrentUser } from "../../../ir/types/loom-ir.js";
 import { aggHasAuditedTarget } from "../../../ir/util/audit-capability.js";
 import { canonicalDestroy } from "../../../ir/util/canonical-lifecycle.js";
 import { idColumnVsOperatingTenant } from "../../../ir/util/current-tenant.js";
-import { type PrincipalTerm, principalTerm } from "../../../ir/util/principal-term.js";
+import {
+  type PrincipalOperand,
+  type PrincipalTerm,
+  principalTerm,
+} from "../../../ir/util/principal-term.js";
 import { findValueObjectInScope } from "../../../ir/util/reachable-types.js";
 import { isRefCollectionType, refCollectionFieldName } from "../../../ir/util/ref-collection.js";
 import { defaultSortOrder, sortableFields } from "../../../ir/util/sortable-fields.js";
@@ -1566,9 +1570,26 @@ function principalTermValue(pt: PrincipalTerm, base: string): string {
   return `(${test})`;
 }
 
+/** What a principal term tests, as words: `RoleIsManager`, `RegionIsNotNull`. */
+function principalTermWords(pt: PrincipalTerm): string {
+  const word = (o: PrincipalOperand): string => {
+    if (o.kind === "claim") return N.prop(o.field);
+    if (o.kind === "null") return "Null";
+    const text = o.expr.kind === "literal" ? o.expr.value : renderCsExpr(o.expr);
+    const last = text.split(".").at(-1)!;
+    return last
+      .split(/[^A-Za-z0-9]+/)
+      .map(upperFirst)
+      .join("");
+  };
+  const [subject, object] = pt.left.kind === "claim" ? [pt.left, pt.right] : [pt.right, pt.left];
+  return `${word(subject)}${pt.op === "==" ? "Is" : "IsNot"}${word(object)}`;
+}
+
 /** The Dapper parameter a principal term binds.  Derived from the term's own
  *  text, so the SQL renderer and the binding collector name it identically
- *  and two references to the same term share one parameter. */
+ *  and two references to the same term share one parameter.  The leading words
+ *  say what it tests, and `spellCsSqlParams` keeps them alone. */
 function principalTermParam(pt: PrincipalTerm): string {
   const text = principalTermValue(pt, "u");
   let h = 0x811c9dc5;
@@ -1576,7 +1597,7 @@ function principalTermParam(pt: PrincipalTerm): string {
     h ^= text.charCodeAt(i);
     h = Math.imul(h, 0x01000193) >>> 0;
   }
-  return `__pt_${h.toString(16).padStart(8, "0")}`;
+  return `__pt_${principalTermWords(pt)}__${h.toString(16).padStart(8, "0")}`;
 }
 
 /** Dedup principal refs by param name (a claim referenced by both a capability

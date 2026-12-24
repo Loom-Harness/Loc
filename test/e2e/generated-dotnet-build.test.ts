@@ -430,7 +430,7 @@ describe.skipIf(!ENABLED)(
     // (`this.tenantId == currentUser.tenantId`) on an auth deployable.  These
     // had never build-compiled on Dapper (no stamp/principal-filter dapper
     // fixture existed); this cell proves the ambient-RequestContext accessor +
-    // `@__cu_<claim>` param binding compile under /warnaserror, and that no EF
+    // `@currentUser<Claim>` param binding compile under /warnaserror, and that no EF
     // SaveChangesInterceptor leaks onto the Dapper deployable.
     it("system `persistence: dapper` (dotnet) — principal stamps + filters build under /warnaserror", () => {
       const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-dapper-tenancy-"));

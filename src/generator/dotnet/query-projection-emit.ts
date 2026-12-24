@@ -471,7 +471,7 @@ ${auxLines.join("\n")}${auxLines.length > 0 ? "\n" : ""}        return __rows.Se
 /** The `currentUser.<claim>` bindings a Dapper-rendered `where` needs.
  *
  *  `whereToSql` lowers `currentUser.<claim>` to the named parameter
- *  `@__cu_<claim>` and leaves BINDING it to the caller — the repository binds
+ *  `@currentUser<Claim>` and leaves BINDING it to the caller — the repository binds
  *  it from the ambient principal on every SELECT.  A handler that emitted the
  *  parameter without binding it would fail at RUNTIME ("parameter not
  *  supplied"), which is strictly worse than the EF path's failure for the same
