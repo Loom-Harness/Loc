@@ -87,5 +87,16 @@
         "reason": "the registry's read scope asks for a membership in another context, which `persistence: mikroorm` refuses"
       }
     }
+  },
+  "typing": {
+    "ir-differs": {
+      "n": 2,
+      "why": "the bare `null` literals of the membership's erase operation (`email := null`) and invite precondition (`email != null`): the pass types them never?, the IR's untyped null literal carries the string placeholder"
+    },
+    "unknown{no-rule}": {
+      "n": 3,
+      "why": "the 3 seed rows: the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
   }
 }
