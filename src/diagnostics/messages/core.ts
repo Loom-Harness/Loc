@@ -100,6 +100,12 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/names.ts
   // ----------------------------------------------------------------------
+  "loom.unknown-name#this":
+    "`this` names the record whose member is running, and nothing here has one: a service, a handler and a test work on the values they load. Name the value you mean.",
+  "loom.unknown-name#field-in-test": (p: { name: unknown }) =>
+    `'${p.name}' is a field, and a test runs outside any instance. Read it from the value you built: 'x.${p.name}'.`,
+  "loom.unknown-name#not-a-value": (p: { name: unknown; what: unknown }) =>
+    `'${p.name}' names ${p.what}, which is not a value. Read a row of it, or name the value you mean.`,
   "loom.unknown-name#not-callable": (p: { name: unknown; what: unknown }) =>
     `'${p.name}' names ${p.what}, not a function. Write it without the parentheses, or call a function.`,
   "loom.duplicate-declaration": (p: { ctx: unknown; kind: unknown; name: unknown }) =>
