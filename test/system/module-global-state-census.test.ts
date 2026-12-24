@@ -301,6 +301,12 @@ const PINNED: Record<string, Pin> = {
       "built-ins, so overriding a built-in name restores it rather than removing it.",
     hook: { file: "src/util/source-types.ts", name: "_unregisterSourceTypeForTests" },
   },
+  "test/_helpers/generated-tsc.ts:libs": {
+    discipline: "build-once-cache",
+    reason:
+      "Parsed library declarations by path, one compiler target for every caller; a " +
+      "source file is never changed after it is parsed.",
+  },
   "test/_helpers/parse.ts:_chain": {
     discipline: "ordering-chain",
     reason:

@@ -27,7 +27,7 @@ describe("typescript — Repo.find(<Criterion>) in a domain-service expression",
     const files = await generateSystemFiles(withPlurals(SRC));
     const services = [...files].find(([k]) => k.endsWith("n/accounts/services.ts"))?.[1] ?? "";
     expect(services).toContain(
-      "return ((await accounts.runFindAllByByHolder(holder))[0] ?? null) === null;",
+      "return ((await accounts.findByHolder(holder))[0] ?? null) === null;",
     );
   });
 });

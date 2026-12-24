@@ -5,7 +5,7 @@
 // scanned for.  So node emitted:
 //
 //   import Decimal from "decimal.js";            // the complete import list
-//   function calc_quote(km: number, rate: Decimal): Decimal {
+//   function calcQuote(km: number, rate: Decimal): Decimal {
 //         if (!(km > 0)) throw new DomainError("Business rule violated", "precondition");
 //
 // which is `tsc` TS2304 ("Cannot find name 'DomainError'"), and — because the

@@ -103,13 +103,13 @@ Each provenanced write site is wrapped: the generator snapshots the RHS leaf inp
 // <context>/order.ts — operation reprice, the inlined trace capture
 this._quantity = qty;
 this._unitPrice = price;
-const __prov_4 = [{ path: "qty", value: qty }, { path: "price", value: price }, { path: "discount", value: this._discount }];
+const ruleInputs = [{ path: "qty", value: qty }, { path: "price", value: price }, { path: "discount", value: this._discount }];
 this._total = qty * price - this._discount;
-const __lin_4: ProvLineage = { snapshotId: "13d60464", target: {"type":"Order","field":"total"}, inputs: __prov_4, computedValue: this._total };
-this._total_provenance = __lin_4;   // current lineage, persisted on the row
-this._provTraces.push(__lin_4);     // history buffer, drained at save
+const lineage: ProvLineage = { snapshotId: "13d60464", target: {"type":"Order","field":"total"}, inputs: ruleInputs, computedValue: this._total };
+this._total_provenance = lineage;   // current lineage, persisted on the row
+this._provTraces.push(lineage);     // history buffer, drained at save
 ```
-The buffer is emptied by `drainProv()`, called inside the operation's save transaction so the history commits atomically:
+The buffer is emptied by `drainLineage()`, called inside the operation's save transaction so the history commits atomically:
 ```ts
 // <api>/order.routes.ts
 await db.transaction(async (tx) => {
@@ -117,15 +117,15 @@ await db.transaction(async (tx) => {
   const aggregate = await repoTx.getById(Ids.OrderId(id));
   aggregate.reprice(body.qty, body.price);
   await repoTx.save(aggregate);
-  const __prov = aggregate.drainProv();
-  for (const t of __prov) {
+  const lineage = aggregate.drainLineage();
+  for (const entry of lineage) {
     await tx.insert(schema.provenanceRecords).values({
       traceId: randomUUID(),
-      snapshotId: t.snapshotId,
-      targetType: t.target.type,
-      field: t.target.field,
-      inputs: t.inputs,
-      computedValue: t.computedValue,
+      snapshotId: entry.snapshotId,
+      targetType: entry.target.type,
+      field: entry.target.field,
+      inputs: entry.inputs,
+      computedValue: entry.computedValue,
       at: new Date(),
       correlationId: reqCtx?.correlationId ?? null,  // governance stamps —
       scopeId: reqCtx?.scopeId ?? null,              // join to audit_records

@@ -14,6 +14,8 @@ d: requires on DELETE /api/orgs/{id} :: no member of any role satisfies currentU
 d: requires on GET /api/access_records :: no member of any role satisfies currentUser.tenantId == "00000000-0000-4000-8000-0000000000c3"
 d: requires on GET /api/access_records/{id} :: no member of any role satisfies currentUser.tenantId == "00000000-0000-4000-8000-0000000000c3"
 d: requires on GET /api/me/memberships :: no claim values satisfy not !currentUser.isSystem
+d: requires on GET /api/member_erasures :: a gate is outside what the generator evaluates: user == currentUser.id
+d: requires on GET /api/member_erasures/{id} :: a gate is outside what the generator evaluates: user == currentUser.id
 d: requires on GET /api/orgs/search :: no member of any role satisfies not !currentUser.isSystem
 d: requires on GET /api/projections/my_org :: no member of any role satisfies not !currentUser.isSystem
 d: requires on GET /api/workflows/member_erase_everywhere/instances :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
@@ -31,8 +33,6 @@ d: tenancy-floor on DELETE /api/orders/{id} :: the model exposes no invite route
 d: tenancy-floor on DELETE /api/orgs/{id} :: no member of any role satisfies currentUser.tenantId == "00000000-0000-4000-8000-0000000000c3"
 d: tenancy-floor on GET /api/access_records :: no member of any role satisfies currentUser.tenantId == "00000000-0000-4000-8000-0000000000c3"
 d: tenancy-floor on GET /api/access_records/{id} :: no member of any role satisfies currentUser.tenantId == "00000000-0000-4000-8000-0000000000c3"
-d: tenancy-floor on GET /api/member_erasures :: a gate is outside what the generator evaluates: user == currentUser.id
-d: tenancy-floor on GET /api/member_erasures/{id} :: a gate is outside what the generator evaluates: user == currentUser.id
 d: tenancy-floor on GET /api/members :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: tenancy-floor on GET /api/members/{id} :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: tenancy-floor on GET /api/orders :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member

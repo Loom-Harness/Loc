@@ -23,6 +23,7 @@ import {
 import { validateCacheReads, validateCacheTopology } from "./checks/cache-checks.js";
 import { validateStampReadsBeforeFlush } from "./checks/capability-checks.js";
 import { validateServerInitialisedFields } from "./checks/constructibility-checks.js";
+import { validateContractNames } from "./checks/contract-name-checks.js";
 import { validateCreateCallSites } from "./checks/create-call-checks.js";
 import { validateDeclaredCreateParams } from "./checks/create-params-checks.js";
 import { validateCrossTenantWrites } from "./checks/cross-tenant-write-checks.js";
@@ -351,6 +352,7 @@ export function validateLoomModel(
     perTenancy(sys, diags, validateTenancyFilterBypass);
     validateDotnetNameCollisions(sys, diags);
     validateHostedTypeNames(sys, diags);
+    validateContractNames(sys, diags);
     validateModelTextOwners(sys, diags);
     validateReservedFieldNames(sys, diags);
     perTenancy(sys, diags, validateStampSupport);
@@ -522,7 +524,7 @@ export function validateLoomModel(
     validateEventSourcedDiscipline(c, diags);
     validateApplierBodies(c, diags);
     validatePartConstructionOwner(c, diags);
-    validateProjections(c, diags);
+    validateProjections(c, diags, systemOfContext.get(c));
     validateAggregateConstructible(c, diags);
     validateWorkflowUnusedParams(c, diags);
     validateUnusedLets(c, diags);

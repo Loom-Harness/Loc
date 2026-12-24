@@ -96,7 +96,7 @@ describe("a value object / enum from a sibling context resolves for every emitte
 
     // …and the ORM must agree, which is the whole point: these two artifacts
     // describe the same table and disagreed at runtime.
-    expect(orm.match(/spot_value: text\("spot_value"\)/g)?.length ?? 0).toBe(2);
+    expect(orm.match(/spotValue: text\("spot_value"\)/g)?.length ?? 0).toBe(2);
   });
 
   it("the cross-context enum keeps its CHECK constraint", async () => {

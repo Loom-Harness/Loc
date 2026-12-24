@@ -28,9 +28,9 @@ function UpdateForm({ mut, record, onClose }: { mut: ReturnType<typeof useUpdate
   return (
     <form
       data-testid="products-op-update-form"
-      onSubmit={handleSubmit(async (vals) => {
+      onSubmit={handleSubmit(async (values) => {
         try {
-          await mut.mutateAsync(vals);
+          await mut.mutateAsync(values);
           notifications.show({ color: "green", message: t("chrome.operationSucceeded.update", "Update succeeded") });
           onClose();
         } catch (e) {
@@ -74,7 +74,7 @@ function UpdateForm({ mut, record, onClose }: { mut: ReturnType<typeof useUpdate
 
 export default function ProductDetail() {
   const { id } = useParams<{ id: string }>();
-  const productById = useProductById(id);
+  const product = useProductById(id);
   const update = useUpdateProduct(id ?? "");
   return (
     <Stack gap="md" data-testid="products-detail">
@@ -85,31 +85,31 @@ export default function ProductDetail() {
       </Breadcrumbs>
       <Title order={2}>{t("WebApp.page.Detail.heading.8ba34l", "Product detail")}</Title>
       <>
-        { productById.isLoading && (
+        { product.isLoading && (
           <Stack gap="xs" aria-hidden="true">
     { Array.from({ length: 3 }).map((_, i) => (
     <Skeleton key={i} height={ 28 } radius="sm" />
     )) }
     </Stack>
         ) }
-        { productById.isError && (
+        { product.isError && (
           <Alert color="red" variant="light">{t("WebApp.page.Detail.alert.5gt0mm", "Couldn't load product")}</Alert>
         ) }
-        { !productById.isLoading && !productById.isError && !productById.data && (
+        { !product.isLoading && !product.isError && !product.data && (
           <Alert color="yellow" variant="light">{t("WebApp.page.Detail.alert.1s47jw", "No product matches that id.")}</Alert>
         ) }
-        { productById.data && (
+        { product.data && (
           <Stack gap="md">
             <Card withBorder padding="md">
               <Stack gap="md">
-                <KeyValueRow label={t("Products.Product.field.sku", "Sku")} data-testid="products-detail-sku"><Text>{productById.data.sku}</Text></KeyValueRow>
-                <KeyValueRow label={t("WebApp.page.Detail.keyValue.6rtmhu", "Price Amount")}><MoneyValue value={ productById.data.price.amount } /></KeyValueRow>
-                <KeyValueRow label={t("WebApp.page.Detail.keyValue.vd0zdh", "Price Currency")}><Text>{productById.data.price.currency}</Text></KeyValueRow>
-                <KeyValueRow label={t("Products.Product.field.display", "Display")} data-testid="products-detail-display"><Text>{productById.data.display}</Text></KeyValueRow>
+                <KeyValueRow label={t("Products.Product.field.sku", "Sku")} data-testid="products-detail-sku"><Text>{product.data.sku}</Text></KeyValueRow>
+                <KeyValueRow label={t("WebApp.page.Detail.keyValue.6rtmhu", "Price Amount")}><MoneyValue value={ product.data.price.amount } /></KeyValueRow>
+                <KeyValueRow label={t("WebApp.page.Detail.keyValue.vd0zdh", "Price Currency")}><Text>{product.data.price.currency}</Text></KeyValueRow>
+                <KeyValueRow label={t("Products.Product.field.display", "Display")} data-testid="products-detail-display"><Text>{product.data.display}</Text></KeyValueRow>
               </Stack>
             </Card>
             <Group gap="xs">
-              <Button variant="filled" onClick={() => openUpdateModal(update, productById.data!)} data-testid="products-op-update">{t("Products.Product.op.update", "Update")}</Button>
+              <Button variant="filled" onClick={() => openUpdateModal(update, product.data!)} data-testid="products-op-update">{t("Products.Product.op.update", "Update")}</Button>
     
             </Group>
           </Stack>

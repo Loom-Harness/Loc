@@ -680,7 +680,7 @@ policy { allow share on Category when currentUser.role == manager }
 or(eq(schema.categories.tenantId, requireCurrentUser().operatingTenant), sql`exists (select 1 from ${schema.categoryShares} where ${and(and(and(eq(schema.categoryShares.category, schema.categories.id), eq(schema.categoryShares.tenantId, schema.categories.tenantId)), and(not(eq(schema.categoryShares.revoked, true)), and(eq(schema.categoryShares.user, requireCurrentUser().id), eq(schema.categoryShares.tenantId, requireCurrentUser().operatingTenant)))), /* CategoryShare's own read scope */)})`)
 // <api>/categoryShare.routes.ts — the share gate, then write access to the row
 if (!(currentUser.role === "manager")) throw new ForbiddenError("Forbidden: allow share on Category");
-if (!(((await new CategoryRepository(db, events).existsForCategoryShareCreate0(Ids.CategoryId(body.category), currentUser.operatingTenant, /* … */ currentUser)) !== null))) throw new ForbiddenError("Forbidden: exists Category for write as x where x.id == category && x.tenantId == currentTenant");
+if (!(((await new CategoryRepository(db, events).findWritableByIdAndTenantId(Ids.CategoryId(body.category), currentUser.operatingTenant, /* … */ currentUser)) !== null))) throw new ForbiddenError("Forbidden: exists Category for write as x where x.id == category && x.tenantId == organizationContext.org");
 ```
 ::: end
 
@@ -726,7 +726,7 @@ if (!((currentUser.isSystem === true || currentUser.permissions.includes("core.m
 
 A tenant holds one membership of a person: a partial unique index on (tenant, user) over active rows. On a database that already holds two active rows of one person in a tenant, the migration that adds the index refuses first, naming up to twenty `(tenant, user)` pairs and the total; no row is changed, so revoke all but one of each and apply it again.
 
-Beside H: `enum HStatus { invited active left revoked erased }`, `published event HInvited is tenantOwned` (carries the invited row's tenant; published, so a listener in another context — the registry's — can take it), `aggregate HErasure` (the data subject's request, shared data; its `create` emits `HUserErased`), `event HUserErased` (shared: it carries no tenant), `criterion HOfUser`, and `workflow HEraseEverywhere`, which reads the user's memberships `ignoring tenantOwned` and sends `HEraseOne` for each inside `with currentTenant = m.tenantId { … }` (its handler runs `erase()`). H also carries `derived tenant: string = tenantId` (the row's tenant on the wire), and the context gets `projection My<Registry> { tenant: <Registry> id  name: string?  role: string }` — the caller's own active memberships in every tenant, read `ignoring tenantOwned` and joined to the registry for the name — read by `queryHandler MyMemberships(): My<Registry>[]`: the tenant switcher's "Your tenants" source — which `routes` mounts tenant-less on an api that routes H's subdomain, `route GET "/me/memberships" -> Ctx.MyMemberships` (a route the author writes at that path wins); on node a signed-in caller with no membership in the operating tenant still reaches that feed and `GET /api/auth/me` (`currentUser.role` reads null there), and no other route — unless the registry rung admitted their switch into that tenant, an access-recorded entry that needs no membership (`currentUser.role` reads null, so a role gate refuses them).
+Beside H: `enum HStatus { invited active left revoked erased }`, `published event HInvited is tenantOwned` (carries the invited row's tenant; published, so a listener in another context — the registry's — can take it), `aggregate HErasure` (the data subject's request, shared data; its `create` emits `HUserErased`; its reads are refused, under either enforcement, until a `policy { read HErasure requires … }` line opens them), `event HUserErased` (shared: it carries no tenant), `criterion HOfUser`, and `workflow HEraseEverywhere`, which reads the user's memberships `ignoring tenantOwned` and sends `HEraseOne` for each inside `with currentTenant = m.tenantId { … }` (its handler runs `erase()`). H also carries `derived tenant: string = tenantId` (the row's tenant on the wire), and the context gets `projection My<Registry> { tenant: <Registry> id  name: string?  role: string }` — the caller's own active memberships in every tenant, read `ignoring tenantOwned` and joined to the registry for the name — read by `queryHandler MyMemberships(): My<Registry>[]`: the tenant switcher's "Your tenants" source — which `routes` mounts tenant-less on an api that routes H's subdomain, `route GET "/me/memberships" -> Ctx.MyMemberships` (a route the author writes at that path wins); on node a signed-in caller with no membership in the operating tenant still reaches that feed and `GET /api/auth/me` (`currentUser.role` reads null there), and no other route — unless the registry rung admitted their switch into that tenant, an access-recorded entry that needs no membership (`currentUser.role` reads null, so a role gate refuses them).
 
 **Default deny.** Every member the entry writes carries its gate, so under `enforcement: denyByDefault` the author writes only the read policy of their own aggregates:
 
@@ -890,7 +890,7 @@ api Admin {
 == node
 ```ts
 // <ctx>/dispatch.ts — dispatchLinkPartner: both rows in one transaction
-const __response = await db.transaction(async (tx) => {
+const result = await db.transaction(async (tx) => {
   await runInOrg(cmd.a, { site: "Directory" }, async (currentUser) => {
     if (!((currentUser.permissions).includes("ops.orgsLink"))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.orgsLink)");
     const ab = Partner.create({ other: cmd.b });
@@ -981,8 +981,8 @@ toWireMasked(root: Ticket, currentUser: User | null): unknown {
 ```
 ```ts
 // <api>/ticket.routes.ts — every read route projects through it
-const __maskUser = c.get("currentUser") ?? null;
-return c.json(result.map((r) => repo.toWireMasked(r, __maskUser)), 200);
+const viewer = c.get("currentUser") ?? null;
+return c.json(result.map((r) => repo.toWireMasked(r, viewer)), 200);
 ```
 == python
 ```python

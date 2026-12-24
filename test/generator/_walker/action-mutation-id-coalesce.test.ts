@@ -83,8 +83,8 @@ const CASES: Array<{ framework: string; page: string; hoist: string; unfixed: st
   {
     framework: "react",
     page: "src/pages/projects/detail.tsx",
-    hoist: 'const softDeleteProject = useSoftDeleteProject(projectById.data?.id ?? "");',
-    unfixed: "useSoftDeleteProject(projectById.data?.id)",
+    hoist: 'const softDeleteProject = useSoftDeleteProject(project.data?.id ?? "");',
+    unfixed: "useSoftDeleteProject(project.data?.id)",
   },
   {
     framework: "vue",
@@ -121,7 +121,7 @@ describe("Action mutation hoist coalesces the optional-chained receiver id", () 
 
       // The `?.` itself must SURVIVE — the coalesce is not licence to drop the
       // guard that keeps the page from dereferencing pending query data.
-      expect(src, `${framework}: optional chain dropped`).toContain("projectById.data?.id");
+      expect(src, `${framework}: optional chain dropped`).toMatch(/\bproject(?:ById)?\.data\?\.id/);
 
       // Control: the sibling hoists on the same page are unchanged and already
       // coalesced, so this is "one site joined the convention", not "every

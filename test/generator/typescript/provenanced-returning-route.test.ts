@@ -69,10 +69,10 @@ describe("a provenanced operation that returns a value gets the returning route"
     const handler = routes.slice(start, end === -1 ? routes.length : end);
     const fn = dispatchFn(dispatch, "RetotalParcel");
     expect(fn).toContain("await db.transaction(async (tx) => {");
-    expect(fn).toMatch(/const __prov\d+ = o\.drainProv\(\);/);
+    expect(fn).toMatch(/const \w+ = parcel\.drainLineage\(\);/);
     expect(fn).toContain("await tx.insert(schema.provenanceRecordsOf.Yard.Parcel).values({");
     expect(fn).toContain("return handlerResult;");
     expect(handler).toContain("200);");
-    expect(handler).not.toContain("return httpCtx.body(null, 204);");
+    expect(handler).not.toContain("return c.body(null, 204);");
   });
 });

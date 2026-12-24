@@ -295,11 +295,11 @@ On node the observer method returns the rows and the repository writes them in t
 ```ts
 // order.ts
 _observeOnUpdate(persisted: Order): Ledger[] {
-  const __appended: Ledger[] = [];
+  const appended: Ledger[] = [];
   if (this._qty !== persisted.qty) {
-    __appended.push(Ledger.create({ note: this._title, qty: this._qty }));
+    appended.push(Ledger.create({ note: this._title, qty: this._qty }));
   }
-  return __appended;
+  return appended;
 }
 
 // order.repository.ts, inside `save`'s `db.transaction(async (tx) => …)`
@@ -335,11 +335,11 @@ On node each write route runs as one command through its middleware, and the eve
 ```ts
 // order.ts
 _observeOnCreate(): Trail[] {
-  const __appended: Trail[] = [];
+  const appended: Trail[] = [];
   if (currentCommand().isPublic) {
-    __appended.push(Trail.create({ action: currentCommand().name, cmd: currentCommand().id, actor: currentPrincipalCopy() }));
+    appended.push(Trail.create({ action: currentCommand().name, cmd: currentCommand().id, actor: currentPrincipalCopy() }));
   }
-  return __appended;
+  return appended;
 }
 
 // order.routes.ts
@@ -458,11 +458,11 @@ On node each observer returns the entry it appends, and the repository writes it
 
 ```ts
 _observeOnUpdate(persisted: Order): AuditEntry[] {
-  const __appended: AuditEntry[] = [];
+  const appended: AuditEntry[] = [];
   if (currentCommand().isPublic) {
-    __appended.push(AuditEntry.create({ kind: AuditKind.change, targetType: "Order", targetId: this.id, action: currentCommand().name, commandId: currentCommand().id, before: persisted.toSnapshot(), after: this.toSnapshot(), actor: currentPrincipalCopy(), at: new Date() }));
+    appended.push(AuditEntry.create({ kind: AuditKind.change, targetType: "Order", targetId: this.id, action: currentCommand().name, commandId: currentCommand().id, before: persisted.toSnapshot(), after: this.toSnapshot(), actor: currentPrincipalCopy(), at: new Date() }));
   }
-  return __appended;
+  return appended;
 }
 ```
 
