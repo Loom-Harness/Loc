@@ -48,11 +48,6 @@ import {
 import { tsTodayCalendarDate } from "../../../generator/typescript/codec-spelling.js";
 import type { OpFragment } from "../../../generator/typescript/emit/aggregate.js";
 import { historyReaderRef } from "../../../generator/typescript/emit/history-query.js";
-import {
-  HISTORY_ROWS_OF,
-  historyRowOf,
-  historyTableOf,
-} from "../../../generator/typescript/emit/history-tables.js";
 import { MIKRO_OUTBOX_ROW_CLASS } from "../../../generator/typescript/emit/mikroorm.js";
 import { storedValueObject } from "../../../generator/typescript/emit/value-objects.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
@@ -90,7 +85,6 @@ import {
   bodyIsolation,
   bodyPorts,
   byIdLoadScope,
-  callsAuditedOp,
   commandCreateReturnsSelf,
   contextReceivesDurable,
   continuations,
@@ -98,16 +92,11 @@ import {
   isContinuation,
   isStatelessWorkflow,
   lookupOp,
-  nestedSaves,
-  ownCopyAggregates,
-  type PostBodyStep,
-  provenancedExitSaves,
   reactionBoundary,
   reposNeeded,
   requiredStateFields,
   resourceCalls,
   type SendIR,
-  savesOwedAtExit,
   sendPrincipal,
   sendsIn,
   serviceOpReadRepos,
@@ -186,7 +175,6 @@ import {
   operationBodyUsesCurrentUser,
   type RequiresStmtIR,
 } from "../../../ir/util/op-gates.js";
-import { opHasProvSite } from "../../../ir/util/prov-id.js";
 import {
   collectReachableTypes,
   enumPool,
@@ -224,12 +212,7 @@ import {
 import { dedupeByName } from "../../../util/dedupe.js";
 import { plural, repositoryName, snake, workflowFnCamel } from "../../../util/naming.js";
 import { noticeType } from "../../../util/read-model-notice.js";
-import {
-  REPOSITORY_CONTRACT,
-  type RepoOp,
-  repoOpVerb,
-  repoVerbMethod,
-} from "../../../util/repository-contract.js";
+import { type RepoOp, repoOpVerb, repoVerbMethod } from "../../../util/repository-contract.js";
 import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { commandMiddlewareLines, commandNameIn, pgIsolationLevel } from "./command-entry.js";
 import { writesCanTripDanglingReference } from "./dangling-reference.js";
@@ -472,11 +455,9 @@ export function buildWorkflowsFile(
    *  whole-file region (mirrors the Elixir pooled-file precedent) — these
    *  fragment-only statement regions are the only mapping this file gets. */
   opFragments?: OpFragment[],
-  /** Maps an event-sourced workflow name to its OWNING context name, so the
-   *  shared `<ctx>_events` log const is named after the owner in a merged
-   *  multi-context deployable.  Absent → the merged `ctx.name` (byte-identical
-   *  for single-context systems). */
-  resolveStreamContext?: (name: string) => string | undefined,
+  /** The context that declares a workflow, where `ctx` pools several: its
+   *  answers are serialized by that context's module. */
+  resolveContext?: (name: string) => string | undefined,
   /** `persistence: mikroorm` — emit the workflow correlation-state store
    *  (load/save/list) against the MikroORM EntityManager + Row entities instead
    *  of Drizzle.  Default false keeps the Drizzle output byte-identical. */
@@ -700,14 +681,13 @@ export function buildWorkflowsFile(
     emitsCommandRoute(wf) &&
     servesDerivedRoute(ctx, "post", `${API_BASE_PATH}${workflowRunPath(wf)}`);
   const instanceRoutes = (wf: WorkflowIR) => servedInstanceReads(wf, ctx);
+  const contextOf = (workflow: string): string => resolveContext?.(workflow) ?? ctx.name;
   const hasHttpRoutes =
     starting.some((s) => commandRouted(s.wf)) ||
     ctx.workflows.some((w) => {
       const inst = instanceRoutes(w);
       return inst.list || inst.byId;
     });
-  // Where `ownCopies` goes, once a route is known to read through it.
-  const ownCopiesAt = body.length;
   // Each start a send or a route reaches: the create's body as its record's
   // `dispatch<Record>`, run on the caller's handle.
   for (const start of starts) {
@@ -724,7 +704,7 @@ export function buildWorkflowsFile(
         usingMikro,
         resolveIsolation,
         sentRecords,
-        (agg) => resolveStreamContext?.(agg) ?? ctx.name,
+        contextOf(start.body.name),
         durable,
         {
           fn: sent.fn,
@@ -760,7 +740,7 @@ export function buildWorkflowsFile(
       usingMikro,
       resolveIsolation,
       sentRecords,
-      (agg) => resolveStreamContext?.(agg) ?? ctx.name,
+      contextOf(wf.name),
       durable,
       undefined,
       databaseOf(wf),
@@ -781,9 +761,6 @@ export function buildWorkflowsFile(
     body.push("");
   }
 
-  if (body.some((l) => l.includes("ownCopies(new ")))
-    body.splice(ownCopiesAt, 0, ...ownCopiesHelperLines(), "");
-
   // Read-only instance routes (workflow-instance-visibility.md): GET the
   // running instances + GET one by correlation id, over the saga-state table.
   // Driven off `instanceWireShape` independently of the command route — an
@@ -793,7 +770,7 @@ export function buildWorkflowsFile(
     if (!routes.list && !routes.byId) continue;
     body.push(
       ...emitInstanceRoutes(wf, workflowInstanceRouteStatuses(wf, ctx), routes, (row) =>
-        instanceAnswer(row, wf, ctx, resolveStreamContext?.(wf.name) ?? ctx.name),
+        instanceAnswer(row, wf, ctx, contextOf(wf.name)),
       ).map((l) => `  ${l}`),
     );
     body.push("");
@@ -965,7 +942,6 @@ export function buildWorkflowsFile(
         ctx,
         tables,
         opFragments,
-        resolveStreamContext,
         usingMikro,
         carriesOrigin,
         receivesDurable,
@@ -1109,13 +1085,8 @@ export function buildWorkflowsFile(
   const outboxRowReferenced = new RegExp(`\\b${MIKRO_OUTBOX_ROW_CLASS}\\b`).test(bodyStr)
     ? [MIKRO_OUTBOX_ROW_CLASS]
     : [];
-  // The provenance flush's row entity lookup under MikroORM.
-  const provenanceRowReferenced = new RegExp(`\\b${HISTORY_ROWS_OF}\\b`).test(bodyStr)
-    ? [HISTORY_ROWS_OF]
-    : [];
-  const entityImports = [...outboxRowReferenced, ...provenanceRowReferenced];
-  if (entityImports.length > 0)
-    imports.push(`import { ${entityImports.join(", ")} } from "${barrel("entities")}";`);
+  if (outboxRowReferenced.length > 0)
+    imports.push(`import { ${outboxRowReferenced.join(", ")} } from "${barrel("entities")}";`);
   // The outbox's reads and writes filter by its columns.
   const drizzleOps = ["and", "asc", "eq", "isNull", "lt"].filter((op) =>
     new RegExp(`(?<!\\.)\\b${op}\\(`).test(bodyStr),
@@ -1127,16 +1098,9 @@ export function buildWorkflowsFile(
   // The outbox relay logs event_dead_lettered on the module-scope logger.
   if (/\bbaseLogger\./.test(bodyStr))
     imports.push(`import { baseLogger } from "${obsModule("log")}";`);
-  // ALS accessors used by the reactor drop+log path (`requestLog`), the
-  // workflow provenance flush (`requestContext`), and the per-workflow child
-  // frame that gives those rows their call-structure scope (`runInChildContext`).
-  const alsImports = [
-    /(?<!\.)\brequestContext\(/.test(bodyStr) ? "requestContext" : null,
-    /(?<!\.)\brequestLog\(/.test(bodyStr) ? "requestLog" : null,
-    /(?<!\.)\brunInChildContext\(/.test(bodyStr) ? "runInChildContext" : null,
-  ].filter((x): x is string => x !== null);
-  if (alsImports.length > 0)
-    imports.push(`import { ${alsImports.join(", ")} } from "${obsModule("als")}";`);
+  // The reactor drop+log path reads the request-bound logger.
+  if (/(?<!\.)\brequestLog\(/.test(bodyStr))
+    imports.push(`import { requestLog } from "${obsModule("als")}";`);
   // A reactor that reads the principal binds the system principal (ruling D1).
   const authImports = [
     /(?<!\.)\bcurrentEventOrigin\(/.test(bodyStr) ? "currentEventOrigin" : null,
@@ -1146,7 +1110,7 @@ export function buildWorkflowsFile(
   ].filter((x): x is string => x !== null);
   if (authImports.length > 0)
     imports.push(`import { ${authImports.join(", ")} } from "${authModule("middleware")}";`);
-  // The provenance flush stamps a fresh per-row trace id.
+  // Effect keys, outbox message ids and event ids are fresh UUIDs.
   if (/(?<!\.)\brandomUUID\(/.test(bodyStr))
     imports.push(`import { randomUUID } from "node:crypto";`);
   // `schema` is used as a runtime value (`db.select().from(schema.x)`) only by
@@ -1242,73 +1206,6 @@ function workflowBodyStmts(wf: WorkflowIR): WorkflowStmtIR[] {
   ];
 }
 
-/** True when `aggName` has an operation with a provenance write-site, so its
- *  instances carry `drainLineage()`; every flush gates on this. */
-function aggHasProvSite(ctx: BoundedContextIR, aggName: string): boolean {
-  const agg = ctx.aggregates.find((a) => a.name === aggName);
-  return !!agg && agg.operations.some((o) => opHasProvSite(o));
-}
-
-/** True when a body saves a provenanced aggregate INSIDE a block — a `for-each`
- *  iteration, an `if let` branch or a `match` arm.  Those saves flush their
- *  lineage where the binding is in scope, so the body needs the child frame
- *  the flushed rows record their scope from. */
-function hasNestedProvSave(ctx: BoundedContextIR, stmts: readonly WorkflowStmtIR[]): boolean {
-  let found = false;
-  for (const top of stmts) {
-    walkWorkflowStmtsDeep(top, (s) => {
-      if (!found && nestedSaves(s).some((sv) => aggHasProvSite(ctx, sv.aggName))) found = true;
-    });
-  }
-  return found;
-}
-
-/** Drain each provenanced aggregate's accumulated lineage into
- *  `provenance_records`, stamping the carrier ids.  Shared by the workflow
- *  command route and the event reactor — both invoke ops inline, so the
- *  per-operation route's flush would otherwise be missed and the writes lost.
- *  The caller wraps this in a child frame (`runInChildContext`) so each row
- *  records its call-structure scope.  Empty when no saved aggregate has a
- *  provenance write-site (gated identically to the aggregate's `drainLineage`). */
-/** The context whose history table an aggregate's rows go to.  This file
- *  pools every hosted context's workflows, so the owning context is resolved
- *  by aggregate name (`buildWorkflowsFile`'s `resolveStreamContext`). */
-type HistoryContextOf = (aggregate: string) => string;
-
-function renderProvFlush(
-  provSaves: readonly { name: string; aggName: string }[],
-  indent: string,
-  dbHandle: string,
-  /** `persistence: mikroorm`: the EntityManager inserts the Row entity. */
-  usingMikro: boolean,
-  historyContextOf: HistoryContextOf,
-): string[] {
-  if (provSaves.length === 0) return [];
-  const ls: string[] = [`${indent}const reqCtx = requestContext();`];
-  for (const save of provSaves) {
-    ls.push(`${indent}for (const __entry of ${save.name}.drainLineage()) {`);
-    ls.push(
-      usingMikro
-        ? `${indent}  await ${dbHandle}.insert(${historyRowOf(historyContextOf(save.aggName), save.aggName)}, {`
-        : `${indent}  await ${dbHandle}.insert(${historyTableOf(historyContextOf(save.aggName), save.aggName, "schema")}).values({`,
-    );
-    ls.push(`${indent}    traceId: randomUUID(),`);
-    ls.push(`${indent}    snapshotId: __entry.snapshotId,`);
-    ls.push(`${indent}    targetType: __entry.target.type,`);
-    ls.push(`${indent}    field: __entry.target.field,`);
-    ls.push(`${indent}    inputs: __entry.inputs,`);
-    ls.push(`${indent}    computedValue: __entry.computedValue,`);
-    ls.push(`${indent}    at: new Date(),`);
-    ls.push(`${indent}    correlationId: reqCtx?.correlationId ?? null,`);
-    ls.push(`${indent}    scopeId: reqCtx?.scopeId ?? null,`);
-    ls.push(`${indent}    actorId: reqCtx?.actorId ?? null,`);
-    ls.push(`${indent}    parentId: reqCtx?.parentId ?? null,`);
-    ls.push(`${indent}  });`);
-    ls.push(`${indent}}`);
-  }
-  return ls;
-}
-
 // Emit a workflow's `function` helpers as module-scoped, workflow-namespaced
 // functions.  Pure over params (the IR validators reject `this` + impurity), so
 // a plain `renderTsExpr` / `renderTsStatements` with the default `this`-context
@@ -1386,11 +1283,6 @@ export function countedEntryLines(
     "this",
     undefined,
     undefined,
-    undefined,
-    undefined,
-    false,
-    undefined,
-    undefined,
     env.principal,
     env.crossOrg,
     handleOf,
@@ -1450,7 +1342,8 @@ function emitWorkflowRoute(
   resolveIsolation: (wf: WorkflowIR) => IsolationLevel | undefined = (wf) =>
     bodyIsolation({ kind: "workflow", wf }).level,
   records: ReadonlyMap<string, SentRecord> = new Map(),
-  historyContextOf: HistoryContextOf = () => ctx.name,
+  /** The context that declares the workflow, where `ctx` pools several. */
+  home: string = ctx.name,
   durable?: ReadonlySet<string>,
   /** Render the body as the `dispatch<Record>` function a record whose one
    *  catcher is this create starts the workflow through, not as the route. */
@@ -1647,29 +1540,13 @@ function emitWorkflowRoute(
   // the stream holds into `state` and appends the events it folds.
   const streamParam = wf.eventSourced ? commandCreateKeyParam(wf) : undefined;
   const wfThis = corrParam || streamParam ? "state" : "this";
-  // Provenanced writes accumulated during the workflow's steps are flushed to
-  // provenance_records by the post-body's `provenance-flush` step — the
-  // per-operation route flushes them, but a workflow calls ops inline.
-  const provSaves = provenancedExitSaves(wf, ctx);
-  // When the workflow flushes provenance, run its body inside a CHILD frame so
-  // those rows record their call-structure position — a distinct scope under
-  // the request (parentId = the request's root scope), distinguishing a
-  // workflow's lineage from a direct operation's.  Off when there's no
-  // provenance, keeping provenance-free workflows byte-identical.
-  // An `audited` operation invoked inline in a step likewise produces an
-  // audit_records row (the per-operation route audits it; a workflow calling
-  // it inline used to skip it — an audit-completeness gap).  Those rows also
-  // want the child frame's scope / parent ids, so the frame opens for either.
-  const auditsOps = callsAuditedOp(ctx, wf.statements);
-  const wrapsFrame = provSaves.length > 0 || auditsOps || hasNestedProvSave(ctx, wf.statements);
-  // aggregate name → its repo variable, so an inline audited op-call can take
-  // the before/after wire snapshots through the repo (`repo.toWire(agg)`).
+  // aggregate name → its repo variable, so an aggregate answer reads its row
+  // back through the repo (`repo.toWire(agg)`).
   const repoVarByAgg = new Map(reposNeeded.map((r) => [r.aggName, handleOf(r.repoName)]));
-  const bi = wrapsFrame ? "      " : "    ";
+  const bi = "    ";
   // The result is computed where the body's lets are in scope (inside the
-  // transaction / child frame callbacks) and serialized after they complete — so
-  // a transactional workflow's value is read inside the tx and sent after
-  // commit.  `!`: assigned in a callback TS's flow analysis cannot see into.
+  // transaction callback) and serialized after it completes — so a transactional workflow's
+  // value is read inside the tx and sent after commit.  `!`: assigned in a callback TS's flow analysis cannot see into.
   if (result) out.push(`    let workflowResult!: ${workflowResultTs(wf, result.type, er, ctx)};`);
   const renderValue = (e: ExprIR) =>
     renderExprWithParams(e, paramExprs, wfThis, readScopeOf(ctx, handleOf));
@@ -1690,9 +1567,8 @@ function emitWorkflowRoute(
         : [];
   // The body's one write point (`workflowWritePoint`): a `transactional`
   // workflow holds its transaction from the first read; a body that sends a
-  // command opens it at that send; any other body works in memory, stages the
-  // writes it reaches, and writes everything in one short transaction at its
-  // end.
+  // command opens it at that send; any other body writes in one short
+  // transaction at its end.
   const writePoint = workflowWritePoint(
     wf,
     ctx,
@@ -1719,9 +1595,6 @@ function emitWorkflowRoute(
   // A send to another database is keyed under the request's own key first
   // (`SEND_EFFECT_KEY_BASES`).
   if (sendsOfBody) out.push(...sendKeyLines(wf.statements, sendsOfBody, keyBase, "    "));
-  if (wrapsFrame) {
-    out.push(`    await runInChildContext(async () => {`);
-  }
   // Chunked (one lines-array per top-level statement) rather than the
   // pre-flattened `renderWorkflowStmts` — byte-identical either way
   // (`renderWorkflowStmts` IS `chunks.flat()` by construction), but the
@@ -1772,12 +1645,9 @@ function emitWorkflowRoute(
   // by throwing the request's rollback marker.
   if (er) out.push(`${bi}const __rollback = new Error("expected failure");`);
   // The steps from the write point on, in the plan's order.  The transaction
-  // callback closes at the commit and the child frame before the error answer;
-  // only the spelling of each step is Hono's.  A body that writes at its end
-  // opens its transaction after the body, writes its staged rows first, then
-  // the rest of the write.
-  const steps = writePoint.steps.filter((st): st is PostBodyStep => st.kind !== "staged-writes");
-  const staged = writePoint.steps.some((st) => st.kind === "staged-writes");
+  // callback closes at the commit; only the spelling of each step is Hono's.  A
+  // body that writes at its end opens its transaction after the body.
+  const { steps } = writePoint;
   const [inner, outer] = splitPostBody(steps, "commit");
   const [committed, afterFrame] = splitPostBody(outer, "entry-error-answer");
   const inTx = holdsTx;
@@ -1799,17 +1669,12 @@ function emitWorkflowRoute(
     `${bi}}`,
   ];
   const leaves: PostBodyLeaves = {
-    exitSaves: (st) =>
-      st.saves.map((save) =>
-        endTx
-          ? `${ind}await ${openRepository(`${save.aggName}Repository`, "tx", "__deferred")}.save(${DOMAIN_NAMES.ts.binding(save.name)});`
-          : `${ind}await ${handleOf(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`,
-      ),
-    // The plan owes an after-save audit flush to a command-audited write only,
-    // which node never sees (`changeAudited` records through observers).
+    // The commands a body sends save the rows they change and record their
+    // history; the body has no row, audit or lineage of its own.
+    exitSaves: () => [],
     auditFlush: () => [],
     stateRowSave: () => stateSave(handle, ind),
-    provenanceFlush: (st) => renderProvFlush(st.saves, ind, handle, usingMikro, historyContextOf),
+    provenanceFlush: () => [],
     // A durable workflow emit is owed with the workflow's writes: its outbox
     // row commits with `tx`, and only the remaining events dispatch after.
     durableCapture: () => [
@@ -1833,9 +1698,6 @@ function emitWorkflowRoute(
     // once its transaction has committed; a throw skips the flush.
     out.push(`${bi}const __deferred = deferredDispatcher(events);`);
   }
-  if (staged) {
-    out.push(`${bi}const ${STAGED_WRITES}: ((tx: typeof db) => Promise<void>)[] = [];`);
-  }
   if (inTx) {
     // Aggregate events (an operation's `emit`) drain at each repository
     // `save()`, which here runs on the OUTER `tx` — its own
@@ -1851,20 +1713,11 @@ function emitWorkflowRoute(
   // through the same catch.
   if (er) out.push(`${bi}try {`);
   if (inTx) out.push(`${bi}await ${txWrapperCall(usingMikro)}`);
-  // An `end` body reads the aggregates it changes through its own copies
-  // (`ownCopyAggregates`): a later read returns the row as the body changed it.
-  const ownCopies = ownCopyAggregates(wf, ctx);
-  const ownCopyRepos = new Map<string, string>();
   for (const r of reposNeeded) {
     const stem = handleOf(r.repoName);
     if (inTx) {
       out.push(
         `${bodyInd}const ${stem} = ${openRepository(`${r.aggName}Repository`, "tx", "__deferred")};`,
-      );
-    } else if (ownCopies.has(r.aggName)) {
-      ownCopyRepos.set(r.aggName, stem);
-      out.push(
-        `${bodyInd}const ${stem} = ownCopies(${openRepository(`${r.aggName}Repository`, "db", "events")}, (row): row is ${r.aggName} => row instanceof ${r.aggName});`,
       );
     } else {
       out.push(
@@ -1886,13 +1739,8 @@ function emitWorkflowRoute(
         byIdLoadScope(wf, ctx),
         on,
         wfThis,
-        { dbHandle: on, repoVarByAgg, usingMikro },
         writeScope,
-        on,
         sends,
-        endTx,
-        historyContextOf,
-        ownCopyRepos,
         true,
         routeCrossOrg,
         handleOf,
@@ -1900,7 +1748,6 @@ function emitWorkflowRoute(
         branches,
       ),
       pad,
-      wf.savesAtExit,
     );
     return chunks.map((chunk, i) => (i < counted.gates ? [] : chunk));
   };
@@ -1944,16 +1791,12 @@ function emitWorkflowRoute(
     pushFragment(stmtChunks.slice(mid), wf.statements.slice(mid));
   }
   if (endTx) {
-    // The write point: one short transaction for everything the body wrote.
+    // The write point: one short transaction for the state row and the outbox.
     out.push(...openLate(answerRepos));
-    if (staged) out.push(`${ind}for (const __write of ${STAGED_WRITES}) await __write(tx);`);
   }
   out.push(...renderPostBody(inner, leaves));
   out.push(...renderPostBody(committed, leaves));
   if (er && !commits) out.push(...caughtRollback);
-  if (wrapsFrame) {
-    out.push(`    });`);
-  }
   out.push(...renderPostBody(afterFrame, leaves));
   // `workflow_completed` on the success path — emits / a thrown guard / a domain
   // error short-circuit before reaching here, so the line fires only when the
@@ -1964,9 +1807,7 @@ function emitWorkflowRoute(
     // A failed start wrote no instance.
     out.push(er ? `    if (!(${entryErrorTest(er)})) ${announce.trim()}` : `  ${announce}`);
   }
-  const answer = result
-    ? serializedResult(result.type, ctx, historyContextOf(wf.name))
-    : { pre: [], value: "" };
+  const answer = result ? serializedResult(result.type, ctx, home) : { pre: [], value: "" };
   if (dispatch) {
     // What the start answers (`startAnswer`): the create's result, else the
     // started instance's id, else nothing.
@@ -2381,9 +2222,6 @@ function emitSubscriptionHandlers(
   /** Source-map — forwarded into each reactor/starter handler
    *  body (see `emitHandlerFn` / `emitEventSourcedHandlerFn`). */
   opFragments?: OpFragment[],
-  /** Owning-context resolver for the shared `<ctx>_events` log const — see
-   *  `buildWorkflowsFile`. */
-  resolveStreamContext?: (name: string) => string | undefined,
   /** `persistence: mikroorm` — emit the correlation-state store + `db` param
    *  types against the MikroORM EntityManager.  Default false → drizzle. */
   usingMikro = false,
@@ -2431,7 +2269,7 @@ function emitSubscriptionHandlers(
     };
     const handler = subscriptionHandler(wf, sub, subscriptionOrdinal(sub, subs, true));
     if (!handler) continue;
-    const { statements, saves, correlation } = handler;
+    const { statements, correlation } = handler;
     const fn = handlerOf(sub);
     const isolation = bodyIsolation({ kind: "reaction", wf }, ctx, sys).level;
     const handlerKey = workflowConsumerKey(sys, ctx, sub, subs);
@@ -2446,7 +2284,6 @@ function emitSubscriptionHandlers(
             sub.param,
             correlation,
             statements,
-            saves,
             ctx,
             started,
             continues,
@@ -2456,7 +2293,6 @@ function emitSubscriptionHandlers(
             handlerKey,
             records,
             isolation,
-            (agg) => resolveStreamContext?.(agg) ?? ctx.name,
             databaseOf(wf),
             sys,
             noticed.has(wf.name),
@@ -2471,7 +2307,6 @@ function emitSubscriptionHandlers(
             sub.param,
             correlation,
             statements,
-            saves,
             ctx,
             started,
             continues,
@@ -2481,7 +2316,6 @@ function emitSubscriptionHandlers(
             usingMikro,
             records,
             isolation,
-            (agg) => resolveStreamContext?.(agg) ?? ctx.name,
             databaseOf(wf),
             sys,
             noticed.has(wf.name),
@@ -3358,7 +3192,6 @@ function emitHandlerFn(
   paramName: string,
   correlation: ExprIR | undefined,
   statements: WorkflowStmtIR[],
-  saves: { name: string; aggName: string; repoName: string }[],
   ctx: BoundedContextIR,
   started: StartedInstance,
   /** The body is one its workflow's starter runs: `<fn>Apply` alone. */
@@ -3379,7 +3212,6 @@ function emitHandlerFn(
   records: ReadonlyMap<string, SentRecord> = new Map(),
   /** The level the reaction's transaction pins (`bodyIsolation`). */
   isolation?: IsolationLevel,
-  historyContextOf: HistoryContextOf = () => ctx.name,
   /** The workflow's database, on a deployable with several. */
   database?: string,
   /** The system's tenancy, which decides the body's cross-tenant emits. */
@@ -3478,28 +3310,11 @@ function emitHandlerFn(
     }
     thisName = "state";
   }
-  // A reactor invokes ops inline, so a provenanced write OR an `audited` op-call
-  // it makes would be missed — the per-operation route flushes provenance and
-  // stages audit, but the reactor's inline path did neither.  Mirror the
-  // workflow command path: run the body in a child frame (so the rows record
-  // their call-structure scope, parentId chaining to the dispatching request),
-  // flush each saved aggregate's lineage, and stage audit for inline audited
-  // op-calls (via the target's `audit` context).  Gated so a reactor with
-  // neither stays byte-identical (no frame, no flush, no audit).
-  const provSaves = saves.filter((s) => {
-    const agg = ctx.aggregates.find((a) => a.name === s.aggName);
-    return !!agg && agg.operations.some((o) => opHasProvSite(o));
-  });
-  const auditsOps = callsAuditedOp(ctx, statements);
-  const wrapsFrame = provSaves.length > 0 || auditsOps || hasNestedProvSave(ctx, statements);
-  const reactorRepos = collectReposFromStmts(statements, saves, ctx);
+  const reactorRepos = collectReposFromStmts(statements, ctx);
   const handleOf = repoHandles([statements], [{ name: paramName }]);
-  const repoVarByAgg = new Map(reactorRepos.map((r) => [r.aggName, handleOf(r.repoName)]));
-  const bi = wrapsFrame ? "    " : "  ";
-  if (wrapsFrame) out.push(`  await runInChildContext(async () => {`);
   for (const r of reactorRepos) {
     out.push(
-      `${bi}const ${handleOf(r.repoName)} = ${openRepository(`${r.aggName}Repository`, "db", "events")};`,
+      `  const ${handleOf(r.repoName)} = ${openRepository(`${r.aggName}Repository`, "db", "events")};`,
     );
   }
   const stmtChunks = renderWorkflowStmtChunks(
@@ -3508,22 +3323,16 @@ function emitHandlerFn(
       ctx,
       bodyGatePlan(statements, ctx, "in-process"),
       noParams,
-      byIdLoadScope({ statements, savesAtExit: saves }, ctx),
+      byIdLoadScope({ statements, savesAtExit: [] }, ctx),
       "db",
       thisName,
-      { dbHandle: "db", repoVarByAgg, usingMikro },
       undefined,
-      "db",
       sendsOfBody,
-      false,
-      historyContextOf,
-      new Map(),
       true,
       bodyCrossOrg,
       handleOf,
     ),
-    bi,
-    saves,
+    "  ",
   );
   out.push(...stmtChunks.flat());
   if (opFragments) {
@@ -3535,21 +3344,6 @@ function emitHandlerFn(
       });
     }
   }
-  // A created parent a later loop writes under is saved ahead of it, with its
-  // lineage; only what is still owed follows the body.
-  const owed = new Set(savesOwedAtExit(statements, saves).map((s) => s.name));
-  for (const save of saves.filter((s) => owed.has(s.name)))
-    out.push(`${bi}await ${handleOf(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`);
-  out.push(
-    ...renderProvFlush(
-      provSaves.filter((s) => owed.has(s.name)),
-      bi,
-      "db",
-      usingMikro,
-      historyContextOf,
-    ),
-  );
-  if (wrapsFrame) out.push(`  });`);
   if (persisted) out.push(`  await __run.save(state);`);
   if (persisted && announced) out.push(announceInstance(wf, "events", "__key"));
   // A reactor runs inside its consumer-claim transaction: a durable emit's
@@ -3586,7 +3380,6 @@ function emitEventSourcedHandlerFn(
   paramName: string,
   correlation: ExprIR | undefined,
   statements: WorkflowStmtIR[],
-  saves: { name: string; aggName: string; repoName: string }[],
   ctx: BoundedContextIR,
   started: StartedInstance,
   /** The body is one its workflow's starter runs: `<fn>Apply` alone. */
@@ -3604,7 +3397,6 @@ function emitEventSourcedHandlerFn(
   records: ReadonlyMap<string, SentRecord> = new Map(),
   /** The level the reaction's transaction pins (`bodyIsolation`). */
   isolation?: IsolationLevel,
-  historyContextOf: HistoryContextOf = () => ctx.name,
   /** The workflow's database, on a deployable with several. */
   database?: string,
   /** The system's tenancy, which decides the body's cross-tenant emits. */
@@ -3679,24 +3471,13 @@ function emitEventSourcedHandlerFn(
   // pure-emit body that never reads it would leave it unused — `void` keeps the
   // generated-code lint clean either way (same pattern as the apply param).
   out.push(`  void state;`);
-  // Same body-rendering machinery as the state-based reactor: inline op-calls
-  // may flush provenance / stage audit, so wrap a child frame when either is
-  // present; build the orchestrated repos on `db` with the re-entrant
-  // dispatcher so a body `emit` re-routes (choreography chains).
-  const provSaves = saves.filter((s) => {
-    const agg = ctx.aggregates.find((a) => a.name === s.aggName);
-    return !!agg && agg.operations.some((o) => opHasProvSite(o));
-  });
-  const auditsOps = callsAuditedOp(ctx, statements);
-  const wrapsFrame = provSaves.length > 0 || auditsOps || hasNestedProvSave(ctx, statements);
-  const reactorRepos = collectReposFromStmts(statements, saves, ctx);
+  // The orchestrated repos are built on `db` with the re-entrant dispatcher, so
+  // a body `emit` re-routes (choreography chains).
+  const reactorRepos = collectReposFromStmts(statements, ctx);
   const handleOf = repoHandles([statements], [{ name: paramName }]);
-  const repoVarByAgg = new Map(reactorRepos.map((r) => [r.aggName, handleOf(r.repoName)]));
-  const bi = wrapsFrame ? "    " : "  ";
-  if (wrapsFrame) out.push(`  await runInChildContext(async () => {`);
   for (const r of reactorRepos) {
     out.push(
-      `${bi}const ${handleOf(r.repoName)} = ${openRepository(`${r.aggName}Repository`, "db", "events")};`,
+      `  const ${handleOf(r.repoName)} = ${openRepository(`${r.aggName}Repository`, "db", "events")};`,
     );
   }
   const stmtChunks = renderWorkflowStmtChunks(
@@ -3705,22 +3486,16 @@ function emitEventSourcedHandlerFn(
       ctx,
       bodyGatePlan(statements, ctx, "in-process"),
       noParams,
-      byIdLoadScope({ statements, savesAtExit: saves }, ctx),
+      byIdLoadScope({ statements, savesAtExit: [] }, ctx),
       "db",
       "state",
-      { dbHandle: "db", repoVarByAgg, usingMikro },
       undefined,
-      "db",
       sendsOfBody,
-      false,
-      historyContextOf,
-      new Map(),
       true,
       bodyCrossOrg,
       handleOf,
     ),
-    bi,
-    saves,
+    "  ",
   );
   out.push(...stmtChunks.flat());
   if (opFragments) {
@@ -3732,21 +3507,6 @@ function emitEventSourcedHandlerFn(
       });
     }
   }
-  // A created parent a later loop writes under is saved ahead of it, with its
-  // lineage; only what is still owed follows the body.
-  const owed = new Set(savesOwedAtExit(statements, saves).map((s) => s.name));
-  for (const save of saves.filter((s) => owed.has(s.name)))
-    out.push(`${bi}await ${handleOf(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`);
-  out.push(
-    ...renderProvFlush(
-      provSaves.filter((s) => owed.has(s.name)),
-      bi,
-      "db",
-      usingMikro,
-      historyContextOf,
-    ),
-  );
-  if (wrapsFrame) out.push(`  });`);
   // Append the workflow's OWN events (the ones it folds) to its stream,
   // gap-free; every emitted event (own + choreography) is then re-published.
   out.push(`  await __run.append(__key as string, workflowEvents);`);
@@ -3943,12 +3703,11 @@ function emitDispatcherFactory(
  *  event-creates carry statements + savesAtExit, not a whole WorkflowIR). */
 function collectReposFromStmts(
   statements: WorkflowStmtIR[],
-  saves: { name: string; aggName: string; repoName: string }[],
   ctx: BoundedContextIR,
 ): { repoName: string; aggName: string }[] {
   // A reactor body calls `reading` domain services like any other, so it
   // constructs their read ports too.
-  return mergeHandlerReadRepoRepos(reposNeeded([statements], saves), statements, [], ctx);
+  return mergeHandlerReadRepoRepos(reposNeeded([statements], []), statements, [], ctx);
 }
 
 // The Hono leaf table for the shared workflow statement spine
@@ -3956,63 +3715,6 @@ function collectReposFromStmts(
 // `paramExprs` / `thisName` in scope (the route handler and the saga handler
 // pass different bindings); the dispatch + `for-each` recursion live in the
 // spine.
-/** The module helper `ownCopies`: a repository an `end` body reads through
- *  (`ownCopyAggregates`).  The first read of a row keeps that copy; every later
- *  read of the same id returns it, so the body sees its own changes.  `keep`
- *  adds a row the body created and staged, `forget` marks a row it deleted,
- *  which then reads as absent. */
-function ownCopiesHelperLines(): string[] {
-  // The by-id reads answer from the copies first; the optional one answers
-  // a deleted row as absent, the required one falls through to its not-found.
-  const byId = REPOSITORY_CONTRACT.filter(
-    (c) => c.args === "id" && (c.op === "load" || c.op === "load-optional"),
-  );
-  const optional = byId.find((c) => c.op === "load-optional")!.method;
-  return [
-    `/** A repository read through the copies a workflow body already holds: the first read of a`,
-    ` *  row keeps that copy, every later read of the same id returns it with the changes made to it,`,
-    ` *  a row the body created is found by its id and a row it deleted reads as absent. */`,
-    `function ownCopies<T extends object>(repo: T, isRow: (v: unknown) => v is { id: unknown }): T & { keep(row: { id: unknown }): void; forget(id: unknown): void } {`,
-    `  const rows = new Map<string, { id: unknown } | null>();`,
-    `  const own = (v: unknown): unknown => {`,
-    `    if (Array.isArray(v)) return v.map(own).filter((r) => r !== null);`,
-    `    if (isRow(v)) {`,
-    `      const key = String(v.id);`,
-    `      if (rows.has(key)) return rows.get(key);`,
-    `      rows.set(key, v);`,
-    `      return v;`,
-    `    }`,
-    `    if (v !== null && typeof v === "object" && Array.isArray((v as { items?: unknown }).items))`,
-    `      return { ...v, items: own((v as { items: unknown[] }).items) };`,
-    `    return v;`,
-    `  };`,
-    `  const byId = new ${jsGlobal("Set")}(${JSON.stringify(byId.map((c) => c.method))});`,
-    `  const view: T & { keep(row: { id: unknown }): void; forget(id: unknown): void } = new Proxy(repo, {`,
-    `    get(target, prop, receiver) {`,
-    `      if (prop === "keep") return (row: { id: unknown }) => void rows.set(String(row.id), row);`,
-    `      if (prop === "forget") return (id: unknown) => void rows.set(String(id), null);`,
-    `      const member = Reflect.get(target, prop, receiver);`,
-    `      if (typeof member !== "function") return member;`,
-    `      return (...args: unknown[]) => {`,
-    `        if (typeof prop === "string" && byId.has(prop) && rows.has(String(args[0]))) {`,
-    `          const row = rows.get(String(args[0])) ?? null;`,
-    `          if (row !== null || prop === ${JSON.stringify(optional)}) return Promise.resolve(row);`,
-    `        }`,
-    `        const result: unknown = member.apply(view, args);`,
-    `        return result instanceof Promise ? result.then(own) : own(result);`,
-    `      };`,
-    `    },`,
-    `  }) as T & { keep(row: { id: unknown }): void; forget(id: unknown): void };`,
-    `  return view;`,
-    `}`,
-  ];
-}
-
-/** The queue a workflow body that writes at its end stages its writes on: one
- *  thunk per write it reaches, run in order inside the write point's
- *  transaction. */
-const STAGED_WRITES = "__writes";
-
 /** The loop that dispatches a body's collected events once it has succeeded.
  *  A body that raises an event across tenants (`crossOrgEmits`) dispatches each
  *  event in the frame it was raised in: the `with` block has closed by now. */
@@ -4104,33 +3806,12 @@ export function honoWorkflowStmtTarget(
    *  through the pool would wait on the transaction's own connection. */
   handle: string,
   thisName = "this",
-  /** Present only on the command-route path: enables staging an audit_records
-   *  row for an inline `audited` op-call (the reactor path passes none). */
-  audit?: { dbHandle: string; repoVarByAgg: Map<string, string>; usingMikro?: boolean },
   /** The body's write-scope requirement — present on a command body (a
    *  workflow's command route, a command handler) in a context with a
    *  narrowed write scope; a reactor passes none. */
   writeScope?: WriteScopeContext,
-  /** Present on a workflow body (command route, reactor): the handle a save
-   *  INSIDE a block flushes its aggregate's provenance lineage on, right after
-   *  the save, where the binding is still in scope.  The exit saves flush in
-   *  the caller.  Absent → no nested flush (an explicit command handler). */
-  provDbHandle?: string,
   /** Present on a body that sends or steps: how its steps are rendered. */
   sends?: SendRendering,
-  /** True on a workflow command body that writes once, at its end
-   *  (`workflowWritePoint`, transaction `end`): every write the body reaches —
-   *  a block's end saves, a save placed ahead of a loop or branch, a delete —
-   *  is staged on `__writes` in the order it is reached, and the write point
-   *  runs them inside its one transaction. */
-  staging = false,
-  /** The context whose history table an aggregate's audit / provenance rows
-   *  go to; `ctx` itself unless the body sits in a file pooling several. */
-  historyContextOf: HistoryContextOf = () => ctx.name,
-  /** The repositories a staging body reads through its own copies
-   *  (`ownCopyAggregates`), aggregate name → repository variable: a created or
-   *  staged row is kept there, a staged delete forgets it. */
-  ownCopyRepos: ReadonlyMap<string, string> = new Map(),
   /** False in a deployable that resolves no caller (`requiresSignIn`): the
    *  principal module is not emitted there, so a query-time projection reader
    *  is handed no principal. */
@@ -4278,64 +3959,14 @@ export function honoWorkflowStmtTarget(
       presentKey(call, h.gate),
     );
   };
-  // A block's dirty bindings save at the block's end; a provenanced one then
-  // drains its lineage there too (one flush per block, so one `reqCtx`).
+  // A block's dirty bindings save at the block's end.
   const blockSaves = (
     pad: string,
     saves: readonly { name: string; repoName: string; aggName: string }[],
-  ): string[] => (staging ? stagedSaves(pad, saves) : writeSaves(pad, saves));
-  // A staged block's saves and lineage run, in order, inside the write
-  // point's transaction (`tx`), through repositories that buffer their events
-  // until it commits.
-  const stagedSaves = (
-    pad: string,
-    saves: readonly { name: string; repoName: string; aggName: string }[],
-  ): string[] => {
-    if (saves.length === 0) return [];
-    const inner = `${pad}  `;
-    return [
-      ...saves.flatMap((sv) => {
-        const repo = ownCopyRepos.get(sv.aggName);
-        return repo ? [`${pad}${repo}.keep(${DOMAIN_NAMES.ts.binding(sv.name)});`] : [];
-      }),
-      `${pad}${STAGED_WRITES}.push(async (tx) => {`,
-      ...saves.map(
-        (sv) =>
-          `${inner}await ${openRepository(`${sv.aggName}Repository`, "tx", "__deferred")}.save(${DOMAIN_NAMES.ts.binding(sv.name)});`,
-      ),
-      ...(provDbHandle
-        ? renderProvFlush(
-            saves
-              .filter((sv) => aggHasProvSite(ctx, sv.aggName))
-              .map((sv) => ({ name: DOMAIN_NAMES.ts.binding(sv.name), aggName: sv.aggName })),
-            inner,
-            "tx",
-            audit?.usingMikro ?? false,
-            historyContextOf,
-          )
-        : []),
-      `${pad}});`,
-    ];
-  };
-  const writeSaves = (
-    pad: string,
-    saves: readonly { name: string; repoName: string; aggName: string }[],
-  ): string[] => [
-    ...saves.map(
+  ): string[] =>
+    saves.map(
       (sv) => `${pad}await ${handleOf(sv.repoName)}.save(${DOMAIN_NAMES.ts.binding(sv.name)});`,
-    ),
-    ...(provDbHandle
-      ? renderProvFlush(
-          saves
-            .filter((sv) => aggHasProvSite(ctx, sv.aggName))
-            .map((sv) => ({ name: DOMAIN_NAMES.ts.binding(sv.name), aggName: sv.aggName })),
-          pad,
-          provDbHandle,
-          audit?.usingMikro ?? false,
-          historyContextOf,
-        )
-      : []),
-  ];
+    );
   return {
     hoistedGateLine,
     indentUnit: "  ",
@@ -4382,14 +4013,12 @@ export function honoWorkflowStmtTarget(
       // At the request door the create runs the canonical create's gates
       // before the factory, as `POST /api/<aggs>` does: a gate parameter is the
       // create-input field of the same name this call passes.
-      const repo = ownCopyRepos.get(st.aggName);
       // A create whose body reads `currentUser` takes the in-scope principal
       // as its trailing argument, as an operation call does.
       const userArg = createAgg && createBodyUsesCurrentUser(createAgg) ? ", currentUser" : "";
       return [
         ...callGateLines(st, indent, "this", (name) => rendered.get(name)),
         `${indent}const ${DOMAIN_NAMES.ts.binding(st.name)} = ${st.aggName}.create({ ${fields} }${userArg});`,
-        ...(repo ? [`${indent}${repo}.keep(${DOMAIN_NAMES.ts.binding(st.name)});`] : []),
       ];
     },
     repoLet: (st, indent) => {
@@ -4488,23 +4117,10 @@ export function honoWorkflowStmtTarget(
       // aggregate), so append `.id` to the entity ref.  Repo var mirrors the
       // repo-let arm (the repository stem).
       // At the request door the removal runs the canonical destroy's gates
-      // first, as `DELETE /{id}` does, against the loaded row being removed;
-      // a staged removal checks them before it is queued.
+      // first, as `DELETE /{id}` does, against the loaded row being removed.
       const entity = renderArg(st.entity);
       const removed = ctx.aggregates.find((a) => a.name === st.aggName);
       const expected = removed && deletesByRowVersion(removed) ? `, ${entity}.rowVersion` : "";
-      if (staging) {
-        return [
-          ...tenantGuardLines(st, indent),
-          ...callGateLines(st, indent, entity),
-          ...(ownCopyRepos.has(st.aggName)
-            ? [`${indent}${ownCopyRepos.get(st.aggName)}.forget(${renderArg(st.entity)}.id);`]
-            : []),
-          `${indent}${STAGED_WRITES}.push(async (tx) => {`,
-          `${indent}  await ${openRepository(`${st.aggName}Repository`, "tx", "__deferred")}.delete(${entity}.id${expected});`,
-          `${indent}});`,
-        ];
-      }
       return [
         ...tenantGuardLines(st, indent),
         ...callGateLines(st, indent, entity),
