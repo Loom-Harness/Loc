@@ -807,7 +807,6 @@ const WAIVERS: Record<string, Waiver> = {
   "src/generator/typescript/instance-wire.ts#storedType": TYPE_POSITION,
   "src/generator/typescript/instance-wire.ts#storedValue": TYPE_POSITION,
   "src/generator/typescript/record-wire.ts#wireType": TYPE_POSITION,
-  "src/platform/hono/shared/files-store-builder.ts#ofType": TYPE_PREDICATE,
   "src/platform/hono/shared/adapters/api-client.ts#tsParamType": TYPE_POSITION,
   "src/platform/hono/shared/auth-emit.ts#stubValueForType": TYPE_POSITION,
   "src/platform/hono/shared/auth-emit.ts#systemValueFor": SOUND_FALLBACK_DISPATCH,
