@@ -1759,9 +1759,6 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/platform/hono/shared/handler-answer.ts#answeredArm": {
     invariant: "a leaf's tag is one lowering read off the handler's own declared union",
   },
-  "src/platform/hono/shared/handler-answer.ts#auditEntry": {
-    invariant: "`answersRaw` keeps an audit trail away from the serializers",
-  },
   "src/platform/hono/shared/handler-answer.ts#owned": {
     invariant:
       "a handler's result names an aggregate, a part of one or a projection; a workflow's rows go out through `answersRaw`",

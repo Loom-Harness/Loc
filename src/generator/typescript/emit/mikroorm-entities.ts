@@ -938,7 +938,7 @@ function provenanceRecordEntity(pgSchema: string | undefined): {
   schemaName: string;
 } {
   return renderRecordRowEntity(
-    historyRowClass("provenance", pgSchema),
+    historyRowClass(pgSchema),
     "provenance_records",
     [
       TEXT("traceId", { primary: true }),
@@ -1379,16 +1379,13 @@ export function renderMikroEntities(
   // Provenance history Row entities — emitted (like the drizzle
   // `provenance_records` table) only when the model has a
   // provenanced field, so a plain project pays nothing.
-  for (const [kind, targets, entity] of [
-    ["provenance", opts.provenance, provenanceRecordEntity],
-  ] as const) {
-    if (!targets || targets.length === 0) continue;
-    for (const pgSchema of historySchemas(targets)) {
-      const { block, schemaName } = entity(pgSchema);
+  if (opts.provenance?.length) {
+    for (const pgSchema of historySchemas(opts.provenance)) {
+      const { block, schemaName } = provenanceRecordEntity(pgSchema);
       schemaNames.push(schemaName);
       blocks.push(block);
     }
-    blocks.push(`${renderHistoryLookup(kind, targets, historyRowClass, HISTORY_ROWS_OF[kind])}\n`);
+    blocks.push(`${renderHistoryLookup(opts.provenance, historyRowClass, HISTORY_ROWS_OF)}\n`);
   }
   // Transactional-outbox Row — emitted (like the drizzle `_outbox` table)
   // only when a context carries a durable channel, so a project with no

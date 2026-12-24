@@ -26,13 +26,7 @@ const LEAVES: Record<string, Record<string, "calls-plan" | "receives-plan">> = {
     renderBinary: "calls-plan",
     renderAbsentComparison: "receives-plan",
   },
-  "src/generator/python/render-expr.ts": { renderBinary: "calls-plan" },
-  "src/generator/java/render-expr.ts": { renderBinary: "calls-plan" },
-  "src/generator/dotnet/render-expr.ts": { renderCsBinary: "calls-plan" },
-  "src/generator/elixir/render-expr.ts": { renderBinary: "calls-plan", renderUnary: "calls-plan" },
   "src/generator/_walker/js-expr-leaves.ts": { renderJsMoneyBinary: "calls-plan" },
-  "src/generator/flutter/dart-expr.ts": { dartMoneyBinary: "calls-plan" },
-  "src/generator/feliz/fs-expr.ts": { fsMoneyBinary: "calls-plan", fsNumericBinary: "calls-plan" },
   "src/generator/zod-refine.ts": { isDecimalArithmetic: "calls-plan" },
 };
 
@@ -62,7 +56,7 @@ describe("numeric-op plan census", () => {
   });
 
   it("reaches every listed leaf", () => {
-    expectReach("numeric-op leaves", rows.filter((r) => r.body !== undefined).length, 12);
+    expectReach("numeric-op leaves", rows.filter((r) => r.body !== undefined).length, 1);
     expect(rows.filter((r) => r.body === undefined).map((r) => `${r.file}#${r.fn}`)).toEqual([]);
   });
 
@@ -73,11 +67,11 @@ describe("numeric-op plan census", () => {
     expect(missing).toEqual([]);
   });
 
-  it("every backend binary leaf decides list equality through the plan (ruling 456)", () => {
+  it("every live binary leaf decides list equality through the plan (ruling 456)", () => {
     const binaryLeaves = rows.filter(
       (r) => ["renderBinary", "renderCsBinary"].includes(r.fn) && r.file.endsWith("render-expr.ts"),
     );
-    expect(binaryLeaves.length).toBe(5);
+    expect(binaryLeaves.length).toBe(1);
     const missing = binaryLeaves
       .filter((r) => !(r.body ?? "").includes("listEqualityPlan("))
       .map((r) => `${r.file}#${r.fn}`);

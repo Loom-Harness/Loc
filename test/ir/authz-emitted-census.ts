@@ -1702,7 +1702,11 @@ export function gateFacts(model: LoomModel): GateFact[] {
             out.push({
               key: `handler ${h.name}`,
               ...gateDetail(g),
-              anchors: [h.name],
+              // A handler a `send` reaches is emitted under its record's name.
+              anchors: [
+                h.name,
+                ...h.params.map((p) => requestRecordFor(p.type, ctx)?.name ?? h.name),
+              ],
             });
           }
         }

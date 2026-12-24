@@ -74,11 +74,13 @@ export const NODE_FILES = {
   problemDetails: "platform/problem-details.ts",
   wire: "platform/wire.ts",
   writeOnly: "platform/write-only.ts",
+  probeWires: "platform/probes.wire.ts",
   store: "platform/store.ts",
   row: "platform/row.ts",
   gate: "platform/gate.ts",
   work: "platform/work.ts",
   idempotencyStore: "platform/idempotency.store.ts",
+  rateLimit: "platform/rate-limit.ts",
   rateLimitStore: "platform/rate-limit.store.ts",
   timerStore: "platform/timers.store.ts",
   orgStore: "platform/orgs.store.ts",
@@ -165,6 +167,8 @@ export const contextFiles = (context: string) => {
     domainTest: (subject: string) => agg(subject, ".test.ts"),
     repository: (a: string) => agg(a, REPOSITORY_SUFFIX),
     aggregateWire: (a: string) => agg(a, SERIALIZER_SUFFIX),
+    historyWire: (a: string) => agg(a, `.history${SERIALIZER_SUFFIX}`),
+    historyQuery: (a: string) => agg(a, ".history.query.ts"),
     eventStreamWire: (a: string) => agg(a, `.events${SERIALIZER_SUFFIX}`),
     aggregateGates: (a: string) => agg(a, GATES_SUFFIX),
     recordWires: `${dir}/${RECORD_WIRES}`,
@@ -200,6 +204,8 @@ export const contextModules = (context: string) => {
     repository: (a: string) => mod(f.repository(a)),
     aggregateWire: (a: string) => mod(f.aggregateWire(a)),
     aggregateGates: (a: string) => mod(f.aggregateGates(a)),
+    historyWire: (a: string) => mod(f.historyWire(a)),
+    historyQuery: (a: string) => mod(f.historyQuery(a)),
     eventStreamWire: (a: string) => mod(f.eventStreamWire(a)),
     recordWires: mod(f.recordWires),
     handlerImpl: (slug: string) => mod(f.handlerImpl(slug)),
@@ -259,6 +265,8 @@ export type HonoArtifactCategory =
   | "domain-test"
   | "drizzle-repository"
   | "aggregate-wire"
+  | "history-wire"
+  | "history-query"
   | "event-stream-wire"
   | "aggregate-gates"
   | "http-routes";
@@ -287,6 +295,10 @@ function pathForCategory(a: HonoArtifact): string {
       return ctx.repository(a.aggregateName);
     case "aggregate-wire":
       return ctx.aggregateWire(a.aggregateName);
+    case "history-wire":
+      return ctx.historyWire(a.aggregateName);
+    case "history-query":
+      return ctx.historyQuery(a.aggregateName);
     case "event-stream-wire":
       return ctx.eventStreamWire(a.aggregateName);
     case "aggregate-gates":
@@ -363,6 +375,10 @@ export const repositoryModule = (name: string): string => `~@repository/${name}`
 export const aggregateWireModule = (name: string): string => `~@aggregate-wire/${name}`;
 /** The virtual module of aggregate `name`'s gated functions and row types. */
 export const aggregateGatesModule = (name: string): string => `~@aggregate-gates/${name}`;
+/** The virtual module of the serializer of aggregate `name`'s history. */
+export const historyWireModule = (name: string): string => `~@history-wire/${name}`;
+/** The virtual module of the reads of aggregate `name`'s history. */
+export const historyQueryModule = (name: string): string => `~@history-query/${name}`;
 /** The virtual module of aggregate `name`'s event-stream serializer. */
 export const eventStreamWireModule = (name: string): string => `~@event-stream-wire/${name}`;
 /** The virtual module of aggregate `name`'s derived routes, in the api unit
@@ -443,10 +459,14 @@ export function nodeModuleResolver(
         return contextModules(owner(name!)).aggregateWire(name!);
       case "aggregate-gates":
         return contextModules(owner(name!)).aggregateGates(name!);
-      case "event-stream-wire":
-        return contextModules(owner(name!)).eventStreamWire(name!);
+      case "history-wire":
+        return contextModules(owner(name!)).historyWire(name!);
+      case "history-query":
+        return contextModules(owner(name!)).historyQuery(name!);
       case "history-store":
         return mod(contextFiles(name!).historyStore);
+      case "event-stream-wire":
+        return contextModules(owner(name!)).eventStreamWire(name!);
       case "dispatch":
         return contextModules(name!).dispatch;
       case "bus":

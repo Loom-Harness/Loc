@@ -1517,7 +1517,7 @@ scan) and is destructive: rows that dangle fail the validate, so it needs
 `voGroup`. Every other table, on every backend, has the
 columns as they are.
 
-<!-- gate: `test/system/shared-database-layout-census.test.ts`, `test/system/elixir-records-seam-census.test.ts` -->
+<!-- gate: `test/system/shared-database-layout-census.test.ts`, `test/system/frozen-emitter-census.test.ts` -->
 
 **Renaming a value-object field renames its leaf columns.** A value object is
 its leaf columns on every backend, so a leaf rename (`street` → `road`) is a
@@ -1835,13 +1835,13 @@ command-audit log (`audit_records`) and the provenance history
 using the feature. The outbox (and the inbox and the timer claim) is delivery
 machinery of the deployable: it takes no context schema, lives in the
 deployable's chain, and sits where the deployable keeps its
-[system tables](#system-tables). The history tables belong to a context: each context with a command-audited
-target keeps its own `audit_records`, and each context with a `provenanced`
-field its own `provenance_records`, in the context's schema and chain
+[system tables](#system-tables). The history tables belong to a context: each context with a `provenanced`
+field keeps its own `provenance_records`, and on a frozen backend each context with a
+change-audited aggregate its own `audit_records`, in the context's schema and chain
 (`keepsHistory` / `historySchemas`, `src/ir/plan/history-tables.ts`), so a
 context's history moves with it. A row goes to the table of its target
 aggregate's context. On node the schema module declares one table per schema
-and a lookup by context and aggregate (`auditRecordsOf.Sales.Order`) every writer and reader goes
+and a lookup by context and aggregate (`provenanceRecordsOf.Sales.Order`) every writer and reader goes
 through; the frozen backends map one history table per deployable, in its
 context's schema, and refuse a deployable whose audit or provenance history
 spans more than one context schema (`loom.target-frozen-unsupported`).
