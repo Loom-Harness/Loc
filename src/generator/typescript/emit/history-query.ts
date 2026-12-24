@@ -26,6 +26,7 @@ import {
   NODE_MODULES,
   repositoryModule,
 } from "../layout.js";
+import { openRepository } from "../open-repository.js";
 import { ownHandle } from "../own-handle.js";
 import { T, TT } from "../ts-symbols.js";
 import { historyWireRef } from "./audit-history.js";
@@ -56,7 +57,7 @@ export function renderHistoryQuery(
   const open = `${ref(tsNamed(historyStoreModule(ctx.name), historyStoreName(agg)))}(db)`;
   const row = [
     ...(database === undefined ? [] : [`  const db = ${ownHandle(database, "given")};`]),
-    `  const row = await new ${repository}(db, ${T.NoopDomainEventDispatcher}).findById(${T.Ids}.${agg.name}Id(id));`,
+    `  const row = await ${openRepository(repository, "db", T.NoopDomainEventDispatcher)}.findById(${T.Ids}.${agg.name}Id(id));`,
     "  if (row === null) return null;",
   ];
   return lines(
