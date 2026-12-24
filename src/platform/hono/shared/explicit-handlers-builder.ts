@@ -154,6 +154,7 @@ const CURRENT_USER_BIND = `    const currentUser = (__c as unknown as { get(k: "
 // reject it.
 // ---------------------------------------------------------------------------
 
+import { groupOperand } from "../../../generator/_expr/grouping.js";
 import { spellMarkers } from "../../../generator/_imports/symbol.js";
 import { requestComponentNamer } from "../../../generator/_openapi/request-component-names.js";
 import {
@@ -1612,6 +1613,14 @@ function emitRouteHandlerBody(
     // A `T?` entity return answers its miss as the find-absence 404, never a
     // `toWire(null)`: bind the value once, refuse null, project the binding.
     const absentIs404 = !!ret && routedAbsenceAnswers404(h, ctx);
+    // The answer as the operand a serializer is applied to: `c ? a : b` is
+    // grouped, or the step after it would take its last branch alone.
+    const rows = groupOperand(retExpr, h.returnValue!, { parent: "postfix" });
+    // Every row through `wire`; an absent list stays absent.
+    const mapped = (wire: string): string =>
+      h.returnType?.kind === "optional"
+        ? `((rows) => (rows == null ? null : rows.map(${wire})))(${retExpr})`
+        : `${rows}.map(${wire})`;
     let projected = retExpr;
     if (absentIs404) {
       out.push(`    const __found = ${retExpr};`);
@@ -1639,11 +1648,11 @@ function emitRouteHandlerBody(
       ? `${retExpr} as ${bodyCast}`
       : projRet
         ? projRet.many
-          ? `${retExpr}.map(${projWire}) as ${bodyCast}`
+          ? `${mapped(projWire!)} as ${bodyCast}`
           : `${projRet.optional ? `((row) => (row == null ? null : ${projWire}(row)))` : projWire}(${retExpr}) as unknown`
         : ret
           ? ret.isCollection
-            ? `${projected}.map((__e) => ${wireRespH(retMasked, retRepoVar!, "__e")})`
+            ? mapped(`(__e) => ${wireRespH(retMasked, retRepoVar!, "__e")}`)
             : typedResponseName
               ? `${wireRespH(retMasked, retRepoVar!, projected)} as z.infer<typeof ${typedResponseName}>`
               : `${wireRespH(retMasked, retRepoVar!, projected)}`
