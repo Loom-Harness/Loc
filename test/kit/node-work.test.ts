@@ -145,6 +145,39 @@ describe("a transaction", () => {
   });
 });
 
+it("a transaction on MikroORM leaves the app's own manager empty", async () => {
+  // As MikroORM does: what a transaction read goes to the manager it was opened on.
+  class Manager {
+    readonly rows: string[] = [];
+    readonly forks: { keepTransactionContext?: boolean }[];
+    constructor(forks: { keepTransactionContext?: boolean }[] = []) {
+      this.forks = forks;
+    }
+    fork(options: { keepTransactionContext?: boolean }): Manager {
+      this.forks.push(options);
+      return new Manager(this.forks);
+    }
+    async transactional<T>(body: (em: Manager) => Promise<T>): Promise<T> {
+      const inner = new Manager(this.forks);
+      const answer = await body(inner);
+      this.rows.push(...inner.rows);
+      return answer;
+    }
+  }
+  const root = new Manager();
+  const read = (work: Work<unknown>, row: string) =>
+    work.run(async (db) => (db as unknown as Manager).rows.push(row));
+  await withWork(root as unknown as Db, ann, quiet, (work) =>
+    work.transaction(async (work) => {
+      await read(work, "outer");
+      await work.transaction(async (work) => read(work, "nested"));
+    }),
+  );
+  expect(root.rows).toEqual([]);
+  // A fork that forgets the open transaction would run beside it.
+  expect(root.forks).toEqual([{ keepTransactionContext: true }, { keepTransactionContext: true }]);
+});
+
 describe("a store kept past its work", () => {
   it("writes for nobody", async () => {
     const log: string[] = [];

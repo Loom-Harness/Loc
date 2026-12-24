@@ -306,12 +306,19 @@ async function settle(within: Unit): Promise<boolean> {
 type Begin = (body: (tx: Db) => Promise<unknown>, options?: object) => Promise<unknown>;
 
 /** drizzle's `transaction` and MikroORM's `transactional`: the same call, with
- *  the same level names. */
+ *  the same level names.  MikroORM hands every row a transaction read back to the
+ *  manager it was opened on, so it is opened on a fork: the app's own manager would
+ *  keep the rows of every request. */
 function begin<T>(db: Db, level: string | undefined, body: (tx: Db) => Promise<T>): Promise<T> {
   const options = level === undefined ? undefined : { isolationLevel: level };
-  const handle = db as unknown as { transaction?: Begin; transactional?: Begin };
+  const handle = db as unknown as {
+    transaction?: Begin;
+    fork(options: object): { transactional: Begin };
+  };
   return (
-    "transactional" in db ? handle.transactional!(body, options) : handle.transaction!(body, options)
+    "transactional" in db
+      ? handle.fork({ keepTransactionContext: true }).transactional(body, options)
+      : handle.transaction!(body, options)
   ) as Promise<T>;
 }
 

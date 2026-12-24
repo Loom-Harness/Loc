@@ -60,7 +60,7 @@ describe("the table", () => {
     },
     "only a module that starts work names": {
       line: 'import { reactionTo } from "../platform/auth/callers";',
-      admits: ["host/scheduler.ts", "platform/ambient-work.ts", "sales/order.test.ts"],
+      admits: ["host/scheduler.ts", "sales/order.test.ts"],
     },
     "only a module that starts work opens a `work`": {
       line: 'import { type Work, withWork } from "../platform/work";',

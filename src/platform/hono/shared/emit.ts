@@ -2690,6 +2690,7 @@ export function generateTypeScriptForContexts(
         renderAuditStampHelper(
           audited,
           JSON.stringify(systemPrincipalIdValue(principalIdType(system.sys))),
+          usesWork,
         ),
       );
     }

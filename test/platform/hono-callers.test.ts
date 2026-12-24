@@ -487,6 +487,8 @@ describe("the ambient functions and this module agree", async () => {
         // Today's dispatcher reads the frame, not this value, so it is compared itself.
         const { tenant, causedBy, cause, sentFrom } = raised[0].origin;
         carried.push({ tenant, causedBy, cause, sentFrom });
+        const { currentUser, actorId } = m.requestContext();
+        expect(m.stampedBy(work.caller)).toEqual({ currentUser, actorId });
         await work.raise(raised);
       });
     };
@@ -540,7 +542,8 @@ describe("the ambient functions and this module agree", async () => {
   it("the bridge has a caller where there is none", async () => {
     const db = { transaction: null };
     const work = m.ambientWork(db, { dispatch: async () => {} });
-    expect(work.caller).toMatchObject({ kind: "reaction", tenant: null, user: { isSystem: true } });
+    expect(work.caller).toEqual({ kind: "anonymous" });
+    expect(m.stampedBy(work.caller)).toEqual({ currentUser: null, actorId: null });
     const nobody = await m.logFrame(null, async () => work.caller);
     expect(nobody).toEqual({ kind: "anonymous" });
     expect(() => m.stampedTenant(nobody, "no organization")).toThrow("no organization");

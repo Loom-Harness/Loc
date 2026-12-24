@@ -49,7 +49,7 @@ function renderAmbientWork(plan: {
           `import { requestContext } from "${obsModule("als")}";`,
           `import { anonymousScope, type Db, principalScope, reactionScope } from "${NODE_MODULES.store}";`,
           `import { type Delivery, type Raised, unboundedWork, type Work } from "${NODE_MODULES.work}";`,
-          `import { reactionTo, type SignedIn } from "${authModule("callers")}";`,
+          `import type { SignedIn } from "${authModule("callers")}";`,
           `import { currentEventOrigin, type EventOrigin, runAsEventOrigin${plan.crossTenant ? ", runAsRaised" : ""} } from "${authModule("middleware")}";`,
           `import type { User } from "${authModule("user-types")}";`,
         ]
@@ -66,14 +66,11 @@ function renderAmbientWork(plan: {
     "",
     ...(plan.signIn
       ? [
-          "/** Without a frame (a seed, a timer) it is the system, in no tenant; a request",
-          " *  nobody signed in to is nobody's.  The type says signed in, as today's code",
-          " *  assumes: nobody has no tenant, so a scoped read finds nothing and a stamped",
-          " *  write is refused. */",
+          "/** Without a frame (a seed, a timer) and in a request nobody signed in to, it is",
+          " *  nobody.  The type says signed in, as today's code assumes: nobody has no tenant,",
+          " *  so a scoped read finds nothing and a row that names no tenant is refused. */",
           "function ambientCaller(): SignedIn {",
-          "  const frame = requestContext();",
-          '  if (frame === undefined) return reactionTo(null, "no ambient caller");',
-          "  const user = (frame.currentUser ?? undefined) as User | undefined;",
+          "  const user = (requestContext()?.currentUser ?? undefined) as User | undefined;",
           "  if (user === undefined) return anonymousScope() as never;",
           "  // The origin says which tenant this one was entered from, which the user does not:",
           "  // without it, what the caller raises here would carry them across.",

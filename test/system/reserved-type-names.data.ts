@@ -70,6 +70,8 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Raised",
     "ReactionScope",
     "SignedIn",
+    // `platform/audit-stamp.ts` imports it under an alias beside an aggregate of the name.
+    "StampedBy",
     "SystemScope",
     "Work",
     // The route door (`platform/route.ts`) binds no model name.
