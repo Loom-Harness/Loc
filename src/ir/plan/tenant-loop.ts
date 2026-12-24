@@ -21,10 +21,7 @@ import { walkWorkflowStmtExprsDeep, walkWorkflowStmtsDeep } from "../util/walk.j
 
 export type TenantLoop = Extract<WorkflowStmtIR, { kind: "for-each"; over: "tenants" }>;
 
-/** How many tenants one page holds. */
-export const TENANT_LOOP_PAGE = 200;
-
-export function isTenantLoop(st: WorkflowStmtIR): st is TenantLoop {
+function isTenantLoop(st: WorkflowStmtIR): st is TenantLoop {
   return st.kind === "for-each" && st.over === "tenants";
 }
 

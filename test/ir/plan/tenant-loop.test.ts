@@ -1,6 +1,6 @@
 // The loop over every tenant (`src/ir/plan/tenant-loop.ts`): where it is read,
 // what its body may read off the row, and that the registry may sit in another
-// context.  The generated loop is booted by the corpus fixture `per-tenant-job`.
+// context.  The model moves to the corpus, where it is booted, with the emitter.
 
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -9,7 +9,7 @@ import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
 import { theSystem } from "../../_helpers/system-view.js";
 
-const FIXTURE = readFileSync("test/fixtures/corpus/per-tenant-job.ddd", "utf8").replace(
+const FIXTURE = readFileSync("test/fixtures/per-tenant-job.ddd", "utf8").replace(
   "__PLATFORM__",
   "node",
 );
