@@ -149,7 +149,7 @@ describe("paged queryHandler over a retrieval", () => {
   it("node: the route's sort defaults to the declared order and the repo applies it", async () => {
     const files = await generateSystemFiles(SYS_RETRIEVAL("node"));
     const all = [...files.values()].join("\n");
-    expect(all).toContain('sort: z.string().default("")');
+    expect(all).toMatch(/sort: z\.enum\(\[[^\]]*"code"[^\]]*\]\)\.default\(""\)/);
     expect(all).toMatch(/orders\.pageRegionByCode\([^)]*page[^)]*pageSize[^)]*sort[^)]*dir/);
   });
 });

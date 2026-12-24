@@ -47,6 +47,10 @@ system Consents {
     expect(api.replies.getById(refused).agreed).toBe(false)
     api.replies.answer(refused, { agreed: true })
     expect(api.replies.getById(refused).agreed).toBe(true)
+    api.replies.update(refused, { code: "c", agreed: null, seen: true })
+    expect(api.replies.getById(refused).agreed).toBe(null)
+    api.replies.destroy(omitted)
+    expect(api.replies.all().total).toBe(2)
     let noted = api.consent.take({ code: "d" })
     expect(api.replies.getById(noted).agreed).toBe(null)
   }

@@ -38,7 +38,7 @@ import { canonicalSnapshot, memorySnapshotStore, type SnapshotStore } from "./sn
 // generator, so the playground worker can import it statically.
 // ---------------------------------------------------------------------------
 
-type EnrichedSystemIR = EnrichedLoomModel["systems"][number];
+type EnrichedDeclaredSystemIR = EnrichedLoomModel["systems"][number];
 
 /** The model's `migration { … }` intents, as `buildMigrations` takes them.
  *  Every diff of a model passes them, or a declared rename reads as a
@@ -87,7 +87,7 @@ export function pendingMigrations(
  *  deployable and which the model now puts in another
  *  (`MigrationContextChangesDatabaseError`).  A move to another deployable is
  *  the move arrow's, not this rule's. */
-function refuseContextDatabaseMoves(sys: EnrichedSystemIR, chain: MigrationChain): void {
+function refuseContextDatabaseMoves(sys: EnrichedDeclaredSystemIR, chain: MigrationChain): void {
   const heads = new Map<string, ChainEntry>();
   for (const e of chain.entries) heads.set(entryChainKey(e), e);
   for (const u of migrationChains(sys)) {
@@ -145,7 +145,7 @@ function dropChainDelta(
  *  database still holds its history — and closes once a drop of every table is
  *  recorded. */
 function removedContextHeads(
-  systems: readonly Pick<EnrichedSystemIR, "subdomains" | "deployables">[],
+  systems: readonly Pick<EnrichedDeclaredSystemIR, "subdomains" | "deployables">[],
   chain: MigrationChain,
 ): Map<string, ChainEntry> {
   const live = new Set(
@@ -160,7 +160,7 @@ function removedContextHeads(
 /** The deployable that renders each removed context's chain: the host its
  *  newest entry names.  What `generate` hands the chain's entries to. */
 export function removedContextHosts(
-  systems: readonly Pick<EnrichedSystemIR, "subdomains" | "deployables">[],
+  systems: readonly Pick<EnrichedDeclaredSystemIR, "subdomains" | "deployables">[],
   chain: MigrationChain,
 ): Map<string, string> {
   const hostOf = new Map<string, string>();
@@ -179,7 +179,7 @@ export function removedContextHosts(
  *  rendered by the system's only database host, or refused when that is not
  *  one deployable. */
 function removedContextDeltas(
-  systems: readonly EnrichedSystemIR[],
+  systems: readonly EnrichedDeclaredSystemIR[],
   chain: MigrationChain,
   options: {
     allowDestructive?: boolean;
@@ -312,8 +312,8 @@ export interface SystemEvolution {
  *  the destructive gate. */
 export function evolveSystem(
   loom: EnrichedLoomModel,
-  curSys: EnrichedSystemIR,
-  baseSys: EnrichedSystemIR | null,
+  curSys: EnrichedDeclaredSystemIR,
+  baseSys: EnrichedDeclaredSystemIR | null,
   chainHeads: SnapshotStore | null,
   baseLoom: EnrichedLoomModel | null = null,
 ): SystemEvolution {
@@ -337,7 +337,7 @@ export interface SystemReferences {
 
 /** Render `sys`'s reference artefacts.  Neither needs a backend: both are
  *  derived from the model. */
-export function renderSystemReferences(sys: EnrichedSystemIR): SystemReferences {
+export function renderSystemReferences(sys: EnrichedDeclaredSystemIR): SystemReferences {
   const schema: Record<string, SchemaSnapshot> = {};
   for (const bm of buildMigrations(sys, memorySnapshotStore())) {
     schema[chainKey(bm.chain, bm.module)] = canonicalSnapshot(bm.next);
@@ -350,7 +350,7 @@ export function renderSystemReferences(sys: EnrichedSystemIR): SystemReferences 
  *  contracts through the OpenAPI classifier. */
 export function evolveAgainstReferences(
   loom: EnrichedLoomModel,
-  curSys: EnrichedSystemIR,
+  curSys: EnrichedDeclaredSystemIR,
   refs: SystemReferences,
 ): SystemEvolution {
   return evolveAgainst(
@@ -364,8 +364,8 @@ export function evolveAgainstReferences(
 
 function evolveAgainst(
   loom: EnrichedLoomModel,
-  curSys: EnrichedSystemIR,
-  baseSys: EnrichedSystemIR | null,
+  curSys: EnrichedDeclaredSystemIR,
+  baseSys: EnrichedDeclaredSystemIR | null,
   chainHeads: SnapshotStore | null,
   baseContracts: ReadonlyMap<string, string> | null,
   baseLoom: EnrichedLoomModel | null = null,

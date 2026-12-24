@@ -4,7 +4,6 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
-import { withPlurals } from "../_helpers/plurals.js";
 
 type Schema = { type?: unknown; enum?: string[]; $ref?: string; anyOf?: Schema[] } & {
   properties?: Record<string, Schema>;
@@ -15,7 +14,7 @@ type Operation = {
   responses: Record<string, { content?: Record<string, { schema: Schema }> }>;
 };
 
-const SRC = withPlurals(`
+const SRC = `
 system S {
   subdomain D {
     context Shop has handlers {
@@ -55,7 +54,11 @@ system S {
   resource st { for: Shop, kind: state, use: pg }
   deployable d { platform: node, contexts: [Shop], dataSources: [st], serves: A, port: 4000 }
 }
-`);
+language Domain {
+  term Item { plural: Items }
+  term Bin { plural: Bins }
+}
+`;
 
 const document = (async () => {
   const files = await generateSystemFiles(SRC);

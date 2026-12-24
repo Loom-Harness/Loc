@@ -1,0 +1,8 @@
+system S {
+  subdomain Sub { context C has handlers {
+    aggregate Thing has crud { name: string }
+  } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: stat, use: pg }
+  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none }
+}

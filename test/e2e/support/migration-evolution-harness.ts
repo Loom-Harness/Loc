@@ -2419,7 +2419,7 @@ export async function runStoredEventEvolutionGate(
  *  the fill step copies them.  Without the step `migrate add` refuses. */
 export async function runProjectionFillEvolutionGate(
   driver: BackendDriver,
-): Promise<{ board: unknown; large: string }> {
+): Promise<{ board: unknown; started: unknown; computed: unknown; large: string }> {
   const v1 = readFixture("projection-fill-base");
   const v2 = readFixture("projection-fill-evolved");
   const tree = fs.mkdtempSync(path.join(os.tmpdir(), "loom-mev-projection-fill-"));
@@ -2463,9 +2463,31 @@ export async function runProjectionFillEvolutionGate(
 
     generate(v2, driver.platform, tree);
     await boot();
-    const r = await fetch(`${base}/api/projections/order_board`);
-    expect(r.status).toBe(200);
-    return { board: await r.json(), large };
+    const read = async (): Promise<unknown> => {
+      const r = await fetch(`${base}/api/projections/order_board`);
+      expect(r.status, `board: ${await r.clone().text()}`).toBe(200);
+      return r.json();
+    };
+    const board = await read();
+    await app?.stop();
+
+    // Release 3 adds a field to the read model, with no fill for it: the row
+    // already there starts where a new row starts.
+    const v3 = unfilled.replace("note: string?", "note: string?\n        seen: int");
+    expect(v3).not.toBe(unfilled);
+    generate(v3, driver.platform, tree);
+    await boot();
+    const started = await read();
+    await app?.stop();
+
+    // Release 4 adds another, computed from the stored order.
+    const v4 = v2
+      .replace("note: string?", "note: string?\n        seen: int\n        doubled: int")
+      .replace("note = null", "note = null, seen = 1, doubled = o.total * 2");
+    expect(v4).toContain("doubled = o.total * 2");
+    generate(v4, driver.platform, tree);
+    await boot();
+    return { board, started, computed: await read(), large };
   } finally {
     await app?.stop();
     server?.stop();
