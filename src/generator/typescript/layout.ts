@@ -178,6 +178,7 @@ export const contextModules = (context: string) => {
     aggregateExtern: (a: string) => mod(f.aggregateExtern(a)),
     repository: (a: string) => mod(f.repository(a)),
     aggregateWire: (a: string) => mod(f.aggregateWire(a)),
+    aggregateGates: (a: string) => mod(f.aggregateGates(a)),
     recordWires: mod(f.recordWires),
     handlerImpl: (slug: string) => mod(f.handlerImpl(slug)),
     handlerContract: (slug: string) => mod(f.handlerContract(slug)),
@@ -333,6 +334,8 @@ export const aggregateExternModule = (name: string): string => `~@aggregate-exte
 /** The virtual module of aggregate `name`'s repository. */
 export const repositoryModule = (name: string): string => `~@repository/${name}`;
 export const aggregateWireModule = (name: string): string => `~@aggregate-wire/${name}`;
+/** The virtual module of aggregate `name`'s gated functions and row types. */
+export const aggregateGatesModule = (name: string): string => `~@aggregate-gates/${name}`;
 /** The virtual module of aggregate `name`'s derived routes, in the api unit
  *  that serves its context. */
 export const routesModule = (name: string): string => `~@routes/${name}`;
@@ -407,6 +410,8 @@ export function nodeModuleResolver(
         return contextModules(owner(name!)).repository(name!);
       case "aggregate-wire":
         return contextModules(owner(name!)).aggregateWire(name!);
+      case "aggregate-gates":
+        return contextModules(owner(name!)).aggregateGates(name!);
       case "dispatch":
         return contextModules(name!).dispatch;
       case "bus":

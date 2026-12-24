@@ -37,6 +37,7 @@ import { refuseOutOfVocabulary } from "../_expr/target.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
+import { storedRow } from "./marked-rows.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "./paged-locals.js";
 import { renderTsType } from "./render-expr.js";
 import { associationMapLines, associationsOf } from "./repository-associations-builder.js";
@@ -346,7 +347,7 @@ export function findManyByIdsMethod(
     associationsOf(agg).length > 0 ||
     valueCollectionsFor(agg).length > 0;
   return lines(
-    `  async findManyByIds(ids: ${TT.Ids}.${agg.name}Id[]): Promise<${agg.name}[]> {`,
+    `  async findManyByIds(ids: ${TT.Ids}.${agg.name}Id[]): Promise<${storedRow(agg)}[]> {`,
     `    if (ids.length === 0) return [];`,
     `    const rootRows = ${rootRowsOf(`this.db.select().from(schema.${tableName}).where(${rootWhere}).orderBy(${drizzleOrderBy(tableName)})`, "this.db", actorTenant)};`,
     `    if (rootRows.length === 0) return [];`,
@@ -372,7 +373,7 @@ export function findByIdMethod(
   // without duplicating the body across both variants.
   const body = txCallbackBody(agg, ctx, filterPred, actorTenant);
   return lines(
-    `  async findById(id: ${TT.Ids}.${agg.name}Id): Promise<${agg.name} | null> {`,
+    `  async findById(id: ${TT.Ids}.${agg.name}Id): Promise<${storedRow(agg)} | null> {`,
     emitTrace
       ? [
           // Trace-on: wrap the existing call in try/catch + the three
@@ -499,7 +500,7 @@ export function findQueryMethod(
     const pagedAll = (usesUser ? [...pagedParams, `currentUser: ${TT.User}`] : pagedParams).join(
       ", ",
     );
-    const ret = `{ items: ${agg.name}[]; page: number; pageSize: number; total: number; totalPages: number }`;
+    const ret = `{ items: ${storedRow(agg)}[]; page: number; pageSize: number; total: number; totalPages: number }`;
     // Server-side sort (M-T2.6): a whitelist maps each accepted `sort` key to
     // its root-table column; an unknown key falls back to `id` (the stable
     // default order).  The route's zod enum rejects out-of-whitelist keys at
@@ -590,7 +591,7 @@ export function findQueryMethod(
       findParamBindings(find.params),
     );
     return lines(
-      `  async ${find.name}(${params}): Promise<${agg.name}[]> {`,
+      `  async ${find.name}(${params}): Promise<${storedRow(agg)}[]> {`,
       `    const ${L.rootRows} = ${rootRowsOf(`this.db.select().from(schema.${tableName})${whereClause}.orderBy(${drizzleOrderBy(tableName, find.defaultSort, undefined, agg)})`, "this.db", actorTenant)};`,
       `    if (${L.rootRows}.length === 0) {`,
       `      ${renderHonoStoreLogCall("findExecuted", `aggregate: "${agg.name}", find: "${find.name}", rows: 0`)}`,
@@ -629,8 +630,8 @@ export function findQueryMethod(
   );
   return lines(
     optional
-      ? `  async ${find.name}(${params}): Promise<${agg.name} | null> {`
-      : `  async ${find.name}(${params}): Promise<${agg.name}> {`,
+      ? `  async ${find.name}(${params}): Promise<${storedRow(agg)} | null> {`
+      : `  async ${find.name}(${params}): Promise<${storedRow(agg)}> {`,
     `    const ${L.rootRows} = ${rootRowsOf(`this.db.select().from(schema.${tableName})${whereClause}.orderBy(${drizzleOrderBy(tableName, find.defaultSort, undefined, agg)}).limit(1)`, "this.db", actorTenant)};`,
     optional
       ? [
@@ -772,7 +773,7 @@ export function runMethod(
   // tenancy capability, so nothing masks it.
   const bindsPrincipal = exprUsesCurrentUser(retrieval.where);
   return lines(
-    `  async ${methodName}(${params}): Promise<${agg.name}[]> {`,
+    `  async ${methodName}(${params}): Promise<${storedRow(agg)}[]> {`,
     bindsPrincipal && `    const ${L.currentUser} = requireCurrentUser();`,
     // `page` is optional — apply limit / offset only when supplied.
     `    let ${L.query} = this.db.select().from(schema.${tableName})${whereClause}${orderByClause}.$dynamic();`,

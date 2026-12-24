@@ -38,6 +38,7 @@ import { aggregateIsAudited, stampInsertCall, stampUpdateCall } from "./emit/aud
 import { observerStep } from "./emit/observe.js";
 import { camelizeSnake } from "./emit/schema.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
+import { saveOpening } from "./marked-rows.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
 import { type ForeignProbe, refAdmissionLines, refPortLines } from "./ref-admission.js";
 import { associationsOf } from "./repository-associations-builder.js";
@@ -344,10 +345,14 @@ export function saveMethod(
   // and still get a guarded write (the tx body falls back to
   // `aggregate.version`).  A non-versioned aggregate's signature is
   // byte-identical to before.
-  const saveSig =
-    rowVersionGuarded(agg) || hasSavePreconditions(agg)
-      ? `  async save(aggregate: ${agg.name}${hasSavePreconditions(agg) ? expectedParam(agg) : ", expectedVersion?: number"}): Promise<void> {`
-      : `  async save(aggregate: ${agg.name}): Promise<void> {`;
+  const saveSig = saveOpening(
+    agg,
+    hasSavePreconditions(agg)
+      ? expectedParam(agg)
+      : rowVersionGuarded(agg)
+        ? ", expectedVersion?: number"
+        : "",
+  );
   // Transactional outbox (docs/channels.md):
   // the pending events are drained BEFORE the write transaction opens so the
   // dispatcher can record the DURABLE ones on the very `tx` handle the
@@ -669,7 +674,7 @@ function builtinSaveMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContext
     return [head, stmt, "    }"].join("\n");
   });
   return lines(
-    `  async save(aggregate: ${agg.name}): Promise<void> {`,
+    saveOpening(agg),
     `    const effect = aggregate.pullRuntimeEffect();`,
     `    const where = ${where};`,
     arms.join(""),

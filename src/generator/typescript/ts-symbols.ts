@@ -161,6 +161,7 @@ const TS_SYM = {
   CreateInput: tsNamed(NODE_MODULES.row, "CreateInput"),
   ResultOf: tsNamed(NODE_MODULES.row, "ResultOf"),
   gatedAsync: tsNamed(NODE_MODULES.gate, "gatedAsync"),
+  assertSettled: tsNamed(NODE_MODULES.gate, "assertSettled"),
 } as const;
 
 type Name = keyof typeof TS_SYM;
