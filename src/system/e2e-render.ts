@@ -1550,6 +1550,18 @@ function serviceSlug(name: string): string {
  *  correct for them and coercing would produce NaN. */
 const E2E_WIRE_HELPERS: ReadonlyArray<{ name: string; src: string }> = [
   {
+    // A `find` / list read whose arguments ride the query string.
+    name: "__getQuery",
+    src: `async function __getQuery(url: string, params: Record<string, unknown>): Promise<__WireBody> {
+  const search = new URLSearchParams();
+  for (const [k, v] of Object.entries(params ?? {})) {
+    if (v != null) search.set(k, String(v));
+  }
+  const full = search.toString().length > 0 ? \`\${url}?\${search}\` : url;
+  return __get(full);
+}`,
+  },
+  {
     // `api.<aggs>.update(id, body, { ifMatch: v })` (e2e-call-options.ts) — the
     // operation POST with the optimistic-concurrency precondition.  The version
     // is sent as a quoted entity-tag, the form every backend's If-Match parser
@@ -2434,14 +2446,5 @@ async function __get(url: string): Promise<__WireBody> {
   } catch {
     throw new Error(\`GET \${url} → \${response.status}: expected JSON, got \${JSON.stringify(text.slice(0, 200))}\`);
   }
-}
-
-async function __getQuery(url: string, params: Record<string, unknown>): Promise<__WireBody> {
-  const search = new URLSearchParams();
-  for (const [k, v] of Object.entries(params ?? {})) {
-    if (v != null) search.set(k, String(v));
-  }
-  const full = search.toString().length > 0 ? \`\${url}?\${search}\` : url;
-  return __get(full);
 }
 `;
