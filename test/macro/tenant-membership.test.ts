@@ -48,7 +48,7 @@ const HAND = `
         name: string sensitive(pii) = "" mask unless MemberProfileReader()
         email: string? sensitive(pii) mask unless MemberProfileReader()
         invitedAt: datetime? managed = now()
-        derived org: string = tenantId
+        derived tenant: string = tenantId
         status: MemberStatus managed = MemberStatus.invited
         create(email: string?, role: string) requires currentUser.isSystem || currentUser.permissions.contains(membersManage) {
           precondition email != null
@@ -84,14 +84,14 @@ const HAND = `
       criterion MemberOfUser(u: string) of Member = user == u
       criterion ActiveMemberOfUser(u: string) of Member = user == u && status == MemberStatus.active
       projection MyOrg requires !currentUser.isSystem {
-        org: Org id
+        tenant: Org id
         name: string?
         role: string
         from Member as m
         where m.user == currentUser.id && m.status == active
         ignoring tenantOwned
         join Org as o on m.tenantId
-        select org = m.tenantId, name = o.name, role = m.role
+        select tenant = m.tenantId, name = o.name, role = m.role
       }
       queryHandler MyMemberships(): MyOrg[] requires !currentUser.isSystem {
         let r = MyOrg.all()
@@ -107,7 +107,7 @@ const HAND = `
         create(e: MemberUserErased) by e.erasure {
           let rows = Member.all(MemberOfUser(e.user), page: { offset: 0, limit: 1000 }) ignoring tenantOwned
           for m in rows {
-            with organizationContext.org = m.tenantId { send MemberEraseOne { member: m.id } }
+            with currentTenant = m.tenantId { send MemberEraseOne { member: m.id } }
           }
         }
       }`;

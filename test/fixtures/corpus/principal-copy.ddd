@@ -2,9 +2,9 @@
 // caller") and the stamps of a save with no user behind it.
 //
 // An audit row's `actor` is one fixed shape on every path:
-// `{ id, role, permissions, homeOrg, operatingOrg, isSystem, causedBy }`.  It
-// carries the declared `role` and `permissions`, the token's org (`homeOrg`)
-// and the org the request operated in (`operatingOrg`) — and no other claim:
+// `{ id, role, permissions, homeOrg, operatingTenant, isSystem, causedBy }`.  It
+// carries the declared `role` and `permissions`, the token's tenant (`homeOrg`)
+// and the tenant the request operated in (`operatingTenant`) — and no other claim:
 // `email` and `nickname` are custom claims, so neither reaches the record.
 //
 // `NoteFiled` starts a workflow that creates a `Receipt`.  The reactor runs as
@@ -12,9 +12,8 @@
 // user whose request caused it (ruling 252).  A seeded `Topic` has no user
 // behind it at all, so its stamps carry the all-zero system id.
 //
-// `phone` is `sensitive(pii)`: its value never reaches an audit row.  The row
-// keeps only the name of a tagged field the command changed, and the history
-// read answers a change entry with no values (ruling 239).
+// `phone` is `sensitive(pii)`: the audit row holds its value, and the history
+// shows it as recorded to a caller `read AuditEntry` admits.
 //
 // The deployable platform is substituted per leg.
 system PrincipalCopy {
@@ -26,12 +25,13 @@ system PrincipalCopy {
     permissions { file }
     sensitivity { pii }
     context Notes has handlers {
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
       // A new tenant is founded by an admin only.
       policy { write Org requires currentUser.role == admin }
-      aggregate Note audited is tenantOwned, auditable {
+      policy { read AuditEntry requires currentUser.role == clerk }
+      aggregate Note is changeAudited, tenantOwned, timestamped, attributed, optimisticallyConcurrent {
         body: string
         phone: string? sensitive(pii) mask unless currentUser.role == clerk
         create(body: string) {
@@ -44,11 +44,11 @@ system PrincipalCopy {
         }
       }
       event NoteFiled is tenantOwned { note: Note id  body: string }
-      aggregate Receipt is tenantOwned, auditable has crud {
+      aggregate Receipt is tenantOwned, timestamped, attributed, optimisticallyConcurrent has crud {
         note: string
       }
       // Seeded at first boot: no user is behind the save at all.
-      aggregate Topic is auditable has crud {
+      aggregate Topic is timestamped, attributed, optimisticallyConcurrent has crud {
         title: string
       }
       seed { Topic { title: "general" } }
@@ -107,7 +107,7 @@ system PrincipalCopy {
     expect(topics.items.first().updatedBy).toBe("00000000-0000-0000-0000-000000000000")
   }
 
-  test e2e "the audit keeps only the name of a changed sensitive field" against d {
+  test e2e "the history shows a changed sensitive field as recorded" against d {
     as { id: "alice", tenantId: "acme", role: "clerk", permissions: ["notes.file"], email: "alice@acme.test", nickname: "al" }
     let n = api.notes.create({ body: "hello" })
     api.notes.dial(n, { phone: "555-0100" })
@@ -118,7 +118,7 @@ system PrincipalCopy {
     let dial = trail.where(e => e.action == "dial").first()
     expect(dial.changes.count).toBe(1)
     expect(dial.changes.first().field).toBe("phone")
-    expect(dial.changes.first().after).toBe(null)
+    expect(dial.changes.first().after).toBe("555-0100")
     expect(dial.changes.first().before).toBe(null)
   }
 }

@@ -114,7 +114,7 @@ const FIXTURE_DDD = `system VoRoundTrip {
         weight: decimal
         invariant weight >= 0
       }
-      aggregate Invoice has crud {
+      aggregate Invoice is optimisticallyConcurrent, has crud {
         ref: string
         total: Cost
         tag: Tag

@@ -12,7 +12,7 @@ const UI_SYSTEM = `
   system Shop {
     subdomain Sales {
       context Sales has handlers {
-        aggregate Order has crud { status: string }
+        aggregate Order is optimisticallyConcurrent, has crud { status: string }
       }
     }
     api SalesApi has routes(of: Sales)
@@ -43,7 +43,7 @@ const BACKEND_ONLY = `
   system Api {
     subdomain Sales {
       context Sales has handlers {
-        aggregate Order has crud { status: string }
+        aggregate Order is optimisticallyConcurrent, has crud { status: string }
       }
     }
     api SalesApi has routes(of: Sales)

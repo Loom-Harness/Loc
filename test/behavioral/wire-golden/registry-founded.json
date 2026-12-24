@@ -394,13 +394,13 @@
       "body": [
         {
           "name": "Acme",
-          "org": "<uuid>",
-          "role": "admin"
+          "role": "admin",
+          "tenant": "<uuid>"
         },
         {
           "name": "Globex",
-          "org": "<uuid>",
-          "role": "admin"
+          "role": "admin",
+          "tenant": "<uuid>"
         }
       ]
     },
@@ -533,10 +533,10 @@
         "id": "<volatile:key>",
         "invitedAt": null,
         "name": null,
-        "org": "<uuid>",
         "role": "admin",
         "rowVersion": 1,
         "status": "invited",
+        "tenant": "<uuid>",
         "user": null
       }
     },
@@ -691,8 +691,8 @@
       "body": [
         {
           "name": "Vandelay",
-          "org": "<uuid>",
-          "role": "admin"
+          "role": "admin",
+          "tenant": "<uuid>"
         }
       ]
     },

@@ -135,8 +135,6 @@ const MIKRO_SKIP = {
   // always-false FilterQuery contradiction and `getById` carries the
   // write-scope existence pre-guard, so the fixture boots and its responses are
   // diffed against the same canonical golden the drizzle leg produces.)
-  "principal-copy":
-    "#7119: a reactor dispatched after an audited operation opens its transaction on the operation's committed one (`Transaction is already committed`), so the `causedBy` stamp case never saves its receipt",
 };
 
 /** The further databases of a deployable that keeps state in several (the

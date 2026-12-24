@@ -118,8 +118,13 @@ describe("reference admission census — every admitting save probes", () => {
       const { backend, persistence } = leg;
       const label = persistence ? `${backend}/${persistence}` : backend;
       // A backend the fixture's sidecar does not list does not generate the
-      // model (a refusal), so there is no repository to read.
-      const unlisted = !(corpusFeature(fixture)?.backends.includes(backend) ?? true);
+      // model (a refusal), so there is no repository to read.  node's mikroorm
+      // save renders no observer, so it refuses a change-audited aggregate
+      // (`loom.observe-persistence-unsupported`).
+      const unlisted =
+        !(corpusFeature(fixture)?.backends.includes(backend) ?? true) ||
+        (persistence === "mikroorm" &&
+          corpusSourceFor(fixture, backend).includes("is changeAudited"));
       it.skipIf(unlisted)(
         `${fixture} × ${label}: each admitting repository spells the probe`,
         async () => {

@@ -36,7 +36,7 @@ system StampsPrincipal {
   subdomain Desk {
     context Desk has handlers {
       stamp onCreate { ownerRole := currentUser.role }
-      aggregate Ticket is owned has crud {
+      aggregate Ticket is owned, optimisticallyConcurrent has crud {
         title: string
         ownerRole: string managed
       }
@@ -47,7 +47,7 @@ system StampsPrincipal {
       // A fresh row is stamped with BOTH sets — an insert is the row's last
       // write so far — so `updatedBy` names the creating principal, not an
       // empty default.
-      aggregate Note is auditable has crud {
+      aggregate Note is timestamped, attributed, optimisticallyConcurrent has crud {
         body: string
       }
     }

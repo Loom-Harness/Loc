@@ -19,8 +19,8 @@
 // A reference into another context the deployable reaches on the same storage
 // (`foreignReferences`) is probed the same way, as the producer's by-id read
 // as the caller: its read gate first, then a lookup under its read scope.  The
-// tenancy registry is global from any context (a row legitimately names orgs
-// other than its own), so a reference to it asks only whether the org exists.
+// tenancy registry is global from any context (a row legitimately names tenants
+// other than its own), so a reference to it asks only whether the tenant exists.
 // A reference into a context of another database is asked of that context's
 // read port (`emit/read-port.ts`) before the save transaction opens: the port
 // runs on its own database, and no transaction spans two.

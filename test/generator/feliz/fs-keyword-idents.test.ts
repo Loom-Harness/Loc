@@ -23,7 +23,7 @@ const system = (aggName: string) => `
   system P {
     subdomain S {
       context C has handlers {
-        aggregate ${aggName} {
+        aggregate ${aggName} is optimisticallyConcurrent {
           label: string
           derived display: string = label
         }
@@ -70,11 +70,11 @@ const OP_SYSTEM = `
   system P {
     subdomain S {
       context C has handlers {
-        aggregate Target {
+        aggregate Target is optimisticallyConcurrent {
           label: string
           derived display: string = label
         }
-        aggregate Item {
+        aggregate Item is optimisticallyConcurrent {
           title: string
           owner: Target id?
           operation assign(to: Target id) {

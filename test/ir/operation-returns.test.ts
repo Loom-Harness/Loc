@@ -107,7 +107,7 @@ describe("operation returns — accepted on every backend (no per-backend gate)"
           context Shop {
             error NotFound { resource: string }
             event Accepted { code: string }
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               code: string
               operation accept(): string or NotFound { emit Accepted { code: code }  return code }
             }
@@ -131,8 +131,8 @@ describe("operation returns — accepted on every backend (no per-backend gate)"
         subdomain Sales {
           context Shop {
             error NotFound { resource: string }
-            aggregate Tag { label: string }
-            aggregate Order {
+            aggregate Tag is optimisticallyConcurrent { label: string }
+            aggregate Order is optimisticallyConcurrent {
               code: string
               tags: Tag id[]
               operation tag(t: Tag id): Order or NotFound { tags += t }
@@ -157,7 +157,7 @@ describe("operation returns — accepted on every backend (no per-backend gate)"
         subdomain Sales {
           context Shop {
             error NotFound { resource: string }
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               code: string
               reserved: bool
               operation accept(): string or NotFound { reserved := true  return code }
@@ -199,7 +199,7 @@ describe("operation returns — scalar (non-union) returns stay valid (BUG-003 n
     system Shop {
       subdomain Sales {
         context Shop {
-          aggregate Order {
+          aggregate Order is optimisticallyConcurrent {
             code: string
             operation describe(): ${ret} { return code }
             derived display: string = code
@@ -226,7 +226,7 @@ describe("operation returns — scalar (non-union) returns stay valid (BUG-003 n
         subdomain Sales {
           context Shop {
             error NotFound { resource: string }
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               code: string
               operation lookup(): string or NotFound { return code }
             }

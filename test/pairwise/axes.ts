@@ -76,8 +76,8 @@
 /** Capability mixed into the subject aggregate (`src/macros/prelude.ts`). */
 export const CAPABILITIES = [
   "none",
-  "audited",
-  "versioned",
+  "changeAudited",
+  "optimisticallyConcurrent",
   "softDeletable",
   "tenantOwned",
 ] as const;

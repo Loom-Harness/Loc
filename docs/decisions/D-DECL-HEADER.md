@@ -10,7 +10,7 @@ macro (generated operations and declarations) without looking the name up.
 **Decision.** One header after the declaration name, with two words:
 
 ```ddd
-aggregate Note is tenantOwned, auditable has crud(requires: P), softDelete(requires: P) { … }
+aggregate Note is tenantOwned, timestamped has crud(requires: P), softDelete(requires: P) { … }
 event Joined is tenantOwned { … }
 ```
 

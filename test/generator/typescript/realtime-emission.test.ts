@@ -35,7 +35,7 @@ describe("realtime SSE wire — Hono (delivery: broadcast)", () => {
       "export function realtimeTee(inner: DomainEventDispatcher): DomainEventDispatcher {",
     );
     expect(rt).toContain('import { streamSSE } from "hono/streaming";');
-    expect(rt).toContain("stream.writeSSE({ data: JSON.stringify(event), event: event.type })");
+    expect(rt).toContain("stream.writeSSE({ data: realtimeWire(event), event: event.type })");
     expect(rt).toContain('await stream.writeSSE({ data: "", event: "ping" });');
   });
 
@@ -86,9 +86,9 @@ system TenantRealtime {
   subdomain Core {
     tenancy using Organization
   context Fulfillment has handlers {
-    aggregate Order is tenantOwned has crud { status: string }
-    aggregate Plan has crud { code: string }
-    aggregate Organization has crud { name: string }
+    aggregate Order is tenantOwned, optimisticallyConcurrent has crud { status: string }
+    aggregate Plan is optimisticallyConcurrent, has crud { code: string }
+    aggregate Organization is optimisticallyConcurrent, has crud { name: string }
 
     published event OrderPlaced is tenantOwned { order: Order id, at: datetime }
     event PlanPublished { plan: Plan id, at: datetime }
@@ -172,11 +172,11 @@ const REALTIME_SYSTEM = `
 system RealtimeShop {
   subdomain Shipping {
   context Fulfillment has handlers {
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       customerId: string  status: string  total: int
       derived display: string = customerId
     }
-    aggregate Shipment {
+    aggregate Shipment is optimisticallyConcurrent {
       orderRef: Order id
       status: string
       operation markTracked() { status := "Tracked" }
@@ -344,7 +344,7 @@ system Clin {
   subdomain Care {
   sensitivity { phi }
   context Clinic {
-  aggregate Visit {
+  aggregate Visit is optimisticallyConcurrent {
     notes: string
     operation note(text: string) { notes := text  emit VisitNoted { visit: id, notes: text, ref: text } }
   }

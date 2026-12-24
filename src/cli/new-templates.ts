@@ -173,7 +173,7 @@ function blankDomain(): DomainBlock {
     api: { name: "NotesApi", source: `  api NotesApi has routes(of: Core) { }` },
     source: `  subdomain Core {
     context Notes has handlers {
-      aggregate Note has crud {
+      aggregate Note is optimisticallyConcurrent, has crud {
         title: string
         body: string
         invariant title.length > 0
@@ -198,13 +198,13 @@ function crudDomain(): DomainBlock {
     // \`pagedHandler\` exposes the named read below as a paged queryHandler,
     // ordered by the retrieval's \`sort:\` (unfold it to see the source).
     context Projects has handlers, pagedHandler(of: TasksInProject) {
-      aggregate Project has crud {
+      aggregate Project is optimisticallyConcurrent, has crud {
         name: string
         invariant name.length > 0
         derived display: string = name
       }
 
-      aggregate Task has crud {
+      aggregate Task is optimisticallyConcurrent, has crud {
         title: string
         done: bool
         project: Project id

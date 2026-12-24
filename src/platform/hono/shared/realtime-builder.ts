@@ -32,13 +32,20 @@ import { ref } from "../../../generator/_imports/symbol.js";
 import { jsGlobal, tsNamed } from "../../../generator/_imports/ts.js";
 import { barrel, obsModule } from "../../../generator/typescript/layout.js";
 import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
+import { wireProjectionValue } from "../../../generator/typescript/repository-wire-builder.js";
 import { TT } from "../../../generator/typescript/ts-symbols.js";
 import { DELIVERY_ENVELOPE as D } from "../../../ir/plan/delivery.js";
 import { realtimeFrameOmittedFields } from "../../../ir/plan/mask-points.js";
 import { eventReadGates, noticeEvents } from "../../../ir/plan/row-ruled-events.js";
-import type { EnrichedBoundedContextIR, ExprIR, SystemIR } from "../../../ir/types/loom-ir.js";
+import type {
+  EnrichedBoundedContextIR,
+  ExprIR,
+  FieldIR,
+  SystemIR,
+  TypeIR,
+} from "../../../ir/types/loom-ir.js";
 import { realtimeEventTypes } from "../../../ir/util/channels.js";
-import { enumPool } from "../../../ir/util/reachable-types.js";
+import { enumPool, findValueObjectInScope } from "../../../ir/util/reachable-types.js";
 import { type RealtimeRoomPlan, realtimeRoomPlan } from "../../../ir/util/realtime-rooms.js";
 
 export function buildRealtimeFile(
@@ -64,7 +71,12 @@ export function buildRealtimeFile(
   const built = plan.tenantScoped
     ? buildRoomScopedRealtime(typeList, plan)
     : buildBroadcastRealtime(typeList);
-  const sent = Object.keys(redacted).length === 0 ? built : withRedaction(built, redacted);
+  // What a frame carries (encoded and redacted), then who receives it.
+  const encoders = eventWireEncoders(ctx, types, redacted);
+  const sent =
+    Object.keys(redacted).length === 0 && encoders.length === 0
+      ? built
+      : withFrameWire(built, redacted, encoders);
   const gates = [...eventReadGates(ctx)].filter(([name]) => types.includes(name));
   return gates.length === 0 ? sent : withAdmission(sent, ctx, gates, plan.tenantScoped);
 }
@@ -126,31 +138,135 @@ function realtimeAdmits(type: string, user: ${TT.User} | undefined): boolean {
     );
 }
 
-/** Route every SSE write through `realtimeWire`, which drops the redacted
- *  fields.  Only a context with a redacted field takes this path, so every
- *  other wire stays byte-identical. */
-function withRedaction(source: string, redacted: Record<string, string[]>): string {
+/** Whether a value of `t` has a wire form `JSON.stringify` does not give it:
+ *  a `datetime` or a `money`, at any depth. */
+function needsEncoding(t: TypeIR, ctx: EnrichedBoundedContextIR): boolean {
+  switch (t.kind) {
+    case "primitive":
+      return t.name === "datetime" || t.name === "money";
+    case "optional":
+      return needsEncoding(t.inner, ctx);
+    case "array":
+      return needsEncoding(t.element, ctx);
+    case "genericInstance":
+      return needsEncoding(t.arg, ctx);
+    case "valueobject":
+      return (
+        findValueObjectInScope(ctx, t.name)?.fields.some((f) => needsEncoding(f.type, ctx)) ?? false
+      );
+    case "entity":
+      return recordFields(t.name, ctx).some((f) => needsEncoding(f.type, ctx));
+    // Strings already, or nothing an event field holds.  A union field keeps the
+    // value it was raised with.
+    case "id":
+    case "enum":
+    case "union":
+    case "none":
+    case "slot":
+    case "action":
+      return false;
+    default: {
+      const _exhaustive: never = t;
+      return _exhaustive;
+    }
+  }
+}
+
+/** The fields of the payload record `name`, none when it names no plain record. */
+function recordFields(name: string, ctx: EnrichedBoundedContextIR): readonly FieldIR[] {
+  const rec = ctx.payloads.find((p) => p.name === name);
+  return rec && !rec.variants ? rec.fields : [];
+}
+
+/** `expr`, a domain value of `t`, in the wire form a REST read gives it. */
+function frameValue(
+  expr: string,
+  t: TypeIR,
+  optional: boolean,
+  ctx: EnrichedBoundedContextIR,
+): string {
+  if (t.kind === "optional") return frameValue(expr, t.inner, true, ctx);
+  const rec = t.kind === "entity" ? recordFields(t.name, ctx) : [];
+  if (rec.length === 0) return wireProjectionValue(expr, t, ctx, optional);
+  const fields = rec.map(
+    (f) => `${f.name}: ${frameValue(`${expr}.${f.name}`, f.type, !!f.optional, ctx)}`,
+  );
+  const built = `{ ${fields.join(", ")} }`;
+  return optional ? `(${expr} == null ? null : ${built})` : built;
+}
+
+/** One `switch` arm per streamed event with a field to encode.  A field is
+ *  encoded only when present: a refetch ticket carries ids alone. */
+function eventWireEncoders(
+  ctx: EnrichedBoundedContextIR,
+  types: readonly string[],
+  redacted: Record<string, string[]>,
+): string[] {
+  return types.flatMap((type) => {
+    const fields = (ctx.events.find((e) => e.name === type)?.fields ?? []).filter(
+      (f) => !redacted[type]?.includes(f.name) && needsEncoding(f.type, ctx),
+    );
+    if (fields.length === 0) return [];
+    const writes = fields
+      .map((f) => {
+        const value = frameValue(`e.${f.name}`, f.type, !!f.optional, ctx);
+        return `      if (e.${f.name} !== undefined) wire.${f.name} = ${value};`;
+      })
+      .join("\n");
+    return [
+      `    case ${JSON.stringify(type)}: {
+      const e = event as Partial<Events.${type}>;
+${writes}
+      break;
+    }`,
+    ];
+  });
+}
+
+/** Route every SSE write through `realtimeWire`, which encodes the fields the
+ *  wire spells its own way and drops the redacted ones.  Only a context with
+ *  one or the other takes this path, so every other wire stays byte-identical. */
+function withFrameWire(
+  source: string,
+  redacted: Record<string, string[]>,
+  encoders: readonly string[],
+): string {
   const table = Object.entries(redacted)
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([type, names]) => `  ${type}: ${JSON.stringify(names)},`)
     .join("\n");
-  const helper = `/** Event fields a browser never receives (\`sensitive\` or \`mask unless\`):
+  const redaction =
+    table === ""
+      ? ""
+      : `/** Event fields a browser never receives (\`sensitive\` or \`mask unless\`):
  *  a push has no caller to mask for, so the ui refetches through the read. */
 const REALTIME_REDACTED: Readonly<Record<string, readonly string[]>> = {
 ${table}
 };
 
+`;
+  const encode =
+    encoders.length === 0
+      ? ""
+      : `  switch (event.type) {
+${encoders.join("\n")}
+  }
+`;
+  const drop =
+    table === ""
+      ? ""
+      : `  for (const name of REALTIME_REDACTED[event.type] ?? []) delete wire[name];
+`;
+  const helper = `${redaction}/** A frame's data: the event with each \`datetime\` and \`money\` spelled as a
+ *  REST read spells it. */
 function realtimeWire(event: { readonly type: string }): string {
-  const drop = REALTIME_REDACTED[event.type];
-  if (drop === undefined) return JSON.stringify(event);
-  const kept: Record<string, unknown> = { ...event };
-  for (const name of drop) delete kept[name];
-  return JSON.stringify(kept);
+  const wire: Record<string, unknown> = { ...event };
+${encode}${drop}  return JSON.stringify(wire);
 }
 
 `;
   return source
-    .replace("type Subscriber =", `${helper}type Subscriber =`)
+    .replace("type Subscriber =", () => `${helper}type Subscriber =`)
     .replace("data: JSON.stringify(event)", "data: realtimeWire(event)")
     .replace("data: JSON.stringify(frame)", "data: realtimeWire(frame)");
 }
@@ -218,7 +334,7 @@ export function realtimeRoutes(): OpenAPIHono {
         subscribers.delete(sub);
       });
       // A stream lives 15 minutes: the browser reconnects, which checks the
-      // token and the org's membership again (a removed member stops here).
+      // token and the tenant's membership again (a removed member stops here).
       const closeAt = Date.now() + 15 * 60 * 1000;
       while (!stream.aborted && Date.now() < closeAt) {
         await stream.writeSSE({ data: "", event: "ping" });
@@ -238,13 +354,16 @@ function buildRoomScopedRealtime(typeList: string, plan: RealtimeRoomPlan): stri
   const tenantTypes = [...plan.tenantEventTypes].sort();
   // The principal member carrying the room key — `tenant: user.<claim>`.
   // A TS identifier by grammar, so it reads as a bare property.
-  // Empty when every tenant deployable names its org by header or path: the
-  // principal then carries only the operating org.
+  // Empty when every tenant deployable names its tenant by header or path: the
+  // principal then carries only the operating tenant.
   const claim = plan.tenantClaimField;
-  const roomKey = claim === "" ? "currentUser.operatingOrg" : `currentUser.${claim}`;
+  const roomKey = claim === "" ? "currentUser.operatingTenant" : `currentUser.${claim}`;
   const principalType =
-    claim === "" ? "{ operatingOrg?: unknown }" : `{ operatingOrg?: unknown; ${claim}?: unknown }`;
-  const orgRead = claim === "" ? "user?.operatingOrg" : `user?.operatingOrg ?? user?.${claim}`;
+    claim === ""
+      ? "{ operatingTenant?: unknown }"
+      : `{ operatingTenant?: unknown; ${claim}?: unknown }`;
+  const orgRead =
+    claim === "" ? "user?.operatingTenant" : `user?.operatingTenant ?? user?.${claim}`;
   const tenantList = tenantTypes.map((t) => JSON.stringify(t)).join(", ");
   // Event names are grammar `ID`s (valid JS identifiers), so bare object keys
   // — Biome's recommended `useLiteralKeys` rejects needless quoting.
@@ -294,15 +413,15 @@ type Subscriber = (frame: RealtimeFrame) => void;
  *  broadcast refetch ticket. */
 const subscribers = new Set<Subscriber>();
 /** The principal members a room key is read from: the ORG THE REQUEST OPERATES
- *  IN (\`operatingOrg\` — the home org unless an admitted switch, a header or a
+ *  IN (\`operatingTenant\` — the home tenant unless an admitted switch, a header or a
  *  path names another), then the tenancy claim where the principal carries no
- *  operating org.  Never the claim alone: a switched caller streams the org it
+ *  operating tenant.  Never the claim alone: a switched caller streams the tenant it
  *  writes to. */
 type RoomPrincipal = ${principalType};
 
 function orgOf(user: RoomPrincipal | undefined): string | undefined {
-  const org = ${orgRead};
-  return typeof org === "string" && org !== "" ? org : undefined;
+  const tenant = ${orgRead};
+  return typeof tenant === "string" && tenant !== "" ? tenant : undefined;
 }
 
 /** Per-tenant rooms — a connection joins its own tenant's room at connect
@@ -406,7 +525,7 @@ export function realtimeRoutes(): OpenAPIHono {
         room?.delete(sub);
       });
       // A stream lives 15 minutes: the browser reconnects, which checks the
-      // token and the org's membership again (a removed member stops here).
+      // token and the tenant's membership again (a removed member stops here).
       const closeAt = Date.now() + 15 * 60 * 1000;
       while (!stream.aborted && Date.now() < closeAt) {
         await stream.writeSSE({ data: "", event: "ping" });

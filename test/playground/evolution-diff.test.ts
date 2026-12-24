@@ -31,9 +31,9 @@ function tree(content: string): EvolutionTree {
 // through `loadProjectFromVfs`.  Cross-document `[Work]` references only
 // resolve if both docs land in the same (isolated) workspace.
 const MF_WORK = `subdomain Work {
-  context Work {
+  context Work has handlers {
     enum Status { Todo, Doing, Done }
-    aggregate Task has crud { title: string status: Status derived isDone: bool = status == Done }
+    aggregate Task is optimisticallyConcurrent, has crud { title: string status: Status derived isDone: bool = status == Done }
   }
 }`;
 const MF_MAIN = `import "./work.ddd"
@@ -41,7 +41,8 @@ system TaskTracker {
   ui Board has scaffold(subdomains: [Work]) {}
   storage primary { type: postgres }
   resource workState { for: Work, kind: state, use: primary }
-  deployable api { platform: node contexts: [Work] dataSources: [workState] port: 3000   serves: none
+  api WorkApi has routes(of: Work)
+  deployable api { platform: node contexts: [Work] dataSources: [workState] port: 3000   serves: WorkApi
 }
   deployable board { platform: web design: mantine targets: api ui: Board port: 3001 }
 }`;

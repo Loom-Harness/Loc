@@ -18,7 +18,7 @@ import { parseString } from "../../_helpers/index.js";
 
 const SAGA = `
   system S { subdomain M { context C {
-    aggregate Order { total: int }
+    aggregate Order is optimisticallyConcurrent { total: int }
     enum FulfillmentStatus { Pending, Shipped }
     event PaymentReceived { order: Order id, amount: int }
     workflow Fulfillment {
@@ -33,7 +33,7 @@ const SAGA = `
 
 const COMMAND_ONLY = `
   system S { subdomain M { context C {
-    aggregate Order { total: int }
+    aggregate Order is optimisticallyConcurrent { total: int }
     command CreateOrder { total: int }
     commandHandler CreateOrder(cmd: CreateOrder): Order id {
       let o = Order.create(total: cmd.total)

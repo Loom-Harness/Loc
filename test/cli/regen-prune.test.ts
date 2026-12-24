@@ -39,7 +39,7 @@ function source(opts: { operation: string; page: string }): string {
 system S {
   subdomain M {
     context Tracking has handlers {
-      aggregate Issue {
+      aggregate Issue is optimisticallyConcurrent {
         title: string
         note: string
         operation ${opts.operation}(text: string) {
@@ -194,7 +194,7 @@ describe("generate system — files the model no longer produces", () => {
 system S {
   subdomain M {
     context C has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         status: string
         operation confirm() extern { precondition status == "draft" }
       }

@@ -112,7 +112,7 @@ system S {
   subdomain Sales {
     context Cat {
       valueObject Sku { code: string  invariant ok: code.length > 0 }
-      aggregate Product { qty: int  invariant ok: qty >= 0 }
+      aggregate Product is optimisticallyConcurrent { qty: int  invariant ok: qty >= 0 }
     }
   }
 }`;

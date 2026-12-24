@@ -1,5 +1,5 @@
 {
-  "title": "`with organizationContext.org = x { … }` — inside the block the caller's role and grants are their membership's in `x`, not the ones of the org they came from",
+  "title": "`with currentTenant = x { … }` — inside the block the caller's role and grants are their membership's in `x`, not the ones of the tenant they came from",
   "doc": "tenancy",
   "backends": [
     "node"

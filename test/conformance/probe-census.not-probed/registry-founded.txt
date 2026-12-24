@@ -1,4 +1,3 @@
-d: concurrency on GET /api/member_erasures/{id} :: a gate is outside what the generator evaluates: user == currentUser.id
 d: mask on GET /api/members :: Member.name is not written by its create
 d: mask on GET /api/members/{id} :: Member.name is not written by its create
 d: requires on GET /api/me/memberships :: no claim values satisfy not !currentUser.isSystem

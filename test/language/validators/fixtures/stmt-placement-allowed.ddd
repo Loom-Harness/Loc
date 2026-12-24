@@ -12,7 +12,7 @@ system AllowedPlacement {
   subdomain D {
     context Shop has handlers {
       error NotAllowed { reason: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         reserved: bool
         operation place(): Order or NotAllowed { reserved := true  return this }

@@ -1,0 +1,189 @@
+// The membership entry's listeners under default-deny, checked on the booted
+// app of `membership-default-deny.ddd`: a founded tenant gets its owner's
+// invite, the owner binds it, and a person's erasure request blanks their
+// membership of every tenant.  The two workflows' instance reads, closed to
+// every caller, are refused.
+//
+//   node membership-default-deny.mjs     (from test/behavioral, after `npm ci`)
+//
+// `run.mjs` runs it after the corpus, so the node behavioural leg gates it.
+
+import { build } from "esbuild";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { start } from "../support/fakes/oidc.mjs";
+import { MIGRATOR_IMPORT, applyMigrationsStmt } from "./emitted-schema.mjs";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const REPO = resolve(HERE, "..", "..");
+const J = JSON.stringify;
+
+/** The relay delivers a published event after the request: read until `done`,
+ *  or for five seconds, and answer what was read last. */
+async function until(read, done) {
+  let got = await read();
+  for (let i = 0; i < 100 && !done(got); i += 1) {
+    await new Promise((r) => setTimeout(r, 50));
+    got = await read();
+  }
+  return got;
+}
+
+const person = (username, sub, permissions = []) => ({
+  username,
+  password: username,
+  claims: { sub, email: `${username}@x.test`, emailVerified: true, permissions },
+});
+/** The platform operator founds tenants; the others are ordinary people. */
+const PERSONAS = [
+  person("root", "root", ["core.found"]),
+  person("ada", "ada"),
+  person("bob", "bob"),
+];
+
+function appSource(deplDir) {
+  return `
+${MIGRATOR_IMPORT}
+import { drizzle } from "drizzle-orm/pglite";
+import * as schema from ${J(join(deplDir, "host/schema.ts"))};
+import { bootApp } from ${J(join(deplDir, "host/boot.ts"))};
+
+export async function migrate(pglite) {
+  ${applyMigrationsStmt(deplDir)}
+}
+
+export function boot(pglite) {
+  return bootApp(drizzle(pglite, { schema }));
+}
+`;
+}
+
+async function run(mod, issuer) {
+  const { PGlite } = await import("@electric-sql/pglite");
+  const pglite = new PGlite();
+  const checks = [];
+  const check = (name, ok, detail) => checks.push({ name, ok: !!ok, detail });
+  let stop;
+  try {
+    await mod.migrate(pglite);
+    const booted = await mod.boot(pglite);
+    stop = booted.stop;
+    const tokens = {};
+    for (const p of PERSONAS) tokens[p.username] = await issuer.mint(p.username);
+    const send = async (who, method, path, { tenant, body } = {}) => {
+      const res = await booted.app.fetch(
+        new Request(`http://x${path}`, {
+          method,
+          headers: {
+            authorization: `Bearer ${tokens[who]}`,
+            ...(tenant ? { "x-tenant": tenant } : {}),
+            ...(body !== undefined ? { "content-type": "application/json" } : {}),
+          },
+          body: body !== undefined ? J(body) : undefined,
+        }),
+      );
+      const text = await res.text();
+      return { status: res.status, body: text ? JSON.parse(text) : null };
+    };
+    const memberships = async (who) => (await send(who, "GET", "/api/me/memberships")).body;
+    /** Found a tenant naming `owner`; its id. */
+    const found = async (name, owner) => {
+      const res = await send("root", "POST", "/api/orgs", { body: { name, owner: `${owner}@x.test` } });
+      check(`${name} is founded`, res.status === 201, res);
+      return res.body.id;
+    };
+
+    const acme = await found("Acme", "ada");
+    const globex = await found("Globex", "bob");
+    const hers = await until(() => memberships("ada"), (m) => m.length === 1);
+    check(
+      "the founding listener invited the owner, who binds it",
+      hers.length === 1 && hers[0].tenant === acme && hers[0].role === "owner",
+      hers,
+    );
+    // Bob also joins Acme, so one erasure has two tenants to reach.
+    const invited = await send("ada", "POST", "/api/members", {
+      tenant: acme,
+      body: { email: "bob@x.test", role: "clerk" },
+    });
+    check("the founded owner invites", invited.status === 201, invited);
+    const his = await memberships("bob");
+    check("bob holds both memberships", his.length === 2, his);
+
+    for (const path of [
+      "/api/workflows/member_founding/instances",
+      "/api/workflows/member_erase_everywhere/instances",
+    ]) {
+      const res = await send("ada", "GET", path, { tenant: acme });
+      check(`${path} is closed`, res.status === 403, res);
+    }
+
+    const asked = await send("bob", "POST", "/api/member_erasures", {
+      tenant: globex,
+      body: { user: "bob" },
+    });
+    check("bob files the erasure", asked.status === 201, asked);
+    // Ada reads Acme's row; Bob's own Globex row is gone with his membership,
+    // so it is read straight from the table.
+    const inAcme = await until(
+      () => send("ada", "GET", `/api/members/${invited.body.id}`, { tenant: acme }),
+      (r) => r.body?.status === "erased",
+    );
+    check("the fan-out erased the Acme membership", inAcme.body?.status === "erased", inAcme);
+    const rows = await pglite.query(
+      `select tenant_id, status from people.members where "user" = 'bob' order by tenant_id`,
+    );
+    check(
+      "the fan-out erased both memberships",
+      rows.rows.length === 2 &&
+        rows.rows.every((r) => r.status === "erased") &&
+        new Set(rows.rows.map((r) => r.tenant_id)).has(globex),
+      rows.rows,
+    );
+  } catch (err) {
+    check("harness", false, err instanceof Error ? err.stack : String(err));
+  } finally {
+    if (stop) await stop().catch(() => undefined);
+    await pglite.close().catch(() => undefined);
+  }
+  return checks;
+}
+
+/** Generate, bundle, run; returns the checks. */
+export async function runMembershipDefaultDenyChecks({ model } = {}) {
+  const issuer = await start({ personas: PERSONAS });
+  const genDir = mkdtempSync(join(tmpdir(), "loom-membership-default-deny-"));
+  const workDir = join(HERE, ".work", "membership-default-deny");
+  mkdirSync(workDir, { recursive: true });
+  const before = { ...process.env };
+  Object.assign(process.env, issuer.env);
+  process.env.LOG_LEVEL ??= "silent";
+  try {
+    const ddd = model ?? join(HERE, "membership-default-deny.ddd");
+    execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", ddd, "-o", genDir], { stdio: "pipe" });
+    const entry = join(workDir, "app.mts");
+    writeFileSync(entry, appSource(join(genDir, "d")));
+    const bundle = join(workDir, `app-${Date.now()}.mjs`);
+    await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
+    return await run(await import(pathToFileURL(bundle).href), issuer);
+  } finally {
+    for (const k of Object.keys(issuer.env)) {
+      if (before[k] === undefined) delete process.env[k];
+      else process.env[k] = before[k];
+    }
+    await issuer.stop();
+    rmSync(genDir, { recursive: true, force: true });
+  }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const checks = await runMembershipDefaultDenyChecks({ model: process.argv[2] });
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${J(c.detail)}\n`);
+  }
+  process.exit(checks.length === 0 || checks.some((c) => !c.ok) ? 1 : 0);
+}

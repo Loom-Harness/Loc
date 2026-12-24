@@ -51,7 +51,10 @@ import { runTenantGateChecks } from "./tenant-gate.mjs";
 import { runDeadLetterChecks } from "./dead-letters.mjs";
 import { runHandlerHistoryChecks } from "./handler-history.mjs";
 import { runHistoryActorChecks } from "./history-actors.mjs";
+import { runHistoryReadGateChecks } from "./history-read-gate.mjs";
 import { runHistoryStoreChecks } from "./history-store.mjs";
+import { runMembershipDefaultDenyChecks } from "./membership-default-deny.mjs";
+import { runNestedSensitiveChecks } from "./nested-sensitive.mjs";
 import { runConsumedFoldChecks } from "./consumed-fold.mjs";
 import { runDeliveryChecks } from "./delivery-relay.mjs";
 import { runMixedDurabilityChecks } from "./mixed-durability.mjs";
@@ -492,10 +495,10 @@ async function runCase(c) {
     // with the in-process `cron:` loop (pg-boss needs a Postgres connection of
     // its own, which PGlite cannot give it).
     const clockBoot = existsSync(join(deplDir, "platform", "test-clock.ts")) && existsSync(bootPath);
-    // The operating-org switch gate reads the registry and writes the access
+    // The operating-tenant switch gate reads the registry and writes the access
     // record through what `bootApp` binds (`registerOrgRegistry`,
     // `registerAccessRecorder`); booted through `createApp` alone it admits no
-    // foreign org.  Such a deployable boots like its entrypoint too.
+    // foreign tenant.  Such a deployable boots like its entrypoint too.
     const registryBoot =
       existsSync(bootPath) && /\bregisterOrgRegistry\(/.test(readFileSync(bootPath, "utf8"));
     // The outbox a channel-bound deployable's relay drains: its table as the
@@ -747,10 +750,22 @@ if (runsCheck("handler-history")) {
 }
 
 // The history actors' runtime checks (history-actors.mjs): the pseudonym arm
-// needs the org-switch headers, which no `test e2e` block can send.
+// needs the tenant-switch headers, which no `test e2e` block can send.
 if (runsCheck("history-actors")) {
   process.stdout.write("\n▶ history-actors\n");
   const checks = await runHistoryActorChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The membership entry's listeners under default-deny (membership-default-deny.mjs):
+// a signed-in caller of the emulated issuer per step, which no corpus `as` gives.
+if (runsCheck("membership-default-deny")) {
+  process.stdout.write("\n▶ membership-default-deny\n");
+  const checks = await runMembershipDefaultDenyChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
@@ -763,6 +778,29 @@ if (runsCheck("history-actors")) {
 if (runsCheck("history-store")) {
   process.stdout.write("\n▶ history-store\n");
   const checks = await runHistoryStoreChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// Who may read a row's history (history-read-gate.mjs): `policy { read AuditEntry … }`.
+if (runsCheck("history-read-gate")) {
+  process.stdout.write("\n▶ history-read-gate\n");
+  const checks = await runHistoryReadGateChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The nested-sensitive checks (nested-sensitive.mjs): what a read and a
+// browser push show of a tagged value inside a value object or a part.
+if (runsCheck("nested-sensitive")) {
+  process.stdout.write("\n▶ nested-sensitive\n");
+  const checks = await runNestedSensitiveChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
@@ -856,8 +894,8 @@ if (runsCheck("realtime-gate")) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
-// The realtime-org checks (realtime-org.mjs): the stream room is keyed on the
-// org the request operates in, which a single-app \`test e2e\` block cannot read.
+// The realtime-tenant checks (realtime-tenant.mjs): the stream room is keyed on the
+// tenant the request operates in, which a single-app \`test e2e\` block cannot read.
 if (only.length === 0 || only.includes("realtime-org")) {
   process.stdout.write("\n▶ realtime-org\n");
   const checks = await runRealtimeOrgChecks();
@@ -869,7 +907,7 @@ if (only.length === 0 || only.includes("realtime-org")) {
 }
 
 // The tenant-gate checks (tenant-gate.mjs): every route, the file and stream
-// routes included, refuses a caller who only names an org.
+// routes included, refuses a caller who only names a tenant.
 if (only.length === 0 || only.includes("tenant-gate")) {
   process.stdout.write("\n▶ tenant-gate\n");
   const checks = await runTenantGateChecks();

@@ -209,7 +209,7 @@ describe("elixir wire-policy census — emitted guard", () => {
   const SYSTEM = `system Strict {
   subdomain S {
     context C has handlers {
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         name: string
         price: money
         qty: int

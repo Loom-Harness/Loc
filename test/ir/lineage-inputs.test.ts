@@ -118,7 +118,7 @@ describe("the lineage a provenanced write records", () => {
   it("shows no field the check did not judge, in any shape", async () => {
     const writes = await writesIn(`system S { subdomain M { context C {
       valueObject Home { rank: int }
-      aggregate P {
+      aggregate P is optimisticallyConcurrent {
         pay: int  home: Home  a: int provenanced = 0  b: int provenanced = 0  c: int provenanced = 0
         d: int provenanced = 0  e: int provenanced = 0  f: int provenanced = 0
         contains lines: Line[]
