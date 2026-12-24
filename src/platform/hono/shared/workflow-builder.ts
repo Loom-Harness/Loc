@@ -3132,19 +3132,22 @@ function emitWorkflowStateHelpers(wf: WorkflowIR, usingMikro = false): string[] 
   const codec = stateNumericFields(wf);
   if (codec.length > 0) return emitCodecStateHelpers(wf, codec, usingMikro);
   const key = instanceKey(wf, table);
+  const typed = stateTypedFields(wf, usingMikro);
   if (usingMikro) {
     // MikroORM store: the correlation Row IS the state type; load reads by the
     // correlation PK (`findOne`), save upserts on it (`em.upsert`).
     const rowClass = mikroWorkflowRowClass(wf);
     return [
-      `type ${T}State = ${rowClass};`,
+      `type ${T}State = ${stateTypeOf(rowClass, typed)};`,
       `async function ${stateHelper("load", wf)}(`,
       `  db: ${dbType},`,
       `  key: string,`,
       ...key.param,
       `): Promise<${T}State | undefined> {`,
       `  const row = await db.findOne(${rowClass}, ${key.mikro});`,
-      `  return row ?? undefined;`,
+      typed.length > 0
+        ? `  return (row ?? undefined) as ${T}State | undefined;`
+        : `  return row ?? undefined;`,
       `}`,
       `async function ${stateHelper("save", wf)}(db: ${dbType}, state: ${T}State): Promise<void> {`,
       `  await db.upsert(${rowClass}, state);`,
@@ -3152,19 +3155,76 @@ function emitWorkflowStateHelpers(wf: WorkflowIR, usingMikro = false): string[] 
     ];
   }
   return [
-    `type ${T}State = typeof ${table}.$inferInsert;`,
+    `type ${T}State = ${stateTypeOf(`typeof ${table}.$inferInsert`, typed)};`,
     `async function ${stateHelper("load", wf)}(`,
     `  db: ${dbType},`,
     `  key: string,`,
     ...key.param,
     `): Promise<${T}State | undefined> {`,
     `  const rows = await db.select().from(${table}).where(${key.where}).limit(1);`,
-    `  return rows[0];`,
+    typed.length > 0 ? `  return rows[0] as ${T}State | undefined;` : `  return rows[0];`,
     `}`,
     `async function ${stateHelper("save", wf)}(db: ${dbType}, state: ${T}State): Promise<void> {`,
     `  await db.insert(${table}).values(state).onConflictDoUpdate({ target: ${key.target}, set: state });`,
     `}`,
   ];
+}
+
+/** A saga-state field whose state type differs from its row type.  A column
+ *  holds an id (and, on MikroORM, an enum) as a plain string, where the body
+ *  hands the value on to a member that takes the named type; and a nullable
+ *  column is `T | null` once loaded, never absent. */
+interface StateTypedField {
+  name: string;
+  /** The named type, or `undefined` to keep the column's. */
+  named: string | undefined;
+  nullable: boolean;
+}
+
+function stateTypedFields(wf: WorkflowIR, usingMikro: boolean): StateTypedField[] {
+  const out: StateTypedField[] = [];
+  const numeric = new Set(stateNumericFields(wf).map((f) => f.name));
+  for (const f of wf.stateFields ?? []) {
+    if (numeric.has(f.name)) continue;
+    const bare = f.type.kind === "optional" ? f.type.inner : f.type;
+    const item = bare.kind === "array" ? bare.element : bare;
+    const named =
+      item.kind === "id"
+        ? `${TT.Ids}.${item.targetName}Id`
+        : item.kind === "enum" && usingMikro
+          ? renderTsType(item)
+          : undefined;
+    // `json` reads back as `unknown`, which already holds null.
+    const nullable =
+      (!!f.optional || f.type.kind === "optional") &&
+      !(bare.kind === "primitive" && bare.name === "json");
+    if (!named && !nullable) continue;
+    out.push({
+      name: f.name,
+      named: named && bare.kind === "array" ? `${named}[]` : named,
+      nullable,
+    });
+  }
+  return out;
+}
+
+/** The state type over the row type `row`: the fields `stateTypedFields` names,
+ *  and each of `converted` ([name, member type]) in its domain form. */
+function stateTypeOf(
+  row: string,
+  typed: readonly StateTypedField[],
+  converted: readonly (readonly [string, string])[] = [],
+): string {
+  if (typed.length === 0 && converted.length === 0) return row;
+  const omitted = [...converted.map(([name]) => name), ...typed.map((f) => f.name)];
+  const members = [
+    ...converted.map(([name, type]) => `${name}: ${type}`),
+    ...typed.map((f) => {
+      const type = f.named ?? `NonNullable<${row}[${JSON.stringify(f.name)}]>`;
+      return `${f.name}: ${type}${f.nullable ? " | null" : ""}`;
+    }),
+  ];
+  return `Omit<${row}, ${omitted.map((n) => JSON.stringify(n)).join(" | ")}> & { ${members.join("; ")} }`;
 }
 
 /** A saga-state field whose PERSISTED form (a Postgres `numeric`, which both
@@ -3219,7 +3279,11 @@ function emitCodecStateHelpers(
       f.kind === "money" ? numericEncode(TS_NUMERIC, "money", "dto-map", v) : `String(${v})`,
     );
   const key = instanceKey(wf, table);
-  const omitted = codec.map((f) => JSON.stringify(f.name)).join(" | ");
+  const stateType = stateTypeOf(
+    rowType,
+    stateTypedFields(wf, usingMikro),
+    codec.map((f) => [f.name, domainType(f)] as const),
+  );
   const loadEntries = codec.map((f) => `${f.name}: ${toDomain(f, `row.${f.name}`)}`).join(", ");
   const saveEntries = codec.map((f) => `${f.name}: ${toRow(f, `state.${f.name}`)}`).join(", ");
   const read = usingMikro
@@ -3234,14 +3298,16 @@ function emitCodecStateHelpers(
         `  await db.insert(${table}).values(row).onConflictDoUpdate({ target: ${key.target}, set: row });`,
       ];
   return [
-    `type ${T}State = Omit<${rowType}, ${omitted}> & { ${codec.map((f) => `${f.name}: ${domainType(f)}`).join("; ")} };`,
+    `type ${T}State = ${stateType};`,
     `async function ${stateHelper("load", wf)}(`,
     `  db: ${dbType},`,
     `  key: string,`,
     ...key.param,
     `): Promise<${T}State | undefined> {`,
     ...read,
-    `  return row ? { ...row, ${loadEntries} } : undefined;`,
+    stateTypedFields(wf, usingMikro).length > 0
+      ? `  return row ? ({ ...row, ${loadEntries} } as ${T}State) : undefined;`
+      : `  return row ? { ...row, ${loadEntries} } : undefined;`,
     `}`,
     `async function ${stateHelper("save", wf)}(db: ${dbType}, state: ${T}State): Promise<void> {`,
     `  const row: ${rowType} = { ...state, ${saveEntries} };`,
@@ -3270,12 +3336,10 @@ function allocateLiteral(
   // `__tenant` is the tenant the load was keyed by.
   const scope = workflowInstanceRowScope(wf);
   if (scope) parts.push(`${scope.field}: __tenant`);
-  // A MikroORM state is the Row class, which declares its nullable columns.
-  if (opts.usingMikro) {
-    for (const f of wf.stateFields ?? []) {
-      if (f.name !== corr && f.name !== scope?.field && !required.includes(f))
-        parts.push(`${f.name}: null`);
-    }
+  // The state type declares its nullable fields (`T | null`), on both adapters.
+  for (const f of wf.stateFields ?? []) {
+    if (f.name !== corr && f.name !== scope?.field && !required.includes(f))
+      parts.push(`${f.name}: null`);
   }
   return `{ ${parts.join(", ")} }`;
 }

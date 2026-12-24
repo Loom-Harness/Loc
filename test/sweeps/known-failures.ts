@@ -36,8 +36,9 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   {
     issue: "#7864",
     what: "a `money[]` or `decimal[]` state column takes strings and is given numbers",
-    error: /TS2322 Type '(?:Decimal|number)\[\]' is not assignable to type 'string\[\]'/,
-    cells: ["type/{foldedProjection,workflowState}.{money,decimal}.list"],
+    error:
+      /TS2322 Type '(?:(?:Decimal|number)\[\]' is not assignable to type 'string|string\[\]' is not assignable to type '(?:Decimal|number))\[\]'/,
+    cells: ["type/{foldedProjection,workflowState,workflowStateRead}.{money,decimal}.list"],
   },
   {
     issue: "#7864",
@@ -50,10 +51,14 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     what: "workflow state of this type is not on the state a create builds",
     error:
       /host\/workflows\.ts:\d+ TS2(?:339 Property 'f' does not exist|345 .*'WState|345 .*\{ h: HId; f: string; \}')/,
-    cells: [
-      "type/workflowState.{money,decimal}.opt",
-      "type/workflowState.{vo,voMoney,voNest}.{plain,opt}",
-    ],
+    cells: ["type/{workflowState,workflowStateRead}.{vo,voMoney,voNest}.{plain,opt}"],
+  },
+  {
+    issue: "#7864",
+    what: "a `File` read back from workflow state is `unknown`",
+    error:
+      /host\/workflows\.ts:\d+ TS2322 Type '(?:unknown|\{\} \| null)(?:\[\])?' is not assignable/,
+    cells: ["type/workflowStateRead.File.{plain,opt,list}"],
   },
 
   // ── Node: storage shapes ────────────────────────────────────────────────
