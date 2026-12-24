@@ -14,6 +14,7 @@ import {
   type PackFormat,
   packFormatForBuiltin,
 } from "../util/builtin-formats.js";
+import { DEV_SCRAPE_TOKEN, RUNTIME_ENV } from "../util/runtime-wire-names.js";
 import { LANGUAGE_VERSION } from "../util/toolchain-version.js";
 
 export type StarterPlatform = "node" | "dotnet" | "elixir" | "java" | "python";
@@ -512,7 +513,7 @@ https://github.com/Loom-Harness/loc/blob/main/docs/auth.md.
 function surfaceLine(platform: StarterPlatform, port: number): string {
   const served =
     platform === "node"
-      ? `\`curl -H 'Authorization: Bearer dev-scrape-token' localhost:${port}/openapi.json\`\n(the \`SCRAPE_TOKEN\` in docker-compose.yml)`
+      ? `\`curl -H 'Authorization: Bearer ${DEV_SCRAPE_TOKEN}' localhost:${port}/openapi.json\`\n(the \`${RUNTIME_ENV.scrapeToken}\` in docker-compose.yml)`
       : "`GET /openapi.json`";
   return `The full surface is in \`contracts/api.openapi.json\` once generated, and\nserved at ${served}.`;
 }
