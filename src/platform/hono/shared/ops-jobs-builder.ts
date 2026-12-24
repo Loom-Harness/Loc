@@ -22,6 +22,7 @@
 import { ref } from "../../../generator/_imports/symbol.js";
 import { jsGlobal, refType, tsNamed } from "../../../generator/_imports/ts.js";
 import { LogEvents } from "../../../generator/_obs/log-events.js";
+import { tsInstantWire } from "../../../generator/typescript/codec-spelling.js";
 import { NODE_FILES, NODE_MODULES, resourceModule } from "../../../generator/typescript/layout.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import type {
@@ -296,7 +297,7 @@ export function renderPurgeStore(jobs: OpsJobs): string {
           `  const conn = ${sqlOf}<Conn>(db);`,
           `  return {`,
           `    purgeBefore: (cutoff: Date): Promise<TableRows[]> =>`,
-          `      remove(conn, AGED_ROWS[database] ?? [], { cutoff: cutoff.toISOString() }),`,
+          `      remove(conn, AGED_ROWS[database] ?? [], { cutoff: ${tsInstantWire("cutoff")} }),`,
           `  };`,
           `}`,
           ``,
@@ -348,7 +349,7 @@ export function renderJobDatabases(jobs: OpsJobs): string {
     `  const closers: (() => Promise<unknown>)[] = [];`,
     `  try {`,
     `    for (const { name, url: runtimeUrl, migratorUrl } of DATABASES) {`,
-    `      const url = process.env[migratorUrl] ?? process.env[runtimeUrl];`,
+    `      const url = process.env[migratorUrl] || process.env[runtimeUrl];`,
     "      if (!url) throw new Error(`${migratorUrl} or ${runtimeUrl} is required.`);",
     ...open,
     `    }`,
