@@ -2,6 +2,21 @@
 
 Line numbers: `main` b0076219 and later may shift them; the function names are what counts.
 
+## Where it stands
+
+**Writes are not gated yet.** W1b and W1c only give rows their types. Until W4 a body
+can still call an operation on the row and save it, so the gated functions are optional.
+Two interim types keep that possible, and each has the slice that closes it:
+
+| Interim | Why it is there | Closed by |
+|---|---|---|
+| `save(row: Order \| ChangedOrder)` takes the class instance | bodies still save the row they called an operation on | W4 converts the bodies, W8 drops the class from the type |
+| `StoredOrder` is the instance and the read-only row at once | bodies still call `order.ship(…)` | W4 converts the bodies, W8 narrows loads to `LoadedOrder` |
+
+`insert` still calls `save`. In W4 `insert` only inserts and `save` only updates, where
+zero rows is the 404 or 409. ARCHB6's marker for #8426 (`storedRow`/`isStored`) and its
+`rowSaved` line then go, and `save-after-delete.mjs` must stay green.
+
 ## The idea that keeps every PR small
 
 One function, `honoWorkflowStmtTarget` (`workflow-builder.ts`), already renders the
@@ -14,32 +29,33 @@ create skips its gate" has no case left; W4 drops it from the plan and the build
 
 ## The rule for a gate that reads
 
-A gate's read takes the handle the calling body's repositories are built over. Every
-gated function takes `db` from its caller, never a module-level one: a gate that read
-through `db` inside its caller's own `tx` hung on a pool of one connection (#8111).
-`honoWorkflowStmtTarget` takes that handle as a required argument, and W4 passes the
-same one on. The corpus fixture `exists-gate-in-transaction` stays green in every PR.
-(Both come with BUGX's fix for #8111.)
+A gated function takes the entry's `work` (`kit/node/platform/work.ts`, step 10) and
+runs its own query through it: `own(work).run((db) => …)`, on the context's own database
+where the app has several. So it reads in the transaction of the body that called it. A
+gate that read through a module-level `db` inside its caller's own `tx` hung on a pool
+of one connection (#8111). The corpus fixture `exists-gate-in-transaction` stays green
+in every PR. Entries that step 10 has not converted yet pass the bridge
+`ambientWork(db, events)`, which ARCHB10 deletes at the end.
 
 ## One shape for every function
 
-`await orders.save(await shipOrder(caller, db, order, "DHL"))`. An act returns the row
+`await orders.save(await shipOrder(work, order, "DHL"))`. An act returns the row
 `save` takes (`ChangedOrder`); a `LoadedOrder` is not saved as it is, so a forgotten
 `await` does not compile. On a second act on the same row it does, and `save` refuses
 the row when it runs. An act that answers returns `{ row, result }`. No generated body
 of the corpus saves a row no operation ran on; W4 keeps each save beside its act.
 
-The arguments are the same for every act: the caller, then the handle, then the row,
-always awaited, whether or not the gate needs them today (ARCHLEAD's ruling on the
-hand-written handler contract). A gate the model gains later changes no call. An act
-that reads no user takes any caller, nobody included, so `ctx.caller` and `ctx.db` are
-on every hand-written handler, also without sign-in.
+The arguments are the same for every act: the work, then the row, always awaited,
+whether or not the gate needs them today. A gate the model gains later changes no call.
+An act that reads no user takes the work of any caller, nobody included, so `ctx.work`
+is on every hand-written handler, also without sign-in. A handler holds the narrow
+`HandedWork`: it can pass it on, and cannot open a transaction or change the caller.
 
 ## Converting in steps
 
 To convert in steps, a repository first returns a row that is **both** things:
 `Order & LoadedOrder`. Old call sites still find `order.ship(…)`; new ones may pass
-it to `shipOrder(caller, db, order, …)`. The last PR narrows it to `LoadedOrder`, and from then on a
+it to `shipOrder(work, order, …)`. The last PR narrows it to `LoadedOrder`, and from then on a
 missed call site does not compile.
 
 ## The slices
@@ -51,16 +67,17 @@ stays the same unless the row says otherwise.
 | # | What | Files | After |
 |---|---|---|---|
 | W1a | Ship `row.ts`, `gate.ts` and every `<agg>.gates.ts`; nothing calls them | `emit.ts`, `layout.ts`, `gates-builder.ts` | the rename train, #8154, W2 |
-| W1b | Drizzle repositories return the double type and gain `insert` and `remove`; `save` calls `assertSettled` first, before step 2's `assertAttachable`. A repository of an aggregate that holds a `File` remembers the file keys, per field, when it loads a row, and `save` compares with those instead of reading the row again: an operation changes the row in place, so the row itself no longer has them | the Drizzle `repository-*` builders, `aggregate-wire.ts` | W1a, steps 2 and 8, #8130, #8131, #8132 |
-| W1c | The same for MikroORM | `emit/mikroorm-*`, `base-reader-builder.ts` | W1b, #8131, A1's change to `base-reader-builder.ts` |
+| W1b | Drizzle repositories return the double type and gain `insert` and `remove`; `save` calls `assertSettled` first, before step 2's `admitFiles`. A repository of an aggregate that holds a `File` remembers the file keys, per field, when it loads a row, and `save` compares with those instead of reading the row again: an operation changes the row in place, so the row itself no longer has them | the Drizzle `repository-*` builders, `aggregate-wire.ts` | W1a, steps 2 and 8, #8130, #8131, #8132 |
+| W1c | The same for MikroORM | `emit/mikroorm-*`, `in-memory-run.ts`. The base readers need no change: they build rows through the shared hydrate | W1b, #8131 |
+| W1d | The gated functions take `work` in place of `(caller, db)`; ships `work.ts` | `gates-builder.ts` | W1c, step 10's first head |
 | W2 | One restricted-imports module | done, waits for a train | #8154 |
 | W3 | One function that spells the caller: `callerScope`, `entryCaller` in `caller-scope.ts`. Which tenant is in use moves into the tenancy plan as step 5's first commit | done, waits for a train | #8179 |
 | W4a | The statement target: gates, `factory-let`, `op-call`, `repo-delete`, `saveBefore`; `ownCopies` uses `isOrder`. **Fixes #8109** | `workflow-builder.ts` | W1b, W1c, W3, the #8111 fix, step 4, and the lanes before it on these files |
 | W4b | The save lines of the four handler and route emitters | `workflow-builder.ts`, `explicit-handlers-builder.ts` | W4a. The audit row a handler inserts after `save` belongs to step 4; converting before it would do those lines twice |
 | W5 | Derived routes, if any are left | `routes-builder.ts` | W4, the dead-routes removal |
-| W6 | Hand-written handlers get `caller` and the read-only row. **Breaks them once** (owner, decision 5), in one train with change A's exits; fixes #8101 | `hatch-wrapper.ts`, the stub, `docs/extern.md` | W4, A1 |
+| W6 | Hand-written handlers get `work` and the read-only row. **Breaks them once** (owner, decision 5), in one train with change A's exits; fixes #8101 | `hatch-wrapper.ts`, the stub, `docs/extern.md` | W4, A1 |
 | W7 | Seeds, observers, generated tests. The gated create of an event-sourced aggregate is new behaviour: its own fixture and head | `emit/seed.ts`, `emit/integration-tests.ts`, `emit/aggregate.ts` | W4, #7822 |
-| W7b | A body moves out of its entry's file and receives `caller` | the workflow and handler builders | with step 6 and ARCHB6 |
+| W7b | A body moves out of its entry's file and receives `work` | the workflow and handler builders | with step 6 and ARCHB6 |
 | W8 | Close it: `LoadedOrder` only, `delete` and the unmarked `save` go, the class and the caller makers join the restricted table, no generated body casts a row, the CLI checks hand-written files. Proof: undo each conversion in turn, and `tsc` or the generator must refuse it | repositories, the W2 table, `src/cli` | all of the above on `main` |
 
 Every slice carries: wire goldens unchanged on both adapters, `exists-gate-in-transaction`
@@ -74,6 +91,10 @@ green, `npm run test:leaks` with no new finding, the corpus `tsc` leg, and its n
    Its proof: remove one call from a generated body, and the census goes red. The same
    for the tests that read `calledText` (`test/_helpers/called-files.ts`), which then goes.
 2. Every save stays beside its act, so `save` receives what the act returned.
+3. A gate that queries runs in an app with several databases (`.on(<database>)`): nothing
+   calls the functions before W4, so nothing has run that path yet.
+4. REC1's decision record D-GATED-WRITES (77804c66ca) lands here, every snippet checked
+   against emitted code; its paragraphs on hand-written handlers land with W6.
 
 ### From ARCHB0's review (#7878, comment 8003567552)
 
