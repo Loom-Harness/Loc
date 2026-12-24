@@ -31,9 +31,9 @@ import { crossOrgEmits } from "../../../../ir/plan/cross-org-emit.js";
 import { apiCallSteps } from "../../../../ir/plan/effect-key.js";
 import { bodyCallGatesUseCurrentUser, bodyGatePlan } from "../../../../ir/plan/gate-ladder.js";
 import {
-  bodyIsolation,
   byIdLoadScope,
   commandCreateReturnsSelf,
+  type WritePoint,
   workflowNeedsCurrentUser,
   workflowRouteErrorStatuses,
   workflowStartKey,
@@ -75,7 +75,7 @@ import {
   sendKeyLines,
 } from "../workflow-send-builder.js";
 import { openWorkflowRun, workflowStateType } from "../workflow-store-builder.js";
-import { countedEntryLines } from "./counted.js";
+import { type CountedEntry, countedEntryLines } from "./counted.js";
 import {
   entryErrorTest,
   entryResultLines,
@@ -92,6 +92,7 @@ import {
   mergeReadRepoRepos,
   NO_CROSS_ORG,
   principalBinding,
+  type RepoHandle,
   RUN_SCOPE,
   readScopeOf,
   renderExprWithParams,
@@ -142,142 +143,89 @@ export function emitWorkflowFnHelpers(wf: WorkflowIR): string[] {
   return out;
 }
 
-export function emitWorkflowRoute(
-  wf: WorkflowIR,
-  ctx: EnrichedBoundedContextIR,
+/** What a workflow's command route is built from. */
+export interface WorkflowRouteInput {
+  readonly wf: WorkflowIR;
+  readonly ctx: EnrichedBoundedContextIR;
   /** The published request-component name — resolved over the WHOLE context by
-   *  `buildWorkflowsFile`, because a collision is a per-document property (F-026). */
-  reqName: string,
-  /** Source-map (workflow-body statement regions) — when passed,
-   *  pushes ONE `OpFragment` covering this route's workflow-body chunk list.
-   *  `http/workflows.ts` is a POOLED file (every workflow + reactor shares
-   *  it), so it never gets a whole-file region — only these fragment-only
-   *  statement regions (mirroring the Elixir pooled-file precedent: pooled
-   *  files stay unmapped at the whole-file grain, but a fragment anchors by
-   *  exact text regardless of what else shares the file). */
-  opFragments?: OpFragment[],
-  /** `persistence: mikroorm` — the saga row this route load-or-allocates is
-   *  the Row ENTITY class (F58). */
-  usingMikro = false,
-  resolveIsolation: (wf: WorkflowIR) => IsolationLevel | undefined = (wf) =>
-    bodyIsolation({ kind: "workflow", wf }).level,
-  records: ReadonlyMap<string, SentRecord> = new Map(),
-  /** The context that declares the workflow, where `ctx` pools several. */
-  home: string = ctx.name,
-  durable?: ReadonlySet<string>,
+   *  `buildWorkflowsFile`, because a collision is a per-document property. */
+  readonly reqName: string;
+  /** Source-map (workflow-body statement regions) — when passed, one
+   *  `OpFragment` is pushed per contiguous run of body statements.  The file
+   *  is POOLED (every workflow and reactor shares it), so it never gets a
+   *  whole-file region: a fragment anchors by its exact text. */
+  readonly opFragments?: OpFragment[] | undefined;
+  /** `persistence: mikroorm` — `db` is the EntityManager. */
+  readonly usingMikro: boolean;
+  /** The level a `transactional` workflow pins (`bodyIsolation`). */
+  readonly level: IsolationLevel | undefined;
+  readonly records: ReadonlyMap<string, SentRecord>;
+  readonly durable?: ReadonlySet<string> | undefined;
   /** Render the body as the `dispatch<Record>` function a record whose one
    *  catcher is this create starts the workflow through, not as the route. */
-  dispatch?: StartDispatch,
+  readonly dispatch?: StartDispatch;
   /** The workflow's database, on a deployable with several: a dispatch takes
    *  its handle through `onDatabase` at entry. */
-  database?: string,
+  readonly database?: string | undefined;
   /** Its tenancy decides the body's cross-tenant emits, its contexts the name
    *  the body's effect keys are told apart by. */
-  sys?: SystemIR,
+  /** The context that declares the workflow, where `ctx` pools several. */
+  readonly home?: string | undefined;
+  readonly sys?: SystemIR | undefined;
   /** A ui listens to this workflow's completion notice. */
-  announced = false,
+  readonly announced: boolean;
   /** The principal's member naming its tenant (`runScopeLines`). */
-  tenantMember?: string,
+  readonly tenantMember?: string | undefined;
   /** A named create routed beside the workflow's own start (`commandStarts`). */
-  beside?: string,
-): string[] {
-  // The body's emits that raise their event across tenants (`crossOrgEmits`).
-  const routeCrossOrg = sys ? crossOrgEmits(sys, wf.statements) : NO_CROSS_ORG;
-  const out: string[] = [];
-  if (dispatch) {
-    out.push(
-      `export async function ${dispatch.fn}(${database === undefined ? "db" : "__given"}: ${wfDbType(usingMikro)}, events: ${TT.DomainEventDispatcher}, __record: ${dispatch.recordTs}${dispatch.usesUser ? `, __currentUser?: import("${authModule("user-types")}").User` : ""}${facadeCreate(wf)?.rateLimit ? ", __entry = false" : ""}) {`,
-    );
-    if (database !== undefined) out.push(`  const db = ${ownHandle(database, "__given")};`);
-  }
-  // `create(…): T { … return <expr> }` — the route answers 200 with the value
-  // (the commandHandler twin); no declared result keeps the 204, byte-identical.
+  readonly beside?: string | undefined;
+}
+
+/** The input plus the facts the parts of the route share. */
+interface RouteFacts extends WorkflowRouteInput {
+  /** `create(…): T { … return <expr> }` — the route answers 200 with the value
+   *  (the commandHandler twin); no declared result answers 204. */
+  readonly result: ReturnType<typeof commandCreateResult>;
+  /** An expected-failure result (`T or E`): 200 declares the success arms and
+   *  each error arm's status its problem body, as on an operation route. */
+  readonly er: ReturnType<typeof commandCreateEntryResult>;
+  readonly split: ReturnType<typeof opUnionResponses> | null;
+  /** The create param that names the instance's key: a state-bearing workflow
+   *  loads or allocates the same saga row its event-triggered starter does, and
+   *  its body renders against `state`.  Absent for a stateless one. */
+  readonly corrParam: ReturnType<typeof commandCreateCorrelationParam>;
+  /** The create param that names an event-sourced workflow's stream: the start
+   *  folds what the stream holds into `state` and appends the events it folds. */
+  readonly streamParam: ReturnType<typeof commandCreateKeyParam>;
+  /** What the body's own fields are read from. */
+  readonly receiver: "state" | "this";
+  /** Parameter name → domain expression, so every reference in the body
+   *  resolves to the wire-converted request field.  A record start reads its one
+   *  parameter from the whole (flat) body.  A dispatch takes the record already
+   *  in domain values: the record itself when the create takes it whole, else
+   *  one field per parameter. */
+  readonly paramExprs: Map<string, string>;
+  /** The repositories the body reads, those a `reading` domain service it calls
+   *  needs included. */
+  readonly repos: ReturnType<typeof collectReposForWorkflow>;
+  readonly handleOf: RepoHandle;
+  /** aggregate name → its repo variable, so an aggregate answer reads its row
+   *  back through the repo (`repo.toWire(agg)`). */
+  readonly repoVarByAgg: ReadonlyMap<string, string>;
+  /** The body's emits that raise their event across tenants. */
+  readonly crossOrg: ReadonlySet<WorkflowStmtIR>;
+  /** The gates and the count a rate-limited start runs ahead of its body. */
+  readonly counted: CountedEntry;
+  /** The body's one write point (`workflowWritePoint`): a `transactional`
+   *  workflow holds its transaction from the first read; a body that sends a
+   *  command opens it at that send; any other body writes in one short
+   *  transaction at its end. */
+  readonly writePoint: WritePoint;
+}
+
+function routeFacts(input: WorkflowRouteInput): RouteFacts {
+  const { wf, ctx, dispatch, records, database, sys, durable } = input;
   const result = commandCreateResult(wf);
-  // An expected-failure result (`T or E`): 200 declares the success arms and
-  // each error arm's status its problem body, as on an operation route.
   const er = commandCreateEntryResult(wf);
-  const split =
-    er && result?.type.kind === "union" ? opUnionResponses(result.type.variants, ctx) : null;
-  if (!dispatch) {
-    out.push(`app.openapi(`);
-    out.push(`  createRoute({`);
-    out.push(`    method: "post",`);
-    out.push(`    path: "${workflowRunPath(wf).slice("/workflows".length)}",`);
-    out.push(`    tags: ["workflows"],`);
-    out.push(`    operationId: "${camelId(opWorkflow(wf.name, beside))}",`);
-    out.push(
-      ...commandMiddlewareLines(
-        ctx,
-        { kind: "workflowStart", owner: { workflow: wf.name } },
-        "    ",
-        resolveIsolation(wf),
-      ),
-    );
-    out.push(`    request: {`);
-    // RS-39 — a workflow started with no input has an optional body.
-    out.push(
-      `      body: { content: { "application/json": { schema: ${reqName} } }${commandBodyOptional(workflowRequestParams(wf, ctx)) ? ", required: false" : ""} },`,
-    );
-    out.push(`    },`);
-    out.push(`    responses: {`);
-    if (result && split) {
-      out.push(
-        `      200: { description: "OK", content: { "application/json": { schema: ${answerSchema(split.successName, result.type, ctx)} } } },`,
-      );
-      for (const s of split.errorStatuses) {
-        out.push(
-          `      ${s.status}: { description: ${JSON.stringify(reasonPhrase(s.status))}, content: { "application/problem+json": { schema: z.union([${T.ProblemDetails}, ${s.arms.map((a) => a.problemName).join(", ")}]) } } },`,
-        );
-      }
-    } else if (result && commandCreateReturnsSelf(wf)) {
-      out.push(
-        `      200: { description: "OK", content: { "application/json": { schema: ${answerSchema(SCHEMA_NAMES.instanceResponse(wf.name), result.type, ctx)} } } },`,
-      );
-    } else if (result) {
-      out.push(
-        `      200: { description: "OK", content: { "application/json": { schema: ${answerSchema(zodForResponse(result.type, false), result.type, ctx)} } } },`,
-      );
-    } else {
-      out.push(`      204: { description: "No content" },`);
-    }
-    // The declared non-2xx set is the plan's (`workflowRouteErrorStatuses`); a
-    // status an error arm answers is declared once, above, with the arm's
-    // problem body.  Only the line idiom is Hono's.
-    const armStatuses = new Set(split?.errorStatuses.map((s) => s.status) ?? []);
-    for (const s of workflowRouteErrorStatuses(wf, ctx)) {
-      if (armStatuses.has(s)) continue;
-      out.push(
-        `      ${s}: { description: ${JSON.stringify(reasonPhrase(s))}, content: { "application/problem+json": { schema: ${T.ProblemDetails} } } },`,
-      );
-    }
-    out.push(`    },`);
-    out.push(`  }),`);
-    out.push(`  async (__c) => {`);
-    // A foreign Content-Type SKIPS hono's zod body validator, leaving `body`
-    // undefined for the param bindings below — refuse it explicitly with the
-    // declared 415 instead (schemathesis F1).
-    out.push(`    requireJsonContentType(__c);`);
-    out.push(`    const body = __c.req.valid("json");`);
-  }
-  // Workflow narrative — `workflow_started` at the command-route entry; the
-  // shared catalog identity (field `workflow`) means a dashboard pivots on one
-  // event name across every backend.  ALS-backed (`renderHonoStoreLogCall`)
-  // since the handler param is `__c`, not the `c` the per-request renderer
-  // hardcodes; the request-bound child logger still resolves via ALS.
-  out.push(`    ${renderHonoStoreLogCall("workflowStarted", `workflow: "${wf.name}"`)}`);
-  // The name this run is announced under, parked on the request context so the
-  // file's single `onError` can close the narrative with `workflow_failed`
-  // whichever arm answers (see the `failedWorkflow` read there).  One
-  // `onError` serves every command + instance-read route in the file, so it
-  // cannot close over `wf` — and an instance READ is not a run, which is why
-  // only the command route sets this.  Typed by the emitted
-  // `ContextVariableMap` augmentation in `obs/log.ts`.
-  if (!dispatch) out.push(`    __c.set("workflow", ${JSON.stringify(wf.name)});`);
-  // Param-name → domain expression; precomputed so factory/repo/op-call
-  // and emit references all resolve to the wire-converted body field.
-  // A record start reads its one parameter from the whole (flat) body.  A
-  // dispatch takes the record already in domain values: the record itself
-  // when the create takes it whole, else one field per parameter.
   const paramExprs = new Map<string, string>();
   const startRecord = workflowStartRecord(wf, ctx);
   for (const p of wf.params) {
@@ -290,25 +238,155 @@ export function emitWorkflowRoute(
           : `__record.${p.name}`,
     );
   }
-  // Map param names to local consts at the top of the route handler.
-  // Avoids re-computing brand conversions on every reference.
-  for (const p of wf.params) {
-    out.push(`    const ${DOMAIN_NAMES.ts.binding(p.name)} = ${paramExprs.get(p.name)};`);
-  }
-  // Bind the request-scoped current user when the workflow body
-  // references `currentUser` (in a guard / precondition / expr).  The
-  // renderer emits the bare token `currentUser`; without this binding
-  // it's an unbound identifier and the handler throws a ReferenceError
-  // (→ 500) before a `requires` guard can deny (→ 403).  Mirrors the
-  // per-operation route binding in routes-builder and the .NET handler's
-  // `var currentUser = _currentUser.User`.  `auth: required` on the
-  // deployable is validated upstream, so the value is present.
-  // The binding is also required when the workflow calls a currentUser-gated
-  // operation — the op's method signature takes a trailing `currentUser`
-  // argument that the op-call renderer threads through (see the `op-call`
-  // case), so `currentUser` must be in scope even if the workflow body
-  // itself never names it.
+  const repos = mergeReadRepoRepos(collectReposForWorkflow(wf), wf, ctx);
+  const handleOf = repoHandles([wf.statements], wf.params);
+  const corrParam = commandCreateCorrelationParam(wf);
+  const streamParam = wf.eventSourced ? commandCreateKeyParam(wf) : undefined;
+  const crossOrg = sys ? crossOrgEmits(sys, wf.statements) : NO_CROSS_ORG;
   const limit = facadeCreate(wf)?.rateLimit;
+  return {
+    ...input,
+    result,
+    er,
+    split: er && result?.type.kind === "union" ? opUnionResponses(result.type.variants, ctx) : null,
+    corrParam,
+    streamParam,
+    receiver: corrParam || streamParam ? "state" : "this",
+    paramExprs,
+    repos,
+    handleOf,
+    repoVarByAgg: new Map(repos.map((r) => [r.aggName, handleOf(r.repoName)])),
+    crossOrg,
+    counted: countedEntryLines({ ...wf, limits: limit ? [limit] : [] }, ctx, {
+      paramExprs,
+      door: "start",
+      crossOrg,
+      principal: true,
+      inDispatch: !!dispatch,
+    }),
+    writePoint: workflowWritePoint(
+      wf,
+      ctx,
+      undefined,
+      durable,
+      (send) => !crossesDatabase(records.get(`${send.context}.${send.record}`), database),
+    ),
+  };
+}
+
+/** A workflow's command route, or the `dispatch<Record>` function that starts
+ *  it: the head, the entry, the body up to its write, and the answer. */
+export function emitWorkflowRoute(input: WorkflowRouteInput): string[] {
+  const r = routeFacts(input);
+  const head = r.dispatch ? dispatchHead(r, r.dispatch) : routeHead(r);
+  const rest = [...routeEntry(r), ...routeWrites(r), ...routeAnswer(r)];
+  if (!r.dispatch) return [...head, ...rest, `  },`, `);`];
+  // The route's body sits two deeper than a module function's.
+  const [signature, ...bindings] = head;
+  const fnBody = [...bindings, ...rest].map((l) => (l.startsWith("  ") ? l.slice(2) : l));
+  return [signature!, ...fnBody, `}`];
+}
+
+/** The dispatch function's signature and its own database handle. */
+function dispatchHead(r: RouteFacts, dispatch: StartDispatch): string[] {
+  const user = dispatch.usesUser
+    ? `, __currentUser?: import("${authModule("user-types")}").User`
+    : "";
+  // A record's limit counts the route's own call, not a body that sends it.
+  const entry = facadeCreate(r.wf)?.rateLimit ? ", __entry = false" : "";
+  return [
+    `export async function ${dispatch.fn}(${r.database === undefined ? "db" : "__given"}: ${wfDbType(r.usingMikro)}, events: ${TT.DomainEventDispatcher}, __record: ${dispatch.recordTs}${user}${entry}) {`,
+    ...(r.database === undefined ? [] : [`  const db = ${ownHandle(r.database, "__given")};`]),
+  ];
+}
+
+/** The route's declaration, down to its parsed request body. */
+function routeHead(r: RouteFacts): string[] {
+  const { wf, ctx, result, split } = r;
+  const out: string[] = [];
+  out.push(`app.openapi(`);
+  out.push(`  createRoute({`);
+  out.push(`    method: "post",`);
+  out.push(`    path: "${workflowRunPath(wf).slice("/workflows".length)}",`);
+  out.push(`    tags: ["workflows"],`);
+  out.push(`    operationId: "${camelId(opWorkflow(wf.name, r.beside))}",`);
+  out.push(
+    ...commandMiddlewareLines(
+      ctx,
+      { kind: "workflowStart", owner: { workflow: wf.name } },
+      "    ",
+      r.level,
+    ),
+  );
+  out.push(`    request: {`);
+  // RS-39 — a workflow started with no input has an optional body.
+  out.push(
+    `      body: { content: { "application/json": { schema: ${r.reqName} } }${commandBodyOptional(workflowRequestParams(wf, ctx)) ? ", required: false" : ""} },`,
+  );
+  out.push(`    },`);
+  out.push(`    responses: {`);
+  if (result && split) {
+    out.push(
+      `      200: { description: "OK", content: { "application/json": { schema: ${answerSchema(split.successName, result.type, ctx)} } } },`,
+    );
+    for (const s of split.errorStatuses) {
+      out.push(
+        `      ${s.status}: { description: ${JSON.stringify(reasonPhrase(s.status))}, content: { "application/problem+json": { schema: z.union([${T.ProblemDetails}, ${s.arms.map((a) => a.problemName).join(", ")}]) } } },`,
+      );
+    }
+  } else if (result) {
+    const schema = commandCreateReturnsSelf(wf)
+      ? SCHEMA_NAMES.instanceResponse(wf.name)
+      : zodForResponse(result.type, false);
+    out.push(
+      `      200: { description: "OK", content: { "application/json": { schema: ${answerSchema(schema, result.type, ctx)} } } },`,
+    );
+  } else {
+    out.push(`      204: { description: "No content" },`);
+  }
+  // The declared non-2xx set is the plan's (`workflowRouteErrorStatuses`); a
+  // status an error arm answers is declared once, above, with the arm's
+  // problem body.  Only the line idiom is Hono's.
+  const armStatuses = new Set(split?.errorStatuses.map((s) => s.status) ?? []);
+  for (const s of workflowRouteErrorStatuses(wf, ctx)) {
+    if (armStatuses.has(s)) continue;
+    out.push(
+      `      ${s}: { description: ${JSON.stringify(reasonPhrase(s))}, content: { "application/problem+json": { schema: ${T.ProblemDetails} } } },`,
+    );
+  }
+  out.push(`    },`);
+  out.push(`  }),`);
+  out.push(`  async (__c) => {`);
+  // A foreign Content-Type SKIPS hono's zod body validator, leaving `body`
+  // undefined for the param bindings below — refuse it explicitly with the
+  // declared 415 instead.
+  out.push(`    requireJsonContentType(__c);`);
+  out.push(`    const body = __c.req.valid("json");`);
+  return out;
+}
+
+/** Everything bound before the body runs: the narrative line, the parameters,
+ *  the caller, the locals the write and the answer use, and the effect keys. */
+function routeEntry(r: RouteFacts): string[] {
+  const { wf, ctx, dispatch, result, er, records } = r;
+  const out: string[] = [];
+  // The shared catalog identity (field `workflow`) means a dashboard pivots on
+  // one event name across every backend.  ALS-backed (`renderHonoStoreLogCall`)
+  // since the handler param is `__c`, not the `c` the per-request renderer
+  // hardcodes; the request-bound child logger still resolves via ALS.
+  out.push(`    ${renderHonoStoreLogCall("workflowStarted", `workflow: "${wf.name}"`)}`);
+  // The name this run is announced under, parked on the request context so the
+  // file's single `onError` can close the narrative with `workflow_failed`
+  // whichever arm answers.  An instance READ is not a run, which is why only
+  // the command route sets this.  Typed by the emitted `ContextVariableMap`
+  // augmentation in `obs/log.ts`.
+  if (!dispatch) out.push(`    __c.set("workflow", ${JSON.stringify(wf.name)});`);
+  for (const p of wf.params) {
+    out.push(`    const ${DOMAIN_NAMES.ts.binding(p.name)} = ${r.paramExprs.get(p.name)};`);
+  }
+  // The body's own reads of `currentUser`, and those of the gates, creates and
+  // commands it reaches, all resolve to this one binding; without it a
+  // `requires` would throw a ReferenceError (500) instead of refusing (403).
   if (
     limitReadsUser(wf) ||
     workflowNeedsCurrentUser(wf, ctx) ||
@@ -322,330 +400,258 @@ export function emitWorkflowRoute(
         : principalBinding({ reaction: false }, "    "),
     );
   }
-  const counted = countedEntryLines({ ...wf, limits: limit ? [limit] : [] }, ctx, {
-    paramExprs,
-    door: "start",
-    crossOrg: routeCrossOrg,
-    principal: true,
-    inDispatch: !!dispatch,
-  });
-  out.push(...counted.lines);
-  // Repos used by this workflow.  Construct on the request `db` for
-  // non-transactional; deferred construction inside the tx callback
-  // for transactional.  Includes the read-repo repos any `reading`-tier
-  // domain-service call needs (domain-services.md rev. 4): the workflow
-  // constructs `new <Agg>Repository(...)` for them so the service is handed a
-  // live handle even when the workflow body never reads that repo itself.
-  const reposNeeded = mergeReadRepoRepos(collectReposForWorkflow(wf), wf, ctx);
-  const handleOf = repoHandles([wf.statements], wf.params);
-  // A body that re-checks a held row's write scope runs in one transaction,
-  // so a row outside the scope fails the whole command and rolls back the
-  // rows it already changed.
-  const writeScope = writeScopeContext(wf.statements, ctx);
-  const hasEmit = workflowEmits(wf.statements).length > 0;
-  if (hasEmit) {
+  out.push(...r.counted.lines);
+  if (workflowEmits(wf.statements).length > 0) {
     out.push(`    const workflowEvents: Events.DomainEvent[] = [];`);
   }
-  // F58 — a state-bearing workflow's COMMAND route must load-or-allocate the
-  // same persisted saga row its event-triggered starter does (`emitHandlerFn`),
-  // and render the body against it.  Without this the body's own-state writes
-  // rendered `this.<field>` inside an arrow function (TS2683) and the
-  // correlation row was never created, so a later `on` reactor for the same key
-  // logged `event_unrouted` forever.  The key is the create param that
-  // name-matches the correlation field — the command-side twin of the reactor's
-  // omitted-`by` rule.  Stateless / event-sourced / key-less workflows keep the
-  // `this` receiver and emit nothing here (byte-identical).
-  const corrParam = commandCreateCorrelationParam(wf);
-  // An event-sourced start addresses its stream the same way: it folds what
-  // the stream holds into `state` and appends the events it folds.
-  const streamParam = wf.eventSourced ? commandCreateKeyParam(wf) : undefined;
-  const wfThis = corrParam || streamParam ? "state" : "this";
-  // aggregate name → its repo variable, so an aggregate answer reads its row
-  // back through the repo (`repo.toWire(agg)`).
-  const repoVarByAgg = new Map(reposNeeded.map((r) => [r.aggName, handleOf(r.repoName)]));
-  const bi = "    ";
   // The result is computed where the body's lets are in scope (inside the
-  // transaction callback) and serialized after it completes — so a transactional workflow's
-  // value is read inside the tx and sent after commit.  `!`: assigned in a callback TS's flow analysis cannot see into.
+  // transaction callback) and serialized after it completes — so a
+  // transactional workflow's value is read inside the tx and sent after commit.  `!`:
+  // assigned in a callback TS's flow analysis cannot see into.
   if (result) out.push(`    let workflowResult!: ${workflowResultTs(wf, result.type, er, ctx)};`);
-  const renderValue = (e: ExprIR) =>
-    renderExprWithParams(e, paramExprs, wfThis, readScopeOf(ctx, handleOf));
-  const resultAssign = (ind: string): string[] =>
-    er
-      ? [
-          ...entryResultLines(er, renderValue, ind, (leaf, rendered, pad) => [
-            `${pad}workflowResult = ${taggedEntryValue(leaf, rendered, repoVarByAgg)};`,
-            // An error rolls the whole command back: it leaves the transaction by
-            // throwing the request's rollback marker.
-            ...(leaf.arm.kind === "error" ? [`${pad}throw __rollback;`] : []),
-          ]),
-        ]
-      : result
-        ? [
-            `${ind}workflowResult = ${commandCreateReturnsSelf(wf) ? "state" : renderValue(result.value)};`,
-          ]
-        : [];
-  // The body's one write point (`workflowWritePoint`): a `transactional`
-  // workflow holds its transaction from the first read; a body that sends a
-  // command opens it at that send; any other body writes in one short
-  // transaction at its end.
-  const writePoint = workflowWritePoint(
-    wf,
-    ctx,
-    undefined,
-    durable,
-    (send) => !crossesDatabase(records.get(`${send.context}.${send.record}`), database),
-  );
-  const holdsTx = writePoint.transaction === "held";
-  const { opensAt } = writePoint;
-  const sendsOn = (inTransaction: boolean) =>
-    bodySends(
-      wf.statements,
-      inTransaction ? { handle: "tx", events: "__deferred" } : { handle: "db", events: "events" },
-      records,
-      database,
-    );
-  const sendsOfBody = sendsOn(writePoint.transaction !== "end");
-  const keyBase = dispatch
+  // The body's calls to other deployables, and its sends to another database,
+  // are keyed under the request's own key, else this execution
+  // (`EFFECT_KEY_BASES`, `SEND_EFFECT_KEY_BASES`).
+  const effectKey = dispatch
     ? "randomUUID()"
-    : requestKeyBase("__c", workflowStartKey(sys, ctx, wf.name, beside));
-  // The body's calls to other deployables are keyed under the request's own
-  // key, else this execution (`EFFECT_KEY_BASES`).
-  if (apiCallSteps(wf.statements).length > 0) out.push(`    beginEffectKeys(${keyBase});`);
-  // A send to another database is keyed under the request's own key first
-  // (`SEND_EFFECT_KEY_BASES`).
-  if (sendsOfBody) out.push(...sendKeyLines(wf.statements, sendsOfBody, keyBase, "    "));
-  // Chunked (one lines-array per top-level statement) rather than the
-  // pre-flattened `renderWorkflowStmts` — byte-identical either way
-  // (`renderWorkflowStmts` IS `chunks.flat()` by construction), but the
-  // per-chunk list lets us surface per-statement sub-regions to the caller
-  // that owns the recorder + this file's final content (source-map).
-  // Both branches render directly at their final indent (no
-  // post-hoc re-indent transform like the .NET transactional path), so the
-  // chunk texts collected here are already the exact text that lands in
-  // `http/workflows.ts`.
-  const pushFragment = (stmtChunks: string[][], statements = wf.statements): void => {
-    if (!opFragments) return;
-    // CAREFUL: `buildWorkflowsFile`'s single call site wraps this function's
-    // ENTIRE return value in a uniform +2-space indent
-    // (`.map((l) => \`  ${l}\`)`) before it lands in the final file — the
-    // fragment text must reflect that FINAL text, so re-apply the identical
-    // per-line transform here (mirrors the .NET transactional re-indent).
-    const chunkTexts = stmtChunks.map((ls) => ls.map((l) => `  ${l}`).join("\n"));
-    if (chunkTexts.length === 0) return;
-    opFragments.push({
-      fragmentText: chunkTexts.join("\n"),
-      subRegions: statementSubRegions(statements, chunkTexts, `${ctx.name}.${wf.name}`),
-    });
-  };
-  // The saga-row load / save run on the SAME handle the body's repositories do
-  // (`tx` inside a transactional workflow), so the instance write commits or
-  // rolls back with the aggregates it orchestrates.
-  if (corrParam || streamParam)
-    out.push(...runScopeLines(wf, dispatch ? "send" : "request", tenantMember, "    "));
-  const run = (handle: string): string => openWorkflowRun(wf, handle, RUN_SCOPE);
-  const streamKey = `${DOMAIN_NAMES.ts.binding(streamParam?.name ?? "")} as string`;
-  const stateLoad = (handle: string, ind: string): string[] =>
-    corrParam
-      ? [
-          `${ind}const state: ${workflowStateType(wf)} = (await ${run(handle)}.load(${corrParam.name})) ?? ${allocateLiteral(
-            wf,
-            ctx,
-            { keyExpr: corrParam.name, usingMikro },
-          )};`,
-        ]
-      : streamParam
-        ? [`${ind}const { state } = await ${run(handle)}.load(${streamKey});`, `${ind}void state;`]
-        : [];
-  const stateSave = (handle: string, ind: string): string[] =>
-    corrParam
-      ? [`${ind}await ${run(handle)}.save(state);`]
-      : [`${ind}await ${run(handle)}.append(${streamKey}, workflowEvents);`];
+    : requestKeyBase("__c", workflowStartKey(r.sys, ctx, wf.name, r.beside));
+  if (apiCallSteps(wf.statements).length > 0) out.push(`    beginEffectKeys(${effectKey});`);
+  const sends = routeSends(r, r.writePoint.transaction !== "end");
+  if (sends) out.push(...sendKeyLines(wf.statements, sends, effectKey, "    "));
+  if (r.corrParam || r.streamParam)
+    out.push(...runScopeLines(wf, dispatch ? "send" : "request", r.tenantMember, "    "));
   // An `error` answer leaves the body, and the transaction open at that point,
   // by throwing the request's rollback marker.
-  if (er) out.push(`${bi}const __rollback = new Error("expected failure");`);
-  // The steps from the write point on, in the plan's order.  The transaction
-  // callback closes at the commit; only the spelling of each step is Hono's.  A
-  // body that writes at its end opens its transaction after the body.
-  const { steps } = writePoint;
+  if (er) out.push(`    const __rollback = new Error("expected failure");`);
+  return out;
+}
+
+/** How the body's sends are rendered, inside its transaction or before it. */
+function routeSends(r: RouteFacts, inTransaction: boolean): SendRendering | undefined {
+  return bodySends(
+    r.wf.statements,
+    inTransaction ? { handle: "tx", events: "__deferred" } : { handle: "db", events: "events" },
+    r.records,
+    r.database,
+  );
+}
+
+/** The assignment of the declared result, read while the body's bindings are in
+ *  scope. */
+function routeResult(r: RouteFacts, ind: string): string[] {
+  const { wf, ctx, result, er } = r;
+  const renderValue = (e: ExprIR) =>
+    renderExprWithParams(e, r.paramExprs, r.receiver, readScopeOf(ctx, r.handleOf));
+  if (er)
+    return entryResultLines(er, renderValue, ind, (leaf, rendered, pad) => [
+      `${pad}workflowResult = ${taggedEntryValue(leaf, rendered, r.repoVarByAgg)};`,
+      // An error rolls the whole command back: it leaves the transaction by
+      // throwing the request's rollback marker.
+      ...(leaf.arm.kind === "error" ? [`${pad}throw __rollback;`] : []),
+    ]);
+  if (!result) return [];
+  // `return this` answers the instance the body leaves.
+  const value = commandCreateReturnsSelf(wf) ? "state" : renderValue(result.value);
+  return [`${ind}workflowResult = ${value};`];
+}
+
+/** The body's statements and its one write, in the plan's order.  The
+ *  transaction callback closes at the commit; only the spelling of each step is
+ *  Hono's. */
+function routeWrites(r: RouteFacts): string[] {
+  const { wf, ctx, dispatch, er, corrParam, streamParam, repos, handleOf, usingMikro, writePoint } =
+    r;
+  const { opensAt, steps } = writePoint;
+  const out: string[] = [];
   const [inner, outer] = splitPostBody(steps, "commit");
-  const [committed, afterFrame] = splitPostBody(outer, "entry-error-answer");
-  const inTx = holdsTx;
+  const [committed, answered] = splitPostBody(outer, "entry-error-answer");
+  const inTx = writePoint.transaction === "held";
   const commits = steps.some((st) => st.kind === "commit");
-  const endTx = writePoint.transaction === "end" && commits;
   const handle = commits ? "tx" : "db";
   // The body's own indent, and the write point's.
-  const bodyInd = inTx ? `${bi}  ` : bi;
-  const ind = commits ? `${bi}  ` : bi;
-  const isolation = resolveIsolation(wf);
-  // The adapter's transaction seam (shared with the audited / provenanced
-  // routes): drizzle `db.transaction`, mikroorm `db.transactional` — an
-  // EntityManager has no `transaction` (TS2551).
-  // Only a `transactional` workflow pins a level (`bodyIsolation`).
-  const txOpts = transactionOpts(isolation, usingMikro);
+  const bodyInd = inTx ? "      " : "    ";
+  const ind = commits ? "      " : "    ";
   const caughtRollback = [
-    `${bi}} catch (err) {`,
-    `${bi}  if (err !== __rollback) throw err;`,
-    `${bi}}`,
+    `    } catch (err) {`,
+    `      if (err !== __rollback) throw err;`,
+    `    }`,
   ];
+  // The instance row loads and saves on the SAME handle the body's repositories
+  // use, so it commits or rolls back with the commands the body sends.
+  const run = (on: string): string => openWorkflowRun(wf, on, RUN_SCOPE);
+  const streamKey = `${DOMAIN_NAMES.ts.binding(streamParam?.name ?? "")} as string`;
   const leaves: PostBodyLeaves = {
     // The commands a body sends save the rows they change and record their
     // history; the body has no row, audit or lineage of its own.
     exitSaves: () => [],
     auditFlush: () => [],
-    stateRowSave: () => stateSave(handle, ind),
+    stateRowSave: () => [
+      corrParam
+        ? `${ind}await ${run(handle)}.save(state);`
+        : `${ind}await ${run(handle)}.append(${streamKey}, workflowEvents);`,
+    ],
     provenanceFlush: () => [],
     // A durable workflow emit is owed with the workflow's writes: its outbox
     // row commits with `tx`, and only the remaining events dispatch after.
     durableCapture: () => [
       `${ind}workflowEvents.splice(0, workflowEvents.length, ...((await events.recordDurable?.(workflowEvents, tx)) ?? workflowEvents));`,
     ],
-    result: () => resultAssign(ind),
-    commit: (st) => [`${bi}}${txOpts});`, ...(st.entry ? caughtRollback : [])],
+    result: () => routeResult(r, ind),
+    commit: (st) => [
+      `    }${transactionOpts(r.level, usingMikro)});`,
+      ...(st.entry ? caughtRollback : []),
+    ],
     // A rolled-back command announces nothing: the buffered aggregate events
     // are dropped with it (and the workflow's own emits, below).
     aggregateEventsFlush: (st) => [
       st.entry && er
-        ? `${bi}if (!(${entryErrorTest(er)})) await __deferred.flush();`
-        : `${bi}await __deferred.flush();`,
+        ? `    if (!(${entryErrorTest(er)})) await __deferred.flush();`
+        : `    await __deferred.flush();`,
     ],
     // A dispatch hands an error variant back to its caller, which answers it.
     entryErrorAnswer: () => (er && !dispatch ? refusalAnswers(er, ctx, "workflowResult") : []),
-    emitDispatch: () => [dispatchWorkflowEvents("    ", routeCrossOrg.size > 0)],
+    emitDispatch: () => [dispatchWorkflowEvents("    ", r.crossOrg.size > 0)],
   };
-  if (commits && !inTx) {
-    // The write point's repositories buffer the operations' events, flushed
-    // once its transaction has committed; a throw skips the flush.
-    out.push(`${bi}const __deferred = deferredDispatcher(events);`);
-  }
-  if (inTx) {
-    // Aggregate events (an operation's `emit`) drain at each repository
-    // `save()`, which here runs on the OUTER `tx` — its own
-    // `this.db.transaction` is only a savepoint, so a per-save dispatch would
-    // announce writes a later statement rolls back (banking-eval B-04).  Hand
-    // every repository a buffering dispatcher and flush it only once the
-    // workflow transaction has committed; a throw skips the flush, so a
-    // rollback discards the buffer.  Durable capture (`recordDurable`) is
-    // delegated straight through, so the outbox row still commits with `tx`.
-    out.push(`${bi}const __deferred = deferredDispatcher(events);`);
-  }
+  // Every repository inside the transaction gets a buffering dispatcher, flushed
+  // once the transaction has committed: a repository's own
+  // `this.db.transaction` is only a savepoint there, so a per-save dispatch
+  // would announce writes a later statement rolls back.  A throw skips the
+  // flush.  Durable capture (`recordDurable`) is delegated straight through, so
+  // the outbox row still commits with `tx`.
+  if (commits) out.push(`    const __deferred = deferredDispatcher(events);`);
   // The `try` spans the body, so a `fail` before the transaction opens leaves
   // through the same catch.
-  if (er) out.push(`${bi}try {`);
-  if (inTx) out.push(`${bi}await ${txWrapperCall(usingMikro)}`);
-  for (const r of reposNeeded) {
-    const stem = handleOf(r.repoName);
-    if (inTx) {
-      out.push(
-        `${bodyInd}const ${stem} = ${openRepository(`${r.aggName}Repository`, "tx", "__deferred")};`,
-      );
-    } else {
-      out.push(
-        `${bodyInd}const ${stem} = ${openRepository(`${r.aggName}Repository`, "db", "events")};`,
-      );
-    }
+  if (er) out.push(`    try {`);
+  if (inTx) out.push(`    await ${txWrapperCall(usingMikro)}`);
+  const [on, raises] = inTx ? ["tx", "__deferred"] : ["db", "events"];
+  for (const repo of repos)
+    out.push(
+      `${bodyInd}const ${handleOf(repo.repoName)} = ${openRepository(`${repo.aggName}Repository`, on, raises)};`,
+    );
+  if (corrParam) {
+    const fresh = allocateLiteral(wf, ctx, { keyExpr: corrParam.name, usingMikro });
+    out.push(
+      `${bodyInd}const state: ${workflowStateType(wf)} = (await ${run(inTx ? "tx" : "db")}.load(${corrParam.name})) ?? ${fresh};`,
+    );
+  } else if (streamParam) {
+    out.push(
+      `${bodyInd}const { state } = await ${run(inTx ? "tx" : "db")}.load(${streamKey});`,
+      `${bodyInd}void state;`,
+    );
   }
-  out.push(...stateLoad(inTx ? "tx" : "db", bodyInd));
-  const branches = branchAnswer(wf.statements, result?.value);
-  const carried = carriedLetLines(branches, ctx.payloads, bodyInd);
+  const answer = branchAnswer(wf.statements, r.result?.value);
+  const carried = carriedLetLines(answer, ctx.payloads, bodyInd);
   out.push(...carried.head);
-  const renderBody = (on: "db" | "tx", sends: SendRendering | undefined, pad: string) => {
-    const chunks = renderWorkflowStmtChunks(
+  // The body's statements, those the counted entry already ran left empty.
+  const renderBody = (on: "db" | "tx", sends: SendRendering | undefined, pad: string) =>
+    renderWorkflowStmtChunks(
       wf.statements,
       honoWorkflowStmtTarget(
         ctx,
         bodyGatePlan(wf.statements, ctx, "start"),
-        paramExprs,
+        r.paramExprs,
         byIdLoadScope(wf, ctx),
         on,
-        wfThis,
-        writeScope,
+        r.receiver,
+        writeScopeContext(wf.statements, ctx),
         sends,
         true,
-        routeCrossOrg,
+        r.crossOrg,
         handleOf,
         undefined,
-        branches,
+        answer,
       ),
       pad,
-    );
-    return chunks.map((chunk, i) => (i < counted.gates ? [] : chunk));
-  };
+    ).map((chunk, i) => (i < r.counted.gates ? [] : chunk));
   // A `from-send` body runs its statements up to `opensAt` on the request's
   // handle and the rest inside the transaction.
-  const reads = opensAt === undefined ? [] : renderBody("db", sendsOn(false), bi).slice(0, opensAt);
-  const body = renderBody(handle, sendsOfBody, opensAt === undefined ? bodyInd : ind);
-  const stmtChunks = [...reads, ...body.slice(reads.length)];
+  const reads =
+    opensAt === undefined ? [] : renderBody("db", routeSends(r, false), "    ").slice(0, opensAt);
+  const rest = renderBody(
+    handle,
+    routeSends(r, writePoint.transaction !== "end"),
+    opensAt === undefined ? bodyInd : ind,
+  ).slice(reads.length);
   // The transaction a body opens after its reads binds the repositories the
   // rest of it uses over its own handle; the names shadow the request's.
   const openLate = (used: readonly string[]): string[] => [
-    `${bi}await ${txWrapperCall(usingMikro)}`,
-    ...reposNeeded
-      .filter((r) => used.includes(handleOf(r.repoName)))
+    `    await ${txWrapperCall(usingMikro)}`,
+    ...repos
+      .filter((repo) => used.includes(handleOf(repo.repoName)))
       .map(
-        (r) =>
-          `${ind}const ${handleOf(r.repoName)} = ${openRepository(`${r.aggName}Repository`, "tx", "__deferred")};`,
+        (repo) =>
+          `${ind}const ${handleOf(repo.repoName)} = ${openRepository(`${repo.aggName}Repository`, "tx", "__deferred")};`,
       ),
   ];
   // An aggregate answer reads the saved row back, over the same transaction.
   const answerRepos = (er?.arms ?? []).flatMap((a) =>
-    a.kind === "aggregate" ? [repoVarByAgg.get(a.name) ?? handleOf(plural(a.name))] : [],
+    a.kind === "aggregate" ? [r.repoVarByAgg.get(a.name) ?? handleOf(plural(a.name))] : [],
   );
-  if (opensAt === undefined) {
-    out.push(...stmtChunks.flat());
-  } else {
-    const rest = body.slice(opensAt).flat();
-    const used = reposNeeded
-      .map((r) => handleOf(r.repoName))
-      .filter((stem) => rest.some((l) => new RegExp(`\\b${stem}\\b`).test(l)));
-    out.push(...reads.flat(), ...openLate([...used, ...answerRepos]), ...rest);
+  out.push(...reads.flat());
+  if (opensAt !== undefined) {
+    const text = rest.flat();
+    const used = repos
+      .map((repo) => handleOf(repo.repoName))
+      .filter((stem) => text.some((l) => new RegExp(`\\b${stem}\\b`).test(l)));
+    out.push(...openLate([...used, ...answerRepos]));
   }
-  out.push(...carried.tail);
+  out.push(...rest.flat(), ...carried.tail);
   // The transaction opens between the reads and the rest, so each half is its
-  // own contiguous text.
-  if (!dispatch) {
-    // Gates that ran ahead of a count are not part of either.
-    const from = counted.gates;
-    const mid = Math.max(from, reads.length);
-    pushFragment(stmtChunks.slice(from, mid), wf.statements.slice(from, mid));
-    pushFragment(stmtChunks.slice(mid), wf.statements.slice(mid));
-  }
-  if (endTx) {
-    // The write point: one short transaction for the state row and the outbox.
-    out.push(...openLate(answerRepos));
-  }
-  out.push(...renderPostBody(inner, leaves));
-  out.push(...renderPostBody(committed, leaves));
+  // own contiguous text; the gates ahead of a count are part of neither.
+  const chunks = [...reads, ...rest];
+  const from = r.counted.gates;
+  const mid = Math.max(from, reads.length);
+  pushRouteFragment(r, chunks.slice(from, mid), wf.statements.slice(from, mid));
+  pushRouteFragment(r, chunks.slice(mid), wf.statements.slice(mid));
+  // An `end` body writes its outbox rows in one short transaction, opened here.
+  if (writePoint.transaction === "end" && commits) out.push(...openLate(answerRepos));
+  out.push(...renderPostBody(inner, leaves), ...renderPostBody(committed, leaves));
   if (er && !commits) out.push(...caughtRollback);
-  out.push(...renderPostBody(afterFrame, leaves));
-  // `workflow_completed` on the success path — emits / a thrown guard / a domain
-  // error short-circuit before reaching here, so the line fires only when the
-  // body ran to its terminal 204.
-  out.push(`    ${renderHonoStoreLogCall("workflowCompleted", `workflow: "${wf.name}"`)}`);
-  if (announced && corrParam) {
+  out.push(...renderPostBody(answered, leaves));
+  return out;
+}
+
+/** Record where a run of body statements lands (source-map).
+ *  `buildWorkflowsFile` indents the whole route by two before it lands in the
+ *  file, and a fragment anchors by the FINAL text, so the same indent is
+ *  applied here.  A dispatch function carries no fragment. */
+function pushRouteFragment(
+  r: RouteFacts,
+  chunks: readonly string[][],
+  statements: WorkflowStmtIR[],
+): void {
+  if (!r.opFragments || r.dispatch || chunks.length === 0) return;
+  const chunkTexts = chunks.map((ls) => ls.map((l) => `  ${l}`).join("\n"));
+  r.opFragments.push({
+    fragmentText: chunkTexts.join("\n"),
+    subRegions: statementSubRegions(statements, chunkTexts, `${r.ctx.name}.${r.wf.name}`),
+  });
+}
+
+/** The success path after the write: the narrative line, the completion notice
+ *  and the answer.  A refusal or a domain error leaves before it. */
+function routeAnswer(r: RouteFacts): string[] {
+  const { wf, ctx, dispatch, result, er, corrParam } = r;
+  const out = [`    ${renderHonoStoreLogCall("workflowCompleted", `workflow: "${wf.name}"`)}`];
+  if (r.announced && corrParam) {
     const announce = announceInstance(wf, "events", corrParam.name);
     // A failed start wrote no instance.
     out.push(er ? `    if (!(${entryErrorTest(er)})) ${announce.trim()}` : `  ${announce}`);
   }
-  const answer = result ? serializedResult(result.type, ctx, home) : { pre: [], value: "" };
+  const answer = result
+    ? serializedResult(result.type, ctx, r.home ?? ctx.name)
+    : { pre: [], value: "" };
   if (dispatch) {
     // What the start answers (`startAnswer`): the create's result, else the
     // started instance's id, else nothing.
     const a = dispatch.answer;
     if (a.kind === "result") {
       if (er) out.push(`    if (${entryErrorTest(er)}) return workflowResult;`);
-      out.push(...answer.pre, `    return ${answer.value};`);
-    } else if (a.kind === "instance-id")
-      out.push(`    return ${DOMAIN_NAMES.ts.binding(a.param.name)};`);
-    else out.push(`    return undefined;`);
-    // The route's body sits two deeper than a module function's.
-    const fnBody = out.slice(1).map((l) => (l.startsWith("  ") ? l.slice(2) : l));
-    return [out[0]!, ...fnBody, `}`];
+      return [...out, ...answer.pre, `    return ${answer.value};`];
+    }
+    const value = a.kind === "instance-id" ? DOMAIN_NAMES.ts.binding(a.param.name) : "undefined";
+    return [...out, `    return ${value};`];
   }
-  out.push(
-    ...(result ? [...answer.pre, ...answerLines(answer.value, 200)] : [answerEmptyLine(204)]),
-  );
-  out.push(`  },`);
-  out.push(`);`);
-  return out;
+  if (!result) return [...out, answerEmptyLine(204)];
+  return [...out, ...answer.pre, ...answerLines(answer.value, 200)];
 }

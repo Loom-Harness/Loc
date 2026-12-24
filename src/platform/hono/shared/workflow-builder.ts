@@ -428,28 +428,27 @@ export function buildWorkflowsFile(
       throw new Error(`workflow start ${start.context}.${start.record} has no dispatch entry`);
     }
     body.push(
-      ...emitWorkflowRoute(
-        start.body,
+      ...emitWorkflowRoute({
+        wf: start.body,
         ctx,
-        "",
-        undefined,
+        reqName: "",
         usingMikro,
-        resolveIsolation,
-        sentRecords,
-        contextOf(start.body.name),
+        level: resolveIsolation(start.body),
+        records: sentRecords,
+        home: contextOf(start.body.name),
         durable,
-        {
+        dispatch: {
           fn: sent.fn,
           recordTs: `{ ${sent.fields.map((f) => `${f.name}: ${renderTsType(f.type)}`).join("; ")} }`,
           ...(startTakesRecord(start) ? { whole: start.create.params[0]!.name } : {}),
           usesUser: sent.usesUser,
           answer: startAnswer(start),
         },
-        databaseOf(start.body),
+        database: databaseOf(start.body),
         sys,
-        noticed.has(start.body.name),
+        announced: noticed.has(start.body.name),
         tenantMember,
-      ),
+      }),
       "",
     );
   }
@@ -464,24 +463,23 @@ export function buildWorkflowsFile(
 
   for (const { wf, beside } of starting) {
     if (!commandRouted(wf)) continue;
-    const route = emitWorkflowRoute(
+    const database = databaseOf(wf);
+    const route = emitWorkflowRoute({
       wf,
       ctx,
-      reqNameFor({ kind: "workflow", workflow: wf.name, create: beside }),
+      reqName: reqNameFor({ kind: "workflow", workflow: wf.name, create: beside }),
       opFragments,
       usingMikro,
-      resolveIsolation,
-      sentRecords,
-      contextOf(wf.name),
+      level: resolveIsolation(wf),
+      records: sentRecords,
+      home: contextOf(wf.name),
       durable,
-      undefined,
-      databaseOf(wf),
+      database,
       sys,
-      noticed.has(wf.name),
+      announced: noticed.has(wf.name),
       tenantMember,
       beside,
-    ).map((l) => `  ${l}`);
-    const database = databaseOf(wf);
+    }).map((l) => `  ${l}`);
     // On a deployable with several databases the route runs on its workflow's
     // own: its handle parameter shadows the router's, taken through
     // `onDatabase`.
