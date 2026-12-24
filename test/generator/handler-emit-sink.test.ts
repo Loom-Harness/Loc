@@ -70,7 +70,7 @@ describe("an `emit` in a commandHandler goes to a declared, dispatched sink", ()
       "const workflowEvents: Events.DomainEvent[] = [];",
       'workflowEvents.push({ type: "Touched", qty: i.qty });',
       "for (const ev of workflowEvents) await events.dispatch(ev);",
-      "return answerEmpty(httpCtx, 204);",
+      "return answerEmpty(c, 204);",
     ]);
   });
 

@@ -23,14 +23,14 @@ export function isEmpty(v: unknown): boolean {
 /** Short id display: first 8 chars + ellipsis, full id in tooltip. */
 export function IdValue({ id }: { id: string | null | undefined }) {
   if (isEmpty(id)) return <EmptyValue />;
-  const s = String(id);
+  const text = String(id);
   return (
     <TooltipProvider delayDuration={200}>
       <Tooltip>
         <TooltipTrigger asChild>
-          <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">{s.slice(0, 8)}…</code>
+          <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">{text.slice(0, 8)}…</code>
         </TooltipTrigger>
-        <TooltipContent>{s}</TooltipContent>
+        <TooltipContent>{text}</TooltipContent>
       </Tooltip>
     </TooltipProvider>
   );
@@ -39,12 +39,12 @@ export function IdValue({ id }: { id: string | null | undefined }) {
 /** Locale-formatted datetime; raw ISO surfaced in tooltip. */
 export function DateTimeValue({ iso }: { iso: string | null | undefined }) {
   if (isEmpty(iso)) return <EmptyValue />;
-  const s = String(iso);
-  let pretty = s;
+  const text = String(iso);
+  let pretty = text;
   try {
-    const d = new Date(s);
-    if (!Number.isNaN(d.getTime())) {
-      pretty = d.toLocaleString({{#if i18nEnabled}}getLocale(){{else}}undefined{{/if}}, {
+    const date = new Date(text);
+    if (!Number.isNaN(date.getTime())) {
+      pretty = date.toLocaleString({{#if i18nEnabled}}getLocale(){{else}}undefined{{/if}}, {
         year: "numeric",
         month: "short",
         day: "2-digit",
@@ -61,7 +61,7 @@ export function DateTimeValue({ iso }: { iso: string | null | undefined }) {
         <TooltipTrigger asChild>
           <span>{pretty}</span>
         </TooltipTrigger>
-        <TooltipContent>{s}</TooltipContent>
+        <TooltipContent>{text}</TooltipContent>
       </Tooltip>
     </TooltipProvider>
   );
@@ -78,20 +78,20 @@ export function BoolValue({ value }: { value: boolean | null | undefined }) {
 /** Locale-aware numeric value. */
 export function NumberValue({ value, decimals = 0 }: { value: number | string | null | undefined; decimals?: number }) {
   if (isEmpty(value)) return <EmptyValue />;
-  const n = typeof value === "number" ? value : Number(value);
-  if (Number.isNaN(n)) return <span>{String(value)}</span>;
-  const fmt = new Intl.NumberFormat({{#if i18nEnabled}}getLocale(){{else}}undefined{{/if}}, {
+  const number = typeof value === "number" ? value : Number(value);
+  if (Number.isNaN(number)) return <span>{String(value)}</span>;
+  const formatter = new Intl.NumberFormat({{#if i18nEnabled}}getLocale(){{else}}undefined{{/if}}, {
     minimumFractionDigits: decimals,
     maximumFractionDigits: Math.max(decimals, 2),
   });
-  return <span className="tabular-nums">{fmt.format(n)}</span>;
+  return <span className="tabular-nums">{formatter.format(number)}</span>;
 }
 
-/** Money value, rendered VERBATIM (M-T1.25): the wire's own digits,
+/** Money value, rendered VERBATIM: the wire's own digits,
  *  locale-neutral — no Number() coercion, no locale grouping, no
  *  currency symbol, no re-scaling.  `currency` prefixes the CODE the
  *  page source declared (`Money(x, currency: "EUR")`); `decimals`
- *  re-scales the digit string.  Neither is invented here — Loom money
+ *  re-scales the digit string.  Neither is invented here — money
  *  has no currency dimension.  Semantics live in `moneyText` below. */
 export function MoneyValue({ value, currency, decimals, localized }: { value: number | string | { toString(): string } | null | undefined; currency?: string; decimals?: number; localized?: boolean }) {
   if (isEmpty(value)) return <EmptyValue />;

@@ -67,6 +67,7 @@ import { runWorkflowReactionChecks } from "./workflow-reactions.mjs";
 import { runCrossDatabaseSendChecks } from "./cross-database-sends.mjs";
 import { runTwoTenancyChecks } from "./two-tenancies.mjs";
 import { runMaskResultChecks } from "./mask-results.mjs";
+import { runMaskedReaderChecks } from "./masked-readers.mjs";
 import { runRequestDedupeChecks } from "./request-dedupe.mjs";
 import { coverageProblems, parseShard, partition, shardOf } from "./shard.mjs";
 
@@ -879,6 +880,18 @@ if (runsCheck("two-tenancies")) {
 if (runsCheck("mask-results")) {
   process.stdout.write("\n▶ mask-results\n");
   const checks = await runMaskResultChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The masked-reader checks (masked-readers.mjs): an event stream and a read
+// port, asked by a caller the mask admits and one it refuses.
+if (runsCheck("masked-readers")) {
+  process.stdout.write("\n▶ masked-readers\n");
+  const checks = await runMaskedReaderChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);

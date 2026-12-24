@@ -45,9 +45,9 @@ describe("expected-failure entry result — node", () => {
     const wf = await fileEnding("node", "host/workflows.ts");
     const pay = section(wf, 'path: "/pay"', 'path: "/hold"');
     expect(pay).toContain("schema: z.union([ProblemDetails, PaymentDeclinedProblem])");
-    expect(pay).toContain('if (workflowResult.type === "PaymentDeclined") throw __rollback;');
+    expect(pay).toContain('if (workflowResult.type === "PaymentDeclined") throw rollback;');
     expect(pay).toContain(
-      'if (!(workflowResult.type === "PaymentDeclined")) await __deferred.flush();',
+      'if (!(workflowResult.type === "PaymentDeclined")) await deferredEvents.flush();',
     );
     const answer = pay.indexOf("status: 409");
     const dispatch = pay.indexOf("for (const ev of workflowEvents)");
@@ -65,7 +65,7 @@ describe("expected-failure entry result — node", () => {
   it("a commandHandler answers the aggregate arm through its serializer", async () => {
     const routes = await fileEnding("node", "/bank-api/routes.ts");
     expect(routes).toContain('return wireArm("Account", accountWire(');
-    expect(routes).toContain("throw __rollback;");
+    expect(routes).toContain("throw rollback;");
   });
 });
 

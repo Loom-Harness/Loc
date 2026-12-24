@@ -1,20 +1,21 @@
 // An aggregate's serializer: `<context>/<aggregate>.wire.ts`.
 //
-//   export function employeeWire(root: Employee, currentUser: User | null) {
-//     return wire({ …, salary: currentUser !== null && (…) ? root.salary : null });
+//   export function employeeWire(employee: Employee, currentUser: User | null) {
+//     return wire({ …, salary: currentUser !== null && (…) ? employee.salary : null });
 //   }
 //
 // A pure function, one expression per field of the declared response record.  An
 // aggregate that masks nothing takes no principal, so adding its first mask
 // fails `tsc` at every exit until the caller is passed.
 //
-// `employeeSnapshot(root)` is the same projection with nothing masked: what the
+// `employeeSnapshot(employee)` is the same projection with nothing masked: what the
 // audit trail stores.  It is a `Snapshot`, which `answer()` refuses.
 
 import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
 import type { EnrichedAggregateIR, EnrichedBoundedContextIR } from "../../ir/types/loom-ir.js";
 import { responseMaskPlan } from "../../ir/util/response-wire.js";
 import { lines } from "../../util/code-builder.js";
+import { lowerFirst } from "../../util/naming.js";
 import { ref } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
 import { aggregateSnapshotName, aggregateWireName } from "./aggregate-wire-names.js";
@@ -46,28 +47,30 @@ export function buildAggregateWireFile(
     classes.add(name);
     return name;
   };
+  const instance = `__${lowerFirst(agg.name)}__0`;
   const project = (withPlan: boolean): string =>
-    wireProjectionEntity(agg, "root", ctx, {
+    wireProjectionEntity(agg, instance, ctx, {
       ...(withPlan && plan ? { plan } : {}),
       partType: domain,
     });
-  const root = `root: ${domain(agg.name)}`;
   const principal = `, currentUser: ${TT.User} | null`;
   const partSerializers = agg.parts
     .filter((p) => parts.has(p.name))
     .flatMap((p) => {
       const inner = partMaskPlan(agg, p, ctx);
-      const project = wireProjectionEntity(p, "root", ctx, {
+      const part = `__${lowerFirst(p.name)}__0`;
+      const project = wireProjectionEntity(p, part, ctx, {
         ...(inner ? { plan: inner } : {}),
         partType: domain,
       });
       return [
         "",
-        `export function ${aggregateWireName(p.name)}(root: ${domain(p.name)}${inner ? principal : ""}) {`,
+        `export function ${aggregateWireName(p.name)}(${part}: ${domain(p.name)}${inner ? principal : ""}) {`,
         `  return ${kit("wire")}(${project});`,
         "}",
       ];
     });
+  const root = `${instance}: ${domain(agg.name)}`;
   const body = lines(
     `export function ${aggregateWireName(agg.name)}(${root}${masked ? principal : ""}) {`,
     `  return ${kit("wire")}(${project(true)});`,

@@ -9,6 +9,9 @@ import type { Cell } from "./axes.js";
 import {
   harvestNames,
   isTypeSlot,
+  LANDINGS,
+  landedNames,
+  landingModel,
   NAME_SLOTS,
   NEUTRAL_NAME,
   NEUTRAL_TYPE,
@@ -201,4 +204,26 @@ export async function sweepNames(
     else retry.push(...s.members);
   }
   return retry.length > 0 ? [...out, ...(await sweep(retry, "node"))] : out;
+}
+
+/** Every type name of the modules an author's type lands in, taken by that
+ *  type.  A model each: most of the names are built from the model's own. */
+export async function sweepLandings(
+  mine: (id: string) => boolean,
+  known: readonly string[],
+): Promise<Outcome[]> {
+  const cells: Cell[] = [];
+  for (const landing of Object.keys(LANDINGS)) {
+    const source = landingModel(landing, NEUTRAL_TYPE);
+    const g = await generate(source);
+    if (!("files" in g))
+      throw new Error(`the '${landing}' landing does not generate: ${g.errors[0]}`);
+    const prefix = `landing/${landing}.`;
+    const listed = known.filter((id) => id.startsWith(prefix)).map((id) => id.slice(prefix.length));
+    const names = landedNames(source, projectOf(g.files, DIR.node));
+    for (const name of new Set([...listed, ...names]))
+      if (mine(prefix + name))
+        cells.push({ id: prefix + name, source: landingModel(landing, name) });
+  }
+  return sweep(cells, "node", BATCH / 5);
 }

@@ -1688,6 +1688,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "A record field's value-object type resolves at link time, so it is in the ctx's value-object scope; no .ddd input reaches the throw.",
   },
+  "src/generator/typescript/render-expr.ts#renderCall": {
+    invariant:
+      "a call lowers to a `repoRead` only in a `reading` domain service, a workflow or a handler, and each of those renderers passes `queryMethod`",
+  },
   "src/generator/typescript/render-expr.ts#renderMoneyBinary": {
     guardedBy: ["loom.operator-non-bool-operands"],
     note: "The only BinOps without a MONEY_METHOD entry are && and ||, which the type validator rejects unless both operands are bool, so a money operand never reaches them.",
@@ -1702,9 +1706,25 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "Exhaustive `never` default over the authz-filter discriminated union; tsc guarantees every variant is handled. (src/generator/typescript/repository-find-predicate.ts:222-225)",
   },
 
-  "src/generator/typescript/ts-output.ts#assertAllowedImports": {
+  "src/generator/typescript/restricted-imports.ts#assertAllowedImports": {
     invariant:
-      "An emitter defect, not an input: which kit names a generated module imports is fixed by the emitter that writes it, and no .ddd input picks one.",
+      "The emitters write every import by a literal path; the migrator, which loads two packages by a computed one, is the named exception.  An operation a model calls `import` or `require` is a declaration, not a call (`restricted-imports.test.ts`).",
+  },
+  "src/generator/typescript/restricted-imports.ts#assertAllowedImports$2": {
+    invariant:
+      "Which module an emitter writes an import into is the emitter's choice, never the model's: a restricted import outside its kinds of module is a generator bug.",
+  },
+  "src/generator/typescript/restricted-imports.ts#assertAllowedImports$3": {
+    invariant:
+      "No emitter exports a restricted name but the barrels of the tables, which the rule admits; the model's own exports are declarations.",
+  },
+  "src/generator/typescript/ts-output.ts#assertNoVirtualModules": {
+    invariant:
+      "An emitter defect, not an input: virtual module names are written by the layout module and resolved in the same emission.",
+  },
+  "src/generator/typescript/ts-output.ts#spellingOf": {
+    invariant:
+      "An emitter defect, not an input: the source map asks only for modules the same emission wrote.",
   },
   "src/generator/vue/from-contract.ts#generateVueFromContract": {
     guardedBy: ["loom.web-deployable-missing-ui"],

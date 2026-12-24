@@ -93,7 +93,7 @@ describe("react projection client", () => {
     expect(m).toContain("export function useSalesTotals() {");
     expect(m).toContain('queryKey: ["projections", "sales_totals"],');
     expect(m).toContain("await api.get(`/projections/sales_totals`)");
-    expect(m).toContain("return SalesTotalsResponse.parse(r);");
+    expect(m).toContain("return SalesTotalsResponse.parse(response);");
   });
 
   it("is NOT emitted for a projection-free app", async () => {

@@ -19,11 +19,7 @@ import { lines } from "../../../util/code-builder.js";
 import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
-import {
-  eventStreamElementFn,
-  eventStreamMasked,
-  mikroEventStreamMethod,
-} from "../event-stream-read.js";
+import { eventStreamMasked, mikroEventStreamMethod } from "../event-stream-read.js";
 import { eventLogRunMethods } from "../in-memory-run.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
 import { ownHandle } from "../own-handle.js";
@@ -39,12 +35,12 @@ import {
   pagedReturnType,
   serializeField,
 } from "../repository-document-builder.js";
-import { repoPortImportLine, repoPortName } from "../repository-port-builder.js";
+import { repoPortImportSlot, repoPortRef } from "../repository-port-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js";
 import { refsTsSymbol, T, TT } from "../ts-symbols.js";
 import { eventRowClassOf } from "./mikroorm-entities.js";
 import { mikroBlobGetByIdLines } from "./mikroorm-filter.js";
-import { usesRawFragment } from "./mikroorm-shared.js";
+import { rowRef, usesRawFragment } from "./mikroorm-shared.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -68,7 +64,7 @@ export function renderMikroEventSourcedRepository(
   /** The context's database, on a deployable with several (`ownHandle`). */
   database?: string,
 ): string {
-  const eventRow = eventRowClassOf(ctx.name);
+  const eventRow = rowRef(eventRowClassOf(ctx.name));
   // With a durable channel in the context, the append and the outbox capture
   // share one transaction.
   const durable = durableOverride ?? hasDurableEvents(ctx);
@@ -157,7 +153,7 @@ export function renderMikroEventSourcedRepository(
   const readsStream = eventStreamReadAggregates(ctx).has(agg.name);
   const streamMasked = readsStream && eventStreamMasked(streamEvents);
   const body = lines(
-    `export class ${agg.name}Repository implements ${repoPortName(agg.name)} {`,
+    `export class ${agg.name}Repository implements ${repoPortRef(agg.name)} {`,
     // Explicit field declarations + constructor assignments, not
     // parameter properties — see emit/value-objects.ts's renderValueObject.
     `  private readonly em: ${TT.EntityManager};`,
@@ -298,7 +294,6 @@ export function renderMikroEventSourcedRepository(
     "      throw new Error(`unknown event type: ${row.type}`);",
     "  }",
     "}",
-    ...(readsStream ? ["", ...eventStreamElementFn(streamEvents, ctx)] : []),
   );
 
   const bodyScan = blankTsLiterals(body);
@@ -325,10 +320,10 @@ export function renderMikroEventSourcedRepository(
       "// Auto-generated.  Do not edit by hand.",
       usesDecimal && `import Decimal from "decimal.js";`,
       // Domain-side repository PORT this concrete implements (audit S7).
-      repoPortImportLine(agg.name),
+      repoPortImportSlot(),
       usesPrincipal && `import { requireCurrentUser } from "${authModule("middleware")}";`,
       usesRaw && `import { raw } from "@mikro-orm/core";`,
-      `import { ${eventRow} } from "${barrel("entities")}";`,
+      tsImportSlot(barrel("entities")),
       // The aggregate root + any contained entity parts (folded in-memory from
       // the stream) — `toWire` projects the part shapes, so their classes must
       // be in scope even though the ES store never touches a child table.

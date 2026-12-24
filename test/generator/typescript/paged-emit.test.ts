@@ -69,7 +69,7 @@ describe("typescript generator — paged reads (P3b)", () => {
     expect(repo).toContain(
       "const inRegionCriterion = (region: string) => eq(schema.warehouses.region, region);",
     );
-    expect(repo).toMatch(/async findAllByInRegion\(region: string, page: number, pageSize: number/);
+    expect(repo).toMatch(/async pageInRegion\(region: string, page: number, pageSize: number/);
     // count + page query both constrained by the region predicate.
     expect(repo).toContain(
       "select({ value: count() }).from(schema.warehouses).where(inRegionCriterion(region))",
@@ -114,7 +114,7 @@ describe("typescript generator — paged reads (P3b)", () => {
       '200: { description: "OK", content: { "application/json": { schema: WarehousePaged } } }',
     );
     expect(api).toContain(
-      "return answer(httpCtx, wirePage(result, (e) => warehouseWire(e)), 200);",
+      "return answer(c, wirePage(result, (item) => warehouseWire(item)), 200);",
     );
   });
 });

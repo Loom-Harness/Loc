@@ -222,7 +222,7 @@ describe("React — server errors are localized by code", () => {
       fieldErrorText({
         type: "custom",
         message: "Qty positive",
-        loomCode: "Sales.Order.rule.qtyPositive",
+        messageCode: "Sales.Order.rule.qtyPositive",
       }),
     ).toBe("Quantité {qty} refusée");
     // A declared field limit: the resolver kept its code AND its bound.
@@ -230,8 +230,8 @@ describe("React — server errors are localized by code", () => {
       fieldErrorText({
         type: "custom",
         message: "Qty must be at least 1",
-        loomCode: "field.min",
-        loomValues: { min: 1 },
+        messageCode: "field.min",
+        messageValues: { min: 1 },
       }),
     ).toBe("Au moins 1");
     // A zod issue with no Loom code is an unnamed rule.
@@ -249,7 +249,7 @@ describe("React — server errors are localized by code", () => {
       expect(s, path).toMatch(/import \{ zodResolver \} from "(\.\.\/)+lib\/zod-resolver";/);
     }
     const resolver = fileOf(files, "web/src/lib/zod-resolver.ts");
-    expect(resolver).toContain("node.loomCode = code;");
-    expect(resolver).toContain("node.loomValues = issue.params.values;");
+    expect(resolver).toContain("node.messageCode = code;");
+    expect(resolver).toContain("node.messageValues = issue.params.values;");
   });
 });

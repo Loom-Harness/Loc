@@ -15,7 +15,7 @@
 // count while the source aggregate's own list still shows the row, trading one
 // silent failure for another.
 //
-// Node passes ONE looked-up row per join ALIAS (`__j0`) to the row's serializer
+// Node passes ONE looked-up row per join ALIAS (`customer`) to the row's serializer
 // rather than the .NET arm's one `out var` per joined SELECT: a `Map.get` is the whole
 // lookup here, so every field on the same alias shares it.
 //
@@ -100,7 +100,7 @@ for (const [adapter, platform] of [
   describe(`query-projection join lookup is total — ${adapter}`, () => {
     it("keeps every wire wrap INSIDE the guarded branch", async () => {
       const src = await handler(platform);
-      const guarded = [...src.matchAll(/(__j\d+) === undefined \? null : (.*?),\n/g)].map((m) => ({
+      const guarded = [...src.matchAll(/(\w+) === undefined \? null : (.*?),\n/g)].map((m) => ({
         bind: m[1]!,
         arm: m[2]!,
       }));
@@ -135,7 +135,7 @@ describe("a join-free query projection", () => {
     const key = [...files.keys()].find((k) => k.endsWith("host/query-projections.wire.ts"));
     const src = files.get(key!)!;
     expect(src).toContain("export function orderWithCustomerWire(\n  r: Order,\n) {");
-    expect(src).not.toContain("__j0");
+    expect(src).not.toMatch(/\bcustomer: Customer \| undefined/);
   });
 });
 
@@ -177,7 +177,7 @@ describe("a join chained off a masked key", () => {
     `);
     const src = files.get([...files.keys()].find((k) => k.endsWith("host/query-projections.ts"))!)!;
     expect(src).toContain(
-      "const __j1 = __j0 === undefined || !__j0_region_seen ? undefined : regionByC.get(__j0.region as string);",
+      "const region = customer === undefined || !seesCustomerRegion ? undefined : regionByC.get(customer.region as string);",
     );
   });
 });

@@ -30,7 +30,7 @@ describe("typescript generator — workflow for-loop + Repo.run", () => {
   it("renders Repo.run as the run method call with a page argument", async () => {
     const wf = (await generateBackendFiles(SRC, "node")).get("host/workflows.ts")!;
     expect(wf).toMatch(
-      /const matched = await \w+\.runByRegion\(rgn, \{ offset: 0, limit: 100 \}\);/,
+      /const matched = await \w+\.findByRegion\(rgn, \{ offset: 0, limit: 100 \}\);/,
     );
   });
 

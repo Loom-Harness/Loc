@@ -152,7 +152,7 @@ export function answeredPage(
   page: string,
   ctx: EnrichedBoundedContextIR,
 ): string {
-  return `${kit("wirePage")}(${page}, (e) => ${answerEnv(ctx).owned("aggregate", aggregate, "e")})`;
+  return `${kit("wirePage")}(${page}, (__e) => ${answerEnv(ctx).owned("aggregate", aggregate, "__e")})`;
 }
 
 /** Whether a handler that answers `t` redacts it for its caller. */
@@ -245,19 +245,19 @@ export function answeredFieldTypes(t: TypeIR, ctx: BoundedContextIR): TypeIR[] {
   }
 }
 
-/** `return answer(httpCtx, <value>, <status>);`, preceded under `trace` by the
+/** `return answer(__c, <value>, <status>);`, preceded under `trace` by the
  *  `wire_out` line naming the answer's keys. */
 export function answerLines(value: string, status: number, trace = false): string[] {
-  if (!trace) return [`    return ${kit("answer")}(httpCtx, ${value}, ${status});`];
+  if (!trace) return [`    return ${kit("answer")}(__c, ${value}, ${status});`];
   return [
     `    const __wire = ${value};`,
-    `    ${renderHonoLogCall("wireOut", "keys: Object.keys(__wire)", "httpCtx")}`,
-    `    return ${kit("answer")}(httpCtx, __wire, ${status});`,
+    `    ${renderHonoLogCall("wireOut", "keys: Object.keys(__wire)", "__c")}`,
+    `    return ${kit("answer")}(__c, __wire, ${status});`,
   ];
 }
 
 export const answerEmptyLine = (status: number): string =>
-  `    return ${kit("answerEmpty")}(httpCtx, ${status});`;
+  `    return ${kit("answerEmpty")}(__c, ${status});`;
 
 /** A created row's `{ id }`. */
 export const answeredId = (id: string): string => `${kit("wireId")}(${id})`;
@@ -312,7 +312,7 @@ export function refusalAnswers(er: EntryResult, ctx: BoundedContextIR, v: string
     ];
     return [
       `    if (${v}.type === ${JSON.stringify(tag)}) {`,
-      `      return ${kit("answerProblem")}(httpCtx, ${status}, { ${members.join(", ")} });`,
+      `      return ${kit("answerProblem")}(__c, ${status}, { ${members.join(", ")} });`,
       `    }`,
     ];
   });

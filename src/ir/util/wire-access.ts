@@ -16,8 +16,12 @@ export type WithAccess = { access?: FieldAccess };
  *   - `secret`   — write-only, never disclosed in any read.
  * Everything else (editable, immutable, managed, token) is included. */
 export function forApiRead<T extends WithAccess>(items: readonly T[]): T[] {
-  return items.filter((f) => f.access !== "internal" && f.access !== "secret");
+  return items.filter((f) => !isNeverRead(f));
 }
+
+/** A field no read discloses. */
+export const isNeverRead = (f: WithAccess): boolean =>
+  f.access === "internal" || f.access === "secret";
 
 /** The members of a value object's one request-and-response schema: an
  *  `internal` one is in neither (phase ⑦ refuses such a value object as client

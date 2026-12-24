@@ -187,7 +187,7 @@ describe("F2 — `mask unless` reaches the non-relational repository builders", 
     // handler's go through the repository's method.
     expect(routes).toMatch(/\barticleWire\(\w+, __maskUser\)/);
     expect(repo).toMatch(
-      /^ {2}toWireMasked\(root: Article, currentUser: User \| null\): unknown \{$/m,
+      /^ {2}toWireMasked\(article: Article, currentUser: User \| null\): unknown \{$/m,
     );
     // …and the signature's `User` is imported, or the file names a free type.
     expect(repo).toContain('import type { User } from "../platform/auth/user-types";');
