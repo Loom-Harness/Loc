@@ -62,6 +62,8 @@ It passes the same scenarios, load checks, race checks and probe (67 of 71). The
 - **No row lock.** `ctx` carries repositories, not a database handle. The run's row version does the job: of two overlapping calls the later fails, and the queue delivers it again. That is why the core runs behind an event and not in the caller's request.
 - **It is still asynchronous.** The run must count tasks whose closing has not been followed yet. The first draft counted waiting tasks, as the TypeScript version can, and failed every run in the load check.
 
+A second reviewer, given all three without earlier conclusions, ranked them for this module: TypeScript, hatch variant, all in the model. For thirty modules with a few engines: hatch variant, TypeScript, all in the model, once the relay stall is fixed.
+
 ## Gaps and bugs
 
 | Issue | What |
@@ -77,6 +79,7 @@ It passes the same scenarios, load checks, race checks and probe (67 of 71). The
 | #8255 | A route written on a workflow's default path is dropped |
 | #8256 | Two replicas starting together on an empty database: one can crash |
 | #8257, #8261 | `[EnumA, EnumB].contains(x)` and `<` on two `string?` generate code that does not typecheck |
+| #8300 | One hanging port call stalls the whole replica |
 | #8258 | A long text in a unique field answers 500 |
 
 Boundaries of the language, not filed: free-form expressions typed by users cannot be evaluated, and the inside of a `json` value cannot be read. Conditions are typed rows with a fixed set of operators; several on one link mean "and".
@@ -85,7 +88,9 @@ Boundaries of the language, not filed: free-form expressions typed by users cann
 
 - Anyone signed in may cancel any run, and there is no tenancy; the `agenticos` spike covers that ground.
 - One timer tick wakes at most 500 due tasks.
-- A port call that hangs holds up the other deliveries of that replica for up to ten seconds each (from reading the generated relay, not measured).
+- A port call that hangs holds up every other delivery of that replica (#8300). With three hanging calls, an unrelated run did not end within 50 s (`stall.mjs.txt`); the TypeScript version was not affected.
+- A cancel can be refused with a version conflict while the run goes on: 1 of 60 in each Loom variant, 0 of 60 in TypeScript. The caller has to send it again.
+- In the hatch variant `inputs` also collects the outputs, so a reader of the run sees both.
 - A time limit ends the run through an event, so work may be accepted for a moment after it.
 - Discarding a parked engine event leaves its run open; an operator should retry it instead.
 - Two edits of one flow at the same moment: one may be refused with 409.
