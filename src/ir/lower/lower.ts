@@ -192,13 +192,9 @@ import type {
 } from "../types/loom-ir.js";
 import { DEFAULT_SOURCE_LOCALE, lit } from "../types/loom-ir.js";
 import { macroNameOf } from "../types/origin.js";
-import {
-  type ApiOperationIR,
-  deriveContextOperations,
-  operationCallName,
-  routeSlot,
-} from "../util/api-surface.js";
+import { type ApiOperationIR, operationCallName, routeSlot } from "../util/api-surface.js";
 import { emitsRestCreate } from "../util/canonical-lifecycle.js";
+import { deriveContextOperations } from "../util/derived-operations.js";
 import { classifyPage, type PageKind, type PageNameCtx } from "../util/page-kind.js";
 import { type RouteOperation, routeOperationsOf } from "../util/route-operations.js";
 import { verifyLoweredModel } from "../verify/verify-lowered.js";

@@ -62,13 +62,10 @@ import type {
   TypeIR,
   WorkflowIR,
 } from "../../types/loom-ir.js";
-import {
-  type ApiOperationIR,
-  apiStatusContext,
-  deriveAggregateOperations,
-} from "../../util/api-surface.js";
+import { type ApiOperationIR, apiStatusContext } from "../../util/api-surface.js";
 import { canonicalDestroy } from "../../util/canonical-lifecycle.js";
 import { declaredResponseFor } from "../../util/declared-response.js";
+import { deriveAggregateOperations } from "../../util/derived-operations.js";
 import {
   e2eDestroyIfMatchApplies,
   e2eIfMatchApplies,
