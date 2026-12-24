@@ -43,6 +43,7 @@ const ENTRIES: ReadonlySet<string> = new Set([
   NODE_FILES.projections,
   NODE_FILES.purgeAudit,
   NODE_FILES.purgeTenant,
+  NODE_FILES.rateLimit,
   NODE_FILES.scheduler,
 ]);
 

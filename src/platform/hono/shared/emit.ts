@@ -348,7 +348,7 @@ import { renderPartnersStore } from "./partners-store-builder.js";
 import { buildProjectionsFile } from "./projection-builder.js";
 import { buildQueryProjectionsFile } from "./projection-query-routes-builder.js";
 import { buildProjectionStoreFile } from "./projection-store-builder.js";
-import { renderRateLimitStore } from "./rate-limit-builder.js";
+import { renderCountCall, renderRateLimitStore } from "./rate-limit-builder.js";
 import { buildRealtimeFile } from "./realtime-builder.js";
 import { anyTimerUsesCron, renderTimerScheduler, renderTimerStore } from "./scheduler-builder.js";
 import { buildWorkflowsFile, type SentRecord, startUsesUser } from "./workflow-builder.js";
@@ -2132,6 +2132,7 @@ export function generateTypeScriptForContexts(
   };
   // The `rateLimited` counter, on the deployable that counts.
   if (system && keepsRateLimits(system.deployable, system.sys)) {
+    out.set(NODE_FILES.rateLimit, renderCountCall());
     out.set(
       NODE_FILES.rateLimitStore,
       renderRateLimitStore(usingMikro ? "mikroorm" : "drizzle", systemTables, databases?.[0]?.name),
