@@ -38,6 +38,11 @@ import {
 } from "../ir/plan/migration-chains.js";
 import { resolveProjectionFill } from "../ir/plan/projection-fill.js";
 import { type FoldRowSeed, foldRowSeeds } from "../ir/plan/projection-fold.js";
+import {
+  keepsRateLimits,
+  RATE_LIMIT_COLUMNS,
+  RATE_LIMIT_PRIMARY_KEY,
+} from "../ir/plan/rate-limit.js";
 import { INSTANCE_UNKNOWN_TENANT, workflowInstanceRowScope } from "../ir/plan/route-scope.js";
 import {
   eventCompatibility,
@@ -50,6 +55,7 @@ import {
   type SystemTables,
   systemTablesOfHost,
 } from "../ir/plan/system-tables.js";
+import { tableReadsByTenant } from "../ir/plan/tenant-index.js";
 import { uniqueKeyFields } from "../ir/plan/unique-key.js";
 import type {
   AggregateIR,
@@ -254,6 +260,9 @@ export function schemaFromModule(
   /** Whether a workflow body the deployable hosts sends to another of its
    *  databases (`keepsSendResults`): its chain then keeps `_send_result`. */
   keepsSendResultTable = false,
+  /** Whether the chain's deployable counts `rateLimited` calls
+   *  (`keepsRateLimits`): its chain then keeps `_rate_limit`. */
+  keepsRateLimitTable = false,
 ): SchemaSnapshot {
   const tables: TableShape[] = [];
   const withContext = include !== "runtime";
@@ -508,6 +517,8 @@ export function schemaFromModule(
   // schema.
   if (withRuntime && keepsSendResultTable)
     tables.push(sendResultTableShape(module.name, systemTables));
+  if (withRuntime && keepsRateLimitTable)
+    tables.push(rateLimitTableShape(module.name, systemTables));
   // `every:` timer single-fire (decision D-TIMER-SINGLE-FIRE): one claim row
   // per timer, advanced once per period by whichever replica claims it first.
   // Machinery, not domain — no context schema.
@@ -708,6 +719,23 @@ function sendResultTableShape(ownerModule: string, t: SystemTables): TableShape 
       ...(c.default === undefined ? {} : { default: c.default }),
     })),
     primaryKey: [...SEND_RESULT_PRIMARY_KEY],
+    foreignKeys: [],
+    indexes: [],
+  };
+}
+
+/** The `rateLimited` counters: one row per (bucket, key, window). */
+function rateLimitTableShape(ownerModule: string, t: SystemTables): TableShape {
+  return {
+    name: t.name.rateLimit,
+    ...(t.schema === undefined ? {} : { schema: t.schema }),
+    ownerModule,
+    columns: RATE_LIMIT_COLUMNS.map((c) => ({
+      name: c.name,
+      type: { kind: c.type } as ColumnType,
+      nullable: c.nullable,
+    })),
+    primaryKey: [...RATE_LIMIT_PRIMARY_KEY],
     foreignKeys: [],
     indexes: [],
   };
@@ -962,9 +990,9 @@ function projectionTableShape(
  *  hits a relation that doesn't exist yet and the migration aborts (a
  *  child part like `pipelines` sorts alphabetically before its parent
  *  `projects`).  Deterministic Kahn's sort with an alphabetical
- *  tiebreak; a genuine FK cycle (none today — DDD parts/associations
- *  point "up" to roots, forming a DAG) falls back to alphabetical order
- *  for the stuck nodes.  Only FKs whose target is also in this set
+ *  tiebreak.  An FK cycle (two aggregates that refer to each other) has no
+ *  such order: it opens at its first table by name, and
+ *  `closeForeignKeyCycles` moves the key that then points forward.  Only FKs whose target is also in this set
  *  constrain the order; references to already-existing tables (a prior
  *  migration, or another module) are treated as satisfied. */
 /** Schema-qualified table key.  Two tables named `orders` in different
@@ -997,12 +1025,56 @@ function orderTablesByFkDependency(tables: TableShape[]): TableShape[] {
     let idx = remaining.findIndex((t) =>
       [...deps.get(qkey(t.schema, t.name))!].every((d) => emitted.has(d)),
     );
-    if (idx === -1) idx = 0; // cycle — best effort, alphabetical
+    // Only a cycle and the tables waiting on it are left: open the cycle at its
+    // first table, so the ones waiting on it still follow their targets.
+    if (idx === -1) {
+      idx = remaining.findIndex((t) => {
+        const self = qkey(t.schema, t.name);
+        const seen = new Set<string>();
+        const stack = [...deps.get(self)!];
+        for (let k = stack.pop(); k !== undefined; k = stack.pop()) {
+          if (k === self) return true;
+          if (emitted.has(k) || seen.has(k)) continue;
+          seen.add(k);
+          stack.push(...deps.get(k)!);
+        }
+        return false;
+      });
+    }
     const [t] = remaining.splice(idx, 1);
     order.push(t);
     emitted.add(qkey(t.schema, t.name));
   }
   return order;
+}
+
+/** Move a new table's foreign key into a table created AFTER it (two aggregates
+ *  that refer to each other) out of its `CREATE TABLE`, to an `addForeignKey`
+ *  behind the last create.  No order lets both keys be inline.  The tables are
+ *  created by this same generation, so the key meets no stored row. */
+function closeForeignKeyCycles(steps: readonly MigrationStep[]): MigrationStep[] {
+  const pending = new Set(
+    steps.flatMap((s) => (s.op === "createTable" ? [qkey(s.table.schema, s.table.name)] : [])),
+  );
+  const closing: MigrationStep[] = [];
+  const out = steps.map((s): MigrationStep => {
+    if (s.op !== "createTable") return s;
+    const { table } = s;
+    pending.delete(qkey(table.schema, table.name));
+    const isLater = (fk: FKShape) => pending.has(qkey(fk.refSchema ?? table.schema, fk.refTable));
+    const later = table.foreignKeys.filter(isLater);
+    if (later.length === 0) return s;
+    for (const fk of later) {
+      closing.push({ op: "addForeignKey", table: table.name, schema: table.schema, fk });
+    }
+    return {
+      ...s,
+      table: { ...table, foreignKeys: table.foreignKeys.filter((fk) => !isLater(fk)) },
+    };
+  });
+  if (closing.length === 0) return out;
+  const end = out.map((s) => s.op).lastIndexOf("createTable") + 1;
+  return [...out.slice(0, end), ...closing, ...out.slice(end)];
 }
 
 /** Embedded-children aggregate (`shape: embedded`): the root stays a
@@ -3349,6 +3421,10 @@ export function buildMigrations(
     const d = sys.deployables.find((x) => x.name === host);
     return d !== undefined && keepsIdempotencyStore(d, deployableView(sys, d));
   };
+  const keepsRateLimitHost = (host: string | undefined): boolean => {
+    const d = sys.deployables.find((x) => x.name === host);
+    return d !== undefined && keepsRateLimits(d, sys);
+  };
   const keepsSendResultHost = (host: string | undefined): boolean => {
     const d = sys.deployables.find((x) => x.name === host);
     return d !== undefined && keepsSendResults(d, deployableView(sys, d));
@@ -3403,6 +3479,7 @@ export function buildMigrations(
         systemTablesOfHost(sys, u.host),
         crossContextRefs,
         u.kind === "deployable" && keepsSendResultHost(u.host),
+        u.kind === "deployable" && keepsRateLimitHost(u.host),
       ),
     );
   }
@@ -3654,6 +3731,13 @@ export function buildMigrations(
       // The refused pass already announced its warnings; the re-derivation
       // would repeat them.
       structuralSteps = policy(true, undefined);
+    }
+    // After the policy pass: a key between two tables this generation creates
+    // is no change to stored rows.  The frozen backends' renderers have no
+    // `addForeignKey` for one, so their chains keep the inline key.
+    const host = sys.deployables.find((d) => d.name === unit.host);
+    if (host && factsFor(host.platform)?.frozen === false) {
+      structuralSteps = closeForeignKeyCycles(structuralSteps);
     }
     // Raw sql steps + ledgered data fix-ups (M-T2.3): emitted exactly once —
     // the baseline's `appliedDataMigrations` records each emitted key — after
@@ -4616,8 +4700,8 @@ function builtinIndexesOf(agg: AggregateIR): ManualIndexIR[] {
   return store.indexes.map((columns) => ({ entity: agg.name, columns }));
 }
 
-/** Derived tenant read indexes (docs/tenancy.md): a `tenantOwned` aggregate's
- *  generated reads ALL prefix on `tenant_id = <claim>`, so any of its tables
+/** Derived tenant read indexes (docs/tenancy.md): an aggregate whose generated
+ *  reads all compare the tenant column (`tableReadsByTenant`), so any of its tables
  *  that physically carries the column gets a non-unique
  *  `<table>_tenant_id_id_idx` over `(tenant_id, <primary key>)` (the FK-index
  *  naming convention).  Applied as a
@@ -4634,13 +4718,7 @@ function withTenantIndex(
   tables: TableShape[],
   pool: readonly AggregateIR[],
 ): TableShape[] {
-  const owned = (a: AggregateIR): boolean => a.capabilities?.includes("tenantOwned") ?? false;
-  // A TPH base's shared table carries `tenant_id` when ANY concrete of the
-  // hierarchy is tenant-owned, so the stance may live only on a subtype.
-  const tphOwned =
-    isTphBase(agg, pool) &&
-    pool.some((c) => isTphConcrete(c, pool) && tableOwnerName(c, pool) === agg.name && owned(c));
-  if (!owned(agg) && !tphOwned) return tables;
+  if (!tableReadsByTenant(agg, pool)) return tables;
   for (const t of tables) {
     if (!t.columns.some((c) => c.name === "tenant_id")) continue;
     // `(tenant_id, <primary key>)`: every generated list is
