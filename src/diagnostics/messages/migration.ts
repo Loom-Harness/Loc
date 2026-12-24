@@ -215,7 +215,7 @@ export const messages = {
   "loom.migration-rename-inferred": (p: { module: unknown; from: unknown; to: unknown }) =>
     `migration for module "${p.module}": inferred a RENAME of ${p.from} -> ${p.to} (one dropped column, one added column, same type and nullability, no backfill and no default). If these are unrelated columns, the old column's data will land under the new name. Declare the intent either way:\n` +
     `    migration "rename-…" { <Aggregate>.<oldField> -> <newField> }   // yes, a rename\n` +
-    `    migration "backfill-…" { <Aggregate>.<newField> = <value> }     // no — a new column, and this is what its existing rows get`,
+    `    migration "backfill-…" { <Aggregate>.<newField> := <value> }     // no — a new column, and this is what its existing rows get`,
   /** One line of `loom.migration-destructive` for a NOT NULL column a built-in
    *  CAPABILITY adds to an existing table, when Loom cannot know what the rows
    *  already there should hold (`tenantOwned`'s tenant, `timestamped`'s

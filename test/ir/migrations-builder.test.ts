@@ -3633,7 +3633,7 @@ describe("applyDestructivePolicy — announces the inferred rename (F-3)", () =>
     expect(w.message).toContain("the old column's data will land under the new name");
     // Both declarations, so the message is actionable either way.
     expect(w.message).toContain("<Aggregate>.<oldField> -> <newField>");
-    expect(w.message).toContain("<Aggregate>.<newField> = <value>");
+    expect(w.message).toContain("<Aggregate>.<newField> := <value>");
   });
 
   it("is a WARNING, not an error — the migration is still derived", () => {

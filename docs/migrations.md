@@ -442,7 +442,7 @@ loom.migration-rename-inferred warning: migration for module "Cat": inferred a R
   nullability, no backfill and no default). If these are unrelated columns, the old column's
   data will land under the new name. Declare the intent either way:
     migration "rename-…" { <Aggregate>.<oldField> -> <newField> }   // yes, a rename
-    migration "backfill-…" { <Aggregate>.<newField> = <value> }     // no — a new column, and this is what its existing rows get
+    migration "backfill-…" { <Aggregate>.<newField> := <value> }     // no — a new column, and this is what its existing rows get
 ```
 
 It is a **warning**, deliberately, and it does not gate the exit code: the
