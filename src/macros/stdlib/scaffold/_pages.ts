@@ -9,9 +9,17 @@ import { AstUtils } from "langium";
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { declaredShapeOf } from "../../../language/binding-layout.js";
 import { headerCalls } from "../../../language/decl-header.js";
-import { type Api, isDeployable, isSubdomain } from "../../../language/generated/ast.js";
+import {
+  type Api,
+  isDeployable,
+  isProjection,
+  isProperty,
+  isSubdomain,
+  type Projection,
+} from "../../../language/generated/ast.js";
 import { apiContexts } from "../../../language/scaffold-api.js";
 import { hostReadsThroughApis } from "../../../platform/reads-through-apis.js";
+import { isMoneyTypeRef } from "../../../util/money-algebra.js";
 import { plural, snake, upperFirst } from "../../../util/naming.js";
 import { camelId, opHandler } from "../../../util/openapi-ids.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
@@ -42,6 +50,7 @@ import {
   instanceReadTargets,
   isCorrelationCandidate,
   queryProjectionReadTargets,
+  workflowStartTargets,
 } from "./_handlers-shared.js";
 import { cloneGateInliningPolicies } from "./_policy-inline.js";
 
@@ -175,7 +184,7 @@ export function pagesForAggregate(agg: Aggregate, ui: Ui, routed?: string): Page
   // `currentUser`-only by validation (`loom.policy-read-gate-not-current-user`),
   // so it ports to the client unchanged.
   const listGate = listReadGateForAggregate(agg);
-  const list = listShapeForAggregate(agg);
+  const list = listShapeForAggregate(agg, api !== undefined);
   return [
     page({
       name: "List",
@@ -210,6 +219,7 @@ export function pagesForAggregate(agg: Aggregate, ui: Ui, routed?: string): Page
       name: "New",
       route: `/${pluralSnake}/new`,
       body: scaffoldNewForm(aggName, {
+        api,
         registry: isTenantRegistry(agg),
         returnsToList: uiReadsThroughApis(ui),
       }),
@@ -329,11 +339,16 @@ export function pagesForWorkflowInstances(wf: Workflow, routed?: string): Page[]
   ];
 }
 
-export function pageForWorkflow(wf: Workflow): Page {
+export function pageForWorkflow(wf: Workflow, routed?: string): Page {
+  // The form writes through the api's start route (`routes(of:)` writes one per
+  // workflow with a command create), named by the record it sends.
+  const ctx = wf.$container as BoundedContext | undefined;
+  const record = ctx && workflowStartTargets(ctx).find((t) => t.workflow === wf)?.record;
+  const start = routed && record ? { api: routed, call: camelId(opHandler(record)) } : undefined;
   return page({
     name: `${upperFirst(wf.name)}Workflow`,
     route: `/workflows/${snake(wf.name)}`,
-    body: scaffoldWorkflowForm(wf.name),
+    body: scaffoldWorkflowForm(wf.name, start),
     menu: {
       section: stringLit("Workflows"),
       label: modelTextExpr("label", [wf.name]),
@@ -357,10 +372,15 @@ export function homePage(
     if (!found) return [];
     // A `<field>Sum` tile is money iff the SOURCE field is — the projection row
     // carries no type the walker can read, so the aggregate decides.
-    const moneyFields = summableFields(agg)
-      .filter((f) => f.primitive === "money")
-      .map((f) => `${f.name}Sum`);
     const route = projectionRouteFor(agg, found.projection, apiFor?.(agg));
+    // On a page that reads through an api, a hand-written projection's own
+    // money fields are too, under any name.
+    const moneyFields = [
+      ...summableFields(agg)
+        .filter((f) => f.primitive === "money")
+        .map((f) => `${f.name}Sum`),
+      ...(route ? declaredMoneyFields(agg, found.projection) : []),
+    ];
     return [{ aggregate: agg.name, apiHandle, ...(route ? { route } : {}), ...found, moneyFields }];
   });
   return page({
@@ -386,6 +406,18 @@ export function homePage(
         })),
     }),
     menu: { hidden: boolLit(true) },
+  });
+}
+
+/** The `money` and built-in `Money` fields the projection `name` declares, when
+ *  the author wrote it. */
+function declaredMoneyFields(agg: Aggregate, name: string): string[] {
+  const ctx = agg.$container as BoundedContext;
+  const declared = ctx.members.find((m): m is Projection => isProjection(m) && m.name === name);
+  return (declared?.members ?? []).filter(isProperty).flatMap((p) => {
+    const base = p.type.base;
+    const amount = !p.type.array && base.$type === "PrimitiveType" && base.name === "money";
+    return amount || isMoneyTypeRef(p.type) ? [p.name] : [];
   });
 }
 

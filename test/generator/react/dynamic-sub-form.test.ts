@@ -13,6 +13,7 @@
 // `fieldArrays` context was threaded through `renderFormOpWiring`.
 
 import { describe, expect, it } from "vitest";
+import { forReferencePair } from "../../_helpers/api-reads.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { withPlurals } from "../../_helpers/plurals.js";
 
@@ -43,7 +44,7 @@ system Shop {
 `;
 
 async function pageTsx(design: string): Promise<string> {
-  const files = await generateSystemFiles(withPlurals(SRC(design)));
+  const files = await generateSystemFiles(forReferencePair(withPlurals(SRC(design))));
   return files.get("web/src/pages/new-order.tsx")!;
 }
 
@@ -105,7 +106,7 @@ system S {
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
   deployable web { platform: web targets: api ui: W { Shop: api } port: 3005 design: ${design} }
 }`;
-    const files = await generateSystemFiles(withPlurals(scalar));
+    const files = await generateSystemFiles(forReferencePair(withPlurals(scalar)));
     const tsx = files.get("web/src/pages/new-widget.tsx")!;
     expect(tsx).not.toContain("useFieldArray");
   });
@@ -149,7 +150,7 @@ system Shop {
 `;
 
   it("hoists useFieldArray for an array-of-VO op parameter", async () => {
-    const files = await generateSystemFiles(withPlurals(OP_SRC));
+    const files = await generateSystemFiles(forReferencePair(withPlurals(OP_SRC)));
     const tsx = files.get("web/src/pages/order-detail.tsx")!;
     expect(tsx).toContain(
       'const { fields: moreFields, append: appendMore, remove: removeMore } = useFieldArray({ control, name: "more" });',

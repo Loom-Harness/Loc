@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { orglessEventNames } from "../../src/ir/plan/event-org.js";
 import { membershipRole } from "../../src/ir/plan/membership-role.js";
+import { usesSettle } from "../../src/ir/plan/test-delivery.js";
 import type { EnrichedDeclaredSystemIR } from "../../src/ir/types/loom-ir.js";
 import {
   contextView,
@@ -15,6 +16,7 @@ import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { isApi, isSystem } from "../../src/language/generated/ast.js";
 import { declaredTenancies } from "../../src/language/tenancy-scope.js";
 import { tenancyFacts } from "../../src/macros/tenancy-facts.js";
+import { systemForSchema } from "../../src/system/deployable-view.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { parseValid } from "../_helpers/parse.js";
 import { twoTenancies } from "../_helpers/two-tenancies.js";
@@ -85,10 +87,23 @@ describe("the view a tenancy gets", () => {
 
   it("the declared system carries no single tenancy, and a reader that cannot choose throws", async () => {
     const sys = await system(BOTH);
-    expect("tenancy" in sys).toBe(false);
     expect(sys.tenancies.map((t) => t.registryName)).toEqual(["Clinic", "Lab"]);
     expect(() => onlyTenancyView(sys, "this test")).toThrow(/this test reads one tenancy/);
     expect(() => contextView(sys, "Visits")).not.toThrow();
+  });
+
+  it.each([
+    ["one tenancy", twoTenancies(["Lab"])],
+    ["two tenancies", BOTH],
+  ])("reading `tenancy` off the declared system throws, with %s", async (_, src) => {
+    // What a plain-JavaScript caller does; the type refuses it.
+    const sys = await system(src);
+    for (const declared of [sys, systemForSchema(sys)]) {
+      expect(() => Reflect.get(declared, "tenancy")).toThrow(
+        /is the declared one and has no single tenancy/,
+      );
+      expect(Object.keys(declared)).not.toContain("tenancy");
+    }
   });
 
   it("with one tenancy the view is the whole system", async () => {
@@ -285,15 +300,46 @@ describe("what may not cross", () => {
     expect(said[0]!.message).toContain("'clinics' (tenancy 'Clinic') and 'labs' (tenancy 'Lab')");
   });
 
-  it("a `test e2e` block is refused, never skipped", async () => {
-    const said = await refusal(
+  it("a test's `in { tenant }` names a seed row of its own target's registry", async () => {
+    // Each registry seeds one row; `north` is a clinic and `delta` a lab.
+    const seeded = edit(
       edit(
         BOTH,
-        "\n}\nlanguage",
-        '\n  test e2e "x" against labs { let a = api.samples.all() }\n}\nlanguage',
+        "aggregate Clinic has crud { name: string }",
+        'aggregate Clinic has crud { name: string }\n      seed default raw { Clinic north { id: "00000000-0000-4000-8000-00000000c001", name: "North" } }',
       ),
+      "aggregate Lab has crud { name: string }",
+      'aggregate Lab has crud { name: string }\n      seed default raw { Lab delta { id: "00000000-0000-4000-8000-00000000ab01", name: "Delta" } }',
     );
-    expect(said).toContain('loom.tenancy-e2e-several-unsupported: `test e2e "x"`');
+    const against = (target: string, org: string): string =>
+      edit(
+        seeded,
+        "\n}\nlanguage",
+        `\n  test e2e "x" against ${target} { in { tenant: ${org} } }\n}\nlanguage`,
+      );
+    expect(await errors(against("clinics", "north"))).toEqual([]);
+    expect(await errors(against("labs", "delta"))).toEqual([]);
+    expect(await refusal(against("labs", "north"))).toContain(
+      "loom.tenancy-test-tenant-unknown: test 'x': `in { tenant: north }` names no tenant",
+    );
+    expect(await refusal(against("labs", "north"))).toContain("registry 'Lab' is labelled `north`");
+    expect(await refusal(against("clinics", "delta"))).toContain(
+      "loom.tenancy-test-tenant-unknown",
+    );
+    expect(await refusal(against("reference", "north"))).toContain(
+      "loom.tenancy-test-tenant-no-tenancy",
+    );
+  });
+
+  it("every view knows the tests of the whole system", async () => {
+    const sys = await system(
+      edit(BOTH, "\n}\nlanguage", '\n  test e2e "x" against labs { settle }\n}\nlanguage'),
+    );
+    const views = ["clinics", "labs", "reference"].map((n) =>
+      deployableView(sys, deployable(sys, n)),
+    );
+    // The suite settles every backend, so every backend serves the hook.
+    expect(views.map(usesSettle)).toEqual([true, true, true]);
   });
 
   it("a macro on an api can't ask for the one tenancy", async () => {

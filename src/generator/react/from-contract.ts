@@ -467,7 +467,10 @@ export function generateReactFromContract(
   // Gated on the wire actually existing for this deployable.
   const hasRealtimeHandlers = realtimeTypes.length > 0 && listens;
   if (hasRealtimeHandlers) {
-    out.set("src/components/RealtimeHandlers.tsx", buildRealtimeHandlers(ui, pack, livePack));
+    out.set(
+      "src/components/RealtimeHandlers.tsx",
+      buildRealtimeHandlers(ui, pack, livePack, routeReads.length > 0),
+    );
   }
   // The `toast(<msg>)` page effect (docs/page-metamodel.md §15) — an `action`
   // body or an `Action { …, then: … }` slot.  The walker renders it as a bare
@@ -527,7 +530,10 @@ export function generateReactFromContract(
   // A web font the theme names is bundled: its Fontsource package is a
   // dependency and the entry loads its stylesheets.
   const themeFonts = prepareThemeFonts(host.theme, pack.manifest.name);
-  out.set("src/main.tsx", withFontImports(renderMain(pack, routerBasename, authUi), themeFonts));
+  out.set(
+    "src/main.tsx",
+    withFontImports(renderMain(pack, routerBasename, authUi, routeReads.length > 0), themeFonts),
+  );
   // Explicit pages with non-conventional names need
   // to register their import + route in App.tsx so React Router
   // can mount them.  Pages that override a scaffolded shape at the

@@ -69,6 +69,16 @@ export function isMoneyName(name: string | undefined): boolean {
   return name === MONEY;
 }
 
+/** Does a source type name the built-in Money, one value of it (present or
+ *  optional)?  The AST half of `isMoneyType` (`src/ir/plan/money-ops.ts`), for
+ *  the macros, which run before lowering. */
+export function isMoneyTypeRef(type: {
+  readonly array?: boolean;
+  readonly base: { readonly $type: string; readonly target?: { readonly $refText: string } };
+}): boolean {
+  return !type.array && type.base.$type === "NamedType" && isMoneyName(type.base.target?.$refText);
+}
+
 /** The scalar primitives a Money scales by. */
 export const MONEY_SCALARS: ReadonlySet<string> = new Set(["int", "long", "decimal"]);
 
