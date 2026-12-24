@@ -43,6 +43,7 @@ import { AUTHZ_LADDERS, declaresE2e, DEV_CLAIMS, featureCases, mountsFileRoutes,
 import { copyHatches, writeCaseSource } from "./case-source.mjs";
 import { optInTestReset, stopServer, waitForPort, waitForPortFree } from "./proc.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
+import { runFoldConcurrencyChecksOnPostgres } from "./fold-concurrency.mjs";
 import { runMikroDeadLetterChecks } from "./dead-letters-mikroorm.mjs";
 import { runMikroInstanceFreshnessChecks } from "./instance-freshness-mikroorm.mjs";
 import { reportChecks } from "./mikro-app.mjs";
@@ -506,9 +507,15 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("workflow-stores"))) {
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
   }
   if (checks.length === 0 || checks.some((c) => !c.ok)) storesFailed = 1;
+// Folds of one row over two connections are each kept (fold-concurrency.mjs), on
+// both adapters: the row lock needs the real Postgres this leg has.
+let foldsBad = false;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("fold-concurrency"))) {
+  process.stdout.write("\n▶ fold-concurrency  [drizzle and mikroorm]\n");
+  foldsBad = !reportChecks(await runFoldConcurrencyChecksOnPostgres({ databaseUrl: DATABASE_URL }));
 }
 
 const wireBad = await wire.finish();
 
 const failed = loop.finish(wireBad);
-process.exit(deadLettersBad || freshnessBad || storesFailed ? 1 : failed);
+process.exit(deadLettersBad || freshnessBad || storesFailed || foldsBad ? 1 : failed);
