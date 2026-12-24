@@ -1,3 +1,0 @@
-{
-  "test/system/diagnostic-firing-census.test.ts#15c6de7af2 :: ir-differs": {"n": 4, "why": "the loom.ui-call-api-shaped fixture: an awaited operation on a named aggregate, whose chain has no source text for the pass to type"}
-}
