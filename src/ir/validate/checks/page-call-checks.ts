@@ -127,7 +127,7 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
       const op = c.resolved.pageApiOp;
       if (!op) continue;
       if (op.bare) {
-        if (!c.formOperand || op.kind !== "operation") {
+        if (!c.formOperand) {
           once({
             severity: "error",
             code: "loom.api-call-argument",

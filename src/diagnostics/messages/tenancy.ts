@@ -31,9 +31,9 @@ export const messages = {
     `test '${p.test}': \`in { tenant }\` needs a system with a tenant registry.`,
   "loom.tenancy-test-tenant-missing": (p: { test: unknown }) =>
     `test '${p.test}': an \`in { … }\` line names its tenant: \`in { tenant: <seeded tenant name> }\`.`,
-  "loom.tenancy-test-tenant-unknown": (p: { test: unknown; tenant: unknown }) =>
+  "loom.tenancy-test-tenant-unknown": (p: { test: unknown; tenant: unknown; registry: unknown }) =>
     `test '${p.test}': \`in { tenant: ${p.tenant} }\` names no tenant: no \`let ${p.tenant}\` is bound above the line, and no row ` +
-    `of the registry's \`seed\` block is labelled \`${p.tenant}\` (\`Org ${p.tenant} { id: "…", … }\`) with a literal \`id\`, or several are.`,
+    `of the \`seed\` block of registry '${p.registry}' is labelled \`${p.tenant}\` (\`${p.registry} ${p.tenant} { id: "…", … }\`) with a literal \`id\`, or several are.`,
   // ----------------------------------------------------------------------
   // src/language/validators/seed.ts
   // ----------------------------------------------------------------------
@@ -375,9 +375,6 @@ export const messages = {
     `read their tenant from \`user.${p.claim}\`, so one token claim is read as the id of two registries.  A ` +
     `tenancy with a \`membership using …\` entry refuses a caller of the other (403); one without lets them in as ` +
     `an empty tenant.  Give each tenancy a claim of its own to keep them apart.`,
-  "loom.tenancy-e2e-several-unsupported": (p: { test: unknown }) =>
-    `\`test e2e "${p.test}"\` runs against a system with several tenancies, and the generated test suite signs ` +
-    `in to one.  Test each tenancy in a model of its own for now.`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/tenancy.ts

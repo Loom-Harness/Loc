@@ -12,7 +12,6 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.tenancy-join-missing": "../tenancy.md#several-tenancies",
   "loom.tenancy-binding-elsewhere": "../tenancy.md#several-tenancies",
   "loom.tenancy-claim-shared": "../tenancy.md#several-tenancies",
-  "loom.tenancy-e2e-several-unsupported": "../tenancy.md#several-tenancies",
   "loom.tenancy-registry-duplicate": "../tenancy.md#several-tenancies",
   "loom.tenancy-block-duplicate": "../tenancy.md#the-tenancy-block",
   "loom.tenancy-join-unknown": "../tenancy.md#the-tenancy-block",

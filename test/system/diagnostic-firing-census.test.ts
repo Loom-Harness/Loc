@@ -6062,6 +6062,7 @@ system P {
     }`,
   ),
 
+  // A hand-written aggregate-shaped call on the reference pair.
   // --- hand-authored `area` identity (the clause census's `Area` fixture) --
   // All three arrived with the page-identity fix and are the next instance of
   // the pattern the lifecycle trio above records: a code landing on `main` with
