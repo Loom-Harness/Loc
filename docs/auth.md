@@ -196,11 +196,25 @@ line gates it, under every enforcement.
 
 A repository declares no reads of its own, so there is no per-read `requires`:
 who may read an aggregate is an access fact, not a property of one query, so it
-lives beside the `allow` / `deny` rules and covers every read at once
+lives beside the `allow` / `deny` rules and covers every read made through the
+aggregate at once: its list, by-id, find and history reads, and each handler
+that reads it
 ([D-READ-GATE-IN-POLICY](decisions/D-READ-GATE-IN-POLICY.md)):
 
 ```ddd
 policy { read Order requires currentUser.role == clerk }
+```
+
+A projection is served under a gate of its own, so the policy line does not
+reach a query-time projection over an aggregate of its own context. One that
+declares none is refused under every `enforcement`
+(`loom.projection-skips-read-gate`): repeat the gate on its header, or write
+`requires true` to publish it on purpose. The same holds for a projection over
+a projection, or over a workflow's instances, that carries a gate. A source of
+a sibling context brings its producer's gate along (see `projection`s above).
+
+```ddd
+projection OrderBook requires currentUser.role == clerk { … from Order as o … }
 ```
 
 Two reads of one aggregate that must answer to different principals
