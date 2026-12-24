@@ -24,8 +24,8 @@ export function savePreconditionArmLines(
   const problems = savePreconditionProblems(contexts);
   if (problems.length === 0) return [];
   const cases = problems.map((r) => {
-    const body = `{ type: ${JSON.stringify(r.type)}, title: ${JSON.stringify(r.title)}, status: ${r.status}, detail: ${JSON.stringify(r.detail)}, instance: c.req.path, code: ${JSON.stringify(r.code)} }`;
-    return `        case ${JSON.stringify(r.error)}: return c.json(${body}, ${r.status}, { "content-type": "application/problem+json" });`;
+    const problem = `{ type: ${JSON.stringify(r.type)}, title: ${JSON.stringify(r.title)}, detail: ${JSON.stringify(r.detail)}, code: ${JSON.stringify(r.code)} }`;
+    return `        case ${JSON.stringify(r.error)}: return ${T.answerProblem}(c, ${r.status}, ${problem});`;
   });
   return [
     `    if (err instanceof ${T.SavePreconditionError}) {`,

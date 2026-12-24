@@ -130,6 +130,7 @@ export function generateMockProject(args: {
     ),
   );
   out.set(NODE_FILES.problemParamsType, kitFile("node", NODE_FILES.problemParamsType));
+  out.set(NODE_FILES.wire, kitFile("node", NODE_FILES.wire));
   out.set("http/mock-runtime.ts", mockRuntimeTs());
   out.set("http/index.ts", renderHttpIndex({ models, routers, auth }));
   finalizeModules(out);

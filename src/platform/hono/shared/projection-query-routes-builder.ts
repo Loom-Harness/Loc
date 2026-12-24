@@ -467,7 +467,7 @@ export function buildQueryProjectionsFile(
     .sort((a, b) => a - b)
     .join(" | ");
   lines.push(
-    `    const problem = (status: ${projProblemUnion}, title: string, detail: string, code: string, params?: Parameters<typeof ${T.problemParams}>[2]) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...${T.problemParams}(code, c.req.path, params) }), status, { "content-type": "application/problem+json", "x-request-id": traceId });`,
+    `    const problem = (status: ${projProblemUnion}, title: string, detail: string, code: string, params?: Parameters<typeof ${T.problemParams}>[2]) => ${T.answerProblem}(c, status, { title, detail, code, ...${T.problemParams}(code, c.req.path, params) }, { "x-request-id": traceId });`,
   );
   lines.push(
     // Ruling D4 (#20): the gate's source text goes to the `forbidden` log line;

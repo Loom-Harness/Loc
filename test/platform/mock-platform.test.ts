@@ -46,6 +46,7 @@ describe("platform: mock — generated project", () => {
       "api/index.ts",
       "api/kernel/problem-params.ts",
       "api/package.json",
+      "api/platform/wire.ts",
       "api/tsconfig.json",
       "api/tsup.config.ts",
     ]);

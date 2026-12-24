@@ -875,7 +875,7 @@ export function buildWorkflowsFile(
   const wfProblemUnion = [...wfStatuses].sort((a, b) => a - b).join(" | ");
   // RFC 7807 responder — application/problem+json + x-request-id header.
   body.push(
-    `    const problem = (status: ${wfProblemUnion}, title: string, detail: string, code: string, params?: Parameters<typeof problemParams>[2]) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...problemParams(code, c.req.path, params) }), status, { "content-type": "application/problem+json", "x-request-id": traceId });`,
+    `    const problem = (status: ${wfProblemUnion}, title: string, detail: string, code: string, params?: Parameters<typeof problemParams>[2]) => ${T.answerProblem}(c, status, { title, detail, code, ...problemParams(code, c.req.path, params) }, { "x-request-id": traceId });`,
   );
   body.push(
     // Ruling D4 (#20): the gate's source text goes to the `forbidden` log line;
@@ -2178,7 +2178,7 @@ export function entryErrorAnswer(
     const d = errorVariantResponse(tag);
     out.push(`${ind}if (${v}.type === ${JSON.stringify(tag)}) {`);
     out.push(
-      `${ind}  return ${c}.json({ ...${v}, type: ${JSON.stringify(d.type)}, title: ${JSON.stringify(d.title)}, status: ${r.status}, detail: ${JSON.stringify(d.detail)}, instance: ${c}.req.path, ${tsErrorVariantExt(ctx, tag, (f) => `${v}.${f}`)} }, ${r.status}, { "content-type": "application/problem+json" });`,
+      `${ind}  return ${T.answerProblem}(${c}, ${r.status}, { type: ${JSON.stringify(d.type)}, title: ${JSON.stringify(d.title)}, detail: ${JSON.stringify(d.detail)}, ${tsErrorVariantExt(ctx, tag, (f) => `${v}.${f}`)}, fields: ${v} });`,
     );
     out.push(`${ind}}`);
   }
