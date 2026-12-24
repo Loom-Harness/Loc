@@ -12,7 +12,7 @@
 //             sees only the shapes its author thought of.  A new reader fails
 //             here until it says why it needs the predicate itself.
 //   rendered  every mask-point kind has, in `RENDERERS`, the emitter files that
-//             redact it on the five backends, or on the live backends with
+//             redact it on the live backends, with
 //             the post-freeze construct every frozen one refuses it under
 //             (`src/util/post-freeze-constructs.ts`), or a dated deferral
 //             naming the issue that owns the gap.  A deferral expires.
@@ -30,6 +30,7 @@ import {
 } from "../../src/util/post-freeze-constructs.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { REPO_ROOT } from "../_helpers/ddd-corpus.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 const SCANNED = ["src/conformance", "src/generator", "src/ir", "src/platform", "src/system"];
 
@@ -62,22 +63,12 @@ type ReaderRole =
 /** How many files render a predicate they read off a field.  A renderer should
  *  be handed the predicate by the plan's mask point, so this may only shrink:
  *  lower it with each file that stops. */
-const MAX_RENDERERS = 18;
+const MAX_RENDERERS = 8;
 
 const READERS: Readonly<Record<string, ReaderRole>> = {
   "src/conformance/probes.ts": "probes",
   "src/conformance/sweep-facts.ts": "probes",
   "src/generator/_payload/union-wire.ts": "renders",
-  "src/generator/dotnet/cqrs/queries.ts": "renders",
-  "src/generator/dotnet/dto-mapping.ts": "renders",
-  "src/generator/dotnet/emit/audit-history.ts": "renders",
-  "src/generator/elixir/vanilla/audit-history-emit.ts": "renders",
-  "src/generator/elixir/vanilla/openapi-emit.ts": "renders",
-  "src/generator/java/emit/audit-history.ts": "renders",
-  "src/generator/java/emit/dto.ts": "renders",
-  "src/generator/java/emit/openapi-docs.ts": "renders",
-  "src/generator/python/emit/audit-history.ts": "renders",
-  "src/generator/python/routes-builder.ts": "renders",
   "src/generator/typescript/emit/history-actors.ts": "renders",
   "src/generator/typescript/emit/read-port.ts": "renders",
   "src/generator/typescript/event-stream-read.ts": "renders",
@@ -124,22 +115,11 @@ interface Readers {
  *  runtime mask: phase ⑦ refuses the masked cases (`loom.mask-flow`). */
 const RENDERERS: Readonly<Record<MaskPointKind, Readers | LiveRenderers | Waiver>> = {
   response: {
-    readers: [
-      "src/generator/typescript/aggregate-wire.ts",
-      "src/generator/dotnet/dto-mapping.ts",
-      "src/generator/elixir/vanilla/wire-serialize.ts",
-      "src/generator/python/repository-builder.ts",
-      "src/generator/java/emit/dto.ts",
-    ],
+    readers: ["src/generator/typescript/aggregate-wire.ts"],
   },
   history: {
     unmasked: { node: "a history is shown as recorded, under the gate of `read AuditEntry`" },
-    readers: [
-      "src/generator/dotnet/emit/audit-history.ts",
-      "src/generator/elixir/vanilla/audit-history-emit.ts",
-      "src/generator/python/emit/audit-history.ts",
-      "src/generator/java/emit/audit-history.ts",
-    ],
+    readers: [],
   },
   projectionSource: {
     deferred:
@@ -177,16 +157,6 @@ const REDACTS =
 /** The backends that take new rendering. */
 const LIVE_BACKENDS = backendPlatformNames().filter((p) => factsFor(p)?.frozen === false);
 
-function sourceFiles(dir: string): string[] {
-  const out: string[] = [];
-  for (const entry of fs.readdirSync(path.join(REPO_ROOT, dir), { withFileTypes: true })) {
-    const rel = `${dir}/${entry.name}`;
-    if (entry.isDirectory()) out.push(...sourceFiles(rel));
-    else if (entry.name.endsWith(".ts") && !entry.name.endsWith(".d.ts")) out.push(rel);
-  }
-  return out;
-}
-
 /** The file's text with comments blanked, so prose is not code. */
 function code(rel: string): string {
   return fs
@@ -209,8 +179,8 @@ function waiverProblem(w: Waiver, today: Date): string {
 
 describe("mask-point census: the plan decides where masks apply", () => {
   it("readers: every file reading a field's mask says what for", () => {
-    const files = SCANNED.flatMap(sourceFiles);
-    expectReach("source files", files.length, 1200);
+    const files = SCANNED.flatMap(liveSourceFiles);
+    expectReach("source files", files.length, 910);
     const readers = files.filter((f) => READS_MASK.test(code(f)));
     expect(
       readers.filter((f) => !(f in READERS)),
@@ -227,7 +197,7 @@ describe("mask-point census: the plan decides where masks apply", () => {
     ).toEqual([]);
   });
 
-  it("rendered: every mask-point kind has a renderer on five backends or a live deferral", () => {
+  it("rendered: every mask-point kind has a renderer on every live backend or a live deferral", () => {
     const today = new Date();
     const problems: string[] = [];
     for (const [kind, r] of Object.entries(RENDERERS) as [
@@ -246,7 +216,7 @@ describe("mask-point census: the plan decides where masks apply", () => {
         if (!POST_FREEZE_CONSTRUCTS.includes(r.refusedOnFrozen)) {
           problems.push(`${kind}: ${r.refusedOnFrozen} is not a post-freeze construct`);
         }
-      } else if (r.readers.length + Object.keys(r.unmasked ?? {}).length !== 5) {
+      } else if (r.readers.length + Object.keys(r.unmasked ?? {}).length !== LIVE_BACKENDS.length) {
         problems.push(`${kind}: ${r.readers.length} readers, not one per backend that masks`);
       }
       for (const f of "live" in r ? r.live : r.readers) {

@@ -9,11 +9,12 @@
 // uses. A `Map<string, string>` that is NOT a file map (a name → expression
 // table, a lookup) keeps a plain map under any other name.
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
 import { REPO_ROOT } from "../_helpers/ddd-corpus.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 const ROOTS = ["src/generator", "src/platform", "src/system"];
 const OUTPUT_MAP_NAMES = ["out", "files", "prefixed"];
@@ -23,19 +24,7 @@ const OUTPUT_MAP_NAMES = ["out", "files", "prefixed"];
  *  a stale entry fails the census below. */
 const NOT_FILE_MAPS: Record<string, string> = {
   "src/generator/_frontend/page-identity.ts": "page slot key → module path (an index, not files)",
-  "src/generator/python/emit/wire-constraints.ts": "field name → pydantic kwargs",
-  "src/generator/feliz/store-persist.ts": "model field → init expression",
-  "src/generator/flutter/store-persist.ts": "field name → build() initializer",
-  "src/generator/elixir/sidebar-emit.ts": "route → HEEx gate expression",
 };
-
-function* tsFiles(dir: string): Generator<string> {
-  for (const name of readdirSync(dir)) {
-    const p = join(dir, name);
-    if (statSync(p).isDirectory()) yield* tsFiles(p);
-    else if (p.endsWith(".ts") && !p.endsWith(".d.ts")) yield p;
-  }
-}
 
 const PLAIN_OUTPUT_MAP = new RegExp(
   String.raw`\b(?:const|let)\s+(${OUTPUT_MAP_NAMES.join("|")})\s*(?::\s*Map<string,\s*string>\s*)?=\s*new Map(?:<string,\s*string>)?\(\)`,
@@ -44,14 +33,11 @@ const PLAIN_OUTPUT_MAP = new RegExp(
 
 function scan(): Map<string, string[]> {
   const hits = new Map<string, string[]>();
-  for (const root of ROOTS) {
-    for (const abs of tsFiles(join(REPO_ROOT, root))) {
-      const rel = relative(REPO_ROOT, abs);
-      const text = readFileSync(abs, "utf8");
-      for (const m of text.matchAll(PLAIN_OUTPUT_MAP)) {
-        const line = text.slice(0, m.index).split("\n").length;
-        (hits.get(rel) ?? hits.set(rel, []).get(rel)!).push(`${rel}:${line}  ${m[0]}`);
-      }
+  for (const rel of ROOTS.flatMap(liveSourceFiles)) {
+    const text = readFileSync(join(REPO_ROOT, rel), "utf8");
+    for (const m of text.matchAll(PLAIN_OUTPUT_MAP)) {
+      const line = text.slice(0, m.index).split("\n").length;
+      (hits.get(rel) ?? hits.set(rel, []).get(rel)!).push(`${rel}:${line}  ${m[0]}`);
     }
   }
   return hits;
