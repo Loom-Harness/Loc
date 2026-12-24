@@ -239,7 +239,8 @@ export function validateUiReadsServed(sys: DeclaredSystemIR, diags: LoomDiagnost
       };
       // aggregate a form's picker lists → where no route serves that list.
       const unlisted = new Map<string, { subdomain: string; forms: Set<string> }>();
-      const notePickers = (call: Extract<ExprIR, { kind: "call" }>): void => {
+      const notePickers = (call: ExprIR): void => {
+        if (call.kind !== "call") return;
         for (const { target: aggName, form } of pickerTargets(call, contexts)) {
           const o = owner.get(aggName);
           // An unserved context is the reads' complaint; a self-hosted ui
@@ -253,7 +254,7 @@ export function validateUiReadsServed(sys: DeclaredSystemIR, diags: LoomDiagnost
       };
       const scan = (site: string, s: ScannedBody): void => {
         const visit = (e: ExprIR): void => {
-          if (e.kind === "call") notePickers(e);
+          notePickers(e);
           if (e.kind === "ref") {
             if (e.refKind === "unknown") note(e.name, site);
             return;
