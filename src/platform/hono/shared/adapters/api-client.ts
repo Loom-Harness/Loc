@@ -203,8 +203,8 @@ function declareWireTypes(
     } else if (t.kind === "entity") {
       const part = agg.parts.find((x) => x.name === t.name);
       if (part) {
-        declare(`${part.name}Response`, () =>
-          object(`${part.name}Response`, responseWireFor(ctx.payloads, part)),
+        declare(SCHEMA_NAMES.response(part.name), () =>
+          object(SCHEMA_NAMES.response(part.name), responseWireFor(ctx.payloads, part)),
         );
       }
     }
@@ -220,7 +220,8 @@ function taggedRowSchema(
   schemaName: string,
 ): string[] {
   const members = variants.map(
-    (v) => `${v.aggregate.name}Response.extend({ type: z.literal(${JSON.stringify(v.tag)}) })`,
+    (v) =>
+      `${SCHEMA_NAMES.response(v.aggregate.name)}.extend({ type: z.literal(${JSON.stringify(v.tag)}) })`,
   );
   return [`export const ${schemaName} = z.discriminatedUnion("type", [${members.join(", ")}]);`];
 }
@@ -299,13 +300,13 @@ export function emitApiClientModule(
         op.responseType?.kind === "entity" ? op.responseType.name : (absentAgg ?? coll?.agg);
       const home = respAgg ? aggregateNamed(sys, respAgg) : undefined;
       const agg = home?.agg;
-      const schemaName = agg ? `${agg.name}Response` : undefined;
+      const schemaName = agg ? SCHEMA_NAMES.response(agg.name) : undefined;
       // A polymorphic base read answers tagged rows — the discriminated union
       // of each concrete's own row schema with its `type` tag — never the
       // abstract base's own field list.
       if (poly) {
         for (const v of poly.variants) {
-          const variantName = `${v.aggregate.name}Response`;
+          const variantName = SCHEMA_NAMES.response(v.aggregate.name);
           if (emittedSchemas.has(variantName)) continue;
           emittedSchemas.add(variantName);
           responseSchema(v.aggregate, ctx, variantName, emittedSchemas, out);

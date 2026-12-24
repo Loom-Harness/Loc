@@ -21,7 +21,7 @@ import {
   targetFields,
 } from "../../api/index.js";
 import { getHandlerName, getReadSource } from "./_get-shared.js";
-import { QUERY_PARAM, queryRecordName } from "./_handlers-shared.js";
+import { QUERY_PARAM, queryRecordName, recordLocal } from "./_handlers-shared.js";
 
 /** Expose a single-row read on the wire — the twin of `pagedHandler` for one
  *  row.  The read is a `criterion` (its first match) or a declared `unique (…)`
@@ -35,8 +35,8 @@ import { QUERY_PARAM, queryRecordName } from "./_handlers-shared.js";
  *
  *   queryHandler GetOrderByCode(code: string): Order {
  *     requires Clerks()
- *     if let x = Orders.find(ByCode(code)) {
- *       return x
+ *     if let order = Orders.find(ByCode(code)) {
+ *       return order
  *     } else {
  *       notFound "not_found"
  *     }
@@ -44,8 +44,8 @@ import { QUERY_PARAM, queryRecordName } from "./_handlers-shared.js";
  *
  *   // the key form reads the key itself — `getBy` answers the 404 on a miss:
  *   queryHandler GetOrderByCode(code: string): Order {
- *     let x = Orders.getBy(code: code)
- *     return x
+ *     let order = Orders.getBy(code: code)
+ *     return order
  *   }
  *
  *  The handler returns the aggregate's wire shape and a miss answers 404, which
@@ -114,6 +114,7 @@ export default defineMacro({
     const fromQuery = (name: string) => memberAccess(nameRef(QUERY_PARAM), name) as Expression;
     let fields: ReturnType<typeof field>[];
     let read: Statement[];
+    const local = recordLocal(src.aggName);
     if (src.kind === "criterion") {
       // The criterion's declared params → the record's fields, cloned through
       // the factories so a `Money` / `X id` type keeps its resolved type.
@@ -131,7 +132,7 @@ export default defineMacro({
       // The miss answers the find-absence token (RS-27), the `detail` the
       // declared find's route answered — and the key form's `getBy` answers.
       read = [
-        ifLetStmt("x", lookup, [returnStmt(nameRef("x"))], [notFoundStmt(FIND_ABSENT_DETAIL)]),
+        ifLetStmt(local, lookup, [returnStmt(nameRef(local))], [notFoundStmt(FIND_ABSENT_DETAIL)]),
       ];
     } else {
       const declared = new Map(targetFields(src.aggregate).map((f) => [f.name, f]));
@@ -145,13 +146,13 @@ export default defineMacro({
       });
       read = [
         letStmt(
-          "x",
+          local,
           memberAccess(nameRef(repo.name), repoOpVerb("load-by-key", "key"), {
             call: true,
             namedArgs: src.columns.map((c) => ({ name: c, value: fromQuery(c) })),
           }),
         ),
-        returnStmt(nameRef("x")),
+        returnStmt(nameRef(local)),
       ];
     }
     return [

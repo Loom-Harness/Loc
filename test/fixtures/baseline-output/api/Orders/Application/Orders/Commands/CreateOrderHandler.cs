@@ -29,11 +29,11 @@ public sealed class CreateOrderHandler : ICommandHandler<CreateOrderCommand, Ord
         await using var tx = await _uow.BeginTransactionAsync(cancellationToken);
         try
         {
-            var o = Order.Create(customerId: command.CustomerId, status: command.Status, placedAt: command.PlacedAt);
-            await _orders.SaveAsync(o, cancellationToken);
-            _log.LogInformation("{Event} aggregate={Aggregate} id={Id}", "aggregate_created", "Order", o.Id.Value);
+            var order = Order.Create(customerId: command.CustomerId, status: command.Status, placedAt: command.PlacedAt);
+            await _orders.SaveAsync(order, cancellationToken);
+            _log.LogInformation("{Event} aggregate={Aggregate} id={Id}", "aggregate_created", "Order", order.Id.Value);
             global::Api.Platform.Observability.HttpMetrics.RecordDomainOperation("Order", "create");
-            handlerResult = o.Id;
+            handlerResult = order.Id;
             await tx.CommitAsync(cancellationToken);
         }
         catch

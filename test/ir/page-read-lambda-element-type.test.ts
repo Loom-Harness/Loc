@@ -9,7 +9,7 @@
 // typed `string` too, and `binaryResultType` selected IMPLICIT STRING
 // CONCATENATION for `o.qty + 1`:
 //
-//     Text { string(o.qty + 1) }   →   String((orderById.data.qty + String(1)))
+//     Text { string(o.qty + 1) }   →   String((order.data.qty + String(1)))
 //
 // i.e. `"51"` for qty=5 — silently wrong on the four JS frontends and a hard
 // build break on Feliz/Flutter, where `int + string` does not compile.  The
@@ -88,8 +88,8 @@ const SINGLE_BODY = `
 describe("page-body read lambda binding carries the record type", () => {
   it("keeps `<int member> + <int literal>` as arithmetic, not concatenation", async () => {
     const tsx = await detailTsx(SINGLE_BODY);
-    expect(tsx).toContain("String((orderById.data.qty + 1))");
-    expect(tsx).toContain("String((1 + orderById.data.qty))");
+    expect(tsx).toContain("String((order.data.qty + 1))");
+    expect(tsx).toContain("String((1 + order.data.qty))");
     // The literal is never wrapped in a stringify — that wrap IS the defect.
     expect(tsx).not.toContain("String(1)");
   });
@@ -98,8 +98,8 @@ describe("page-body read lambda binding carries the record type", () => {
     const tsx = await detailTsx(SINGLE_BODY);
     // `*` never selected concat, and a genuinely string-typed member still
     // renders as a bare read.
-    expect(tsx).toContain("String((orderById.data.qty * 2))");
-    expect(tsx).toContain("{orderById.data.label}");
+    expect(tsx).toContain("String((order.data.qty * 2))");
+    expect(tsx).toContain("{order.data.label}");
   });
 
   it("types a `string` member's concat as a concat (the rule still applies)", async () => {
@@ -113,7 +113,7 @@ describe("page-body read lambda binding carries the record type", () => {
     // `label: string` — the implicit `string + X` rule is correct here, so the
     // literal DOES get the stringify wrap.  This is what separates the fix from
     // "stop wrapping literals".
-    expect(tsx).toContain("orderById.data.label + String(1)");
+    expect(tsx).toContain("order.data.label + String(1)");
   });
 
   it("threads the element type through `For { each: rows, o => … }`", async () => {
@@ -143,6 +143,6 @@ describe("page-body read lambda binding carries the record type", () => {
         data: rows => Table { rows: rows, Column { field: "qty" } }}`,
       true,
     );
-    expect(tsx).toContain("orderAll.data");
+    expect(tsx).toContain("order.data");
   });
 });

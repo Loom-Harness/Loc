@@ -270,6 +270,13 @@ export const R = {
     "tenancy statement the emitted-source census cannot prove for this surface (an event-stream " +
     "read, or a read across tenants by design); the fixture's own `test e2e` asserts what each " +
     "tenant sees and may write",
+  /** COVERED (by the fixture).  The reads of the erasure request a `membership
+   *  using` entry writes are refused to every caller until a `read` line opens
+   *  them, so there is no admitted side.  The `test e2e` of `tenant-membership`
+   *  asserts the 403 as two tenants' callers. */
+  closedErasureRead:
+    "the membership erasure request's reads, refused to every caller with no `read` line: " +
+    "asserted across two tenants by the `test e2e` of `tenant-membership`",
   /** COVERED (by the fixtures).  The `membership using` entry writes
    *  `requires false` on its two workflows, whose instances have no org: every
    *  caller is refused, so there is no admitted side.  The 403 is asserted by

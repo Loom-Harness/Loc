@@ -21,7 +21,7 @@ import {
   storageCells,
 } from "./axes.js";
 import { corpusIds, sweepCorpus } from "./corpus.js";
-import { type Outcome, sweep, sweepNames } from "./harness.js";
+import { type Outcome, sweep, sweepLandings, sweepNames } from "./harness.js";
 import { KNOWN_FAILURES } from "./known-failures.js";
 import { disagreements, expand } from "./register.js";
 
@@ -71,6 +71,11 @@ export function describeCompileSweeps(shard: number, shards: number): void {
             known.filter((id) => id.startsWith("name/")),
           ),
         );
+      }, 900_000);
+
+      it("node: an author's type under the names of the modules it lands in", async () => {
+        const known = KNOWN_FAILURES.flatMap((k) => k.cells.flatMap(expand));
+        agrees(await sweepLandings(mine, known));
       }, 900_000);
     },
   );

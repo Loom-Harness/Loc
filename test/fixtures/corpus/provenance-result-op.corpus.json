@@ -1,0 +1,40 @@
+{
+  "title": "an operation that answers a union keeps the lineage of the provenanced field it wrote",
+  "doc": "provenance",
+  "backends": [
+    "node",
+    "python",
+    "vanilla"
+  ],
+  "note": "The MikroORM leg is the one that tells the two node ORMs apart: a save inside the success arm must write its provenance rows to that ORM's entities, not to drizzle's tables.  dotnet, dapper and java leave the manifest row and the frozen legs owe their crossings as expected failures, as in `provenance`.",
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#7345",
+        "expect": "error",
+        "match": "dotnet build",
+        "reason": "a return-this union arm over a provenanced field does not compile (Provenanced<> not imported); frozen-target debt of #7345"
+      },
+      "dapper": {
+        "issue": "#7345",
+        "expect": "error",
+        "match": "dotnet build",
+        "reason": "a return-this union arm over a provenanced field does not compile (Provenanced<> not imported); frozen-target debt of #7345"
+      },
+      "java": {
+        "issue": "#7388",
+        "expect": "error",
+        "match": "cannot be converted to Provenanced",
+        "reason": "the emitted Java project does not build over a provenanced field (frozen-target debt of #7388)"
+      },
+      "elixir": {
+        "issue": "#7354",
+        "expect": "fail",
+        "tests": {
+          "a union-answering operation keeps the lineage of what it wrote": "expected undefined to be 105"
+        },
+        "reason": "a frozen elixir backend does not update a provenanced total through an operation (frozen-target debt of #7354)"
+      }
+    }
+  }
+}

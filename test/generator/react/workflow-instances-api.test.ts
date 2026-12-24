@@ -72,10 +72,12 @@ describe("React workflows api module — instance hooks", () => {
     expect(mod).toContain(
       "export const FulfillmentInstanceListResponse = z.array(FulfillmentInstanceResponse);",
     );
-    expect(mod).toContain("export function useAllFulfillmentInstances() {");
+    expect(mod).toContain("export function useFulfillmentInstanceList() {");
     expect(mod).toContain("export function useFulfillmentInstanceById(id: string | undefined) {");
     expect(mod).toContain("await api.get(`/workflows/fulfillment/instances`)");
-    expect(mod).toMatch(/await api\.get\(`\/workflows\/fulfillment\/instances\/\$\{seg\(id\)\}`\)/);
+    expect(mod).toMatch(
+      /await api\.get\(`\/workflows\/fulfillment\/instances\/\$\{pathSegment\(id\)\}`\)/,
+    );
     // useQuery is imported once an observable workflow exists; this saga is
     // event-only (no `POST /workflows/fulfillment` route), so it gets no
     // mutation hook and `useMutation` would be a dead import.

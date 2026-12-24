@@ -38,10 +38,10 @@ describe("typescript generator — criterion", () => {
     expect(repo).toContain(`const customersInRegionInlineCriterion = (r: string) => ${expected};`);
     // …and each read narrows by its own.
     expect(repo).toMatch(
-      /async runFindAllByCustomersInRegionViaCriterion\(r: string[\s\S]*?\.where\(customersInRegionViaCriterionCriterion\(r\)\)/,
+      /async findInRegionViaCriterion\(r: string[\s\S]*?\.where\(customersInRegionViaCriterionCriterion\(r\)\)/,
     );
     expect(repo).toMatch(
-      /async runFindAllByCustomersInRegionInline\(r: string[\s\S]*?\.where\(customersInRegionInlineCriterion\(r\)\)/,
+      /async findInRegionInline\(r: string[\s\S]*?\.where\(customersInRegionInlineCriterion\(r\)\)/,
     );
     // No unresolved-name fallout reached the emitter.
     expect(repo).not.toMatch(/TODO: translate where-clause/);
