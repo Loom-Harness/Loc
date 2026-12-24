@@ -269,7 +269,7 @@ system S {
 system S {
   subdomain M {
     sensitivity { phi }
-    context C has handlers { aggregate Person is optimisticallyConcurrent, has crud { ssn: string sensitive(pii) internal } }
+    context C has handlers { aggregate Person is optimisticallyConcurrent, has crud { ssn: string sensitive(pii) of this internal } }
   }
 }`,
       "pii",

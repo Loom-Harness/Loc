@@ -1010,7 +1010,7 @@ block (`loom.tenancy-e2e-several-unsupported`).
 
 Where the tenancy binds a membership, the `tenancy using <Registry>` block
 writes the founding beside the registry: `published event <Registry>Founded
-{ tenant: <Registry> id, owner: string? }` (`owner` is `sensitive(pii)` when the
+{ tenant: <Registry> id, owner: string? }` (`owner` is `sensitive(pii) of this` when the
 subdomain's catalogue declares `pii`), and an input-only `owner` parameter on
 the registry's canonical create, which raises the event. The registry's context
 holds no tenant data, so the event carries no tenant. `owner` is the founder's
@@ -1031,7 +1031,7 @@ subdomain Core {
     //     name: string
     //     create(name: string, owner: string?) { emit OrgFounded { tenant: id, owner: owner } }
     //   }
-    //   published event OrgFounded { tenant: Org id, owner: string? sensitive(pii) }
+    //   published event OrgFounded { tenant: Org id, owner: string? sensitive(pii) of this }
   }
 }
 ```

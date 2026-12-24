@@ -686,7 +686,7 @@ function writeFounding(agg: Aggregate): void {
     const decl = eventDecl(event, [
       field("tenant", idRef(agg.name)),
       field(FOUNDING_OWNER, primType("string", { optional: true }), {
-        ...(pii ? { sensitive: ["pii"] } : {}),
+        ...(pii ? { sensitive: { tags: ["pii"], of: "this" } } : {}),
       }),
     ]);
     (decl as { published: boolean }).published = true;
