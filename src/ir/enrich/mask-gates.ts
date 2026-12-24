@@ -33,6 +33,7 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
+import { TENANT_OWNED_CAPABILITY } from "../util/tenant-stance.js";
 import {
   walkExprDeep,
   walkStmtExprsDeep,
@@ -64,12 +65,15 @@ interface BypassStance {
 /** The capability query-filters a read of `agg` runs under: every
  *  `contextFilters` entry, minus the ones its `ignoring` stance bypasses. */
 function carriedFilters(agg: AggregateIR, stance: BypassStance | undefined): ExprIR[] {
-  if (stance?.bypassAll) return [];
+  // The caller's reach is what no `ignoring` drops (`rowScopeSplit`).
+  const reach = agg.rowScopeSplit?.read?.reach;
+  if (stance?.bypassAll) return reach ? [reach] : [];
   const bypassed = new Set(stance?.bypassCaps ?? []);
-  return (agg.contextFilters ?? []).filter((_, i) => {
+  const kept = (agg.contextFilters ?? []).filter((_, i) => {
     const cap = agg.contextFilterOrigins?.[i];
     return cap === undefined || !bypassed.has(cap);
   });
+  return reach && bypassed.has(TENANT_OWNED_CAPABILITY) ? [...kept, reach] : kept;
 }
 
 /** The rows a predicate can reach, by aggregate name: its own context's, and

@@ -99,7 +99,7 @@ export function mikroSchemaFilters(
   host: EnrichedAggregateIR,
   pool: readonly EnrichedAggregateIR[],
 ): MikroSchemaFilter[] {
-  const scope = rowScopeRestrictions(host, pool);
+  const scope = rowScopeRestrictions(host, pool, { split: true });
   const filters = new Map<string, MikroSchemaFilter>();
   const slot = (r: ReadRestriction): MikroSchemaFilter => {
     const name = filterName(r);

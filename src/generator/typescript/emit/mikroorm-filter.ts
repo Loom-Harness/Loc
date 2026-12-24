@@ -760,7 +760,7 @@ function existsSql(e: Extract<ExprIR, { kind: "exists" }>, sc: ExistsSqlScope): 
     acc: AMBIENT_PRINCIPAL,
     assocs: inner.associations ?? [],
   };
-  for (const pred of existsScopePredicates(inner.name, sc.aggs, e.ignoring)) {
+  for (const pred of existsScopePredicates(inner.name, sc.aggs, e.ignoring, { split: true })) {
     const t = rawPredicateSql(pred, own);
     if (t === null) return null;
     terms.push(t);
@@ -991,7 +991,7 @@ function mikroWriteScopeFilter(
   agg: EnrichedAggregateIR,
   aggs: readonly EnrichedAggregateIR[],
 ): string | null {
-  const guard = rowScopeWriteGuard(agg);
+  const guard = rowScopeWriteGuard(agg, { split: true });
   if (!guard) return null;
   return whereToMikroFilter(guard.predicate, AMBIENT_PRINCIPAL, agg.associations, aggs);
 }
@@ -1045,7 +1045,7 @@ export function mikroBlobGetByIdLines(agg: EnrichedAggregateIR, idVar: string): 
   }
   const pred = documentWriteScopeBody(agg, "found");
   const bind =
-    pred && rowScopeWriteGuard(agg)?.usesPrincipal
+    pred && rowScopeWriteGuard(agg, { split: true })?.usesPrincipal
       ? [`    const currentUser = requireCurrentUser();`]
       : [];
   return [

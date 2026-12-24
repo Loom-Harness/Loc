@@ -75,7 +75,7 @@ describe("loom.tenancy-filter-bypass — the tenancy escape hatch is loud", () =
     expect(bypass).toHaveLength(1);
     expect(bypass[0]).toContain("PlatformRevenue");
     expect(bypass[0]).toContain("Work.WorkOrder");
-    expect(bypass[0]).toContain("currentUser.orgId");
+    expect(bypass[0]).toContain("whichever tenant the caller operates in");
   });
 
   it("fires under denyByDefault too — the mode is not consulted", async () => {

@@ -53,6 +53,8 @@ const QUERY_SITES: ReadonlySet<string> = new Set([
   "AggregateIR.contextFilters",
   "AggregateIR.contextFilterRefs",
   "AggregateIR.tenancyFloor",
+  "RowScopeSplit.read",
+  "RowScopeSplit.write",
   "AggregateIR.writeScopeFilter",
   "PolicyRowRuleIR.where",
   "CriterionIR.body",

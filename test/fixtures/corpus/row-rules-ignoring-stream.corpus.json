@@ -1,0 +1,18 @@
+{
+  "title": "`ignoring tenantOwned` over an event stream keeps the `allow … when` rules",
+  "doc": "auth",
+  "backends": [
+    "node"
+  ],
+  "note": "the frozen backends drop the rules with the floor (#6373)",
+  "behavioural": {
+    "xfail": {
+      "mikroorm": {
+        "issue": "#4686",
+        "expect": "error",
+        "match": "loom\\.target-unsupported",
+        "reason": "MikroORM refuses a tenant-owned event stream: its event store applies no tenant filter"
+      }
+    }
+  }
+}

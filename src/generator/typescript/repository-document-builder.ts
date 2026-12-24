@@ -425,7 +425,7 @@ export function documentCapabilityBody(
  *  `false` literal, which callers should special-case into an unconditional
  *  not-found rather than emitting `if (!(false))`. */
 export function documentWriteScopeBody(agg: EnrichedAggregateIR, varName: string): string | null {
-  const guard = rowScopeWriteGuard(agg);
+  const guard = rowScopeWriteGuard(agg, { split: true });
   if (!guard) return null;
   return renderTsExpr(desugarAuthzFilterInApp(guard.predicate, agg.name), {
     thisName: varName,
@@ -436,7 +436,7 @@ export function documentWriteScopeBody(agg: EnrichedAggregateIR, varName: string
  *  on X }`) — the in-app form is the constant `false`, so a command load can
  *  answer not-found without loading anything. */
 export function writeScopeDeniesAll(agg: EnrichedAggregateIR): boolean {
-  return rowScopeWriteGuard(agg)?.deniesAll === true;
+  return rowScopeWriteGuard(agg, { split: true })?.deniesAll === true;
 }
 
 /** The `getById` body lines for a BLOB shape (`shape: document`, event-sourced
@@ -461,7 +461,7 @@ export function blobGetByIdLines(agg: EnrichedAggregateIR, idVar: string): reado
   }
   const pred = documentWriteScopeBody(agg, "found");
   const bind =
-    pred && rowScopeWriteGuard(agg)?.usesPrincipal
+    pred && rowScopeWriteGuard(agg, { split: true })?.usesPrincipal
       ? [`    const currentUser = requireCurrentUser();`]
       : [];
   return [

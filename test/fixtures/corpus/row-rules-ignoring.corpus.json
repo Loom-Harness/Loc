@@ -1,0 +1,8 @@
+{
+  "title": "`ignoring` drops the tenant floor and keeps the `allow … when` rules, and a listener reads every row of its tenant, on a table and a document",
+  "doc": "auth",
+  "backends": [
+    "node"
+  ],
+  "note": "the frozen backends drop the rules with the floor (#6373) and give the system principal no reach"
+}
