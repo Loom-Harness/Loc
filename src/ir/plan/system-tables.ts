@@ -33,6 +33,7 @@ export type SystemTableRole =
   | "seed"
   | "idempotencyKey"
   | "sendResult"
+  | "rateLimit"
   | "upload";
 
 /** The indexes the migration builder creates over the system tables. */
@@ -88,6 +89,7 @@ export const FROZEN_SYSTEM_TABLES: SystemTables = systemTables(undefined, {
   seed: RUNTIME_TABLES.seed,
   idempotencyKey: RUNTIME_TABLES.idempotencyKey,
   sendResult: RUNTIME_TABLES.sendResult,
+  rateLimit: RUNTIME_TABLES.rateLimit,
   upload: RUNTIME_TABLES.upload,
 });
 
@@ -108,6 +110,7 @@ export function systemTablesOf(
       seed: "__seed",
       idempotencyKey: "__idempotency_key",
       sendResult: "__send_result",
+      rateLimit: "__rate_limit",
       upload: "__upload",
     });
   }

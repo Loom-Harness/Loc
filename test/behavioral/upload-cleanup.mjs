@@ -129,7 +129,7 @@ async function runOn(persistence) {
     const upload = async () => {
       const form = new FormData();
       form.set("file", new Blob(["bytes"], { type: "text/plain" }), "a.txt");
-      const res = await fetch(`${base}/files`, { method: "POST", headers: claims, body: form });
+      const res = await fetch(`${base}/api/files`, { method: "POST", headers: claims, body: form });
       if (res.status !== 201) throw new Error(`upload → ${res.status} ${await res.text()}`);
       return await res.json();
     };

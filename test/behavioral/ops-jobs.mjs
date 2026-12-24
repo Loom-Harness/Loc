@@ -154,7 +154,7 @@ async function runOn(persistence) {
       const claims = Buffer.from(JSON.stringify({ id, tenantId: org, email: `${id}@x.test`, staff: false })).toString("base64");
       const form = new FormData();
       form.append("file", new Blob(["scan"], { type: "text/plain" }), "scan.txt");
-      const r = await fetch(`${base}/files`, { method: "POST", headers: { "x-dev-claims": claims }, body: form });
+      const r = await fetch(`${base}/api/files`, { method: "POST", headers: { "x-dev-claims": claims }, body: form });
       if (r.status !== 201) throw new Error(`upload → ${r.status} ${await r.text()}`);
       return r.json();
     };

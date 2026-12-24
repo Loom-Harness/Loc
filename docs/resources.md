@@ -201,6 +201,10 @@ Each resource `use:`s a `storage` whose connection settings sit under
 
 The vocabulary is registry-defined (`src/ir/resource-verbs.ts`). Rules:
 
+- **a refused mail is a 502** (node) — `mail.send` to an invalid recipient, or
+  one the mailer cannot deliver, is logged (`port_call_failed`) and answers 502
+  `problem.upstream-failed`, as a failed port call does. The route's OpenAPI
+  document lists it.
 - **lexically shadowable** — unlike `currentUser`, the handle is an ordinary
   outer name: a parameter or `let` of the same name shadows it inside its
   scope, so `create(name: string, st: string) { st := st }` next to a

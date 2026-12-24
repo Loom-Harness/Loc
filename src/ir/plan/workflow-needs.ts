@@ -20,6 +20,7 @@ import { workflowNeedsCurrentUser } from "../util/op-gates.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
 import { bodyCallGatesUseCurrentUser } from "./gate-ladder.js";
 import { lookupOp } from "./operation-lookup.js";
+import { entryLimits, limitsReadUser } from "./rate-limit.js";
 
 export { workflowNeedsCurrentUser };
 
@@ -59,6 +60,7 @@ export function handlerNeedsCurrentUser(
   h: CommandHandlerIR | QueryHandlerIR,
   ctx: Pick<BoundedContextIR, "aggregates"> & Partial<Pick<BoundedContextIR, "projections">>,
 ): boolean {
+  if (limitsReadUser(entryLimits(h, ctx))) return true;
   return (
     !h.extern &&
     (handlerUsesCurrentUser(h) ||
