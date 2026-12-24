@@ -5,6 +5,7 @@
 // -------------------------------------------------------------------------
 
 import { AstUtils } from "langium";
+import { projectNodes } from "../../language/composed-roots.js";
 import type {
   ActionDecl,
   Component,
@@ -21,7 +22,6 @@ import {
   isBoundedContext,
   isProjection,
   isProperty,
-  isSystem,
   isWorkflow,
 } from "../../language/generated/ast.js";
 import { menuValue } from "../../language/validators/value-menus.js";
@@ -350,9 +350,8 @@ function lowerReadModelListener(m: UiReadModelUpdate): UiReadModelListenerIR {
     "param",
     keyed ? lowerType(keyed.type) : { kind: "primitive", name: "string" },
   );
-  const system = AstUtils.getContainerOfType(m, isSystem);
   const named = new Map<string, "projection" | "workflow">();
-  for (const n of system ? AstUtils.streamAllContents(system) : []) {
+  for (const n of projectNodes(m)) {
     if (isProjection(n)) named.set(n.name, "projection");
     else if (isWorkflow(n)) named.set(n.name, "workflow");
   }

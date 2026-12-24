@@ -81,7 +81,8 @@ const resources = {
 };
 
 // A ui in its own file: its api handle, a `match await` error variant of a
-// context it binds, the principal's claim and `tenancy using`.
+// context it binds, a listener on a projection, the principal's claim and
+// `tenancy using`.
 const pages = {
   domain: `
     subdomain Billing {
@@ -93,6 +94,7 @@ const pages = {
         error Declined { reason: string }
         published event InvoicePaid is tenantOwned { invoice: Invoice id }
         channel Payments { carries: InvoicePaid  delivery: broadcast  retention: ephemeral }
+        projection Paid keyed by invoice { invoice: Invoice id  n: int  on(e: InvoicePaid) { n := n + 1 } }
         policy { write Organization requires currentUser.tenantId != "" }
       }
     }`,
@@ -100,6 +102,7 @@ const pages = {
     ui Web {
       api Sales: SalesApi
       on Accounts.InvoicePaid(e) { }
+      on Paid.updated(k) { refetch(Paid) }
       area Main {
         page Home { route: "/x/:id"
           action pay() {
