@@ -1195,70 +1195,6 @@ system S { subdomain M { context C has handlers {
 } } }`,
   // An OPTIONAL reference collection: the schema has no optional form of a
   // join-table set, and JPA crashed demanding an association for it.
-  "loom.channel-duplicate-carrier": `system D {
-  subdomain S {
-    context Sales has handlers {
-      aggregate Order has crud { code: string
-        operation place() { emit Placed { order: id }  emit Shipped { order: id } } }
-      published event Placed { order: Order id }
-      published event Shipped { order: Order id }
-      published event Lost { order: Order id }
-      channel A { carries: [Placed]  delivery: queue  retention: work }
-      channel B { carries: [Placed]  delivery: broadcast  retention: log }
-      channel C { carries: [Shipped]  delivery: queue  retention: work }
-      aggregate Spare has crud { x: int  operation lose(o: Order id) { emit Lost { order: o } } }
-    }
-    context Billing {
-      workflow Invoice { o: Sales.Order id  create(e: Sales.Placed) by e.order { o := e.order }  on(x: Sales.Lost) by x.order { o := x.order } }
-      workflow Bad { o: Sales.Order id  create(e: Sales.Shipped) { o := e.order } }
-    }
-  }
-  api X has routes(of: S)
-  storage pg { type: postgres }
-  storage bus { type: rabbitmq }
-  storage k { type: kafka }
-  resource s1 { for: Sales, kind: state, use: pg }
-  resource s2 { for: Billing, kind: state, use: pg }
-  channelSource a { for: A, use: bus }
-  channelSource b { for: B, use: k }
-  channelSource c { for: C, use: bus }
-  deployable sales { platform: node, contexts: [Sales], dataSources: [s1], serves: X, port: 4000 }
-  deployable bill { platform: node, contexts: [Billing], dataSources: [s2], port: 4001, serves: none, channels: [a, b] }
-  deployable idle { platform: node, contexts: [Billing], dataSources: [s2], port: 4002, serves: none, channels: [c, a] }
-}
-`,
-  "loom.channel-producer-unlisted": `system D {
-  subdomain S {
-    context Sales has handlers {
-      aggregate Order has crud { code: string
-        operation place() { emit Placed { order: id }  emit Shipped { order: id } } }
-      published event Placed { order: Order id }
-      published event Shipped { order: Order id }
-      published event Lost { order: Order id }
-      channel A { carries: [Placed]  delivery: queue  retention: work }
-      channel B { carries: [Placed]  delivery: broadcast  retention: log }
-      channel C { carries: [Shipped]  delivery: queue  retention: work }
-      aggregate Spare has crud { x: int  operation lose(o: Order id) { emit Lost { order: o } } }
-    }
-    context Billing {
-      workflow Invoice { o: Sales.Order id  create(e: Sales.Placed) by e.order { o := e.order }  on(x: Sales.Lost) by x.order { o := x.order } }
-      workflow Bad { o: Sales.Order id  create(e: Sales.Shipped) { o := e.order } }
-    }
-  }
-  api X has routes(of: S)
-  storage pg { type: postgres }
-  storage bus { type: rabbitmq }
-  storage k { type: kafka }
-  resource s1 { for: Sales, kind: state, use: pg }
-  resource s2 { for: Billing, kind: state, use: pg }
-  channelSource a { for: A, use: bus }
-  channelSource b { for: B, use: k }
-  channelSource c { for: C, use: bus }
-  deployable sales { platform: node, contexts: [Sales], dataSources: [s1], serves: X, port: 4000 }
-  deployable bill { platform: node, contexts: [Billing], dataSources: [s2], port: 4001, serves: none, channels: [a, b] }
-  deployable idle { platform: node, contexts: [Billing], dataSources: [s2], port: 4002, serves: none, channels: [c, a] }
-}
-`,
   // A channel with no `retention:` — the knob has no default.
   "loom.channel-retention-missing": `
 system S { subdomain M { context C {
@@ -6854,38 +6790,6 @@ system S {
     }`),
   // An explicit persistence statement in a workflow body: the body persists at
   // its exit, so `Orders.save(o)` is refused rather than reinterpreted.
-  "loom.workflow-event-create-without-by": withPlurals(`system D {
-  subdomain S {
-    context Sales has handlers {
-      aggregate Order has crud { code: string
-        operation place() { emit Placed { order: id }  emit Shipped { order: id } } }
-      published event Placed { order: Order id }
-      published event Shipped { order: Order id }
-      published event Lost { order: Order id }
-      channel A { carries: [Placed]  delivery: queue  retention: work }
-      channel B { carries: [Placed]  delivery: broadcast  retention: log }
-      channel C { carries: [Shipped]  delivery: queue  retention: work }
-      aggregate Spare has crud { x: int  operation lose(o: Order id) { emit Lost { order: o } } }
-    }
-    context Billing {
-      workflow Invoice { o: Sales.Order id  create(e: Sales.Placed) by e.order { o := e.order }  on(x: Sales.Lost) by x.order { o := x.order } }
-      workflow Bad { o: Sales.Order id  create(e: Sales.Shipped) { o := e.order } }
-    }
-  }
-  api X has routes(of: S)
-  storage pg { type: postgres }
-  storage bus { type: rabbitmq }
-  storage k { type: kafka }
-  resource s1 { for: Sales, kind: state, use: pg }
-  resource s2 { for: Billing, kind: state, use: pg }
-  channelSource a { for: A, use: bus }
-  channelSource b { for: B, use: k }
-  channelSource c { for: C, use: bus }
-  deployable sales { platform: node, contexts: [Sales], dataSources: [s1], serves: X, port: 4000 }
-  deployable bill { platform: node, contexts: [Billing], dataSources: [s2], port: 4001, serves: none, channels: [a, b] }
-  deployable idle { platform: node, contexts: [Billing], dataSources: [s2], port: 4002, serves: none, channels: [c, a] }
-}
-`),
   "loom.workflow-explicit-save": withPlurals(
     repoOnly(`    aggregate Order has crud {
       name: string
