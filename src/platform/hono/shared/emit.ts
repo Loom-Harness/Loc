@@ -203,6 +203,7 @@ import { type SystemTables, systemTablesOf } from "../../../ir/plan/system-table
 import { tenantSourceOf } from "../../../ir/plan/tenant-source.js";
 import { usesTestClock } from "../../../ir/plan/test-clock.js";
 import { usesSendFaults, usesSettle } from "../../../ir/plan/test-delivery.js";
+import { recordsUploads } from "../../../ir/plan/upload-records.js";
 import { startAnswer } from "../../../ir/plan/workflow-start.js";
 import {
   type BoundedContextIR,
@@ -331,6 +332,7 @@ import { buildQueryProjectionsFile } from "./projection-query-routes-builder.js"
 import { buildProjectionStoreFile } from "./projection-store-builder.js";
 import { buildRealtimeFile } from "./realtime-builder.js";
 import { anyTimerUsesCron, renderTimerScheduler, renderTimerStore } from "./scheduler-builder.js";
+import { renderUploadCleanup, renderUploadStore } from "./uploads-store-builder.js";
 import { buildWorkflowsFile, type SentRecord, startUsesUser } from "./workflow-builder.js";
 import { structuralResultTs } from "./workflow-send-builder.js";
 
@@ -1881,6 +1883,7 @@ export function generateTypeScriptForContexts(
     const st = objStore ? storeType.get(objStore.storageName) : undefined;
     if (objStore && st) fileUpload = { resource: objStore.name, sourceType: st };
   }
+  const uploadCleanup = fileUpload !== undefined && recordsUploads(system.deployable, system.sys);
   if (fileUpload && system) {
     const source = tenantSourceOf(system.sys, system.deployable);
     const gate = tenantContextPlan(system.sys, system.deployable.contextNames, source).gate;
@@ -1900,8 +1903,21 @@ export function generateTypeScriptForContexts(
         authRequired,
         ...(authRequired && tenantMember ? { tenantMember } : {}),
         principalHasId: authRequired && !!system.sys.user && !!actorIdField(system.sys.user),
+        ...(uploadCleanup
+          ? {
+              uploads: {
+                tables: systemTables,
+                ...(databases ? { databases: databases.map((d) => d.name) } : {}),
+                outbox: durableEvents,
+              },
+            }
+          : {}),
       }),
     );
+    if (uploadCleanup) {
+      writeStore(NODE_FILES.uploadStore, renderUploadStore(usingMikro, systemTables));
+      out.set(NODE_FILES.uploadCleanup, renderUploadCleanup(fileUpload));
+    }
   }
   // The by-id read cache (`src/ir/plan/cache.ts`): one module per deployable,
   // imported by `host/app.ts` so its eviction wraps every repository.
@@ -2844,6 +2860,8 @@ export function generateTypeScriptForContexts(
     outboxRelay: chPlan.hasOutbox,
     // The consumer inbox's retention purge, wherever a consumer claims.
     inboxPurge,
+    // The deletion of uploads no row holds.
+    uploadCleanup,
     // Realtime tee: the relay's inner dispatcher rides through it so
     // relayed (durable) events reach the SSE wire too.  Persistence-neutral.
     hasRealtime: contexts.some(
@@ -3417,6 +3435,7 @@ interface ProjectEntryConfig {
   readonly usingMikro: boolean;
   readonly outboxRelay: boolean;
   readonly inboxPurge: boolean;
+  readonly uploadCleanup: boolean;
   readonly hasRealtime: boolean;
   readonly oidc: boolean;
   readonly hasTimers: boolean;
@@ -3471,6 +3490,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     runSeedsAtBoot,
     outboxRelay,
     inboxPurge,
+    uploadCleanup,
     hasRealtime,
     oidc,
     hasTimers,
@@ -3767,6 +3787,7 @@ const stopTimers = await ${T.startTimerScheduler}(db, ${
   const stopLines = [
     outboxRelay ? "stopOutboxRelay();" : null,
     inboxPurge ? "stopInboxPurge();" : null,
+    uploadCleanup ? "stopUploadCleanup();" : null,
     hasTimers ? "await stopTimers();" : null,
     hasChannelConsumers
       ? "await stopChannelConsumers();"
@@ -3809,7 +3830,8 @@ const stopTimers = await ${T.startTimerScheduler}(db, ${
     : cfg.databases
       ? `const purgeStops = ${T.DATABASES}.map(({ name }) => ${T.startInboxPurge}(${T.databaseHandle}(name)));\nconst stopInboxPurge = (): void => {\n  for (const stopPurge of purgeStops) stopPurge();\n};\n`
       : `const stopInboxPurge = ${T.startInboxPurge}(db);\n`;
-  const body = `${preamble}${preamble ? "\n" : ""}${wiring}${purge}return {\n  app,\n${stopBody}};\n`;
+  const cleanup = uploadCleanup ? `const stopUploadCleanup = ${T.startUploadCleanup}(db);\n` : "";
+  const body = `${preamble}${preamble ? "\n" : ""}${wiring}${purge}${cleanup}return {\n  app,\n${stopBody}};\n`;
   // A deployable that wires nothing option-driven (no auth, no channels, no
   // timers) never reads `opts`.
   const optsParam = /\bopts\./.test(body) ? "opts" : "_opts";

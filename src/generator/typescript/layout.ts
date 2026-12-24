@@ -86,6 +86,8 @@ export const NODE_FILES = {
   platformEntities: "platform/entities.ts",
   inboxPurge: "platform/inbox-purge.ts",
   inboxStore: "platform/inbox.store.ts",
+  uploadStore: "platform/uploads.store.ts",
+  uploadCleanup: "host/upload-cleanup.ts",
   auditStamp: "platform/audit-stamp.ts",
   entityHistory: "platform/audit/history.ts",
   historyActors: "platform/audit/actors.ts",

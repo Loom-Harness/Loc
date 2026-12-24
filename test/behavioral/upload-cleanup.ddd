@@ -1,0 +1,120 @@
+// Which uploads the cleanup deletes.  Checked by `upload-cleanup.mjs`.
+//
+// One place per way a row can hold a file, in two databases.  `Thing` holds none:
+// its operations only pass a file on in an event, so the fold, the workflow's
+// state and the workflow's stream are each the one holder of theirs.
+system UploadCleanup {
+  user { id: string }
+  subdomain Core {
+    context Work has handlers {
+      valueObject Attach { note: string  file: File }
+
+      aggregate Rel is softDeletable, optimisticallyConcurrent has crud(updateOnly: true) {
+        title: string
+        main: File?
+        many: File[]
+        att: Attach?
+        atts: Attach[]
+        contains pages: Page[]
+        create(title: string, main: File?, att: Attach?) { title := title  main := main  att := att }
+        operation addPage(scan: File) { pages += Page { scan: scan } }
+        entity Page { scan: File }
+      }
+      aggregate Doc is optimisticallyConcurrent has crud {
+        title: string
+        body: File?
+      }
+      aggregate Emb is optimisticallyConcurrent has crud {
+        title: string
+        body: File?
+        contains sheets: Sheet[]
+        operation addSheet(scan: File) { sheets += Sheet { scan: scan } }
+        entity Sheet { scan: File }
+      }
+      event Opened { led: Led id, proof: File }
+      event Swapped { led: Led id, other: File }
+      aggregate Led persistedAs: eventLog {
+        proof: File
+        create open(proof: File) { emit Opened { led: id, proof: proof } }
+        operation swap(other: File) { emit Swapped { led: id, other: other } }
+        apply(e: Opened) { proof := e.proof }
+        apply(e: Swapped) { proof := e.other }
+      }
+
+      event Shown { thing: Thing id, file: File }
+      event Tracked { thing: Thing id, file: File }
+      event Logged { thing: Thing id, file: File }
+      event Kept { thing: Thing id, file: File }
+      event Sent { thing: Thing id, file: File }
+      aggregate Thing is optimisticallyConcurrent {
+        title: string
+        create(title: string) { title := title }
+        operation show(file: File) { emit Shown { thing: id, file: file } }
+        operation track(file: File) { emit Tracked { thing: id, file: file } }
+        operation log(file: File) { emit Logged { thing: id, file: file } }
+        operation dispatch(file: File) { emit Sent { thing: id, file: file } }
+      }
+      channel Moves { carries: [Shown, Tracked, Logged, Kept]  delivery: broadcast  retention: ephemeral }
+      channel Parcels { carries: Sent  delivery: queue  retention: work }
+      projection Board keyed by thing {
+        thing: Thing id
+        file: File?
+        on(e: Shown) { file := e.file }
+      }
+      workflow Tracker {
+        thingId: Thing id
+        file: File?
+        create(e: Tracked) by e.thing { file := e.file }
+      }
+      workflow Keeper persistedAs: eventLog {
+        thingId: Thing id
+        file: File?
+        create(e: Logged) by e.thing { emit Kept { thing: e.thing, file: e.file } }
+        apply(k: Kept) { file := k.file }
+      }
+      workflow Courier {
+        thingId: Thing id
+        sends: int
+        create(e: Sent) by e.thing { sends := 1 }
+      }
+    }
+    context Far has handlers {
+      aggregate Note is optimisticallyConcurrent has crud {
+        title: string
+        scan: File?
+      }
+    }
+  }
+  api CoreApi has routes(of: Core)
+  storage first { type: postgres }
+  storage second { type: postgres }
+  storage uploads { type: localDisk }
+  resource workState { for: Work, kind: state, use: first, shape: { Doc: document, Emb: embedded } }
+  resource workLog { for: Work, kind: eventLog, use: first }
+  resource farState { for: Far, kind: state, use: second }
+  resource files { for: Work, kind: objectStore, use: uploads }
+  resource farFiles { for: Far, kind: objectStore, use: uploads }
+  deployable d {
+    platform: node
+    contexts: [Work, Far]
+    dataSources: [workState, workLog, farState, files, farFiles]
+    serves: CoreApi
+    port: 4000
+    auth: required
+  }
+}
+
+language Domain {
+  term Rel { plural: Rels }
+  term Doc { plural: Docs }
+  term Emb { plural: Embs }
+  term Led { plural: Leds }
+  term Page { plural: Pages }
+  term Sheet { plural: Sheets }
+  term Thing { plural: Things }
+  term Note { plural: Notes }
+  term Board { plural: Boards }
+  term Tracker { plural: Trackers }
+  term Keeper { plural: Keepers }
+  term Courier { plural: Couriers }
+}
