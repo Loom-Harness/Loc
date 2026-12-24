@@ -1,4 +1,4 @@
-# D-TYPED-EXITS — on node, one pure serializer per aggregate turns a domain object into what is answered
+# D-TYPED-EXITS — on node, a handler route answers only serialized values and scalars
 
 **Status:** PINNED (node).
 
@@ -37,6 +37,26 @@ export function personSnapshot(root: Person) {
 }
 ```
 
+**The exit.** A handler route and an aggregate read route answer a success
+through the kit's `answer(c, body, status)`, `answerEmpty(c, status)` for none.
+`answer` takes a `Wire<T>` or a scalar; a list, a page or a union arm is built
+with `wireList`, `wirePage` or `wireArm`, which keep the mark. A route that
+answers a domain object, a snapshot or a hand-built object does not compile in
+the generated project.
+
+```ts
+// generated (node) — routes.ts
+return answer(httpCtx, wirePage(result, (e) => personWire(e, __maskUser)), 200);
+```
+
+The history, audit-trail and workflow-instance reads, the refusals
+(`application/problem+json`) and the platform routes (health, sign-in, files)
+write their responses with hono's own `c.json` / `c.body`.
+
+**What the door promises.** It promises that a serializer ran. It does not check
+the fields inside a serializer: those come from the generator, one expression
+per field.
+
 **Why.** The serializer is the one place a mask is applied to an aggregate. As a
 pure function with one expression per field, the `null` is visible in its type,
 and a full copy cannot be mistaken for a response.
@@ -51,4 +71,7 @@ and a full copy cannot be mistaken for a response.
 - *One serializer module for all aggregates.* Two branches that each add an
   aggregate would edit the same file.
 
-**Enforced by:** `test/generator/typescript/serializer-module-imports.test.ts`
+- *A check on types only, with `c.json` still the normal way out.* Forgetting
+  the check would compile.
+
+**Enforced by:** `test/generator/typescript/serializer-module-imports.test.ts`, `test/kit/node-wire.test.ts`
