@@ -70,6 +70,16 @@ describe("cross-context foreign-key steps", () => {
     expect(applyDestructivePolicy(drop, snap(lines([fk])), opts)).toEqual(drop);
   });
 
+  it("the refusal names the column, lists the dangling rows and shows the repair", () => {
+    const base = snap(lines([]));
+    const add = diffSchema(base, snap(lines([fk])));
+    expect(() =>
+      applyDestructivePolicy(add, base, { allowDestructive: false, module: "Ordering" }),
+    ).toThrow(
+      /ordering\.order_lines\.product -> catalog\.products[^]*SELECT \* FROM "ordering"\."order_lines" WHERE "product" NOT IN \(SELECT "id" FROM "catalog"\."products"\);[^]*sql before "UPDATE ordering\.order_lines SET product = /,
+    );
+  });
+
   it("the Ecto renderer refuses the steps (no frozen target holds one)", () => {
     const [step] = diffSchema(snap(lines([])), snap(lines([fk])));
     expect(() => renderEctoStep(step!)).toThrow(/addForeignKey/);

@@ -402,7 +402,7 @@ function renderAddIndex(idx: IndexShape, schema?: string, concurrently = false):
   );
 }
 
-function renderPgType(t: ColumnType): string {
+export function renderPgType(t: ColumnType): string {
   switch (t.kind) {
     case "uuid":
       return "UUID";
