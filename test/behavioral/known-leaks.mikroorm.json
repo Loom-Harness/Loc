@@ -47,11 +47,6 @@
       "why": "the projection reads `ignoring *`"
     },
     {
-      "app": "tenant-source-rung/d",
-      "finding": "tenancy read Member GET /api/access_records",
-      "why": "an access record names who entered the tenant, here a member of the other one (docs/tenancy.md)"
-    },
-    {
       "app": "row-rules-ignoring/d",
       "finding": "reference write Refund.order POST /api/refunds",
       "why": "`Refund.order` is `unchecked`: a refund may name an order its writer cannot read"

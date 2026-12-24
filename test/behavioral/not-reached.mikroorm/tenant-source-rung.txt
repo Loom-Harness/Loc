@@ -1,4 +1,5 @@
-d GET /api/access_records/{id} (no row)
+d GET /api/access_records (refused)
+d GET /api/access_records/{id} (refused)
 d GET /api/member_erasures (refused)
 d GET /api/member_erasures/{id} (refused)
 d GET /api/workflows/member_erase_everywhere/instances (refused)
