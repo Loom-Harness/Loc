@@ -12,6 +12,11 @@ The corpus that decides whether a language change is breaking. The gate is
   keywords and stdlib names no shipped model reaches. `census-gaps.json` is
   the register of what is still unreached; it ratchets, and it is empty at a
   cut.
+- **Booted fixtures.** A word with run-time behaviour is held by the fixture
+  whose `test e2e` runs it (`BOOTED_FIXTURES` in the helper): the behavioural
+  suites prove what it does, and the snapshot freezes the model with
+  `platform: node`. A new word gets a booted fixture first, and a `surface/`
+  model only when it has nothing to run.
 - **`v<N>/`** is the snapshot of version `N`, taken at its cut: `models/` (each
   root and its imports, at their repository paths), `references/<root>.json`
   (each system's reference OpenAPI documents and chain-head schemas) and
