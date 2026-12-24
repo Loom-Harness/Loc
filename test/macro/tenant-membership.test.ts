@@ -9,6 +9,7 @@
 import { AstUtils } from "langium";
 import { describe, expect, it } from "vitest";
 import { anonymousRoutes, entrySurface } from "../../src/ir/plan/entry-surface.js";
+import type { BoundedContextIR, SystemIR } from "../../src/ir/types/loom-ir.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { type Aggregate, isAggregate, isBoundedContext } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/print-structural.js";
@@ -16,6 +17,7 @@ import { CAPABILITIES_TAG } from "../../src/util/capability-tag.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
 import { withPlurals } from "../_helpers/plurals.js";
+import { theSystem } from "../_helpers/system-view.js";
 
 /** A system whose context holds `body`; with `entry`, the tenancy block binds
  *  `membership using Member(<entry>)`. */
@@ -347,8 +349,8 @@ describe("`membership using` under denyByDefault", () => {
 
   it("answers the own-memberships feed and the registry search to signed-in callers only", async () => {
     const loom = await buildLoomModel(withPlurals(DENY_BY_DEFAULT));
-    const sys = loom.systems[0]!;
-    const contexts = sys.subdomains.flatMap((s) => s.contexts);
+    const sys = theSystem(loom) as SystemIR;
+    const contexts: BoundedContextIR[] = sys.subdomains.flatMap((s) => s.contexts);
     const surface = entrySurface({ deployable: sys.deployables[0]!, contexts, sys });
     const paths = surface.entries.flatMap((e) =>
       e.trigger.via === "http" ? [e.trigger.path] : [],
