@@ -135,7 +135,7 @@ export function historyTableOf(
 }
 
 /** A reference to the entities module's lookup of history row entities. */
-export function historyRowsOf(kind: HistoryKind): string {
+function historyRowsOf(kind: HistoryKind): string {
   return ref(tsNamed(barrel("entities"), HISTORY_ROWS_OF[kind]));
 }
 
