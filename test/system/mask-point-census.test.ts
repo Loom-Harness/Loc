@@ -1,3 +1,4 @@
+// Holds D-MASK-FLOW (docs/decisions/D-MASK-FLOW.md).
 // Mask-point census: where `mask unless` applies is decided once, in the plan.
 //
 // `entrySurface` gives each entry the places a value it answers with leaves
