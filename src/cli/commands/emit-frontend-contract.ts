@@ -3,6 +3,7 @@ import {
   buildFrontendContract,
   renderFrontendContract,
 } from "../../ir/contract/frontend-contract.js";
+import { onlyTenancyView } from "../../ir/util/tenancy-view.js";
 import { validateLoomModel } from "../../ir/validate/validate.js";
 import { hostValidateOptions, parseProject } from "../project.js";
 import { printAstDiagnostics, printIrDiagnostics, printSummary } from "../report.js";
@@ -43,7 +44,17 @@ async function runEmitFrontendContract(file: string, options: { system?: string 
     );
     process.exit(1);
   }
-  const text = renderFrontendContract(buildFrontendContract(loom, systems[0]!));
+  const [sys] = systems;
+  if (sys!.tenancies.length > 1) {
+    console.error(
+      `System '${sys!.name}' declares several tenancies, each with a contract of its own; ` +
+        `this command writes one.  Run it on a model of one tenancy.`,
+    );
+    process.exit(1);
+  }
+  const text = renderFrontendContract(
+    buildFrontendContract(loom, onlyTenancyView(sys!, "emit-frontend-contract")),
+  );
   process.stdout.write(text);
 }
 

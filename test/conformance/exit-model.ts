@@ -68,7 +68,7 @@ export function exitGateSource(): string {
   const base = corpusSourceFor("tenancy-gated", "node");
   const user = "  user { id: guid  tenantId: string  role: string }\n";
   const api = "  api BillingApi has routes(of: Core) {\n";
-  const billing = "    context Billing has handlers {\n";
+  const billing = "    context Billing has handlers, multitenancy {\n";
   if (!base.includes(user) || !base.includes(billing) || !base.includes(api)) {
     throw new Error("tenancy-gated changed shape: update test/conformance/exit-model.ts");
   }
