@@ -189,6 +189,7 @@ import {
   orderValueObjectsByDependency,
   valueObjectPool,
 } from "../../../ir/util/reachable-types.js";
+import { wholeRecord } from "../../../ir/util/request-record.js";
 import { reactorNeedsPrincipal } from "../../../ir/util/system-principal.js";
 import { TENANT_OWNED_TENANT_ID_FIELD as TENANT_ROW_FIELD } from "../../../ir/util/tenant-stance.js";
 import { walkExprDeep, walkWorkflowStmtsDeep, workflowEmits } from "../../../ir/util/walk.js";
@@ -228,6 +229,7 @@ import { writesCanTripDanglingReference } from "./dangling-reference.js";
 import { nodeHasDomainFloorAnswer } from "./domain-floor.js";
 import { projectionRowReaderName, projectionRowsReaderName } from "./projection-builder.js";
 import { queryProjectionReaderName } from "./projection-query-routes-builder.js";
+import { bodyZod, recordFieldSeeds, recordSchemaDecl } from "./record-body.js";
 import { referencedDeleteArmLines } from "./referenced-delete.js";
 import {
   emitWireSchema,
@@ -575,7 +577,16 @@ export function buildWorkflowsFile(
       ),
     );
   }
-  if (workflowVOs.length > 0 || workflowEnumsUsed.length > 0 || workflowPayloads.length > 0) {
+  // A named union param is the tagged `type` wire, declared as on a route that
+  // takes it (`recordSchemaDecl`).
+  const workflowUnions = requestUnions(ctx);
+  for (const u of workflowUnions) body.push(recordSchemaDecl(u, ctx));
+  if (
+    workflowVOs.length > 0 ||
+    workflowEnumsUsed.length > 0 ||
+    workflowPayloads.length > 0 ||
+    workflowUnions.length > 0
+  ) {
     body.push("");
   }
 
@@ -1485,7 +1496,7 @@ function emitWorkflowRoute(
     paramExprs.set(
       p.name,
       !dispatch
-        ? wireToDomainExpr(startRecord ? "body" : `body.${p.name}`, p.type, ctx)
+        ? wireToDomainExpr(startRecord ? "body" : `body.${p.name}`, p.type, ctx, true)
         : dispatch.whole === p.name
           ? "__record"
           : `__record.${p.name}`,
@@ -4911,6 +4922,7 @@ function pgIsolationLevel(level: IsolationLevel): string {
  *  (#2864 D7/T2).  Mirrors `routes-builder.zodForResponseField`, which makes
  *  the same declared-payload exception on the response side. */
 export function zodForWorkflowParam(t: TypeIR, ctx: BoundedContextIR): string {
+  if (wholeRecord(t, ctx)?.variants) return bodyZod(t, ctx);
   const pl = recordPayloadOf(t, ctx);
   if (!pl) return zodFor(t);
   const info = wireTypeInfo(t, "request");
@@ -4960,6 +4972,7 @@ function* workflowSchemaSeeds(ctx: BoundedContextIR): Generator<TypeIR> {
   for (const pl of requestPayloads(ctx)) {
     for (const f of pl.fields) yield f.type;
   }
+  for (const u of requestUnions(ctx)) yield* recordFieldSeeds(u, ctx);
   // A workflow's declared result publishes its variants' fields in the same
   // file (`opUnionResponses`), a value object among them.
   for (const wf of ctx.workflows) {
@@ -4972,6 +4985,19 @@ function* workflowSchemaSeeds(ctx: BoundedContextIR): Generator<TypeIR> {
       for (const f of pl?.fields ?? []) yield f.type;
     }
   }
+}
+
+/** The named unions a workflow's request body names. */
+function requestUnions(ctx: BoundedContextIR): PayloadIR[] {
+  const unions = new Map<string, PayloadIR>();
+  for (const wf of ctx.workflows) {
+    if (!emitsCommandRoute(wf)) continue;
+    for (const p of workflowRequestParams(wf, ctx)) {
+      const record = wholeRecord(p.type, ctx);
+      if (record?.variants) unions.set(record.name, record);
+    }
+  }
+  return [...unions.values()];
 }
 
 /** The record payloads a workflow's request body names: the ones a flat record

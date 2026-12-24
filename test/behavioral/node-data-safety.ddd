@@ -55,6 +55,11 @@ system NodeDataSafety {
           for s in rows { send CreateLineCommand { batch: b, label: s.label } }
         }
       }
+      // --- workflow-union-param ---
+      payload Add { n: int }
+      payload Drop { m: int }
+      payload Change = Add or Drop
+      workflow amend { create(change: Change) { } }
       // --- inherited-crud-update ---
       abstract aggregate Unit is optimisticallyConcurrent {
         code: string
@@ -113,6 +118,13 @@ system NodeDataSafety {
     expect(api.roomy.list(3).units).toBe(0)
     expect(api.roomy.list("")).toThrow(422)
   }
+  test e2e "a workflow decodes a named union and refuses a body no arm matches" against d {
+    api.amend.run({ change: { type: "Add", n: 1 } })
+    api.amend.run({ change: { type: "Drop", m: 2 } })
+    expect(api.amend.run({ change: { type: "Add" } })).toThrow(422)
+    expect(api.amend.run({ change: { type: "Move", n: 1 } })).toThrow(422)
+    expect(api.amend.run({ change: 7 })).toThrow(422)
+  }
   test e2e "an update writes the inherited fields" against d {
     let flat = api.flats.create({ code: "F-1", rent: money("100.00"), beds: 1 })
     api.flats.update(flat, { code: "F-2", rent: money("200.00"), beds: 5 })
@@ -141,4 +153,5 @@ language Domain {
   term Unit { plural: Units }
   term Flat { plural: Flats }
   term Roomy { plural: Roomys }
+  term amend { plural: amends }
 }
