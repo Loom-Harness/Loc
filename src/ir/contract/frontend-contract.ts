@@ -56,6 +56,8 @@ import {
   type ApiOperationIR,
   type ApiOperationParamIR,
   deriveContextOperations,
+  operationCallName,
+  routeSlot,
 } from "../util/api-surface.js";
 import {
   type ContractResponse,
@@ -70,6 +72,7 @@ import { clientActionGates, maskedPatchParams } from "../util/op-gates.js";
 import { pagedFindRoutes } from "../util/paged-find-routes.js";
 import { isFrontendReadableProjection, projectionReadShape } from "../util/projection-read.js";
 import { requestNamesForContexts } from "../util/request-names.js";
+import { routeOperationsOf } from "../util/route-operations.js";
 import { aggregateIsVersioned } from "../util/versioned-capability.js";
 import { walkExprDeep } from "../util/walk.js";
 import {
@@ -589,7 +592,7 @@ export function buildFrontendContract(
         responses.push(as(responseRule, r, `${at}.responses.${r.name}`));
       }
     }
-    operations.push(...contractOperations(ctx, at, serverOnlyRole));
+    operations.push(...contractOperations(ctx, at, serverOnlyRole, servedBy(sys, ctx)));
     for (const agg of ctx.aggregates) {
       const repo = ctx.repositories.find((r) => r.aggregateName === agg.name);
       aggregates.push(
@@ -959,24 +962,47 @@ export function renderFrontendContract(contract: FrontendContract): string {
   return `${JSON.stringify(contract, null, 2)}\n`;
 }
 
-/** The operations `ctx` serves, as the contract carries them. */
+/** Which operations of `ctx` the model's apis serve.  Where apis write routes
+ *  into the context and none says `has routes(of: …)` of its subdomain, only
+ *  the ones a written route names at their own method and path; a context no
+ *  api mentions keeps every declared one. */
+function servedBy(
+  sys: EnrichedSystemIR,
+  ctx: EnrichedBoundedContextIR,
+): (op: ApiOperationIR) => boolean {
+  const subdomain = sys.subdomains.find((s) => s.contexts.some((c) => c.name === ctx.name));
+  const covered = sys.apis.some((a) => a.sourceModule === subdomain?.name);
+  const written = sys.apis.some((a) => a.routes.some((r) => r.binding.context === ctx.name));
+  if (covered || !written) return () => true;
+  const named = new Set(
+    sys.apis.flatMap((a) =>
+      routeOperationsOf(a.routes, [ctx]).map((r) => `${r.id} ${routeSlot(r.method, r.path)}`),
+    ),
+  );
+  return (op) => named.has(`${operationCallName(op)} ${routeSlot(op.method, op.path)}`);
+}
+
+/** The operations `ctx` declares, as the contract carries them. */
 export function contractOperations(
   ctx: EnrichedBoundedContextIR,
   at = `context ${ctx.name}`,
   serverOnlyRole = false,
+  served: (op: ApiOperationIR) => boolean = () => true,
 ): ContractOperation[] {
-  return deriveContextOperations(ctx).map((op) => {
-    const agg = ctx.aggregates.find((a) => a.name === op.aggregate);
-    return as<ContractOperation>(
-      operationRule,
-      {
-        ...op,
-        ...operationFacts(op, agg, serverOnlyRole),
-        ...(agg ? createFacts(op, ctx, agg) : {}),
-      },
-      `${at}.operations.${op.id}`,
-    );
-  });
+  return deriveContextOperations(ctx)
+    .filter(served)
+    .map((op) => {
+      const agg = ctx.aggregates.find((a) => a.name === op.aggregate);
+      return as<ContractOperation>(
+        operationRule,
+        {
+          ...op,
+          ...operationFacts(op, agg, serverOnlyRole),
+          ...(agg ? createFacts(op, ctx, agg) : {}),
+        },
+        `${at}.operations.${op.id}`,
+      );
+    });
 }
 
 /** What a client needs about the domain operation behind `op`. */
