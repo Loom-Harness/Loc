@@ -56,7 +56,7 @@ import {
   needsPackChromeT,
   takeDecimalImport,
 } from "../../_walker/render-primitive.js";
-import { collectStoreReads } from "../../_walker/shared/store-reads.js";
+import { collectStoreReads, storeReservedNames } from "../../_walker/shared/store-reads.js";
 import { renderActionHandlers, renderActionMutationArg } from "../../_walker/walker-core.js";
 import {
   emptyWalkerModel,
@@ -210,6 +210,8 @@ export function renderCustomLayoutPage(
     : new StateTypes(aggregatesByName, valueObjects);
   const stateNames = new Set(state.map((s) => s.name));
   const derivedNames = new Set(derived.map((d) => d.name));
+  // Planned before the walk, so every use site and the hoisted binding agree.
+  const storeReserved = storeReservedNames({ stateNames, paramNames, derived, actions, body });
   const {
     tsx,
     imports,
@@ -245,6 +247,7 @@ export function renderCustomLayoutPage(
     authUi,
     i18nPrefix,
     navGates,
+    storeReserved,
   );
   // Page-derived bindings → hoisted `useMemo` computeds, in declaration
   // order (a derived may reference state, params, and EARLIER derived).
@@ -262,25 +265,13 @@ export function renderCustomLayoutPage(
   // fix: `store.decls` is spliced above `derivedLines`, so the binding is
   // already in scope by the time the memo reads it.
   const storeUses: Map<string, Set<string>> = usedStores ?? new Map();
-  // The same reserved set `renderStoreWiring` names the bindings with, so a
-  // derived's use site and the hoisted `const` always agree.
-  const storeReserved = new Set([...stateNames, ...paramNames, ...derivedNames]);
   let derivedLines = "";
   let usesMemo = false;
   let usesStateForDerived = false;
   let usesCurrentUserOutsideBody = false;
   const seenDerived = new Set<string>();
   for (const d of derived) {
-    // `storeLocalFor` reserves the page's own binding names when it picks a
-    // store member's local, and the shell's `renderStoreWiring` reserves the
-    // FULL derived set.  A context scoped to the derived seen SO FAR would
-    // disagree with it for a member whose name matches a LATER derived, so the
-    // colliding names are folded in — the two sides then name the same local by
-    // construction.
     const storeReads = collectStoreReads(d.expr);
-    const collidingDerived = storeReads
-      .map((r) => r.member)
-      .filter((m) => derivedNames.has(m) && !seenDerived.has(m));
     const dctx: WalkContext = {
       target: tsxTarget,
       imports,
@@ -289,7 +280,8 @@ export function renderCustomLayoutPage(
       usedParams,
       usesNavigate,
       stateNames,
-      derivedNames: new Set([...seenDerived, ...collidingDerived]),
+      derivedNames: new Set(seenDerived),
+      storeReserved,
       usedStores: storeUses,
       authUi: false,
       usesState: false,
@@ -340,6 +332,7 @@ export function renderCustomLayoutPage(
   if (actions.length > 0 && usedActions && usedActions.size > 0) {
     const actx: WalkContext = {
       target: tsxTarget,
+      storeReserved,
       ...(cells ? { payloadType: (t) => cells.value(t) } : {}),
       imports,
       pack,
@@ -746,7 +739,7 @@ function renderPageGate(
 export function renderStoreWiring(
   usedStores: Map<string, Set<string>> | undefined,
   srcImportPrefix: string,
-  /** Page-level binding names (state / params / derived).  A store member whose
+  /** The names planned for the file (`storeReservedNames`).  A store member whose
    *  name collides with one of these binds a store-qualified local (`cartLines`)
    *  so the selector binding doesn't shadow/duplicate the page declaration —
    *  matching the body use-site (`storeLocalFor` in walker-core). */
@@ -1062,6 +1055,8 @@ export function renderUserComponentFile(
     : new StateTypes(aggregatesByName, valueObjects);
   const stateNames = new Set(state.map((s) => s.name));
   const derivedNames = new Set(derived.map((d) => d.name));
+  // Planned before the walk, so every use site and the hoisted binding agree.
+  const storeReserved = storeReservedNames({ stateNames, paramNames, derived, actions, body });
   const {
     tsx,
     imports,
@@ -1097,6 +1092,7 @@ export function renderUserComponentFile(
     authUi,
     i18nPrefix,
     navGates,
+    storeReserved,
   );
   // Component-derived bindings → hoisted `useMemo` computeds (same as the
   // page shell). Body refs resolve to the bare const via `derivedNames`.
@@ -1104,7 +1100,6 @@ export function renderUserComponentFile(
   // walk filled, so the shell hoists its selector binding — see the page
   // shell's twin for why (F9).
   const storeUses: Map<string, Set<string>> = usedStores ?? new Map();
-  const storeReserved = new Set([...stateNames, ...paramNames, ...derivedNames]);
   let derivedLines = "";
   let usesMemo = false;
   let usesStateForDerived = false;
@@ -1112,9 +1107,6 @@ export function renderUserComponentFile(
   const seenDerived = new Set<string>();
   for (const d of derived) {
     const storeReads = collectStoreReads(d.expr);
-    const collidingDerived = storeReads
-      .map((r) => r.member)
-      .filter((m) => derivedNames.has(m) && !seenDerived.has(m));
     const dctx: WalkContext = {
       target: tsxTarget,
       imports,
@@ -1123,7 +1115,8 @@ export function renderUserComponentFile(
       usedParams,
       usesNavigate,
       stateNames,
-      derivedNames: new Set([...seenDerived, ...collidingDerived]),
+      derivedNames: new Set(seenDerived),
+      storeReserved,
       usedStores: storeUses,
       authUi: false,
       usesState: false,
@@ -1170,6 +1163,7 @@ export function renderUserComponentFile(
   if (actions.length > 0 && usedActions && usedActions.size > 0) {
     const actx: WalkContext = {
       target: tsxTarget,
+      storeReserved,
       ...(cells ? { payloadType: (t) => cells.value(t) } : {}),
       imports,
       pack,

@@ -60,7 +60,6 @@ import {
   renderPrimitive,
 } from "../render-primitive.js";
 import {
-  actionHandlerName,
   actionRefArg,
   lambdaArg,
   namedArgValue,
@@ -72,6 +71,7 @@ import {
   emitExpr,
   emitStmt,
   extendLambdaParams,
+  handlerLocal,
   propagateChildFlags,
   testidAttr,
   walk,
@@ -752,9 +752,8 @@ function emitFormOnSubmit(
   // (`loom.action-payload-mismatch`) gates that arity at the IR level.
   const onSubmitAction = actionRefArg(call, "onSubmit");
   if (onSubmitAction) {
-    ctx.usedActions?.add(onSubmitAction.actionName);
     const arg = onSubmitAction.paramType ? "values" : "";
-    return `{ ${actionHandlerName(onSubmitAction.actionName, ctx.target)}(${arg}); }`;
+    return `{ ${handlerLocal(onSubmitAction, ctx)}(${arg}); }`;
   }
   const onSubmit = lambdaArg(call, "onSubmit");
   if (!onSubmit) return null;

@@ -855,7 +855,7 @@ function applySuffixToRecv(
     // surface the same IR shape downstream.
     const styleHoist = hoistStyleArg(suffix.args, env);
     const callArgs = styleHoist.remainingEntries;
-    const args = callArgs.map((a) => lowerExpr(a.value, env));
+    const args = callArgs.map((a) => asHandlerRef(lowerExpr(a.value, env), env));
     const argNames = callArgs.map((a) => a.name || undefined);
     const named = argNames.some((n) => n !== undefined);
     // When the receiver IR is a `ref` (we lowered a bare NameRef
@@ -2268,7 +2268,7 @@ function lowerBuilderCallAsCall(
   const args = entries.map((e, i) => {
     return slotTypes && unambiguous
       ? lowerInSlot(e.value, slotTypes.get(argNames[i] ?? ""), bodyEnv)
-      : lowerExpr(e.value, bodyEnv);
+      : asHandlerRef(lowerExpr(e.value, bodyEnv), env);
   });
   const named = argNames.some((n) => n !== undefined);
   return {
@@ -2278,6 +2278,22 @@ function lowerBuilderCallAsCall(
     args,
     ...(named ? { argNames } : {}),
     ...(styleHoist.style ? { style: styleHoist.style } : {}),
+  };
+}
+
+/** `onClick: Cart.add(row.id)`: a store action returns nothing, so its call as
+ *  an ARGUMENT is a handler with the arguments its control supplies, as
+ *  `onClick: ship(row.id)` is for a page action. */
+function asHandlerRef(e: ExprIR, env: Env): ExprIR {
+  if (e.kind !== "call" || e.callKind !== "store-action") return e;
+  const { store, action } = e.storeAction;
+  const paramType = env.stores?.get(store)?.actions.get(action)?.paramType;
+  return {
+    kind: "action-ref",
+    actionName: action,
+    storeName: store,
+    callArgs: e.args,
+    ...(paramType ? { paramType } : {}),
   };
 }
 

@@ -59,6 +59,11 @@ export async function stateTypesProbe(page, origin) {
   await read(EMPTY, "empty");
   for (const id of ["pick", "move", "hold", "send", "component-take"]) await page.getByTestId(id).click();
   await read(FILLED, "filled");
+  // The page's own `hold` empties the store; a click on a row fills it again.
+  await page.getByTestId("clear").click();
+  await read({ "store-order": "store empty" }, "cleared");
+  await page.getByTestId("rows").getByText("PO-1").click();
+  await read({ "store-order": "PO-1" }, "row clicked");
 
   await page.goto(`${origin}/purchase_orders/new`);
   const picker = page.getByTestId("purchase_orders-new-input-customerId");

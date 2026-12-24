@@ -5,6 +5,10 @@
 // fills them and reads them back.  The scaffolded Order form also shows a
 // reference field as a picker.  React with the `shadcn` pack only: a frozen
 // target keeps the types and labels it had.
+//
+// The page also reaches the store every way a control can: an action called with
+// its argument (`onClick: Desk.hold(r)`), one named in a table's row click, and
+// two page actions that share a store action's name.
 system StateTypesUi {
   subdomain Sales {
     context Orders has handlers {
@@ -38,6 +42,7 @@ system StateTypesUi {
       action hold(x: PurchaseOrder) { held := x }
       action file(x: File) { scan := x }
       action keep(x: json) { raw := x }
+      action clear() { held := null }
       action send(x: Address) { ship := x }
     }
     component Picked(first: PurchaseOrder, chosen: PurchaseOrder?, to: Address) {
@@ -65,8 +70,8 @@ system StateTypesUi {
       }
       action pick(x: PurchaseOrder) { order := x }
       action move(x: Address) { address := x }
-      action holdIt(x: PurchaseOrder) { Desk.hold(x) }
-      action sendIt(x: Address) { Desk.send(x) }
+      action hold() { Desk.clear() }
+      action send(x: Address) { Desk.send(x) }
       action fileIt() { Desk.file(scan) }
       action keepRaw() { Desk.keep(raw) }
       body: Stack {
@@ -82,14 +87,16 @@ system StateTypesUi {
         FileUpload { bind: scan },
         Button { "File it", onClick: fileIt },
         Button { "Keep raw", onClick: keepRaw },
+        Button { "Clear", onClick: hold, testid: "clear" },
         QueryView {
           of: SalesApi.listPurchaseOrders(page: 1),
           paged: true,
           data: rows => For { each: rows.items, r => Stack {
             Button { "Pick", onClick: pick(r), testid: "pick" },
             Button { "Move", onClick: move(r.shipTo), testid: "move" },
-            Button { "Hold", onClick: holdIt(r), testid: "hold" },
-            Button { "Send", onClick: sendIt(r.shipTo), testid: "send" },
+            Button { "Hold", onClick: Desk.hold(r), testid: "hold" },
+            Button { "Send", onClick: send(r.shipTo), testid: "send" },
+            Table { rows: rows.items, onRowClick: Desk.hold, Column { "Code", o => o.code }, testid: "rows" },
             Picked { first: r, chosen: order, to: r.shipTo }
           } }
         }

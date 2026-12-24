@@ -17,7 +17,6 @@ import { opGateFor, opRequiresClientGate } from "../op-gate.js";
 import { queryShape } from "../paged-query.js";
 import { addImport, renderPrimitive } from "../render-primitive.js";
 import {
-  actionHandlerName,
   actionRefArg,
   boolNamed,
   lambdaArg,
@@ -33,6 +32,7 @@ import {
   emitStmt,
   enterScope,
   extendLambdaParams,
+  handlerLocal,
   navArgValue,
   navAttrFragment,
   propagateChildFlags,
@@ -146,20 +146,8 @@ export function emitButton(
   const navigateTo = navArgValue(call, "to", ctx);
   if (onClickHandler !== undefined) {
     // Bound by the target.
-  } else if (onClickAction?.storeName) {
-    // A bare STORE action as the handler (`onClick: Cart.clear`) — record the
-    // store use (so the shell binds the store-action local) and reference that
-    // local, exactly as a store-action call from a body does.  Without this the
-    // handler was silently dropped on every frontend (the ref matched neither
-    // `actionRefArg`'s page-action path nor `to:`/lambda).
-    recordStoreUse(ctx, onClickAction.storeName, onClickAction.actionName);
-    const local = storeActionLocalUseSite(ctx, onClickAction.storeName, onClickAction.actionName);
-    onClickHandler = ctx.target.renderEventHandler
-      ? ctx.target.renderEventHandler([`${local}();`], undefined)
-      : local;
   } else if (onClickAction) {
-    ctx.usedActions?.add(onClickAction.actionName);
-    const handler = actionHandlerName(onClickAction.actionName, ctx.target);
+    const handler = handlerLocal(onClickAction, ctx);
     // `onClick: ship(row.id)` hands the action the arguments the control stands beside.
     const supplied = onClickAction.callArgs?.map((a) => emitArgument(a, ctx)).join(", ");
     onClickHandler = ctx.target.renderEventHandler

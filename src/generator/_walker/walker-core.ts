@@ -497,6 +497,8 @@ export function walkBody(
   /** The menu-link gates by route (`navLinkGates`): a `NavLink` to a gated
    *  page renders only while the gate passes.  Empty off `auth: ui`. */
   navGates: ReadonlyMap<string, ExprIR> = new Map(),
+  /** See `WalkEnv.storeReserved`. */
+  storeReserved: ReadonlySet<string> | undefined = undefined,
 ): WalkResult {
   const apiParamNames = new Map<string, string>();
   for (const p of apiParams) apiParamNames.set(p.name, p.apiName);
@@ -505,6 +507,7 @@ export function walkBody(
     imports: new Map(),
     pack,
     ...(routeBase !== undefined ? { routeBase } : {}),
+    ...(storeReserved !== undefined ? { storeReserved } : {}),
     paramNames,
     paramTypes,
     pageRoutes,
@@ -632,6 +635,10 @@ export interface WalkEnv {
   /** The TypeScript type of an action's payload, for a shell that spells every
    *  type; unset, a handler types only a scalar payload. */
   payloadType?: (t: TypeIR) => string;
+  /** The names a store member's local stays clear of, where the shell plans them
+   *  for the whole file (`storeReservedNames`); unset, the page's own state,
+   *  parameters and derived values. */
+  storeReserved?: ReadonlySet<string>;
   pack: LoadedPack;
   /** The base path the bundle is served under (`/kiosk`), for a target whose
    *  router does not prefix it onto a root-relative link (SvelteKit): every
@@ -1415,12 +1422,29 @@ export function storeActionLocalUseSite(
 /** The shell-bound local name for a store member referenced from this body
  *  (Stage 5).  Bare member name in the common case; store-qualified
  *  (`cartLines`) when it collides with a page-level binding (state / param /
- *  derived) to avoid a duplicate declaration.  The page/component shell's
+ *  derived, and every other name of the file where the shell plans them) to
+ *  avoid a duplicate declaration.  The page/component shell's
  *  `renderStoreWiring` computes the same name from the same reserved set, so the
  *  binding and the use-site always agree. */
 export function storeLocalFor(ctx: WalkContext, storeName: string, member: string): string {
-  const reserved = new Set<string>([...ctx.stateNames, ...ctx.paramNames, ...ctx.derivedNames]);
+  const reserved =
+    ctx.storeReserved ??
+    new Set<string>([...ctx.stateNames, ...ctx.paramNames, ...ctx.derivedNames]);
   return storeMemberLocal(storeName, member, reserved);
+}
+
+/** The shell-bound handler a slot's action reference names, recorded so the
+ *  shell binds it: the page's own action, or a store's. */
+export function handlerLocal(
+  ref: Extract<ExprIR, { kind: "action-ref" }>,
+  ctx: WalkContext,
+): string {
+  if (ref.storeName !== undefined) {
+    recordStoreUse(ctx, ref.storeName, ref.actionName);
+    return storeActionLocalUseSite(ctx, ref.storeName, ref.actionName);
+  }
+  ctx.usedActions?.add(ref.actionName);
+  return targetIdent(ctx, ref.actionName);
 }
 
 /** Extend the WalkContext.lambdaParams map with a new
