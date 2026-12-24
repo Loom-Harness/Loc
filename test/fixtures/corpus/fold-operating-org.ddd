@@ -14,11 +14,17 @@ system FoldOperatingTenant {
     tenancy using Org { membership using Member(manage: membersManage, profileReaders: MemberProfileReader) }
     permissions { membersManage }
     sensitivity { pii }
-    context People has handlers {
+    context Directory has handlers {
       aggregate Org is optimisticallyConcurrent {
         name: string
       }
 
+      seed default raw {
+        Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
+      }
+    }
+    context Plans has handlers {
       // Shared data: every tenant sees the same rows, so one id is a key in each.
       aggregate Plan is optimisticallyConcurrent {
         code: string
@@ -31,13 +37,12 @@ system FoldOperatingTenant {
         times: int
         on(e: PlanViewed) { times := times + 1 }
       }
-
+    }
+    context People has handlers, multitenancy {
       policy MemberProfileReader(): bool = currentUser.email != null
-      aggregate Member is tenantOwned, optimisticallyConcurrent { }
+      aggregate Member is optimisticallyConcurrent { }
 
       seed default raw {
-        Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
-        Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
         Member { id: "00000000-0000-4000-8000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "ann", role: "admin", name: "Ann", status: "active" }
         Member { id: "00000000-0000-4000-8000-000000000002", tenantId: "00000000-0000-4000-8000-0000000000b2", user: "ann", role: "admin", name: "Ann", status: "active" }
       }
@@ -45,11 +50,13 @@ system FoldOperatingTenant {
   }
   api PeopleApi has routes(of: Core)
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource plansState { for: Plans, kind: state, use: primary }
   resource state { for: People, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [People]
-    dataSources: [state]
+    contexts: [Directory, Plans, People]
+    dataSources: [directoryState, plansState, state]
     serves: PeopleApi
     port: 4000
     auth: required
@@ -59,7 +66,7 @@ system FoldOperatingTenant {
   test e2e "a fold's row is written and read in the tenant the caller works in" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1" }
     // The other tenant the caller may switch to, found by name.
-    expect(api.people.searchOrgs({ q: "glo" }).total).toBe(1)
+    expect(api.directory.searchOrgs({ q: "glo" }).total).toBe(1)
 
     let basic = api.plans.create({ code: "basic" })
     api.plans.view(basic)

@@ -1,0 +1,51 @@
+// Events of one order that arrive at once, folded into one row
+// (`fold-concurrency.mjs`).  `Kept` travels a durable queue, so its fold claims
+// its event in the inbox; the others are delivered at most once and claim nothing.
+system FoldConcurrency {
+  subdomain Core {
+    context Shop has handlers {
+      aggregate Order {
+        code: string
+        create(code: string) { code := code }
+        operation go() {
+          emit Kept { order: this.id }
+          emit Packed { order: this.id, price: money("1.25") }
+          emit Paid { order: this.id }
+          emit Sent { order: this.id }
+        }
+      }
+      event Kept { order: Order id }
+      event Packed { order: Order id, price: money }
+      event Paid { order: Order id }
+      event Sent { order: Order id }
+      channel Durable { carries: Kept  delivery: queue  retention: work }
+      channel Live { carries: [Packed, Paid, Sent]  delivery: broadcast  retention: ephemeral }
+      projection Board keyed by order {
+        order: Order id
+        kept: int
+        packed: money
+        paid: int
+        sent: int
+        on(e: Kept) { kept := kept + 1 }
+        on(e: Packed) { packed := packed + e.price }
+        on(e: Paid) { paid := paid + 1 }
+        on(e: Sent) { sent := sent + 1 }
+      }
+    }
+  }
+  api ShopApi has routes(of: Core)
+  storage primary { type: postgres }
+  resource state { for: Shop, kind: state, use: primary }
+  deployable d {
+    platform: node
+    contexts: [Shop]
+    dataSources: [state]
+    serves: ShopApi
+    port: 4000
+  }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term Board { plural: Boards }
+}

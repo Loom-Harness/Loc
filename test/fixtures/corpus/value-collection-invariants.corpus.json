@@ -2,5 +2,34 @@
   "title": "cross-field and guarded invariants on a value-collection element",
   "doc": "language",
   "backends": "ALL",
-  "note": "elixir casts each element through the child schema's `changeset/2`, which now runs the same `validate_invariants/1` seam an aggregate and a part use; before it carried only `validate_required` and accepted bad rows with 201/204."
+  "note": "elixir casts each element through the child schema's `changeset/2`, which now runs the same `validate_invariants/1` seam an aggregate and a part use; before it carried only `validate_required` and accepted bad rows with 201/204.",
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8137",
+        "expect": "wire",
+        "reason": "a frozen backend points a rule that reads several members at the first one (#7371 is node-only); review by 2027-06-30"
+      },
+      "dapper": {
+        "issue": "#8137",
+        "expect": "wire",
+        "reason": "a frozen backend points a rule that reads several members at the first one (#7371 is node-only); review by 2027-06-30"
+      },
+      "java": {
+        "issue": "#8137",
+        "expect": "wire",
+        "reason": "a frozen backend points a rule that reads several members at the first one (#7371 is node-only); review by 2027-06-30"
+      },
+      "python": {
+        "issue": "#8137",
+        "expect": "wire",
+        "reason": "a frozen backend points a rule that reads several members at the first one (#7371 is node-only); review by 2027-06-30"
+      },
+      "elixir": {
+        "issue": "#8137",
+        "expect": "wire",
+        "reason": "a frozen backend points a rule that reads several members at the first one (#7371 is node-only); review by 2027-06-30"
+      }
+    }
+  }
 }

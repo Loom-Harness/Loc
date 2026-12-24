@@ -17,6 +17,13 @@
 /** The canonical base path, leading slash, no trailing slash (e.g. `/api`). */
 export const API_BASE_PATH = "/api";
 
+/** Where a node app serves uploaded files.  A stored file's address is this path
+ *  and its key, derived wherever one is answered. */
+export const FILES_PATH = `${API_BASE_PATH}/files`;
+
+/** Where a frozen backend mounts the same routes: at the root. */
+export const ROOT_FILES_PATH = "/files";
+
 /** `/api/` — leading + trailing slash, for backends that combine a relative
  *  route segment (ASP.NET `[Route("api/widgets")]`, FastAPI `prefix="/api"`). */
 export function apiRoutePrefix(): string {

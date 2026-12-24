@@ -24,6 +24,10 @@
 // scope even when it declares no write rule — and a row a write rule names is
 // writable only while it is also readable.
 //
+// A live backend renders the split form instead (`rowScopeSplit`): the frozen
+// ones apply the tenancy term as one filter, so `ignoring tenantOwned` drops the
+// caller's reach there with the floor, and the system principal has none.
+//
 // The composition itself is the plan fact `rowScope` / `composeRowScope`
 // (`src/ir/plan/row-scope.ts`); this pass stores its rendering where the
 // backends read it, and keeps the floor it replaced as `tenancyFloor`.  An
@@ -41,8 +45,10 @@ import type {
 import {
   composeRowScope,
   isPolicyShaped,
+  joinRowScope,
   principalIdType,
   rowScope,
+  splitRowScope,
   tenancySlot,
 } from "../util/row-scope.js";
 
@@ -78,6 +84,8 @@ function composeContext(ctx: EnrichedBoundedContextIR, idType: TypeIR) {
       const read = rowScope(agg, "read", policy, idType);
       const write = rowScope(agg, "write", policy, idType);
       if (!isPolicyShaped(read) && !isPolicyShaped(write)) return agg;
+      const readSplit = splitRowScope(read);
+      const writeSplit = splitRowScope(write);
       const slot = tenancySlot(agg)!;
       const filters = [...agg.contextFilters];
       filters[slot] = composeRowScope(read)!;
@@ -86,6 +94,14 @@ function composeContext(ctx: EnrichedBoundedContextIR, idType: TypeIR) {
         contextFilters: filters,
         tenancyFloor: read.floor,
         writeScopeFilter: composeRowScope(write),
+        ...(readSplit || writeSplit
+          ? {
+              rowScopeSplit: {
+                ...(readSplit ? { read: readSplit } : {}),
+                ...(writeSplit ? { write: joinRowScope(writeSplit) } : {}),
+              },
+            }
+          : {}),
       };
     }),
   };
