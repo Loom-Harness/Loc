@@ -118,6 +118,11 @@ export function renderIdempotencyStore(
 export function renderIdempotencyModule(persistence: "drizzle" | "mikroorm"): string {
   // The call that opens a transaction, and a savepoint inside one.
   const tx = persistence === "mikroorm" ? "transactional" : "transaction";
+  const levelType =
+    persistence === "mikroorm"
+      ? refType(tsNamed("@mikro-orm/postgresql", "IsolationLevel"))
+      : '"read uncommitted" | "read committed" | "repeatable read" | "serializable"';
+  const levelOption = `level === undefined ? undefined : { isolationLevel: level as ${levelType} }`;
   const store = (name: string): string => ref(tsNamed(NODE_MODULES.store, name));
   const methods = ["POST", "PUT", "PATCH", "DELETE"].filter(idempotentMethod);
   const dbType =
@@ -134,6 +139,8 @@ export function renderIdempotencyModule(persistence: "drizzle" | "mikroorm"): st
     `import { createHash } from "node:crypto";`,
     `import type { Context } from "hono";`,
     `import { createMiddleware } from "hono/factory";`,
+    `import { matchedRoutes } from "hono/route";`,
+    `import { findTargetHandler } from "hono/utils/handler";`,
     `import { frameworkProblemBody } from "${NODE_MODULES.problemDetails}";`,
     ``,
     `const MUTATING = new ${jsGlobal("Set")}(${JSON.stringify(methods)});`,
@@ -174,6 +181,9 @@ export function renderIdempotencyModule(persistence: "drizzle" | "mikroorm"): st
     `    const undo = new Error("request rolled back");`,
     `    let takenOver = false;`,
     `    let flush = async (): Promise<void> => {};`,
+    `    // The level the route declares: the request's transaction runs at it, as the`,
+    `    // handler's own would have.`,
+    `    const level = ${ref(tsNamed(NODE_MODULES.requestTransaction, "declaredIsolation"))}(matchedRoutes(c).map((r) => findTargetHandler(r.handler)));`,
     `    try {`,
     `      await db.${tx}(async (tx) => {`,
     `        let ran = false;`,
@@ -184,7 +194,7 @@ export function renderIdempotencyModule(persistence: "drizzle" | "mikroorm"): st
     `            ({ flush } = await request.run(savepoint, async () => {`,
     `              await next();`,
     `              ran = true;`,
-    `            }));`,
+    `            }, level));`,
     `          });`,
     `        } catch (err) {`,
     `          if (!ran) throw err;`,
@@ -197,7 +207,7 @@ export function renderIdempotencyModule(persistence: "drizzle" | "mikroorm"): st
     `        const own = ${ref(tsNamed(NODE_MODULES.idempotencyStore, "openRequestKeys"))}(tx, ${store("systemScope")}("request keys"));`,
     `        takenOver = !(await own.answer(scope, key, token, res.status, contentType, body));`,
     `        if (takenOver) throw undo;`,
-    `      });`,
+    `      }, ${levelOption});`,
     `    } catch (err) {`,
     `      await keys.release(scope, key, token);`,
     `      if (err !== undo) throw err;`,
