@@ -29,7 +29,7 @@ const UI = `
       route: "/"
       body: Stack {
         Heading { "Orders" },
-        QueryView { of: Sales.Order.all, data: rows => Table { rows: rows } }
+        QueryView { of: Sales.Order.all, paged: true, data: rows => Table { rows: rows.items } }
       }
     }
     page OrderDetail {

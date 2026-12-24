@@ -43,8 +43,8 @@ const DOMAIN = `
 const PAGES = `
     page Rows {
       route: "/rows"
-      body: QueryView { of: Shop.Customer.all, data: rows =>
-        Table { rows: rows, Column { "Act", o => Action { o.activate } } } }
+      body: QueryView { of: Shop.Customer.all, paged: true, data: rows =>
+        Table { rows: rows.items, Column { "Act", o => Action { o.activate } } } }
     }
     page Items {
       route: "/items"

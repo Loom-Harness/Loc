@@ -6,6 +6,9 @@
 
 const upper = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
+/** The list operation's paging arguments, in the order `.all(…)` takes them. */
+const PAGE_ARGS = ["page", "pageSize", "sortKey", "sortDir"];
+
 /** A form names the api's write instead of the aggregate. */
 function apiForms(src: string, api: string): string {
   return src
@@ -54,14 +57,23 @@ export function apiReads(src: string, whole: string = src): string {
         new RegExp(`\\b${param}\\.(\\w+)\\.byId\\((\\w+)\\)`, "g"),
         (_m, agg: string, id: string) => `${api}.get${upper(agg)}ById(id: ${id})`,
       )
-      .replace(new RegExp(`\\b${param}\\.(\\w+)\\.all\\b(\\(\\))?`, "g"), (_m, agg: string) => {
-        const name = upper(agg);
-        // The list read takes the declared plural, or the name as written.
-        const many = new RegExp(`\\bterm\\s+${name}\\s*\\{[^}]*?\\bplural:\\s*(\\w+)`).exec(
-          whole,
-        )?.[1];
-        return `${api}.list${many ?? name}()`;
-      })
+      .replace(
+        new RegExp(`\\b${param}\\.(\\w+)\\.all\\b(?:\\(([^()]*)\\))?`, "g"),
+        (_m, agg: string, args?: string) => {
+          const name = upper(agg);
+          // The list read takes the declared plural, or the name as written.
+          const many = new RegExp(`\\bterm\\s+${name}\\s*\\{[^}]*?\\bplural:\\s*(\\w+)`).exec(
+            whole,
+          )?.[1];
+          // The page a paged table passes, by name.
+          const named = (args ?? "")
+            .split(",")
+            .map((a) => a.trim())
+            .filter(Boolean)
+            .map((v, i) => `${PAGE_ARGS[i]}: ${v}`);
+          return `${api}.list${many ?? name}(${named.join(", ")})`;
+        },
+      )
       .replace(
         new RegExp(`\\b${param}\\.(\\w+)\\.findAllBy(\\w+)\\(([^)]*)\\)`, "g"),
         (_m, agg: string, crit: string, args: string) => {

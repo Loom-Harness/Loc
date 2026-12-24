@@ -34,7 +34,7 @@ async function rewrite(source) {
 }
 
 const cook = (raw) => raw.replace(/\\([\\`$])/g, "$1");
-const escape = (text) => text.replace(/[\\`]|\$(?=\{)/g, "\\$&");
+const quote = (text) => text.replace(/[\\`]|\$(?=\{)/g, "\\$&");
 
 async function rewriteAll(text, pattern, decode, encode, report) {
   let next = "";
@@ -73,7 +73,7 @@ for (const file of args.filter((a) => a !== "--dry-run")) {
     const same = (s) => s;
     next = await rewriteAll(text, /```\w*\n([\s\S]*?)```/g, same, same, report);
   } else {
-    next = await rewriteAll(text, /`((?:\\.|[^`\\])*)`/g, cook, escape, report);
+    next = await rewriteAll(text, /`((?:\\.|[^`\\])*)`/g, cook, quote, report);
   }
   if (next === text) continue;
   console.log(`${dryRun ? "would write" : "wrote"}  ${file}`);

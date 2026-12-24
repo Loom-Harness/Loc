@@ -117,7 +117,7 @@ system HeexShowcase {
     // A stateful component whose own body holds a form, a query and an upload.
     // Its state and bindings are hoisted into every host LiveView.
     component OrderDesk(label: string) {
-      state { receipt: File pageNum: int = 1 sortKey: string = "" sortDir: string = "asc" }
+      state { receipt: File }
       action addOne() { Basket.add("SKU-1") }
       body: Card {
         Heading { label, level: 3 },
@@ -126,9 +126,9 @@ system HeexShowcase {
         CreateForm { of: Customer },
         FileUpload { "Receipt", bind: receipt },
         QueryView {
-          of: S.Customer.all(pageNum, 20, sortKey, sortDir),
+          of: S.Customer.all,
           paged: true,
-          data: rows => Table { rows: rows.items, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages, Column { "Name", o => Text { o.name }, sortable: true, field: "name" } }
+          data: rows => Table { rows: rows.items, Column { "Name", o => Text { o.name } } }
         },
         Slot { }
       }
