@@ -162,7 +162,7 @@ describe.skipIf(!RUN)("first user: a row survives a model change", () => {
     const model = join(app.dir, "main.ddd");
     const before = readFileSync(model, "utf8");
     const after = before.replace(
-      /(aggregate Project has crud \{\n\s*name: string\n)/,
+      /(aggregate Project\b[^{\n]*\{\n\s*name: string\n)/,
       "$1        note: string?\n",
     );
     expect(after).not.toBe(before);
