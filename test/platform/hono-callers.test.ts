@@ -10,7 +10,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { TsOutputMap } from "../../src/generator/typescript/ts-output.js";
 import { systemHasCrossOrgEmits } from "../../src/ir/plan/cross-org-emit.js";
 import { deployableView } from "../../src/ir/util/tenancy-view.js";
-import { renderAmbientWork } from "../../src/platform/hono/shared/ambient-work.js";
+import { emitWorkFiles } from "../../src/platform/hono/shared/ambient-work.js";
 import { emitAuthFiles } from "../../src/platform/hono/shared/auth-emit.js";
 import { systemForEmission } from "../../src/system/deployable-view.js";
 import { errorsIn } from "../_helpers/generated-tsc.js";
@@ -40,10 +40,8 @@ async function project(fixture: string): Promise<Map<string, string>> {
   // The system as this deployable's tenancy sees it, which is what its emitter gets.
   const seen = systemForEmission(deployableView(sys, deployable), deployable);
   emitAuthFiles(seen, auth, deployable.contextNames, [], [], undefined, [], [], [], true);
-  auth.set(BRIDGE, renderAmbientWork({ signIn: true, crossTenant: systemHasCrossOrgEmits(seen) }));
+  emitWorkFiles(auth, { signIn: true, crossTenant: systemHasCrossOrgEmits(seen) });
   for (const [p, text] of auth) app.set(p, text);
-  for (const f of ["store", "work"])
-    app.set(`platform/${f}.ts`, readFileSync(`kit/node/platform/${f}.ts`, "utf8"));
   return app;
 }
 
@@ -118,6 +116,12 @@ describe("the caller module compiles", () => {
       [],
     );
   });
+});
+
+it("the bridge compiles in an app without a sign-in", () => {
+  const app = new TsOutputMap("bridge");
+  emitWorkFiles(app, { signIn: false, crossTenant: false });
+  expect(errorsIn(app, [BRIDGE])).toEqual([]);
 });
 
 describe("a caller", async () => {

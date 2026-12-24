@@ -89,6 +89,7 @@ const TS_SYM = {
   Db: tsNamed(NODE_MODULES.store, "Db"),
   SystemScope: tsNamed(NODE_MODULES.store, "SystemScope"),
   sqlOf: tsNamed(NODE_MODULES.store, "sqlOf"),
+  ambientWork: tsNamed(NODE_MODULES.ambientWork, "ambientWork"),
   systemScope: tsNamed(NODE_MODULES.store, "systemScope"),
   PrincipalScope: tsNamed(NODE_MODULES.store, "PrincipalScope"),
   principalScope: tsNamed(NODE_MODULES.store, "principalScope"),

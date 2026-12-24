@@ -162,6 +162,7 @@ import {
   schedulerFile,
 } from "../../../generator/typescript/layout.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
+import { REPOSITORIES_USE_WORK } from "../../../generator/typescript/open-repository.js";
 import {
   type ReadScopeSpec,
   renderReadScopesFile,
@@ -322,6 +323,7 @@ import { DRIZZLE_CONNECTION_SETUP } from "./adapters/drizzle-persistence.js";
 import { layeredStyleAdapter } from "./adapters/layered-style.js";
 import { emitPortsRuntime, portKitSource } from "./adapters/ports-runtime.js";
 import { resourceAdapterFor } from "./adapters/resource-clients.js";
+import { emitWorkFiles } from "./ambient-work.js";
 import { actorIdField, emitAuthFiles } from "./auth-emit.js";
 import { bindClosedOrgsLine, renderClosedOrgDelivery } from "./closed-org-builder.js";
 import { asModule, renderContextBarrels, withReexports } from "./context-barrels.js";
@@ -2638,6 +2640,13 @@ export function generateTypeScriptForContexts(
     }
   }
 
+  const usesWork =
+    merged.aggregates.length > 0 && REPOSITORIES_USE_WORK[usingMikro ? "mikroorm" : "drizzle"];
+  if (usesWork)
+    emitWorkFiles(out, {
+      signIn: authRequired,
+      crossTenant: authRequired && systemHasCrossOrgEmits(system.sys),
+    });
   if (authRequired) {
     const surface = entrySurface({ deployable: system.deployable, contexts, sys: system.sys });
     emitAuthFiles(
@@ -2650,6 +2659,7 @@ export function generateTypeScriptForContexts(
       orglessEntryRoutes(surface, system.sys),
       linkOnlyRoutes(system.sys.apis, contexts, system.sys.subdomains).map((r) => r.path),
       membershipFeedRoutes(surface, system.sys),
+      usesWork,
     );
   }
   // The OTel `service.name` resource attribute default — the deployable's

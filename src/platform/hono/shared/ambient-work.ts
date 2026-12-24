@@ -9,10 +9,27 @@
 // finds any place that was missed.
 
 import { jsGlobal } from "../../../generator/_imports/ts.js";
-import { authModule, NODE_MODULES, obsModule } from "../../../generator/typescript/layout.js";
+import { kitFile } from "../../../generator/_kit/kit.js";
+import {
+  authModule,
+  NODE_FILES,
+  NODE_MODULES,
+  obsModule,
+} from "../../../generator/typescript/layout.js";
 import { lines } from "../../../util/code-builder.js";
 
-export function renderAmbientWork(plan: {
+/** The files a project needs once a repository of it uses a `work`.  The caller module
+ *  is the auth emitter's (`emitAuthFiles`, `callers`). */
+export function emitWorkFiles(
+  out: Map<string, string>,
+  plan: Parameters<typeof renderAmbientWork>[0],
+): void {
+  for (const file of [NODE_FILES.store, NODE_FILES.work] as const)
+    if (!out.has(file)) out.set(file, kitFile("node", file));
+  out.set(NODE_FILES.ambientWork, renderAmbientWork(plan));
+}
+
+function renderAmbientWork(plan: {
   /** The deployable has a sign-in, so a frame may name a caller. */
   readonly signIn: boolean;
   /** An event may be raised in another tenant, for a partner. */
