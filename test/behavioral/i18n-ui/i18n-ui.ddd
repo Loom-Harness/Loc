@@ -43,7 +43,6 @@ system Ledgerfront {
   }
 
   ui WebApp {
-    api B: BillingApi
     page Admin { route: "/admin" requires currentUser.role == admin body: Heading { "Admin Area" } }
     page Price {
       route: "/price"
@@ -54,7 +53,7 @@ system Ledgerfront {
     page Invoice {
       route: "/invoices/:id"
       body: QueryView {
-        of: B.Invoice.byId(id),
+        of: BillingApi.Invoice.byId(id),
         single: true,
         data: i => Stack {
           Text { i.label },
@@ -68,7 +67,7 @@ system Ledgerfront {
       route: "/invoices"
       state { q: string = "" }
       body: QueryView {
-        of: B.Invoice.all,
+        of: BillingApi.Invoice.all,
         data: rows => Table(Column("Label", o => o.label), rows: rows, filter: q)
       }
     }
@@ -78,7 +77,7 @@ system Ledgerfront {
     platform: web
     design: mantine
     targets: api
-    ui: WebApp { B: api }
+    ui: WebApp { BillingApi: api }
     port: 3001
     auth: ui
   }

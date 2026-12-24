@@ -16,7 +16,6 @@
     api PostsApi has routes(of: Content)
     ui WebApp {
       framework: angular
-      api Content: PostsApi
       page PostNew {
         route: "/"
         body: CreateForm { of: Post, testid: "posts-new" }
@@ -34,7 +33,7 @@
     deployable web {
       platform: web
       targets: api
-      ui: WebApp { Content: api }
+      ui: WebApp
       port: 3006
       design: spartanNg
     }

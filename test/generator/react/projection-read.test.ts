@@ -41,13 +41,12 @@ system Shop {
   resource ordersState { for: Orders, kind: state, use: primarySql }
 
   ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
-    api Sales: SalesApi
     page Dash {
       route: "/dash"
       title: "Dashboard"
       body: Stack {
         QueryView {
-          of: Sales.SalesTotals,
+          of: SalesApi.SalesTotals,
           empty: Text { "No data" },
           data: t => Group {
             Stat { "Orders", t.orders },
@@ -59,7 +58,7 @@ system Shop {
   }
 
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-  deployable web { platform: web design: mantine targets: api ui: WebApp { Sales: api } port: 3000 }
+  deployable web { platform: web design: mantine targets: api ui: WebApp { SalesApi: api } port: 3000 }
 }
 `;
 
@@ -107,11 +106,10 @@ describe("react projection client", () => {
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
   ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
-    api Sales: SalesApi
     page Dash { route: "/dash"  title: "D"  body: Stack { Text { "hi" } } }
   }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-  deployable web { platform: web design: mantine targets: api ui: WebApp { Sales: api } port: 3000 }
+  deployable web { platform: web design: mantine targets: api ui: WebApp { SalesApi: api } port: 3000 }
 }`;
     expect((await files(plain)).has("src/api/projections.ts")).toBe(false);
   });
@@ -180,14 +178,14 @@ const SHORTHAND = SRC.replace(
       projection SalesTotals {`,
 ).replace(
   `        QueryView {
-          of: Sales.SalesTotals,`,
+          of: SalesApi.SalesTotals,`,
   `        QueryView {
-          of: Sales.BigOrders,
+          of: SalesApi.BigOrders,
           empty: Text { "No big orders" },
           data: rows => Table(Column("Code", o => o.code), rows: rows)
         },
         QueryView {
-          of: Sales.SalesTotals,`,
+          of: SalesApi.SalesTotals,`,
 );
 
 describe("shorthand projection client", () => {

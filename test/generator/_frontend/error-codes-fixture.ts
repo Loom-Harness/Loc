@@ -5,6 +5,7 @@
 // emitted error runtime.
 
 import ts from "typescript";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 export type ErrorCodePlatform = "vue" | "svelte" | "angular" | "feliz" | "flutter";
@@ -17,7 +18,8 @@ const DEPLOYABLE: Record<ErrorCodePlatform, string> = {
   flutter: `deployable web { platform: flutter targets: api ui: Web { Sales: api } port: 3100 }`,
 };
 
-export const errorCodeSystem = (platform: ErrorCodePlatform, scaffold = true): string => `
+export const errorCodeSystem = (platform: ErrorCodePlatform, scaffold = true): string =>
+  bindUiApis(`
   system Shop {
     subdomain Sales {
       context Sales has handlers {
@@ -46,7 +48,7 @@ export const errorCodeSystem = (platform: ErrorCodePlatform, scaffold = true): s
     }
     ${DEPLOYABLE[platform]}
   }
-`;
+`);
 
 export const generateFor = (platform: ErrorCodePlatform, scaffold = true) =>
   generateSystemFiles(errorCodeSystem(platform, scaffold));

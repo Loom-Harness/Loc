@@ -31,6 +31,7 @@ import { svelteTarget } from "../../../src/generator/svelte/walker/svelte-target
 import { vueTarget } from "../../../src/generator/vue/walker/vue-target.js";
 import type { ExprIR } from "../../../src/ir/types/loom-ir.js";
 import { DURATION_UNIT_MS } from "../../../src/util/temporal.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -40,7 +41,8 @@ import { designClauseFor } from "../../fixtures/corpus/backends.js";
  *  NOTE the `= now()` seed: on Flutter that still emits the bare word `now`
  *  (the Dart twin of the Feliz `now`-literal defect, a separate open gap) — the
  *  assertions below deliberately pin only the duration/temporal fragments. */
-const durationSystem = (platform: string, framework: string): string => `
+const durationSystem = (platform: string, framework: string): string =>
+  bindUiApis(`
 system Sched {
   subdomain S {
     context Ops has handlers {
@@ -64,7 +66,7 @@ system Sched {
   resource st { for: Ops, kind: state, use: primary }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
   deployable web { platform: ${platform}${designClauseFor(framework)} targets: api ui: Web port: 3007 }
-}`;
+}`);
 
 /** Concatenate every generated file so assertions stay path-agnostic. */
 async function emit(platform: string, framework = platform): Promise<string> {

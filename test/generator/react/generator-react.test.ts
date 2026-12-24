@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import type { Model } from "../../../src/language/generated/ast.js";
 import { onBackend } from "../../_helpers/backend-system.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { diagText } from "../../_helpers/diagnostics.js";
 import { generateSystemFiles, generateSystemFilesFromProject } from "../../_helpers/generate.js";
 
@@ -358,7 +359,8 @@ describe("react generator", () => {
     // module + api + ui + react deployable + hono deployable — so
     // the react generator runs end-to-end.  Each test adds one
     // explicit page under test.
-    const buildSrc = (page: string): string => `
+    const buildSrc = (page: string): string =>
+      bindUiApis(`
         system Acme {
           subdomain Sales {
             context S has handlers {
@@ -367,7 +369,6 @@ describe("react generator", () => {
           }
           api SalesApi has routes(of: Sales)
           ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
-            api Sales: SalesApi
             ${page}
           }
           storage primarySql { type: postgres }
@@ -382,11 +383,11 @@ describe("react generator", () => {
             platform: web
             design: mantine
             targets: api
-            ui: WebApp { Sales: api }
+            ui: WebApp
             port: 5173
           }
         }
-      `;
+      `);
 
     it("emits the AppShell layout-route with a lazy outlet inside the error boundary", async () => {
       const { generateSystemFiles } = await import("../../_helpers/index.js");

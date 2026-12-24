@@ -25,7 +25,6 @@ function shop(handlerBody: string): string {
       }
       api FulfillmentApi has routes(of: Shipping)
       ui WebApp {
-        api Fulfillment: FulfillmentApi
         on Fulfillment.OrderPlaced(e) { ${handlerBody} }
         page Home { route: "/" body: Heading { "hi" } }
       }

@@ -90,10 +90,9 @@ system Shop {
   storage db { type: postgres }
   resource catState { for: Cat, kind: state, use: db }
   ui WebApp has scaffold(aggregates: [Product, Category], workflows: [restock], api: [ShopApi]) {
-    api Shop: ShopApi
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
-  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { ShopApi: api } port: 3005 }
 }
 `;
 
@@ -125,7 +124,6 @@ system Shop {
   storage db { type: postgres }
   resource catState { for: Cat, kind: state, use: db }
   ui WebApp {
-    api Shop: ShopApi
     page Products {
       route: "/"
       body: Stack {
@@ -133,7 +131,7 @@ system Shop {
         Badge { "beta" },
         Divider { },
         QueryView {
-          of: Shop.Product.all,
+          of: ShopApi.Product.all,
           loading: Skeleton { },
           error: Alert { "Failed" },
           empty: Text { "None" },
@@ -152,7 +150,7 @@ system Shop {
     page ProductDetail {
       route: "/p/:id"
       body: QueryView {
-        of: Shop.Product.byId(id), single: true,
+        of: ShopApi.Product.byId(id), single: true,
         loading: Text { "…" }, error: Text { "err" }, empty: Text { "none" },
         data: p => Stack {
           Heading { p.name, level: 1 },
@@ -165,7 +163,7 @@ system Shop {
     }
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
-  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { ShopApi: api } port: 3005 }
 }
 `;
 
@@ -184,14 +182,13 @@ system Shop {
   storage db { type: postgres }
   resource catState { for: Cat, kind: state, use: db }
   ui WebApp {
-    api Shop: ShopApi
     page Home {
       route: "/"
       body: Stack { Heading { "Hi", level: 1 }, Text { currentUser.email } }
     }
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 auth: required }
-  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 auth: ui }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 auth: ui }
 }
 `;
 

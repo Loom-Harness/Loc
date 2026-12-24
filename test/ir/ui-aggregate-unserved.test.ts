@@ -17,6 +17,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/parse.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
@@ -34,7 +35,8 @@ const system = (opts: {
   apiDataSources?: string;
   /** A web framework (react by default), or `feliz` / `flutter`. */
   frontend?: string;
-}) => `
+}) =>
+  bindUiApis(`
 system S {
   subdomain Notes {
     context NotesCtx has handlers {
@@ -77,7 +79,7 @@ system S {
   }
 }
 language Domain { term Note { plural: Notes } term Task { plural: Tasks } }
-`;
+`);
 
 async function diags(src: string) {
   const { model, errors } = await parseString(src);

@@ -27,6 +27,7 @@
 
 import { describe, expect, it } from "vitest";
 import { messageKey } from "../../../src/generator/_walker/i18n-extract.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -45,7 +46,8 @@ const STATE = `state { email: string = "" rows: string[] = [] }`;
 const hostFor = (framework: string): string =>
   framework === "feliz" || framework === "flutter" ? framework : "web";
 
-const jsSystem = (framework: string, pack: string): string => `
+const jsSystem = (framework: string, pack: string): string =>
+  bindUiApis(`
   system Shop {
     api ShopApi has routes(of: Catalog)
     subdomain Catalog {
@@ -57,16 +59,15 @@ const jsSystem = (framework: string, pack: string): string => `
     resource s { for: Cat, kind: state, use: db }
     ui WebApp {
       framework: ${framework}
-      api Shop: ShopApi
       page Home { route: "/" ${STATE} body: ${BODY} }
     }
     deployable api { platform: node contexts: [Cat] dataSources: [s] serves: ShopApi port: 3000 }
     deployable web {
       platform: ${hostFor(framework)} ${pack ? `design: "${pack}"` : designClauseFor(hostFor(framework))} targets: api
-      ui: WebApp { Shop: api } port: 3005
+      ui: WebApp port: 3005
     }
   }
-`;
+`);
 
 /** The emitted page source for a target, with any co-located catalog stripped
  *  (Feliz's `I18n` F# module shares `App.fs` with the views, so leaving it in

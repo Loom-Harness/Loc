@@ -24,6 +24,7 @@
 
 import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
 
@@ -33,7 +34,7 @@ function system(opts: { auth: boolean; gate?: string }): string {
   const authBits = opts.auth ? `  user { id: string  role: string }\n` : "";
   const deployAuth = opts.auth ? "    auth: required\n" : "";
   const gateClause = opts.gate ?? "requires currentUser.role == agent";
-  return `
+  return bindUiApis(`
 system Acme {
   roles { agent }
 ${authBits}  subdomain Sales {
@@ -58,7 +59,7 @@ ${authBits}  subdomain Sales {
     port: 4000
 ${deployAuth}  }
 }
-`;
+`);
 }
 
 async function sidebar(opts: { auth: boolean; gate?: string }): Promise<string> {

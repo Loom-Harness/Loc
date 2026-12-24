@@ -34,7 +34,7 @@ system FileScaffold {
     platform: web
     design: mantine
     targets: api
-    hosts: WebApp
+    ui: WebApp { DocsApi: api }
   }
 }
 

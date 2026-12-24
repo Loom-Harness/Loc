@@ -9,10 +9,12 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { uiCapability } from "../../src/util/target-capabilities.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString, parseValid } from "../_helpers/index.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
-const sys = (body: string, framework = "react"): string => `
+const sys = (body: string, framework = "react"): string =>
+  bindUiApis(`
 system W {
   subdomain Sales {
     context Orders has handlers {
@@ -24,13 +26,12 @@ system W {
   resource st { for: Orders, kind: state, use: pg }
   ui WebApp {
     framework: ${framework}
-    api Sales: SalesApi
     page Dash { route: "/dash"  title: "Dashboard"  body: ${body} }
   }
   deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000 }
-  deployable web { platform: web${designClauseFor(framework)}, targets: api, port: 3001, ui: WebApp { Sales: api } }
+  deployable web { platform: web${designClauseFor(framework)}, targets: api, port: 3001, ui: WebApp }
 }
-`;
+`);
 
 const codes = async (body: string): Promise<string[]> =>
   (await parseString(sys(body))).diagnostics.map((d) => String(d.code));

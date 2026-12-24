@@ -16,6 +16,7 @@ import {
   localeEndonym,
   localeEntries,
 } from "../../../src/generator/_frontend/locale-meta.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 /** Stand-in for `intl-messageformat` (a dependency of the GENERATED app, not of
@@ -299,7 +300,6 @@ describe("locale names and direction are computed at generate time", () => {
 
 const UI = `
     ui Web {
-      api Ops: DemoApi
       page Home {
         route: "/"
         title: "Welcome"
@@ -307,7 +307,8 @@ const UI = `
       }
     }`;
 
-const system = (ui: string, i18n = ""): string => `
+const system = (ui: string, i18n = ""): string =>
+  bindUiApis(`
   system Demo {${i18n}
     subdomain S {
       context C has handlers {
@@ -319,9 +320,9 @@ const system = (ui: string, i18n = ""): string => `
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [C], dataSources: [cState], serves: DemoApi, port: 3000 }
-    deployable web { platform: web, targets: api, ui: Web { Ops: api }, design: mantine, port: 3001 }
+    deployable web { platform: web, targets: api, ui: Web, design: mantine, port: 3001 }
   }
-`;
+`);
 
 const catalogsFor = (...locales: string[]): Map<string, Record<string, string>> =>
   new Map(locales.map((l) => [l, {}]));
@@ -407,7 +408,6 @@ describe("React app — one locale for text, formatting and the API", () => {
 describe("LocaleSwitcher primitive", () => {
   const withSwitcher = `
     ui Web {
-      api Ops: DemoApi
       page Home { route: "/" body: Stack { Heading { "Hello" }, LocaleSwitcher {} } }
     }`;
 

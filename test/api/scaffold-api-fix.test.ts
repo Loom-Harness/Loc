@@ -4,8 +4,10 @@
 
 import { describe, expect, it } from "vitest";
 import { applyPatches, validate } from "../../src/api/index.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 
-const model = (apis: string, scaffold: string): string => `
+const model = (apis: string, scaffold: string): string =>
+  bindUiApis(`
 system S {
   subdomain Sales { context Orders has handlers { aggregate Order has crud { code: string } } }
   subdomain Stock { context Items has handlers { aggregate Item has crud { name: string } } }
@@ -16,7 +18,7 @@ system S {
   deployable svc { platform: node, contexts: [Orders, Items], dataSources: [st, st2], serves: [SalesApi, StockApi], port: 3000 }
   ui Web has ${scaffold} { framework: react }
   deployable fe { platform: web, design: shadcn, targets: svc, ui: Web, port: 3001 }
-}`;
+}`);
 
 const APIS = "api SalesApi has routes(of: Sales)\n  api StockApi has routes(of: Stock)";
 

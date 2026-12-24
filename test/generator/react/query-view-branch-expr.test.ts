@@ -25,11 +25,13 @@
 // `_walker/target.ts`, gated by `test/generator/_walker/for-value-slot.test.ts`.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 async function pageFor(framework: string, body: string): Promise<string> {
-  const files = await generateSystemFiles(`
+  const files = await generateSystemFiles(
+    bindUiApis(`
     system Demo {
       subdomain S {
         context C has handlers {
@@ -39,15 +41,15 @@ async function pageFor(framework: string, body: string): Promise<string> {
       api Api has routes(of: S)
       ui Web {
         framework: ${framework}
-        api C: Api
         page P1 { route: "/p1" body: ${body} }
       }
       storage loomDb { type: postgres }
       resource st { for: C, kind: state, use: loomDb }
       deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
-      deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: Web { C: api }, port: 3001 }
+      deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: Web, port: 3001 }
     }
-  `);
+  `),
+  );
   for (const [path, src] of files) {
     if (!path.startsWith("web/src")) continue;
     if (/p1/.test(path)) return src;
@@ -55,8 +57,8 @@ async function pageFor(framework: string, body: string): Promise<string> {
   throw new Error(`no page emitted for ${framework}`);
 }
 
-const FOR_BODY = `QueryView { of: C.Item.all, data: rows => For { each: rows, r => Text { r.name } } }`;
-const ELEMENT_BODY = `QueryView { of: C.Item.all, data: rows => Text { "ok" } }`;
+const FOR_BODY = `QueryView { of: Api.Item.all, data: rows => For { each: rows, r => Text { r.name } } }`;
+const ELEMENT_BODY = `QueryView { of: Api.Item.all, data: rows => Text { "ok" } }`;
 
 describe("QueryView branch in expression position", () => {
   it("react: a `For` data branch is fragment-wrapped so the page parses", async () => {

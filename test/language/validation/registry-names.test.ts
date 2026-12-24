@@ -11,16 +11,18 @@ import {
   _unregisterSourceTypeForTests,
   registerSourceType,
 } from "../../../src/util/source-types.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { parseString } from "../../_helpers/parse.js";
 
-const storageSys = (type: string) => `
+const storageSys = (type: string) =>
+  bindUiApis(`
 system S {
   subdomain M { context C { aggregate A is optimisticallyConcurrent, has crud { n: string } } }
   storage db { type: ${type} }
   resource st { for: C, kind: state, use: db }
   deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none
 }
-}`;
+}`);
 
 const designSys = (design: string) => `
 system S {
@@ -31,7 +33,7 @@ system S {
   resource st { for: Orders, kind: state, use: primary }
   deployable api { platform: node contexts: [Orders] dataSources: [st] port: 3000   serves: none
 }
-  deployable web { platform: web targets: api ui: Web design: ${design} port: 3001 }
+  deployable web { platform: web targets: api ui: Web { SalesApi: api } design: ${design} port: 3001 }
 }`;
 
 async function codes(src: string) {

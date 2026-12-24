@@ -30,10 +30,12 @@
 
 import { describe, expect, it } from "vitest";
 import { validate } from "../../../src/api/index.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 
 const CODE = "loom.component-shadows-stdlib";
 
-const uiWith = (decls: string, body: string): string => `
+const uiWith = (decls: string, body: string): string =>
+  bindUiApis(`
 system S {
   subdomain Sales { context Orders has handlers {
     aggregate Order { code: string  price: Money?  derived display: string = code }
@@ -42,7 +44,6 @@ system S {
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   ui WebApp {
-    api Sales: SalesApi
 ${decls}
     page Home {
       route: "/"
@@ -50,8 +51,8 @@ ${decls}
     }
   }
   deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 8080 }
-  deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }
-}`;
+  deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+}`);
 
 const codes = async (src: string): Promise<string[]> =>
   (await validate(src)).diagnostics.map((d) => d.code ?? "");

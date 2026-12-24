@@ -40,7 +40,7 @@ system MockedCatalog {
     platform: web
     design: mantine
     targets: catalogApi
-    ui: Backoffice
+    ui: Backoffice { CatalogApi: catalogApi }
     port: 3001
   }
 

@@ -80,7 +80,7 @@ system FulfillmentSys {
     contexts: [Fulfillment]
     dataSources: [fulfillmentState]
     serves: FulfillmentApi
-    ui: FulfillmentAdmin
+    ui: FulfillmentAdmin { FulfillmentApi: phoenixApp }
     port: 4000
   }
 }

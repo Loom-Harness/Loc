@@ -19,7 +19,6 @@ async function diagsFor(body: string): Promise<{ code?: string | number; severit
       }
       api A has routes(of: M)
       ui W {
-        api A: A
         page P(o: Order) { route: "/p/:id" body: ${body} }
       }
     }

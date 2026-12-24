@@ -150,7 +150,7 @@ system StorefrontPhoenix {
     contexts: [Storefront]
     dataSources: [storefrontState]
     serves: StorefrontApi
-    ui: WebApp
+    ui: WebApp { StorefrontApi: phoenixApp }
     port: 4000
   }
 }

@@ -15,6 +15,7 @@
 // fails the test, so a new recipe has to say what it depends on here.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -25,7 +26,7 @@ type Backend = (typeof BACKENDS)[number];
  *  a React frontend, so the frontend and Playwright recipes are checked too. */
 function model(platform: Backend): string {
   const ui = platform === "node";
-  return `
+  return bindUiApis(`
   system Ledger {
     subdomain Core {
       context Accounting has handlers {
@@ -57,7 +58,7 @@ function model(platform: Backend): string {
   }
 
 language Domain { term Entry { plural: Entries } }
-`;
+`);
 }
 
 /** Where each backend writes the unit tests emitted from `test` blocks,

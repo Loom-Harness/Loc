@@ -28,11 +28,10 @@ system PagedUiSystem {
   resource catalogState { for: Catalog, kind: state, use: primary }
 
   ui Web {
-    api C: CatalogApi
     page WidgetList {
       route: "/widgets"
       body: QueryView {
-        of: C.Widget.all,
+        of: CatalogApi.Widget.all,
         data: rows => Table { rows: rows,
           Column { "Name", o => Text { o.name } },
           Column { "Rank", o => Text { o.rank } }
@@ -52,7 +51,7 @@ system PagedUiSystem {
     platform: web
     design: mantine
     targets: api
-    ui: Web { C: api }
+    ui: Web { CatalogApi: api }
     port: 3001
   }
 }

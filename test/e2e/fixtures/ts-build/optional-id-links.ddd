@@ -29,7 +29,7 @@ system S {
   resource st { for: C, kind: state, use: db }
 
   deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: QApi  port: 3000 }
-  deployable web { platform: web  targets: api  ui: W  port: 3001  design: shadcn }
+  deployable web { platform: web  targets: api  ui: W { QApi: api }  port: 3001  design: shadcn }
 }
 
 language Domain {

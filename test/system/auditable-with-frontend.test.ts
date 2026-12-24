@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { validate } from "../../src/api/index.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
@@ -32,7 +33,7 @@ const FRONTENDS = ["react", "vue", "svelte", "angular", "feliz", "flutter"] as c
  *  The minimal shape the audit's repro was missing. */
 const WITH_PRINCIPAL = (frontend: string) => {
   const own = frontend === "feliz" || frontend === "flutter";
-  return `
+  return bindUiApis(`
 system AuditUi {
   user { id: string  email: string }
   subdomain Shop { context Shop has handlers {
@@ -47,7 +48,7 @@ system AuditUi {
 }
 
 language Domain { term Widget { plural: Widgets } }
-`;
+`);
 };
 
 /** The same system with NO `user {}` block — `createdBy := currentUser` with
@@ -62,7 +63,7 @@ system AuditUi {
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }
   deployable api { platform: node  contexts: [Shop]  dataSources: [shopState]  serves: ShopApi  port: 3000 }
-  deployable web { platform: web design: mantine  targets: api  ui: Console  port: 3001 }
+  deployable web { platform: web design: mantine  targets: api  ui: Console { ShopApi: api }  port: 3001 }
 }
 
 language Domain { term Widget { plural: Widgets } }
@@ -82,7 +83,7 @@ system Refs {
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }
   deployable api { platform: node  contexts: [Shop]  dataSources: [shopState]  serves: ShopApi  port: 3000 }
-  deployable web { platform: web design: mantine  targets: api  ui: Console  port: 3001 }
+  deployable web { platform: web design: mantine  targets: api  ui: Console { ShopApi: api }  port: 3001 }
 }
 
 language Domain { term User { plural: Users } term Widget { plural: Widgets } }
@@ -158,7 +159,7 @@ system HandWritten {
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }
   deployable api { platform: node  contexts: [Shop]  dataSources: [shopState]  serves: ShopApi  port: 3000 }
-  deployable web { platform: web design: mantine  targets: api  ui: Console  port: 3001 }
+  deployable web { platform: web design: mantine  targets: api  ui: Console { ShopApi: api }  port: 3001 }
 }
 
 language Domain { term Widget { plural: Widgets } }

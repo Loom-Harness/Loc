@@ -40,7 +40,6 @@ system MoneyForm {
   }
   api OpsApi has routes(of: Ops)
   ui Web has scaffold(subdomains: [Ops], api: [OpsApi]) {
-    api ops: OpsApi
     page Issue {
       route: "/issue"
       body: WorkflowForm(runs: IssueInvoice)
@@ -58,7 +57,7 @@ system MoneyForm {
   deployable web {
     platform: web
     targets: svc
-    ui: Web { ops: svc }
+    ui: Web { OpsApi: svc }
     port: 3000\n    design: "${design ?? "mantine"}"
   }
 }

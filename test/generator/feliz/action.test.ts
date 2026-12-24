@@ -26,19 +26,18 @@ system Storefront {
   storage db { type: postgres }
   resource catState { for: Cat, kind: state, use: db }
   ui WebApp {
-    api Shop: ShopApi
     page Home { route: "/"  body: Heading { "Home", level: 1 } }
     page ProductDetail {
       route: "/products/:id"
       body: QueryView {
-        of: Shop.Product.byId(id), single: true,
+        of: ShopApi.Product.byId(id), single: true,
         loading: Text { "…" }, error: Text { "err" }, empty: Text { "none" },
         data: p => Stack { Heading { p.name, level: 1 }, Action { p.activate } }
       }
     }
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 ${auth ? "auth: required" : ""} }
-  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 ${auth ? "auth: ui" : ""} }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { ShopApi: api } port: 3005 ${auth ? "auth: ui" : ""} }
 }
 `;
 
@@ -58,14 +57,13 @@ system S {
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  ui W { api Shop: A
-    page Home { route: "/"  body: Heading { "H", level: 1 } }
+  ui W {    page Home { route: "/"  body: Heading { "H", level: 1 } }
     page D { route: "/products/:id"
-      body: QueryView { of: Shop.Product.byId(id), single: true,
+      body: QueryView { of: A.Product.byId(id), single: true,
         loading: Text { "x" }, error: Text { "x" }, empty: Text { "x" },
         data: p => Action { p.bump } } } }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
-  deployable web { platform: feliz design: corporate targets: api ui: W { Shop: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: W { A: api } port: 3005 }
 }`;
     await expect(generateSystemFiles(src)).rejects.toThrow(/loom\.action-op-has-params/);
     const files = await generateSystemFilesUnchecked(

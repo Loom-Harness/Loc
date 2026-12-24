@@ -33,7 +33,6 @@ system P {
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   ui Web {
-    api Sales: SalesApi
     page Board {
       route: "/board"
       use rows = SalesApi.boardRows()
@@ -41,7 +40,7 @@ system P {
     }
   }
   deployable d { platform: node contexts: [Orders] dataSources: [st] serves: SalesApi port: 3000 }
-  deployable web { platform: web design: shadcn targets: d ui: Web { Sales: d } port: 3001 }
+  deployable web { platform: web design: shadcn targets: d ui: Web { SalesApi: d } port: 3001 }
 }
 `;
 

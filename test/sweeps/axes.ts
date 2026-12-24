@@ -1,4 +1,4 @@
-// The axes of the compile sweeps, and the model each cell is.
+import { bindUiApis } from "../_helpers/bind-ui-apis.js"; // The axes of the compile sweeps, and the model each cell is.
 //
 // A cell is the smallest model that puts one thing in one place: a type in a
 // position, a name on a binding, `currentUser` in an expression, a return kind
@@ -85,7 +85,7 @@ export function system(p: Point): string {
     ...(p.cached ? ["ch"] : []),
     ...(files ? ["fs"] : []),
   ];
-  return `system M {
+  return bindUiApis(`system M {
   ${p.user ? "user { id: guid name: string permissions: string[] }" : ""}
   subdomain D { ${p.user ? "permissions { manage }" : ""} context C has handlers {
     ${vocabulary(p.body, p.ui ?? false)}
@@ -104,7 +104,7 @@ export function system(p: Point): string {
   deployable d { platform: ${p.platform ?? "node"} contexts: [C${p.other ? ", C2" : ""}] dataSources: [${sources.join(", ")}] serves: A port: 4000 ${p.user ? "auth: required" : ""} }
   ${p.ui ? "deployable web { platform: web targets: d ui: W design: shadcn port: 3000 }" : ""}
 }
-`;
+`);
 }
 
 /** Each position a type can stand in on a backend. */

@@ -39,6 +39,7 @@
 //     crash the Elmish view rather than fail to build.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -65,10 +66,11 @@ async function page(expr: string, framework: Framework): Promise<string> {
   // bind a separate one against the api.
   const web =
     platform === "elixir"
-      ? `deployable web { platform: elixir design: coreComponents  contexts: [C]  dataSources: [st]  ui: Web { C: web }  serves: A  port: 4000 }`
+      ? `deployable web { platform: elixir design: coreComponents  contexts: [C]  dataSources: [st]  ui: Web { A: web }  serves: A  port: 4000 }`
       : `deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
-         deployable web { platform: ${platform}${designClauseFor(framework)}  targets: api  ui: Web { C: api }  port: 3001 }`;
-  const files = await generateSystemFiles(`
+         deployable web { platform: ${platform}${designClauseFor(framework)}  targets: api  ui: Web { A: api }  port: 3001 }`;
+  const files = await generateSystemFiles(
+    bindUiApis(`
 system Demo {
   subdomain S {
     context C has handlers {
@@ -78,7 +80,6 @@ system Demo {
   api A has routes(of: S)
   ui Web {
     framework: ${framework}
-    api C: A
     page X {
       route: "/x"
       state { names: string[] = ["b", "a"]  nums: int[] = [3, 1, 2] }
@@ -88,7 +89,8 @@ system Demo {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   ${web}
-}`);
+}`),
+  );
   const hit = [...files.entries()].find(([p]) => p.includes(file));
   if (!hit) throw new Error(`no emitted page at ${file} for ${framework}`);
   return hit[1];
@@ -297,7 +299,8 @@ describe("collection ops render on every frontend", () => {
 // ---------------------------------------------------------------------------
 describe("collection ops on the Feliz MVU update path", () => {
   async function appFs(storeBody: string): Promise<string> {
-    const files = await generateSystemFiles(`
+    const files = await generateSystemFiles(
+      bindUiApis(`
 system Demo {
   subdomain S {
     context C has handlers {
@@ -307,7 +310,6 @@ system Demo {
   api A has routes(of: S)
   ui Web {
     framework: feliz
-    api C: A
     store Cart {
       state { tags: string[]  n: int = 0 }
 ${storeBody}
@@ -317,8 +319,9 @@ ${storeBody}
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
-  deployable web { platform: feliz design: corporate  targets: api  ui: Web { C: api }  port: 3001 }
-}`);
+  deployable web { platform: feliz design: corporate  targets: api  ui: Web  port: 3001 }
+}`),
+    );
     return [...files.entries()].find(([p]) => p.endsWith("src/App.fs"))![1];
   }
 
@@ -361,14 +364,13 @@ system Demo {
   api A has routes(of: S)
   ui Web {
     framework: react
-    api C: A
     component Tally(rows: Customer[]) { body: Text { string(rows.where(o => o.tier > 1).count) } }
     page X { route: "/x"  body: Tally(rows: [ ]) }
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
-  deployable web { platform: web design: mantine  targets: api  ui: Web { C: api }  port: 3001 }
+  deployable web { platform: web design: mantine  targets: api  ui: Web  port: 3001 }
 }`);
     const comp = [...files.entries()].find(([p]) => p.includes("Tally"))?.[1] ?? "";
     expect(comp).toContain("((rows).filter((o) => (o.tier > 1))).length");

@@ -11,7 +11,7 @@
 // one of the two spellings of the SAME call validated:
 //
 //     QueryView { of: Product.history(id), … }         // bare — accepted
-//     QueryView { of: Sales.Product.history(id), … }   // api handle — REFUSED
+//     QueryView { of: SalesApi.Product.history(id), … }   // api handle — REFUSED
 //
 // …and the refused one is the spelling `scaffoldDetails` itself emits whenever
 // the ui declares an api handle (`queryRoot()` in `_body-builders.ts`).  So a
@@ -29,6 +29,7 @@ import { NodeFileSystem } from "langium/node";
 import { parseHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
 import { createDddServices } from "../../src/language/ddd-module.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { diagText } from "../_helpers/diagnostics.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 
@@ -40,7 +41,8 @@ const HISTORY_OF = (readExpr: string) => `QueryView {
               data: entries => Timeline { of: entries }
             }`;
 
-const SYS = (readExpr: string, aggHeader: string) => `
+const SYS = (readExpr: string, aggHeader: string) =>
+  bindUiApis(`
 system S {
   subdomain Sales {
     context Orders has handlers {
@@ -55,7 +57,6 @@ system S {
   resource st { for: Orders, kind: state, use: pg }
   ui W {
     framework: react
-    api Sales: SalesApi
     page Detail {
       route: "/products/:id"
       body: Stack {
@@ -64,8 +65,8 @@ system S {
     }
   }
   deployable back { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000 }
-  deployable web { platform: web design: mantine, targets: back, ui: W { Sales: back }, port: 3001 }
-}`;
+  deployable web { platform: web design: mantine, targets: back, ui: W, port: 3001 }
+}`);
 
 async function errorsFor(source: string): Promise<string[]> {
   const services = createDddServices(NodeFileSystem);
@@ -152,7 +153,7 @@ describe("the unknown-operation list names only what the aggregate has", () => {
   const inAction = (source: string) =>
     source.replace(
       "body: Stack {",
-      "action go() { let r = Sales.Product.nope() }\n      body: Stack {",
+      "action go() { let r = SalesApi.Product.nope() }\n      body: Stack {",
     );
 
   it("lists reads only for a read, matching what `of:` accepts", async () => {

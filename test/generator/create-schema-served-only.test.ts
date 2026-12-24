@@ -8,10 +8,12 @@
 // POSTing to a route that does not exist).
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { designClauseFor, platformSource } from "../fixtures/corpus/backends.js";
 
-const src = (backend: string, frontend: string) => `
+const src = (backend: string, frontend: string) =>
+  bindUiApis(`
 system S {
   subdomain Sub { context C has handlers {
     aggregate Squad has crud(updateOnly: true) { name: string }
@@ -23,7 +25,7 @@ system S {
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: ${platformSource(backend)} contexts: [C] dataSources: [st] serves: Api port: 3000 }
   deployable web { platform: web${designClauseFor(frontend)} targets: api ui: Web port: 3001 }
-}`;
+}`);
 
 describe("create request schema only for a served create", () => {
   it("elixir: no create_<agg>_request/response schema for an aggregate with no create", async () => {

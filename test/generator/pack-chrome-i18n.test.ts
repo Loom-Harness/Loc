@@ -31,6 +31,7 @@ import { tsxTarget } from "../../src/generator/react/walker/tsx-target.js";
 import { svelteTarget } from "../../src/generator/svelte/walker/svelte-target.js";
 import { vueTarget } from "../../src/generator/vue/walker/vue-target.js";
 import { forReferencePair } from "../_helpers/api-reads.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
@@ -44,7 +45,8 @@ const hostOf = (frontend: string): string => (selfHosted(frontend) ? frontend : 
 /** A one-page system on `<frontend>`/`<design>` whose body is `<body>`.
  *  An empty `design` omits the clause entirely — Feliz hosts its own framework
  *  and has no `.hbs` pack, so `design:` doesn't apply to it. */
-const SYSTEM = (frontend: string, design: string, body: string) => `
+const SYSTEM = (frontend: string, design: string, body: string) =>
+  bindUiApis(`
   system Shop {
     subdomain Sales {
       context Sales has handlers {
@@ -53,7 +55,6 @@ const SYSTEM = (frontend: string, design: string, body: string) => `
     }
     api SalesApi has routes(of: Sales)
     ui Web {${frameworkClause(frontend)}
-      api Sales: SalesApi
       page Home { route: "/" state { status: string = "" } body: ${body} }
     }
     storage primary { type: postgres }
@@ -65,9 +66,9 @@ const SYSTEM = (frontend: string, design: string, body: string) => `
       serves: SalesApi
       port: 3000
     }
-    deployable web { platform: ${hostOf(frontend)} targets: api ui: Web { Sales: api }${design === "" ? designClauseFor(frontend) : ` design: ${design}`} port: 3100 }
+    deployable web { platform: ${hostOf(frontend)} targets: api ui: Web${design === "" ? designClauseFor(frontend) : ` design: ${design}`} port: 3100 }
   }
-`;
+`);
 
 /** The single routed page's source, whatever the frontend calls it. */
 function pageOf(files: Map<string, string>, ...suffixes: string[]): string {
@@ -241,7 +242,7 @@ describe("pack-chrome i18n — loader aria-label", () => {
  *  "Filter" placeholder is chrome this UI actually renders. */
 const GRID_BODY = (filterable: boolean) => `Stack {
   Heading { "Orders" },
-  QueryView { of: Sales.Order.all, data: rows => DataGrid {
+  QueryView { of: SalesApi.Order.all, data: rows => DataGrid {
     Column { "Status", o => o.status, sortable: true${filterable ? ", filterable: true" : ""} },
     rows: rows,
     testid: "orders-data-grid"
@@ -335,7 +336,7 @@ describe("pack-chrome i18n — DataGrid pager", () => {
       SYSTEM(
         "react",
         "mantine",
-        `QueryView { of: Sales.Order.all, data: rows => DataGrid {
+        `QueryView { of: SalesApi.Order.all, data: rows => DataGrid {
            Column { "Status", o => o.status },
            rows: rows
          } }`,
@@ -567,7 +568,8 @@ describe("pack-chrome i18n — select placeholder", () => {
 
   /** A form whose aggregate has an `X id` (with `derived display`) and an enum
    *  field — so it renders two pickers from `field-input-*-select`. */
-  const PICKER_FORM = (body: string) => `
+  const PICKER_FORM = (body: string) =>
+    bindUiApis(`
     system Shop {
       subdomain Sales {
         context Orders has handlers {
@@ -581,15 +583,14 @@ describe("pack-chrome i18n — select placeholder", () => {
       }
       api SalesApi has routes(of: Sales)
       ui Web {
-        api Sales: SalesApi
         page Home { route: "/" body: ${body} }
       }
       storage primary { type: postgres }
       resource st { for: Orders, kind: state, use: primary }
       deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000 }
-      deployable web { platform: web targets: api ui: Web { Sales: api } design: shadcn port: 3100 }
+      deployable web { platform: web targets: api ui: Web design: shadcn port: 3100 }
     }
-  `;
+  `);
 
   it("a form's pickers bind through t() once the UI is i18n-enabled", async () => {
     // The form contributes NOTHING to the catalog itself; the key rides in via
@@ -666,7 +667,8 @@ describe("pack-chrome i18n — select placeholder", () => {
  *  which is exactly the switch the last three cases here need OFF.  A dynamic
  *  header has no source string, so the fixture is string-less again and the
  *  merge-gate assertions still test the gate rather than the header. */
-const PAGED_TABLE = (frontend: string, design: string, extra = "") => `
+const PAGED_TABLE = (frontend: string, design: string, extra = "") =>
+  bindUiApis(`
   system S {
     subdomain Sales {
       context Orders has handlers {
@@ -677,11 +679,10 @@ const PAGED_TABLE = (frontend: string, design: string, extra = "") => `
     storage pg { type: postgres }
     resource ordersState { for: Orders, kind: state, use: pg, shape: { Customer: document } }
     ui WebApp {${frameworkClause(frontend)}
-      api Sales: SalesApi
       page X {
         route: "/x"
         state { pageNum: int = 1 colHeader: string = "Name" }
-        body: Stack { ${extra}QueryView { of: Sales.Customer.all, data: rows => Table(
+        body: Stack { ${extra}QueryView { of: SalesApi.Customer.all, data: rows => Table(
           Column(colHeader, o => o.name),
           rows: rows,
           page: pageNum,
@@ -699,11 +700,11 @@ const PAGED_TABLE = (frontend: string, design: string, extra = "") => `
     deployable web {
       platform: ${hostOf(frontend)}
       targets: api
-      ui: WebApp { Sales: api }${design === "" ? designClauseFor(frontend) : `\n      design: ${design}`}
+      ui: WebApp${design === "" ? designClauseFor(frontend) : `\n      design: ${design}`}
       port: 3001
     }
   }
-`;
+`);
 
 /** The `Heading` that makes the UI translatable — the merge gate's ON switch. */
 const TRANSLATABLE = `Heading { "Customers" }, `;
@@ -762,7 +763,8 @@ describe("pack-chrome i18n — per-column control ARIA", () => {
    *  name a declared `string[]` state field: anything else is a validation
    *  ERROR (`loom.datagrid-selection-not-state`), which is precisely what makes
    *  the call-node predicate exact. */
-  const SELECTION_SYS = (frontend: string, design: string) => `
+  const SELECTION_SYS = (frontend: string, design: string) =>
+    bindUiApis(`
     system Shop {
       subdomain Sales {
         context Sales has handlers {
@@ -771,12 +773,11 @@ describe("pack-chrome i18n — per-column control ARIA", () => {
       }
       api SalesApi has routes(of: Sales)
       ui Web {${frameworkClause(frontend)}
-        api Sales: SalesApi
         page Home {
           route: "/"
           state { picked: string[] = [] }
           body: Stack {
-            QueryView { of: Sales.Order.all, data: rows => DataGrid {
+            QueryView { of: SalesApi.Order.all, data: rows => DataGrid {
               Column { "Status", o => o.status },
               rows: rows,
               selection: picked,
@@ -794,15 +795,15 @@ describe("pack-chrome i18n — per-column control ARIA", () => {
         serves: SalesApi
         port: 3000
       }
-      deployable web { platform: ${hostOf(frontend)} targets: api ui: Web { Sales: api }${
+      deployable web { platform: ${hostOf(frontend)} targets: api ui: Web${
         design === "" ? designClauseFor(frontend) : ` design: ${design}`
       } port: 3100 }
     }
-  `;
+  `);
 
   /** A grid whose single column opts into sorting and/or filtering. */
   const ARIA_GRID = (sortable: boolean, filterable: boolean) => `Stack {
-    QueryView { of: Sales.Order.all, data: rows => DataGrid {
+    QueryView { of: SalesApi.Order.all, data: rows => DataGrid {
       Column { "Status", o => o.status${sortable ? ", sortable: true" : ""}${
         filterable ? ", filterable: true" : ""
       } },
@@ -879,7 +880,7 @@ describe("pack-chrome i18n — per-column control ARIA", () => {
 });
 
 describe("pack-chrome i18n — non-literal column header fallback", () => {
-  const TABLE = `Stack { Heading { "Orders" }, Table { rows: Sales.Order.all, Column { "Code", o => o.status }, Column { status, o => o.status } } }`;
+  const TABLE = `Stack { Heading { "Orders" }, Table { rows: SalesApi.Order.all, Column { "Code", o => o.status }, Column { status, o => o.status } } }`;
 
   it("React: the `Column N` header binds through t() and is catalogued", async () => {
     const files = await generateSystemFiles(forReferencePair(SYSTEM("react", "shadcn", TABLE)));
@@ -895,7 +896,7 @@ describe("pack-chrome i18n — non-literal column header fallback", () => {
         SYSTEM(
           "react",
           "shadcn",
-          `Table { rows: Sales.Order.all, Column { status, o => o.status } }`,
+          `Table { rows: SalesApi.Order.all, Column { status, o => o.status } }`,
         ),
       ),
     );

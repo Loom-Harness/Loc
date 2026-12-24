@@ -6,6 +6,7 @@
 // is opt-in and byte-identical when absent).
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SCAFFOLD = `
@@ -19,27 +20,28 @@ const SCAFFOLD = `
 `;
 
 async function genPage(body: string, state = `state { q: string = "" }`) {
-  const files = await generateSystemFiles(`
+  const files = await generateSystemFiles(
+    bindUiApis(`
     system S {
       ${SCAFFOLD}
       ui WebApp {
         framework: react
-        api Sales: SalesApi
         page X { route: "/x"  ${state}  body: ${body} }
       }
       storage loomDb { type: postgres }
       resource ordersState { for: Orders, kind: state, use: loomDb }
       deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-      deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }
+      deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
     }
-  `);
+  `),
+  );
   return files;
 }
 
 describe("Table client-side filter (React)", () => {
   it("a `filter:` ref emits a controlled search box + an inline .filter()", async () => {
     const files = await genPage(
-      `QueryView { of: Sales.Customer.all, data: rows => Table(
+      `QueryView { of: SalesApi.Customer.all, data: rows => Table(
         Column("Name", o => o.name),
         rows: rows, filter: q) }`,
     );
@@ -64,7 +66,7 @@ describe("Table client-side filter (React)", () => {
 
   it("filter, sort and pagination compose: filter → sort → slice, pager counts the filtered set", async () => {
     const files = await genPage(
-      `QueryView { of: Sales.Customer.all, data: rows => Table(
+      `QueryView { of: SalesApi.Customer.all, data: rows => Table(
         Column("Name", o => o.name, sortable: true),
         rows: rows, filter: q, sortKey: sortKey, sortDir: sortDir, page: pageNum, pageSize: 10) }`,
       `state { q: string = ""  sortKey: string = ""  sortDir: string = "asc"  pageNum: int = 1 }`,
@@ -82,7 +84,7 @@ describe("Table client-side filter (React)", () => {
 
   it("a Table without `filter:` is unaffected (no search box, no .filter chain)", async () => {
     const files = await genPage(
-      `QueryView { of: Sales.Customer.all, data: rows => Table(
+      `QueryView { of: SalesApi.Customer.all, data: rows => Table(
         Column("Name", o => o.name),
         rows: rows) }`,
       `state { }`,

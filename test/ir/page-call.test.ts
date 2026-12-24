@@ -12,11 +12,13 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { pageCallsOf } from "../../src/ir/plan/page-calls.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { diagCodes } from "../_helpers/diagnostics.js";
 import { parseString } from "../_helpers/parse.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
-const system = (call: string, frontend = "react") => `
+const system = (call: string, frontend = "react") =>
+  bindUiApis(`
 system S {
   subdomain Notes {
     context NotesCtx has handlers {
@@ -58,7 +60,7 @@ system S {
   deployable web { platform: web${designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
 }
 language Domain { term Note { plural: Notes } term Task { plural: Tasks } }
-`;
+`);
 
 async function lowered(src: string) {
   const { model, errors } = await parseString(src);
@@ -155,7 +157,8 @@ describe("a page's call on an api operation", () => {
 });
 
 describe("an api operation named as an OperationForm operand", () => {
-  const form = (body: string) => `
+  const form = (body: string) =>
+    bindUiApis(`
 system S {
   subdomain Sales {
     context SalesCtx has handlers {
@@ -179,7 +182,7 @@ system S {
   deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
 }
 language Domain { term Order { plural: Orders } }
-`;
+`);
   const problems = async (body: string) =>
     validateLoomModel(await lowered(form(body)))
       .filter((d) => d.severity === "error")
@@ -203,7 +206,8 @@ language Domain { term Order { plural: Orders } }
 });
 
 describe("an explicit permission probe on an api write", () => {
-  const page = (cond: string, frontend = "react") => `
+  const page = (cond: string, frontend = "react") =>
+    bindUiApis(`
 system S {
   subdomain Sales {
     context SalesCtx has handlers {
@@ -228,7 +232,7 @@ system S {
   deployable web { platform: web${frontend === "react" ? ", design: shadcn" : designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
 }
 language Domain { term Order { plural: Orders } }
-`;
+`);
   const problems = async (cond: string, frontend?: string) =>
     validateLoomModel(await lowered(page(cond, frontend)))
       .filter((d) => d.severity === "error")
@@ -252,7 +256,8 @@ language Domain { term Order { plural: Orders } }
 });
 
 describe("an OperationForm's onResult arms", () => {
-  const form = (formArgs: string) => `
+  const form = (formArgs: string) =>
+    bindUiApis(`
 system S {
   subdomain Sales {
     context SalesCtx has handlers {
@@ -280,7 +285,7 @@ system S {
   deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
 }
 language Domain { term Order { plural: Orders } }
-`;
+`);
   const problems = async (formArgs: string) =>
     validateLoomModel(await lowered(form(formArgs)))
       .filter((d) => d.severity === "error")
@@ -390,7 +395,8 @@ language Domain { term Order { plural: Orders } }
 });
 
 describe("a page action called with arguments", () => {
-  const page = (body: string, frontend = "react") => `
+  const page = (body: string, frontend = "react") =>
+    bindUiApis(`
 system S {
   subdomain Sales {
     context SalesCtx has handlers {
@@ -421,7 +427,7 @@ system S {
   deployable web { platform: web${frontend === "react" ? ", design: shadcn" : designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
 }
 language Domain { term Order { plural: Orders } }
-`;
+`);
   const problems = async (body: string, frontend?: string) =>
     validateLoomModel(await lowered(page(body, frontend)))
       .filter((d) => d.severity === "error")
@@ -456,7 +462,8 @@ language Domain { term Order { plural: Orders } }
 });
 
 describe("a link to a route that binds wire names", () => {
-  const model = (route: string, link: string) => `system S {
+  const model = (route: string, link: string) =>
+    bindUiApis(`system S {
   subdomain Sales {
     context SalesCtx has handlers {
       aggregate Order has crud { customerId: string }
@@ -482,7 +489,7 @@ describe("a link to a route that binds wire names", () => {
 }
 
 language Domain { term Order { plural: Orders } }
-`;
+`);
   const link = 'Anchor { "Export", href: SalesApi.exportOrders(code: "c1", since: "2026-01-01") }';
 
   it("carries each slot's wire name to the link", async () => {
@@ -516,7 +523,8 @@ language Domain { term Order { plural: Orders } }
 });
 
 describe("a page reads an explicit route", () => {
-  const model = (apiBody: string, body: string, frontend = "react") => `system S {
+  const model = (apiBody: string, body: string, frontend = "react") =>
+    bindUiApis(`system S {
   subdomain Sales {
     context SalesCtx has handlers {
       aggregate Order has crud { customerId: string }
@@ -551,7 +559,7 @@ describe("a page reads an explicit route", () => {
 }
 
 language Domain { term Order { plural: Orders } }
-`;
+`);
   const reasons = async (apiBody: string, body: string, frontend?: string) =>
     validateLoomModel(await lowered(model(apiBody, body, frontend)))
       .filter((d) => d.severity === "error")

@@ -32,14 +32,13 @@ system Shop {
   storage db { type: postgres }
   resource catState { for: Cat, kind: state, use: db }
   ui WebApp {
-    api Shop: ShopApi
     page NewOrder {
       route: "/new"
       body: Stack { Heading { "New order", level: 1 }, CreateForm { of: Order } }
     }
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
-  deployable web { platform: web targets: api ui: WebApp { Shop: api } port: 3005 design: ${design} }
+  deployable web { platform: web targets: api ui: WebApp port: 3005 design: ${design} }
 }
 `;
 
@@ -100,11 +99,10 @@ system S {
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  ui W { api Shop: A
-    page NewWidget { route: "/new"  body: Stack { Heading { "New", level: 1 }, CreateForm { of: Widget } } }
+  ui W {    page NewWidget { route: "/new"  body: Stack { Heading { "New", level: 1 }, CreateForm { of: Widget } } }
   }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
-  deployable web { platform: web targets: api ui: W { Shop: api } port: 3005 design: ${design} }
+  deployable web { platform: web targets: api ui: W port: 3005 design: ${design} }
 }`;
     const files = await generateSystemFiles(forReferencePair(withPlurals(scalar)));
     const tsx = files.get("web/src/pages/new-widget.tsx")!;
@@ -134,18 +132,17 @@ system Shop {
   storage db { type: postgres }
   resource catState { for: Cat, kind: state, use: db }
   ui WebApp {
-    api Shop: ShopApi
     page OrderDetail {
       route: "/orders/:id"
       body: QueryView {
-        of: Shop.Order.byId(id), single: true,
+        of: ShopApi.Order.byId(id), single: true,
         loading: Text { "…" }, error: Text { "err" }, empty: Text { "none" },
         data: o => Stack { Heading { o.customer, level: 1 }, OperationForm { of: Order, op: addItems } }
       }
     }
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
-  deployable web { platform: web design: mantine targets: api ui: WebApp { Shop: api } port: 3005 }
+  deployable web { platform: web design: mantine targets: api ui: WebApp { ShopApi: api } port: 3005 }
 }
 `;
 

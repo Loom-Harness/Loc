@@ -33,6 +33,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/parse.js";
 
 const CODE = "loom.destroy-form-of-unresolved";
@@ -41,7 +42,8 @@ const CODE = "loom.destroy-form-of-unresolved";
  *  `Ledger` — an explicit `destroy { }` (negative control 2).
  *  `Note` — neither, so `DestroyForm { of: Note }` has nothing to submit.
  *  `Gadget` — a value object: a resolvable NAME that is not an aggregate. */
-const wrap = (members: string) => `
+const wrap = (members: string) =>
+  bindUiApis(`
 system Demo {
   subdomain S {
     context Shop has handlers {
@@ -58,14 +60,13 @@ system Demo {
   api ShopApi has routes(of: S)
   ui Web {
     framework: react
-    api Shop: ShopApi
     ${members}
   }
   storage primarySql { type: postgres }
   resource shopState { for: Shop, kind: state, use: primarySql }
   deployable api { platform: node contexts: [Shop] dataSources: [shopState] serves: ShopApi port: 3000 }
-  deployable web { platform: web design: mantine targets: api ui: Web { Shop: api } port: 3001 }
-}`;
+  deployable web { platform: web design: mantine targets: api ui: Web port: 3001 }
+}`);
 
 async function diags(members: string) {
   const { model, errors } = await parseString(wrap(members));
@@ -99,7 +100,7 @@ describe("loom.destroy-form-of-unresolved — the gate", () => {
     expect(
       await codes(`page A { route: "/a"
       body: QueryView {
-        of: Shop.Item.all,
+        of: ShopApi.Item.all,
         single: true,
         loading: Skeleton { count: 1 },
         error: Alert { "err" },
@@ -124,7 +125,7 @@ describe("loom.destroy-form-of-unresolved — the gate", () => {
     expect(
       await codes(`page A { route: "/a"
       body: QueryView {
-        of: Shop.Item.all,
+        of: ShopApi.Item.all,
         single: true,
         loading: Skeleton { count: 1 },
         error: Alert { "err" },
@@ -186,7 +187,7 @@ describe("loom.destroy-form-of-unresolved — the gate", () => {
   it("says `of:` takes the aggregate TYPE, not a record instance or a lambda binding", async () => {
     const msg = await messageFor(`page A { route: "/a"
       body: QueryView {
-        of: Shop.Item.all,
+        of: ShopApi.Item.all,
         single: true,
         loading: Skeleton { count: 1 },
         error: Alert { "err" },

@@ -5,10 +5,12 @@
 // create button.  With no translation runtime the same text is literal English.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
-const SYS = (platform: string, framework: string, literals: boolean) => `
+const SYS = (platform: string, framework: string, literals: boolean) =>
+  bindUiApis(`
 system Shop {
   api ShopApi has routes(of: S)
   subdomain S {
@@ -33,7 +35,6 @@ system Shop {
   resource fs { for: Ctx, kind: objectStore, use: blobs }
   ui App {
     framework: ${framework}
-    api Shop: ShopApi
     page NewOrder {
       route: "/orders/new"
       body: Stack { ${literals ? 'Heading { "New order", level: 1 },' : ""} CreateForm(of: Order), WorkflowForm { runs: placeOrder } }
@@ -41,8 +42,8 @@ system Shop {
     page Blank { route: "/blank" }
   }
   deployable api { platform: node contexts: [Ctx] dataSources: [st, fs] serves: ShopApi port: 3000 }
-  deployable app { platform: ${platform}${designClauseFor(framework)} targets: api ui: App { Shop: api } port: 3006 }
-}`;
+  deployable app { platform: ${platform}${designClauseFor(framework)} targets: api ui: App port: 3006 }
+}`);
 
 const find = (files: Map<string, string>, suffix: string): string => {
   const hit = [...files].find(([p]) => p.endsWith(suffix));

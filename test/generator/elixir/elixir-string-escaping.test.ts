@@ -106,7 +106,6 @@ const HOSTILE_TOAST = `system HostileToast {
   }
   api OrdersApi has routes(of: Sales)
   ui Admin has scaffold(subdomains: [Sales], api: [OrdersApi]) {
-    api Orders: OrdersApi
     on Orders.OrderPlaced(e) { toast("Order placed #{System.halt(9)}") }
   }
   storage pg { type: postgres }
@@ -120,7 +119,7 @@ const HOSTILE_TOAST = `system HostileToast {
     dataSources: [ordersState]
     channels: [liveBus]
     serves: OrdersApi
-    ui: Admin { Orders: d }
+    ui: Admin { OrdersApi: d }
     port: 4000
   }
 }`;
@@ -162,7 +161,6 @@ const HOSTILE_PAGE = `system HostilePage {
   }
   api CatalogApi has routes(of: Catalog)
   ui Admin {
-    api Catalog: CatalogApi
     page Home {
       route: "/"
       state {
@@ -183,7 +181,7 @@ const HOSTILE_PAGE = `system HostilePage {
     contexts: [Catalog]
     dataSources: [catalogState]
     serves: CatalogApi
-    ui: Admin { Catalog: d }
+    ui: Admin
     port: 4000
   }
 }`;

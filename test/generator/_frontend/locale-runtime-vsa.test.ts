@@ -6,6 +6,7 @@
 // `index.html`, API client and format helpers read.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 const UI_BODY = `
@@ -20,7 +21,8 @@ const system = (
   design: string,
   uiBody = UI_BODY,
   i18n = "",
-): string => `
+): string =>
+  bindUiApis(`
   system Demo {${i18n}
     subdomain S {
       context C has handlers {
@@ -30,14 +32,14 @@ const system = (
     api DemoApi has routes(of: S)
     ui Web has scaffold(subdomains: [S], api: [DemoApi]) {
       framework: ${framework}
-      api Ops: DemoApi${uiBody}
+      ${uiBody}
     }
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [C], dataSources: [cState], serves: DemoApi, port: 3000 }
-    deployable web { platform: web, targets: api, ui: Web { Ops: api }, design: ${design}, port: 3001 }
+    deployable web { platform: web, targets: api, ui: Web, design: ${design}, port: 3001 }
   }
-`;
+`);
 
 const catalogsFor = (...locales: string[]): Map<string, Record<string, string>> =>
   new Map(locales.map((l) => [l, {}]));

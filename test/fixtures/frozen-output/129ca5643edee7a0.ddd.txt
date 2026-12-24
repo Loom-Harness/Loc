@@ -8,17 +8,16 @@ system TwoReads {
   }
   api ShopApi has routes(of: Core)
   ui Web {
-    api S: ShopApi
     page Both {
       route: "/both"
       title: "Both"
       body: Stack {
         QueryView {
-          of: S.Customer.all,
+          of: ShopApi.Customer.all,
           data: rows => Table { rows: rows, Column { "Name", c => Text { c.name } } }
         },
         QueryView {
-          of: S.Order.all,
+          of: ShopApi.Order.all,
           data: rows => Table { rows: rows, Column { "Code", o => Text { o.code } } }
         }
       }
@@ -32,7 +31,7 @@ system TwoReads {
     contexts: [Shop]
     dataSources: [s]
     serves: ShopApi
-    ui: Web { S: app }
+    ui: Web { ShopApi: app }
     port: 4000
   }
 }

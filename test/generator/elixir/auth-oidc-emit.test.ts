@@ -3,6 +3,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { exGet } from "../../_helpers/elixir-layout.js";
 import { generateSystemFilesFromProject } from "../../_helpers/generate.js";
 
@@ -44,7 +45,7 @@ const OIDC_BLOCK = `
   }`;
 
 function source(opts: { oidc: boolean }): string {
-  return `system Helpdesk {${USER_AUTH}${opts.oidc ? OIDC_BLOCK : ""}
+  return bindUiApis(`system Helpdesk {${USER_AUTH}${opts.oidc ? OIDC_BLOCK : ""}
   subdomain Support {
     context Tickets has handlers {
       aggregate Ticket has crud {
@@ -65,7 +66,7 @@ function source(opts: { oidc: boolean }): string {
     port: 4000
     auth: required
   }
-}`;
+}`);
 }
 
 // A phoenixLiveView deployable that also mounts a HEEx `ui:` — so the router
@@ -84,7 +85,6 @@ function sourceWithUi(opts: { oidc: boolean }): string {
   resource ticketState { for: Tickets, kind: state, use: primary }
   api SupportApi has routes(of: Support)
   ui WebApp {
-    api Support: SupportApi
     page Home { route: "/" body: Heading { "Home" } }
   }
   deployable api {
@@ -93,7 +93,7 @@ function sourceWithUi(opts: { oidc: boolean }): string {
     contexts: [Tickets]
     serves: SupportApi
     dataSources: [ticketState]
-    ui: WebApp { Support: api }
+    ui: WebApp
     port: 4000
     auth: required
   }

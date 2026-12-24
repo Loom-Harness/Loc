@@ -39,7 +39,7 @@ system OidcLoginUi {
     platform: __FRONTEND__
     design: __DESIGN__
     targets: api
-    ui: Shop
+    ui: Shop { SalesApi: api }
     port: 3001
     auth: ui
   }

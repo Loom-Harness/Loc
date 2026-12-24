@@ -42,18 +42,16 @@ system ControlFlow {
   resource shopState { for: Shop, kind: state, use: primary, index: [Order.code] }
 
   ui Web {
-    api S: ShopApi
-
     page Both {
       route: "/both"
       title: "Both"
       body: Stack {
         QueryView {
-          of: S.Customer.all,
+          of: ShopApi.Customer.all,
           data: rows => Table { rows: rows, Column { "Name", c => Text { c.name } } }
         },
         QueryView {
-          of: S.Order.all,
+          of: ShopApi.Order.all,
           data: rows => Table { rows: rows, Column { "Code", o => Text { o.code } } }
         }
       }
@@ -70,7 +68,7 @@ system ControlFlow {
         Field { "Code", bind: orderCode },
         match {
           orderCode != "" => QueryView {
-            of: S.Order.findAllByOrdersByCode(orderCode),
+            of: ShopApi.Order.findAllByOrdersByCode(orderCode),
             data: found => For {
               each: found,
               empty: Empty { "No order with that code." },
@@ -81,7 +79,7 @@ system ControlFlow {
             }
           }
           else => QueryView {
-            of: S.Order.all,
+            of: ShopApi.Order.all,
             data: rows => Table { rows: rows, Column { "Code", o => Text { o.code } } }
           }
         },
@@ -110,7 +108,7 @@ system ControlFlow {
     contexts: [Shop]
     dataSources: [shopState]
     serves: ShopApi
-    ui: Web { S: shopApp }
+    ui: Web { ShopApi: shopApp }
     port: 4000
   }
 }

@@ -24,12 +24,11 @@ system Par {
   resource st { for: C, kind: state, use: db }
   ui App {
     framework: flutter
-    api Shop: A
-    component Live() { state { open: bool = false } body: QueryView { of: Shop.Item.all, loading: Text { "…" }, error: Text { "e" }, empty: Text { "none" }, data: rows => Text { "n" } } }
+    component Live() { state { open: bool = false } body: QueryView { of: A.Item.all, loading: Text { "…" }, error: Text { "e" }, empty: Text { "none" }, data: rows => Text { "n" } } }
     page Home { route: "/" body: Stack { Heading { "H", level: 1 }, Live() } }
   }
   deployable api1 { platform: node contexts: [C] dataSources: [st] serves: A port: 8081 }
-  deployable app { platform: flutter targets: api1 ui: App { Shop: api1 } port: 3006 }
+  deployable app { platform: flutter targets: api1 ui: App { A: api1 } port: 3006 }
 }`;
 
 // A plain display + form ui with no deferred constructs → fully renders.
@@ -43,7 +42,6 @@ system Par {
   resource st { for: C, kind: state, use: db }
   ui App {
     framework: flutter
-    api Shop: A
     component Banner(label: string) { body: Card { Text { label } } }
     page Home {
       route: "/"
@@ -54,7 +52,7 @@ system Par {
     page NewItem { route: "/new" body: Stack { Heading { "New", level: 1 }, CreateForm { of: Item } } }
   }
   deployable api1 { platform: node contexts: [C] dataSources: [st] serves: A port: 8081 }
-  deployable app { platform: flutter targets: api1 ui: App { Shop: api1 } port: 3006 }
+  deployable app { platform: flutter targets: api1 ui: App port: 3006 }
 }`;
 
 describe("flutter parity lint", () => {

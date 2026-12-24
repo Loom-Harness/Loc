@@ -28,6 +28,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/parse.js";
 
 async function currentUserErrors(source: string): Promise<string[]> {
@@ -67,7 +68,7 @@ function sys(opts: { where: "page" | "action" | "requires" | "component"; auth?:
              action greet() { greeting := currentUser.email }
            body: Stack { Button("greet", onClick: greet) }
          }`;
-  return `
+  return bindUiApis(`
 system S {
   ${user}
   auth { provider: keycloak oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
@@ -80,13 +81,12 @@ system S {
   storage pg { type: postgres }
   ui WebApp {
     framework: react
-    api Sales: SalesApi
     ${uiBody}
   }
   deployable api { platform: node, contexts: [Orders], serves: SalesApi, port: 3000, auth: required }
-  deployable web { platform: web design: mantine, targets: api, port: 3001, ui: WebApp { Sales: api } ${auth} }
+  deployable web { platform: web design: mantine, targets: api, port: 3001, ui: WebApp ${auth} }
 }
-`;
+`);
 }
 
 describe("loom.current-user-needs-auth-ui", () => {

@@ -33,8 +33,6 @@ system ComponentHostBindings {
   resource salesBlobs { for: Sales, kind: objectStore, use: blobs }
 
   ui Admin {
-    api S: SalesApi
-
     // Stateless, rendered twice on one page: its bindings are identical, so the
     // host emits one load and one submit clause.
     component NewCustomerCard(label: string) {
@@ -67,7 +65,7 @@ system ComponentHostBindings {
 
     component Dashboard() {
       body: Stack {
-        Chart { kind: "bar", of: S.ByName, x: r => r.name, y: r => r.n },
+        Chart { kind: "bar", of: SalesApi.ByName, x: r => r.name, y: r => r.n },
         Wrapper()
       }
     }
@@ -106,7 +104,7 @@ system ComponentHostBindings {
     contexts: [Sales]
     dataSources: [salesState, salesBlobs]
     serves: SalesApi
-    ui: Admin { S: phoenixApp }
+    ui: Admin { SalesApi: phoenixApp }
     port: 4000
   }
 }

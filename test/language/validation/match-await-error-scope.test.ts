@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { parseString } from "../../_helpers/parse.js";
 
 // ---------------------------------------------------------------------------
@@ -21,14 +22,15 @@ const deployable = `
     contexts: [C]
     dataSources: [cState]
     serves: CApi
-    ui: Web { C: phoenixApp }
+    ui: Web { CApi: phoenixApp }
     port: 4000
   }
 `;
 
 describe("scope: match-await error-variant naming", () => {
   it("resolves a context-local error variant named in a UI match-await arm", async () => {
-    const { errors } = await parseString(`
+    const { errors } = await parseString(
+      bindUiApis(`
       system Demo {
         subdomain S { context C has handlers {
           error Failed { reason: string }
@@ -38,12 +40,11 @@ describe("scope: match-await error-variant naming", () => {
         } }
         api CApi has routes(of: S)
         ui Web {
-          api C: CApi
           page Detail {
             route: "/orders/:id"
             state { message: string = "" }
             action submit() {
-              match await C.Order.confirm() {
+              match await CApi.Order.confirm() {
                 Order o  => { message := o.code }
                 Failed f => { message := f.reason }
               }
@@ -53,14 +54,16 @@ describe("scope: match-await error-variant naming", () => {
         }
         ${deployable}
       }
-    `);
+    `),
+    );
     expect(errors, errors.join("\n")).toEqual([]);
   });
 
   it("does NOT leak an error from a context the ui's api handles do not bind", async () => {
     // `Other` lives in context D, which the page's `api C: CApi` never binds —
     // so naming it in the arm must still fail to resolve (no global leak).
-    const { errors } = await parseString(`
+    const { errors } = await parseString(
+      bindUiApis(`
       system Demo {
         subdomain S { context C has handlers {
           error Failed { reason: string }
@@ -74,12 +77,11 @@ describe("scope: match-await error-variant naming", () => {
         } }
         api CApi has routes(of: S)
         ui Web {
-          api C: CApi
           page Detail {
             route: "/orders/:id"
             state { message: string = "" }
             action submit() {
-              match await C.Order.confirm() {
+              match await CApi.Order.confirm() {
                 Order o => { message := o.code }
                 Other x => { message := x.note }
               }
@@ -89,7 +91,8 @@ describe("scope: match-await error-variant naming", () => {
         }
         ${deployable}
       }
-    `);
+    `),
+    );
     expect(errors.some((e) => e.includes("Other"))).toBe(true);
   });
 });

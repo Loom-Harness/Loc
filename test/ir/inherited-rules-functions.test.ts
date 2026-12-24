@@ -34,7 +34,7 @@ system S {
     page Hand { route: "/hand" body: Text { label(Driver.name) } }
   }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
-  deployable web { platform: web targets: api ui: W design: shadcn port: 3001 }
+  deployable web { platform: web targets: api ui: W { A: api } design: shadcn port: 3001 }
 }
 language Domain { term Driver { plural: Drivers } term Truck { plural: Trucks } }`;
 
@@ -112,7 +112,7 @@ system S {
   resource s2 { for: Two, kind: state, use: pg }
   ui W has scaffold(subdomains: [D], api: [A]) { }
   deployable api { platform: node contexts: [One, Two] dataSources: [s1, s2] serves: A port: 3000 }
-  deployable web { platform: web targets: api ui: W design: shadcn port: 3001 }
+  deployable web { platform: web targets: api ui: W { A: api } design: shadcn port: 3001 }
 }
 language Domain { term Person { plural: Persons } term Company { plural: Companies } }`);
     expect(model.loweringViolations).toEqual([]);

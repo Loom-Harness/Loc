@@ -6,9 +6,11 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFilesUnchecked, parseString } from "../../_helpers/index.js";
 
-const system = (page: string, design = "shadcn") => `
+const system = (page: string, design = "shadcn") =>
+  bindUiApis(`
 system Shop {
   subdomain Sales {
     context Sales has handlers {
@@ -31,14 +33,13 @@ system Shop {
   resource orderState { for: Sales, kind: state, use: primary }
   deployable svc { platform: node, contexts: [Sales], dataSources: [orderState], serves: [SalesApi], port: 3000 }
   ui Web {
-    api Sales: SalesApi
     page P {
       route: "/orders/:id"
       ${page}
     }
   }
-  deployable fe { platform: web, design: ${design}, targets: svc, ui: Web { Sales: svc }, port: 3001 }
-}`;
+  deployable fe { platform: web, design: ${design}, targets: svc, ui: Web, port: 3001 }
+}`);
 
 const shaped = async (page: string, design?: string): Promise<string[]> => {
   const { model, errors } = await parseString(system(page, design));

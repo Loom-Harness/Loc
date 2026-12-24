@@ -11,10 +11,10 @@ system Wk {
     }
   }
   api A has routes(of: D)
-  ui W has scaffold(subdomains: [D]) { api D: A }
+  ui W has scaffold(subdomains: [D]) { }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: elixir design: coreComponents, contexts: [C], dataSources: [st], serves: A, ui: W { D: api }, port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [C], dataSources: [st], serves: A, ui: W, port: 4000 }
 }
 
 language Domain {

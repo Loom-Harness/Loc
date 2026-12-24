@@ -18,9 +18,11 @@
 // `serverPaged:` is left exactly as written.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 
-const sys = (pageBody: string, repoBody = "", aggBody = ""): string => `
+const sys = (pageBody: string, repoBody = "", aggBody = ""): string =>
+  bindUiApis(`
 system S {
   subdomain D {
     context C has handlers {
@@ -32,15 +34,14 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   ui Web {
-    api T: Api
     page TaskList { route: "/tasks"  body: ${pageBody} }
   }
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
-  deployable web { platform: web design: mantine, targets: api, ui: Web { T: api }, port: 3001 }
+  deployable web { platform: web design: mantine, targets: api, ui: Web, port: 3001 }
 }
 
 language Domain { term Task { plural: Tasks } }
-`;
+`);
 
 const pageTsx = async (pageBody: string, repoBody = "", aggBody = ""): Promise<string> => {
   const files = await generateSystemFiles(sys(pageBody, repoBody, aggBody));
@@ -49,7 +50,7 @@ const pageTsx = async (pageBody: string, repoBody = "", aggBody = ""): Promise<s
 
 /** The bare spelling — the thing an author actually writes. */
 const BARE = `QueryView {
-  of: T.Task.all,
+  of: Api.Task.all,
   data: rows => Table { rows: rows, Column { "Title", o => Text { o.title } } }
 }`;
 
@@ -90,7 +91,7 @@ describe("auto-paged table", () => {
 
   it("makes simple columns sortable, and leaves computed ones alone", async () => {
     const tsx = await pageTsx(`QueryView {
-      of: T.Task.all,
+      of: Api.Task.all,
       data: rows => Table { rows: rows,
         Column { "Title", o => Text { o.title } },
         Column { "Both", o => Text { o.title + o.rank } }
@@ -108,7 +109,7 @@ describe("auto-paged table", () => {
   it("does not make a row-Action column a sort control", async () => {
     const tsx = await pageTsx(
       `QueryView {
-      of: T.Task.all,
+      of: Api.Task.all,
       data: rows => Table { rows: rows,
         Column { "Title", o => Text { o.title } },
         Column { "Act", o => Action { o.activate } }
@@ -125,7 +126,7 @@ describe("auto-paged table", () => {
   // ---- the opt-outs ------------------------------------------------------
   it("leaves a QueryView that already declares `paged:` alone", async () => {
     const tsx = await pageTsx(`QueryView {
-      of: T.Task.all,
+      of: Api.Task.all,
       paged: true,
       data: rows => Table { rows: rows.items, Column { "Title", o => Text { o.title } } }
     }`);
@@ -135,7 +136,7 @@ describe("auto-paged table", () => {
 
   it("leaves a Table that already binds `page:` alone", async () => {
     const tsx = await pageTsx(`QueryView {
-      of: T.Task.all,
+      of: Api.Task.all,
       data: rows => Table { rows: rows, page: pageNum, pageSize: 5, Column { "Title", o => Text { o.title } } }
     }`);
     // The author is driving the pager themselves — the read stays paramless.
@@ -144,7 +145,7 @@ describe("auto-paged table", () => {
 
   it("leaves a read that already passes arguments alone", async () => {
     const tsx = await pageTsx(`QueryView {
-      of: T.Task.all(1, 5, "title", "asc"),
+      of: Api.Task.all(1, 5, "title", "asc"),
       paged: true,
       data: rows => Table { rows: rows.items, Column { "Title", o => Text { o.title } } }
     }`);
@@ -153,7 +154,7 @@ describe("auto-paged table", () => {
 
   it("leaves a body that is not a bare Table over the binding alone", async () => {
     const tsx = await pageTsx(`QueryView {
-      of: T.Task.all,
+      of: Api.Task.all,
       data: rows => Stack { Text { rows.total } }
     }`);
     // No Table bound to the rows ⇒ nothing to upgrade; the metadata read still
@@ -173,7 +174,7 @@ describe("auto-paged table", () => {
 
   it("re-points a SIBLING For at the envelope's items, not the envelope", async () => {
     const tsx = await pageTsx(`QueryView {
-      of: T.Task.all,
+      of: Api.Task.all,
       data: rows => Stack {
         For { each: rows, r => Text { r.title } },
         Table { rows: rows, Column { "Title", o => Text { o.title } } }
@@ -190,7 +191,7 @@ describe("auto-paged table", () => {
 
   it("leaves the envelope members the pager reads exactly as written", async () => {
     const tsx = await pageTsx(`QueryView {
-      of: T.Task.all,
+      of: Api.Task.all,
       data: rows => Stack {
         Text { rows.total },
         Table { rows: rows, Column { "Title", o => Text { o.title } } }
@@ -205,7 +206,7 @@ describe("auto-paged table", () => {
 
   it("re-points a CHAINED read off the binding (`rows.count()`) through .items", async () => {
     const tsx = await pageTsx(`QueryView {
-      of: T.Task.all,
+      of: Api.Task.all,
       data: rows => Stack {
         Text { rows.count() },
         Table { rows: rows, Column { "Title", o => Text { o.title } } }

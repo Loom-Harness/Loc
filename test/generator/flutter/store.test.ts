@@ -8,9 +8,11 @@
 // it projects onto the same Riverpod triad `riverpod-emit.ts` already builds.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles, generateSystemFilesUnchecked } from "../../_helpers/index.js";
 
-const SYS = (extra = "") => `
+const SYS = (extra = "") =>
+  bindUiApis(`
 system Shop {
   subdomain Sales { context Orders has handlers {
     aggregate Order { customerId: string }
@@ -19,7 +21,6 @@ system Shop {
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   ui App {
-    api Shop: ShopApi
     store Cart {
       state { lines: string[]  count: int = 0 }
       action add(sku: string) { lines += sku  count += 1 }
@@ -38,8 +39,8 @@ system Shop {
     }
   }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 }
-  deployable app { platform: flutter targets: api ui: App { Shop: api } port: 3006 }
-}`;
+  deployable app { platform: flutter targets: api ui: App port: 3006 }
+}`);
 
 const gen = (extra = "") => generateSystemFiles(SYS(extra));
 
@@ -139,11 +140,11 @@ describe("flutter stores (Stage 5)", () => {
 system Plain {
   subdomain S { context C has handlers { aggregate A is optimisticallyConcurrent { n: string } } }
   api PlainApi has routes(of: S)
-  ui App { api P: PlainApi  page Home { route: "/"  body: Stack { Heading { "hi", level: 1 } } } }
+  ui App { page Home { route: "/"  body: Stack { Heading { "hi", level: 1 } } } }
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb }
   deployable api { platform: node contexts: [C] dataSources: [cState] serves: PlainApi port: 3000 }
-  deployable app { platform: flutter targets: api ui: App { P: api } port: 3006 }
+  deployable app { platform: flutter targets: api ui: App port: 3006 }
 }`);
     expect(files.has("app/lib/stores.dart")).toBe(false);
   });

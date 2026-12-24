@@ -10,12 +10,14 @@
 // documents do change, and are not compared.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 
 /** A page in each ui that renders the gateway's apps. */
 const LAUNCHER = `page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } }`;
 
-const model = (extraPart: boolean): string => `
+const model = (extraPart: boolean): string =>
+  bindUiApis(`
 system Gw {
   subdomain Catalog { context Catalog has handlers {
     aggregate Product has crud { sku: string }
@@ -52,7 +54,7 @@ system Gw {
     }
   }
 }
-`;
+`);
 
 /** The parts gathered in both models: one per frontend family. */
 const STABLE_PARTS = ["back", "shop", "kiosk", "fz", "mob"];

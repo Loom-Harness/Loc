@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/parse.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
@@ -17,7 +18,8 @@ const model = (opts: {
   tenancy?: string;
   second?: string;
   extraApi?: string;
-}) => `system S {
+}) =>
+  bindUiApis(`system S {
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
   roles { admin grants [membersManage] }
   subdomain Core {
@@ -55,7 +57,7 @@ language Domain {
   term MemberEraseEverywhere { plural: MemberEraseEverywheres }
   term MemberFounding { plural: MemberFoundings }
 }
-`;
+`);
 
 const good = "OrgSwitch { mine: PeopleApi.myMemberships, others: PeopleApi.searchOrgs }";
 

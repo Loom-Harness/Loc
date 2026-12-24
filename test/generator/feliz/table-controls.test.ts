@@ -19,9 +19,11 @@
 // paging / sorting / filtering) by `generated-feliz-build.yml`.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
-const app = (table: string, state = "") => `
+const app = (table: string, state = "") =>
+  bindUiApis(`
 system Shop {
   subdomain S {
     context C has handlers {
@@ -32,19 +34,18 @@ system Shop {
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
   ui WebApp {
-    api Shop: ShopApi
     page Listing {
       route: "/"
       state { sortKey: string = ""  sortDir: string = "asc"  pageNum: int = 1  q: string = "" ${state} }
-      body: QueryView { of: Shop.Product.all, data: rows => ${table} }
+      body: QueryView { of: ShopApi.Product.all, data: rows => ${table} }
     }
   }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: ShopApi port: 3000 }
-  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
 }
 
 language Domain { term Product { plural: Products } }
-`;
+`);
 
 async function appFs(table: string, state = ""): Promise<string> {
   const files = await generateSystemFiles(app(table, state));
@@ -208,9 +209,9 @@ system Shop {
   api ShopApi has routes(of: S)
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  ui WebApp has scaffold(aggregates: [Product], api: [ShopApi]) { api Shop: ShopApi }
+  ui WebApp has scaffold(aggregates: [Product], api: [ShopApi]) { }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: ShopApi port: 3000 }
-  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { ShopApi: api } port: 3005 }
 }
 
 language Domain { term Product { plural: Products } }

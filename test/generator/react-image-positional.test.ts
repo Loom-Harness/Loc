@@ -18,7 +18,6 @@ system Acme {
   }
   api SalesApi has routes(of: Sales)
   ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
-    api Sales: SalesApi
     page Brand {
       route: "/brand"
       body: Image { "/logo.png", alt: "logo" }
@@ -37,7 +36,7 @@ system Acme {
     platform: web
     design: mantine
     targets: api
-    ui: WebApp { Sales: api }
+    ui: WebApp { SalesApi: api }
     port: 5173
   }
 }

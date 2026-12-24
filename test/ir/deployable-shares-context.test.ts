@@ -4,10 +4,11 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/parse.js";
 
 function system(resources: string, deployables: string): string {
-  return `
+  return bindUiApis(`
 system P {
   subdomain D {
     context Orders has handlers {
@@ -19,7 +20,7 @@ system P {
   storage pg2 { type: postgres }
 ${resources}
 ${deployables}
-}`;
+}`);
 }
 
 async function shared(source: string): Promise<string[]> {
@@ -60,8 +61,8 @@ describe("loom.deployable-shares-context", () => {
       system(
         "  resource st { for: Orders, kind: state, use: pg }",
         `  deployable a { platform: node contexts: [Orders] dataSources: [st] serves: OrdersApi port: 3000 }
-  ui Web { api D: OrdersApi }
-  deployable w { platform: web targets: a ui: Web { D: a } port: 3001 }`,
+  ui Web { }
+  deployable w { platform: web targets: a ui: Web { OrdersApi: a } port: 3001 }`,
       ),
     );
     expect(out).toEqual([]);

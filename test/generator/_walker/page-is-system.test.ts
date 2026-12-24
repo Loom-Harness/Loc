@@ -13,6 +13,7 @@
 // the gated operation reaches each UI project.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -57,7 +58,8 @@ const TARGETS: Target[] = [
   },
 ];
 
-const model = (t: Target) => `
+const model = (t: Target) =>
+  bindUiApis(`
 system Freight {
   user { id: string  role: string }
   subdomain Sales {
@@ -74,7 +76,7 @@ system Freight {
   resource st { for: Sales, kind: state, use: primary }
   ${t.deployables}
 }
-`;
+`);
 
 /** A read of the system-principal claim in any of the targets' spellings. */
 const READS_CLAIM = /\b(?:isSystem|IsSystem|is_system)\b/;

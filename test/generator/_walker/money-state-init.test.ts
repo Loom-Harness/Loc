@@ -27,13 +27,15 @@
 import { describe, expect, it } from "vitest";
 import { coerceMoneyStateInit } from "../../../src/generator/_expr/js-intrinsics.js";
 import type { TypeIR } from "../../../src/ir/types/loom-ir.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const money: TypeIR = { kind: "primitive", name: "money" } as TypeIR;
 const decimal: TypeIR = { kind: "primitive", name: "decimal" } as TypeIR;
 
-const SYSTEM = (framework: string): string => `
+const SYSTEM = (framework: string): string =>
+  bindUiApis(`
 system S {
   subdomain D {
     context C has handlers {
@@ -45,7 +47,6 @@ system S {
   resource st { for: C, kind: state, use: pg }
   ui W {
     framework: ${framework}
-    api C: Api
     page P {
       route: "/p"
       state {
@@ -61,9 +62,9 @@ system S {
     }
   }
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
-  deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: W { C: api }, port: 3001 }
+  deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: W, port: 3001 }
 }
-`;
+`);
 
 const PAGE_OF: Record<string, RegExp> = {
   react: /\/src\/pages\/p\.tsx$/,

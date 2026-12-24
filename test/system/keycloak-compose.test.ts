@@ -5,6 +5,7 @@
 // `auth: required` backend at it.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 
 async function filesFor(src: string): Promise<Map<string, string>> {
@@ -12,7 +13,7 @@ async function filesFor(src: string): Promise<Map<string, string>> {
 }
 
 function system(authBlock: string): string {
-  return `
+  return bindUiApis(`
 system Helpdesk {
   roles { agent }
   user { id: string role: string }
@@ -27,7 +28,7 @@ system Helpdesk {
   resource st { for: Tickets, kind: state, use: primary }
   api SApi has routes(of: Support)
   deployable api { platform: node contexts: [Tickets] serves: SApi dataSources: [st] port: 8080 auth: required }
-}`;
+}`);
 }
 
 /** Same system plus a react frontend that `targets:` the api — the shape every
@@ -48,9 +49,9 @@ system Helpdesk {
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
   api SApi has routes(of: Support)
-  ui Web has scaffold(subdomains: [Support], api: [SApi]) { framework: react  api Support: SApi }
+  ui Web has scaffold(subdomains: [Support], api: [SApi]) { framework: react  }
   deployable api { platform: node contexts: [Tickets] serves: SApi dataSources: [st] port: 8080 auth: required }
-  deployable web { platform: web design: mantine targets: api ui: Web { Support: api } port: 3007 auth: ui }
+  deployable web { platform: web design: mantine targets: api ui: Web { SApi: api } port: 3007 auth: ui }
 }`;
 }
 
@@ -87,7 +88,7 @@ describe("bundled dev Keycloak compose", () => {
     // backend's default port — a system with auth + a deployable on 8081 mapped
     // both services to 8081 and `docker compose up` failed ("port is already
     // allocated").  Keycloak must skip used ports; here it lands on 8082.
-    const src = `
+    const src = bindUiApis(`
 system Helpdesk {
   roles { agent }
   user { id: string role: string }
@@ -102,7 +103,7 @@ system Helpdesk {
   resource st { for: Tickets, kind: state, use: primary }
   api SApi has routes(of: Support)
   deployable api { platform: java contexts: [Tickets] serves: SApi dataSources: [st] port: 8081 auth: required }
-}`;
+}`);
     const compose = (await filesFor(src)).get("docker-compose.yml")!;
     // Keycloak relocated to 8082; the Java backend keeps 8081.
     expect(compose).toContain('- "8082:8080"');
@@ -442,7 +443,7 @@ interface RealmDoc {
 }
 
 function claimsSystem(user: string, extraAuth = "", audience = ""): string {
-  return `
+  return bindUiApis(`
 system Claims {
   roles { agent }
   user { ${user} }
@@ -458,7 +459,7 @@ system Claims {
   storage primary { type: postgres }
   resource a { for: A, kind: state, use: primary }
   deployable api { platform: node contexts: [A] dataSources: [a] auth: required port: 3000  serves: none }
-}`;
+}`);
 }
 
 async function realmFor(src: string): Promise<RealmDoc> {

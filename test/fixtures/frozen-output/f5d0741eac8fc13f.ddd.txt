@@ -13,7 +13,6 @@
     api SalesApi has routes(of: Sales)
     ui Web has scaffold(subdomains: [Sales]) {
       framework: vue
-      api Sales: SalesApi
       page Home { route: "/" body: Heading { "Storefront" } }
     }
     storage primary { type: postgres }
@@ -25,7 +24,7 @@
       serves: SalesApi
       port: 3000
     }
-    deployable web { platform: web targets: api ui: Web { Sales: api } port: 3100 design: "shadcnVue@v1" }
+    deployable web { platform: web targets: api ui: Web port: 3100 design: "shadcnVue@v1" }
   }
 
 language Domain {

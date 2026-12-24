@@ -80,9 +80,9 @@ system Debug2 {
   ui SalesUi has scaffold(subdomains: [Sales], api: [OrdersApi]) { }
   ui FinanceUi has scaffold(subdomains: [Finance], api: [OrdersApi]) { }
   deployable pyApi      { platform: python contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 8000 }
-  deployable phoenixApi { platform: elixir design: coreComponents contexts: [Billing] dataSources: [billingState] ui: FinanceUi port: 4000   serves: none
+  deployable phoenixApi { platform: elixir design: coreComponents contexts: [Billing] dataSources: [billingState] ui: FinanceUi { OrdersApi: phoenixApi } port: 4000   serves: none
 }
-  deployable webApp     { platform: web design: mantine targets: pyApi ui: SalesUi port: 3001 }
+  deployable webApp     { platform: web design: mantine targets: pyApi ui: SalesUi { OrdersApi: pyApi } port: 3001 }
 }
 `;
 

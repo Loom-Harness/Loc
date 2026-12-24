@@ -40,11 +40,10 @@ ${authBits}  subdomain Sales {
   }
   api SalesApi has routes(of: Sales)
   ui SalesAdmin {
-    api Sales: SalesApi
     page Detail {
       route: "/customers/:id"
       body: QueryView {
-        of: Sales.Customer.byId(id),
+        of: SalesApi.Customer.byId(id),
         single: true,
         loading: Loader {},
         empty: Empty { "Not found" },
@@ -59,7 +58,7 @@ ${authBits}  subdomain Sales {
     contexts: [Sales]
     dataSources: [salesState]
     serves: SalesApi
-    ui: SalesAdmin { Sales: phoenixApp }
+    ui: SalesAdmin { SalesApi: phoenixApp }
     port: 4000
 ${deployAuth}  }
 }

@@ -23,6 +23,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -34,7 +35,8 @@ const HOST: Record<string, string> = {
   flutter: "flutter",
 };
 
-const sys = (framework: string) => `
+const sys = (framework: string) =>
+  bindUiApis(`
 system ProvBody {
   subdomain Ordering {
     context Ordering has handlers {
@@ -48,12 +50,11 @@ system ProvBody {
   }
   ui Web {
     framework: ${framework}
-    api Ops: OrdersApi
     page OrderDetail(id: Order id) {
       route: "/orders/:id"
       body: Stack {
         QueryView {
-          of: Ops.Order.byId(id),
+          of: OrdersApi.Order.byId(id),
           single: true,
           data: row => Card {
             Text { row.reference },
@@ -71,10 +72,10 @@ system ProvBody {
     platform: node, contexts: [Ordering], dataSources: [orderingState], serves: OrdersApi, port: 4100
   }
   deployable web {
-    platform: ${HOST[framework]}${designClauseFor(framework)}, targets: api, ui: Web { Ops: api }, port: 4101
+    platform: ${HOST[framework]}${designClauseFor(framework)}, targets: api, ui: Web, port: 4101
   }
 }
-`;
+`);
 
 /** The page's own rendered source, across the frameworks whose UI is a
  *  static bundle (react/vue/svelte, all hosted by `platform: web`

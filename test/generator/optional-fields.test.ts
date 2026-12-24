@@ -17,10 +17,12 @@
 // are what fail in seconds when a refactor drops the guard.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { withPlurals } from "../_helpers/plurals.js";
 
-const SOURCE = (framework: "angular" | "svelte" | "react" | "vue", design: string) => `
+const SOURCE = (framework: "angular" | "svelte" | "react" | "vue", design: string) =>
+  bindUiApis(`
   system OptFields {
     subdomain Core {
       context Tracking has handlers {
@@ -43,7 +45,6 @@ const SOURCE = (framework: "angular" | "svelte" | "react" | "vue", design: strin
     api TrackingApi has routes(of: Core)
     ui WebApp has scaffold(subdomains: [Core], api: [TrackingApi]) {
       framework: ${framework}
-      api Tracking: TrackingApi
     }
     storage primary { type: postgres }
     storage blobs { type: localDisk }
@@ -59,12 +60,12 @@ const SOURCE = (framework: "angular" | "svelte" | "react" | "vue", design: strin
     deployable web {
       platform: web
       targets: api
-      ui: WebApp { Tracking: api }
+      ui: WebApp
       port: 3004
       design: ${design}
     }
   }
-`;
+`);
 
 describe.each([
   "angularMaterial",

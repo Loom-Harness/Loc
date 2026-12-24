@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles, lspCodes, parseString } from "../_helpers/index.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -40,7 +41,8 @@ function file(files: Map<string, string>, suffix: string): string {
 }
 
 describe("loom.collection-field-unpersisted — a collection with no table to live in", () => {
-  const sys = (body: string): string => `
+  const sys = (body: string): string =>
+    bindUiApis(`
 system S {
   subdomain Sd { context C has handlers {
     aggregate Tag has crud { label: string }
@@ -50,7 +52,7 @@ system S {
   api A has routes(of: Sd)
   ${STORAGE}
   ${deploy("node")}
-}`;
+}`);
 
   it("refuses an optional reference collection `X id[]?`", async () => {
     const codes = await errorCodes(
@@ -183,7 +185,8 @@ system S {
   // them shares the context with another adapter — and never on a document
   // aggregate, whose blob holds the list on every adapter.
   describe("a value-object collection on an entity part", () => {
-    const partSys = (platforms: string[], layout = ""): string => `
+    const partSys = (platforms: string[], layout = ""): string =>
+      bindUiApis(`
 system S {
   subdomain Sd { context C has handlers {
     valueObject Label { text: string }
@@ -201,7 +204,7 @@ system S {
         `deployable d${i} { platform: ${p}, contexts: [C], dataSources: [st], serves: A, port: ${4000 + i} }`,
     )
     .join("\n  ")}
-}`;
+}`);
 
     for (const platform of [
       "java",
@@ -242,7 +245,8 @@ system S {
 });
 
 describe("a state row's `X id[]` renders as one jsonb id-array column", () => {
-  const src = (platform: string): string => `
+  const src = (platform: string): string =>
+    bindUiApis(`
 system S {
   subdomain Sd { context C has handlers {
     aggregate Order has crud { code: string }
@@ -261,7 +265,7 @@ system S {
   api A has routes(of: Sd)
   ${STORAGE}
   ${deploy(platform)}
-}`;
+}`);
 
   it("java maps it through the per-target IdJsonListConverter", async () => {
     const files = await generateSystemFiles(src("java"));
@@ -288,7 +292,8 @@ system S {
 
 describe("loom.projection-event-unkeyed — a keyless fold, even with `on(e) by …`", () => {
   it("refuses a folded projection with no `keyed by` whose handler routes `by` an id", async () => {
-    const codes = await errorCodes(`
+    const codes = await errorCodes(
+      bindUiApis(`
 system F {
   subdomain Sd { context C has handlers {
     aggregate Order has crud { code: string }
@@ -301,7 +306,8 @@ system F {
   api A has routes(of: Sd)
   ${STORAGE}
   ${deploy("java")}
-}`);
+}`),
+    );
     expect(codes).toContain("loom.projection-event-unkeyed");
   });
 });
@@ -328,7 +334,8 @@ system G {
   });
 
   it("a projection named `Count` does not redeclare Spring Data's `count()`", async () => {
-    const files = await generateSystemFiles(`
+    const files = await generateSystemFiles(
+      bindUiApis(`
 system K {
   subdomain Sd { context C has handlers {
     aggregate Order has crud { code: string }
@@ -337,7 +344,8 @@ system K {
   api A has routes(of: Sd)
   ${STORAGE}
   ${deploy("java")}
-}`);
+}`),
+    );
     const jpa = file(files, "OrderJpaRepository.java");
     expect(jpa).toContain("List<Order> countSource();");
     expect(jpa).not.toMatch(/List<Order> count\(\)/);
@@ -348,7 +356,8 @@ system K {
   });
 
   it("refuses a `duration` select (loom.projection-select-duration)", async () => {
-    const codes = await errorCodes(`
+    const codes = await errorCodes(
+      bindUiApis(`
 system S {
   subdomain Sd { context C has handlers {
     aggregate Order has crud { code: string  openedAt: datetime  closedAt: datetime }
@@ -357,14 +366,16 @@ system S {
   api A has routes(of: Sd)
   ${STORAGE}
   ${deploy("node")}
-}`);
+}`),
+    );
     expect(codes).toContain("loom.projection-select-duration");
   });
 });
 
 describe("loom.aggregate-test-context — a part builder in an aggregate unit test", () => {
   it("refuses `Line { … }` in a nested test (no aggregate id to parent it)", async () => {
-    const codes = await errorCodes(`
+    const codes = await errorCodes(
+      bindUiApis(`
 system N {
   subdomain Sd { context C has handlers {
     aggregate Order has crud {
@@ -380,14 +391,16 @@ system N {
   api A has routes(of: Sd)
   ${STORAGE}
   ${deploy("java")}
-}`);
+}`),
+    );
     expect(codes).toContain("loom.aggregate-test-context");
   });
 });
 
 describe("mikroorm capability filter over a reference collection", () => {
   it("renders `filter this.owners.contains(<id>)` through the join table", async () => {
-    const files = await generateSystemFiles(`
+    const files = await generateSystemFiles(
+      bindUiApis(`
 system S {
   user { id: guid  member: U id }
   subdomain Sd { context C has handlers {
@@ -401,7 +414,8 @@ system S {
   api A2 has routes(of: Sd)
   ${STORAGE}
   deployable d { platform: node { persistence: mikroorm }, contexts: [C], dataSources: [st], serves: A2, port: 4000, auth: required }
-}`);
+}`),
+    );
     // The membership predicate is part of A's read scope: a default schema
     // filter, rendered through the join table.
     expect(file(files, "host/entities.ts")).toContain(
@@ -419,7 +433,6 @@ system StoreCollide {
   } }
   api A has routes(of: Sd)
   ui WebApp {
-    api Sales: A
     store Cart { state { count: int = 0 }  action clear() { count := 0 } }
     component CartSummary() {
       state { n: int = 0 }
@@ -432,7 +445,7 @@ system StoreCollide {
     }
   }
   ${STORAGE}
-  deployable phoenixApp { platform: elixir design: coreComponents, contexts: [C], dataSources: [st], serves: A, ui: WebApp { Sales: phoenixApp }, port: 4000 }
+  deployable phoenixApp { platform: elixir design: coreComponents, contexts: [C], dataSources: [st], serves: A, ui: WebApp, port: 4000 }
 }`);
     const live = file(files, "cart_page_live.ex");
     expect(live).toContain(`def handle_event("store-cart-clear", _params, socket) do`);
@@ -454,7 +467,6 @@ system MatchAwait {
   api OrdersApi has routes(of: Sales)
   api BillingApi has routes(of: Billing) { httpStatus Rejected -> 409 }
   ui Console {
-    api Orders: OrdersApi
     page InvoiceDetail {
       route: "/invoices/:id"
       state { message: string = "" }
@@ -466,7 +478,7 @@ system MatchAwait {
   resource orderState { for: Orders, kind: state, use: pg }
   resource invState { for: Invoices, kind: state, use: pg }
   deployable billing { platform: node, contexts: [Invoices], dataSources: [invState], serves: BillingApi, port: 4001 }
-  deployable phoenixApp { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [orderState], serves: OrdersApi, ui: Console { Orders: phoenixApp }, port: 4000 }
+  deployable phoenixApp { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [orderState], serves: OrdersApi, ui: Console, port: 4000 }
 }`);
     expect(codes).toContain("loom.ui-aggregate-unserved");
   });
@@ -474,7 +486,8 @@ system MatchAwait {
 
 describe("loom.union-position — an inline union as a payload field", () => {
   it("refuses a union-typed field on an error payload", async () => {
-    const codes = await errorCodes(`
+    const codes = await errorCodes(
+      bindUiApis(`
 system U {
   subdomain Sd { context C has handlers {
     payload Circle { r: int }
@@ -485,7 +498,8 @@ system U {
   api A has routes(of: Sd)
   ${STORAGE}
   ${deploy("node")}
-}`);
+}`),
+    );
     expect(codes).toContain("loom.union-position");
   });
 });

@@ -8,6 +8,7 @@
 // the part would fail here.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
@@ -57,7 +58,7 @@ const TARGETS: Target[] = [
 ];
 
 function model(t: Target, spelling: Spelling): string {
-  return `
+  return bindUiApis(`
 system Freight {
   subdomain Sales {
     context Sales has handlers {
@@ -75,7 +76,7 @@ system Freight {
   resource st { for: Sales, kind: state, use: primary }
   ${t.deployables}
 }
-`;
+`);
 }
 
 function sameFiles(a: Map<string, string>, b: Map<string, string>): string[] {

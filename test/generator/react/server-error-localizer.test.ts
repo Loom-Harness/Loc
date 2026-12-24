@@ -13,9 +13,11 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { WIRE_ERROR_MESSAGES } from "../../../src/generator/_i18n/wire-error-text.js";
 import { DATABASE_UNAVAILABLE } from "../../../src/ir/plan/database-unavailable.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
-const SYSTEM = (pageBody: string) => `
+const SYSTEM = (pageBody: string) =>
+  bindUiApis(`
   system Shop {
     subdomain Sales {
       context Sales has handlers {
@@ -28,7 +30,6 @@ const SYSTEM = (pageBody: string) => `
     }
     api SalesApi has routes(of: Sales)
     ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) {
-      api Sales: SalesApi
       page Home { route: "/" body: ${pageBody} }
     }
     storage primary { type: postgres }
@@ -40,9 +41,9 @@ const SYSTEM = (pageBody: string) => `
       serves: SalesApi
       port: 3000
     }
-    deployable web { platform: web design: mantine targets: api ui: Web { Sales: api } port: 3100 }
+    deployable web { platform: web design: mantine targets: api ui: Web port: 3100 }
   }
-`;
+`);
 
 const fileOf = (files: Map<string, string>, suffix: string): string => {
   const hit = [...files].find(([p]) => p.endsWith(suffix));

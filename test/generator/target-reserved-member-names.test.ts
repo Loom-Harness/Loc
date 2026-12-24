@@ -33,6 +33,7 @@ import {
   pythonWireIdent,
   pythonWireNeedsAlias,
 } from "../../src/util/naming.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
 import { withPlurals } from "../_helpers/plurals.js";
@@ -130,14 +131,16 @@ describe.skipIf(!PY)("python: every keyword Loom accepts as a name, in every mem
       // Validated on the python host: a word the frozen backends refuse as a
       // field name (`from`) never reaches the python emitter.
       const report = await validate(
-        withPlurals(`system P { subdomain S { context C { aggregate A is optimisticallyConcurrent { ${k}: int } } }
+        withPlurals(
+          bindUiApis(`system P { subdomain S { context C { aggregate A is optimisticallyConcurrent { ${k}: int } } }
           storage pg { type: postgres }  resource st { for: C, kind: state, use: pg }
           deployable d { platform: python contexts: [C] dataSources: [st] serves: none port: 3000 } }`),
+        ),
       );
       if (report.diagnostics.every((d) => d.severity !== "error")) accepted.push(k);
     }
     expect(accepted.length).toBeGreaterThan(5);
-    const src = `
+    const src = bindUiApis(`
       system KwTable {
         subdomain S {
           context C {
@@ -158,7 +161,7 @@ describe.skipIf(!PY)("python: every keyword Loom accepts as a name, in every mem
         resource st { for: C, kind: state, use: pg }
         deployable d { platform: python contexts: [C] dataSources: [st] serves: none port: 3000 }
       }
-    `;
+    `);
     expect(pyCompileAll(await generateSystemFiles(withPlurals(src)))).toEqual([]);
   });
 });
@@ -301,7 +304,8 @@ describe("node: keyword VO field + the private invariant helper", async () => {
 });
 
 describe("byte-identity: a model with no reserved names keeps the old helper names", async () => {
-  const plain = (p: string) => `
+  const plain = (p: string) =>
+    bindUiApis(`
     system Plain {
       subdomain S {
         context C {
@@ -315,7 +319,7 @@ describe("byte-identity: a model with no reserved names keeps the old helper nam
       resource st { for: C, kind: state, use: pg }
       deployable d { platform: ${platformSource(p)} contexts: [C] dataSources: [st] serves: none port: 3000 }
     }
-  `;
+  `);
   it("python / .NET / node", async () => {
     const find = (m: Map<string, string>, suffix: string) =>
       [...m].find(([k]) => k.endsWith(suffix))![1];
@@ -416,7 +420,7 @@ const TS_RESERVED_SRC = `
     storage pg { type: postgres }
     resource thingState { for: Things, kind: state, use: pg }
     deployable api { platform: node contexts: [Things] dataSources: [thingState] serves: CoreApi port: 3000 }
-    deployable web { platform: web targets: api ui: Web port: 3001 design: mantine }
+    deployable web { platform: web targets: api ui: Web { CoreApi: api } port: 3001 design: mantine }
   }
 `;
 

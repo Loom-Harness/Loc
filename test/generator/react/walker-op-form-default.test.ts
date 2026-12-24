@@ -8,9 +8,11 @@
 // back to the type-zero seed until the this-relative slice lands.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
-const SYSTEM = (body: string) => `
+const SYSTEM = (body: string) =>
+  bindUiApis(`
   system S {
     subdomain M {
       context C has handlers {
@@ -38,7 +40,7 @@ const SYSTEM = (body: string) => `
 }
     deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
   }
-`;
+`);
 
 describe("OperationForm param-default seeding", () => {
   it("seeds constant/enum param defaults into the operation form", async () => {

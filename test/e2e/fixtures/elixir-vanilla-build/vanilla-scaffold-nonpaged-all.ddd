@@ -31,7 +31,6 @@ system ShopArity {
   }
   api ShopApi has routes(of: Sales)
   ui Web has scaffold(aggregates: [Order, Invoice], api: [ShopApi]) {
-    api Shop: ShopApi
   }
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary, inheritanceUsing: { Sale: ownTable } }
@@ -41,7 +40,7 @@ system ShopArity {
     contexts: [Shop]
     dataSources: [shopState]
     serves: ShopApi
-    ui: Web { Shop: api }
+    ui: Web { ShopApi: api }
     port: 4000
   }
 }

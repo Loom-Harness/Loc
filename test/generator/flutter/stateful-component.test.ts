@@ -20,7 +20,6 @@ system S {
   resource st { for: C, kind: state, use: db }
   ui App {
     framework: flutter
-    api Shop: A
     component Counter(start: int) {
       state { count: int = start }
       action inc() { count := count + 1 }
@@ -36,7 +35,7 @@ system S {
     }
   }
   deployable api1 { platform: node contexts: [C] dataSources: [st] serves: A port: 8081 }
-  deployable app { platform: flutter targets: api1 ui: App { Shop: api1 } port: 3006 }
+  deployable app { platform: flutter targets: api1 ui: App port: 3006 }
 }
 `;
 

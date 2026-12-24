@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles, generateSystemFilesUnchecked } from "../../_helpers/generate.js";
 
 // ---------------------------------------------------------------------------
@@ -29,22 +30,22 @@ import { generateSystemFiles, generateSystemFilesUnchecked } from "../../_helper
 // keep the honest comment rather than calling a function never written.
 // ---------------------------------------------------------------------------
 
-const sys = (uiBody: string) => `
+const sys = (uiBody: string) =>
+  bindUiApis(`
   system S {
     subdomain M { context Sales has handlers {
       aggregate Order { customerId: string }
     } }
     api SalesApi has routes(of: M)
     ui WebApp {
-      api Sales: SalesApi
 ${uiBody}
     }
     storage primary { type: postgres }
     resource salesState { for: Sales, kind: state, use: primary }
     deployable api { platform: node contexts: [Sales] serves: SalesApi dataSources: [salesState] port: 3000 }
-    deployable web { platform: feliz design: corporate targets: api ui: WebApp { Sales: api } port: 3005 }
+    deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
   }
-`;
+`);
 
 async function appFs(source: string): Promise<string> {
   const files = await generateSystemFiles(source);
@@ -94,7 +95,7 @@ describe("user components — Feliz", () => {
     const files = await generateSystemFilesUnchecked(
       sys(`
       component OneOrder() {
-        body: QueryView { of: Sales.Order.byId(id), single: true, data: o => Text { o.customerId } }
+        body: QueryView { of: SalesApi.Order.byId(id), single: true, data: o => Text { o.customerId } }
       }
       page Detail { route: "/orders/:id" body: Stack { OneOrder() } }`),
       "the feliz emitter's defensive deferral of a byId-reading component is the subject; the gate that rejects this model documents that same deferral",

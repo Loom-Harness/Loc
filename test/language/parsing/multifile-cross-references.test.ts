@@ -100,7 +100,6 @@ const pages = {
     }`,
   reactors: `
     ui Web {
-      api Sales: SalesApi
       on Accounts.InvoicePaid(e) { }
       on Paid.updated(k) { refetch(Paid) }
       area Main {
@@ -120,7 +119,7 @@ const pages = {
     resource s1 { for: Accounts, kind: state, use: pg }
     api SalesApi has routes(of: Billing)
     deployable d { platform: node contexts: [Accounts] dataSources: [s1] serves: SalesApi port: 3000 auth: required tenant: user.tenantId }
-    deployable w { platform: web design: shadcn targets: d ui: Web { Sales: d } port: 3001 }`,
+    deployable w { platform: web design: shadcn targets: d ui: Web { SalesApi: d } port: 3001 }`,
 };
 
 // The role and permission catalogues, a service principal, the built-in

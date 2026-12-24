@@ -45,7 +45,7 @@ system DaisyuiPack {
     contexts: [Sales, Shopping]
     dataSources: [salesState, shoppingState]
     serves: [SalesApi, ShoppingApi]
-    ui: SalesAdmin
+    ui: SalesAdmin { SalesApi: phoenixApp }
     port: 4000
   }
 }

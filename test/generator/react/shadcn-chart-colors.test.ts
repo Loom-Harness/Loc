@@ -36,17 +36,16 @@ system Shop {
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
   ui WebApp {
-    api Sales: SalesApi
     page Dash {
       route: "/dash"
       body: Stack {
-        Chart { kind: "bar", of: Sales.SalesByStatus, x: r => r.status, y: r => r.orders },
-        Chart { kind: "line", of: Sales.SalesByStatus, x: r => r.status, y: r => r.revenue }
+        Chart { kind: "bar", of: SalesApi.SalesByStatus, x: r => r.status, y: r => r.orders },
+        Chart { kind: "line", of: SalesApi.SalesByStatus, x: r => r.status, y: r => r.revenue }
       }
     }
   }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-  deployable web { platform: web design: "shadcn@v4" targets: api ui: WebApp { Sales: api } port: 3000 }
+  deployable web { platform: web design: "shadcn@v4" targets: api ui: WebApp { SalesApi: api } port: 3000 }
 }
 `;
 

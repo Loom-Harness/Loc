@@ -5,10 +5,12 @@
 // via `then: navigate(<Page>)`).
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles, generateSystemFilesUnchecked } from "../../_helpers/index.js";
 import { withPlurals } from "../../_helpers/plurals.js";
 
-const sys = (body: string, aggExtras = ""): string => `
+const sys = (body: string, aggExtras = ""): string =>
+  bindUiApis(`
   system S {
     subdomain M { context C has handlers {
       aggregate Order has crud { customer: string  derived display: string = this.customer ${aggExtras} }
@@ -28,7 +30,7 @@ const sys = (body: string, aggExtras = ""): string => `
       ui: WebApp
       port: 3001 }
   }
-`;
+`);
 
 describe("DestroyForm — canonical destroy confirmation", () => {
   it("hoists useDelete<Agg>, confirms, deletes the route id, navigates to the list", async () => {

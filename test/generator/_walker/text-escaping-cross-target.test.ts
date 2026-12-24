@@ -36,6 +36,7 @@ import { heexTarget } from "../../../src/generator/elixir/heex-target.js";
 import { tsxTarget } from "../../../src/generator/react/walker/tsx-target.js";
 import { svelteTarget } from "../../../src/generator/svelte/walker/svelte-target.js";
 import { vueTarget } from "../../../src/generator/vue/walker/vue-target.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -248,7 +249,8 @@ const BODY = `Stack {\n${Object.values(TEXT_PRIMITIVE_CALLS)
   .map((c) => `        ${c}`)
   .join(",\n")}\n      }`;
 
-const frontendSystem = (framework: string): string => `
+const frontendSystem = (framework: string): string =>
+  bindUiApis(`
   system Demo {
     subdomain S { context C has handlers { } }
     ui Web {
@@ -260,9 +262,10 @@ const frontendSystem = (framework: string): string => `
     deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none }
     deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: Web, port: 3001 }
   }
-`;
+`);
 
-const phoenixSystem = (): string => `
+const phoenixSystem = (): string =>
+  bindUiApis(`
   system Demo {
     subdomain S {
       context C has handlers {
@@ -280,7 +283,7 @@ const phoenixSystem = (): string => `
       ui: Web, port: 4000
     }
   }
-`;
+`);
 
 /** Concatenate every generated file whose content mentions the escaped
  *  fragment or the raw payload — i.e. the page(s) the body rendered into.
@@ -369,7 +372,8 @@ describe("attribute-escaping — quotes in testid / label attributes (F3)", () =
   // `.ddd` source fragment: a value with an embedded quote (`\"`), amp and `<`.
   // The parsed value is `a " b & c < d`.
   const ATTR_HOSTILE_SRC = 'a \\" b & c < d';
-  const attrSystem = (framework: string): string => `
+  const attrSystem = (framework: string): string =>
+    bindUiApis(`
     system Demo {
       subdomain S { context C has handlers { } }
       ui Web {
@@ -388,7 +392,7 @@ describe("attribute-escaping — quotes in testid / label attributes (F3)", () =
       deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none }
       deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: Web, port: 3001 }
     }
-  `;
+  `);
   for (const framework of ["react", "vue"]) {
     it(`${framework}: an embedded quote is entity-escaped, never breaking out of the attribute`, async () => {
       const files = await generateSystemFiles(attrSystem(framework));
@@ -426,7 +430,8 @@ describe("attribute-escaping — quotes in testid / label attributes (F3)", () =
 // reintroduces a second `style` attribute fails here.
 // ---------------------------------------------------------------------------
 describe("style-attribute merging — pack base declarations + author style (F2)", () => {
-  const styleSystem = (framework: string, design: string): string => `
+  const styleSystem = (framework: string, design: string): string =>
+    bindUiApis(`
     system Demo {
       subdomain S { context C has handlers { } }
       ui Web {
@@ -449,7 +454,7 @@ describe("style-attribute merging — pack base declarations + author style (F2)
       deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none }
       deployable web { platform: web, targets: api, ui: Web, port: 3001, design: ${design} }
     }
-  `;
+  `);
 
   // Every pack whose heading template carries base declarations.
   const CASES: ReadonlyArray<readonly [framework: string, design: string]> = [

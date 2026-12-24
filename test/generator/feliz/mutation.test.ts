@@ -20,11 +20,10 @@ system Shop {
   storage db { type: postgres }
   resource catState { for: Cat, kind: state, use: db }
   ui WebApp {
-    api Shop: ShopApi
     page Products {
       route: "/products"
       body: QueryView {
-        of: Shop.Product.all,
+        of: ShopApi.Product.all,
         loading: Text { "…" }, error: Text { "!" }, empty: Text { "0" },
         data: rows => Stack { For { each: rows, p => Card { p.name } } }
       }
@@ -34,7 +33,7 @@ system Shop {
       body: Stack {
         Heading { "Product", level: 1 },
         QueryView {
-          of: Shop.Product.byId(id),
+          of: ShopApi.Product.byId(id),
           single: true,
           loading: Text { "Loading…" }, error: Text { "Failed" }, empty: Text { "Not found" },
           data: p => Card { p.name }
@@ -45,7 +44,7 @@ system Shop {
     }
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
-  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { ShopApi: api } port: 3005 }
 }
 `;
 
@@ -117,18 +116,17 @@ describe("feliz delete mutations", () => {
         storage db { type: postgres }
         resource catState { for: Cat, kind: state, use: db }
         ui WebApp {
-          api Shop: ShopApi
           page Products {
             route: "/products"
             body: QueryView {
-              of: Shop.Product.all,
+              of: ShopApi.Product.all,
               loading: Text { "…" }, error: Text { "!" }, empty: Text { "0" },
               data: rows => Stack { For { each: rows, p => Card { p.name } } }
             }
           }
         }
         deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
-        deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
+        deployable web { platform: feliz design: corporate targets: api ui: WebApp { ShopApi: api } port: 3005 }
       }
     `);
     expect(app).not.toContain("deleteProduct");

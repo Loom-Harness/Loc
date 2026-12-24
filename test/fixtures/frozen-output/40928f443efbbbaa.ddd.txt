@@ -5,8 +5,6 @@
     } }
     api SalesApi has routes(of: M)
     ui WebApp {
-      api Sales: SalesApi
-
       component Ribbon() { body: Text { "sale" } }
       component TierBadge(label: string) { body: Stack { Text { label }, Ribbon() } }
       page Home { route: "/" body: Stack { TierBadge(label: "gold") } }
@@ -14,7 +12,7 @@
     storage primary { type: postgres }
     resource salesState { for: Sales, kind: state, use: primary }
     deployable api { platform: node contexts: [Sales] serves: SalesApi dataSources: [salesState] port: 3000 }
-    deployable web { platform: feliz design: corporate targets: api ui: WebApp { Sales: api } port: 3005 }
+    deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
   }
 
 language Domain {

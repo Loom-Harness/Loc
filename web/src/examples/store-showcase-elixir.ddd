@@ -24,8 +24,6 @@ system StoreShowcaseElixir {
   api SalesApi has routes(of: Sales)
 
   ui WebApp {
-    api Sales: SalesApi
-
     // Shared client-side state container.  In-memory (no persist:/sync:).
     store Cart {
       state {
@@ -82,7 +80,7 @@ system StoreShowcaseElixir {
     contexts: [Sales]
     dataSources: [salesState]
     serves: SalesApi
-    ui: WebApp { Sales: webApp }
+    ui: WebApp
     port: 4000
   }
 }

@@ -16,6 +16,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -25,7 +26,8 @@ import { designClauseFor } from "../../fixtures/corpus/backends.js";
  *  its framework. */
 const isFeliz = (frontend: string): boolean => frontend === "feliz";
 
-const scaffoldFileSystem = (frontend: string): string => `
+const scaffoldFileSystem = (frontend: string): string =>
+  bindUiApis(`
   system FileDemo {
     subdomain Media {
       context Docs has handlers {
@@ -48,7 +50,7 @@ const scaffoldFileSystem = (frontend: string): string => `
     }
     deployable web { platform: ${isFeliz(frontend) ? "feliz" : "web"}${designClauseFor(frontend)}, targets: api, hosts: Web }
   }
-`;
+`);
 
 /** Elixir needs the api served over the deployable + a display-deriving
  *  aggregate; a distinct shape keeps the Phoenix host valid. */
@@ -71,7 +73,7 @@ const phoenixFileSystem = (): string => `
     resource docsFiles { for: Docs, kind: objectStore, use: uploads }
     deployable phoenixApp {
       platform: elixir design: coreComponents, contexts: [Docs], dataSources: [docsState, docsFiles],
-      serves: DocsApi, ui: Web, port: 4000
+      serves: DocsApi, ui: Web { DocsApi: phoenixApp }, port: 4000
     }
   }
 `;

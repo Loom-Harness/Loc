@@ -82,7 +82,7 @@ system Desk {
     platform: web
     design: mantine
     targets: api
-    ui: DeskWeb
+    ui: DeskWeb { DeskApi: api }
     port: 3001
     auth: ui
   }

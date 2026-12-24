@@ -29,7 +29,6 @@ system CanUiSystem {
   resource supportState { for: Support, kind: state, use: primary }
 
   ui Web has scaffold(subdomains: [Desk], api: [DeskApi]) {
-    api D: DeskApi
   }
 
   deployable api {
@@ -43,7 +42,7 @@ system CanUiSystem {
     platform: web
     design: mantine
     targets: api
-    ui: Web { D: api }
+    ui: Web { DeskApi: api }
     port: 3001
   }
 }

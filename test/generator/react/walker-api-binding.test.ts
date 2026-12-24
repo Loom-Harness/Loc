@@ -6,7 +6,7 @@
 //   1. system-level: `api SalesApi has routes(of: Sales)` declares a contract.
 //   2. ui-scope:     `api Sales: SalesApi` declares a parameter with
 //                    a local handle.
-//   3. body refs:    `Sales.Customer.all.data`, `Sales.Customer.create.mutate(...)`.
+//   3. body refs:    `SalesApi.Customer.all.data`, `SalesApi.Customer.create.mutate(...)`.
 //   4. walker auto-emits at page top:
 //        const customers    = useCustomerList();
 //        const createCustomer = useCreateCustomer();
@@ -38,19 +38,18 @@ describe("api binding + walker hook injection", () => {
         }
         api SalesApi has routes(of: Sales)
         ui WebApp {
-          api Sales: SalesApi
           page List {
             route: "/customers"
             body: Stack {
               Heading { "Customers" },
-              Text { Sales.Customer.all.isLoading }
+              Text { SalesApi.Customer.all.isLoading }
             }
           }
         }
         storage loomDb { type: postgres }
         resource ordersState { for: Orders, kind: state, use: loomDb }
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-        deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }
+        deployable web { platform: web design: mantine, targets: api, ui: WebApp { SalesApi: api }, port: 3001 }
       }
     
 language Domain { term Customer { plural: Customers } }
@@ -64,7 +63,7 @@ language Domain { term Customer { plural: Customers } }
     expect(content).toMatch(/<Text>\{customers\.isLoading\}<\/Text>/);
   });
 
-  it("create mutation: `Sales.Customer.create.mutate(...)` in onClick", async () => {
+  it("create mutation: `SalesApi.Customer.create.mutate(...)` in onClick", async () => {
     const files = await buildAndGenerate(`
       system S {
         subdomain Sales {
@@ -74,14 +73,13 @@ language Domain { term Customer { plural: Customers } }
         }
         api SalesApi has routes(of: Sales)
         ui WebApp {
-          api Sales: SalesApi
           page New {
             route: "/customers/new"
             state { name: string = "" }
             body: Stack {
               Field { "Name", bind: name },
               Button {"Save", onClick: e => {
-                Sales.Customer.create.mutate({ name: name })
+                SalesApi.Customer.create.mutate({ name: name })
               }}
             }
           }
@@ -89,7 +87,7 @@ language Domain { term Customer { plural: Customers } }
         storage loomDb { type: postgres }
         resource ordersState { for: Orders, kind: state, use: loomDb }
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-        deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }
+        deployable web { platform: web design: mantine, targets: api, ui: WebApp { SalesApi: api }, port: 3001 }
       }
     
 language Domain { term Customer { plural: Customers } }
@@ -111,19 +109,18 @@ language Domain { term Customer { plural: Customers } }
         }
         api SalesApi has routes(of: Sales)
         ui WebApp {
-          api Sales: SalesApi
           page Detail(slug: string) {
             route: "/customers/:slug"
             body: Stack {
               Heading { "Customer" },
-              Text { Sales.Customer.byId(slug).isLoading }
+              Text { SalesApi.Customer.byId(slug).isLoading }
             }
           }
         }
         storage loomDb { type: postgres }
         resource ordersState { for: Orders, kind: state, use: loomDb }
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-        deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }
+        deployable web { platform: web design: mantine, targets: api, ui: WebApp { SalesApi: api }, port: 3001 }
       }
     
 language Domain { term Customer { plural: Customers } }
@@ -147,19 +144,18 @@ language Domain { term Customer { plural: Customers } }
         }
         api SalesApi has routes(of: Sales)
         ui WebApp {
-          api Sales: SalesApi
           page Detail {
             route: "/customers/:id"
             body: Stack {
               Heading { "Customer" },
-              Text { Sales.Customer.byId(id).isLoading }
+              Text { SalesApi.Customer.byId(id).isLoading }
             }
           }
         }
         storage loomDb { type: postgres }
         resource ordersState { for: Orders, kind: state, use: loomDb }
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-        deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }
+        deployable web { platform: web design: mantine, targets: api, ui: WebApp { SalesApi: api }, port: 3001 }
       }
     
 language Domain { term Customer { plural: Customers } }
@@ -182,20 +178,19 @@ language Domain { term Customer { plural: Customers } }
         }
         api SalesApi has routes(of: Sales)
         ui WebApp {
-          api Sales: SalesApi
           page X {
             route: "/x"
             body: Stack {
-              Text { Sales.Customer.all.data.count },
-              Text { Sales.Customer.all.isLoading },
-              Text { Sales.Customer.all.error }
+              Text { SalesApi.Customer.all.data.count },
+              Text { SalesApi.Customer.all.isLoading },
+              Text { SalesApi.Customer.all.error }
             }
           }
         }
         storage loomDb { type: postgres }
         resource ordersState { for: Orders, kind: state, use: loomDb }
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-        deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }
+        deployable web { platform: web design: mantine, targets: api, ui: WebApp { SalesApi: api }, port: 3001 }
       }
     
 language Domain { term Customer { plural: Customers } }
@@ -220,14 +215,13 @@ language Domain { term Customer { plural: Customers } }
         }
         api SalesApi has routes(of: Sales)
         ui WebApp {
-          api Sales: SalesApi
           page X {
             route: "/x"
             state { name: string = "" }
             body: Stack {
-              Text { Sales.Customer.all.isLoading },
+              Text { SalesApi.Customer.all.isLoading },
               Button {"New", onClick: e => {
-                Sales.Customer.create.mutate({ name: name })
+                SalesApi.Customer.create.mutate({ name: name })
               }}
             }
           }
@@ -235,7 +229,7 @@ language Domain { term Customer { plural: Customers } }
         storage loomDb { type: postgres }
         resource ordersState { for: Orders, kind: state, use: loomDb }
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-        deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }
+        deployable web { platform: web design: mantine, targets: api, ui: WebApp { SalesApi: api }, port: 3001 }
       }
     
 language Domain { term Customer { plural: Customers } }
@@ -261,7 +255,6 @@ language Domain { term Customer { plural: Customers } }
         }
         api SalesApi has routes(of: Sales), pagedRoute(of: WithEmail)
         ui WebApp {
-          api Sales: SalesApi
           page Lookup(email: string) {
             route: "/lookup/:email"
             body: Text { Customer.findAllByWithEmail(email).isLoading }
@@ -270,7 +263,7 @@ language Domain { term Customer { plural: Customers } }
         storage loomDb { type: postgres }
         resource ordersState { for: Orders, kind: state, use: loomDb }
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-        deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }
+        deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
     
 language Domain { term Customer { plural: Customers } }
@@ -300,7 +293,6 @@ language Domain { term Customer { plural: Customers } }
         }
         api SalesApi has routes(of: Sales), pagedRoute(of: Over)
         ui WebApp {
-          api Sales: SalesApi
           page Big {
             route: "/big"
             body: Text { Customer.findAllByOver(100000).isLoading }
@@ -309,7 +301,7 @@ language Domain { term Customer { plural: Customers } }
         storage loomDb { type: postgres }
         resource ordersState { for: Orders, kind: state, use: loomDb }
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-        deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }
+        deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
     
 language Domain { term Customer { plural: Customers } }

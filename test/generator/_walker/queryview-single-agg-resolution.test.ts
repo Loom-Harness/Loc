@@ -17,6 +17,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -29,7 +30,8 @@ const HOST: Record<string, string> = {
   flutter: "flutter",
 };
 
-const sys = (framework: string, query: string) => `
+const sys = (framework: string, query: string) =>
+  bindUiApis(`
 system QvSingle {
   subdomain S {
     context Ops has handlers {
@@ -42,7 +44,6 @@ system QvSingle {
   }
   ui App {
     framework: ${framework}
-    api Ops: OpsApi
     page Kitchen {
       route: "/kitchen/:id"
       body: Stack {
@@ -61,8 +62,8 @@ system QvSingle {
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
-  deployable app { platform: ${HOST[framework]}${designClauseFor(framework)} targets: api ui: App { Ops: api } port: 3007 }
-}`;
+  deployable app { platform: ${HOST[framework]}${designClauseFor(framework)} targets: api ui: App port: 3007 }
+}`);
 
 /** The PAGE the frontend renders — not the whole project.  Scoped deliberately:
  *  the generated api module declares `useActivateItem` whatever the page does
@@ -145,11 +146,10 @@ system VerbName {
   }
   ui App {
     framework: react
-    api Ops: OpsApi
     page Kitchen {
       route: "/kitchen/:id"
       body: Stack {
-        QueryView { of: Ops.All.byId(id), single: true, data: row => OperationForm { row.touch } }
+        QueryView { of: OpsApi.All.byId(id), single: true, data: row => OperationForm { row.touch } }
       }
     }
   }
@@ -157,7 +157,7 @@ system VerbName {
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
-  deployable app { platform: web design: mantine targets: api ui: App { Ops: api } port: 3007 }
+  deployable app { platform: web design: mantine targets: api ui: App { OpsApi: api } port: 3007 }
 }`);
   const page = [...files].find(([p]) => /kitchen\.tsx$/.test(p))?.[1] ?? "";
   expect(page).not.toBe("");

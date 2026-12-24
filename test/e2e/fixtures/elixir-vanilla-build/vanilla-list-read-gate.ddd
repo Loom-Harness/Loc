@@ -45,7 +45,6 @@ system Sales {
   // clauses.  A hand-written Table with no controls compiles the first-load
   // seam only, leaving the reload seams unbuilt.
   ui SalesAdmin has scaffold(subdomains: [Sales], api: [SalesApi]) {
-    api Sales: SalesApi
   }
 
   storage primary { type: postgres }
@@ -57,7 +56,7 @@ system Sales {
     contexts: [Sales]
     dataSources: [salesState]
     serves: SalesApi
-    ui: SalesAdmin { Sales: phoenixApp }
+    ui: SalesAdmin { SalesApi: phoenixApp }
     port: 4000
     auth: required
   }

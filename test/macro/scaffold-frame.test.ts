@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import { unfoldMacro } from "../../src/api/refactor.js";
 import type { Ui } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/index.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles, parseString } from "../_helpers/index.js";
 
 interface Opts {
@@ -23,7 +24,8 @@ interface Opts {
 
 const HEADER = "has scaffold(subdomains: [Sales], api: [SalesApi])";
 
-const system = (o: Opts = {}): string => `
+const system = (o: Opts = {}): string =>
+  bindUiApis(`
 system PetShop {
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
   roles { admin grants [membersManage] }
@@ -56,7 +58,7 @@ language Domain {
       : ""
   }
 }
-`;
+`);
 
 const MEMBERSHIP =
   "tenancy using Org { membership using Member(manage: membersManage, founderRole: admin) }";
