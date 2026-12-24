@@ -650,7 +650,7 @@ UiName returns string:
     ID | 'web';
 
 UiMember:
-    UiApiParam | UiChannelParam | UiNotification | UiFunction | Page | Component | Store | Area | MenuBlock | FrameClause | SubframeClause;
+    UiApiParam | UiChannelParam | UiNotification | UiReadModelUpdate | UiFunction | Page | Component | Store | Area | MenuBlock | FrameClause | SubframeClause;
 
 // The frame around every routed page below its scope: on a ui, the frame of
 // all its pages; on an area, the frame of the pages inside it, replacing the
@@ -894,6 +894,19 @@ UiFunction:
 // A live READ needs no marker — an ordinary cached query auto-freshens.
 UiNotification:
     'on' context=[BoundedContext:ID] '.' event=[EventDecl:ID]
+        '(' bind=ID ')' '{' body+=AssignOrCallStmt* '}';
+
+// ---- read-model notice -----------------------------------------------
+//
+//   on OrderBoard.updated(k) { refetch(OrderBoard) }
+//
+// A read model finished an event — a folded projection its row, a workflow its
+// instance: the browser receives the key and nothing else, and reads through the
+// authorised read.
+type ReadModel = Projection | Workflow;
+
+UiReadModelUpdate:
+    'on' source=[ReadModel:ID] '.' 'updated'
         '(' bind=ID ')' '{' body+=AssignOrCallStmt* '}';
 
 // ---- page ---------------------------------------------------------------
@@ -2580,7 +2593,7 @@ SoftKeywordsExceptSort returns string:
       | 'shape'   | 'slot' 
       | 'solution' | 'source' | 'sql' | 'stamp' | 'state' | 'storage' | 'store' | 'subframe'
       | 'subdomain'  | 'tablePrefix' | 'targets' | 'term' | 'tenancy' | 'tenant' | 'testCase' | 'theme' | 'timerSource'
-      | 'title' | 'token' | 'transactional' | 'ttl' | 'type' | 'ui' | 'unchecked' | 'urlStyle' | 'use' | 'user' | 'using'
+      | 'title' | 'token' | 'transactional' | 'ttl' | 'type' | 'updated' | 'ui' | 'unchecked' | 'urlStyle' | 'use' | 'user' | 'using'
       | 'valueobject' | 'valueObject' | 'verifies' | 'views'   | 'workflow' | 'workflows' | 'write'
       | 'enum' | 'import' | 'extends' | 'system' | 'repository' | 'aggregate' | 'web'
       | 'step' | 'undo' | 'final' | 'version';
@@ -2897,7 +2910,10 @@ SendStmt:
 SendRhs:
     'send' target=SendTarget '{'
         (fields+=EmitField (',' fields+=EmitField)* ','?)?
-    '}';
+    '}'
+    // A `send` never takes `ignoring`: the clause parses only so the refusal
+    // can name the way out (`validators/bypass-placement.ts`).
+    IgnoringClause?;
 
 SendTarget:
     (context=[BoundedContext:ID] '.')? record=ID;

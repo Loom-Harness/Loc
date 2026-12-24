@@ -42,6 +42,7 @@ import type { BoundedContextIR, EnrichedLoomModel } from "../../src/ir/types/loo
 import { expectReach } from "../_helpers/census-reach.js";
 import { dddSourceOf, REPO_ROOT, trackedDddFiles } from "../_helpers/ddd-corpus.js";
 import { buildLoomModel } from "../_helpers/ir.js";
+import { systemsOf } from "../_helpers/system-view.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SCANNED = ["src/generator", "src/platform"];
@@ -256,7 +257,7 @@ function sweep(): Promise<Sweep> {
       } catch {
         continue; // not buildable standalone — `ddd-source-census.test.ts` owns that
       }
-      for (const sys of loom.systems) {
+      for (const sys of systemsOf(loom)) {
         const contexts = sys.subdomains.flatMap((s) => s.contexts);
         for (const d of sys.deployables) {
           const hosted = contexts.filter((c) => d.contextNames.includes(c.name));

@@ -19,6 +19,7 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateTargetCapabilities } from "../../src/ir/validate/checks/target-capability-checks.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseValid } from "../_helpers/index.js";
+import { theSystem } from "../_helpers/system-view.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 async function diagsOf(src: string) {
@@ -79,7 +80,7 @@ describe("loom.target-unsupported#chart", () => {
   it("still fires for a framework whose Chart row is refused", async () => {
     const sysIr = enrichLoomModel(lowerModel(await parseValid(sys({ framework: "angular" }))));
     const diags: Parameters<typeof validateTargetCapabilities>[1] = [];
-    validateTargetCapabilities(sysIr.systems[0]!, diags, {
+    validateTargetCapabilities(theSystem(sysIr), diags, {
       ui: (fw, c) =>
         fw === "angular" && c === "primitive:Chart@body"
           ? { verdict: "refused", slug: "chart" }

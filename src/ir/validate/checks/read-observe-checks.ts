@@ -172,7 +172,7 @@ function records(
 
 /** What the entries of each deployable disclose to an observer that no record
  *  could name.  Reported once per field, however many entries serve it. */
-export function validateDisclosures(loom: LoomModel, diags: LoomDiagnostic[]): void {
+export function validateDisclosures(sys: SystemIR, diags: LoomDiagnostic[]): void {
   const seen = new Set<string>();
   const first = (message: string): boolean => {
     if (seen.has(message)) return false;
@@ -192,44 +192,42 @@ export function validateDisclosures(loom: LoomModel, diags: LoomDiagnostic[]): v
     if (first(message))
       diags.push({ severity: "error", code: "loom.disclosure-unnamed", message, source });
   };
-  for (const sys of loom.systems) {
-    const all = sys.subdomains.flatMap((s) => s.contexts);
-    for (const deployable of sys.deployables) {
-      const contexts = all.filter((c) => deployable.contextNames.includes(c.name));
-      if (!contexts.some(hasReadObservers)) continue;
-      for (const entry of entrySurface({ deployable, contexts, sys }).entries) {
-        for (const served of entryDisclosures(entry, contexts)) {
-          const ctx = contexts.find((c) => c.name === served.context);
-          for (const f of served.fields) {
-            if (!records(ctx, served.shape, f)) continue;
-            const field = `${f.owner}.${f.field}`;
-            const source = `${served.context}/${served.shape.name}`;
-            if (f.manyRows && served.summary) reportSummary(f, field, served.summary, source);
-            else if (!f.subject)
-              reportUnresolved(
-                diagMessage("loom.disclosure-subject-unresolved", {
-                  field,
-                  owner: f.owner,
-                  at: `${served.shape.kind} '${served.shape.name}'`,
-                }),
-                source,
-              );
-          }
+  const all = sys.subdomains.flatMap((s) => s.contexts);
+  for (const deployable of sys.deployables) {
+    const contexts = all.filter((c) => deployable.contextNames.includes(c.name));
+    if (!contexts.some(hasReadObservers)) continue;
+    for (const entry of entrySurface({ deployable, contexts, sys }).entries) {
+      for (const served of entryDisclosures(entry, contexts)) {
+        const ctx = contexts.find((c) => c.name === served.context);
+        for (const f of served.fields) {
+          if (!records(ctx, served.shape, f)) continue;
+          const field = `${f.owner}.${f.field}`;
+          const source = `${served.context}/${served.shape.name}`;
+          if (f.manyRows && served.summary) reportSummary(f, field, served.summary, source);
+          else if (!f.subject)
+            reportUnresolved(
+              diagMessage("loom.disclosure-subject-unresolved", {
+                field,
+                owner: f.owner,
+                at: `${served.shape.kind} '${served.shape.name}'`,
+              }),
+              source,
+            );
         }
       }
-      for (const ctx of contexts) {
-        for (const c of copiedDisclosures(ctx)) {
-          const root =
-            ctx.aggregates.find((a) => a.parts.some((p) => p.name === c.owner))?.name ?? c.owner;
-          if (!records(ctx, { kind: "aggregate", name: root }, c)) continue;
-          reportUnnamed(
-            diagMessage("loom.disclosure-unnamed#copy", {
-              unit: c.unit,
-              field: `${c.owner}.${c.field}`,
-            }),
-            `${ctx.name}/${c.unit}`,
-          );
-        }
+    }
+    for (const ctx of contexts) {
+      for (const c of copiedDisclosures(ctx)) {
+        const root =
+          ctx.aggregates.find((a) => a.parts.some((p) => p.name === c.owner))?.name ?? c.owner;
+        if (!records(ctx, { kind: "aggregate", name: root }, c)) continue;
+        reportUnnamed(
+          diagMessage("loom.disclosure-unnamed#copy", {
+            unit: c.unit,
+            field: `${c.owner}.${c.field}`,
+          }),
+          `${ctx.name}/${c.unit}`,
+        );
       }
     }
   }

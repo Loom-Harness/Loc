@@ -8,80 +8,125 @@
 // (redacted at the response boundary for every caller the predicate does not
 // admit), or `internal` / `secret` (never served).  A tagged field with none of
 // the three would be sent in cleartext to every caller allowed to read its
-// aggregate, so the model is refused.  The rule holds at every depth
-// (`sensitivePaths`): any field on the path to the tagged one may declare the
-// protection.  A value object's own field takes no mask
+// aggregate, so the model is refused.  The rule holds on every row a context
+// serves (`servedRows`) and at every depth (`sensitivePaths`): any field on the
+// path to the tagged one may declare the protection.  A value object's own field takes no mask
 // (`loom.mask-value-object-field`), so there the message points at its holder.
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { declaredReadObservers } from "../../plan/read-observers.js";
-import { sensitivePathName, sensitivePaths } from "../../plan/sensitive-paths.js";
+import {
+  type SensitivePath,
+  sensitivePathName,
+  sensitivePaths,
+} from "../../plan/sensitive-paths.js";
+import { type ServedRow, servedRows } from "../../plan/served-rows.js";
 import type {
   EnrichedBoundedContextIR,
   EnrichedLoomModel,
   FieldIR,
   TypeIR,
 } from "../../types/loom-ir.js";
+import { isNeverRead } from "../../util/wire-access.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
-/** Access roles that never reach an API read.  `forApiRead`
- *  (`src/ir/enrich/wire-projection.ts`) filters exactly these two out of the
- *  response projection, so a sensitive field carrying one is not disclosed.  Read off `FieldIR.access` rather than the
- *  recomputed wire shape: `sensitive(...)` is a PROPERTY-site declaration, so
- *  the property is the whole population, and the phase-6 projection helper
- *  stays on the far side of the phase boundary. */
-const NOT_DISCLOSED_ON_READ: ReadonlySet<string> = new Set(["internal", "secret"]);
-
 /** One error per sensitive field a read would serve in cleartext.  Ordered by
- *  system, context, aggregate then declaration order, so the output is
+ *  system, context, owner then declaration order, so the output is
  *  stable. */
 export function validateSensitiveServed(loom: EnrichedLoomModel, diags: LoomDiagnostic[]): void {
-  // `<system>/<context>` for a context inside a system; a bare `<context>` for
-  // a top-level one (the same shape `allContexts` folds together, kept split
-  // here only so the `source` can name the owning system).
-  const scoped: { prefix: string; ctx: EnrichedBoundedContextIR }[] = [];
-  for (const sys of loom.systems) {
-    for (const sub of sys.subdomains) {
-      for (const ctx of sub.contexts) scoped.push({ prefix: `${sys.name}/`, ctx });
-    }
-  }
-  for (const ctx of loom.contexts) scoped.push({ prefix: "", ctx });
-
-  for (const { prefix, ctx } of scoped) {
-    for (const agg of ctx.aggregates) {
-      for (const p of sensitivePaths(agg, ctx)) {
+  const scoped = [
+    ...loom.systems.flatMap((sys) => {
+      const contexts = systemContexts(sys);
+      return contexts.map((ctx) => ({ prefix: `${sys.name}/`, ctx, contexts }));
+    }),
+    ...loom.contexts.map((ctx) => ({ prefix: "", ctx, contexts: [ctx] })),
+  ];
+  for (const { prefix, ctx, contexts } of scoped) {
+    for (const row of servedRows(ctx, contexts)) {
+      const at = `${prefix}${ctx.name}/${row.name}`;
+      for (const p of sensitivePaths(row, ctx)) {
         // Never served on a read, or redacted at the response boundary for every
         // caller the mask does not admit (authorization.md 5): the tagged field
         // itself, or one that holds it.
-        const protectedBy = (f: FieldIR): boolean =>
-          (f.access !== undefined && NOT_DISCLOSED_ON_READ.has(f.access)) ||
-          f.maskUnless !== undefined;
-        if (p.readers.some(protectedBy)) continue;
-        const tags = p.field.sensitivity!.join(", ");
-        const path = sensitivePathName(p);
-        diags.push({
-          severity: "error",
-          code: "loom.sensitive-served-unmasked",
-          message:
-            p.owner?.kind === "valueobject"
-              ? diagMessage("loom.sensitive-served-unmasked#value-object", {
-                  field: path,
-                  aggregate: agg.name,
-                  holder: p.owner.holder,
-                  valueObject: p.owner.name,
-                  tags,
-                })
-              : diagMessage("loom.sensitive-served-unmasked", {
-                  field: path,
-                  aggregate: agg.name,
-                  tags,
-                }),
-          source: `${prefix}${ctx.name}/${agg.name}.${path}`,
-          origin: p.field.origin,
-        });
+        if (p.readers.some((f) => isNeverRead(f) || f.maskUnless !== undefined)) continue;
+        diags.push(servedInClear(row, p, at));
       }
     }
+  }
+}
+
+/** The refusal of the tagged value at `p`, which `row` serves in clear.  What to
+ *  do about it differs by row: a workflow's reads and a push apply no mask, and
+ *  a record is answered as declared. */
+function servedInClear(row: ServedRow, p: SensitivePath, source: string): LoomDiagnostic {
+  const field = sensitivePathName(p);
+  const tags = p.field.sensitivity!.join(", ");
+  const vo = p.owner?.kind === "valueobject" ? p.owner : undefined;
+  const holder = vo?.holder ?? p.field.name;
+  const at = {
+    severity: "error" as const,
+    source: `${source}.${field}`,
+    origin: p.field.origin,
+  };
+  switch (row.kind) {
+    case "event":
+      return {
+        ...at,
+        code: "loom.sensitive-served-unmasked",
+        message: diagMessage("loom.sensitive-served-unmasked#event", {
+          row: row.name,
+          field,
+          tags,
+          holder,
+        }),
+      };
+    case "workflow":
+      return {
+        ...at,
+        code: "loom.sensitive-served-unmasked",
+        message: diagMessage("loom.sensitive-served-unmasked#workflow-state", {
+          row: row.name,
+          field,
+          tags,
+          holder,
+        }),
+      };
+    case "record":
+      return {
+        ...at,
+        code: "loom.sensitive-served-unmasked",
+        message: diagMessage("loom.sensitive-served-unmasked#record", {
+          row: row.name,
+          field,
+          tags,
+        }),
+      };
+    case "queryProjection":
+      return {
+        ...at,
+        code: "loom.sensitive-served-unmasked",
+        message: diagMessage("loom.sensitive-served-unmasked#query-projection", {
+          row: row.name,
+          field,
+          tags,
+        }),
+      };
+    case "aggregate":
+    case "projection":
+      return {
+        ...at,
+        code: "loom.sensitive-served-unmasked",
+        message: vo
+          ? diagMessage("loom.sensitive-served-unmasked#value-object", {
+              row: row.name,
+              field,
+              tags,
+              holder,
+              valueObject: vo.name,
+            })
+          : diagMessage("loom.sensitive-served-unmasked", { row: row.name, field, tags }),
+      };
   }
 }
 
@@ -93,6 +138,8 @@ function taggedFields(ctx: EnrichedBoundedContextIR): { owner: string; field: Fi
     ...ctx.valueObjects,
     ...ctx.events,
     ...ctx.payloads.filter((p) => p.kind !== "event"),
+    ...ctx.projections.map((p) => ({ name: p.name, fields: p.stateFields })),
+    ...ctx.workflows.map((w) => ({ name: w.name, fields: w.stateFields })),
   ];
   return owners.flatMap((o) =>
     o.fields
@@ -227,7 +274,7 @@ function sensitiveMember(
       const source = owners.find((o) => `${o.name}Response` === t.name);
       return firstDefined<FieldIR>(owner.fields, (f) => {
         const declared = source?.fields.find((x) => x.name === f.name) ?? f;
-        if (declared.access && NOT_DISCLOSED_ON_READ.has(declared.access)) return undefined;
+        if (isNeverRead(declared)) return undefined;
         if (declared.sensitivity?.length) return `${(source ?? owner).name}.${f.name}`;
         return sensitiveMember(ctx, f.type, seen);
       });

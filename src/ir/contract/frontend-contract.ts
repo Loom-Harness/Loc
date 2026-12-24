@@ -51,6 +51,7 @@ import type {
   UiIR,
   ValueObjectIR,
 } from "../types/loom-ir.js";
+import { isMaterializedProjection } from "../types/loom-ir.js";
 import {
   type ApiOperationIR,
   type ApiOperationParamIR,
@@ -116,6 +117,9 @@ export interface FrontendContract {
     /** Every projection of an exposed context a client reads, in declaration
      *  order. */
     projections: ContractProjection[];
+    /** Every folded projection of an exposed context: a client has no hook for
+     *  one, but reads its rows through a route.  Absent with none. */
+    foldedProjections?: ContractProjection[];
     valueObjects: ContractValueObject[];
     enums: ContractEnum[];
   };
@@ -641,6 +645,7 @@ export function buildFrontendContract(
 
   const workflows: ContractWorkflow[] = [];
   const projections: ContractProjection[] = [];
+  const foldedProjections: ContractProjection[] = [];
   const requestNames = requestNamesForContexts(contexts);
   for (const ctx of contexts) {
     for (const wf of ctx.workflows) {
@@ -684,6 +689,23 @@ export function buildFrontendContract(
       );
     }
     for (const proj of ctx.projections ?? []) {
+      if (isMaterializedProjection(proj)) {
+        foldedProjections.push(
+          as(
+            projectionRule,
+            {
+              name: proj.name,
+              context: ctx.name,
+              fields: (proj.wireShape ?? []).map((f) => ({
+                name: f.name,
+                type: f.type,
+                optional: !!f.optional,
+              })),
+            },
+            `${at}.projections.${proj.name}`,
+          ),
+        );
+      }
       if (!isFrontendReadableProjection(proj)) continue;
       const joined = joinReadFieldNames(proj);
       projections.push(
@@ -758,6 +780,7 @@ export function buildFrontendContract(
       events,
       workflows,
       projections,
+      ...(foldedProjections.length > 0 ? { foldedProjections } : {}),
       valueObjects: [],
       enums: [],
     },

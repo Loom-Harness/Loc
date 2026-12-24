@@ -24,6 +24,7 @@ import {
   type FieldIR,
 } from "../../src/ir/types/loom-ir.js";
 import { responseMaskPlan, type WireMaskPlan } from "../../src/ir/util/response-wire.js";
+import { deployableView } from "../../src/ir/util/tenancy-view.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { corpusSourceFor } from "../fixtures/corpus/harness.js";
@@ -147,7 +148,11 @@ describe("disclosure census", () => {
           const contexts: BoundedContextIR[] = allContexts(loom).filter((c) =>
             deployable.contextNames.includes(c.name),
           );
-          for (const entry of entrySurface({ deployable, contexts, sys }).entries) {
+          for (const entry of entrySurface({
+            deployable,
+            contexts,
+            sys: deployableView(sys, deployable),
+          }).entries) {
             const served = entryDisclosures(entry, contexts);
             const where = `${id} ${entry.kind} ${JSON.stringify(entry.owner)}`;
             for (const point of entry.maskPoints) {

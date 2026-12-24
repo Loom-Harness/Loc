@@ -281,6 +281,10 @@ export interface ContextStampAssignmentIR {
   field: string;
   /** Lowered expression whose result is assigned to `field`. */
   value: ExprIR;
+  /** The capability that contributed this assignment (set when the expander
+   *  spliced it from a `capability`), else undefined.  What an `ignoring` on a
+   *  create resolves against. */
+  capability?: string;
 }
 
 /** The clauses every test block may carry, declared once.  Both are

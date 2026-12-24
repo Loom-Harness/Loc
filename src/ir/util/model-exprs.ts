@@ -262,9 +262,11 @@ export const SITES = {
     "UiIR.functions",
     "UiIR.notifications",
     "UiIR.pages",
+    "UiIR.readModelListeners",
     "UiIR.stores",
     "UiIR.subframes",
     "UiNotificationIR.toasts",
+    "UiReadModelListenerIR.toasts",
     "UserIR.fields",
     "ValueObjectIR.derived",
     "ValueObjectIR.fields",
@@ -293,6 +295,8 @@ export const SITES = {
    *    object the DECLARING context already exposes as `valueObjects`, which
    *    the walk visits there.  Walking it again would report each sibling VO's
    *    invariants and derived expressions once per consuming context.
+   *  - `EnrichedDeclaredSystemIR.tenancyViews` hold the contexts the enriched
+   *    system itself is put together from, so the walk reaches each one there.
    *  - `ExistsReadIR.args` are the row-free subterms of their `exists` node's
    *    own `where` — the very same objects, which the walk reaches there. */
   aliased: new Set<string>([
@@ -306,7 +310,8 @@ export const SITES = {
     "EnrichedLoomModel.rootValueObjects",
     "EnrichedLoomModel.systems",
     "EnrichedSubdomainIR.contexts",
-    "EnrichedSystemIR.subdomains",
+    "EnrichedDeclaredSystemIR.subdomains",
+    "EnrichedDeclaredSystemIR.tenancyViews",
   ]),
   inert: new Map<string, string>([]),
 } as const;

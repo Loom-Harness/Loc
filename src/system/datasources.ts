@@ -1,4 +1,9 @@
-import type { DataSourceIR, DeployableIR, StorageIR, SystemIR } from "../ir/types/loom-ir.js";
+import type {
+  DataSourceIR,
+  DeclaredSystemIR,
+  DeployableIR,
+  StorageIR,
+} from "../ir/types/loom-ir.js";
 import { platformOwnsBackend } from "../language/validators/data/platform-rules.js";
 import { lines } from "../util/code-builder.js";
 import { snake } from "../util/naming.js";
@@ -28,7 +33,7 @@ import { isRelational } from "../util/source-types.js";
 // DSL keyword controls it.
 // ---------------------------------------------------------------------------
 
-export function renderDataSourcesMd(sys: SystemIR): string {
+export function renderDataSourcesMd(sys: DeclaredSystemIR): string {
   const dsByName = new Map<string, DataSourceIR>();
   for (const ds of sys.dataSources) dsByName.set(ds.name, ds);
   const storageByName = new Map<string, StorageIR>();
@@ -165,7 +170,7 @@ function effectiveSchema(ds: DataSourceIR, st: StorageIR | undefined): string {
 
 function collectStorageUsages(
   st: StorageIR,
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   dsByName: Map<string, DataSourceIR>,
 ): string[] {
   const out: string[] = [];

@@ -34,6 +34,7 @@ import type {
 } from "../../types/loom-ir.js";
 import { type BodyExclusions, eachContextBody } from "../../util/bodies.js";
 import { isDocumentShaped, resolveDataSourceConfig } from "../../util/resolve-datasource.js";
+import { contextView } from "../../util/tenancy-view.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 /** Both rules read `test` blocks and nothing else. */
@@ -56,7 +57,7 @@ export function validateTestThrowShapes(loom: EnrichedLoomModel, diags: LoomDiag
         const ctx = contexts.get(name);
         if (!ctx || seen.has(ctx.name)) continue;
         seen.add(ctx.name);
-        checkContext(ctx, sys, d.platform, diags);
+        checkContext(ctx, contextView(sys, ctx.name), d.platform, diags);
       }
     }
   }

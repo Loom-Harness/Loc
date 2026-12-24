@@ -276,7 +276,9 @@ export function emitApiClientModule(
     );
     out.push(`// ---- ${b.resource.name} → api '${b.apiName}' (served by '${b.server.name}')`);
     out.push(
-      `export const ${b.resource.name}BaseUrl = process.env.${envVar} ?? "http://localhost:3000";`,
+      // The fallback serves a caller run outside compose: the callee's declared
+      // port is the one compose publishes on the host.
+      `export const ${b.resource.name}BaseUrl = process.env.${envVar} ?? "http://localhost:${b.server.port}";`,
     );
     out.push(``);
 

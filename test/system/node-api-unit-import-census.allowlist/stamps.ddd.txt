@@ -1,0 +1,3 @@
+stamps.ddd d/a/order.routes.ts repository shop/order.repository
+stamps.ddd d/a/routes.ts host-schema host/schema
+stamps.ddd d/a/routes.ts repository shop/order.repository

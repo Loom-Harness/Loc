@@ -367,9 +367,9 @@ Two join points stand at the response instead of the save. `onRead` fires for ea
 ```ddd
 context Wards is disclosureAudited has handlers {
   policy { read AuditEntry requires currentUser.role == auditor }
-  aggregate Patient has crud { name: string sensitive(pii) mask unless currentUser.role == medic }
-  aggregate Doctor has crud { name: string }
-  aggregate Visit is readAudited has crud {
+  aggregate Patient is optimisticallyConcurrent, has crud { name: string sensitive(pii) mask unless currentUser.role == medic }
+  aggregate Doctor is optimisticallyConcurrent, has crud { name: string }
+  aggregate Visit is readAudited, optimisticallyConcurrent has crud {
     patient: Patient id
     doctor: Doctor id
     notes: string sensitive(phi) of patient mask unless currentUser.role == medic
