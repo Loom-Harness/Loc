@@ -1,11 +1,16 @@
-// The consumer inbox's own maintenance: the store that prunes its claims
-// (`platform/inbox.store.ts`) and the schedule that runs it
+// The consumer inbox: the store that writes and prunes its claims
+// (`platform/inbox.store.ts`) and the schedule that prunes
 // (`platform/inbox-purge.ts`), started at boot wherever the deployable carries
-// the inbox.  A claim is written beside the rows it guards, in their
-// transaction, so the claims themselves are the consumers' statements.
+// the inbox.
+//
+// A claim commits or rolls back with the effects it guards, so a consumer opens
+// the store on the transaction it writes them in.  A claim is a platform row, so the
+// entry that delivers makes the scope:
+//
+//   openInbox(tx, system).claim("Billing/on/Tab.Charged", event.eventId)
 
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
-import { inboxPurgeSql } from "../../../ir/plan/index.js";
+import { inboxClaimSql, inboxPurgeSql } from "../../../ir/plan/index.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import {
   OUTBOX_PURGE_INTERVAL_SECONDS,
@@ -16,18 +21,35 @@ import { lines } from "../../../util/code-builder.js";
 
 /** `platform/inbox.store.ts`: the claims are platform rows, of every tenant. */
 export function renderInboxStore(usingMikro: boolean, tables: SystemTables): string {
-  const [handle, prune] = usingMikro
-    ? [TT.EntityManager, `conn.execute(${JSON.stringify(inboxPurgeSql("?", tables))}, [cutoff])`]
-    : [TT.NodePgDatabase, `conn.execute(${T.sql}\`${inboxPurgeSql("${cutoff}", tables)}\`)`];
+  const store = usingMikro
+    ? {
+        handle: TT.EntityManager,
+        claim: `conn.execute(${JSON.stringify(inboxClaimSql("?", "?", true, tables))}, [consumer, eventId])`,
+        rows: "claimed",
+        prune: `conn.execute(${JSON.stringify(inboxPurgeSql("?", tables))}, [cutoff])`,
+      }
+    : {
+        handle: TT.NodePgDatabase,
+        claim: `conn.execute(${T.sql}\`${inboxClaimSql("${consumer}", "${eventId}", true, tables)}\`)`,
+        rows: "claimed.rows",
+        prune: `conn.execute(${T.sql}\`${inboxPurgeSql("${cutoff}", tables)}\`)`,
+      };
   return lines(
     "// Auto-generated — the consumer inbox's claims.",
     "",
     `export function openInbox(db: ${TT.Db}, _within: ${TT.SystemScope}) {`,
-    `  const conn = ${T.sqlOf}<${handle}>(db);`,
+    `  const conn = ${T.sqlOf}<${store.handle}>(db);`,
     "  return {",
+    "    /** Claim one delivery for `consumer`, in the transaction its effects are written",
+    "     *  in: false when it was applied before, here or on another replica.  A second",
+    "     *  claim of one delivery waits for the first one's transaction to end. */",
+    "    async claim(consumer: string, eventId: string): Promise<boolean> {",
+    `      const claimed = await ${store.claim};`,
+    `      return ${store.rows}.length > 0;`,
+    "    },",
     "    /** Drop the claims received before `cutoff`. */",
     "    async prune(cutoff: Date): Promise<void> {",
-    `      await ${prune};`,
+    `      await ${store.prune};`,
     "    },",
     "  };",
     "}",
