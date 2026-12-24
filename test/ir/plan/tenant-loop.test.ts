@@ -9,7 +9,7 @@ import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
 import { theSystem } from "../../_helpers/system-view.js";
 
-const FIXTURE = readFileSync("test/fixtures/per-tenant-job.ddd", "utf8").replace(
+const FIXTURE = readFileSync("test/ir/plan/per-tenant-job.ddd.txt", "utf8").replace(
   "__PLATFORM__",
   "node",
 );
