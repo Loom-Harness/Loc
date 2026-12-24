@@ -105,13 +105,43 @@ function conditionedBy(chain: ts.Node, holds: (e: ts.CallExpression) => boolean)
   return false;
 }
 
-/** A row scope of `read-scopes.ts`, the one a repository reads under. */
-const behindReadScope = (chain: ts.Node, calls: NodeCalls): boolean =>
-  conditionedBy(chain, (e) =>
-    calls
-      .declarationsOf(e.expression)
-      .some((d) => d.getSourceFile().fileName.endsWith("/read-scopes.ts")),
+/** The table's own row scope, as a repository reads it: a function of
+ *  `read-scopes.ts` that compares the tenant of this very table, called with
+ *  nothing it should drop. */
+const behindReadScope = (q: Query, calls: NodeCalls): boolean =>
+  conditionedBy(
+    chainOf(q.at),
+    (e) =>
+      e.arguments.length === 0 &&
+      calls
+        .declarationsOf(e.expression)
+        .some(
+          (d) =>
+            d.getSourceFile().fileName.endsWith("/read-scopes.ts") &&
+            comparesTenantOf(d, new Set(calls.declarationsOf(q.table)), calls),
+        ),
   );
+
+/** `eq(<table>.tenantId, …)` somewhere in `scope`. */
+function comparesTenantOf(scope: ts.Node, table: ReadonlySet<ts.Node>, calls: NodeCalls): boolean {
+  if (ts.isCallExpression(scope) && scope.expression.getText() === "eq") {
+    const column = scope.arguments[0];
+    if (
+      column &&
+      ts.isPropertyAccessExpression(column) &&
+      column.name.text === "tenantId" &&
+      calls
+        .declarationsOf(
+          ts.isPropertyAccessExpression(column.expression)
+            ? column.expression.name
+            : column.expression,
+        )
+        .some((d) => table.has(d))
+    )
+      return true;
+  }
+  return ts.forEachChild(scope, (c) => comparesTenantOf(c, table, calls) || undefined) ?? false;
+}
 
 /** Only the workflow instances from before instances had a tenant: they carry a
  *  marker no caller's tenant equals. */
@@ -129,7 +159,10 @@ const readsUnownedInstances = (chain: ts.Node): boolean =>
 
 /** Whether a query keeps to a row its method was handed: it reads by that row's id,
  *  or writes what the row says.  The parameter is of an aggregate's class, and only
- *  a repository read or a create answers one, so the row was admitted already. */
+ *  a repository read or a create answers one, so the row was admitted already.  That last part is a
+ *  convention until the repositories answer `Stored<…>` rows (#7878, W1b and W1c):
+ *  from then on the parameter must be typed `Stored…`, `New…` or `Changed…`, and one
+ *  typed as the class is a finding. */
 function keepsToHeldRow(q: Query, calls: NodeCalls): boolean {
   let method: ts.Node | undefined = q.at.parent;
   while (method && !ts.isFunctionLike(method)) method = method.parent;
@@ -145,8 +178,12 @@ function keepsToHeldRow(q: Query, calls: NodeCalls): boolean {
   if (held.size === 0) return false;
   const chain = chainOf(q.at);
   if (calledName(q.at)?.getText() === "insert") return uses(chain, held, calls);
+  // `held.id` itself: `held.customer.id` names another row.
   const isId = (n: ts.Node): boolean =>
-    (ts.isPropertyAccessExpression(n) && n.name.text === "id" && uses(n.expression, held, calls)) ||
+    (ts.isPropertyAccessExpression(n) &&
+      n.name.text === "id" &&
+      ts.isIdentifier(n.expression) &&
+      calls.declarationsOf(n.expression).some((d) => held.has(d))) ||
     (ts.forEachChild(n, (c) => isId(c) || undefined) ?? false);
   return conditionedBy(
     chain,
@@ -182,9 +219,7 @@ export function storeScopes(calls: NodeCalls): StoreScopes {
       const says = body.node.parameters.some((p) => typeName(p) === "SystemScope");
       // A query behind the table's read scope is narrowed as a repository's is, and
       // one about a row the caller holds as that row was.
-      const open = queries.filter(
-        (q) => !behindReadScope(chainOf(q.at), calls) && !keepsToHeldRow(q, calls),
-      );
+      const open = queries.filter((q) => !behindReadScope(q, calls) && !keepsToHeldRow(q, calls));
       if (open.length > 0 && !says && opensHandle(body.node))
         findings.add(`${at}: queries tenant rows and takes no scope`);
       continue;
@@ -241,20 +276,38 @@ const CONDITIONS = new Set([
 ]);
 
 function narrowsAQuery(node: ts.Node, body: Body, calls: NodeCalls): boolean {
+  /** Whether some use of `declared` in `inside` narrows a query. */
+  const usedIn = (declared: ts.Declaration, inside: Body): boolean => {
+    let used = false;
+    const visit = (x: ts.Node): void => {
+      if (used) return;
+      if (
+        ts.isIdentifier(x) &&
+        x !== (declared as ts.NamedDeclaration).name &&
+        calls.declarationsOf(x).includes(declared)
+      )
+        used = narrowsAQuery(x, inside, calls);
+      ts.forEachChild(x, visit);
+    };
+    visit(inside.node);
+    return used;
+  };
   for (let n = node; n !== body.node && n.parent; n = n.parent) {
     const p = n.parent;
     if (ts.isCallExpression(p) && p.expression !== n) {
-      if (CONDITIONS.has(calledName(p)?.getText() ?? "")) return true;
+      const callee = calledName(p);
+      if (CONDITIONS.has(callee?.getText() ?? "")) return true;
+      // Handed to another function: what that one does with the parameter.
+      const at = p.arguments.indexOf(n as ts.Expression);
+      const takers = callee && at >= 0 ? calls.declarationsOf(callee) : [];
+      const params = takers.flatMap((d) => {
+        const taker = calls.bodyOf(d);
+        const param = ts.isFunctionLike(d) ? d.parameters[at] : undefined;
+        return taker && param && taker !== body ? [{ taker, param }] : [];
+      });
+      if (params.length > 0) return params.every(({ taker, param }) => usedIn(param, taker));
     } else if ((ts.isVariableDeclaration(p) || ts.isParameter(p)) && p.initializer === n) {
-      let used = false;
-      const visit = (x: ts.Node): void => {
-        if (used) return;
-        if (ts.isIdentifier(x) && x !== p.name && calls.declarationsOf(x).includes(p))
-          used = narrowsAQuery(x, body, calls);
-        ts.forEachChild(x, visit);
-      };
-      visit(body.node);
-      return used;
+      return usedIn(p, body);
     } else if (ts.isExpressionStatement(p) || ts.isVoidExpression(p)) return false;
   }
   return false;

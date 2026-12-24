@@ -424,6 +424,9 @@ function servedAt(point: MaskPoint, contexts: readonly BoundedContextIR[]): Serv
     // A push fires no read join point (`ENTRY_KINDS.realtimeEvents`).
     case "eventFrame":
       return [];
+    // The runtime's own rows run no read observer (`readObserversAt`).
+    case "deadLetter":
+      return [];
     // Reached only through a projection, answered above.
     case "projectionSource":
     case "projectionJoin":

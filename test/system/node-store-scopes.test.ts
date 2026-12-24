@@ -6,7 +6,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { dddSourceOf } from "../_helpers/ddd-corpus.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { nodeAppsOf } from "../_helpers/node-gate-sites.js";
-import { storeScopes } from "../_helpers/node-store-scopes.js";
+import { droppedScopes, storeScopes } from "../_helpers/node-store-scopes.js";
 
 const RUNS = { fixture: "workflow-instance-tenancy", store: "d/host/workflows.store.ts" };
 const MEMBERS = { fixture: "tenant-source-rung", store: "d/platform/memberships.store.ts" };
@@ -55,6 +55,38 @@ const DROPS: readonly {
     found: /#activeRole: queries tenant rows and takes no scope/,
   },
   {
+    undo: "a read scope drops its tenant",
+    at: { ...MEMBERS, store: "d/people/read-scopes.ts" },
+    after: "function memberScope",
+    from: /eq\(schema\.members\.tenantId, .*?\)/,
+    to: "undefined",
+    found: /#activeRole: queries tenant rows and takes no scope/,
+  },
+  {
+    undo: "a role is read under the scope of another table",
+    at: MEMBERS,
+    after: "import",
+    from: /\bmemberScope\b/,
+    to: "noteScope as memberScope",
+    found: /#activeRole: queries tenant rows and takes no scope/,
+  },
+  {
+    undo: "a role is read under a scope told to drop the tenant",
+    at: MEMBERS,
+    after: "function activeRole",
+    from: /memberScope\(\)/,
+    to: 'memberScope({ ignoring: "*" })',
+    found: /#activeRole: queries tenant rows and takes no scope/,
+  },
+  {
+    undo: "a trail is read by the id of another row the held one names",
+    at: HISTORY,
+    after: "async trail(row: Member)",
+    from: /String\(row\.id\)/,
+    to: "String(row.inviter.id)",
+    found: /#openMemberHistory: queries tenant rows and takes no scope/,
+  },
+  {
     undo: "a trail is read by any id, not by a row the caller holds",
     at: HISTORY,
     after: "async trail(row: Member)",
@@ -80,12 +112,15 @@ const DROPS: readonly {
   },
 ];
 
+/** Reads its stream past the tenant, through the repository's one loader. */
+const STREAM = "row-rules-ignoring-stream";
+
 const APPS = [RUNS, MEMBERS, HISTORY, PARTNERS];
 
 describe("the scopes of the workflow, membership, history and partner stores", () => {
   const apps = new Map<string, Map<string, string>>();
   beforeAll(async () => {
-    for (const { fixture } of APPS)
+    for (const fixture of [...APPS.map((a) => a.fixture), STREAM])
       apps.set(
         fixture,
         await generateSystemFiles(dddSourceOf(`test/fixtures/corpus/${fixture}.ddd`)),
@@ -112,5 +147,19 @@ describe("the scopes of the workflow, membership, history and partner stores", (
     expect(rest, "the edit finds its place").toMatch(from);
     const edited = text.slice(0, start) + rest.replace(from, to);
     expect(findings(new Map([...files, [at.store, edited]]))).toMatch(found);
+  });
+
+  it("a scope handed to a reader that ignores it is dropped", () => {
+    const store = "d/journal/entry.repository.ts";
+    const files = apps.get(STREAM)!;
+    const dropped = (from: ReadonlyMap<string, string>): string =>
+      nodeAppsOf(from).flatMap(droppedScopes).join("\n");
+    expect(dropped(files)).toBe("");
+    const text = files.get(store)!;
+    const edited = text.replace(", scope ?? undefined))", "))");
+    expect(edited, "the edit finds its place").not.toBe(text);
+    expect(dropped(new Map([...files, [store, edited]]))).toMatch(
+      /IgnoringTenantOwned: entryStreamScope/,
+    );
   });
 });

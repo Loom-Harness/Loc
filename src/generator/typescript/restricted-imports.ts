@@ -43,6 +43,7 @@ const ENTRIES: ReadonlySet<string> = new Set([
   NODE_FILES.projections,
   NODE_FILES.purgeAudit,
   NODE_FILES.purgeTenant,
+  NODE_FILES.rateLimit,
   NODE_FILES.scheduler,
 ]);
 
@@ -62,6 +63,10 @@ const KINDS = {
   wiring: (path) => WIRING.has(path),
   /** The request-key middleware, which replays a stored answer. */
   idempotency: (path) => path === NODE_FILES.idempotency,
+  /** The sign-in modules: they redirect, and refuse with a plain body. */
+  auth: (path) => path.startsWith(authFile("x").slice(0, -"x.ts".length)),
+  /** The host app: its probes, metrics and test hooks answer for no context. */
+  hostApp: (path) => path === NODE_FILES.hostApp,
   /** Starts work: a request, a tick, a delivered event. */
   entry: (path) => ENTRIES.has(path),
   /** Says who a request, a reaction or a `with` block runs as. */
@@ -102,6 +107,32 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     names: ["wire", "snapshot"],
     only: ["serializer"],
     why: "only a serializer module (`*.wire.ts`, `record-wires.ts`) marks a value as serialized",
+  },
+  // The answers that take a raw string: a route that could import one could
+  // write `JSON.stringify(row)` past the door.
+  {
+    from: kit("wire"),
+    names: ["answerRedirect"],
+    only: ["auth"],
+    why: "only a sign-in module (`platform/auth/`) redirects",
+  },
+  {
+    from: kit("wire"),
+    names: ["answerAuthError"],
+    only: ["auth"],
+    why: "only a sign-in module (`platform/auth/`) answers the OAuth error body: its description is a free string",
+  },
+  {
+    from: kit("wire"),
+    names: ["answerProbeRefusal"],
+    only: ["hostApp"],
+    why: "only the host app refuses a probe or a test hook with a plain body",
+  },
+  {
+    from: kit("wire"),
+    names: ["answerText"],
+    only: ["hostApp"],
+    why: "only the host app (`host/app.ts`, the metrics exposition) answers text: it takes any string",
   },
   {
     // It takes a stored body as a string, past the door.

@@ -44,9 +44,13 @@ describe("node OIDC handshake discovery", () => {
     writeFileSync(join(dir, "package.json"), '{ "type": "commonjs" }');
     writeFileSync(join(dir, "obs", "als.js"), "exports.requestLog = () => ({ warn() {} });");
     for (const [path, source] of files) {
-      if (!/^api\/platform\/auth\/(handshake|session-cookie)\.ts$/.test(path)) continue;
+      // The answer door sits one folder up from the auth modules.
+      const sibling = /^api\/platform\/auth\/(handshake|session-cookie|principal\.wire)\.ts$/.test(
+        path,
+      );
+      if (!sibling && path !== "api/platform/wire.ts") continue;
       writeFileSync(
-        join(auth, basename(path).replace(/\.ts$/, ".js")),
+        join(sibling ? auth : dir, basename(path).replace(/\.ts$/, ".js")),
         ts.transpileModule(source, {
           compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
         }).outputText,
