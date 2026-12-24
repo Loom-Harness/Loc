@@ -220,7 +220,7 @@ export const FS_COLLECTION_RENDERERS: Record<
         : `compare ${x} ${y}`;
     const ordered = key.optional
       ? `(match __leftKey, __rightKey with | None, None -> 0 | None, _ -> 1 | _, None -> -1 | Some __first, Some __second -> ${cmp("__first", "__second")})`
-      : `(${cmp("ka", "kb")})`;
+      : `(${cmp("__leftKey", "__rightKey")})`;
     return `(${recv} |> List.sortWith (fun __left __right -> let __leftKey = ${args[0]} __left in let __rightKey = ${args[0]} __right in ${desc ? `-${ordered}` : ordered}))`;
   },
   // `List.truncate` and NOT `List.take`: `List.take` RAISES when the list is

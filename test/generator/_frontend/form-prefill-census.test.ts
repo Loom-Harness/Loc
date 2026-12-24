@@ -73,7 +73,7 @@ const TARGETS: Record<string, Target> = {
     fixture: FORM_SPEC_UI,
     seeds: (field, source) =>
       new RegExp(
-        `\\b${field} = ${source === "clock" ? "\\(let __n = System\\.DateTime\\.Now" : "(?:string )?\\(match model\\.CurrentUser with"}`,
+        `\\b${field} = ${source === "clock" ? "\\(let now = System\\.DateTime\\.Now" : "(?:string )?\\(match model\\.CurrentUser with"}`,
       ),
     leg: runUi("feliz"),
   },

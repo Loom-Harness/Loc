@@ -217,14 +217,14 @@ export const DART_COLLECTION_RENDERERS: Record<
     if (!key) return `([...${recv}]..sort())`;
     const cmp =
       sortKey.cls === "text" || sortKey.cls === "enum"
-        ? "((String x, String y) { final p = x.runes.toList(); final q = y.runes.toList(); for (var n = 0; n < p.length && n < q.length; n++) { if (p[n] != q[n]) return p[n] - q[n]; } return p.length - q.length; })(ka as String, kb as String)"
+        ? "((String x, String y) { final p = x.runes.toList(); final q = y.runes.toList(); for (var n = 0; n < p.length && n < q.length; n++) { if (p[n] != q[n]) return p[n] - q[n]; } return p.length - q.length; })(__leftKey as String, __rightKey as String)"
         : sortKey.cls === "money"
-          ? "num.parse(ka as String).compareTo(num.parse(kb as String))"
-          : "Comparable.compare(ka as Comparable, kb as Comparable)";
+          ? "num.parse(__leftKey as String).compareTo(num.parse(__rightKey as String))"
+          : "Comparable.compare(__leftKey as Comparable, __rightKey as Comparable)";
     const ordered = sortKey.optional
-      ? `ka == null ? (kb == null ? 0 : 1) : kb == null ? -1 : ${cmp}`
+      ? `__leftKey == null ? (__rightKey == null ? 0 : 1) : __rightKey == null ? -1 : ${cmp}`
       : cmp;
-    return `(() { final __l = [...${recv}]; final __ix = List<int>.generate(__l.length, (i) => i); __ix.sort((i, j) { final ka = (${key})(__l[i]); final kb = (${key})(__l[j]); final int c = ${ordered}; final d = ${desc ? "-c" : "c"}; return d != 0 ? d : i - j; }); return [for (final i in __ix) __l[i]]; })()`;
+    return `(() { final __items = [...${recv}]; final __order = List<int>.generate(__items.length, (i) => i); __order.sort((__left, __right) { final __leftKey = (${key})(__items[__left]); final __rightKey = (${key})(__items[__right]); final int __compared = ${ordered}; return __compared != 0 ? ${desc ? "-__compared" : "__compared"} : __left - __right; }); return [for (final i in __order) __items[i]]; })()`;
   },
   // Dart's `take`/`skip` already CLAMP on a short list (they are lazy views,
   // not range checks) — matching Loom's contract without a guard, unlike F#'s

@@ -755,9 +755,9 @@ function primitiveFileUpload(c: Ctx): string {
     `if (picked == null || picked.files.isEmpty) return; ` +
     `final f = picked.files.single; ` +
     `if (f.bytes == null) return; ` +
-    `final req = http.MultipartRequest('POST', apiUri('/files'))..files.add(http.MultipartFile.fromBytes('file', f.bytes!, filename: f.name)); ` +
-    `final resp = await http.Response.fromStream(await req.send()); ` +
-    `if (resp.statusCode >= 200 && resp.statusCode < 300) { ${String(c.setter)}(FileRef.fromJson(jsonDecode(resp.body) as Map<String, dynamic>)); } ` +
+    `final __request__0 = http.MultipartRequest('POST', apiUri('/files'))..files.add(http.MultipartFile.fromBytes('file', f.bytes!, filename: f.name)); ` +
+    `final __response__0 = await http.Response.fromStream(await __request__0.send()); ` +
+    `if (__response__0.statusCode >= 200 && __response__0.statusCode < 300) { ${String(c.setter)}(FileRef.fromJson(jsonDecode(__response__0.body) as Map<String, dynamic>)); } ` +
     `}`;
   return button(upload);
 }

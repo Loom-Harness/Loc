@@ -3030,7 +3030,7 @@ function renderOperationFn(f: FelizOperationForm): (string | undefined)[] {
     "        |> Http.content (BodyContent.Text body)",
     '        |> Http.header (Headers.contentType "application/json")',
     f.ifMatch
-      ? '        |> (fun req -> match ifMatch with | Some v -> req |> Http.header (Headers.create "If-Match" (sprintf "\\"%s\\"" v)) | None -> req)'
+      ? '        |> (fun __request -> match ifMatch with | Some v -> __request |> Http.header (Headers.create "If-Match" (sprintf "\\"%s\\"" v)) | None -> __request)'
       : undefined,
     "        |> Http.send",
     "      if response.statusCode = 200 || response.statusCode = 204 then",

@@ -1553,9 +1553,9 @@ function fkLoaders(fields: readonly FlutterFormField[]): string[] {
       "    try {",
       "      final rows = <Map<String, dynamic>>[];",
       "      for (var page = 1; ; page++) {",
-      `        final res = await http.get(apiUri('/${l.collection}?page=$page&pageSize=${PAGED_MAX_PAGE_SIZE}'));`,
-      "        if (res.statusCode < 200 || res.statusCode >= 300) break;",
-      "        final decoded = jsonDecode(res.body);",
+      `        final __response__0 = await http.get(apiUri('/${l.collection}?page=$page&pageSize=${PAGED_MAX_PAGE_SIZE}'));`,
+      "        if (__response__0.statusCode < 200 || __response__0.statusCode >= 300) break;",
+      "        final decoded = jsonDecode(__response__0.body);",
       "        final raw = decoded is Map<String, dynamic> ? decoded['items'] : decoded;",
       "        if (raw is! List) break;",
       "        rows.addAll(raw.whereType<Map<String, dynamic>>());",
@@ -1610,18 +1610,18 @@ function filePickers(fields: readonly FlutterFormField[]): string[] {
       `  Future<void> ${pickerId(f.wireName)}() async {`,
       "    final picked = await FilePicker.platform.pickFiles(withData: true);",
       "    if (picked == null || picked.files.isEmpty) return;",
-      "    final pf = picked.files.single;",
-      "    if (pf.bytes == null) return;",
+      "    final __file__0 = picked.files.single;",
+      "    if (__file__0.bytes == null) return;",
       "    try {",
-      "      final req = http.MultipartRequest('POST', apiUri('/files'))",
-      "        ..files.add(http.MultipartFile.fromBytes('file', pf.bytes!, filename: pf.name));",
-      "      final resp = await http.Response.fromStream(await req.send());",
+      "      final __request__0 = http.MultipartRequest('POST', apiUri('/files'))",
+      "        ..files.add(http.MultipartFile.fromBytes('file', __file__0.bytes!, filename: __file__0.name));",
+      "      final __response__0 = await http.Response.fromStream(await __request__0.send());",
       "      if (!mounted) return;",
-      "      if (resp.statusCode >= 200 && resp.statusCode < 300) {",
-      `        setState(() => ${st} = FileRef.fromJson(jsonDecode(resp.body) as Map<String, dynamic>));`,
+      "      if (__response__0.statusCode >= 200 && __response__0.statusCode < 300) {",
+      `        setState(() => ${st} = FileRef.fromJson(jsonDecode(__response__0.body) as Map<String, dynamic>));`,
       "      } else {",
-      // Escaped template literal — the `${resp.statusCode}` stays Dart interp.
-      "        setState(() => _formError = ServerErrors.fromResponse(resp.statusCode, resp.body).formLevel(const <String>[]));",
+      // Escaped template literal — the `${__response__0.statusCode}` stays Dart interp.
+      "        setState(() => _formError = ServerErrors.fromResponse(__response__0.statusCode, __response__0.body).formLevel(const <String>[]));",
       "      }",
       "    } catch (e) {",
       "      if (mounted) setState(() => _formError = ServerIssue.unreachable);",
@@ -2324,7 +2324,7 @@ function submitMethod(spec: FlutterFormSpec, invalidates: boolean): string[] {
     "    });",
     ...bodyAssembly(spec.fields),
     "    try {",
-    `      final res = await http.post(apiUri('${spec.pathExpr}'),`,
+    `      final __response__0 = await http.post(apiUri('${spec.pathExpr}'),`,
     // #27 / F-023 — a `versioned` update carries the loaded record's version as
     // a QUOTED entity-tag (RFC 9110 §8.8.3, the spelling every backend parses),
     // so a concurrent edit is refused (409/412) instead of silently overwritten.
@@ -2332,12 +2332,12 @@ function submitMethod(spec: FlutterFormSpec, invalidates: boolean): string[] {
       ? "          headers: {'Content-Type': 'application/json', if (widget.expectedVersion != null) 'If-Match': '\"${widget.expectedVersion}\"'},"
       : "          headers: const {'Content-Type': 'application/json'},",
     "          body: jsonEncode(body));",
-    "      if (res.statusCode >= 200 && res.statusCode < 300) {",
+    "      if (__response__0.statusCode >= 200 && __response__0.statusCode < 300) {",
     "        if (!mounted) return;",
     ...invalidateCall(spec, invalidates),
     // A run that created a record opens it in place of the form.
     spec.resultSegment
-      ? `        Navigator.of(context).pushReplacementNamed('/${spec.resultSegment}/\${jsonDecode(res.body) as String}');`
+      ? `        Navigator.of(context).pushReplacementNamed('/${spec.resultSegment}/\${jsonDecode(__response__0.body) as String}');`
       : "        Navigator.of(context).pop();",
     "        return;",
     "      }",
@@ -2345,14 +2345,14 @@ function submitMethod(spec: FlutterFormSpec, invalidates: boolean): string[] {
     // rest is the banner's form-level message.
     ...(hasSlots
       ? [
-          "      final server = ServerErrors.fromResponse(res.statusCode, res.body);",
+          "      final server = ServerErrors.fromResponse(__response__0.statusCode, __response__0.body);",
           "      setState(() {",
           "        _serverErrors = server;",
           "        _formError = server.formLevel(_fieldNames);",
           "      });",
         ]
       : [
-          "      setState(() => _formError = ServerErrors.fromResponse(res.statusCode, res.body).formLevel(const <String>[]));",
+          "      setState(() => _formError = ServerErrors.fromResponse(__response__0.statusCode, __response__0.body).formLevel(const <String>[]));",
         ]),
     "    } catch (e) {",
     "      setState(() => _formError = ServerIssue.unreachable);",
@@ -2382,15 +2382,15 @@ function destroySubmitMethod(spec: FlutterFormSpec, invalidates: boolean): strin
     "  Future<void> _submit() async {",
     "    setState(() => _submitting = true);",
     "    try {",
-    `      final res = await http.delete(apiUri('${spec.pathExpr}'));`,
-    "      if (res.statusCode >= 200 && res.statusCode < 300) {",
+    `      final __response__0 = await http.delete(apiUri('${spec.pathExpr}'));`,
+    "      if (__response__0.statusCode >= 200 && __response__0.statusCode < 300) {",
     "        if (!mounted) return;",
     ...invalidateCall(spec, invalidates),
     "        Navigator.of(context).pop();",
     "        return;",
     "      }",
     // The problem's own sentence ("Order is still referenced …").
-    "      if (mounted) showRefusalToast(context, refusalOf(res.statusCode, res.body));",
+    "      if (mounted) showRefusalToast(context, refusalOf(__response__0.statusCode, __response__0.body));",
     "    } catch (e) {",
     "      if (mounted) showRefusalToast(context, ServerIssue.unreachable);",
     "    } finally {",
@@ -2617,11 +2617,11 @@ export function renderGatesFile(
         const path = `/${routeSegmentFor(agg.name)}/$id/can_${op.segment}`;
         return [
           `final ${canProbeProviderName(agg.name, op.name)} = FutureProvider.autoDispose.family<bool, String>((ref, id) async {`,
-          `  final res = await http.get(apiUri('${path}'));`,
-          "  if (res.statusCode != 200) {",
-          `    throw Exception('GET ${path} failed (\${res.statusCode})');`,
+          `  final __response__0 = await http.get(apiUri('${path}'));`,
+          "  if (__response__0.statusCode != 200) {",
+          `    throw Exception('GET ${path} failed (\${__response__0.statusCode})');`,
           "  }",
-          "  return (jsonDecode(res.body) as Map<String, dynamic>)['allowed'] == true;",
+          "  return (jsonDecode(__response__0.body) as Map<String, dynamic>)['allowed'] == true;",
           "});",
         ].join("\n");
       }),

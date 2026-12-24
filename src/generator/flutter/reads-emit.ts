@@ -307,11 +307,11 @@ function renderReadProvider(read: FlutterRead): string {
     return lines(
       `final ${varName}Provider =`,
       `    FutureProvider.family<List<${aggregate}>, String>((ref, id) async {`,
-      `  final res = await http.get(apiUri('${routePath}/$id/history'));`,
-      "  if (res.statusCode != 200) {",
-      `    throw Exception('GET ${routePath}/$id/history failed (\${res.statusCode})');`,
+      `  final __response__0 = await http.get(apiUri('${routePath}/$id/history'));`,
+      "  if (__response__0.statusCode != 200) {",
+      `    throw Exception('GET ${routePath}/$id/history failed (\${__response__0.statusCode})');`,
       "  }",
-      "  final rows = jsonDecode(res.body) as List<dynamic>;",
+      "  final rows = jsonDecode(__response__0.body) as List<dynamic>;",
       "  return rows",
       `      .map((e) => ${aggregate}.fromJson(e as Map<String, dynamic>))`,
       "      .toList();",
@@ -342,15 +342,17 @@ function renderReadProvider(read: FlutterRead): string {
     const returnType = read.single ? `${aggregate}?` : `List<${aggregate}>`;
     return lines(
       `final ${varName}Provider = FutureProvider<${returnType}>((ref) async {`,
-      `  final res = await http.get(apiUri('${routePath}'));`,
-      read.single ? "  if (res.statusCode == 404) return null;" : null,
-      "  if (res.statusCode != 200) {",
-      `    throw Exception('GET ${routePath} failed (\${res.statusCode})');`,
+      `  final __response__0 = await http.get(apiUri('${routePath}'));`,
+      read.single ? "  if (__response__0.statusCode == 404) return null;" : null,
+      "  if (__response__0.statusCode != 200) {",
+      `    throw Exception('GET ${routePath} failed (\${__response__0.statusCode})');`,
       "  }",
       ...(read.single
-        ? [`  return ${aggregate}.fromJson(jsonDecode(res.body) as Map<String, dynamic>);`]
+        ? [
+            `  return ${aggregate}.fromJson(jsonDecode(__response__0.body) as Map<String, dynamic>);`,
+          ]
         : [
-            "  final rows = jsonDecode(res.body) as List<dynamic>;",
+            "  final rows = jsonDecode(__response__0.body) as List<dynamic>;",
             "  return rows",
             `      .map((e) => ${aggregate}.fromJson(e as Map<String, dynamic>))`,
             "      .toList();",
@@ -361,12 +363,12 @@ function renderReadProvider(read: FlutterRead): string {
   if (read.single) {
     return lines(
       `final ${varName}Provider = FutureProvider.family<${aggregate}?, String>((ref, id) async {`,
-      `  final res = await http.get(apiUri('${routePath}/$id'));`,
-      "  if (res.statusCode == 404) return null;",
-      "  if (res.statusCode != 200) {",
-      `    throw Exception('GET ${routePath}/$id failed (\${res.statusCode})');`,
+      `  final __response__0 = await http.get(apiUri('${routePath}/$id'));`,
+      "  if (__response__0.statusCode == 404) return null;",
+      "  if (__response__0.statusCode != 200) {",
+      `    throw Exception('GET ${routePath}/$id failed (\${__response__0.statusCode})');`,
       "  }",
-      `  return ${aggregate}.fromJson(jsonDecode(res.body) as Map<String, dynamic>);`,
+      `  return ${aggregate}.fromJson(jsonDecode(__response__0.body) as Map<String, dynamic>);`,
       "});",
     );
   }
@@ -383,31 +385,31 @@ function renderReadProvider(read: FlutterRead): string {
     return lines(
       `final ${varName}Provider =`,
       `    FutureProvider.family<__AppPage<${aggregate}>, __QueryView>((ref, query) async {`,
-      `  final res = await http.get(apiUri('${routePath}').replace(queryParameters: {`,
+      `  final __response__0 = await http.get(apiUri('${routePath}').replace(queryParameters: {`,
       "    'page': '${query.page}',",
       "    'pageSize': '${query.pageSize}',",
       "    if (query.sort.isNotEmpty) 'sort': query.sort,",
       "    if (query.dir.isNotEmpty) 'dir': query.dir,",
       "  }));",
-      "  if (res.statusCode != 200) {",
-      `    throw Exception('GET ${routePath} failed (\${res.statusCode})');`,
+      "  if (__response__0.statusCode != 200) {",
+      `    throw Exception('GET ${routePath} failed (\${__response__0.statusCode})');`,
       "  }",
-      `  return __AppPage.fromJson(res.body, ${aggregate}.fromJson);`,
+      `  return __AppPage.fromJson(__response__0.body, ${aggregate}.fromJson);`,
       "});",
     );
   }
   return lines(
     `final ${varName}Provider = FutureProvider<List<${aggregate}>>((ref) async {`,
-    `  final res = await http.get(apiUri('${routePath}'));`,
-    "  if (res.statusCode != 200) {",
-    `    throw Exception('GET ${routePath} failed (\${res.statusCode})');`,
+    `  final __response__0 = await http.get(apiUri('${routePath}'));`,
+    "  if (__response__0.statusCode != 200) {",
+    `    throw Exception('GET ${routePath} failed (\${__response__0.statusCode})');`,
     "  }",
     // A declared `find all(): T[]` serves the rows themselves; the
     // paged-by-default auto-`findAll` wraps them in `{items, …}`.
     ...(read.bareList
-      ? ["  final items = jsonDecode(res.body) as List<dynamic>;"]
+      ? ["  final items = jsonDecode(__response__0.body) as List<dynamic>;"]
       : [
-          "  final body = jsonDecode(res.body) as Map<String, dynamic>;",
+          "  final body = jsonDecode(__response__0.body) as Map<String, dynamic>;",
           "  final items = body['items'] as List<dynamic>;",
         ]),
     "  return items",

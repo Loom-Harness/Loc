@@ -829,13 +829,13 @@ export const flutterTarget: WalkerTarget = {
     // page stays as it was and no `then:` step runs.
     const press =
       `() async { ` +
-      `final res = await (() async { try { return await http.post(apiUri('/${coll}/\${${id}}/${opPath}'), ` +
+      `final __response__0 = await (() async { try { return await http.post(apiUri('/${coll}/\${${id}}/${opPath}'), ` +
       `headers: const {'Content-Type': 'application/json'}, body: '{}'); } catch (_) { return null; } })(); ` +
       `if (!context.mounted) return; ` +
-      `if (res == null) { ${FLUTTER_REFUSAL_TOAST_MARKER}context, ServerIssue.unreachable); return; } ` +
-      `if (res.statusCode >= 200 && res.statusCode < 300) { ` +
+      `if (__response__0 == null) { ${FLUTTER_REFUSAL_TOAST_MARKER}context, ServerIssue.unreachable); return; } ` +
+      `if (__response__0.statusCode >= 200 && __response__0.statusCode < 300) { ` +
       `${onSuccess} ` +
-      `} else { ${FLUTTER_REFUSAL_TOAST_MARKER}context, refusalOf(res.statusCode, res.body)); } }`;
+      `} else { ${FLUTTER_REFUSAL_TOAST_MARKER}context, refusalOf(__response__0.statusCode, __response__0.body)); } }`;
     const button = gate
       ? `Consumer(builder: (context, ref, _) { ` +
         `final opBlocked = ref.watch(${provider}(id)).valueOrNull == false; ` +
