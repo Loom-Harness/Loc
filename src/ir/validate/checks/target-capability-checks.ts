@@ -182,11 +182,13 @@ function payloadSuccessArm(t: TypeIR | undefined, aggName: string): string | und
   )?.name;
 }
 
-/** The `resource` bindings of a context whose kind and storage type satisfy
- *  `pick`, as uses.  `what` names the resource and the thing it binds. */
+/** The `resource` bindings of a context that `d` lists in `dataSources:` and
+ *  whose kind and storage type satisfy `pick`, as uses: a backend is refused
+ *  only for what it wires.  `what` names the resource and the thing it binds. */
 function resourceUses(
   ctx: BoundedContextIR,
   sys: SystemIR,
+  d: DeployableIR,
   pick: (
     ds: SystemIR["dataSources"][number],
     storageType: string | undefined,
@@ -194,7 +196,7 @@ function resourceUses(
 ): ConstructUse[] {
   const out: ConstructUse[] = [];
   for (const ds of sys.dataSources) {
-    if (ds.contextName !== ctx.name) continue;
+    if (ds.contextName !== ctx.name || !d.dataSourceNames.includes(ds.name)) continue;
     const storageType = sys.storages.find((st) => st.name === ds.storageName)?.type;
     const detail = pick(ds, storageType);
     if (detail === undefined) continue;
@@ -211,15 +213,15 @@ const RELATIONAL_KINDS: ReadonlySet<string> = new Set(["state", "eventLog"]);
 
 const knobUses =
   (knob: "readonly"): BackendDetector =>
-  (ctx, sys) =>
-    resourceUses(ctx, sys, (ds) =>
+  (ctx, sys, d) =>
+    resourceUses(ctx, sys, d, (ds) =>
       ds[knob] !== undefined ? `sets \`${knob}:\`, kind: ${ds.kind}` : undefined,
     );
 
 const storageTypeUses =
   (type: string): BackendDetector =>
-  (ctx, sys) =>
-    resourceUses(ctx, sys, (ds, t) =>
+  (ctx, sys, d) =>
+    resourceUses(ctx, sys, d, (ds, t) =>
       t === type && RELATIONAL_KINDS.has(ds.kind)
         ? `kind: ${ds.kind}, storage '${ds.storageName}' of type: ${type}`
         : undefined,
@@ -378,19 +380,15 @@ export const BACKEND_DETECTORS: Readonly<Record<BackendConstruct, BackendDetecto
         source: `${ctx.name}/aggregate ${agg.name}`,
         origin: agg.origin,
       })),
-  // A cache resource changes only the deployables that wire it: one a backend
-  // cannot realize is refused there, and a sibling backend that does not list
-  // it reads the database as before.
   "resource:cache@resource": (ctx, sys, d) =>
-    resourceUses(ctx, sys, (ds) =>
-      d.dataSourceNames.includes(ds.name) &&
+    resourceUses(ctx, sys, d, (ds) =>
       cacheStoragesOf(sys, { dataSourceNames: [ds.name] }).length > 0
         ? `kind: cache, storage '${ds.storageName}'`
         : undefined,
     ),
   "knob:readonly@resource": knobUses("readonly"),
-  "resource:eventLog-on-kafka@resource": (ctx, sys) =>
-    resourceUses(ctx, sys, (ds, t) =>
+  "resource:eventLog-on-kafka@resource": (ctx, sys, d) =>
+    resourceUses(ctx, sys, d, (ds, t) =>
       ds.kind === "eventLog" && t === "kafka"
         ? `kind: eventLog, storage '${ds.storageName}' of type: kafka`
         : undefined,
@@ -435,8 +433,8 @@ export const BACKEND_DETECTORS: Readonly<Record<BackendConstruct, BackendDetecto
       ];
     });
   },
-  "call:auth-required-api@resource": (ctx, sys) =>
-    resourceUses(ctx, sys, (ds) => {
+  "call:auth-required-api@resource": (ctx, sys, d) =>
+    resourceUses(ctx, sys, d, (ds) => {
       if (ds.kind !== "api" || !ds.apiName) return undefined;
       const callee = sys.deployables.find((x) => x.serves.includes(ds.apiName!));
       return callee?.auth?.required

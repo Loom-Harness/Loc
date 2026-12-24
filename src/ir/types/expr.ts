@@ -680,6 +680,8 @@ export type CallTarget =
           type: TypeIR;
         }[];
         errorStatuses: readonly number[];
+        /** A `create`: the call answers the `{ id }` envelope (RS-13). */
+        answersId?: true;
       };
     }
   | {

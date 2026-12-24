@@ -12,7 +12,8 @@
 //   - A caller with an active membership in a tenant may switch into it whatever
 //     its home tenant: `bea` (home `B1`) is a member of `A1`; `lea` left `A1`.
 //   - `Janitor` is a service principal: `SweepAccount` relabels an account as
-//     it, and its entry names it `service:Janitor` with its role.
+//     it, and its entry names it `service:Janitor` with its role.  So does
+//     `SweepLoaded`, whose account is saved after the Janitor's block.
 //
 // Not a corpus `test e2e`: the pseudonym arm needs the `x-tenant-context` and
 // `x-access-reason` headers, which that vocabulary cannot send.
@@ -49,6 +50,12 @@ system HistoryActors {
         }
         return 1
       }
+      command SweepLoaded { account: Account id  label: string }
+      commandHandler SweepLoadedAsJanitor(cmd: SweepLoaded): int {
+        let a = Account.get(cmd.account)
+        with currentUser = Janitor { a.relabel(cmd.label) }
+        return 1
+      }
 
 
       seed default raw {
@@ -70,11 +77,13 @@ system HistoryActors {
         write Org requires currentUser.tenantId == "root"
         allow on Org when currentUser.staff == true
         read AccessRecord requires currentUser.role == admin
+        read AuditEntry requires currentUser.id != ""
       }
     }
   }
   api PeopleApi has routes(of: Core) {
     route POST "/sweep-account" send People.SweepAccount
+    route POST "/sweep-loaded" send People.SweepLoaded
   }
   storage primary { type: postgres }
   resource state { for: People, kind: state, use: primary }

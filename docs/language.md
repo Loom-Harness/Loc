@@ -733,6 +733,10 @@ shares: **Client read** = `forApiRead`, **create input** = `forCreateInput`,
 `forPreconditionInput`). If a generated
 `create(…)` input / read DTO surprises you, this is the authority.
 
+A value computed from an `internal` field may be served; one computed from a
+`secret` field may not, unless it is written `exposed(…)`
+([what each promises](language-reference/03-domain-modeling.md#what-internal-and-secret-promise)).
+
 > **Common gotcha.** Passing a `managed` field into `.create(…)` (e.g.
 > `Task.create(createdAt: now())`) is rejected — `managed` is server-owned
 > and off the create input. Likewise a scaffolded/custom page that renders an

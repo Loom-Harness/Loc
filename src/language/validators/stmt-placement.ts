@@ -267,9 +267,9 @@ export function checkStatementPlacement(model: Model, accept: ValidationAcceptor
       });
       continue;
     }
-    // `send` — a workflow body only.  Outside a workflow or handler body no
-    // lowerer has a form for it; a handler body is refused at phase ⑦ with
-    // its own reason (`workflow-send-checks.ts`).
+    // `send` — a workflow or handler body only.  Outside one no lowerer has a
+    // form for it; a handler sending a command is refused at phase ⑦
+    // (`workflow-send-checks.ts`).
     if (isSendStmt(node)) {
       if (zoneOf(node) === "workflow") continue;
       accept(

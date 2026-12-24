@@ -269,7 +269,12 @@ const OWNED_WITNESSES: Readonly<Record<OwnedUiConstruct, (framework: string) => 
 
 /** A context with one plain aggregate, its resources and a deployable hosting
  *  it on `platform`.  `storages` / `resources` are the lines under test. */
-const resourceWitness = (platform: string, storages: string, resources: string): string => `
+const resourceWitness = (
+  platform: string,
+  storages: string,
+  resources: string,
+  listed = "st",
+): string => `
 system W {
   subdomain Core {
     context Main has handlers {
@@ -279,7 +284,7 @@ system W {
   api MainApi has routes(of: Core) { }
   ${storages}
   ${resources}
-  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [${listed}], serves: MainApi, port: 3000 }
 }
 `;
 
@@ -292,10 +297,8 @@ const storageTypeWitness = (platform: string, type: string): string =>
     "resource st { for: Main, kind: state, use: pg }",
   );
 
-/** A `state` resource plus one extra resource of `kind` carrying `knob`. The
- *  extra resource is not listed in the deployable, so only the knob is under
- *  test (a `cache` / `eventLog` kind is not itself refused by these rows'
- *  detectors). */
+/** A `state` resource plus one extra resource of `kind` carrying `knob`, both
+ *  listed by the deployable: a detector reads only what a deployable wires. */
 const knobWitness = (platform: string, kind: string, knob: string): string =>
   resourceWitness(
     platform,
@@ -306,6 +309,7 @@ const knobWitness = (platform: string, kind: string, knob: string): string =>
       (kind === "state"
         ? ""
         : `\n  resource kn { for: Main, kind: ${kind}, use: ${kind === "cache" ? "rd" : "pg"}, ${knob} }`),
+    kind === "state" ? "st" : "st, kn",
   );
 
 /** An aggregate with a masked field and one sink of it (`aggBody` / `ctxExtra`). */
@@ -513,6 +517,7 @@ system W {
       platform,
       "storage pg { type: postgres }\n  storage kf { type: kafka }",
       "resource st { for: Main, kind: state, use: pg }\n  resource ev { for: Main, kind: eventLog, use: kf }",
+      "st, ev",
     ),
   "storage:mysql@resource": (platform) => storageTypeWitness(platform, "mysql"),
   "storage:sqlite@resource": (platform) => storageTypeWitness(platform, "sqlite"),

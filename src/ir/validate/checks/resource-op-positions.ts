@@ -212,6 +212,10 @@ export function validateResourceOpPlacement(
   const seenNodes = new Set<ExprIR>();
   const prefix = `${ctx.name}/`;
   forEachContextExpr(ctx, ({ expr, source, site }) => {
+    // Once per node: two sites can reach one (see `seenNodes`).
+    if (!seenNodes.has(expr) && checkCreateAnswerMember(ctx, expr, source, diags)) {
+      seenNodes.add(expr);
+    }
     const called = outboundCallOf(expr);
     if (!called || seenNodes.has(expr)) return;
     seenNodes.add(expr);
@@ -286,6 +290,33 @@ export function validateResourceOpPlacement(
       });
     }
   });
+}
+
+/** A member other than `id` read off a typed `create` call's answer. */
+function checkCreateAnswerMember(
+  ctx: BoundedContextIR,
+  e: ExprIR,
+  source: string,
+  diags: LoomDiagnostic[],
+): boolean {
+  if (e.kind !== "member" || e.member === "id") return false;
+  // The answer is read off the `let` that bound it, or straight off the call.
+  const r = e.receiver;
+  const fromBinding = r.kind === "ref" && r.type?.kind === "entity" && r.type.createAnswer;
+  const fromCall = r.kind === "call" && r.callKind === "remote-api-op" && r.remoteApiOp.answersId;
+  const t = e.receiverType.kind === "optional" ? e.receiverType.inner : e.receiverType;
+  if ((!fromBinding && !fromCall) || t.kind !== "entity") return false;
+  diags.push({
+    severity: "error",
+    code: "loom.member-unresolved",
+    message: diagMessage("loom.member-unresolved#api-create-answer", {
+      member: e.member,
+      aggregate: t.name,
+    }),
+    source,
+    origin: ctx.origin,
+  });
+  return true;
 }
 
 /** The outbound resource call `e` is: a raw verb (`salesFiles.get(k)`), or a

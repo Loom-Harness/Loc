@@ -44,6 +44,7 @@ import type {
   TypeIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
+import { eachContextBody, entryName } from "../../util/bodies.js";
 import { forEachModelExpr } from "../../util/model-exprs.js";
 import { walkExprDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -135,17 +136,25 @@ export function validateUnionReads(loom: EnrichedLoomModel, diags: LoomDiagnosti
   // The statement form: an operation invoked on a union-bound workflow local.
   const visitContext = (ctx: BoundedContextIR) => {
     const lists: { source: string; stmts: readonly WorkflowStmtIR[] }[] = [];
-    for (const w of ctx.workflows) {
-      const s = `${ctx.name}/${w.name}`;
-      lists.push({ source: s, stmts: w.statements });
-      for (const c of w.creates)
-        lists.push({ source: `${s}/create(${c.name ?? ""})`, stmts: c.statements });
-      for (const o of w.subscriptions ?? [])
-        lists.push({ source: `${s}/on(${o.event})`, stmts: o.statements });
-    }
-    for (const h of ctx.commandHandlers ?? []) {
-      lists.push({ source: `${ctx.name}/${h.name}`, stmts: h.statements });
-    }
+    eachContextBody(
+      ctx,
+      {
+        expr: "an expression is read by the expression half above",
+        stmts: "an `op-call` statement exists only in a workflow or handler body",
+        test: "an `op-call` statement exists only in a workflow or handler body",
+      },
+      (b) => {
+        if (b.form !== "workflow") return;
+        const s = `${ctx.name}/${entryName(b)}`;
+        const source =
+          b.kind === "workflow-create"
+            ? `${s}/create(${b.decl.name ?? ""})`
+            : b.kind === "workflow-reactor"
+              ? `${s}/on(${b.decl.event})`
+              : s;
+        lists.push({ source, stmts: b.stmts });
+      },
+    );
     const seen = new WeakSet<WorkflowStmtIR>();
     for (const { source, stmts } of lists) {
       const unionLocals = new Map<string, TypeIR>();
@@ -168,7 +177,6 @@ export function validateUnionReads(loom: EnrichedLoomModel, diags: LoomDiagnosti
                 receiver: st.target,
                 op: st.op,
                 variants: variantsOf(t),
-                first: firstVariant(t),
               }),
               source,
             });

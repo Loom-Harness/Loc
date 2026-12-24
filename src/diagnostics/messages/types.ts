@@ -278,7 +278,6 @@ export const messages = {
     receiver: unknown;
     op: unknown;
     variants: unknown;
-    first: unknown;
   }) =>
     `'${p.receiver}.${p.op}()' invokes an operation on an 'or'-union value (${p.variants}) — it holds ONE of those variants, so there is no aggregate to run it on until the value is discriminated. Load it with 'get' (absent → 404), or branch on the variant with 'match'.`,
 

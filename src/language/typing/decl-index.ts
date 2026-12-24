@@ -29,6 +29,7 @@ import type {
   Api,
   BoundedContext,
   CommandHandler,
+  Component,
   Criterion,
   DomainService,
   EntityPart,
@@ -56,6 +57,7 @@ import {
   isApi,
   isBoundedContext,
   isCommandHandler,
+  isComponent,
   isCriterion,
   isDomainService,
   isEntityPart,
@@ -97,6 +99,8 @@ export interface DeclKinds {
   service: DomainService;
   port: PortDecl;
   repository: Repository;
+  /** File-level (ambient) components — a ui's own are its members. */
+  component: Component;
   /** Top-level (ambient) helper functions — at file root or in a `system`. */
   function: FunctionDecl;
 }
@@ -117,6 +121,7 @@ const GUARDS: { [K in DeclKind]: (n: AstNode) => n is DeclKinds[K] } = {
   service: isDomainService,
   port: isPortDecl,
   repository: isRepository,
+  component: isComponent,
   function: isFunctionDecl,
 };
 
@@ -212,6 +217,8 @@ export class DeclIndex {
           if (owners) owners.push(n);
           else this.enumValueOwners.set(v.name, [n]);
         }
+      } else if (isComponent(n)) {
+        if (isModel(n.$container)) this.add(n.name, n);
       } else if (isFunctionDecl(n)) {
         // Only ROOT / system-level functions are ambient; member functions are
         // reached through their owner.

@@ -26,6 +26,9 @@ export function buildPageObjectModule(
    *  SvelteKit projects at `src/lib/api`. */
   apiImportRoot = "../../src/api",
   selectStyle: SelectStyle = "combobox",
+  /** How `open(id)` reaches the detail page.  `"href"` clicks the row's link
+   *  to that page; the default clicks a `-row-<id>-link` test id. */
+  rowLink: "test-id" | "href" = "test-id",
 ): string {
   const slug = routeSegmentFor(agg.name);
   const aggCap = upperFirst(agg.name);
@@ -81,7 +84,11 @@ export function buildPageObjectModule(
   lines.push(`  }`);
   lines.push("");
   lines.push(`  async open(id: string): Promise<${aggCap}DetailPage> {`);
-  lines.push(`    await this.page.getByTestId(\`${slug}-row-\${id}-link\`).click();`);
+  lines.push(
+    rowLink === "href"
+      ? `    await this.row(id).locator(\`a[href$="/${slug}/\${id}"]\`).first().click();`
+      : `    await this.page.getByTestId(\`${slug}-row-\${id}-link\`).click();`,
+  );
   lines.push(`    await this.page.waitForURL(new RegExp(\`/${slug}/\${id}$\`));`);
   lines.push(`    return new ${aggCap}DetailPage(this.page, id);`);
   lines.push(`  }`);

@@ -56,6 +56,9 @@ system AuditHistorySystem {
   }
   subdomain Ordering {
     context Ordering has handlers, getHandler(of: ByReference) {
+      // No caller signs in here, so everyone may read the trail.
+      policy { read AuditEntry requires true }
+
       aggregate Order is changeAudited, optimisticallyConcurrent, timestamped {
         reference: string
         quantity: int
@@ -143,11 +146,61 @@ system AuditHistorySystem {
     port: 4000
   }
 
-  test e2e "entity history replays the commands that changed the row" against d {
+  test e2e "an audited command answers, and its row reads, like any other" against d {
     // `status` is deliberately OMITTED: the field default now reaches the wire
     // schema, so leaving it out exercises the very path the create-body drop
     // used to break.  Sending `status: 0` here was the workaround for that bug
     // — keeping it would have left the fix unproven at runtime.
+    let o = api.orders.create({ reference: "R1", quantity: 5 })
+    api.orders.cancel(o, { reason: 7 })
+    // The three ORDINARY read routes beside the history read — the entity by
+    // id, the declared find over the column the audited create wrote, and the
+    // collection root.  None had a caller, so this fixture asserted what
+    // HAPPENED without ever asserting what EXISTS: a backend whose audit write
+    // corrupted the row it snapshots would still produce a perfect timeline.
+    // `version` is on all three and on neither history entry, which is the
+    // contrast the file's header describes and nothing could see.
+    let read = api.orders.getById(o)
+    expect(read.reference).toBe("R1")
+    expect(read.quantity).toBe(5)
+    expect(read.status).toBe(7)
+    let byRef = api.ordering.getOrderByReference({ reference: "R1" })
+    expect(byRef.status).toBe(7)
+
+    // The audited RETURNING operation: the declared result comes back on a 200,
+    // not a bodiless 204.
+    let settled = api.orders.settle(o, { fee: 3 })
+    expect(settled.value).toBe(8)
+    let settledRead = api.orders.getById(o)
+    expect(settledRead.quantity).toBe(8)
+    let o2 = api.orders.create({ reference: "R2", quantity: 1 })
+    api.orders.cancel(o2, { reason: 2 })
+    let listed = api.orders.all()
+    expect(listed.items.length).toBe(2)
+    expect(listed.total).toBe(2)
+
+    // A hidden row is gone from every read.
+    let m = api.memos.create({ text: "note" })
+    let memo = api.memos.getById(m)
+    expect(memo.text).toBe("note")
+    let memos = api.memos.all()
+    expect(memos.total).toBe(1)
+    api.memos.softDelete(m)
+    expect(api.memos.getById(m)).toThrow(404)
+    // `restore` resolves the row through the same filtered read (RS-27), so it
+    // is refused alike.
+    expect(api.memos.restore(m)).toThrow(404)
+
+    let inv = api.invoices.create({ total: 40 })
+    api.invoices.pay(inv)
+    expect(api.invoices.getById(inv).paid).toBe(true)
+    let invoices = api.invoices.all()
+    expect(invoices.total).toBe(1)
+    api.invoices.destroy(inv)
+    expect(api.invoices.getById(inv)).toThrow(404)
+  }
+
+  test e2e "entity history replays the commands that changed the row" against d {
     let o = api.orders.create({ reference: "R1", quantity: 5 })
     api.orders.cancel(o, { reason: 7 })
     let trail = api.orders.history(o)
@@ -163,30 +216,10 @@ system AuditHistorySystem {
     expect(cancelled.changes.first().before).toBe(0)
     expect(cancelled.changes.first().after).toBe(7)
 
-    // The three ORDINARY read routes beside the history read — the entity by
-    // id, the declared find over the column the audited create wrote, and the
-    // collection root.  None had a caller, so this fixture asserted what
-    // HAPPENED without ever asserting what EXISTS: a backend whose audit write
-    // corrupted the row it snapshots would still produce a perfect timeline.
-    // `version` is on all three and on neither history entry, which is the
-    // contrast the file's header describes and nothing could see.
-    let read = api.orders.getById(o)
-    expect(read.reference).toBe("R1")
-    expect(read.quantity).toBe(5)
-    expect(read.status).toBe(7)
-    let byRef = api.ordering.getOrderByReference({ reference: "R1" })
-    expect(byRef.status).toBe(7)
-
-    // The audited RETURNING operation, driven AFTER the assertions above so the
-    // trail order stays create -> cancel -> settle.  Two things must hold at
-    // once, and node used to manage NEITHER: the declared result comes back on
-    // a 200 (not a bodiless 204), and the audit row is written in the same
-    // transaction — so the trail grows a third entry carrying the one field the
-    // operation moved.
-    let settled = api.orders.settle(o, { fee: 3 })
-    expect(settled.value).toBe(8)
-    let settledRead = api.orders.getById(o)
-    expect(settledRead.quantity).toBe(8)
+    // The audited RETURNING operation writes its entry in the same transaction
+    // as the result it answers: the trail grows a third entry carrying the one
+    // field it moved.
+    api.orders.settle(o, { fee: 3 })
     let trail2 = api.orders.history(o)
     expect(trail2.count).toBe(3)
     let settledEntry = trail2.skip(2).first()
@@ -215,45 +248,30 @@ system AuditHistorySystem {
     expect(handed.count).toBe(3)
     expect(handed.first().action).toBe(trail3.first().action)
     expect(handed.first().changes.first().after).toBe("R1")
+  }
 
-    let listed = api.orders.all()
-    expect(listed.items.length).toBe(2)
-    expect(listed.total).toBe(2)
-
-    // ── reachability: a hidden row has no readable trail ─────────────────────
+  test e2e "a hidden row has no readable trail" against d {
     let m = api.memos.create({ text: "note" })
-    let memo = api.memos.getById(m)
-    expect(memo.text).toBe("note")
     let memoTrail = api.memos.history(m)
     expect(memoTrail.count).toBe(1)
     expect(api.ordering.memoChangeCount(m)).toBe(1)
     expect(memoTrail.first().action).toBe("create")
     expect(memoTrail.first().changes.first().field).toBe("text")
-    let memos = api.memos.all()
-    expect(memos.total).toBe(1)
     api.memos.softDelete(m)
-    expect(api.memos.getById(m)).toThrow(404)
     expect(api.memos.history(m)).toThrow(404)
     // The handler-side read resolves the row through the same filtered read.
     expect(api.ordering.memoChangeCount(m)).toThrow(404)
-    // `restore` resolves the row through the same filtered read (RS-27), so it
-    // is refused alike — the trail's 404 is the entity read's, not a new rule.
-    expect(api.memos.restore(m)).toThrow(404)
+  }
 
-    // ── create, then an operation: one entry per row change ──────────────────
+  test e2e "a create and an operation leave one entry each" against d {
     let inv = api.invoices.create({ total: 40 })
     api.invoices.pay(inv)
-    expect(api.invoices.getById(inv).paid).toBe(true)
     let invTrail = api.invoices.history(inv)
     expect(invTrail.count).toBe(2)
     expect(invTrail.first().action).toBe("create")
     expect(invTrail.skip(1).first().action).toBe("pay")
     expect(invTrail.first().changes.where(c => c.field == "total").first().before).toBe(null)
     expect(invTrail.first().changes.where(c => c.field == "total").first().after).toBe(40)
-    let invoices = api.invoices.all()
-    expect(invoices.total).toBe(1)
-    api.invoices.destroy(inv)
-    expect(api.invoices.getById(inv)).toThrow(404)
   }
 }
 
