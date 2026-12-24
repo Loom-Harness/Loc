@@ -63,13 +63,10 @@ import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { openRepository } from "../../../generator/typescript/open-repository.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import {
-  needsWireProjection,
   RAW_INSTANT_FN,
-  rawDecimalFields,
   rawFileFields,
   rawInstantFields,
   rawRowWireExpr,
-  rawRowWireObject,
   renderRawInstantHelper,
 } from "../../../generator/typescript/raw-row-wire.js";
 import {
@@ -1683,7 +1680,7 @@ function emitWorkflowRoute(
   const renderValue = (e: ExprIR) =>
     renderExprWithParams(e, paramExprs, wfThis, readScopeOf(ctx, handleOf));
   // `return this` answers the instance the body leaves.
-  const selfRow = instanceRowWire(wf, ctx, "state", "state");
+  const selfRow = instanceRowWire(wf, ctx, "state");
   const resultAssign = (ind: string): string[] =>
     er
       ? [
@@ -2219,31 +2216,18 @@ export function emitInstanceResponseSchemas(wf: WorkflowIR): string[] {
 
 /** An instance as its response: a value object nested, an instant in its wire
  *  spelling (RS-4), a `decimal` as a number, a file with its address, and without
- *  the fields no read answers.  `stored`: `row` is what the store read;
- *  `state`: what a body holds, or a folded stream, whose values are in the domain
- *  form an aggregate's are. */
-function instanceRowWire(
-  wf: WorkflowIR,
-  ctx: EnrichedBoundedContextIR,
-  row: string,
-  form: "stored" | "state",
-): string {
+ *  the fields no read answers.  `row` is what the store answers and a body holds,
+ *  whose values are in the domain form an aggregate's are. */
+function instanceRowWire(wf: WorkflowIR, ctx: EnrichedBoundedContextIR, row: string): string {
   const shape = wf.instanceWireShape;
-  if (form === "state" && shape && codecStateFields(wf, ctx).length > 0) {
+  if (shape && codecStateFields(wf, ctx).length > 0) {
     const entries = shape.map(
       (f) => `${f.name}: ${wireProjectionValue(`${row}.${f.name}`, f.type, ctx, f.optional)}`,
     );
     return `{ ${entries.join(", ")} }`;
   }
-  if (form === "stored" && shape && needsWireProjection(shape, ctx))
-    return rawRowWireObject(row, shape, ctx);
   return withoutMembers(
-    rawRowWireExpr(
-      row,
-      rawInstantFields(shape),
-      rawFileFields(shape),
-      form === "stored" ? rawDecimalFields(shape) : [],
-    ),
+    rawRowWireExpr(row, rawInstantFields(shape), rawFileFields(shape)),
     (wf.stateFields ?? []).filter(isNeverRead).map((f) => f.name),
   );
 }
@@ -2266,8 +2250,7 @@ function emitInstanceReaders(
     "db",
     scoped ? `${TS.principalScope}(user, ${tenantOfUser(wf, "user", tenantMember)})` : "",
   );
-  const wireRow = (row: string): string =>
-    instanceRowWire(wf, ctx, row, wf.eventSourced ? "state" : "stored");
+  const wireRow = (row: string): string => instanceRowWire(wf, ctx, row);
   const rowsExpr = wireRow("r") === "r" ? "rows" : `rows.map((r) => (${wireRow("r")}))`;
   return [
     `export async function ${instancesReaderName(wf)}(db: ${db}): Promise<z.infer<typeof ${SCHEMA_NAMES.instanceListResponse(wf.name)}>> {`,
