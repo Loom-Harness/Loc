@@ -92,6 +92,19 @@ system WorkflowResultValues {
     expect(paid.at).toBe("2026-01-02T03:04:05Z")
     expect(api.ledger.settling({ account: a.id, amt: "99.5", at: "2026-01-02T03:04:05Z" })).toThrow(409)
   }
+
+  test e2e "the reads beside them show the same values" against d {
+    let a = api.accounts.create({ owner: "Di", balance: "10" })
+    api.hold.run({ account: a.id, amt: "2.5" })
+    let seen = api.hold.instance(a)
+    expect(seen.amount).toBe("2.5000")
+    expect(seen.rate).toBe(0.5)
+    expect(api.hold.instances().first().amount).toBe("2.5000")
+    api.accounts.charge(a, { amt: "1" })
+    api.accounts.update(a, { owner: "Di V." })
+    expect(api.accounts.all().total).toBeGreaterThanOrEqual(1)
+    api.accounts.destroy(a)
+  }
 }
 
 language Domain { term Account { plural: Accounts }  term Hold { plural: Holds }  term Pay { plural: Pays }  term Settling { plural: Settlings } }

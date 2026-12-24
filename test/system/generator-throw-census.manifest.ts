@@ -1815,10 +1815,6 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "A `history-let` names a repository of the same context, and lowering takes its aggregate from that repository, so the aggregate is in `ctx.aggregates`.",
   },
-  "src/platform/hono/shared/workflow-builder.ts#workflowResultTsType": {
-    guardedBy: ["loom.workflow-return-type-unsupported"],
-    note: "Reached only through commandCreateResult, whose type phase ④ admits only as an `X id` or a string/int/long/bool primitive (isSupportedWorkflowResult, src/language/validators/structural.ts).",
-  },
 
   "src/platform/hono/shared/workflow-eventsourced-builder.ts#renderApplierStmt": {
     guardedBy: [
