@@ -53,15 +53,9 @@ import {
   runtimeTableStore,
 } from "../../../util/builtin-aggregates.js";
 import { lines as joinLines } from "../../../util/code-builder.js";
-import {
-  lowerFirst,
-  nestedKey,
-  plural,
-  snake,
-  workflowStateTableName,
-} from "../../../util/naming.js";
+import { lowerFirst, nestedKey, snake, workflowStateTableName } from "../../../util/naming.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../../../util/row-version.js";
-import { TS_RUNTIME } from "../../_symbols/plan.js";
+import { DRIZZLE_BUILDERS, TS_RUNTIME, tsTableConst } from "../../_symbols/plan.js";
 import { drizzleIdColumn, drizzleRuntimeColumn, drizzleScalarColumn } from "../codec-spelling.js";
 import { authModule, NODE_MODULES } from "../layout.js";
 import { tsProvSibling } from "../prov-names.js";
@@ -446,27 +440,12 @@ export function renderSchema(
   // `jsonb(...)`, etc.), so a `\b<name>\(` scan is exact and keeps the
   // import line free of dead names per the generated-code Biome gate.
   const body = [...schemaDecls, ...enumLines, "", tables.join("\n\n")].join("\n");
-  const candidates = [
-    "pgTable",
-    "pgSchema",
-    "text",
-    "integer",
-    "bigint",
-    "bigserial",
-    "numeric",
-    "boolean",
-    "timestamp",
-    "date",
-    "uuid",
-    "index",
-    "uniqueIndex",
-    "primaryKey",
-    "jsonb",
-    "customType",
-  ];
+
   // `(?<!\.)` excludes method calls like `text("id").primaryKey()` so we
   // only import a helper when it's invoked as a top-level function call.
-  const imports = candidates.filter((c) => new RegExp(`(?<!\\.)\\b${c}[(<]`).test(body)).join(", ");
+  const imports = DRIZZLE_BUILDERS.filter((c) => new RegExp(`(?<!\\.)\\b${c}[(<]`).test(body)).join(
+    ", ",
+  );
   return (
     joinLines(
       "// Auto-generated.",
@@ -535,23 +514,7 @@ export function renderRuntimeSchema(opts: {
       `export const ${lowerFirst(e.name)}Values = [${e.values.map((v) => `"${v}"`).join(", ")}] as const;`,
   );
   const body = [...schemaDecls, tables.join("\n\n")].join("\n");
-  const imports = [
-    "pgTable",
-    "pgSchema",
-    "text",
-    "integer",
-    "bigint",
-    "bigserial",
-    "numeric",
-    "boolean",
-    "timestamp",
-    "date",
-    "uuid",
-    "index",
-    "uniqueIndex",
-    "primaryKey",
-    "jsonb",
-  ].filter((c) => new RegExp(`(?<!\\.)\\b${c}[(<]`).test(body));
+  const imports = DRIZZLE_BUILDERS.filter((c) => new RegExp(`(?<!\\.)\\b${c}[(<]`).test(body));
   return (
     joinLines(
       "// Auto-generated.",
@@ -575,7 +538,7 @@ function emitProjectionTable(proj: ProjectionIR, ctx: BoundedContextIR, schema?:
   const tableName = projectionTableName(proj);
   const lines: string[] = [];
   const factory = schema ? `${schemaConstName(schema)}.table` : "pgTable";
-  const constName = lowerFirst(plural(proj.name));
+  const constName = tsTableConst(proj.name);
   // A tenant-scoped fold (`fold-tenancy.ts`) keys its row by
   // `(tenantId, <key>)` and carries the tenant columns under the
   // `tenantOwned` field names, so the floor lowers over it like a table's.
@@ -712,7 +675,7 @@ function emitBuiltinTable(
       [`  tenantId: ${column("text", b.tenantColumn, true)},`]
     : [];
   return [
-    `export const ${lowerFirst(plural(agg.name))} = ${factory}("${systemTables.name[b.table]}", {`,
+    `export const ${tsTableConst(agg.name)} = ${factory}("${systemTables.name[b.table]}", {`,
     `  id: ${drizzleIdColumn("id")}.primaryKey(),`,
     ...tenant,
     ...descriptor.fields.map((f) =>
@@ -756,6 +719,7 @@ function provenanceTable(name: string, tableFactory: string): string {
   scopeId: text("scope_id"),
   actorId: text("actor_id"),
   parentId: text("parent_id"),
+  tenantId: text("tenant_id"),
 }, (t) => [
   index("provenance_records_target_idx").on(t.targetType, t.field),
   index("provenance_records_correlation_idx").on(t.correlationId),
@@ -842,7 +806,7 @@ function emitEmbeddedTable(
   const tableName = options.prefix ? `${options.prefix}${baseTable}` : baseTable;
   const tableFactory = options.schema ? `${schemaConstName(options.schema)}.table` : "pgTable";
   const lines: string[] = [];
-  lines.push(`export const ${lowerFirst(plural(agg.name))} = ${tableFactory}("${tableName}", {`);
+  lines.push(`export const ${tsTableConst(agg.name)} = ${tableFactory}("${tableName}", {`);
   lines.push(`  id: ${drizzleIdColumn("id")}.primaryKey(),`);
   for (const f of agg.fields) {
     if (isValueCollectionType(f.type)) {
@@ -902,7 +866,7 @@ function emitWorkflowStateTable(
   const tableName = workflowStateTableName(wf.name);
   const lines: string[] = [];
   const factory = schema ? `${schemaConstName(schema)}.table` : "pgTable";
-  const constName = lowerFirst(plural(wf.name));
+  const constName = tsTableConst(wf.name);
   const scope = workflowInstanceRowScope(wf);
   lines.push(`export const ${constName} = ${factory}("${tableName}", {`);
   for (const f of wf.stateFields ?? []) {
@@ -985,7 +949,7 @@ function emitDocumentTable(
   const tableName = options.prefix ? `${options.prefix}${baseTable}` : baseTable;
   const tableFactory = options.schema ? `${schemaConstName(options.schema)}.table` : "pgTable";
   return [
-    `export const ${lowerFirst(plural(name))} = ${tableFactory}("${tableName}", {`,
+    `export const ${tsTableConst(name)} = ${tableFactory}("${tableName}", {`,
     `  id: ${drizzleIdColumn("id")}.primaryKey(),`,
     `  data: jsonb("data").notNull(),`,
     `  ${ROW_VERSION_FIELD}: integer("${ROW_VERSION_COLUMN}").notNull(),`,
@@ -1011,7 +975,7 @@ function emitTphTable(
   const tableName = options.prefix ? `${options.prefix}${baseTable}` : baseTable;
   const tableFactory = options.schema ? `${schemaConstName(options.schema)}.table` : "pgTable";
   const lines: string[] = [];
-  lines.push(`export const ${lowerFirst(plural(base.name))} = ${tableFactory}("${tableName}", {`);
+  lines.push(`export const ${tsTableConst(base.name)} = ${tableFactory}("${tableName}", {`);
   lines.push(`  id: ${drizzleIdColumn("id")}.primaryKey(),`);
   // A childless base's table is concrete-shaped: no `kind` column.
   if (isDiscriminatedTphBase(base, ctx.aggregates)) lines.push(`  kind: text("kind").notNull(),`);
@@ -1067,7 +1031,7 @@ function emitValueCollectionTable(
   const vo = findValueObjectInScope(ctx, vc.voName);
   const tableName = options.prefix ? `${options.prefix}${vc.childTable}` : vc.childTable;
   const tableFactory = options.schema ? `${schemaConstName(options.schema)}.table` : "pgTable";
-  const ownerTableConst = lowerFirst(plural(ownerName));
+  const ownerTableConst = tsTableConst(ownerName);
   const lines: string[] = [];
   lines.push(`export const ${vc.tableConst} = ${tableFactory}("${tableName}", {`);
   // `.references()` mirrors the migration's `FOREIGN KEY … REFERENCES …
@@ -1117,13 +1081,13 @@ function emitTable(
   // `pgTable(...)` — same shape on the database side, Drizzle
   // qualifies the SQL with the schema name.
   const tableFactory = options.schema ? `${schemaConstName(options.schema)}.table` : "pgTable";
-  lines.push(`export const ${lowerFirst(plural(name))} = ${tableFactory}("${tableName}", {`);
+  lines.push(`export const ${tsTableConst(name)} = ${tableFactory}("${tableName}", {`);
   lines.push(`  id: ${drizzleIdColumn("id")}.primaryKey(),`);
   if (parentName) {
     // `.references()` mirrors the migration's `FOREIGN KEY … REFERENCES …
     // ON DELETE CASCADE` so the Drizzle schema's relational metadata matches
     // the DDL Loom emits.
-    const parentTableConst = lowerFirst(plural(parentName));
+    const parentTableConst = tsTableConst(parentName);
     lines.push(
       `  parentId: ${drizzleIdColumn(`${snake(parentName)}_id`)}.notNull().references(() => ${parentTableConst}.id, { onDelete: "cascade" }),`,
     );
@@ -1200,14 +1164,21 @@ function pascalize(s: string): string {
  *  against a migrated one proposes dropping the index. */
 function uniqueIndexEntries(agg: AggregateIR, tableName: string): string[] {
   const softDeletable = agg.capabilities?.includes("softDeletable") ?? false;
-  return (agg.uniqueKeys ?? []).map((uk) => {
-    const fields = uniqueKeyFields(agg, uk);
+  const entry = (fields: readonly string[], predicate: string | undefined): string => {
     const cols = fields.map((c) => snake(c));
     const key = `${lowerFirst(agg.name)}${fields.map(pascalize).join("")}Uq`;
     const on = fields.map((c) => `table.${c}`).join(", ");
-    const where = softDeletable ? ".where(sql`is_deleted = false`)" : "";
+    const where = predicate ? `.where(sql\`${predicate}\`)` : "";
     return `    ${key}: uniqueIndex("${tableName}_${cols.join("_")}_uq").on(${on})${where},`;
-  });
+  };
+  const deleted = softDeletable ? "is_deleted = false" : undefined;
+  const member = agg.activeUniqueKey;
+  return [
+    ...(agg.uniqueKeys ?? []).map((uk) => entry(uniqueKeyFields(agg, uk), deleted)),
+    ...(member
+      ? [entry(member.fields, deleted ? `${deleted} AND ${member.where}` : member.where)]
+      : []),
+  ];
 }
 
 function drizzleColumnLines(f: FieldIR, ctx: BoundedContextIR): string[] {

@@ -952,6 +952,7 @@ function provenanceRecordEntity(pgSchema: string | undefined): {
       TEXT("scopeId", { nullable: true }),
       TEXT("actorId", { nullable: true }),
       TEXT("parentId", { nullable: true }),
+      TEXT("tenantId", { nullable: true }),
     ],
     pgSchema,
   );
@@ -1032,7 +1033,8 @@ function projectionStateColumns(proj: ProjectionIR, ctx: EnrichedBoundedContextI
  *  row frees its key), which MikroORM only expresses as the index's full DDL. */
 function mikroUniquesLines(agg: EnrichedAggregateIR, pool: AggPool): string[] {
   const keys = agg.uniqueKeys ?? [];
-  if (keys.length === 0) return [];
+  const member = agg.activeUniqueKey;
+  if (keys.length === 0 && !member) return [];
   const table = aggregateTableName(agg, pool);
   const softDeletable = agg.capabilities?.includes("softDeletable") ?? false;
   const entries = keys.map((uk) => {
@@ -1046,6 +1048,13 @@ function mikroUniquesLines(agg: EnrichedAggregateIR, pool: AggPool): string[] {
     const props = fields.map((c) => JSON.stringify(c)).join(", ");
     return `    { name: "${name}", properties: [${props}] },`;
   });
+  if (member) {
+    const cols = member.fields.map((c) => snake(c));
+    const name = `${table}_${cols.join("_")}_uq`;
+    const where = softDeletable ? `is_deleted = false and ${member.where}` : member.where;
+    const ddl = `create unique index "${name}" on "${table}" (${cols.map((c) => `"${c}"`).join(", ")}) where ${where}`;
+    entries.push(`    { name: "${name}", expression: ${JSON.stringify(ddl)} },`);
+  }
   return [`  uniques: [`, ...entries, `  ],`];
 }
 

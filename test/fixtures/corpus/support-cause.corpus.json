@@ -39,6 +39,14 @@
     }
   },
   "authzGate": {
+    "getById GET /api/member_erasures/{id}": "closedErasureRead",
+    "find GET /api/member_erasures": "closedErasureRead",
+    "explicitHandler GET /api/member_erasures": "closedErasureRead",
+    "workflowInstances GET /api/workflows/member_erase_everywhere/instances": "macroClosedGate",
+    "workflowInstances GET /api/workflows/member_erase_everywhere/instances/{id}": "macroClosedGate",
+    "explicitHandler GET /api/workflows/member_erase_everywhere/instances": "macroClosedGate",
+    "explicitHandler GET /api/workflows/member_erase_everywhere/instances/{id}": "macroClosedGate",
+    "explicitHandler GET /api/me/memberships": "signedInGate",
     "explicitHandler GET /api/access_records/{id}": "oneSeededId",
     "explicitHandler GET /api/access_records": "sharedTenancyIdentity",
     "//": "The fixture's subject is the cause sweep, driven by its `test e2e` scenarios under a support person, a member and a clerk.  Both harness principals hold no membership in the seeded tenant, so every route refuses both alike: the tenant floor and the membership 403 are shared, not told apart.  The masked reads answer with a body, not a status.",
@@ -84,8 +92,9 @@
   },
   "typing": {
     "ir-differs": {
-      "n": 2,
-      "why": "the bare `null` literals of the membership's erase operation (`email := null`) and invite precondition (`email != null`): the pass types them never?, the IR's untyped null literal carries the string placeholder"
+      "n": 4,
+      "why": "the bare `null` literals of the membership's erase operation (`email := null`) and invite precondition (`email != null`): the pass types them never?, the IR's untyped null literal carries the string placeholder; and the founding create's `owner == null ||` test (with the invite's `email == null ||` test where a membership is declared): bare `null` literals the macros write",
+      "issue": "#8478"
     },
     "unknown{no-rule}": {
       "n": 4,

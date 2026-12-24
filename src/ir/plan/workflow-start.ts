@@ -110,6 +110,7 @@ export function startHandler(start: WorkflowStart): CommandHandlerIR {
     name: start.workflow.name,
     params: create.params,
     extern: false,
+    ...(create.rateLimit ? { rateLimit: create.rateLimit } : {}),
     statements: create.statements,
     savesAtExit: create.savesAtExit,
     returnTags: create.returnTags,

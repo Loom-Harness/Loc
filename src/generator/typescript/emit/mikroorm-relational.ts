@@ -9,8 +9,10 @@
 
 import { readOrderFor } from "../../../ir/enrich/read-scope.js";
 import { rowVersionGuarded } from "../../../ir/enrich/version-check.js";
+import { claimsReadRows } from "../../../ir/plan/delivery.js";
 import { hasSavePreconditions } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
+import type { MembershipRolePlan } from "../../../ir/plan/membership-role.js";
 import { queryMethodName } from "../../../ir/plan/query-method.js";
 import { codePointSortFields } from "../../../ir/plan/sort-order.js";
 import { pagedReturn } from "../../../ir/stdlib/generics.js";
@@ -39,6 +41,7 @@ import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { joinColumnName } from "../emit.js";
+import { mikroInviteGuardLines } from "../invite-guard.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
 import { ownHandle } from "../own-handle.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "../paged-locals.js";
@@ -643,10 +646,14 @@ export function mikroRetrievalMethod(
   // Only the first path segment (a direct column) is used in v1 — nested /
   // collection sort paths are gated by validateRetrievals, same as drizzle.
   const orderBy = `, ${mikroOrderBy(readOrderFor(r.sort), codePointSortFields(agg.fields))}`;
+  // MikroORM takes a pessimistic lock only inside a transaction.
+  const claim = claimsReadRows(agg)
+    ? `, lockMode: ${L.em}.isInTransaction() ? ${T.MikroLockMode}.PESSIMISTIC_PARTIAL_WRITE : undefined`
+    : "";
   return lines(
     `  async ${methodName}(${params}): Promise<${agg.name}[]> {`,
     `    const ${L.em} = this.em.fork({ keepTransactionContext: true });`,
-    `    const ${L.rows} = await ${L.em}.find(${row}, ${filter}, { limit: ${L.page}?.limit, offset: ${L.page}?.offset${orderBy}${ignoring ? `, ${ignoring}` : ""} });`,
+    `    const ${L.rows} = await ${L.em}.find(${row}, ${filter}, { limit: ${L.page}?.limit, offset: ${L.page}?.offset${orderBy}${claim}${ignoring ? `, ${ignoring}` : ""} });`,
     `    requestLog().debug({ event: "find_executed", aggregate: "${agg.name}", find: "${r.name}", rows: ${L.rows}.length });`,
     ...hydrateTail(L),
     `  }`,
@@ -661,6 +668,10 @@ export function renderMikroRepository(
   foreign: readonly ForeignProbe[] = [],
   /** The context's database, on a deployable with several (`ownHandle`). */
   database?: string,
+  /** What the save checks before anything else (`attachCheckLines`). */
+  attach: readonly string[] = [],
+  /** `agg` is the system's membership table. */
+  membership?: MembershipRolePlan,
 ): string {
   // TPH (aggregate-inheritance.md, sharedTable): a concrete subtype is a
   // subclass schema of the base's single-table-inheritance root, so `row` is
@@ -1030,11 +1041,13 @@ export function renderMikroRepository(
       : versioned
         ? `  async save(aggregate: ${agg.name}, expectedVersion?: number): Promise<void> {`
         : `  async save(aggregate: ${agg.name}): Promise<void> {`,
+    ...attach,
     ...MIKRO_OUTBOX_DRAIN_LINES,
     versioned && savedVersionDecl("    "),
-    ...refPortLines(foreign),
+    ...refPortLines(agg, ctx, foreign, "mikroorm"),
     ...mikroSaveTxLines([
       // Reference admission first, so a refused reference writes nothing.
+      ...(membership ? mikroInviteGuardLines(membership) : []),
       ...mikroRefAdmissionLines(agg, ctx, foreign),
       ...(guarded ? guardedSaveLines : versioned ? versionedSaveLines : [upsertCall]),
       ...(hasAssocs ? assocSaveLines(agg, "em", "    ") : []),

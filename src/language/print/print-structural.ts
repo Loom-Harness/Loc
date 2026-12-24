@@ -849,7 +849,8 @@ function printSavePrecondition(node: import("../generated/ast.js").SavePrecondit
 /** `observe <event>, … [when <expr>] { ... }` — the observe lifecycle verb. */
 function printObserveDecl(node: import("../generated/ast.js").ObserveDecl): string {
   const guard = node.guard ? ` when ${printExpr(node.guard)}` : "";
-  return block(`observe ${node.events.join(", ")}${guard}`, () =>
+  const tags = node.tags.length > 0 ? `(${node.tags.join(", ")})` : "";
+  return block(`observe ${node.events.join(", ")}${tags}${guard}`, () =>
     (node.body ?? []).map((st) => printStmt(st)),
   );
 }
@@ -946,7 +947,7 @@ function printAggregate(node: Aggregate): string {
   // same category as `crossTenant` (participation in a compiler-owned facility).
   const audited = node.audited ? " audited" : "";
   return declBlock(
-    `${abstract}aggregate ${node.name}${ext}${persistedAs}${shape}${inheritanceUsing}${crossTenant}${audited}${printHeader(node.header, appliedCapabilities(node))}`,
+    `${abstract}aggregate ${node.name}${ext}${persistedAs}${shape}${inheritanceUsing}${crossTenant}${audited}${printLimits(node.limits)}${printHeader(node.header, appliedCapabilities(node))}`,
     () => node.members.filter((m) => !isAppliedCapability(m)).map(printStructural),
   );
 }
@@ -1283,7 +1284,7 @@ function printProperty(node: Property): string {
   const provenanced = `${node.provenanced ? " provenanced" : ""}${node.unchecked ? " unchecked" : ""}`;
   const sensitivity =
     node.sensitivity && node.sensitivity.tags.length > 0
-      ? ` sensitive(${node.sensitivity.tags.join(", ")})`
+      ? ` sensitive(${node.sensitivity.tags.join(", ")})${node.sensitivity.subject ? ` of ${node.sensitivity.subject}` : ""}`
       : "";
   const access = node.access ? ` ${node.access}` : "";
   // `= <expr>` default clause — grammar places it after the access modifier
@@ -1351,13 +1352,24 @@ function callableSig(node: { extern?: boolean; audited?: boolean }): string {
   return `${node.extern ? " extern" : ""}${node.audited ? " audited" : ""}`;
 }
 
+function printLimits(limits: readonly import("../generated/ast.js").RateLimit[]): string {
+  return limits
+    .map(
+      (l) =>
+        ` rateLimited(${l.args.map((a) => `${a.name ? `${a.name}: ` : ""}${printExpr(a.value)}`).join(", ")})`,
+    )
+    .join("");
+}
+
 function callableGates(node: {
   gates: readonly import("../generated/ast.js").Expression[];
   when?: import("../generated/ast.js").Expression;
+  limits: readonly import("../generated/ast.js").RateLimit[];
 }): string {
   const gate = node.gates.map((g) => ` requires ${printExpr(g)}`).join("");
   const when = node.when ? ` when ${printExpr(node.when)}` : "";
-  return `${gate}${when}`;
+  const limits = printLimits(node.limits);
+  return `${gate}${when}${limits}`;
 }
 
 function printFunctionDecl(node: FunctionDecl): string {

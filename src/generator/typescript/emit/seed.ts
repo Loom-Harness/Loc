@@ -42,6 +42,7 @@ import {
 } from "../../_persistence/seed-datasets.js";
 import { renderSeedRowInsert } from "../../sql-pg.js";
 import { aggregateModule, barrel, NODE_FILES, NODE_MODULES, repositoryModule } from "../layout.js";
+import { openRepository } from "../open-repository.js";
 import { renderTsExpr } from "../render-expr.js";
 import { DB, refsTsSymbol, T, TT } from "../ts-symbols.js";
 
@@ -222,7 +223,8 @@ function renderDatasetFn(
   // One repository instance per distinct aggregate used on the domain path.
   const domainAggs = [...new Set(entries.filter((e) => !e.raw).map((e) => e.row.aggregate))];
   const repoDecls = domainAggs.map(
-    (a) => `  const ${repoVar(a)} = new ${a}Repository(db, NoopDomainEventDispatcher);`,
+    (a) =>
+      `  const ${repoVar(a)} = ${openRepository(`${a}Repository`, "db", "NoopDomainEventDispatcher")};`,
   );
   const saveLines = entries.map((e) =>
     e.raw

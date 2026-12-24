@@ -141,15 +141,15 @@ describe("a missing tenancy claim refuses the write (F-018)", () => {
     ]) {
       const src = await file(suffix);
       // The stamp reads the operating tenant — a derived member, not a token
-      // claim — so the message names the operating organization.
-      expect(src, suffix).toContain("this request has no operating organization");
+      // claim — so the message names the operating tenant.
+      expect(src, suffix).toContain("this request has no operating tenant");
       expect(src, suffix).not.toContain('\\"operatingTenant\\" claim');
     }
   });
 
   it("guards the tenant stamp exactly once", async () => {
     const src = await file("api_node/platform/audit-stamp.ts");
-    expect((src.match(/no operating organization/g) ?? []).length).toBe(1);
+    expect((src.match(/no operating tenant/g) ?? []).length).toBe(1);
     // The other refusal is the tenant-less insert's: no principal, no tenant.
     expect((src.match(/throw new ForbiddenError\(/g) ?? []).length).toBe(2);
   });

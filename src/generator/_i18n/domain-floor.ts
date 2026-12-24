@@ -35,7 +35,7 @@ import type {
   StmtIR,
   WorkflowStmtIR,
 } from "../../ir/types/loom-ir.js";
-import { singleFieldShape } from "../../ir/util/invariant-classify.js";
+import { ruleMember, singleFieldShape } from "../../ir/util/invariant-classify.js";
 import { hasValueObjectInvariants } from "../../ir/util/value-object-invariants.js";
 import { walkStmtsDeep, walkWorkflowStmtsDeep } from "../../ir/util/walk.js";
 import { floorRuleText } from "./rule-text.js";
@@ -101,11 +101,13 @@ export function workflowPreconditionMessages(
 export function workflowPreconditionThrowArgs(
   st: Pick<InvariantIR, "expr" | "guard" | "source" | "message">,
   kind: string,
+  /** The rule's pointer; node passes `nodeRulePointer`. */
+  pointer: (rule: Pick<InvariantIR, "expr" | "guard" | "source">) => string = domainFloorPointer,
 ): string {
   const detail = JSON.stringify(floorRuleText(st));
   const code = domainFloorCode(st.message);
   if (code === undefined) return `${detail}, ${kind}`;
-  return `${detail}, ${kind}, ${JSON.stringify(code)}, ${JSON.stringify(domainFloorPointer(st))}`;
+  return `${detail}, ${kind}, ${JSON.stringify(code)}, ${JSON.stringify(pointer(st))}`;
 }
 
 /** A named `precondition` anywhere under `s` (an `if` branch included). */
@@ -133,9 +135,33 @@ export function domainFloorCode(message: MessageIR | undefined): string | undefi
   return message?.key;
 }
 
+/** The pointer of a node server's domain-floor entry: the same member its wire
+ *  rung names (`ruleMember`). */
+export function nodeRulePointer(rule: Pick<InvariantIR, "expr">): string {
+  const member = ruleMember(rule);
+  return member === null ? "" : `/${member.replace(/~/g, "~0").replace(/\//g, "~1")}`;
+}
+
+/** `x != null && <rule on x>` as the rule on `x`: the null test is part of the
+ *  same field's rule. */
+function withoutOwnNullTest(e: ExprIR): ExprIR {
+  if (e.kind === "paren") return withoutOwnNullTest(e.inner);
+  if (e.kind !== "binary" || e.op !== "&&") return e;
+  const { left, right } = e;
+  if (left.kind !== "binary" || left.op !== "!=" || left.left.kind !== "ref") return e;
+  if (left.right.kind !== "literal" || left.right.lit !== "null") return e;
+  const rule = singleFieldShape({ expr: right, source: "" });
+  return rule?.field === left.left.name ? right : e;
+}
+
 /** The RFC 6901 pointer a tripped rule's domain-floor entry names: `/<field>`
- *  for a single-field-shaped rule, else `""` (the whole request). */
+ *  for a single-field-shaped rule, with or without its own null test, else `""`
+ *  (the whole request). */
 export function domainFloorPointer(rule: Pick<InvariantIR, "expr" | "guard" | "source">): string {
-  const single = singleFieldShape({ expr: rule.expr, guard: rule.guard, source: rule.source });
+  const single = singleFieldShape({
+    expr: withoutOwnNullTest(rule.expr),
+    guard: rule.guard,
+    source: rule.source,
+  });
   return single ? `/${single.field.replace(/~/g, "~0").replace(/\//g, "~1")}` : "";
 }

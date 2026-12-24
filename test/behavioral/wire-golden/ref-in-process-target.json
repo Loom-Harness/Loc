@@ -47,6 +47,8 @@
         "acct": "<uuid>",
         "id": "<volatile:key>",
         "loc": "<uuid>",
+        "near": [],
+        "note": "",
         "rates": [
           "<uuid>"
         ],
@@ -59,6 +61,7 @@
       "path": "/api/accts/{id}",
       "status": 200,
       "body": {
+        "closed": false,
         "id": "<volatile:key>",
         "name": "main",
         "rowVersion": 1
@@ -101,6 +104,7 @@
       "path": "/api/locs/{id}",
       "status": 200,
       "body": {
+        "closed": false,
         "id": "<volatile:key>",
         "name": "north",
         "rowVersion": 1
@@ -220,6 +224,8 @@
             "acct": "<uuid>",
             "id": "<volatile:key>",
             "loc": null,
+            "near": [],
+            "note": "",
             "rates": [
               "<uuid>"
             ],
@@ -239,6 +245,7 @@
       "status": 200,
       "body": [
         {
+          "closed": false,
           "id": "<volatile:key>",
           "name": "theirs",
           "rowVersion": 1
@@ -296,6 +303,211 @@
     },
     {
       "seq": 22,
+      "method": "POST",
+      "path": "/api/accts",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 23,
+      "method": "POST",
+      "path": "/api/accts",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 24,
+      "method": "POST",
+      "path": "/api/locs",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 25,
+      "method": "POST",
+      "path": "/api/locs",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 26,
+      "method": "POST",
+      "path": "/api/locs",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 27,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 28,
+      "method": "POST",
+      "path": "/api/orders/{id}/around",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 29,
+      "method": "POST",
+      "path": "/api/accts/{id}/close",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 30,
+      "method": "POST",
+      "path": "/api/accts/{id}/close",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 31,
+      "method": "POST",
+      "path": "/api/locs/{id}/close",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 32,
+      "method": "POST",
+      "path": "/api/locs/{id}/close",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 33,
+      "method": "GET",
+      "path": "/api/accts/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Acct {id} not found",
+        "instance": "/api/accts/{id}",
+        "params": {
+          "type": "Prod.Acct"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 34,
+      "method": "GET",
+      "path": "/api/locs/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Loc {id} not found",
+        "instance": "/api/locs/{id}",
+        "params": {
+          "type": "Sales.Loc"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 35,
+      "method": "POST",
+      "path": "/api/orders/{id}/annotate",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 36,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 200,
+      "body": {
+        "acct": "<uuid>",
+        "id": "<volatile:key>",
+        "loc": "<uuid>",
+        "near": [
+          "<uuid>"
+        ],
+        "note": "kept",
+        "rates": [],
+        "rowVersion": 3
+      }
+    },
+    {
+      "seq": 37,
+      "method": "POST",
+      "path": "/api/orders/{id}/around",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 38,
+      "method": "POST",
+      "path": "/api/orders/{id}/around",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/orders/{id}/around",
+        "params": {
+          "type": "Sales.Order"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 39,
+      "method": "POST",
+      "path": "/api/orders/{id}/move",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/orders/{id}/move",
+        "params": {
+          "type": "Sales.Order"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 40,
+      "method": "POST",
+      "path": "/api/orders/{id}/move",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/orders/{id}/move",
+        "params": {
+          "type": "Sales.Order"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 41,
       "method": "PATCH",
       "path": "/api/accts",
       "status": 405,
@@ -309,7 +521,7 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 42,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -323,7 +535,7 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 43,
       "method": "POST",
       "path": "/api/accts",
       "status": 400,
@@ -337,13 +549,85 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 44,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
       "body": {
         "id": "<volatile:key>",
         "tenantId": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 45,
+      "method": "POST",
+      "path": "/api/accts/{id}/close",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Acct {id} not found",
+        "instance": "/api/accts/{id}/close",
+        "params": {
+          "type": "Prod.Acct"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 46,
+      "method": "POST",
+      "path": "/api/accts/{id}/close",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Acct {id} not found",
+        "instance": "/api/accts/{id}/close",
+        "params": {
+          "type": "Prod.Acct"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 47,
+      "method": "POST",
+      "path": "/api/accts/{id}/close",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Acct {id} not found",
+        "instance": "/api/accts/{id}/close",
+        "params": {
+          "type": "Prod.Acct"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 48,
+      "method": "POST",
+      "path": "/api/orders/{id}/around",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "near is required",
+            "pointer": "/near"
+          }
+        ],
+        "instance": "/api/orders/{id}/around",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
       }
     }
   ]

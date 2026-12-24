@@ -10,8 +10,11 @@ import {
   harvestNames,
   isTypeSlot,
   LANDINGS,
+  LOWERED,
   landedNames,
   landingModel,
+  loweredModel,
+  loweredNames,
   NAME_SLOTS,
   NEUTRAL_NAME,
   NEUTRAL_TYPE,
@@ -156,54 +159,135 @@ export function typeErrors(
   return out;
 }
 
-/** The names sweep, over the ids `mine` picks.  The `known` failures are tried
+/** One slot of a names sweep: the names to try, and the model that holds some. */
+interface NameSlot {
+  /** `name/<slot>.`, what the ids of its cells start with. */
+  readonly prefix: string;
+  readonly names: readonly string[];
+  readonly model: (names: readonly string[]) => string;
+  /** The names built on the slot's own unit (`loadW0`): they clash in unit 0,
+   *  so each is tried there. */
+  readonly ownUnit: (name: string) => boolean;
+}
+
+/** The slots' names, over the ids `mine` picks.  The `known` failures are tried
  *  alone, whether or not an emitter still writes the name, so an entry outlives
- *  its defect only until the next run; the rest share models, and a model that
- *  does not compile is retried name by name. */
-export async function sweepNames(
+ *  its defect only until the next run; so are the names of the slot's own unit.
+ *  The rest share models: a refused one drops the name the refusal quotes, and one
+ *  that does not compile is retried name by name. */
+async function sweepSlots(
+  slots: readonly NameSlot[],
   mine: (id: string) => boolean,
   known: readonly string[],
 ): Promise<Outcome[]> {
-  const harvest = new Map<string, Map<string, string>>();
-  for (const slot of Object.keys(NAME_SLOTS)) {
-    const g = await generate(nameModel(slot, [isTypeSlot(slot) ? NEUTRAL_TYPE : NEUTRAL_NAME]));
-    if (!("files" in g)) throw new Error(`the '${slot}' slot does not generate: ${g.errors[0]}`);
-    harvest.set(slot, projectOf(g.files, DIR.node));
-  }
-  const harvested = harvestNames(harvest);
-  const idOf = (slot: string, name: string): string => `name/${slot}.${name}`;
+  const single = (slot: NameSlot, name: string): Cell => ({
+    id: slot.prefix + name,
+    source: slot.model([name]),
+  });
+  const group = (slot: NameSlot, names: readonly string[]) => ({
+    slot,
+    names,
+    cell: { id: `${slot.prefix}#${names.join("+")}`, source: slot.model(names) },
+  });
+  const outcome = (
+    slot: NameSlot,
+    name: string,
+    verdict: Verdict,
+    errors: readonly string[] = [],
+  ): Outcome => ({ id: slot.prefix + name, verdict, errors });
   const alone: Cell[] = [];
-  const joint: { readonly cell: Cell; readonly members: readonly Cell[] }[] = [];
-  for (const slot of Object.keys(NAME_SLOTS)) {
-    const single = (name: string): Cell => ({
-      id: idOf(slot, name),
-      source: nameModel(slot, [name]),
-    });
-    const prefix = idOf(slot, "");
-    const failing = known.filter((id) => id.startsWith(prefix) && mine(id));
-    alone.push(...failing.map((id) => single(id.slice(prefix.length))));
-    const names = (isTypeSlot(slot) ? harvested.types : harvested.values).filter((n) =>
-      slotTakes(slot, n),
-    );
-    const rest = names.filter((n) => mine(idOf(slot, n)) && !failing.includes(idOf(slot, n)));
-    for (let i = 0; i < rest.length; i += NAMES_PER_MODEL) {
-      const group = rest.slice(i, i + NAMES_PER_MODEL);
-      joint.push({
-        cell: { id: `name/${slot}#${i}`, source: nameModel(slot, group) },
-        members: group.map(single),
-      });
-    }
+  const joint: ReturnType<typeof group>[] = [];
+  for (const slot of slots) {
+    const { prefix, names, ownUnit } = slot;
+    const failing = known
+      .filter((id) => id.startsWith(prefix))
+      .map((id) => id.slice(prefix.length));
+    const apart = new Set([...failing, ...names.filter(ownUnit)].filter((n) => mine(prefix + n)));
+    alone.push(...[...apart].map((n) => single(slot, n)));
+    const rest = names.filter((n) => mine(prefix + n) && !apart.has(n));
+    for (let i = 0; i < rest.length; i += NAMES_PER_MODEL)
+      joint.push(group(slot, rest.slice(i, i + NAMES_PER_MODEL)));
   }
   const first = await sweep([...alone, ...joint.map((s) => s.cell)], "node", BATCH / 5);
   const verdicts = new Map(first.map((o) => [o.id, o]));
   const out: Outcome[] = alone.map((c) => verdicts.get(c.id)!);
   const retry: Cell[] = [];
-  for (const s of joint) {
-    if (verdicts.get(s.cell.id)!.verdict === "ok")
-      out.push(...s.members.map(({ id }): Outcome => ({ id, verdict: "ok", errors: [] })));
-    else retry.push(...s.members);
+  for (let groups = joint; groups.length > 0; ) {
+    const shrunk: typeof joint = [];
+    for (const g of groups) {
+      const { verdict, errors } = verdicts.get(g.cell.id)!;
+      const refused =
+        verdict === "refused" ? g.names.filter((n) => errors[0]!.includes(`'${n}'`)) : [];
+      if (verdict === "ok") out.push(...g.names.map((n) => outcome(g.slot, n, "ok")));
+      else if (refused.length === 0) retry.push(...g.names.map((n) => single(g.slot, n)));
+      else {
+        // The refusal names its culprits; the others share a model again.
+        out.push(...refused.map((n) => outcome(g.slot, n, "refused", errors)));
+        const rest = g.names.filter((n) => !refused.includes(n));
+        if (rest.length > 0) shrunk.push(group(g.slot, rest));
+      }
+    }
+    if (shrunk.length > 0)
+      for (const o of await sweep(
+        shrunk.map((g) => g.cell),
+        "node",
+        BATCH / 5,
+      ))
+        verdicts.set(o.id, o);
+    groups = shrunk;
   }
   return retry.length > 0 ? [...out, ...(await sweep(retry, "node"))] : out;
+}
+
+/** The files of `source`'s deployable; a harvest model that does not generate
+ *  is a mistake in the sweep. */
+async function harvestOf(what: string, source: string): Promise<Map<string, string>> {
+  const g = await generate(source);
+  if (!("files" in g)) throw new Error(`the '${what}' slot does not generate: ${g.errors[0]}`);
+  return projectOf(g.files, DIR.node);
+}
+
+/** An author's name in every slot that binds one, under the emitters' own. */
+export async function sweepNames(
+  mine: (id: string) => boolean,
+  known: readonly string[],
+): Promise<Outcome[]> {
+  const harvest = new Map<string, Map<string, string>>();
+  for (const slot of Object.keys(NAME_SLOTS))
+    harvest.set(
+      slot,
+      await harvestOf(slot, nameModel(slot, [isTypeSlot(slot) ? NEUTRAL_TYPE : NEUTRAL_NAME])),
+    );
+  const harvested = harvestNames(harvest);
+  return sweepSlots(
+    Object.entries(NAME_SLOTS).map(([slot, { unit }]) => ({
+      prefix: `name/${slot}.`,
+      names: (isTypeSlot(slot) ? harvested.types : harvested.values).filter((n) =>
+        slotTakes(slot, n),
+      ),
+      model: (names) => nameModel(slot, names),
+      ownUnit: (n) => unit !== undefined && n.toLowerCase().includes(`${unit}0`.toLowerCase()),
+    })),
+    mine,
+    known,
+  );
+}
+
+/** A declaration in every slot that binds it in lower case, under the reserved
+ *  words and the names of the modules it lands in. */
+export async function sweepLowered(
+  mine: (id: string) => boolean,
+  known: readonly string[],
+): Promise<Outcome[]> {
+  const slots: NameSlot[] = [];
+  for (const slot of Object.keys(LOWERED))
+    slots.push({
+      prefix: `lowered/${slot}.`,
+      names: loweredNames(await harvestOf(slot, loweredModel(slot, [NEUTRAL_TYPE]))),
+      model: (names) => loweredModel(slot, names),
+      ownUnit: () => false,
+    });
+  return sweepSlots(slots, mine, known);
 }
 
 /** Every type name of the modules an author's type lands in, taken by that

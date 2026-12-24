@@ -36,10 +36,13 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `capabilityOrigin` on a hand-written one, as for a precondition, and an
   // `in { … }` test line's `tenant` and `reason` (each absent when the line omits it).
   // A `fail send` test line's `context` is absent when the author writes the
-  // record unqualified.
+  // record unqualified.  An aggregate's `readObservers` are absent when it
+  // declares none, and a read observer's `tags` (every tag), `guard` and
+  // `capabilityOrigin` as for an observer.
   // A stamp assignment's `capability` is absent on one an aggregate's own
-  // `stamp` block writes.
-  "aggregate.ts": 22,
+  // `stamp` block writes.  An aggregate's `activeUniqueKey` is absent on every
+  // aggregate but the system's membership table.
+  "aggregate.ts": 27,
 
   // Kept: the read clauses a find may lack (`requires`, `filter`,
   // `criterionRef`, `defaultSort`) and its four synthesis flags, the history
@@ -55,9 +58,10 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // pools (absent on a loose, single-context lowering), a seed row's
   // `label` (absent on an unlabelled row), the marks of a declaration that
   // belongs to no one context: a payload's `systemLevel` and the `builtin` of an
-  // enum, value object and payload (absent on a context's own declaration), and
+  // enum, value object and payload (absent on a context's own declaration),
   // `joinsTenancy` with its registry (absent on a context that writes no
-  // `has multitenancy`, or names none).
+  // `has multitenancy`, or names none), and a context's own `readObservers`
+  // (absent when it declares none).
   "context.ts": 34,
 
   // Kept: a binding's per-kind knobs (absent = not declared, which the
@@ -85,8 +89,12 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
 
   // Kept: `AssociationIR.unchecked` is absent on a checked collection; the join table
   // reads it to leave the target column without a foreign key.  `UniqueKeyIR.ignoring`
-  // is absent on every key but `unique (…) ignoring tenantOwned`.
-  "members.ts": 14,
+  // is absent on every key but `unique (…) ignoring tenantOwned`.  A field's
+  // `subjectField` is absent unless its `sensitive(…)` is written `of <field>`.
+  // `OperationIR.patch` is absent on every operation whose body has no `patch(…)`.
+  // `FieldIR.exposed` is set only where the author wrote the opt-out.
+  // `OperationIR.rateLimit`: present only under a `rateLimited(…)` clause.
+  "members.ts": 17,
 
   // `UnresolvedTypeSite`/`LoweringViolation` carry `origin` through `Sourced`.
   // Kept: the table move's two contexts (qualified form only), an enum rename's
@@ -147,14 +155,16 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `WorkflowIR.instanceTenancy`: present only on a workflow whose instance
   // rows carry a tenant; `branchAnswer` (a create, a command and a query handler):
   // present only on a body that answers from the branches of its last statement
-  // in a form the frozen targets refuse.
-  "workflow.ts": 16,
+  // in a form the frozen targets refuse;
+  // `rateLimit` (command handler, query handler, create):
+  // present only on a header with a `rateLimited(…)` clause.
+  "workflow.ts": 19,
 
   // `projection-let`'s `args` (only a parameterised query-time projection) and
-  // `single` (only `P.get()`).
+  // `single` (only `P.get()`), and `op-call`'s `fromRecord` (only `update(cmd)`).
   // A `factory-let`'s `bypassAll` / `bypassCaps` are absent on a create
   // written without `ignoring`.
-  "workflow-stmt.ts": 18,
+  "workflow-stmt.ts": 19,
 };
 
 /** `name?:` property signatures anywhere in one module's text. */

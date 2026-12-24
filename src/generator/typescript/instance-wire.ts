@@ -29,6 +29,23 @@ import { wireProjectionValue } from "./repository-wire-builder.js";
 export const instanceWireName = (wf: { name: string }): string =>
   `${DOMAIN_NAMES.ts.stem(wf.name)}InstanceWire`;
 
+/** `fulfilmentStateWire`. */
+export const stateWireName = (wf: { name: string }): string =>
+  `${DOMAIN_NAMES.ts.stem(wf.name)}StateWire`;
+
+/** The serializer of the state a body of `wf` holds, or null when it keeps none:
+ *  what a create that returns its own workflow answers.  The state's values are in
+ *  the domain form, whichever way the instance is stored.  `state` is the type the
+ *  store declares for it. */
+export function renderStateWire(
+  wf: WorkflowIR,
+  state: string,
+  ctx: BoundedContextIR,
+): string | null {
+  const shape = wf.instanceWireShape;
+  return shape ? recordWireFunction(stateWireName(wf), shape, ctx, state) : null;
+}
+
 /** The serializer of `wf`'s instances, or null when it keeps none.  The text
  *  holds import markers for `finalizeTsModule`. */
 export function renderInstanceWire(wf: WorkflowIR, ctx: BoundedContextIR): string | null {

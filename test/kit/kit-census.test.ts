@@ -53,6 +53,9 @@ describe("runtime kit census", () => {
       // The write-only marks ship with a value object that has a `secret` field;
       // the verbatim-copy check is below.
       if (f === "platform/write-only.ts") continue;
+      // The cookie origin check ships with an `auth { oidc }` project; its
+      // verbatim-copy check is below.
+      if (f === "platform/auth/cookie-origin.ts") continue;
       // `serve()` ships when the route builders register through it (#7877); the
       // check below pins that nothing ships it.
       if (f === "platform/route.ts") continue;
@@ -60,6 +63,8 @@ describe("runtime kit census", () => {
       // (`src/generator/typescript/gates-builder.ts`); their verbatim-copy check
       // is below.
       if (f === "platform/row.ts" || f === "platform/gate.ts") continue;
+      // The unit of work ships when repositories open with it (#7878, step 10).
+      if (f === "platform/work.ts") continue;
       expect(out.get(f), `${f} is not emitted by any kit consumer`).toBe(
         readFileSync(join(root, f), "utf8"),
       );
@@ -106,6 +111,42 @@ describe("runtime kit census", () => {
       readFileSync(join(root, "platform/write-only.ts"), "utf8"),
     );
     expect((await model("")).has("d/platform/write-only.ts")).toBe(false);
+  });
+
+  it("the cookie origin check ships verbatim, and is mounted, with an OIDC sign-in only", async () => {
+    const model = (auth: string) => `system S {
+  user { id: string }
+  ${auth}
+  subdomain D { context C has handlers {
+    aggregate T is optimisticallyConcurrent, has crud { title: string }
+  } }
+  api A has routes(of: D)
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000  auth: required }
+}
+language Domain { term T { plural: Ts } }`;
+    const file = "d/platform/auth/cookie-origin.ts";
+    const oidc = await generateSystemFiles(
+      model(
+        'auth { enforcement: opt oidc { issuer: "https://idp.test" clientId: "a" audience: "a" } }',
+      ),
+    );
+    // The finalizer writes the project-root import relative to the file.
+    expect(oidc.get(file)).toBe(
+      readFileSync(join(root, "platform/auth/cookie-origin.ts"), "utf8").replace(
+        "~/platform/obs/als",
+        "../obs/als",
+      ),
+    );
+    const app = oidc.get("d/host/app.ts")!;
+    expect(app.indexOf("cookieOriginGuard())")).toBeGreaterThan(-1);
+    expect(app.indexOf("cookieOriginGuard())")).toBeLessThan(
+      app.indexOf('app.use("*", authMiddleware)'),
+    );
+    const stub = await generateSystemFiles(model(""));
+    expect(stub.has(file)).toBe(false);
+    expect(stub.get("d/host/app.ts")).not.toContain("cookieOriginGuard");
   });
 
   it("the kit is checked against the versions a generated project installs", () => {

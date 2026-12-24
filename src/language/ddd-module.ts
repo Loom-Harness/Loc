@@ -1,9 +1,11 @@
 import {
+  type Cancellation,
   DefaultIndexManager,
   DocumentState,
   inject,
   type LangiumDocument,
   type Module,
+  type URI,
 } from "langium";
 import {
   createDefaultModule,
@@ -17,7 +19,7 @@ import {
 import { bootMacros, getMacroRefDeps } from "../macros/index.js";
 import { DddDocumentValidator } from "./ddd-document-validator.js";
 import { DddLinker } from "./ddd-linker.js";
-import { DddScopeComputation, DddScopeProvider } from "./ddd-scope.js";
+import { DddScopeComputation, DddScopeProvider, type VersionedIndex } from "./ddd-scope.js";
 import { DddValidator, registerValidationChecks } from "./ddd-validator.js";
 import { isModel, type Model } from "./generated/ast.js";
 import { DddGeneratedModule, DddGeneratedSharedModule } from "./generated/module.js";
@@ -116,7 +118,22 @@ function hasUnresolvedByNameXref(document: LangiumDocument): boolean {
  *   - one of the documents its macro refs resolved into is in the changed set
  *     (a provider was edited or removed).
  *  Clean documents with unrelated edits are left untouched. */
-class DddIndexManager extends DefaultIndexManager {
+class DddIndexManager extends DefaultIndexManager implements VersionedIndex {
+  contentVersion = 0;
+
+  override async updateContent(
+    document: LangiumDocument,
+    cancelToken?: Cancellation.CancellationToken,
+  ): Promise<void> {
+    await super.updateContent(document, cancelToken);
+    this.contentVersion++;
+  }
+
+  override removeContent(uri: URI): void {
+    super.removeContent(uri);
+    this.contentVersion++;
+  }
+
   override isAffected(document: LangiumDocument, changedUris: Set<string>): boolean {
     if (super.isAffected(document, changedUris)) return true;
     if (changedUris.size === 0) return false;

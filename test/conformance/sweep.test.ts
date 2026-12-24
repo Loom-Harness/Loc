@@ -302,6 +302,41 @@ function fakeApp(leak?: Leak): SweepHost {
   };
 }
 
+describe("what the sweep asks about gated rows", () => {
+  const asked = async (criterion: string, org = "", params = "()") =>
+    (
+      await facts(
+        MODEL.replace(
+          "policy { write Org requires currentUser.role == hr }",
+          `policy { write Org requires currentUser.role == hr  read Emp requires currentUser.role == hr }
+          criterion C${params} of Org = ${criterion}`,
+        ).replace("has crud { name: string }", `has crud { name: string  ${org} }`),
+      )
+    ).asks;
+  const ROW = "exists Emp as e where e.name == this.name && e.salary > 3";
+
+  it("the columns the two rows must share", async () => {
+    const equal = [{ asked: "name", about: "name" }];
+    expect(await asked(`name != "" && !(${ROW})`)).toEqual([
+      { asked: "Emp", about: "Org", equal, sent: [] },
+    ]);
+  });
+
+  it("the columns compared with what the caller sends", async () => {
+    const own = "exists Emp as e where p == e.name && e.salary > 3";
+    expect(await asked(own, "", "(p: string)")).toEqual([
+      { asked: "Emp", about: "Org", equal: [], sent: ["name"] },
+    ]);
+  });
+
+  it.each([
+    ["a row the author publishes", `exposed(${ROW})`, ""],
+    ["a row that decides which rows a caller has", ROW, `filter ${ROW}`],
+  ])("nothing about %s", async (_, criterion, org) => {
+    expect(await asked(criterion, org)).toEqual([]);
+  });
+});
+
 describe("the attack sweep", () => {
   it("finds nothing on an app that keeps every rule, and reaches every route", async () => {
     const r = await runSweep(await facts(), fakeApp());
@@ -644,15 +679,18 @@ describe("the attack sweep", () => {
   // The booted run fails on a finding outside the list and on an entry that no
   // longer shows; this holds the list itself.  Lower a ceiling with the entry
   // you remove; raising one is a leak shipped on purpose.
-  it("the known-leaks list may only shrink, and every leak in it names its issue", () => {
-    const known = JSON.parse(readFileSync(join(BEHAVIORAL, "known-leaks.json"), "utf8")) as {
+  it.each([
+    { list: "known-leaks.json", leaks: 0, declared: 11 },
+    { list: "known-leaks.mikroorm.json", leaks: 0, declared: 9 },
+  ])("$list may only shrink, and every leak in it names its issue", ({ list, ...ceiling }) => {
+    const known = JSON.parse(readFileSync(join(BEHAVIORAL, list), "utf8")) as {
       leaks: { app: string; finding: string; issue: string }[];
       declared: { app: string; finding: string; why: string }[];
       refused: { model: string; code: string }[];
       gaps: { what: string; why: string }[];
     };
-    expect(known.leaks.length).toBe(0);
-    expect(known.declared.length).toBe(10);
+    expect(known.leaks.length).toBe(ceiling.leaks);
+    expect(known.declared.length).toBe(ceiling.declared);
     for (const g of known.gaps) expect(g.why.length, g.what).toBeGreaterThan(20);
     for (const l of known.leaks) expect(l.issue, l.finding).toMatch(/^#\d+$/);
     for (const d of known.declared) expect(d.why.length, d.finding).toBeGreaterThan(20);

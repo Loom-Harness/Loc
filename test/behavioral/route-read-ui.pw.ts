@@ -10,6 +10,10 @@
 
 import { expect, test } from "./fixtures";
 
+// Both tests create a ticket in the one database, and "Home" compares a page
+// against a count read beforehand, so they run one after the other.
+test.describe.configure({ mode: "serial" });
+
 test("the Detail page renders the history its route answers", async ({ page }) => {
   const created = await page.request.post("/api/tickets", { data: { title: "Printer" } });
   expect(created.ok()).toBe(true);

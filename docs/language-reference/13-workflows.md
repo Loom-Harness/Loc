@@ -92,6 +92,7 @@ end
 | `create(p1: T1, p2: T2, …)` | implicit command (positional domain params) | `POST /api/workflows/<snake>` |
 | `create(c: SomeCommand)` | explicit command (single payload param) | `POST /api/workflows/<snake>` |
 | `create(e: SomeEvent) by e.field` | event-triggered starter (single event param + `by`) | in-process dispatch only |
+| `create(e: SomeEvent)` without `by` | refused: it would be a public route taking a forged event (`loom.workflow-event-create-without-by`) | — |
 
 An event is a subscription, never a request body: an event-typed parameter is legal only as the sole parameter of a `by` create, and every other shape is an error (`loom.workflow-create-event-param`).
 
@@ -1197,6 +1198,56 @@ The rules the compiler checks (`D-WORKFLOW-STEPS`):
 
 - A send runs now when the deployable hosts the record's context on the sending context's storage. A send never crosses deployables: another deployable is asked through its api (a `resource … kind: api` call inside a reaction, a durable listener) or told through an event it listens to. A send to another deployable is refused (`loom.workflow-send-outbox-unsupported`); a send to another database of the same deployable is not part of the block's transaction: it runs as one transaction in the target's database and commits there by itself, under a generated effect key whose stored result a re-run of the block returns instead of sending again. A `transactional` workflow cannot hold such a send (`loom.workflow-step-cross-storage`), and the `loom.effect-in-transaction` hint marks it.
 - A sent command's `requires` is checked against the workflow's caller, or the system principal in a reaction.
+
+## Rate limits
+
+`rateLimited(n, per: <duration>, by: <key>)` in the header of a `commandHandler`, `queryHandler` or workflow command `create` admits `n` calls per window for one value of `by:`, and answers 429 with `Retry-After` past it. It comes after the `requires` gates. A hand-written (`extern`) handler takes it too: the generated wrapper counts.
+
+```ddd
+commandHandler ImportOrders(cmd: Import)
+    requires currentUser.role == manager
+    rateLimited(5, per: hours(1), by: currentUser.id) {
+  …
+}
+```
+
+```ts
+// node
+if (!(currentUser.role === "manager")) throw new ForbiddenError(…);
+if (__entry) await openRateLimits(db).take("Sales.ImportOrders", String(currentUser.id), 5, 3600000);
+const __response = await db.transaction(async (tx) => { … });
+```
+
+- **What is counted.** Each request, once, where it enters: after every `requires` of the header, so a caller they refuse uses no quota, and ahead of the body's transaction, so a call whose body fails still counts. A handler a workflow reaches with `send` is not counted, because the workflow's own `create` is the entry. That is what `__entry` says: only the route sets it.
+- **The window** is `days(n)`, `hours(n)` or `minutes(n)`. Windows are fixed and aligned to the epoch, not sliding, so a caller can use one window's quota at its end and the next one's right after.
+- **The key** is one value that is never absent. An optional `by:` is refused, because every caller without it would share one quota. A declaration takes one clause (`loom.rate-limit-invalid`).
+- **Where it is kept.** The counters are the `__rate_limit` table of the deployable's own database, so a limit holds across its replicas.
+- **Where it may stand.** Anywhere else, and on a `create` an event starts, it is `loom.rate-limit-placement`: an event has no caller to refuse. Node renders it; a frozen backend refuses it (`loom.target-frozen-unsupported`).
+- **A clause nothing reaches.** A limit is counted only where a request enters, so a handler reached only by `send` never counts, and neither does an operation no routed handler calls. The clause then does nothing, and `loom.rate-limit-never-counted` warns.
+
+### On an operation or an aggregate
+
+A limit follows its operation, as a `requires` gate does. Every handler a route reaches counts each limited operation its body calls, whether `has handlers` wrote the handler or you did. It counts once per request, even when the body calls the operation in a loop. On an aggregate header the clause is one bucket shared by the public operations, crud's `update` among them; `create` and `destroy` are not operations and are not counted; to limit one, put the clause on its handler. An operation with its own clause uses that one instead.
+
+```ddd
+aggregate Report rateLimited(20, per: minutes(1), by: currentUser.id) has crud {
+  title: string
+  operation export() requires currentUser.role == agent rateLimited(5, per: hours(1), by: currentUser.id) { … }
+  operation rename(to: string) { title := to }   // counted in the aggregate's bucket
+}
+```
+
+```ts
+// node, dispatchExportReportCommand
+if (!(currentUser.role === "agent")) throw new ForbiddenError(…);
+if (__entry) await openRateLimits(db).take("Ops.Report.export", String(currentUser.id), 5, 3600000);
+const __response = await db.transaction(async (tx) => { … o.export(); … });
+```
+
+- **The key** reads only `currentUser`, because the call is counted before the row is loaded. To count by a field of the request, put the clause on the handler.
+- **The gates.** A gate that reads the request alone runs before the count. A gate that reads the row, and `when`, run in the body's transaction, after it, so a caller they refuse has used one call.
+- **Hand-written handlers.** The compiler cannot see what an `extern` body calls: put the clause on the `extern` handler itself.
+<!-- gate: `test/fixtures/corpus/rate-limited.ddd`, `test/ir/rate-limit.test.ts` -->
 
 ## `transactional` & isolation
 

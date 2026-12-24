@@ -84,7 +84,7 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     edits: [
       {
         file: "billing/dispatch.ts",
-        find: 'await tickets.getById(cmd.id);\n    if (!((!currentUser.isSystem) && (currentUser.role === "agent")))',
+        find: 'await tickets.getById(cmd.id);\n    if (!(((!currentUser.isSystem) && (currentUser.role === "agent")) as boolean))',
         replace: "await tickets.getById(cmd.id);\n    if (false)",
       },
     ],
@@ -146,12 +146,14 @@ export const MEMBER_PLANTED_LEAKS: readonly PlantedLeak[] = [
   {
     name: "missing manage gate on a member",
     breaks: "a membership write no longer asks for the manage permission",
-    rule: "requires: Member.changeRole requires currentUser.isSystem || currentUser.permissions.contains(membersManage)",
+    // Named on the invite: the one member the gate can seat is the founder, whom
+    // the founder rule already keeps this caller from changing.
+    rule: "requires: Member create requires currentUser.isSystem || currentUser.permissions.contains(membersManage) && (currentUser.isSystem || currentUser.role == admin || (role != admin))",
     edits: [
       {
         file: "people/dispatch.ts",
-        find: 'if (!((currentUser.isSystem === true) || (currentUser.permissions).includes("core.membersManage"))) throw new ForbiddenError',
-        replace: "if (false) throw new ForbiddenError",
+        find: '((currentUser.isSystem === true) || (currentUser.permissions).includes("core.membersManage")) && ',
+        replace: "(true) && ",
       },
     ],
   },

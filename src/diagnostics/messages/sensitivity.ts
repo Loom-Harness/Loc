@@ -14,6 +14,8 @@ export const messages = {
   // src/ir/validate/checks/sensitivity-checks.ts, sensitive-flow-checks.ts
   "loom.sensitive-flow": (p: { workflow: unknown; field: unknown }) =>
     `workflow '${p.workflow}' routes its events by the \`sensitive\` value '${p.field}', and a routing key is written to log lines.  Route by an id instead.`,
+  "loom.sensitive-subject-missing": (p: { field: unknown; choices: unknown }) =>
+    `'${p.field}' is \`sensitive(…)\` and does not say whose data it is. Write ${p.choices} after the tags. A disclosure is recorded for the row the data is about, and Loom does not guess which that is.`,
   "loom.sensitive-tag-unknown": (p: { tag: unknown; field: unknown; subdomain: unknown }) =>
     p.subdomain === ""
       ? `'${p.field}' is tagged \`sensitive(${p.tag})\`, but its context sits in no subdomain, so no \`sensitivity { … }\` catalogue declares the tag.  Move the context into a subdomain that declares it.`

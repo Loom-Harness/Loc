@@ -12,7 +12,7 @@ import type {
   UniqueKeyIR,
 } from "./members.js";
 import type { StmtIR } from "./stmt.js";
-import type { Sourced } from "./types.js";
+import type { SensitivityTags, Sourced } from "./types.js";
 
 export interface AggregateIR extends Sourced {
   name: string;
@@ -26,6 +26,12 @@ export interface AggregateIR extends Sourced {
    * index (partial under `softDeletable`) from each entry; backends derive
    * the constraint-name → field map for the 23505 → 409 conflict mapping. */
   uniqueKeys: UniqueKeyIR[];
+  /** A uniqueness that holds over the rows `where` selects only, as a partial
+   *  unique index (`fields` are the aggregate's, `where` the Postgres predicate
+   *  over its columns).  Enrichment sets it on the system's membership table: a
+   *  tenant holds one ACTIVE membership of a person.  It follows from the
+   *  tenancy binding, which an emitter holding one aggregate cannot read. */
+  activeUniqueKey?: { fields: readonly string[]; where: string };
   functions: FunctionIR[];
   /** Mutate-kind actions only (the legacy `operation` keyword).
    * `create` / `destroy` actions are intentionally NOT here — they live
@@ -104,6 +110,9 @@ export interface AggregateIR extends Sourced {
   /** `observe` members: bodies run after the write of their join points, in
    *  the save's transaction.  Read through `src/ir/plan/observers.ts`. */
   observers?: ObserverIR[];
+  /** `observe onRead | onDisclose` members of the aggregate itself.  Read
+   *  through `src/ir/plan/read-observers.ts`, which adds the context's. */
+  readObservers?: ReadObserverIR[];
   /** Typed capabilities this aggregate implements (via `with <Cap>` /
    * `implements <Cap>`, at aggregate or context scope).  Sorted + deduped at
    * lowering time; empty when the aggregate implements none.  Capability
@@ -249,6 +258,25 @@ export interface ObserverIR extends Sourced {
   body: StmtIR[];
   /** The capability that contributed this observer, else undefined.  An
    *  `ignoring <Cap>` never drops it. */
+  capabilityOrigin?: string;
+}
+
+/** A read join point: `read` fires for each row an answer serves, `disclose`
+ *  for the `sensitive(…)` fields of it served in clear. */
+export type ReadEventIR = "read" | "disclose";
+
+/** An `observe onRead | onDisclose` member: a body run at the response, before
+ *  it is sent.  It has no host row: a `ref` with `refKind: "served"` is the row
+ *  served (`src/util/observe-ambient.ts`), so one member declared on a context
+ *  reaches every shape the context serves.  Read through
+ *  `src/ir/plan/read-observers.ts`. */
+export interface ReadObserverIR extends Sourced {
+  events: ReadEventIR[];
+  /** `onDisclose(phi, …)`: only fields carrying one of these tags. */
+  tags?: SensitivityTags;
+  guard?: ExprIR;
+  body: StmtIR[];
+  /** The capability that contributed this observer, else undefined. */
   capabilityOrigin?: string;
 }
 

@@ -58,6 +58,7 @@ import type {
   ObjectFieldInit,
   ObjectLit,
   ObserveDecl,
+  ObserveEvent,
   Operation,
   Parameter,
   ParenExpr,
@@ -197,7 +198,7 @@ export function primType(
     | "string"
     /** The built-in record a history read answers. */
     | "AuditEntry",
-  opts: { array?: boolean; optional?: boolean } = {},
+  opts: { array?: boolean; optional?: boolean; paged?: boolean } = {},
 ): TypeRef {
   const origin = currentOrigin();
   const prim: PrimitiveType = tag(mkPrimitiveType({ $type: "PrimitiveType", name }), origin);
@@ -205,7 +206,7 @@ export function primType(
     mkTypeRef({
       $type: "TypeRef",
       base: prim,
-      ctors: [],
+      ctors: opts.paged ? ["paged"] : [],
       alternatives: [],
       array: opts.array ?? false,
       optional: opts.optional ?? false,
@@ -320,20 +321,24 @@ export function field(
     provenanced?: boolean;
     access?: FieldAccess;
     default?: Expression;
-    /** The classification tags of `sensitive(<tags…>)`. */
-    sensitive?: readonly string[];
+    /** `sensitive(<tags…>) of <subject>`: the classification tags, and the
+     *  reference that names whose data it is, or `this` for the row itself. */
+    sensitive?: { readonly tags: readonly string[]; readonly of: string };
     /** The `mask unless <expr>` read mask. */
     maskUnless?: Expression;
   } = {},
 ): Property {
   const origin = currentOrigin();
-  const sensitivity: SensitivityClause | undefined =
-    opts.sensitive && opts.sensitive.length > 0
-      ? tag(
-          mkAst<SensitivityClause>({ $type: "SensitivityClause", tags: [...opts.sensitive] }),
-          origin,
-        )
-      : undefined;
+  const sensitivity: SensitivityClause | undefined = opts.sensitive
+    ? tag(
+        mkAst<SensitivityClause>({
+          $type: "SensitivityClause",
+          tags: [...opts.sensitive.tags],
+          subject: opts.sensitive.of,
+        }),
+        origin,
+      )
+    : undefined;
   const prop: Property = tag(
     mkProperty({
       $type: "Property",
@@ -405,6 +410,7 @@ export function operation(
       name,
       params,
       gates: split.gates,
+      limits: [],
       body,
       private: opts.private ?? false,
       extern: opts.extern ?? false,
@@ -441,6 +447,7 @@ export function create(
       name: opts.name,
       params,
       gates: split.gates,
+      limits: [],
       body,
       // The callable modifier surface is uniform since M-T5.21 (one
       // `CallableSigModifiers` fragment at every site), so a macro-built node
@@ -480,6 +487,7 @@ export function destroy(
       name: opts.name,
       params,
       gates: split.gates,
+      limits: [],
       body,
       private: false,
       extern: false,
@@ -862,6 +870,7 @@ export function commandHandler(
       audited: false,
       params,
       gates: split.gates,
+      limits: [],
       body,
       ...(opts.returnType ? { returnType: opts.returnType } : {}),
     }),
@@ -901,6 +910,7 @@ export function queryHandler(
       audited: false,
       params,
       gates: split.gates,
+      limits: [],
       returnType,
       body,
     }),
@@ -985,6 +995,8 @@ export function queryProjection(
   source: { aggregate: string; alias: string; where: Expression; ignoring: string[] },
   joins: Array<{ aggregate: string; alias: string; on: Expression }>,
   selects: Array<{ field: string; expr: Expression }>,
+  /** The header `requires` gate. */
+  gate?: Expression,
 ): Projection & ContextMember {
   const origin = currentOrigin();
   const selectNodes = selects.map((s) =>
@@ -1015,9 +1027,11 @@ export function queryProjection(
       source: linkableRef<ProjectionSource>(source.aggregate) as Projection["source"],
       sourceAlias: source.alias,
       filter: source.where,
+      ...(gate ? { gate } : {}),
     }),
     origin,
   );
+  if (gate) setContainer(gate, node, "gate");
   members.forEach((m, i) => {
     setContainer(m, node, "members", i);
   });
@@ -1901,10 +1915,11 @@ export function savePreconditionDecl(
   return node as SavePreconditionAst & AggregateMember;
 }
 
-/** `observe <events> [when <guard>] { <body> }` — an observer, a body run
- * after the write of each listed join point, in the save's transaction. */
+/** `observe <events> [when <guard>] { <body> }` — an observer: a body run
+ * after the write of each listed join point, in the save's transaction, or for
+ * `onRead` / `onDisclose` before an answer is sent. */
 export function observeDecl(
-  events: readonly ("onCreate" | "onUpdate" | "onDelete")[],
+  events: readonly ObserveEvent[],
   body: readonly Statement[],
   guard?: Expression,
 ): ObserveDecl & AggregateMember {
@@ -1913,6 +1928,7 @@ export function observeDecl(
     mkAst<ObserveDecl>({
       $type: "ObserveDecl",
       events: [...events],
+      tags: [],
       body: [...body],
       ...(guard ? { guard } : {}),
     }),
@@ -2040,6 +2056,7 @@ export function aggregate(
       isAbstract: false,
       crossTenant: false,
       audited: false,
+      limits: [],
     }),
     origin,
   );
@@ -2351,6 +2368,8 @@ export function criterionDecl(
 export function workflowDecl(
   name: string,
   members: (Property | WorkflowCreateDecl)[],
+  /** The header `requires`, which gates the instance reads. */
+  gate?: Expression,
 ): Workflow & ContextMember {
   const origin = currentOrigin();
   const node: Workflow = tag(
@@ -2361,9 +2380,11 @@ export function workflowDecl(
       eventSourced: false,
       transactional: false,
       members,
+      ...(gate ? { gate } : {}),
     }),
     origin,
   );
+  if (gate) setContainer(gate, node, "gate");
   members.forEach((m, i) => {
     setContainer(m, node, "members", i);
   });
@@ -2384,6 +2405,7 @@ export function workflowCreate(
       $type: "WorkflowCreateDecl",
       params,
       gates: split.gates,
+      limits: [],
       body,
       private: false,
       extern: false,

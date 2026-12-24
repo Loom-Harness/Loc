@@ -40,7 +40,7 @@ import { provenancedEntries } from "../_payload/provenanced-wire.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { barrel, NODE_MODULES } from "./layout.js";
 import { renderTsType } from "./render-expr.js";
-import { wireProjectionValue } from "./repository-wire-builder.js";
+import { fileUrlExpr, wireProjectionValue } from "./repository-wire-builder.js";
 
 const kit = (name: string): string => ref(tsNamed(NODE_MODULES.wire, name));
 
@@ -284,7 +284,7 @@ export function renderRecordWires(
   if (declared.file) {
     const file: TypeIR = { kind: "primitive", name: "File" };
     fns.push(
-      `export function ${FILE_WIRE}(r: ${renderTsType(file)}) {\n  return ${kit("wire")}({ url: r.url, key: r.key, contentType: r.contentType, size: r.size });\n}`,
+      `export function ${FILE_WIRE}(r: ${renderTsType(file)}) {\n  return ${kit("wire")}({ url: ${fileUrlExpr("r")}, key: r.key, contentType: r.contentType, size: r.size });\n}`,
     );
   }
   if (declared.json) {
@@ -307,10 +307,12 @@ export function recordWireFunction(
   name: string,
   fields: readonly Member[],
   ctx: BoundedContextIR,
+  /** The value's type, where it has a declared one. */
+  type = `{ ${recordMembers(fields, ctx).join("; ")} }`,
 ): string {
   return wireFunction(
     name,
-    `{ ${recordMembers(fields, ctx).join("; ")} }`,
+    type,
     `{ ${fields.map((f) => `${f.name}: ${memberWire(f, ctx)}`).join(", ")} }`,
   );
 }

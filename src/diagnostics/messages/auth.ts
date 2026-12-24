@@ -200,6 +200,12 @@ export const messages = {
     macroName: unknown;
   }) =>
     `denyByDefault: '${p.name}.${p.opName}' is reachable on an 'auth: required' deployable but declares no \`requires\` gate. Its body comes from \`has ${p.macroName}(...)\`, so there is no member here to add one to — name the gate as a \`policy\` and hand it to the macro (\`has ${p.macroName}(requires: <Policy>)\`), or drop \`has ${p.macroName}\` and hand-write the member with its own \`requires\`.`,
+  "loom.default-deny-ungated#denybydefault-is-reachable-macro-no-gate-arg": (p: {
+    name: unknown;
+    opName: unknown;
+    macroName: unknown;
+  }) =>
+    `denyByDefault: '${p.name}.${p.opName}' is reachable on an 'auth: required' deployable but declares no \`requires\` gate. Its body comes from \`${p.macroName}\`, which takes no gate argument. Declare '${p.name}.${p.opName}' yourself with its own \`requires\`: the declared member replaces the generated one.`,
   "loom.default-deny-ungated#denybydefault-workflow": (p: { label: unknown }) =>
     `denyByDefault: workflow '${p.label}' is reachable on an 'auth: required' deployable but declares no \`requires\` gate. Add a \`requires <expr>\` (use \`requires true\` to allow anonymous access).`,
   "loom.default-deny-ungated#denybydefault-find-is-reachable": (p: {
@@ -278,11 +284,11 @@ export const messages = {
   // `AuditEntry` is the record a history read answers; it stands only where a
   // query handler returns that read.
   "loom.audit-entry-position": (p: { position: unknown; positions: unknown }) =>
-    `\`AuditEntry\` is written as ${p.position}, but it is the record a history read answers (\`Repo.history(id)\`), so it stands only as ${p.positions}.  Return the read from a queryHandler declared \`: AuditEntry[]\`.`,
+    `\`AuditEntry\` is written as ${p.position}, but it is the record a history read answers (\`Repo.history(id)\`), so it stands only as ${p.positions}.  Return the read from a queryHandler declared \`: AuditEntry paged\`.`,
   "loom.audit-entry-position#unaudited": (p: { handler: unknown; context: unknown }) =>
-    `queryHandler '${p.handler}' returns \`AuditEntry[]\`, but no aggregate in context '${p.context}' keeps a trail, so there is no history to return.  Declare the aggregate \`is changeAudited\`, and return \`Repo.history(id)\`.`,
+    `queryHandler '${p.handler}' returns \`AuditEntry\` rows, but no aggregate in context '${p.context}' keeps a trail, so there is no history to return.  Declare the aggregate \`is changeAudited\`, and return \`Repo.history(id)\`.`,
   "loom.audit-entry-position#list": () =>
-    "A history read answers a list, so a queryHandler that returns it is declared `: AuditEntry[]` — not a single `AuditEntry`, an optional or a carrier.",
+    "A history read answers a list, so a queryHandler that returns it is declared `: AuditEntry paged` (or `: AuditEntry[]` for a frozen target) — not a single `AuditEntry`, an optional or another carrier.",
   "loom.audit-actor-compared": (p: { where: unknown }) =>
     `'${p.where}' compares the \`actor\` of an \`AuditEntry\`.  A read shows another tenant's actor as an opaque id, but this runs over the stored copy, so it would tell whether a guessed identity is right.  Test it only for absence (\`actor == null\`), and narrow the trail on \`kind\`, \`targetType\`, \`targetId\`, \`action\` or \`at\`.`,
   "loom.audit-history-closed": (p: { context: unknown; aggregates: unknown }) =>

@@ -21,6 +21,7 @@ import {
   SEND_RESULT_COLUMNS,
   SEND_RESULT_PRIMARY_KEY,
 } from "../ir/plan/effect-key.js";
+import { type FileIndex, fileIndexes } from "../ir/plan/file-columns.js";
 import { keepsHistory } from "../ir/plan/history-tables.js";
 import {
   contextHasOutbox,
@@ -38,6 +39,11 @@ import {
 } from "../ir/plan/migration-chains.js";
 import { resolveProjectionFill } from "../ir/plan/projection-fill.js";
 import { type FoldRowSeed, foldRowSeeds } from "../ir/plan/projection-fold.js";
+import {
+  keepsRateLimits,
+  RATE_LIMIT_COLUMNS,
+  RATE_LIMIT_PRIMARY_KEY,
+} from "../ir/plan/rate-limit.js";
 import { INSTANCE_UNKNOWN_TENANT, workflowInstanceRowScope } from "../ir/plan/route-scope.js";
 import {
   eventCompatibility,
@@ -107,6 +113,12 @@ import {
   tphConcretesOf,
   uniqueKeyIndex,
 } from "../ir/util/inheritance.js";
+import {
+  MEMBERSHIP_ACTIVE_PREDICATE,
+  MEMBERSHIP_ISSUED_COLUMN,
+  MEMBERSHIP_REVOKED_COLUMN,
+  MEMBERSHIP_REVOKING_STATUSES,
+} from "../ir/util/membership-aggregate.js";
 import { enumPool, valueObjectPool } from "../ir/util/reachable-types.js";
 import {
   effectiveSavingShape,
@@ -249,6 +261,13 @@ export function schemaFromModule(
   /** Whether a workflow body the deployable hosts sends to another of its
    *  databases (`keepsSendResults`): its chain then keeps `_send_result`. */
   keepsSendResultTable = false,
+  /** Whether the chain's deployable counts `rateLimited` calls
+   *  (`keepsRateLimits`): its chain then keeps `_rate_limit`. */
+  keepsRateLimitTable = false,
+  /** The indexes behind the lookup of a file's holders in a context's tables
+   *  (`fileIndexes`), answered over the system by `buildMigrations`;
+   *  schema-only callers have none. */
+  fileIndexesOf: (ctx: EnrichedBoundedContextIR) => readonly FileIndex[] = () => [],
 ): SchemaSnapshot {
   const tables: TableShape[] = [];
   const withContext = include !== "runtime";
@@ -503,6 +522,8 @@ export function schemaFromModule(
   // schema.
   if (withRuntime && keepsSendResultTable)
     tables.push(sendResultTableShape(module.name, systemTables));
+  if (withRuntime && keepsRateLimitTable)
+    tables.push(rateLimitTableShape(module.name, systemTables));
   // `every:` timer single-fire (decision D-TIMER-SINGLE-FIRE): one claim row
   // per timer, advanced once per period by whichever replica claims it first.
   // Machinery, not domain — no context schema.
@@ -524,6 +545,23 @@ export function schemaFromModule(
       const refSchema = cross?.get(fk.refTable);
       return refSchema === undefined ? [] : [{ ...fk, refSchema }];
     });
+  }
+  for (const ctx of withContext ? module.contexts : []) {
+    for (const f of fileIndexesOf(ctx)) {
+      const t = tables.find((x) => x.name === f.table && x.schema === f.schema);
+      if (!t)
+        throw new Error(`internal: no table '${f.table}' holds the file column '${f.column}'`);
+      t.indexes.push({
+        name: `${t.name}_${f.column}_file_idx`,
+        table: t.name,
+        columns: [f.column],
+        unique: false,
+        ...(f.events
+          ? { predicate: `"type" IN (${f.events.map((e) => `'${e}'`).join(", ")})` }
+          : {}),
+        using: "gin",
+      });
+    }
   }
   for (const t of tables) t.indexes = withoutIndexesImpliedByUnique(t.indexes);
   if (withContext) stampDeclarations(module, tables);
@@ -625,7 +663,7 @@ function withEnumMembers(t: TableShape, enumLookup: EnumLookup): TableShape {
 }
 
 function withoutIndexesImpliedByUnique(indexes: IndexShape[]): IndexShape[] {
-  const key = (i: IndexShape): string => JSON.stringify(i.columns);
+  const key = (i: IndexShape): string => JSON.stringify([i.columns, i.using ?? null]);
   const uniqueKeys = new Set(indexes.filter((i) => i.unique && !i.predicate).map(key));
   if (uniqueKeys.size === 0) return indexes;
   return indexes.filter((i) => i.unique || !!i.predicate || !uniqueKeys.has(key(i)));
@@ -703,6 +741,23 @@ function sendResultTableShape(ownerModule: string, t: SystemTables): TableShape 
       ...(c.default === undefined ? {} : { default: c.default }),
     })),
     primaryKey: [...SEND_RESULT_PRIMARY_KEY],
+    foreignKeys: [],
+    indexes: [],
+  };
+}
+
+/** The `rateLimited` counters: one row per (bucket, key, window). */
+function rateLimitTableShape(ownerModule: string, t: SystemTables): TableShape {
+  return {
+    name: t.name.rateLimit,
+    ...(t.schema === undefined ? {} : { schema: t.schema }),
+    ownerModule,
+    columns: RATE_LIMIT_COLUMNS.map((c) => ({
+      name: c.name,
+      type: { kind: c.type } as ColumnType,
+      nullable: c.nullable,
+    })),
+    primaryKey: [...RATE_LIMIT_PRIMARY_KEY],
     foreignKeys: [],
     indexes: [],
   };
@@ -836,6 +891,9 @@ function provenanceTableShape(ownerModule: string): TableShape {
       { name: "scope_id", type: { kind: "text" }, nullable: true },
       { name: "actor_id", type: { kind: "text" }, nullable: true },
       { name: "parent_id", type: { kind: "text" }, nullable: true },
+      // The tenant that owns the written row, null for a row no tenant owns.  The
+      // frozen backends' writers leave it null (a listed difference).
+      { name: "tenant_id", type: { kind: "text" }, nullable: true },
     ],
     primaryKey: ["trace_id"],
     foreignKeys: [],
@@ -954,9 +1012,9 @@ function projectionTableShape(
  *  hits a relation that doesn't exist yet and the migration aborts (a
  *  child part like `pipelines` sorts alphabetically before its parent
  *  `projects`).  Deterministic Kahn's sort with an alphabetical
- *  tiebreak; a genuine FK cycle (none today — DDD parts/associations
- *  point "up" to roots, forming a DAG) falls back to alphabetical order
- *  for the stuck nodes.  Only FKs whose target is also in this set
+ *  tiebreak.  An FK cycle (two aggregates that refer to each other) has no
+ *  such order: it opens at its first table by name, and
+ *  `closeForeignKeyCycles` moves the key that then points forward.  Only FKs whose target is also in this set
  *  constrain the order; references to already-existing tables (a prior
  *  migration, or another module) are treated as satisfied. */
 /** Schema-qualified table key.  Two tables named `orders` in different
@@ -989,12 +1047,56 @@ function orderTablesByFkDependency(tables: TableShape[]): TableShape[] {
     let idx = remaining.findIndex((t) =>
       [...deps.get(qkey(t.schema, t.name))!].every((d) => emitted.has(d)),
     );
-    if (idx === -1) idx = 0; // cycle — best effort, alphabetical
+    // Only a cycle and the tables waiting on it are left: open the cycle at its
+    // first table, so the ones waiting on it still follow their targets.
+    if (idx === -1) {
+      idx = remaining.findIndex((t) => {
+        const self = qkey(t.schema, t.name);
+        const seen = new Set<string>();
+        const stack = [...deps.get(self)!];
+        for (let k = stack.pop(); k !== undefined; k = stack.pop()) {
+          if (k === self) return true;
+          if (emitted.has(k) || seen.has(k)) continue;
+          seen.add(k);
+          stack.push(...deps.get(k)!);
+        }
+        return false;
+      });
+    }
     const [t] = remaining.splice(idx, 1);
     order.push(t);
     emitted.add(qkey(t.schema, t.name));
   }
   return order;
+}
+
+/** Move a new table's foreign key into a table created AFTER it (two aggregates
+ *  that refer to each other) out of its `CREATE TABLE`, to an `addForeignKey`
+ *  behind the last create.  No order lets both keys be inline.  The tables are
+ *  created by this same generation, so the key meets no stored row. */
+function closeForeignKeyCycles(steps: readonly MigrationStep[]): MigrationStep[] {
+  const pending = new Set(
+    steps.flatMap((s) => (s.op === "createTable" ? [qkey(s.table.schema, s.table.name)] : [])),
+  );
+  const closing: MigrationStep[] = [];
+  const out = steps.map((s): MigrationStep => {
+    if (s.op !== "createTable") return s;
+    const { table } = s;
+    pending.delete(qkey(table.schema, table.name));
+    const isLater = (fk: FKShape) => pending.has(qkey(fk.refSchema ?? table.schema, fk.refTable));
+    const later = table.foreignKeys.filter(isLater);
+    if (later.length === 0) return s;
+    for (const fk of later) {
+      closing.push({ op: "addForeignKey", table: table.name, schema: table.schema, fk });
+    }
+    return {
+      ...s,
+      table: { ...table, foreignKeys: table.foreignKeys.filter((fk) => !isLater(fk)) },
+    };
+  });
+  if (closing.length === 0) return out;
+  const end = out.map((s) => s.op).lastIndexOf("createTable") + 1;
+  return [...out.slice(0, end), ...closing, ...out.slice(end)];
 }
 
 /** Embedded-children aggregate (`shape: embedded`): the root stays a
@@ -1639,7 +1741,8 @@ function diffTable(
 /** True when a dropped and an added index are the SAME index whose DERIVED name
  *  shifted because a table/column rename this generation changed its stem: same
  *  columns (after mapping the dropped index's columns through the table's
- *  column renames), same uniqueness, same partial-index predicate.  Both indexes belong to one already-paired table, so
+ *  column renames), same uniqueness, same access method, same partial-index
+ *  predicate.  Both indexes belong to one already-paired table, so
  *  the relation is guaranteed identical — only the name needs reconciling, and
  *  the names necessarily differ (or they'd have matched by name and never
  *  entered the drop/add lists).  A genuine drop + unrelated add never collides
@@ -1652,6 +1755,7 @@ function indexRenamed(
 ): boolean {
   if (di.unique !== ai.unique) return false;
   if ((di.predicate ?? "") !== (ai.predicate ?? "")) return false;
+  if (di.using !== ai.using) return false;
   const mapCol = (c: string): string => colRename.get(c) ?? c;
   const dCols = di.columns.map(mapCol);
   if (dCols.length !== ai.columns.length) return false;
@@ -3341,6 +3445,10 @@ export function buildMigrations(
     const d = sys.deployables.find((x) => x.name === host);
     return d !== undefined && keepsIdempotencyStore(d, deployableView(sys, d));
   };
+  const keepsRateLimitHost = (host: string | undefined): boolean => {
+    const d = sys.deployables.find((x) => x.name === host);
+    return d !== undefined && keepsRateLimits(d, sys);
+  };
   const keepsSendResultHost = (host: string | undefined): boolean => {
     const d = sys.deployables.find((x) => x.name === host);
     return d !== undefined && keepsSendResults(d, deployableView(sys, d));
@@ -3366,6 +3474,12 @@ export function buildMigrations(
       }
     }
     return schemaOfTable;
+  };
+  const fileIndexesOf = (ctx: EnrichedBoundedContextIR): readonly FileIndex[] => {
+    const host = sys.deployables.find((d) => d.name === contextHosts(sys).get(ctx.name));
+    if (!host) return [];
+    const frozen = factsFor(host.platform)?.frozen !== false;
+    return fileIndexes(ctx, { sys: deployableView(sys, host), host, frozen });
   };
   const baselineOf = new Map<string, SchemaSnapshot | null>();
   const nextOf = new Map<string, SchemaSnapshot>();
@@ -3395,6 +3509,8 @@ export function buildMigrations(
         systemTablesOfHost(sys, u.host),
         crossContextRefs,
         u.kind === "deployable" && keepsSendResultHost(u.host),
+        u.kind === "deployable" && keepsRateLimitHost(u.host),
+        fileIndexesOf,
       ),
     );
   }
@@ -3647,6 +3763,13 @@ export function buildMigrations(
       // would repeat them.
       structuralSteps = policy(true, undefined);
     }
+    // After the policy pass: a key between two tables this generation creates
+    // is no change to stored rows.  The frozen backends' renderers have no
+    // `addForeignKey` for one, so their chains keep the inline key.
+    const host = sys.deployables.find((d) => d.name === unit.host);
+    if (host && factsFor(host.platform)?.frozen === false) {
+      structuralSteps = closeForeignKeyCycles(structuralSteps);
+    }
     // Raw sql steps + ledgered data fix-ups (M-T2.3): emitted exactly once —
     // the baseline's `appliedDataMigrations` records each emitted key — after
     // the generation's structural steps, in declaration order.  A
@@ -3779,25 +3902,35 @@ export function buildMigrations(
       if (!options.destructiveRefusals) throw refusal;
       options.destructiveRefusals.push(refusal);
     }
-    const steps: MigrationStep[] = markConcurrentIndexes(
-      [
-        ...newData.filter((d) => d.before).map(toExec),
-        ...structuralSteps,
-        // A projection new to a recorded chain is filled from current rows.
-        ...(baseline === null || unit.kind !== "context"
-          ? []
-          : [
-              ...projectionFillSteps(m, structuralSteps, options, allSystemContexts, schemaOf),
-              ...projectionColumnSteps(m, structuralSteps, options, allSystemContexts, schemaOf),
-            ]),
-        ...reshapeComments,
-        ...memberChanges.map(enumMemberComment),
-        ...[...(leaving?.values() ?? [])].map(
-          (comment): MigrationStep => ({ op: "sqlComment", comment }),
+    const steps: MigrationStep[] = stampMembershipTimes(
+      guardActiveMemberships(
+        markConcurrentIndexes(
+          [
+            ...newData.filter((d) => d.before).map(toExec),
+            ...structuralSteps,
+            // A projection new to a recorded chain is filled from current rows.
+            ...(baseline === null || unit.kind !== "context"
+              ? []
+              : [
+                  ...projectionFillSteps(m, structuralSteps, options, allSystemContexts, schemaOf),
+                  ...projectionColumnSteps(
+                    m,
+                    structuralSteps,
+                    options,
+                    allSystemContexts,
+                    schemaOf,
+                  ),
+                ]),
+            ...reshapeComments,
+            ...memberChanges.map(enumMemberComment),
+            ...[...(leaving?.values() ?? [])].map(
+              (comment): MigrationStep => ({ op: "sqlComment", comment }),
+            ),
+            ...newData.filter((d) => !d.before).map(toExec),
+          ],
+          baseline,
         ),
-        ...newData.filter((d) => !d.before).map(toExec),
-      ],
-      baseline,
+      ),
     );
     const storageName = findPrimaryStorageBinding(sys, unit.module, unit.host) ?? "";
     // The version is NOT decided here: it belongs to the migration chain,
@@ -3887,6 +4020,74 @@ function markConcurrentIndexes(
     const key = qkey(s.schema, s.index.table);
     return existing.has(key) && !created.has(key) ? { ...s, concurrently: true } : s;
   });
+}
+
+/** Ahead of the one-active-membership index (`AggregateIR.activeUniqueKey`) built on a
+ *  table that already holds rows: refuse, naming the duplicated (tenant, user)
+ *  pairs, instead of letting the index build fail on the first of them.  No row
+ *  is changed — which membership a person keeps is the operator's call.  It runs
+ *  in the ordinary migration file, ahead of the concurrent build, so a refusal
+ *  rolls back and the same migration applies once the rows are repaired.  One
+ *  statement on one line, so a statement splitter keeps the block whole. */
+function guardActiveMemberships(steps: readonly MigrationStep[]): MigrationStep[] {
+  return steps.flatMap((s): MigrationStep[] => {
+    if (s.op !== "addIndex" || !s.concurrently) return [s];
+    const where = s.index.predicate ?? "";
+    if (!s.index.unique || !where.endsWith(MEMBERSHIP_ACTIVE_PREDICATE)) return [s];
+    const table = qualifiedName(s.schema, s.index.table)
+      .split(".")
+      .map((part) => `"${part}"`)
+      .join(".");
+    const cols = s.index.columns.map((c) => `"${c}"`).join(", ");
+    const pair = s.index.columns.map(() => "%s").join(", ");
+    const sql =
+      `DO $$ DECLARE pairs text; total bigint; BEGIN ` +
+      `SELECT count(*), string_agg(format('(${pair})', ${cols}), ', ') FILTER (WHERE n <= 20) INTO total, pairs ` +
+      `FROM (SELECT ${cols}, row_number() OVER (ORDER BY ${cols}) AS n FROM ${table} ` +
+      `WHERE ${where} AND "${s.index.columns[1]}" IS NOT NULL GROUP BY ${cols} HAVING count(*) > 1) d; ` +
+      `IF total > 0 THEN RAISE EXCEPTION 'membership: % (tenant, user) pair(s) hold more than one active row, and nothing was changed. Revoke all but one of each, then apply this migration again. Pairs: %', total, pairs; END IF; END $$;`;
+    return [{ op: "sqlExec", sql }, s];
+  });
+}
+
+/** The database side of the revocation rule, behind the step that first builds
+ *  the one-active-membership index: the two time columns, the trigger that
+ *  fills them from the database clock, and on rows already revoked or erased a
+ *  revocation time of now, so an invite that predates the columns does not
+ *  bind past them.  One statement per step, one line each. */
+function stampMembershipTimes(steps: readonly MigrationStep[]): MigrationStep[] {
+  const isActiveKey = (i: IndexShape) =>
+    i.unique && (i.predicate ?? "").endsWith(MEMBERSHIP_ACTIVE_PREDICATE);
+  const tables = new Map<string, { schema?: string; name: string }>();
+  for (const s of steps) {
+    if (s.op === "addIndex" && isActiveKey(s.index))
+      tables.set(qualifiedName(s.schema, s.index.table), { schema: s.schema, name: s.index.table });
+    if (s.op === "createTable" && s.table.indexes.some(isActiveKey))
+      tables.set(qualifiedName(s.table.schema, s.table.name), s.table);
+  }
+  const out: MigrationStep[] = [...steps];
+  for (const t of tables.values()) {
+    const quoted = (name: string) => (t.schema ? `"${t.schema}"."${name}"` : `"${name}"`);
+    const table = quoted(t.name);
+    const fn = quoted(`__${t.name}_times`);
+    const issued = `"${MEMBERSHIP_ISSUED_COLUMN}"`;
+    const revoked = `"${MEMBERSHIP_REVOKED_COLUMN}"`;
+    const revoking = MEMBERSHIP_REVOKING_STATUSES.map((v) => `'${v}'`).join(", ");
+    for (const sql of [
+      `ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS ${issued} TIMESTAMPTZ, ADD COLUMN IF NOT EXISTS ${revoked} TIMESTAMPTZ;`,
+      `UPDATE ${table} SET ${revoked} = clock_timestamp() WHERE "status" IN (${revoking}) AND ${revoked} IS NULL;`,
+      `CREATE OR REPLACE FUNCTION ${fn}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN ` +
+        `IF TG_OP = 'INSERT' THEN NEW.${issued} := clock_timestamp(); NEW.${revoked} := NULL; ` +
+        `ELSE NEW.${issued} := OLD.${issued}; ` +
+        `IF NEW."status" IN (${revoking}) AND NEW."status" IS DISTINCT FROM OLD."status" ` +
+        `THEN NEW.${revoked} := clock_timestamp(); ELSE NEW.${revoked} := OLD.${revoked}; END IF; ` +
+        `END IF; RETURN NEW; END $$;`,
+      `DROP TRIGGER IF EXISTS "__membership_times" ON ${table};`,
+      `CREATE TRIGGER "__membership_times" BEFORE INSERT OR UPDATE ON ${table} FOR EACH ROW EXECUTE FUNCTION ${fn}();`,
+    ])
+      out.push({ op: "sqlExec", sql });
+  }
+  return out;
 }
 
 /** Judge each `migration` block's steps for ONE module against that module's
@@ -4648,9 +4849,20 @@ function isSoftDeletable(agg: AggregateIR): boolean {
 }
 
 function uniqueIndexesFor(agg: AggregateIR, tableName: string): IndexShape[] {
-  if (!agg.uniqueKeys || agg.uniqueKeys.length === 0) return [];
   const softDeletable = isSoftDeletable(agg);
-  return agg.uniqueKeys.map((uk) => {
+  const member = agg.activeUniqueKey;
+  const active: IndexShape[] = member
+    ? [
+        {
+          name: uniqueIndexName(tableName, member.fields.map(snake)),
+          table: tableName,
+          columns: member.fields.map(snake),
+          unique: true,
+          predicate: softDeletable ? `is_deleted = false AND ${member.where}` : member.where,
+        },
+      ]
+    : [];
+  const declared = (agg.uniqueKeys ?? []).map((uk) => {
     const columns = uniqueKeyFields(agg, uk).map((c) => snake(c));
     return {
       name: uniqueIndexName(tableName, columns),
@@ -4660,6 +4872,7 @@ function uniqueIndexesFor(agg: AggregateIR, tableName: string): IndexShape[] {
       ...(softDeletable ? { predicate: "is_deleted = false" } : {}),
     };
   });
+  return [...declared, ...active];
 }
 
 /** Stamp the aggregate ROOT table with its reshape-detection metadata

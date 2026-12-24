@@ -134,7 +134,8 @@ The probes above ask whether each rule the plan knows holds where the plan puts 
 
 1. **Seed.** Callers of two tenants, one per combination of the claim values the model's predicates mention, call every write route. Every distinctive value in the database is then a marker: a minted text or number, or a row id. A masked field that got none is given one.
 2. **Read.** Every caller, and one with no credential, calls every `GET` with ids of both tenants, and once more naming the other tenant as his operating tenant. Where a header or the path names the tenant, his token's claim names the other one, so a read that asks the claim is caught. A marker he may not see must not appear in the headers or the body of any answer, a refusal's `params` and messages included, nor in an event stream he opened before the seeding.
-3. **Write.** Every caller calls every write route on the first tenant's rows. The whole database is compared before and after each call, whatever the answer was, and put back. Another tenant's row may not change, a stored reference may not name one, and a row whose every declared way in refuses the caller may not be created, changed or deleted.
+3. **Ask.** For each `exists` a `criterion` or `retrieval` asks about a read-gated aggregate, one gated row is made to match a row the caller may see. Every `GET` is then called by the callers the gate refuses, with the gated rows there and with them gone. Where the predicate compares a value the caller sends, he sends the gated row's own. An answer that differs tells him of a row he may not read, though it holds no value of it. A finding reads `existence read Booking GET /api/taken`.
+4. **Write.** Every caller calls every write route on the first tenant's rows. The whole database is compared before and after each call, whatever the answer was, and put back. Another tenant's row may not change, a stored reference may not name one, and a row whose every declared way in refuses the caller may not be created, changed or deleted.
 
 Inside a tenant the sweep holds the `policy {}` rules that decide which rows a caller reaches: `allow [write] <level> on X` with its `when`, `own` and `where`, and `deny`. It puts each value a `where` mentions into a row of each tenant, so there is a row the rule closes, and adds a second person per role where a rule asks who created the row. A share (`allow [write] on X as x where exists …`) is evaluated over the share records themselves: the sweep shares one row with a caller, and for each flag the rule asks (`revoked`, `write`) another row but for that flag. Over HTTP a row does not say its tenant, so a share is not judged there, and is reported as not probed. A finding reads `row read Note GET /api/notes`.
 
@@ -145,7 +146,10 @@ A marker is visible to a caller as soon as one row he may read carries it in a f
 ```bash
 cd test/behavioral && npm ci && node run-leaks.mjs            # every corpus fixture and example, on node
 node run-leaks.mjs field-mask path/to/model.ddd               # by name or file, listing what was not reached
+DATABASE_URL=postgres://… LOOM_SWEEP_PERSISTENCE=mikroorm node run-leaks.mjs   # the same apps on MikroORM
 ```
+
+MikroORM's driver needs a real Postgres, so that run creates a database per app on the server `DATABASE_URL` names, whose user must be a superuser, and drops it afterwards. Its lists are its own, `known-leaks.mikroorm.json` and `not-reached.mikroorm/`, because the adapter refuses some models the default one renders. A refused model is counted as skipped, and only the default run covers it.
 
 `ddd conform` runs the same sweep after its probes, against the server it judges, and a finding fails the gate:
 

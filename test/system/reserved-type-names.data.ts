@@ -19,12 +19,20 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     // those units bind no model name.
     "Logger",
     "RequestContext",
+    // The outbox's store (`platform/outbox.store.ts`) binds no model name.
+    "OutboxFailure",
+    "OutboxIsolation",
+    "OutboxMessage",
+    "OutboxRelay",
+    "OutboxRow",
     // The observer's command frame (`platform/obs/command.ts`) binds no model
     // name either.
     "Command",
     "MiddlewareHandler",
     "RequestLogger",
     "SERVICE_NAME",
+    // Sign-out reads it off `globalThis`, so a model type cannot shadow it.
+    "AbortSignal",
     // The database registry (`platform/databases.ts`) binds no model name; a
     // domain type of either name is imported under an alias beside it.
     "DATABASES",
@@ -34,6 +42,10 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     // beside a domain type of the same name.
     "UpstreamFailed",
     "PortCallsOf",
+    // The `rateLimited` counter's refusal (`platform/rate-limit.store.ts`) binds
+    // no model name; the error ladder imports it under an alias beside a domain
+    // type of the same name.
+    "RateLimitedError",
     // MikroORM's enum, named by a transaction that pins a level; it is imported
     // under an alias beside a domain type of the same name.
     "IsolationLevel",
@@ -44,6 +56,17 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     // The row marks (`platform/row.ts`) bind no model name; a gates module imports
     // it under an alias beside a domain type of the same name.
     "Caller",
+    // The unit of work and the callers (`platform/work.ts`,
+    // `platform/auth/callers.ts`) bind no model name.
+    "Anyone",
+    "CallerLookups",
+    "Db",
+    "PrincipalScope",
+    "Raised",
+    "ReactionScope",
+    "SignedIn",
+    "SystemScope",
+    "Work",
     // The route door (`platform/route.ts`) binds no model name.
     "RouteConfig",
     "RouteHandler",
