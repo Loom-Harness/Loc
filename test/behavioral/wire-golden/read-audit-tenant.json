@@ -236,6 +236,23 @@
     },
     {
       "seq": 12,
+      "method": "POST",
+      "path": "/api/orders/{id}/pack",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}/pack",
+        "params": {
+          "type": "Sales.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 13,
       "method": "GET",
       "path": "/api/workflows/shipment/instances/{id}",
       "status": 404,
@@ -249,14 +266,14 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 14,
       "method": "GET",
       "path": "/api/workflows/shipment/instances",
       "status": 200,
       "body": []
     },
     {
-      "seq": 14,
+      "seq": 15,
       "method": "GET",
       "path": "/api/trail/{id}",
       "status": 200,
@@ -269,7 +286,7 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 16,
       "method": "GET",
       "path": "/api/workflows/shipment/instances/{id}",
       "status": 200,
@@ -278,7 +295,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 17,
       "method": "GET",
       "path": "/api/trail/{id}",
       "status": 200,
@@ -319,7 +336,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 18,
       "method": "GET",
       "path": "/api/trail/{id}",
       "status": 200,
@@ -332,7 +349,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 19,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -346,7 +363,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 20,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -360,7 +377,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 21,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,
@@ -374,7 +391,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 22,
       "method": "GET",
       "path": "/api/workflows/shipment/instances/{id}",
       "status": 404,
@@ -388,7 +405,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 23,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -396,23 +413,6 @@
         "id": "<volatile:key>",
         "role": "admin",
         "tenantId": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 23,
-      "method": "POST",
-      "path": "/api/orders/{id}/pack",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Order {id} not found",
-        "instance": "/api/orders/{id}/pack",
-        "params": {
-          "type": "Sales.Order"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
       }
     },
     {
@@ -434,6 +434,23 @@
     },
     {
       "seq": 25,
+      "method": "POST",
+      "path": "/api/orders/{id}/pack",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}/pack",
+        "params": {
+          "type": "Sales.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 26,
       "method": "POST",
       "path": "/api/orders/{id}/pack",
       "status": 404,

@@ -46,6 +46,8 @@
     "find GET /api/orgs": "sharedTenancyIdentity",
     "getById GET /api/audit_entries/{id}": "trailGate",
     "getById GET /api/orders/{id}": "sharedTenancyIdentity",
-    "getById GET /api/orgs/{id}": "sharedTenancyIdentity"
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "operation POST /api/orders/{id}/pack": "tenancyProvenByFixture",
+    "explicitHandler POST /api/orders/{id}/pack": "tenancyProvenByFixture"
   }
 }
