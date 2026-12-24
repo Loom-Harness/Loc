@@ -18,7 +18,7 @@ import type { ChunkMark } from "../_trace/sourcemap.js";
 import { tsLineageValue } from "./codec-spelling.js";
 import { aggregateModule, authModule, obsModule } from "./layout.js";
 import { renderTsExpr, renderTsExprWithMarks, type TsRenderContext } from "./render-expr.js";
-import { T } from "./ts-symbols.js";
+import { T, TT } from "./ts-symbols.js";
 import { tsRuleParams } from "./wire-policy-ts.js";
 
 // ---------------------------------------------------------------------------
@@ -112,8 +112,9 @@ export function renderTsStatementChunks(
   stmts: StmtIR[],
   emitProvenance = false,
   traceCtx: TraceCtx = NO_TRACE,
+  exprCtx?: TsRenderContext,
 ): string[] {
-  return renderStmtChunksWith(stmts, tsStmtTarget(emitProvenance, traceCtx));
+  return renderStmtChunksWith(stmts, tsStmtTarget(emitProvenance, traceCtx, exprCtx));
 }
 
 // `statementSubRegions` moved to src/generator/_trace/sourcemap.ts once the
@@ -286,13 +287,13 @@ function tsStmtTarget(
       // string literal (a bare `const __ev = {…}` would widen it to `string`
       // and fail the discriminated-union push/apply).
       if (traceCtx.eventSourced) {
-        return `${INDENT}{ const __ev: Events.DomainEvent = ${ev}; this._events.push(__ev); this._apply(__ev); }`;
+        return `${INDENT}{ const __ev: ${TT.Events}.DomainEvent = ${ev}; this._events.push(__ev); this._apply(__ev); }`;
       }
       // Raised inside the operation's `with currentTenant = …`:
       // the event carries the tenant it is raised in and the tenant it is sent from.
       if (s.inOrg && traceCtx.crossOrg?.has(s)) {
         const raise = ref(tsNamed(authModule("middleware"), "raiseInOrg"));
-        return `${INDENT}this._events.push(${raise}<Events.DomainEvent>(${rx(s.inOrg)}, ${ev}));`;
+        return `${INDENT}this._events.push(${raise}<${TT.Events}.DomainEvent>(${rx(s.inOrg)}, ${ev}));`;
       }
       return `${INDENT}this._events.push(${ev});`;
     },
@@ -450,7 +451,7 @@ function precondition(
   const ok = `__pre_${index}_ok`;
   return [
     `${INDENT}const ${ok} = (${rx(expr)});`,
-    `${INDENT}requestLog().trace({ event: "precondition_evaluated", aggregate: "${traceCtx.aggregate}", op: "${traceCtx.op}", expr: ${JSON.stringify(source)}, passed: ${ok} });`,
+    `${INDENT}${T.requestLog}().trace({ event: "precondition_evaluated", aggregate: "${traceCtx.aggregate}", op: "${traceCtx.op}", expr: ${JSON.stringify(source)}, passed: ${ok} });`,
     `${INDENT}if (!${ok}) ${thrown};`,
   ].join("\n");
 }
@@ -466,7 +467,7 @@ function withValueComputed(base: string, target: PathIR, traceCtx: TraceCtx): st
   const value = traceCtx.unprinted?.has(field!) ? '"<redacted>"' : renderPath(target);
   return [
     base,
-    `${INDENT}requestLog().trace({ event: "value_computed", aggregate: "${traceCtx.aggregate}", field: "${field}", value: ${value} });`,
+    `${INDENT}${T.requestLog}().trace({ event: "value_computed", aggregate: "${traceCtx.aggregate}", field: "${field}", value: ${value} });`,
   ].join("\n");
 }
 
@@ -505,8 +506,8 @@ function withTrace(
   return wrapProvCapture(base, {
     // A rule that reads no leaf (`n := 0`) snapshots an empty list, which
     // `noImplicitAny` refuses to type from the literal alone.
-    snapshot: `${INDENT}const ${tmp}${inputs === "" ? ': ProvLineage["inputs"]' : ""} = [${inputs}];`,
-    lineage: `${INDENT}const ${lin}: ProvLineage = { snapshotId: ${JSON.stringify(prov.snapshotId)}, target: ${targetLit}, inputs: ${tmp}, computedValue: ${computed} };`,
+    snapshot: `${INDENT}const ${tmp}${inputs === "" ? `: ${TT.ProvLineage}["inputs"]` : ""} = [${inputs}];`,
+    lineage: `${INDENT}const ${lin}: ${TT.ProvLineage} = { snapshotId: ${JSON.stringify(prov.snapshotId)}, target: ${targetLit}, inputs: ${tmp}, computedValue: ${computed} };`,
     colocated: `${INDENT}this._${field}_provenance = ${lin};`,
     sink: `${INDENT}this._provTraces.push(${lin});`,
   });

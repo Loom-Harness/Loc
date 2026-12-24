@@ -127,6 +127,7 @@ const TS_SYM = {
   requestContext: tsNamed(obsModule("als"), "requestContext"),
   tracer: tsNamed(obsModule("tracing"), "tracer"),
   SpanStatusCode: tsNamed("@opentelemetry/api", "SpanStatusCode"),
+  ProvLineage: tsNamed(NODE_MODULES.provenance, "ProvLineage"),
   resolveHistoryActors: tsNamed(NODE_MODULES.historyActors, "resolveHistoryActors"),
   resolveRowActors: tsNamed(NODE_MODULES.historyActors, "resolveRowActors"),
   provenanceRecordRowOf: tsNamed(barrel("entities"), "provenanceRecordRowOf"),
