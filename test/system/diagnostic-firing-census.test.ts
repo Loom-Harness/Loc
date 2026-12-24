@@ -4149,6 +4149,14 @@ system SpanSelect {
   } }
 }`,
 
+  // A `select` that can be absent, in a field the row declares required.
+  "loom.projection-select-optional": `
+system P {
+  subdomain S { context C {
+    aggregate Order has crud { note: string? }
+    projection Notes { note: string  from Order as o  select note = o.note }
+  } }
+}`,
   // A `select` whose target is no declared row field.
   "loom.projection-select-unknown-field": `
 system P {

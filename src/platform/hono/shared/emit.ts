@@ -1775,23 +1775,24 @@ export function generateTypeScriptForContexts(
         noticed,
       }),
     );
-    out.set(
-      NODE_FILES.projections,
-      buildProjectionsFile(
-        merged,
-        chPlan.receivesDurable,
-        system.sys,
-        delivery,
-        chPlan.runsBrokerConsumer,
-        !!system.sys &&
-          tenantContextPlan(
-            system.sys,
-            system.deployable.contextNames,
-            tenantSourceOf(system.sys, system.deployable),
-          ).gate,
-        noticed,
-      ),
+    const folds = buildProjectionsFile(
+      merged,
+      chPlan.receivesDurable,
+      system.sys,
+      delivery,
+      chPlan.runsBrokerConsumer,
+      !!system.sys &&
+        tenantContextPlan(
+          system.sys,
+          system.deployable.contextNames,
+          tenantSourceOf(system.sys, system.deployable),
+        ).gate,
+      noticed,
     );
+    if (folds) {
+      out.set(NODE_FILES.projections, folds.routes);
+      out.set(NODE_FILES.projectionWires, folds.wires);
+    }
   }
   // The consumer inbox's retention purge, wherever the deployable carries it.
   if (inboxPurge) {
@@ -1823,16 +1824,15 @@ export function generateTypeScriptForContexts(
           })
         : [];
     };
-    out.set(
-      NODE_FILES.queryProjections,
-      buildQueryProjectionsFile(
-        merged,
-        usingMikro,
-        readsOf,
-        (p) => databaseOfContext(owningContextOf((c) => c.projections ?? [], p.name)),
-        portSources,
-      ),
+    const built = buildQueryProjectionsFile(
+      merged,
+      usingMikro,
+      readsOf,
+      (p) => databaseOfContext(owningContextOf((c) => c.projections ?? [], p.name)),
+      portSources,
     );
+    if (built) out.set(NODE_FILES.queryProjections, built.readers);
+    if (built?.wires) out.set(NODE_FILES.queryProjectionWires, built.wires);
   }
   // Explicit transport layer (unfoldable-api-derivation.md, A2): one router
   // file per served api whose `route <M> <p> -> <Ctx>.<Handler>` list resolves

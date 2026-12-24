@@ -40,7 +40,7 @@ const PLAN = "src/ir/plan/value-object-columns.ts";
 /** The emitters that render an optional value object's absence. */
 const READERS = [
   "src/generator/typescript/repository-find-hydrate.ts",
-  "src/generator/typescript/raw-row-wire.ts",
+  "src/generator/typescript/instance-wire.ts",
   "src/generator/typescript/emit/mikroorm-entities.ts",
   "src/generator/dotnet/emit/dapper.ts",
   "src/generator/python/repository-builder.ts",
