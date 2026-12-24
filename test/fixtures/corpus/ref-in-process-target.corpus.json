@@ -31,7 +31,17 @@
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
     "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
     "find GET /api/orgs": "sharedTenancyIdentity",
-    "explicitHandler GET /api/orgs": "sharedTenancyIdentity"
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "operation POST /api/accts/{id}/close": "sharedTenancyIdentity",
+    "explicitHandler POST /api/accts/{id}/close": "sharedTenancyIdentity",
+    "operation POST /api/locs/{id}/close": "sharedTenancyIdentity",
+    "explicitHandler POST /api/locs/{id}/close": "sharedTenancyIdentity",
+    "operation POST /api/orders/{id}/around": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orders/{id}/around": "sharedTenancyIdentity",
+    "operation POST /api/orders/{id}/annotate": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orders/{id}/annotate": "sharedTenancyIdentity",
+    "operation POST /api/orders/{id}/move": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orders/{id}/move": "sharedTenancyIdentity"
   },
   "behavioural": {
     "xfail": {

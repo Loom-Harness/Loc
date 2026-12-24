@@ -53,29 +53,16 @@ export const messages = {
     `Workflow '${p.workflow}': '${p.create}' is event-triggered ('by …'), so nothing calls it and ` +
     `there is no one to receive a result. Drop the ': T' and the 'return' — only a command-triggered ` +
     `'create(…)' answers its caller.`,
-  "loom.workflow-return-no-caller#unrouted": (p: { workflow: unknown; create: unknown }) =>
-    `Workflow '${p.workflow}': 'create ${p.create}(…)' declares a result, but it is not the create ` +
-    `the workflow's POST route serves (that is the unnamed command-triggered 'create(…)'), so no ` +
-    `caller receives it. Move the ': T' and 'return' to the unnamed create, or drop them.`,
   "loom.workflow-return-not-last": (p: { workflow: unknown; create: unknown }) =>
     `Workflow '${p.workflow}': 'return' in '${p.create}' must be the last top-level statement of the ` +
-    `body. The result is answered after every step (and the transaction) completes, so an earlier or ` +
+    `body, or the last statement of every branch of a final 'if let … else' or 'match'. The result is answered after every step (and the transaction) completes, so an earlier or ` +
     `nested 'return' would not stop the steps after it.`,
   "loom.workflow-return-not-last#match-arm": (p: { workflow: unknown; create: unknown }) =>
     `Workflow '${p.workflow}': 'return' in '${p.create}' sits inside a 'match' arm.  An arm may ` +
-    `end in 'return' only when the 'match' is the body's last statement, every arm ends in ` +
-    `'return', 'fail' or 'notFound', and the result declares an expected failure ('T or E').  Otherwise ` +
+    `end in 'return' only when the 'match' is the body's last statement and every arm ends in ` +
+    `'return', 'fail' or 'notFound'.  Otherwise ` +
     `compute the result with the value form — 'let r = match x { A a => …, B b => … }' — and end ` +
     `the body with 'return r'.`,
-  "loom.workflow-return-not-last#arm-local-let": (p: {
-    workflow: unknown;
-    create: unknown;
-    name: unknown;
-  }) =>
-    `Workflow '${p.workflow}': the 'return' of a 'match' arm in '${p.create}' reads '${p.name}', ` +
-    `a 'let' declared inside the arm.  The result is answered once, after the 'match', where ` +
-    `only the arm's binding and the lets declared before the 'match' are in scope.  Compute the ` +
-    `value in the 'return' itself, or declare the 'let' before the 'match'.`,
   "loom.workflow-return-untyped": (p: { workflow: unknown; create: unknown }) =>
     `Workflow '${p.workflow}': '${p.create}' ends in 'return' but declares no result type. ` +
     `Annotate it — 'create(…): T { … return <expr> }' — so the route publishes what it answers.`,
@@ -224,6 +211,27 @@ export const messages = {
     `workflow '${p.name}' declares no state field, so ${p.label} has no instance to ` +
     `correlate with. Drop the 'by' clause, or declare an id-shaped state field to make the ` +
     `workflow stateful.`,
+  "loom.workflow-create-event-param": (p: {
+    name: unknown;
+    create: unknown;
+    param: unknown;
+    event: unknown;
+  }) =>
+    `workflow '${p.name}': '${p.create}' takes the event '${p.event}' as parameter ` +
+    `'${p.param}' with no 'by' clause, so it is not subscribed to the event: it would be an ` +
+    `HTTP command whose body any caller can forge. Add the correlation: ` +
+    `'create(${p.param}: ${p.event}) by ${p.param}.<field>', naming the id field of ` +
+    `'${p.event}' that keys the workflow.`,
+  "loom.workflow-create-event-param#not-sole": (p: {
+    name: unknown;
+    create: unknown;
+    param: unknown;
+    event: unknown;
+  }) =>
+    `workflow '${p.name}': '${p.create}' routes by 'by' and takes the event '${p.event}' as ` +
+    `'${p.param}', but the event is not its sole, plain parameter, so nothing subscribes and ` +
+    `the starter never runs. Write 'create(${p.param}: ${p.event}) by ${p.param}.<field>' with ` +
+    `no other parameter.`,
   "loom.workflow-create-correlation-unsupplied": (p: {
     name: unknown;
     corr: unknown;
@@ -233,6 +241,9 @@ export const messages = {
     `the correlation field '${p.corr}', so it addresses no instance. A create has no 'by' clause ` +
     `(a 'by' makes it event-triggered) — supply the key as a parameter named '${p.corr}', or ` +
     `assign it from one ('${p.corr} := <param>'). Parameters today: ${p.params}.`,
+  "loom.workflow-create-correlation-unsupplied#stream": (p: { name: unknown; corr: unknown }) =>
+    `workflow '${p.name}': the command 'create' emits an event the workflow folds but names no ` +
+    `instance, so the event belongs to no stream. Supply the key as a parameter named '${p.corr}'.`,
   "loom.workflow-create-correlation-unsupplied#payload": (p: {
     name: unknown;
     corr: unknown;
@@ -548,6 +559,11 @@ export const messages = {
     joined: unknown;
   }) =>
     `${p.owner}: 'send ${p.record}' reaches '${p.handler}', which names 'isolation(${p.level})', but the send joins the block's transaction, which runs at ${p.joined}.  Declare the workflow 'transactional(${p.level})', or drop the handler's 'isolation'.`,
+  "loom.workflow-load-array-unsupported#domain-service": (p: {
+    where: unknown;
+    repoName: unknown;
+  }) =>
+    `'${p.repoName}.all(…)' in ${p.where} without a criterion reads the whole table, and no repository emits an unbounded load to run it (the implicit 'all()' is paged).  Read the rows with '${p.repoName}.all(<Criterion>(…))'.`,
   "loom.workflow-load-array-unsupported#handler": (p: { repoName: unknown }) =>
     `'${p.repoName}.all()' in a handler body reads the whole table, and no repository emits an unbounded load to run it (the implicit 'all()' is paged).  Read the rows with '${p.repoName}.all(<Criterion>(…))'.`,
   // ----------------------------------------------------------------------

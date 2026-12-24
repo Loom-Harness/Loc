@@ -163,8 +163,8 @@ describe("node datetime wire form — raw persistence rows", () => {
         // the one row through it.
         const routes = files.get("d/a/routes.ts")!;
         const dispatch = files.get("d/c/dispatch.ts")!;
-        expect(routes).toContain("result.map(orderBoardWire)");
-        expect(dispatch).toContain("return orderBoardWire(result) as unknown;");
+        expect(routes).toContain("wireList(result.map((e) => orderBoardWire(e)))");
+        expect(dispatch).toContain("return orderBoardWire(result);");
         // The pre-fix spelling: the row handed over verbatim.  This is the exact
         // text that shipped `.000Z`.
         for (const src of [proj, routes, dispatch]) {
@@ -244,8 +244,8 @@ system N {
 }`);
     const proj = files.get("d/host/projections.ts")!;
     // Both reads go through the row's serializer.
-    expect(files.get("d/a/routes.ts")!).toContain("result.map(labelsWire)");
-    expect(files.get("d/c/dispatch.ts")!).toContain("return labelsWire(result) as unknown;");
+    expect(files.get("d/a/routes.ts")!).toContain("wireList(result.map((e) => labelsWire(e)))");
+    expect(files.get("d/c/dispatch.ts")!).toContain("return labelsWire(result);");
     expect(proj).toContain("return labelsRowWire(row);");
     const wire = files.get("d/host/projections.wire.ts")!;
     expect(wire).toContain("orderRef: r.orderRef,");
@@ -288,40 +288,29 @@ system O {
   }
 }`;
 
-/** The success body the emitted `opName` operation answers for `result`, by
- *  evaluating the expression that encodes it and serialising as Hono's `c.json`
- *  does.  A union return is encoded in the route (the arm guarded on
- *  `handlerResult.type`, else the fallthrough); a scalar one in the handler's
- *  dispatch function (`return (<encode result>) as unknown;`). */
+/** What the emitted `opName` operation answers for `result`, by evaluating the
+ *  expression that serializes it and writing it as JSON.  A record goes through
+ *  its serializer (`record-wires.ts`); a scalar is encoded where the handler's
+ *  dispatch function returns it. */
 function answerOf(files: Map<string, string>, opName: string, result: unknown): unknown {
-  const routes = files.get("d/a/routes.ts")!;
   const dispatch = files.get("d/c/dispatch.ts")!;
   const Op = `${opName[0]!.toUpperCase()}${opName.slice(1)}`;
-  // The answer is TypeScript (a narrowing cast reads the arm's encoded
-  // positions); strip the types, then run the statements the arm holds.
-  const evaluate = (param: string, expr: string, pre = ""): unknown => {
-    const source = `function answer(${param}: unknown) { ${pre} return (${expr.replace(/ as unknown as z\.infer<typeof \w+>/, "")}); }`;
-    const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022 } });
-    return JSON.parse(JSON.stringify(new Function(`${js.outputText}\nreturn answer;`)()(result)));
-  };
   const fnAt = dispatch.indexOf(`export async function dispatch${Op}OrderCommand(`);
   expect(fnAt, `dispatch${Op}OrderCommand`).toBeGreaterThan(-1);
   const fn = dispatch.slice(fnAt, dispatch.indexOf("\n}\n", fnAt));
-  const scalar = /return \((.*)\) as unknown;/.exec(fn);
-  if (scalar) return evaluate("result", scalar[1]!);
-  const start = routes.indexOf(`operationId: "${opName}Order"`);
-  expect(start, opName).toBeGreaterThan(-1);
-  const handler = routes.slice(start, routes.indexOf("\n  );", start));
-  const bodies = [...handler.matchAll(/return c\.json\((.*), 200\);/g)].map((m) => m[1]!);
-  expect(bodies.length, opName).toBeGreaterThan(0);
-  const guarded = [
-    ...handler.matchAll(
-      /if \(handlerResult\.type === (".*?")\) \{\n((?:\s*const variant = .*;\n)?)\s*return c\.json\((.*), 200\);/g,
-    ),
-  ];
-  const tag = (result as { type?: string }).type;
-  const arm = guarded.find((g) => JSON.parse(g[1]!) === tag);
-  return evaluate("handlerResult", arm?.[3] ?? bodies[bodies.length - 1]!, arm?.[2] ?? "");
+  const answer = [...fn.matchAll(/^\s+return (.*);$/gm)]
+    .map((m) => m[1]!)
+    .filter((a) => !/^result\d*$/.test(a));
+  const record = answer.find((a) => a.startsWith("wireArm("));
+  const wires = files.get("d/c/record-wires.ts") ?? "";
+  // The kit's marks return their argument; the imports are types or those.
+  const source = record
+    ? `const wire = (v) => v, wireArm = (type, v) => ({ type, ...v });
+       ${wires.slice(wires.indexOf("export function")).replace(/^export /gm, "")}
+       return (${/(\w+)\)\)$/.exec(record)![1]}: unknown) => ${record};`
+    : `return (${/result\d*/.exec(answer.at(-1)!)![0]}: unknown) => ${answer.at(-1)};`;
+  const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022 } });
+  return JSON.parse(JSON.stringify(new Function(js.outputText)()(result)));
 }
 
 describe("node datetime wire form — operation returns", () => {

@@ -5,7 +5,7 @@
 //
 //   F2  `mask unless` × `shape: document` / `shape: embedded` /
 //       `persistedAs: eventLog` (drizzle).  The route builder calls
-//       `repo.toWireMasked(row, __maskUser)` for EVERY masked aggregate
+//       `repo.toWireMasked(row, viewer)` for EVERY masked aggregate
 //       regardless of saving shape, but only `repository-builder.ts` emitted
 //       the method → TS2339 on the generated project.
 //
@@ -173,7 +173,7 @@ describe("F2 — `mask unless` reaches the non-relational repository builders", 
 
   it.each(
     CASES,
-  )("%s — the repository emits the method the routes call", async (shape, src, witness) => {
+  )("%s — the routes answer through the masking serializer, which the repository offers too", async (shape, src, witness) => {
     const files = await generateSystemFiles(src);
     const repo = repoFileOf(files, "article");
     expect(repo, `${shape} reached its own repository builder`).toContain(witness);
@@ -183,11 +183,9 @@ describe("F2 — `mask unless` reaches the non-relational repository builders", 
       .join("\n");
     expect(routes, "emitted handlers").not.toBe("");
 
-    // The routes call it — this is what makes the missing method a TS2339 and
-    // not merely dead code.  Asserting BOTH sides is the point: the bug was an
-    // ASYMMETRY between two emitters, so a test that looked at one alone would
-    // have stayed green through it.
-    expect(routes).toMatch(/\.toWireMasked\(/);
+    // Both ways out take the principal: a workflow's answer and a hand-written
+    // handler's go through the repository's method.
+    expect(routes).toMatch(/\barticleWire\(\w+, viewer\)/);
     expect(repo).toMatch(
       /^ {2}toWireMasked\(article: Article, currentUser: User \| null\): unknown \{$/m,
     );

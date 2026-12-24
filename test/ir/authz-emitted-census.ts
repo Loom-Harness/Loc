@@ -2104,7 +2104,7 @@ export function maskSweep(
       const names = (a: string) => [norm(a), norm(plural(a))];
       // A scaffolded unit file (`<api>/routes.ts`, `<context>/dispatch.ts`)
       // serves several aggregates: it is about the one whose repository it
-      // reads through (`employees.toWireMasked(…)`).
+      // reads through (`employees.getById(…)`).
       const viaRepository =
         /^(?:routes|dispatch)ts$/.test(base) &&
         new RegExp(`\\b${esc(lowerFirst(plural(fact.aggregate)))}\\.`).test(text);

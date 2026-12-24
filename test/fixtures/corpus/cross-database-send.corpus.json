@@ -17,7 +17,8 @@
     "//": "The workflow routes the fixture runs; same not-lifted workflow-route class.",
     "unattributed": [
       "api.checkout.run (no such aggregate)",
-      "api.openOnly.run (no such aggregate)"
+      "api.openOnly.run (no such aggregate)",
+      "api.priceTwice.run (no such aggregate)"
     ]
   },
   "behavioural": {
