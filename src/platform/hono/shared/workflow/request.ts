@@ -1,5 +1,7 @@
 // The request side of a workflow route: parameter schemas and the types they reach.
 
+import { ref } from "../../../../generator/_imports/symbol.js";
+import { tsLocal } from "../../../../generator/_imports/ts.js";
 import {
   recordPayloadOf,
   workflowParamPayloads,
@@ -16,6 +18,9 @@ import {
 import { dedupeByName } from "../../../../util/dedupe.js";
 import { bodyZod, recordFieldSeeds } from "../record-body.js";
 
+/** The schema constant of a record payload a workflow takes. */
+export const payloadSchemaName = (payload: string): string => `${payload}Response`;
+
 /** Request-side zod for a workflow PARAMETER.  Identical to `zodFor` except
  *  for a declared record payload, whose leaf is an `entity` TypeIR that
  *  `zodFor` renders as `z.unknown()` — the shape it uses for a containment
@@ -29,7 +34,7 @@ export function zodForWorkflowParam(t: TypeIR, ctx: BoundedContextIR): string {
   // A named union is its tagged wire, declared by `recordSchemaDecl`.
   if (!pl) return bodyZod(t, ctx);
   const info = wireTypeInfo(t, "request");
-  let z = `${pl.name}Response`;
+  let z = ref(tsLocal(payloadSchemaName(pl.name)));
   if (info.isCollection) z = `z.array(${z})`;
   // A payload schema is a named component: wrapped, so `null` stays off it.
   if (info.isNullable) z = info.isCollection ? `${z}.nullish()` : `z.lazy(() => ${z}).nullish()`;

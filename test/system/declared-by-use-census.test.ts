@@ -24,6 +24,7 @@ const DECLARED_BY_USE = [
   "src/platform/hono/shared/projection-builder.ts",
   "src/platform/hono/shared/projection-query-routes-builder.ts",
   "src/platform/hono/shared/routes-builder.ts",
+  "src/platform/hono/shared/workflow-builder.ts",
   "src/platform/mock/aggregate-routes.ts",
 ];
 

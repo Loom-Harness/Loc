@@ -385,7 +385,7 @@ function failureBody(at: {
       !!routeCc?.sendsETag,
       records,
     );
-    dispatch = dispatchFunction(ctx.name, recordParam.name, onlyParam, body, usingMikro);
+    dispatch = dispatchFunction(h, ctx, recordParam.name, onlyParam, body, usingMikro);
     const userArg = dispatch.usesUser
       ? `, (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser")`
       : "";
