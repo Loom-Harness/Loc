@@ -36,6 +36,7 @@
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { factsFor } from "../../../platform/metadata.js";
 import { nearestName } from "../../../util/edit-distance.js";
 import { lowerFirst, plural, snake } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
@@ -49,6 +50,7 @@ import type {
   ApiIR,
   BoundedContextIR,
   DeclaredSystemIR,
+  DeployableIR,
   ExprIR,
   LiteralKind,
   ProjectionIR,
@@ -118,8 +120,10 @@ export function validateE2ERouteContract(
   // complaint about an already-refused call is the double-report this packet
   // exists to remove, not to add to.  The same gate covers the RESPONSE half:
   // a call with no route has no response body either.
+  const { statements } = test;
+  warnFrozenHistoryRead(statements, target, contexts, source, diags);
   const routed = new Set<string>();
-  for (const call of collectMagicCalls(test.statements, "api")) {
+  for (const call of collectMagicCalls(statements, "api")) {
     if (!checkApiVerb(call, contexts, apis, source, diags)) continue;
     routed.add(`${call.slug}.${call.verb}`);
     // A projection read — the renderer's first arm for `byKey` / `list`.
@@ -148,9 +152,41 @@ export function validateE2ERouteContract(
   // single-`magicId` walk: only there does the body actually lower to page
   // objects, so only there is "drives no page object" the right complaint.
   if (test.kind === "ui") {
-    for (const call of collectMagicCalls(test.statements, "ui")) {
+    for (const call of collectMagicCalls(statements, "ui")) {
       checkUiVerb(call, contexts, source, diags);
     }
+  }
+}
+
+/** `loom.e2e-frozen-history-list`: the test reads a row's history as the page a
+ *  handler answers, and its target is a frozen backend, which answers the whole
+ *  trail as a list.  Only a read whose answer the test uses is meant: a
+ *  refusal (`toThrow(403)`) has no body to differ in. */
+function warnFrozenHistoryRead(
+  statements: readonly TestStmtIR[],
+  target: DeployableIR,
+  contexts: BoundedContextIR[],
+  source: string,
+  diags: LoomDiagnostic[],
+): void {
+  if (factsFor(target.platform)?.frozen !== true) return;
+  const answered = statements.filter((s) => s.kind !== "expect-throws");
+  for (const call of collectMagicCalls(answered, "api")) {
+    if (call.verb !== "history") continue;
+    const found = resolveAggregate(call.slug, contexts);
+    // Without a handler the read types as the list the backend answers.
+    if (!found?.ctx.queryHandlers.some((h) => h.name === `Get${found.agg.name}History`)) continue;
+    diags.push({
+      severity: "warning",
+      code: "loom.e2e-frozen-history-list",
+      source,
+      message: diagMessage("loom.e2e-frozen-history-list", {
+        slug: call.slug,
+        deployable: target.name,
+        platform: target.platform,
+      }),
+    });
+    return;
   }
 }
 

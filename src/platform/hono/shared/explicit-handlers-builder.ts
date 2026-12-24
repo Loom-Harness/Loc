@@ -4,6 +4,12 @@ import { numericEncode } from "../../../generator/_numeric/target.js";
 import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
 import { tsInstantWire } from "../../../generator/typescript/codec-spelling.js";
 import {
+  HISTORY_PAGE_SCHEMA,
+  historyNeedsPrincipal,
+  historyPageReaderName,
+  historyReaderArgs,
+} from "../../../generator/typescript/emit/audit-history.js";
+import {
   renderCacheHit,
   renderCacheStore,
 } from "../../../generator/typescript/emit/by-id-cache.js";
@@ -203,7 +209,7 @@ import {
   routedAbsenceAnswers404,
 } from "../../../ir/util/handler-contracts.js";
 import {
-  eventStreamReadStmt,
+  pagedRowRead,
   pagedRunArgs,
   pagedRunFindName,
   pagedRunGates,
@@ -521,8 +527,8 @@ function responseEntityOwners(
 
 /** The `<Agg> paged` return of a paged handler whose carrier is an aggregate or
  *  part entity: the one shape whose `<Carrier>Paged` schema the api file can
- *  name (its items are the entity's `<Entity>Response`).  A payload-record
- *  carrier (an event stream, an audit history) keeps the loose 200 body. */
+ *  name (its items are the entity's `<Entity>Response`).  An event stream
+ *  keeps the loose 200 body, and a history page names the audit module's. */
 function entityPagedReturn(
   h: Handler,
   ctx: EnrichedBoundedContextIR,
@@ -548,9 +554,9 @@ function emitPagedRunHandler(
   ctx: EnrichedBoundedContextIR,
 ): string[] {
   const method = route.method.toLowerCase();
-  // An event-stream read (`let e = Xs.events(id)`) pages one row's stored
-  // events in version order: the route takes `page` / `pageSize` only.
-  const stream = eventStreamReadStmt(h);
+  // A row read (`let e = X.events(id)`, `let h = X.history(id)`) pages one row's
+  // stored records oldest first: the route takes `page` / `pageSize` only.
+  const stream = pagedRowRead(h);
   // Otherwise the returned value is a `let`-ref bound to a `Repo.run(<Criterion>)`
   // (synthCriterion) statement — the shape enrich synthesized the paged FIND
   // for.  Locate it to recover the repo/aggregate + the paged find method name
@@ -597,9 +603,13 @@ function emitPagedRunHandler(
   out.push(`    request: { ${reqParts.join(", ")} },`);
   out.push(`    responses: {`);
   const pagedName = entityPagedReturn(h, ctx)?.name;
+  const historyPage =
+    stream?.kind === "history-let"
+      ? ref(tsNamed(NODE_MODULES.entityHistory, HISTORY_PAGE_SCHEMA))
+      : undefined;
   const pagedCast = pagedName ? ` as unknown as z.infer<typeof ${pagedName}>` : "";
   out.push(
-    `      200: { description: "OK", content: { "application/json": { schema: ${pagedName ?? "z.unknown()"} } } },`,
+    `      200: { description: "OK", content: { "application/json": { schema: ${historyPage ?? pagedName ?? "z.unknown()"} } } },`,
   );
   out.push(...routedProblemResponseLines(route, h, ctx));
   out.push(`    },`);
@@ -646,6 +656,30 @@ function emitPagedRunHandler(
       "    ",
     ).flat(),
   );
+  if (stream?.kind === "history-let") {
+    // The page reader beside the aggregate's history route: the row resolves
+    // through the entity read (absent or out of scope → `null` → the getById
+    // 404), and masks and actors are applied as the whole trail's are.
+    const agg = ctx.aggregates.find((a) => a.name === stream.aggName);
+    if (!agg) throw new Error(`internal: history read over unknown aggregate '${stream.aggName}'`);
+    const repoVar = DOMAIN_NAMES.ts.stem(stream.repoName);
+    const id = renderExprWithParams(stream.id, paramExprs, "this");
+    const reader = ref(tsNamed(routesModule(agg.name), historyPageReaderName(agg)));
+    out.push(`    const ${repoVar} = new ${agg.name}Repository(db, events);`);
+    if (historyNeedsPrincipal(ctx.payloads, agg)) {
+      out.push(
+        `    const __historyUser = (httpCtx as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser") ?? null;`,
+      );
+    }
+    out.push(
+      `    const result = await ${reader}(${historyReaderArgs(ctx.payloads, agg, "db", repoVar, id, "__historyUser")}, ${wireVar}.page, ${wireVar}.pageSize);`,
+      `    if (!result) ${tsNotFoundThrow(agg.name, id)}`,
+      `    return httpCtx.json(result, 200);`,
+      `  },`,
+      `);`,
+    );
+    return out;
+  }
   if (stream) {
     // The row resolves through the entity read first (absent or out of scope
     // → `null` → the getById 404), then one page of its stored events.

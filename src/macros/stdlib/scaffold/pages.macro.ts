@@ -23,7 +23,7 @@ export default defineMacro({
   params: {
     of: { kind: "refList", of: "Api" },
   },
-  expand({ target, args }) {
+  expand({ target, args, facts }) {
     const ui = target as Ui;
     const out: unknown[] = [];
     const all: Aggregate[] = [];
@@ -35,7 +35,7 @@ export default defineMacro({
           if (agg.isAbstract || all.includes(agg)) continue;
           all.push(agg);
           apiOf.set(agg, api.name);
-          out.push(areaForAggregate(agg, ui, api.name));
+          out.push(areaForAggregate(agg, ui, api.name, facts));
         }
       }
     }

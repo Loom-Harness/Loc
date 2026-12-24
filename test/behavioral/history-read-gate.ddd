@@ -23,7 +23,7 @@ system HistoryReadGate {
         note: string internal = "INTERNAL-1"
       }
       query AccountTrail { account: Account id }
-      queryHandler AccountTrailHandler(query: AccountTrail): AuditEntry[] {
+      queryHandler AccountTrailHandler(query: AccountTrail): AuditEntry paged {
         let h = Account.history(query.account)
         return h
       }

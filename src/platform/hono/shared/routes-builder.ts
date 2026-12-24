@@ -26,17 +26,19 @@ import {
 import {
   historyMapperName,
   historyNeedsPrincipal,
+  historyPageReaderName,
   historyReaderArgs,
   historyReaderName,
-  historySelectStatement,
   renderHistoryEntryMapper,
 } from "../../../generator/typescript/emit/audit-history.js";
 import { domainServiceNamesInExprs } from "../../../generator/typescript/emit/domain-service.js";
+import { historyStoreName } from "../../../generator/typescript/emit/history-store.js";
 import { HISTORY_ROWS_OF } from "../../../generator/typescript/emit/history-tables.js";
 import {
   aggregateModule,
   authModule,
   barrel,
+  historyStoreModule,
   NODE_MODULES,
   obsModule,
   repositoryModule,
@@ -58,11 +60,6 @@ import { aggregateCanConflict } from "../../../ir/enrich/version-check.js";
 import { createInputFields, wireCreateDefault } from "../../../ir/enrich/wire-projection.js";
 import { isChangeAudited } from "../../../ir/plan/change-audit.js";
 import { findLadder, ladderPredicates } from "../../../ir/plan/gate-ladder.js";
-import {
-  type HistoryActorHosts,
-  historyActorTenant,
-  resolvesHistoryActors,
-} from "../../../ir/plan/history-actor.js";
 import {
   hasSavePreconditions,
   QUERY_PARAM_MISMATCH_MESSAGES,
@@ -112,6 +109,7 @@ import { existsReadAggregates } from "../../../ir/util/in-app-exists.js";
 import type { ClassifyContext, SingleFieldPattern } from "../../../ir/util/invariant-classify.js";
 import { isMergePatchUpdate, ruleMembers } from "../../../ir/util/merge-patch.js";
 import { callerGates } from "../../../ir/util/op-gates.js";
+import { pagesHistoryOf } from "../../../ir/util/paged-run.js";
 import { opHasProvSite } from "../../../ir/util/prov-id.js";
 import {
   collectReachableTypes,
@@ -221,11 +219,9 @@ export function txWrapperCall(usingMikro: boolean): string {
  *  capability predicate (`tenantOwned`'s floor included) and the read's
  *  `ignoring` stance.  The read gate is the caller's, ahead of this call. */
 function emitHistoryReader(
-  ctx: Pick<BoundedContextIR, "name" | "payloads">,
+  ctx: Pick<BoundedContextIR, "name" | "payloads" | "queryHandlers">,
   agg: EnrichedAggregateIR,
-  usingMikro: boolean,
   dbType: string,
-  resolvesActors = false,
   /** The context's database, on a deployable with several: the reader takes
    *  its handle through `onDatabase` at entry. */
   database?: string,
@@ -234,30 +230,31 @@ function emitHistoryReader(
   const principal = masked
     ? `, currentUser: import("${authModule("user-types")}").User | null`
     : "";
-  const mapped = `__rows.map((r) => ${historyMapperName(agg)}(${masked ? "r, currentUser" : "r"}))`;
-  const tenant = historyActorTenant(agg);
-  return [
-    `export async function ${historyReaderName(agg)}(${database === undefined ? "db" : "__given"}: ${dbType}, repo: ${agg.name}Repository, id: string${principal}): Promise<AuditEntry[] | null> {`,
+  const handle = `${database === undefined ? "db" : "__given"}: ${dbType}`;
+  const mapped = (rows: string): string =>
+    `${rows}.map((r) => ${historyMapperName(agg)}(${masked ? "r, currentUser" : "r"}))`;
+  const open = `${ref(tsNamed(historyStoreModule(ctx.name), historyStoreName(agg)))}(db)`;
+  const target = [
     ...(database === undefined ? [] : [`  const db = ${ownHandle(database, "__given")};`]),
     `  const __target = await repo.findById(${T.Ids}.${agg.name}Id(id));`,
     `  if (!__target) return null;`,
-    ...historySelectStatement(ctx.name, agg, usingMikro, {
-      schema: ref(tsNamespace(barrel("schema"), "schema")),
-      and: ref(tsNamed("drizzle-orm", "and")),
-      eq: ref(tsNamed("drizzle-orm", "eq")),
-    }).map((l) => `  ${l}`),
-    // The actors are resolved when the trail is read, against the tenant that
-    // owns the viewed row: the name is never in the audit row.
-    ...(resolvesActors && tenant
-      ? [
-          `  return ${T.resolveHistoryActors}(db, ${mapped}, ${
-            tenant.kind === "self"
-              ? "String(__target.id)"
-              : `String(__target.${tenant.field} ?? "")`
-          });`,
-        ]
-      : [`  return ${mapped};`]),
+  ];
+  return [
+    `export async function ${historyReaderName(agg)}(${handle}, repo: ${agg.name}Repository, id: string${principal}): Promise<AuditEntry[] | null> {`,
+    ...target,
+    `  const __rows = await ${open}.trail(__target);`,
+    `  return ${mapped("__rows")};`,
     `}`,
+    ...(pagesHistoryOf(ctx, agg.name)
+      ? [
+          "",
+          `export async function ${historyPageReaderName(agg)}(${handle}, repo: ${agg.name}Repository, id: string${principal}, page: number, pageSize: number): Promise<{ items: AuditEntry[]; page: number; pageSize: number; total: number; totalPages: number } | null> {`,
+          ...target,
+          `  const { rows, total } = await ${open}.trailPage(__target, page, pageSize);`,
+          `  return { items: ${mapped("rows")}, page, pageSize, total, totalPages: Math.ceil(total / pageSize) };`,
+          `}`,
+        ]
+      : []),
   ];
 }
 
@@ -349,9 +346,6 @@ export function buildRoutesFile(
   // instead of drizzle's `db.transaction` + `tx.insert(schema.<table>)`.  The
   // drizzle default keeps `usingMikro = false`, so its output is byte-identical.
   usingMikro = false,
-  // What this deployable resolves a history actor against
-  // (`src/ir/plan/history-actor.ts`); absent when it resolves none.
-  historyActors?: HistoryActorHosts,
   /** The context's database, on a deployable keeping state in several
    *  (`ownHandle`): the router's handle is taken through `onDatabase`. */
   database?: string,
@@ -869,17 +863,7 @@ export function buildRoutesFile(
     ? `${TT.DomainEventDispatcher}`
     : refType(tsNamed(barrel("events"), "DomainEventDispatcher"));
   if (historyFind) {
-    lines.push(
-      ...emitHistoryReader(
-        ctx,
-        agg,
-        usingMikro,
-        dbType,
-        resolvesHistoryActors(historyActors, ctx, agg),
-        database,
-      ),
-      "",
-    );
+    lines.push(...emitHistoryReader(ctx, agg, dbType, database), "");
   }
   // A change-audited aggregate's history read queries the built-in store, so
   // its router takes `db` as well (`routes.ts` mounts it with the same rule).

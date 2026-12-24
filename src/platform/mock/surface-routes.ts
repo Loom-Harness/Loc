@@ -52,7 +52,7 @@ import { peelCollection, peelNullable, wireTypeInfo } from "../../ir/types/wire-
 import { normalizeHandlerReturn, requestRecordFor } from "../../ir/util/handler-contracts.js";
 import { isMergePatchUpdate } from "../../ir/util/merge-patch.js";
 import {
-  eventStreamReadStmt,
+  pagedRowRead,
   pagedRunArgs,
   pagedRunFindName,
   pagedRunSortColumns,
@@ -345,9 +345,9 @@ function pagedRunRoute(
   // One slot per flat param or per field of a `query` record param.
   const slots = routedParamBindings(route, h, ctx).flatMap((b) => b.slots);
   const pathParams = slots.filter((s) => s.source === "path");
-  // An event-stream read pages by `page` / `pageSize` only, oldest first; the
-  // mock keeps no stored events, so every stream reads empty.
-  const stream = eventStreamReadStmt(h);
+  // One row's events or trail page by `page` / `pageSize` only, oldest first;
+  // the mock keeps neither, so every such read is empty.
+  const stream = pagedRowRead(h);
   const queryParams = stream ? [] : slots.filter((s) => s.source !== "path");
   const run = stream ?? requirePagedRunStmt(h, ctx.name);
   const paged = h.returnType ? pagedReturn(h.returnType) : null;

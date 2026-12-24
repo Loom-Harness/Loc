@@ -199,7 +199,7 @@ import {
 } from "../util/api-surface.js";
 import { emitsRestCreate } from "../util/canonical-lifecycle.js";
 import { classifyPage, type PageKind, type PageNameCtx } from "../util/page-kind.js";
-import { type RouteOperation, routeOperationsOf } from "../util/route-operations.js";
+import { pageRouteOperationsOf, type RouteOperation } from "../util/route-operations.js";
 import { verifyLoweredModel } from "../verify/verify-lowered.js";
 import { lowerAuth } from "./lower-auth.js";
 import type { ContextLevelCapabilities } from "./lower-capabilities.js";
@@ -1524,7 +1524,7 @@ function preLowerBoundApiOperations(allMembers: readonly AstNode[]): {
     // An explicit route is named by the handler it reaches.  One at a derived
     // operation's slot under its name is that operation, not a second one; one
     // elsewhere takes the name, because the written route is what the api serves.
-    const written = routeOperationsOf((api.routes ?? []).map(lowerRoute), enrichedContexts);
+    const written = pageRouteOperationsOf((api.routes ?? []).map(lowerRoute), enrichedContexts);
     // Without `routes(of:)` an api serves its written routes and nothing else, so
     // a derived operation is callable only where one of them is that operation.
     const writtenAt = new Set(written.map((o) => `${o.id} ${routeSlot(o.method, o.path)}`));
