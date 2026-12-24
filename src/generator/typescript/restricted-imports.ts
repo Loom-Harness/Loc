@@ -1,0 +1,200 @@
+// Which generated modules may import what: one table, from an import to the
+// kinds of module allowed to write it.  `TsOutputMap` refuses any other as it
+// writes the file, because `tsc` cannot: nothing in one TypeScript project
+// forbids an import.
+//
+// A rule guards the door its type leans on.  The kit's `wire` mark says "a
+// serializer made this for its caller", which holds only while a serializer is
+// the only module that can write it.
+//
+// The claim is "only these modules can make one".  A serializer that exports a
+// function calling `wire` is what a serializer is; exporting `wire` itself, under
+// any name, is refused.
+
+import { isGatesFile, isSerializerFile, isStoreFile, NODE_FILES, NODE_MODULES } from "./layout.js";
+import { UNCONVERTED } from "./store-imports.js";
+
+/** Modules that are not stores and keep the tables for good. */
+const WIRING: ReadonlySet<string> = new Set([
+  // They open the connection with the schema.
+  NODE_FILES.hostIndex,
+  NODE_FILES.seedCli,
+  NODE_FILES.mikroConfig,
+  // First-boot rows, written before anyone can call.
+  NODE_FILES.seed,
+]);
+
+const base = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
+
+/** The kinds of module a rule can admit.  A module may be of several. */
+const KINDS = {
+  /** `*.store.ts`, `*.repository.ts`: reads and writes its rows. */
+  store: isStoreFile,
+  /** `*.wire.ts`, `record-wires.ts`: turns a row into an answer. */
+  serializer: isSerializerFile,
+  /** `*.gates.ts`: acts on an aggregate's row. */
+  gates: isGatesFile,
+  /** The tables, their barrels, and the row scopes stores filter by. */
+  tables: (path) => ["read-scopes.ts", "schema.ts", "entities.ts"].includes(base(path)),
+  /** Opens the connection, or writes before anyone can call. */
+  wiring: (path) => WIRING.has(path),
+  /** The generated project's own tests. */
+  test: (path) => path.endsWith(".test.ts"),
+  /** Still waits for its store. */
+  unconverted: (path) => UNCONVERTED.some((u) => u.file.test(path)),
+} as const satisfies Record<string, (path: string) => boolean>;
+
+type ModuleKind = keyof typeof KINDS;
+
+interface RestrictedImport {
+  /** Whether a project path (no extension) is the module that declares the names. */
+  readonly from: (module: string) => boolean;
+  readonly names: readonly string[] | "*";
+  /** `import type` is let through: it names nothing at run time. */
+  readonly typesFree?: true;
+  readonly only: readonly ModuleKind[];
+  /** The kinds that may hand the names on.  Nobody by default: whoever may write
+   *  an import could otherwise open it to every module. */
+  readonly handedOnBy?: readonly ModuleKind[];
+  readonly why: string;
+}
+
+const kit =
+  (file: keyof typeof NODE_MODULES) =>
+  (module: string): boolean =>
+    `~/${module}` === NODE_MODULES[file];
+
+export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
+  {
+    // A route that could write `wire(domainObject)` would answer it unmasked.
+    from: kit("wire"),
+    names: ["wire", "snapshot"],
+    only: ["serializer"],
+    why: "only a serializer module (`*.wire.ts`, `record-wires.ts`) marks a value as serialized",
+  },
+  {
+    from: kit("store"),
+    names: ["sqlOf"],
+    only: ["store"],
+    why: "only a store module (`*.store.ts`, `*.repository.ts`) opens the database handle",
+  },
+  {
+    // Marks a row as busy until its act settles; `save` refuses it until then.
+    from: kit("gate"),
+    names: ["gatedAsync"],
+    only: ["gates"],
+    why: "only a gates module (`*.gates.ts`) acts on an aggregate's row",
+  },
+  {
+    // The tables themselves, and the barrels that join each context's.  A type
+    // import types the database handle in modules that only pass it on.
+    from: (module) => /(^|\/)(schema|entities)$/.test(module),
+    names: "*",
+    typesFree: true,
+    only: ["store", "tables", "wiring", "test", "unconverted"],
+    handedOnBy: ["tables"],
+    why: "only a store module (`*.store.ts`, `*.repository.ts`) names a table",
+  },
+];
+
+/** A module specifier in any quotes; a computed one cannot be read. */
+const SPECIFIER = `["'\`]([^"'\`]+)["'\`]`;
+
+/** Every way a module reaches another.  Group 1 is the verb and 2 the clause of a
+ *  static form, 3 its specifier; 4 is the specifier of a call form, which
+ *  reaches every name. */
+const REACHES = new RegExp(
+  `(?:^\\s*(import|export)\\s+([^;"'\`]*?)\\s*from\\s*${SPECIFIER})|(?:\\b(?:import|require)\\s*\\(\\s*${SPECIFIER})`,
+  "gm",
+);
+/** `import(path)`, `require(path)`: a module nobody can check.  A model may call
+ *  an operation `import` or `require`, so a declaration (typed parameters) is
+ *  not one, nor is a call of a function the module declares itself. */
+const COMPUTED = /(?<![.\w])(?<!function )(import|require)\s*\(\s*(?!["'`)]|\w+\??\s*:)/g;
+const computesAnImport = (text: string): boolean =>
+  [...text.matchAll(COMPUTED)].some(([, verb]) => !new RegExp(`\\bfunction ${verb}\\b`).test(text));
+
+/** The migrator loads packages a bundler must not see; it runs before any request. */
+const COMPUTES_ITS_IMPORTS: ReadonlySet<string> = new Set([NODE_FILES.migrate]);
+
+/** The project path (no extension) `specifier` names, read from the file
+ *  `from`; undefined for a package.  `~/` is the emitters' own spelling of the
+ *  project root. */
+function projectPath(from: string, specifier: string): string | undefined {
+  const root = specifier.startsWith("~/");
+  if (!root && !specifier.startsWith(".")) return undefined;
+  const parts = root ? [] : from.split("/").slice(0, -1);
+  for (const step of (root ? specifier.slice(2) : specifier).split("/")) {
+    if (step === "..") parts.pop();
+    else if (step !== "." && step !== "") parts.push(step);
+  }
+  return parts.join("/").replace(/\.[cm]?[jt]s$/, "");
+}
+
+interface Specifier {
+  readonly name: string;
+  readonly local: string;
+  readonly type: boolean;
+}
+
+/** The names an import or export clause lists, or undefined when it reaches all. */
+function listed(clause: string): Specifier[] | undefined {
+  const named = /\{([^}]*)\}/.exec(clause)?.[1];
+  return named
+    ?.split(",")
+    .map((n) => n.trim())
+    .filter((n) => n !== "")
+    .map((n) => {
+      const [name, local] = n.replace(/^type\s+/, "").split(/\s+as\s+/);
+      return { name: name!, local: local ?? name!, type: /^type\s/.test(n) };
+    });
+}
+
+/** The names a module hands on without importing them in the same line:
+ *  `export { a }`, `export default a`, `export const b = a`. */
+function handedOn(text: string): Set<string> {
+  const lists = [...text.matchAll(/^\s*export\s*\{([^}]*)\}\s*(?:;|$)/gm)].flatMap(
+    ([, names]) => listed(`{${names}}`)?.map((n) => n.name) ?? [],
+  );
+  const single = [
+    ...text.matchAll(
+      /^\s*export\s+(?:default|(?:const|let|var)\s+\w+(?:\s*:[^=]+)?\s*=)\s*(\w+)\s*;?$/gm,
+    ),
+  ].map(([, name]) => name!);
+  return new Set([...lists, ...single]);
+}
+
+const isKind = (path: string, kinds: readonly ModuleKind[]): boolean =>
+  kinds.some((kind) => KINDS[kind](path));
+
+/** Throws when the module at `path` writes an import its kind may not, or hands a
+ *  restricted name on.  Reads the finalized `text`, so a hand-written import
+ *  line counts as a derived one does. */
+export function assertAllowedImports(path: string, text: string): void {
+  if (computesAnImport(text) && !COMPUTES_ITS_IMPORTS.has(path))
+    throw new Error(`internal: ${path} imports a module whose path is computed`);
+  let exported: Set<string> | undefined;
+  for (const [, verb, clause, from, called] of text.matchAll(REACHES)) {
+    const target = projectPath(path, (from ?? called)!);
+    if (target === undefined) continue;
+    // A namespace, `export *` or a call form reaches every name.
+    const names = listed(clause ?? "");
+    for (const rule of RESTRICTED_IMPORTS) {
+      if (!rule.from(target)) continue;
+      const typesOnly = (type: boolean): boolean => rule.typesFree === true && type;
+      if (typesOnly(/^type\b/.test(clause ?? ""))) continue;
+      const hits = names?.filter(
+        (n) => !typesOnly(n.type) && (rule.names === "*" || rule.names.includes(n.name)),
+      );
+      if (hits?.length === 0) continue;
+      const what = hits?.[0]?.name ?? "*";
+      if (!isKind(path, rule.only))
+        throw new Error(`internal: ${path} imports '${what}' from '${target}': ${rule.why}`);
+      if (isKind(path, rule.handedOnBy ?? [])) continue;
+      exported ??= handedOn(text);
+      const local = hits?.map((n) => n.local) ?? [/\*\s+as\s+(\w+)/.exec(clause ?? "")?.[1] ?? "*"];
+      if (verb === "export" || local.some((n) => exported!.has(n)))
+        throw new Error(`internal: ${path} hands '${what}' from '${target}' on: ${rule.why}`);
+    }
+  }
+}

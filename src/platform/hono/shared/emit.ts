@@ -4,6 +4,7 @@ import {
   renderByIdCacheModule,
 } from "../../../generator/typescript/emit/by-id-cache.js";
 import { historyTargets } from "../../../generator/typescript/emit/history-tables.js";
+import { rowClassOf } from "../../../generator/typescript/emit/mikroorm-entities.js";
 import { mikroFilterOption } from "../../../generator/typescript/emit/mikroorm-schema-filters.js";
 import { renderCommandModule } from "../../../generator/typescript/emit/observe.js";
 import type { ForeignProbe } from "../../../generator/typescript/ref-admission.js";
@@ -137,6 +138,7 @@ import {
   buildExternSubclassFile,
   externReexportFile,
 } from "../../../generator/typescript/extern-builder.js";
+import { renderGatesModule } from "../../../generator/typescript/gates-builder.js";
 import {
   nameRepositoryInstances,
   nameRouteInstances,
@@ -304,6 +306,7 @@ import {
 } from "../../../ir/util/wire-policy.js";
 import { facadeCreate } from "../../../ir/util/workflow-own-state.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
+import { keepsRowsInRuntimeTable } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst, plural } from "../../../util/naming.js";
 import { RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
@@ -1521,6 +1524,8 @@ export function generateTypeScriptForContexts(
         // emitter uses (any durable channel in the deployable).
         outbox: durableEvents,
         resolveStreamContext,
+        declaredEventsOf: (name) =>
+          contexts.find((c) => c.aggregates.some((a) => a.name === name))?.events,
         // Timer-scheduler watermark Row — same condition as `scheduler.ts`
         // below (this deployable OWNS a timerSource).
         timerRuns: ownsTimers(system),
@@ -1533,7 +1538,11 @@ export function generateTypeScriptForContexts(
     );
     out.set(
       NODE_FILES.mikroConfig,
-      renderMikroConfig(searchPathSchemas(system.migrations ?? []), databases !== undefined),
+      renderMikroConfig(
+        searchPathSchemas(system.migrations ?? []),
+        databases !== undefined,
+        merged.aggregates.some(keepsRowsInRuntimeTable),
+      ),
     );
   } else {
     // One schema per context (its own tables), the platform's (the
@@ -2133,6 +2142,11 @@ export function generateTypeScriptForContexts(
       renderReadPort(port, portSources, { database, usingMikro, inProcess: readsInProcess }),
     );
   }
+  // What the gates modules are written in.
+  if (contexts.some((ctx) => ctx.aggregates.some((agg) => !agg.isAbstract))) {
+    for (const file of [NODE_FILES.row, NODE_FILES.gate, NODE_FILES.store])
+      out.set(file, kitFile("node", file));
+  }
   for (const ctx of contexts) {
     // Scaffold-once impl modules for any extern commandHandler / queryHandler.
     // No-op (byte-identical) for a context with none.
@@ -2212,6 +2226,14 @@ export function generateTypeScriptForContexts(
         "aggregate-wire",
         agg.name,
         buildAggregateWireFile(agg, ctx),
+        agg.origin,
+        construct,
+      );
+      place(
+        ctx.name,
+        "aggregate-gates",
+        agg.name,
+        renderGatesModule(agg, ctx),
         agg.origin,
         construct,
       );
@@ -3626,7 +3648,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
         const canRead = reg.document
           ? registryRepositoryRead(reg.name, usingMikro)
           : usingMikro
-            ? `(await db.fork().findOne(${ref(tsNamed(barrel("entities"), `${reg.name}Row`))}, { id: org }${reg.mikroFilters ? `, { ${reg.mikroFilters} }` : ""})) !== null`
+            ? `(await db.fork().findOne(${ref(tsNamed(barrel("entities"), rowClassOf(reg.name)))}, { id: org }${reg.mikroFilters ? `, { ${reg.mikroFilters} }` : ""})) !== null`
             : `(await ((handle ?? db) as typeof db).select({ id: ${T.schema}.${table}.id }).from(${T.schema}.${table}).where(${T.and}(${T.eq}(${T.schema}.${table}.id, org), ${ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName({ name: reg.name })))}(${reg.claimless ? '{ ignoring: ["tenancy"] }' : ""}))).limit(1)).length > 0`;
         return [
           "",

@@ -307,6 +307,7 @@ export function generateSvelteFromContract(
           thunkOptions: true,
           schemasImport: "../schemas",
           formTextImport: "../form-text",
+          path: "src/lib/api/projections.ts",
         },
       ),
     );

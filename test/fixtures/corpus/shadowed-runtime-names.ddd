@@ -7,6 +7,9 @@
 //   - aggregates `NotImplementedError` and `SavePreconditionError`: the routes,
 //     the extern stub and the error ladder name the runtime's error of the same
 //     name beside the aggregate's class.
+//   - enums `AggregateNotFoundError` and `NodePgDatabase` in a folded
+//     projection: its module names the enum, the runtime's error and drizzle's
+//     database type, each through a reference.
 //   - `aggregate User is timestamped, attributed`: `createdBy` / `updatedBy` record the
 //     signed-in principal (a column with no reference to `users`).
 system ShadowedRuntimeNames {
@@ -36,6 +39,9 @@ system ShadowedRuntimeNames {
         operation addRef(user: User id) {
           refs += user
         }
+        operation open() {
+          emit BoxOpened { box: id }
+        }
       }
 
       aggregate NotImplementedError is optimisticallyConcurrent, has crud {
@@ -46,6 +52,24 @@ system ShadowedRuntimeNames {
       aggregate SavePreconditionError is optimisticallyConcurrent, has crud {
         label: string
         precondition onUpdate, onDelete persisted.label != "locked" else Locked
+      }
+
+      enum AggregateNotFoundError { Lost, Found }
+      enum NodePgDatabase { Live, Archived }
+
+      event BoxOpened { box: Box id }
+
+      channel Lifecycle {
+        carries: [BoxOpened]
+        delivery: broadcast
+        retention: ephemeral
+      }
+
+      projection BoxBoard keyed by box {
+        box: Box id
+        found: AggregateNotFoundError?
+        store: NodePgDatabase?
+        on(e: BoxOpened) { found := Found  store := Live }
       }
     }
   }
