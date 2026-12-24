@@ -1012,6 +1012,9 @@ export function contractOperations(
         operationRule,
         {
           ...op,
+          // The name a caller writes (`listOrders`); the list read's emitted
+          // token (`allOrder`) stays in the frozen emitters.
+          id: operationCallName(op),
           ...operationFacts(op, agg, serverOnlyRole),
           ...(agg ? createFacts(op, ctx, agg) : {}),
         },
