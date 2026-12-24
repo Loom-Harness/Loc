@@ -1,0 +1,6 @@
+{
+  "title": "a timer's listener reads every tenant from the registry as the system principal and works in each",
+  "doc": "tenancy",
+  "backends": ["node"],
+  "frozenRefused": ["dotnet", "java", "python", "vanilla"]
+}
