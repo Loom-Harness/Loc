@@ -16,6 +16,7 @@ import type {
   TypeIR,
   WorkflowStmtIR,
 } from "../../../ir/types/loom-ir.js";
+import { sentLocal } from "./handler-reads.js";
 import { needsRevival, reviveTs } from "./json-revive.js";
 
 // ---------------------------------------------------------------------------
@@ -88,6 +89,8 @@ export function structuralResultTs(t: TypeIR, records: readonly PayloadIR[]): st
         return `{ type: ${tag}; value: ${renderTsType(v)} }`;
       })
       .join(" | ")})`;
+  if (t.kind === "optional") return `${structuralResultTs(t.inner, records)} | null`;
+  if (t.kind === "array") return `(${structuralResultTs(t.element, records)})[]`;
   return own(t) ?? renderTsType(t);
 }
 
@@ -105,6 +108,9 @@ export interface SendRendering {
   /** The database the body runs on, on a deployable with several: a send to a
    *  record of another database is an `own-database` send (`sendDelivery`). */
   readonly database?: string;
+  /** The result the body answers whole: its serialized form is bound beside it
+   *  (`sentLocal`), and the domain form only when the body reads it. */
+  readonly answered?: { readonly name: string; readonly read: boolean };
 }
 
 /** True when `sent`, sent from a body running on `database`, is a send to
@@ -183,8 +189,26 @@ export function honoSendLeaf(
   };
 
   /** What a `let r = send …` binds: the answer of `run` in domain form. */
-  const bound = (type: TypeIR, sent: SentRecord, run: string): string =>
+  const inDomain = (type: TypeIR, sent: SentRecord, run: string): string =>
     `${sent.revive ? `(${sent.revive})` : ""}(${run}) as unknown as ${sent.resultTs ?? renderTsType(type)}`;
+
+  const bound = (
+    result: { name: string; type: TypeIR },
+    sent: SentRecord,
+    run: string,
+    indent: string,
+  ): string[] => {
+    const name = DOMAIN_NAMES.ts.binding(result.name);
+    if (cx.answered?.name !== result.name)
+      return [`${indent}const ${name} = ${inDomain(result.type, sent, run)};`];
+    const wire = sentLocal(name);
+    return [
+      `${indent}const ${wire} = ${run};`,
+      ...(cx.answered.read
+        ? [`${indent}const ${name} = ${inDomain(result.type, sent, wire)};`]
+        : []),
+    ];
+  };
 
   let seq = 0;
   return {
@@ -210,13 +234,11 @@ export function honoSendLeaf(
         const run = `await sendOnDatabase(${JSON.stringify(sent.database)}, ${key}, ${cx.body.events}, (__tx, __events) => ${dispatch}(__tx, __events, ${recordLiteral(st, sent)}${user}))`;
         const keyLine = `${indent}const ${key} = __sendBase + ${sep} + __sendPosition++;`;
         if (!st.result) return [...gate, keyLine, `${indent}${run};`];
-        const name = DOMAIN_NAMES.ts.binding(st.result.name);
-        return [...gate, keyLine, `${indent}const ${name} = ${bound(st.result.type, sent, run)};`];
+        return [...gate, keyLine, ...bound(st.result, sent, run, indent)];
       }
       const call = `await ${dispatch}(${cx.body.handle}, ${cx.body.events}, ${recordLiteral(st, sent)}${user})`;
       if (!st.result) return [...gate, `${indent}${call};`];
-      const name = DOMAIN_NAMES.ts.binding(st.result.name);
-      return [...gate, `${indent}const ${name} = ${bound(st.result.type, sent, call)};`];
+      return [...gate, ...bound(st.result, sent, call, indent)];
     },
   };
 }

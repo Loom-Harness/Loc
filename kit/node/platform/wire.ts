@@ -99,6 +99,11 @@ export function wireUnit<const K extends string>(type: K): Wire<{ type: K }> {
   return wire({ type });
 }
 
+/** What a create answers: the new row's id. */
+export function wireId(id: string): Wire<{ id: string }> {
+  return wire({ id });
+}
+
 /** Refuse to serialize a row that holds no value where the answer declares one:
  *  the response has no way to say so, and a guess would be a wrong answer. */
 export function noValue(member: string): never {
@@ -115,7 +120,7 @@ export type ProblemValue =
 
 export type ProblemParams = { readonly [name: string]: ProblemValue };
 
-export interface Problem {
+export interface Problem<F extends ProblemParams = ProblemParams> {
   /** The problem type; `about:blank` when the refusal declares none. */
   readonly type?: string;
   readonly title: string;
@@ -124,7 +129,7 @@ export interface Problem {
   /** The values the refusal's message names. */
   readonly params?: ProblemParams | undefined;
   /** A declared error's own fields, sent beside the standard members. */
-  readonly fields?: ProblemParams;
+  readonly fields?: F;
   readonly errors?: readonly {
     readonly pointer: string;
     readonly message: string;
@@ -133,14 +138,25 @@ export interface Problem {
   }[];
 }
 
+/** The members every problem body carries, as a route's schema declares them. */
+interface ProblemMembers {
+  type: string;
+  title: string;
+  status: number;
+  detail: string;
+  instance: string;
+  code: string;
+}
+
 /** Answer a refusal as `application/problem+json` (RFC 9457).  A standard member
- *  wins over a declared field of the same name. */
-export function answerProblem<S extends ContentfulStatusCode>(
+ *  wins over a declared field of the same name.  The response keeps the declared
+ *  fields' types, so hono checks them against the schema the route declares. */
+export function answerProblem<S extends ContentfulStatusCode, F extends ProblemParams = {}>(
   c: AnswerContext,
   status: S,
-  problem: Problem,
+  problem: Problem<F>,
   headers: Readonly<Record<string, string>> = {},
-) {
+): Response & TypedResponse<Omit<F, keyof ProblemMembers> & ProblemMembers, S, "json"> {
   const { type = "about:blank", title, detail, code, params, fields, errors } = problem;
   const body = {
     ...fields,
@@ -153,5 +169,8 @@ export function answerProblem<S extends ContentfulStatusCode>(
     ...(params ? { params } : {}),
     ...(errors ? { errors } : {}),
   };
-  return sender(c).json(body, status, { ...headers, "content-type": "application/problem+json" });
+  return sender(c).json(body, status, {
+    ...headers,
+    "content-type": "application/problem+json",
+  }) as never;
 }

@@ -160,9 +160,11 @@ export function renderHatchWrapper(
     }
   }
   if (env.hasReturn && env.project) out.push(...env.project("__result"));
-  if (declaredErrors.length > 0) {
-    // A dispatch entry hands the success back to the route, which answers it.
-    if (env.errorAnswer === "dispatch" || !env.successAnswer) {
+  if (env.errorAnswer === "dispatch") {
+    // A dispatch entry hands the result back to the route, which answers it.
+    if (env.hasReturn) out.push(`    return __result;`);
+  } else if (declaredErrors.length > 0) {
+    if (!env.successAnswer) {
       out.push(`    return httpCtx.json(__result as unknown, 200);`);
     } else out.push(...env.successAnswer("__result"));
   } else if (!env.hasReturn) out.push(`    return httpCtx.body(null, ${env.success.status});`);

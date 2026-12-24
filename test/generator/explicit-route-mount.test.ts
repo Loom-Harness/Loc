@@ -123,7 +123,7 @@ describe("M-T6.73 — an explicit route serves under API_BASE_PATH on every back
     const index = await fileEndingWith(CLEAN_SRC("node"), "host/app.ts");
     expect(index).toContain('app.route("/api", aRoutes(');
     // The scalar return crosses the wire BARE — no envelope.
-    expect(routes).toContain("httpCtx.json(text as string, 200)");
+    expect(routes).toContain("answer(httpCtx, __response, 200)");
   });
 
   it("dotnet puts /api IN the [Http*] template (a leading slash is root-absolute)", async () => {

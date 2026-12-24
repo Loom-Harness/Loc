@@ -36,7 +36,7 @@ describe("--trace on an api's routes", () => {
     // The create answers `{ id }` and the by-id read the row: both log their
     // keys from the value they send.
     const outs = routes.match(
-      /const __wire = .*;\n\s*httpCtx\.get\("log"\)\.trace\(\{ event: "wire_out", keys: Object\.keys\(__wire as Record<string, unknown>\) \}\);\n\s*return httpCtx\.json\(__wire, \d+\);/g,
+      /const __wire = .*;\n\s*httpCtx\.get\("log"\)\.trace\(\{ event: "wire_out", keys: Object\.keys\(__wire\) \}\);\n\s*return answer\(httpCtx, __wire, \d+\);/g,
     );
     expect(outs?.length ?? 0).toBeGreaterThanOrEqual(2);
   });

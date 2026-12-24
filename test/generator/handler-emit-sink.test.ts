@@ -64,13 +64,13 @@ describe("an `emit` in a commandHandler goes to a declared, dispatched sink", ()
   it("node: declares `workflowEvents`, pushes, then dispatches", () => {
     const routes = file("api/a/routes.ts");
     expect(routes).toContain('import type * as Events from "../host/events";');
-    // The handler runs in one transaction: its answer is built inside it and
-    // the collected events go out after the commit.
+    // The handler runs in one transaction: the collected events go out after the
+    // commit, ahead of the answer.
     inOrder(routes, [
       "const workflowEvents: Events.DomainEvent[] = [];",
       'workflowEvents.push({ type: "Touched", qty: i.qty });',
-      "return httpCtx.body(null, 204);",
       "for (const ev of workflowEvents) await events.dispatch(ev);",
+      "return answerEmpty(httpCtx, 204);",
     ]);
   });
 

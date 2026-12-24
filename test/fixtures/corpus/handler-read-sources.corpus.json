@@ -1,0 +1,14 @@
+{
+  "title": "a query handler answering a sent query, a projection row or a workflow instance, whole and field by field",
+  "doc": "workflow",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "note": "The frozen backends refuse a handler `send` with `loom.target-frozen-unsupported` (`send:query@handler`)."
+}

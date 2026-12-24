@@ -301,6 +301,7 @@ import {
   type SentRecord,
   sendKeyLines,
   sendOnDatabaseLines,
+  structuralResultTs,
 } from "./workflow-send-builder.js";
 
 export type { SentRecord } from "./workflow-send-builder.js";
@@ -325,9 +326,15 @@ export function bodySends(
   scope: SendScope,
   records: ReadonlyMap<string, SentRecord>,
   database?: string,
+  answered?: SendRendering["answered"],
 ): SendRendering | undefined {
   return hasSend(statements)
-    ? { body: scope, records, ...(database === undefined ? {} : { database }) }
+    ? {
+        body: scope,
+        records,
+        ...(database === undefined ? {} : { database }),
+        ...(answered ? { answered } : {}),
+      }
     : undefined;
 }
 
@@ -1583,7 +1590,9 @@ function emitWorkflowRoute(
   const resultAssign = (ind: string): string[] =>
     er
       ? [
-          ...entryResultLines(er, renderValue, repoVarByAgg, selfRow, ind, maskedAggregates(ctx)),
+          ...entryResultLines(er, renderValue, ind, (leaf, rendered, pad) => [
+            `${pad}workflowResult = ${taggedEntryValue(leaf, rendered, repoVarByAgg, selfRow, maskedAggregates(ctx))};`,
+          ]),
           // An error rolls the whole command back: leave the transaction by
           // throwing the request's rollback marker.
           `${ind}if (${entryErrorTest(er)}) throw __rollback;`,
@@ -1791,7 +1800,7 @@ function emitWorkflowRoute(
   }
   out.push(...stateLoad(inTx ? "tx" : "db", bodyInd));
   const answer = branchAnswer(wf.statements, result?.value);
-  const carried = carriedLetLines(answer, bodyInd);
+  const carried = carriedLetLines(answer, ctx.payloads, bodyInd);
   out.push(...carried.head);
   const renderBody = (on: "db" | "tx", sends: SendRendering | undefined, pad: string) =>
     renderWorkflowStmtChunks(
@@ -1904,10 +1913,18 @@ function entryErrorTest(er: EntryResult, v = "workflowResult"): string {
 }
 
 /** A payload / error variant's tagged answer: its fields beside `type`.  A
- *  bound union arm (`NotFound e => { fail e }`) already carries its own `type`
- *  (the same tag); widened so the spread may restate it. */
-function taggedRecord(tag: string, rendered: string): string {
-  return `{ type: ${JSON.stringify(tag)}, ...(${rendered} as Record<string, unknown>) }`;
+ *  bound union arm (`NotFound e => { fail e }`) already carries its own `type`,
+ *  the same tag. */
+export function taggedRecord(tag: string, rendered: string): string {
+  return `{ ...${rendered}, type: ${JSON.stringify(tag)} }`;
+}
+
+/** An answered aggregate, read back after the body's saves: the saved row carries
+ *  the version the save advanced to, which the in-memory one does not.  The id is
+ *  re-branded: a bound union arm of an operation's result carries the aggregate's
+ *  wire projection, whose id is a plain string. */
+export function savedRow(aggregate: string, rendered: string, repo: string): string {
+  return `await ${repo}.getById(${T.Ids}.${aggregate}Id(String(${rendered}.id)))`;
 }
 
 /** One answered value, tagged with the declared variant it produces: a scalar
@@ -1931,13 +1948,9 @@ function taggedEntryValue(
     case "aggregate": {
       const repo =
         repoVarByAgg.get(leaf.arm.name) ?? `${DOMAIN_NAMES.ts.stem(repositoryName(leaf.arm.name))}`;
-      // Read back after the body's saves: the saved row carries the version
-      // the save advanced to, which the in-memory aggregate does not.  The id
-      // is re-branded: a bound union arm of an operation's result carries the
-      // aggregate's wire projection, whose id is a plain string.
       // It is the response body, so a masked aggregate goes out redacted for
       // the ambient caller.
-      const read = `await ${repo}.getById(${T.Ids}.${leaf.arm.name}Id(String(${rendered}.id)))`;
+      const read = savedRow(leaf.arm.name, rendered, repo);
       const wire = masked.has(leaf.arm.name)
         ? `${repo}.toWireMasked(${read}, ${TS.requireCurrentUser}())`
         : `${repo}.toWire(${read})`;
@@ -1953,24 +1966,29 @@ export function maskedAggregates(ctx: BoundedContextIR): ReadonlySet<string> {
   return new Set(ctx.aggregates.filter(aggregateWireMasked).map((a) => a.name));
 }
 
-/** Assign `workflowResult` from an expected-failure result's leaves: the tail
+/** Answer an expected-failure result's leaves, each through `answer`, which
+ *  assigns, returns or throws what it is given: the tail
  *  value, or a re-dispatch on the terminal `match`'s subject whose arms bind
  *  as the statement `match`'s did and answer that arm's value.  A `notFound`
  *  arm has no value (it answered already), so it has no case. */
 export function entryResultLines(
   er: EntryResult,
   render: (e: ExprIR) => string,
-  repoVarByAgg: ReadonlyMap<string, string>,
-  selfRow: string,
   ind: string,
-  /** The aggregates whose wire carries a mask (`aggregateWireMasked`). */
-  masked: ReadonlySet<string>,
-  target = "workflowResult",
+  answer: (leaf: EntryResultLeaf, rendered: string, pad: string) => string[],
+  /** The variants of `subject` an enclosing `match` answered already. */
+  taken: { readonly subject: string; readonly tags: ReadonlySet<string> } = {
+    subject: "",
+    tags: new Set(),
+  },
 ): string[] {
-  const assign = (leaf: EntryResultLeaf, pad: string): string =>
+  const assign = (leaf: EntryResultLeaf, pad: string, rest = taken): string[] =>
     leaf.nested
-      ? entryResultLines(leaf.nested, render, repoVarByAgg, selfRow, pad, masked, target).join("\n")
-      : `${pad}${target} = ${taggedEntryValue(leaf, render(leaf.value), repoVarByAgg, selfRow, masked)};`;
+      ? entryResultLines(leaf.nested, render, pad, answer, rest)
+      : answer(leaf, render(leaf.value), pad);
+  /** The `break` after a leaf's lines, unless they leave the function. */
+  const breaks = (lines: string[], pad: string): string[] =>
+    /^\s*(return|throw)\b/.test(lines.at(-1) ?? "") ? lines : [...lines, `${pad}break;`];
   const m = er.match;
   if (answersPerArm(er)) {
     // A predicate `match`: the first true condition answers its own variant.
@@ -1978,10 +1996,14 @@ export function entryResultLines(
       const head = leaf.cond
         ? `${ind}${i === 0 ? "" : "} else "}if (${render(leaf.cond)}) {`
         : `${ind}} else {`;
-      return [head, assign(leaf, `${ind}  `), ...(i === er.leaves.length - 1 ? [`${ind}}`] : [])];
+      return [
+        head,
+        ...assign(leaf, `${ind}  `),
+        ...(i === er.leaves.length - 1 ? [`${ind}}`] : []),
+      ];
     });
   }
-  if (!m?.subject) return er.leaves.map((l) => assign(l, ind));
+  if (!m?.subject) return er.leaves.flatMap((l) => assign(l, ind));
   const subject = render(m.subject);
   const out: string[] = [];
   if (m.subjectShape === "absence") {
@@ -1990,16 +2012,24 @@ export function entryResultLines(
     );
     const absent = er.leaves.find((l) => l !== present);
     out.push(`${ind}if (${subject} != null) {`);
-    if (present) out.push(assign(present, `${ind}  `));
-    if (absent) out.push(`${ind}} else {`, assign(absent, `${ind}  `));
+    if (present) out.push(...assign(present, `${ind}  `));
+    if (absent) out.push(`${ind}} else {`, ...assign(absent, `${ind}  `));
     out.push(`${ind}}`);
     return out;
   }
+  const answered = taken.subject === subject ? taken.tags : new Set<string>();
+  const arms = er.leaves.flatMap((l) => (l.subjectArm ? [variantTag(l.subjectArm.varType)] : []));
+  const rest = { subject, tags: new Set([...answered, ...arms]) };
   out.push(`${ind}switch (${subject}.type) {`);
   for (const leaf of er.leaves) {
     const arm = leaf.subjectArm;
+    if (arm && answered.has(variantTag(arm.varType))) continue;
     if (!arm) {
-      out.push(`${ind}  default: {`, assign(leaf, `${ind}    `), `${ind}    break;`, `${ind}  }`);
+      out.push(
+        `${ind}  default: {`,
+        ...breaks(assign(leaf, `${ind}    `, rest), `${ind}    `),
+        `${ind}  }`,
+      );
       continue;
     }
     const scalar = isScalarVariant(arm.varType);
@@ -2008,8 +2038,7 @@ export function entryResultLines(
       ...(arm.binding
         ? [`${ind}    const ${arm.binding} = ${scalar ? `${subject}.value` : subject};`]
         : []),
-      assign(leaf, `${ind}    `),
-      `${ind}    break;`,
+      ...breaks(assign(leaf, `${ind}    `), `${ind}    `),
       `${ind}  }`,
     );
   }
@@ -4186,21 +4215,12 @@ const carriedVar = (name: string): string => `__from_${name}`;
  *  their bindings under their own names (`tail`, ahead of the answer). */
 export function carriedLetLines(
   answer: BranchAnswer,
+  records: readonly PayloadIR[],
   indent: string,
 ): { head: string[]; tail: string[] } {
-  // A record has no declared TypeScript type, and one name two branches type
-  // differently has none in common.
-  const tsType = (t: TypeIR | undefined): string => {
-    if (!t) return "any";
-    const inner = t.kind === "array" ? t.element : t.kind === "optional" ? t.inner : t;
-    const declared =
-      inner.kind === "primitive" ||
-      inner.kind === "id" ||
-      inner.kind === "enum" ||
-      inner.kind === "valueobject" ||
-      (inner.kind === "entity" && inner.declKind === "aggregate");
-    return declared ? renderTsType(t) : "any";
-  };
+  // A record has no declared TypeScript type, so it is spelled by its fields; one
+  // name two branches type differently has no type in common.
+  const tsType = (t: TypeIR | undefined): string => (t ? structuralResultTs(t, records) : "any");
   return {
     head: answer.carried.map(
       ({ name, type }) => `${indent}let ${carriedVar(name)}!: ${tsType(type)};`,

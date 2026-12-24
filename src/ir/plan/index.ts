@@ -330,7 +330,6 @@ export {
   systemTablesOfHost,
 } from "./system-tables.js";
 export { valueObjectBorne, valueObjectParams } from "./value-object-params.js";
-export { answersWireValue } from "./wire-answer.js";
 export {
   type RemoteApiOpRef,
   type ResourceCalls,

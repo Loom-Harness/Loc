@@ -77,11 +77,7 @@ describe("an error variant discards the operation's writes", () => {
     expect(errorArm).not.toContain(".save(");
     expect(slice(handler, 'case "Account": {', "break;")).toContain("await accounts.save(o);");
     const fn = slice(src, "export async function dispatchWithdrawAccountCommand(", "\n}\n");
-    expectBefore(
-      fn,
-      'if (handlerResult.type === "InsufficientCredit") throw __rollback;',
-      "await __deferred.flush();",
-    );
+    expectBefore(fn, "throw __rollback;", "await __deferred.flush();");
   });
 
   it("python answers the error before repo.save", async () => {

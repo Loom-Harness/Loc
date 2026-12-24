@@ -61,8 +61,8 @@ describe("a routed `T?` entity return answers its miss as the find-absence 404",
     const routes = await file("node", "/a/routes.ts");
     expect(routes).toContain("const __found = x;");
     expect(routes).toContain('if (__found == null) throw new AggregateNotFoundError("not_found");');
-    expect(routes).toContain("orders.toWire(__found)");
-    expect(routes).not.toContain("orders.toWire(x)");
+    expect(routes).toContain("orderWire(__found)");
+    expect(routes).not.toContain("orderWire(x)");
   });
 
   it("java: the action throws AggregateNotFoundException and imports it", async () => {

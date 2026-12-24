@@ -20,7 +20,7 @@ import { aggregateSnapshotRef, aggregateWireRef } from "./aggregate-wire-names.j
 import { tsInstantWire } from "./codec-spelling.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
 import { tsProvSibling } from "./prov-names.js";
-import { renderTsExpr, renderTsType } from "./render-expr.js";
+import { renderTsExpr } from "./render-expr.js";
 import { TT } from "./ts-symbols.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -292,67 +292,4 @@ function recordOf(
 ): PayloadIR | undefined {
   if (t.declKind === "aggregate" || t.declKind === "part") return undefined;
   return ctx.payloads.find((p) => p.name === t.name);
-}
-
-/** Whether a DOMAIN value of type `t` serializes to something else than its wire
- *  form: a `money` loses its scale and a `datetime` keeps an empty fraction
- *  (RS-12, RS-4), and a value object is a class instance, not the record its
- *  response declares.  Read through optionals, lists and payload records. */
-function needsWireAnswer(t: TypeIR, ctx: BoundedContextIR): boolean {
-  switch (t.kind) {
-    case "optional":
-      return needsWireAnswer(t.inner, ctx);
-    case "array":
-      return needsWireAnswer(t.element, ctx);
-    case "primitive":
-      return t.name === "money" || t.name === "datetime";
-    case "valueobject":
-      return true;
-    case "entity":
-      return !!recordOf(t, ctx)?.fields.some((f) => needsWireAnswer(f.type, ctx));
-    // Text already, or an answer another step encodes (a union per variant, a
-    // page per row).
-    case "id":
-    case "enum":
-    case "union":
-    case "genericInstance":
-    case "none":
-    case "slot":
-    case "action":
-      return false;
-    default: {
-      const unreachable: never = t;
-      return unreachable;
-    }
-  }
-}
-
-/** The wire form of an answered domain value that is a value object, a payload
- *  record or a list; `undefined` for any other type, and when the value
- *  serializes to its wire form as it is.  `expr` is evaluated once. */
-export function wireAnswer(
-  expr: string,
-  t: TypeIR | undefined,
-  ctx: BoundedContextIR,
-): string | undefined {
-  const inner = t?.kind === "optional" ? t.inner : t;
-  if (!t || !inner || inner.kind === "primitive" || !needsWireAnswer(inner, ctx)) return undefined;
-  const body = wireProjectionValue("__v", inner, ctx, false);
-  const absent = t.kind === "optional" ? "__v == null ? null : " : "";
-  const value = body.startsWith("{") ? `(${body})` : body;
-  return `((__v: ${answerType(t, ctx)}) => ${absent}${value})(${expr})`;
-}
-
-/** The TS type of an answered domain value.  A payload record is spelled by its
- *  members: it is a plain object, with no declared type to import. */
-function answerType(t: TypeIR, ctx: BoundedContextIR): string {
-  if (t.kind === "optional") return `${answerType(t.inner, ctx)} | null | undefined`;
-  if (t.kind === "array") return `(${answerType(t.element, ctx)})[]`;
-  const record = t.kind === "entity" ? recordOf(t, ctx) : undefined;
-  if (!record) return renderTsType(t);
-  const members = record.fields.map((f) => {
-    const absent = f.optional && f.type.kind !== "optional" ? " | null | undefined" : "";
-    return `${f.name}: ${answerType(f.type, ctx)}${absent}`;
-  });
-  return `{ ${members.join("; ")} }`;
 }

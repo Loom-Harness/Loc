@@ -268,35 +268,31 @@ language Domain { term Cart { plural: Carts } }
       );
     });
 
-    it("--trace on: success responses bind the payload + emit wire_out before c.json", async () => {
+    it("--trace on: success responses bind the payload + emit wire_out before the answer", async () => {
       const files = await generateBackendFromFile("examples/sales.ddd", "node", {
         emitTrace: true,
       });
       const routes = apiRoutes(files);
-      // create: payload bound to `__wire` so c.json doesn't re-evaluate, +
+      // create: the answer bound to `__wire`, so it is made once, +
       // wire_out fires immediately before the return.
       expect(routes).toMatch(
-        /const __wire = \{ id: __result as string \};\n\s+.*\.get\("log"\)\.trace\(\{ event: "wire_out", keys: Object\.keys\(__wire as Record<string, unknown>\) \}\);\n\s+return httpCtx\.json\(__wire, 201\);/,
+        /const __wire = wireId\(__result\);\n\s+.*\.get\("log"\)\.trace\(\{ event: "wire_out", keys: Object\.keys\(__wire\) \}\);\n\s+return answer\(httpCtx, __wire, 201\);/,
       );
-      // get-by-id success: same pattern, with the existing z.infer cast
-      // kept at the binding so the response shape still typechecks.
+      // get-by-id success: same pattern.
       expect(routes).toMatch(
-        /const __wire = __result as z\.infer<typeof OrderResponse>;\n\s+.*"wire_out"[^\n]+\n\s+return httpCtx\.json\(__wire, 200\);/,
+        /const __wire = __result;\n\s+.*"wire_out"[^\n]+\n\s+return answer\(httpCtx, __wire, 200\);/,
       );
       const wireOuts = routes.match(/event: "wire_out"/g) ?? [];
       expect(wireOuts.length).toBeGreaterThanOrEqual(2);
     });
 
-    it("--trace off: success responses keep the original one-line c.json (no binding, no wire_out)", async () => {
+    it("--trace off: success responses answer in one line (no binding, no wire_out)", async () => {
       const files = await generateBackendFromFile("examples/sales.ddd", "node"); // no emitTrace
       const routes = apiRoutes(files);
       expect(routes).not.toMatch(/event: "wire_out"/);
       expect(routes).not.toMatch(/const __wire =/);
-      // Original one-line returns unchanged.
-      expect(routes).toMatch(/return httpCtx\.json\(\{ id: __result as string \}, 201\);/);
-      expect(routes).toMatch(
-        /return httpCtx\.json\(__result as z\.infer<typeof OrderResponse>, 200\);/,
-      );
+      expect(routes).toMatch(/return answer\(httpCtx, wireId\(__result\), 201\);/);
+      expect(routes).toMatch(/return answer\(httpCtx, __result, 200\);/);
     });
 
     it("boot script wires pool.on('error') to a db_disconnected warn line", async () => {

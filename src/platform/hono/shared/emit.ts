@@ -60,7 +60,7 @@ import type { EmitCtx, StyleAdapter } from "../../../generator/_adapters/index.j
 import { UUID_PATTERN } from "../../../generator/_auth/claim-decode.js";
 import { DEV_AUTH_DISABLED_LOG, DEV_AUTH_ENV } from "../../../generator/_auth/dev-claims.js";
 import { ref, spellMarkers } from "../../../generator/_imports/symbol.js";
-import { jsGlobal, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
+import { jsGlobal, refType, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { kitFile } from "../../../generator/_kit/kit.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { BOOT_DB_RETRY } from "../../../generator/_obs/boot-db-retry.js";
@@ -163,6 +163,7 @@ import {
   renderReadScopesFile,
   wantsReadScope,
 } from "../../../generator/typescript/read-scopes-builder.js";
+import { renderRecordWires } from "../../../generator/typescript/record-wire.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { buildRepositoryFile } from "../../../generator/typescript/repository-builder.js";
 import { buildDocumentRepositoryFile } from "../../../generator/typescript/repository-document-builder.js";
@@ -307,6 +308,7 @@ import {
   emitExternHandlerImpls,
 } from "./explicit-handlers-builder.js";
 import { buildFilesStore } from "./files-store-builder.js";
+import { handlerAnswers } from "./handler-answer.js";
 import { renderIdempotencyModule, renderIdempotencyStore } from "./idempotency-builder.js";
 import { renderInboxPurge, renderInboxStore } from "./inbox-builder.js";
 import { emitObservabilityFiles } from "./observability-builder.js";
@@ -1035,7 +1037,7 @@ function redirectAllowed(c: Context, target: string, origins: string[]): boolean
 
 export function replyWith(
   c: Context,
-  value: Record<string, unknown>,
+  answer: ${refType(tsNamed(NODE_MODULES.wire, "Wire"))}<object>,
   status: number,
   spec: {
     raw?: { field: string; mediaType: string; bytes: boolean };
@@ -1045,6 +1047,7 @@ export function replyWith(
     redirect?: { origins: string[] };
   },
 ): Response {
+  const value = answer as unknown as Record<string, unknown>;
   const headers: Record<string, string> = {};
   const rest: Record<string, unknown> = { ...value };
   for (const [field, header] of spec.headers) {
@@ -2086,6 +2089,13 @@ export function generateTypeScriptForContexts(
     // Scaffold-once impl modules for any extern commandHandler / queryHandler.
     // No-op (byte-identical) for a context with none.
     emitExternHandlerImpls(ctx, out, hatchHost);
+    // The serializers of the records the context's handlers answer.
+    const recordWires = renderRecordWires(handlerAnswers(ctx), ctx);
+    if (recordWires)
+      out.set(
+        contextFiles(ctx.name).recordWires,
+        `// Auto-generated.  Do not edit by hand.\n${recordWires}`,
+      );
     for (const agg of ctx.aggregates) {
       // A TPH abstract base owns the shared table (emitted in db/schema.ts)
       // but is never instantiated — no domain module, repository, routes, or
