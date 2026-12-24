@@ -173,7 +173,8 @@ export function validateMaskSinks(ctx: BoundedContextIR, diags: LoomDiagnostic[]
   }
 }
 
-/** A read whose predicate or order depends on a `secret`. */
+/** A read whose predicate or order depends on a `secret`, or on a stored event
+ *  with a field some reader may not see. */
 export function validateSecretFilters(
   ctx: BoundedContextIR,
   sys: SystemIR | undefined,
@@ -181,6 +182,15 @@ export function validateSecretFilters(
 ): void {
   for (const { unit, via, by } of secretFilters(ctx, contextsOf(sys, ctx)).filters) {
     const source = `${ctx.name}/${unit}`;
+    if (by === "storedEvent") {
+      diags.push({
+        severity: "error",
+        code: "loom.mask-flow",
+        message: diagMessage("loom.mask-flow#stored-event", { unit, via }),
+        source,
+      });
+      continue;
+    }
     if (by === "order") {
       diags.push({
         severity: "error",
