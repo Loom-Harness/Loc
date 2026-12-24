@@ -732,18 +732,16 @@ function emitQueryProjectionRoute(
    *  depends on another and they cannot stand in the call. */
   const eachRow = (call: string, binds: readonly string[] = []): void => {
     if (binds.length > 0) {
-      body.push(
-        `    const projected = ${kept(
-          [
-            `${ref(tsNamed(NODE_MODULES.wire, "wireList"))}(`,
-            `      rows.map((r) => {`,
-            ...binds.map((b) => `        ${b}`),
-            `        return ${call};`,
-            `      }),`,
-            `    )`,
-          ].join("\n"),
-        )};`,
-      );
+      const rows = [
+        `${ref(tsNamed(NODE_MODULES.wire, "wireList"))}(`,
+        `      rows.map((r) => {`,
+        ...binds.map((b) => `        ${b}`),
+        `        return ${call};`,
+        `      }),`,
+        `    )`,
+      ].join("\n");
+      // A line each: the reader's own indent is taken off line by line.
+      body.push(...`    const projected = ${kept(rows)};`.split("\n"));
       return;
     }
     body.push(
