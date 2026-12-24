@@ -4,6 +4,7 @@ import {
   type ClassifyContext,
   classifyForWire,
   pickErrorPath,
+  ruleMember,
   type SingleFieldPattern,
   singleFieldShape,
 } from "../ir/util/invariant-classify.js";
@@ -440,6 +441,10 @@ export function refineClauseFor(
   presence?: readonly string[],
   /** How the surface spells decimal.js's `Decimal` class (`_expr/js-decimal.ts`). */
   decimalClass: string = FRONTEND_DECIMAL,
+  /** Where the issue lands: a server names the one member the rule reads, or
+   *  the judged object for a rule that reads several (`ruleMember`); a form
+   *  shows the latter under the first field it mentions. */
+  issueAt: "member" | "first-field" = "member",
 ): string | null {
   if (!classifyForWire(inv, ctx)) return null;
   // Local (browser-JS) admission — see the header note.  An invariant this
@@ -466,7 +471,7 @@ export function refineClauseFor(
   // path ends at the rule's field rather than at the object it judged.  An
   // unnamed rule answers the generic text — never its source expression.
   const message = JSON.stringify(ruleText(inv));
-  const path = pickErrorPath(inv);
+  const path = issueAt === "member" ? ruleMember(inv) : pickErrorPath(inv);
   const reads = inv.message ? ruleParams(inv) : [];
   const issueParams = [
     `${TS_RUNTIME.issueCode}: ${JSON.stringify(ruleCode(inv))}`,

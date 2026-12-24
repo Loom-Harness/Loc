@@ -932,13 +932,21 @@ function emitFormOfAggregate(
     onSubmitJs,
   });
   const slug = routeSegmentFor(agg.name);
+  // `then:` replaces the default of opening the new record.
+  const thenArg = namedArgValue(call, "then");
+  const redirectStmt =
+    thenArg && onSubmitJs === null
+      ? emitActionThen(thenArg, ctx)
+      : `navigate(\`/${slug}/\${created.id}\`)`;
   return renderFormOfPrimitive(ctx, call, depth, testidNamespace, prepared.fieldHtmls, onSubmitJs, {
-    mutationCall: "const created = await create.mutateAsync(values);",
+    mutationCall: thenArg
+      ? "await create.mutateAsync(values);"
+      : "const created = await create.mutateAsync(values);",
     successMessage:
       onSubmitJs === null
         ? localizedPageChromeValue(ctx, sentenceChromeName("created", agg.name))
         : "",
-    redirectStmt: `navigate(\`/${slug}/\${created.id}\`)`,
+    redirectStmt,
     submitPendingExpr: "create.isPending",
     submitLabel: opModelText(ctx, home, agg.name, "create")?.markup ?? "Create",
   });

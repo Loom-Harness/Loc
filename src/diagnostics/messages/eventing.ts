@@ -191,6 +191,27 @@ export const messages = {
     `this consumer would never receive them. Declare a \`channelSource\` for ` +
     `'${p.chName}' and list it in \`channels: [...]\` on both deployables, or host ` +
     `'${p.ctxName}' on '${p.name}'.`,
+  "loom.channel-consumer-unwired#no-channel": (p: {
+    name: unknown;
+    event: unknown;
+    ctxName: unknown;
+  }) =>
+    `Deployable '${p.name}' listens to '${p.event}', raised in context '${p.ctxName}' on ` +
+    `another deployable, and no channel carries it — this listener would never receive it. ` +
+    `Declare a channel that carries '${p.event}', bind it with a \`channelSource\` and list ` +
+    `that in \`channels: [...]\` on both deployables, or host '${p.ctxName}' on '${p.name}'.`,
+  "loom.channel-duplicate-carrier": (p: { name: unknown; event: unknown; channels: unknown }) =>
+    `Deployable '${p.name}' listens to '${p.event}', and listed channels '${p.channels}' would ` +
+    `each feed that listener, so it would receive every event twice. List one of them.`,
+  "loom.channel-producer-unlisted": (p: {
+    name: unknown;
+    event: unknown;
+    chName: unknown;
+    csName: unknown;
+  }) =>
+    `Deployable '${p.name}' raises '${p.event}', which channel '${p.chName}' carries, but does ` +
+    `not list that channel — its readers would never see the event. ` +
+    `Add \`channels: [${p.csName}]\` to '${p.name}'.`,
   "loom.relay-target-not-subscribed": (p: {
     name: unknown;
     uiName: unknown;

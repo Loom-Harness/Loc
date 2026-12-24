@@ -1,0 +1,78 @@
+{
+  "title": "A read shaped by an `exists` over a read-gated aggregate takes that aggregate's read gate",
+  "doc": "auth",
+  "backends": "ALL",
+  "typing": {
+    "ir-differs": {
+      "n": 1,
+      "why": "the bare `null` in `Desk.find(…) != null`: the pass types it never?, the IR's untyped null literal carries the string placeholder"
+    }
+  },
+  "authzLadder": {
+    "//": [
+      "A read whose predicate asks whether a booking exists requires what reading bookings requires."
+    ],
+    "seed": [
+      {
+        "path": "/api/bookings",
+        "body": {
+          "room": "L1",
+          "holder": "ann"
+        }
+      }
+    ],
+    "gated": [
+      {
+        "label": "the gated list",
+        "method": "GET",
+        "path": "/api/bookings",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "the gated row",
+        "method": "GET",
+        "path": "/api/bookings/{id}",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "a list filtered by an `exists`",
+        "method": "GET",
+        "path": "/api/taken",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "a page filtered by one",
+        "method": "GET",
+        "path": "/api/taken-page",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "a service's read filtered by one",
+        "method": "GET",
+        "path": "/api/held?holder=ann",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      }
+    ],
+    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  }
+}
