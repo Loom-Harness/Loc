@@ -44,10 +44,10 @@
         "issue": "#8520",
         "expect": "fail",
         "tests": {
-          "a caller no rule admits reads no stream, in their tenant or beyond it": "expected 1 to be 0",
-          "a `filter` and a `deny` hide a stream from its own tenant too": "expected the call to reject, but it resolved"
+          "a caller no rule admits reads no stream, in their tenant or beyond it": "500 Internal Server Error",
+          "a `filter` and a `deny` hide a stream from its own tenant too": "500 Internal Server Error"
         },
-        "reason": "frozen backend: an event stream's reads apply the tenant floor alone, which `ignoring tenantOwned` does not lift, so the row rules, a `filter` and a `deny` do not hide a folded stream"
+        "reason": "frozen backend: a read of an event stream under row rules, a `filter` or a `deny` answers 500"
       },
       "elixir": {
         "issue": "#8520",

@@ -808,7 +808,7 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     site: "src/language/validators/callable-sites.ts#checkDroppedParamDefaults",
     what:
       "a parameter default on a `domainService` operation, `commandHandler`, " +
-      "`queryHandler` or `function` — those lowerers pass `defaults: false`, so the default " +
+      "`queryHandler`, `function` or `projection` — those lowerers pass `defaults: false`, so the default " +
       "would be silently dropped and every generated signature would still require the " +
       "argument.  Lifting it is a capability change on every target, not a fix at one site",
     mission: "#7259",

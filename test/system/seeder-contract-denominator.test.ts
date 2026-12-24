@@ -8,12 +8,14 @@
 // disagreements were a CS1739, a javac arity error and a silently dropped row.
 //
 // `test/generator/_persistence/seed-model-census.test.ts` is the reader
-// census: four source-text checks per reader, over a HARD-CODED list of five
-// paths. That asserts its numerator and not its DENOMINATOR — the class
-// M-T9.62 names, and the reason #2843 existed. A SIXTH seeding emitter (a new
-// backend, a versioned backend package under `src/platform/**`) would read
+// census: four source-text checks per reader, over a HARD-CODED list of paths.
+// That asserts its numerator and not its DENOMINATOR: a new seeding emitter (a
+// new backend, a versioned backend package under `src/platform/**`) would read
 // nothing, re-derive the create shape, and the census would stay green because
 // its list never grew.
+//
+// The frozen emitters are not scanned (`live-sources.ts`): their source changes
+// only by a declaration.
 //
 // This scan is the denominator half, and only that half: it DISCOVERS every
 // seeding emitter by construction and fails when one is not covered by the
@@ -24,9 +26,10 @@
 // file by name and by the seed-specific vocabulary it would have to use.
 // ---------------------------------------------------------------------------
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 const REPO_ROOT = join(import.meta.dirname, "..", "..");
 
@@ -40,14 +43,6 @@ const CONTRACT = "src/generator/_persistence/seed-datasets.ts";
 
 /** The reader census whose list this scan is the denominator of. */
 const CENSUS = "test/generator/_persistence/seed-model-census.test.ts";
-
-function collectTsFiles(dir: string, out: string[]): void {
-  for (const entry of readdirSync(dir)) {
-    const full = join(dir, entry);
-    if (statSync(full).isDirectory()) collectTsFiles(full, out);
-    else if (entry.endsWith(".ts") && !entry.endsWith(".test.ts")) out.push(full);
-  }
-}
 
 /** Vocabulary only a seed-DATASET emitter uses — the contract's own exports.
  *  A file that carries one of these either reads the contract or carries a
@@ -74,13 +69,10 @@ const NOT_A_DATASET_EMITTER: ReadonlySet<string> = new Set([
  *  outside what a source scan can see — the reader census's per-file checks
  *  are the second line. */
 function discoverSeedEmitters(): string[] {
-  const files: string[] = [];
-  for (const root of SCAN_ROOTS) collectTsFiles(join(REPO_ROOT, root), files);
   const found: string[] = [];
-  for (const file of files) {
-    const rel = relative(REPO_ROOT, file).replaceAll("\\", "/");
+  for (const rel of SCAN_ROOTS.flatMap((root) => liveSourceFiles(root))) {
     if (rel === CONTRACT || NOT_A_DATASET_EMITTER.has(rel)) continue;
-    const src = readFileSync(file, "utf8");
+    const src = readFileSync(join(REPO_ROOT, rel), "utf8");
     const base = rel.slice(rel.lastIndexOf("/") + 1).replace(/\.ts$/, "");
     const byName = /(^|[-.])seed([-.]|$)/.test(base);
     const byMarker = SEEDING_MARKERS.some((m) => src.includes(m));
@@ -89,16 +81,10 @@ function discoverSeedEmitters(): string[] {
   return found.sort();
 }
 
-/** The five readers the contract has, as of the merged C4 base. This list is
+/** The live readers the contract has. This list is
  *  not a waiver: it is the denominator the census must cover, and a new entry
  *  here is only legitimate once the census covers it too (asserted below). */
-const KNOWN_SEED_EMITTERS = [
-  "src/generator/dotnet/emit/seed.ts",
-  "src/generator/elixir/vanilla/seed-emit.ts",
-  "src/generator/java/emit/seed.ts",
-  "src/generator/python/emit/seed.ts",
-  "src/generator/typescript/emit/seed.ts",
-] as const;
+const KNOWN_SEED_EMITTERS = ["src/generator/typescript/emit/seed.ts"] as const;
 
 /** Re-deriving the create shape instead of reading it off the contract is what
  *  M-T6.52 fixed; importing either of these into a seeding emitter is the
