@@ -49,10 +49,13 @@ describe("an aggregate has no JSON form", () => {
     expect(() => JSON.stringify({ rows: [row] })).toThrow(refusal);
   });
 
-  it("a model's own `toJSON` keeps its name", async () => {
+  // A model's own member takes the name, so this class has no refusal.  #8507
+  // renames the member inside the class, and then this expects the refusal.
+  it("gap until #8507, due 2027-02-28: a class whose model declares `toJSON`", async () => {
+    expect(Date.now(), "#8507 is overdue").toBeLessThan(Date.parse("2027-03-01"));
     const { Order } = await classes("derived toJSON: string = code");
     const row = Object.create(Order!.prototype);
     row._code = "A1";
-    expect(row.toJSON).toBe("A1");
+    expect(() => JSON.stringify(row)).not.toThrow();
   });
 });
