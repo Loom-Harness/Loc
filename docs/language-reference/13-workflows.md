@@ -1166,7 +1166,7 @@ workflow PlaceOrder {
 
 The rules the compiler checks (`D-WORKFLOW-STEPS`):
 
-- Only a workflow sends. A send in a handler, an operation or any other body is `loom.workflow-send-placement`. Inside a workflow body a send may sit anywhere a statement may: in an `if`, a loop or a match arm too.
+- A workflow sends commands and queries; a `commandHandler` or `queryHandler` sends queries only. A command send from a handler, and any send from an operation or another body, is `loom.workflow-send-placement`. Inside a workflow body a send may sit anywhere a statement may: in an `if`, a loop or a match arm too.
 - The record is a `command` or `query` of the named context, and the send sets its fields (`loom.workflow-send-record`). Exactly one declaration catches it, and `let r = send` needs that handler to declare a result (`loom.workflow-send-handler`). A query whose handler answers a `paged` envelope is never sent (`loom.workflow-send-handler`). A record whose one catcher is a workflow `create` starts that workflow: the create runs inside the sending block's transaction, and `let w = send StartX { … }` binds the create's declared result, else the started instance's id (its correlation field), else nothing (`loom.workflow-send-handler`).
 
   ```ddd
@@ -1178,6 +1178,23 @@ The rules the compiler checks (`D-WORKFLOW-STEPS`):
     }
   }
   ```
+- A sent query runs under the caller's principal (the system principal for event-started work): the producer's `requires`, row rules and `mask unless` apply to it as to its route. `let p = send` types from the producer's declared result, so an aggregate response keeps its mask; a hand-built payload carries what the producer's handler puts in it. Query sends between contexts, and between a context's handlers, form no cycle (`loom.query-send-cycle`). A handler `send` renders on the node backend; a frozen backend refuses it (`loom.target-frozen-unsupported`).
+
+  ```ddd
+  context Sales {
+    queryHandler QuoteForHandler(q: QuoteFor): Quote {
+      let p = send Catalog.ProductInfo { product: q.product }
+      return Quote { name: p.name, price: p.price }
+    }
+  }
+  ```
+
+  ```ts
+  // node: http/sales-dispatch.ts
+  const p = (await dispatchProductInfo(db, events, { product: q.product })) as unknown as { name: string; price: number };
+  return ({ name: p.name, price: p.price }) as unknown;
+  ```
+
 - A send runs now when the deployable hosts the record's context on the sending context's storage. A send never crosses deployables: another deployable is asked through its api (a `resource … kind: api` call inside a reaction, a durable listener) or told through an event it listens to. A send to another deployable is refused (`loom.workflow-send-outbox-unsupported`); a send to another database of the same deployable is not part of the block's transaction: it runs as one transaction in the target's database and commits there by itself, under a generated effect key whose stored result a re-run of the block returns instead of sending again. A `transactional` workflow cannot hold such a send (`loom.workflow-step-cross-storage`), and the `loom.effect-in-transaction` hint marks it.
 - A sent command's `requires` is checked against the workflow's caller, or the system principal in a reaction.
 

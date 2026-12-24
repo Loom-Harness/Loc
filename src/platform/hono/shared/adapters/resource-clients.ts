@@ -19,6 +19,7 @@ import {
   resourceEnvEndpointVar,
   resourceSidecarUrl,
 } from "../../../../util/resource-env.js";
+import { JOIN_URL_TS } from "./join-url.js";
 
 /** Read a string `config` value from a storage by key. */
 function cfg(store: StorageIR | undefined, key: string): string | undefined {
@@ -335,7 +336,7 @@ export const restApiResourceAdapter: ResourceAdapter = {
   name: "restApi",
   emitProjectDeps: () => ({}),
   emitClientModule(resources, stores): Lines {
-    const out: string[] = [];
+    const out: string[] = [...JOIN_URL_TS];
     for (const r of resources) {
       const baseUrl = cfg(storeOf(r, stores), "baseUrl") ?? "";
       out.push(`// api '${r.name}' — fetch-based client over the platform runtime.`);
@@ -344,7 +345,7 @@ export const restApiResourceAdapter: ResourceAdapter = {
       );
       out.push(``);
       out.push(`export async function ${r.name}$get(path: string): Promise<unknown> {`);
-      out.push(`  const res = await fetch(new URL(path, ${r.name}BaseUrl));`);
+      out.push(`  const res = await fetch(joinUrl(${r.name}BaseUrl, path));`);
       out.push(
         `  if (!res.ok) throw new Error(\`${r.name} GET \${path} failed: \${res.status}\`);`,
       );
@@ -354,7 +355,7 @@ export const restApiResourceAdapter: ResourceAdapter = {
       out.push(
         `export async function ${r.name}$post(path: string, body: unknown): Promise<unknown> {`,
       );
-      out.push(`  const res = await fetch(new URL(path, ${r.name}BaseUrl), {`);
+      out.push(`  const res = await fetch(joinUrl(${r.name}BaseUrl, path), {`);
       out.push(`    method: "POST",`);
       out.push(`    headers: { "content-type": "application/json" },`);
       out.push(`    body: JSON.stringify(body),`);

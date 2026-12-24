@@ -40,6 +40,9 @@ export interface SentRecord {
   /** The database the record's context keeps its state in, on a deployable
    *  with several; absent with one. */
   readonly database?: string;
+  /** A query: it commits nothing, so one to another database needs no effect
+   *  key (its dispatch takes its own database's handle, `onDatabase`). */
+  readonly query?: boolean;
   /** \`<Context>.<Record>\`, when a test makes sends fail (\`fail send\`): the send
    *  asks the fault switch first. */
   readonly fault?: string;
@@ -111,6 +114,7 @@ export function crossesDatabase(
   sent: SentRecord | undefined,
   database: string | undefined,
 ): boolean {
+  if (sent?.query) return false;
   return sent?.database !== undefined && database !== undefined && sent.database !== database;
 }
 
