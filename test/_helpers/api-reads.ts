@@ -1,4 +1,4 @@
-// Rewrites the aggregate-shaped reads of a ui model (`Shop.Customer.all`,
+// Rewrites the aggregate-shaped reads and awaited calls of a ui model (`Shop.Customer.all`,
 // `Shop.Product.byId(id)`, headed by the ui's api param `Shop: ShopApi`) into the api
 // reads the reference pair (React on the shadcn pack) renders (`ShopApi.listCustomer()`,
 // `ShopApi.getProductById(id: id)`).  A model shared across frontends keeps its
@@ -10,8 +10,23 @@ export function apiReads(src: string, whole: string = src): string {
   const handles = [...src.matchAll(/\bapi\s+(\w+)\s*:\s*(\w+)\b/g)];
   if (handles.length === 0) return src;
   let out = src;
+  const projections = [...whole.matchAll(/^\s*projection\s+(\w+)\s*\{/gm)].map((m) => m[1]);
   for (const [, param, api] of handles as unknown as [string, string, string][]) {
     out = out
+      // A projection read, which has no operation of its own.
+      .replace(
+        new RegExp(`\\b${param}\\.(${projections.join("|") || "(?!)"})\\b`, "g"),
+        (_m, name: string) => {
+          // A grouped projection answers rows and is routed as `list<Name>`.
+          const head = new RegExp(`\\bprojection\\s+${name}\\s*\\{[^}]*\\}`).exec(whole)?.[0] ?? "";
+          return `${api}.${/\bgroup\s+by\b/.test(head) ? "list" : "get"}${name}()`;
+        },
+      )
+      // An awaited operation with no arguments of its own, on the page's record.
+      .replace(
+        new RegExp(`\\bmatch\\s+await\\s+${param}\\.(\\w+)\\.(\\w+)\\(\\)`, "g"),
+        (_m, agg: string, op: string) => `match await ${api}.${op}${upper(agg)}(id: id)`,
+      )
       .replace(
         new RegExp(`\\b${param}\\.(\\w+)\\.byId\\((\\w+)\\)`, "g"),
         (_m, agg: string, id: string) => `${api}.get${upper(agg)}ById(id: ${id})`,

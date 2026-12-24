@@ -98,7 +98,8 @@ page OrderDetail {
 }
 ```
 
-- The subject is `await <api>.<Agg>.<op>(args)` — an instance operation, so it is
+- The subject is `await <api>.<Agg>.<op>(args)` (on React with the shadcn pack,
+  the api operation: `await OrdersApi.confirmOrder(id: id)`) — an instance operation, so it is
   invoked against the page's **route-id record**. The hosting page **must** declare
   a `:id` route param (a detail page): the instance is that record. A paramless page
   has no record in scope, so an instance-op `match await` there is rejected on every
