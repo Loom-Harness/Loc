@@ -1,7 +1,7 @@
 // Who outside the frozen emitters reads the derived aggregate surface.
 //
-// An api serves the routes it writes; the derivation in `ir/util/api-surface.ts`
-// is a list the live targets are leaving.  This ratchet names the files that
+// An api serves the routes it writes; the derived list
+// (`ir/util/derived-operations.ts`) is one the live targets are leaving.  This ratchet names the files that
 // still read it: a new reader fails, and a file that stops reading must be
 // removed from the list.
 
@@ -12,16 +12,16 @@ import { expectReach } from "../_helpers/census-reach.js";
 
 const ROOT = path.resolve(__dirname, "../..");
 const DERIVATION =
-  /\b(derive(Context|Aggregate|PolymorphicRead)Operations|contextOperations|polymorphicReadOperations)\(/;
+  /\b(derive(Context|Aggregate|PolymorphicRead)Operations|contextOperations|polymorphicReadOperations|frozenContractOperations)\(/;
 
 /** Frozen emitters keep reading it; they are not this list's subject. */
 const FROZEN = /^src\/generator\/(dotnet|java|python|elixir)\//;
-const HOME = "src/ir/util/api-surface.ts";
+/** Where the list and the polymorphic read shapes are defined. */
+const HOMES = ["src/ir/util/derived-operations.ts", "src/ir/util/operation-shape.ts"];
 
 const READERS = [
   "src/generator/_api/explicit-route-mount.ts",
   "src/generator/typescript/base-reader-builder.ts",
-  "src/ir/contract/frontend-contract.ts",
   "src/ir/lower/lower.ts",
   "src/ir/plan/bodyless-routes.ts",
   "src/ir/plan/contract-components.ts",
@@ -30,6 +30,8 @@ const READERS = [
   "src/ir/validate/checks/e2e-route-checks.ts",
   "src/platform/hono/shared/adapters/api-client.ts",
   "src/system/e2e-render.ts",
+  // Hands `frozenContractOperations` to a frozen ui's contract only.
+  "src/system/index.ts",
   "src/system/openapi.ts",
 ];
 
@@ -49,7 +51,7 @@ describe("the derived aggregate surface", () => {
     const all = sources("src");
     expectReach("source files", all.length, 500);
     const readers = all
-      .filter((f) => f !== HOME && !FROZEN.test(f))
+      .filter((f) => !HOMES.includes(f) && !FROZEN.test(f))
       .filter((f) => DERIVATION.test(code(fs.readFileSync(path.join(ROOT, f), "utf8"))))
       .sort();
     expect(readers).toEqual(READERS);
