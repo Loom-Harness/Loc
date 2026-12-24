@@ -10,6 +10,7 @@ export const anchors: Readonly<Record<string, string>> = {
 
   // --- src/language/validators/structural.ts (M-T9.56 drain) --------------
   "loom.member-name-collision": "03-domain-modeling.md#aggregate",
+  "loom.valueobject-recursive": "03-domain-modeling.md#valueobject",
   "loom.valueobject-contains-entity": "03-domain-modeling.md#valueobject",
 
   // --- src/language/validators/_shared.ts (M-T9.56 drain) -----------------

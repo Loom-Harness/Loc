@@ -154,6 +154,7 @@ import {
   checkUserVisibleConcat,
   checkValueMenus,
   checkValueObject,
+  checkValueObjectCycles,
   checkWorkflowExplicitSave,
 } from "./validators/index.js";
 import { withModelContentsCache } from "./validators/model-contents.js";
@@ -329,6 +330,7 @@ export class DddValidator {
     // field but whose value type mismatches (`Order.create(qty: "abc")` where
     // `qty: int`) — the factory analogue of construction-field-type.
     guard("factory-create-field-types", model, () => checkFactoryCreateFieldTypes(model, accept));
+    guard("value-object-cycles", model, () => checkValueObjectCycles(model, accept));
     // Per-argument TYPE checks at the predicate-bearing
     // expression slots the statement/expression walk never reaches: find
     // `where`/`requires`, retrieval `where`, criterion / policy-fn bodies, and

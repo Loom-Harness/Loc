@@ -207,6 +207,8 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/structural.ts
   // ----------------------------------------------------------------------
+  "loom.valueobject-recursive": (p: { path: unknown }) =>
+    `A value object is stored in the columns of its owner, and this one holds itself: ${p.path}. Keep the inner one on an entity part, or refer to it by an 'X id'.`,
   "loom.valueobject-contains-entity": "Value objects cannot contain entities.",
   "loom.id-target-not-identity": (p: { name: unknown; kind: unknown; hint: unknown }) =>
     `'${p.name} id' names ${p.kind} '${p.name}', which has no identity — only aggregates and entity parts carry an id. ` +

@@ -22,7 +22,6 @@ export const segments = [
   "multiple",
   "no",
   "top",
-  "foreign",
   "published",
   "block",
   "import",
@@ -115,48 +114,6 @@ export const messages = {
   "loom.unresolved-member": (p: { member: unknown }) => `Cannot resolve member '${p.member}'.`,
   "loom.unresolved-member#on-type": (p: { member: unknown; recv: unknown }) =>
     `Cannot resolve member '${p.member}' on type '${p.recv}'.`,
-  // src/language/validators/foreign-names.ts — row 510: inside a context, a
-  // declaration of another context is named with its context.
-  "loom.foreign-name-unqualified": (p: { name: unknown; context: unknown; here: unknown }) =>
-    `'${p.name}' is declared in context '${p.context}', not in '${p.here}'. Name it '${p.context}.${p.name}'.`,
-  // A foreign type keeps its bare name in what the context generates.
-  "loom.foreign-name-clash": (p: { name: unknown; here: unknown; context: unknown }) =>
-    `Context '${p.here}' declares its own '${p.name}' and also uses the type '${p.context}.${p.name}'. ` +
-    `Both would be generated as '${p.name}' in '${p.here}'. Rename one of them.`,
-  "loom.foreign-name-clash#id": (p: { name: unknown; here: unknown; context: unknown }) =>
-    `Context '${p.here}' declares its own '${p.name}' and also refers to '${p.context}.${p.name} id'. ` +
-    `Its foreign key would reference the '${p.name}' of '${p.here}'. Rename one of them.`,
-  "loom.foreign-name-clash#two-foreign": (p: {
-    name: unknown;
-    here: unknown;
-    first: unknown;
-    context: unknown;
-  }) =>
-    `Context '${p.here}' uses both the type '${p.first}.${p.name}' and the type '${p.context}.${p.name}'. ` +
-    `Both would be generated as '${p.name}' in '${p.here}'. Rename one of them.`,
-  // A subscription is matched by the event's bare name.
-  "loom.foreign-name-clash#local-event": (p: { name: unknown; here: unknown; context: unknown }) =>
-    `Context '${p.here}' declares its own event '${p.name}' and also subscribes to '${p.context}.${p.name}'. ` +
-    `A subscription is matched by the bare name '${p.name}', so a handler for one would run for the other. ` +
-    `Rename one of the two events.`,
-  "loom.foreign-name-clash#two-events": (p: {
-    name: unknown;
-    here: unknown;
-    first: unknown;
-    context: unknown;
-  }) =>
-    `Context '${p.here}' subscribes to both '${p.first}.${p.name}' and '${p.context}.${p.name}'. ` +
-    `A subscription is matched by the bare name '${p.name}', so a handler for one would run for the other. ` +
-    `Rename one of the two events.`,
-  "loom.foreign-name-clash#ui-events": (p: {
-    name: unknown;
-    ui: unknown;
-    first: unknown;
-    context: unknown;
-  }) =>
-    `ui '${p.ui}' listens to both '${p.first}.${p.name}' and '${p.context}.${p.name}'. ` +
-    `A live event arrives under the bare name '${p.name}', so each handler would run for both. ` +
-    `Rename one of the two events.`,
   // src/language/validators/published.ts — what `published` opens and what
   // it requires.
   "loom.published-carries-internal": (p: {
@@ -171,16 +128,6 @@ export const messages = {
   "loom.published-root-level": (p: { kind: unknown; name: unknown }) =>
     `\`published\` on '${p.name}' is redundant: a root-level declaration is the shared kernel, and ` +
     `every context already uses it. Drop the word from \`${p.kind} ${p.name}\`.`,
-  "loom.foreign-internal-declaration": (p: {
-    here: unknown;
-    name: unknown;
-    context: unknown;
-    keyword: unknown;
-    bare: unknown;
-  }) =>
-    `${p.here} uses '${p.name}', which is internal to ${p.context}. Another context may use only ` +
-    `${p.context}'s aggregate ids and its published declarations: mark it \`published ${p.keyword} ${p.bare}\`` +
-    (p.keyword === "event" ? "." : ", or move it to root level."),
   "loom.unresolved-lvalue-head": (p: { head: unknown }) => `Cannot resolve '${p.head}'.`,
   "loom.duplicate-let": (p: { name: unknown; what: unknown }) =>
     `'let ${p.name}' rebinds a name ${p.what} already binds in this body. Java and C# refuse a ` +
