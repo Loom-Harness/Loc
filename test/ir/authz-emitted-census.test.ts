@@ -719,7 +719,7 @@ const LEAK_DENY: Record<VariantId, Edit[]> = {
   dotnet: [
     {
       file: /Repositories\/SecretRepository\.cs$/,
-      after: " FindFirstEverythingIgnoringAllAsync(",
+      after: " FindFirstSecretsEverythingIgnoringAllAsync(",
       from: 'IgnoreQueryFilters(["TenantIdFilter"])',
       to: "IgnoreQueryFilters()",
     },
@@ -727,7 +727,7 @@ const LEAK_DENY: Record<VariantId, Edit[]> = {
   dapper: [
     {
       file: /Repositories\/SecretRepository\.cs$/,
-      after: " FindFirstEverythingIgnoringAllAsync(",
+      after: " FindFirstSecretsEverythingIgnoringAllAsync(",
       from: 'WHERE (code = @c) AND " + SecretScope.WhereIgnoringAll',
       to: 'WHERE (code = @c)"',
     },
