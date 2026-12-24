@@ -8,6 +8,7 @@
 // Plus the shared `api.upload` multipart helper in the generated client.
 
 import { describe, expect, it } from "vitest";
+import { forReferencePair } from "../../_helpers/api-reads.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SRC = (design: string) => `
@@ -43,7 +44,7 @@ system Docs {
 `;
 
 async function files(design: string): Promise<Map<string, string>> {
-  return generateSystemFiles(SRC(design));
+  return generateSystemFiles(forReferencePair(SRC(design)));
 }
 
 describe("react FileUpload — surface (a): in-form File field", () => {

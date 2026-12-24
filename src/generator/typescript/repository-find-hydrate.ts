@@ -183,6 +183,17 @@ export function hydrateFieldExpr(
   return hydrateValueExpr(f.name, f.type, rowVar, ctx, f.optional, forceNonNull, false, typeName);
 }
 
+/** A value-object field rebuilt from the leaf columns `row` holds for it, for a
+ *  reader outside a repository (a projection fold). */
+export function hydrateValueObjectColumns(
+  field: string,
+  type: TypeIR,
+  row: string,
+  ctx: BoundedContextIR,
+): string {
+  return hydrateValueExpr(field, type, row, ctx, type.kind === "optional", true);
+}
+
 /** Where a stored value is read back from. */
 interface ColumnRead {
   fieldName: string;

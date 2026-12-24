@@ -79,6 +79,9 @@ function storedValue(at: string, t: TypeIR, ctx: BoundedContextIR): string {
   if (t.kind === "enum") return `${at} as ${wireType(t, ctx)}`;
   // The numeric column holds money at its wire scale already.
   if (t.kind === "id" || isNumeric(t)) return isDecimal(t) ? `Number(${at})` : at;
+  // A read model's file column is JSONB, which drizzle types `unknown`.
+  if (t.kind === "primitive" && t.name === "File")
+    return wireProjectionValue(`(${at} as ${wireType(t, ctx)})`, t, ctx, false);
   return wireProjectionValue(at, t, ctx, false);
 }
 

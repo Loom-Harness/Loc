@@ -182,7 +182,30 @@ describe("loom.migration-unique-on-existing-table (B-20b)", () => {
     const { warnings } = await evolve(src({ unique: "unique (number)" }), base);
     expect(warnings.map((w) => w.code)).toEqual(["loom.migration-unique-on-existing-table"]);
     expect(warnings[0]!.message).toContain("existing table accounts (number)");
-    expect(warnings[0]!.message).toContain("sql before");
+    expect(warnings[0]!.message).toContain(
+      'SELECT "number", count(*) FROM "accounts" GROUP BY "number" HAVING count(*) > 1;',
+    );
+    expect(warnings[0]!.message).toContain('sql before "UPDATE accounts SET number = ');
+  });
+
+  it("the query names what the database holds before this generation", async () => {
+    const base = await v1Baseline();
+    // `iban` is `number` in the stored table, and `branch` is not there yet.
+    const { warnings } = await evolve(
+      src({
+        unique: "branch: string? unique (iban, branch)",
+        migration: `migration "r" { Account.number -> iban }`,
+      }).replace("number: string", "iban: string"),
+      base,
+    );
+    expect(warnings[0]!.message).toContain('SELECT "number", count(*) FROM "accounts" GROUP BY');
+  });
+
+  it("a refused type change names the column, lists the values that do not cast and shows the fix", async () => {
+    const base = await v1Baseline();
+    await expect(evolve(src({}).replace("number: string", "number: int"), base)).rejects.toThrow(
+      /accounts\.number TYPE INTEGER \(was TEXT\)[\s\S]*SELECT \* FROM "accounts" WHERE NOT pg_input_is_valid\("number"::text, 'INTEGER'\);[\s\S]*sql before "UPDATE accounts SET number = /,
+    );
   });
 
   it("is silenced by a `sql before` step in the same generation", async () => {
@@ -253,6 +276,7 @@ describe("loom.migration-unique-on-existing-table (B-20b)", () => {
     expect(add && add.op === "addIndex" && add.index.predicate).toBeTruthy();
     expect(warnings.map((w) => w.code)).toEqual(["loom.migration-unique-on-existing-table"]);
     expect(warnings[0]!.message).toContain("partial");
+    expect(warnings[0]!.message).toContain('FROM "accounts" WHERE is_deleted = false GROUP BY');
   });
 });
 

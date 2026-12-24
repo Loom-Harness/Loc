@@ -420,3 +420,15 @@ export function builtinDescriptor(name: string): BuiltinAggregate {
   if (!b) throw new Error(`'${name}' is marked built-in but no built-in aggregate is named so`);
   return b;
 }
+
+/** The indexes a built-in aggregate with a table of its own declares, as the
+ *  manual indexes of an authored one: the migration creates them and an ORM
+ *  schema declares them. */
+export function builtinIndexesOf(agg: {
+  readonly name: string;
+  readonly builtin?: unknown;
+}): { entity: string; columns: readonly string[] }[] {
+  const store = agg.builtin ? builtinAggregate(agg.name)?.store : undefined;
+  if (store?.kind !== "context") return [];
+  return store.indexes.map((columns) => ({ entity: agg.name, columns }));
+}

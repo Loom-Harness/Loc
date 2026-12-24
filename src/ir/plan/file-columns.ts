@@ -9,7 +9,6 @@
 import { snake } from "../../util/naming.js";
 import { aggregateTableName, partTableName } from "../enrich/storage-names.js";
 import type {
-  BoundedContextIR,
   DeployableIR,
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
@@ -19,7 +18,7 @@ import type {
   TypeIR,
 } from "../types/loom-ir.js";
 import { directParentName } from "../util/containment-parent.js";
-import { aggregateHasFileField, typeIsFile } from "../util/file-field.js";
+import { type FileHolderContext, holdsFiles, typeIsFile } from "../util/file-field.js";
 import { tableOwnerName } from "../util/inheritance.js";
 import {
   effectiveSavingShape,
@@ -265,13 +264,13 @@ function columnsOf(
 }
 
 /** The deployable mounts the file routes: it hosts an aggregate with a `File`
- *  field and binds an objectStore for its bytes. */
+ *  field, its own or a value object's, and binds an objectStore for its bytes. */
 export function servesFiles(
   d: Pick<DeployableIR, "dataSourceNames">,
-  contexts: readonly Pick<BoundedContextIR, "aggregates">[],
+  contexts: readonly FileHolderContext[],
   sys: Pick<SystemIR, "dataSources" | "storages">,
 ): boolean {
-  if (!contexts.some((c) => c.aggregates.some(aggregateHasFileField))) return false;
+  if (!contexts.some((c) => c.aggregates.some((a) => holdsFiles(a, c)))) return false;
   const wired = new Set(d.dataSourceNames);
   const store = sys.dataSources.find((r) => wired.has(r.name) && r.kind === "objectStore");
   return !!store && sys.storages.some((s) => s.name === store.storageName);

@@ -18,6 +18,7 @@ import { registerSnapshotCommand } from "./commands/snapshot.js";
 import { registerTraceCommand } from "./commands/trace.js";
 import { registerVerifyCommand } from "./commands/verify.js";
 import { registerConformCommand } from "./conform/index.js";
+import { isInputError } from "./input-error.js";
 
 const program = new Command();
 
@@ -60,6 +61,7 @@ await installFsBackendSource(process.cwd()).catch((err) => {
 });
 
 program.parseAsync(process.argv).catch((err) => {
-  console.error(err);
+  // A fault of the CLI keeps its stack; a mistake of the caller's does not.
+  console.error(isInputError(err) ? `ddd: ${err.message}` : err);
   process.exit(1);
 });

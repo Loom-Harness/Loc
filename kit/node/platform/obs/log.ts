@@ -1,6 +1,7 @@
 // Auto-generated.
 import { pino, type Logger } from "pino";
 // Loaded with the logger, so no error is printed before its values are dropped.
+import "~/platform/obs/driver-values";
 import "~/platform/obs/query-error";
 import { requestContextStore } from "~/platform/obs/als";
 

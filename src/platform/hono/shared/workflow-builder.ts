@@ -73,7 +73,7 @@ import { type BranchAnswer, branchAnswer } from "../../../ir/plan/branch-answer.
 import { crossOrgEmits, systemHasCrossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
 import { crossTenantWrites } from "../../../ir/plan/cross-tenant-writes.js";
 import { servesDerivedRoute } from "../../../ir/plan/derived-surface.js";
-import { apiCallSteps, EFFECT_KEY_HEADER } from "../../../ir/plan/effect-key.js";
+import { apiCallSteps } from "../../../ir/plan/effect-key.js";
 import { orglessEventNames } from "../../../ir/plan/event-org.js";
 import {
   type BodyEntry,
@@ -120,6 +120,7 @@ import {
   workflowConsumerKey,
   workflowNeedsCurrentUser,
   workflowRouteErrorStatuses,
+  workflowStartKey,
   workflowWritePoint,
 } from "../../../ir/plan/index.js";
 import { UPSTREAM_FAILED } from "../../../ir/plan/ports.js";
@@ -278,6 +279,7 @@ import {
   workflowOrderKey,
 } from "../../../ir/plan/delivery.js";
 import { isWorkflowSelfType } from "../../../ir/plan/index.js";
+import { messageKeyBase, requestKeyBase } from "./effect-key-builder.js";
 import {
   answerEmptyLine,
   answered,
@@ -363,6 +365,21 @@ function relayRevivedValueObjects(
     .flatMap((c) => c.valueObjects)
     .map((v) => v.name)
     .filter((n, i, all) => all.indexOf(n) === i && text.includes(`new ${n}(`))
+    .sort();
+}
+
+/** The enums the relay's reviver casts `durable`'s event fields to: the names
+ *  its revived fields spell as a type. */
+function relayRevivedEnums(
+  durable: ReadonlySet<string>,
+  contexts: readonly BoundedContextIR[],
+): string[] {
+  // Without its string literals: a field may share an enum's name.
+  const text = blankTsLiterals(
+    [...durable].map((t) => reviveEventTs(t, "payload", contexts)).join("\n"),
+  );
+  return [...new Set(contexts.flatMap((c) => enumPool(c)).map((e) => e.name))]
+    .filter((n) => new RegExp(`(?<![.\\w])${n}\\b(?!:)`).test(text))
     .sort();
 }
 
@@ -1335,6 +1352,7 @@ export interface CountedEntry {
 export function countedEntryLines(
   h: {
     readonly statements: WorkflowStmtIR[];
+    readonly savesAtExit: WorkflowIR["savesAtExit"];
     readonly params: readonly { name: string }[];
     readonly limits: readonly RateLimitIR[];
   },
@@ -1363,7 +1381,7 @@ export function countedEntryLines(
     ctx,
     plan,
     env.paramExprs,
-    byIdLoadScope({ statements: gates, savesAtExit: [] }, ctx),
+    byIdLoadScope(h, ctx),
     "db",
     "this",
     undefined,
@@ -1440,8 +1458,9 @@ function emitWorkflowRoute(
   /** The workflow's database, on a deployable with several: a dispatch takes
    *  its handle through `onDatabase` at entry. */
   database?: string,
-  /** The system's tenancy, which decides the body's cross-tenant emits. */
-  tenancy?: Pick<SystemIR, "tenancy">,
+  /** Its tenancy decides the body's cross-tenant emits, its contexts the name
+   *  the body's effect keys are told apart by. */
+  sys?: SystemIR,
   /** A ui listens to this workflow's completion notice. */
   announced = false,
   /** The principal's member naming its tenant (`runScopeLines`). */
@@ -1450,7 +1469,7 @@ function emitWorkflowRoute(
   beside?: string,
 ): string[] {
   // The body's emits that raise their event across tenants (`crossOrgEmits`).
-  const routeCrossOrg = tenancy ? crossOrgEmits(tenancy, wf.statements) : NO_CROSS_ORG;
+  const routeCrossOrg = sys ? crossOrgEmits(sys, wf.statements) : NO_CROSS_ORG;
   const out: string[] = [];
   if (dispatch) {
     out.push(
@@ -1590,17 +1609,13 @@ function emitWorkflowRoute(
         : principalBinding({ reaction: false }, "    "),
     );
   }
-  const counted = countedEntryLines(
-    { statements: wf.statements, params: wf.params, limits: limit ? [limit] : [] },
-    ctx,
-    {
-      paramExprs,
-      door: "start",
-      crossOrg: routeCrossOrg,
-      principal: true,
-      inDispatch: !!dispatch,
-    },
-  );
+  const counted = countedEntryLines({ ...wf, limits: limit ? [limit] : [] }, ctx, {
+    paramExprs,
+    door: "start",
+    crossOrg: routeCrossOrg,
+    principal: true,
+    inDispatch: !!dispatch,
+  });
   out.push(...counted.lines);
   // Repos used by this workflow.  Construct on the request `db` for
   // non-transactional; deferred construction inside the tx callback
@@ -1695,25 +1710,15 @@ function emitWorkflowRoute(
       database,
     );
   const sendsOfBody = sendsOn(writePoint.transaction !== "end");
+  const keyBase = dispatch
+    ? "randomUUID()"
+    : requestKeyBase("__c", workflowStartKey(sys, ctx, wf.name, beside));
   // The body's calls to other deployables are keyed under the request's own
   // key, else this execution (`EFFECT_KEY_BASES`).
-  if (apiCallSteps(wf.statements).length > 0)
-    out.push(
-      `    beginEffectKeys(${dispatch ? "randomUUID()" : `__c.req.header(${JSON.stringify(EFFECT_KEY_HEADER)}) ?? randomUUID()`});`,
-    );
+  if (apiCallSteps(wf.statements).length > 0) out.push(`    beginEffectKeys(${keyBase});`);
   // A send to another database is keyed under the request's own key first
   // (`SEND_EFFECT_KEY_BASES`).
-  if (sendsOfBody)
-    out.push(
-      ...sendKeyLines(
-        wf.statements,
-        sendsOfBody,
-        dispatch
-          ? "randomUUID()"
-          : `__c.req.header(${JSON.stringify(EFFECT_KEY_HEADER)}) ?? randomUUID()`,
-        "    ",
-      ),
-    );
+  if (sendsOfBody) out.push(...sendKeyLines(wf.statements, sendsOfBody, keyBase, "    "));
   if (wrapsFrame) {
     out.push(`    await runInChildContext(async () => {`);
   }
@@ -2429,6 +2434,7 @@ function emitSubscriptionHandlers(
     const { statements, saves, correlation } = handler;
     const fn = handlerOf(sub);
     const isolation = bodyIsolation({ kind: "reaction", wf }, ctx, sys).level;
+    const handlerKey = workflowConsumerKey(sys, ctx, sub, subs);
     out.push(
       ...(wf.eventSourced
         ? emitEventSourcedHandlerFn(
@@ -2446,9 +2452,8 @@ function emitSubscriptionHandlers(
             continues,
             opFragments,
             usingMikro,
-            reactionBoundary(wf, receivesDurable).claimsInbox
-              ? workflowConsumerKey(sys, ctx, sub, subs)
-              : undefined,
+            reactionBoundary(wf, receivesDurable).claimsInbox ? handlerKey : undefined,
+            handlerKey,
             records,
             isolation,
             (agg) => resolveStreamContext?.(agg) ?? ctx.name,
@@ -2470,9 +2475,8 @@ function emitSubscriptionHandlers(
             ctx,
             started,
             continues,
-            reactionBoundary(wf, receivesDurable).claimsInbox
-              ? workflowConsumerKey(sys, ctx, sub, subs)
-              : undefined,
+            reactionBoundary(wf, receivesDurable).claimsInbox ? handlerKey : undefined,
+            handlerKey,
             opFragments,
             usingMikro,
             records,
@@ -3362,6 +3366,9 @@ function emitHandlerFn(
   /** The handler's consumer-inbox key (`workflowConsumerKey`) when it claims
    *  durably delivered events; absent, it claims nothing. */
   consumerKey: string | undefined,
+  /** The handler's name (`workflowConsumerKey`), which its effect keys are told
+   *  apart by whether it claims or not. */
+  handlerKey: string,
   /** Source-map — see `emitWorkflowRoute`'s `opFragments`; same
    *  fragment-only discipline, keyed off the SAME `${ctx.name}.${wf.name}`
    *  construct as the workflow's command-route body (a reactor/starter body
@@ -3410,23 +3417,14 @@ function emitHandlerFn(
   out.push(`  ${paramName}: Events.${eventName},`);
   out.push(`): Promise<void> {`);
   out.push(...bindSystemPrincipal(statements, ctx, records));
-  out.push(...portKeyLines(statements, paramName));
+  out.push(...portKeyLines(statements, paramName, handlerKey));
   // The reaction's calls to other deployables, and its sends to another
   // database, are keyed under the id of the message that started it, so a
   // redelivery repeats the same keys (`EFFECT_KEY_BASES`).
   if (apiCallSteps(statements).length > 0)
-    out.push(
-      `  beginEffectKeys((${paramName} as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey} ?? randomUUID());`,
-    );
+    out.push(`  beginEffectKeys(${messageKeyBase(paramName, handlerKey)});`);
   if (sendsOfBody)
-    out.push(
-      ...sendKeyLines(
-        statements,
-        sendsOfBody,
-        `(${paramName} as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey} ?? randomUUID()`,
-        "  ",
-      ),
-    );
+    out.push(...sendKeyLines(statements, sendsOfBody, messageKeyBase(paramName, handlerKey), "  "));
   const persisted = !isStatelessWorkflow(wf);
   const hasEmit = workflowEmits(statements).length > 0;
   if (hasEmit) out.push(`  const workflowEvents: Events.DomainEvent[] = [];`);
@@ -3595,12 +3593,14 @@ function emitEventSourcedHandlerFn(
   continues: boolean,
   /** Source-map — see `emitWorkflowRoute`'s `opFragments`; same
    *  fragment-only discipline and construct id. */
-  opFragments?: OpFragment[],
+  opFragments: OpFragment[] | undefined,
   /** `persistence: mikroorm` — the `db` handle is the EntityManager. */
-  usingMikro = false,
+  usingMikro: boolean,
   /** The handler's consumer-inbox key when it claims durably delivered
    *  events: the claim and the stream append commit together. */
-  consumerKey?: string,
+  consumerKey: string | undefined,
+  /** The handler's name, which its effect keys are told apart by. */
+  handlerKey: string,
   records: ReadonlyMap<string, SentRecord> = new Map(),
   /** The level the reaction's transaction pins (`bodyIsolation`). */
   isolation?: IsolationLevel,
@@ -3638,23 +3638,14 @@ function emitEventSourcedHandlerFn(
   out.push(`  ${paramName}: Events.${eventName},`);
   out.push(`): Promise<void> {`);
   out.push(...bindSystemPrincipal(statements, ctx, records));
-  out.push(...portKeyLines(statements, paramName));
+  out.push(...portKeyLines(statements, paramName, handlerKey));
   // The reaction's calls to other deployables, and its sends to another
   // database, are keyed under the id of the message that started it, so a
   // redelivery repeats the same keys (`EFFECT_KEY_BASES`).
   if (apiCallSteps(statements).length > 0)
-    out.push(
-      `  beginEffectKeys((${paramName} as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey} ?? randomUUID());`,
-    );
+    out.push(`  beginEffectKeys(${messageKeyBase(paramName, handlerKey)});`);
   if (sendsOfBody)
-    out.push(
-      ...sendKeyLines(
-        statements,
-        sendsOfBody,
-        `(${paramName} as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey} ?? randomUUID()`,
-        "  ",
-      ),
-    );
+    out.push(...sendKeyLines(statements, sendsOfBody, messageKeyBase(paramName, handlerKey), "  "));
   out.push(`  const workflowEvents: Events.DomainEvent[] = [];`);
   const noParams = new Map<string, string>();
   out.push(
@@ -3816,7 +3807,10 @@ function buildProducerOutboxFile(
   out.push(...emitDispatcherFactory(new Map(), usingMikro));
   out.push("");
   out.push(...emitOutboxMachinery(tables, durable, usingMikro, carriesOrigin, delivery, [ctx]));
-  const revived = relayRevivedValueObjects(durable, [ctx]);
+  const revived = [
+    ...relayRevivedValueObjects(durable, [ctx]),
+    ...relayRevivedEnums(durable, [ctx]).map((n) => `type ${n}`),
+  ];
   if (revived.length > 0) {
     out.splice(
       out.indexOf(""),
@@ -5085,9 +5079,11 @@ function collectUsedEnums(ctx: BoundedContextIR) {
 /** A reaction whose body calls a port effect keys it under the id of the
  *  message that started it (`PORT_EFFECT_KEY_BASES`), so a redelivery sends
  *  the same keys in the same order. */
-function portKeyLines(statements: readonly WorkflowStmtIR[], paramName: string): string[] {
+function portKeyLines(
+  statements: readonly WorkflowStmtIR[],
+  paramName: string,
+  handlerKey: string,
+): string[] {
   if (!bodyPorts(statements).some((p) => p.kind === "effect")) return [];
-  return [
-    `  ${T.beginPortKeys}((${paramName} as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey});`,
-  ];
+  return [`  ${T.beginPortKeys}(${messageKeyBase(paramName, handlerKey)});`];
 }

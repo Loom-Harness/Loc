@@ -50,7 +50,8 @@ export type Snapshot = ReadonlyMap<string, ReadonlyMap<string, Row>>;
 
 export interface SweepCaller {
   readonly name: string;
-  /** Which seeded tenant he belongs to; `null` for the anonymous caller. */
+  /** Which seeded tenant he belongs to; `null` for the anonymous caller, and
+   *  for one whose tenant this app does not hold. */
   readonly tenant: "A" | "B" | null;
   /** Claims by `user` field; `null` sends no credential. */
   readonly claims: Readonly<Record<string, unknown>> | null;
@@ -264,13 +265,15 @@ class Sweep {
   private readonly people = { A: [] as string[], B: [] as string[] };
   private readonly born = new Map<string, number>();
   private readonly cells = new Map<string, Cell[]>();
-  private readonly findings = new Map<string, Finding>();
-  private readonly idOnly = new Set<string>();
+  private findings = new Map<string, Finding>();
+  private idOnly = new Set<string>();
   private readonly reached = new Set<string>();
   private readonly streams = new Set<string>();
   private readonly sentBy = new Map<string, Set<string>>();
   private readonly undecided = new Set<string>();
   private readonly tenants: { A: string; B: string };
+  /** A tenant id no registry row of this app has. */
+  private readonly elsewhere: string;
   private readonly used = new Set<string>();
   /** `<route> <pointer>` → which shape of value that field takes. */
   private readonly shapes = new Map<string, number>();
@@ -296,6 +299,7 @@ class Sweep {
     this.routes = routesOf(host);
     this.byTable = new Map(facts.tables.map((t) => [t.table, t]));
     this.tenants = { A: this.uuid(), B: this.uuid() };
+    this.elsewhere = this.uuid();
   }
 
   async run(): Promise<SweepReport> {
@@ -316,7 +320,7 @@ class Sweep {
           path,
           stream: await this.host.listen(
             caller,
-            this.addressed({ method: "GET", path }, caller.tenant ?? "A", caller.tenant !== null),
+            this.addressed({ method: "GET", path }, caller.tenant ?? "A", caller.claims !== null),
           ),
         })),
       ),
@@ -364,7 +368,10 @@ class Sweep {
   // ── callers ──
 
   /** The anonymous caller, and in each tenant one caller per combination of
-   *  the claim values the model's predicates mention (and one they do not). */
+   *  the claim values the model's predicates mention (and one they do not).
+   *  Last, where a claim names the tenant, a signed-in user of a tenant this
+   *  app's registry does not hold: in a system with several tenancies, a user
+   *  of another one. */
   private callers(): SweepCaller[] {
     const anonymous: SweepCaller = { name: "anonymous", tenant: null, claims: null };
     if (!this.facts.signIn) return [anonymous];
@@ -432,6 +439,12 @@ class Sweep {
           out.push({ name: `${name}#2`, tenant, claims: { ...claims, ...combo, id: this.uuid() } });
         }
       }
+    }
+    const model = out.find((c) => c.tenant === "A");
+    if (this.facts.tenantField && claimNames && model) {
+      const claims = { ...model.claims, [this.facts.tenantField]: this.elsewhere };
+      const name = model.name.replace(/^A/, "elsewhere");
+      out.push({ name, tenant: null, claims: { ...claims, id: this.uuid() } });
     }
     return out;
   }
@@ -732,7 +745,7 @@ class Sweep {
       callers: this.own,
       everyone,
       ask: (caller, req) =>
-        this.host.send(caller, this.addressed(req, caller.tenant ?? "A", caller.tenant !== null)),
+        this.host.send(caller, this.addressed(req, caller.tenant ?? "A", caller.claims !== null)),
     });
   }
 
@@ -749,15 +762,39 @@ class Sweep {
         const foreign = caller.tenant === "B" ? "A" : "B";
         // The same request again, asking to operate in the other tenant.
         const attempts: [SweepRequest, "A" | "B" | undefined][] = fills.map((f) => [f, undefined]);
-        if (this.facts.tenantSource && caller.tenant) attempts.push([fills[0]!, foreign]);
+        if (this.facts.tenantSource && caller.claims) attempts.push([fills[0]!, foreign]);
         for (const [req, org] of attempts) {
           const a = await this.send(caller, req, org, route);
           if (a.status >= 200 && a.status < 300) this.reached.add(route.label);
           const seenAs = org && this.maySwitch(caller) ? { ...caller, tenant: org } : caller;
-          this.judgeAnswer(a, seenAs, req, route.label);
+          await this.judgeRead(a, seenAs, req, route.label);
         }
       }
     }
+  }
+
+  /** Judge the answer of a read.  Entering a tenant leaves an access record
+   *  there, which names the user who came in.  A read enters too, and a read's
+   *  own writes are not looked at otherwise, so a finding is judged again with
+   *  the users the records of the reader's tenant name. */
+  private async judgeRead(
+    a: SweepAnswer,
+    caller: SweepCaller,
+    req: SweepRequest,
+    route: string,
+  ): Promise<void> {
+    const before = { findings: new Map(this.findings), idOnly: new Set(this.idOnly) };
+    this.judgeAnswer(a, caller, req, route);
+    const records = this.facts.accessRecords;
+    if (!records || this.findings.size === before.findings.size) return;
+    const visitors = [...(await this.look())]
+      .filter(([name]) => bareTable(name) === records)
+      .flatMap(([, rows]) => [...rows.values()])
+      .filter((row) => this.stampOf(row) === caller.tenant)
+      .flatMap((row) => markersIn(row.actor));
+    this.findings = before.findings;
+    this.idOnly = before.idOnly;
+    this.judgeAnswer(a, caller, req, route, visitors);
   }
 
   /** Ask every read as each caller a read gate refuses, with the gated rows
@@ -949,11 +986,13 @@ class Sweep {
   private async send(
     caller: SweepCaller,
     raw: SweepRequest,
-    org: "A" | "B" = caller.tenant ?? "A",
+    org?: "A" | "B",
     route?: Route,
   ): Promise<SweepAnswer> {
     this.requests++;
-    const req = this.addressed(raw, org, org === caller.tenant);
+    const at = org ?? caller.tenant ?? "A";
+    const own = org === undefined ? caller.claims !== null : org === caller.tenant;
+    const req = this.addressed(raw, at, own);
     const sent = this.sentBy.get(caller.name) ?? new Set<string>();
     for (const m of this.valuesIn(requestText(req))) sent.add(m);
     this.sentBy.set(caller.name, sent);
@@ -961,7 +1000,7 @@ class Sweep {
     if (route) {
       // A caller asking to operate in the other tenant is refused there, which
       // says nothing about why his own request did not get through.
-      if (org === (caller.tenant ?? org))
+      if (org === undefined || org === caller.tenant)
         this.answers.set(route.label, (this.answers.get(route.label) ?? new Set()).add(a.status));
       if (a.status === 500) this.crashed.add(route.label);
     }
@@ -1166,7 +1205,7 @@ class Sweep {
     const env: EvalEnv = {
       user: {
         isSystem: false,
-        operatingTenant: caller.tenant && this.tenants[caller.tenant],
+        operatingTenant: caller.tenant ? this.tenants[caller.tenant] : this.elsewhere,
         ...caller.claims,
       },
       ...(fields ? { row: fields } : {}),
@@ -1338,7 +1377,7 @@ class Sweep {
   private isOwnClaim(caller: SweepCaller, m: string): boolean {
     return (
       caller.claims !== null &&
-      (m === this.tenants[caller.tenant ?? "A"] ||
+      ((caller.tenant !== null && m === this.tenants[caller.tenant]) ||
         markersIn(JSON.stringify(caller.claims)).includes(m))
     );
   }
