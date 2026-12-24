@@ -77,6 +77,7 @@ export const NODE_FILES = {
   gate: "platform/gate.ts",
   work: "platform/work.ts",
   idempotencyStore: "platform/idempotency.store.ts",
+  rateLimitStore: "platform/rate-limit.store.ts",
   orgStore: "platform/orgs.store.ts",
   timerStore: "platform/timers.store.ts",
   purgeStore: "platform/purge.store.ts",

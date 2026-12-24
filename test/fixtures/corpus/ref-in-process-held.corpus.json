@@ -1,0 +1,83 @@
+{
+  "title": "a save re-checks only the references it changes, also where the target's repository answers the check",
+  "doc": "tenancy",
+  "backends": [
+    "node"
+  ],
+  "note": "the frozen backends take no new rendering",
+  "authzGate": {
+    "//": "The isolation rungs are cross-tenant / cross-role statements in the e2e body (another tenant's order, a clerk refused the gated account), not refusal arms.",
+    "create POST /api/accts": "sharedTenancyIdentity",
+    "create POST /api/locs": "sharedTenancyIdentity",
+    "create POST /api/orders": "sharedTenancyIdentity",
+    "explicitHandler GET /api/accts": "sharedTenancyIdentity",
+    "explicitHandler GET /api/accts/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/locs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/locs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orders": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orders/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orders/{id}/annotate": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orders/{id}/rebill": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orders/{id}/relocate": "sharedTenancyIdentity",
+    "find GET /api/accts": "sharedTenancyIdentity",
+    "find GET /api/locs": "sharedTenancyIdentity",
+    "find GET /api/orders": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "getById GET /api/accts/{id}": "sharedTenancyIdentity",
+    "getById GET /api/locs/{id}": "sharedTenancyIdentity",
+    "getById GET /api/orders/{id}": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "operation POST /api/orders/{id}/annotate": "sharedTenancyIdentity",
+    "operation POST /api/orders/{id}/rebill": "sharedTenancyIdentity",
+    "operation POST /api/orders/{id}/relocate": "sharedTenancyIdentity"
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8140",
+        "expect": "error",
+        "match": "CS1503",
+        "reason": "frozen target: the reference probe reads only a relational target"
+      },
+      "dapper": {
+        "issue": "#8140",
+        "expect": "error",
+        "match": "LocScope",
+        "reason": "frozen target: the reference probe reads only a relational target"
+      },
+      "java": {
+        "issue": "#8140",
+        "expect": "fail",
+        "tests": {
+          "an order keeps the references its editor cannot read": "POST \\S+/api/orders → 500"
+        },
+        "reason": "frozen target: the reference probe reads only a relational target"
+      },
+      "elixir": {
+        "issue": "#8140",
+        "expect": "fail",
+        "tests": {
+          "an order keeps the references its editor cannot read": "POST \\S+/api/orders → 500"
+        },
+        "reason": "frozen target: the reference probe reads only a relational target"
+      },
+      "python": {
+        "issue": "#6860",
+        "expect": "fail",
+        "tests": {
+          "an order keeps the references its editor cannot read": "expected the call to reject, but it resolved"
+        },
+        "reason": "frozen target: a foreign id is stored unchecked"
+      }
+    }
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 2,
+      "why": "the two seed rows (`Org acme`, `Org globex`): the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
+  }
+}

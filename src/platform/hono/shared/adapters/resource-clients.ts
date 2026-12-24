@@ -11,6 +11,7 @@
 // see `generator/_adapters/persistence-surface.ts` for why.
 
 import type { Lines, ResourceAdapter } from "../../../../generator/_adapters/index.js";
+import { T } from "../../../../generator/typescript/ts-symbols.js";
 import type { DataSourceIR, StorageIR } from "../../../../ir/types/loom-ir.js";
 import {
   RESOURCE_HOST_ENV,
@@ -378,6 +379,22 @@ function mailFromLine(r: DataSourceIR, stores: readonly StorageIR[]): string {
   return `export const ${r.name}From = process.env.${envBase(r.name)}_FROM ?? ${JSON.stringify(from)};`;
 }
 
+/** A mailer's `$send`.  A recipient the mailer refuses and a mail it cannot
+ *  deliver are both logged and raised as `UpstreamFailed`, which the error ladder
+ *  answers with `UPSTREAM_FAILED` (502), as a failed port call is. */
+function mailSendFunction(r: DataSourceIR, send: readonly string[]): Lines {
+  return [
+    `export async function ${r.name}$send(to: string, subject: string, body: string): Promise<void> {`,
+    `  try {`,
+    ...send.map((l) => `    ${l}`),
+    `  } catch (err) {`,
+    `    ${T.requestLog}().error({ event: "port_call_failed", port: ${JSON.stringify(r.name)}, op: "send", error: String(err) });`,
+    `    throw new ${T.UpstreamFailed}(${JSON.stringify(r.name)}, "send", err);`,
+    `  }`,
+    `}`,
+  ];
+}
+
 export const smtpResourceAdapter: ResourceAdapter = {
   name: "smtp",
   // nodemailer ships no bundled type declarations.
@@ -392,12 +409,10 @@ export const smtpResourceAdapter: ResourceAdapter = {
       );
       out.push(``);
       out.push(
-        `export async function ${r.name}$send(to: string, subject: string, body: string): Promise<void> {`,
+        ...mailSendFunction(r, [
+          `await ${r.name}Transport.sendMail({ from: ${r.name}From, to, subject, text: body });`,
+        ]),
       );
-      out.push(
-        `  await ${r.name}Transport.sendMail({ from: ${r.name}From, to, subject, text: body });`,
-      );
-      out.push(`}`);
       out.push(``);
     }
     return out;
@@ -424,16 +439,16 @@ export const sesResourceAdapter: ResourceAdapter = {
       );
       out.push(``);
       out.push(
-        `export async function ${r.name}$send(to: string, subject: string, body: string): Promise<void> {`,
+        ...mailSendFunction(r, [
+          `await ${r.name}Client.send(`,
+          `  new SendEmailCommand({`,
+          `    Source: ${r.name}From,`,
+          `    Destination: { ToAddresses: [to] },`,
+          `    Message: { Subject: { Data: subject }, Body: { Text: { Data: body } } },`,
+          `  }),`,
+          `);`,
+        ]),
       );
-      out.push(`  await ${r.name}Client.send(`);
-      out.push(`    new SendEmailCommand({`);
-      out.push(`      Source: ${r.name}From,`);
-      out.push(`      Destination: { ToAddresses: [to] },`);
-      out.push(`      Message: { Subject: { Data: subject }, Body: { Text: { Data: body } } },`);
-      out.push(`    }),`);
-      out.push(`  );`);
-      out.push(`}`);
       out.push(``);
     }
     return out;
@@ -464,10 +479,10 @@ export const sendgridResourceAdapter: ResourceAdapter = {
       out.push(`${r.name}Mail.setClient(${r.name}Client);`);
       out.push(``);
       out.push(
-        `export async function ${r.name}$send(to: string, subject: string, body: string): Promise<void> {`,
+        ...mailSendFunction(r, [
+          `await ${r.name}Mail.send({ to, from: ${r.name}From, subject, text: body });`,
+        ]),
       );
-      out.push(`  await ${r.name}Mail.send({ to, from: ${r.name}From, subject, text: body });`);
-      out.push(`}`);
       out.push(``);
     }
     return out;

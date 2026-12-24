@@ -124,6 +124,7 @@ const STORES: Record<BodyKind, typeof FOLLOWED | { not: string }> = {
   "field-default": { not: NO_WRITE },
   "field-mask": { not: NO_WRITE },
   "param-default": { not: NO_WRITE },
+  "rate-limit-key": { not: "it names a counter no caller reads back" },
   invariant: { not: NO_WRITE },
   "operation-gate": { not: NO_WRITE },
   "context-filter": { not: NO_WRITE },

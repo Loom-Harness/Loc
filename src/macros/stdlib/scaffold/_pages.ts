@@ -9,7 +9,7 @@ import { AstUtils } from "langium";
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { declaredShapeOf } from "../../../language/binding-layout.js";
 import { headerCalls } from "../../../language/decl-header.js";
-import { type Api, isDeployable } from "../../../language/generated/ast.js";
+import { type Api, isDeployable, isSubdomain } from "../../../language/generated/ast.js";
 import { apiContexts } from "../../../language/scaffold-api.js";
 import { hostReadsThroughApis } from "../../../platform/reads-through-apis.js";
 import { plural, snake, upperFirst } from "../../../util/naming.js";
@@ -173,6 +173,13 @@ export function aggregateHasPagedFindAll(agg: Aggregate): boolean {
   );
 }
 
+/** Whether the subdomain's `tenancy using` block names `agg` the registry. */
+function isTenantRegistry(agg: Aggregate): boolean {
+  const subdomain = agg.$container.$container;
+  if (!isSubdomain(subdomain)) return false;
+  return subdomain.tenancies.some((t) => t.registry.$refText === agg.name);
+}
+
 /** `api`, when set, is the api the pages read through (`pages(of: [SalesApi])`):
  *  the list and the record are read as that api's operations. */
 export function pagesForAggregate(
@@ -233,7 +240,10 @@ export function pagesForAggregate(
     page({
       name: "New",
       route: `/${pluralSnake}/new`,
-      body: scaffoldNewForm(aggName),
+      body: scaffoldNewForm(aggName, {
+        registry: isTenantRegistry(agg),
+        returnsToList: uiReadsThroughApis(ui),
+      }),
       menu: { hidden: boolLit(true) },
     }),
     page({

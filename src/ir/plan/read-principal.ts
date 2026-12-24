@@ -36,13 +36,14 @@ export function pagedRunReadTakesCurrentUser(
 /** True when a paged route must bind the principal: a `requires` gate reads
  *  it, a run argument (or the row read's id) does, or the read takes it. */
 export function pagedRunUsesCurrentUser(
-  h: Pick<QueryHandlerIR, "statements" | "returnValue">,
+  h: Pick<QueryHandlerIR, "statements" | "returnValue" | "rateLimit">,
   ctx: Pick<BoundedContextIR, "repositories">,
 ): boolean {
   const run = pagedRunStmt(h);
   const row = pagedRowRead(h);
   return (
     pagedRunGates(h).some((g) => exprUsesCurrentUser(g.expr)) ||
+    (!!h.rateLimit && exprUsesCurrentUser(h.rateLimit.key)) ||
     (!!run && pagedRunArgs(run).some(exprUsesCurrentUser)) ||
     (!!row && exprUsesCurrentUser(row.id)) ||
     pagedRunReadTakesCurrentUser(h, ctx)

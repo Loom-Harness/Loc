@@ -35,7 +35,7 @@ import type {
   StmtIR,
   WorkflowStmtIR,
 } from "../../ir/types/loom-ir.js";
-import { singleFieldShape } from "../../ir/util/invariant-classify.js";
+import { ruleMember, singleFieldShape } from "../../ir/util/invariant-classify.js";
 import { hasValueObjectInvariants } from "../../ir/util/value-object-invariants.js";
 import { walkStmtsDeep, walkWorkflowStmtsDeep } from "../../ir/util/walk.js";
 import { floorRuleText } from "./rule-text.js";
@@ -101,11 +101,13 @@ export function workflowPreconditionMessages(
 export function workflowPreconditionThrowArgs(
   st: Pick<InvariantIR, "expr" | "guard" | "source" | "message">,
   kind: string,
+  /** The rule's pointer; node passes `nodeRulePointer`. */
+  pointer: (rule: Pick<InvariantIR, "expr" | "guard" | "source">) => string = domainFloorPointer,
 ): string {
   const detail = JSON.stringify(floorRuleText(st));
   const code = domainFloorCode(st.message);
   if (code === undefined) return `${detail}, ${kind}`;
-  return `${detail}, ${kind}, ${JSON.stringify(code)}, ${JSON.stringify(domainFloorPointer(st))}`;
+  return `${detail}, ${kind}, ${JSON.stringify(code)}, ${JSON.stringify(pointer(st))}`;
 }
 
 /** A named `precondition` anywhere under `s` (an `if` branch included). */
@@ -133,42 +135,31 @@ export function domainFloorCode(message: MessageIR | undefined): string | undefi
   return message?.key;
 }
 
+/** The pointer of a node server's domain-floor entry: the same member its wire
+ *  rung names (`ruleMember`). */
+export function nodeRulePointer(rule: Pick<InvariantIR, "expr">): string {
+  const member = ruleMember(rule);
+  return member === null ? "" : `/${member.replace(/~/g, "~0").replace(/\//g, "~1")}`;
+}
+
 /** `x != null && <rule on x>` as the rule on `x`: the null test is part of the
- *  same field's rule.  With `excuses`, so is `x == null || <caller test> ||
- *  <rule on x>`: neither disjunct is about another field. */
-function ownFieldRule(e: ExprIR, excuses: boolean): ExprIR {
-  if (e.kind === "paren") return ownFieldRule(e.inner, excuses);
-  if (e.kind !== "binary" || (e.op !== "&&" && !(e.op === "||" && excuses))) return e;
-  const field = singleFieldShape({ expr: e.right, source: "" })?.field;
-  if (field === undefined) return e;
-  const test = e.op === "&&" ? "!=" : "==";
-  const excused = (x: ExprIR): boolean => {
-    if (x.kind === "paren") return excused(x.inner);
-    if (x.kind === "member")
-      return excuses && x.receiver.kind === "ref" && x.receiver.name === "currentUser";
-    if (x.kind !== "binary") return false;
-    if (x.op === "||") return excuses && excused(x.left) && excused(x.right);
-    return (
-      x.op === test &&
-      x.left.kind === "ref" &&
-      x.left.name === field &&
-      x.right.kind === "literal" &&
-      x.right.lit === "null"
-    );
-  };
-  return excused(e.left) ? e.right : e;
+ *  same field's rule. */
+function withoutOwnNullTest(e: ExprIR): ExprIR {
+  if (e.kind === "paren") return withoutOwnNullTest(e.inner);
+  if (e.kind !== "binary" || e.op !== "&&") return e;
+  const { left, right } = e;
+  if (left.kind !== "binary" || left.op !== "!=" || left.left.kind !== "ref") return e;
+  if (left.right.kind !== "literal" || left.right.lit !== "null") return e;
+  const rule = singleFieldShape({ expr: right, source: "" });
+  return rule?.field === left.left.name ? right : e;
 }
 
 /** The RFC 6901 pointer a tripped rule's domain-floor entry names: `/<field>`
  *  for a single-field-shaped rule, with or without its own null test, else `""`
- *  (the whole request).  `excuses` is the reference backend's wider reading
- *  (`ownFieldRule`). */
-export function domainFloorPointer(
-  rule: Pick<InvariantIR, "expr" | "guard" | "source">,
-  excuses = false,
-): string {
+ *  (the whole request). */
+export function domainFloorPointer(rule: Pick<InvariantIR, "expr" | "guard" | "source">): string {
   const single = singleFieldShape({
-    expr: ownFieldRule(rule.expr, excuses),
+    expr: withoutOwnNullTest(rule.expr),
     guard: rule.guard,
     source: rule.source,
   });

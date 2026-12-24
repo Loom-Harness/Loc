@@ -16,6 +16,7 @@ import {
   type ReadPortRows,
 } from "../../../ir/plan/read-port.js";
 import type {
+  AggregateIR,
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
   ExprIR,
@@ -128,11 +129,22 @@ export function renderReadPort(
   )}\n`;
 }
 
+/** Whether a lookup of `agg`'s rows by id goes through its repository rather than
+ *  its table: its rows live in no table (an event stream), or its read scope is
+ *  evaluated in its repository (`shape: document`).  `existsOnly` applies no
+ *  scope, so a document is then read off its table. */
+export function byIdThroughRepository(
+  agg: Pick<AggregateIR, "persistedAs" | "savingShape">,
+  existsOnly: boolean,
+): boolean {
+  return agg.persistedAs === "eventLog" || (agg.savingShape === "document" && !existsOnly);
+}
+
 const handleOf = (e: PortEmission): string => `${T.databaseHandle}(${JSON.stringify(e.database)})`;
 
 /** Aggregate `name`'s repository and MikroORM row classes, as importable symbols
  *  of the producer's own folder. */
-const repositoryClass = (name: string): string =>
+export const repositoryClass = (name: string): string =>
   symbolRef(tsNamed(repositoryModule(name), `${name}Repository`));
 const rowClass = (name: string): string => symbolRef(tsNamed(barrel("entities"), rowClassOf(name)));
 
@@ -161,7 +173,7 @@ function admitsLines(a: PortAggregate, e: PortEmission): string[] {
   const agg = a.aggregate;
   const gate = a.gate ? asCaller(a.gate) : undefined;
   const read = (): string[] => {
-    if (e.inProcess(agg) && !a.existsOnly)
+    if (byIdThroughRepository(agg, !!a.existsOnly))
       return [
         `    const repo = ${repositoryOf(agg, e)};`,
         `    return (await repo.findManyByIds([...wanted].map((id) => ${T.Ids}.${agg.name}Id(id)))).length === wanted.size;`,

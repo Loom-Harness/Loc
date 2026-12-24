@@ -69,7 +69,6 @@ const PINNED: Record<string, number> = {
   "test/e2e/e2e.test.ts": 1,
   "test/e2e/generated-dotnet-format.test.ts": 1,
   "test/e2e/generated-java-build.test.ts": 2,
-  "test/e2e/k8s-validate.test.ts": 1,
   // DELEGATING — the M-T2.14 money-bounds catch-up gate delegates to
   // `runMoneyBoundsCatchUpGate`, which asserts by throwing (bounds probe, row
   // rounding, the destructive-refusal check), same shape as its sibling.  The
