@@ -43,7 +43,7 @@ const SYSTEM = (body: string) => `
 describe("OperationForm param-default seeding", () => {
   it("seeds constant/enum param defaults into the operation form", async () => {
     const files = await generateSystemFiles(SYSTEM(`OperationForm { of: Shipment, op: cancel }`));
-    const tsx = files.get("web/src/pages/shipment_ops.tsx")!;
+    const tsx = files.get("web/src/pages/shipment-ops.tsx")!;
     expect(tsx).toBeDefined();
     const defaults = tsx.match(/defaultValues:\s*(\{[^}]*\})/)?.[1] ?? "";
     expect(defaults).toMatch(/reason:\s*"customer request"/);
@@ -54,7 +54,7 @@ describe("OperationForm param-default seeding", () => {
     const files = await generateSystemFiles(
       SYSTEM(`OperationForm { of: Shipment, op: reschedule }`),
     );
-    const tsx = files.get("web/src/pages/shipment_ops.tsx")!;
+    const tsx = files.get("web/src/pages/shipment-ops.tsx")!;
     expect(tsx).toBeDefined();
     const defaults = tsx.match(/defaultValues:\s*(\{[^}]*\})/)?.[1] ?? "";
     // `to: datetime = this.eta` is not client-evaluable here → empty seed.

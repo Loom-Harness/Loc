@@ -16,6 +16,7 @@ import {
   type ReadPortRows,
 } from "../../../ir/plan/read-port.js";
 import type {
+  AggregateIR,
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
   ExprIR,
@@ -25,12 +26,11 @@ import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { escapeTargetFieldMember } from "../../../util/target-identifiers.js";
 import { ref as symbolRef } from "../../_imports/symbol.js";
-import { jsGlobal, refType, tsNamed } from "../../_imports/ts.js";
+import { jsGlobal, refType, tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
-import { drizzleImportLine, stripStringLiterals } from "../drizzle-imports.js";
 import { barrel, contextModules, repositoryModule } from "../layout.js";
 import { renderTsExpr, renderTsType } from "../render-expr.js";
-import { drizzleScopeCall, repoTableName, scopeImportLine } from "../repository-find-predicate.js";
+import { drizzleOp, drizzleScopeCallSymbol, repoTableName } from "../repository-find-predicate.js";
 import { T, TT } from "../ts-symbols.js";
 import { rowClassOf } from "./mikroorm-entities.js";
 
@@ -117,26 +117,35 @@ export function renderReadPort(
     ...queries.flatMap((s) => sourceLines(s, e)),
     "};",
   );
-  const scan = stripStringLiterals(body);
   return `${lines(
     `// Auto-generated.  The read port of ${ctx.name}: the one way a context of another`,
     "// database of this deployable reads its rows.  Every read runs on this context's",
     "// own database, as the caller, under this context's read gate, row scope and masks.",
-    !e.usingMikro && drizzleImportLine(body),
-    !e.usingMikro && scopeImportLine(ctx.aggregates, scan),
+    tsImportSlot("drizzle-orm"),
+    tsImportSlot(barrel("read-scopes")),
     "",
     body,
   )}\n`;
+}
+
+/** Whether a lookup of `agg`'s rows by id goes through its repository rather than
+ *  its table: its rows live in no table (an event stream), or its read scope is
+ *  evaluated in its repository (`shape: document`).  `existsOnly` applies no
+ *  scope, so a document is then read off its table. */
+export function byIdThroughRepository(
+  agg: Pick<AggregateIR, "persistedAs" | "savingShape">,
+  existsOnly: boolean,
+): boolean {
+  return agg.persistedAs === "eventLog" || (agg.savingShape === "document" && !existsOnly);
 }
 
 const handleOf = (e: PortEmission): string => `${T.databaseHandle}(${JSON.stringify(e.database)})`;
 
 /** Aggregate `name`'s repository and MikroORM row classes, as importable symbols
  *  of the producer's own folder. */
-const repositoryClass = (name: string): string =>
+export const repositoryClass = (name: string): string =>
   symbolRef(tsNamed(repositoryModule(name), `${name}Repository`));
 const rowClass = (name: string): string => symbolRef(tsNamed(barrel("entities"), rowClassOf(name)));
-const RAW = symbolRef(tsNamed("@mikro-orm/core", "raw"));
 
 /** A source parameter's type; an enum is named through its import. */
 function paramType(t: TypeIR): string {
@@ -163,7 +172,7 @@ function admitsLines(a: PortAggregate, e: PortEmission): string[] {
   const agg = a.aggregate;
   const gate = a.gate ? asCaller(a.gate) : undefined;
   const read = (): string[] => {
-    if (e.inProcess(agg) && !a.existsOnly)
+    if (byIdThroughRepository(agg, !!a.existsOnly))
       return [
         `    const repo = ${repositoryOf(agg, e)};`,
         `    return (await repo.findManyByIds([...wanted].map((id) => ${T.Ids}.${agg.name}Id(id)))).length === wanted.size;`,
@@ -174,10 +183,10 @@ function admitsLines(a: PortAggregate, e: PortEmission): string[] {
         `    return (await em.count(${rowClass(agg.name)}, { id: { $in: [...wanted] } }${a.existsOnly ? ", { filters: false }" : ""})) === wanted.size;`,
       ];
     const table = `${T.schema}.${repoTableName(agg, e.ctx)}`;
-    const scope = a.existsOnly ? undefined : drizzleScopeCall(agg, e.ctx);
-    const among = `inArray(${table}.id, [...wanted])`;
+    const scope = a.existsOnly ? undefined : drizzleScopeCallSymbol(agg, e.ctx);
+    const among = `${drizzleOp("inArray")}(${table}.id, [...wanted])`;
     return [
-      `    const found = await ${handleOf(e)}.select({ id: ${table}.id }).from(${table}).where(${scope ? `and(${among}, ${scope})` : among});`,
+      `    const found = await ${handleOf(e)}.select({ id: ${table}.id }).from(${table}).where(${scope ? `${T.and}(${among}, ${scope})` : among});`,
       `    return found.length === wanted.size;`,
     ];
   };
@@ -232,25 +241,8 @@ function rowsLines(a: ReadPortRows<EnrichedAggregateIR>, e: PortEmission): strin
   ];
 }
 
-/** `name` where a statement spells it bare: not a member, and not inside a symbol
- *  marker already. */
-const bare = (name: string): RegExp => new RegExp(`(?<![\\uE000-\\uF8FF\\w."])${name}`, "g");
-
 function sourceLines(s: PortSourceRead, e: PortEmission): string[] {
-  // The statement arrives with these names spelled bare, as the projection reader
-  // of a one-database deployable writes them; each becomes its import.
-  const bound: [RegExp, string][] = [
-    [bare("requireCurrentUser\\("), `${T.requireCurrentUser}(`],
-    [bare("schema\\."), `${T.schema}.`],
-    [bare("raw\\("), `${RAW}(`],
-    ...e.ctx.aggregates.map((a): [RegExp, string] => [
-      bare(`${rowClassOf(a.name)}\\b`),
-      rowClass(a.name),
-    ]),
-  ];
-  const text = [...s.setup, `    return await ${s.query};`].map((l) =>
-    bound.reduce((acc, [name, symbol]) => acc.replace(name, () => symbol), l),
-  );
+  const text = [...s.setup, `    return await ${s.query};`];
   const usesCaller = text.some((l) => /\bcurrentUser\b/.test(l));
   return [
     `  /** The rows projection ${s.projection} aggregates, computed in this database. */`,

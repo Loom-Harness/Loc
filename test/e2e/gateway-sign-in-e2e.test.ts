@@ -16,8 +16,8 @@
 // the frontend renders only its Sign in screen.
 //
 // Opt-in: LOOM_GATEWAY_E2E=1 (npm run test:gateway-e2e).  Needs docker and the
-// pre-installed Chromium.  Keycloak issues `host.docker.internal` URLs; the
-// browser maps that name to the loopback.
+// pre-installed Chromium.  Keycloak issues `keycloak.localhost` URLs, which the
+// browser resolves to the loopback itself.
 
 import { execFileSync, execSync } from "node:child_process";
 import {
@@ -146,9 +146,7 @@ describe.skipIf(!ENABLED)("gateway — one sign-in over the parts it gathers", (
 
   it("signs in once, returns to the page it started from, and carries the session and language across parts", async () => {
     const { chromium } = await import("playwright");
-    const browser = await chromium.launch({
-      args: ["--host-resolver-rules=MAP host.docker.internal 127.0.0.1"],
-    });
+    const browser = await chromium.launch();
     try {
       const page = await browser.newPage();
       const errors: string[] = [];

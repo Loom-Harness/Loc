@@ -38,8 +38,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // A `fail send` test line's `context` is absent when the author writes the
   // record unqualified.
   // A stamp assignment's `capability` is absent on one an aggregate's own
-  // `stamp` block writes.
-  "aggregate.ts": 22,
+  // `stamp` block writes.  An aggregate's `activeUniqueKey` is absent on every
+  // aggregate but the system's membership table.
+  "aggregate.ts": 23,
 
   // Kept: the read clauses a find may lack (`requires`, `filter`,
   // `criterionRef`, `defaultSort`) and its four synthesis flags, the history
@@ -86,7 +87,8 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // Kept: `AssociationIR.unchecked` is absent on a checked collection; the join table
   // reads it to leave the target column without a foreign key.  `UniqueKeyIR.ignoring`
   // is absent on every key but `unique (…) ignoring tenantOwned`.
-  "members.ts": 14,
+  // `OperationIR.rateLimit`: present only under a `rateLimited(…)` clause.
+  "members.ts": 15,
 
   // `UnresolvedTypeSite`/`LoweringViolation` carry `origin` through `Sourced`.
   // Kept: the table move's two contexts (qualified form only), an enum rename's
@@ -143,8 +145,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `QueryHandlerIR.origin`: present only on a handler a macro wrote;
   // `CommandHandlerIR.isolation`: present only on `isolation(<level>)`;
   // `WorkflowIR.instanceTenancy`: present only on a workflow whose instance
-  // rows carry a tenant.
-  "workflow.ts": 13,
+  // rows carry a tenant; `rateLimit` (command handler, query handler, create):
+  // present only on a header with a `rateLimited(…)` clause.
+  "workflow.ts": 16,
 
   // `projection-let`'s `args` (only a parameterised query-time projection) and
   // `single` (only `P.get()`).

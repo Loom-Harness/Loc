@@ -1,11 +1,11 @@
 {
   "//": "Gate for D-RESERVED-GENERATED-NAMES (docs/decisions).",
-  "title": "domain types named like names a node unit binds where the two meet — value objects `Map` / `Set`, aggregates `NotImplementedError` / `SavePreconditionError` — and an `auditable` aggregate named `User`",
+  "title": "domain types named like names a node unit binds where the two meet — value objects `Map` / `Set`, aggregates `NotImplementedError` / `SavePreconditionError`, enums `AggregateNotFoundError` / `NodePgDatabase` in a folded projection — and an `auditable` aggregate named `User`",
   "doc": "language",
   "backends": [
     "node"
   ],
-  "note": "Node is the declared cell: the mechanisms under test are its TypeScript import finalizer (a shadowed JavaScript container is spelled `globalThis.X`; a runtime error's symbol is aliased beside an aggregate of its name) and the node compile and behavioural legs that read them.  The `auditable` half is the shared lowering of the principal's `User id`.",
+  "note": "Node is the declared cell: the mechanisms under test are its TypeScript import finalizer (a shadowed JavaScript container is spelled `globalThis.X`; a runtime error's symbol is aliased beside an aggregate or enum of its name) and the node compile and behavioural legs that read them.  The `auditable` half is the shared lowering of the principal's `User id`.",
   "apiCaller": {
     "e2eLess": "The defect class is a COMPILE failure (two meanings of one simple name in a generated unit), so the node compile leg is its oracle; a domain type's NAME is not observable on the wire.  Signed with its reason in gate-ledger's BEHAVIOURAL_ABSENT."
   },

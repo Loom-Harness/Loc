@@ -16,7 +16,7 @@ import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 const PAGE_OF: Record<string, RegExp> = {
-  react: /\/src\/pages\/new_order\.tsx$/,
+  react: /\/src\/pages\/new-order\.tsx$/,
   vue: /\/src\/pages\/new_order\.vue$/,
   svelte: /\+page\.svelte$/,
   angular: /\/src\/app\/pages\/new-order\.component\.ts$/,

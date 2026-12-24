@@ -220,3 +220,25 @@ describe("a scaffolded create or operation route", () => {
     expect(doc.components.schemas.MyOrgResponse).toMatchObject({ type: "array" });
   });
 });
+
+describe("a hand-written route", () => {
+  // The contract's own values; the served document is held to them by
+  // `test/e2e/hono-openapi-document.test.ts`.
+  it("answers a union at its declared 201 and lets a defaulted field be left out", async () => {
+    const [text] = (await documents(fixture("route-declared-answers", "node"))).values();
+    const doc = JSON.parse(text as string) as Doc;
+    const publish = doc.paths["/api/publish"]?.post as {
+      responses: Record<string, unknown>;
+      requestBody: { content: Record<string, { schema: { required: string[] } }> };
+    };
+    expect(Object.keys(publish.responses)).toContain("201");
+    expect(Object.keys(publish.responses)).not.toContain("200");
+    expect(publish.requestBody.content["application/json"]?.schema.required).toEqual(["title"]);
+    const required = (p: string) =>
+      (doc.paths[p]?.get?.parameters as { name: string; required: boolean }[])
+        .filter((x) => x.required)
+        .map((x) => x.name);
+    expect(required("/api/quote")).toEqual([]);
+    expect(required("/api/ranked")).toEqual([]);
+  });
+});

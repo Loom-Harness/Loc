@@ -405,6 +405,7 @@ export function operation(
       name,
       params,
       gates: split.gates,
+      limits: [],
       body,
       private: opts.private ?? false,
       extern: opts.extern ?? false,
@@ -441,6 +442,7 @@ export function create(
       name: opts.name,
       params,
       gates: split.gates,
+      limits: [],
       body,
       // The callable modifier surface is uniform since M-T5.21 (one
       // `CallableSigModifiers` fragment at every site), so a macro-built node
@@ -480,6 +482,7 @@ export function destroy(
       name: opts.name,
       params,
       gates: split.gates,
+      limits: [],
       body,
       private: false,
       extern: false,
@@ -862,6 +865,7 @@ export function commandHandler(
       audited: false,
       params,
       gates: split.gates,
+      limits: [],
       body,
       ...(opts.returnType ? { returnType: opts.returnType } : {}),
     }),
@@ -901,6 +905,7 @@ export function queryHandler(
       audited: false,
       params,
       gates: split.gates,
+      limits: [],
       returnType,
       body,
     }),
@@ -985,6 +990,8 @@ export function queryProjection(
   source: { aggregate: string; alias: string; where: Expression; ignoring: string[] },
   joins: Array<{ aggregate: string; alias: string; on: Expression }>,
   selects: Array<{ field: string; expr: Expression }>,
+  /** The header `requires` gate. */
+  gate?: Expression,
 ): Projection & ContextMember {
   const origin = currentOrigin();
   const selectNodes = selects.map((s) =>
@@ -1015,9 +1022,11 @@ export function queryProjection(
       source: linkableRef<ProjectionSource>(source.aggregate) as Projection["source"],
       sourceAlias: source.alias,
       filter: source.where,
+      ...(gate ? { gate } : {}),
     }),
     origin,
   );
+  if (gate) setContainer(gate, node, "gate");
   members.forEach((m, i) => {
     setContainer(m, node, "members", i);
   });
@@ -2000,6 +2009,7 @@ export function aggregate(
       isAbstract: false,
       crossTenant: false,
       audited: false,
+      limits: [],
     }),
     origin,
   );
@@ -2311,6 +2321,8 @@ export function criterionDecl(
 export function workflowDecl(
   name: string,
   members: (Property | WorkflowCreateDecl)[],
+  /** The header `requires`, which gates the instance reads. */
+  gate?: Expression,
 ): Workflow & ContextMember {
   const origin = currentOrigin();
   const node: Workflow = tag(
@@ -2321,9 +2333,11 @@ export function workflowDecl(
       eventSourced: false,
       transactional: false,
       members,
+      ...(gate ? { gate } : {}),
     }),
     origin,
   );
+  if (gate) setContainer(gate, node, "gate");
   members.forEach((m, i) => {
     setContainer(m, node, "members", i);
   });
@@ -2344,6 +2358,7 @@ export function workflowCreate(
       $type: "WorkflowCreateDecl",
       params,
       gates: split.gates,
+      limits: [],
       body,
       private: false,
       extern: false,
