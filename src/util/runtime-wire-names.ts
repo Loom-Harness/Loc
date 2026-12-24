@@ -76,6 +76,9 @@ export const RUNTIME_ENV = {
   testDatabaseUrl: "TEST_DATABASE_URL",
   /** Days a dispatched outbox row is kept before the purge deletes it. */
   outboxRetentionDays: "OUTBOX_RETENTION_DAYS",
+  /** Days an audit entry is kept: read by the audit purge job alone, which has
+   *  no default. */
+  auditRetentionDays: "AUDIT_RETENTION_DAYS",
   /** The bearer token `/metrics` and `/openapi.json` answer to; unset, they
    *  answer every request with 401. */
   scrapeToken: "SCRAPE_TOKEN",
