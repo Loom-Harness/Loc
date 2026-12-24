@@ -213,6 +213,10 @@ async function ownersOnly({ send, check, memberships, acme, signIn, pglite }) {
   const both = await Promise.all([invite("ada", "twin", "clerk"), invite("ada", "TWIN", "admin")]);
   const statuses = both.map((r) => r.status).sort();
   check("two concurrent invites make one row", statuses[0] === 201 && statuses[1] === 409, both);
+  const open = both.find((r) => r.status === 409)?.body?.detail;
+  check("the refusal says to revoke the open invite", /revoke it first/.test(open ?? ""), open);
+  const member = (await invite("ada", "cat", "clerk")).body?.detail;
+  check("and that a member holds the address", /already has a membership/.test(member ?? ""), member);
 
   // An invite takes a role of the catalogue and an e-mail address, and a role
   // change a role of the catalogue.  Each refusal names its field.
