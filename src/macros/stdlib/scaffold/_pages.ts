@@ -209,7 +209,7 @@ export function pagesForAggregate(agg: Aggregate, ui: Ui, routed?: string): Page
       // output churn across six frontends for no behavioural gain.
       state: ["sortKey", "sortDir", { name: "pageNum", type: "int", init: 1 } as const],
       menu: {
-        section: stringLit("Aggregates"),
+        section: menuSection(agg),
         // The sidebar entry is the aggregate's plural NAME — a model fact, so
         // it shares the identity key every heading and breadcrumb uses.
         label: modelTextExpr("plural", [aggName]),
@@ -325,7 +325,7 @@ export function pagesForWorkflowInstances(wf: Workflow, routed?: string): Page[]
       requires: gate(),
       body: scaffoldInstanceList(wf, api),
       menu: {
-        section: stringLit("Workflows"),
+        section: menuSection(wf),
         label: stringLit(`${humanize(wfName)} Instances`),
       },
     }),
@@ -350,7 +350,7 @@ export function pageForWorkflow(wf: Workflow, routed?: string): Page {
     route: `/workflows/${snake(wf.name)}`,
     body: scaffoldWorkflowForm(wf.name, start),
     menu: {
-      section: stringLit("Workflows"),
+      section: menuSection(wf),
       label: modelTextExpr("label", [wf.name]),
     },
   });
@@ -442,10 +442,25 @@ export function workflowsIndexPage(workflows: readonly Workflow[]): Page {
     route: "/workflows",
     body: scaffoldWorkflowsIndex(workflows),
     menu: {
-      section: stringLit("Workflows"),
-      label: stringLit("Index"),
+      // The index is one context's page only when every workflow is that
+      // context's; across several it heads its own section.
+      section:
+        new Set(workflows.map((w) => contextHeading(w))).size === 1
+          ? menuSection(workflows[0]!)
+          : stringLit("Workflows"),
+      label: stringLit("All workflows"),
     },
   });
+}
+
+/** The sidebar heading a scaffolded page stands under: the name of the context
+ *  its construct is declared in. */
+function contextHeading(node: Aggregate | Workflow): string {
+  return humanize((node.$container as BoundedContext).name);
+}
+
+function menuSection(node: Aggregate | Workflow): Expression {
+  return stringLit(contextHeading(node));
 }
 
 // Naming utilities — `plural`/`snake`/`upperFirst` come from `util/naming` (the
