@@ -49,6 +49,8 @@ export async function scaffoldFrameProbe(open, origin) {
     same(marked, [testid]);
   };
 
+  // No session may read the membership's own two workflows (`requires false`),
+  // so their instance lists never show in the menu.
   const ungated = [
     "nav-orgs",
     "nav-members",
@@ -56,8 +58,6 @@ export async function scaffoldFrameProbe(open, origin) {
     "nav-member_erasures",
     "nav-workflows",
     "nav-workflow-file_note",
-    "nav-workflow-member_erase_everywhere-instances",
-    "nav-workflow-member_founding-instances",
   ];
 
   await session("ann", async (page) => {

@@ -25,7 +25,7 @@ system ScaffoldFrameUi {
       }
       workflow fileNote {
         create(title: string) {
-          let n = Note.create(title: title)
+          send CreateNoteCommand { title: title }
         }
       }
       seed default raw {
