@@ -1335,6 +1335,13 @@ stateless-reactor.ddd d/sales-api/routes.ts host-schema host/schema
 stateless-reactor.ddd d/sales-api/routes.ts repository sales/order.repository
 stateless-reactor.ddd d/sales-api/routes.ts repository sales/shipment.repository
 stateless-reactor.ddd d/sales-api/shipment.routes.ts repository sales/shipment.repository
+stored-number-range.ddd d/pay-api/employee.routes.ts repository payroll/employee.repository
+stored-number-range.ddd d/pay-api/meter.routes.ts repository payroll/meter.repository
+stored-number-range.ddd d/pay-api/routes.ts host-schema host/schema
+stored-number-range.ddd d/pay-api/routes.ts repository payroll/employee.repository
+stored-number-range.ddd d/pay-api/routes.ts repository payroll/meter.repository
+stored-number-range.ddd d/pay-api/routes.ts repository payroll/sheet.repository
+stored-number-range.ddd d/pay-api/sheet.routes.ts repository payroll/sheet.repository
 structural-records.ddd d/shop-api/order.routes.ts repository sales/order.repository
 structural-records.ddd d/shop-api/routes.ts host-schema host/schema
 structural-records.ddd d/shop-api/routes.ts repository sales/order.repository

@@ -5,6 +5,14 @@
     "node"
   ],
   "note": "RS-49, node only: the frozen backends answer a 500, and boot this as a tracked expected failure",
+  "apiCaller": {
+    "uncalled": {
+      "route:GET /api/meters/{id}/events": "eventStream"
+    },
+    "unattributed": [
+      "api.forecast.run (no such aggregate)"
+    ]
+  },
   "behavioural": {
     "xfail": {
       "dotnet": {

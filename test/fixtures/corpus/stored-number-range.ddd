@@ -124,6 +124,7 @@ system StoredNumberRange {
     expect(api.meters.getById(m).rate).toBe(6)
     api.meters.split(m, { by: 2 })
     expect(api.meters.getById(m).rate).toBe(3)
+    expect(api.meters.all().length).toBe(1)
   }
 
   test e2e "a command handler's and a workflow's number is refused the same" against d {
