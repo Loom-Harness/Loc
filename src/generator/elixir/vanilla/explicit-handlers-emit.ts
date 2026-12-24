@@ -95,7 +95,9 @@ import {
 } from "../../_symbols/plan.js";
 import type { PipelineStep } from "../../_workflow/stmt-target.js";
 import type { ApiRoute } from "../api-emit.js";
+import { contextAliasOf } from "../context-alias.js";
 import { projectionRowModule } from "../dispatch-emit.js";
+import { contextFindFn } from "../find-facade-name.js";
 import {
   apiFile,
   apiModule,
@@ -403,7 +405,7 @@ function renderHandlerModule(
   sys?: SystemIR,
   hatchHost?: HatchHost,
   /** A workflow `send` reaches this handler: its body also runs through
-   *  `run_in_tx`, inside a transaction the sender holds. */
+   *  `run_in_transaction`, inside a transaction the sender holds. */
   joined = false,
 ): string {
   const hatch = handlerHatch(h, ctx, hatchHost);
@@ -573,11 +575,11 @@ function renderHandlerModule(
     entry !== undefined ||
     bodyIsolation(handlerScope(h, kindLabel === "Command handler" ? "command" : "query"))
       .holdsTransaction;
-  // A handler a send reaches runs its body through `run_in_tx/2` too, which
+  // A handler a send reaches runs its body through `run_in_transaction/2` too, which
   // answers `{:ok, _} | {:error, _}` and opens no transaction of its own: a
   // rollback inside a nested Ecto transaction would abort the sender's.
   const takesActor = handlerTakesActor(h, ctx, undefined);
-  const runInTx = `run_in_tx(params${takesActor ? ", current_user" : ""})`;
+  const runInTx = `run_in_transaction(params${takesActor ? ", current_user" : ""})`;
   const transactionOf = (call: string): string[] =>
     canAnswerError
       ? [
@@ -611,17 +613,17 @@ function renderHandlerModule(
       : holdsTransaction
         ? transaction.join("\n")
         : assembled;
-  // Emit the `Context` alias iff the body actually references the context
+  // Alias the context module iff the body actually references the context
   // module — a `with`-clause alone is NOT proof (a handler whose `with`
   // clauses only call `D.Resources.*` references no context module, so the
   // alias would be unused and fail -Werror).  Keys on the same
   // `contextModuleFq` substring the rewrite below uses.
   const hasContextCall = (joined ? assembled : body).includes(contextModuleFq);
-  // Rewrite the fully-qualified context module to the `Context` alias (kept
+  // Rewrite the fully-qualified context module to the alias (kept
   // tidy + short-line-safe), exactly as the workflow emitter does.  Only when
   // there is a context call — otherwise the alias would be unused (-Werror).
-  const aliasOf = (text: string): string =>
-    hasContextCall ? text.replaceAll(contextModuleFq, "Context") : text;
+  const named = contextAliasOf(contextModuleFq, joined ? `${assembled}\n${body}` : body);
+  const aliasOf = (text: string): string => (hasContextCall ? named.apply(text) : text);
   const aliasedBody = aliasOf(body);
 
   // A merge-patch field (RS-47) is read off the request map by the operation
@@ -641,7 +643,7 @@ function renderHandlerModule(
       ? `    %{${strict.map((d) => `"${d.key}" => ${d.var}`).join(", ")}} = params\n`
       : ""
   }${loose.map((d) => `    ${d.var} = Map.get(params, "${d.key}")\n`).join("")}`;
-  const contextAlias = hasContextCall ? `\n  alias ${contextModuleFq}, as: Context` : "";
+  const contextAlias = hasContextCall ? `\n  ${named.alias}` : "";
 
   const head = (fn: string): string =>
     takesActor
@@ -654,14 +656,14 @@ function renderHandlerModule(
 ${aliasedBody}
   end
 
-${head("run_in_tx")}
+${head("run_in_transaction")}
 ${paramDestructure}${aliasOf(assembled)}
   end`
     : `${head("run")}
 ${paramDestructure}${aliasedBody}
   end`;
 
-  // Any call in the module (the joined `run_in_tx` half included) needs the
+  // Any call in the module (the joined `run_in_transaction` half included) needs the
   // macro required.
   const logRequire = bodyDef.includes("Logger.") ? "\n  require Logger" : "";
   return `# Auto-generated.
@@ -807,7 +809,10 @@ export function emitExplicitHandlers(
       return sentHandlers.has(`${ctx.name}.${h.name}`)
         ? [
             entry(fn, "run"),
-            entry(elixirJoinFn(record), handlerHatch(h, ctx, hatchHost) ? "run" : "run_in_tx"),
+            entry(
+              elixirJoinFn(record),
+              handlerHatch(h, ctx, hatchHost) ? "run" : "run_in_transaction",
+            ),
           ]
         : [entry(fn, "run")];
     });
@@ -888,9 +893,9 @@ function elixirDispatchFn(record: string): string {
 }
 
 /** The dispatch function that runs a record's handler inside the caller's
- *  transaction (`ship_order_in_tx`). */
+ *  transaction (`ship_order_in_transaction`). */
 function elixirJoinFn(record: string): string {
-  return `${elixirDispatchFn(record)}_in_tx`;
+  return `${elixirDispatchFn(record)}_in_transaction`;
 }
 
 /** The handlers the workflow bodies of `contexts` send to, as
@@ -1121,7 +1126,7 @@ export function emitExplicitRoutesController(
     const queryParams = routeQueryParams(r, handler, ctx);
     checkedParams.push(...queryParams.map((param) => ({ param, ctx })));
     // paged-run queryHandler: call the aggregate context's synthesized paged FIND
-    // (`<find>_<agg>`) directly with the criterion params + page/pageSize/sort/dir
+    // (`contextFindFn`) directly with the criterion params + page/pageSize/sort/dir
     // (coerced), then render the `{items,…}` wire envelope (items serialised).
     if (!handler.extern && handler.returnType && pagedReturn(handler.returnType)) {
       hasPaged = true;
@@ -1130,7 +1135,7 @@ export function emitExplicitRoutesController(
       // (`list_<agg>s`, the one the derived index calls).
       const ctxFn = pagedRunReadsList(run)
         ? `${appModule}.${N.type(ctx.name)}.list_${N.stem(run.aggName)}s`
-        : `${appModule}.${N.type(ctx.name)}.${N.stem(pagedRunFindName(run))}_${N.stem(run.aggName)}`;
+        : `${appModule}.${N.type(ctx.name)}.${contextFindFn(ctx, pagedRunFindName(run), run.aggName)}`;
       // Each criterion param is read coerced to its declared type (checked
       // first, below) — the paged FIND over a document carrier filters in
       // memory, where `6 >= "6"` is silently false.

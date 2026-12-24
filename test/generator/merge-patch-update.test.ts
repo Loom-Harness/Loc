@@ -237,10 +237,12 @@ describe("merge-patch update — elixir", () => {
     const files = await filesFor("elixir");
     const changeset = fileEndingWith(files, "desk/memo_changeset.ex");
     const update = changeset.slice(changeset.indexOf("def update_changeset"));
-    expect(update.slice(0, update.indexOf("\n  end"))).not.toMatch(/__require_keys|__clear_absent/);
+    expect(update.slice(0, update.indexOf("\n  end"))).not.toMatch(
+      /require_keys|clear_absent_fields/,
+    );
     expect(update).toContain("|> validate_patch_invariants(attrs)");
     // Keyed by the rule's identity key (its wire code), never its text.
-    expect(changeset).toMatch(/defp __patch_members\("[^"]+"\), do: \["min_pages", "pages"\]/);
+    expect(changeset).toMatch(/defp rule_fields\("[^"]+"\), do: \["min_pages", "pages"\]/);
     const controller = fileEndingWith(files, "/memo_controller.ex");
     expect(controller).toContain("@patch_required %{update: ~w(title pages minPages)}");
     expect(controller).not.toMatch(/@required_params %\{[^}]*update:/);

@@ -12,14 +12,14 @@ const KERNEL = new Set([
   "malformed_if_match_error",
   "not_implemented_error",
   "save_precondition_error",
-  "loom_datetime",
-  "loom_value_object",
+  "datetime",
+  "value_object",
 ]);
 const RUNTIME = new Set([
   "channels",
   "local_outbox",
   "local_outbox_relay",
-  "loom_outbox",
+  "outbox",
   "outbox_relay",
   "inbox_purge",
   "channel_broker",

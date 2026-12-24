@@ -837,6 +837,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "Every ExprIR kind outside literal/ref/member/paren/binary is refused by name in the toast-subset gate.",
   },
 
+  "src/generator/elixir/render-expr.ts#readContextOf": {
+    invariant:
+      "A `repo-read` call is lowered only for a domain-service body (`matchRepoRead` runs only where the lowering environment carries the service's repositories), and renderOperation, the one renderer of those bodies, sets `boundedContext`. (src/ir/lower/lower-domain-service.ts, src/generator/elixir/domain-service-emit.ts#renderOperation)",
+  },
   "src/generator/elixir/render-expr.ts#renderCall": {
     guardedBy: [
       "loom.resource-verb-invalid",

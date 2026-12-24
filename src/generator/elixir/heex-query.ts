@@ -18,6 +18,7 @@ import { isEntityHistoryRead } from "../_walker/history-read.js";
 import { queryShape } from "../_walker/paged-query.js";
 import type { QueryViewRead } from "../_walker/target.js";
 import { walkerModelOf } from "../_walker/walker-model-enriched.js";
+import { contextFindFn } from "./find-facade-name.js";
 import { registerBinding, renderExpr, type WalkContext } from "./heex-walker-core.js";
 
 /** Resolve the aggregate PascalCase name out of a `QueryView`
@@ -88,9 +89,9 @@ function contextReadFn(
     case "by-id":
       return `get_${aggSnake}`;
     case "find":
-      // The `defdelegate <find>_<agg>(...)` the context module emits beside the
-      // CRUD ones (`vanilla/context-emit.ts`, `customFindsOf`).
-      return `${snake(target.find.name)}_${aggSnake}`;
+      // The delegate the context module emits beside the CRUD ones
+      // (`vanilla/context-emit.ts`, `customFindsOf`).
+      return contextFindFn(ctx.bcByAggregate.get(aggName), target.find.name, aggName);
     default:
       // `history` is detected one level up (`historyRead`) and never reaches
       // this arm; `unresolved` names no declaration — refuse.
@@ -233,7 +234,13 @@ function queryViewPlan(
   const autoPaged = !explicitPaged && !isSingle && shape.paged;
   return {
     ofNode,
-    assignName: queryAssignName(expr, projectionRead, historyRead, ctx),
+    assignName: queryAssignName(
+      expr,
+      projectionRead,
+      historyRead,
+      readSubject(ofNode, isSingle, isPaged, ctx),
+      ctx,
+    ),
     isSingle,
     isPaged,
     autoPaged,
@@ -249,22 +256,54 @@ function queryViewPlan(
  *  history read after the AGGREGATE (`:order_history`): the scaffolded
  *  dashboard puts one KPI `QueryView` per aggregate on `Home`, each with the
  *  same lambda param, and a detail page's history read uses `entries`, a name
- *  any hand-written read could also pick.  Any other read names it after its
- *  `data:` lambda param — `rows` reads as `items`, the scaffold's list
- *  convention — reserved per page, so two reads whose lambdas share a param
+ *  any hand-written read could also pick.  A read whose `data:` lambda param is
+ *  the scaffold's `data` or `rows` names it after the aggregate (`:order`,
+ *  `:order_page`), when no other assign holds that name.  Any other read names it
+ *  after its lambda param — `rows` reads as `items` — reserved per page, so two reads whose lambdas share a param
  *  each get their own assign (`items`, `items_2`) instead of loading into one
  *  where the last load wins. */
 function queryAssignName(
   expr: Extract<ExprIR, { kind: "call" }>,
   projectionRead: string | undefined,
   historyRead: string | undefined,
+  subject: string | undefined,
   ctx: WalkContext,
 ): string {
   if (projectionRead) return snake(projectionRead);
   if (historyRead) return `${snake(historyRead)}_history`;
   const data = expr.args[(expr.argNames ?? []).indexOf("data")];
   const param = data?.kind === "lambda" ? snake(data.param) : "rows";
+  if ((param === "rows" || param === "data") && subject !== undefined && isFreeAssign(subject, ctx))
+    return reserveQueryAssign(expr, subject, ctx);
   return reserveQueryAssign(expr, param === "rows" ? "items" : param, ctx);
+}
+
+/** What a read of an aggregate answers, as a name: the row of a single read
+ *  (`order`), the envelope of a paged one (`order_page`). */
+function readSubject(
+  ofNode: ExprIR,
+  isSingle: boolean,
+  isPaged: boolean,
+  ctx: WalkContext,
+): string | undefined {
+  const aggregate = resolveQueryAggregate(ofNode);
+  if (aggregate === undefined || !ctx.aggregatesByName.has(aggregate)) return undefined;
+  return isSingle ? snake(aggregate) : isPaged ? `${snake(aggregate)}_page` : undefined;
+}
+
+/** The assigns a LiveView or its layout sets itself, and the shapes of the
+ *  ones derived from an operation or an aggregate. */
+const OWN_ASSIGNS =
+  /^(?:id|form|form_error|errors|flash|socket|uploads|streams|live_action|myself|current_\w+|page_title|html_dir|inner_\w+|message|count|\w+_(?:form|form_error|labels|options|history)|can_\w+)$/;
+
+/** Is `name` clear of the page's state, its route parameters and the assigns
+ *  the LiveView sets itself? */
+function isFreeAssign(name: string, ctx: WalkContext): boolean {
+  return (
+    !OWN_ASSIGNS.test(name) &&
+    !ctx.stateNames.has(name) &&
+    !ctx.page.params.some((p) => snake(p.name) === name)
+  );
 }
 
 /** The assign `base` for this `QueryView`, or the first free `base_<n>` when

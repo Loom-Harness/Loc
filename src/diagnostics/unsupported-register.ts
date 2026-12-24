@@ -612,7 +612,7 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "The six `walkBody` targets declare `renderFilteredRows` + `renderFilterInput`, and wave " +
       "HEEx's `renderTable` override renders the same pair — the bound " +
       '`<.input type="search">` (same `data-testid="table-filter"` the React seam uses) plus ' +
-      "`LoomTable.filter_rows/2` around the bound rows, which walks every row value " +
+      "`DataTable.filter_rows/2` around the bound rows, which walks every row value " +
       "case-insensitively exactly as React's `Object.values(row)` filter does.  No server-side " +
       "`list/4` filter param was needed: the client leg filters the bound list, and a " +
       "SERVER-paged table's filter is refused by the sibling code " +

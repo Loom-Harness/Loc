@@ -356,7 +356,6 @@ const USE_SITE_EMITTERS: Readonly<Record<string, readonly CasingWaiver[]>> = {
     },
   ],
   "src/generator/elixir/vanilla/retrieval-emit.ts": [
-    { call: "upperFirst(r.name)", count: 3, standing: "moduledoc text" },
     { call: "upperFirst(aggName)", count: 1, standing: "moduledoc text" },
     { call: "upperFirst(target.name)", count: 2, standing: "moduledoc text" },
   ],

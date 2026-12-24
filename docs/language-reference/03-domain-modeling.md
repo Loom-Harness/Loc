@@ -166,7 +166,7 @@ class Money:
 == elixir
 ```elixir
 # lib/api_elixir/orders/order.ex — a VO is its leaf columns plus a virtual field
-field :total, Loom.ValueObject, fields: [...], virtual: true
+field :total, App.ValueObject, fields: [...], virtual: true
 field :total_amount, :decimal
 field :total_currency, Ecto.Enum, values: [:USD, :EUR]
 
@@ -498,7 +498,7 @@ class CreateOrderRequest(BaseModel):
 # lib/api_elixir/orders/order.ex — default on the Ecto field …
 field :note, :string, default: "pending"
 # lib/api_elixir/orders/order_changeset.ex — … and on the create changeset
-|> __default(:note, "pending")
+|> put_default(:note, "pending")
 ```
 ::: end
 

@@ -150,7 +150,7 @@ describe("S8 — the synthetic name is readable on every backend's public surfac
     ["dotnet", /ActiveOrderByCodeDescSpec/],
     ["java", /findAllByActiveOrderByCodeDesc/],
     ["python", /find_active_order_by_code_desc/],
-    ["elixir", /run_find_all_by_active_order_by_code_desc_order/],
+    ["elixir", /find_active_orders_by_code_desc/],
   ];
   for (const [platform, name] of CASES) {
     it(`${platform.split(" ")[0]}: emits the shape-derived method name, no hash`, async () => {

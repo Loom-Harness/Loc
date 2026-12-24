@@ -6,6 +6,7 @@ import { valueObjectEqualityPlan } from "../../ir/plan/value-object-equality.js"
 import type {
   AggregateIR,
   BinOp,
+  BoundedContextIR,
   DerivedIR,
   EnrichedAggregateIR,
   ExprIR,
@@ -53,7 +54,7 @@ import {
   renderExprWith,
   type UnaryExpr,
 } from "../_expr/target.js";
-import { elixirFindFacadeFn } from "./find-facade-name.js";
+import { contextFindFn, contextQueryFn } from "./find-facade-name.js";
 import { exPgInstantType } from "./vanilla/codec-spelling-ex.js";
 import { appModuleOf, guardErrorModule } from "./vanilla/denial.js";
 import { skipFiltersOption } from "./vanilla/read-scope-emit.js";
@@ -90,6 +91,9 @@ export interface RenderCtx {
    *  resolve an `exists <Agg> …` quantifier to the quantified schema and its
    *  read scope. */
   pool?: readonly AggregateIR[];
+  /** The context whose module the body's repository reads call into.  Set by
+   *  every body that may read a repository. */
+  boundedContext?: BoundedContextIR;
   /** Set by a body that owns no event dispatch (a pure domain core, a
    *  private-operation helper): an `emit` statement renders nothing there. */
   dropEmits?: boolean;
@@ -98,7 +102,7 @@ export interface RenderCtx {
    *  `{:ok, record, value}`. */
   applyAnswer?: boolean;
   /** An apply step that stages work for its save answers the handle's staged
-   *  list beside the value (`{:ok, record, value, [after_save | staged]}`). */
+   *  list beside the value (`{:ok, record, value, [__after_save | __callbacks]}`). */
   applyStaged?: boolean;
   /** Set by an event reactor that bound `current_user` to the system
    *  principal (ruling D1): an op-call to a `currentUser`-reading operation
@@ -259,7 +263,7 @@ const isDecimalStruct = (name: string | undefined): boolean =>
  *  warns, and generated Elixir compiles with warnings as errors); each `case`
  *  clause scopes it, so nested coalesces cannot collide. */
 function renderElixirCoalesce(left: string, fallback: string): string {
-  return `(case ${left} do nil -> ${fallback}; loom_c -> loom_c end)`;
+  return `(case ${left} do nil -> ${fallback}; __value -> __value end)`;
 }
 
 const ELIXIR_TARGET: ExprTarget<RenderCtx> = {
@@ -500,17 +504,23 @@ export function renderExpr(e: ExprIR, ctx: RenderCtx = DEFAULT): string {
   return renderExprWith(e, target, ctx);
 }
 
+function readContextOf(ctx: RenderCtx): BoundedContextIR {
+  if (ctx.boundedContext) return ctx.boundedContext;
+  throw new Error("a repository read rendered outside its bounded context");
+}
+
 /** The context-facade find fn that fronts a repository read in a `reading`
  * domain-service body (domain-services.md rev. 4; Elixir decision B —
  *  ambient `Repo`).  Mirrors the workflow `repo-let` lowering exactly
  *  (`workflow-execution-emit.ts`): the built-in `getById` maps to the
  *  `get_<agg>/1` (`find_by_id`) facade; a custom find maps to the per-find
- *  `<method>_<agg>` defdelegate.  Both are emitted by `context-emit.ts`, so a
+ *  `contextFindFn` defdelegate.  Both are emitted by `context-emit.ts`, so a
  *  reading service rendered as a context fn (which has the ambient `Repo`)
  *  resolves them as bare same-module calls.  A widened by-id read
  *  (`find(id) ignoring …`) has a method of its own, so it maps to that
  *  method's delegate, not to `get_<agg>`. */
 export function contextFindFnFor(
+  bounded: BoundedContextIR | undefined,
   op: RepoOp,
   method: string,
   aggregate: string,
@@ -518,17 +528,18 @@ export function contextFindFnFor(
 ): string {
   return isByIdOp(op) && !widened
     ? `get_${snake(aggregate)}`
-    : elixirFindFacadeFn(method, aggregate);
+    : contextFindFn(bounded, method, aggregate);
 }
 
 /** The context call behind an OPTIONAL repository read and the `case` pattern
  *  that picks its row out — every other result is `nil`.  A criterion read
- *  (`Repo.find(<Criterion>)`) runs its `run_<ret>_<agg>` retrieval capped at
+ *  (`Repo.find(<Criterion>)`) runs its `find_<collection>_…` retrieval capped at
  *  one row (`{:ok, [hit | _]}`); a by-id `findById`, a natural-key `findBy`
  *  and a declared optional find call their context facade (`{:ok, hit}`, an
  *  absent row being `{:error, :not_found}` or `{:ok, nil}`).  Shared by the
  *  `let` and the `if let` over the same read. */
 export function optionalReadLookup(
+  bounded: BoundedContextIR | undefined,
   read: {
     op: RepoOp;
     method: string;
@@ -547,16 +558,16 @@ export function optionalReadLookup(
   if (read.op === "select-one" && read.retrievalName) {
     const opts = passActor ? ["limit: 1", "current_user: current_user"] : ["limit: 1"];
     return {
-      call: `${contextModule}.run_${snake(read.retrievalName)}_${snake(read.aggregate)}(${[...args, ...opts].join(", ")})`,
+      call: `${contextModule}.${contextQueryFn(bounded, read.retrievalName, read.aggregate)}(${[...args, ...opts].join(", ")})`,
       hit: "{:ok, [hit | _]}",
     };
   }
   // A declared find takes the actor positionally after its own params (its
-  // context facade is `<find>_<agg>(args…, current_user \\ nil)`).
+  // context facade is `find_<agg>_by_…(args…, current_user \\ nil)`).
   const byId = isByIdOp(read.op) && !read.widened;
   const findArgs = passActor && !byId ? [...args, "current_user"] : args;
   return {
-    call: `${contextModule}.${contextFindFnFor(read.op, read.method, read.aggregate, read.widened)}(${findArgs.join(", ")})`,
+    call: `${contextModule}.${contextFindFnFor(bounded, read.op, read.method, read.aggregate, read.widened)}(${findArgs.join(", ")})`,
     hit: "{:ok, hit}",
   };
 }
@@ -1448,7 +1459,7 @@ function renderCall(args: string[], e: CallExpr, ctx: RenderCtx): string {
       // `Repo`).  The reading op is emitted as a CONTEXT FUNCTION (it has the
       // ambient `Repo`), so a repo read renders against the SAME context-facade
       // find fn the workflow `repo-let` lowering calls: `getById` → `get_<agg>`,
-      // a custom find → `<method>_<agg>` (the `defdelegate`s emitted by
+      // a custom find → `contextFindFn` (the `defdelegate`s emitted by
       // `context-emit.ts` → `repository-emit.ts:renderFindFn`).  Those return
       // `{:ok, value | nil} | {:error, :not_found}`; unwrap to the bare
       // value-or-nil so it composes in any expression position (e.g.
@@ -1456,13 +1467,13 @@ function renderCall(args: string[], e: CallExpr, ctx: RenderCtx): string {
       // `repoRead` is fully resolved at lowering.
       //
       // A criterion / retrieval read (`find`/`findAll`/`run`) renders against the
-      // synthesized `run_<ret>_<agg>` retrieval fn (the same one the workflow
+      // synthesized `find_<collection>_…` retrieval fn (the same one the workflow
       // `repo-run` uses), which returns `{:ok, [aggregate]}` — so the criterion
       // actually filters the query instead of dropping to the whole-table find.
       // `findAll`/`run` unwrap to the list; a single-result `find` takes the head.
       const read = e.repoRead!;
       if (read.retrievalName) {
-        const fn = `run_${snake(read.retrievalName)}_${snake(read.aggregate)}`;
+        const fn = contextQueryFn(readContextOf(ctx), read.retrievalName, read.aggregate);
         // A widened list read's `ignoring` stance rides the `skip_filters:` opt
         // the retrieval hands to `Repo.prepare_query/3`, as on the workflow
         // `repo-run`; without it the read keeps every filter.
@@ -1472,7 +1483,13 @@ function renderCall(args: string[], e: CallExpr, ctx: RenderCtx): string {
           ? `(case ${call} do\n      {:ok, [value | _]} -> value\n      _ -> nil\n    end)`
           : `(case ${call} do\n      {:ok, value} -> value\n      _ -> []\n    end)`;
       }
-      const fn = contextFindFnFor(read.op, read.method, read.aggregate, !!read.bypassRead);
+      const fn = contextFindFnFor(
+        readContextOf(ctx),
+        read.op,
+        read.method,
+        read.aggregate,
+        !!read.bypassRead,
+      );
       const call = `${fn}(${args.join(", ")})`;
       // `getById` is contractually NON-NULL — it throws rather than returning
       // absent (`findById` is the read that answers absence), and
@@ -1773,7 +1790,7 @@ function renderBinary(
           ...(plan.left.optional ? ["{nil, _} -> false"] : []),
           ...(plan.right.optional ? ["{_, nil} -> false"] : []),
         ];
-        return `(case {${l}, ${r}} do ${[...nilClauses, `{loom_l, loom_r} -> ${renderDecimalBinary(e.op, "loom_l", "loom_r")}`].join("; ")} end)`;
+        return `(case {${l}, ${r}} do ${[...nilClauses, `{__left, __right} -> ${renderDecimalBinary(e.op, "__left", "__right")}`].join("; ")} end)`;
       }
       case "absent-equality": {
         const nilClauses = [
@@ -1781,7 +1798,7 @@ function renderBinary(
           ...(plan.left.optional ? ["{nil, _} -> false"] : []),
           ...(plan.right.optional ? ["{_, nil} -> false"] : []),
         ];
-        const eq = `(case {${l}, ${r}} do ${[...nilClauses, "{loom_l, loom_r} -> Decimal.equal?(loom_l, loom_r)"].join("; ")} end)`;
+        const eq = `(case {${l}, ${r}} do ${[...nilClauses, "{__left, __right} -> Decimal.equal?(__left, __right)"].join("; ")} end)`;
         return e.op === "==" ? eq : `not ${eq}`;
       }
       // `int / int` widened to decimal: native `/` on integers yields a FLOAT,

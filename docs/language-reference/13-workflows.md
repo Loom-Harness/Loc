@@ -197,9 +197,9 @@ def run(params, current_user) when is_map(params) do
   ApiElixir.Platform.RequestContext.with_child_frame(fn ->
   Logger.info("workflow_started", event: "workflow_started", workflow: "placeOrder")
   %{"customerId" => customer_id, "placedAt" => placed_at} = params
-  with {:ok, _customer} <- Context.get_customer(customer_id),
-       {:ok, order} <- ApiElixir.WorkflowSends.join(fn -> Context.Bus.join({:create_order_command, %{"customerId" => customer_id, "status" => :Draft, "placedAt" => placed_at}}, current_user) end) do
-    Context.Dispatcher.AfterCommit.dispatch(%Context.Events.OrderPlaced{order: order, at: placed_at})
+  with {:ok, _customer} <- Sales.get_customer(customer_id),
+       {:ok, order} <- ApiElixir.WorkflowSends.join(fn -> Sales.Bus.join({:create_order_command, %{"customerId" => customer_id, "status" => :Draft, "placedAt" => placed_at}}, current_user) end) do
+    Sales.Dispatcher.AfterCommit.dispatch(%Sales.Events.OrderPlaced{order: order, at: placed_at})
     Logger.info("workflow_completed", event: "workflow_completed", workflow: "placeOrder")
     {:ok, order}
   end
@@ -294,7 +294,7 @@ public UUID openAccount(@Valid @RequestBody OpenAccountRequest request) {
 == elixir
 ```elixir
 # lib/d/banking/workflows/open_account.ex — the declared result closes the `with` chain
-with {:ok, account} <- D.WorkflowSends.join(fn -> Context.Bus.join({:create_account_command, %{"owner" => owner, "number" => number, "balance" => 0}}, current_user) end) do
+with {:ok, account} <- D.WorkflowSends.join(fn -> Banking.Bus.join({:create_account_command, %{"owner" => owner, "number" => number, "balance" => 0}}, current_user) end) do
   {:ok, account}
 end
 # lib/d_web/<api>/workflows_controller.ex
@@ -443,14 +443,14 @@ return ResponseEntity.ok(result);
 ```elixir
 # Workflows.Pay — inside PostCommit.transaction(fn -> Repo.transaction(…) end)
 with {:ok, a} <- …,
-     r <- Context.withdraw_account(a, %{"amt" => amt}),
+     r <- Accounts.withdraw_account(a, %{"amt" => amt}),
      {:ok, _} <- (case Function.identity(r) do … end) do
   (case Function.identity(r) do
      {:ok, %{value: left}} -> {:ok, {"Receipt", %{left: left}}}
      {:error, "Insufficient", e} -> {:error, {:variant, "PaymentDeclined", %{available: amt - e.needed}}}
    end)
 end
-# commit_result({:error, reason}) rolls the transaction back.
+# unwrap_or_rollback({:error, reason}) rolls the transaction back.
 
 # WorkflowsController
 def respond_entry(conn, {:ok, {"Receipt", v}}), do: json(conn, Map.put(v, :type, "Receipt"))
@@ -524,8 +524,8 @@ if one is None:
 == elixir
 ```elixir
 # lib/d/fulfillment/handlers/fulfillment_attempts.ex — readers in D.Fulfillment.WorkflowInstanceReads
-with {:ok, all} <- {:ok, Context.WorkflowInstanceReads.order_fulfillment_instances()},
-     {:ok, one} <- (case Context.WorkflowInstanceReads.order_fulfillment_instance(order_id) do
+with {:ok, all} <- {:ok, Fulfillment.WorkflowInstanceReads.order_fulfillment_instances()},
+     {:ok, one} <- (case Fulfillment.WorkflowInstanceReads.order_fulfillment_instance(order_id) do
        nil -> {:error, {:not_found, "OrderFulfillment #{order_id} not found"}}
        row -> {:ok, row}
      end) do
@@ -590,7 +590,7 @@ async def board_row(session: AsyncSession, account_id: AccountId) -> dict[str, o
 ```elixir
 # lib/d/ledger/handlers/board_row.ex — readers in D.Ledger.ProjectionReads; the routes
 # controller serializes the row through account_board_wire/1
-with {:ok, one} <- (case Context.ProjectionReads.account_board_row(account_id) do
+with {:ok, one} <- (case Ledger.ProjectionReads.account_board_row(account_id) do
        nil -> {:error, {:not_found, "AccountBoard #{account_id} not found"}}
        row -> {:ok, row}
      end) do

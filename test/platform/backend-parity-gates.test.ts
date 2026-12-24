@@ -552,7 +552,7 @@ const FEATURES: readonly Feature[] = [
       dotnet: "CapabilityVisible(Order x) => (!x.Archived)",
       java: "if ((!x.archived())) out.add(x);",
       python: "if ((not order.archived))",
-      elixir: "if not record.archived, do: {:ok, row}, else: {:error, :not_found}",
+      elixir: "if not order.archived, do: {:ok, row}, else: {:error, :not_found}",
     },
   },
   {
@@ -710,7 +710,7 @@ const FEATURES: readonly Feature[] = [
       dotnet: ".Select(g => new { Orders = g.Count() })",
       java: '"select count(e) from Order e"',
       python: '"orders": int(row[0] or 0),',
-      elixir: "select: %{orders: count(record.id)}",
+      elixir: "select: %{orders: count(order.id)}",
     },
   },
   {
@@ -721,7 +721,7 @@ const FEATURES: readonly Feature[] = [
       dotnet: ".GroupBy(o => new { o.Region })",
       java: '"select e.region, count(e) from Order e group by e.region order by e.region"',
       python: ".group_by(OrderRow.region)",
-      elixir: "group_by: record.region, order_by: record.region",
+      elixir: "group_by: order.region, order_by: order.region",
     },
   },
   {
@@ -773,7 +773,7 @@ const FEATURES: readonly Feature[] = [
       dotnet: "public sealed record CanCancelQuery(OrderId Id) : IQuery<CanResponse>;",
       java: "public boolean canCancel(OrderId id) {",
       python: "async def can_cancel_order(",
-      elixir: 'json(conn, %{"allowed" => Orders.can_cancel_order(record)})',
+      elixir: 'json(conn, %{"allowed" => Orders.can_cancel_order(order)})',
     },
   },
   {

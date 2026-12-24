@@ -190,7 +190,7 @@ def total(self) -> Decimal:
 ```
 == elixir
 ```elixir
-"tax" => __money_round(Decimal.mult(record.subtotal, record.tax_rate)),
+"tax" => round_money(Decimal.mult(record.subtotal, record.tax_rate)),
 ```
 ::: end
 
@@ -362,7 +362,7 @@ def label(self) -> str:
 ```
 == elixir
 ```elixir
-"label" => (case record.last_note do nil -> record.note; loom_c -> loom_c end)
+"label" => (case record.last_note do nil -> record.note; value -> value end)
 ```
 ::: end
 
@@ -480,7 +480,7 @@ def is_code(self) -> bool:
 == elixir
 ```elixir
 "shout" => String.upcase(record.note),
-"rounded" => __money_round(Decimal.round(record.subtotal, 2, :half_even)),
+"rounded" => round_money(Decimal.round(record.subtotal, 2, :half_even)),
 "isCode" => Regex.match?(~r/^[A-Z]{3}$/, record.note),
 ```
 ::: end
@@ -562,10 +562,10 @@ def has_tag(self) -> bool: return "vip" in self._notes
 == elixir
 ```elixir
 "lineCount" => Enum.count(record.lines),
-"grandTotal" => __money_round(Enum.reduce(Enum.map(record.lines, fn l -> l.amount end), Decimal.new(0), &Decimal.add/2)),
+"grandTotal" => round_money(Enum.reduce(Enum.map(record.lines, fn l -> l.amount end), Decimal.new(0), &Decimal.add/2)),
 "allPositive" => Enum.all?(record.lines, fn l -> Decimal.compare(l.amount, Decimal.new("0.00")) == :gt end),
 "bigLines" => Enum.filter(record.lines, fn l -> Decimal.compare(l.amount, Decimal.new("10.00")) == :gt end),
-"maxAmount" => __money_round(Enum.max(Enum.map(record.lines, fn l -> l.amount end), &(Decimal.compare(&1, &2) != :lt), fn -> nil end)),
+"maxAmount" => round_money(Enum.max(Enum.map(record.lines, fn l -> l.amount end), &(Decimal.compare(&1, &2) != :lt), fn -> nil end)),
 "noteList" => Enum.join(record.notes, ", "),
 "hasTag" => Enum.member?(record.notes, "vip"),
 ```
@@ -804,8 +804,8 @@ def as_money(self) -> Decimal:
 ```
 == elixir
 ```elixir
-"asDecimal" => __decimal_num(record.subtotal),   # Decimal.to_float at the wire
-"asMoney" => __money_round(record.tax_rate),
+"asDecimal" => decimal_to_number(record.subtotal),   # Decimal.to_float at the wire
+"asMoney" => round_money(record.tax_rate),
 ```
 ::: end
 

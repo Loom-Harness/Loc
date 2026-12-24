@@ -66,32 +66,32 @@ async function file(platform: string, suffix: string): Promise<string> {
 
 describe("elixir (Ecto) — nullable value operand", () => {
   /** The retrieval module `run(<Criterion>)` reads. */
-  const retrieval = (snake: string) => file("elixir", `c/retrievals/find_all_by_${snake}.ex`);
+  const retrieval = (snake: string) => file("elixir", `c/retrievals/work_order_${snake}.ex`);
 
   it("a nullable claim binds through type/2 and branches on nil (no bare ^nil comparison)", async () => {
     const r = await retrieval("mine");
     expect(r).toContain(
-      "where: ((^(not is_nil(current_user) and is_nil(current_user.technician_id)) and is_nil(record.technician_id)) or record.technician_id == type(^(current_user && current_user.technician_id), record.technician_id))",
+      "where: ((^(not is_nil(current_user) and is_nil(current_user.technician_id)) and is_nil(work_order.technician_id)) or work_order.technician_id == type(^(current_user && current_user.technician_id), work_order.technician_id))",
     );
     expect(r).not.toMatch(/== \^\(current_user && current_user\.technician_id\)/);
   });
 
   it("!= mirrors to not is_nil; an optional param is null-aware; an ordering is typed, no nil arm", async () => {
     expect(await retrieval("not_mine")).toContain(
-      "((^(not is_nil(current_user) and is_nil(current_user.technician_id)) and not is_nil(record.technician_id)) or type(^(current_user && current_user.technician_id), record.technician_id) != record.technician_id)",
+      "((^(not is_nil(current_user) and is_nil(current_user.technician_id)) and not is_nil(work_order.technician_id)) or type(^(current_user && current_user.technician_id), work_order.technician_id) != work_order.technician_id)",
     );
     expect(await retrieval("by_tech")).toContain(
-      "((^(is_nil(t)) and is_nil(record.technician_id)) or record.technician_id == type(^t, record.technician_id))",
+      "((^(is_nil(t)) and is_nil(work_order.technician_id)) or work_order.technician_id == type(^t, work_order.technician_id))",
     );
     expect(await retrieval("above")).toContain(
-      "where: record.priority > type(^p, record.priority)",
+      "where: work_order.priority > type(^p, work_order.priority)",
     );
   });
 
   it("non-nullable values keep the plain pinned comparison", async () => {
-    expect(await retrieval("exact")).toContain("where: record.technician_id == ^t)");
+    expect(await retrieval("exact")).toContain("where: work_order.technician_id == ^t)");
     expect(await retrieval("boss_of")).toContain(
-      "where: record.technician_id == ^(current_user && current_user.boss))",
+      "where: work_order.technician_id == ^(current_user && current_user.boss))",
     );
   });
 });

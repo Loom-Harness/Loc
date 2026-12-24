@@ -174,7 +174,7 @@ describe("a collection create-input field may be omitted (#2864 G4)", () => {
     // children — so omission already means "empty" without a default.
     expect(src).toContain("cast_assoc(:legs");
     // A scalar array IS a cast field on the row, so it takes the default.
-    expect(src).toContain("__default(:tags, [])");
+    expect(src).toContain("put_default(:tags, [])");
   });
 
   // The OpenAPI required-set is where this change is VISIBLE to a client, and

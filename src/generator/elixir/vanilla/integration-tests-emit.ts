@@ -45,7 +45,7 @@ import { ELIXIR_RUNTIME as RT } from "../../_symbols/plan.js";
 import { coerceTestArgs, testRepoReadParams } from "../../_test/arg-coercion.js";
 import { renderTestPrincipal } from "../../_test/principal-target.js";
 import { opUsesCurrentUser } from "../domain/predicates.js";
-import { elixirFindFacadeFn } from "../find-facade-name.js";
+import { contextFindFn } from "../find-facade-name.js";
 import { internalCreateFn } from "../lifecycle-seam.js";
 import { listUsesPrincipal } from "./capability-filter.js";
 import { stampUsesPrincipal } from "./stamp-emit.js";
@@ -158,7 +158,7 @@ end`;
     return `{:ok, ${name}} = ${call}`;
   }
   // A custom find is re-exported on the context module under its own name.
-  return `{:ok, ${name}} = ${ctxMod}.${elixirFindFacadeFn(e.member, agg.name)}(${args})`;
+  return `{:ok, ${name}} = ${ctxMod}.${contextFindFn(ctx, e.member, agg.name)}(${args})`;
 }
 
 /** Render an object-literal create/op argument to an Ecto attrs map. */

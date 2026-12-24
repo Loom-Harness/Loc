@@ -37,6 +37,7 @@
 // `authz-emitted-census.test.ts` / `authz-emitted-census-pins.ts`.  Pure text
 // over `generateSystems` output — no boot, no docker.
 
+import { queryModuleName } from "../../src/generator/elixir/find-facade-name.js";
 import { maskedReadPredicates } from "../../src/ir/enrich/mask-members.js";
 import { polymorphicReadFor } from "../../src/ir/enrich/read-scope.js";
 import { pageMethodName, queryMethodName } from "../../src/ir/plan/query-method.js";
@@ -120,8 +121,11 @@ export interface BypassFact {
 
 export interface ReadFact {
   readonly name: string;
-  /** The repository method that runs it (`findByOwner`; .NET adds `Async`). */
+  /** The repository method the shared plan names it (`findByOwner`; .NET adds
+   *  `Async`). */
   readonly nodeMethod?: string;
+  /** The Elixir query module that runs it (`OrdersByCode`). */
+  readonly elixirModule?: string;
   readonly bypass: BypassFact;
   /** The read's OWN principal predicate — a find / retrieval `where` or a
    *  projection `where` that reads `currentUser` (`find mine() where
@@ -212,6 +216,7 @@ function contextFacts(ctx: BoundedContextIR, contexts: readonly BoundedContextIR
         .map((r) => ({
           name: r.name,
           nodeMethod: queryMethodName(ctx, r.name),
+          elixirModule: queryModuleName(ctx, r),
           // A retrieval carries its read's `ignoring` stance (`Bypassing`).
           bypass: { bypassAll: r.bypassAll === true, bypassCaps: r.bypassCaps ?? [] },
           own: ownPredicate(r.where),
@@ -792,6 +797,7 @@ export const LOCATORS: Record<VariantId, Locator> = {
   // each subtype's own restriction guarded by `kind`.  An in-app (document)
   // read and the write scope's load carry theirs inline.
   elixir: {
+    nodeMethods: true,
     files: (p) => p.endsWith(".ex") && !/(^|\/)(test|priv)\//.test(p),
     openers: [/^[ \t]*defp?\s+(\w+[?!]?)/m],
     reads: [
@@ -804,11 +810,11 @@ export const LOCATORS: Record<VariantId, Locator> = {
       /\bEcto\.Query\.(?:order_by|where|select|limit)\(\s*([A-Z][\w.]+)/,
       /^\s*([A-Z][\w.]+)\s*\n\s*\|>[^\n]*\n?(?:\s*\|>[^\n]*\n?)*?\s*\|>\s*(?:Repo|RepoRecords)\.all\(\)/m,
     ],
-    // `__denied?/1` is the document deny carve-out's in-app predicate
+    // `denied?/1` is the document deny carve-out's in-app predicate
     // (`Enum.member?([], row)` — membership in the empty set, always false).
     helpers: [
       {
-        ref: /\b(__denied\?)\(/,
+        ref: /\b(denied\?)\(/,
         def: (n) => new RegExp(`defp\\s+${esc(n)}\\([^)]*\\),\\s*do:[^\\n]*`),
       },
     ],
@@ -1339,7 +1345,15 @@ export function classifySite(variant: VariantId, site: ReadSite, agg: AggFacts):
     );
   };
   const find =
-    agg.finds.find(byName) ?? agg.finds.find((r) => fileLabel === norm(r.name) && label === "run");
+    agg.finds.find(byName) ??
+    agg.finds.find(
+      (r) =>
+        label === "run" &&
+        (fileLabel === norm(r.name) ||
+          (variant === "elixir" &&
+            r.elixirModule !== undefined &&
+            fileLabel === norm(r.elixirModule))),
+    );
   if (find) {
     return {
       ...site,
@@ -1862,12 +1876,11 @@ const MASK_LOCATORS: Record<VariantId, MaskLocator> = {
     historyKey: (f) => new RegExp(`audit_snapshot_value\\([^,]+,\\s*"${esc(f)}"\\)`),
   },
   elixir: {
-    masked: () => /^[ \t]*defp\s+serialize\(record\)\s+do/m,
-    rawUse: () => /\bserialize_unmasked\(record\)/,
+    masked: (agg) => new RegExp(`^[ \\t]*defp\\s+serialize\\(${esc(snake(agg))}\\)\\s+do`, "m"),
+    rawUse: (agg) => new RegExp(`\\bserialize_unmasked\\(${esc(snake(agg))}\\)`),
     // The masked serializer's own first line is the one allowed raw use; the
     // audit writer's `before:`/`after:` snapshots are the others.
-    snapshot:
-      /\bwire\s*=\s*serialize_unmasked\(record\)|\b(?:before|after):\s*serialize_unmasked\(/,
+    snapshot: /\bwire\s*=\s*serialize_unmasked\(\w+\)|\b(?:before|after):\s*serialize_unmasked\(/,
     // A history entry is a change row naming its field (`%{"field" =>
     // "salary", …}`) or the key list the unmasked entries fold over
     // (`Enum.flat_map(["name", "grade"], …)`); a handler's request key list

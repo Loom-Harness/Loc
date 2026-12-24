@@ -1001,8 +1001,8 @@ ${createCuBind}    case ${ctxModule}.create_${aggSnake}(params${createActor}) do
   const referencedInUseStatus = exStatus("referenced-in-use", ctx.structuralErrorStatuses);
   const fkRestrictRescue = `
   rescue
-    fk_error in Ecto.ConstraintError ->
-      if fk_error.type == :foreign_key do
+    __error in Ecto.ConstraintError ->
+      if __error.type == :foreign_key do
         ProblemDetails.problem_response(
           conn,
           ${referencedInUseStatus},
@@ -1011,7 +1011,7 @@ ${createCuBind}    case ${ctxModule}.create_${aggSnake}(params${createActor}) do
           ${exCode("referenced-in-use")}
         )
       else
-        reraise(fk_error, __STACKTRACE__)
+        reraise(__error, __STACKTRACE__)
       end`;
   // The CRUD `delete` action is emitted only when the aggregate exposes a REST
   // delete surface (a reachable `destroy` op).  Without it the action, its

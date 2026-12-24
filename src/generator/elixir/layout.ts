@@ -61,7 +61,7 @@ export type PlatformModule =
   | "Channels"
   | "LocalOutbox"
   | "LocalOutboxRelay"
-  | "LoomOutbox"
+  | "Outbox"
   | "OutboxRelay"
   | "InboxPurge"
   | "ChannelBroker"
@@ -78,7 +78,7 @@ const PLATFORM_FILE: Readonly<Record<PlatformModule, string>> = {
   Channels: "channels",
   LocalOutbox: "local_outbox",
   LocalOutboxRelay: "local_outbox_relay",
-  LoomOutbox: "loom_outbox",
+  Outbox: "outbox",
   OutboxRelay: "outbox_relay",
   InboxPurge: "inbox_purge",
   ChannelBroker: "channel_broker",
@@ -121,12 +121,17 @@ export const kernelModule = (appModule: string, name: KernelModule): string =>
 export const kernelFile = (app: string, name: KernelModule): string =>
   `lib/${app}/kernel/${KERNEL_FILE[name]}.ex`;
 
-/** The column types every schema uses; they are global (`Loom.*`), so only
- *  their file is the kernel's. */
-export type KernelColumnType = "loom_datetime" | "loom_value_object";
+/** The column types every schema uses.  They sit under the app's own root
+ *  (`columnTypeModules`), and only their file is the kernel's. */
+export type KernelColumnType = "datetime" | "value_object";
 /** `lib/<app>/kernel/<name>.ex`. */
 export const kernelColumnTypeFile = (app: string, name: KernelColumnType): string =>
   `lib/${app}/kernel/${name}.ex`;
+/** The namespace of the column types: `Shop.Datetime`, `Shop.ValueObject`.  A
+ *  hosted context of one of those names has the module already; the types then
+ *  sit beside the other base types, `Shop.Kernel.Datetime`. */
+export const columnTypeNamespace = (appModule: string, contexts: readonly string[]): string =>
+  contexts.some((c) => c === "Datetime" || c === "ValueObject") ? `${appModule}.Kernel` : appModule;
 
 // ---- a hosted context -------------------------------------------------------
 

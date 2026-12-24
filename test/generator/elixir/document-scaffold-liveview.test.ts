@@ -22,13 +22,13 @@ const SRC = `
 `;
 
 describe("elixir LiveView scaffold over a document aggregate", () => {
-  it("reads fields off record.data, never the document root", async () => {
+  it("reads fields off the document, never the document root", async () => {
     const files = await generateSystemFiles(SRC);
     const detail = files.get("api/lib/api_web/live/order_detail_live.ex")!;
     const list = files.get("api/lib/api_web/live/order_list_live.ex")!;
-    expect(detail).toContain("@data.data.code");
+    expect(detail).toContain("@order.data.code");
     expect(list).toContain("row.data.code");
-    expect(detail).not.toMatch(/@data\.code/);
+    expect(detail).not.toMatch(/@order\.code/);
     expect(list).not.toMatch(/\bo\.code\b/);
   });
 });

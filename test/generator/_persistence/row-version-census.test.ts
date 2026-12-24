@@ -114,7 +114,7 @@ const NOT_THE_COUNTER: readonly { readonly re: RegExp; readonly why: string }[] 
     why: "the api client's ifMatch(version) helper parameter (callers pass the counter)",
   },
   {
-    re: /document_(update_)?changeset\(%[\w.]+\{\} = record, attrs, version\)|put_change\(:row_version, version\)/,
+    re: /document_(update_)?changeset\(%[\w.]+\{\} = \w+, attrs, version\)|put_change\(:row_version, version\)/,
     why: "the document changeset's parameter carrying the counter value",
   },
   {

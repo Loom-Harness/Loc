@@ -119,7 +119,7 @@ end
 @doc "Reading-tier domain service `Registration.isHolderFree` (ambient Repo — domain-services.md rev. 4)."
 @spec is_holder_free(String.t()) :: boolean()
 def is_holder_free(holder) do
-  is_nil((case run_find_all_by_accounts_by_holder_account(holder) do
+  is_nil((case find_accounts_by_holder(holder) do
     {:ok, [value | _]} -> value
     _ -> nil
   end))

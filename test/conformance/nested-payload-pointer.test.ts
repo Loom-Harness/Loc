@@ -52,7 +52,7 @@ describe("RS-33 — a refusal inside a workflow command payload points through i
 
   it("elixir: the payload's money is checked against node's grammar before the body, refused at the param's path", async () => {
     const ex = all(await generateSystemFiles(source("elixir")), ".ex");
-    expect(ex).toContain("case __payload_money([{:c, :amount, c.amount}]) do");
+    expect(ex).toContain("case payload_money([{:c, :amount, c.amount}]) do");
     expect(ex).toContain(
       'Ecto.Changeset.add_error(param, "Invalid decimal: " <> Jason.encode!(value), field_path: [field], msg_code: "field.money-grammar", rule_params: %{value: value})',
     );

@@ -108,7 +108,7 @@ h = await read_order_history(orders, order_id)
 == elixir
 ```elixir
 # lib/shop/ordering/handlers/order_change_count.ex — the context's history reader
-with {:ok, h} <- Context.order_history(order_id) do
+with {:ok, h} <- Ordering.order_history(order_id) do
   {:ok, Enum.count(h)}
 end
 ```
@@ -160,7 +160,7 @@ async def order_trail(session: AsyncSession, order_id: OrderId) -> list[dict[str
 == elixir
 ```elixir
 # lib/shop/ordering/handlers/order_trail.ex
-with {:ok, h} <- (case Context.order_history(order_id) do
+with {:ok, h} <- (case Ordering.order_history(order_id) do
        {:error, :not_found} -> {:error, {:not_found, "Order #{order_id} not found"}}
        found -> found
      end) do
@@ -293,7 +293,7 @@ async def get_by_sku(self, sku: str) -> Product:
 ```elixir
 # lib/elixir_api/catalog/product_repository.ex
 def get_by_sku(sku) do
-  query = from(record in ElixirApi.Catalog.Product, where: (record.sku == ^sku) and (not record.is_deleted))
+  query = from(product in ElixirApi.Catalog.Product, where: (product.sku == ^sku) and (not product.is_deleted))
 
   case Repo.one(query) do
     nil -> {:error, :not_found}
@@ -467,13 +467,13 @@ async def find_all_by_orders_for_customer(self, c: str, page: int, page_size: in
 ```
 == elixir
 ```elixir
-def find_all_by_orders_for_customer(c, page \\ 1, page_size \\ 20, sort \\ "id", dir \\ "asc") do
-  query = from(record in D.Catalog.Order, where: (record.customer == ^c) and (not record.is_deleted))
+def page_orders_for_customer(c, page \\ 1, page_size \\ 20, sort \\ "id", dir \\ "asc") do
+  query = from(order in D.Catalog.Order, where: (order.customer == ^c) and (not order.is_deleted))
   total = Repo.aggregate(query, :count, :id)
   offset = (page - 1) * page_size
   sort_col = case sort do "customer" -> :customer  "ref" -> :ref  "total" -> :total  "status" -> :status  "placedAt" -> :placed_at  _ -> :id end
   dir_atom = if dir == "desc", do: :desc, else: :asc
-  items = query |> order_by([record], [{^dir_atom, field(record, ^sort_col)}]) |> limit(^page_size) |> offset(^offset) |> Repo.all()
+  items = query |> order_by([order], [{^dir_atom, field(order, ^sort_col)}]) |> limit(^page_size) |> offset(^offset) |> Repo.all()
   {:ok, %{items: items, page: page, pageSize: page_size, total: total, totalPages: if(page_size > 0, do: ceil(total / page_size), else: 0)}}
 end
 ```
@@ -707,9 +707,9 @@ async def list_big(session: AsyncSession, min: Decimal, page: int, page_size: in
 ```elixir
 # lib/d_web/<api>/catalog_api_routes_controller.ex
 def list_big(conn, params) do
-  with {:ok, page_arg} <- page_param(params, "page", 1, 1000000),
-       {:ok, page_size_arg} <- page_param(params, "pageSize", 20, 500),
-       {:ok, result} <- D.Catalog.find_all_by_high_value_order(params["min"], page_arg, page_size_arg, Map.get(params, "sort", "id"), Map.get(params, "dir", "asc")) do
+  with {:ok, page} <- page_param(params, "page", 1, 1000000),
+       {:ok, page_size} <- page_param(params, "pageSize", 20, 500),
+       {:ok, result} <- Catalog.page_orders_high_value(params["min"], page, page_size, Map.get(params, "sort", "id"), Map.get(params, "dir", "asc")) do
     json(conn, %{result | items: Enum.map(result.items, &serialize/1)})
   end
 end
@@ -816,8 +816,8 @@ async def find_by_id_ignoring_soft_deletable(self, id: ProductId) -> Product | N
 == elixir
 ```elixir
 def find_first_products_in_region_ignoring_soft_deletable(region) do
-  query = from(record in ElixirApi.Catalog.Product, where: record.region == ^region)
-  {:ok, Repo.one(from(record in query, order_by: [asc: record.id], limit: 1))}
+  query = from(product in ElixirApi.Catalog.Product, where: product.region == ^region)
+  {:ok, Repo.one(from(product in query, order_by: [asc: product.id], limit: 1))}
 end
 ```
 ::: end
@@ -954,8 +954,8 @@ return {"total": int(row[0] or 0), "revenue": money_str(Decimal(row[1] or 0))}
 ```
 == elixir
 ```elixir
-row = from(record in D.Catalog.Order, where: (record.status == ^"Confirmed") and (not record.is_deleted), select: %{total: count(record.id), revenue: sum(record.total)}) |> Repo.one()
-%{total: row.total || 0, revenue: __money_wire(row.revenue || 0)}
+row = from(order in D.Catalog.Order, where: (order.status == ^"Confirmed") and (not order.is_deleted), select: %{total: count(order.id), revenue: sum(order.total)}) |> Repo.one()
+%{total: row.total || 0, revenue: money_to_wire(row.revenue || 0)}
 ```
 ::: end
 
@@ -1010,7 +1010,7 @@ select(OrderRow.status, func.count(), func.sum(OrderRow.total)).select_from(Orde
 ```
 == elixir
 ```elixir
-from(record in D.Catalog.Order, where: not record.is_deleted, group_by: record.status, order_by: record.status, select: %{status: record.status, orders: count(record.id), revenue: sum(record.total)})
+from(order in D.Catalog.Order, where: not order.is_deleted, group_by: order.status, order_by: order.status, select: %{status: order.status, orders: count(order.id), revenue: sum(order.total)})
 ```
 ::: end
 
@@ -1042,10 +1042,10 @@ const rows = await db.select({ day: sql`date_trunc('day', ${schema.orders.placed
 ```
 == elixir
 ```elixir
-from(record in D.Catalog.Order, where: not record.is_deleted,
-  group_by: fragment("date_trunc('day', ?)", record.placed_at),
-  order_by: fragment("date_trunc('day', ?)", record.placed_at),
-  select: %{day: fragment("date_trunc('day', ?)", record.placed_at), revenue: sum(record.total)})
+from(order in D.Catalog.Order, where: not order.is_deleted,
+  group_by: fragment("date_trunc('day', ?)", order.placed_at),
+  order_by: fragment("date_trunc('day', ?)", order.placed_at),
+  select: %{day: fragment("date_trunc('day', ?)", order.placed_at), revenue: sum(order.total)})
 ```
 ::: end
 
@@ -1098,12 +1098,12 @@ public TopRankedRow topRanked(int maxRank) {
 == elixir
 ```elixir
 # lib/d_web/<api>/query_projections_controller.ex
-case __check_find_params(params, [{"maxRank", {:integer, -2147483648, 2147483647}, true}]) do
+case check_params(params, [{"maxRank", {:integer, -2147483648, 2147483647}, true}]) do
   {:error, param_errors} ->
     DWeb.Platform.ProblemDetails.validation_errors_response(conn, param_errors)
 
   :ok ->
-    data = D.Runs.QueryProjections.TopRanked.run(__find_int(params["maxRank"]), current_user)
+    data = D.Runs.QueryProjections.TopRanked.run(parse_int(params["maxRank"]), current_user)
     json(conn, data)
 end
 ```

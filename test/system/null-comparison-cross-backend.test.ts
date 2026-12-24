@@ -103,8 +103,8 @@ describe("`x != null` / `x == null` reaches IS [NOT] NULL on every backend", () 
 
   it("elixir (Ecto) — is_nil / not is_nil", async () => {
     const src = await emitted("elixir", /assignedOrders/i);
-    expect(src).toContain("where: not is_nil(record.technician_id)");
-    expect(src).toContain("where: is_nil(record.technician_id)");
+    expect(src).toContain("where: not is_nil(work_order.technician_id)");
+    expect(src).toContain("where: is_nil(work_order.technician_id)");
   }, 60_000);
 
   it("dotnet (EF Core) — a C# `!= null` the provider translates", async () => {

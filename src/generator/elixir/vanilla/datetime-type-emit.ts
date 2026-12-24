@@ -22,9 +22,10 @@
 // carry the instant into the next second, and the stored value must equal the
 // value the wire reports.
 //
-// The module is app-independent and lives under a fixed `Loom.` namespace so
-// every type-mapping site (`mapTypeToEcto`, the document / value-collection /
-// value-object embeds) can name it without threading the app module through.
+// The module sits under the app (`Shop.Datetime`).  Every type-mapping site
+// (`mapTypeToEcto`, the document / value-collection / value-object embeds)
+// writes it as `Loom.Datetime`, without the app module at hand;
+// `spellElixirNames` puts the app in.
 // ---------------------------------------------------------------------------
 
 import { instantWire } from "../../../ir/enrich/codec.js";
@@ -40,7 +41,7 @@ export function normalizeDatetime(expr: string): string {
   return `${LOOM_DATETIME_MODULE}.normalize(${expr})`;
 }
 
-/** `lib/<app>/loom_datetime.ex`.  The module is the Elixir spelling of the
+/** `lib/<app>/kernel/datetime.ex`.  The module is the Elixir spelling of the
  *  `Codec` fact's instant (`instantWire`): three fraction digits, none on a
  *  whole second, excess input truncated.  A fact asking for anything else
  *  could not be spelled with `normalize/1`'s `div(us, 1000)`, so it throws. */

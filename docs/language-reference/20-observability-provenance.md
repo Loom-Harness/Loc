@@ -208,13 +208,13 @@ The repository's `save` drains the buffer into `provenance_records` inside the s
 == elixir
 ```elixir
 # lib/<app>/ordering.ex — the context's reprice_order/2, plain Ecto
-record = %{record | quantity: qty}
-record = %{record | unit_price: price}
-loom_prov_inputs_2 = [%{path: "qty", value: qty}, %{path: "price", value: price}, %{path: "discount", value: record.discount}]
-record = %{record | total: qty * price - record.discount}
-loom_lineage_2 = %{snapshotId: "13d60464", target: %{type: "Order", field: "total"}, inputs: loom_prov_inputs_2, computedValue: record.total}
-record = %{record | total_provenance: loom_lineage_2}
-_ = DElixir.Provenance.record(loom_lineage_2)
+order = %{order | quantity: qty}
+order = %{order | unit_price: price}
+rule_inputs = [%{path: "qty", value: qty}, %{path: "price", value: price}, %{path: "discount", value: order.discount}]
+order = %{order | total: qty * price - order.discount}
+lineage = %{snapshotId: "13d60464", target: %{type: "Order", field: "total"}, inputs: rule_inputs, computedValue: order.total}
+order = %{order | total_provenance: lineage}
+_ = DElixir.Provenance.record(lineage)
 # …then the changeset is persisted and DElixir.Provenance.flush(DElixir.Repo) runs inside one Repo.transaction.
 ```
 ::: end

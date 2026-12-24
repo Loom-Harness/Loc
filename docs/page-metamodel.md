@@ -1318,15 +1318,15 @@ page Storefront { route: "/shop"
 
 ```elixir
 # lib/api_web/live/storefront_live.ex — the read the page NAMED
-case Api.Catalog.find_all_by_sellable_product() do
+case Catalog.page_products_sellable() do
   {:ok, items} -> assign(socket, :items, items)
   _ -> assign(socket, :items, :error)
 end
 ```
 
-`find_all_by_sellable_product/4` is the `defdelegate` the context module emits
+`page_products_sellable/4` is the `defdelegate` the context module emits
 beside `list_products/4`; a parameterised find (`of: Item.byState(Live)`) reaches
-`by_state_item/1` with the filter in its own parameter, not in `list/4`'s `page`
+`find_items_by_state/1` with the filter in its own parameter, not in `list/4`'s `page`
 slot.
 
 ---

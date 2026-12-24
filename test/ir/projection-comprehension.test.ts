@@ -369,23 +369,23 @@ describe("projection comprehension — Hono emission", () => {
     // inlined (enum → dumped declared string under the Ecto query context).
     // Both reads start from their aggregate's scoped `base_query/0`.
     expect(mod).toContain(
-      'from(record in D.Orders.Order.base_query(), where: record.status == ^"Confirmed")',
+      'from(order in D.Orders.Order.base_query(), where: order.status == ^"Confirmed")',
     );
     expect(mod).toContain("|> RepoRecords.all(current_user: current_user)");
     // `join Customer as c on o.customerId` → a batched id→struct map…
     expect(mod).toContain("customer_by_id =");
     expect(mod).toContain(
-      "from(row in D.Orders.Customer.base_query(), where: row.id in ^Enum.map(rows, fn record -> record.customer_id end))",
+      "from(row in D.Orders.Customer.base_query(), where: row.id in ^Enum.map(rows, fn order -> order.customer_id end))",
     );
     expect(mod).toContain("|> Map.new(&{&1.id, &1})");
     // …and the `select customerName = c.name` reads through the loaded map —
-    // LEFT-JOIN shape (wave 1, G2667-D3): the total `__joined/2` reader, nil when absent.
+    // LEFT-JOIN shape (wave 1, G2667-D3): the total `joined/2` reader, nil when absent.
     expect(mod).toContain(
-      "customerName: __joined(Map.get(customer_by_id, record.customer_id), :name)",
+      "customerName: joined(Map.get(customer_by_id, order.customer_id), :name)",
     );
     // `select orderId = o.id` / `lineCount = o.lineCount` render off `record`.
-    expect(mod).toContain("orderId: record.id");
-    expect(mod).toContain("lineCount: record.line_count");
+    expect(mod).toContain("orderId: order.id");
+    expect(mod).toContain("lineCount: order.line_count");
     // A project-wide controller exposes `GET /api/projections/orders_view`.
     const ctrl = [...files.entries()].find(([p]) =>
       p.endsWith("/query_projections_controller.ex"),

@@ -15,7 +15,7 @@ import {
 import { isTpcBase, isTphBase, tpcConcretesOf, tphConcretesOf } from "../../ir/util/inheritance.js";
 import { type WireRejectionClass, wireStatus } from "../../ir/util/wire-policy.js";
 import { lines } from "../../util/code-builder.js";
-import { plural, snake } from "../../util/naming.js";
+import { snake } from "../../util/naming.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import { PY_IMPORTS, pyRef } from "../_imports/python.js";
 import { camelId, opGetById, opList, SCHEMA_NAMES } from "../_symbols/plan.js";
@@ -221,7 +221,7 @@ function tpcReader(
   paged: boolean,
   masked: ReadonlySet<string>,
 ): string {
-  const all = localNamed(snake(plural(base.name)));
+  const all = localNamed("found");
   return lines(
     ...readerHead(base),
     "",

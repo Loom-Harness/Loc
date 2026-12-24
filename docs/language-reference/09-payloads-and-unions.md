@@ -120,7 +120,7 @@ async def place(session: AsyncSession, code: str, region: str) -> OrderId:
 # lib/d/orders/handlers/place.ex
 def run(params) when is_map(params) do
   %{"code" => code, "region" => region} = params
-  with {:ok, o} <- Context.create_order(%{code: code, region: region}) do
+  with {:ok, o} <- Orders.create_order(%{code: code, region: region}) do
     {:ok, o.id}
   end
 end

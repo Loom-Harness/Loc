@@ -33,6 +33,7 @@ import {
 } from "../../../ir/enrich/stream-tenancy.js";
 import { findLadder, ladderPredicates } from "../../../ir/plan/gate-ladder.js";
 import { eventLogTable, foldedEventNames } from "../../../ir/plan/index.js";
+import { pageMethodName } from "../../../ir/plan/query-method.js";
 import {
   PAGED_DEFAULT_PAGE,
   PAGED_DEFAULT_PAGE_SIZE,
@@ -69,7 +70,7 @@ import { ELIXIR_RUNTIME as RT } from "../../_symbols/plan.js";
 import { type ElixirChannelsCfg, elixirDispatchCall } from "../channels-emit.js";
 import { contextHasDispatcher } from "../dispatch-emit.js";
 import { opUsesCurrentUser } from "../domain/predicates.js";
-import { elixirFindFacadeFn } from "../find-facade-name.js";
+import { contextFindFn, repositoryReadFn } from "../find-facade-name.js";
 import { apiModule, areaNamespace, contextFile, webPlatformModule } from "../layout.js";
 import {
   elixirPagedSort,
@@ -254,7 +255,10 @@ export function emitVanillaEventSourcedFiles(
         ctxModule,
         agg,
         eventsByName,
-        customFindsOfAgg(ctx, agg),
+        customFindsOfAgg(ctx, agg).map((f) => ({
+          ...f,
+          name: pageMethodName(ctx, agg.name, f.name),
+        })),
         hasDispatcher,
         channels,
         streamTenancyFor(agg, ctx.aggregates),
@@ -757,6 +761,7 @@ const CRUD_OP_NAMES = new Set(["create", "update", "delete", "destroy", "list", 
 export function renderEsContextBlock(
   appModule: string,
   ctxModule: string,
+  ctx: BoundedContextIR,
   agg: AggregateIR,
   finds: FindIR[],
 ): string {
@@ -802,7 +807,6 @@ export function renderEsContextBlock(
   const findLines = finds
     .filter((f) => f.name !== "all")
     .map((f) => {
-      const findSnake = snake(f.name);
       // Mirrors the non-ES delegate (`context-emit.ts`): a `paged` find carries
       // the carrier's `page`/`page_size`/`sort`/`dir` arity, which is the arity
       // the controller's paged action calls through.
@@ -818,7 +822,7 @@ export function renderEsContextBlock(
       const args = [...f.params.map((p) => elixirLocal(p.name)), ...pageArgs, ...actorArg].join(
         ", ",
       );
-      return `  defdelegate ${elixirFindFacadeFn(f.name, agg.name)}(${args}), to: ${repoMod}, as: :${findSnake}`;
+      return `  defdelegate ${contextFindFn(ctx, f.name, agg.name)}(${args}), to: ${repoMod}, as: :${repositoryReadFn(ctx, agg.name, f.name)}`;
     });
 
   return `  # ${aggPascal} (event-sourced)

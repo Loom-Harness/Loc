@@ -74,7 +74,7 @@ describe("value-object migration — flatten into columns on every backend", () 
     expect(exs).toMatch(/add :price_currency, :text, null: false/);
     expect(exs).not.toMatch(/add :price, :map/);
     const schema = findFile(files, /p\/lib\/p\/c\/order\.ex$/);
-    expect(schema).toMatch(/field :price, Loom\.ValueObject, .*virtual: true/);
+    expect(schema).toMatch(/field :price, P\.ValueObject, .*virtual: true/);
     expect(schema).toContain("field :price_amount, :decimal");
     expect(schema).toContain("field :price_currency, :string");
   });

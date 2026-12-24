@@ -271,8 +271,8 @@ if (t !== null) {
 # elixir (Phoenix) — the branch evaluates to the tagged miss; the hit runs
 # `escalate` on the struct and saves it once at the branch's end
 if t != nil do
-  with {:ok, t} <- Context.__apply_escalate_ticket(t, %{}),
-       {:ok, _} <- Context.__save_ticket(t) do
+  with {:ok, t} <- Support.apply_escalate_ticket(t, %{}),
+       {:ok, _} <- Support.save_ticket(t) do
     {:ok, t}
   else
     err -> err

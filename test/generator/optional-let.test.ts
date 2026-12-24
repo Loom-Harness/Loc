@@ -78,15 +78,15 @@ const CASES: [string, string[]][] = [
   [
     "elixir",
     [
-      "with c <- (case Context.run_find_all_by_by_email_customer(e, limit: 1) do",
-      "o = case Context.get_order(oid) do",
+      "with c <- (case Sales.find_customers_by_email(e, limit: 1) do",
+      "o = case Sales.get_order(oid) do",
       "o = x",
       // The reactor (dispatcher) body: each source answers the row or nil,
       // bound first, and the then-arm runs on presence.
       "o = case D.Sales.get_order(event.order) do",
       "if o != nil do",
       "if q != nil do",
-      "k <- (case D.Sales.find_by_code_order(event.code) do",
+      "k <- (case D.Sales.find_order_by_code(event.code) do",
       "p = k",
       "if p != nil do",
     ],

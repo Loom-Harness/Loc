@@ -16,9 +16,9 @@
 //       end
 //     end
 //
-// The context facade adds `defdelegate run_<retrieval>_<agg>(args..., opts \\\\ [])`
+// The context facade adds `defdelegate find_<collection>_…(args..., opts \\\\ [])`
 // so workflow `repo-run` lowerings (a follow-up slice) can call
-// `Context.run_<ret>_<agg>(args..., page: [limit:, offset:])`.
+// `Context.find_<collection>_…(args..., page: [limit:, offset:])`.
 //
 // The `where` predicate uses `filterArgs: true`
 // so a declared retrieval param renders as Ecto's `^name` pin form, and an
@@ -41,6 +41,7 @@ import { exprUsesCurrentUser } from "../../../ir/types/loom-ir.js";
 import { walkExprDeep } from "../../../ir/util/walk.js";
 import { upperFirst } from "../../../util/naming.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
+import { queryModuleName } from "../find-facade-name.js";
 import { areaNamespace, contextAreaFile } from "../layout.js";
 import { type RenderCtx, renderExpr } from "../render-expr.js";
 import {
@@ -57,8 +58,8 @@ import { withRecordsAlias } from "./records-emit.js";
 
 const N = DOMAIN_NAMES.elixir;
 
-/** Does retrieval `r` get a query module (and its `run_…` delegate)?  Every
- *  retrieval over an entity does — a criterion read calls `run_<ret>_<agg>`
+/** Does retrieval `r` get a query module (and its context delegate)?  Every
+ *  retrieval over an entity does — a criterion read calls that delegate
  *  whatever the target's storage.  The module is an Ecto query over a table,
  *  an in-app filter over the jsonb embed (`shape: document`), or an in-app
  *  filter over the folded aggregates (`persistedAs: eventLog`, which has no
@@ -121,22 +122,23 @@ export function emitVanillaRetrievals(
     // over the rehydrated embed, exactly as its repository's reads do.
     if (target && isEventSourced(target)) {
       out.set(
-        contextAreaFile(appName, ctxSnake, "retrievals", `${N.stem(r.name)}.ex`),
-        renderEsRetrievalModule(r, target, contextModule),
+        contextAreaFile(appName, ctxSnake, "retrievals", `${N.stem(queryModuleName(ctx, r))}.ex`),
+        renderEsRetrievalModule(r, queryModuleName(ctx, r), target, contextModule),
       );
       continue;
     }
     if (target && isVanillaDocAgg(target, ctx, sys)) {
       out.set(
-        contextAreaFile(appName, ctxSnake, "retrievals", `${N.stem(r.name)}.ex`),
-        renderDocRetrievalModule(r, target, contextModule, appModule),
+        contextAreaFile(appName, ctxSnake, "retrievals", `${N.stem(queryModuleName(ctx, r))}.ex`),
+        renderDocRetrievalModule(r, queryModuleName(ctx, r), target, contextModule, appModule),
       );
       continue;
     }
     out.set(
-      contextAreaFile(appName, ctxSnake, "retrievals", `${N.stem(r.name)}.ex`),
+      contextAreaFile(appName, ctxSnake, "retrievals", `${N.stem(queryModuleName(ctx, r))}.ex`),
       renderRetrievalModule(
         r,
+        queryModuleName(ctx, r),
         contextModule,
         appModule,
         ownPrincipal,
@@ -154,6 +156,8 @@ export function emitVanillaRetrievals(
 
 function renderRetrievalModule(
   r: RetrievalIR,
+  /** Its module under `Retrievals`. */
+  name: string,
   contextModule: string,
   appModule: string,
   /** The retrieval's own `where` reads `currentUser`. */
@@ -165,7 +169,7 @@ function renderRetrievalModule(
   pool: readonly AggregateIR[] = [],
 ): string {
   const aggName = (r.targetType as { kind: "entity"; name: string }).name;
-  const moduleName = `${areaNamespace(contextModule, "retrievals")}.${N.type(r.name)}`;
+  const moduleName = `${areaNamespace(contextModule, "retrievals")}.${name}`;
   const aggModule = `${contextModule}.${N.type(aggName)}`;
   const renderCtx: RenderCtx = {
     thisName: "record",
@@ -225,7 +229,7 @@ function renderRetrievalModule(
     `# Auto-generated.
 defmodule ${moduleName} do
   @moduledoc """
-  Retrieval: ${upperFirst(r.name)}
+  Retrieval: ${name}
 
   Source aggregate: ${upperFirst(aggName)}
   Foundation: vanilla (plain Ecto).
@@ -249,11 +253,13 @@ end
  *  sort and window in memory. */
 function renderDocRetrievalModule(
   r: RetrievalIR,
+  /** Its module under `Retrievals`. */
+  name: string,
   target: AggregateIR,
   contextModule: string,
   appModule: string,
 ): string {
-  const moduleName = `${areaNamespace(contextModule, "retrievals")}.${N.type(r.name)}`;
+  const moduleName = `${areaNamespace(contextModule, "retrievals")}.${name}`;
   const aggModule = `${contextModule}.${N.type(target.name)}`;
   const own = renderDocPredicate(r.where, target, contextModule, "row");
   const cap = vanillaDocCapabilityFilter(target, contextModule, "row", { actor: true });
@@ -291,7 +297,7 @@ function renderDocRetrievalModule(
     `# Auto-generated.
 defmodule ${moduleName} do
   @moduledoc """
-  Retrieval: ${upperFirst(r.name)}
+  Retrieval: ${name}
 
   Source aggregate: ${upperFirst(target.name)} (document shape — filtered in-app)
   Foundation: vanilla (plain Ecto).
@@ -315,10 +321,12 @@ end
  *  predicate admits, then sort and window in memory. */
 function renderEsRetrievalModule(
   r: RetrievalIR,
+  /** Its module under `Retrievals`. */
+  name: string,
   target: AggregateIR,
   contextModule: string,
 ): string {
-  const moduleName = `${areaNamespace(contextModule, "retrievals")}.${N.type(r.name)}`;
+  const moduleName = `${areaNamespace(contextModule, "retrievals")}.${name}`;
   const repoModule = `${contextModule}.${N.type(target.name)}Repository`;
   const pred = renderExpr(r.where, { thisName: "a", contextModule });
   // Stable sorts applied last term first give the declared multi-key order.
@@ -344,7 +352,7 @@ function renderEsRetrievalModule(
   return `# Auto-generated.
 defmodule ${moduleName} do
   @moduledoc """
-  Retrieval: ${upperFirst(r.name)}
+  Retrieval: ${name}
 
   Source aggregate: ${upperFirst(target.name)} (event-sourced — filtered in-app over the fold)
   Foundation: vanilla (plain Ecto).

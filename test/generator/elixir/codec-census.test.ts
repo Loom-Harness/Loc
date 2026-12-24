@@ -4,7 +4,7 @@
 // wire forms, the Ecto schema and migration column types, the lineage and
 // channel-envelope encodings.  The Elixir spelling of those decisions lives in
 // three leaf files: `codec-spelling-ex.ts`, `numeric-codec.ts` and
-// `datetime-type-emit.ts` (the `Loom.Datetime` Ecto type).
+// `datetime-type-emit.ts` (the `<App>.Datetime` Ecto type).
 //
 // This census fails on any elixir emitter that chooses an encoding itself: a
 // codec constant read directly, a scale or precision literal, a hand-written

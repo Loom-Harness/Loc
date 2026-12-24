@@ -257,7 +257,7 @@ describe("context integration test — `Agg.find(id) ignoring …` reads through
     [
       "elixir",
       "test/ordering_integration_test.exs",
-      "Api.Ordering.find_by_id_ignoring_soft_deletable_order(o.id)",
+      "Api.Ordering.find_order_by_id_ignoring_soft_deletable(o.id)",
     ],
   ];
   for (const [platform, suffix, call] of cases) {
