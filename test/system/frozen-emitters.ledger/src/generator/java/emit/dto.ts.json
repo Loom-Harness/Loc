@@ -1,0 +1,6 @@
+{
+  "kind": "flow-through",
+  "why": "java DTO reads a field's mask through the plan's fieldMask; same object, same output",
+  "reviewUntil": "2027-01-23",
+  "hash": "04abe340fa74f4e982d9b43e97fcbf8e26f26f0980841f34dc94f9ec3a3c5cd9"
+}

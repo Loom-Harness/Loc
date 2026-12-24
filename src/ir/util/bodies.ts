@@ -91,6 +91,7 @@ import type {
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { aggregateArg } from "../types/loom-ir.js";
+import { type LoweredFieldIR, loweredField } from "../types/lowered.js";
 import type { OriginRef } from "../types/origin.js";
 
 // ---------------------------------------------------------------------------
@@ -293,13 +294,13 @@ const PARAM: Slots<ParamIR> = {
 const params = (ps: readonly ParamIR[] | undefined, at: Ctx, e: Emit): void =>
   each(PARAM, ps, at, byName, e);
 
-const FIELD: Slots<FieldIR> = {
+const FIELD: Slots<LoweredFieldIR> = {
   default: (f, at, e) => exprBody(e, at, "field-default", f, "FieldIR.default", f.default),
   maskUnless: (f, at, e) => exprBody(e, at, "field-mask", f, "FieldIR.maskUnless", f.maskUnless),
 };
 
 const fields = (fs: readonly FieldIR[] | undefined, at: Ctx, e: Emit): void =>
-  each(FIELD, fs, at, byName, e);
+  each(FIELD, fs?.map(loweredField), at, byName, e);
 
 const WIRE_FIELD: Slots<WireField> = {
   maskUnless: (w, at, e) => exprBody(e, at, "field-mask", w, "WireField.maskUnless", w.maskUnless),

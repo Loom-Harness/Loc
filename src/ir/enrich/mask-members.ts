@@ -13,6 +13,7 @@ import type {
   FunctionIR,
   TypeIR,
 } from "../types/loom-ir.js";
+import { loweredField } from "../types/lowered.js";
 import {
   exprKey,
   type FlowScope,
@@ -53,7 +54,7 @@ export function conjoinPredicates(preds: readonly ExprIR[]): ExprIR | undefined 
 /** What hides a field, absent when every reader of its row may read it. */
 type Hides = (f: FieldIR) => ExprIR | undefined;
 
-const masked: Hides = (f) => f.maskUnless;
+const masked: Hides = (f) => loweredField(f).maskUnless;
 
 /** A `secret` is served to nobody. */
 export const secretToAll: Hides = (f) => (f.access === "secret" ? NOBODY : undefined);
@@ -70,8 +71,8 @@ export function carriesFieldMask(agg: {
   parts?: readonly EntityPartIR[];
 }): boolean {
   return (
-    agg.fields.some((f) => f.maskUnless) ||
-    (agg.parts ?? []).some((p) => p.fields.some((f) => f.maskUnless))
+    agg.fields.some((f) => loweredField(f).maskUnless) ||
+    (agg.parts ?? []).some((p) => p.fields.some((f) => loweredField(f).maskUnless))
   );
 }
 
@@ -211,14 +212,10 @@ export function partContentMask(
  *  with no principal check): a `sensitive(...)` field, a `mask unless` or a
  *  `secret` one.  Read by `synthesizeInspect` and by every backend that decides
  *  whether to emit its own redacting inspect hook. */
-export function fieldRedactedInInspect(f: {
-  sensitivity?: readonly string[];
-  maskUnless?: ExprIR;
-  access?: FieldIR["access"];
-}): boolean {
+export function fieldRedactedInInspect(f: FieldIR): boolean {
   return (
     (!!f.sensitivity && f.sensitivity.length > 0) ||
-    f.maskUnless !== undefined ||
+    loweredField(f).maskUnless !== undefined ||
     f.access === "secret"
   );
 }

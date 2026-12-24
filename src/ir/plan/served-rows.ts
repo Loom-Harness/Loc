@@ -29,6 +29,7 @@ import { emitsInstanceRoutes } from "../util/workflow-instances.js";
 import { ephemeralOnlyEvents } from "./channel-plan.js";
 import { eventStreamReadAggregates } from "./event-stream.js";
 import { gatheredRead, joinedMembers, maskCovers, producerReadContract } from "./gathered-read.js";
+import { fieldMask } from "./mask-of.js";
 
 /** One served row, with the fields its owner declares.  A field the read
  *  leaves out (`internal`, `secret`) is among them: a rule judges it by its
@@ -180,6 +181,7 @@ function taggedOnTheRecord(fields: readonly FieldIR[], source: readonly FieldIR[
   return fields.flatMap((f) => {
     const from = source.find((s) => s.name === f.name);
     if (!f.sensitivity?.length || from?.sensitivity?.length) return [];
-    return [from?.maskUnless ? { ...f, maskUnless: from.maskUnless } : f];
+    const mask = from && fieldMask(from);
+    return [mask ? { ...f, maskUnless: mask } : f];
   });
 }

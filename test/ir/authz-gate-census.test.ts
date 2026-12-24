@@ -88,6 +88,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { handlerReadAggregates } from "../../src/ir/enrich/policy-read-gates.js";
 import { withoutBaseReadRoutes } from "../../src/ir/plan/base-reads.js";
+import { fieldMask } from "../../src/ir/plan/mask-of.js";
 import { contextOperations } from "../../src/ir/plan/repo-polymorphic.js";
 import { routeContext, routeHandler } from "../../src/ir/plan/route-handler.js";
 import {
@@ -257,7 +258,7 @@ function aggregateSeamGates(agg: AggregateIR | undefined, routeClass: string): G
   // A read mask redacts a field of the RETURNED projection, so it is a gate on
   // read surfaces only.  `create` answers `{ id }` and `destroy` answers 204,
   // so neither carries the masked shape.
-  if (isRead && (agg.fields ?? []).some((f) => f.maskUnless)) out.push("mask");
+  if (isRead && (agg.fields ?? []).some(fieldMask)) out.push("mask");
   return out;
 }
 

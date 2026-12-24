@@ -23,6 +23,7 @@
 //     carry (a domain field reached through a UI expression).
 
 import { shippedFields } from "../../src/ir/contract/allowlist.js";
+import { fieldMask } from "../../src/ir/plan/mask-of.js";
 import { workflowRequestParams } from "../../src/ir/plan/workflow-request.js";
 import type {
   EnrichedLoomModel,
@@ -169,7 +170,7 @@ export function exposedSurface(model: EnrichedLoomModel, sys: EnrichedSystemIR):
           ent.name,
           new Map([
             ["id", false],
-            ...r.fields.map((f) => [f.name, f.maskUnless !== undefined] as const),
+            ...r.fields.map((f) => [f.name, fieldMask(f) !== undefined] as const),
           ]),
         );
       }

@@ -28,6 +28,7 @@ import { entityNameOf } from "../../enrich/mask-flow.js";
 import { conjoins } from "../../enrich/mask-gates.js";
 import { maskedAnswers, servedSecretDerived } from "../../plan/mask-answers.js";
 import { secretFilters } from "../../plan/mask-filters.js";
+import { fieldMask } from "../../plan/mask-of.js";
 import {
   brokerAccepted,
   brokerMasks,
@@ -95,7 +96,7 @@ export function validateMaskSinks(ctx: BoundedContextIR, diags: LoomDiagnostic[]
     ...ctx.events,
     ...ctx.projections.map((p) => ({ fields: p.stateFields })),
     ...ctx.workflows.map((w) => ({ fields: w.stateFields ?? [] })),
-  ].some((h) => h.fields.some((f) => f.maskUnless || f.access === "secret"));
+  ].some((h) => h.fields.some((f) => fieldMask(f) || f.access === "secret"));
   if (!hides) return;
   for (const { unit, via, exit, secret } of maskedAnswers(ctx)) {
     const source = `${ctx.name}/${unit}`;
@@ -151,14 +152,15 @@ export function validateMaskSinks(ctx: BoundedContextIR, diags: LoomDiagnostic[]
     });
   }
   for (const agg of ctx.aggregates) {
-    const masked = new Map(agg.fields.filter((f) => f.maskUnless).map((f) => [f.name, f] as const));
+    const masked = new Map(agg.fields.filter(fieldMask).map((f) => [f.name, f] as const));
     if (masked.size === 0) continue;
     const createGates = lifecycleGates(canonicalCreate(agg));
     const reported = new Set<string>();
     for (const uk of agg.uniqueKeys ?? []) {
       for (const col of uk.columns) {
         const f = masked.get(col);
-        if (!f || reported.has(col) || createGates.some((g) => conjoins(g.expr, f.maskUnless!)))
+        const mask = f && fieldMask(f);
+        if (!f || !mask || reported.has(col) || createGates.some((g) => conjoins(g.expr, mask)))
           continue;
         reported.add(col);
         diags.push({
@@ -295,7 +297,7 @@ function reportExposures(found: readonly Exposure[], diags: LoomDiagnostic[]): v
 export function validateStateMasks(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
   for (const wf of ctx.workflows) {
     for (const f of wf.stateFields ?? []) {
-      if (!f.maskUnless) continue;
+      if (!fieldMask(f)) continue;
       diags.push({
         severity: "error",
         code: "loom.workflow-state-mask",
@@ -307,9 +309,10 @@ export function validateStateMasks(ctx: BoundedContextIR, diags: LoomDiagnostic[
   }
   for (const proj of ctx.projections) {
     for (const f of proj.stateFields) {
-      if (!f.maskUnless) continue;
+      const mask = fieldMask(f);
+      if (!mask) continue;
       const source = `${ctx.name}/projection/${proj.name}.${f.name}`;
-      const offending = firstNonGateRef(f.maskUnless, GATE_ALLOWED_REFS);
+      const offending = firstNonGateRef(mask, GATE_ALLOWED_REFS);
       if (offending !== null) {
         diags.push({
           severity: "error",

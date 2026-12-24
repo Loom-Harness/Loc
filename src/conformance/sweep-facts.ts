@@ -8,6 +8,7 @@
 // exactly what the sweep looks for.  So this module may not import
 // `src/ir/plan/` (`test/conformance/sweep.test.ts` holds it to that).
 
+import { fieldMask } from "../ir/plan/mask-of.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -487,13 +488,14 @@ function hiddenColumns(
   return fields.flatMap((f) => {
     if (sys.tenancy && f.name === TENANT_OWNED_TENANT_ID_FIELD) return [];
     const never = f.access === "secret" || f.access === "internal";
-    if (!never && !f.maskUnless) return voHiddenColumns(f.name, f.type, valueObjects);
+    const seenWhen = fieldMask(f);
+    if (!never && !seenWhen) return voHiddenColumns(f.name, f.type, valueObjects);
     const scalar = markerScalar(f.type);
     return [
       {
         field: f.name,
         column: snake(f.name),
-        ...(never || !f.maskUnless ? {} : { unless: f.maskUnless }),
+        ...(never || !seenWhen ? {} : { unless: seenWhen }),
         ...(scalar ? { scalar } : {}),
       },
     ];

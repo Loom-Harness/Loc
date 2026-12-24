@@ -31,6 +31,7 @@ import type {
   ValueObjectIR,
   WireField,
 } from "../types/loom-ir.js";
+import { loweredField } from "../types/lowered.js";
 import { declaredResponseFor } from "./declared-response.js";
 import { forApiRead } from "./wire-access.js";
 
@@ -57,7 +58,8 @@ export function responseWireFor(
   ];
   for (const f of record.fields) {
     const containment = ent.contains.find((c) => c.name === f.name);
-    const mask = f.maskUnless ? { maskUnless: f.maskUnless } : {};
+    const seenWhen = loweredField(f).maskUnless;
+    const mask = seenWhen ? { maskUnless: seenWhen } : {};
     if (containment) {
       const part: TypeIR = { kind: "entity", name: containment.partName, declKind: "part" };
       rows.push({

@@ -7,6 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
+import { fieldMask } from "../../src/ir/plan/mask-of.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
@@ -43,8 +44,7 @@ describe("field mask — IR gates", () => {
     const salary = ir.systems[0]!.subdomains[0]!.contexts[0]!.aggregates[0]!.fields.find(
       (f) => f.name === "salary",
     )!;
-    expect(salary.maskUnless).toBeDefined();
-    expect(salary.maskUnless!.kind).toBe("method-call");
+    expect(fieldMask(salary)?.kind).toBe("method-call");
   });
 
   it.each([

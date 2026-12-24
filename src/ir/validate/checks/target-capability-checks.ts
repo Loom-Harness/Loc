@@ -40,6 +40,7 @@ import {
 import { maskedMembersRead } from "../../enrich/mask-members.js";
 import { isTenantScopedStream, streamTenancyFor } from "../../enrich/stream-tenancy.js";
 import { cacheStoragesOf } from "../../plan/cache.js";
+import { fieldMask } from "../../plan/mask-of.js";
 import { maskedStores } from "../../plan/mask-stores.js";
 import { admittedReferences, foreignReferences } from "../../plan/ref-scope.js";
 import { savePreconditionsOf } from "../../plan/save-preconditions.js";
@@ -653,7 +654,7 @@ function maskedEventUses(ctx: BoundedContextIR): ConstructUse[] {
 
 function maskedUniqueUses(ctx: BoundedContextIR): ConstructUse[] {
   return ctx.aggregates.flatMap((agg) => {
-    const masked = new Set(agg.fields.filter((f) => f.maskUnless).map((f) => f.name));
+    const masked = new Set(agg.fields.filter(fieldMask).map((f) => f.name));
     const cols = new Set(
       (agg.uniqueKeys ?? []).flatMap((uk) => uk.columns).filter((c) => masked.has(c)),
     );

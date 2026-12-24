@@ -54,6 +54,7 @@ import type {
   UniqueKeyIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
+import type { LoweredFieldIR } from "../types/lowered.js";
 import { isGuardedCall } from "../util/effects.js";
 import { blockAlwaysReturns, normalizeEarlyReturns } from "../util/if-normal-form.js";
 import { walkWorkflowStmtChildren } from "../util/walk.js";
@@ -115,7 +116,7 @@ export function lowerEntityPart(part: EntityPart, agg: Aggregate, outer: Env): E
 // Member lowerings
 // ---------------------------------------------------------------------------
 
-export function lowerField(p: Property, env?: Env): FieldIR {
+export function lowerField(p: Property, env?: Env): LoweredFieldIR {
   const sensitivity = fieldSensitivity(p);
   // Pass `env` so an unresolved id ref (a capability `Self id` rewritten to
   // `<Host> id`, whose plain ref the Linker skips) recovers the target's

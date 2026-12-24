@@ -49,6 +49,7 @@ import type {
 import { responseWireFor } from "../util/response-wire.js";
 import { ruleParamRefs } from "../util/rule-params.js";
 import { forApiRead, isNeverRead } from "../util/wire-access.js";
+import { fieldMask } from "./mask-of.js";
 
 export type MaskPoint = MaskPlace & {
   /** The query-time projection the rows are read through: what its `select`
@@ -130,9 +131,10 @@ export function responseMaskedFields(
 export function projectionRowMasks(p: {
   stateFields: readonly FieldIR[];
 }): { readonly name: string; readonly pred: ExprIR }[] {
-  return forApiRead(p.stateFields).flatMap((f) =>
-    f.maskUnless ? [{ name: f.name, pred: f.maskUnless }] : [],
-  );
+  return forApiRead(p.stateFields).flatMap((f) => {
+    const pred = fieldMask(f);
+    return pred ? [{ name: f.name, pred }] : [];
+  });
 }
 
 /** The members of `ent` whose value no log line may show: a field `inspect`
@@ -211,9 +213,10 @@ export interface EventPayloadMask {
  *  be on any other wire.  Events with no masked field are absent. */
 export function eventPayloadMasks(ctx: { events: readonly EventIR[] }): EventPayloadMask[] {
   return ctx.events.flatMap((e) => {
-    const fields = e.fields.flatMap((f) =>
-      f.maskUnless ? [{ name: f.name, pred: f.maskUnless }] : [],
-    );
+    const fields = e.fields.flatMap((f) => {
+      const pred = fieldMask(f);
+      return pred ? [{ name: f.name, pred }] : [];
+    });
     return fields.length > 0 ? [{ event: e.name, fields }] : [];
   });
 }
@@ -244,7 +247,7 @@ export function realtimeFrameOmittedFields(
   for (const ev of ctx.events) {
     if (!carried.has(ev.name)) continue;
     const names = ev.fields
-      .filter((f) => f.maskUnless !== undefined || isNeverRead(f))
+      .filter((f) => fieldMask(f) !== undefined || isNeverRead(f))
       .map((f) => f.name);
     if (names.length > 0) out[ev.name] = names;
   }

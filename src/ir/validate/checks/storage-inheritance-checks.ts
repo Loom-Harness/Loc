@@ -8,6 +8,7 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor } from "../../../platform/metadata.js";
 import { carriesFieldMask, partDerivedNestedMaskReads } from "../../enrich/mask-members.js";
+import { fieldMask } from "../../plan/mask-of.js";
 import type { BoundedContextIR, EnrichedLoomModel, SystemIR } from "../../types/loom-ir.js";
 import { layoutOrigin } from "../../util/resolve-datasource.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -183,10 +184,13 @@ export function validateFieldMask(
       ...agg.parts.map((p) => ({ name: p.name, fields: p.fields })),
     ];
     const masked = owners.flatMap((o) =>
-      o.fields.filter((f) => f.maskUnless).map((f) => ({ owner: o.name, f })),
+      o.fields.flatMap((f) => {
+        const mask = fieldMask(f);
+        return mask ? [{ owner: o.name, f, mask }] : [];
+      }),
     );
-    for (const { owner, f } of masked) {
-      const offending = firstNonGateRef(f.maskUnless!, GATE_ALLOWED_REFS);
+    for (const { owner, f, mask } of masked) {
+      const offending = firstNonGateRef(mask, GATE_ALLOWED_REFS);
       if (offending !== null) {
         diags.push({
           severity: "error",

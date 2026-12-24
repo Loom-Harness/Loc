@@ -15,6 +15,7 @@
 // stays in each backend (which owns its primitive mapping), so this module
 // only resolves *which* fields each variant contributes.
 
+import { declaresMask } from "../../ir/plan/mask-of.js";
 import { unionInstanceName, variantTag } from "../../ir/stdlib/unions.js";
 import {
   type BoundedContextIR,
@@ -92,7 +93,7 @@ function recordFields(v: TypeIR, ctx: BoundedContextIR): UnionMemberField[] | nu
               type: f.type,
               optional: f.optional ?? false,
               isId: false,
-              ...(f.maskUnless ? { masked: true as const } : {}),
+              ...(declaresMask(f) ? { masked: true as const } : {}),
             }))
           : null;
       }

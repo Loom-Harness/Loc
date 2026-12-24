@@ -42,7 +42,6 @@ import type {
   EnumIR,
   EventIR,
   ExprIR,
-  FieldIR,
   MessageIR,
   PayloadIR,
   RouteBindingIR,
@@ -52,6 +51,7 @@ import type {
   ValueObjectIR,
 } from "../types/loom-ir.js";
 import { isMaterializedProjection } from "../types/loom-ir.js";
+import type { LoweredFieldIR } from "../types/lowered.js";
 import {
   type ApiOperationIR,
   type ApiOperationParamIR,
@@ -334,7 +334,7 @@ const field = record<ContractField>("ContractField", {
   optional: keep,
   default: exprRule,
 });
-const fieldIR = record<FieldIR>("FieldIR", {
+const fieldIR = record<LoweredFieldIR>("FieldIR", {
   name: keep,
   type: typeRule,
   optional: keep,

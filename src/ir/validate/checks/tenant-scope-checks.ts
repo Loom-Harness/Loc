@@ -19,6 +19,7 @@
 //                                   `published`, or that carries a masked field
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { fieldMask } from "../../plan/mask-of.js";
 import {
   isCrossTenantEvent,
   sendIsTenantFree,
@@ -234,7 +235,7 @@ function checkUiListeners(sys: SystemIR, diags: LoomDiagnostic[]): void {
       const ev = orgless.get(n.eventType);
       if (!ev || seen.has(ev.name)) continue;
       seen.add(ev.name);
-      const masked = ev.fields.find((f) => f.maskUnless !== undefined);
+      const masked = ev.fields.find((f) => fieldMask(f) !== undefined);
       if (!masked) continue;
       diags.push({
         severity: "error",

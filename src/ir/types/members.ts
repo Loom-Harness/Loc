@@ -1,4 +1,5 @@
 import type { ExprIR } from "./expr.js";
+import type { Masked } from "./lowered.js";
 import type { Messaged, StmtIR } from "./stmt.js";
 import type { SensitivityTags, Sourced, TypeIR } from "./types.js";
 import type { StateFieldIR } from "./ui.js";
@@ -19,15 +20,6 @@ export interface ParamIR extends Defaulted {
  *  events / views, which never lower one). */
 export interface Defaulted {
   default?: ExprIR;
-}
-
-/** A `mask unless <expr>` read-mask predicate (authorization.md §5) — a
- *  `currentUser`-only bool (+ constants, never the row, like a `requires`
- *  gate).  The field's wire value is REDACTED (null) UNLESS it holds; every
- *  wire consumer that redacts reads it, and the reference OpenAPI document
- *  types the field nullable.  Absent = the field is always visible. */
-export interface Masked {
-  maskUnless?: ExprIR;
 }
 
 /** A declared `: T` return type (exception-less.md) — an `or`-union or a
@@ -57,7 +49,7 @@ export type FieldAccess = "editable" | "immutable" | "managed" | "token" | "inte
 
 /** A field's `default` is consumed when synthesising a create for an
  *  aggregate with no explicit one. */
-export interface FieldIR extends Sourced, Defaulted, Masked {
+export interface FieldIR extends Sourced, Defaulted {
   name: string;
   type: TypeIR;
   optional: boolean;

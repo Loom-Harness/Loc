@@ -17,6 +17,7 @@ import { copiedDisclosures, entryDisclosures } from "../../src/ir/plan/disclosur
 import { entrySurface } from "../../src/ir/plan/entry-surface.js";
 import { gatheredRead, joinedMembers, maskCovers } from "../../src/ir/plan/gathered-read.js";
 import { maskedAnswers } from "../../src/ir/plan/mask-answers.js";
+import { fieldMask } from "../../src/ir/plan/mask-of.js";
 import {
   allContexts,
   type BoundedContextIR,
@@ -79,7 +80,7 @@ const offenders = (what: RegExp, allowed: readonly string[], files: readonly [st
  *  follows. */
 function tagMasked(loom: EnrichedLoomModel): void {
   const tag = (fields: readonly FieldIR[] | undefined): void => {
-    for (const f of fields ?? []) if (f.maskUnless) f.sensitivity = ["masked"];
+    for (const f of fields ?? []) if (fieldMask(f)) f.sensitivity = ["masked"];
   };
   for (const ctx of allContexts(loom)) {
     for (const a of ctx.aggregates) {

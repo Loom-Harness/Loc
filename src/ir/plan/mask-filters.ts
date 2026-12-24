@@ -32,6 +32,7 @@ import {
   walkWorkflowStmtsDeep,
 } from "../util/walk.js";
 import { forApiRead } from "../util/wire-access.js";
+import { fieldMask } from "./mask-of.js";
 import { type MaskScope, maskScope } from "./mask-scope.js";
 
 /** One read whose answer tells what it compared a `secret` with. */
@@ -89,7 +90,7 @@ export function secretFilters(
     const agg = home.aggregates.find((a) => a.name === owner);
     if (!agg || storedEventField(agg) !== member) return scopeOf(owner).memberLabel(owner, member);
     const vias = home.events.flatMap((e) => {
-      const shown = forApiRead(e.fields).filter((f) => !f.maskUnless);
+      const shown = forApiRead(e.fields).filter((f) => !fieldMask(f));
       return e.fields.filter((f) => !shown.includes(f)).map((f) => `${e.name}.${f.name}`);
     });
     for (const via of vias) inStoredEvent.add(via);

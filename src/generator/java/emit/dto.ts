@@ -1,6 +1,7 @@
 import { createInputFields, isRequiredCreateInput } from "../../../ir/enrich/wire-projection.js";
 import { createRequestRequiredNames } from "../../../ir/plan/create-request-required.js";
 import { answersIdOf, observableWorkflows } from "../../../ir/plan/index.js";
+import { fieldMask } from "../../../ir/plan/mask-of.js";
 import { provenancedCarrier } from "../../../ir/stdlib/generics.js";
 import type {
   EnrichedAggregateIR,
@@ -646,7 +647,7 @@ function wireRecord(
     for (const declaredField of declared.payload.fields) {
       // A masked field is redacted to null by `fromMasked`, so its component
       // takes the nullable wire type, exactly as on the derived path.
-      const f = declaredField.maskUnless ? { ...declaredField, optional: true } : declaredField;
+      const f = fieldMask(declaredField) ? { ...declaredField, optional: true } : declaredField;
       let projected: string;
       if (provNames.has(f.name)) {
         imports.add(`${kernelPkg(basePkg)}.${JAVA_PROVENANCED_RECORD}`);
@@ -661,9 +662,10 @@ function wireRecord(
       }
       args.push(projected);
       const maskedContainment = declaredMaskedPart(f, parts, payloads);
-      if (f.maskUnless) {
+      const seenWhen = fieldMask(f);
+      if (seenWhen) {
         maskedAny = true;
-        const pred = renderJavaExpr(f.maskUnless, {
+        const pred = renderJavaExpr(seenWhen, {
           thisName: "value",
           currentUserExpr: "__maskUser",
         });

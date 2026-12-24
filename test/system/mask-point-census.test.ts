@@ -45,7 +45,7 @@ type Waiver = { deferred: string; reviewUntil: string; blockedBy: string };
 type LiveRenderers = { live: readonly string[]; refusedOnFrozen: PostFreezeConstruct };
 
 /** A read of a field's own mask. */
-const READS_MASK = /\.maskUnless\b|\bcarriesFieldMask\b/;
+const READS_MASK = /\.maskUnless\b|\bfieldMask\b|\bcarriesFieldMask\b/;
 
 /** What a file does with a field's mask. */
 type ReaderRole =
@@ -77,6 +77,7 @@ const READERS: Readonly<Record<string, ReaderRole>> = {
   "src/ir/plan/cache.ts": "declaration",
   "src/ir/plan/history-actor.ts": "flow",
   "src/ir/plan/mask-filters.ts": "flow",
+  "src/ir/plan/mask-of.ts": "carries",
   "src/ir/plan/mask-points.ts": "flow",
   "src/ir/plan/mask-scope.ts": "flow",
   "src/ir/plan/mask-stores.ts": "flow",

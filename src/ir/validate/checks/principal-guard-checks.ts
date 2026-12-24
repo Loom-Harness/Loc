@@ -10,6 +10,7 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { platformFamily } from "../../../language/validators/data/platform-rules.js";
 import { platformBackendOwnedBy } from "../../../util/target-capabilities.js";
 import { isTenancyStampAssignment } from "../../enrich/stream-tenancy.js";
+import { fieldMask } from "../../plan/mask-of.js";
 import type {
   BoundedContextIR,
   DeclaredSystemIR,
@@ -297,7 +298,7 @@ export function validateGuardPrincipalWithoutAuth(
       ];
       for (const agg of maskOwners) {
         for (const f of agg.fields) {
-          if (!readsPrincipal(f.maskUnless)) continue;
+          if (!readsPrincipal(fieldMask(f))) continue;
           diags.push({
             severity: "error",
             message: diagMessage("loom.field-mask-principal-without-auth", {
