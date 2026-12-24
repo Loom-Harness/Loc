@@ -93,12 +93,12 @@
       "why": "the browser event stream is runtime infrastructure outside the document"
     },
     {
-      "route": "POST /files",
-      "why": "the file upload is mounted outside the api and its document (#6280)"
+      "route": "POST /api/files",
+      "why": "the file upload is not in the served document (#6280)"
     },
     {
-      "route": "GET /files/{key}",
-      "why": "the file download is mounted outside the api and its document (#6280)"
+      "route": "GET /api/files/{key}",
+      "why": "the file download is not in the served document (#6280)"
     }
   ],
   "gaps": [
