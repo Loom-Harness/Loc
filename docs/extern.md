@@ -464,6 +464,27 @@ else goes under `value`. A result that does not fit is a `tsc` error in the impl
 `<Name>Result` spells an aggregate `ReadOnlyOrder`, the row without its
 operations; an `Order` fits it, and so does a row a repository loaded.
 
+A body written before the route serialized its result returned an aggregate's
+fields beside `type`. It returns the row now:
+
+```ddd
+queryHandler Either(id: Employee id): Employee or Gone extern;
+```
+
+```ts
+// before
+return { type: "Employee", id: e.id, name: e.name, salary: e.salary, rowVersion: e.rowVersion };
+// after
+return { type: "Employee", value: e };
+```
+
+The old form does not compile, and neither does a value already spelled for the
+wire (`"2.5000"` for a `money`): `tsc` reports it at the `return`, or at the call
+in the generated route when the body declares its own result type. A second,
+larger change to hand-written handlers follows: a repository answers read-only
+rows, and `ctx` gains `work`, which a body passes on to the functions that act on
+them. Adapt a body to the results only, and leave the rest until then.
+
 An `extern` handler may declare an expected failure, `T or E`, like a bodied
 one. The impl returns one variant, tagged by its `type`; an `error` variant
 keeps nothing — the unit of work rolls back and no `ctx.emit` event is
