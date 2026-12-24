@@ -3176,11 +3176,7 @@ function emitCodecStateHelpers(
   const toDomain = (f: StateNumericField, v: string): string =>
     guard(f, v, numericEncode(TS_NUMERIC, f.kind, "repo-read", v));
   const toRow = (f: StateNumericField, v: string): string =>
-    guard(
-      f,
-      v,
-      f.kind === "money" ? numericEncode(TS_NUMERIC, "money", "dto-map", v) : `String(${v})`,
-    );
+    guard(f, v, numericEncode(TS_NUMERIC, f.kind, "repo-write", v));
   const key = instanceKey(wf, table);
   const omitted = codec.map((f) => JSON.stringify(f.name)).join(" | ");
   const loadEntries = codec.map((f) => `${f.name}: ${toDomain(f, `row.${f.name}`)}`).join(", ");

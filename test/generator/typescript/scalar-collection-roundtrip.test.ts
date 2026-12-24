@@ -61,11 +61,9 @@ describe("scalar-collection columns round-trip on drizzle", () => {
 
     // WRITE: the symmetric stringification — a `numeric` column takes strings,
     // exactly as the scalar money field beside it does.
-    expect(repo).toContain(
-      "prices: aggregate.prices.map((__v) => __v.toFixed(4, Decimal.ROUND_HALF_EVEN))",
-    );
-    expect(repo).toContain("rates: aggregate.rates.map((__v) => String(__v))");
-    expect(repo).toContain("one: aggregate.one.toFixed(4, Decimal.ROUND_HALF_EVEN)");
+    expect(repo).toContain("prices: aggregate.prices.map((__v) => storedMoney(__v))");
+    expect(repo).toContain("rates: aggregate.rates.map((__v) => storedDecimal(__v))");
+    expect(repo).toContain("one: storedMoney(aggregate.one)");
     expect(repo).toContain("counts: aggregate.counts,");
   });
 });

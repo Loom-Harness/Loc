@@ -1,5 +1,7 @@
 import { moneyWire } from "../../ir/enrich/codec.js";
+import { lines } from "../../util/code-builder.js";
 import type { NumericTarget } from "../_numeric/target.js";
+import { tsMoneyColumnLabel, tsMoneyIntegerDigits } from "./codec-spelling.js";
 import { T } from "./ts-symbols.js";
 
 const MONEY_WIRE_SCALE = moneyWire().scale;
@@ -32,7 +34,9 @@ export const TS_NUMERIC: NumericTarget = {
     // (`"12.50"` → `"12.5"`), so every dto-map / operation-scalar-return
     // boundary formats explicitly instead.
     "dto-map": (e) => `${e}.toFixed(${MONEY_WIRE_SCALE}, ${T.Decimal}.ROUND_HALF_EVEN)`,
-    "repo-write": (e) => `${e}.toFixed(${MONEY_WIRE_SCALE}, ${T.Decimal}.ROUND_HALF_EVEN)`,
+    // Rounds to the column's scale and refuses a value the column cannot hold
+    // (`renderStoredNumbers`).
+    "repo-write": (e) => `${T.storedMoney}(${e})`,
     // A query-time projection reads a RAW driver value (not yet a `Decimal`
     // instance) for an aggregate select or a GROUP BY key — re-wrap before
     // formatting to the same fixed scale the per-row `dto-map` path uses
@@ -45,6 +49,8 @@ export const TS_NUMERIC: NumericTarget = {
     // `numeric` (decimal) columns hydrate lossy through JS `number` by
     // design — money exists precisely for the case that can't afford this.
     "repo-read": (e) => `Number(${e})`,
+    // `numeric` text; a value that is not finite is refused.
+    "repo-write": (e) => `${T.storedDecimal}(${e})`,
     // A raw aggregate/grouped-key driver value narrows the same way.
     "projection-read": (e) => `Number(${e})`,
   },
@@ -59,3 +65,52 @@ export const TS_NUMERIC: NumericTarget = {
     "projection-read": (e) => `Number(${e})`,
   },
 };
+
+/** The functions of `kernel/stored-numbers.ts` that `module` imports. */
+export function storedNumberFunctions(module: string): string[] {
+  const clause = /import \{([^}]*)\} from "[^"]*\/stored-numbers";/.exec(module)?.[1] ?? "";
+  return clause
+    .split(",")
+    .map((n) => n.trim().split(/\s+as\s+/)[0]!)
+    .filter((n) => n !== "");
+}
+
+/** `kernel/stored-numbers.ts` — the text form of a `money` / `decimal` value a
+ *  row stores.  A value its column cannot hold is the domain floor's "Value out
+ *  of range" (RS-49), raised while the row is built: no statement has run, so
+ *  the enclosing transaction stays usable, and a `NaN`, which Postgres stores
+ *  in a `numeric` column without an error, is refused too.
+ *
+ *  `used` names the functions the project imports; a project that stores no
+ *  money does not depend on decimal.js. */
+export function renderStoredNumbers(used: ReadonlySet<string>): string {
+  const money = used.has("storedMoney");
+  return lines(
+    "// Auto-generated.",
+    "",
+    "/** `value`, refused when it is not a finite number. */",
+    "export function finite<T extends number | { isFinite(): boolean }>(value: T): T {",
+    '  const ok = typeof value === "number" ? Number.isFinite(value) : value.isFinite();',
+    `  if (!ok) throw ${T.DomainError}.arithmeticOverflow();`,
+    "  return value;",
+    "}",
+    used.has("storedDecimal") && [
+      "",
+      "/** The text a `decimal` column stores. */",
+      "export function storedDecimal(value: number): string {",
+      "  return String(finite(value));",
+      "}",
+    ],
+    money && [
+      "",
+      `/** The text a \`money\` column (${tsMoneyColumnLabel()}) stores, rounded half-even to`,
+      " *  its scale; a value with more integer digits than the column is refused. */",
+      `export function storedMoney(value: ${T.Decimal}): string {`,
+      `  const rounded = finite(value).toDecimalPlaces(${MONEY_WIRE_SCALE}, ${T.Decimal}.ROUND_HALF_EVEN);`,
+      `  if (rounded.abs().gte("1e${tsMoneyIntegerDigits()}")) throw ${T.DomainError}.arithmeticOverflow();`,
+      `  return rounded.toFixed(${MONEY_WIRE_SCALE});`,
+      "}",
+    ],
+    "",
+  );
+}

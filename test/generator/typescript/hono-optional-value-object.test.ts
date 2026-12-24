@@ -160,10 +160,10 @@ describe("Hono optional value-object field", () => {
       "office_line1: (aggregate.office == null ? null : aggregate.office!.line1)",
     );
     expect(src).toContain(
-      "office_rent: (aggregate.office == null ? null : aggregate.office!.rent.toFixed(4, Decimal.ROUND_HALF_EVEN))",
+      "office_rent: (aggregate.office == null ? null : storedMoney(aggregate.office!.rent))",
     );
     expect(src).toContain(
-      "office_geo_lat: (aggregate.office == null ? null : String(aggregate.office!.geo.lat))",
+      "office_geo_lat: (aggregate.office == null ? null : storedDecimal(aggregate.office!.geo.lat))",
     );
 
     // The per-hop form: a ternary threaded down as the next receiver and then
@@ -172,6 +172,6 @@ describe("Hono optional value-object field", () => {
     expect(src).not.toContain("(aggregate.office == null ? null : aggregate.office.rent).toString");
 
     // The required sibling still projects unguarded — nothing to guard.
-    expect(src).toContain("home_rent: aggregate.home.rent.toFixed(4, Decimal.ROUND_HALF_EVEN)");
+    expect(src).toContain("home_rent: storedMoney(aggregate.home.rent)");
   });
 });

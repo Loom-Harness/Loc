@@ -87,6 +87,7 @@ export const NODE_FILES = {
   libSchemas: "platform/lib/schemas.ts",
   decimalSetup: "platform/lib/decimal-setup.ts",
   errors: "kernel/errors.ts",
+  storedNumbers: "kernel/stored-numbers.ts",
   kernelEvents: "kernel/events.ts",
   kernelIds: "kernel/ids.ts",
   kernelValueObjects: "kernel/value-objects.ts",

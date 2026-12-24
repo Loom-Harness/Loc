@@ -167,13 +167,13 @@ describe("node/Hono folded-projection body — every statement kind is emitted o
 
   it("a money assign is stored as the column's decimal string", async () => {
     const body = await foldBody(sys("total := e.amount", "total: money"), "amount: money");
-    expect(body).toContain("state.total = (e.amount).toFixed(4, Decimal.ROUND_HALF_EVEN);");
+    expect(body).toContain("state.total = storedMoney(e.amount);");
   });
 
   it("a money `+=` accumulates through decimal.js, not `+` on the stored string", async () => {
     const body = await foldBody(sys("total += e.amount", "total: money"), "amount: money");
     expect(body).toContain(
-      "state.total = new Decimal(state.total ?? 0).plus(e.amount).toFixed(4, Decimal.ROUND_HALF_EVEN);",
+      "state.total = storedMoney(new Decimal(state.total ?? 0).plus(e.amount));",
     );
   });
 

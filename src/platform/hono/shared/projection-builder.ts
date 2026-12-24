@@ -391,8 +391,8 @@ function voLeafValues(
 function toColumn(t: TypeIR | undefined, value: string): string {
   const p = unwrapOptional(t);
   if (p?.kind !== "primitive") return value;
-  if (p.name === "money") return numericEncode(TS_NUMERIC, "money", "repo-write", `(${value})`);
-  if (p.name === "decimal") return `String(${value})`;
+  if (p.name === "money") return numericEncode(TS_NUMERIC, "money", "repo-write", value);
+  if (p.name === "decimal") return numericEncode(TS_NUMERIC, "decimal", "repo-write", value);
   return value;
 }
 
@@ -413,7 +413,7 @@ function accumulate(t: TypeIR | undefined, field: string, op: "+" | "-", value: 
     );
   }
   if (p?.kind === "primitive" && p.name === "decimal") {
-    return `String(Number(${cur} ?? 0) ${op} ${value})`;
+    return numericEncode(TS_NUMERIC, "decimal", "repo-write", `Number(${cur} ?? 0) ${op} ${value}`);
   }
   return `(${cur} ?? 0) ${op} ${value}`;
 }
