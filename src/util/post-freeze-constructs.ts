@@ -273,6 +273,9 @@ const SORTED = [
    *  body: the delivery hooks the reference renders
    *  (`src/ir/plan/test-delivery.ts`). */
   "stmt:settle@e2e",
+  /** `for o in Org.all() { … }` in a tenant-less body: the platform reads every
+   *  open tenant's id, page by page (`src/ir/plan/tenant-loop.ts`). */
+  "stmt:tenantLoop@workflow",
   /** An aggregate operation raising an event in another tenant (an `emit`
    *  inside its `with currentTenant = …` block): the save checks it
    *  against the partner rows and keeps its tenant

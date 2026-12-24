@@ -55,6 +55,7 @@ import type { TerminalReturns } from "../../language/handler-return.js";
 import { handlerReturnGuard, isEarlyFail, terminalReturns } from "../../language/handler-return.js";
 import { queryNamesOf } from "../../language/repo-query-arg.js";
 import { aggregateChainProperty } from "../../language/type-system.js";
+import { typingFor } from "../../language/typing/shared.js";
 import { menuValue } from "../../language/validators/value-menus.js";
 import { repositoryName, upperFirst } from "../../util/naming.js";
 import {
@@ -831,7 +832,7 @@ function lowerWorkflowStatement(
 ): LoweredWorkflowStmt {
   const pre: WorkflowStmtIR[] = [];
   const hoisted = hoistReads(
-    hoistableReads(stmt, reposByName, queryNamesOf(env.ctx)),
+    listsTenants(stmt) ? [] : hoistableReads(stmt, reposByName, queryNamesOf(env.ctx)),
     env,
     { aggsByName, reposByName, repoForAgg },
     pre,
@@ -844,6 +845,11 @@ function lowerWorkflowStatement(
     ...withPre,
     stmt: { ...lowered.stmt, origin: lowered.stmt.origin ?? originFor(stmt) },
   };
+}
+
+/** Is `stmt` a loop over every tenant (`for o in Org.all()`)? */
+function listsTenants(stmt: Statement): boolean {
+  return isForStmt(stmt) && typingFor(stmt).index.tenantLoopRegistry(stmt) !== undefined;
 }
 
 type BodyMaps = {
@@ -1051,7 +1057,9 @@ function lowerWorkflowStatementInner(
     // `for <var> in <iterable> { body }` — bind the loop var to the
     // iterable's element aggregate type, lower the body in that extended
     // scope, then compute the per-iteration saves over the body.
-    const iterable = lowerExpr(stmt.iterable, env);
+    const over = listsTenants(stmt) ? "tenants" : "rows";
+    const iterable: ExprIR =
+      over === "tenants" ? { kind: "list", elements: [] } : lowerExpr(stmt.iterable, env);
     const iterableType = passType(stmt.iterable, env);
     const elementType = iterableType.kind === "array" ? iterableType.element : undefined;
     const varAggName = elementType?.kind === "entity" ? elementType.name : "Unknown";
@@ -1082,6 +1090,7 @@ function lowerWorkflowStatementInner(
         kind: "for-each",
         var: stmt.var,
         varAggName,
+        over,
         iterable,
         body,
         savesPerIteration,

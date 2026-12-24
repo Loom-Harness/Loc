@@ -74,6 +74,7 @@ import { rowRuledEvents } from "../../plan/row-ruled-events.js";
 import { servedRows } from "../../plan/served-rows.js";
 import { storedEventNames } from "../../plan/stored-events.js";
 import { structuralCrossings } from "../../plan/structural-crossings.js";
+import { tenantLoopsOf } from "../../plan/tenant-loop.js";
 import { movingTests } from "../../plan/test-clock.js";
 import { deliveryTests } from "../../plan/test-delivery.js";
 import { sendsIn } from "../../plan/workflow-sends.js";
@@ -1384,6 +1385,15 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       }
       return uses;
     },
+  },
+  "stmt:tenantLoop@workflow": {
+    label: "a `for` over every tenant",
+    backend: (ctx) =>
+      tenantLoopsOf(ctx).map(({ loop, source }) => ({
+        what: `'for ${loop.var} in ${loop.varAggName}.all()' in ${source}`,
+        source,
+        origin: loop.origin,
+      })),
   },
   "storage:severalDatabases@deployable": {
     label: "a deployable that keeps state in more than one Postgres database",

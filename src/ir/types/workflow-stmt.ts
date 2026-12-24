@@ -217,6 +217,12 @@ export type WorkflowStmtIR = (
       kind: "for-each";
       var: string;
       varAggName: string;
+      /** What the loop runs over.  `rows` is a list the body bound (`iterable`
+       *  names it).  `tenants` is every open tenant of the registry
+       *  (`for o in Org.all()` in a tenant-less body): the platform reads their
+       *  ids, no repository does, and `iterable` is an empty list.  Ask
+       *  `src/ir/plan/tenant-loop.ts`. */
+      over: "rows" | "tenants";
       iterable: ExprIR;
       body: WorkflowStmtIR[];
       savesPerIteration: { name: string; aggName: string; repoName: string }[];
