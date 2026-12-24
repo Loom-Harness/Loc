@@ -1,0 +1,25 @@
+{
+  "title": "a read's audit entry belongs to the tenant of the row it is about, and names the person a service principal read for",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "note": "The frozen backends refuse a read observer with `loom.target-frozen-unsupported`.",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "behavioural": {
+    "xfail": {
+      "mikroorm": {
+        "//": "A read is recorded through the drizzle repositories; the mikroorm adapter refuses the fixture at generate time with loom.observe-persistence-unsupported (registered under #7261).",
+        "issue": "#7261",
+        "expect": "error",
+        "match": "loom\\.observe-persistence-unsupported",
+        "reason": "a read observer renders on drizzle only; `persistence: mikroorm` refuses it honestly at generate time"
+      }
+    }
+  }
+}

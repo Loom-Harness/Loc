@@ -530,8 +530,11 @@ const REGISTER_FILE = path.join(srcRoot, "diagnostics", "unsupported-register.ts
  *  14 -> 15: `loom.observe-read-unsupported` joined.  `observe onRead` and
  *  `onDisclose` are checked, and the node response that would run them does not
  *  render yet, so it refuses them (#7283).
+ *
+ *  15 -> 14: `loom.observe-read-unsupported` left.  The node response records
+ *  what it serves (#7283).
  */
-const MAX_OPEN_GAPS = 15;
+const MAX_OPEN_GAPS = 14;
 
 /** Exact count of `seam` rows.  Changes only for a reviewed reason: a gate
  *  deleted (down), a new target registered that turns a seam back into a live

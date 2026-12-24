@@ -1,5 +1,4 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { factsFor } from "../../../platform/metadata.js";
 import { SERVED_SUBJECT_MEMBERS } from "../../../util/observe-ambient.js";
 import {
   copiedDisclosures,
@@ -49,8 +48,8 @@ import {
 //     nothing says whose data a field is, and `loom.disclosure-unnamed` when
 //     it leaves with no row to name: in a grouped projection, as a copy, or in
 //     a part answered without its aggregate;
-//   - `loom.observe-read-unsupported`: no live backend renders one yet.  The
-//     frozen ones refuse it with `loom.target-frozen-unsupported`.
+//   - `loom.observe-persistence-unsupported`: `persistence: mikroorm` renders
+//     none.  The frozen backends refuse one with `loom.target-frozen-unsupported`.
 // ---------------------------------------------------------------------------
 
 /** What a body may not read, by the expression that reads it. */
@@ -114,12 +113,12 @@ export function validateReadObservers(
       validateAppendTarget({ name: owner }, t, aggregates, at(observer), diags);
   }
   for (const d of sys?.deployables ?? []) {
-    if (!d.contextNames.includes(ctx.name) || factsFor(d.platform)?.frozen !== false) continue;
+    if (d.persistence !== "mikroorm" || !d.contextNames.includes(ctx.name)) continue;
     const { observer, aggregate } = declared[0]!;
     diags.push({
       severity: "error",
-      code: "loom.observe-read-unsupported",
-      message: diagMessage("loom.observe-read-unsupported", {
+      code: "loom.observe-persistence-unsupported",
+      message: diagMessage("loom.observe-persistence-unsupported#read", {
         context: aggregate ? `${ctx.name}.${aggregate.name}` : ctx.name,
         deployable: d.name,
       }),

@@ -120,18 +120,10 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     site: "src/ir/validate/checks/observe-checks.ts#validateObservers",
     what:
       "an `observe` member on an aggregate a `persistence: mikroorm` node deployable hosts: the " +
-      "observer step renders in the drizzle repository's save and delete only",
+      "observer step renders in the drizzle repository's save and delete only.  A context with a " +
+      "read observer (`is readAudited`, `is disclosureAudited`) is refused there too " +
+      "(`read-observe-checks.ts`): a read is recorded through the drizzle repositories only",
     mission: "#7261",
-  },
-  {
-    code: "loom.observe-read-unsupported",
-    kind: "gap",
-    site: "src/ir/validate/checks/read-observe-checks.ts#validateReadObservers",
-    what:
-      "an `observe onRead | onDisclose` member (`is readAudited`, `is disclosureAudited`) a live " +
-      "backend hosts: no generated read runs one, so a model using it is refused rather than " +
-      "served unrecorded",
-    mission: "#7283",
   },
   {
     code: "loom.datasource-several-databases-unsupported",

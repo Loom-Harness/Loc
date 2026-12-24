@@ -76,7 +76,8 @@ function merged(a: ServedRow, b: ServedRow): ServedRow {
 export type ServedRows = Served;
 
 /** Run `read`, record the rows its answer holds, then hand the answer back.
- *  Nothing is answered when the record fails. */
+ *  Nothing is answered when the record fails: the request ends as an internal
+ *  error. */
 export async function recordingReads<T>(
   at: ReadsAt,
   name: string,
@@ -84,7 +85,12 @@ export async function recordingReads<T>(
 ): Promise<T> {
   const served = new Served();
   const answer = await read(served);
-  await served.record(at, name);
+  try {
+    await served.record(at, name);
+  } catch (cause) {
+    // Not the caller's fault, whatever an observer's body raised: never a 4xx.
+    throw new Error(`the read ${name} was not recorded`, { cause });
+  }
   return answer;
 }
 

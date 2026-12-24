@@ -1,12 +1,11 @@
-// Read audit on node: wiring no booted tier covers while phase 7 refuses a read
-// observer (`loom.observe-read-unsupported`).  What the generated code records
-// is a corpus fixture's claim once a backend renders every exit; here: which
-// files exist, that an exit cannot skip the record, and that a model without a
-// read observer is untouched.
+// Read audit on node: wiring no booted tier can observe.  What the generated
+// code records is the `read-audit*` corpus fixtures' claim; here: which files
+// exist, that an exit cannot skip the record, and that a model without a read
+// observer is untouched.
 
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
-import { generateSystemFilesUnchecked } from "../../_helpers/generate.js";
+import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const M = "mask unless currentUser.role == medic";
 const model = (ctx: string, visit: string, body = "") => `
@@ -35,26 +34,22 @@ system Clinic {
 }
 language Domain { term Patient { plural: Patients } term Visit { plural: Visits } }`;
 
-const generate = (source: string) =>
-  generateSystemFilesUnchecked(
-    source,
-    "phase 7 refuses a read observer until every exit renders one; this is the emitter's half",
-  );
-
 const RECORDER = "d/wards/read-recorder.ts";
 const KIT = "d/platform/recording-reads.ts";
 
 describe("read audit on node", () => {
   let files: ReadonlyMap<string, string>;
   beforeAll(async () => {
-    files = await generate(model("is disclosureAudited", "is readAudited"));
+    files = await generateSystemFiles(model("is disclosureAudited", "is readAudited"));
   }, 60_000);
 
   it("ships the kit verbatim, and only with a read observer", async () => {
     expect(files.get(KIT)).toBe(readFileSync("kit/node/platform/recording-reads.ts", "utf8"));
-    const plain = await generate(model("", "is changeAudited"));
+    const plain = await generateSystemFiles(model("", "is changeAudited"));
     expect([plain.has(KIT), plain.has(RECORDER)]).toEqual([false, false]);
-    expect([...plain.values()].join("\n")).not.toMatch(/ServedRows|recordingReads|runRead|appendAll/);
+    expect([...plain.values()].join("\n")).not.toMatch(
+      /ServedRows|recordingReads|runRead|appendAll/,
+    );
   });
 
   it("every call of an observed serializer sits in a recorded read", () => {
@@ -64,9 +59,7 @@ describe("read audit on node", () => {
       for (const line of text.split("\n")) {
         if (!/\b(visit|patient)Wire\(/.test(line)) continue;
         calls++;
-        expect(line, path).toMatch(
-          /recordingReads\(\{ db, events \}, "\w+", async \(served\) => /,
-        );
+        expect(line, path).toMatch(/recordingReads\(\{ db, events \}, "\w+", async \(served\) => /);
       }
     }
     // By id and as a page, for each of the two aggregates.
@@ -92,7 +85,7 @@ describe("read audit on node", () => {
 
   it("an event raised by a read is recorded with the rows", async () => {
     const emits = "observe onRead { emit Seen { shape: served.shape } }";
-    const recorder = (await generate(model("", "is readAudited", emits))).get(RECORDER)!;
+    const recorder = (await generateSystemFiles(model("", "is readAudited", emits))).get(RECORDER)!;
     expect(recorder).toContain('raised.push({ type: "Seen", shape: served.shape })');
     expect(recorder).toMatch(
       /transaction\(async \(tx\)[\s\S]*appendAll[\s\S]*recordDurable\?\.\(raised, tx\)/,

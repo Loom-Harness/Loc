@@ -73,8 +73,6 @@ async function errors(p: Parts): Promise<{ code: string; message: string }[]> {
 }
 const codes = async (p: Parts): Promise<string[]> => (await errors(p)).map((e) => e.code);
 
-const UNRENDERED = "loom.observe-read-unsupported";
-
 async function wards(p: Parts): Promise<BoundedContextIR> {
   const { model: ast, errors: bad } = await parseString(model(p));
   expect(bad).toEqual([]);
@@ -82,13 +80,13 @@ async function wards(p: Parts): Promise<BoundedContextIR> {
 }
 
 describe("read observers", () => {
-  it("a sound model meets only the refusal of the backend that would not run it", async () => {
-    expect(await codes({ visit: "is readAudited" })).toEqual([UNRENDERED]);
-    expect(await codes({ ctx: "is disclosureAudited" })).toEqual([UNRENDERED]);
-    expect(await codes({ members: `observe onRead when served.id != "x" { ${RECORD} }` })).toEqual([
-      UNRENDERED,
-    ]);
-    expect(await codes({ members: `observe onDisclose(phi) { ${RECORD} }` })).toEqual([UNRENDERED]);
+  it("a sound model is accepted", async () => {
+    expect(await codes({ visit: "is readAudited" })).toEqual([]);
+    expect(await codes({ ctx: "is disclosureAudited" })).toEqual([]);
+    expect(await codes({ members: `observe onRead when served.id != "x" { ${RECORD} }` })).toEqual(
+      [],
+    );
+    expect(await codes({ members: `observe onDisclose(phi) { ${RECORD} }` })).toEqual([]);
     expect(await codes({})).toEqual([]);
   });
 
@@ -116,12 +114,9 @@ describe("read observers", () => {
     const reading = (expr: string, on = "onRead") =>
       codes({ members: `observe ${on} when ${expr} { ${RECORD} }` });
     for (const e of [`this.notes == "x"`, `notes == "x"`, `persisted.notes == "x"`])
-      expect(
-        (await reading(e)).filter((c) => c !== UNRENDERED),
-        e,
-      ).not.toEqual([]);
+      expect(await reading(e), e).not.toEqual([]);
     expect(await reading(`served.subjectId == "x"`)).toContain("loom.observe-read-body");
-    expect(await reading(`served.subjectId == "x"`, "onDisclose")).toEqual([UNRENDERED]);
+    expect(await reading(`served.subjectId == "x"`, "onDisclose")).toEqual([]);
   });
 
   it("a body appends only where any observer may", async () => {
@@ -139,16 +134,14 @@ describe("whose data was disclosed", () => {
     expect(await codes({ ctx: "is disclosureAudited", notes: bare })).toContain(UNRESOLVED);
     expect(await codes({ visit: "is readAudited", notes: bare })).toContain(UNRESOLVED);
     expect(await codes({ notes: bare })).toEqual([]);
-    expect(await codes({ members: `observe onRead { ${RECORD} }`, notes: bare })).toEqual([
-      UNRENDERED,
-    ]);
+    expect(await codes({ members: `observe onRead { ${RECORD} }`, notes: bare })).toEqual([]);
   });
 
   it("is asked of the fields an `onDisclose(…)` list chooses", async () => {
     const on = (tag: string) =>
       codes({ members: `observe onDisclose(${tag}) { ${RECORD} }`, notes: "sensitive(phi)" });
     expect(await on("phi")).toContain(UNRESOLVED);
-    expect(await on("pii")).toEqual([UNRENDERED]);
+    expect(await on("pii")).toEqual([]);
   });
 
   it("names a reference of the row, observed or not", async () => {
