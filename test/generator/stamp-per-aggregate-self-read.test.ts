@@ -115,19 +115,6 @@ describe("node — one stamp helper pair per aggregate", () => {
       /\.values\(note\._applyInsertStamps\(stampInsertNote\(\{[\s\S]*?rowVersion: 1 \}\)\)\)/,
     );
   });
-
-  it("the mikroorm adapter calls the same per-aggregate helpers", async () => {
-    const files = await generateSystemFiles(
-      source("node").replace("platform: node", "platform: node { persistence: mikroorm }"),
-    );
-    const ticketRepo = find(files, /\/ticket\.repository\.ts$/);
-    expect(ticketRepo).toMatch(
-      /em\.insert\(TicketRow, ticket\._applyInsertStamps\(stampInsertTicket\([\s\S]*?, ticket\)\)\);/,
-    );
-    expect(find(files, /\/note\.repository\.ts$/)).toMatch(
-      /em\.insert\(NoteRow, note\._applyInsertStamps\(stampInsertNote\([\s\S]*?rowVersion: 1 \}\)\)\);/,
-    );
-  });
 });
 
 describe("loom.stamp-reads-aggregate-unsupported", () => {

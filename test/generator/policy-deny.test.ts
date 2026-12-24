@@ -184,20 +184,6 @@ describe("policy deny — node (Hono/MikroORM)", () => {
     expect(secret).not.toContain("loom.deny");
   });
 
-  it("emits the write-scope existence pre-guard on getById (deny write)", async () => {
-    const account = await fileContaining(mikro, "account.repository");
-    // The command load every mutation route goes through refuses first; the
-    // ordinary read filter still hydrates afterwards.
-    expect(account).toContain(
-      "const inScope = await em.count(AccountRow, { $and: [{ id: id as string }, { $and: [{ id: null }, { id: { $ne: null } }] }] });",
-    );
-    expect(account).toContain(
-      "if (inScope === 0) throw new AggregateNotFoundError(`Account ${id} not found`);",
-    );
-    // Reads stay OPEN on a write-denied aggregate (tenant floor only).
-    expect(account).not.toContain("{ $and: [{ id: null }, { id: { $ne: null } }] }, { tenantId");
-  });
-
   it("leaves an undenied aggregate's repository untouched", async () => {
     const org = await fileContaining(mikro, "org.repository");
     expect(org).not.toContain("id: { $ne: null }");

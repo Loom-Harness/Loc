@@ -796,13 +796,12 @@ function existsSql(e: Extract<ExprIR, { kind: "exists" }>, sc: ExistsSqlScope): 
   const pred = rawPredicateSql(e.where, sub);
   if (pred === null) return null;
   terms.push(pred);
-  // The quantified aggregate's own read scope, over its own alias, reading the
-  // AMBIENT principal: the enclosing read may not have threaded one.
+  // The quantified aggregate's own read scope, over its own alias, for the user the
+  // enclosing read compares with.
   const own: ExistsSqlScope = {
     ...sc,
     outer: alias,
     rows,
-    acc: `${T.requireCurrentUser}()`,
     aggs: pool,
     assocs: inner.associations ?? [],
   };

@@ -5,8 +5,9 @@
 // of `globex`, or for nobody, inside a request of ann of `acme`:
 //
 //   read     by id, by ids and the list answer bo's rows and none of ann's, where the
-//            filter stands on the table and where it runs over the loaded row.  Nobody
-//            is answered no row, and never ann's
+//            filter stands on the table and where it runs over the loaded row; an
+//            `exists` looks among bo's rows alone.  Nobody is answered no row, and
+//            never ann's
 //   compare  a predicate that names the user compares with bo
 //   stamp    a row bo creates carries his tenant and his id, and so does its change
 //   ambient  opened as today's code does, it still works for ann
@@ -51,6 +52,8 @@ import { unboundedWork } from ${J(join(dir, "platform/work.ts"))};
 ${Object.keys(SHAPES)
   .map((n) => `import { ${n} } from ${J(join(dir, `desk/${stem(n)}.ts`))};\nimport { ${n}Repository } from ${J(join(dir, `desk/${stem(n)}.repository.ts`))};`)
   .join("\n")}
+import { Tag } from ${J(join(dir, "desk/tag.ts"))};
+import { TagRepository } from ${J(join(dir, "desk/tag.repository.ts"))};
 import { Ledger } from ${J(join(dir, "desk/ledger.ts"))};
 import { LedgerRepository } from ${J(join(dir, "desk/ledger.repository.ts"))};
 
@@ -104,6 +107,10 @@ export async function run() {
         const nobody = await list(opened(Repository, anonymousScope())).then((ids) => ids.join(), () => "");
         check("read: nobody is answered no row", nobody === "", nobody);
         if (name === "Plain") {
+          // ann has the tag, and bo has none.
+          await new TagRepository(orm.em, events).save(Tag.create({ title: "t" }));
+          const tagged = [await forBo.findTagged("t"), await ambient.findTagged("t")].map((rows) => rows.map((x) => x.id).join());
+          check("read: a row another one must exist for", tagged[0] === "" && tagged[1] === hers.id, tagged);
           const mine = async (repo) => (await repo.findMineTitled("t")).map((x) => x.id).join();
           check("compare: the user of a criterion", (await mine(forBo)) === his.id && (await mine(ambient)) === hers.id, { bo: await mine(forBo), ann: await mine(ambient) });
         }

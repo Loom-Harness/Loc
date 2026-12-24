@@ -76,8 +76,8 @@ describe("capability filter principal terms render on every backend", () => {
     // The filter is a default schema filter: its `cond` runs per query, so the
     // principal's terms are decided when the query runs.
     const repo = await emitted("node { persistence: mikroorm }", /host\/entities\.ts$/);
-    expect(repo).toContain('[raw(requireCurrentUser().role === "agent" ? "1 = 1" : "1 = 0")]: []');
-    expect(repo).toContain('[raw(requireCurrentUser().tier === "Gold" ? "1 = 1" : "1 = 0")]: []');
+    expect(repo).toContain('[raw(filterUser(em).role === "agent" ? "1 = 1" : "1 = 0")]: []');
+    expect(repo).toContain('[raw(filterUser(em).tier === "Gold" ? "1 = 1" : "1 = 0")]: []');
     expect(repo).toMatch(/import \{[^}]*\braw\b[^}]*\} from "@mikro-orm\/core";/);
   });
 
