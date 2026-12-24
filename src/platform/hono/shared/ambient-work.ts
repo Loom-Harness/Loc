@@ -1,0 +1,106 @@
+// `platform/ambient-work.ts`: the `work` of code no entry hands one to yet (#7878,
+// step 10).  A converted repository opened by such code is opened with
+//
+//   openOrders(ambientWork(db, events))
+//
+// Its caller is whoever the ambient frame names when the repository asks, and its
+// events go to today's dispatcher, each in the frame today's save opens for it.  Each
+// converted entry removes its uses; the last one deletes this file, and then `tsc`
+// finds any place that was missed.
+
+import { jsGlobal } from "../../../generator/_imports/ts.js";
+import { authModule, NODE_MODULES, obsModule } from "../../../generator/typescript/layout.js";
+import { lines } from "../../../util/code-builder.js";
+
+export function renderAmbientWork(plan: {
+  /** The deployable has a sign-in, so a frame may name a caller. */
+  readonly signIn: boolean;
+  /** An event may be raised in another tenant, for a partner. */
+  readonly crossTenant: boolean;
+}): string {
+  return `${lines(
+    "// Auto-generated.",
+    "// The `work` of code that is not handed one yet: the ambient frame's caller, and",
+    "// the dispatcher its events went to before.",
+    ...(plan.signIn
+      ? [
+          `import { requestContext } from "${obsModule("als")}";`,
+          `import { anonymousScope, type Db, principalScope, reactionScope } from "${NODE_MODULES.store}";`,
+          `import { type Delivery, type Raised, unboundedWork, type Work } from "${NODE_MODULES.work}";`,
+          `import { reactionTo, type SignedIn } from "${authModule("callers")}";`,
+          `import { currentEventOrigin, type EventOrigin, runAsEventOrigin${plan.crossTenant ? ", runAsRaised" : ""} } from "${authModule("middleware")}";`,
+          `import type { User } from "${authModule("user-types")}";`,
+        ]
+      : [
+          `import { type AnonymousScope, anonymousScope, type Db } from "${NODE_MODULES.store}";`,
+          `import { type Delivery, type Raised, unboundedWork, type Work } from "${NODE_MODULES.work}";`,
+        ]),
+    "",
+    "/** What the code before `work` dispatches through. */",
+    "interface Dispatcher<E> {",
+    "  dispatch(event: E): Promise<void>;",
+    "  recordDurable?(events: readonly E[], tx: unknown): Promise<E[]>;",
+    "}",
+    "",
+    ...(plan.signIn
+      ? [
+          "/** Without a frame (a seed, a timer) it is the system, in no tenant; a request",
+          " *  nobody signed in to is nobody's.  The type says signed in, as today's code",
+          " *  assumes: nobody has no tenant, so a scoped read finds nothing and a stamped",
+          " *  write is refused. */",
+          "function ambientCaller(): SignedIn {",
+          "  const frame = requestContext();",
+          '  if (frame === undefined) return reactionTo(null, "no ambient caller");',
+          "  const user = (frame.currentUser ?? undefined) as User | undefined;",
+          "  if (user === undefined) return anonymousScope() as never;",
+          "  // The origin says which tenant this one was entered from, which the user does not:",
+          "  // without it, what the caller raises here would carry them across.",
+          "  const { tenant, sentFrom = null } = currentEventOrigin()!;",
+          "  if (!user.isSystem) return principalScope(user, tenant, sentFrom);",
+          "  const enteredFrom = sentFrom === (user.sentFrom ?? null) ? null : sentFrom;",
+          '  return reactionScope(user, tenant, "the ambient caller", enteredFrom);',
+          "}",
+          "",
+          "/** Run `body` in the frame of `origin`: the ambient one when it is in the same",
+          " *  tenant, so what a request causes stays in the request's log. */",
+          "function within<T>(origin: unknown, body: () => Promise<T>): Promise<T> {",
+          "  const raisedIn = origin as EventOrigin | null;",
+          "  const here = currentEventOrigin()?.tenant ?? null;",
+          "  if (raisedIn === null || (raisedIn.tenant ?? null) === here) return body();",
+          "  return runAsEventOrigin(raisedIn, body);",
+          "}",
+        ]
+      : ["const within = <T>(_origin: unknown, body: () => Promise<T>): Promise<T> => body();"]),
+    "",
+    "export function ambientWork<E extends { readonly type: string }>(",
+    "  db: Db,",
+    "  events: Dispatcher<E>,",
+    `): Work<${plan.signIn ? "SignedIn" : "AnonymousScope"}> {`,
+    "  const delivery: Delivery = {",
+    "    async record(raised, tx) {",
+    "      if (events.recordDurable === undefined) return raised;",
+    "      const rest: Raised[] = [];",
+    `      for (const origin of new ${jsGlobal("Set")}(raised.map((one) => one.origin))) {`,
+    "        const together = raised.filter((one) => one.origin === origin);",
+    "        const kept: readonly unknown[] = await within(origin, () =>",
+    "          events.recordDurable!(together.map((one) => one.event as E), tx),",
+    "        );",
+    "        rest.push(...together.filter((one) => kept.includes(one.event)));",
+    "      }",
+    "      return rest;",
+    "    },",
+    plan.crossTenant
+      ? "    deliver: (one) => within(one.origin, () => runAsRaised(one.event, () => events.dispatch(one.event as E))),"
+      : "    deliver: (one) => within(one.origin, () => events.dispatch(one.event as E)),",
+    "    // The dispatcher decides itself which listener's failure to log.",
+    "    failed(_raised, error) {",
+    "      throw error;",
+    "    },",
+    "    unwritten(_caller, error) {",
+    "      throw error;",
+    "    },",
+    "  };",
+    `  return unboundedWork(db, ${plan.signIn ? "ambientCaller" : "anonymousScope"}, delivery);`,
+    "}",
+  )}\n`;
+}

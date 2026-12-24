@@ -312,3 +312,58 @@ function begin<T>(db: Db, level: string | undefined, body: (tx: Db) => Promise<T
     "transactional" in db ? handle.transactional!(body, options) : handle.transaction!(body, options)
   ) as Promise<T>;
 }
+
+/** The `work` of code that no entry hands one to yet.  It goes with the last such
+ *  caller (#7878, step 10).
+ *
+ *  Nothing bounds it, so it never ends, and every call is a unit of its own: two
+ *  transactions side by side on one are two transactions.  `caller` is asked at each
+ *  use.  `db` may already be an open transaction, which this cannot see, so nothing is
+ *  written apart from here. */
+export function unboundedWork<Caller>(
+  connections: Connections,
+  caller: () => Caller,
+  delivery: Delivery,
+): Work<Caller> {
+  return new Unbounded(connections, caller, delivery);
+}
+
+class Unbounded<out Caller> extends Work<Caller> {
+  readonly #caller: () => Caller;
+  readonly #open: <Other>(caller: Other) => Work<Other>;
+
+  constructor(connections: Connections, caller: () => Caller, delivery: Delivery) {
+    const db = connections instanceof Map ? undefined : (connections as Db);
+    super(connections, db, undefined as Caller, delivery, unit(undefined));
+    this.#caller = caller;
+    this.#open = (caller) => new Work(connections, db, caller, delivery, unit(undefined));
+    Object.defineProperty(this, "caller", { get: caller });
+  }
+
+  override run<T>(body: (db: Db) => Promise<T>): Promise<T> {
+    return this.#open(undefined).run(body);
+  }
+
+  override transaction<T>(
+    body: (work: Work<Caller>) => Promise<T>,
+    level?: string,
+  ): Promise<T> {
+    return this.#open(this.#caller()).transaction(body, level);
+  }
+
+  override raise(raised: readonly Raised[]): Promise<void> {
+    return this.#open(undefined).raise(raised);
+  }
+
+  override as<Other>(caller: Other): Work<Other> {
+    return this.#open(caller);
+  }
+
+  override on(name: string): Work<Caller> {
+    return this.#open(this.#caller()).on(name);
+  }
+
+  override async apart(): Promise<void> {
+    throw new Error("nothing is written apart before the entry opens its `work`");
+  }
+}

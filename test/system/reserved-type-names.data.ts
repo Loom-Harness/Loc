@@ -57,10 +57,12 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     // it under an alias beside a domain type of the same name.
     "Caller",
     // The unit of work and the callers (`platform/work.ts`,
-    // `platform/auth/callers.ts`) bind no model name.
+    // `platform/auth/callers.ts`, `platform/ambient-work.ts`) bind no model name.
+    "AnonymousScope",
     "Anyone",
     "CallerLookups",
     "Db",
+    "Delivery",
     "PrincipalScope",
     "Raised",
     "ReactionScope",

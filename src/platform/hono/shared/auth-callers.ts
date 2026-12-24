@@ -197,7 +197,7 @@ export function renderCallers(plan: CallersPlan): string {
     "",
     "/** The tenant an insert is stamped with; `refusal` says what the caller lacks. */",
     "export function stampedTenant(caller: SignedIn, refusal: string): string {",
-    `  if (caller.tenant === null || caller.tenant === "") throw new ${T.ForbiddenError}(refusal);`,
+    `  if (caller.tenant == null || caller.tenant === "") throw new ${T.ForbiddenError}(refusal);`,
     "  return caller.tenant;",
     "}",
     "",
