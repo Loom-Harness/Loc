@@ -120,7 +120,7 @@ export function renderDapperTphBaseReaderImpl(
   const princSuffix = princ.length > 0 ? `, ${princ.join(", ")}` : "";
   const princObj = princ.length > 0 ? `new { ${princ.join(", ")} }` : "null";
 
-  const delegateField = (s: ConcreteShape): string => `_${N.stem(s.agg.name)}Repo`;
+  const delegateField = (s: ConcreteShape): string => `_${N.stem(plural(s.agg.name))}`;
   const usings = [
     ...new Set([
       `using ${ns}.${ROLE_ROOT.Domain}.${plural(base.name)};`,
@@ -186,11 +186,11 @@ export function renderDapperTphBaseReaderImpl(
     ...delegated.map((s) => `    private readonly I${s.agg.name}Repository ${delegateField(s)};`),
     "",
     `    public ${base.name}Repository(NpgsqlDataSource db${delegated
-      .map((s) => `, I${s.agg.name}Repository ${N.stem(s.agg.name)}Repo`)
+      .map((s) => `, I${s.agg.name}Repository ${N.stem(plural(s.agg.name))}`)
       .join("")})`,
     "    {",
     "        _db = db;",
-    ...delegated.map((s) => `        ${delegateField(s)} = ${N.stem(s.agg.name)}Repo;`),
+    ...delegated.map((s) => `        ${delegateField(s)} = ${N.stem(plural(s.agg.name))};`),
     "    }",
     "",
     "    private abstract class BaseRow",

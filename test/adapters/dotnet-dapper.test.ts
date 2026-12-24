@@ -1018,8 +1018,10 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
     const base = inlineDapperScope(
       dotnetFile(files, "api/Infrastructure/Repositories/PartyRepository.cs")!,
     );
-    expect(base).toContain("result.AddRange((await _customerRepo.All(cancellationToken)).Select(");
-    expect(base).toContain("result.AddRange((await _vendorRepo.All(cancellationToken)).Select(");
+    expect(base).toContain(
+      "result.AddRange((await _customers.AllAsync(cancellationToken)).Select(",
+    );
+    expect(base).toContain("result.AddRange((await _vendors.AllAsync(cancellationToken)).Select(");
     expect(base).toContain("return result.OrderBy(r => r.Key).Select(r => r.Row).ToList();");
   });
 

@@ -18,6 +18,7 @@ import { reservedLocal } from "../cs-names.js";
 import { CS_NAME } from "../cs-symbols.js";
 import { csIdValueClrType, projectEntityExpr } from "../dto-mapping.js";
 import { efSetName } from "../ef-read-source.js";
+import { csFindMethodName } from "../find-method-name.js";
 import { ROLE_ROOT } from "../layout.js";
 import { collectCsExprUsings } from "../render-expr.js";
 import { csProducesProblem } from "../wire-policy-cs.js";
@@ -161,8 +162,8 @@ function renderTpcBaseReaderImpl(
   ns: string,
 ): string {
   const B = base.name;
-  const field = (c: EnrichedAggregateIR): string => `_${N.stem(c.name)}Repo`;
-  const ctorParam = (c: EnrichedAggregateIR): string => `${N.stem(c.name)}Repo`;
+  const field = (c: EnrichedAggregateIR): string => `_${N.stem(plural(c.name))}`;
+  const ctorParam = (c: EnrichedAggregateIR): string => `${N.stem(plural(c.name))}`;
   const concretes = variants.map((v) => v.agg);
   const concreteUsings = [
     ...new Set(concretes.map((c) => `using ${ns}.${ROLE_ROOT.Domain}.${plural(c.name)};`)),
@@ -197,7 +198,7 @@ function renderTpcBaseReaderImpl(
       `        var result = new List<(IComparable Key, ${B} Row)>();`,
       ...concretes.map(
         (c) =>
-          `        result.AddRange((await ${field(c)}.All(cancellationToken)).Select(x => ((IComparable)x.Id.Value, (${B})x)));`,
+          `        result.AddRange((await ${field(c)}.${csFindMethodName("all")}(cancellationToken)).Select(x => ((IComparable)x.Id.Value, (${B})x)));`,
       ),
       "        return result.OrderBy(r => r.Key).Select(r => r.Row).ToList();",
       "    }",

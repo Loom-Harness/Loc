@@ -479,7 +479,7 @@ const CS_TARGET: ExprTarget<CsRenderContext> = {
   // An in-app `exists`: the handler holding the gate has the quantified
   // aggregate's repository injected (`csExistsReadDeps`).
   existsRead: (e, args) =>
-    `((await ${csExistsReadField(e.aggregate)}.${upperFirst(e.read.find)}(${[...args, "cancellationToken"].join(", ")})) != null)`,
+    `((await ${csExistsReadField(e.aggregate)}.${csFindMethodName(e.read.find)}(${[...args, "cancellationToken"].join(", ")})) != null)`,
 };
 
 /** The handler field an in-app `exists` over `aggregate` reads through. */
