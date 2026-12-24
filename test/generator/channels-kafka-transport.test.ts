@@ -87,7 +87,7 @@ describe("kafka log transport (M-T4.4 slice 4)", () => {
       // deployables, competing within).
       expect(mod).toContain("const consumer = kafka.consumer({ groupId: group ?? address });");
       expect(mod).toContain(
-        't.subscribe(b.address, b.queue || b.transport === "kafka" ? b.group : null, async (envelope) => {',
+        't.subscribe(b.address, b.queue || (b.transport as string) === "kafka" ? b.group : null, async (envelope) => {',
       );
       // Dead-letter v1: park onto <address>.dlq + advance.
       expect(mod).toContain(
