@@ -337,9 +337,9 @@ test e2e "routed handlers answer" against d {
 
 ```ts
 // e2e/HandlerTriad.e2e.test.ts
-expect(await __route("POST", `${base}/api/echo/${encodeURIComponent(String("hi"))}`)).toBe("hi");
-expect(await __route("GET", `${base}/api/sum/${encodeURIComponent(String(2))}/${encodeURIComponent(String(3))}`)).toBe(5);
-expect(await __route("GET", `${base}/api/orders/${encodeURIComponent(String("11111111-1111-4111-8111-111111111111"))}/replacements`)).toBe(0);
+expect(await route("POST", `${base}/api/echo/${encodeURIComponent(String("hi"))}`)).toBe("hi");
+expect(await route("GET", `${base}/api/sum/${encodeURIComponent(String(2))}/${encodeURIComponent(String(3))}`)).toBe(5);
+expect(await route("GET", `${base}/api/orders/${encodeURIComponent(String("11111111-1111-4111-8111-111111111111"))}/replacements`)).toBe(0);
 ```
 
 Arguments are **positional, in declared param order**. A param whose name is a `{token}` in the path substitutes into the URL; every other param rides the JSON request body — the same split each backend's explicit-route emitter performs. The method comes off the route, not off the verb name.
@@ -377,7 +377,7 @@ expect(api.notes.update(n, { text: "lost" }, { ifMatch: read.version })).toThrow
 ```
 
 ```ts
-await __postIfMatch(`${base}/api/notes/${n.id}/update`, ({ text: "second" }), read.version);
+await postIfMatch(`${base}/api/notes/${n.id}/update`, { text: "second" }, read.version);
 // …which sends  if-match: "<version>"  — the quoted entity-tag every backend parses
 ```
 
@@ -404,23 +404,23 @@ test e2e "a viewer sees the note redacted and cannot close" against d as { role:
 
 ```ts
 // e2e/H.e2e.test.ts — the claims ride the dev-stub header of every request below
-let __principal: Record<string, unknown> | null = null;
-function __authHeaders(): Record<string, string> {
+let principal: Record<string, unknown> | null = null;
+function authHeaders(): Record<string, string> {
   …
-  const claims = __principal !== null ? JSON.stringify(__principal) : process.env.E2E_DEV_CLAIMS;
+  const claims = principal !== null ? JSON.stringify(principal) : process.env.E2E_DEV_CLAIMS;
   if (claims) headers["x-dev-claims"] = Buffer.from(claims).toString("base64");
   return headers;
 }
 
 it("a viewer sees the note redacted and cannot close against d", async () => {
   const base = ENDPOINTS.d;
-  __principal = { role: "agent", roles: ["admin"] };
-  await __resetState(base);
-  const t = await __post(`${base}/api/tickets`, ({ title: "printer", note: "pw", status: "open" }));
-  __principal = { role: "viewer", roles: [] };
-  const r = await __get(`${base}/api/tickets/${t.id}`);
+  principal = { role: "agent", roles: ["admin"] };
+  await resetState(base);
+  const t = await post(`${base}/api/tickets`, { title: "printer", note: "pw", status: "open" });
+  principal = { role: "viewer", roles: [] };
+  const r = await get(`${base}/api/tickets/${t.id}`);
   expect(r.note).toBeNull();
-  await expect(async () => { await __post(`${base}/api/tickets/${t.id}/close`, {}); }).rejects.toThrow(/→ 403\b/);
+  await expect(async () => { await post(`${base}/api/tickets/${t.id}/close`, {}); }).rejects.toThrow(/→ 403\b/);
 });
 ```
 
@@ -433,12 +433,12 @@ const ENDPOINTS: Record<string, string> = {
   api_dotnet: process.env.E2E_API_DOTNET_BASE ?? "http://localhost:3002",
   web_app: process.env.E2E_WEB_APP_BASE ?? "http://localhost:3001",
 };
-// __post / __get / __delete helpers elided — they fetch, check status before parsing, throw on !ok.
+// post / get / remove helpers elided — they fetch, check status before parsing, throw on !ok.
 
 describe("SalesSystem e2e", () => {
   it("create, add a line to, and confirm an order against api", async () => {
     const base = ENDPOINTS.api;
-    const prod = await __post(`${base}/api/products`, ({ sku: "WIDGET-2", price: ({ amount: 5.00, currency: "USD" }) }));
+    const prod = await post(`${base}/api/products`, { sku: "WIDGET-2", price: { amount: 5.00, currency: "USD" } });
     // …
   });
 });
@@ -458,8 +458,8 @@ expect(r.note).toBeNull()          // an absent optional is an explicit null on 
 ```
 
 ```ts
-const w = await __post(`${base}/api/widgets`, ({ code: "A" }));      // → { id: "…" }
-const r = await __get(`${base}/api/widgets/${w.id}`);               // → { id, code, note: null, version }
+const w = await post(`${base}/api/widgets`, { code: "A" });      // → { id: "…" }
+const r = await get(`${base}/api/widgets/${w.id}`);               // → { id, code, note: null, version }
 expect(r.code).toBe("A");
 expect(r.note).toBeNull();
 ```
@@ -478,10 +478,10 @@ test e2e "an invoice goes overdue when time passes" against api {
 ```
 
 ```ts
-const inv = await __post(`${base}/api/invoices`, ({ number: "I-1", dueAt: new Date(Date.parse(new Date(__wallNow() + __clockMs).toISOString()) + ((30) * 86400000)).toISOString() }));
-await expect(async () => { await __post(`${base}/api/invoices/${inv.id}/mark_overdue`, {}); }).rejects.toThrow(/→ 422\b/);
-await __advance(2678400000); // advance 31d
-await __post(`${base}/api/invoices/${inv.id}/mark_overdue`, {});
+const inv = await post(`${base}/api/invoices`, { number: "I-1", dueAt: new Date(Date.parse(new Date(wallNow() + clockMs).toISOString()) + ((30) * 86400000)).toISOString() });
+await expect(async () => { await post(`${base}/api/invoices/${inv.id}/mark_overdue`, {}); }).rejects.toThrow(/→ 422\b/);
+await advance(2678400000); // advance 31d
+await post(`${base}/api/invoices/${inv.id}/mark_overdue`, {});
 ```
 
 The rules:
@@ -510,9 +510,9 @@ test e2e "a failing send parks the reaction" against api {
 ```
 
 ```ts
-await __failSend(["Sales.TakeStock"]);
-await __post(`${base}/api/orders/${order.id}/place`, {});
-expect((await __settle()).length).toBeGreaterThan(0);
+await failSend(["Sales.TakeStock"]);
+await post(`${base}/api/orders/${order.id}/place`, {});
+expect((await settle()).length).toBeGreaterThan(0);
 ```
 
 The rules:
@@ -549,11 +549,11 @@ test e2e "the command create persists a saga row and the reactor folds it" again
 
 ```ts
 // e2e/WorkflowCreateState.e2e.test.ts
-const ord = await __post(`${base}/api/orders`, ({ sku: "SKU-1", status: "Placed" }));
-await __post(`${base}/api/workflows/fulfillment`, ({ orderId: ord.id }));
-const running = await __get(`${base}/api/workflows/fulfillment/instances`);
+const ord = await post(`${base}/api/orders`, { sku: "SKU-1", status: "Placed" });
+await post(`${base}/api/workflows/fulfillment`, { orderId: ord.id });
+const running = await get(`${base}/api/workflows/fulfillment/instances`);
 expect(running.length).toBe(1);
-const started = await __get(`${base}/api/workflows/fulfillment/instances/${ord.id}`);
+const started = await get(`${base}/api/workflows/fulfillment/instances/${ord.id}`);
 expect(started.status).toBe("Pending");
 ```
 
@@ -566,6 +566,7 @@ Both halves are route-contract checked (`loom.e2e-unrouted-verb`), because both 
 
 The **body and the read are checked too**, against the same inputs the backends build their DTOs from — `wf.params` for `<Wf>Request`, `instanceWireShape` for `<Wf>InstanceResponse`:
 
+- `api.<wf>.run(…)`, `.instances()` and `.instance(key)` call the workflow's default path (`/workflows/<wf>…`). Where the target's server mounts no such route — no served api covers the workflow with `has routes(of: …)` or writes that route — the call is `loom.e2e-unrouted-verb`; a route written at another path is called as `api.<context>.<handler>(…)`.
 - `api.<wf>.run({…})` — a key the facade does not declare is `loom.e2e-unknown-body-key`, and an omitted required parameter `loom.e2e-missing-required-field`. Note the asymmetry, which the two messages state: a **missing** key really does fail the schema (422), but an **extra** one does not — `<Wf>Request` is a plain object schema on every backend, so an unknown key is silently dropped and the POST still answers `204`. The body sends something the workflow never receives, and an assertion resting on it goes green having proved nothing. A parameter carrying an `= default` is still required on the wire: the default is applied in the body, after the schema has already run.
 - `let one = api.<wf>.instance(key)` — a read of a field the row does not carry is `loom.e2e-unknown-response-field`. Readable is the correlation field followed by the state fields, in declaration order. `instances()` is deliberately **not** judged: its binding is a JSON array, so a member on it (`running.length`) is an array member and not an instance field, exactly as an aggregate's `all()` is excluded for its paged envelope.
 
@@ -593,10 +594,16 @@ import { ProductListPage } from "./pages/product";
 import { OrderListPage, OrderDetailPage } from "./pages/order";
 
 test("place and confirm an order through the UI", async ({ page }) => {
-  const prod = await (async () => {   const __list = await new ProductListPage(page).goto();   const __new = await __list.create();   await __new.fill(({ sku: "UI-WIDGET", price: ({ amount: 5.00, currency: "USD" }) }));   const __detail = await __new.submit();   return { id: __detail.id }; })();
-  const ord = await (async () => {   const __list = await new OrderListPage(page).goto();   const __new = await __list.create();   await __new.fill(({ customerId: "c-8", status: "Draft" }));   const __detail = await __new.submit();   return { id: __detail.id }; })();
-  await new OrderDetailPage(page, ord.id).goto().then((__d) => __d.addLine(({ productId: prod.id, qty: 2 })));
-  await new OrderDetailPage(page, ord.id).goto().then((__d) => __d.confirm());
+  const productList = await new ProductListPage(page).goto();
+  const newProduct = await productList.create();
+  await newProduct.fill({ sku: "UI-WIDGET", price: { amount: 5.00, currency: "USD" } });
+  const prod = await newProduct.submit();
+  const orderList = await new OrderListPage(page).goto();
+  const newOrder = await orderList.create();
+  await newOrder.fill({ customerId: "c-8", status: "Draft" });
+  const ord = await newOrder.submit();
+  await (await new OrderDetailPage(page, ord.id).goto()).addLine({ productId: prod.id, qty: 2 });
+  await (await new OrderDetailPage(page, ord.id).goto()).confirm();
   const read = await new OrderDetailPage(page, ord.id).goto();
   await expect(read.field("status")).toHaveText("Confirmed");
   await expect(read.linesRows()).toHaveCount(1);
@@ -713,8 +720,8 @@ expect(api.items.getById(lamp)).not.toBeCached()   // the write evicted it
 
 ```ts
 // generated e2e
-expect(await __cacheStatus(`${base}/api/items/${lamp.id}`)).toBe("miss");
-expect(await __cacheStatus(`${base}/api/items/${lamp.id}`)).toBe("hit");
+expect(await cacheStatus(`${base}/api/items/${lamp.id}`)).toBe("miss");
+expect(await cacheStatus(`${base}/api/items/${lamp.id}`)).toBe("hit");
 ```
 
 ### `toContain()` — membership or substring
@@ -857,7 +864,7 @@ assert rejected1.kind == :precondition
 // unit: the actual is wrapped in a thunk so vitest can catch the throw
 expect(() => { order.addLine("00000000-0000-0000-0000-000000000002", 0); }).toThrow();
 // e2e: the pinned status becomes a status-match against the fetch helper's error message
-await expect(async () => { await __get(`${base}/api/orders/${ord.id}`); }).rejects.toThrow(/→ 404\b/);
+await expect(async () => { await get(`${base}/api/orders/${ord.id}`); }).rejects.toThrow(/→ 404\b/);
 ```
 == dotnet
 ```csharp

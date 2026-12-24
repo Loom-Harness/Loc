@@ -19,23 +19,28 @@
 // paged handler: `q` matches, ignoring case, a substring of the registry's
 // string fields, and the read runs under the registry's read rules.
 //
+// An authored unnamed `create` on the member aggregate replaces the generated
+// invite, as an authored operation replaces a generated one.  Here it adds a
+// role ceiling: only an owner invites an owner.
+//
 // The shared `Founding` rows written by a listener on the event show what it
 // carried: the new tenant's id and the owner the create request named, or none
 // when the request names no owner.
 system RegistryFounded {
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
-  roles { admin grants [found, membersManage] }
+  roles {
+    admin grants [found, membersManage]
+    owner grants [membersManage]
+  }
 
   subdomain Core {
     tenancy using Org { membership using Member(manage: membersManage, profileReaders: MemberProfileReader, founderRole: admin) }
     permissions { found, membersManage }
     sensitivity { pii }
-    context People has handlers {
+    context Directory has handlers {
       aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      policy MemberProfileReader(): bool = currentUser.email != null
-      aggregate Member is tenantOwned, optimisticallyConcurrent { }
 
       aggregate Founding is optimisticallyConcurrent, has crud {
         org: Org id
@@ -48,8 +53,8 @@ system RegistryFounded {
         role: string
       }
       workflow RecordInvite {
-        member: Member id
-        create(e: MemberInvited) by e.member {
+        member: People.Member id
+        create(e: People.MemberInvited) by e.member {
           send CreateInviteLogCommand { email: e.email, role: e.role }
         }
       }
@@ -68,23 +73,40 @@ system RegistryFounded {
         Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
         Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
         Org initech { id: "00000000-0000-4000-8000-0000000000c3", name: "Initech" }
-        Member { id: "00000000-0000-4000-8000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "ann", role: admin, name: "Ann", status: "active" }
-        Member { id: "00000000-0000-4000-8000-000000000002", tenantId: "00000000-0000-4000-8000-0000000000b2", user: "ann", role: admin, name: "Ann", status: "active" }
-        Member { id: "00000000-0000-4000-8000-000000000003", tenantId: "00000000-0000-4000-8000-0000000000c3", user: "ann", role: admin, name: "Ann", status: "left" }
       }
 
       policy {
         write Org requires currentUser.permissions.contains(permissions.found)
       }
     }
+    context People has handlers, multitenancy {
+      policy MemberProfileReader(): bool = currentUser.email != null
+      aggregate Member is optimisticallyConcurrent {
+        create(email: string?, role: string)
+          requires currentUser.isSystem || currentUser.permissions.contains(membersManage) {
+          precondition email != null
+          precondition role != "owner" || currentUser.isSystem || currentUser.role == owner
+          email := email
+          role := role
+          emit MemberInvited { member: id, email: email ?? "", role: role }
+        }
+      }
+
+      seed default raw {
+        Member { id: "00000000-0000-4000-8000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "ann", role: admin, name: "Ann", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000002", tenantId: "00000000-0000-4000-8000-0000000000b2", user: "ann", role: admin, name: "Ann", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000003", tenantId: "00000000-0000-4000-8000-0000000000c3", user: "ann", role: admin, name: "Ann", status: "left" }
+      }
+    }
   }
   api PeopleApi has routes(of: Core)
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
   resource state { for: People, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [People]
-    dataSources: [state]
+    contexts: [Directory, People]
+    dataSources: [directoryState, state]
     serves: PeopleApi
     port: 4000
     auth: required
@@ -129,11 +151,11 @@ system RegistryFounded {
 
   test e2e "a member searches the tenants they may read, and no others" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: [] }
-    let glo = api.people.searchOrgs({ q: "gLo" })
+    let glo = api.directory.searchOrgs({ q: "gLo" })
     expect(glo.total).toBe(1)
     expect(glo.items.first().name).toBe("Globex")
-    expect(api.people.searchOrgs({ q: "Initech" }).total).toBe(0)
-    let every = api.people.searchOrgs({})
+    expect(api.directory.searchOrgs({ q: "Initech" }).total).toBe(0)
+    let every = api.directory.searchOrgs({})
     expect(every.items.map(o => o.name).contains("Acme")).toBe(true)
     expect(every.items.map(o => o.name).contains("Initech")).toBe(false)
   }
@@ -159,6 +181,21 @@ system RegistryFounded {
     let sent = api.inviteLogs.all().items.where(l => l.email == "fay@umbrella.test")
     expect(sent.length).toBe(1)
     expect(sent.first().role).toBe("admin")
+  }
+
+  test e2e "the founding listener's instances have no tenant and no reader" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["core.found"] }
+    let o = api.orgs.create({ name: "Hidden", owner: "hal@hidden.test" })
+    expect(api.memberFounding.instances()).toThrow(403)
+    expect(api.memberFounding.instance(o.id)).toThrow(403)
+  }
+
+  test e2e "the authored invite replaces the generated one and holds its role ceiling" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: [] }
+    expect(api.members.create({ email: "oz@acme.test", role: "owner" })).toThrow(422)
+    let m = api.members.create({ email: "amy@acme.test", role: "admin" })
+    expect(api.members.getById(m).role).toBe("admin")
+    expect(api.inviteLogs.all().items.where(l => l.email == "amy@acme.test").length).toBe(1)
   }
 
   test e2e "a tenant founded with no owner invites nobody" against d {

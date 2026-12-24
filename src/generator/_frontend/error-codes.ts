@@ -92,7 +92,7 @@ export function localizeProblem(code: string, fallback: string, params?: Record<
 /** The zod issue codes that mean the value has the wrong type or shape. */
 const TYPE_MISMATCH: ReadonlySet<string> = new Set(["invalid_type", "invalid_value", "invalid_union", "unrecognized_keys"]);
 
-/** The catalog code of a client-side zod issue: the one a Loom check put on it
+/** The catalog code of a client-side zod issue: the one a form check put on it
  *  (\`params.${TS_RUNTIME.issueCode}\`), else the field reason its zod code names. */
 export function issueCatalogCode(issue: { code?: string; params?: { ${TS_RUNTIME.issueCode}?: string } }): string {
   return issue.params?.${TS_RUNTIME.issueCode} ?? (TYPE_MISMATCH.has(String(issue.code)) ? "field.type-mismatch" : "field.rule");
@@ -170,25 +170,25 @@ export type SubmitFailure = { kind: "fields" } | { kind: "form"; message: string
  *  \`ApiError\` (\`status\`, parsed \`body\`) or an \`HttpErrorResponse\`
  *  (\`status\`, parsed \`error\`). */
 export function classifySubmitFailure(error: unknown): SubmitFailure {
-  const e = (error && typeof error === "object" ? error : {}) as { status?: unknown; body?: unknown; error?: unknown };
-  if (typeof e.status !== "number" || e.status === 0) {
+  const failure = (error && typeof error === "object" ? error : {}) as { status?: unknown; body?: unknown; error?: unknown };
+  if (typeof failure.status !== "number" || failure.status === 0) {
     return { kind: "form", message: ${unreachable} };
   }
-  const raw = e.body !== undefined ? e.body : e.error;
-  const pd = (raw && typeof raw === "object" ? raw : {}) as {
+  const answer = failure.body !== undefined ? failure.body : failure.error;
+  const problem = (answer && typeof answer === "object" ? answer : {}) as {
     code?: unknown;
     detail?: unknown;
     title?: unknown;
     params?: Record<string, unknown>;
     errors?: unknown;
   };
-  if (e.status === 422 && Array.isArray(pd.errors) && pd.errors.length > 0) return { kind: "fields" };
-  const code = typeof pd.code === "string" && pd.code ? pd.code : (STATUS_PROBLEM_CODE[e.status] ?? FALLBACK_PROBLEM_CODE);
+  if (failure.status === 422 && Array.isArray(problem.errors) && problem.errors.length > 0) return { kind: "fields" };
+  const code = typeof problem.code === "string" && problem.code ? problem.code : (STATUS_PROBLEM_CODE[failure.status] ?? FALLBACK_PROBLEM_CODE);
   const english =
-    (typeof pd.detail === "string" && pd.detail) ||
-    (typeof pd.title === "string" && pd.title) ||
+    (typeof problem.detail === "string" && problem.detail) ||
+    (typeof problem.title === "string" && problem.title) ||
     problemEnglish(code);
-  return { kind: "form", message: withoutUnfilled(localizeProblem(code, english, pd.params)) };
+  return { kind: "form", message: withoutUnfilled(localizeProblem(code, english, problem.params)) };
 }
 `;
 }

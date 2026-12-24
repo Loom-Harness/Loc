@@ -5,6 +5,7 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.deployable-channel-unrelated": "../channels.md#listing-errors",
   "loom.resource-index-no-column": "14-apis-storage-resources-channels.md#resource",
   "loom.api-call-unmatched": "../page-metamodel.md#calling-an-api-operation",
   "loom.api-use-not-a-call": "../page-metamodel.md#calling-an-api-operation",
@@ -27,6 +28,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.api-from-removed": "14-apis-storage-resources-channels.md#api",
 
   // --- src/language/validators/structural.ts (M-T9.56 drain) --------------
+  "loom.contract-name-taken": "03-domain-modeling.md#aggregate",
 
   // --- src/language/validators/statements.ts (M-T9.56 drain) ---------------
   "loom.resource-verb-invalid": "13-workflows.md#resource-consumption",

@@ -135,13 +135,6 @@ export const ARG_ROWS: Readonly<Record<string, ArgRow>> = {
       "zzzNotAParam",
     ),
   },
-  softDeleteByDefault: {
-    resolves: "loom.macro-arg-unknown",
-    fixture: fx(
-      `system S { subdomain D { context C has handlers, softDeleteByDefault(zzzNotAParam: 1) { aggregate T is optimisticallyConcurrent, has crud { name: string } } }  }`,
-      "zzzNotAParam",
-    ),
-  },
   partnership: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(

@@ -37,15 +37,15 @@ describe("a bound union arm answered by an entry point", () => {
     // context's dispatcher, which every such route calls.
     const dispatch = ending(all, "sales/dispatch.ts");
     expect(dispatch).toContain(
-      'handlerResult = { type: "Unsettled", ...(v as Record<string, unknown>) }',
+      'handlerResult = { type: "Unsettled", ...(value as Record<string, unknown>) }',
     );
-    expect(dispatch).toContain("getById(Ids.OrderId(String(v.id)))");
+    expect(dispatch).toContain("getById(Ids.OrderId(String(value.id)))");
   });
 
   it("java: a bound error reads its accessors; the own arm is re-read", async () => {
     const all = await files("java");
     const h = ending(all, "CloseOrderHandler.java");
-    expect(h).toContain("ordersRepository.getById(v.id()).code()");
-    expect(h).toContain("OrderOrUnsettledResponse_Unsettled(v.code())");
+    expect(h).toContain("ordersRepository.getById(value.id()).code()");
+    expect(h).toContain("OrderOrUnsettledResponse_Unsettled(value.code())");
   });
 });

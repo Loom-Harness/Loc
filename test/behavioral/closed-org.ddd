@@ -38,13 +38,40 @@ system ClosedOrg {
       aggregate Member is tenantOwned, optimisticallyConcurrent { }
       aggregate Partner is tenantOwned, optimisticallyConcurrent { }
       event AccountTold is tenantOwned { label: string }
+      event AccountSettled is tenantOwned { account: Account id }
+      workflow settling {
+        account: Account id
+        create(e: AccountSettled) by e.account { send ChargeAccountCommand { id: e.account, n: 7 } }
+      }
+      // Every way a table names its tenant: a column, a document, a part of a part,
+      // a reference list, a value list, and rows that refer to each other.  `changeAudited` adds the audit store.
+      aggregate Folder is tenantOwned, optimisticallyConcurrent has crud { title: string  parent: Folder id? }
+      aggregate Shelf is tenantOwned, optimisticallyConcurrent has crud { pinned: Page id[] }
+      aggregate Page is tenantOwned, changeAudited, optimisticallyConcurrent has crud {
+        folder: Folder id
+        tags: Tag[]
+        contains lines: Line[]
+        entity Line { text: string  contains notes: Remark[] }
+        entity Remark { text: string }
+        operation addLine(text: string) { lines += Line { text: text, notes: [Remark { text: text }] } }
+      }
+      valueObject Tag { name: string }
+      aggregate Draft is tenantOwned, optimisticallyConcurrent has crud { body: string  scan: File? }
       aggregate Account is tenantOwned, optimisticallyConcurrent has crud {
         label: string
+        total: int provenanced = 0
+        // Lineage written by a handler of the api's, and, through `settle`, by one
+        // a workflow sends to.
+        operation charge(n: int) { total := total + n }
+        operation settle() { emit AccountSettled { account: this.id } }
         operation tell(to: Org id) {
           with currentTenant = to { emit AccountTold { label: this.label } }
         }
       }
-      aggregate Notice is optimisticallyConcurrent, has crud { org: string }
+      // Shared data: `tenantId` here is an ordinary field, and `scan` may hold a
+      // file a tenant uploaded.
+      aggregate Notice is optimisticallyConcurrent has crud { org: string  scan: File? }
+      aggregate Listing is optimisticallyConcurrent has crud { tenantId: string }
 
       workflow notify {
         org: Org id
@@ -79,11 +106,13 @@ system ClosedOrg {
   }
   api PeopleApi has routes(of: Core)
   storage primary { type: postgres }
-  resource state { for: People, kind: state, use: primary }
+  storage disk { type: localDisk }
+  resource uploads { for: People, kind: objectStore, use: disk }
+  resource state { for: People, kind: state, use: primary, shape: { Draft: document } }
   deployable d {
     platform: node
     contexts: [People]
-    dataSources: [state]
+    dataSources: [state, uploads]
     serves: PeopleApi
     port: 4000
     auth: required
@@ -95,8 +124,14 @@ language Domain {
   term Org { plural: Orgs }
   term Member { plural: Members }
   term Partner { plural: Partners }
+  term Folder { plural: Folders }
+  term Shelf { plural: Shelves }
+  term Page { plural: Pages }
+  term Draft { plural: Drafts }
   term Account { plural: Accounts }
+  term Listing { plural: Listings }
   term Notice { plural: Notices }
+  term settling { plural: settlings }
   term notify { plural: notifies }
   term ClosedOrgs { plural: ClosedOrgses }
   term MemberErasure { plural: MemberErasures }

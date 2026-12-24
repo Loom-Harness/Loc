@@ -69,17 +69,23 @@ describe("exists quantifier", () => {
     expect(c).toContain("loom.exists-cross-context");
   });
 
-  const hosted = (storages: [string, string]) => `
+  const hosted = (storages: [string, string], platform = "node") => `
   storage a { type: postgres }
   storage b { type: postgres }
   resource cState { for: C, kind: state, use: ${storages[0]} }
   resource otherState { for: Other, kind: state, use: ${storages[1]} }
-  deployable d { platform: node  contexts: [C, Other]  dataSources: [cState, otherState]  port: 4000 }`;
+  deployable d { platform: ${platform}  contexts: [C, Other]  dataSources: [cState, otherState]  port: 4000 }`;
 
   it("is admitted over another context's aggregate on the same storage", async () => {
     const c = await codes(
       sys(`filter exists Foreign as f where f.doc == this.title`, hosted(["a", "a"])),
     );
+    expect(c).not.toContain("loom.exists-cross-context");
+  });
+
+  it("is admitted over another context's aggregate on MikroORM", async () => {
+    const mikro = hosted(["a", "a"], "node { persistence: mikroorm }");
+    const c = await codes(sys(`filter exists Foreign as f where f.doc == this.title`, mikro));
     expect(c).not.toContain("loom.exists-cross-context");
   });
 
@@ -113,12 +119,12 @@ describe("exists quantifier", () => {
     const { model } = await parseString(src, { validate: false });
     const ctx = allContexts(enrichLoomModel(lowerModel(model))).find((c) => c.name === "C")!;
     const shares = ctx.repositories.find((r) => r.aggregateName === "Share")!;
-    const reads = shares.finds.filter((f) => f.name.startsWith("existsForDocTouch"));
+    const reads = shares.finds.filter((f) => f.name.startsWith("findByTarget"));
     // One read per quantifier; the gate's own values (`this.id`, `by`) are
     // lifted into parameters, the row's columns stay columns.
     expect(reads.map((f) => [f.name, f.params.length, f.synthesized, f.takeFirst])).toEqual([
-      ["existsForDocTouch0", 1, true, true],
-      ["existsForDocTouch1", 2, true, true],
+      ["findByTarget", 1, true, true],
+      ["findByTargetAndGrantee", 2, true, true],
     ]);
   });
 
@@ -131,6 +137,41 @@ describe("exists quantifier", () => {
     expect(c.filter((x) => x.startsWith("loom.exists") || x.startsWith("loom.lifecycle"))).toEqual(
       [],
     );
+  });
+
+  const shareFinds = async (members: string): Promise<string[]> => {
+    const { model } = await parseString(sys(members), { validate: false });
+    const ctx = allContexts(enrichLoomModel(lowerModel(model))).find((c) => c.name === "C")!;
+    const finds = ctx.repositories.find((r) => r.aggregateName === "Share")!.finds;
+    return finds.filter((f) => f.name.startsWith("find") && f.takeFirst).map((f) => f.name);
+  };
+
+  it("shares one read between two gates that ask the same", async () => {
+    const gate = "requires exists Share as s where s.target == this.id";
+    expect(
+      await shareFinds(`operation a() { ${gate} title := "a" }
+        operation b() { ${gate} title := "b" }`),
+    ).toEqual(["findByTarget"]);
+  });
+
+  it("names a read that is no plain match after the operation, numbered from the second", async () => {
+    const over = (n: string) => `requires exists Share as s where s.grantee > "${n}"`;
+    expect(
+      await shareFinds(`operation touch() { ${over("a")} ${over("b")} title := "x" }`),
+    ).toEqual(["findForDocTouch", "findForDocTouch2"]);
+  });
+
+  it("names a derived read's parameters after the fields, then after the values", async () => {
+    const { model } = await parseString(
+      sys(`operation rename(first: string, last: string)
+          requires !exists Share as s where s.grantee >= first && s.grantee < last && s.target == this.id
+        { title := first }`),
+      { validate: false },
+    );
+    const ctx = allContexts(enrichLoomModel(lowerModel(model))).find((c) => c.name === "C")!;
+    const shares = ctx.repositories.find((r) => r.aggregateName === "Share")!;
+    const read = shares.finds.find((f) => f.name === "findForDocRename");
+    expect(read?.params.map((p) => p.name)).toEqual(["grantee", "last", "target"]);
   });
 
   it("is refused in a private operation's gate (its caller is in-app)", async () => {

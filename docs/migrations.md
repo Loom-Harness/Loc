@@ -90,7 +90,9 @@ pairs a renamed table with its new self, so every later step — a dropped
 indexes/columns (which unblocks table drops) → drop tables in **reverse-topological (child-first)** order
 so a parent is never dropped while a child still references it → create tables in
 **topological (parent-first)** order (Kahn's sort with an alphabetical tiebreak) so
-an inline `REFERENCES` never points at a not-yet-created table → add columns (their
+an inline `REFERENCES` never points at a not-yet-created table (when two aggregates
+refer to each other, node adds the key that points forward as an `ALTER TABLE` once
+every table exists) → add columns (their
 FK targets now exist) → alter columns → add indexes. `CHECK` constraints bracket
 the column work — dropped first (a Postgres constraint keeps its columns alive,
 so it must go before they can be dropped or renamed) and added last (every column

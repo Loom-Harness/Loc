@@ -1,0 +1,13 @@
+// `CreateOrderRequest` is the body `POST /orders` publishes.
+system S {
+  subdomain D {
+    context Sales has handlers {
+      valueObject CreateOrderRequest { x: int }
+      aggregate Order has crud { note: CreateOrderRequest }
+    }
+  }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource s { for: Sales, kind: state, use: pg }
+  deployable d { platform: node, contexts: [Sales], dataSources: [s], serves: A, port: 4000 }
+}

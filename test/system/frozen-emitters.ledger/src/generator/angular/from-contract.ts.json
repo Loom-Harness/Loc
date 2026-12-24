@@ -1,6 +1,6 @@
 {
-  "kind": "refusal",
-  "why": "layout declarations, a page's layout: and a ui's explicit menu { } are refused by the language (loom.removed-layout, loom.removed-menu), so the frozen emitters' named-layout, route-group, nested-router and explicit-menu rendering is deleted; the default shell is unchanged",
-  "reviewUntil": "2027-01-16",
-  "hash": "327528c45348e100dce94f54a7a582f739efee75c9ad657e14fc5c0c868cff59"
+  "kind": "flow-through",
+  "why": "Generated names read as words (#7747): the shared API client, form runtime and pack templates name their locals, hooks and search schemas once for every frontend, so the frozen ones follow; names only, no new rendering",
+  "reviewUntil": "2027-01-23",
+  "hash": "3c7feb3bbddab5fbe0bb600a7ce400e590f6d1962a12daab4790bddd45933ccc"
 }

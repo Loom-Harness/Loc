@@ -814,6 +814,23 @@ describe.skipIf(!ENABLED)(
       },
     );
 
+    // One service on a redis, a rabbitmq and a kafka channel: the transports'
+    // literal types differ per binding, which no single-broker model shows.
+    compileCase("a deployable on three brokers — generated project type-checks", async () => {
+      const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-tsc-brokers-"));
+      try {
+        await sh(
+          `node ${cli} generate system web/src/examples/broker-channels-system.ddd -o ${outDir}`,
+          { cwd: repoRoot },
+        );
+        const proj = path.join(outDir, "admin");
+        await linkDependencies(proj);
+        await sh("npx tsc --noEmit", { cwd: proj, timeout: STEP_TIMEOUT });
+      } finally {
+        fs.rmSync(outDir, { recursive: true, force: true });
+      }
+    });
+
     // Event sourcing (appliers A2): a `persistedAs: eventLog` aggregate emits
     // the `<agg>_events` stream table, the `_apply`/`_fromEvents` fold, the
     // record-and-fold `emit`, the shell-+emit-body `create` factory, and the

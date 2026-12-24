@@ -13,7 +13,7 @@ The stdlib ships three families:
 - **CRUDish** — `crud`.  Adds a generated `create(...)` factory,
   `update(...)` operation, and `destroy {}` terminator to an aggregate.
 - **Cross-cutting capabilities** — `softDelete` /
-  `softDeleteByDefault`.  Add soft-delete behaviour via
+  the context form of `softDelete`.  Add soft-delete behaviour via
   the [capability surface](capabilities.md).  (Audit is the builtin
   `capability timestamped` / `attributed`, not a macro; see below.)
 
@@ -25,7 +25,7 @@ aggregate Order is timestamped, attributed has crud {   // `is`: builtin capabil
   subject: string
 }
 
-context Sales has softDeleteByDefault {
+context Sales has softDelete {
   aggregate Order { subject: string }
 }
 
@@ -102,7 +102,7 @@ Modal(
 
 ```tsx
 const orderCanShip = useCanShipOrder(id);
-<ShipOpModal mut={ ship } disabled={ (!orderCanShip.data?.allowed) } disabledReason={ … } />
+<ShipOrderDialog mutation={ ship } disabled={ (!orderCanShip.data?.allowed) } disabledReason={ … } />
 ```
 
 A write that answers `T or E` gets its result arms written out, a toast per variant:
@@ -295,8 +295,8 @@ expands to (unfold ejects exactly this):
 ```ddd
 query ListTaskByTasksInProjectQuery { p: Project id }
 queryHandler ListTaskByTasksInProject(query: ListTaskByTasksInProjectQuery): Task paged requires Members() {
-  let r = Task.all(TasksInProject(query.p))
-  return r
+  let result = Task.all(TasksInProject(query.p))
+  return result
 }
 route GET "/tasks/projections/tasks_in_project" send Projects.ListTaskByTasksInProjectQuery
 ```
@@ -333,16 +333,16 @@ expands to (unfold ejects exactly this):
 ```ddd
 query GetOrderByCodeQuery { code: string }
 queryHandler GetOrderByCode(query: GetOrderByCodeQuery): Order requires Clerks() {
-  if let x = Order.find(ByCode(query.code)) {
-    return x
+  if let order = Order.find(ByCode(query.code)) {
+    return order
   } else {
     notFound "not_found"
   }
 }
 query GetItemBySkuQuery { sku: string }
 queryHandler GetItemBySku(query: GetItemBySkuQuery): Item {
-  let x = Item.getBy(sku: query.sku)
-  return x
+  let item = Item.getBy(sku: query.sku)
+  return item
 }
 route GET "/orders/by_code" send Shop.GetOrderByCodeQuery   // GET /api/orders/by_code?code=…
 route GET "/items/by_sku" send Shop.GetItemBySkuQuery       // GET /api/items/by_sku?sku=…
@@ -359,7 +359,7 @@ find original rewritten as a criterion; its golden was recorded from the finds),
 A read `getHandler` cannot express — one that widens the capability filters
 (`ignoring …`), or one over a `shape: document` / `persistedAs: eventLog`
 aggregate, which has no generated single-row handler read on every backend —
-is a hand-written routed `queryHandler`: `if let x = Order.find(C(c)) ignoring
+is a hand-written routed `queryHandler`: `if let order = Order.find(C(c)) ignoring
 tenantOwned { return x } else { notFound "not_found" }` plus
 `route GET "/orders/any_tenant" -> Shop.GetOrderByAnyTenant` keeps the URL
 (`test/fixtures/corpus/find-bypass.ddd`).
@@ -375,10 +375,10 @@ createRoute({
   …
 }),
 async (httpCtx) => {
-  const __query = httpCtx.req.valid("query");
-  const code = __query.code;
+  const queryParams = httpCtx.req.valid("query");
+  const code = queryParams.code;
   const orders = new OrderRepository(db, events);
-  const x = (await orders.runFindAllByByCode(code, { limit: 1 }))[0] ?? null;
+  const x = (await orders.findByCode(code, { limit: 1 }))[0] ?? null;
   if (x === null) {
     throw new AggregateNotFoundError("not_found");
   }
@@ -437,8 +437,8 @@ answers what the operation answers, so the route reads like the derived one:
 | the operation returns | the handler |
 |---|---|
 | nothing | calls it (`o.cancel()`), `204` |
-| a value (`int`, `string`, `this`, …) | `let r = o.bump(…)  return r`, declared with the operation's own type: `200 <value>` |
-| one success variant and its `error`s (`T or E`) | `let r = o.settle()  match r { … }`, each variant answered from its own arm: `return v` for the success, `fail v` for an error |
+| a value (`int`, `string`, `this`, …) | `let result = o.bump(…)  return result`, declared with the operation's own type: `200 <value>` |
+| one success variant and its `error`s (`T or E`) | `let result = o.settle()  match result { … }`, each variant answered from its own arm: `return v` for the success, `fail v` for an error |
 | a union with no `error` variant, or with several success variants | no handler: the derived operation route serves it |
 
 An operation whose `requires` / `when` gate holds an `exists` quantifier has no
@@ -478,8 +478,8 @@ queryHandler GetOrderHistory(query: GetOrderHistoryQuery): AuditEntry[] {
 }
 // a folded projection `Totals keyed by order`
 query GetTotalsQuery { key: Order id }
-queryHandler ListTotals(): Totals[] { let r = Totals.all()  return r }
-queryHandler GetTotals(query: GetTotalsQuery): Totals { let r = Totals.get(query.key)  return r }
+queryHandler ListTotals(): Totals[] { let result = Totals.all()  return result }
+queryHandler GetTotals(query: GetTotalsQuery): Totals { let result = Totals.get(query.key)  return result }
 
 // on the api
 route GET "/orders/{id}/history" send Ordering.GetOrderHistoryQuery
@@ -630,8 +630,7 @@ aggregate Order is optimisticallyConcurrent {
   }
 
   operation update(subject: string, total: decimal) {
-    subject := subject
-    total := total
+    patch(subject, total)
   }
 
   destroy {}
@@ -710,21 +709,41 @@ aggregate.update((body.title === undefined ? aggregate.title : body.title), (bod
 aggregate.Update((command.PatchedKeys.Contains("title") ? command.Title : aggregate.Title), (command.PatchedKeys.Contains("note") ? command.Note : aggregate.Note));
 ```
 
-The rule is the operation's shape, not the macro: an `update` whose body only
-assigns each parameter to the same-named field is a merge patch, so the
-`crud` update keeps it after `unfold`, and a hand-written `update` of that
-shape gets it too. Every other operation is a command whose required
-parameters are required. A rule the request validates (an `invariant` over the
-update's fields) is checked there only when the patch carries every field it
-reads; otherwise the operation judges the merged state.
+`patch(…)` in the body is what makes an `update` partial, so `has crud`
+prints it, and it stays partial after `unfold`:
+
+```ddd
+// written by `has crud`
+operation update(title: string, note: string?) {
+  patch(title, note)
+}
+// written by `has handlers`: load and call
+commandHandler UpdateMemo(cmd: UpdateMemoCommand) {
+  let memo = Memo.get(cmd.id)
+  memo.update(cmd)
+}
+```
+
+Gates, events and masks written on `update` therefore hold for every caller, the
+route included. An `update` that assigns the parameters itself (`title := title`)
+is a plain command: every required parameter is required.
+
+A `commandHandler` passes a `command` to the update **whole** (`memo.update(cmd)`):
+its fields go to the same-named parameters, the row's id aside, and which of
+them the request carried goes with them. A parameter the record has no field for
+keeps the row's value. Passing an optional field on its own
+(`o.update(cmd.note)`) is refused, because it reads `null` both when the request
+left it out and when it sent `null`. A call with values passes them, and a named
+call may leave parameters out to keep them: `o.update(title: "x")`.
+
+A rule the request validates (an `invariant` over the update's fields) is checked
+there only when the patch carries every field it reads; otherwise the operation
+judges the merged state.
 
 A route that reaches a handler (`api X has routes(of: S)` with
-`context … has handlers`) answers the same way, decided by the
-request record the handler takes: the body is the derived route's own request
-(`Create<Agg>Request`, `<Op><Agg>Request`) with its field rules and its NUL-byte
-refusal, and a handler that passes the update record's fields to the merge-patch
-`update` takes the patch too. A handler that reads the record any other way
-keeps every field required.
+`context … has handlers`) takes the request record the handler takes: its field
+rules and its NUL-byte refusal, and a field passed on to the update through the
+whole record may be left out.
 
 Pass `has crud(updateOnly: true)` to emit only `update` — no
 canonical `create`/`destroy`.  Use it when another macro owns the
@@ -791,7 +810,7 @@ create(sku: string) requires CatalogManager() {
 }
 
 operation update(sku: string) requires CatalogManager() {
-  sku := sku
+  patch(sku)
 }
 
 destroy requires CatalogManager() {
@@ -810,7 +829,7 @@ default gate — so the rule stays visible at the `with` call site, right
 where the members it guards come from.  The policy must be
 parameterless (the macro has no arguments to pass it); a parameterised
 one is refused at the call site.  `softDelete` takes the same
-`requires:` parameter, and `softDeleteByDefault` forwards it to every
+`requires:` parameter, and a context `softDelete` forwards it to every
 aggregate in the context.
 
 When the gate is missing, `loom.default-deny-ungated` names the macro
@@ -842,7 +861,7 @@ context Sales {
 }
 ```
 
-## `softDelete` / `softDeleteByDefault`
+## `softDelete`
 
 Capability group: `"softDeletable"`.  The **state + filter** ship as
 the builtin `capability softDeletable` (`isDeleted` + `deletedAt?` +
@@ -854,7 +873,7 @@ is a pure mixin, so compose them: `is softDeletable has softDelete`.
 |---|---|---|
 | `softDeletable` (builtin **capability**) | aggregate | `isDeleted: bool`, `deletedAt: datetime?`, and the `!this.isDeleted` read filter. **No operations.** |
 | `softDelete` (**macro**) | aggregate | The `softDelete()` and `restore()` mutations. **No state/filter** — pair it with the capability. |
-| `softDeleteByDefault` (**macro**) | context | Invokes `softDelete` on every child aggregate. |
+| `softDelete` (**macro**) | context | Applies `is softDeletable` to the context and `has softDelete` to every aggregate in it. |
 
 The filter is a *context-level* concern carried by the builtin
 capability; the operations are *per-aggregate* (added by `softDelete`).
@@ -907,7 +926,7 @@ under `enforcement: denyByDefault`:
 aggregate Order is softDeletable has softDelete(requires: RecordsManager) { … }
 
 // or once for the whole context:
-context Sales has softDeleteByDefault(requires: RecordsManager) { … }
+context Sales has softDelete(requires: RecordsManager) { … }
 ```
 
 ## `sharing` — row sharing, emitted beside the aggregate

@@ -14,6 +14,8 @@
 // module stays the single import surface the sibling repository builders
 // already reference.
 
+import { claimsReadRows } from "../../ir/plan/delivery.js";
+import { queryMethodName } from "../../ir/plan/query-method.js";
 import { hasIgnoring } from "../../ir/plan/row-scope.js";
 import { codePointSortFields } from "../../ir/plan/sort-order.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
@@ -434,8 +436,8 @@ function txCallbackBody(
     const ownerCol = joinColumnName(assoc.ownerFk);
     const targetCol = joinColumnName(assoc.targetFk);
     return [
-      `      const ${assoc.fieldName}Rows = await tx.select({ t: schema.${joinConst}.${targetCol} }).from(schema.${joinConst}).where(eq(schema.${joinConst}.${ownerCol}, id)).orderBy(schema.${joinConst}.${targetCol});`,
-      `      const ${assoc.fieldName} = ${assoc.fieldName}Rows.map((r) => ${T.Ids}.${assoc.targetAgg}Id(r.t));`,
+      `      const ${assoc.fieldName}Rows = await tx.select({ id: schema.${joinConst}.${targetCol} }).from(schema.${joinConst}).where(eq(schema.${joinConst}.${ownerCol}, id)).orderBy(schema.${joinConst}.${targetCol});`,
+      `      const ${assoc.fieldName} = ${assoc.fieldName}Rows.map((r) => ${T.Ids}.${assoc.targetAgg}Id(r.id));`,
     ];
   });
   return [
@@ -668,7 +670,7 @@ export function findQueryMethod(
   );
 }
 
-/** Emit a `run<Name>(...)` repository method from a `RetrievalIR` — the
+/** Emit the repository method (`queryMethodName`) of a `RetrievalIR` — the
  *  named query bundle (retrieval.md).  Mirrors the array-returning
  *  `findQueryMethod` path (same bulk-load + hydrate), adding the
  *  retrieval's `sort` (→ `.orderBy(asc/desc(col))`) and a call-site
@@ -702,7 +704,7 @@ export function runMethod(
   actorTenant?: string,
 ): string {
   const tableName = repoTableName(agg, ctx);
-  const methodName = `run${N.type(retrieval.name)}`;
+  const methodName = queryMethodName(ctx, retrieval.name);
   // Retrieval params + an optional call-site page argument.  `page` is
   // never part of the declaration (retrieval.md) — it rides here.
   const baseParams = retrieval.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`);
@@ -771,11 +773,12 @@ export function runMethod(
   // and the author's half rode along.  This fixture deliberately declares no
   // tenancy capability, so nothing masks it.
   const bindsPrincipal = exprUsesCurrentUser(retrieval.where);
+  const claim = claimsReadRows(agg) ? `.for("update", { skipLocked: true })` : "";
   return lines(
     `  async ${methodName}(${params}): Promise<${agg.name}[]> {`,
     bindsPrincipal && `    const ${L.currentUser} = requireCurrentUser();`,
     // `page` is optional — apply limit / offset only when supplied.
-    `    let ${L.query} = this.db.select().from(schema.${tableName})${whereClause}${orderByClause}.$dynamic();`,
+    `    let ${L.query} = this.db.select().from(schema.${tableName})${whereClause}${orderByClause}${claim}.$dynamic();`,
     `    if (${L.page}?.limit !== undefined) ${L.query} = ${L.query}.limit(${L.page}.limit);`,
     `    if (${L.page}?.offset !== undefined) ${L.query} = ${L.query}.offset(${L.page}.offset);`,
     `    const ${L.rootRows} = ${rootRowsOf(L.query, "this.db", actorTenant)};`,

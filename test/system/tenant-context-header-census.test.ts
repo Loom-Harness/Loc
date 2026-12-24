@@ -133,3 +133,21 @@ describe("the access-reason header has one spelling", () => {
     expect([...plain].some(([, c]) => c.includes(ACCESS_REASON_HEADER))).toBe(false);
   });
 });
+
+describe("one word, tenant", () => {
+  it("no text a generated app answers or logs says `organization`", () => {
+    // The refusals of the switch gate and the claim stamp (docs/target-language.md
+    // section 8).  An author's own `Organization` never comes from a literal here.
+    const files = [
+      ...ROOTS.flatMap((r) => sourceFiles(r)),
+      path.join(repoRoot, "src/ir/util/principal-stamp.ts"),
+    ];
+    expectReach("emitter source files", files.length, 500);
+    const hits = files.flatMap((f) =>
+      literalSpellings(f, fs.readFileSync(f, "utf8"), "organization").map(
+        (line) => `${path.relative(repoRoot, f)}:${line}`,
+      ),
+    );
+    expect(hits).toEqual([]);
+  });
+});

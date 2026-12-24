@@ -39,6 +39,7 @@ import { corpusFeature } from "../fixtures/corpus/manifest.js";
 /** The corpus fixtures whose model persists a reference to a tenantOwned
  *  target.  A fixture that gains one is caught by the completeness case. */
 const FIXTURES = [
+  "foreign-id-check",
   "tenancy-owned",
   "tenant-links-sharing",
   "tenancy-gated",
@@ -47,6 +48,8 @@ const FIXTURES = [
   "projection-abstract-base",
   "shareable",
   "tenant-membership",
+  "ref-in-process-held",
+  "ref-in-process-target",
 ] as const;
 
 import type { Backend } from "../fixtures/corpus/backends.js";
@@ -69,7 +72,7 @@ const lowerFirst = (n: string): string => n.charAt(0).toLowerCase() + n.slice(1)
 const PROBE: Record<Backend, { file: (agg: string) => RegExp; probe: string }> = {
   node: {
     file: (a) => new RegExp(`/${lowerFirst(a)}\\.repository\\.ts$`),
-    probe: "throw referenceNotAdmitted()",
+    probe: "throw danglingReferenceError()",
   },
   dotnet: { file: (a) => new RegExp(`/${a}Repository\\.cs$`), probe: "__admit0Found" },
   java: {
@@ -155,6 +158,9 @@ const FOREIGN_FIXTURES = [
   "unchecked-reference",
   "foreign-id-check",
   "sibling-read-policy",
+  "ref-in-process-held",
+  "ref-in-process-target",
+  "seed-cross-context-order",
   "tenancy-gated",
   "tenancy-owned",
   "tenant-links",
@@ -220,7 +226,7 @@ describe("reference admission census — a reached foreign reference is probed o
           const hits = [...files.entries()].filter(([p]) => PROBE.node.file(agg).test(`/${p}`));
           expect(hits.length, `${label}: no repository file for ${agg}`).toBe(1);
           expect(hits[0]![1], `${label}: ${agg}'s save does not ask the port`).toMatch(
-            /ReadPort\.(?:admits|exists)\w+\(.*throw referenceNotAdmitted\(\)/,
+            /ReadPort\.(?:admits|exists)\w+\(.*throw danglingReferenceError\(\)/,
           );
         }
       }, 120_000);
@@ -244,8 +250,8 @@ describe("reference admission census — a reached foreign reference is probed o
           for (const agg of aggs) {
             const hits = [...files.entries()].filter(([p]) => PROBE.node.file(agg).test(`/${p}`));
             expect(hits.length, `${label}: no repository file for ${agg}`).toBe(1);
-            expect(hits[0]![1], `${label}: ${agg}'s save does not probe`).toContain(
-              "admitForeign0",
+            expect(hits[0]![1], `${label}: ${agg}'s save does not probe`).toMatch(
+              /if \(\w+Ids\.length > 0\) \{/,
             );
             expect(hits[0]![1]).toContain(PROBE.node.probe);
           }

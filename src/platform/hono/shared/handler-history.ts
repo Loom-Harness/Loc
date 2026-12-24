@@ -12,12 +12,14 @@ import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
 import type { LiveWorkflowStmtTarget } from "../../../generator/_workflow/stmt-target.js";
 import { historyTableOf } from "../../../generator/typescript/emit/history-tables.js";
+import { lineageRowMembers } from "../../../generator/typescript/emit/lineage-row.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
 import { type AnnouncingSave, announcementPlan } from "../../../ir/plan/after-save.js";
 import { leavesLineage } from "../../../ir/plan/handler-audit.js";
 import type { ObservedOperation } from "../../../ir/plan/handler-observation.js";
 import type { SaveEntry } from "../../../ir/plan/workflow-saves.js";
 import type { BoundedContextIR, WorkflowStmtIR } from "../../../ir/types/loom-ir.js";
+import { lowerFirst } from "../../../util/naming.js";
 
 /** Where the rows go and how a repository projects an aggregate. */
 export interface HistoryScope {
@@ -88,7 +90,7 @@ export function handlerAnnouncer(
   const saveLines = (e: SaveEntry, at: AnnouncingSave | undefined, indent: string): string[] => [
     `${indent}await ${scope.handleOf(e.repoName)}.save(${DOMAIN_NAMES.ts.binding(e.name)});`,
     ...announce(at, indent),
-    ...(lineage(e) ? provenanceFlushLines(e, seq++, indent, scope, ctx.name) : []),
+    ...(lineage(e) ? provenanceFlushLines(e, seq++, indent, scope, ctx) : []),
   ];
 
   /** `lines`, a block's rendered body, then the saves the block owes. */
@@ -175,31 +177,24 @@ function provenanceFlushLines(
   n: number,
   indent: string,
   scope: HistoryScope,
-  context: string,
+  ctx: Pick<BoundedContextIR, "name" | "aggregates">,
 ): string[] {
-  const v = DOMAIN_NAMES.ts.binding(save.name);
+  const context = ctx.name;
+  const agg = ctx.aggregates.find((a) => a.name === save.aggName)!;
+  const record = DOMAIN_NAMES.ts.binding(save.name);
+  const lineage = `__${lowerFirst(save.aggName)}Lineage__${n}`;
   return [
-    `${indent}const __prov${n} = ${v}.drainProv();`,
-    `${indent}const __provCtx${n} = ${T.requestContext}();`,
-    `${indent}for (const t of __prov${n}) {`,
+    `${indent}const ${lineage} = ${record}.drainLineage();`,
+    `${indent}for (const __entry of ${lineage}) {`,
+    `${indent}  const __reqCtx = ${T.requestContext}();`,
     scope.usingMikro
       ? `${indent}  await ${scope.handle}.insert(${T.provenanceRecordRowOf}.${context}.${save.aggName}, {`
       : `${indent}  await ${scope.handle}.insert(${historyTableOf("provenance", context, save.aggName, `${T.schema}`)}).values({`,
-    `${indent}    traceId: ${T.randomUUID}(),`,
-    `${indent}    snapshotId: t.snapshotId,`,
-    `${indent}    targetType: t.target.type,`,
-    `${indent}    field: t.target.field,`,
-    `${indent}    inputs: t.inputs,`,
-    `${indent}    computedValue: t.computedValue,`,
-    `${indent}    at: new Date(),`,
-    `${indent}    correlationId: __provCtx${n}?.correlationId ?? null,`,
-    `${indent}    scopeId: __provCtx${n}?.scopeId ?? null,`,
-    `${indent}    actorId: __provCtx${n}?.actorId ?? null,`,
-    `${indent}    parentId: __provCtx${n}?.parentId ?? null,`,
+    ...lineageRowMembers(agg, "__entry", record, "__reqCtx").map((m) => `${indent}    ${m}`),
     `${indent}  });`,
     `${indent}}`,
-    `${indent}if (__prov${n}.length > 0) {`,
-    `${indent}  ${renderHonoStoreLogCall("provenanceRecorded", `aggregate: ${JSON.stringify(save.aggName)}, count: __prov${n}.length`, T.requestLog)}`,
+    `${indent}if (${lineage}.length > 0) {`,
+    `${indent}  ${renderHonoStoreLogCall("provenanceRecorded", `aggregate: ${JSON.stringify(save.aggName)}, count: ${lineage}.length`, T.requestLog)}`,
     `${indent}}`,
   ];
 }

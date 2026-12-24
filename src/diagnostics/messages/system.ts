@@ -18,6 +18,7 @@ export const segments = [
   "api",
   "subdomain",
   "config",
+  "contract",
   "resource",
   "queue",
   "datasource",
@@ -340,6 +341,13 @@ export const messages = {
   // src/language/validators/duplicates.ts
   // ----------------------------------------------------------------------
   // ----------------------------------------------------------------------
+  // src/ir/validate/checks/contract-name-checks.ts
+  // ----------------------------------------------------------------------
+  "loom.contract-name-taken": (p: { kind: unknown; name: unknown; what: unknown }) =>
+    `${p.kind} '${p.name}' takes the name the API contract gives ${p.what}. ` +
+    `Clients see both under one name, so one would replace the other. Rename the ${p.kind}.`,
+
+  // ----------------------------------------------------------------------
   // src/ir/validate/checks/api-checks.ts
   // ----------------------------------------------------------------------
   /** An `api` no backend deployable `serves:` — dead declaration (#29). */
@@ -385,13 +393,11 @@ export const messages = {
     name: unknown;
     csName: unknown;
     channelName: unknown;
-    ctxName: unknown;
     carries: unknown;
   }) =>
-    `Deployable '${p.name}' lists channelSource '${p.csName}', but it neither ` +
-    `hosts channel '${p.channelName}'\`s owning context ('${p.ctxName}') nor ` +
-    `consumes any event it carries (${p.carries}). ` +
-    `This wiring routes nothing — remove it, or host a producing/consuming context.`,
+    `Deployable '${p.name}' lists channelSource '${p.csName}', but it neither hosts the ` +
+    `context of channel '${p.channelName}' nor listens to any event it carries (${p.carries}), ` +
+    `and no ui it serves listens to that channel. Remove it from \`channels:\`.`,
   "loom.datasource-binding-missing": (p: {
     name: unknown;
     ctxName: unknown;

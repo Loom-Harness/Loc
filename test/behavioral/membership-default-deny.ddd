@@ -1,0 +1,61 @@
+// `membership using` under `enforcement: denyByDefault`, booted: every member
+// the entry writes carries its gate, and none of them closes the entry's own
+// listeners — the founding invite and the erase-everywhere fan-out still run.
+// `membership-default-deny.mjs` drives it with tokens from the emulated issuer.
+//
+// With `founderRole: owner`, only an owner of the tenant, or the system
+// principal (the founding), gives that role or takes it away, and a tenant
+// holds one invite or membership of an address, concurrent invites included.
+//
+// The read gate on `Member` admits `currentUser.isSystem`: the fan-out loads
+// each row as the system principal through that gate.
+system MembershipDefaultDeny {
+  auth {
+    provider: keycloak
+    enforcement: denyByDefault
+    oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID") }
+  }
+  roles {
+    owner grants [membersManage]
+    admin grants [membersManage]
+    clerk
+  }
+  user { id: string  email: string?  emailVerified: bool?  permissions: string[] }
+
+  subdomain Core {
+    tenancy using Org { membership using Member(manage: membersManage, founderRole: owner) }
+    sensitivity { pii }
+    permissions { membersManage, found }
+    context People has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud {
+        name: string
+      }
+      aggregate Member is tenantOwned, optimisticallyConcurrent { }
+      policy {
+        write Org requires currentUser.permissions.contains(permissions.found)
+        read Org requires !currentUser.isSystem
+        read Member requires currentUser.isSystem || currentUser.permissions.contains(membersManage)
+      }
+    }
+  }
+  api PeopleApi has routes(of: Core)
+  storage primary { type: postgres }
+  resource state { for: People, kind: state, use: primary }
+  deployable d {
+    platform: node
+    contexts: [People]
+    dataSources: [state]
+    serves: PeopleApi
+    port: 4000
+    auth: required
+    tenant: header "x-tenant"
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Member { plural: Members }
+  term MemberErasure { plural: MemberErasures }
+  term MemberEraseEverywhere { plural: MemberEraseEverywheres }
+  term MemberFounding { plural: MemberFoundings }
+}
