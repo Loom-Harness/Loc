@@ -37,7 +37,7 @@
       "body": {
         "email": null,
         "id": "<volatile:key>",
-        "invitedAt": null,
+        "invitedAt": "<timestamp>",
         "name": "",
         "role": "clerk",
         "rowVersion": 2,
@@ -54,7 +54,7 @@
       "body": {
         "email": null,
         "id": "<volatile:key>",
-        "invitedAt": null,
+        "invitedAt": "<timestamp>",
         "name": "",
         "role": "owner",
         "rowVersion": 2,
@@ -182,7 +182,7 @@
       "body": {
         "email": "carol@x.test",
         "id": "<volatile:key>",
-        "invitedAt": null,
+        "invitedAt": "<timestamp>",
         "name": "",
         "role": "clerk",
         "rowVersion": 1,
@@ -199,7 +199,7 @@
       "body": {
         "email": null,
         "id": "<volatile:key>",
-        "invitedAt": null,
+        "invitedAt": "<timestamp>",
         "name": null,
         "role": "clerk",
         "rowVersion": 1,
@@ -225,7 +225,7 @@
       "body": {
         "email": "Hana@X.test",
         "id": "<volatile:key>",
-        "invitedAt": null,
+        "invitedAt": "<timestamp>",
         "name": "",
         "role": "clerk",
         "rowVersion": 1,
@@ -255,7 +255,7 @@
       "body": {
         "email": "Hana@X.test",
         "id": "<volatile:key>",
-        "invitedAt": null,
+        "invitedAt": "<timestamp>",
         "name": "",
         "role": "clerk",
         "rowVersion": 1,
@@ -272,7 +272,7 @@
       "body": {
         "email": "Hana@X.test",
         "id": "<volatile:key>",
-        "invitedAt": null,
+        "invitedAt": "<timestamp>",
         "name": "",
         "role": "clerk",
         "rowVersion": 1,
@@ -319,7 +319,7 @@
       "body": {
         "email": "ivy@x.test",
         "id": "<volatile:key>",
-        "invitedAt": null,
+        "invitedAt": "<timestamp>",
         "name": "",
         "role": "clerk",
         "rowVersion": 1,
@@ -371,9 +371,22 @@
       "path": "/api/members",
       "status": 422,
       "body": {
-        "code": "problem.domain-floor",
-        "detail": "Business rule violated",
+        "code": "People.Member.rule.emailMustBeAnAddress",
+        "detail": "Email must be an address",
+        "errors": [
+          {
+            "code": "People.Member.rule.emailMustBeAnAddress",
+            "message": "Email must be an address",
+            "params": {
+              "email": null
+            },
+            "pointer": "/email"
+          }
+        ],
         "instance": "/api/members",
+        "params": {
+          "email": null
+        },
         "status": 422,
         "title": "Unprocessable Entity",
         "type": "about:blank"
@@ -410,7 +423,7 @@
       "body": {
         "email": "dan@x.test",
         "id": "<volatile:key>",
-        "invitedAt": null,
+        "invitedAt": "<timestamp>",
         "name": "",
         "role": "clerk",
         "rowVersion": 2,
@@ -474,7 +487,7 @@
       "body": {
         "email": "pat@x.test",
         "id": "<volatile:key>",
-        "invitedAt": null,
+        "invitedAt": "<timestamp>",
         "name": "",
         "role": "clerk",
         "rowVersion": 1,
@@ -537,7 +550,7 @@
       "body": {
         "email": "pat@x.test",
         "id": "<volatile:key>",
-        "invitedAt": null,
+        "invitedAt": "<timestamp>",
         "name": "",
         "role": "clerk",
         "rowVersion": 1,
@@ -563,7 +576,7 @@
       "body": {
         "email": "pat@x.test",
         "id": "<volatile:key>",
-        "invitedAt": null,
+        "invitedAt": "<timestamp>",
         "name": "",
         "role": "clerk",
         "rowVersion": 1,
@@ -656,7 +669,7 @@
       "body": {
         "email": "kit@work.test",
         "id": "<volatile:key>",
-        "invitedAt": null,
+        "invitedAt": "<timestamp>",
         "name": "",
         "role": "admin",
         "rowVersion": 1,
@@ -716,7 +729,7 @@
       "body": {
         "email": "dave@x.test",
         "id": "<volatile:key>",
-        "invitedAt": null,
+        "invitedAt": "<timestamp>",
         "name": "",
         "role": "clerk",
         "rowVersion": 2,
@@ -758,7 +771,7 @@
       "body": {
         "email": "tess@x.test",
         "id": "<volatile:key>",
-        "invitedAt": null,
+        "invitedAt": "<timestamp>",
         "name": "Tessa",
         "role": "admin",
         "rowVersion": 2,
@@ -1219,7 +1232,7 @@
       "body": {
         "email": null,
         "id": "<volatile:key>",
-        "invitedAt": null,
+        "invitedAt": "<timestamp>",
         "name": "",
         "role": "clerk",
         "rowVersion": 2,
@@ -1282,7 +1295,7 @@
       "body": {
         "email": "vic@x.test",
         "id": "<volatile:key>",
-        "invitedAt": null,
+        "invitedAt": "<timestamp>",
         "name": "",
         "role": "viewer",
         "rowVersion": 1,

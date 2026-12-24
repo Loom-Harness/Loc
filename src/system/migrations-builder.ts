@@ -106,7 +106,12 @@ import {
   tphConcretesOf,
   uniqueKeyIndex,
 } from "../ir/util/inheritance.js";
-import { MEMBERSHIP_ACTIVE_PREDICATE } from "../ir/util/membership-aggregate.js";
+import {
+  MEMBERSHIP_ACTIVE_PREDICATE,
+  MEMBERSHIP_ISSUED_COLUMN,
+  MEMBERSHIP_REVOKED_COLUMN,
+  MEMBERSHIP_REVOKING_STATUSES,
+} from "../ir/util/membership-aggregate.js";
 import { enumPool, valueObjectPool } from "../ir/util/reachable-types.js";
 import {
   effectiveSavingShape,
@@ -3779,26 +3784,34 @@ export function buildMigrations(
       if (!options.destructiveRefusals) throw refusal;
       options.destructiveRefusals.push(refusal);
     }
-    const steps: MigrationStep[] = guardActiveMemberships(
-      markConcurrentIndexes(
-        [
-          ...newData.filter((d) => d.before).map(toExec),
-          ...structuralSteps,
-          // A projection new to a recorded chain is filled from current rows.
-          ...(baseline === null || unit.kind !== "context"
-            ? []
-            : [
-                ...projectionFillSteps(m, structuralSteps, options, allSystemContexts, schemaOf),
-                ...projectionColumnSteps(m, structuralSteps, options, allSystemContexts, schemaOf),
-              ]),
-          ...reshapeComments,
-          ...memberChanges.map(enumMemberComment),
-          ...[...(leaving?.values() ?? [])].map(
-            (comment): MigrationStep => ({ op: "sqlComment", comment }),
-          ),
-          ...newData.filter((d) => !d.before).map(toExec),
-        ],
-        baseline,
+    const steps: MigrationStep[] = stampMembershipTimes(
+      guardActiveMemberships(
+        markConcurrentIndexes(
+          [
+            ...newData.filter((d) => d.before).map(toExec),
+            ...structuralSteps,
+            // A projection new to a recorded chain is filled from current rows.
+            ...(baseline === null || unit.kind !== "context"
+              ? []
+              : [
+                  ...projectionFillSteps(m, structuralSteps, options, allSystemContexts, schemaOf),
+                  ...projectionColumnSteps(
+                    m,
+                    structuralSteps,
+                    options,
+                    allSystemContexts,
+                    schemaOf,
+                  ),
+                ]),
+            ...reshapeComments,
+            ...memberChanges.map(enumMemberComment),
+            ...[...(leaving?.values() ?? [])].map(
+              (comment): MigrationStep => ({ op: "sqlComment", comment }),
+            ),
+            ...newData.filter((d) => !d.before).map(toExec),
+          ],
+          baseline,
+        ),
       ),
     );
     const storageName = findPrimaryStorageBinding(sys, unit.module, unit.host) ?? "";
@@ -3917,6 +3930,46 @@ function guardActiveMemberships(steps: readonly MigrationStep[]): MigrationStep[
       `IF total > 0 THEN RAISE EXCEPTION 'membership: % (tenant, user) pair(s) hold more than one active row, and nothing was changed. Revoke all but one of each, then apply this migration again. Pairs: %', total, pairs; END IF; END $$;`;
     return [{ op: "sqlExec", sql }, s];
   });
+}
+
+/** The database side of the revocation rule, behind the step that first builds
+ *  the one-active-membership index: the two time columns, the trigger that
+ *  fills them from the database clock, and on rows already revoked or erased a
+ *  revocation time of now, so an invite that predates the columns does not
+ *  bind past them.  One statement per step, one line each. */
+function stampMembershipTimes(steps: readonly MigrationStep[]): MigrationStep[] {
+  const isActiveKey = (i: IndexShape) =>
+    i.unique && (i.predicate ?? "").endsWith(MEMBERSHIP_ACTIVE_PREDICATE);
+  const tables = new Map<string, { schema?: string; name: string }>();
+  for (const s of steps) {
+    if (s.op === "addIndex" && isActiveKey(s.index))
+      tables.set(qualifiedName(s.schema, s.index.table), { schema: s.schema, name: s.index.table });
+    if (s.op === "createTable" && s.table.indexes.some(isActiveKey))
+      tables.set(qualifiedName(s.table.schema, s.table.name), s.table);
+  }
+  const out: MigrationStep[] = [...steps];
+  for (const t of tables.values()) {
+    const quoted = (name: string) => (t.schema ? `"${t.schema}"."${name}"` : `"${name}"`);
+    const table = quoted(t.name);
+    const fn = quoted(`__${t.name}_times`);
+    const issued = `"${MEMBERSHIP_ISSUED_COLUMN}"`;
+    const revoked = `"${MEMBERSHIP_REVOKED_COLUMN}"`;
+    const revoking = MEMBERSHIP_REVOKING_STATUSES.map((v) => `'${v}'`).join(", ");
+    for (const sql of [
+      `ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS ${issued} TIMESTAMPTZ, ADD COLUMN IF NOT EXISTS ${revoked} TIMESTAMPTZ;`,
+      `UPDATE ${table} SET ${revoked} = clock_timestamp() WHERE "status" IN (${revoking}) AND ${revoked} IS NULL;`,
+      `CREATE OR REPLACE FUNCTION ${fn}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN ` +
+        `IF TG_OP = 'INSERT' THEN NEW.${issued} := clock_timestamp(); NEW.${revoked} := NULL; ` +
+        `ELSE NEW.${issued} := OLD.${issued}; ` +
+        `IF NEW."status" IN (${revoking}) AND NEW."status" IS DISTINCT FROM OLD."status" ` +
+        `THEN NEW.${revoked} := clock_timestamp(); ELSE NEW.${revoked} := OLD.${revoked}; END IF; ` +
+        `END IF; RETURN NEW; END $$;`,
+      `DROP TRIGGER IF EXISTS "__membership_times" ON ${table};`,
+      `CREATE TRIGGER "__membership_times" BEFORE INSERT OR UPDATE ON ${table} FOR EACH ROW EXECUTE FUNCTION ${fn}();`,
+    ])
+      out.push({ op: "sqlExec", sql });
+  }
+  return out;
 }
 
 /** Judge each `migration` block's steps for ONE module against that module's

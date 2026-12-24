@@ -30,6 +30,11 @@
 // invite with F, `changeRole` to or from F, and `revoke`/`erase` of a holder
 // also need F (the membership role in the operating tenant) or the system
 // principal.
+// The invite refuses a value that is no e-mail address, and the invite and
+// `changeRole` refuse a role outside the `roles { }` catalogue, each naming the
+// field.
+// The bind refuses an invite issued before the person's latest `revoke` or
+// `erase` in the tenant (`revokedSinceInviteSql`).
 // `name` and `email` are `sensitive(pii)` and read-masked `unless R()`; with no
 // `profileReaders` nobody reads them (`mask unless false`).
 //
@@ -77,6 +82,7 @@ import {
   isBoundedContext,
   isPrimitiveType,
   type Property,
+  type Statement,
 } from "../../../language/generated/ast.js";
 import { repositoryName } from "../../../util/naming.js";
 import {
@@ -96,6 +102,7 @@ import {
   cloneTypeRef,
   command,
   commandHandler,
+  contextStamp,
   create,
   criterionDecl,
   defineMacro,
@@ -153,6 +160,9 @@ function names(host: string) {
     inviteFounder: `${host}InviteFounder`,
   };
 }
+
+/** A local part, `@` and a domain: a typo check, not an address grammar. */
+const EMAIL_SHAPE = "^[^@\\s]+@[^@\\s]+$";
 
 /** A fresh copy of the `user { id: … }` type per use (an AST node has one container). */
 const userType = (t: TypeRef | undefined, optional = false): TypeRef => {
@@ -313,6 +323,14 @@ export default defineMacro({
       const free = touched.map((r) => roleIsFree(r())).reduce((a, b) => binaryExpr(a, "&&", b));
       return binaryExpr(manages(), "&&", paren(binaryExpr(holdsFounder(), "||", paren(free))));
     };
+    // The wire refuses a role outside the catalogue and a value that is no
+    // e-mail address.  Each rule is a single-field pattern, so its refusal
+    // points at the field.
+    const roles = ctx.facts.roles ?? [];
+    const declaredRole = (name: string): Statement[] =>
+      roles.length === 0 ? [] : [preconditionStmt(matches("role", `^(${roles.join("|")})$`), name)];
+    const matches = (name: string, pattern: string): Expression =>
+      memberAccess(nameRef(name), "matches", { call: true, args: [stringLit(pattern)] });
     const heldRole = (): Expression => memberAccess(thisRef(), "role");
     const live = (): Expression =>
       binaryExpr(
@@ -340,11 +358,22 @@ export default defineMacro({
       }),
       derivedProp("tenant", primType("string"), nameRef("tenantId")),
       field("status", namedType(n.status), { access: "managed", default: status("invited") }),
+      // The invite's time, which the expiry and the revocation rule read.  A
+      // stamp, because the create factory has no clock for a field default.
+      ...contextStamp({ onCreate: [{ field: "invitedAt", value: nowExpr() }] }),
       create(
         [param("email", primType("string", { optional: true })), param("role", primType("string"))],
         [
           requiresStmt(mayTouch(() => nameRef("role"))),
-          preconditionStmt(binaryExpr(nameRef("email"), "!=", nullLit())),
+          preconditionStmt(
+            binaryExpr(
+              binaryExpr(nameRef("email"), "!=", nullLit()),
+              "&&",
+              matches("email", EMAIL_SHAPE),
+            ),
+            "emailMustBeAnAddress",
+          ),
+          ...declaredRole("roleMustBeDeclared"),
           assignStmt("email", nameRef("email")),
           assignStmt("role", nameRef("role")),
           emitStmt(n.invited, [
@@ -361,6 +390,7 @@ export default defineMacro({
         [
           requiresStmt(mayTouch(heldRole, () => nameRef("role"))),
           preconditionStmt(live()),
+          ...declaredRole("newRoleMustBeDeclared"),
           assignStmt("role", nameRef("role")),
         ],
       ) as AggregateMember,

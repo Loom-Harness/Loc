@@ -1053,6 +1053,7 @@ function expandOneCall(
         facts: Object.assign(tenancyFacts(host, inv.tenancies), {
           userIdType: inv.userIdType,
           userFields: inv.userFields,
+          roles: [...inv.Role.keys()],
         }),
       }),
     );

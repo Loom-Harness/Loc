@@ -44,6 +44,7 @@ const PERSONAS = [
   person("bob", "bob"),
   person("cat", "cat"),
   person("dee", "dee"),
+  person("fay", "fay"),
 ];
 
 function appSource(deplDir) {
@@ -154,7 +155,11 @@ async function run(mod, issuer) {
         new Set(rows.rows.map((r) => r.tenant_id)).has(globex),
       rows.rows,
     );
-    await ownersOnly({ send, check, memberships, acme });
+    /** Sign `persona` in under another verified address, as `alias`. */
+    const signIn = async (alias, persona, claims) => {
+      tokens[alias] = await issuer.mint(persona, claims);
+    };
+    await ownersOnly({ send, check, memberships, acme, signIn, pglite });
   } catch (err) {
     check("harness", false, err instanceof Error ? err.stack : String(err));
   } finally {
@@ -165,7 +170,7 @@ async function run(mod, issuer) {
 }
 
 /** The founder ceiling and the one-invite-per-address rule, in Acme. */
-async function ownersOnly({ send, check, memberships, acme }) {
+async function ownersOnly({ send, check, memberships, acme, signIn, pglite }) {
   const at = { tenant: acme };
   const invite = (who, email, role) =>
     send(who, "POST", "/api/members", { ...at, body: { email: `${email}@x.test`, role } });
@@ -209,10 +214,90 @@ async function ownersOnly({ send, check, memberships, acme }) {
   const statuses = both.map((r) => r.status).sort();
   check("two concurrent invites make one row", statuses[0] === 201 && statuses[1] === 409, both);
 
+  // An invite takes a role of the catalogue and an e-mail address, and a role
+  // change a role of the catalogue.  Each refusal names its field.
+  const rows = async () => (await send("ada", "GET", "/api/members", at)).body.items.length;
+  const before = await rows();
+  for (const [name, res, pointer] of [
+    ["an undeclared role", await invite("ada", "eve", "nonsense"), "/role"],
+    ["a role that only starts like one", await invite("ada", "eve", "ownerx"), "/role"],
+    ["a value that is no address", await send("ada", "POST", "/api/members", { ...at, body: { email: "not-an-email", role: "clerk" } }), "/email"],
+    ["an empty form", await send("ada", "POST", "/api/members", { ...at, body: { role: "clerk" } }), "/email"],
+    ["a change to an undeclared role", await act("ada", clerk, "change_role", { role: "nonsense" }), "/role"],
+  ]) {
+    check(`${name} is refused on its field`, res.status === 422 && res.body?.errors?.[0]?.pointer === pointer, res);
+  }
+  check("and no row is written", (await rows()) === before, await rows());
+  check("and the role is unchanged", (await roleOf(clerk)).role === "admin", await roleOf(clerk));
+
+  // An invite carries its time, and one past the ttl binds nothing.
+  const old = (await invite("ada", "fay.old", "admin")).body.id;
+  const timed = await roleOf(old);
+  check("an invite carries the time it was made", typeof timed.invitedAt === "string", timed);
+  await pglite.query(`update people.members set invited_at = now() - interval '15 days' where id = '${old}'`);
+  await signIn("fay.old", "fay", { sub: "fay", email: "fay.old@x.test", emailVerified: true, permissions: [] });
+  check("an expired invite binds nothing", !(await memberships("fay.old")).some((m) => m.tenant === acme));
+  await act("ada", old, "revoke");
+
+  await revocationChecks({ send, check, memberships, acme, signIn, pglite });
+
   // `leave` is the member's own act, the last owner's included.
   const left = await act("cat", catRow, "leave");
   const lastLeft = await act("ada", adaRow, "leave");
   check("a member and the last owner leave", left.status === 204 && lastLeft.status === 204, [left, lastLeft]);
+}
+
+/** A revocation (`revoke` or `erase`) refuses the invites issued before it to
+ *  any address of the person, in that tenant; a later invite binds, and
+ *  `leave` refuses none.  Fay signs in under several addresses. */
+async function revocationChecks({ send, check, memberships, acme, signIn, pglite }) {
+  const at = { tenant: acme };
+  const invite = async (email) =>
+    (await send("ada", "POST", "/api/members", { ...at, body: { email, role: "admin" } })).body.id;
+  const act = (who, id, verb) => send(who, "POST", `/api/members/${id}/${verb}`, { ...at, body: {} });
+  const row = async (id) => (await send("ada", "GET", `/api/members/${id}`, at)).body;
+  const inAcme = async () => (await memberships("fay")).filter((m) => m.tenant === acme);
+  // An admin reads the member list; a caller with no membership does not.
+  const reaches = async (who) => (await send(who, "GET", "/api/members", at)).status;
+  const address = async (alias) => {
+    await signIn(alias, "fay", { sub: "fay", email: `${alias}@x.test`, emailVerified: true, permissions: [] });
+    return alias;
+  };
+
+  for (const verb of ["revoke", "erase"]) {
+    const held = await invite("fay@x.test");
+    check(`${verb}: fay is a member`, (await inAcme()).length === 1);
+    // An open invite to another address of hers, older than the revocation.
+    const spare = await invite(`fay.${verb}@x.test`);
+    const done = await act("ada", held, verb);
+    check(`${verb}: the membership ends`, done.status === 204, done);
+    const other = await address(`fay.${verb}`);
+    const before = await reaches(other);
+    check(`${verb}: the earlier invite binds nothing`, before === 403, before);
+    const feed = (await memberships(other)).filter((m) => m.tenant === acme);
+    check(`${verb}: the feed binds nothing either`, feed.length === 0, feed);
+    // A row with no invite time counts as issued before.
+    await pglite.query(`update people.members set invited_at = null where id = '${spare}'`);
+    check(`${verb}: nor without an invite time`, (await reaches(other)) === 403);
+    const kept = await row(spare);
+    check(`${verb}: the invite stays pending`, kept.status === "invited", kept);
+    await act("ada", spare, "revoke");
+    const again = await invite("fay@x.test");
+    const after = await reaches("fay");
+    check(`${verb}: a later invite binds`, after === 200 && (await row(again)).status === "active", after);
+    // Leaving is not a revocation: an open invite lets her back in.
+    if (verb === "revoke") {
+      const open = await invite("fay.leave@x.test");
+      const left = await act("fay", again, "leave");
+      check("leave: fay leaves", left.status === 204, left);
+      const leaver = await address("fay.leave");
+      const back = await reaches(leaver);
+      check("leave: the open invite binds", back === 200 && (await row(open)).status === "active", back);
+      await act("fay", open, "leave");
+    } else {
+      await act("fay", again, "leave");
+    }
+  }
 }
 
 /** The one-active-membership index on a database that predates it: a chain
@@ -235,6 +320,8 @@ async function migrationGuardChecks(dir) {
   const without = (t) => {
     if (t?.name === "members") t.indexes = t.indexes.filter((i) => i.name !== INDEX);
   };
+  // A database that predates the index predates the revocation times too.
+  entry.steps = entry.steps.filter((s) => !(s.op === "sqlExec" && /__(issued|revoked|membership|members_times)/.test(s.sql)));
   for (const step of entry.steps) without(step.table);
   for (const table of entry.schema.tables) without(table);
   writeFileSync(join(chain, first), JSON.stringify(entry, null, 2));
@@ -264,6 +351,9 @@ async function migrationGuardChecks(dir) {
     await pglite.exec(`update people.members set status = 'revoked' where id = '00000000-0000-4000-8000-000000000002'`);
     await pglite.exec(sql(guarded));
     for (const statement of sql(concurrent).split("--> statement-breakpoint")) await pglite.exec(statement);
+    // The row revoked before the chain carried revocation times counts from now.
+    const stamped = await pglite.query(`select count(*)::int as n from people.members where "__revoked_at" is not null`);
+    check("the migration times the rows already revoked", stamped.rows[0].n === 1, stamped.rows);
     const again = await failure(pglite.exec(row(3)));
     check("after the repair it applies, and the index holds", /duplicate key/.test(again), again);
   } catch (err) {

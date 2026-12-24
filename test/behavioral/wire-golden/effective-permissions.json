@@ -133,7 +133,7 @@
       "body": {
         "email": null,
         "id": "<volatile:key>",
-        "invitedAt": null,
+        "invitedAt": "<timestamp>",
         "name": "",
         "role": "clerk",
         "rowVersion": 2,

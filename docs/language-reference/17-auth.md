@@ -704,12 +704,14 @@ if (!(((await new CategoryRepository(db, events).findWritableByIdAndTenantId(Ids
 
 Into H: `user` (optional until the row is bound), `role`, `name` (`""` until bound), `email` (both `sensitive(pii)` and `mask unless P()`, or `mask unless false` with no `profileReaders`: nobody reads them), `invitedAt: datetime? managed = now()`, `status: HStatus managed = invited`, and:
 
-- `create(email, role)` — the invite. Gated by `currentUser.isSystem || currentUser.permissions.contains(M)`; its request carries only `email` and `role` (the bind writes `user` and `name`), it refuses a missing e-mail, answers 409 when the tenant already holds an active row for the address or a pending one that has not expired (compared case-insensitively; expired, revoked, left and erased rows do not block), writes a row with no user and raises `HInvited { member, email, role }`, the hook an author sends mail from.
-- `operation changeRole(role)` and `operation revoke()` (status `revoked`) — the same gate, on an invited or active row. `remove` is the aggregate's delete verb (`H.remove(h)`), so the operation is `revoke`.
+- `create(email, role)` — the invite. Gated by `currentUser.isSystem || currentUser.permissions.contains(M)`; its request carries only `email` and `role` (the bind writes `user` and `name`), it refuses (422, naming the field) a missing value or one without the shape of an e-mail address and, where the system has a `roles { }` catalogue, a role outside it, answers 409 when the tenant already holds an active row for the address or a pending one that has not expired (compared case-insensitively; expired, revoked, left and erased rows do not block), writes a row with no user and raises `HInvited { member, email, role }`, the hook an author sends mail from.
+- `operation changeRole(role)` and `operation revoke()` (status `revoked`) — the same gate, on an invited or active row; `changeRole` also refuses a role outside the catalogue (422 on `role`). `remove` is the aggregate's delete verb (`H.remove(h)`), so the operation is `revoke`.
 - `operation leave()` — the member's own act, the last owner's included.
 - `operation erase()` — blanks `name` and `email`, status `erased`. The invite's gate, which the system principal of the erase-everywhere workflow passes. A person erases their own memberships by creating an `HErasure`.
 
 **The founder ceiling.** With `founderRole: F`, `M` alone never gives F or takes it away: only a caller whose membership role in the operating tenant is F, or the system principal, may invite with F, `changeRole` to or from F, or `revoke` or `erase` a member who holds it. Without `founderRole:` the four carry `M` alone.
+
+**A revocation and earlier invites.** A sign-in does not bind an invite issued before the person's latest `revoke` or `erase` in that tenant, whatever address it names (a row with no invite time counts as earlier; `leave()` is not a revocation): the row stays pending, and an invite made afterwards binds as usual.
 
 ```ddd
 membership using Member(manage: membersManage, founderRole: owner)
@@ -747,7 +749,7 @@ if (!(currentUser.isSystem === true || currentUser.permissions.includes("core.me
 
 The two workflows' instance reads are closed because an instance is started by an event with no tenant. `HErasure`'s reads are refused until a `policy { read HErasure requires … }` line opens them; leaving it out is a warning.
 
-**Replacing the invite.** An authored unnamed `create` on H replaces the generated one, as an authored `changeRole` or `revoke` replaces the generated operation. The replacement carries its own gate, so the author writes the founder ceiling in it (and may narrow it):
+**Replacing the invite.** An authored unnamed `create` on H replaces the generated one, as an authored `changeRole` or `revoke` replaces the generated operation. The replacement carries its own gate, so the author writes the founder ceiling in it (and may narrow it), and the replacement's preconditions are the only checks of its arguments:
 
 ```ddd
 aggregate Member is tenantOwned {
