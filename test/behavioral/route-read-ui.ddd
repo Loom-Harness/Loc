@@ -17,6 +17,7 @@ system RouteReadUiSystem {
           closed := true
         }
       }
+      policy { read AuditEntry requires true }
     }
   }
 

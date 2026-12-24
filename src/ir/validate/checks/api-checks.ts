@@ -7,10 +7,10 @@
 // the IR-validate altitude rather than the AST-side validators.
 // -------------------------------------------------------------------------
 
-import { lowerFirst } from "../../../util/naming.js";
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor, factsFor } from "../../../platform/metadata.js";
 import { isStdlibError } from "../../../util/error-defaults.js";
+import { lowerFirst } from "../../../util/naming.js";
 import { RESERVED_WIRE_HEADERS } from "../../../util/runtime-wire-names.js";
 import { handlersOf, sentRecord } from "../../plan/command-bus.js";
 import { withScaffoldedApiDerived } from "../../plan/frozen-scaffold.js";

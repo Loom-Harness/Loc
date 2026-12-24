@@ -21,6 +21,7 @@ import {
   uiFrameworkNames,
 } from "../../../platform/target-facts.js";
 import { parseBuiltinDesignRef } from "../../../util/builtin-formats.js";
+import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
 import {
   FRAME_PRIMITIVES,
   POST_FREEZE_CONSTRUCTS,
@@ -65,6 +66,7 @@ import { scopedReferences } from "../../plan/ref-scope.js";
 import { resolveRoute, routeContext, routedStart, sentBody } from "../../plan/route-handler.js";
 import { rowRuledEvents } from "../../plan/row-ruled-events.js";
 import { storedEventNames } from "../../plan/stored-events.js";
+import { structuralCrossings } from "../../plan/structural-crossings.js";
 import { movingTests } from "../../plan/test-clock.js";
 import { deliveryTests } from "../../plan/test-delivery.js";
 import { sendsIn } from "../../plan/workflow-sends.js";
@@ -84,6 +86,7 @@ import { registryContextName } from "../../util/current-tenant.js";
 import { contextDatabase, databasesOf } from "../../util/databases.js";
 import { answersPerArm, type EntryResult, entryResult } from "../../util/entry-result.js";
 import { forEachContextExpr, forEachUiExpr } from "../../util/model-exprs.js";
+import { hasParamTerm } from "../../util/param-term.js";
 import { uiSignOutHosts } from "../../util/sign-out-effect.js";
 import { isPrincipalRoleRead } from "../../util/system-principal.js";
 import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
@@ -350,6 +353,23 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           });
         }
       }
+      return uses;
+    },
+  },
+  "send:query@handler": {
+    label: "a query sent from a command or query handler",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      eachContextBody(ctx, {}, (b) => {
+        if (b.form !== "workflow") return;
+        if (b.kind !== "command-handler" && b.kind !== "query-handler") return;
+        if (sendsIn(b.stmts).length === 0) return;
+        uses.push({
+          what: `handler '${ctx.name}.${b.decl.name}' (its \`send\`)`,
+          source: `${ctx.name}/${b.decl.name}`,
+          origin: b.decl.origin,
+        });
+      });
       return uses;
     },
   },
@@ -638,9 +658,16 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
   "aggregate:builtin@context": {
     label: "the built-in aggregates (`DeadLetter`, `AuditEntry`)",
     // The built-in's own declarations are not a use: a context a live backend
-    // also serves keeps them.
+    // also serves keeps them.  Nor is `policy { read AuditEntry … }` where the
+    // context serves a history: it gates that read, which every backend renders.
     backend: (ctx) => {
-      const names = builtinNamesIn(withBuiltinsWhereLive(ctx, false));
+      const history = ctx.repositories.some((r) => r.historyFind);
+      const names = builtinNamesIn({
+        ...withBuiltinsWhereLive(ctx, false),
+        policyReadGates: (ctx.policyReadGates ?? []).filter(
+          (g) => !history || g.aggregate !== AUDIT_ENTRY_AGGREGATE,
+        ),
+      });
       return names.length === 0
         ? []
         : [
@@ -803,6 +830,14 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         ? []
         : [{ what: `context '${ctx.name}' (in database '${own.name}')`, source: ctx.name }];
     },
+  },
+  "type:structuralRecord@body": {
+    label: "a record answered where another record with the same fields is named",
+    backend: (ctx) =>
+      structuralCrossings(ctx).map((c) => ({
+        what: `handler '${c.site}' (answering '${c.from}' for '${c.to}')`,
+        source: `${ctx.name}/${c.site}`,
+      })),
   },
   "read:eventStream@queryHandler": {
     label: "an event-stream read (`<Repo>.events(id)`)",
@@ -994,6 +1029,20 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         source: ctx.name,
         ...(x.origin ? { origin: x.origin } : {}),
       })),
+  },
+  "expr:paramTerm@query": {
+    label: "a query condition that reads only parameters (`type == null`)",
+    backend: (ctx) => [
+      ...ctx.repositories.flatMap((r) =>
+        r.finds
+          .filter((f) => f.filter && hasParamTerm(f.filter))
+          .map((f) => ({ what: `find '${f.name}'`, source: `${ctx.name}/${r.name}.${f.name}` })),
+      ),
+      // A criterion passed to `all` / `find` reads as a retrieval.
+      ...ctx.retrievals
+        .filter((r) => hasParamTerm(r.where))
+        .map((r) => ({ what: `retrieval '${r.name}'`, source: `${ctx.name}/${r.name}` })),
+    ],
   },
   "policy:registryRung@context": {
     label: "the registry rung (`allow on <Registry> when …`)",

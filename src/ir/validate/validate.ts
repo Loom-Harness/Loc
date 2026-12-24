@@ -37,7 +37,7 @@ import { validateExistsQuantifiers } from "./checks/exists-checks.js";
 import { validateFrozenTargets } from "./checks/frozen-target-checks.js";
 import { validateGatewayParts } from "./checks/gateway-checks.js";
 import { validateOneHandlerPerRecord } from "./checks/handler-bus-checks.js";
-import { validateHistoryReads } from "./checks/history-read-checks.js";
+import { validateHistoryReads, validateTrailReadable } from "./checks/history-read-checks.js";
 import { validateHostedTypeNames } from "./checks/hosted-type-name-checks.js";
 import { validateIfStatementPlacement } from "./checks/if-stmt-checks.js";
 import { validateIndexSuggestions } from "./checks/index-suggestion-checks.js";
@@ -48,6 +48,7 @@ import {
   validateMaskSinks,
   validateMigrationMasks,
   validateProjectionMaskReads,
+  validateSecretFilters,
   validateStateMasks,
 } from "./checks/mask-sink-checks.js";
 import { validateMemberResolution } from "./checks/member-resolution-checks.js";
@@ -476,6 +477,7 @@ export function validateLoomModel(
     validatePagedParamNames(c, diags);
     validateUnknownRepositoryReads(c, diags);
     validateHistoryReads(c, diags);
+    validateTrailReadable(c, diags);
     validateAuditActorReads(c, diags);
     validateEventStreamReads(c, diags);
     validateEventDefaults(c, diags);
@@ -562,6 +564,7 @@ export function validateLoomModel(
     validateProvenancedStorage(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateFieldMask(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateMaskSinks(c, diags);
+    validateSecretFilters(c, systemOfContext.get(c), diags);
     validateProjectionMaskReads(c, systemOfContext.get(c), diags);
     validateStateMasks(c, diags);
     validateExposures(c, systemOfContext.get(c), diags);

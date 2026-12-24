@@ -56,10 +56,9 @@ const operations = (doc: Doc) =>
   );
 
 /** Corpus models whose operation ids collide, every backend's document
- *  included: a scaffolded handler and the operation route it wraps render the
- *  same camel id (#4658).  The list ratchets: a model that stops colliding
- *  fails until its entry is removed. */
-const DUPLICATE_OPERATION_IDS: string[] = ["scaffold-handlers-or-e: closeOrder, settleOrder"];
+ *  included.  The list ratchets: a model that stops colliding fails until its
+ *  entry is removed. */
+const DUPLICATE_OPERATION_IDS: string[] = [];
 
 describe("the reference OpenAPI document", () => {
   it("is a valid, self-contained 3.1 document for every corpus model", async () => {

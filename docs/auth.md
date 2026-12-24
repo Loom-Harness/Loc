@@ -435,6 +435,8 @@ await runAsPrincipal({ service: "Janitor" }, { site: "Sales:1663" }, async (curr
 });
 ```
 
+A `with` block, of `currentUser` or `currentTenant`, saves the rows it changes at its own end, and a row the body changed ahead of it is saved just before it. Each change is recorded, stamped and written as the principal and in the tenant that made it.
+
 An unknown role is `loom.role-unknown`; a setting other than `role`, a missing role or a duplicate principal is `loom.role-service-principal`. Rendered on `platform: node`; the frozen backends refuse the `with` block. The reference is [`language-reference/17-auth.md`](language-reference/17-auth.md#service-principals).
 
 ### Permissions surface
@@ -1300,11 +1302,11 @@ mask-free aggregate is byte-identical.
 returns `before` and `after` unmasked: who may read the trail is its own
 decision, made by `policy { read AuditEntry requires … }`, and without that
 policy every read of it answers 403. A `secret` or `internal` field never enters
-a snapshot. See [Who may read the trail](audit.md#who-may-read-the-trail).
-
-The stored audit trail therefore does not depend on *who* performed the write.
-The redaction applies when the trail is read back: `GET /<agg>/{id}/history`
-drops a masked field's `FieldChange` for a caller who fails the predicate.
+a snapshot. The row's history (`GET /<agg>/{id}/history`, `history(id)`) reads
+the same trail under the same gate and shows the same values. See
+[Who may read the trail](audit.md#who-may-read-the-trail). A frozen backend
+still drops a masked field's change from the history for a caller who fails the
+predicate.
 <!-- gate: `test/fixtures/corpus/field-mask.ddd` -->
 
 ```ts
@@ -1467,6 +1469,12 @@ in phase ⑦:
 | a query-time projection's `join` | the mask applies at the source: for a caller the predicate refuses, every `select` that reads the field (alone or inside an expression) is `null`.  A masked field of a joined aggregate's contained part is not redacted there, so reading one is refused (`loom.mask-flow`), as is a join of an aggregate whose capability `filter` compares a masked field |
 | a query-time projection's `from` source | an aggregate or a folded projection is admitted while the projection reads no masked member of it (`select`, `where`, `group by`, a `join` reference, an aggregation argument, a `derived` or `function` that reads one, or the whole row); any such read is refused (`loom.mask-flow`), naming the field, unless it is written `exposed(…)`.  The frozen backends refuse a masked source |
 <!-- gate: `test/fixtures/corpus/field-mask.ddd` -->
+
+A `secret` field is followed by the same pass, as a mask that nobody satisfies:
+no `requires` admits it, a `derived` over it is refused rather than redacted,
+and a read that filters by it is refused rather than gated.  What `internal` and
+`secret` each promise is in
+[Domain modeling](language-reference/03-domain-modeling.md#what-internal-and-secret-promise).
 
 Every inherited gate is the mask predicate alone.  It reads only `currentUser`
 (`loom.field-mask-not-current-user`), never the row or the value the caller
@@ -2636,8 +2644,8 @@ exactly when it reaches one of the routes the entry surface marks anonymous
   (`SCRAPE_TOKEN`, [observability](observability.md));
 - the dev-only test reset, and the OIDC sign-in handshake under `auth { oidc }`;
 - every route whose only gate is `requires true` (an anonymous caller has no
-  tenant, so such a route reaches no tenant-owned rows:
-  `loom.anonymous-route-tenant-data`).
+  tenant, so such a route reaches no tenant-owned rows and starts no workflow
+  that keeps an instance: `loom.anonymous-route-tenant-data`).
 
 The match is on the route the router dispatched (method and path pattern), in
 the path's canonical spelling, and the served OpenAPI document marks no
