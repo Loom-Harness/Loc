@@ -1666,11 +1666,14 @@ language Domain { term Order { plural: Orders } term Shipment { plural: Shipment
     expect(wf).not.toContain("drizzle-orm");
     expect(wf).not.toContain("NodePgDatabase");
     expect(wf).not.toMatch(/\bschema\./);
-    // The correlation store runs on the EntityManager + Row entity.
     expect(wf).toContain('import type { EntityManager } from "@mikro-orm/postgresql";');
-    expect(wf).toContain('import { OrderFulfillmentRow } from "./entities";');
-    expect(wf).toContain("await db.findOne(OrderFulfillmentRow, { orderId: key });");
-    expect(wf).toContain("await db.upsert(OrderFulfillmentRow, state);");
+    // The instances' store runs on the EntityManager + Row entity.
+    const store = files.get("api/host/workflows.store.ts")!;
+    expect(store).not.toContain("drizzle-orm");
+    expect(store).not.toMatch(/\bschema\./);
+    expect(store).toContain('import { OrderFulfillmentRow } from "./entities";');
+    expect(store).toContain("await conn.findOne(OrderFulfillmentRow, { orderId: key });");
+    expect(store).toContain("await conn.upsert(OrderFulfillmentRow, row);");
   });
 
   it("createApp defaults events to the in-process dispatcher (saga cascade fires)", async () => {
