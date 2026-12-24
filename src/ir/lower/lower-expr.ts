@@ -1047,7 +1047,8 @@ function applySuffixToRecv(
   // its arguments by whoever reads it.
   if (!ms.call && env.ui && recv.kind === "ref" && recv.refKind === "unknown") {
     const route = findApiRouteOperation(recv.name, ms.member);
-    if (route) {
+    // A workflow's start route is a `WorkflowForm` operand, lowered below.
+    if (route && !route.startsWorkflow) {
       return {
         recv: routeOpCall(recv.name, route, [], []),
         recvType: route.responseType ?? { kind: "primitive", name: "string" },
@@ -1559,6 +1560,32 @@ function applySuffixToRecv(
           },
         },
         recvType: opDef.responseType ?? { kind: "primitive", name: "string" },
+      };
+    }
+    // `<Api>.start<W>` named, as the operand of a `WorkflowForm`.
+    const start = findApiRouteOperation(recv.name, ms.member);
+    if (start?.startsWorkflow) {
+      return {
+        recv: {
+          kind: "call",
+          callKind: "page-api-op",
+          name: ms.member,
+          args: [],
+          pageApiOp: {
+            apiName: recv.name,
+            operationId: start.id,
+            method: start.method,
+            path: start.path,
+            params: [],
+            errorStatuses: [],
+            kind: "route",
+            aggregate: "",
+            verb: start.id,
+            startsWorkflow: start.startsWorkflow,
+            bare: true,
+          },
+        },
+        recvType: { kind: "primitive", name: "string" },
       };
     }
   }

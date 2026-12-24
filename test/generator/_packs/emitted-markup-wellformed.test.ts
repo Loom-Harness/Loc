@@ -27,6 +27,7 @@
 // shape; draining them needs its own pass.
 
 import { describe, expect, it } from "vitest";
+import { forReferencePair } from "../../_helpers/api-reads.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 /** One model that puts each hazard on a page: a grouped projection behind a
@@ -78,7 +79,7 @@ system Wellformed {
  *  runs phases (1), (4) and (7) over the fixture first, so this gate can never
  *  assert on output the product would have refused (the M-T9.35 ratchet). */
 async function emit(frontend: string, design: string): Promise<Map<string, string>> {
-  return generateSystemFiles(src(frontend, design));
+  return generateSystemFiles(forReferencePair(src(frontend, design)));
 }
 
 /** Files of the FRONTEND deployable only (`w/…`).  Scanning the whole emitted

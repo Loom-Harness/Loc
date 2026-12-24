@@ -4,15 +4,23 @@ import React from "react";
 // client APIs through its default namespace.
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "{{routerPackage}}";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { {{#if routeReads}}MutationCache, {{/if}}QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "sonner";
 import "./globals.css";
 import App from "./App";
 {{#if authUi}}import { AuthGate } from "./auth/AuthGate";
 {{/if}}import { ErrorBoundary } from "./ErrorBoundary";
 
-const queryClient = new QueryClient({
-  defaultOptions: { queries: { staleTime: 5_000, retry: 1 } },
+{{#if routeReads}}// A route read (`src/api/routes.ts`) can show any aggregate's data, so every
+// write that succeeds refetches the ones on screen.
+const queryClient: QueryClient = new QueryClient({
+  mutationCache: new MutationCache({
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["route"] });
+    },
+  }),
+{{else}}const queryClient = new QueryClient({
+{{/if}}  defaultOptions: { queries: { staleTime: 5_000, retry: 1 } },
 });
 
 // Optional basename hook the host page can set before the bundle

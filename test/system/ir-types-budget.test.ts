@@ -79,9 +79,10 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `exposed` only where the author wrote `exposed(…)`; a
   // page's api call carries `paged` only on a list read that answers one page and
   // `responseType` only on an explicit route, `answersId` only on a `create` call,
-  // and `tenantLink` only on a link to a link-only route in a ui with a tenant
-  // switcher.
-  "expr.ts": 43,
+  // `tenantLink` only on a link to a link-only route in a ui with a tenant
+  // switcher, and `startsWorkflow` only on a workflow's start route named as a
+  // `WorkflowForm` operand.
+  "expr.ts": 44,
 
   // Kept: `AssociationIR.unchecked` is absent on a checked collection; the join table
   // reads it to leave the target column without a foreign key.  `UniqueKeyIR.ignoring`
