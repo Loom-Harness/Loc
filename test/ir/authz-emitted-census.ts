@@ -1739,8 +1739,8 @@ export function nodeCallFindings(
   return [
     ...ungatedActs(files, gates).map((f) => `A ${f}`),
     ...handlerGaps(files, model).map((f) => `B ${f}`),
+    ...owedRefusals(nodeAppsOf(files), model).findings.map((f) => `R ${f}`),
     ...nodeAppsOf(files).flatMap((app) => [
-      ...owedRefusals(app, model).map((f) => `R ${f}`),
       ...storeScopes(app).findings.map((f) => `O ${f}`),
       ...droppedScopes(app).map((f) => `D ${f}`),
     ]),

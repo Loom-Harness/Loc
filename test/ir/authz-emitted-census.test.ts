@@ -48,6 +48,8 @@ import { contextForEmission, systemForEmission } from "../../src/system/deployab
 import { snake } from "../../src/util/naming.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/ir.js";
+import { nodeAppsOf } from "../_helpers/node-gate-sites.js";
+import { owedRefusals } from "../_helpers/node-refusals.js";
 import { parseString } from "../_helpers/parse.js";
 import { installPlurals, withPlurals } from "../_helpers/plurals.js";
 import { splitPyRepositories } from "../_helpers/python-layout.js";
@@ -1192,6 +1194,11 @@ const PLANNED_REFUSALS: readonly (readonly [
   ],
 ];
 
+/** What the generator refuses to emit, so that nothing is there to take out. */
+const NOT_EMITTED: Readonly<Record<string, readonly string[]>> = {
+  "tenant-links × mikroorm": ["loom.with-operation", "loom.observe-persistence-unsupported"],
+};
+
 describe("mutation proofs — a refusal the plan decides, taken out of the emitted code (node)", () => {
   for (const [what, key, path, line] of PLANNED_REFUSALS) {
     for (const v of VARIANTS.filter((x) => isNodeVariant(x.id))) {
@@ -1201,7 +1208,12 @@ describe("mutation proofs — a refusal the plan decides, taken out of the emitt
         `${v.id}: ${what}`,
         async () => {
           const got = await cell(c, v);
-          if ("refused" in got) return;
+          if ("refused" in got) {
+            expect(got.refused, "refused for another reason").toEqual(
+              NOT_EMITTED[`${key} × ${v.id}`],
+            );
+            return;
+          }
           const [file] = [...got.files.keys()].filter((p) => path.test(p));
           const lines = got.files.get(file!)!.split("\n");
           const at = lines.findIndex((l) => line.test(l) && l.includes("ForbiddenError"));
@@ -1213,6 +1225,46 @@ describe("mutation proofs — a refusal the plan decides, taken out of the emitt
           const found = nodeCallFindings(without, got.gates, got.emitted);
           expect(found.length, found.join("\n")).toBeGreaterThan(0);
           expect(found.every((f) => f.startsWith("R "))).toBe(true);
+        },
+        TIMEOUT,
+      );
+    }
+  }
+});
+
+// The census finds a body's code by the name it is emitted under.  A name that
+// stops matching must read as a refusal lost, never as nothing owed.
+describe("reach — every body the plan gives a refusal is found, and a renamed one is missed (node)", () => {
+  for (const key of new Set(PLANNED_REFUSALS.map(([, k]) => k))) {
+    for (const v of VARIANTS.filter((x) => isNodeVariant(x.id))) {
+      const c = caseOf(`corpus/${key}`);
+      if (!declared(c, v)) continue;
+      it(
+        `${v.id}: ${key}`,
+        async () => {
+          const got = await cell(c, v);
+          if ("refused" in got) {
+            expect(got.refused, "refused for another reason").toEqual(
+              NOT_EMITTED[`${key} × ${v.id}`],
+            );
+            return;
+          }
+          const { planned, matched } = owedRefusals(nodeAppsOf(got.files), got.emitted);
+          expect(planned.length, "the plan asks nothing of this fixture").toBeGreaterThan(0);
+          expect([...matched.keys()].sort()).toEqual([...planned].sort());
+          for (const [body, labels] of matched) {
+            const renamed = new Map(got.files);
+            for (const [path, text] of got.files) {
+              let out = text;
+              for (const l of labels) out = out.replace(new RegExp(`\\b${l}\\b`, "g"), "movedAway");
+              renamed.set(path, out);
+            }
+            const found = nodeCallFindings(renamed, got.gates, got.emitted);
+            expect(
+              found.filter((f) => f.startsWith(`R ${body}: `)),
+              `${body}, emitted as ${[...labels].join(", ")}`,
+            ).not.toEqual([]);
+          }
         },
         TIMEOUT,
       );
