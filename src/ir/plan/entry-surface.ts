@@ -51,7 +51,7 @@ import { type ApiOperationIR, aggregateSegment, servedOperations } from "../util
 import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
 import { realtimeEventTypes } from "../util/channels.js";
 import { aggregateHasFileField } from "../util/file-field.js";
-import { type HandlerAction, handlerAction } from "../util/handler-action.js";
+import { commandedOperation, type HandlerAction, handlerAction } from "../util/handler-action.js";
 import { lifecycleGates, operationGates, type RequiresStmtIR } from "../util/op-gates.js";
 import { byIdRouteFind } from "../util/read-gates.js";
 import { realtimeRoomPlan } from "../util/realtime-rooms.js";
@@ -82,6 +82,7 @@ import {
 } from "./gate-ladder.js";
 import { declaringContext } from "./gathered-read.js";
 import type { EntryMasks, MaskPoint } from "./mask-points.js";
+import { announcedReadModels } from "./read-model-notices.js";
 import { contextOperations } from "./repo-polymorphic.js";
 import { resolveRoute } from "./route-handler.js";
 import {
@@ -95,6 +96,7 @@ import {
 } from "./route-scope.js";
 import { usesTestClock } from "./test-clock.js";
 import { usesSendFaults, usesSettle } from "./test-delivery.js";
+import { sentHandlers } from "./workflow-route-status.js";
 
 /** Which surface an entry belongs to.
  *
@@ -367,7 +369,8 @@ export const ENTRY_KINDS = {
     via: "http",
     rows: "none",
     ladder: "none",
-    masks: "always",
+    // Its event frames; a stream of completion notices alone carries only keys.
+    masks: "body",
     writes: "none",
   },
   uiHost: {
@@ -531,6 +534,8 @@ export interface EntryOwner {
   readonly projection?: string;
   readonly api?: string;
   readonly handler?: string;
+  /** The operation whose command a handler runs in (`commandedOperation`). */
+  readonly commandOperation?: string;
 }
 
 export interface Entry {
@@ -620,6 +625,7 @@ function commandName({ kind, owner, trigger }: Pick<Entry, "kind" | "owner" | "t
     case "operation":
       if (owner.operation) return owner.operation;
   }
+  if (owner.commandOperation) return owner.commandOperation;
   if (owner.handler) return owner.handler;
   switch (kind) {
     case "workflowStart":
@@ -777,7 +783,15 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
           tenancy: callerTenant,
           gates: workflowGates(wf.statements, ctx, "start"),
           owner,
-          checks: bodyLadder(workflowGates(wf.statements, ctx, "start")),
+          // The gates of a handler the body sends to refuse this route's
+          // caller, so the ladder names them; the route's own gates alone say
+          // whether it is open to a caller who is not signed in.
+          checks: bodyLadder([
+            ...workflowGates(wf.statements, ctx, "start"),
+            ...sentHandlers(wf, contexts).flatMap((s) =>
+              routedGates(s.routed, s.context).map((g) => g.expr),
+            ),
+          ]),
           maskPoints: responsePoints(wf.returnType, ctx, contexts),
           rowScopes: bodyTargets(
             ctx,
@@ -831,7 +845,8 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
       }
     }
 
-    if (realtimeEventTypes(ctx).size > 0) {
+    // Completion notices mount the stream too.
+    if (realtimeEventTypes(ctx).size > 0 || announcedReadModels(ctx, sys).length > 0) {
       http("realtimeEvents", "get", `${API_BASE_PATH}/realtime/events`, {
         tenancy: tenancyOn && realtimeRoomPlan(ctx, sys).tenantScoped ? "callerTenant" : "none",
         owner: { context },
@@ -883,10 +898,16 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
       // its call-site gates and, on a query, its by-id read deny — on the
       // `domain` rung, the same list its declared statuses read.
       const gates = routedGates(resolved.routed, ctx).map((g) => g.expr);
+      const commandOperation = commandedOperation(handler, ctx);
       http("explicitRoute", method, path, {
         tenancy: callerTenant,
         gates,
-        owner: { context: ctx.name, api: api.name, handler: handler.name },
+        owner: {
+          context: ctx.name,
+          api: api.name,
+          handler: handler.name,
+          ...(commandOperation ? { commandOperation } : {}),
+        },
         rowScopes: bodyTargets(ctx, contexts, [handler.statements]),
         checks: bodyLadder(gates),
         maskPoints: responsePoints(handler.returnType, ctx, contexts),

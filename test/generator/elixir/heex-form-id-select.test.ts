@@ -53,8 +53,8 @@ describe("HEEx form — `X id` field renders as <.input type='select'>", () => {
       system Demo {
         subdomain M {
           context C has handlers {
-            aggregate Customer { name: string }
-            aggregate Order has crud {
+            aggregate Customer is optimisticallyConcurrent { name: string }
+            aggregate Order is optimisticallyConcurrent, has crud {
               customerId: Customer id
               derived display: string = "ord"
             }

@@ -15,7 +15,7 @@ system OpReturnThis {
       error Insufficient { available: int }
       payload Quote { unitCost: money, ownerName: string }
 
-      aggregate Account has crud {
+      aggregate Account is optimisticallyConcurrent, has crud {
         owner: string
         ownerName: string
         unitPrice: money
@@ -29,7 +29,7 @@ system OpReturnThis {
         }
         operation withdraw(amt: int): Account or Insufficient {
           if amt > balance {
-            return Insufficient { available: balance }
+            fail Insufficient { available: balance }
           }
           balance := balance - amt
           return this

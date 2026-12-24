@@ -37,6 +37,7 @@ import {
   migrationChains,
 } from "../ir/plan/migration-chains.js";
 import { resolveProjectionFill } from "../ir/plan/projection-fill.js";
+import { type FoldRowSeed, foldRowSeeds } from "../ir/plan/projection-fold.js";
 import { INSTANCE_UNKNOWN_TENANT, workflowInstanceRowScope } from "../ir/plan/route-scope.js";
 import {
   eventCompatibility,
@@ -111,7 +112,7 @@ import {
   resolveDataSourceConfig,
   resolveDataSourceForAggregate,
 } from "../ir/util/resolve-datasource.js";
-import { sqlLiteralColumnDefault } from "../ir/util/sql-renderable-expr.js";
+import { sqlLiteralColumnDefault, sqlRenderableExpr } from "../ir/util/sql-renderable-expr.js";
 import { resolveTableStepTarget } from "../ir/util/table-step-target.js";
 import {
   isValueCollectionType,
@@ -136,6 +137,7 @@ import {
   workflowStateTableName,
 } from "../util/naming.js";
 import { ROW_VERSION_COLUMN } from "../util/row-version.js";
+import { systemForSchema } from "./deployable-view.js";
 import {
   enumJsonPlaces,
   enumRenameKey,
@@ -872,7 +874,7 @@ function workflowStateTableShape(
       columns.push(mapped.column);
     }
   }
-  // The instance's org leads its key.  A row the column is added under takes
+  // The instance's tenant leads its key.  A row the column is added under takes
   // the unknown-tenant marker, which no read admits.
   const scope = workflowInstanceRowScope(wf);
   if (scope) {
@@ -1166,7 +1168,7 @@ interface DiffBuckets {
 }
 
 /** Replace the primary key of a surviving table whose key may change (a
- *  workflow's instance table, which gains its org), once the new key columns
+ *  workflow's instance table, which gains its tenant), once the new key columns
  *  exist. */
 function rekeyTableSteps(prev: TableShape, next: TableShape): MigrationStep[] {
   if (!next.rekeyable || prev.primaryKey.join(",") === next.primaryKey.join(",")) return [];
@@ -1730,7 +1732,7 @@ export function uniqueOnExistingTableWarnings(
     }
     const cols = new Set(s.index.columns);
     // A baseline unique key over a SUBSET of the new columns already proves
-    // every row unique on the new ones (a per-org key replacing a global one,
+    // every row unique on the new ones (a per-tenant key replacing a global one,
     // or the same key rebuilt).  A baseline FULL unique proves it for a
     // partial one too.
     const rebuild = before.indexes.some(
@@ -1959,11 +1961,10 @@ export class MigrationDestructiveError extends Error {
           : "") +
         pluralChangeHints(offending, created) +
         `\nA migration-block backfill step makes a NOT NULL add or flip non-destructive ` +
-        `with no flag needed:  migration "…" { <Agg>.<field> = <value> }\n` +
+        `with no flag needed:  migration "…" { <Agg>.<field> := <value> }\n` +
         `Otherwise record it with \`ddd migrate add <name> <file.ddd> --allow-destructive\`. ` +
         `Column/table drops are irreversible; a NOT NULL column add without a default fails ` +
-        `on a populated table — under --allow-destructive it is emitted as the safe ` +
-        `add-nullable / backfill-TODO / SET NOT NULL sequence instead.`,
+        `on a populated table, so it needs the backfill (or a default, or \`?\`) even with the flag.`,
     );
     this.name = "MigrationDestructiveError";
   }
@@ -2024,6 +2025,129 @@ function projectionFillSteps(
   return out;
 }
 
+/** The columns this generation adds to folded projections that already hold
+ *  rows.  An old row gets what the model says it can: the value a `P := from …`
+ *  step computes from the stored row under its key, else what a new row starts
+ *  with (`foldRowSeeds`).  A start value is not the history the row never
+ *  folded, so each column filled that way is reported. */
+function projectionColumnSteps(
+  module: EnrichedSubdomainIR,
+  steps: readonly MigrationStep[],
+  options: BuildMigrationsOptions,
+  contexts: readonly EnrichedBoundedContextIR[],
+  schemaOf: (agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR) => string | undefined,
+): MigrationStep[] {
+  const table = (schema: string | undefined, name: string) =>
+    schema ? `${qIdent(schema)}.${qIdent(name)}` : qIdent(name);
+  const sql = (e: ExprIR) => renderSqlScalarExpr(e, { columnFor: (n) => snake(n) });
+  const voLookup: VoLookup = new Map(
+    module.contexts.flatMap((c) => valueObjectPool(c).map((v) => [v.name, v.fields] as const)),
+  );
+  const out: MigrationStep[] = [];
+  for (const ctx of module.contexts) {
+    for (const proj of ctx.projections.filter(isMaterializedProjection)) {
+      const added = new Map(
+        steps.flatMap((s) =>
+          s.op === "addColumn" && s.table === projectionTableName(proj)
+            ? [[s.column.name, s] as const]
+            : [],
+        ),
+      );
+      if (added.size === 0) continue;
+      const first = [...added.values()][0]!;
+      const target = table(first.schema, first.table);
+      const res = options.projectionFillIntents?.find((i) => i.projection === proj.name);
+      const resolved = res && resolveProjectionFill(contexts, res);
+      const fill = resolved?.ok ? resolved.plan.fill : undefined;
+      const key = fill?.columns.find((c) => c.field === proj.correlationField);
+      const seeds = new Map(foldRowSeeds(proj).map((s) => [s.field.name, s]));
+      const fromStart: string[] = [];
+      for (const field of proj.stateFields) {
+        if (field.name === proj.correlationField) continue;
+        const columns = isReferenceCollection(field.type)
+          ? [snake(field.name)]
+          : columnsForField({ ...field, optional: true }, voLookup, proj.name).map(
+              (m) => m.column.name,
+            );
+        const news = columns.filter((c) => added.has(c));
+        if (news.length === 0) continue;
+        const computed = key && fill?.columns.find((c) => c.field === field.name);
+        if (computed && fill) {
+          const sourceCtx = fill.sourceCtx;
+          const source = sourceCtx.aggregates.find((a) => a.name === fill.source)!;
+          const from = table(
+            schemaOf(source, sourceCtx),
+            aggregateTableName(source, sourceCtx.aggregates),
+          );
+          const match = [
+            `(${sql(key.value)}) = ${target}.${qIdent(snake(key.field))}`,
+            ...(fill.filter ? [`(${sql(fill.filter)})`] : []),
+            ...fill.tenantColumns.map((c) => `"__src".${qIdent(c)} = ${target}.${qIdent(c)}`),
+          ].join(" AND ");
+          const row = `FROM ${from} AS "__src" WHERE ${match}`;
+          out.push({
+            op: "sqlExec",
+            sql:
+              `UPDATE ${target} SET ${qIdent(news[0]!)} = (SELECT ${sql(computed.value)} ${row} LIMIT 1) ` +
+              `WHERE EXISTS (SELECT 1 ${row})`,
+          });
+        }
+        const seed = seeds.get(field.name);
+        // An optional field with no default starts null on a new row too.
+        if (!seed) continue;
+        // The add already carries a column default: Postgres filled the rows.
+        const bare = news.filter((c) => added.get(c)!.column.default === undefined);
+        if (bare.length > 0) {
+          const values = startValues(
+            seed,
+            bare.map((c) => added.get(c)!.column),
+          );
+          if (!values) throw new MigrationProjectionFillError(proj.name);
+          for (const [i, column] of bare.entries()) {
+            out.push({
+              op: "sqlExec",
+              sql: `UPDATE ${target} SET ${qIdent(column)} = ${values[i]} WHERE ${qIdent(column)} IS NULL`,
+            });
+          }
+        }
+        if (!computed) fromStart.push(field.name);
+      }
+      if (fromStart.length > 0) {
+        const message = diagMessage("loom.migration-projection-column-start", {
+          name: proj.name,
+          fields: fromStart.join("', '"),
+        });
+        out.push({ op: "sqlComment", comment: message });
+        options.warnings?.push({
+          code: "loom.migration-projection-column-start",
+          module: module.name,
+          message,
+        });
+      }
+    }
+  }
+  return out;
+}
+
+/** The SQL a new row's start of one field is, per column; `undefined` when
+ *  the default has no SQL form. */
+function startValues(seed: FoldRowSeed, columns: readonly ColumnShape[]): string[] | undefined {
+  const sql = (e: ExprIR) => renderSqlScalarExpr(e, { columnFor: (n) => snake(n) });
+  if (seed.kind === "zero") {
+    const zero = { int: "0", decimal: "0", money: "0", bool: "false", string: "''" } as const;
+    return columns.map((c) =>
+      seed.zero === "list" ? (emptyCollectionDefault(c) ?? "'[]'") : zero[seed.zero],
+    );
+  }
+  const expr = seed.expr;
+  if (columns.length === 1 && sqlRenderableExpr(expr) === true) return [sql(expr)];
+  // A value object's default is a constructor: one column per argument.
+  if (expr.kind === "call" && expr.args.length === columns.length) {
+    if (expr.args.every((a) => sqlRenderableExpr(a) === true)) return expr.args.map(sql);
+  }
+  return undefined;
+}
+
 /** Raised when a generation changes a stored event so that payloads already in
  *  the log no longer read (`eventCompatibility`).  Breaking-for-data: a
  *  {@link MigrationDestructiveError}, so `ddd diff` classifies it and
@@ -2038,6 +2162,31 @@ class MigrationStoredEventError extends MigrationDestructiveError {
       changes: violations.map((v) => `  - ${v}`).join("\n"),
     });
     this.name = "MigrationStoredEventError";
+  }
+}
+
+/** Raised under `--allow-destructive` for a NOT NULL column add that no
+ *  backfill and no default covers. */
+export class MigrationBackfillRequiredError extends MigrationDestructiveError {
+  constructor(
+    module: string,
+    offending: readonly MigrationStep[],
+    fieldOf?: (schema: string | undefined, table: string, column: string) => string | undefined,
+  ) {
+    super(module, offending);
+    this.name = "MigrationBackfillRequiredError";
+    const blocks = offending.flatMap((s) => {
+      if (s.op !== "addColumn") return [];
+      const field = fieldOf?.(s.schema, s.table, s.column.name);
+      return field
+        ? [`  migration "backfill-${snake(field.split(".")[1]!)}" { ${field} := <value> }`]
+        : [];
+    });
+    this.message = diagMessage("loom.migration-destructive#backfill-required", {
+      module,
+      columns: offending.map((s) => `  - ${describeDestructive(s)}`).join("\n"),
+      blocks: blocks.join("\n"),
+    });
   }
 }
 
@@ -2179,8 +2328,10 @@ function capabilityBackfillRefusal(capability: string | undefined): string | und
   switch (capability) {
     case "tenantOwned":
       return diagMessage("loom.migration-destructive#capability-tenant-owned");
-    case "auditable":
-      return diagMessage("loom.migration-destructive#capability-auditable");
+    case "timestamped":
+      return diagMessage("loom.migration-destructive#capability-timestamped");
+    case "attributed":
+      return diagMessage("loom.migration-destructive#capability-attributed");
     default:
       return undefined;
   }
@@ -2244,6 +2395,12 @@ export function applyDestructivePolicy(
      *  omits it keeps the pass's return value byte-identical, which is what
      *  lets every existing unit test stay unchanged. */
     warnings?: MigrationWarning[];
+    /** The model declaration behind a column, for the backfill block the
+     *  refusal below spells out. */
+    fieldOf?: (schema: string | undefined, table: string, column: string) => string | undefined;
+    /** The caller only classifies the change (`ddd diff`): nothing is written,
+     *  so a NOT NULL add without a backfill is derived rather than refused. */
+    classifyOnly?: boolean;
   },
 ): MigrationStep[] {
   if (baseline === null) return steps; // Initial migration — nothing pre-exists.
@@ -2691,6 +2848,18 @@ export function applyDestructivePolicy(
   }
   if (destructive.length === 0) return woven;
 
+  // The flag accepts losing data; it cannot make SQL that fails run.  A NOT
+  // NULL add with no value for the rows already there fails on any populated
+  // table and leaves the service restarting, so it needs a backfill either way.
+  if (!opts.classifyOnly) {
+    const unfillable = destructive.filter(
+      (s) => isBlockingNotNullAdd(s) && !addsFirstDiscriminator(s),
+    );
+    if (unfillable.length > 0) {
+      throw new MigrationBackfillRequiredError(opts.module, unfillable, opts.fieldOf);
+    }
+  }
+
   // --allow-destructive: rewrite each blocking NOT-NULL add into the safe
   // three-step sequence and prefix each unbackfilled flip with the TODO
   // marker; drops pass through unchanged.
@@ -3076,10 +3245,11 @@ export function deltaRecords(d: MigrationDelta): boolean {
 }
 
 export function buildMigrations(
-  sys: EnrichedSystemIR,
+  authored: EnrichedSystemIR,
   snapshots: SnapshotStore,
   options: BuildMigrationsOptions = {},
 ): MigrationDelta[] {
+  const sys = systemForSchema(authored);
   const allowDestructive = options.allowDestructive ?? false;
   const out: MigrationDelta[] = [];
   // Raw-sql scope pinning (M-T2.3): a block's sql steps run on the module its
@@ -3437,9 +3607,22 @@ export function buildMigrations(
       ...namingFixTableRenames(m, next),
       ...respelledTableRenames(diffBaseline, next),
     ]);
+    const fieldOf = (schema: string | undefined, table: string, column: string) => {
+      for (const ctx of m.contexts) {
+        for (const agg of ctx.aggregates) {
+          if (aggregateTableName(agg, ctx.aggregates) !== table) continue;
+          if (schemaOf(agg, ctx) !== schema) continue;
+          const field = agg.fields.find((f) => snake(f.name) === column);
+          if (field) return `${agg.name}.${field.name}`;
+        }
+      }
+      return undefined;
+    };
     const policy = (allow: boolean, warnings: MigrationWarning[] | undefined) =>
       applyDestructivePolicy(rawSteps, diffBaseline, {
         allowDestructive: allow,
+        fieldOf,
+        classifyOnly: options.destructiveRefusals !== undefined,
         module: m.name,
         backfills,
         warnings,
@@ -3593,7 +3776,10 @@ export function buildMigrations(
         // A projection new to a recorded chain is filled from current rows.
         ...(baseline === null || unit.kind !== "context"
           ? []
-          : projectionFillSteps(m, structuralSteps, options, allSystemContexts, schemaOf)),
+          : [
+              ...projectionFillSteps(m, structuralSteps, options, allSystemContexts, schemaOf),
+              ...projectionColumnSteps(m, structuralSteps, options, allSystemContexts, schemaOf),
+            ]),
         ...reshapeComments,
         ...memberChanges.map(enumMemberComment),
         ...[...(leaving?.values() ?? [])].map(
@@ -4394,8 +4580,9 @@ function withTenantIndex(
 const CAPABILITY_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   softDeletable: ["is_deleted", "deleted_at"],
   tenantOwned: ["tenant_id"],
-  auditable: ["created_at", "updated_at", "created_by", "updated_by"],
-  versioned: [ROW_VERSION_COLUMN],
+  timestamped: ["created_at", "updated_at"],
+  attributed: ["created_by", "updated_by"],
+  optimisticallyConcurrent: [ROW_VERSION_COLUMN],
 };
 
 /** The value an EXISTING row unambiguously holds for a capability column the
@@ -4406,8 +4593,8 @@ const CAPABILITY_COLUMNS: Readonly<Record<string, readonly string[]>> = {
  *    - `tenantOwned.tenant_id` — which tenant owns a pre-tenancy row is a
  *      business fact Loom cannot know (a wrong guess leaks the row to another
  *      tenant), so the gate keeps refusing and says so;
- *    - `auditable`'s stamps — the true creation time and author of an old row
- *      are unknown, and `created_by` has no defensible placeholder;
+ *    - `timestamped` / `attributed` stamps — the true times and author of an old
+ *      row are unknown, and `created_by` has no defensible placeholder;
  *    - `versioned.row_version` — a real `DEFAULT 1` column (`CAPABILITY_DB_DEFAULT`), so the
  *      add is never blocking;
  *    - the nullable `deleted_at` — a nullable add needs none.

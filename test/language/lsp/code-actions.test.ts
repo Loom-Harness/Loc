@@ -98,7 +98,7 @@ describe("DddCodeActionProvider quick fixes (via the fix-hint registry)", () => 
   it("expands a `choose` hint into one action per option", async () => {
     const before = `system Shop {
   context Orders {
-    aggregate Order { name: string }
+    aggregate Order is optimisticallyConcurrent { name: string }
   }
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }

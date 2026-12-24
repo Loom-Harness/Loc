@@ -36,7 +36,7 @@ const model = (framework: string) => `
 system OccDemo {
   subdomain S {
     context C has handlers {
-      aggregate Doc is versioned has crud {
+      aggregate Doc is optimisticallyConcurrent has crud {
         title: string
         body: string
       }
@@ -173,7 +173,7 @@ const selfHosted = (platform: "feliz" | "flutter") => `
 system OccDemo {
   subdomain S {
     context C has handlers {
-      aggregate Doc is versioned has crud {
+      aggregate Doc is optimisticallyConcurrent has crud {
         title: string
         body: string
       }

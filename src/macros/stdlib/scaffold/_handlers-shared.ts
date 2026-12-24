@@ -56,10 +56,7 @@ import {
 } from "../../../language/generated/ast.js";
 import { originOf } from "../../../language/macro-origin.js";
 import { gatesReadRepository, hasPermissionQuery } from "../../../language/op-gate-params.js";
-import {
-  astProjectionReadShape,
-  astProjectionWireShape,
-} from "../../../language/typing/projection-shape.js";
+import { astProjectionReadShape } from "../../../language/typing/projection-shape.js";
 import { aggregateServesHistory } from "../../../util/audit-ast.js";
 import { plural, snake, upperFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
@@ -566,10 +563,13 @@ export function errorNames(ctx: BoundedContext): Set<string> {
 /** Whether a union result names an `error` variant. */
 export function carriesError(result: TypeRef, errors: ReadonlySet<string>): boolean {
   if (result.alternatives.length === 0) return false;
-  return [result, ...result.alternatives].some((v: TypeRef | TypeAtom) => {
-    const b = v.base as { $type: string; target?: { $refText: string } };
-    return b.$type === "NamedType" && !!b.target && errors.has(b.target.$refText);
-  });
+  return [result, ...result.alternatives].some((v) => isErrorVariant(v, errors));
+}
+
+/** Whether a union variant is an `error` record. */
+export function isErrorVariant(v: TypeRef | TypeAtom, errors: ReadonlySet<string>): boolean {
+  const b = v.base as { $type: string; target?: { $refText: string } };
+  return b.$type === "NamedType" && !!b.target && errors.has(b.target.$refText);
 }
 
 /** The router slot a method + path occupies: every path parameter collapses to
@@ -658,7 +658,12 @@ export function queryProjectionReadTargets(ctx: BoundedContext): readonly {
   const enums = new Set((ctx.members ?? []).filter(isEnumDecl).map((e) => e.name));
   for (const projection of (ctx.members ?? []).filter(isProjection)) {
     const shape = astProjectionReadShape(projection);
-    if (shape === undefined || shape !== astProjectionWireShape(projection)) continue;
+    if (shape === undefined) continue;
+    // A per-row `select` has no scaffolded handler: the derived route serves
+    // it, with the 403 its gate declares.
+    if (shape === "many" && projection.groupBys.length === 0 && projection.selects.length > 0) {
+      continue;
+    }
     const params = projection.params ?? [];
     if (!params.every((p) => p.type && isQueryStringParam(p.type, enums))) continue;
     out.push({

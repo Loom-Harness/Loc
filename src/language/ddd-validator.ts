@@ -68,6 +68,7 @@ import {
   checkExpectMatcher,
   checkFactoryCreateFields,
   checkFactoryCreateFieldTypes,
+  checkFailStatements,
   checkFileUploadBinding,
   checkForeignInternal,
   checkForeignNames,
@@ -90,7 +91,6 @@ import {
   checkMigrations,
   checkModelText,
   checkNullableReceivers,
-  checkOrgContextSurface,
   checkPageLinks,
   checkPayloads,
   checkPermissionImplies,
@@ -124,6 +124,7 @@ import {
   checkStringPlaceholders,
   checkTemplateHoles,
   checkTenancyDecls,
+  checkTenantContextSurface,
   checkTernaryExprs,
   checkTestBodyCallArgs,
   checkTestPlacement,
@@ -144,6 +145,7 @@ import {
   checkUnknownNameRefs,
   checkUseHandles,
   checkUserVisibleConcat,
+  checkValueMenus,
   checkWorkflowExplicitSave,
 } from "./validators/index.js";
 import { withModelContentsCache } from "./validators/model-contents.js";
@@ -442,6 +444,7 @@ export class DddValidator {
     guard("event-stream-positions", model, () => checkEventStreamUnionPositions(model, accept));
     guard("event-stream-names", model, () => checkEventStreamNames(model, accept));
     guard("removed-forms", model, () => checkRemovedForms(model, accept));
+    guard("value-menus", model, () => checkValueMenus(model, accept));
     guard("binding-layout", model, () => checkBindingLayout(model, accept));
     guard("queue-stats-name", model, () => checkQueueStatsName(model, accept));
     guard("builtin-aggregate-uses", model, () => checkBuiltinAggregateUses(model, accept));
@@ -519,6 +522,7 @@ export class DddValidator {
     // Every callable's `return`s against its declared result type, and the
     // expression checks for the bodies the aggregate statement walk never visits.
     guard("callable-bodies", model, () => checkCallableBodies(model, accept));
+    guard("fail-statements", model, () => checkFailStatements(model, accept));
     // `can o.op(args)` names a bound aggregate, its operation and its arguments.
     guard("can-exprs", model, () => checkCanExprs(model, accept));
     // An `A or E` result dropped by a call statement or an unread `let`
@@ -538,9 +542,9 @@ export class DddValidator {
     // `published`: what a context opens to the others, and what it requires.
     guard("published", model, () => checkPublished(model, accept));
     guard("foreign-internal", model, () => checkForeignInternal(model, accept));
-    // `organizationContext` — the operating-scope accessor admits `.org`
+    // `currentTenant` — the operating-scope accessor admits `.tenant`
     // only, and never on a `ui` (no switch gate there).
-    guard("org-context-surface", model, () => checkOrgContextSurface(model, accept));
+    guard("current-tenant-surface", model, () => checkTenantContextSurface(model, accept));
     // Primitive conversion expressions (`string(x)`, `money(d)`):
     // restrict to the infallible (source, target) pairs.  Fallible
     // parses (`int("42")`) and narrowing (`int(longValue)`) are

@@ -1,0 +1,179 @@
+// `fail` answers a declared error, `return` a success.  A `fail` stops the body
+// where it stands and rolls back everything the body did: ahead of the body's
+// answer in an `if`, in a loop, in an arm of a `match` other statements follow,
+// and in the `else` of the single-row guard.
+//
+//   Charge    fails before any work, and from an arm of a `match`
+//   Cap       mutates, then fails in an `if`: the deposit is gone
+//   DrainAll  fails on the second row of a loop: the first row's change is gone
+//   Move      a workflow that fails after its first `send`: the debit is gone
+//             and no `Moved` reaches `Audit`
+system FailStatement {
+  subdomain Bank {
+    context Ledger has handlers {
+      error Short { needed: int }
+      error Refused { reason: string }
+      event Moved { acct: Account id, amt: int }
+
+      aggregate Account is optimisticallyConcurrent, has crud {
+        name: string
+        bal: int
+        operation deposit(n: int) { bal := bal + n }
+        operation withdraw(n: int): int or Short {
+          if n > bal { fail Short { needed: n - bal } }
+          bal := bal - n
+          return bal
+        }
+      }
+
+      aggregate Entry is optimisticallyConcurrent, has crud { amt: int }
+
+      command Charge { acct: Account id, n: int }
+      commandHandler Charge(cmd: Charge): int or Refused or Short {
+        if cmd.n == 0 { fail Refused { reason: "nothing to charge" } }
+        let a = Account.get(cmd.acct)
+        let r = a.withdraw(cmd.n)
+        match r {
+          int left => { }
+          Short s => { fail s }
+        }
+        return a.bal
+      }
+
+      command Deposit { acct: Account id, n: int }
+      commandHandler Deposit(cmd: Deposit) {
+        let a = Account.get(cmd.acct)
+        a.deposit(cmd.n)
+      }
+
+      command Cap { acct: Account id, n: int, max: int }
+      commandHandler Cap(cmd: Cap): int or Refused {
+        let a = Account.get(cmd.acct)
+        a.deposit(cmd.n)
+        if a.bal > cmd.max { fail Refused { reason: "over the cap" } }
+        return a.bal
+      }
+
+      criterion Named(prefix: string) of Account = name.startsWith(prefix)
+      command DrainAll { prefix: string }
+      commandHandler DrainAll(cmd: DrainAll): bool or Refused {
+        let rows = Account.all(Named(cmd.prefix), page: { offset: 0, limit: 10 }, sort: [name asc])
+        for a in rows {
+          if a.bal < 5 { fail Refused { reason: a.name } }
+          a.deposit(-5)
+        }
+        return true
+      }
+
+      queryHandler Peek(acct: Account id): Account or Refused {
+        if let a = Account.find(acct) {
+          return a
+        } else {
+          fail Refused { reason: "no such account" }
+        }
+      }
+
+      workflow Move transactional {
+        create(src: Account id, dst: Account id, amt: int): int or Refused {
+          let r = send Charge { acct: src, n: amt }
+          match r {
+            int left => { }
+            Short s => { fail Refused { reason: "short" } }
+            Refused e => { fail e }
+          }
+          emit Moved { acct: dst, amt: amt }
+          if amt > 20 { fail Refused { reason: "over the limit" } }
+          send Deposit { acct: dst, n: amt }
+          return amt
+        }
+      }
+
+      workflow Audit {
+        a: Account id
+        create(e: Moved) by e.acct {
+          send CreateEntryCommand { amt: e.amt }
+        }
+      }
+    }
+  }
+  api BankApi has routes(of: Bank) {
+    httpStatus Short -> 409
+    httpStatus Refused -> 422
+    route POST "/charge/{acct}" send Ledger.Charge
+    route POST "/cap/{acct}" send Ledger.Cap
+    route POST "/deposit/{acct}" send Ledger.Deposit
+    route POST "/drain" send Ledger.DrainAll
+    route GET "/peek/{acct}" -> Ledger.Peek
+  }
+  storage primary { type: postgres }
+  resource ledgerState { for: Ledger, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Ledger]
+    dataSources: [ledgerState]
+    serves: BankApi
+    port: 4000
+  }
+
+  test e2e "a fail stops the body and rolls it back" against d {
+    let a = api.accounts.create({ name: "ann", bal: 50 })
+    let b = api.accounts.create({ name: "bob", bal: 3 })
+
+    // Ahead of any work, after a mutation, and from a match arm others follow.
+    expect(api.ledger.charge({ acct: a.id, n: 0 })).toThrow(422)
+    expect(api.ledger.cap({ acct: a.id, n: 1, max: 50 })).toThrow(422)
+    expect(api.ledger.charge({ acct: a.id, n: 500 })).toThrow(409)
+    expect(api.accounts.getById(a).bal).toBe(50)
+    expect(api.ledger.cap({ acct: a.id, n: 1, max: 60 }).value).toBe(51)
+    let ok = api.ledger.charge({ acct: a.id, n: 11 })
+    expect(ok.type).toBe("int")
+    expect(ok.value).toBe(40)
+    expect(api.accounts.getById(a).bal).toBe(40)
+
+    // In a loop: ann's row changed before bob's failed, and is back.
+    expect(api.ledger.drainAll({ prefix: "" })).toThrow(422)
+    expect(api.accounts.getById(a).bal).toBe(40)
+    expect(api.ledger.drainAll({ prefix: "ann" }).value).toBe(true)
+    expect(api.accounts.getById(a).bal).toBe(35)
+
+    // In the guard's `else`.
+    expect(api.ledger.peek(a.id).name).toBe("ann")
+    expect(api.ledger.peek("00000000-0000-4000-8000-000000000001")).toThrow(422)
+
+    // In a workflow: the debit before the `fail` is gone, and so is the event.
+    expect(api.move.run({ src: a.id, dst: b.id, amt: 30 })).toThrow(422)
+    expect(api.move.run({ src: a.id, dst: b.id, amt: 300 })).toThrow(422)
+    expect(api.move.run({ src: a.id, dst: b.id, amt: 0 })).toThrow(422)
+    expect(api.accounts.getById(a).bal).toBe(35)
+    expect(api.accounts.getById(b).bal).toBe(3)
+    expect(api.entries.all().items.length).toBe(0)
+    let moved = api.move.run({ src: a.id, dst: b.id, amt: 10 })
+    expect(moved.value).toBe(10)
+    expect(api.accounts.getById(a).bal).toBe(25)
+    expect(api.accounts.getById(b).bal).toBe(13)
+    expect(api.entries.all().items.length).toBe(1)
+    expect(api.audit.instances().count()).toBe(1)
+    api.audit.instance(b.id)
+
+    // The remaining generated routes.
+    api.ledger.deposit({ acct: b.id, n: 1 })
+    api.accounts.deposit(b, { n: 1 })
+    expect(api.accounts.getById(b).bal).toBe(15)
+    expect(api.accounts.withdraw(b, { n: 100 })).toThrow(409)
+    api.accounts.update(b, { name: "bea", bal: 1 })
+    expect(api.accounts.all().items.length).toBe(2)
+    let e = api.entries.create({ amt: 1 })
+    expect(api.entries.getById(e).amt).toBe(1)
+    api.entries.update(e, { amt: 2 })
+    api.entries.destroy(e)
+    api.accounts.destroy(b)
+    expect(api.accounts.getById(b)).toThrow(404)
+  }
+}
+
+language Domain {
+  term Account { plural: Accounts }
+  term Entry { plural: Entries }
+  term Move { plural: Moves }
+  term Audit { plural: Audits }
+}

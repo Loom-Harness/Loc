@@ -17,7 +17,7 @@ const MODEL = `system Shop {
   subdomain D {
     context Orders has handlers {
       enum Kind { Retail, Trade }
-      aggregate Order has crud { code: string kind: Kind }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string kind: Kind }
     }
   }
   api A has routes(of: D)

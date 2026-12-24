@@ -10,7 +10,7 @@ const SRC = `
 system Acme {
   subdomain Sales {
     context Orders {
-      aggregate Order { customerId: string }
+      aggregate Order is optimisticallyConcurrent { customerId: string }
       published event OrderPlaced  { order: string, at: string }
       event OrderShipped { order: string, at: string }
       channel Lifecycle {
@@ -198,19 +198,25 @@ describe("deployable channels: wiring (M-T4.4 slice 1)", () => {
       system Acme {
         subdomain Sales {
           context Orders {
-            aggregate Order { customerId: string }
+            aggregate Order is optimisticallyConcurrent { customerId: string }
             published event OrderPlaced { order: Order id, at: datetime }
             channel Lifecycle { carries: OrderPlaced  retention: ephemeral }
           }
           context Shipping {
-            aggregate Shipment {
+            aggregate Shipment is optimisticallyConcurrent {
               orderRef: Orders.Order id
               status: string
             }
+            command CreateShipment { orderRef: Orders.Order id  status: string }
+            commandHandler CreateShipment(cmd: CreateShipment): Shipment id {
+              let o = Shipment.create(orderRef: cmd.orderRef, status: cmd.status)
+              return o.id
+            }
+
             workflow Fulfil {
               orderId: Orders.Order id
               create(p: Orders.OrderPlaced) by p.order {
-                let s = Shipment.create(orderRef: p.order, status: "Pending")
+                send CreateShipment { orderRef: p.order, status: "Pending" }
               }
             }
           }

@@ -120,9 +120,7 @@ describe("field mask — IR gates", () => {
     ["the whole row (no select)", "projection R { from P as p }"],
     ["a function of the row", "projection R { a: decimal  from P as p  select a = p.pay() }"],
   ])("refuses a masked source read through %s, naming the field", async (_position, projection) => {
-    const found = (await sourceDiags(projection)).filter(
-      (d) => d.code === "loom.field-mask-projection-source",
-    );
+    const found = (await sourceDiags(projection)).filter((d) => d.code === "loom.mask-flow");
     expect(found).toHaveLength(1);
     expect(found[0]!.message).toMatch(/'(salary|other|doubled)/);
   });
@@ -143,8 +141,8 @@ describe("field mask — IR gates", () => {
   // A JOINED aggregate's root masks are the producer's read contract: the
   // reference backend nulls each masked field for a caller the mask refuses
   // (the corpus fixture `sibling-read-policy` asserts the values), a frozen
-  // backend refuses the join, and a mask on a contained part — which no join
-  // redacts — is refused everywhere, like a masked `from` source.
+  // backend refuses the join.  Reading a contained part's mask through a join is
+  // covered in `mask-projections.test.ts`.
   const joinSystem = (opts: { plat?: string; partMask?: boolean; sibling?: boolean } = {}) => {
     const customer = `aggregate Customer has crud {
         name: string
@@ -217,11 +215,8 @@ describe("field mask — IR gates", () => {
     expect(diags[0]!.message).toContain("projection 'C.OrderLeak' (reading 'Crm.Customer')");
   });
 
-  it("refuses a join whose contained part carries a mask", async () => {
-    const diags = await joinDiags({ partMask: true });
-    expect(diags.map((d) => d.code)).toEqual(["loom.field-mask-projection-source"]);
-    // The message must name the JOINED aggregate, not the `from` source.
-    expect(diags[0]!.message).toContain("joins aggregate 'Customer'");
+  it("admits a join whose contained part carries a mask it does not read", async () => {
+    expect(await joinDiags({ partMask: true })).toEqual([]);
   });
 
   it("refuses a masked aggregate of a sibling context as a projection's `from` source", async () => {
@@ -233,7 +228,7 @@ describe("field mask — IR gates", () => {
     );
     const { model } = await parseString(src, { validate: false });
     const codes = validateLoomModel(enrichLoomModel(lowerModel(model))).map((d) => d.code);
-    expect(codes).toContain("loom.field-mask-projection-source");
+    expect(codes).toContain("loom.mask-flow");
   });
 
   // M-T3.15 B0 — the FOLD bypass.  The query-time bound above refuses a
@@ -277,10 +272,10 @@ describe("field mask — IR gates", () => {
 
   it("rejects a projection that folds an event laundering a masked field", async () => {
     const ds = await foldDiags("who: id, newSalary: salary");
-    expect(ds.map((d) => d.code ?? "")).toContain("loom.field-mask-projection-source");
-    const d = ds.find((x) => x.code === "loom.field-mask-projection-source")!;
-    expect(d.message).toContain("folds event 'Raised'");
+    expect(ds.map((d) => d.code ?? "")).toContain("loom.mask-flow");
+    const d = ds.find((x) => x.code === "loom.mask-flow")!;
     expect(d.message).toContain("'P.salary'");
+    expect(d.message).toContain("'Raised.newSalary'");
   });
 
   it("follows the masked value through a `let` binding into the emit", async () => {
@@ -290,7 +285,7 @@ describe("field mask — IR gates", () => {
     );
     const { model } = await parseString(src, { validate: false });
     const ds = validateLoomModel(enrichLoomModel(lowerModel(model)));
-    expect(ds.map((d) => d.code ?? "")).toContain("loom.field-mask-projection-source");
+    expect(ds.map((d) => d.code ?? "")).toContain("loom.mask-flow");
   });
 
   it("leaves a fold that carries no masked value alone", async () => {
@@ -298,7 +293,7 @@ describe("field mask — IR gates", () => {
     // operation PARAM, not the masked column.  A gate that fired here would
     // ban every read model built off a masked aggregate.
     const ds = await foldDiags("who: id, newSalary: amount");
-    expect(ds.map((d) => d.code ?? "")).not.toContain("loom.field-mask-projection-source");
+    expect(ds.map((d) => d.code ?? "")).not.toContain("loom.mask-flow");
   });
 });
 
@@ -326,7 +321,7 @@ describe("field mask — provenance sink", () => {
   const leaks = async (src: string): Promise<boolean> => {
     const { model: ast } = await parseString(src, { validate: false });
     return validateLoomModel(enrichLoomModel(lowerModel(ast))).some(
-      (d) => d.code === "loom.provenanced-mask-leak",
+      (d) => d.code === "loom.mask-flow",
     );
   };
   const hr = "mask unless currentUser.role == hr";
@@ -413,7 +408,7 @@ describe("field mask — projection and workflow state", () => {
         from Seen as s
         select n = s.n
       }`;
-    expect(await codes(model(over))).toContain("loom.projection-mask-invalid");
+    expect(await codes(model(over))).toContain("loom.mask-flow");
   });
 
   it("refuses a mask on workflow state", async () => {

@@ -374,10 +374,12 @@ function stepNode(id: string, s: WorkflowStmtIR): StepNode {
       return { id, decl: `${id}["${label(`${s.service}.${s.op}()`)}"]` };
     case "not-found":
       return { id, decl: `${id}["${label("notFound")}"]` };
+    case "fail":
+      return { id, decl: `${id}["${label(`fail ${s.variantTag}`)}"]` };
     case "send":
       return { id, decl: `${id}["${label(`send ${s.record}`)}"]` };
-    case "with-org":
-      return { id, decl: `${id}["${label("with organizationContext.org")}"]` };
+    case "with-tenant":
+      return { id, decl: `${id}["${label("with currentTenant")}"]` };
     case "with-user":
       return { id, decl: `${id}["${label(`with currentUser = ${withUserName(s)}`)}"]` };
     default: {
@@ -647,10 +649,12 @@ function sequenceMessages(s: WorkflowStmtIR): SeqLine[] {
       return [call(s.service, `${s.op}()`)];
     case "not-found":
       return [note("notFound")];
+    case "fail":
+      return [note(`fail ${s.variantTag}`)];
     case "send":
       return [call(s.context, `${s.record}`)];
-    case "with-org":
-      return [note("with organizationContext.org"), ...s.body.flatMap(sequenceMessages)];
+    case "with-tenant":
+      return [note("with currentTenant"), ...s.body.flatMap(sequenceMessages)];
     case "with-user":
       return [note(`with currentUser = ${withUserName(s)}`), ...s.body.flatMap(sequenceMessages)];
     default: {

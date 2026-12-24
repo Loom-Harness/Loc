@@ -21,7 +21,7 @@ const STAGE2 = `
         aggregate Order {
           code: string
           operation placeOrder(): Order or Failed {
-            return Failed { reason: code }
+            fail Failed { reason: code }
           }
         }
       }
@@ -119,10 +119,10 @@ const MULTI = `
       context Ordering has handlers {
         error Failed { reason: string }
         error Declined { code: int }
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           name: string
           operation confirm(): Order or Failed or Declined {
-            return Failed { reason: name }
+            fail Failed { reason: name }
           }
         }
       }

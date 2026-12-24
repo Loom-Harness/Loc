@@ -261,7 +261,7 @@ describe("store — validation negatives", () => {
     // store on LiveView is clean.
     const liveview = `
 system Demo {
-  subdomain S { context C has handlers { aggregate Order has crud { customerId: string } } }
+  subdomain S { context C has handlers { aggregate Order is optimisticallyConcurrent, has crud { customerId: string } } }
   api A has routes(of: S)
   ui Web {
     api C: A
@@ -367,7 +367,7 @@ system Demo {
       aggregate Order has crud {
         customerId: string
         operation reserve(): Order or OrderMissing {
-          return OrderMissing { missingRef: customerId }
+          fail OrderMissing { missingRef: customerId }
         }
       }
     }
@@ -437,7 +437,7 @@ system Demo {
       error OrderMissing { missingRef: string }
       aggregate Order has crud {
         customerId: string
-        operation reserve(): Order or OrderMissing { return OrderMissing { missingRef: customerId } }
+        operation reserve(): Order or OrderMissing { fail OrderMissing { missingRef: customerId } }
       }
     }
   }

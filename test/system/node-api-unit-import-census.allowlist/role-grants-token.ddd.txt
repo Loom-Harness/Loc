@@ -1,0 +1,3 @@
+role-grants-token.ddd d/grants-api/order.routes.ts repository sales/order.repository
+role-grants-token.ddd d/grants-api/routes.ts host-schema host/schema
+role-grants-token.ddd d/grants-api/routes.ts repository sales/order.repository

@@ -1,9 +1,9 @@
-// A workflow's instance rows belong to the org that started them, and are keyed
-// by (org, correlation key) (docs/tenancy.md → "Workflow instances"): the
-// instance routes answer a caller of another org with an empty list and a 404,
+// A workflow's instance rows belong to the tenant that started them, and are keyed
+// by (tenant, correlation key) (docs/tenancy.md → "Workflow instances"): the
+// instance routes answer a caller of another tenant with an empty list and a 404,
 // for a state-based workflow and for an `eventLog` one, and for a start an
-// `ephemeral` channel delivers.  Two orgs using one key get two instances.
-// An instance a shared event starts has no org: whoever a header gate reading
+// `ephemeral` channel delivers.  Two tenants using one key get two instances.
+// An instance a shared event starts has no tenant: whoever a header gate reading
 // token permissions admits reads it, and with no gate nobody does.
 system WorkflowInstanceTenancy {
   roles { admin }
@@ -13,14 +13,14 @@ system WorkflowInstanceTenancy {
     tenancy using Org
     permissions { manage }
     context Directory has handlers {
-      aggregate Org {
+      aggregate Org is optimisticallyConcurrent {
         name: string
       }
     }
     // A mixed context: the tenant data says `is tenantOwned`, `Plan` and its
     // event are shared.
     context Sales has handlers {
-      aggregate Quote is tenantOwned {
+      aggregate Quote is tenantOwned, optimisticallyConcurrent {
         code: string
         create(code: string) { code := code }
         operation book(seats: int) { emit Booked { quote: this.id, seats: seats } }
@@ -31,7 +31,7 @@ system WorkflowInstanceTenancy {
       event Booked is tenantOwned { quote: Quote id, seats: int }
       event Pinged is tenantOwned { quote: Quote id }
       event Seated is tenantOwned { quoteId: Quote id, seats: int }
-      // Two orgs raise these about the one shared plan.
+      // Two tenants raise these about the one shared plan.
       event Reserved is tenantOwned { plan: Plan id, seats: int }
       event Extended is tenantOwned { plan: Plan id, seats: int }
       event Held is tenantOwned { planId: Plan id, seats: int }
@@ -66,7 +66,7 @@ system WorkflowInstanceTenancy {
         apply(h: Held) { seats := h.seats }
       }
 
-      aggregate Plan {
+      aggregate Plan is optimisticallyConcurrent {
         code: string
         seen: int = 0
         create(code: string) { code := code }
@@ -78,8 +78,7 @@ system WorkflowInstanceTenancy {
         planId: Plan id
         // The write proves the shared start ran.
         create(p: Published) by p.plan {
-          let plan = Plan.get(p.plan)
-          plan.see()
+          send SeePlanCommand { id: p.plan }
         }
       }
       event Shelved { planId: Plan id }
@@ -111,7 +110,7 @@ system WorkflowInstanceTenancy {
     tenant: user.tenantId
   }
 
-  test e2e "an org reads only its own workflow instances" against d {
+  test e2e "a tenant reads only its own workflow instances" against d {
     as { id: "alice", tenantId: "acme", role: "clerk", permissions: [] }
     let q = api.quotes.create({ code: "a-1" })
     api.quotes.book(q, { seats: 3 })
@@ -138,7 +137,7 @@ system WorkflowInstanceTenancy {
     expect(api.catalogue.instances().count()).toBe(0)
     expect(api.catalogue.instance(plan)).toThrow(404)
 
-    // Another org's admin without the permission.
+    // Another tenant's admin without the permission.
     as { id: "bob", tenantId: "globex", role: "admin", permissions: [] }
     expect(api.bookShipment.instances().count()).toBe(0)
     expect(api.bookShipment.instance(q)).toThrow(404)
@@ -153,7 +152,7 @@ system WorkflowInstanceTenancy {
     expect(api.listing.instances()).toThrow(403)
     expect(api.shelf.instance(plan)).toThrow(403)
 
-    // The same plan is a second instance for this org.
+    // The same plan is a second instance for this tenant.
     let g = api.quotes.create({ code: "g-1" })
     api.quotes.reserve(g, { plan: plan.id, seats: 7 })
     expect(api.reservation.instances().count()).toBe(1)
@@ -162,7 +161,7 @@ system WorkflowInstanceTenancy {
     expect(api.holdLog.instance(plan).seats).toBe(7)
 
     // An operator holding the permission reads the shared runs, and only its
-    // own org's tenant rows.
+    // own tenant's tenant rows.
     as { id: "carol", tenantId: "globex", role: "clerk", permissions: ["ops.manage"] }
     expect(api.listing.instances().count()).toBe(1)
     api.listing.instance(plan)

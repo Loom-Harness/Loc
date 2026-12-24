@@ -98,7 +98,7 @@ system Acme {
 
       event OrderConfirmed { order: Order id, at: datetime }
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string check customerIdIsRequired: customerId.trim().length > 0
         status: OrderStatus
         placedAt: datetime
@@ -139,7 +139,7 @@ system Acme {
 
   subdomain Catalog {
     context Products has handlers {
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         sku: string check skuIsRequired: sku.trim().length > 0
         price: Money
         derived display: string = sku

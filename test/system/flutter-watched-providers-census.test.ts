@@ -32,12 +32,12 @@ const WORKFLOW_INSTANCES = `
 system W {
   subdomain Ops {
     context Shipping has handlers {
-      aggregate Quote has crud { ref: string  derived display: string = ref  operation accept() { emit QuoteAccepted { quote: id } } }
-      aggregate Shipment has crud { quote: Quote id }
+      aggregate Quote is optimisticallyConcurrent, has crud { ref: string  derived display: string = ref  operation accept() { emit QuoteAccepted { quote: id } } }
+      aggregate Shipment is optimisticallyConcurrent, has crud { quote: Quote id }
       event QuoteAccepted { quote: Quote id }
       workflow Book {
         quoteId: Quote id
-        create(e: QuoteAccepted) by e.quote { let s = Shipment.create(quote: e.quote) }
+        create(e: QuoteAccepted) by e.quote { send CreateShipmentCommand { quote: e.quote } }
       }
     }
   }

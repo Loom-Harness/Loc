@@ -52,7 +52,7 @@ import type {
   WorkflowIR,
 } from "../../types/loom-ir.js";
 import type { OriginRef } from "../../types/origin.js";
-import { contextSaveResolver } from "../../util/domain-service-tier.js";
+import { aggregateOpResolver } from "../../util/domain-service-tier.js";
 import { bodyEffects, type EffectBodyIR } from "../../util/effects.js";
 import { checkGuardedCallResults } from "./call-result-checks.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -129,8 +129,6 @@ export const BODY_EFFECT_VOCABULARY: Readonly<
     "call-remote-api": "admit",
     return: "admit",
   },
-  // A `call-service` is admitted: a `mutating` service's writes show up as the
-  // `mutate-aggregate` effects of the arguments it mutates.
   "query-handler": {
     load: "admit",
     create: QH,
@@ -227,8 +225,7 @@ function scopeCovers(outer: readonly EffectScopeIR[], inner: readonly EffectScop
  *  is covered by a save of that local in its scope or an enclosing one.  A
  *  mutation of any other name is the symptom of an error reported elsewhere
  *  (`loom.workflow-unknown-binding`, `loom.workflow-cross-context-repository`),
- *  not a second defect; an aggregate passed to a mutating service as an
- *  expression has no name to save under, and is reported. */
+ *  not a second defect. */
 function checkMutationsSaved(
   effects: readonly EffectIR[],
   site: Site,
@@ -247,29 +244,21 @@ function checkMutationsSaved(
     // A guarded call's mutation is saved by the `match` over its result;
     // `checkGuardedCallResults` owns it.
     if (t.result !== undefined) continue;
-    if (t.name !== "" && !bound.has(t.name)) continue;
-    const covered =
-      t.name !== "" && persists.some((p) => p.name === t.name && scopeCovers(p.scope, e.scope));
+    if (!bound.has(t.name)) continue;
+    const covered = persists.some((p) => p.name === t.name && scopeCovers(p.scope, e.scope));
     if (covered) continue;
-    const call = t.service ? `${t.service}.${t.op}` : `${t.name}.${t.op}`;
+    const call = `${t.name}.${t.op}`;
     const key = `${t.name}\u0000${call}`;
     if (reported.has(key)) continue;
     reported.add(key);
     diags.push({
       severity: "error",
       code: "loom.workflow-mutation-unsaved",
-      message:
-        t.name === ""
-          ? diagMessage("loom.workflow-mutation-unsaved#unbound", {
-              owner: site.owner,
-              call,
-              aggName: t.aggName,
-            })
-          : diagMessage("loom.workflow-mutation-unsaved", {
-              owner: site.owner,
-              call,
-              name: t.name,
-            }),
+      message: diagMessage("loom.workflow-mutation-unsaved", {
+        owner: site.owner,
+        call,
+        name: t.name,
+      }),
       source: site.source,
       origin: site.origin,
     });
@@ -282,7 +271,7 @@ export function validateWorkflowEffectVocabulary(
   wf: WorkflowIR,
   diags: LoomDiagnostic[],
 ): void {
-  const resolver = contextSaveResolver(ctx);
+  const resolveAggOp = aggregateOpResolver(ctx);
   const site: Site = {
     owner: `workflow '${wf.name}'`,
     source: `${ctx.name}/${wf.name}`,
@@ -311,7 +300,7 @@ export function validateWorkflowEffectVocabulary(
     }
   };
   for (const { position, body } of workflowBodies(wf)) {
-    const effects = bodyEffects(body, resolver);
+    const effects = bodyEffects(body, resolveAggOp);
     checkBody(position, effects, site, refusal, diags);
     checkGuardedCallResults(body, effects, site, diags);
   }
@@ -323,7 +312,7 @@ export function validateHandlerEffectVocabulary(
   ctx: BoundedContextIR,
   diags: LoomDiagnostic[],
 ): void {
-  const resolver = contextSaveResolver(ctx);
+  const resolveAggOp = aggregateOpResolver(ctx);
   const check = (
     position: BodyPosition,
     kind: string,
@@ -335,7 +324,7 @@ export function validateHandlerEffectVocabulary(
       source: `${ctx.name}/${h.name}`,
       origin: ctx.origin,
     };
-    const effects = bodyEffects(h, resolver);
+    const effects = bodyEffects(h, resolveAggOp);
     checkBody(
       position,
       effects,
@@ -356,5 +345,5 @@ export function handlerWrites(
   h: CommandHandlerIR | QueryHandlerIR,
 ): boolean {
   const row = BODY_EFFECT_VOCABULARY["query-handler"];
-  return bodyEffects(h, contextSaveResolver(ctx)).some((e) => row[effectSort(e)] !== "admit");
+  return bodyEffects(h, aggregateOpResolver(ctx)).some((e) => row[effectSort(e)] !== "admit");
 }

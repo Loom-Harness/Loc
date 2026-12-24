@@ -56,7 +56,7 @@ import { emitsInstanceRoutes } from "../ir/util/workflow-instances.js";
 import { platformFor } from "../platform/registry.js";
 import { API_BASE_PATH } from "../util/api-base.js";
 import { escapeTsIdent, lowerFirst, plural, snake } from "../util/naming.js";
-import { ACCESS_REASON_HEADER, ORG_CONTEXT_HEADER } from "../util/principal.js";
+import { ACCESS_REASON_HEADER, CURRENT_TENANT_HEADER } from "../util/principal.js";
 import { RUNTIME_ENV, RUNTIME_HEADERS } from "../util/runtime-wire-names.js";
 import { routeSegmentFor } from "../util/storage-names.js";
 import { DURATION_UNIT_MS } from "../util/temporal.js";
@@ -167,9 +167,9 @@ interface RenderCtx {
   /** Some block of the suite declares an `as { … }` principal, so every
    *  block sets the `__principal` slot (its own, or null). */
   principals?: boolean;
-  /** Some block of the suite has an `in { org }` line, so every block resets
+  /** Some block of the suite has an `in { tenant }` line, so every block resets
    *  the `__orgHeaders` slot. */
-  orgContexts?: boolean;
+  tenantContexts?: boolean;
   /** Some block of the suite has an `advance` line, so every block starts with
    *  the clocks put back on the wall clock. */
   moves?: boolean;
@@ -204,6 +204,15 @@ function apiBasePath(_platform: string): string {
 export interface DevIdpTokenSource {
   tokenUrl: string;
   clientId: string;
+  /** The realm's users, when the suite may sign in as them for an
+   *  `as { … }` principal. */
+  users?: DevIdpUser[];
+}
+
+export interface DevIdpUser {
+  username: string;
+  password: string;
+  claims: Record<string, string[]>;
 }
 
 /** The environment variable that points the e2e suite at a deployable. */
@@ -225,7 +234,7 @@ export function renderE2EFile(
   const principals = apiTests.some(
     (t) => t.principal || t.statements.some((s) => s.kind === "principal"),
   );
-  const orgContexts = apiTests.some((t) => t.statements.some((s) => s.kind === "org-context"));
+  const tenantContexts = apiTests.some((t) => t.statements.some((s) => s.kind === "org-context"));
   const moves = apiTests.some((t) => advancesTime(t.statements));
   const delivers = apiTests.some((t) => actsOnDelivery(t.statements));
   const lines: string[] = [];
@@ -280,7 +289,7 @@ export function renderE2EFile(
         usedLetNames: collectUsedLetNames(t.statements),
         apiBasePath: apiBasePath(d.platform),
         principals,
-        orgContexts,
+        tenantContexts,
         moves,
         delivers,
       };
@@ -300,11 +309,17 @@ export function renderE2EFile(
   const body = testLines.join("\n");
   for (const h of E2E_WIRE_HELPERS) {
     if (!body.includes(`${h.name}(`)) continue;
-    lines.push(h.src);
+    // An on-demand helper takes the tenant path prefix as the static ones do.
+    lines.push(tenantContexts ? throughOrgFetch(h.src) : h.src);
     lines.push("");
   }
+  // Under sign-in, a principal some dev-realm user carries signs in as them.
+  const signIns =
+    principals && sys.auth && devIdp?.users ? principalSignIns(apiTests, devIdp.users) : undefined;
   if (devIdp) {
-    lines.push(renderDevIdpBearer(devIdp));
+    lines.push(
+      signIns ? renderDevIdpBearerWithSignIns(devIdp, signIns) : renderDevIdpBearer(devIdp),
+    );
     lines.push("");
   }
   let helpers = devIdp
@@ -322,17 +337,16 @@ export function renderE2EFile(
       );
       lines.push(PRINCIPAL_SLOT);
       lines.push("");
-      lines.push(PRINCIPAL_TOKEN);
+      lines.push(signIns ? PRINCIPAL_TOKEN_DEV_IDP : PRINCIPAL_TOKEN);
     } else {
       helpers = helpers.replace(DEV_CLAIMS_FROM_ENV, DEV_CLAIMS_FROM_PRINCIPAL);
       lines.push(PRINCIPAL_SLOT);
     }
     lines.push("");
   }
-  if (orgContexts) {
-    helpers = helpers
-      .replace(AUTH_HEADERS_RETURN, ORG_HEADERS_RETURN)
-      .replaceAll("await fetch(url", "await __orgFetch(url");
+  if (tenantContexts) {
+    helpers = helpers.replace(AUTH_HEADERS_RETURN, ORG_HEADERS_RETURN);
+    helpers = throughOrgFetch(helpers);
     lines.push(ORG_SLOT);
     lines.push("");
   }
@@ -353,6 +367,12 @@ export function renderE2EFile(
   }
   lines.push(body);
   return lines.join("\n") + "\n";
+}
+
+/** Route a helper's requests through `__orgFetch`, which prefixes the tenant a
+ *  `tenant: path` deployable reads off the URL. */
+function throughOrgFetch(src: string): string {
+  return src.replaceAll("await fetch(url", "await __orgFetch(url");
 }
 
 function collectContextsFor(
@@ -397,7 +417,7 @@ function renderTest(t: TestE2EIR, ctx: RenderCtx, nameSuffix = "", mintsBearer =
   // below (null ⇒ the env principal).  Set before the reset so a body line's
   // switch never leaks into the next block.
   if (ctx.principals) out.push(`  __principal = ${renderPrincipalClaims(t.principal)};`);
-  if (ctx.orgContexts) out.push(`  __orgHeaders = {};`, `  __orgPath = "";`);
+  if (ctx.tenantContexts) out.push(`  __orgHeaders = {};`, `  __orgPath = "";`);
   out.push(`  await __resetState(base);`);
   if (ctx.moves) out.push(`  await __resetClocks();`);
   if (ctx.delivers) out.push(`  await __resetDelivery();`);
@@ -408,7 +428,7 @@ function renderTest(t: TestE2EIR, ctx: RenderCtx, nameSuffix = "", mintsBearer =
   // Hand the env principal back: whatever runs after the suite in the same
   // module (a runner's authz ladder) authenticates through `__authHeaders`.
   if (ctx.principals) out.push(`  __principal = null;`);
-  if (ctx.orgContexts) out.push(`  __orgHeaders = {};`, `  __orgPath = "";`);
+  if (ctx.tenantContexts) out.push(`  __orgHeaders = {};`, `  __orgPath = "";`);
   out.push(`});`);
   return out;
 }
@@ -584,7 +604,7 @@ function collectUsedLetNames(statements: readonly TestStmtIR[]): Set<string> {
     else if (s.kind === "let") visit(s.expr);
     else if (s.kind === "expression") visit(s.expr);
     else if (s.kind === "call") for (const a of s.args) visit(a);
-    // `in { org: x }` reads an earlier `let x`.
+    // `in { tenant: x }` reads an earlier `let x`.
     else if (s.kind === "org-context" && s.org !== undefined) used.add(s.org);
   }
   return used;
@@ -630,10 +650,10 @@ function renderE2EStmt(s: TestStmtIR, ctx: RenderCtx): string {
     return `${renderE2EExpr({ kind: "call", callKind: "free", name: s.name, args: s.args }, ctx)};`;
   }
   if (s.kind === "org-context") {
-    // A body `in { org, reason }` line: the requests after it name this org the
+    // A body `in { tenant, reason }` line: the requests after it name this tenant the
     // way the deployable's `tenant:` source says.
     const source = tenantSourceOf(ctx.sys, ctx.deployable);
-    // The org is a value an earlier `let` bound (an org the test founded, or its
+    // The tenant is a value an earlier `let` bound (a tenant the test founded, or its
     // id) — else the id of the seeded row the label names.
     const id =
       s.org === undefined
@@ -642,10 +662,10 @@ function renderE2EStmt(s: TestStmtIR, ctx: RenderCtx): string {
           ? `String(${escapeTsIdent(s.org)}.id ?? ${escapeTsIdent(s.org)})`
           : JSON.stringify(seededOrgId(ctx.sys, s.org));
     const headers: string[] = [];
-    // A path source takes the org from the URL: the shadowed `fetch` prefixes it.
+    // A path source takes the tenant from the URL: the shadowed `fetch` prefixes it.
     if (id !== undefined && source?.kind !== "path") {
       const name =
-        source && source.kind === "header" ? source.name.toLowerCase() : ORG_CONTEXT_HEADER;
+        source && source.kind === "header" ? source.name.toLowerCase() : CURRENT_TENANT_HEADER;
       headers.push(`${JSON.stringify(name)}: ${id}`);
     }
     if (s.reason !== undefined)
@@ -663,8 +683,8 @@ function renderE2EStmt(s: TestStmtIR, ctx: RenderCtx): string {
   }
   if (s.kind === "principal") {
     // A body `as { … }` line: the requests after it carry these claims.
-    // A new principal starts in its home org: the operating context resets.
-    const reset = ctx.orgContexts ? `\n__orgHeaders = {};\n__orgPath = "";` : "";
+    // A new principal starts in its home tenant: the operating context resets.
+    const reset = ctx.tenantContexts ? `\n__orgHeaders = {};\n__orgPath = "";` : "";
     return `__principal = ${renderPrincipalClaims(s.principal)};${reset}`;
   }
   // A test statement we can't lower must fail generation loudly: silently
@@ -1084,7 +1104,13 @@ function renderApiCall(call: ApiCallShape, ctx: RenderCtx): string {
   // Recognised like `getById` rather than through `findRepoQuery`, because the
   // history find deliberately sits beside `finds` (see `RepositoryIR.historyFind`)
   // and its path carries the id as a segment, not a query param.
-  if (call.method === "history") {
+  // An operation may be named like a read verb (`operation history()`): the
+  // declared operation wins, except that a bare `all()` carries no row id and
+  // so can only be the list read.
+  const declaredOp = agg.operations.find(
+    (o) => o.visibility === "public" && o.name === call.method,
+  );
+  if (call.method === "history" && !declaredOp) {
     if (args.length < 1) {
       throw new Error(`e2e: api.${call.aggregateSlug}.history(id) requires an id argument`);
     }
@@ -1116,8 +1142,9 @@ function renderApiCall(call: ApiCallShape, ctx: RenderCtx): string {
       : `await __delete(${url})`;
   }
 
-  const op = agg.operations.find((o) => o.visibility === "public" && o.name === call.method);
-  if (op) return renderOperationCall(op, slug, args, ctx);
+  if (declaredOp && (call.method !== "all" || args.length > 0)) {
+    return renderOperationCall(declaredOp, slug, args, ctx);
+  }
 
   const find = agg.isAbstract
     ? polymorphicReadFind(call.method, agg, ctx)
@@ -1824,11 +1851,11 @@ const DEV_CLAIMS_FROM_PRINCIPAL =
 const AUTH_HEADERS_RETURN = "  return headers;\n}\n\n// ── Test isolation";
 const ORG_HEADERS_RETURN =
   "  Object.assign(headers, __orgHeaders);\n  return headers;\n}\n\n// ── Test isolation";
-/** The headers a block's \`in { org, reason }\` line adds to every request after it. */
+/** The headers a block's \`in { tenant, reason }\` line adds to every request after it. */
 const ORG_SLOT = `// The org (and access reason) headers the running block's \`in { … }\` line sets.
 let __orgHeaders: Record<string, string> = {};
-// The org a path-sourced deployable reads from the URL (\`tenant: path\`): every
-// request after the block's \`in { org }\` line is prefixed with it.
+// The tenant a path-sourced deployable reads from the URL (\`tenant: path\`): every
+// request after the block's \`in { tenant }\` line is prefixed with it.
 let __orgPath = "";
 function __orgFetch(url: string, init?: RequestInit): Promise<Response> {
   if (__orgPath === "") return fetch(url, init);
@@ -1955,6 +1982,60 @@ function __principalToken(p: Record<string, unknown>): string {
   }
   return token;
 }`;
+/** `e2ePrincipalKey`'s spelling: the claims as JSON, keys in code-unit order. */
+function principalKey(claims: Record<string, unknown>): string {
+  return JSON.stringify(
+    Object.fromEntries(Object.entries(claims).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
+  );
+}
+
+interface PrincipalSignIns {
+  /** Claims key → the dev-realm user carrying every one of those claims. */
+  users: Record<string, DevIdpUser>;
+  available: DevIdpUser[];
+}
+
+/** Each `as { … }` principal of the suite with the first dev-realm user whose
+ *  token carries all the claims it names.  `demo` comes first in the realm, so
+ *  a principal it satisfies signs in as it. */
+function principalSignIns(tests: readonly TestE2EIR[], available: DevIdpUser[]): PrincipalSignIns {
+  const users: Record<string, DevIdpUser> = {};
+  const principals = tests.flatMap((t) => [
+    ...(t.principal ? [t.principal] : []),
+    ...t.statements.flatMap((s) => (s.kind === "principal" ? [s.principal] : [])),
+  ]);
+  for (const principal of principals) {
+    const claims = Object.fromEntries(principal.claims.map((c) => [c.name, c.value]));
+    const match = available.find((u) =>
+      Object.entries(claims).every(([name, value]) => {
+        const carried = u.claims[name];
+        if (!carried) return false;
+        const wanted = (Array.isArray(value) ? value : [value]).map(String);
+        return wanted.length === carried.length && wanted.every((w) => carried.includes(w));
+      }),
+    );
+    if (match) users[principalKey(claims)] = match;
+  }
+  return { users, available };
+}
+
+const PRINCIPAL_TOKEN_DEV_IDP = `// A block's \`as { … }\` principal under sign-in: the token of the dev-realm
+// user carrying those claims.  \`E2E_PRINCIPAL_TOKENS\` (a JSON map from the
+// claims, keys in code-unit order, to a bearer token) wins when it is set.
+function __principalToken(p: Record<string, unknown>): string {
+  const key = JSON.stringify(
+    Object.fromEntries(Object.entries(p).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
+  );
+  const raw = process.env.E2E_PRINCIPAL_TOKENS;
+  const token = raw ? (JSON.parse(raw) as Record<string, string>)[key] : __principalTokens[key];
+  if (!token) {
+    const users = __DEV_IDP_USERS.join("\\n  ");
+    throw new Error(
+      \`no token for the principal \${key}: no dev-realm user carries those claims. The users:\\n  \${users}\\nSet E2E_PRINCIPAL_TOKENS to a JSON map from the claims to a bearer token.\`,
+    );
+  }
+  return token;
+}`;
 const BEARER_FROM_ENV_OR_DEV_IDP = "const token = process.env.E2E_BEARER_TOKEN || __devIdpBearer;";
 
 /** The suite's own bearer token, minted from the compose stack's bundled dev
@@ -1966,6 +2047,87 @@ const BEARER_FROM_ENV_OR_DEV_IDP = "const token = process.env.E2E_BEARER_TOKEN |
  *  playground preview), and `E2E_DEV_IDP=off` opts out outright.  A realm that
  *  is still importing answers 404/connection-refused for a few seconds after
  *  `up`, hence the short retry; the failure names the remedies. */
+function renderDevIdpBearerWithSignIns(src: DevIdpTokenSource, signIns: PrincipalSignIns): string {
+  const users = signIns
+    ? `
+// Who the realm holds, and which of them each \`as { … }\` principal is.
+const __DEV_IDP_USERS: string[] = ${JSON.stringify(
+        signIns.available.map((u) => `${u.username} ${JSON.stringify(u.claims)}`),
+      )};
+const __PRINCIPAL_USERS: Record<string, { username: string; password: string }> = ${JSON.stringify(
+        Object.fromEntries(
+          Object.entries(signIns.users).map(([key, u]) => [
+            key,
+            { username: u.username, password: u.password },
+          ]),
+        ),
+      )};
+const __principalTokens: Record<string, string> = {};`
+    : "";
+  const mintPrincipals = signIns
+    ? `
+  if (!process.env.E2E_PRINCIPAL_TOKENS && process.env.E2E_DEV_IDP !== "off") {
+    for (const [key, user] of Object.entries(__PRINCIPAL_USERS)) {
+      __principalTokens[key] ??= await __mintToken(user.username, user.password);
+    }
+  }`
+    : "";
+  return `// Bearer token minted from the bundled dev IdP (docker-compose \`keycloak\`).
+const __DEV_IDP_TOKEN_URL = process.env.E2E_OIDC_TOKEN_URL ?? ${JSON.stringify(src.tokenUrl)};
+const __DEV_IDP_CLIENT_ID = process.env.E2E_OIDC_CLIENT_ID ?? ${JSON.stringify(src.clientId)};
+let __devIdpBearer = "";${users}
+
+async function __ensureBearer(): Promise<void> {${mintPrincipals}
+  if (__devIdpBearer !== "") return;
+  if (process.env.E2E_BEARER_TOKEN || process.env.E2E_DEV_CLAIMS) return;
+  if (process.env.E2E_DEV_IDP === "off") return;
+  __devIdpBearer = await __mintToken(
+    process.env.E2E_OIDC_USERNAME ?? "demo",
+    process.env.E2E_OIDC_PASSWORD ?? "demo",
+  );
+}
+
+async function __mintToken(username: string, password: string): Promise<string> {
+  const body = new URLSearchParams({
+    grant_type: "password",
+    client_id: __DEV_IDP_CLIENT_ID,
+    username,
+    password,
+    scope: "openid",
+  });
+  let last = "";
+  for (let attempt = 0; attempt < 8; attempt++) {
+    try {
+      const r = await fetch(__DEV_IDP_TOKEN_URL, {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body,
+      });
+      const text = await r.text();
+      if (r.ok) {
+        const token = (JSON.parse(text) as { access_token?: string }).access_token;
+        if (token) return token;
+        last = "the token response carried no access_token";
+        break;
+      }
+      last = \`\${r.status} \${text.slice(0, 200)}\`;
+      // A 4xx other than 404 is a wrong client/user, not a realm still loading.
+      if (r.status !== 404 && r.status < 500) break;
+    } catch (err) {
+      last = err instanceof Error ? err.message : String(err);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  throw new Error(
+    [
+      \`Could not mint a bearer token from the dev IdP at \${__DEV_IDP_TOKEN_URL}: \${last}\`,
+      "Start the stack first (docker compose up -d) and give Keycloak a few seconds to",
+      "import its realm, or pass a token yourself with E2E_BEARER_TOKEN=<jwt>.",
+    ].join("\\n"),
+  );
+}`;
+}
+
 function renderDevIdpBearer(src: DevIdpTokenSource): string {
   return `// Bearer token minted from the bundled dev IdP (docker-compose \`keycloak\`).
 const __DEV_IDP_TOKEN_URL = process.env.E2E_OIDC_TOKEN_URL ?? ${JSON.stringify(src.tokenUrl)};

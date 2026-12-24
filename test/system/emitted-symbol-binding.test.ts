@@ -104,7 +104,7 @@ system BindNe {
 const MONEY_DEFAULT = `
 system BindMoney {
   context C {
-    aggregate Item has crud {
+    aggregate Item is optimisticallyConcurrent, has crud {
       label:  string
       weight: money = money("0.00")
       derived display: string = label
@@ -190,7 +190,7 @@ system BindPayloadMoney {
       valueObject Cash { amount: money currency: string }
       payload Ok { n: int paid: Cash? }
       error Bad { resource: string }
-      aggregate X has crud {
+      aggregate X is optimisticallyConcurrent, has crud {
         n: int
         derived display: string = "x"
         operation go(): Ok or Bad { return Ok { n: 1 } }
@@ -211,7 +211,7 @@ system BindFoldedMoney {
     context C has handlers {
       valueObject Cash { amount: money currency: string }
       event E { h: H id f: Cash? }
-      aggregate H has crud { f: Cash? operation go() { emit E { h: id, f: f } } }
+      aggregate H is optimisticallyConcurrent, has crud { f: Cash? operation go() { emit E { h: id, f: f } } }
       projection Pj keyed by h { h: H id f: Cash? on(e: E) { f := e.f } }
     }
   }

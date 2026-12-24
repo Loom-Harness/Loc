@@ -17,7 +17,7 @@ const SOURCE = `
   system Shop {
     subdomain Sales {
       context Orders has handlers {
-        aggregate Widget {
+        aggregate Widget is optimisticallyConcurrent {
           name: string
         }
       }

@@ -6,7 +6,7 @@ system StatelessReactor {
     context Sales has handlers {
       event OrderPlaced { order: Order id, ref: string }
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         ref: string
         status: string
 
@@ -17,7 +17,7 @@ system StatelessReactor {
         }
       }
 
-      aggregate Shipment has crud {
+      aggregate Shipment is optimisticallyConcurrent, has crud {
         orderRef: string
         status: string
       }
@@ -30,7 +30,7 @@ system StatelessReactor {
 
       workflow ShipOnPlacement {
         on(e: OrderPlaced) {
-          let s = Shipment.create(orderRef: e.ref, status: "Pending")
+          send CreateShipmentCommand { orderRef: e.ref, status: "Pending" }
         }
       }
     }

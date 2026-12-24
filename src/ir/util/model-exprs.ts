@@ -258,9 +258,11 @@ export const SITES = {
     "UiIR.functions",
     "UiIR.notifications",
     "UiIR.pages",
+    "UiIR.readModelListeners",
     "UiIR.stores",
     "UiIR.subframes",
     "UiNotificationIR.toasts",
+    "UiReadModelListenerIR.toasts",
     "UserIR.fields",
     "ValueObjectIR.derived",
     "ValueObjectIR.fields",
@@ -328,7 +330,7 @@ function forEachBodyExpr(body: Body, visit: (e: ExprIR, site: string) => void): 
     case "test":
       // `TestStmtIR` is `StmtIR` plus the assertion and identity arms, which
       // `walk.ts` has no walker for.  An assertion's expression is its own
-      // census site; a principal or org switch carries literals only.
+      // census site; a principal or tenant switch carries literals only.
       for (const s of body.stmts) {
         if (s.kind === "expect" || s.kind === "expect-throws") {
           walkExprDeep(s.expr, (e) => visit(e, "TestStmtIR.expr"));
@@ -352,7 +354,7 @@ const exprsOf =
 /** {@link forEachModelExpr} narrowed to one bounded context — every
  *  expression a context holds (aggregates, workflows, finds, handlers, …),
  *  deep.  For per-context facts such as "does this context read the operating
- *  scope" (`src/ir/util/org-context.ts`). */
+ *  scope" (`src/ir/util/current-tenant.ts`). */
 export function forEachContextExpr(ctx: BoundedContextIR, visit: ExprVisitor): void {
   allContextBodies(ctx, exprsOf(visit));
 }

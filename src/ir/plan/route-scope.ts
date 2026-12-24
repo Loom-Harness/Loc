@@ -79,8 +79,8 @@ export function aggregateRouteTargets(
 }
 
 /** The rows a read of projection `p` (hosted in `host`) goes through: a
- *  folded projection's own rows, the `from` source aggregate, and every
- *  joined aggregate. */
+ *  folded projection's own rows, the rows of its `from` source (an aggregate,
+ *  another projection or a workflow), and every joined aggregate. */
 export function projectionReadTargets<C extends Ctx>(
   p: ProjectionIR,
   host: C,
@@ -92,6 +92,14 @@ export function projectionReadTargets<C extends Ctx>(
   }
   const source = projectionSourceAggregate(p, host, contexts);
   if (source) out.push(aggregate(source.ctx.name, source.agg.name, "read", "projectionSource"));
+  const home = projectionSourceContext(p, host, contexts)?.name;
+  if (home !== undefined && p.query?.source !== undefined) {
+    if (p.query.sourceKind === "projection") {
+      out.push({ kind: "projectionRows", context: home, projection: p.query.source });
+    } else if (p.query.sourceKind === "workflow") {
+      out.push(workflowInstanceTarget(home, p.query.source));
+    }
+  }
   for (const j of p.query?.joins ?? []) {
     const home = declaringContext(j.aggregate, host, contexts);
     if (home) out.push(aggregate(home.name, j.aggregate, "read", "projectionJoin"));
@@ -104,10 +112,10 @@ export function workflowInstanceTarget(context: string, workflow: string): RowSc
   return { kind: "workflowInstance", context, workflow };
 }
 
-/** The stored org of an instance a tenant-less frame started (a shared event,
+/** The stored tenant of an instance a tenant-less frame started (a shared event,
  *  a timer tick). */
 export const INSTANCE_NO_TENANT = "";
-/** The stored org of a row written before the column existed, whose tenant
+/** The stored tenant of a row written before the column existed, whose tenant
  *  cannot be derived.  It is not tenant-less: nobody reads it. */
 export const INSTANCE_UNKNOWN_TENANT = "?";
 
@@ -120,10 +128,10 @@ export interface WorkflowInstanceRowScope extends StreamTenantMetadataField {
 /** The row scope of a workflow's instance rows, or undefined when they are not
  *  tenant-scoped.
  *
- *  An instance is keyed by (tenant, correlation key).  A row carries the org of
+ *  An instance is keyed by (tenant, correlation key).  A row carries the tenant of
  *  what started it, the starter's for a command `create` and the event's for an
  *  event trigger, or {@link INSTANCE_NO_TENANT}.  A read admits the caller's own
- *  org's rows, and the tenant-less ones when `tenantlessReadable`; no rung is
+ *  tenant's rows, and the tenant-less ones when `tenantlessReadable`; no rung is
  *  written on a workflow, so nothing else reaches a row.  The header gate is the
  *  entry's ladder. */
 export function workflowInstanceRowScope(

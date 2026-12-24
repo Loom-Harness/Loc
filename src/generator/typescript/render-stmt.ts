@@ -6,6 +6,7 @@ import type {
   StmtIR,
   TypeIR,
 } from "../../ir/types/loom-ir.js";
+import { AUDIT_ENTRY_AGGREGATE } from "../../util/builtin-type-names.js";
 import { escapeTsIdent } from "../../util/naming.js";
 import { domainFloorCode, domainFloorPointer } from "../_i18n/domain-floor.js";
 import { floorRuleText } from "../_i18n/rule-text.js";
@@ -15,7 +16,7 @@ import { collectLeaves, indentNested, provTempNames, wrapProvCapture } from "../
 import { type LiveStmtTarget, renderStmtChunksWith, renderStmtsWith } from "../_stmt/target.js";
 import type { ChunkMark } from "../_trace/sourcemap.js";
 import { tsLineageValue } from "./codec-spelling.js";
-import { aggregateModule, authModule } from "./layout.js";
+import { aggregateModule, authModule, obsModule } from "./layout.js";
 import { renderTsExpr, renderTsExprWithMarks, type TsRenderContext } from "./render-expr.js";
 import { T } from "./ts-symbols.js";
 import { tsRuleParams } from "./wire-policy-ts.js";
@@ -44,6 +45,8 @@ export interface TraceCtx {
   emitTrace: boolean;
   aggregate: string;
   op: string;
+  /** The members whose value a trace line leaves out (`unprintedMembers`). */
+  unprinted?: ReadonlySet<string>;
   /** True when rendering a body on an event-sourced (`persistedAs: eventLog`)
    *  aggregate.  An `emit` then both records the event AND folds it into
    *  state via `this._apply(ev)` so the in-memory aggregate stays consistent
@@ -56,9 +59,9 @@ export interface TraceCtx {
    *  along with the text.  Every other host (functions, domain services,
    *  event-sourced appliers) keeps the text-only throw. */
   domainFloorCodes?: boolean;
-  /** The owner's read-mask table: which of the values a `precondition` reads
-   *  may ride its wire `params` for this caller (`tsRuleParams`). */
-  masked?: ReadonlyMap<string, ExprIR>;
+  /** The entity whose members the body reads, for what a `precondition` may
+   *  echo in its wire `params` (`tsRuleParams`). */
+  owner?: Parameters<typeof tsRuleParams>[2];
   /** The aggregate's wire members (`name: value`), when rendering one of its operation
    *  bodies.  A `return this` into the aggregate's own union arm builds that
    *  arm from the aggregate's wire projection: spreading the instance would copy its private
@@ -72,8 +75,8 @@ export interface TraceCtx {
   /** The operation's declared return type, annotating the pre-assert temp so a
    *  tagged union arm keeps its literal `type`. */
   assertReturnType?: string;
-  /** The operation's emits that raise their event in another org
-   *  (`aggregateCrossOrgEmits`): each is tagged with the org it is raised in,
+  /** The operation's emits that raise their event in another tenant
+   *  (`aggregateCrossOrgEmits`): each is tagged with the tenant it is raised in,
    *  which the save checks and dispatches it in. */
   crossOrg?: ReadonlySet<StmtIR>;
 }
@@ -91,8 +94,11 @@ export function renderTsStatements(
   emitProvenance = false,
   traceCtx: TraceCtx = NO_TRACE,
   exprCtx?: TsRenderContext,
+  /** Under a tenancy, the tenant an appended `AuditEntry` belongs to, as the
+   *  observer's host spells it. */
+  auditOwner?: string,
 ): string {
-  return renderStmtsWith(stmts, tsStmtTarget(emitProvenance, traceCtx, exprCtx));
+  return renderStmtsWith(stmts, tsStmtTarget(emitProvenance, traceCtx, exprCtx, auditOwner));
 }
 
 /** Same rendering as `renderTsStatements`, but one (possibly multi-line)
@@ -211,6 +217,7 @@ function tsStmtTarget(
   emitProvenance: boolean,
   traceCtx: TraceCtx,
   exprCtx?: TsRenderContext,
+  auditOwner?: string,
 ): LiveStmtTarget {
   const rx = (e: ExprIR): string => renderTsExpr(e, exprCtx);
   return {
@@ -281,8 +288,8 @@ function tsStmtTarget(
       if (traceCtx.eventSourced) {
         return `${INDENT}{ const __ev: Events.DomainEvent = ${ev}; this._events.push(__ev); this._apply(__ev); }`;
       }
-      // Raised inside the operation's `with organizationContext.org = …`:
-      // the event carries the org it is raised in and the org it is sent from.
+      // Raised inside the operation's `with currentTenant = …`:
+      // the event carries the tenant it is raised in and the tenant it is sent from.
       if (s.inOrg && traceCtx.crossOrg?.has(s)) {
         const raise = ref(tsNamed(authModule("middleware"), "raiseInOrg"));
         return `${INDENT}this._events.push(${raise}<Events.DomainEvent>(${rx(s.inOrg)}, ${ev}));`;
@@ -303,7 +310,12 @@ function tsStmtTarget(
     append: (s) => {
       const input = s.args.map((a) => `${a.name}: ${rx(a.value)}`).join(", ");
       const factory = ref(tsNamed(aggregateModule(s.aggName), s.aggName));
-      return `${INDENT}${OBSERVER_APPENDED}.push(${factory}.create({ ${input} }));`;
+      // An `AuditEntry` also takes what only the frame knows (`auditFrame`);
+      // a value the observer passes itself wins.
+      const audit = s.aggName === AUDIT_ENTRY_AGGREGATE;
+      const frame = audit ? `...${ref(tsNamed(obsModule("command"), "auditFrame"))}(), ` : "";
+      const held = audit && auditOwner !== undefined ? `._heldBy(${auditOwner})` : "";
+      return `${INDENT}${OBSERVER_APPENDED}.push(${factory}.create({ ${frame}${input} })${held});`;
     },
 
     // `if (<cond>) { … } else { … }` — the branch bodies arrive rendered at
@@ -428,7 +440,7 @@ function precondition(
   // pointer THROUGH the throw, so the router's domain-floor answer
   // can add the `errors[]` entry the wire rung would have carried.
   const code = traceCtx.domainFloorCodes ? domainFloorCode(message) : undefined;
-  const params = code ? tsRuleParams({ expr }, rx, traceCtx.masked) : undefined;
+  const params = code ? tsRuleParams({ expr }, rx, traceCtx.owner) : undefined;
   const thrown = code
     ? `throw new ${T.DomainError}(${JSON.stringify(detail)}, "precondition", ${JSON.stringify(code)}, ${JSON.stringify(domainFloorPointer({ expr, source }))}${params ? `, ${params}` : ""})`
     : `throw new ${T.DomainError}(${JSON.stringify(detail)}, "precondition")`;
@@ -451,9 +463,10 @@ function withValueComputed(base: string, target: PathIR, traceCtx: TraceCtx): st
   if (!traceCtx.emitTrace) return base;
   if (target.segments.length !== 1) return base;
   const field = target.segments[0];
+  const value = traceCtx.unprinted?.has(field!) ? '"<redacted>"' : renderPath(target);
   return [
     base,
-    `${INDENT}requestLog().trace({ event: "value_computed", aggregate: "${traceCtx.aggregate}", field: "${field}", value: ${renderPath(target)} });`,
+    `${INDENT}requestLog().trace({ event: "value_computed", aggregate: "${traceCtx.aggregate}", field: "${field}", value: ${value} });`,
   ].join("\n");
 }
 

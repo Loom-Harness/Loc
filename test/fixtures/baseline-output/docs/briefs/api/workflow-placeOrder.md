@@ -20,7 +20,7 @@ Each check runs only when the ones before it pass; the first refusal answers.
 - Invariant `customerId check customerId.trim().length > 0` on every insert and update — refused 422 `problem.field-invalid`, `errors[].code` = `Orders.Order.rule.customerIdIsRequired`.
 - `OrderLine.productId` must name an existing `Product` row — 422 `problem.dangling-reference` otherwise.
 
-Each save commits on its own: a refusal part-way keeps the saves before it.
+The whole body commits in one transaction: a refusal part-way leaves none of its writes.
 
 ## Statuses
 
@@ -28,6 +28,7 @@ Each save commits on its own: a refusal part-way keeps the saves before it.
 | --- | --- |
 | 204 | No Content |
 | 400 | Bad Request |
+| 404 | Not Found |
 | 415 | Unsupported Media Type |
 | 422 | a rule refused the request (`problem.field-invalid`); a reference names no row in its scope (`problem.dangling-reference`) |
 

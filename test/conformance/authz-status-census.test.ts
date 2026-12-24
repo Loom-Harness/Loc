@@ -383,7 +383,7 @@ system Census {
   user { id: string  level: int }
   subdomain S {
     context S has handlers {
-      aggregate Item audited has crud {
+      aggregate Item is changeAudited has crud {
         name: string
       }
       policy { read Item requires currentUser.level > 2 }
@@ -410,9 +410,11 @@ describe("the audit-history 403 detail agrees across the five backends", () => {
     const got: Record<string, string[]> = {};
     for (const platform of PLATFORMS) {
       const files = await generateSystemFiles(HISTORY_SOURCE(platform));
-      got[platform] = gateSites(platform as VariantId, files)
-        .filter((s) => s.context.includes("history"))
-        .map((s) => s.detail);
+      // Node checks the row's gate and the trail's, one after the other.
+      const sites = gateSites(platform as VariantId, files).filter((s) =>
+        s.context.includes("history"),
+      );
+      got[platform] = [...new Set(sites.map((s) => s.detail))];
     }
     const expected = ["Forbidden: find history"];
     expect(got).toEqual({

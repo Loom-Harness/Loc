@@ -1,24 +1,23 @@
 # 23. Domain services & seeds
 
-Two smaller context-level declarations that sit *beside* the aggregates rather than inside them. A `domainService` is a stateless, named container of `operation`s for a cross-aggregate computation or decision that belongs to the domain layer but to no single aggregate — pure by default, with an opt-in *reading* tier (read-only repository queries) and a *mutating* tier (calling operations on the aggregates passed in), never a repository write. A `seed` is declarative first-boot data: typed records that lower through each aggregate's canonical `create` (so invariants hold), plus a `raw` opt-out for table-level inserts the domain model does not own. Reach for the first when a calculation spans aggregates and has no `this`; reach for the second when the app must boot with rows instead of empty lists.
+Two smaller context-level declarations that sit *beside* the aggregates rather than inside them. A `domainService` is a stateless, named container of `operation`s for a cross-aggregate computation or decision that belongs to the domain layer but to no single aggregate — pure by default, with an opt-in *reading* tier (read-only repository queries). It changes nothing: a command handler calls the aggregates' operations. A `seed` is declarative first-boot data: typed records that lower through each aggregate's canonical `create` (so invariants hold), plus a `raw` opt-out for table-level inserts the domain model does not own. Reach for the first when a calculation spans aggregates and has no `this`; reach for the second when the app must boot with rows instead of empty lists.
 
-> **Grammar:** `DomainService`, `DomainServiceOperation`, `Seed`, `SeedRow` · **Validators:** `loom.domain-service-no-emit`, `loom.domain-service-no-mutation`, `loom.domain-service-no-repo-write`, `loom.domain-service-no-workflow-start`, `loom.domain-service-no-principal`, `loom.domain-service-gated-operation`, `loom.domain-service-cross-context-read`, `loom.domain-service-read-unsupported`, `loom.domain-service-infra-call-from-aggregate`, `loom.domain-service-single-aggregate`, `loom.resource-op-outside-workflow` (`src/ir/validate/checks/domain-service-checks.ts`); `loom.seed-foreign-aggregate`, `loom.seed-duplicate-field`, `loom.seed-id-needs-raw`, `loom.seed-raw-column-invalid`, `loom.seed-dataset-name-collision`, `loom.seed-raw-document-shape`, `loom.seed-raw-eventsourced`, `loom.seed-eventsourced-no-create`, `loom.seed-abstract-aggregate`, `loom.seed-tenant-owned-needs-raw` ([`src/language/validators/seed.ts`](../../src/language/validators/seed.ts)), plus `loom.seed-raw-column-invalid` / `loom.seed-raw-non-literal-column` again at IR level (`src/ir/validate/checks/`) · **Docs:** [`../domain-services.md`](../domain-services.md) · [`../old/proposals/database-seeding.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/database-seeding.md)
+> **Grammar:** `DomainService`, `DomainServiceOperation`, `Seed`, `SeedRow` · **Validators:** `loom.domain-service-no-emit`, `loom.domain-service-no-mutation`, `loom.domain-service-changes-aggregate`, `loom.domain-service-no-repo-write`, `loom.domain-service-no-workflow-start`, `loom.domain-service-no-principal`, `loom.domain-service-cross-context-read`, `loom.domain-service-read-unsupported`, `loom.domain-service-infra-call-from-aggregate`, `loom.domain-service-single-aggregate`, `loom.resource-op-outside-workflow` (`src/ir/validate/checks/domain-service-checks.ts`); `loom.seed-foreign-aggregate`, `loom.seed-duplicate-field`, `loom.seed-id-needs-raw`, `loom.seed-raw-column-invalid`, `loom.seed-dataset-name-collision`, `loom.seed-raw-document-shape`, `loom.seed-raw-eventsourced`, `loom.seed-eventsourced-no-create`, `loom.seed-abstract-aggregate`, `loom.seed-tenant-owned-needs-raw` ([`src/language/validators/seed.ts`](../../src/language/validators/seed.ts)), plus `loom.seed-raw-column-invalid` / `loom.seed-raw-non-literal-column` again at IR level (`src/ir/validate/checks/`) · **Docs:** [`../domain-services.md`](../domain-services.md) · [`../old/proposals/database-seeding.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/database-seeding.md)
 
 Every tab below is from one five-deployable generation (node / dotnet / python / java / elixir) of the corpus fixtures `test/fixtures/corpus/domain-services.ddd` and `test/fixtures/corpus/seeding.ddd`.
 
 ## `domainService` — a stateless calculator
 
-`domainService Name { operation op(params): Type { stmts } }` declares a named container of operations. Each operation takes aggregates / value objects / primitives **by value** (`account: Account` — a plain aggregate name, not `Account id`), returns a value (or an `or`-union — see [Payloads & unions](09-payloads-and-unions.md)), and has no `this` to mutate. Operations are classified by the phase-⑦ validator from their body (derived, never stamped) into three tiers:
+`domainService Name { operation op(params): Type { stmts } }` declares a named container of operations. Each operation takes aggregates / value objects / primitives **by value** (`account: Account` — a plain aggregate name, not `Account id`), returns a value (or an `or`-union — see [Payloads & unions](09-payloads-and-unions.md)), and has no `this` to mutate. Operations are classified by the phase-⑦ validator from their body (derived, never stamped) into two tiers:
 
 | Tier | The body may… | Callable from |
 |---|---|---|
 | **pure** | params only; `let`, branch, `match`, call other pure services | anywhere — aggregate ops, workflows, other services |
 | **reading** | + read-only aggregate reads of the **same context** (`Account.find(AccountsByHolder(h))`, `get`, `getBy`/`findBy`, `all`) | application orchestrators only (workflow / handler) |
-| **mutating** | + calling operations on the aggregates passed in (`source.withdraw(amount)`) | application orchestrators only |
 
 ```ddd
 context Accounts {
-  aggregate Account has crud {
+  aggregate Account is optimisticallyConcurrent, has crud {
     holder: string
     balance: Money
     operation withdraw(amount: Money) { balance := balance - amount }
@@ -31,12 +30,6 @@ context Accounts {
   }
   domainService Registration {                    // reading
     operation isHolderFree(holder: string): bool { return Account.find(AccountsByHolder(holder)) == null }
-  }
-  domainService Transfer {                        // mutating
-    operation run(source: Account, dest: Account, amount: Money) {
-      source.withdraw(amount)
-      dest.deposit(amount)
-    }
   }
 }
 ```
@@ -58,23 +51,15 @@ export namespace Registration {                   // reading: the repository por
       return ((await accounts.runFindAllByAccountsByHolder(holder))[0] ?? null) === null;
   }
 }
-
-export namespace Transfer {                       // mutating: plain calls on the passed-in aggregates
-  export function run(source: Account, dest: Account, amount: Money) {
-      source.withdraw(amount);
-      dest.deposit(amount);
-  }
-}
 ```
 == dotnet
 ```csharp
-// <Context>/Domain/Services/Transfer.cs — pure / mutating: constructor-less static class
-public static class Transfer
+// <Context>/Domain/Services/FeeQuote.cs — pure: constructor-less static class
+public static class FeeQuote
 {
-    public static void Run(Account source, Account dest, Money amount)
+    public static Money ForAmount(Money amount)
     {
-        source.Withdraw(amount);
-        dest.Deposit(amount);
+        return new Money(amount.Amount, amount.Currency);
     }
 }
 ```
@@ -105,7 +90,7 @@ public class Registration {
     }
 }
 ```
-`FeeQuote.java` / `Transfer.java` are static utility classes with a private constructor.
+`FeeQuote.java` is a static utility class with a private constructor.
 == python
 ```python
 # app/<context>/domain.py — reading: the repository port is a parameter
@@ -115,10 +100,9 @@ async def is_holder_free(accounts: AccountRepositoryPort, holder: str) -> bool:
     return ((lambda __r: __r[0] if __r else None)(await accounts.run_find_all_by_accounts_by_holder(holder))) is None
 ```
 ```python
-# app/<context>/domain.py — mutating: bare module functions, no class, no self
-def run(source: Account, dest: Account, amount: Money) -> None:
-    source.withdraw(amount)
-    dest.deposit(amount)
+# app/<context>/domain.py — pure: bare module functions, no class, no self
+def for_amount(amount: Money) -> Money:
+    return Money(amount.amount, amount.currency)
 ```
 == elixir
 ```elixir
@@ -141,38 +125,39 @@ def is_holder_free(holder) do
   end))
 end
 ```
-The mutating tier has no module of its own on Elixir: `Transfer.run(s, d, amount)` inlines into the calling workflow's `with`-chain as `Context.withdraw_account(s, …)` / `Context.deposit_account(d, …)`.
 ::: end
 
 The frontends consume only the wire shape and never run domain logic, so they emit nothing here — there is no `frontend` group.
 
-### Calling one — the orchestrator load-protocol
+### Calling one
 
-A member call resolves to the `domainService` declaration and lowers to a `Call` with `callKind: "domain-service"` (carrying `serviceRef: { service, op }`), so every backend renders a real call without re-resolving. A **pure** service is callable from anywhere — an aggregate operation included; a **reading** or **mutating** service only from a workflow / handler (`loom.domain-service-infra-call-from-aggregate` otherwise), which loads the aggregates, calls the service, and persists — the workflow's save-at-exit picks up the mutated arguments:
+A member call resolves to the `domainService` declaration and lowers to a `Call` with `callKind: "domain-service"` (carrying `serviceRef: { service, op }`), so every backend renders a real call without re-resolving. A **pure** service is callable from anywhere — an aggregate operation included; a **reading** service only from a workflow / handler (`loom.domain-service-infra-call-from-aggregate` otherwise). The handler that loads the aggregates asks the service, then calls their operations itself:
 
 ```ddd
-workflow RegisterAccount transactional {
-  create(holder: string, balance: Money) {
-    precondition Registration.isHolderFree(holder)          // reading service as a guard
-    let acct = Account.create(holder: holder, balance: balance)
-  }
+domainService Limits {
+  operation canPay(src: Account, amount: Money): bool { return src.balance.amount >= amount.amount }
 }
-workflow MoveMoney transactional {
-  create(source: Account id, dest: Account id, amount: Money) {
-    let s = Account.get(source)                         // orchestrator LOADS
-    let d = Account.get(dest)
-    Transfer.run(s, d, amount)                               // service MUTATES s, d
-  }                                                          // both auto-save at exit
+
+command MoveMoney { source: Account id  dest: Account id  amount: Money }
+
+commandHandler MoveMoneyHandler(cmd: MoveMoney) {
+  let src = Account.get(cmd.source)
+  let dst = Account.get(cmd.dest)
+  precondition Limits.canPay(src, cmd.amount)     // the service decides
+  src.withdraw(cmd.amount)                        // the handler changes
+  dst.deposit(cmd.amount)
 }
 ```
 
 ```ts
-// host/workflows.ts (node) — the reading call threads the port; the mutating call is followed by the saves
-if (!((await Registration.isHolderFree(accounts, holder)))) throw new DomainError("Business rule violated");
-// …
-Transfer.run(s, d, amount);
-await accounts.save(s);
-await accounts.save(d);
+// <context>/dispatch.ts (node), inside the handler's transaction (logging left out)
+const src = await accounts.getById(cmd.source);
+const dst = await accounts.getById(cmd.dest);
+if (!(Limits.canPay(src, cmd.amount))) throw new DomainError("Business rule violated", "precondition");
+src.withdraw(cmd.amount);
+dst.deposit(cmd.amount);
+await accounts.save(src);
+await accounts.save(dst);
 ```
 
 ### The no-infra contract (phase ⑦ IR validator)
@@ -181,14 +166,14 @@ await accounts.save(d);
 |---|---|
 | `emit` an event | `loom.domain-service-no-emit` |
 | A `this`-rooted write (`:=` / `+=` / `-=`) — there is no `this` (`a.n := 2` on a param included) | `loom.domain-service-no-mutation` |
+| Calling an aggregate's `operation` (`src.withdraw(amount)`), whoever holds the row — a `function` or a derived read is allowed | `loom.domain-service-changes-aggregate` |
 | A **write** (`save`/`insert`/`update`/`delete`/`add`/`remove`/`commit`) | `loom.domain-service-no-repo-write` |
 | Start a workflow in the same context | `loom.domain-service-no-workflow-start` |
-| Calling an aggregate operation that carries a `requires` (a service cannot run the gate) | `loom.domain-service-gated-operation` |
-| A read of `currentUser` / `organizationContext` | `loom.domain-service-no-principal` |
+| A read of `currentUser` / `currentTenant` | `loom.domain-service-no-principal` |
 | Read an aggregate of **another context** — the reading tier is scoped to the service's own context | `loom.domain-service-cross-context-read` |
 | A read used as a member **receiver** (`Account.getBy(n: n).n`) — bind it first (`let x = …`) | `loom.domain-service-read-unsupported` |
 | A resource op (`files.put(…)`, `mail.send(…)`) — outbound I/O belongs to the orchestrator | `loom.resource-op-outside-workflow` |
-| Calling a reading / mutating service from an aggregate operation | `loom.domain-service-infra-call-from-aggregate` |
+| Calling a reading service from an aggregate operation | `loom.domain-service-infra-call-from-aggregate` |
 
 Plus an **anemic-domain warning** (`loom.domain-service-single-aggregate`) when every operation takes exactly one aggregate parameter — that behaviour could be an `operation` on the aggregate instead. The cross-context gate is permanent by design: another context's data crosses at its public surface (a `resource { kind: api }` call or a projection over its published events, both from a workflow) — see [`../domain-services.md`](../domain-services.md) § "Cross-context data".
 
@@ -196,7 +181,7 @@ A `domainService` may also carry unit `test` blocks (see [Testing](18-testing.md
 
 ## `seed` — declarative first-boot data
 
-`seed [dataset] [raw] { Agg { field: value, … } … }` declares typed rows for a context's aggregates. Each row lowers through the aggregate's canonical `create` (per **D-SEED-PATH**), so constructor invariants run — a bad seed throws at boot rather than writing a corrupt row. An unnamed block is the `default` dataset; `default` always runs, other datasets opt in via the `SEED_DATA` env var (comma-separated); same-named blocks merge. Seeding is **idempotent** (per **D-SEED-IDEMPOTENCY**): a `__seed` marker table records each applied dataset under the key `<Context>/<dataset>`, and a present marker makes the dataset a no-op. The key carries the context because deployables bound to one `storage` share its database and marker table: each context's `default` seeds once, however many contexts declare one. A bare `<dataset>` row, as a database seeded before the key carried the context holds, still counts as applied. A row may carry a label (`Org acme { id: "…", name: "Acme" }`): a `test e2e` names a seeded org by it (`in { org: acme }`), and a label no registry row carries is `loom.tenancy-test-org-unknown`.
+`seed [dataset] [raw] { Agg { field: value, … } … }` declares typed rows for a context's aggregates. Each row lowers through the aggregate's canonical `create` (per **D-SEED-PATH**), so constructor invariants run — a bad seed throws at boot rather than writing a corrupt row. An unnamed block is the `default` dataset; `default` always runs, other datasets opt in via the `SEED_DATA` env var (comma-separated); same-named blocks merge. Seeding is **idempotent** (per **D-SEED-IDEMPOTENCY**): a `__seed` marker table records each applied dataset under the key `<Context>/<dataset>`, and a present marker makes the dataset a no-op. The key carries the context because deployables bound to one `storage` share its database and marker table: each context's `default` seeds once, however many contexts declare one. A bare `<dataset>` row, as a database seeded before the key carried the context holds, still counts as applied. A row may carry a label (`Org acme { id: "…", name: "Acme" }`): a `test e2e` names a seeded tenant by it (`in { tenant: acme }`), and a label no registry row carries is `loom.tenancy-test-tenant-unknown`.
 
 ```ddd
 seed default {

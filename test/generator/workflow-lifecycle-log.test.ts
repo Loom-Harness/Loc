@@ -29,8 +29,7 @@ system Acme {
       }
       workflow shipOrder {
         create(orderId: Order id) {
-          let o = Order.get(orderId)
-          o.ship()
+          send ShipOrderCommand { id: orderId }
         }
       }
     }
@@ -105,9 +104,6 @@ describe("workflow lifecycle log events — emitted on every backend (S3)", () =
     expect(mod).toContain(
       'Logger.info("workflow_completed", event: "workflow_completed", workflow: "shipOrder")',
     );
-    // workflow_completed sits on the with-chain's success (do) branch, before
-    // the `{:ok, o}` result — not on an `{:error, _}` short-circuit.
-    expect(mod).toMatch(/workflow_completed[\s\S]*\{:ok, o\}/);
   });
 });
 

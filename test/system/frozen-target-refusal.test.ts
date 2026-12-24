@@ -32,7 +32,7 @@ const STAND_IN: PostFreezeRow = {
 const domain = `
   subdomain Sales {
     context Orders has handlers {
-      aggregate Customer { name: string }
+      aggregate Customer is optimisticallyConcurrent { name: string }
     }
   }
   api SalesApi has routes(of: Sales)
@@ -80,6 +80,11 @@ async function frozenDiags(src: string): Promise<LoomDiagnostic[]> {
 }
 
 describe("loom.target-frozen-unsupported", () => {
+  it("keeps both lists in key order, so two new constructs do not conflict", () => {
+    expect(POST_FREEZE_CONSTRUCTS).toEqual([...POST_FREEZE_CONSTRUCTS].sort());
+    expect(Object.keys(POST_FREEZE_ROWS)).toEqual(Object.keys(POST_FREEZE_ROWS).sort());
+  });
+
   it("lists every post-freeze construct with its detector", () => {
     expect(Object.keys(POST_FREEZE_ROWS).sort()).toEqual([...POST_FREEZE_CONSTRUCTS].sort());
     expect(POST_FREEZE_PRIMITIVES).toEqual([

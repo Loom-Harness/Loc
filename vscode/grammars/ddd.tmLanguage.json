@@ -81,7 +81,7 @@
     },
     "control-keywords": {
       "name": "keyword.control.ddd",
-      "match": "\\b(let|emit|match|when|where|else|if|for|in|new|from|against|return|on|by|of|use|test|e2e|expect|expectThrows|covers|verifies|entitles|serves|targets|sort|loads|asc|desc|or|paged|envelope|option|modules|aggregates|contexts|events|workflows|carries|hosts)\\b"
+      "match": "\\b(let|emit|match|when|where|else|if|for|in|new|from|against|return|fail|on|by|of|use|test|e2e|expect|expectThrows|covers|verifies|entitles|serves|targets|sort|loads|asc|desc|or|paged|envelope|option|modules|aggregates|contexts|events|workflows|carries|hosts)\\b"
     },
     "modifiers": {
       "name": "storage.modifier.ddd",

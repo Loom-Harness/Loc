@@ -25,14 +25,13 @@ system MikroWf {
 
       workflow Open transactional {
         create(holder: string) {
-          let acct = Account.create(holder: holder, balance: 0)
+          send CreateAccountCommand { holder: holder, balance: 0 }
         }
       }
 
       workflow TopUp transactional(serializable) {
         create(target: Account id, amount: int) {
-          let a = Account.get(target)
-          a.deposit(amount)
+          send DepositAccountCommand { id: target, amount: amount }
         }
       }
     }
@@ -63,8 +62,11 @@ describe("transactional workflow — per-adapter transaction seam", () => {
     expect(wf).not.toContain("db.transaction(");
     expect(wf.match(/await db\.transactional\(async \(tx\) => \{/g)?.length).toBe(2);
     expect(wf).toContain("}, { isolationLevel: IsolationLevel.SERIALIZABLE });");
-    expect(wf).toContain(`import type { EntityManager } from "@mikro-orm/postgresql";`);
-    expect(wf).toContain(`import { IsolationLevel } from "@mikro-orm/postgresql";`);
+    const imported = [...wf.matchAll(/^import ([^;]*?) from "@mikro-orm\/postgresql";/gm)]
+      .map((m) => m[1])
+      .join(" ");
+    expect(imported).toMatch(/\bEntityManager\b/);
+    expect(imported).toMatch(/\bIsolationLevel\b/);
   });
 
   it("drizzle keeps `db.transaction` and the string isolation level", async () => {

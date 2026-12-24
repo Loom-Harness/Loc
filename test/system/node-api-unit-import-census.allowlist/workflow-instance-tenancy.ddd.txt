@@ -1,0 +1,7 @@
+workflow-instance-tenancy.ddd d/core-api/org.routes.ts repository directory/org.repository
+workflow-instance-tenancy.ddd d/core-api/plan.routes.ts repository sales/plan.repository
+workflow-instance-tenancy.ddd d/core-api/quote.routes.ts repository sales/quote.repository
+workflow-instance-tenancy.ddd d/core-api/routes.ts host-schema host/schema
+workflow-instance-tenancy.ddd d/core-api/routes.ts repository directory/org.repository
+workflow-instance-tenancy.ddd d/core-api/routes.ts repository sales/plan.repository
+workflow-instance-tenancy.ddd d/core-api/routes.ts repository sales/quote.repository

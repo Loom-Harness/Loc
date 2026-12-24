@@ -4,7 +4,6 @@ import { instanceLadder, ladderPredicates } from "../../ir/plan/gate-ladder.js";
 import {
   auditedOpCallAggregates,
   bodyIsolation,
-  dereferencedLoads,
   esStarterSharesEvent,
   eventLogTable,
   isStatelessWorkflow,
@@ -61,7 +60,9 @@ type ResolvedWorkflowBody = {
   correlation: ExprIR | undefined;
 };
 
+import { anyRouteReadsIfMatch } from "../../ir/enrich/version-check.js";
 import { valueObjectParams } from "../../ir/plan/value-object-params.js";
+import { sendsIn } from "../../ir/plan/workflow-sends.js";
 import { exprUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { errorStatuses } from "../../ir/util/openapi-errors.js";
 import { collectReachableTypes } from "../../ir/util/reachable-types.js";
@@ -877,7 +878,6 @@ function renderEventReactorHandler(
     csWorkflowStmtTarget(
       ctx,
       renderArg,
-      true,
       auditsOps,
       undefined,
       undefined,
@@ -1067,7 +1067,6 @@ function renderCsEsBranch(
     csWorkflowStmtTarget(
       ctx,
       renderArg,
-      true,
       auditsOps,
       undefined,
       undefined,
@@ -1677,9 +1676,6 @@ function renderHandler(
     stmtLines.push("        var __stateIsNew = state is null;");
     stmtLines.push(`        state ??= ${workflowAllocateInitializer(wf, "__key")};`);
   }
-  // Guard exactly the getById loads this command handler later dereferences
-  // (op-call targets); loads only read to seed a `create` stay unguarded.
-  const dereffedLoads = dereferencedLoads(wf.statements);
   // Chunked (one lines-array per top-level statement) rather than the
   // pre-flattened `renderWorkflowStmts` — byte-identical either way
   // (`renderWorkflowStmts` IS `chunks.flat()` by construction), but the
@@ -1690,7 +1686,6 @@ function renderHandler(
     csWorkflowStmtTarget(
       ctx,
       renderArg,
-      dereffedLoads,
       auditsOps,
       writeScope,
       undefined,
@@ -1954,14 +1949,13 @@ function renderCsOmission(
 // The .NET leaf table for the shared workflow statement spine
 // (`_workflow/stmt-target.ts`). Built per render call so it captures the
 // driver's `renderArg` closure (cmd-param vs event-param substitution differ
-// between the handler and the reactor) and its `guardLoads` policy. The
+// between the handler and the reactor). The
 // dispatch + `for-each` recursion live in the spine; the base indent
 // (`INDENT`, 8 spaces) is threaded by the driver and `for-each` bodies step
 // +`indentUnit` (4 spaces), reproducing the prior hand-indentation exactly.
 export function csWorkflowStmtTarget(
   ctx: EnrichedBoundedContextIR,
   renderArg: (e: ExprIR) => string,
-  guardLoads: boolean | ReadonlySet<string> = false,
   /** When true (the command-handler path), an inline `audited` op-call stages
    *  an AuditRecord via the handler's injected `_audit`; the reactor path
    *  leaves it false (no audit writer injected there). */
@@ -2095,17 +2089,9 @@ export function csWorkflowStmtTarget(
           ? "GetByIdAsync"
           : csFindMethodName(st.method);
       const call = `await ${fieldName}.${methodName}(${callArgs})`;
-      // `load` is load-or-throw (Hono's returns non-null; the .NET
-      // op-command handler guards the same way).  Guard the `Task<T?>` result
-      // with `?? throw` whenever the loaded aggregate is dereferenced — a
-      // reactor / event-create body always does (`guardLoads === true`), and a
-      // command-handler workflow does when the load is an `op-call` target
-      // (`b.Promote(...)`; `guardLoads` carries that name set).  Loads that are
-      // never dereferenced (e.g. `placeOrder`'s `customer`) stay unguarded and
-      // byte-identical.  Without the guard the deref is a CS8602 under
-      // /warnaserror.
-      const guardsLoad = typeof guardLoads === "boolean" ? guardLoads : guardLoads.has(st.name);
-      if (guardsLoad && st.op === "load") {
+      // `load` is load-or-throw, as on every backend: a row nothing reads is an
+      // existence check, and a missing one is the route's 404.
+      if (st.op === "load") {
         return [
           `${indent}var ${st.name} = ${call}`,
           `${indent}    ?? throw ${csNotFoundException(null, `${st.aggName} {${argList}}`)};`,
@@ -2496,15 +2482,10 @@ export function csWorkflowStmtTarget(
     // 4c: bare resource-op statement (`files.put(k, v)`) → awaited async
     // helper call.
     resourceCall: (st, indent) => [`${indent}await ${renderArg(st.call)};`],
-    // Bare `Transfer.Run(src, dst, amount)` domain-service call
-    // (domain-services.md rev. 4, the `mutating` tier).  `renderArg` emits the
-    // static call (pure/mutating) or `(await _svc.OpAsync(...))` (reading) — the
-    // await wrapping is internal, so no `await` prefix here (mutating is a
-    // synchronous static call).  The mutated args are EF-tracked entities →
-    // they flush at the orchestrator's single `await db.SaveChangesAsync()`.
-    domainServiceCall: (st, indent) => [
-      `${indent}${st.result ? `var ${DOMAIN_NAMES.csharp.binding(st.result.name)} = ` : ""}${renderArg(st.call)};`,
-    ],
+    // Bare `Policy.Check(order)` domain-service call, run for its guards.
+    // `renderArg` emits the static call (pure) or `(await _svc.OpAsync(...))`
+    // (reading); the await wrapping is internal, so no `await` prefix here.
+    domainServiceCall: (st, indent) => [`${indent}${renderArg(st.call)};`],
     // The exception a by-id miss throws, so `DomainExceptionFilter`'s
     // not-found arm renders the identical ProblemDetails.
     notFound: (st, indent) => [
@@ -2686,6 +2667,12 @@ function renderController(
       : // Explicit success (NoContent → 204) so the added error
         // [ProducesResponseType] doesn't suppress Swashbuckle's 2xx inference.
         `    [ProducesResponseType(204)]\n`;
+    // A workflow route takes no `If-Match`: the handlers its body sends to read
+    // the ambient expected version, so the header must not reach them.
+    const clearIfMatch =
+      sendsIn(wf.statements).length > 0 && anyRouteReadsIfMatch(ctx.aggregates)
+        ? `        global::${ns}.${ROLE_ROOT.Domain}.Common.RequestContext.Current!.ExpectedVersion = null;\n`
+        : "";
     const send =
       result && er && result.type.kind === "union"
         ? `        var result = await _mediator.Send(cmd);\n` +
@@ -2703,6 +2690,7 @@ function renderController(
         `    {\n` +
         (wireValidator ? `        new ${wireValidator}().ValidateAndThrow(request);\n` : "") +
         `        var cmd = new ${DOMAIN_NAMES.csharp.type(wf.name)}Command(\n            ${cmdArgs});\n` +
+        clearIfMatch +
         send +
         `    }\n`,
     );

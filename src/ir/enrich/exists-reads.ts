@@ -166,9 +166,9 @@ function existsFind(
   const lift = (e: ExprIR, hint: TypeIR | undefined): ExprIR => {
     if (!readsAnyRow(e)) {
       // A term that reads only the request principal (`currentUser.role ==
-      // "manager"`, `organizationContext.org`) stays in the find: every find
+      // "manager"`, `currentTenant`) stays in the find: every find
       // renderer binds it from the principal exactly as a read scope does,
-      // including the operating-org-vs-id-column text comparison an argument
+      // including the operating-tenant-vs-id-column text comparison an argument
       // of type `string` would lose.
       if (isInline(e) || readsOnlyPrincipal(e)) return e;
       const type = typeOf(e) ?? hint;

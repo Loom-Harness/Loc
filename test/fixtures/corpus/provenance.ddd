@@ -6,7 +6,7 @@ system OrderingSystem {
   subdomain Ordering {
     context Ordering has handlers, getHandler(of: ByReference) {
       error Closed { reference: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         reference: string
         quantity: int
         unitPrice: int
@@ -43,7 +43,7 @@ system OrderingSystem {
         // wire projection a read does, `total` as its `Provenanced<T>` carrier.
         operation settle(): Order or Closed {
           if quantity == 0 {
-            return Closed { reference: reference }
+            fail Closed { reference: reference }
           }
           return this
         }

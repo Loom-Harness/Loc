@@ -884,10 +884,11 @@ function verifyWorkflowStmt(
     case "if-let":
     case "if":
     case "not-found":
+    case "fail":
     case "variant-match":
     case "send":
     case "with-user":
-    case "with-org":
+    case "with-tenant":
       return;
     default: {
       const _exhaustive: never = st;
@@ -912,20 +913,21 @@ function workflowBinding(s: WorkflowStmtIR): string | undefined {
     case "if-let":
       return s.var;
     case "op-call":
-    case "domain-service-call":
     case "send":
       return s.result?.name;
+    case "domain-service-call":
     case "precondition":
     case "requires":
     case "emit":
     case "repo-delete":
     case "resource-call":
     case "not-found":
+    case "fail":
     case "variant-match":
     case "if":
     case "assign":
     case "with-user":
-    case "with-org":
+    case "with-tenant":
       return undefined;
     default: {
       const _exhaustive: never = s;
@@ -1002,7 +1004,7 @@ function workflowChildBlocks(s: WorkflowStmtIR): (readonly WorkflowStmtIR[])[] {
     case "variant-match":
       return [...s.arms.map((a) => a.body), s.elseBody ?? []];
     case "with-user":
-    case "with-org":
+    case "with-tenant":
       return [s.body];
     case "precondition":
     case "requires":
@@ -1016,6 +1018,7 @@ function workflowChildBlocks(s: WorkflowStmtIR): (readonly WorkflowStmtIR[])[] {
     case "resource-call":
     case "domain-service-call":
     case "not-found":
+    case "fail":
     case "assign":
     case "history-let":
     case "event-stream-let":
@@ -1119,6 +1122,18 @@ function verifyUiBodies(
           ...h.state.map((st) => st.name),
           ...derived.map((d) => d.name),
         ]);
+    }
+    // Listener toasts name the listener's binding: the event, or the row's key.
+    for (const n of [...(u.notifications ?? []), ...(u.readModelListeners ?? [])]) {
+      const scope: BodyScope = {
+        where: `${u.name}.on ${"source" in n ? n.source : n.eventType}`,
+        index,
+        params: new Set([n.bind]),
+        functions,
+        operations: new Set(),
+        ui,
+      };
+      verifyBody(scope, [], n.toasts, out);
     }
   }
 }

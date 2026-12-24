@@ -31,7 +31,7 @@ const TYPED_200_SRC = `
 system Shop {
   subdomain Sales {
     context Ordering has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         status: string
         operation abandon() { status := "cancelled" }
@@ -94,7 +94,7 @@ const EXTERN_SRC = `
 system Shop {
   subdomain Sales {
     context Ordering has handlers {
-      aggregate Order { code: string }
+      aggregate Order is optimisticallyConcurrent { code: string }
       commandHandler PlaceOrder(code: string): Order id extern;
       queryHandler GetQuote(orderId: Order id): string extern;
     }
@@ -118,20 +118,20 @@ describe("hono — extern commandHandler / queryHandler", () => {
       'import { placeOrderImpl } from "../ordering/place-order-handler-impl";',
     );
     // Called as `(request, ctx)` inside the generated wrapper (`hatch-wrapper.test.ts`).
-    expect(router).toContain("__result = await placeOrderImpl({ code }, {");
+    expect(router).toContain("__result = await placeOrderImpl(__request, __ctx);");
     expect(router).toContain("return httpCtx.json(__result as unknown, 200);");
     // The extern query dispatches likewise (path-coerced id passed through).
-    expect(router).toContain("__result = await getQuoteImpl({ orderId }, {");
+    expect(router).toContain("__result = await getQuoteImpl(__request, __ctx);");
   });
 
   it("emits a scaffold-once impl stub that throws loudly", async () => {
     const m = await generateSystemFiles(EXTERN_SRC);
     const impl = fileEndingWith(m, "ordering/place-order-handler-impl.ts");
     expect(impl.split("\n")[0]).toContain("This file is yours");
-    expect(impl).toContain(
-      "export async function placeOrderImpl(request: { code: string }, ctx: PlaceOrderCtx): Promise<Ids.OrderId>",
-    );
-    expect(impl).toContain("export interface PlaceOrderCtx");
+    // Its types are imported from the generated contract, never declared in
+    // the user's file (an absence no compile can see).
+    expect(impl).toContain('from "./place-order-handler-contract";');
+    expect(impl).not.toContain("interface ");
     expect(impl).toContain("throw new NotImplementedError(");
     expect(impl).not.toContain("ExternHandlerError");
     expect(impl).toContain("is not implemented");

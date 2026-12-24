@@ -317,10 +317,10 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
   },
   {
     id: "RS-11",
-    title: "A created `versioned` aggregate reads back at version 1",
-    trigger: "a `versioned` aggregate created via POST, then read back",
+    title: "A created `optimisticallyConcurrent` aggregate reads back at version 1",
+    trigger: "an `optimisticallyConcurrent` aggregate created via POST, then read back",
     observable:
-      "the optimistic-concurrency `version` on the first read is 1 — the `versioned` capability declares `version: int token = 1` (src/macros/prelude.ts), mirrored to `version INTEGER NOT NULL DEFAULT 1`. All five backends honor it: elixir carries the Ecto `default: 1`, and node/dotnet/java/python seed it in the domain `create` factory (`constructionSeededFields`) since a `token` field is dropped from the create body — node additionally stamps it in its versioned save, which is why it read back at 1 even while its factory left the in-memory aggregate at 0 (M-T6.63).",
+      "the optimistic-concurrency `version` on the first read is 1 — the `optimisticallyConcurrent` capability declares `version: int token = 1` (src/macros/prelude.ts), mirrored to `version INTEGER NOT NULL DEFAULT 1`. All five backends honor it: elixir carries the Ecto `default: 1`, and node/dotnet/java/python seed it in the domain `create` factory (`constructionSeededFields`) since a `token` field is dropped from the create body — node additionally stamps it in its versioned save, which is why it read back at 1 even while its factory left the in-memory aggregate at 0 (M-T6.63).",
     // Canonical value is 1 per the capability's `= 1` default — NOT a majority
     // vote (three backends agreed on the WRONG value).  Closed by M-T6.11
     // (#2255); re-verified per-PR by the M-T9.11 wire-golden gate, which pins
@@ -403,7 +403,7 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
     id: "RS-14",
     title: "`rowVersion` increments on every persisted mutation, document shapes included",
     trigger:
-      "a `versioned` aggregate with `shape: document` (jsonb-stored): create, invoke an operation, read back",
+      "an `optimisticallyConcurrent` aggregate with `shape: document` (jsonb-stored): create, invoke an operation, read back",
     observable:
       "the optimistic-concurrency `version` reads back 1 + one per persisted mutation, for EVERY `shape:`. every backend now does. Historically the other three each dropped the bump on a DIFFERENT shape, which is why no single fixture caught it — document `Cart` / embedded `Wishlist` / plain `Order` (2 / 2 / 3 canonical) read back 1 / 2 / 3 on dotnet+java and 2 / 1 / 1 on elixir. dotnet/java: the ORM concurrency token is bound to a mapped column and a document aggregate's `version` lives inside the jsonb blob — the `dapper` persistence adapter (raw Npgsql, same .NET emitters, hand-rolled document SQL) increments correctly, which localizes the gap to the EF/JPA mapping rather than the .NET/Java wire emitters. elixir: the mirror image — the document path bumps, but an operation on an embedded/plain aggregate persists without touching `version` at all.",
     // RS-11 covered version at CREATE only; this is the INCREMENT path, and it
@@ -595,7 +595,7 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
     id: "RS-19",
     title: "A declared `error` variant's fields ride the problem body",
     trigger:
-      "an operation returning `T or <Error>` (payloads.md) whose error variant is selected — e.g. `operation reject(): string or NotFound { return NotFound { resource: code } }`",
+      "an operation returning `T or <Error>` (payloads.md) whose error variant is selected — e.g. `operation reject(): string or NotFound { fail NotFound { resource: code } }`",
     observable:
       'the RFC 7807 response carries the error payload\'s DECLARED FIELDS as extension members alongside type/title/status/detail — `NotFound { resource: string }` puts `"resource": "OR1"` on the body. The emitted OpenAPI for the union already declares them, so omitting them is a spec violation as well as a wire divergence.',
     // Java emitted the arm's status, title, type and detail and then dropped the
@@ -620,7 +620,7 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
     id: "RS-20",
     title: "`rowVersion` counts persisted mutations, not entity-graph dirtiness",
     trigger:
-      "a `versioned` aggregate whose mutation touches only a CHILD (a single `contains`), whose create also writes a value-object collection, or whose command re-assigns a value the row already holds",
+      "an `optimisticallyConcurrent` aggregate whose mutation touches only a CHILD (a single `contains`), whose create also writes a value-object collection, or whose command re-assigns a value the row already holds",
     observable:
       "`version` is 1 at create and +1 per persisted mutation, independent of WHICH part of the aggregate graph changed (RS-11 + RS-14) and of whether any column value actually differs. Java diverged in BOTH directions: a `ship` op mutating a single containment read back 1 where the canonical value is 2 (the bump is missed), a create carrying a value-object collection read back 2 where the canonical value is 1 (an extra bump), and an idempotent command read back 2 where the canonical value is 3.",
     // Root cause was one mechanism, not three bugs: java mapped `version` to JPA
@@ -1644,7 +1644,7 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
     title:
       'An optimistic-concurrency 409 carries the sentence `"<Aggregate> <id> was modified by another request"`',
     trigger:
-      "`concurrency-conflict.ddd`: a `versioned` aggregate's `update` sent with a stale `If-Match` (the version the row had before an accepted update)",
+      "`concurrency-conflict.ddd`: an `optimisticallyConcurrent` aggregate's `update` sent with a stale `If-Match` (the version the row had before an accepted update)",
     observable:
       'the write is refused with 409, `title` "Conflict", and the RFC 9457 `detail` is the sentence `"<Aggregate> <id> was modified by another request"` — the aggregate\'s PascalCase name, the conflicting row\'s id, no trailing punctuation — on every backend; the row keeps the accepted write.',
     // THE RULING (M-T6.91): node's sentence is canonical (the C3F rule), the
@@ -1698,7 +1698,7 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
     // `max(version)` at append time, so two loads of one stream both appended
     // and a `precondition` decided on a stale fold was kept; the key only caught
     // two appends racing between their read and their insert.  The stream is
-    // the event-sourced aggregate's concurrency control (why `versioned` is not
+    // the event-sourced aggregate's concurrency control (why `optimisticallyConcurrent` is not
     // spliced onto it), so it is checked against what the handle saw.  Document
     // shape: java had no write-time guard (M-T6.95) and EF compared against the
     // re-read, already-advanced tracked row.
@@ -1834,7 +1834,7 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
   {
     id: "RS-46",
     title:
-      "Every named operation of a `versioned` aggregate reads `If-Match`, and two writers carrying one tag yield exactly one 409",
+      "Every named operation of an `optimisticallyConcurrent` aggregate reads `If-Match`, and two writers carrying one tag yield exactly one 409",
     trigger:
       "`concurrency-two-writers.ddd`: a stale `If-Match` on a void operation, a value-returning operation and a `shape: document` aggregate's operation; then the wire tier's two-writer probe replays the first checked write as pairs of simultaneous requests carrying the same tag",
     observable:

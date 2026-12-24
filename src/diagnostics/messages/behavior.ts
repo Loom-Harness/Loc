@@ -6,10 +6,12 @@
 // key filed under the wrong family.  A code with a brand-new first segment adds
 // that segment to the family it belongs with.
 
-import { type MessageEntry, misfitBranch } from "./_shared.js";
+import { type Branched, type MessageEntry, misfitBranch } from "./_shared.js";
 
 /** The code first-segments this family owns. */
 export const segments = [
+  "fail",
+  "return",
   "match",
   "can",
   "unused",
@@ -69,7 +71,7 @@ export const messages = {
   }) =>
     `'${p.feature}' is not allowed on ${p.label}. A domain service is a stateless, context-internal calculator: no instance to gate, no route to authorize, no persistence to audit — and its body already refuses repository / extern / emit / this-write. Move the rule to the aggregate operation that owns the state.`,
   "loom.callable-modifier-not-allowed-here#workflow": (p: { feature: unknown; label: unknown }) =>
-    `'${p.feature}' is not allowed on ${p.label}. A workflow member is orchestration, not an aggregate method: there is no 'this' for a 'when' canCommand gate to read, and the aggregate-only modifiers ('private' / 'extern' / 'audited') have no member to attach to. A workflow's command entry ('create') takes 'requires'; the workflow header takes its own 'requires' for the instance READ.`,
+    `'${p.feature}' is not allowed on ${p.label}. A workflow member is orchestration, not an aggregate method: there is no 'this' for a 'when' canCommand gate to read, and the aggregate-only modifiers ('private' / 'extern') have no member to attach to. A workflow's command entry ('create') takes 'requires'; the workflow header takes its own 'requires' for the instance READ.`,
   "loom.callable-modifier-not-allowed-here#page-action": (p: {
     feature: unknown;
     label: unknown;
@@ -245,7 +247,7 @@ export const messages = {
     `another top-level function that calls back.`,
   "loom.unhandled-result": (p: { call: unknown; type: unknown; errors: unknown }) =>
     `'${p.call}' returns '${p.type}' and its ${p.errors} case is discarded. ` +
-    `Match it, return it from a caller whose declared result admits it, or bind it with 'let' and use it.`,
+    `Match it, or bind it with 'let' and match that.`,
   "loom.unhandled-result#form": (p: {
     site: unknown;
     api: unknown;
@@ -257,11 +259,11 @@ export const messages = {
     `Match it in the form: 'onResult: r => match r { <Variant> v => toast(…) }', one arm per variant.`,
   "loom.unhandled-result#unread-let": (p: { name: unknown; type: unknown; errors: unknown }) =>
     `'let ${p.name}' holds a '${p.type}' that is never read, so its ${p.errors} case is discarded. ` +
-    `Match it, return it, or use it.`,
+    `Match it, or use it.`,
   "loom.handler-return-not-last#match-arm": (p: { label: unknown }) =>
     `${p.label}: 'return' sits inside a 'match' arm.  A handler answers once, after its body has ` +
     `run, so an arm may end in 'return' only when the 'match' is the body's last statement, every ` +
-    `arm ends in 'return' or 'notFound', and the result declares an expected failure ('T or E').  ` +
+    `arm ends in 'return', 'fail' or 'notFound', and the result declares an expected failure ('T or E').  ` +
     `Otherwise compute the answer with the value form — 'let r = match x { A a => …, ` +
     `B b => … }' — and end the body with 'return r'.`,
   "loom.can-receiver": (p: { name: unknown; op: unknown }) =>
@@ -281,13 +283,42 @@ export const messages = {
     `The handler answers once, after the 'match', where only the arm's binding and the lets ` +
     `declared before the 'match' are in scope.  Compute the value in the 'return' itself, or ` +
     `declare the 'let' before the 'match'.`,
+  "loom.fail-not-error": (p: { actual: unknown }) =>
+    `'fail' answers a declared error, and this value is '${p.actual}'.  Answer a success with ` +
+    `'return', or declare the record as an 'error'.`,
+  "loom.fail-not-error#unmatched": (p: { actual: unknown }) =>
+    `'fail' answers a declared error, and this value is '${p.actual}', which may be a success.  ` +
+    `Match it: 'match r { <Success> v => { return v }  <Error> e => { fail e } }'.`,
+  "loom.fail-undeclared": (p: { owner: unknown; error: unknown }) =>
+    `'fail ${p.error}' in ${p.owner}, whose declared result does not name '${p.error}'.  Add it ` +
+    `to the result: '…: <Success> or ${p.error}'.`,
+  "loom.fail-undeclared#no-caller": (p: { owner: unknown; error: unknown }) =>
+    `'fail ${p.error}' in ${p.owner}, which answers no caller.  Refuse with 'precondition' or ` +
+    `'requires', or 'emit' an event that says what went wrong.`,
+  "loom.fail-unreachable": () =>
+    "This statement follows a 'fail', which ends the body: it can never run.  Move it before " +
+    "the 'fail', or into another branch.",
+  "loom.return-type-mismatch": (p: Record<"label" | "actual" | "declared", unknown> & Branched) =>
+    `${p.label} returns '${p.actual}' but is declared to return '${p.declared}'.${misfitBranch(p.branch)}`,
+  "loom.return-error": (p: { error: unknown }) =>
+    `'return' answers a success, and '${p.error}' is a declared error.  Write 'fail ${p.error} { … }'.`,
+  "loom.return-error#leg": (p: { error: unknown }) =>
+    `'return' answers a success, and one leg of this value is the declared error '${p.error}'.  ` +
+    `Answer it with a statement: 'if <condition> { fail ${p.error} { … } }' before the 'return', or ` +
+    `a 'match' statement whose arms say 'return' or 'fail'.`,
+  "loom.return-error#unmatched": (p: { type: unknown; error: unknown }) =>
+    `'return' answers a success, and this value is '${p.type}', which may be ${p.error}.  Match ` +
+    `it: 'match r { <Success> v => { return v }  <Error> e => { fail e } }'.`,
+  "loom.return-missing": (p: { label: unknown; declared: unknown }) =>
+    `${p.label} is declared to return '${p.declared}' but not every path ends in a \`return\`. ` +
+    `End each branch with \`return <value>\` or \`fail <Error>\` (an \`if\` needs an \`else\` that returns too).`,
   "loom.handler-return-untyped": (p: { label: unknown }) =>
     `${p.label} ends in 'return' but declares no result type.  Annotate it — ` +
     `'commandHandler H(…): T { … return <expr> }' — so the route and the command bus ` +
     `publish what it answers, or drop the 'return' to answer 204 No Content.`,
   "loom.handler-return-not-last": (p: { label: unknown }) =>
     `${p.label}: 'return' must be the last top-level statement of the body, or the whole ` +
-    `then-branch of a final 'if let … { return x } else { … notFound }'. A handler answers ` +
+    `then-branch of a final 'if let … { return x } else { … notFound }' (or 'fail'). A handler answers ` +
     `once, after its body has run, so a 'return' anywhere else would not stop the statements ` +
     `after it.`,
   "loom.function-return-type-mismatch": (p: {
@@ -322,14 +353,14 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/domain-service-checks.ts
   // ----------------------------------------------------------------------
-  "loom.domain-service-gated-operation": (p: { where: unknown; call: unknown; gate: unknown }) =>
-    `${p.where} calls '${p.call}', which is gated by \`requires ${p.gate}\`.  An operation's gate runs where it is called, and a domain service is never handed the caller's principal, so the change would skip it.  Call '${p.call}' from the workflow or handler itself, or move the rule out of the operation and onto every caller.`,
   "loom.domain-service-no-principal": (p: { where: unknown }) =>
     `A stateless domain service is never handed the caller's principal, so the read of \`currentUser\` in ${p.where} has nothing to read.  Gate in the operation or workflow that calls the service, or pass the value the calculation needs as a parameter.`,
   "loom.domain-service-no-emit": (p: { where: unknown; eventName: unknown }) =>
     `${p.where}: 'emit ${p.eventName}' is not allowed — a stateless domain service has no identity to attribute an event to.  Emit from the aggregate or workflow that owns the fact.`,
   "loom.domain-service-no-mutation": (p: { where: unknown; segments: unknown; kind: unknown }) =>
-    `${p.where}: '${p.segments} ${p.kind}' writes to aggregate state, but a domain service has no 'this' to mutate.  To mutate a passed-in aggregate, call its own operation (e.g. 'src.withdraw(amount)') — the mutating tier; or return a value instead.`,
+    `${p.where}: '${p.segments} ${p.kind}' writes to aggregate state, but a domain service has no 'this' to mutate.  Return the value, and change the aggregate through its own operation in the command handler.`,
+  "loom.domain-service-changes-aggregate": (p: { where: unknown; call: unknown; agg: unknown }) =>
+    `'${p.call}(…)' in ${p.where} calls an operation of '${p.agg}', but a domain service calculates and may read; it changes nothing.  Load the '${p.agg}' in a command handler and call the operation there ('let x = ${p.agg}.get(id)', then 'x.${String(p.call).split(".").pop()}(…)'); the service can return the values the handler needs.`,
   "loom.domain-service-no-repo-write": (p: {
     where: unknown;
     recvName: unknown;
@@ -353,7 +384,7 @@ export const messages = {
     service: unknown;
     op: unknown;
   }) =>
-    `${p.where}: call to domain service '${p.service}.${p.op}(…)' reaches beyond the aggregate boundary (a repository read, or mutating other passed-in aggregates), which the domain layer may not do from inside an aggregate operation.  Move the call into the orchestrating workflow / command handler, which loads the aggregates and owns the commit.`,
+    `${p.where}: call to domain service '${p.service}.${p.op}(…)' reads a repository, which the domain layer may not do from inside an aggregate operation.  Move the call into the orchestrating workflow / command handler, which loads the aggregates and owns the commit.`,
   "loom.domain-service-cross-context-read": (p: {
     where: unknown;
     recvName: unknown;
@@ -475,8 +506,8 @@ export const messages = {
     "let (repo / factory / scalar), name.op(args), emit, and a final `return`.  A handler has " +
     "no state of its own, so it assigns nothing — call an operation on a loaded aggregate " +
     "(`let o = Orders.get(id)` then `o.close()`) instead.",
-  "loom.iflet-bad-source": (p: { name: unknown; var: unknown }) =>
-    `workflow '${p.name}': 'if let ${p.var} = ...' must bind 'Repo.find(<Criterion>)', 'Repo.find(id)' or 'Repo.findBy(…)' (a read that answers 'T?').`,
+  "loom.iflet-bad-source": (p: { owner: unknown; var: unknown }) =>
+    `${p.owner}: 'if let ${p.var} = ...' must bind 'Repo.find(<Criterion>)', 'Repo.find(id)' or 'Repo.findBy(…)' (a read that answers 'T?').`,
   "loom.iflet-bad-source#handler": (p: { kind: unknown; name: unknown; var: unknown }) =>
     `${p.kind} '${p.name}': 'if let ${p.var} = ...' must bind 'Repo.find(<Criterion>)', 'Repo.find(id)' or 'Repo.findBy(…)' (a read that answers 'T?').`,
   "loom.unused-let": (p: { name: unknown; owner: unknown }) =>

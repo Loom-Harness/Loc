@@ -7,10 +7,12 @@ import { uiUsesChart } from "../../ir/util/chart.js";
 import { uiUsesCodeBlock } from "../../ir/util/code-block.js";
 import { forEachUiExpr } from "../../ir/util/model-exprs.js";
 import { namedInstanceWritesOf } from "../../ir/util/named-instance-writes.js";
+import { namedTypes } from "../../ir/util/named-types.js";
 import { classifyPage } from "../../ir/util/page-kind.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
+import { PACK_FAMILY_FACTS, parseBuiltinDesignRef } from "../../util/builtin-formats.js";
 import { emissionSink } from "../../util/emission-sink.js";
-import { humanize, lowerFirst, snake } from "../../util/naming.js";
+import { humanize, lowerFirst, snake, upperFirst } from "../../util/naming.js";
 import {
   BASELINE_SECURITY_HEADERS,
   HSTS_HEADER,
@@ -94,6 +96,13 @@ import {
 } from "./frames-emitter.js";
 import { renderLocaleSwitcherModule } from "./locale-switcher.js";
 import { deriveSidebarFromUi } from "./menu-emitter.js";
+import {
+  REACT_ORG_SWITCH_PATH,
+  REACT_TENANT_LIB_PATH,
+  renderOrgSwitchModule,
+  renderTenantModule,
+  withTenantHeaders,
+} from "./org-switch.js";
 import { deriveExtraRoutesFromUi, emitPagesForUi } from "./pages-emitter.js";
 import { buildRealtimeHandlers } from "./realtime-handlers-builder.js";
 import { REACT_REF_LABEL, REACT_REF_LABEL_PATH, REF_LABEL_MARKER } from "./ref-label-runtime.js";
@@ -204,6 +213,8 @@ export function generateReactFromContract(
   // pass (e.g. "mantine@v9") and is always declared.
   const design = requireDesign(host);
   const pack = loadPack(resolvePackDir(design, host.designBaseDir));
+  const packFamily = parseBuiltinDesignRef(design)?.family;
+  const livePack = !(packFamily && PACK_FAMILY_FACTS[packFamily]?.frozen);
 
   // Page metamodel routing.  Every deployable rendering a React ui declares a
   // `ui:` binding (validator rule `loom.web-deployable-missing-ui`
@@ -244,6 +255,8 @@ export function generateReactFromContract(
     );
   }
 
+  // The ui's tenant switcher, when it places one (`OrgSwitch`).
+  const orgSwitch = contract.ui.orgSwitches?.find((o) => o.ui === ui.name);
   const workflows = [...clientWorkflows(contract, contextNames)].sort((a, b) =>
     a.name.localeCompare(b.name),
   );
@@ -327,7 +340,10 @@ export function generateReactFromContract(
   }
   const pages = emitPagesForUi(ui, emitCtx);
   for (const [path, content] of pages) out.set(path, content);
-  const pageObjects = emitPageObjectsForUi(ui, emitCtx, { walkerTarget: tsxTarget });
+  const pageObjects = emitPageObjectsForUi(ui, emitCtx, {
+    walkerTarget: tsxTarget,
+    rowLink: "href",
+  });
   for (const [path, content] of pageObjects) out.set(path, content);
 
   // Store modules (named-actions-and-stores.md §3, Stage 5) — one Zustand
@@ -360,17 +376,26 @@ export function generateReactFromContract(
   // deployable actually serves one, so a projection-free app stays
   // byte-identical.
   const clientProjs = clientProjections(contract, contextNames);
-  if (clientProjs.length > 0) {
+  const routeReads = routeReadsOf(ui);
+  const returned = new Set(routeReads.flatMap((r) => namedTypes(r.returnType)));
+  const rowsOnly = (contract.wire.foldedProjections ?? []).filter(
+    (p) => [...contextNames].includes(p.context) && returned.has(p.name),
+  );
+  if (clientProjs.length > 0 || rowsOnly.length > 0) {
     out.set(
       "src/api/projections.ts",
-      buildProjectionsApiModule(clientProjs, {
-        enums: contract.wire.enums,
-        usesMoney: contractUsesMoney(contract, contextNames),
-      }),
+      buildProjectionsApiModule(
+        clientProjs,
+        {
+          enums: contract.wire.enums,
+          valueObjects: contract.wire.valueObjects,
+          usesMoney: contractUsesMoney(contract, contextNames),
+        },
+        { rowsOnly },
+      ),
     );
   }
 
-  const routeReads = routeReadsOf(ui);
   if (routeReads.length > 0) {
     const exported = new Map<string, string>();
     for (const [path, src] of out) {
@@ -379,7 +404,10 @@ export function generateReactFromContract(
         if (!exported.has(m[1]!)) exported.set(m[1]!, `./${path.slice("src/api/".length, -3)}`);
       }
     }
-    out.set("src/api/routes.ts", buildRoutesApiModule(routeReads, exported));
+    const listSchemas = new Set(
+      clientProjs.filter((p) => p.many).map((p) => `${upperFirst(p.name)}Response`),
+    );
+    out.set("src/api/routes.ts", buildRoutesApiModule(routeReads, exported, { listSchemas }));
   }
 
   for (const [path, content] of e2eHarnessFiles(ui, pageCtx, e2eSignsIn(authUi, host))) {
@@ -390,7 +418,8 @@ export function generateReactFromContract(
 
   // `authUi` computed above (before page emission, which consumes it for the
   // `page { requires … }` gate).  Drives the session client + route guard emits.
-  out.set("src/api/client.ts", kitFile("react", "src/api/client.ts"));
+  const kitClient = kitFile("react", "src/api/client.ts");
+  out.set("src/api/client.ts", orgSwitch ? withTenantHeaders(kitClient) : kitClient);
   out.set(
     "src/api/client.params.ts",
     [
@@ -414,6 +443,7 @@ export function generateReactFromContract(
   // EventSource subscription helper.  Pack-agnostic shared shell file —
   // user code (and the future `on <channel>.<Event>` handlers) consume it.
   const realtimeTypes = host.realtime.eventTypes;
+  const listens = (ui.notifications?.length ?? 0) + (ui.readModelListeners?.length ?? 0) > 0;
   if (realtimeTypes.length > 0) {
     out.set(
       "src/api/realtime.ts",
@@ -421,15 +451,20 @@ export function generateReactFromContract(
       // SAME `auth: ui` / `auth: required` gate the api client's
       // `credentials: "include"` rides, so the SSE stream authenticates exactly
       // like an ordinary API call instead of 401-ing on an authenticated deployable.
-      renderRealtimeClient(realtimeTypes, "API_BASE_URL", host.realtime.credential),
+      renderRealtimeClient(
+        realtimeTypes,
+        "API_BASE_URL",
+        host.realtime.credential,
+        livePack && listens,
+      ),
     );
   }
   // Live-event handlers (`on <channel>.<Event>(e) { toast(…) }`) —
   // rendered as one renderless component App mounts at its root.
   // Gated on the wire actually existing for this deployable.
-  const hasRealtimeHandlers = realtimeTypes.length > 0 && (ui.notifications?.length ?? 0) > 0;
+  const hasRealtimeHandlers = realtimeTypes.length > 0 && listens;
   if (hasRealtimeHandlers) {
-    out.set("src/components/RealtimeHandlers.tsx", buildRealtimeHandlers(ui, pack));
+    out.set("src/components/RealtimeHandlers.tsx", buildRealtimeHandlers(ui, pack, livePack));
   }
   // The `toast(<msg>)` page effect (docs/page-metamodel.md §15) — an `action`
   // body or an `Action { …, then: … }` slot.  The walker renders it as a bare
@@ -521,6 +556,7 @@ export function generateReactFromContract(
       name: f.name.replace(/Layout$/, ""),
       usesNavigate: f.usesNavigate,
       usesCurrentUser: f.usesCurrentUser,
+      storeDecls: f.storeDecls,
       routes: extraRouteSplit.areaFrames.get(f.key) ?? [],
       frameJsx: f.jsx,
       subframesJsx: subframeRoutesJsx(
@@ -538,6 +574,7 @@ export function generateReactFromContract(
       jsx: s.jsx,
       usesNavigate: s.usesNavigate,
       usesCurrentUser: s.usesCurrentUser,
+      storeDecls: s.storeDecls,
     })),
     routes: extraRouteSplit.subframed.flatMap((g) => g.routes),
     shellRoutesJsx: subframeRoutesJsx(extraRouteSplit.subframed, { kind: "shell" }, 8),
@@ -648,10 +685,16 @@ export function generateReactFromContract(
         notFoundJsx: uiFrame.notFoundJsx,
         usesNavigate: uiFrame.usesNavigate,
         usesCurrentUser: uiFrame.usesCurrentUser,
+        storeDecls: uiFrame.storeDecls,
       },
       subframeShell,
+      orgSwitch !== undefined,
     ),
   );
+  if (orgSwitch) {
+    out.set(REACT_TENANT_LIB_PATH, renderTenantModule(orgSwitch));
+    out.set(REACT_ORG_SWITCH_PATH, renderOrgSwitchModule(orgSwitch, i18nEnabled));
+  }
   // The gateway's apps, when a page or layout renders `Apps {}`.
   if ([...out.values()].some((c) => c.includes('lib/apps"'))) {
     out.set("src/lib/apps.tsx", renderAppsModule(i18nEnabled));

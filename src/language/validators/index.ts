@@ -35,6 +35,7 @@ export {
 } from "./deployable.js";
 export { checkDuplicateNames } from "./duplicates.js";
 export { checkEventStreamNames } from "./event-stream.js";
+export { checkFailStatements } from "./fail-statement.js";
 export { checkForeignNames } from "./foreign-names.js";
 export { checkFrames } from "./frame.js";
 export { checkGenericCarriers, checkSelfType } from "./generics.js";
@@ -105,8 +106,8 @@ export {
 export { checkTemplateHoles } from "./template.js";
 export { checkDurationConstructors } from "./temporal.js";
 export {
-  checkOrgContextSurface,
   checkTenancyDecls,
+  checkTenantContextSurface,
 } from "./tenancy.js";
 export { checkTestPlacement } from "./test-placement.js";
 export { checkTimers } from "./timer.js";
@@ -145,4 +146,5 @@ export {
 export { checkUnhandledResults } from "./unhandled-result.js";
 export { checkUnions } from "./unions.js";
 export { checkUseHandles } from "./use-handle.js";
+export { checkValueMenus } from "./value-menus.js";
 export { checkWorkflowExplicitSave } from "./workflow-explicit-save.js";

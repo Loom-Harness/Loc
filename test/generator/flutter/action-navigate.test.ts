@@ -24,7 +24,7 @@ const SRC = `
 system Shop {
   api A has routes(of: S)
   subdomain S { context C has handlers {
-    aggregate Product { name: string }
+    aggregate Product is optimisticallyConcurrent { name: string }
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }

@@ -18,7 +18,7 @@ system O {
   subdomain S {
     context C has handlers {
       error Nope { why: string }
-      aggregate Req is versioned, has crud { note: string  operation touch(n: string) { note := n } }
+      aggregate Req is optimisticallyConcurrent, has crud { note: string  operation touch(n: string) { note := n } }
       commandHandler Touch(rid: Req id, n: string): Req or Nope { let a = Req.get(rid)  a.touch(n)  return a }
     }
   }

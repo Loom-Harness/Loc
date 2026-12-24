@@ -12,6 +12,7 @@ import {
   workflowRunsInTransaction,
 } from "../../../ir/plan/index.js";
 import { mergePatchArgs } from "../../../ir/plan/request-slot.js";
+import { sendsIn } from "../../../ir/plan/workflow-sends.js";
 import {
   isScalarVariant,
   typeKey,
@@ -757,16 +758,10 @@ export function javaWorkflowStmtTarget(
     resourceCall: (s, indent) => {
       return [`${indent}${renderJavaExpr(s.call, renderCtx)};`];
     },
-    // Bare `Transfer.run(src, dst, amount)` domain-service call
-    // (domain-services.md rev. 4, the `mutating` tier).  `renderJavaExpr` emits
-    // a static `Transfer.run(...)` (pure/mutating) or instance bean call
-    // (reading).  The mutated args are JPA-managed entities → dirty-checking
-    // flushes them at the `@Transactional` boundary (plus the explicit
-    // exit-`save` the workflow emits for new aggregates).
-    domainServiceCall: (s, indent) => {
-      const bind = s.result ? `var ${bound(s.result.name)} = ` : "";
-      return [`${indent}${bind}${renderJavaExpr(s.call, renderCtx)};`];
-    },
+    // Bare `Policy.check(order)` domain-service call, run for its guards.
+    // `renderJavaExpr` emits a static call (pure) or an instance bean call
+    // (reading).
+    domainServiceCall: (s, indent) => [`${indent}${renderJavaExpr(s.call, renderCtx)};`],
     // The exception a by-id miss throws, so the advice's not-found arm renders
     // the identical ProblemDetails.
     notFound: (s, indent) => [
@@ -1038,7 +1033,7 @@ function readingServicesCalled(wf: WorkflowIR, ctx: EnrichedBoundedContextIR): s
   return servicesCalled(wf.statements, ctx, "reading");
 }
 
-/** The STATIC (pure / mutating) domain services a workflow calls — a
+/** The STATIC (pure) domain services a workflow calls — a
  *  `callKind: "domain-service"` whose op declares NO read ports
  *  (domain-services.md rev. 4).  Rendered as a static `Service.op(...)` call, so
  *  the workflow file must import the service class (unlike a reading-tier call,
@@ -1101,7 +1096,7 @@ export function renderJavaWorkflows(
   // `@Service` beans (domain-services.md rev. 4).  First-call order,
   // deduped across workflows.
   const readingSvcs = new Set<string>();
-  // STATIC (pure / mutating) domain services any command-workflow calls — a
+  // STATIC (pure) domain services any command-workflow calls — a
   // static `Service.op(...)` call whose CLASS the workflow file must import
   // (domain-services.md rev. 4; the reading tier injects a bean instead).
   const staticSvcs = new Set<string>();
@@ -1338,6 +1333,10 @@ export function renderJavaWorkflows(
     const result = commandCreateResult(wf);
     const er = commandCreateEntryResult(wf);
     const selfResult = isWorkflowSelfType(wf, result?.type);
+    const subject = er?.match?.subject;
+    const sentSubject =
+      subject?.kind === "ref" &&
+      sendsIn(wf.statements).some((send) => send.result?.name === subject.name);
     const resultLines =
       er && result?.type.kind === "union"
         ? [
@@ -1348,6 +1347,8 @@ export function renderJavaWorkflows(
               (e) => renderJavaExpr(e, bodyRenderCtx),
               (n) => boundLocal(bodyRenderCtx, n),
               (u, tag) => {
+                // A sent handler answers its wire union, declared beside this class.
+                if (sentSubject) return `${u}Response_${tag}`;
                 const pkg = bodyRenderCtx.unionPkgOf?.(u);
                 return pkg ? javaRef(pkg, `${u}_${tag}`) : `${u}_${tag}`;
               },
@@ -1671,9 +1672,9 @@ export function renderJavaWorkflows(
       ...(wctx.domainServicePkg && wctx.domainServicePkg !== wctx.pkg
         ? readingServices.map((s) => `import ${wctx.domainServicePkg}.${s};`)
         : []),
-      // Static (pure / mutating) domain-service classes the workflow calls
-      // (`Transfer.run(...)`) — imported by class so the static reference
-      // resolves (domain-services.md rev. 4, the `mutating` tier).
+      // Static (pure) domain-service classes the workflow calls
+      // (`Pricing.quote(...)`) — imported by class so the static reference
+      // resolves.
       ...(wctx.domainServicePkg && wctx.domainServicePkg !== wctx.pkg
         ? [...staticSvcs].sort().map((s) => `import ${wctx.domainServicePkg}.${s};`)
         : []),

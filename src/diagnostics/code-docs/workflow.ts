@@ -36,7 +36,8 @@ export const anchors: Readonly<Record<string, string>> = {
   // (that is the member whose behaviour is inert without a starter); the
   // command-side correlation ruling belongs to the
   // starters section that declares that member.
-  "loom.workflow-implicit-transaction": "13-workflows.md#transactional--isolation",
+  "loom.workflow-changes-aggregate": "13-workflows.md#body-vocabulary",
+  "loom.workflow-send-isolation": "13-workflows.md#transactional--isolation",
   "loom.workflow-correlation-required": "13-workflows.md#workflow--state",
   "loom.workflow-event-create-without-by": "13-workflows.md#one-event--the-event-reactor",
   "loom.workflow-create-correlation-unsupplied": "13-workflows.md#workflow--state",
