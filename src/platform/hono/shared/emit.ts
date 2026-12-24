@@ -26,6 +26,7 @@ import {
   foldsDedupe,
   type MembershipRolePlan,
   membershipAdmitsSwitch,
+  membershipFeedRoutes,
   membershipRole,
   membershipRoleExemptRoutes,
   orglessEntryRoutes,
@@ -1979,6 +1980,7 @@ export function generateTypeScriptForContexts(
         : {}),
       byIdCache: byIdCacheModule !== null,
       authRequired,
+      cookieSession: !!oidcAuth,
       ...(authRequired && tenantSourceOf(system.sys, system.deployable)?.kind === "path"
         ? { tenantPath: true }
         : {}),
@@ -2134,6 +2136,11 @@ export function generateTypeScriptForContexts(
   // (`foreignReferences`): on the writer's storage by a probe in its own
   // transaction, on another one through the producer's read port.
   const sysContexts = system.sys.subdomains.flatMap((sd) => sd.contexts);
+  // The membership table's repository guards a new pending row
+  // (`invite-guard.ts`).
+  const members = membershipRole(system.sys);
+  const membershipTable = (agg: EnrichedAggregateIR): MembershipRolePlan | undefined =>
+    members?.aggregate.name === agg.name ? members : undefined;
   const foreignProbesFor = (
     agg: EnrichedAggregateIR,
     ctx: EnrichedBoundedContextIR,
@@ -2291,6 +2298,7 @@ export function generateTypeScriptForContexts(
                   ctx,
                   foreignProbesFor(agg, ctx),
                   databaseOfContext(ctx.name),
+                  membershipTable(agg),
                 )
         : agg.persistedAs === "eventLog"
           ? buildEventSourcedRepositoryFile(
@@ -2314,6 +2322,7 @@ export function generateTypeScriptForContexts(
                   databaseOfContext(ctx.name),
                   crossOrgOf(agg).size > 0,
                   auditEntryActorTenant(actorHosts, agg)?.field,
+                  membershipTable(agg),
                 );
       place(
         ctx.name,
@@ -2499,6 +2508,7 @@ export function generateTypeScriptForContexts(
       tenantSourceOf(system.sys, system.deployable),
       orglessEntryRoutes(surface, system.sys),
       linkOnlyRoutes(system.sys.apis, contexts, system.sys.subdomains).map((r) => r.path),
+      membershipFeedRoutes(surface, system.sys),
     );
   }
   // The OTel `service.name` resource attribute default — the deployable's
