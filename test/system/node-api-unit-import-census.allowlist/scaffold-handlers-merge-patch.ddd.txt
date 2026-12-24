@@ -1,0 +1,3 @@
+scaffold-handlers-merge-patch.ddd d/tracking-api/routes.ts host-schema host/schema
+scaffold-handlers-merge-patch.ddd d/tracking-api/routes.ts repository tracking/ticket.repository
+scaffold-handlers-merge-patch.ddd d/tracking-api/ticket.routes.ts repository tracking/ticket.repository

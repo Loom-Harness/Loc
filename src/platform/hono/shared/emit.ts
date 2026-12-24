@@ -190,6 +190,12 @@ import { busEntries, handlerFor, sentRecord } from "../../../ir/plan/command-bus
 import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js";
 import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history-actor.js";
 import { linkOnlyRoutes } from "../../../ir/plan/link-tenant.js";
+import {
+  announcedReadModels,
+  noticeBackplane,
+  readModelNotices,
+  workflowNotices,
+} from "../../../ir/plan/read-model-notices.js";
 import { reachedWorkflowStarts } from "../../../ir/plan/route-handler.js";
 import { type SystemTables, systemTablesOf } from "../../../ir/plan/system-tables.js";
 import { tenantSourceOf } from "../../../ir/plan/tenant-source.js";
@@ -1725,6 +1731,7 @@ export function generateTypeScriptForContexts(
       chPlan.hostedDurable,
       workflowStarts,
       (wf) => databaseOfContext(owningContextOf((c) => c.workflows, wf.name)),
+      new Set(workflowNotices(merged, system.sys).map((w) => w.name)),
     );
     out.set(NODE_FILES.workflows, workflowsContent);
     // The relay's schedule ships as kit source (`kit/node/platform/outbox`).
@@ -1748,6 +1755,7 @@ export function generateTypeScriptForContexts(
     if (!out.has(NODE_FILES.store)) out.set(NODE_FILES.store, kitFile("node", NODE_FILES.store));
   };
   if (merged.projections.some(isMaterializedProjection)) {
+    const noticed = new Set(readModelNotices(merged, system.sys).map((p) => p.name));
     writeStore(
       NODE_FILES.projectionStore,
       buildProjectionStoreFile(merged, {
@@ -1755,6 +1763,7 @@ export function generateTypeScriptForContexts(
         tables: systemTables,
         dedupe: foldsDedupe(merged, chPlan.receivesDurable),
         databaseOf: (p) => databaseOfContext(owningContextOf((c) => c.projections, p.name)),
+        noticed,
       }),
     );
     out.set(
@@ -1771,6 +1780,7 @@ export function generateTypeScriptForContexts(
             system.deployable.contextNames,
             tenantSourceOf(system.sys, system.deployable),
           ).gate,
+        noticed,
       ),
     );
   }
@@ -1938,6 +1948,7 @@ export function generateTypeScriptForContexts(
       // The outbox tier (channels.md "Event routing"): durable events are
       // captured on the request path exactly when the relay runs.
       outbox: chPlan.hasOutbox,
+      notices: announcedReadModels(merged, system?.sys).length > 0,
       forwardCallerCredential: !!system && forwardsCallerCredential(system.deployable, system.sys),
       idempotencyKeys: keepsKeys,
       // `currentUser.role` reads the caller's membership row; the lookup is
@@ -1969,7 +1980,11 @@ export function generateTypeScriptForContexts(
   // module reads no `db` at all — `realtimeTee(inner)` decorates a dispatcher and
   // `realtimeRoutes()` takes no handle — so the wire is adapter-independent.
   {
-    const realtimeFile = buildRealtimeFile(merged, system.sys);
+    const realtimeFile = buildRealtimeFile(
+      merged,
+      system.sys,
+      !!noticeBackplane(channelBindings, system.deployable.name),
+    );
     if (realtimeFile) out.set(NODE_FILES.realtime, realtimeFile);
   }
 
@@ -2701,7 +2716,9 @@ export function generateTypeScriptForContexts(
     inboxPurge,
     // Realtime tee: the relay's inner dispatcher rides through it so
     // relayed (durable) events reach the SSE wire too.  Persistence-neutral.
-    hasRealtime: contexts.some((c) => realtimeEventTypes(c).size > 0),
+    hasRealtime: contexts.some(
+      (c) => realtimeEventTypes(c).size > 0 || announcedReadModels(c, system.sys).length > 0,
+    ),
     // OIDC turnkey auth: register the generated verifier instead of the
     // dev stub.
     oidc: !!oidcAuth,
@@ -2713,6 +2730,9 @@ export function generateTypeScriptForContexts(
     // the in-process dispatcher.
     hasChannels,
     hasChannelConsumers,
+    noticeBackplane: contexts.some((c) => announcedReadModels(c, system.sys).length > 0)
+      ? noticeBackplane(channelBindings, system.deployable.name)
+      : undefined,
     // A native run (`npm run dev`) listens on the deployable's declared
     // port; the image sets PORT to its container port.
     nativePort: system.deployable.port,
@@ -3260,6 +3280,8 @@ interface ProjectEntryConfig {
   readonly oidc: boolean;
   readonly hasTimers: boolean;
   readonly hasChannels: boolean;
+  /** The replicas pass completion notices over this binding (`noticeBackplane`). */
+  readonly noticeBackplane?: { csName: string; subject: string };
   readonly hasChannelConsumers: boolean;
   readonly nativePort: number;
   /** A timer tick carried by a channel this deployable binds to a broker is
@@ -3403,6 +3425,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     hasTimers,
     hasChannels,
     hasChannelConsumers,
+    noticeBackplane: backplane,
     timerTicksOverBroker,
     inProcessDispatcherEmitted,
     projectionTeeEmitted,
@@ -3657,7 +3680,13 @@ const inProcessBroker = opts.infra === "in-process" ? ${T.createInProcessTranspo
 const channelTransports = ${T.createChannelTransports}(
   opts.channelTransport ?? (inProcessBroker && (() => inProcessBroker)),
 );
-`
+${
+  backplane
+    ? // Before the port opens: a notice published ahead of the subscription
+      // would not come back to this replica.
+      `await ${ref(tsNamed(NODE_MODULES.realtime, "connectNoticeBackplane"))}(channelTransports.get(${JSON.stringify(backplane.csName)})!, ${JSON.stringify(backplane.subject)});\n`
+    : ""
+}`
           : ""
       }const app = ${
         hasChannels
@@ -3961,6 +3990,19 @@ function renderDockerfileTs(copyMigrations: boolean): string {
   );
 }
 
+/** Fails the build at once when the registry's TLS certificate cannot be
+ *  verified, which is what a TLS-intercepting proxy with no CA in `certs/`
+ *  looks like.  npm retries that error like a network fault, so the retry flags
+ *  turn it into a silent wait of many minutes.  Any other outcome (an HTTP
+ *  status, a refused connection, a timeout) passes: npm rides those out.
+ *  `NODE_USE_ENV_PROXY` sends the probe through the proxy npm uses.
+ *  `docker/dockerfile.hbs` carries the same step (`test/system/npm-tls-check.test.ts`). */
+const NPM_TLS_CHECK_BLOCK = `# npm retries a TLS certificate error like a network fault, which looks like a
+# hang.  Check the registry's certificate first, so a build behind a
+# TLS-intercepting proxy fails at once and says what to do.
+RUN NODE_USE_ENV_PROXY=1 node -e "const url = process.argv[1]; setTimeout(() => process.exit(0), 20000); fetch(url).then(() => process.exit(0), (e) => { const code = String(e.cause?.code); if (!/CERT|ISSUER|SIGNATURE/.test(code)) process.exit(0); console.error('npm cannot verify the TLS certificate of ' + url + ' (' + code + '). Behind a TLS-intercepting proxy, copy its CA certificate (*.crt) into certs/ and build again.'); process.exit(1); })" "$(npm config get registry)"
+`;
+
 const DOCKERFILE_TS_TEMPLATE = `# syntax=docker/dockerfile:1
 # Auto-generated.
 
@@ -3973,7 +4015,7 @@ COPY certs/ /usr/local/share/ca-certificates/
 RUN cat /usr/local/share/ca-certificates/*.crt 2>/dev/null >> /etc/ssl/cert.pem || true
 ENV NODE_EXTRA_CA_CERTS=/etc/ssl/cert.pem NPM_CONFIG_CAFILE=/etc/ssl/cert.pem
 COPY package.json ./
-# Use plain "npm install" rather than "npm ci": the generator emits no
+${NPM_TLS_CHECK_BLOCK}# Use plain "npm install" rather than "npm ci": the generator emits no
 # package-lock.json so npm ci exits with EUSAGE.  --no-audit --no-fund
 # keeps the build log clean and skips two registry round-trips.  The fetch-retry flags ride out a transient
 # ECONNRESET from the registry instead of failing the whole image build.
