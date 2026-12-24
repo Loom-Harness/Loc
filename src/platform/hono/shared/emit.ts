@@ -25,6 +25,7 @@ import {
   foldsDedupe,
   type MembershipRolePlan,
   membershipAdmitsSwitch,
+  membershipFeedRoutes,
   membershipRole,
   membershipRoleExemptRoutes,
   orglessEntryRoutes,
@@ -96,7 +97,10 @@ import {
   tsMoneyIntegerDigits,
 } from "../../../generator/typescript/codec-spelling.js";
 import { addTsExtensionsForNodeDebug } from "../../../generator/typescript/debug-imports.js";
-import { renderAuditHistoryModule } from "../../../generator/typescript/emit/audit-history.js";
+import {
+  renderAuditHistoryModule,
+  renderHistoryWire,
+} from "../../../generator/typescript/emit/audit-history.js";
 import {
   aggregateIsAudited,
   renderAuditStampHelper,
@@ -104,6 +108,7 @@ import {
 import { renderChannelsModule } from "../../../generator/typescript/emit/channels.js";
 import { renderDomainServices } from "../../../generator/typescript/emit/domain-service.js";
 import { renderHistoryActorsModule } from "../../../generator/typescript/emit/history-actors.js";
+import { renderHistoryQuery } from "../../../generator/typescript/emit/history-query.js";
 import { renderHistoryStore } from "../../../generator/typescript/emit/history-store.js";
 import { emitTypescriptMigrations } from "../../../generator/typescript/emit/migrations.js";
 import {
@@ -270,6 +275,7 @@ import {
   tphConcretesOf,
 } from "../../../ir/util/inheritance.js";
 import { mergeContexts } from "../../../ir/util/merge-contexts.js";
+import { pagesHistoryOf } from "../../../ir/util/paged-run.js";
 import { contextsHaveProvenancedField } from "../../../ir/util/prov-id.js";
 // Hono-framework builders now live in this package (P2b) — siblings.
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
@@ -1965,6 +1971,7 @@ export function generateTypeScriptForContexts(
       byIdCache: byIdCacheModule !== null,
       settledWrites: settles,
       authRequired,
+      cookieSession: !!oidcAuth,
       ...(authRequired && tenantSourceOf(system.sys, system.deployable)?.kind === "path"
         ? { tenantPath: true }
         : {}),
@@ -2111,6 +2118,11 @@ export function generateTypeScriptForContexts(
   // (`foreignReferences`): on the writer's storage by a probe in its own
   // transaction, on another one through the producer's read port.
   const sysContexts = system.sys.subdomains.flatMap((sd) => sd.contexts);
+  // The membership table's repository guards a new pending row
+  // (`invite-guard.ts`).
+  const members = membershipRole(system.sys);
+  const membershipTable = (agg: EnrichedAggregateIR): MembershipRolePlan | undefined =>
+    members?.aggregate.name === agg.name ? members : undefined;
   const foreignProbesFor = (
     agg: EnrichedAggregateIR,
     ctx: EnrichedBoundedContextIR,
@@ -2227,6 +2239,12 @@ export function generateTypeScriptForContexts(
         agg.origin,
         construct,
       );
+      if (repo?.historyFind) {
+        const put = (category: "history-wire" | "history-query", text: string): void =>
+          place(ctx.name, category, agg.name, text, agg.origin, construct);
+        put("history-wire", renderHistoryWire(ctx.payloads, agg));
+        put("history-query", renderHistoryQuery(ctx, agg, usingMikro, databaseOfContext(ctx.name)));
+      }
       place(
         ctx.name,
         "aggregate-gates",
@@ -2269,6 +2287,7 @@ export function generateTypeScriptForContexts(
                   foreignProbesFor(agg, ctx),
                   databaseOfContext(ctx.name),
                   auditEntryActorTenant(actorHosts, agg)?.field,
+                  membershipTable(agg),
                 )
         : agg.persistedAs === "eventLog"
           ? buildEventSourcedRepositoryFile(
@@ -2292,6 +2311,7 @@ export function generateTypeScriptForContexts(
                   databaseOfContext(ctx.name),
                   crossOrgOf(agg).size > 0,
                   auditEntryActorTenant(actorHosts, agg)?.field,
+                  membershipTable(agg),
                 );
       place(
         ctx.name,
@@ -2474,6 +2494,7 @@ export function generateTypeScriptForContexts(
       tenantSourceOf(system.sys, system.deployable),
       orglessEntryRoutes(surface, system.sys),
       linkOnlyRoutes(system.sys.apis, contexts, system.sys.subdomains).map((r) => r.path),
+      membershipFeedRoutes(surface, system.sys),
     );
   }
   // The OTel `service.name` resource attribute default — the deployable's
@@ -2504,7 +2525,12 @@ export function generateTypeScriptForContexts(
   // enrichment-derived history read, which is the same condition the route
   // builder gates its import on.
   if (contexts.some(servesHistoryModule)) {
-    out.set(NODE_FILES.entityHistory, renderAuditHistoryModule());
+    out.set(
+      NODE_FILES.entityHistory,
+      renderAuditHistoryModule(
+        contexts.some((c) => c.aggregates.some((a) => pagesHistoryOf(c, a.name))),
+      ),
+    );
   }
   // Each entry's actor as the viewed tenant may see it, resolved when a trail
   // (`src/ir/plan/history-actor.ts`) or the audit store

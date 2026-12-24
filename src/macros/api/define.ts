@@ -175,12 +175,17 @@ export interface MacroFacts {
   userIdType?: TypeRef;
   /** The names of the `user { … }` block's fields. */
   userFields?: ReadonlySet<string>;
+  /** The names of the `roles { }` catalogue, in declaration order. */
+  roles?: readonly string[];
   /** The aggregate the tenancy block's `partnership using` entry binds: its
    *  rows link tenants. */
   partnership?: string;
   /** The membership aggregate (the membership macro's host): one person's membership of
    *  one tenant, with its `<H>Status` status enum. */
   membership?: string;
+  /** Whether live targets alone host and read the context of this name
+   *  (`servedByLiveTargets`), so its scaffolded reads take the live shape. */
+  servedLive?: (context: string) => boolean;
   /** The membership aggregate of every tenancy the project declares, for a
    *  macro whose host is no context's (`routes` on an api). */
   memberships?: ReadonlySet<string>;

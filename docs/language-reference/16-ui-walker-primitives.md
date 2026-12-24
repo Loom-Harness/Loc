@@ -57,7 +57,7 @@ Positional **slots** are what a primitive renders positionally (`WALKER_PRIMITIV
 | Formatters | `FileLink` | 1 — value | `value` | `<a href download>` over a `File` value |
 | Formatters | `ProvenanceInfo` | 1 — record | `of`, `field` | "?" disclosure over a `provenanced` field |
 | Formatters | `Timeline` | 1 — entries | `of` | the `history(id)` audit trail |
-| Data | `QueryView` | 0 | `of`, `loading`, `error`, `empty`, `data`, `single`, `paged` | reads an api/projection query |
+| Data | `QueryView` | 0 | `of`, `loading`, `error`, `forbidden`, `empty`, `data`, `single`, `paged` | reads an api/projection query |
 | Data | `InstanceView` | 0 | `of` | the state fields of one workflow instance; React with `shadcn` only |
 | Data | `Table` | container (`Column` children) | `rows`, `keyExpr`, `onRowClick`, `rowTestid`, `pageSize`, `striped`, `highlight`, `sticky`, `serverPaged`, `totalPages`, `sortKey`, `sortDir`, `page`, `filter` | |
 | Data | `DataGrid` | container (`Column` children) | `rows`, `multiSort`, `columnVisibility`, `pageSize`, `selection` | TanStack Table; not on HEEx / Flutter |
@@ -652,7 +652,7 @@ Group { Text { p.stock }, ProvenanceInfo { of: p, field: "stock" } }
       …
 ```
 
-`Timeline { of: entries }` renders a change-audited aggregate's history — the `AuditEntry[]` a backend serves at `GET /<agg>/{id}/history` — as an ordered list of action / time / actor / field changes. The read is the derived `history(id)` (spelled bare, `Product.history(id)`), which the scaffolded Detail page also emits as its History section:
+`Timeline { of: entries }` renders a change-audited aggregate's history — the `AuditEntry` records a backend serves at `GET /<agg>/{id}/history` — as an ordered list of action / time / actor / field changes. The read is the derived `history(id)` (spelled bare, `Product.history(id)`), which the scaffolded Detail page also emits as its History section:
 
 ```ddd
 page ProductHistory {
@@ -1073,7 +1073,7 @@ end
 
 ## `QueryView` — async data branching
 
-`QueryView { of:, loading:, error:, empty:, data: rows => … }` reads a query — `<api>.<Agg>.all`, `.byId(id)`, `.history(id)` on a change-audited aggregate, a declared `find` (including the paged find `pagedHandler` synthesizes — `findAllBy<Criterion>` / `page<Retrieval>` — which a JSX frontend can read only when an api its backend serves routes it, e.g. via `pagedRoute`; otherwise `loom.ui-read-unresolved#unrouted`), or a projection — and renders one of four arms by state. That list is CLOSED: an `of:` naming anything else is refused with `loom.ui-read-unresolved`, which names what the aggregate does expose. (It is an error on every target because the failure was not: the JSX clients imported a hook that was never emitted, while Phoenix LiveView substituted the unfiltered `list_<agg>s()` and rendered every row silently.) `single: true` marks a one-record read (derived anyway from `byId` / a `T?` find); `paged: true` binds the **envelope** instead of the rows (§9.2 of [page-metamodel.md](../page-metamodel.md)). Because `.all` is paged by default, the simplest table over it is rewritten at the macro layer into the scaffold's server-paged shape — `pageNum` / `sortKey` / `sortDir` state, the args threaded into the hook, sortable headers, a pager — so `unfold` ejects real source:
+`QueryView { of:, loading:, error:, forbidden:, empty:, data: rows => … }` reads a query — `<api>.<Agg>.all`, `.byId(id)`, `.history(id)` on a change-audited aggregate, a declared `find` (including the paged find `pagedHandler` synthesizes — `findAllBy<Criterion>` / `page<Retrieval>` — which a JSX frontend can read only when an api its backend serves routes it, e.g. via `pagedRoute`; otherwise `loom.ui-read-unresolved#unrouted`), or a projection — and renders one of four arms by state. That list is CLOSED: an `of:` naming anything else is refused with `loom.ui-read-unresolved`, which names what the aggregate does expose. (It is an error on every target because the failure was not: the JSX clients imported a hook that was never emitted, while Phoenix LiveView substituted the unfiltered `list_<agg>s()` and rendered every row silently.) `single: true` marks a one-record read (derived anyway from `byId` / a `T?` find); `paged: true` binds the **envelope** instead of the rows (§9.2 of [page-metamodel.md](../page-metamodel.md)). Because `.all` is paged by default, the simplest table over it is rewritten at the macro layer into the scaffold's server-paged shape — `pageNum` / `sortKey` / `sortDir` state, the args threaded into the hook, sortable headers, a pager — so `unfold` ejects real source:
 
 ```ddd
 page Products {
@@ -1216,6 +1216,30 @@ readonly productList = useProductList(() => ({ page: this.pageNum(), pageSize: 2
 ::: end
 
 React renders four short-circuit expressions; Vue sibling `<template v-if>`s; Svelte one `{#if}/{:else if}` chain; Angular `@if` blocks over signals. Phoenix loads the page in `handle_params/3` (`Lv.Shop.list_products(page_num, 20, sort_key, sort_dir)`) and re-queries on `"__sort"` / `"__page"` events; Flutter wraps a Riverpod `FutureProvider` in `AsyncValue.when(loading/error/data)`; Feliz decodes into a `Remote<'T list>` Model field. A `QueryView` over a projection is only admitted for an unkeyed query-time projection (`loom.ui-projection-read-unsupported`).
+
+### `forbidden:` — a read the server refuses
+
+The optional `forbidden:` arm shows in place of `error:` when the read answers 403. Without it a refused read shows `error:`, as any failure does. `forbidden: null` shows nothing, which leaves a section out for a caller who may not read it; the scaffolded History section over a paged history is written this way.
+
+```ddd
+QueryView {
+  of: SalesApi.getOrderHistory(id: id, page: 1, pageSize: 20), paged: true,
+  error: Alert { "Couldn't load history" },
+  forbidden: Text { "Ask an owner for access." },
+  data: entries => Timeline { of: entries.items }
+}
+```
+
+```tsx
+{ getOrderHistory.error instanceof ApiError && getOrderHistory.error.status === 403 && (
+  <p>{t("…", "Ask an owner for access.")}</p>
+) }
+{ getOrderHistory.isError && !(getOrderHistory.error instanceof ApiError && getOrderHistory.error.status === 403) && (
+  <Alert variant="destructive">…</Alert>
+) }
+```
+
+It renders on React with the `shadcn` pack; any other ui framework or design pack refuses it (`loom.target-frozen-unsupported`).
 
 ## `Table`, `Column` and `DataGrid`
 

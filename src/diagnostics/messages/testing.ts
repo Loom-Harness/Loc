@@ -380,12 +380,12 @@ export const messages = {
     `'${p.aggregate}', or give it an unnamed 'destroy { … }' (a NAMED destroy is a domain ` +
     `command and gets no DELETE route).`,
   "loom.e2e-unrouted-verb#history": (p: { slug: unknown; aggregate: unknown }) =>
-    `e2e: 'api.${p.slug}.history(…)' has no route — '${p.aggregate}' keeps no change trail, so no ` +
-    `backend mounts 'GET /api/${p.slug}/{id}/history'. Add 'is changeAudited' to the header of '${p.aggregate}'.`,
+    `e2e: 'api.${p.slug}.history(…)' has no route — '${p.aggregate}' keeps no change trail, so no backend mounts 'GET /api/${p.slug}/{id}/history'. Add 'is changeAudited' to the header of '${p.aggregate}'.`,
+  "loom.e2e-frozen-history-list": (p: { slug: unknown; deployable: unknown; platform: unknown }) =>
+    `e2e: this test reads 'api.${p.slug}.history(…)' as a page, and it will fail against deployable '${p.deployable}': its platform ${p.platform} is frozen and still answers a row's history as a list. Run it against a node deployable.`,
   "loom.e2e-unrouted-verb#find": (p: { slug: unknown; verb: unknown; aggregate: unknown }) =>
     `e2e: 'api.${p.slug}.${p.verb}(…)' has no route — the find '${p.verb}' on '${p.aggregate}' is ` +
-    `compiler-synthesized (an internal retrieval materialised behind a criterion read), and the ` +
-    `api surface mounts only DECLARED finds. Declare 'find ${p.verb}(...)' on the repository to ` +
+    `compiler-synthesized (an internal retrieval materialised behind a criterion read), and the api surface mounts only DECLARED finds. Declare 'find ${p.verb}(...)' on the repository to ` +
     `give it a 'GET /api/${p.slug}/${p.verb}' route.`,
   "loom.e2e-unrouted-verb#verb": (p: {
     slug: unknown;

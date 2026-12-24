@@ -155,6 +155,8 @@ export const contextFiles = (context: string) => {
     domainTest: (subject: string) => agg(subject, ".test.ts"),
     repository: (a: string) => agg(a, REPOSITORY_SUFFIX),
     aggregateWire: (a: string) => agg(a, SERIALIZER_SUFFIX),
+    historyWire: (a: string) => agg(a, `.history${SERIALIZER_SUFFIX}`),
+    historyQuery: (a: string) => agg(a, ".history.query.ts"),
     aggregateGates: (a: string) => agg(a, GATES_SUFFIX),
     recordWires: `${dir}/${RECORD_WIRES}`,
     handlerImpl: (slug: string) => `${dir}/${slug}-handler-impl.ts`,
@@ -188,6 +190,8 @@ export const contextModules = (context: string) => {
     aggregateExtern: (a: string) => mod(f.aggregateExtern(a)),
     repository: (a: string) => mod(f.repository(a)),
     aggregateWire: (a: string) => mod(f.aggregateWire(a)),
+    historyWire: (a: string) => mod(f.historyWire(a)),
+    historyQuery: (a: string) => mod(f.historyQuery(a)),
     recordWires: mod(f.recordWires),
     handlerImpl: (slug: string) => mod(f.handlerImpl(slug)),
     handlerContract: (slug: string) => mod(f.handlerContract(slug)),
@@ -246,6 +250,8 @@ export type HonoArtifactCategory =
   | "domain-test"
   | "drizzle-repository"
   | "aggregate-wire"
+  | "history-wire"
+  | "history-query"
   | "aggregate-gates"
   | "http-routes";
 
@@ -273,6 +279,10 @@ function pathForCategory(a: HonoArtifact): string {
       return ctx.repository(a.aggregateName);
     case "aggregate-wire":
       return ctx.aggregateWire(a.aggregateName);
+    case "history-wire":
+      return ctx.historyWire(a.aggregateName);
+    case "history-query":
+      return ctx.historyQuery(a.aggregateName);
     case "aggregate-gates":
       return ctx.aggregateGates(a.aggregateName);
     case "http-routes":
@@ -343,6 +353,10 @@ export const aggregateExternModule = (name: string): string => `~@aggregate-exte
 /** The virtual module of aggregate `name`'s repository. */
 export const repositoryModule = (name: string): string => `~@repository/${name}`;
 export const aggregateWireModule = (name: string): string => `~@aggregate-wire/${name}`;
+/** The virtual module of the serializer of aggregate `name`'s history. */
+export const historyWireModule = (name: string): string => `~@history-wire/${name}`;
+/** The virtual module of the reads of aggregate `name`'s history. */
+export const historyQueryModule = (name: string): string => `~@history-query/${name}`;
 /** The virtual module of aggregate `name`'s derived routes, in the api unit
  *  that serves its context. */
 export const routesModule = (name: string): string => `~@routes/${name}`;
@@ -419,6 +433,10 @@ export function nodeModuleResolver(
         return contextModules(owner(name!)).repository(name!);
       case "aggregate-wire":
         return contextModules(owner(name!)).aggregateWire(name!);
+      case "history-wire":
+        return contextModules(owner(name!)).historyWire(name!);
+      case "history-query":
+        return contextModules(owner(name!)).historyQuery(name!);
       case "history-store":
         return mod(contextFiles(name!).historyStore);
       case "dispatch":

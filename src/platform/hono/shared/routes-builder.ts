@@ -23,15 +23,8 @@ import {
   tsInstantWire,
   tsIntegerRange,
 } from "../../../generator/typescript/codec-spelling.js";
-import {
-  historyMapperName,
-  historyNeedsPrincipal,
-  historyReaderArgs,
-  historyReaderName,
-  historySelectStatement,
-  renderHistoryEntryMapper,
-} from "../../../generator/typescript/emit/audit-history.js";
 import { domainServiceNamesInExprs } from "../../../generator/typescript/emit/domain-service.js";
+import { historyReaderRef } from "../../../generator/typescript/emit/history-query.js";
 import { HISTORY_ROWS_OF } from "../../../generator/typescript/emit/history-tables.js";
 import {
   aggregateModule,
@@ -58,11 +51,6 @@ import { aggregateCanConflict } from "../../../ir/enrich/version-check.js";
 import { createInputFields, wireCreateDefault } from "../../../ir/enrich/wire-projection.js";
 import { isChangeAudited } from "../../../ir/plan/change-audit.js";
 import { findLadder, ladderPredicates } from "../../../ir/plan/gate-ladder.js";
-import {
-  type HistoryActorHosts,
-  historyActorTenant,
-  resolvesHistoryActors,
-} from "../../../ir/plan/history-actor.js";
 import {
   hasSavePreconditions,
   QUERY_PARAM_MISMATCH_MESSAGES,
@@ -92,7 +80,6 @@ import type {
   FindIR,
   InvariantIR,
   OperationIR,
-  PayloadIR,
   RepositoryIR,
   TypeIR,
   ValueObjectIR,
@@ -192,77 +179,10 @@ export function txWrapperCall(usingMikro: boolean): string {
 
 // ── Entity history — `GET /<agg>/{id}/history` (docs/audit.md) ──────────────
 
-/** The per-entity history read.  Three things make it safe, in order:
- *
- *  1. **The gate.** `historyFind.requires` is the aggregate's own list-read
- *     gate, copied at enrichment — so history is never easier to reach than
- *     the entity read it replays.  Fails → 403, before any query runs.
- *
- *  2. **Entity reachability.** `audit_records` is a cross-context machinery
- *     table: it carries `target_type`/`target_id` and NO tenant column, so
- *     there is nothing on it for a capability query-filter to scope.  Scoping
- *     is therefore done on the ENTITY: the handler resolves the row through
- *     `repo.findById`, which already carries every capability predicate
- *     (`tenantOwned`'s tenant floor included) and honours the find's
- *     `ignoring` stance.  A row the caller cannot read yields 404 here — the
- *     same answer the entity read gives, so history discloses nothing about
- *     rows in another tenant, not even their existence.
- *
- *  3. **The mask.** The row → entry mapper drops each `mask unless` field's
- *     change entry for a caller who fails the predicate.
- *
- *  All three are needed: the gate alone leaks across tenants, reachability
- *  alone leaks masked fields to legitimate readers, and the mask alone leaves
- *  the endpoint open. */
-/** The module-scope reader every history read calls — the derived route and a
- *  `queryHandler`'s `let h = Repo.history(id)` alike, so the trail has one
- *  implementation per aggregate.  It answers `null` when the row is absent or
- *  outside the caller's scope: the entity read resolves it, carrying every
- *  capability predicate (`tenantOwned`'s floor included) and the read's
- *  `ignoring` stance.  The read gate is the caller's, ahead of this call. */
-function emitHistoryReader(
-  ctx: Pick<BoundedContextIR, "name" | "payloads">,
-  agg: EnrichedAggregateIR,
-  usingMikro: boolean,
-  dbType: string,
-  resolvesActors = false,
-  /** The context's database, on a deployable with several: the reader takes
-   *  its handle through `onDatabase` at entry. */
-  database?: string,
-): string[] {
-  const masked = historyNeedsPrincipal(ctx.payloads, agg);
-  const principal = masked
-    ? `, currentUser: import("${authModule("user-types")}").User | null`
-    : "";
-  const mapped = `__rows.map((r) => ${historyMapperName(agg)}(${masked ? "r, currentUser" : "r"}))`;
-  const tenant = historyActorTenant(agg);
-  return [
-    `export async function ${historyReaderName(agg)}(${database === undefined ? "db" : "__given"}: ${dbType}, repo: ${agg.name}Repository, id: string${principal}): Promise<AuditEntry[] | null> {`,
-    ...(database === undefined ? [] : [`  const db = ${ownHandle(database, "__given")};`]),
-    `  const __target = await repo.findById(${T.Ids}.${agg.name}Id(id));`,
-    `  if (!__target) return null;`,
-    ...historySelectStatement(ctx.name, agg, usingMikro, {
-      schema: ref(tsNamespace(barrel("schema"), "schema")),
-      and: ref(tsNamed("drizzle-orm", "and")),
-      eq: ref(tsNamed("drizzle-orm", "eq")),
-    }).map((l) => `  ${l}`),
-    // The actors are resolved when the trail is read, against the tenant that
-    // owns the viewed row: the name is never in the audit row.
-    ...(resolvesActors && tenant
-      ? [
-          `  return ${T.resolveHistoryActors}(db, ${mapped}, ${
-            tenant.kind === "self"
-              ? "String(__target.id)"
-              : `String(__target.${tenant.field} ?? "")`
-          });`,
-        ]
-      : [`  return ${mapped};`]),
-    `}`,
-  ];
-}
-
+/** The derived history route.  Its gate, `historyFind.requires`, runs ahead of
+ *  the read; the row's own scope and the serializer are the reader's
+ *  (`emit/history-query.ts`). */
 function emitHistoryRoute(
-  payloads: readonly PayloadIR[],
   agg: EnrichedAggregateIR,
   find: FindIR,
   /** The context's `httpStatus` overrides.  This route's declared set is
@@ -308,25 +228,13 @@ function emitHistoryRoute(
       `    if (!(${renderTsExpr(findGate)})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: find ${find.name}`)});`,
     );
   }
-  // Fail-closed principal for the mask pass: unauthenticated → null → every
-  // masked field's change entry is dropped.  Bound only when there is a mask;
-  // otherwise the mapper takes no principal (and the project need not carry an
-  // `auth/user-types` module at all).
-  if (historyNeedsPrincipal(payloads, agg)) {
-    out.push(
-      `    const __histUser = (c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser") ?? null;`,
-    );
-  }
   // (2) and (3) above — the shared reader resolves the row through the entity
-  // read (the audit table has no tenant column to filter on) and maps the
-  // trail through the mask.
-  out.push(
-    `    const __entries = await ${historyReaderName(agg)}(${historyReaderArgs(payloads, agg, "db", "repo", "id", "__histUser")});`,
-  );
+  // read and serializes the trail.
+  out.push(`    const __entries = await ${historyReaderRef(agg)}(db, id);`);
   // RS-27, same site class as the getById route above: history is a by-id read,
   // so its 404 carries the same sentence.
   out.push(`    if (!__entries) ${tsNotFoundThrow(agg.name, "id")}`);
-  out.push(`    return c.json(__entries, 200);`);
+  out.push(`    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, __entries, 200);`);
   out.push(`  },`);
   out.push(`);`);
   return out;
@@ -349,9 +257,6 @@ export function buildRoutesFile(
   // instead of drizzle's `db.transaction` + `tx.insert(schema.<table>)`.  The
   // drizzle default keeps `usingMikro = false`, so its output is byte-identical.
   usingMikro = false,
-  // What this deployable resolves a history actor against
-  // (`src/ir/plan/history-actor.ts`); absent when it resolves none.
-  historyActors?: HistoryActorHosts,
   /** The context's database, on a deployable keeping state in several
    *  (`ownHandle`): the router's handle is taken through `onDatabase`. */
   database?: string,
@@ -500,13 +405,10 @@ export function buildRoutesFile(
       // The history read filters `audit_records` by (target_type, target_id) —
       // the pair the write side indexes.  Only the read needs these operators;
       // the inserts above take a plain values object.
-      if (historyFind) lines.push(`import { and, eq } from "drizzle-orm";`);
     }
   }
   if (historyFind) {
-    lines.push(
-      `import { type AuditEntry, type AuditFieldChange, type AuditHistoryRow, AuditEntryResponse, auditSnapshotValue, auditValueChanged } from "${NODE_MODULES.entityHistory}";`,
-    );
+    lines.push(`import { AuditEntryResponse } from "${NODE_MODULES.entityHistory}";`);
   }
 
   // Schemas — value objects, enums, then per-DTO request / response
@@ -848,14 +750,6 @@ export function buildRoutesFile(
   // The router.  Audited / provenanced aggregates also receive `db` +
   // `events` so the operation can run its save + audit insert + provenance
   // flush in one transaction.
-  // The per-aggregate history mapper — module scope, beside the schemas, so the
-  // route handler stays a few lines.  It is where `mask unless` composes into
-  // the trail (see `renderHistoryEntryMapper`).
-  if (historyFind) {
-    lines.push(renderHistoryEntryMapper(ctx.payloads, agg));
-    lines.push("");
-  }
-
   // An in-app `exists` gate (no transaction of its own) reads the router's
   // `db` + `events` too; its types are imported from the references here.
   const dbType = needsTx
@@ -868,19 +762,6 @@ export function buildRoutesFile(
   const eventsType = needsTx
     ? `${TT.DomainEventDispatcher}`
     : refType(tsNamed(barrel("events"), "DomainEventDispatcher"));
-  if (historyFind) {
-    lines.push(
-      ...emitHistoryReader(
-        ctx,
-        agg,
-        usingMikro,
-        dbType,
-        resolvesHistoryActors(historyActors, ctx, agg),
-        database,
-      ),
-      "",
-    );
-  }
   // A change-audited aggregate's history read queries the built-in store, so
   // its router takes `db` as well (`routes.ts` mounts it with the same rule).
   const routerParams =
@@ -902,16 +783,12 @@ export function buildRoutesFile(
   // Entity history — `GET /{id}/history` (docs/audit.md).  Two segments, so it
   // cannot be shadowed by the `/{id}` param route below the way a static
   // one-segment find can; registered here anyway to keep the reads together.
-  // The reader above stays: a handler's `Repo.history(id)` calls it whether or
-  // not the derived route is served.
   if (
     historyFind &&
     servesDerivedRoute(ctx, "get", `${API_BASE_PATH}/${routeSegmentFor(agg.name)}/{id}/history`)
   ) {
     lines.push(
-      ...emitHistoryRoute(ctx.payloads, agg, historyFind, ctx.structuralErrorStatuses).map(
-        (l) => `  ${l}`,
-      ),
+      ...emitHistoryRoute(agg, historyFind, ctx.structuralErrorStatuses).map((l) => `  ${l}`),
     );
     lines.push("");
   }

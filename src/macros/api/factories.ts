@@ -197,7 +197,7 @@ export function primType(
     | "string"
     /** The built-in record a history read answers. */
     | "AuditEntry",
-  opts: { array?: boolean; optional?: boolean } = {},
+  opts: { array?: boolean; optional?: boolean; paged?: boolean } = {},
 ): TypeRef {
   const origin = currentOrigin();
   const prim: PrimitiveType = tag(mkPrimitiveType({ $type: "PrimitiveType", name }), origin);
@@ -205,7 +205,7 @@ export function primType(
     mkTypeRef({
       $type: "TypeRef",
       base: prim,
-      ctors: [],
+      ctors: opts.paged ? ["paged"] : [],
       alternatives: [],
       array: opts.array ?? false,
       optional: opts.optional ?? false,
@@ -985,6 +985,8 @@ export function queryProjection(
   source: { aggregate: string; alias: string; where: Expression; ignoring: string[] },
   joins: Array<{ aggregate: string; alias: string; on: Expression }>,
   selects: Array<{ field: string; expr: Expression }>,
+  /** The header `requires` gate. */
+  gate?: Expression,
 ): Projection & ContextMember {
   const origin = currentOrigin();
   const selectNodes = selects.map((s) =>
@@ -1015,9 +1017,11 @@ export function queryProjection(
       source: linkableRef<ProjectionSource>(source.aggregate) as Projection["source"],
       sourceAlias: source.alias,
       filter: source.where,
+      ...(gate ? { gate } : {}),
     }),
     origin,
   );
+  if (gate) setContainer(gate, node, "gate");
   members.forEach((m, i) => {
     setContainer(m, node, "members", i);
   });
@@ -2311,6 +2315,8 @@ export function criterionDecl(
 export function workflowDecl(
   name: string,
   members: (Property | WorkflowCreateDecl)[],
+  /** The header `requires`, which gates the instance reads. */
+  gate?: Expression,
 ): Workflow & ContextMember {
   const origin = currentOrigin();
   const node: Workflow = tag(
@@ -2321,9 +2327,11 @@ export function workflowDecl(
       eventSourced: false,
       transactional: false,
       members,
+      ...(gate ? { gate } : {}),
     }),
     origin,
   );
+  if (gate) setContainer(gate, node, "gate");
   members.forEach((m, i) => {
     setContainer(m, node, "members", i);
   });

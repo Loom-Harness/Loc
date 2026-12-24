@@ -80,14 +80,15 @@ queryHandler OrderChangeCount(orderId: Order id): int {
 ::: tabs backend
 == node
 ```ts
-// <api>/order.routes.ts — the reader the history route and the handler share
-export async function readOrderHistory(db: NodePgDatabase<typeof schema>, repo: OrderRepository, id: string): Promise<AuditEntry[] | null> {
-  const target = await repo.findById(Ids.OrderId(id));
-  if (!target) return null;
-  // … the audit rows for ("Order", id), oldest first, mapped to entries
+// <context>/order.history.query.ts — the reader the history route and the handler share
+export async function readOrderHistory(db: NodePgDatabase<typeof schema>, id: string) {
+  const row = await new OrderRepository(db, NoopDomainEventDispatcher).findById(Ids.OrderId(id));
+  if (row === null) return null;
+  const entries = await openOrderHistory(db).trail(row);
+  return wireList(entries.map((e) => orderHistoryWire(e)));
 }
 // the handler
-const h = await readOrderHistory(db, orders, orderId);
+const h = await readOrderHistory(db, orderId);
 if (!h) throw new AggregateNotFoundError(`Order ${orderId} not found`);
 ```
 == dotnet
@@ -114,10 +115,10 @@ end
 ```
 ::: end
 
-A `queryHandler` returns the trail itself as `AuditEntry[]`, the built-in record of one entry. Its route answers the same entries, in the same order, as `GET /<aggs>/{id}/history`. `AuditEntry` stands only there: in a field, a parameter, a payload or an event it is `loom.audit-entry-position`, as it is for a single `AuditEntry`, an optional or a carrier, and for a context with no audited aggregate.
+A `queryHandler` returns the trail itself as `AuditEntry paged`, a page of the built-in record of one entry; its route takes `page` and `pageSize` and answers the same page as `GET /<aggs>/{id}/history`. Where a frozen target serves or shows the context, it returns the whole trail as `AuditEntry[]` instead; on the live targets alone that spelling is `loom.history-read-unpaged`. A `test e2e` reads `api.<aggs>.history(id)` as a page wherever a handler answers it, so a test that uses the answer of a frozen backend fails there; generating it warns (`loom.e2e-frozen-history-list`). `AuditEntry` stands only there: in a field, a parameter, a payload or an event it is `loom.audit-entry-position`, as it is for a single `AuditEntry`, an optional or another carrier, and for a context with no audited aggregate.
 
 ```ddd
-queryHandler OrderTrail(orderId: Order id): AuditEntry[] {
+queryHandler OrderTrail(orderId: Order id): AuditEntry paged {   // `AuditEntry[]` on a frozen backend
   let h = Order.history(orderId)
   return h
 }
@@ -127,10 +128,10 @@ api OrderingApi has routes(of: Ordering) { route GET "/orders/{orderId}/trail" -
 ::: tabs backend
 == node
 ```ts
-// http/orderingApi-routes.ts — AuditEntry from audit/history.ts
-const h = await readOrderHistory(db, orders, orderId);
+// <api>/routes.ts
+const h = await readOrderHistoryPage(db, orderId, page, pageSize);
 if (!h) throw new AggregateNotFoundError(`Order ${orderId} not found`);
-return httpCtx.json(h as unknown, 200);
+return answer(c, h, 200);
 ```
 == dotnet
 ```csharp

@@ -133,7 +133,7 @@
       "body": {
         "email": null,
         "id": "<volatile:key>",
-        "invitedAt": null,
+        "invitedAt": "<timestamp>",
         "name": "",
         "role": "clerk",
         "rowVersion": 2,
@@ -146,20 +146,27 @@
       "seq": 13,
       "method": "GET",
       "path": "/api/workflows/member_erase_everywhere/instances",
-      "status": 200,
-      "body": []
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/workflows/member_erase_everywhere/instances",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
     },
     {
       "seq": 14,
       "method": "GET",
       "path": "/api/workflows/member_erase_everywhere/instances/{id}",
-      "status": 404,
+      "status": 403,
       "body": {
-        "code": "problem.not-found",
-        "detail": "MemberEraseEverywhere {id} not found",
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
         "instance": "/api/workflows/member_erase_everywhere/instances/{id}",
-        "status": 404,
-        "title": "Not Found",
+        "status": 403,
+        "title": "Forbidden",
         "type": "about:blank"
       }
     },

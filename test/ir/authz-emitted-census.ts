@@ -436,6 +436,10 @@ function tsClassify(label: string): ReadKind | undefined {
   const l = norm(label);
   if (["save", "delete", "insert", "update", "persist", "remove", "saveall"].includes(l))
     return "write";
+  // The invite bind (`membershipRoleMiddleware`): it claims the caller's own
+  // pending rows in every tenant, and reads theirs across tenants to claim one
+  // per tenant.  Crossing the tenant floor is the point of it.
+  if (l === "bind") return "write";
   // `findPage` is the polymorphic base reader's paged list (its count and its
   // window): a root read carrying the same conjuncts as `findAll`.
   if (
@@ -1358,8 +1362,9 @@ export function classifySite(variant: VariantId, site: ReadSite, agg: AggFacts):
   // The history reader selects one target's `audit_entries` rows by (kind,
   // targetType, targetId), with no predicate of the store's own: it runs only
   // after that target row's filtered load, which the target's sites judge.  The
-  // history store's `trail` is the same read, and takes the loaded row itself.
-  const trail = site.scope === "trail" && site.file.endsWith("/history.store.ts");
+  // history store's `trail` and `trailPage` are the same read, and take the
+  // loaded row itself.
+  const trail = /^trail(Page)?$/.test(site.scope) && site.file.endsWith("/history.store.ts");
   if (agg.name === "AuditEntry" && (trail || /^read\w+History$/.test(site.scope)))
     return { ...site, aggregate: agg.name, kind: "helper", bypass: NO_BYPASS };
   const k = loc.classify(site.scope, site.fileLabel);

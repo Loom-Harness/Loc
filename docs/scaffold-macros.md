@@ -66,7 +66,7 @@ ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) { framework: react }
 
 ```ddd
 QueryView { of: SalesApi.getOrderById(id: id), single: true, … }
-QueryView { of: SalesApi.getOrderHistory(id: id), … }     // `has handlers`, change-audited aggregate
+QueryView { of: SalesApi.getOrderHistory(id: id, page: historyPage, pageSize: 20), paged: true, … }  // `has handlers`, change-audited aggregate
 QueryView { of: SalesApi.listFulfillmentInstances(), … }  // `has handlers`, observable workflow
 ```
 
@@ -470,9 +470,9 @@ ordinary query handlers, and `routes` routes them at the paths the derived
 surface serves them on, so the explicit route owns the slot:
 
 ```ddd
-// an change-audited aggregate `Order`
+// a change-audited aggregate `Order`
 query GetOrderHistoryQuery { id: Order id }
-queryHandler GetOrderHistory(query: GetOrderHistoryQuery): AuditEntry[] {
+queryHandler GetOrderHistory(query: GetOrderHistoryQuery): AuditEntry paged {
   let h = Order.history(query.id)
   return h
 }
@@ -487,8 +487,10 @@ route GET "/projections/totals" -> Ordering.ListTotals
 route GET "/projections/totals/{key}" send Ordering.GetTotalsQuery
 ```
 
-The wire is the derived routes' wire: the trail as an `AuditEntry` array (404
-when the row is unreachable), the rows as `TotalsResponse`, and 404 for an
+The history handler answers a page of the trail (`?page=2&pageSize=20`; 404 when
+the row is unreachable). In a context that a frozen backend hosts or a frozen ui
+reads, it returns `AuditEntry[]`, the whole trail, instead. The projection reads
+answer on the derived routes' wire: the rows as `TotalsResponse`, and 404 for an
 absent key. The key is typed as its declared id, so a malformed key answers
 422.
 
@@ -501,13 +503,11 @@ another parameter type keeps its derived route.  A frozen backend omits these
 handlers and routes and answers the slot through its derived route.
 
 ```ts
-// node — <context>/dispatch.ts
-export async function dispatchGetOrderHistoryQuery(db, events, query: GetOrderHistoryQuery) {
-  const orders = new OrderRepository(db, events);
-  const h = await readOrderHistory(db, orders, query.id);
-  if (!h) throw new AggregateNotFoundError(`Order ${query.id} not found`);
-  return h;
-}
+// node — <api>/routes.ts, the route's handler
+const query = { id: Ids.OrderId(params.id) };
+const result = await readOrderHistoryPage(db, query.id, __query.page, __query.pageSize);
+if (!result) throw new AggregateNotFoundError(`Order ${query.id} not found`);
+return answer(c, result, 200);
 ```
 
 ### The event-stream read
