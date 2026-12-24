@@ -498,6 +498,7 @@ loom.store-lifetime-target-unsupported
 loom.string-dollar-placeholder
 loom.sub-primitive-misplaced
 loom.table-filter-server-paged
+loom.table-paged-read
 loom.target-unsupported
 loom.targets-misplaced
 loom.tenancy-block-duplicate

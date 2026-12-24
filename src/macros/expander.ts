@@ -119,7 +119,6 @@ import { binaryExpr, stringLit } from "./api/ui-factories.js";
 import { builtinCapabilities } from "./prelude.js";
 import { allMacros, lookupMacro } from "./registry.js";
 import { aggregateRepositories, rewriteAggregateReads } from "./stdlib/aggregate-repositories.js";
-import { autoPagePagedTables } from "./stdlib/auto-paged-table.js";
 import { eventStreamUnions } from "./stdlib/event-stream-union.js";
 import { queueStatsRecords } from "./stdlib/queue-stats-record.js";
 import { writeRegistrySearch } from "./stdlib/registry-search.js";
@@ -466,12 +465,6 @@ function expandLate(model: Model, doc: LangiumDocument, inv: Inventory): void {
     rewriteAggregateReads(model);
   }
   void isSystem; // imported for symmetry with future system-level macros
-  // ALWAYS-ON, after `with` expansion so scaffold-generated pages are seen too
-  // (they already carry their paging controls, so they pass through untouched).
-  // Turns a hand-written `Table` over a paged read into the working shape the
-  // scaffold emits — otherwise it renders the backend's default first page with
-  // no pager and no way to reach the rest.  See `stdlib/auto-paged-table.ts`.
-  autoPagePagedTables(model);
 }
 
 /** Give every aggregate that has none its repository node. */

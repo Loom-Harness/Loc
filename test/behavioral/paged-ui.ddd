@@ -1,10 +1,8 @@
 // The hand-written paged-table acceptance fixture.
 //
-// `WidgetList` below is the SIMPLEST spelling of a list page — a bare
-// `Table` over `.all`, with no `paged:`, no `page:`, no state block.  That
-// spelling used to render the backend's default first window (20 rows) with
-// no pager, so rows 21+ were unreachable and nothing on screen said so; it
-// is auto-upgraded to server paging at the macro layer instead.
+// `WidgetList` below is a hand-written list page in the paged form
+// `loom.table-paged-read` asks for: page state, the read fed by it, and a
+// `Table` that shows the server's page count.
 //
 // `paged-ui.mjs` boots this on PGlite, seeds 1000 widgets over the real HTTP
 // surface, and drives the built React bundle in a real browser: the pager
@@ -28,14 +26,16 @@ system PagedUiSystem {
   resource catalogState { for: Catalog, kind: state, use: primary }
 
   ui Web {
-    api C: CatalogApi
+    api CatalogApi: CatalogApi
     page WidgetList {
       route: "/widgets"
+      state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
       body: QueryView {
-        of: C.Widget.all,
-        data: rows => Table { rows: rows,
-          Column { "Name", o => Text { o.name } },
-          Column { "Rank", o => Text { o.rank } }
+        of: CatalogApi.listWidgets(page: pageNum, pageSize: 20, sortKey: sortKey, sortDir: sortDir),
+        paged: true,
+        data: rows => Table { rows: rows.items, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages,
+          Column { "Name", o => Text { o.name }, sortable: true, field: "name" },
+          Column { "Rank", o => Text { o.rank }, sortable: true, field: "rank" }
         }
       }
     }
@@ -50,9 +50,9 @@ system PagedUiSystem {
   }
   deployable web {
     platform: web
-    design: mantine
+    design: shadcn
     targets: api
-    ui: Web { C: api }
+    ui: Web { CatalogApi: api }
     port: 3001
   }
 }

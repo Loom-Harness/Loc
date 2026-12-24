@@ -4,13 +4,11 @@
 // over HTTP, then assert the window, the envelope counters and the whitelisted
 // ORDER BY.  This is the other half — the page an author actually writes.
 //
-// A bare `Table` over `.all` (see `paged-ui.ddd`) is auto-upgraded to server
-// paging at the macro layer; before that it rendered the backend's default
-// first window with no pager, so rows 21+ were unreachable and nothing on
-// screen said so.  Emitted-text tests pin the shape of the rewrite; only a
-// browser over a thousand seeded rows proves the rewrite NAVIGATES — that the
-// page state the pager writes reaches the server and comes back as different
-// rows.
+// `paged-ui.ddd` writes a `Table` with a pager over the api's list operation;
+// without the pager the rows after the first page could not be reached
+// (`loom.table-paged-read`).  Only a browser over a thousand seeded rows proves
+// that the page state the pager writes reaches the server and comes back as
+// different rows.
 //
 // The stack is the UI tier's (`ui-stack.mjs`): generated Hono backend on
 // PGlite + the vite-built React bundle, one origin, no docker.  The spec is

@@ -51,19 +51,22 @@ system VanillaRealtimeToast {
 
     page Orders {
       route: "/orders"
+      state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
       body: Stack {
         Heading { "Orders" },
         QueryView {
-          of:      Order.all,
+          of:      Order.all(pageNum, 20, sortKey, sortDir),
+          paged: true,
           loading: Loader {},
           error:   Alert { "Couldn't load orders" },
           empty:   Empty { "No orders yet." },
           data:    rows => Paper {
             Table {
-              rows: rows,
-              Column { "ID",       o => IdLink { o.id, of: Order } },
-              Column { "Customer", o => Text { o.customerId } },
-              Column { "Status",   o => Text { o.status } }
+              rows: rows.items,
+              page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages,
+              Column { "ID",       o => IdLink { o.id, of: Order }, sortable: true, field: "id" },
+              Column { "Customer", o => Text { o.customerId }, sortable: true, field: "customerId" },
+              Column { "Status",   o => Text { o.status }, sortable: true, field: "status" }
             }
           }
         }

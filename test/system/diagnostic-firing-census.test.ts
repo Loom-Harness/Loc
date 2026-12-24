@@ -5277,8 +5277,7 @@ system S {
 }`,
 
   // A client-side `Table { filter: … }` over a SERVER-PAGED table narrows one
-  // server window, so the walker drops the arg.  The auto-paged rewrite makes
-  // this the shape the simplest hand-written paged table lands in (M-T1.1).
+  // server window, so the walker drops the arg.
   "loom.table-filter-server-paged": `
 system S {
   subdomain Sub { context C has handlers {
@@ -5290,10 +5289,37 @@ system S {
     api C: Api
     page Home {
       route: "/"
-      state { q: string = "" }
+      state { q: string = "" pageNum: int = 1 }
+      body: QueryView {
+        of: C.Thing.all(pageNum, 20),
+        paged: true,
+        data: rows => Table { rows: rows.items, page: pageNum, serverPaged: true, totalPages: rows.totalPages,
+          filter: q, Column { "Name", o => Text { o.name } } }
+      }
+    }
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
+  deployable web { platform: web design: mantine targets: api ui: WebApp { C: api } port: 3001 }
+}`,
+
+  // A `Table` binding the rows of a paged read, with no pager: the rows after
+  // the first page cannot be reached.
+  "loom.table-paged-read": `
+system S {
+  subdomain Sub { context C has handlers {
+    aggregate Thing has crud { name: string }
+  } }
+  api Api has routes(of: Sub)
+  ui WebApp {
+    framework: react
+    api C: Api
+    page Home {
+      route: "/"
       body: QueryView {
         of: C.Thing.all,
-        data: rows => Table { rows: rows, filter: q, Column { "Name", o => Text { o.name } } }
+        data: rows => Table { rows: rows, Column { "Name", o => Text { o.name } } }
       }
     }
   }

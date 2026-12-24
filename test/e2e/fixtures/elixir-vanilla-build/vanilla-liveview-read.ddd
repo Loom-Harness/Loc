@@ -30,19 +30,22 @@ system VanillaLiveViewRead {
   ui SalesAdmin {
     page Customers {
       route: "/customers"
+      state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
       body: Stack {
         Heading { "Customers" },
         QueryView {
-          of:      Customer.all,
+          of:      Customer.all(pageNum, 20, sortKey, sortDir),
+          paged: true,
           loading: Loader {},
           error:   Alert { "Couldn't load customers" },
           empty:   Empty { "No customers yet." },
           data:    rows => Paper {
             Table {
-              rows: rows,
-              Column { "ID",    o => IdLink { o.id, of: Customer } },
-              Column { "Name",  o => Text { o.name } },
-              Column { "Email", o => Text { o.email } }
+              rows: rows.items,
+              page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages,
+              Column { "ID",    o => IdLink { o.id, of: Customer }, sortable: true, field: "id" },
+              Column { "Name",  o => Text { o.name }, sortable: true, field: "name" },
+              Column { "Email", o => Text { o.email }, sortable: true, field: "email" }
             }
           }
         }
@@ -68,19 +71,22 @@ system VanillaLiveViewRead {
     }
     page Products {
       route: "/products"
+      state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
       body: Stack {
         Heading { "Products" },
         QueryView {
-          of:      Product.all,
+          of:      Product.all(pageNum, 20, sortKey, sortDir),
+          paged: true,
           loading: Loader {},
           error:   Alert { "Couldn't load products" },
           empty:   Empty { "No products yet." },
           data:    rows => Paper {
             Table {
-              rows: rows,
-              Column { "ID",    o => IdLink { o.id, of: Product } },
-              Column { "SKU",   o => Text { o.sku } },
-              Column { "Title", o => Text { o.title } }
+              rows: rows.items,
+              page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages,
+              Column { "ID",    o => IdLink { o.id, of: Product }, sortable: true, field: "id" },
+              Column { "SKU",   o => Text { o.sku }, sortable: true, field: "sku" },
+              Column { "Title", o => Text { o.title }, sortable: true, field: "title" }
             }
           }
         }
