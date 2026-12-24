@@ -1431,9 +1431,9 @@ export function takeLine(
   pad: string,
   inDispatch = false,
 ): string {
-  const open = ref(tsNamed(NODE_MODULES.rateLimitStore, "openRateLimits"));
+  const count = ref(tsNamed(NODE_MODULES.rateLimit, "countCall"));
   const key = renderExprWithParams(limit.key, paramExprs, "this", readScopeOf(ctx));
-  return `${pad}${inDispatch ? "if (__entry) " : ""}await ${open}(db).take(${JSON.stringify(limit.bucket)}, String(${key}), ${limit.max}, ${limit.windowMs});`;
+  return `${pad}${inDispatch ? "if (__entry) " : ""}await ${count}(db, ${JSON.stringify(limit.bucket)}, String(${key}), ${limit.max}, ${limit.windowMs});`;
 }
 
 function emitWorkflowRoute(

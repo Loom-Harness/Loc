@@ -238,16 +238,19 @@ function censusOf(app: App, files: ReadonlyMap<string, string>): string[] {
   ];
 }
 
-/** The files once a body holds nothing but marked rows, which the serializer then
- *  takes. */
+/** The serializer then takes the marked row too. */
 const closed = (files: ReadonlyMap<string, string>): Files =>
-  edit(new Map(files).set(REPOSITORY, CLOSED_REPOSITORY), [
-    {
-      file: WIRE,
-      from: 'import type { Order } from "./order";',
-      to: 'import type { LoadedOrder as Order } from "./order.gates";',
-    },
-  ]);
+  new Map(files)
+    .set(REPOSITORY, CLOSED_REPOSITORY)
+    .set(
+      WIRE,
+      files
+        .get(WIRE)!
+        .replace(
+          'import type { Order } from "./order";',
+          'import type { LoadedOrder as Order } from "./order.gates";',
+        ),
+    );
 
 /** Who refuses `undone`, and what each says. */
 function refusers(
@@ -630,26 +633,9 @@ const ROWS: readonly Row[] = [
           file: DISPATCH,
           after: "dispatchGetOrderByIdQuery",
           from: "orderWire(order, viewer)",
-          to: "orderWire(order)",
-        },
-      ],
-      refusedBy: ["tsc"],
-    },
-    {
-      undo: "a read answers the audit trail's copy, which no mask covers",
-      on,
-      edits: [
-        {
-          file: DISPATCH,
-          after: "dispatchGetOrderByIdQuery",
-          from: "orderWire(order, viewer)",
           to: "orderSnapshot(order)",
         },
-        {
-          file: DISPATCH,
-          from: 'import { orderWire } from "./order.wire";',
-          to: 'import { orderSnapshot, orderWire } from "./order.wire";',
-        },
+        imports('import { orderSnapshot } from "./order.wire";'),
       ],
       refusedBy: ["tsc", "census"],
     },

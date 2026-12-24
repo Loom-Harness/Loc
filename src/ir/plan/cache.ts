@@ -303,6 +303,7 @@ function decide(
   ctx: BoundedContextIR,
   ds: DataSourceIR,
   agg: AggregateIR,
+  opts: { split?: boolean } = {},
 ): CachedByIdRead | UncachedRead | undefined {
   if (agg.isAbstract && agg.extendsAggregate === undefined && !hasSubtypes(agg, ctx)) {
     // An abstract aggregate with no concrete is never read.
@@ -319,7 +320,7 @@ function decide(
   if (aggregateIsEventSourced(agg)) return skip("event-sourced");
   if (agg.isAbstract || agg.extendsAggregate !== undefined) return skip("inheritance");
   if (recordedRow(agg, ctx)) return skip("reads-recorded");
-  const restrictions = readFilterRestrictions(readScopeFor(agg, ctx.aggregates));
+  const restrictions = readFilterRestrictions(readScopeFor(agg, ctx.aggregates, opts));
   const masks = maskPredicates(agg, ctx.valueObjects);
   const masked = maskedFields(agg, ctx.valueObjects);
   const derived = agg.derived.map((d) => d.expr);
@@ -343,18 +344,21 @@ function hasSubtypes(agg: AggregateIR, ctx: BoundedContextIR): boolean {
 }
 
 /** The cache plan of one context on one deployable (`undefined`: every
- *  deployable that wires the context's cache resource). */
+ *  deployable that wires the context's cache resource).  `split`: the backend
+ *  renders the split row scope, so what an entry varies by includes
+ *  `isSystem`. */
 export function cachePlanFor(
   sys: SystemIR,
   ctx: BoundedContextIR,
   deployable?: Pick<DeployableIR, "dataSourceNames">,
+  opts: { split?: boolean } = {},
 ): { cached: CachedByIdRead[]; uncached: UncachedRead[] } {
   const cached: CachedByIdRead[] = [];
   const uncached: UncachedRead[] = [];
   const ds = cacheResourcesOf(sys, deployable).find((r) => r.contextName === ctx.name);
   if (!ds) return { cached, uncached };
   for (const agg of ctx.aggregates) {
-    const d = decide(sys, ctx, ds, agg);
+    const d = decide(sys, ctx, ds, agg, opts);
     if (!d) continue;
     if ("reason" in d) uncached.push(d);
     else cached.push(d);

@@ -189,7 +189,8 @@ export function emitAuthFiles(
   // when an `auth { oidc }` block is present) are emitted whenever a
   // backend has auth — the frontend `auth: ui` guard probes `/auth/me`,
   // which works for both the OIDC verifier and the dev stub.
-  out.set(authFile("handshake"), renderHandshake(sys.user, oidc, membership));
+  out.set(authFile("handshake"), renderHandshake(oidc));
+  out.set(authFile("principal.wire"), renderPrincipalWire(sys.user, !!oidc, membership));
   // Only the OIDC sign-in issues a cookie, so only it needs the origin check.
   if (oidc) out.set(authFile("cookie-origin"), kitFile("node", authFile("cookie-origin")));
   if (oidc) out.set(authFile("oidc"), renderOidcVerifier(sys.user, oidc, usesTestClock(sys)));
@@ -851,17 +852,14 @@ async function recordAccess(actor: string, org: string, reason: string): Promise
 /** RFC 7807 400 for a switch to a tenant other than the caller's own that gives no reason
  *  (or one too long) — answered before any handler runs, with nothing written. */
 function accessReasonRefused(c: Context) {
-  return c.body(
-    JSON.stringify({
-      type: "about:blank",
-      title: "Bad Request",
-      status: 400,
-      detail: "switching to a tenant outside your own requires a reason of 1 to ${ACCESS_REASON_MAX_LENGTH} characters in the ${ACCESS_REASON_HEADER} header",
-      instance: c.req.path,
-      code: ${JSON.stringify(wireCode("malformed-body"))},
-    }),
+  return answerProblem(
+    c,
     400,
-    { "content-type": "application/problem+json" },
+    {
+      title: "Bad Request",
+      detail: "switching to a tenant outside your own requires a reason of 1 to ${ACCESS_REASON_MAX_LENGTH} characters in the ${ACCESS_REASON_HEADER} header",
+      code: ${JSON.stringify(wireCode("malformed-body"))},
+    },
   );
 }
 `
@@ -921,17 +919,14 @@ async function tenantContextFor(homeOrg: string, requested: string | undefined${
  *  principal is attached, so no handler runs and nothing is written. */
 function tenantContextForbidden(c: Context, requested: string, homeOrg: string) {
   ${renderHonoStoreLogCall("tenantContextDenied", 'tenant_context: requested, reason: homeOrg === "" ? "no_principal_scope" : "outside_scope", status: 403')}
-  return c.body(
-    JSON.stringify({
-      type: "about:blank",
-      title: "Forbidden",
-      status: 403,
-      detail: "the requested tenant context is outside the caller's tenant scope",
-      instance: c.req.path,
-      code: ${JSON.stringify(wireCode("forbidden"))},
-    }),
+  return answerProblem(
+    c,
     403,
-    { "content-type": "application/problem+json" },
+    {
+      title: "Forbidden",
+      detail: "the requested tenant context is outside the caller's tenant scope",
+      code: ${JSON.stringify(wireCode("forbidden"))},
+    },
   );
 }
 `
@@ -951,17 +946,14 @@ function tenantContextForbidden(c: Context, requested: string, homeOrg: string) 
  *  as the built-in identity, so a test meant for a narrow principal could pass
  *  as the broad one. */
 function malformedDevClaims(c: Context, detail: string) {
-  return c.body(
-    JSON.stringify({
-      type: "about:blank",
-      title: "Bad Request",
-      status: 400,
-      detail,
-      instance: c.req.path,
-      code: ${JSON.stringify(wireCode("malformed-body"))},
-    }),
+  return answerProblem(
+    c,
     400,
-    { "content-type": "application/problem+json" },
+    {
+      title: "Bad Request",
+      detail,
+      code: ${JSON.stringify(wireCode("malformed-body"))},
+    },
   );
 }
 `;
@@ -1056,17 +1048,14 @@ export function membershipRoleMiddleware(roles: MembershipRoles) {
 
 /** RFC 7807 403 for a caller with no active membership in the operating tenant. */
 function membershipForbidden(c: Context) {
-  return c.body(
-    JSON.stringify({
-      type: "about:blank",
-      title: "Forbidden",
-      status: 403,
-      detail: "the caller has no active membership in the operating tenant",
-      instance: c.req.path,
-      code: ${JSON.stringify(wireCode("forbidden"))},
-    }),
+  return answerProblem(
+    c,
     403,
-    { "content-type": "application/problem+json" },
+    {
+      title: "Forbidden",
+      detail: "the caller has no active membership in the operating tenant",
+      code: ${JSON.stringify(wireCode("forbidden"))},
+    },
   );
 }
 `;
@@ -1077,6 +1066,7 @@ import { createMiddleware } from "hono/factory";
 import { matchedRoutes } from "hono/route";
 import { ${tenantContext ? "requestContext, requestContextStore, requestLog" : "requestContext, requestContextStore"} } from "${obsModule("als")}";
 import { baseLogger } from "${obsModule("log")}";
+import { answerProblem } from "${NODE_MODULES.wire}";
 ${oidc ? "" : `import { MalformedDevClaimsError } from "${authModule("dev-stub")}";\n`}import { principalCopy } from "${authModule("principal-copy")}";
 import type { User, UserClaims } from "${authModule("user-types")}";
 import { verifyUserOrThrow } from "${authModule("verifier")}";
@@ -1109,20 +1099,15 @@ ${grants ? renderRoleGrantsSeam(grants, shared) : ""}
  *  failed.  The challenge is the RFC 6750 §3 bearer form. */
 function unauthorized(c: Context) {
   const detail = \`no valid credentials for \${c.req.method} \${c.req.path}\`;
-  return c.body(
-    JSON.stringify({
-      type: "about:blank",
-      title: "Unauthorized",
-      status: 401,
-      detail,
-      instance: c.req.path,
-      code: ${JSON.stringify(wireCode("unauthenticated"))},
-    }),
+  return answerProblem(
+    c,
     401,
     {
-      "content-type": "application/problem+json",
-      "www-authenticate": 'Bearer realm="api", error="invalid_token"',
+      title: "Unauthorized",
+      detail,
+      code: ${JSON.stringify(wireCode("unauthenticated"))},
     },
+    { "www-authenticate": 'Bearer realm="api", error="invalid_token"' },
   );
 }
 ${oidc ? "" : malformedDevClaimsFn}
@@ -1248,17 +1233,14 @@ export async function orgIsClosed(org: string | null, handle?: unknown): Promise
  *  is attached, so no handler runs and nothing is written. */
 function orgClosedForbidden(c: Context, org: string) {
   ${renderHonoStoreLogCall("orgClosedDenied", "tenant_context: org, status: 403", T.requestLog)}
-  return c.body(
-    JSON.stringify({
-      type: "about:blank",
-      title: "Forbidden",
-      status: 403,
-      detail: "the tenant is closed",
-      instance: c.req.path,
-      code: ${JSON.stringify(wireCode("forbidden"))},
-    }),
+  return answerProblem(
+    c,
     403,
-    { "content-type": "application/problem+json" },
+    {
+      title: "Forbidden",
+      detail: "the tenant is closed",
+      code: ${JSON.stringify(wireCode("forbidden"))},
+    },
   );
 }
 `;
@@ -1906,6 +1888,36 @@ export function registerOidcVerifier(): void {${bootRequired.length > 0 ? "\n  a
 `;
 }
 
+/** `auth/principal.wire.ts` — what the session routes answer: the declared
+ *  `user { … }` shape by declared name, and the renewed-session
+ *  acknowledgement.  The principal object also carries server-side members (the
+ *  derived `operatingTenant`, the system principal's slots) that are no part of
+ *  the contract, so each answered field is named here. */
+function renderPrincipalWire(user: UserIR, oidc: boolean, membership: boolean): string {
+  // A membership system's `role` is the active membership row's, so the probe
+  // reports it (null for a caller with none) whether or not `user` declares it.
+  const fields = user.fields.map((f) => f.name);
+  if (membership && !fields.includes("role")) fields.push("role");
+  return lines(
+    "// Auto-generated.",
+    `import { wire } from "${NODE_MODULES.wire}";`,
+    "",
+    "/** The caller, as `GET /auth/me` answers them. */",
+    "export function principalWire(user: Record<string, unknown>) {",
+    "  return wire({",
+    fields.map((f) => `    ${f}: user.${f} ?? null,`),
+    "  });",
+    "}",
+    oidc && [
+      "",
+      "/** `POST /auth/refresh` renewed the session. */",
+      "export function sessionRenewedWire() {",
+      "  return wire({ ok: true });",
+      "}",
+    ],
+  );
+}
+
 // ---------------------------------------------------------------------------
 // OIDC redirect handshake (D-AUTH-OIDC) — /auth/login starts the
 // authorization-code flow, /auth/callback exchanges the code and issues a
@@ -1913,25 +1925,13 @@ export function registerOidcVerifier(): void {${bootRequired.length > 0 ? "\n  a
 // hosts the credential pages.
 // ---------------------------------------------------------------------------
 
-function renderHandshake(user: UserIR, auth?: AuthIR, membership = false): string {
+function renderHandshake(auth?: AuthIR): string {
   // `/auth/me` (the session probe the frontend guard reads) is always
   // emitted when a backend has auth — it works for both the OIDC verifier
   // and the dev stub.  The OIDC redirect handshake (login/callback/logout)
   // is added only when an `auth { oidc }` block is present; the dev-stub
   // path (e.g. the in-browser playground, where no IdP is reachable) has
   // no IdP to redirect to.
-  // The DECLARED `user { … }` shape, by declared name — nothing else.  The
-  // principal object also carries server-side members (the derived
-  // `operatingTenant`, the system principal's slots) that are not part of the
-  // contract.  The projection is the same rule the dev-stub identity follows —
-  // the declared shape is the contract, and a derived member is not part of it.
-  // Field names are grammar identifiers, so dot access + a bare key keep the
-  // emitted object Biome-clean (useLiteralKeys / complexity.useLiteralKeys).
-  // A membership system's `role` is the active membership row's, so the probe
-  // reports it (null for a caller with none) whether or not `user` declares it.
-  const meFields = user.fields.map((f) => f.name);
-  if (membership && !meFields.includes("role")) meFields.push("role");
-  const meProjection = meFields.map((f) => `      ${f}: user.${f} ?? null,`).join("\n");
   const meRoute = `  // Session probe for the frontend guard — NOT bypassed, so the auth
   // middleware has already verified the principal (or returned 401) by
   // the time this runs.  Answers the declared \`user { … }\` shape as plain
@@ -1941,15 +1941,15 @@ function renderHandshake(user: UserIR, auth?: AuthIR, membership = false): strin
     const user = (c as unknown as { get(k: "currentUser"): Record<string, unknown> | undefined }).get(
       "currentUser",
     );
-    if (!user) return c.json(null);
-    return c.json({
-${meProjection}
-    });
+    if (!user) return answer(c, null, 200);
+    return answer(c, principalWire(user), 200);
   });`;
 
   if (!auth) {
     return `// Auto-generated.
 import { Hono } from "hono";
+import { principalWire } from "${authModule("principal.wire")}";
+import { answer } from "${NODE_MODULES.wire}";
 
 /** Auth session routes.  Mounted at "/auth" by createApp. */
 export function authRoutes(): Hono {
@@ -1987,7 +1987,9 @@ ${meRoute}
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { type Context, Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import { principalWire, sessionRenewedWire } from "${authModule("principal.wire")}";
 import { requestLog } from "${obsModule("als")}";
+import { answer, answerRedirect, answerAuthError } from "${NODE_MODULES.wire}";
 
 const ISSUER = ${issuerExpr};
 const CLIENT_ID = ${clientIdExpr};
@@ -2155,7 +2157,7 @@ export function authRoutes(): Hono {
     url.searchParams.set("state", state);
     url.searchParams.set("code_challenge", challenge);
     url.searchParams.set("code_challenge_method", "S256");
-    return c.redirect(url.toString());
+    return answerRedirect(c, url.toString());
   });
 
   // Exchange the code for tokens and issue the local session.
@@ -2164,7 +2166,7 @@ export function authRoutes(): Hono {
     const state = c.req.query("state");
     const verifier = getCookie(c, "oidc_verifier");
     if (!code || !state || state !== getCookie(c, "oidc_state") || !verifier) {
-      return c.json({ error: "invalid_state" }, 400);
+      return answerAuthError(c, { error: "invalid_state" }, 400);
     }
     const { token_endpoint } = await disco();
     const body = new URLSearchParams({
@@ -2179,7 +2181,7 @@ export function authRoutes(): Hono {
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body,
     });
-    if (!res.ok) return c.json({ error: "token_exchange_failed" }, 401);
+    if (!res.ok) return answerAuthError(c, { error: "token_exchange_failed" }, 401);
     const tokens = (await res.json()) as TokenResponse;
     // Session: stash the access token in an HttpOnly cookie; the SPA
     // forwards it as a Bearer that auth/oidc.ts verifies.  The refresh
@@ -2189,7 +2191,7 @@ export function authRoutes(): Hono {
     deleteCookie(c, "oidc_verifier", { path: "/" });
     const returnTo = getCookie(c, ${JSON.stringify(RETURN_TO_COOKIE)});
     deleteCookie(c, ${JSON.stringify(RETURN_TO_COOKIE)}, { path: "/" });
-    return c.redirect(returnable(returnTo) ? returnTo : POST_LOGIN);
+    return answerRedirect(c, returnable(returnTo) ? returnTo : POST_LOGIN);
   });
 
   // Silent renewal — exchange the stored refresh token for a fresh access
@@ -2199,7 +2201,7 @@ export function authRoutes(): Hono {
   // Bypassed by the auth middleware — the caller has no valid access token yet.
   app.post("/refresh", async (c) => {
     const refresh = getCookie(c, "refresh");
-    if (!refresh) return c.json({ error: "no_refresh_token" }, 401);
+    if (!refresh) return answerAuthError(c, { error: "no_refresh_token" }, 401);
     let exchange = refreshing.get(refresh);
     if (!exchange) {
       exchange = redeem(refresh).finally(() => refreshing.delete(refresh));
@@ -2211,10 +2213,10 @@ export function authRoutes(): Hono {
       // SPA falls back to a full /login rather than looping on a dead token.
       deleteCookie(c, "session", { path: "/" });
       deleteCookie(c, "refresh", { path: "/" });
-      return c.json({ error: "refresh_failed" }, 401);
+      return answerAuthError(c, { error: "refresh_failed" }, 401);
     }
     storeTokens(c, tokens);
-    return c.json({ ok: true });
+    return answer(c, sessionRenewedWire(), 200);
   });
 
   // End the session: the refresh token is revoked at the IdP, so a copy of it
@@ -2226,7 +2228,7 @@ export function authRoutes(): Hono {
     if (refresh) await revoke(refresh);
     deleteCookie(c, "session", { path: "/" });
     deleteCookie(c, "refresh", { path: "/" });
-    return c.redirect(POST_LOGIN);
+    return answerRedirect(c, POST_LOGIN);
   });
 
 ${meRoute}
