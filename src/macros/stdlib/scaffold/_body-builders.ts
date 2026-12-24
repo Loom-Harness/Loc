@@ -1262,7 +1262,7 @@ function workflowCorrelation(wf: Workflow): Property | undefined {
 function workflowInstanceProperties(wf: Workflow): Property[] {
   const corr = workflowCorrelation(wf);
   if (!corr) return [];
-  return [corr, ...apiVisibleProperties(wf.members).filter((p) => p.name !== corr.name)];
+  return [corr, ...propertiesOf(wf.members).filter((p) => isApiVisible(p) && p.name !== corr.name)];
 }
 
 /** The display dispatch a list/table column renders through — the
