@@ -1855,6 +1855,10 @@ Each actor resolves to one of four kinds, tried in this order:
 ]
 ```
 
+Inside `with currentTenant = x { … }` and `with currentUser = cause { … }` the
+actor's home tenant stays the one their token names, so an actor who enters
+another tenant that way is a pseudonym there too.
+
 A pseudonym entry replaces the stored copy: the actor's name, email, raw id and
 home tenant never enter the tenant's response. Its `id` is the first 24 hex digits
 of HMAC-SHA256 over `<viewed tenant> NUL <user id>`, prefixed `actor_`, keyed by
