@@ -37,6 +37,7 @@ import { validateExistsQuantifiers } from "./checks/exists-checks.js";
 import { validateFrozenTargets } from "./checks/frozen-target-checks.js";
 import { validateGatewayParts } from "./checks/gateway-checks.js";
 import { validateOneHandlerPerRecord } from "./checks/handler-bus-checks.js";
+import { validateHandlerUnionAnswer } from "./checks/handler-union-answer-checks.js";
 import { validateHistoryReads, validateTrailReadable } from "./checks/history-read-checks.js";
 import { validateHostedTypeNames } from "./checks/hosted-type-name-checks.js";
 import { validateIfStatementPlacement } from "./checks/if-stmt-checks.js";
@@ -211,8 +212,8 @@ import { validateValueObjectNoRequiredField } from "./checks/valueobject-no-requ
 import { validateWithOrg } from "./checks/with-tenant-checks.js";
 import { validateWorkflowChanges } from "./checks/workflow-changes-checks.js";
 import {
+  validateBareListReads,
   validateEventChannelAmbiguous,
-  validateHandlerCollectionLets,
   validateHandlerCreateCalls,
   validateHandlerInlineRepoCalls,
   validateHandlerStatements,
@@ -527,9 +528,10 @@ export function validateLoomModel(
     // cannot hoist into a `let` (the workflow bodies get it inside
     // `validateWorkflows`).
     validateHandlerInlineRepoCalls(c, diags);
-    validateHandlerCollectionLets(c, diags);
+    validateBareListReads(c, diags);
     validateHandlerCreateCalls(c, diags);
     validateHandlerStatements(c, diags);
+    validateHandlerUnionAnswer(c, diags);
     validateOptionalBindings(c, diags);
     // Ruling D1: a reactor's gates are evaluated against the system principal;
     // warn on one it can never satisfy.  A live backend also runs the read gate

@@ -316,7 +316,7 @@ import { buildProjectionStoreFile } from "./projection-store-builder.js";
 import { buildRealtimeFile } from "./realtime-builder.js";
 import { anyTimerUsesCron, renderTimerScheduler, renderTimerStore } from "./scheduler-builder.js";
 import { buildWorkflowsFile, type SentRecord, startUsesUser } from "./workflow-builder.js";
-import { structuralResultTs } from "./workflow-send-builder.js";
+import { resultRevival, structuralResultTs } from "./workflow-send-builder.js";
 
 /** A value object's invariant refused a value (M-T5.1) — see
  *  `src/generator/typescript/value-object-problem.ts`.  With the domain-floor
@@ -1355,10 +1355,17 @@ export function generateTypeScriptForContexts(
   });
   for (const { c, file } of servicesOf) out.set(contextFiles(c.name).services, file);
   if (servicesOf.length > 0) {
-    out.set(
-      NODE_FILES.hostServices,
-      `// Auto-generated.\n${servicesOf.map(({ c }) => `export * from "${contextModules(c.name).services}";`).join("\n")}\n`,
+    // The built-in parse service is declared in each context that parses; an
+    // explicit export picks the first copy, where two `export *` would clash.
+    const shared = new Map<string, string[]>();
+    for (const { c } of servicesOf)
+      for (const s of c.domainServices ?? [])
+        shared.set(s.name, [...(shared.get(s.name) ?? []), contextModules(c.name).services]);
+    const picks = [...shared].flatMap(([name, [first, ...rest]]) =>
+      rest.length > 0 ? [`export { ${name} } from "${first}";`] : [],
     );
+    const stars = servicesOf.map(({ c }) => `export * from "${contextModules(c.name).services}";`);
+    out.set(NODE_FILES.hostServices, `// Auto-generated.\n${[...stars, ...picks].join("\n")}\n`);
   }
   // `ConcurrencyError` only when some aggregate in this deployable declares
   // `versioned` OR is event-sourced — mirrors the emitProvenance / emitAudit
@@ -1625,6 +1632,7 @@ export function generateTypeScriptForContexts(
       ...databaseOfRecord(ctx.name),
       ...(payload?.kind === "query" ? { query: true } : {}),
       ...(returnType ? { resultTs: structuralResultTs(returnType, ctx.payloads) } : {}),
+      ...resultRevival(returnType, contexts),
     });
   };
   // A handler sends queries, so a dispatch entry's body names other entries,
@@ -1677,7 +1685,10 @@ export function generateTypeScriptForContexts(
       fields: sentRecord(ctx, start.record)?.fields ?? [],
       ...databaseOfRecord(start.context),
       ...(answer.kind === "result"
-        ? { resultTs: structuralResultTs(answer.type, ctx.payloads) }
+        ? {
+            resultTs: structuralResultTs(answer.type, ctx.payloads),
+            ...resultRevival(answer.type, contexts),
+          }
         : answer.kind === "instance-id"
           ? { resultTs: renderTsType(answer.type) }
           : {}),

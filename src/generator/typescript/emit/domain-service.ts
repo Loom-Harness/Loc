@@ -27,6 +27,7 @@
 // enums / aggregate classes the signatures and bodies actually reference are
 // imported, so the file passes `tsc --noEmit` with no unused locals.
 
+import { type ReadRepo, serviceOpReadRepos } from "../../../ir/plan/index.js";
 import type {
   BoundedContextIR,
   DomainServiceIR,
@@ -36,10 +37,6 @@ import type {
   TypeIR,
   ValueObjectIR,
 } from "../../../ir/types/loom-ir.js";
-import {
-  type ReadRepo,
-  readReposForOperation,
-} from "../../../ir/util/domain-service-read-repos.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { walkExprDeep } from "../../../ir/util/walk.js";
 import { lines } from "../../../util/code-builder.js";
@@ -162,9 +159,16 @@ export function domainServiceNamesInExprs(exprs: readonly (ExprIR | undefined)[]
 
 function renderService(svc: DomainServiceIR, ctx: BoundedContextIR): string {
   const fnName = (op: DomainServiceOperationIR): string => tsServiceOpFn(svc.name, op.name);
-  const scope: TsRenderContext = { thisName: "this", freeCall: tsServiceSiblingScope(svc) };
+  const handles = (service: string, op: string): string[] =>
+    serviceOpReadRepos(ctx, service, op).map((p) => lowerFirst(p.repo));
+  const scope: TsRenderContext = {
+    thisName: "this",
+    freeCall: tsServiceSiblingScope(svc),
+    freeCallPorts: (op) => handles(svc.name, op),
+    readRepoArgs: handles,
+  };
   return lines(
-    ...svc.operations.map((op) => renderOperation(op, fnName(op), ctx, scope)),
+    ...svc.operations.map((op) => renderOperation(svc, op, fnName(op), ctx, scope)),
     `export const ${svc.name} = {`,
     ...svc.operations.map((op) => `  ${lowerFirst(op.name)}: ${fnName(op)},`),
     "} as const;",
@@ -173,19 +177,21 @@ function renderService(svc: DomainServiceIR, ctx: BoundedContextIR): string {
 }
 
 function renderOperation(
+  svc: DomainServiceIR,
   op: DomainServiceOperationIR,
   fnName: string,
   ctx: BoundedContextIR,
   scope: TsRenderContext,
 ): string {
   // Read-repo parameters (domain-services.md rev. 4): a `reading`-tier
-  // op takes one repository handle per repo it reads, AHEAD of the user params —
+  // op takes one repository handle per repo it reads, itself or through a
+  // service operation it calls, AHEAD of the user params —
   // `accounts: AccountRepository` — exactly the handle the body's `repo-read`
   // arms render against (`await accounts.byHolder(holder)`) and the orchestrating
   // workflow supplies.  Each read-repo repository read makes the operation
   // `async` (the repo methods are awaited), and its return type is wrapped in a
   // Promise.
-  const ports = readReposForOperation(op);
+  const ports = serviceOpReadRepos(ctx, svc.name, op.name);
   const portParams = ports.map((p) => `${lowerFirst(p.repo)}: ${repoPortName(p.aggregate)}`);
   const userParams = op.params.map(
     (p) => `${DOMAIN_NAMES.ts.binding(p.name)}: ${renderTsType(p.type)}`,
@@ -210,7 +216,7 @@ function collectReadRepoRepos(ctx: BoundedContextIR): ReadRepo[] {
   const byAgg = new Map<string, ReadRepo>();
   for (const svc of ctx.domainServices) {
     for (const op of svc.operations) {
-      for (const p of readReposForOperation(op)) {
+      for (const p of serviceOpReadRepos(ctx, svc.name, op.name)) {
         if (!byAgg.has(p.aggregate)) byAgg.set(p.aggregate, p);
       }
     }
