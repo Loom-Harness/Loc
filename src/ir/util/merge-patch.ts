@@ -93,3 +93,16 @@ export function ruleMembers(rule: InvariantIR, available: ReadonlySet<string>): 
   walkExprDeep(rule.guard, visit);
   return out;
 }
+
+/** The members of a merge-patch update that are written only when the body
+ *  carries them: the provenanced fields.  A write captures where the value
+ *  came from, so re-assigning the stored value of an absent key would move the
+ *  field's lineage to an update that never set it.  Empty for any other
+ *  operation. */
+export function writtenOnlyWhenSent(
+  agg: Pick<AggregateIR, "fields">,
+  op: OperationIR,
+): ReadonlySet<string> {
+  const provenanced = new Set(agg.fields.filter((f) => f.provenanced).map((f) => f.name));
+  return new Set((mergePatchFields(op) ?? []).map((f) => f.name).filter((n) => provenanced.has(n)));
+}

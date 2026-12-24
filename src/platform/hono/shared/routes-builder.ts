@@ -178,7 +178,11 @@ import { partsChildrenFirst } from "../../../ir/util/containment-parent.js";
 import { disallowedDetail } from "../../../ir/util/denial-detail.js";
 import { existsReadAggregates } from "../../../ir/util/in-app-exists.js";
 import type { ClassifyContext, SingleFieldPattern } from "../../../ir/util/invariant-classify.js";
-import { isMergePatchUpdate, ruleMembers } from "../../../ir/util/merge-patch.js";
+import {
+  isMergePatchUpdate,
+  ruleMembers,
+  writtenOnlyWhenSent,
+} from "../../../ir/util/merge-patch.js";
 import {
   callerGates,
   createBodyUsesCurrentUser,
@@ -2066,7 +2070,14 @@ function emitOperationRoute(
   }
   // A merge-patch update (RS-47) passes the stored value for every key the
   // body leaves out, so the operation runs on the merged state.
-  const baseCallArgs = op.params.map((p) => opArgExpr(op, p, ctx));
+  // A provenanced member is the exception: the operation is told it was not
+  // sent, so it keeps the field's lineage.
+  const unsent = writtenOnlyWhenSent(agg, op);
+  const baseCallArgs = op.params.map((p) =>
+    unsent.has(p.name)
+      ? `(body.${p.name} === undefined ? undefined : ${wireToDomainExpr(`body.${p.name}`, p.type, ctx)})`
+      : opArgExpr(op, p, ctx),
+  );
   const callArgs = (usesUser ? [...baseCallArgs, "currentUser"] : baseCallArgs).join(", ");
 
   // The mutation block — extern dispatch or the direct method call —

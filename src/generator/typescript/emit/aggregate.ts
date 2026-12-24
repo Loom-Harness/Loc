@@ -32,6 +32,7 @@ import { isConstantDefault } from "../../../ir/util/constant-default.js";
 import { directParentName } from "../../../ir/util/containment-parent.js";
 import { disallowedDetail } from "../../../ir/util/denial-detail.js";
 import { readsRepository } from "../../../ir/util/in-app-exists.js";
+import { writtenOnlyWhenSent } from "../../../ir/util/merge-patch.js";
 import {
   createBodyParams,
   createBodyStatements,
@@ -45,7 +46,7 @@ import { serverInitSeed } from "../../../ir/util/server-init-seed.js";
 import { walkExprDeep } from "../../../ir/util/walk.js";
 import { runtimeTableStore } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
-import { lowerFirst } from "../../../util/naming.js";
+import { lowerFirst, upperFirst } from "../../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { isServerSourcedDefault } from "../../_frontend/server-default.js";
@@ -411,6 +412,9 @@ function isGuid(t: TypeIR): boolean {
   return base.kind === "primitive" && base.name === "guid";
 }
 
+/** The local that says a merge-patch body carried field `name`. */
+const sentFlag = (name: string): string => `__sent${upperFirst(name)}`;
+
 export function renderOperationReturnType(returnType: TypeIR, ctx: BoundedContextIR): string {
   if (returnType.kind !== "union") return renderTsType(returnType);
   const members = unionMembers(returnType.variants, ctx).map((m) => {
@@ -708,8 +712,15 @@ function renderEntity(
     // The authorization gate is the CALLER's job — the handler evaluates it
     // post-load, before this method is entered (op-gates.ts).
     const opBody = operationBody(op);
+    // A provenanced member of a merge patch arrives `undefined` when the body
+    // leaves it out: it is filled from the stored value for every read below,
+    // and not assigned.
+    const unsent = writtenOnlyWhenSent(e, op);
     const baseParams = op.params
-      .map((p) => `${DOMAIN_NAMES.ts.binding(p.name)}: ${renderTsType(p.type)}`)
+      .map((p) => {
+        const orUnsent = unsent.has(p.name) ? " | undefined" : "";
+        return `${DOMAIN_NAMES.ts.binding(p.name)}: ${renderTsType(p.type)}${orUnsent}`;
+      })
       .join(", ");
     const userParam = usesUser ? `currentUser: ${TT.User}` : "";
     const params = [baseParams, userParam].filter(Boolean).join(", ");
@@ -793,7 +804,14 @@ function renderEntity(
             (m) => m.tag === e.name && m.shape === "record",
           )
         : undefined;
-    const chunks = renderTsStatementChunks(opBody, emitProvenance, {
+    for (const name of unsent) {
+      const param = DOMAIN_NAMES.ts.binding(name);
+      ops.push(
+        `    const ${sentFlag(name)} = ${param} !== undefined;`,
+        `    if (${param} === undefined) ${param} = this.${DOMAIN_NAMES.ts.field(name)};`,
+      );
+    }
+    const written = renderTsStatementChunks(opBody, emitProvenance, {
       emitTrace,
       aggregate: e.name,
       unprinted,
@@ -824,6 +842,13 @@ function renderEntity(
             }),
           }
         : {}),
+    });
+    const chunks = written.map((chunk, i) => {
+      const s = opBody[i]!;
+      const field = s.kind === "assign" ? s.target.segments[0] : undefined;
+      return field !== undefined && unsent.has(field)
+        ? `    if (${sentFlag(field)}) {\n${chunk.replace(/^/gm, "  ")}\n    }`
+        : chunk;
     });
     const body = chunks.join("\n");
     if (opFragments && chunks.length > 0) {

@@ -176,6 +176,7 @@ import {
   entryErrorTags,
 } from "../../../ir/util/entry-result.js";
 import { readsRepository } from "../../../ir/util/in-app-exists.js";
+import { writtenOnlyWhenSent } from "../../../ir/util/merge-patch.js";
 import {
   bodyCreatesNeedCurrentUser,
   createBodyUsesCurrentUser,
@@ -4184,10 +4185,14 @@ export function honoWorkflowStmtTarget(
   // passes the stored value for a field the request leaves out (`undefined`).
   const opCallArgs = (st: Extract<WorkflowStmtIR, { kind: "op-call" }>): string[] => {
     const patch = mergePatchArgs(ctx, st);
+    // …except a provenanced one, which the operation takes as not sent.
+    const agg = ctx.aggregates.find((a) => a.name === st.aggName);
+    const op = agg?.operations.find((o) => o.name === st.op);
+    const unsent = agg && op ? writtenOnlyWhenSent(agg, op) : new Set<string>();
     return st.args.map((a, i) => {
       const rendered = renderArg(a);
       const field = patch?.[i]?.field;
-      return field === undefined
+      return field === undefined || unsent.has(field)
         ? rendered
         : `(${rendered} === undefined ? ${st.target}.${DOMAIN_NAMES.ts.field(field)} : ${rendered})`;
     });
