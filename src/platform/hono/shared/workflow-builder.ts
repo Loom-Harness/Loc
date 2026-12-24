@@ -942,7 +942,7 @@ export function buildWorkflowsFile(
     // faults it detects itself (a malformed JSON body is the common one, at
     // 400).  Without this arm it falls past every domain check into the
     // generic 500 below, reporting a CLIENT fault as a server fault.
-    `    if (err instanceof ${T.HTTPException}) { ${renderHonoLogCall("clientError", "error: err.message, status: err.status")} return c.body(frameworkProblemBody(err.status, err.message, c.req.path), err.status, { "content-type": "application/problem+json", "x-request-id": traceId }); }`,
+    `    if (err instanceof ${T.HTTPException}) { ${renderHonoLogCall("clientError", "error: err.message, status: err.status")} return ${T.answerProblem}(c, err.status, ${T.frameworkProblemFields}(err.status, err.message), { "x-request-id": traceId }); }`,
   );
   // The unhandled tail — the same catalog event, at the same level, as the
   // aggregate router's (`internal_error`), so both routers' 500s land in one
@@ -1070,7 +1070,6 @@ export function buildWorkflowsFile(
   ].filter((n): n is string => n !== null);
   imports.push(`import { ${honoNamed.join(", ")} } from "@hono/zod-openapi";`);
   const problemNamed = [
-    /\bframeworkProblemBody\b/.test(bodyStr) ? "frameworkProblemBody" : null,
     /(?<!\.)\bProblemDetails\b/.test(symbolStr) ? "ProblemDetails" : null,
     /\bUuidString\b/.test(symbolStr) ? "UuidString" : null,
     "newApp",

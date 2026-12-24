@@ -264,7 +264,7 @@ export function errorLadderLines(scope: ErrorLadderScope): string[] {
   lines.push(`    if (err instanceof ${T.HTTPException}) {`);
   lines.push(`      ${renderHonoLogCall("clientError", "error: err.message, status: err.status")}`);
   lines.push(
-    `      return c.body(${T.frameworkProblemBody}(err.status, err.message, c.req.path), err.status, { "content-type": "application/problem+json", "x-request-id": traceId });`,
+    `      return ${T.answerProblem}(c, err.status, ${T.frameworkProblemFields}(err.status, err.message), { "x-request-id": traceId });`,
   );
   lines.push(`    }`);
   lines.push(
