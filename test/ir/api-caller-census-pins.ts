@@ -516,6 +516,11 @@ export const UNCALLED_PINS: Record<string, Record<string, string>> = {
     "route:GET /api/accounts": R.autoFindAll,
     "route:GET /api/triggers": R.autoFindAll,
     "route:GET /api/seeds": R.autoFindAll,
+    "route:GET /api/sources/{id}": R.getById,
+    "route:POST /api/sources/{id}/update": R.crudishUpdate,
+    "route:DELETE /api/sources/{id}": R.destroy,
+    "route:GET /api/sources": R.autoFindAll,
+    "route:GET /api/projections/last": R.autoFindAll,
     "route:GET /api/projections/totals": R.autoFindAll,
     "route:GET /api/workflows/fan_out/instances": R.autoFindAll,
     "route:GET /api/workflows/fan_out/instances/{id}": R.getById,
@@ -551,6 +556,7 @@ export const UNATTRIBUTED_CALLS: Record<string, readonly string[]> = {
   "broad/policy-read-through-service": ["api.openNote.run (no such aggregate)"],
   "broad/storefront-system": ["api.checkout.run (no such aggregate)"],
   "broad/names-as-written": ["api.restock.run (no such aggregate)"],
+  "broad/node-data-safety": ["api.amend.run (no such aggregate)"],
   ...Object.fromEntries(
     CORPUS.filter((f) => f.apiCaller?.unattributed).map((f) => [
       `corpus/${f.id}`,
