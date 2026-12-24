@@ -1,0 +1,3 @@
+{
+  "test/system/diagnostic-firing-census.test.ts#5a90f30d98 :: ir-differs": {"n": 1, "why": "a bare `null` literal: the `== null` test of the founding rules (the registry create's `owner`, the invite's address rule): the pass types it never?, the IR's untyped null literal carries the string placeholder"}
+}

@@ -1,4 +1,4 @@
 {
-  "test/behavioral/history-actors.ddd :: ir-differs": {"n": 3, "why": "the bare `null` literals tenantMembership unfolds to (the erase operation's `email := null`, one synthesised beside it, and the invite's `email != null` precondition): the pass types them never?, the IR's untyped null literal carries the string placeholder"},
+  "test/behavioral/history-actors.ddd :: ir-differs": {"n": 5, "why": "the bare `null` literals tenantMembership unfolds to (the erase operation's `email := null`, one synthesised beside it, and the invite's `email != null` precondition): the pass types them never?, the IR's untyped null literal carries the string placeholder; and the `== null` test of the founding rules (the registry create's `owner`, the invite's address rule)"},
   "test/behavioral/history-actors.ddd :: unknown{no-rule}": {"n": 12, "why": "the fixture's twelve `seed default raw` rows: the pass has no rule for a seed row", "issue": "#6425"}
 }

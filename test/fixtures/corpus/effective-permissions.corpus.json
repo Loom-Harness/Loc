@@ -77,8 +77,8 @@
   },
   "typing": {
     "ir-differs": {
-      "n": 2,
-      "why": "the bare `null` literals of the membership's erase operation (`email := null`) and invite precondition (`email != null`): the pass types them never?, the IR's untyped null literal carries the string placeholder"
+      "n": 4,
+      "why": "the bare `null` literals of the membership's erase operation (`email := null`) and invite precondition (`email != null`): the pass types them never?, the IR's untyped null literal carries the string placeholder; and the `== null` test of the founding rules (the registry create's `owner`, the invite's address rule)"
     },
     "unknown{no-rule}": {
       "n": 1,

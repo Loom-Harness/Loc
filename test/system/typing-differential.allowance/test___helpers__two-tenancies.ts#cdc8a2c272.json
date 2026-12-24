@@ -1,0 +1,3 @@
+{
+  "test/_helpers/two-tenancies.ts#cdc8a2c272 :: ir-differs": {"n": 1, "why": "a bare `null` literal: the `== null` test of the founding rules (the registry create's `owner`, the invite's address rule): the pass types it never?, the IR's untyped null literal carries the string placeholder"}
+}
