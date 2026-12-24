@@ -69,6 +69,7 @@ import type {
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { isShorthandProjection, PLAIN_FIND_FLAGS } from "../types/loom-ir.js";
+import { loweredUniqueKey } from "../types/lowered.js";
 import { apiSubdomains } from "../util/api-scope.js";
 import { explicitRouteSlot } from "../util/api-surface.js";
 import { aggServesHistory, buildHistoryFind } from "../util/audit-history.js";
@@ -1069,11 +1070,11 @@ export function enrichContext(
     const functions = inheritedFunctionsFor(a);
     const invariants = inheritedInvariantsFor(a);
     const own = a.uniqueKeys ?? [];
-    const ownKeys = new Set(own.map((uk) => uk.columns.join(",")));
+    const ownKeys = new Set(own.map((uk) => loweredUniqueKey(uk).columns.join(",")));
     const inherited =
       isTpcConcrete(a, ctx.aggregates) || isTphConcrete(a, ctx.aggregates)
         ? inheritedUniqueKeysFor(a, new Set<string>()).filter(
-            (uk) => !ownKeys.has(uk.columns.join(",")),
+            (uk) => !ownKeys.has(loweredUniqueKey(uk).columns.join(",")),
           )
         : [];
     if (

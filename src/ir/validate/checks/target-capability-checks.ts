@@ -58,6 +58,7 @@ import {
   type WorkflowStmtIR,
   workflowEmitsCommandRoute,
 } from "../../types/loom-ir.js";
+import { loweredUniqueKey } from "../../types/lowered.js";
 import type { OriginRef } from "../../types/origin.js";
 import { apiSubdomains } from "../../util/api-scope.js";
 import { bodyUsesChart } from "../../util/chart.js";
@@ -656,7 +657,9 @@ function maskedUniqueUses(ctx: BoundedContextIR): ConstructUse[] {
   return ctx.aggregates.flatMap((agg) => {
     const masked = new Set(agg.fields.filter(fieldMask).map((f) => f.name));
     const cols = new Set(
-      (agg.uniqueKeys ?? []).flatMap((uk) => uk.columns).filter((c) => masked.has(c)),
+      (agg.uniqueKeys ?? [])
+        .flatMap((uk) => loweredUniqueKey(uk).columns)
+        .filter((c) => masked.has(c)),
     );
     return [...cols].map((col) => ({
       what: `unique key over masked field '${agg.name}.${col}'`,

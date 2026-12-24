@@ -42,6 +42,7 @@ import {
 } from "../../plan/mask-stores.js";
 import { projectionMaskReads } from "../../plan/projection-mask-reads.js";
 import type { BoundedContextIR, FieldIR, LoomModel, SystemIR } from "../../types/loom-ir.js";
+import { loweredUniqueKey } from "../../types/lowered.js";
 import { isQueryTimeProjection } from "../../types/projection.js";
 import { canonicalCreate } from "../../util/canonical-lifecycle.js";
 import { fieldMask } from "../../util/mask-of.js";
@@ -157,7 +158,7 @@ export function validateMaskSinks(ctx: BoundedContextIR, diags: LoomDiagnostic[]
     const createGates = lifecycleGates(canonicalCreate(agg));
     const reported = new Set<string>();
     for (const uk of agg.uniqueKeys ?? []) {
-      for (const col of uk.columns) {
+      for (const col of loweredUniqueKey(uk).columns) {
         const f = masked.get(col);
         const mask = f && fieldMask(f);
         if (!f || !mask || reported.has(col) || createGates.some((g) => conjoins(g.expr, mask)))

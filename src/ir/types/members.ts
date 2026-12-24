@@ -224,12 +224,10 @@ export interface InvariantIR extends Messaged {
  *  rule — no two rows may share the `columns` tuple.  The compiler DERIVES
  *  its enforcement (never runs it in the per-instance invariant floor): a DB
  *  unique index (partial under `softDeletable`) named deterministically so a
- *  23505 violation can be mapped back to a field → 409.  `columns` are
- *  aggregate field names, validated to exist. */
+ *  23505 violation can be mapped back to a field → 409.  The fields an index
+ *  covers are `uniqueKeyFields` (`src/ir/plan/unique-key.ts`); the key as
+ *  written is off this type (`types/lowered.ts`). */
 export interface UniqueKeyIR {
-  /** The fields as written; the index columns are `uniqueKeyFields`
-   *  (`src/ir/plan/unique-key.ts`). */
-  columns: string[];
   source: string;
   /** `unique (…) ignoring <capability>` — the capability whose scope the key
    *  does not take (only `tenantOwned` is valid). */

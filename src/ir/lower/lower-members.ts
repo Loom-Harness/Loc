@@ -51,10 +51,9 @@ import type {
   SensitivityTags,
   StmtIR,
   TypeIR,
-  UniqueKeyIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
-import type { LoweredFieldIR } from "../types/lowered.js";
+import type { LoweredFieldIR, LoweredUniqueKeyIR } from "../types/lowered.js";
 import { isGuardedCall } from "../util/effects.js";
 import { blockAlwaysReturns, normalizeEarlyReturns } from "../util/if-normal-form.js";
 import { walkWorkflowStmtChildren } from "../util/walk.js";
@@ -275,7 +274,7 @@ export function lowerInvariant(i: Invariant, outer: Env): InvariantIR {
  *  Pure structural copy — the enforcement (DB unique index + 23505 → 409
  *  mapping) is derived downstream (migrations builder + backends), never
  *  here (uniqueness-and-indexes.md, D-UNIQUE-DOMAIN). */
-export function lowerUnique(u: Unique): UniqueKeyIR {
+export function lowerUnique(u: Unique): LoweredUniqueKeyIR {
   const source = `unique (${u.columns.join(", ")})${u.ignoring ? ` ignoring ${u.ignoring}` : ""}`;
   return { columns: [...u.columns], source, ...(u.ignoring ? { ignoring: u.ignoring } : {}) };
 }
