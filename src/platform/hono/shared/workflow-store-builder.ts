@@ -18,8 +18,8 @@
 // without the turn the later save drops the earlier reaction's, or the later
 // append meets a version already taken.  The turn is an advisory lock, because an
 // instance not started yet has no row or event to lock.
-// A request start that is not `transactional` loads before its transaction opens
-// (`workflowWritePoint`), so its load holds nothing.
+// A request start holds its transaction from the load too (`workflowWritePoint`),
+// so it takes its turn with the reactions.
 //
 // `all` and `get` answer what is STORED for a state row, and the folded state for
 // a stream; the instance's serializer (`instance-wire.ts`) takes exactly these.

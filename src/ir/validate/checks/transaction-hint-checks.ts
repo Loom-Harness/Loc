@@ -4,8 +4,8 @@
 //   loom.effect-in-transaction — a call that causes an outside effect (a
 //     stored object, a queued job, a sent mail, a POST or any other non-GET
 //     call to another service, a port `effect`) runs inside a database transaction: a command
-//     handler's body, a `transactional` workflow's command `create`, or a
-//     reaction (`on` reactor, event-triggered `create`), which always runs in
+//     handler's body, the command `create` of a workflow that is `transactional`
+//     or keeps a state row, or a reaction (`on` reactor, event-triggered `create`), which always runs in
 //     one.  The effect is not undone if the transaction rolls back.  A read
 //     is never flagged.
 //

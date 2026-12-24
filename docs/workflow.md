@@ -663,12 +663,13 @@ a send that cannot join its transaction (`loom.workflow-step-cross-storage`).
 Queued work is an `emit` plus a reaction.  Undoing a committed send is an
 explicit reaction (see Sequences and compensation).
 
-The two forms differ in when the transaction opens:
+The forms differ in when the transaction opens:
 
 | Form | Transaction | Reads see |
 | --- | --- | --- |
-| plain `workflow W { … }` that sends a command | none while the body reads; it opens at the first statement that sends one, and the rest of the body runs in it | what the sent handlers wrote |
-| plain `workflow W { … }` that sends none | none while the body runs; at its end one short transaction writes the state row and the outbox rows, and commits | committed rows |
+| plain `workflow W { … }` with state | one, held from loading the instance, at the connection's default level; every send joins it | what the sent handlers wrote |
+| plain `workflow W { … }` without state that sends a command | none while the body reads; it opens at the first statement that sends one, and the rest of the body runs in it | what the sent handlers wrote |
+| plain `workflow W { … }` without state that sends none | none while the body runs; at its end one short transaction writes the outbox rows, and commits | committed rows |
 | `workflow W transactional[(level)] { … }` | one, held from the first read, at the declared level; every send joins it | what the sent handlers wrote |
 
 Either way the operations' events are buffered while the transaction is open
@@ -704,7 +705,13 @@ await db.transaction(async (tx) => {
 
 <!-- gate: `test/fixtures/corpus/workflow-block-transaction.ddd` -->
 
-A plain body holds no transaction while it reads.  `transactional` holds it from
+A workflow with state loads its instance, computes from it and writes it back, so
+the blocks of one instance take turns: the second of two requests, or a request
+and a reaction, waits until the first has committed and then sees its result.
+Other instances are not affected.  An outside call in such a block is made while
+its transaction is open (`loom.effect-in-transaction`).
+
+A plain body without state holds no transaction while it reads.  `transactional` holds it from
 the first read, for a body whose reads must hold until its writes commit
 (check-then-act across rows), and takes the isolation level that needs:
 `transactional(serializable)`.  Each `on(...)` handler is always its own

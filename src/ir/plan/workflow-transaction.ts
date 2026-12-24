@@ -59,10 +59,18 @@ import { durableEventTypes } from "../util/channels.js";
 import { resolveWorkflowIsolation, stateIsolationLevel } from "../util/resolve-datasource.js";
 import { workflowEmits } from "../util/walk.js";
 import { commandCreateEntryResult } from "../util/workflow-command-route.js";
+import { commandCreateCorrelationParam } from "../util/workflow-own-state.js";
 import { bodyWriteScopeGuards, writeScopeContext } from "../util/write-scope-guards.js";
 import { sentRecord } from "./command-bus.js";
 import { workflowClaims } from "./consumer-inbox.js";
 import { type SendIR, sendsIn } from "./workflow-sends.js";
+
+/** True when a command `create` holds its transaction from its first read, on a
+ *  live backend: the workflow says `transactional`, or it keeps a state row,
+ *  which a request loads, computes from and writes back whole. */
+export function createHoldsTransaction(wf: WorkflowIR): boolean {
+  return wf.transactional || commandCreateCorrelationParam(wf) !== undefined;
+}
 
 /** True when the workflow's command body holds one transaction from its start:
  *  the boundary a frozen backend renders.  A live backend reads
@@ -228,8 +236,8 @@ export interface TransactionBody {
 
 /** The workflow's bodies that run inside a transaction: every reaction (an
  *  `on` reactor or an event-triggered `create`) always, and the command
- *  `create`s when the workflow is `transactional`: only then is an outside call
- *  in the body made while the transaction is open. */
+ *  `create`s when they hold one (`createHoldsTransaction`): only then is an
+ *  outside call in the body made while the transaction is open. */
 export function workflowTransactionBodies(wf: WorkflowIR): TransactionBody[] {
   const out: TransactionBody[] = [];
   for (const c of wf.creates) {
@@ -239,7 +247,7 @@ export function workflowTransactionBodies(wf: WorkflowIR): TransactionBody[] {
         reaction: true,
         statements: c.statements,
       });
-    } else if (wf.transactional) {
+    } else if (createHoldsTransaction(wf)) {
       out.push({
         label: c.name ? `create ${c.name}` : "create",
         reaction: false,

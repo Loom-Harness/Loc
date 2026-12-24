@@ -22,12 +22,15 @@
 //     where the body reaches the send, so the transaction opens there, at the
 //     first top-level statement that holds one, and the rest of the body runs
 //     in it.  The reads before it hold nothing.
-//   - `held` (a `transactional` workflow): the transaction is held from the
-//     body's first read, at the workflow's isolation level; the body's writes
+//   - `held` (a `transactional` workflow, and a workflow that keeps a state
+//     row): the transaction is held from the body's first read, at a
+//     `transactional` workflow's isolation level; the body's writes
 //     run in it where they are reached, and the write point is its commit.  A
 //     body that both sends a command and changes aggregates itself is held too,
 //     at the connection default: the handler must see the rows the body changed
-//     before the send.
+//     before the send.  A body with a state row computes from the row it loads
+//     and writes it whole, so two requests for one instance must take turns:
+//     the load waits for the instance and the transaction keeps it.
 //
 // Either way the operations' events are buffered while the transaction is
 // open and dispatched once it has committed, and the workflow's non-durable
@@ -39,7 +42,7 @@ import { parentFirstSaves } from "./workflow-parent-saves.js";
 import { type PostBodyStep, postBodySteps } from "./workflow-post-body.js";
 import { nestedSaveScopes } from "./workflow-saves.js";
 import { type SendIR, sendsIn } from "./workflow-sends.js";
-import { bodyIsolation, sendsQuery } from "./workflow-transaction.js";
+import { bodyIsolation, createHoldsTransaction, sendsQuery } from "./workflow-transaction.js";
 
 /** One step from the write point on, in the order every backend runs it.
  *  `staged-writes` writes, in the order the body staged them, the rows an
@@ -110,7 +113,8 @@ export function workflowWritePoint(
     sendsIn([st]).some((send) => !sendsQuery(send, ctx) && joins(send)),
   );
   const changesRows = wf.savesAtExit.length > 0 || bodyWritesBeforeEnd(wf);
-  if (!wf.transactional && opensAt >= 0 && !changesRows) {
+  const held = createHoldsTransaction(wf);
+  if (!held && opensAt >= 0 && !changesRows) {
     return {
       transaction: "from-send",
       opensAt,
@@ -118,7 +122,7 @@ export function workflowWritePoint(
       steps: postBodySteps(wf, ctx, true, durable),
     };
   }
-  if (wf.transactional || opensAt >= 0) {
+  if (held || opensAt >= 0) {
     const level = bodyIsolation({ kind: "workflow", wf }, ctx, sys).level;
     return {
       transaction: "held",
