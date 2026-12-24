@@ -23,7 +23,7 @@ const buildAndGenerate = generateSystemFiles;
 function pageWithBody(body: string): string {
   return `
     system S {
-      subdomain M { context C { } }
+      subdomain M { context C has handlers { } }
       ui WebApp {
         page P {
           route: "/p"
@@ -32,7 +32,8 @@ function pageWithBody(body: string): string {
       }
       storage loomDb { type: postgres }
       resource cState { for: C, kind: state, use: loomDb }
-      deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+      api MApi has routes(of: M)
+      deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
       deployable web {
         platform: web
@@ -100,7 +101,7 @@ describe("formatter primitives", () => {
     const files = await buildAndGenerate(`
       system S {
         subdomain M {
-          context C {
+          context C has handlers {
             aggregate Customer is optimisticallyConcurrent { name: string }
           }
         }
@@ -112,7 +113,8 @@ describe("formatter primitives", () => {
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+        api MApi has routes(of: M)
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
         deployable web {
           platform: web
@@ -181,7 +183,7 @@ language Domain { term Invoice { plural: Invoices } }
     const files = await buildAndGenerate(`
       system S {
         subdomain M {
-          context C {
+          context C has handlers {
             aggregate Customer is optimisticallyConcurrent { name: string }
           }
         }
@@ -193,7 +195,8 @@ language Domain { term Invoice { plural: Invoices } }
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+        api MApi has routes(of: M)
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
         deployable web {
           platform: web

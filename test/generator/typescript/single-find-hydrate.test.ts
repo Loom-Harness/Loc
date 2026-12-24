@@ -44,7 +44,9 @@ describe("typescript generator — single-result read hydrates in place", () => 
     // The row in hand is hydrated directly, and its containment is bulk-loaded
     // off the same rows (mirroring the array branch).
     expect(warehouses).toContain("const warehouseIds = warehouseRows.map((row) => row.id);");
-    expect(warehouses).toMatch(/const result = Warehouse\._rehydrate\(\{[\s\S]*warehouseRows\[0\]!/);
+    expect(warehouses).toMatch(
+      /const result = Warehouse\._rehydrate\(\{[\s\S]*warehouseRows\[0\]!/,
+    );
     expect(warehouses).toContain('find: "findByCode", rows: 1');
 
     // A child-less aggregate becomes a single query (no `skuIds` / bulk-load).
