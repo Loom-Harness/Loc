@@ -45,6 +45,8 @@ import { toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js"
 import { inRowTenant } from "../row-tenant.js";
 import {
   applySavedVersion,
+  rowGone,
+  rowSaved,
   savedVersionDecl,
   savedVersionOnInsert,
   savedVersionOnUpdate,
@@ -83,6 +85,8 @@ export function renderMikroDocumentRepository(
   ctx: EnrichedBoundedContextIR,
   /** The context's database, on a deployable with several (`ownHandle`). */
   database?: string,
+  /** What the save checks before anything else (`attachCheckLines`). */
+  attach: readonly string[] = [],
 ): string {
   const row = rowRef(rowClassOf(agg.name));
   const idVar = `${TT.Ids}.${agg.name}Id`;
@@ -232,7 +236,7 @@ export function renderMikroDocumentRepository(
     ? [
         `    const expected = expectedVersion ?? aggregate.${ROW_VERSION_FIELD};`,
         `    const existing = await em.findOne(${row}, { id: aggregate.id as string });`,
-        `    if (existing === null) {`,
+        `    if (existing === null && !${T.isStored}(aggregate)) {`,
         `      await em.insert(${row}, { id: aggregate.id as string, ${docData}, ${ROW_VERSION_FIELD}: 1 });`,
         savedVersionOnInsert("      "),
         `    } else {`,
@@ -243,10 +247,11 @@ export function renderMikroDocumentRepository(
       ]
     : [
         `    const existing = await em.findOne(${row}, { id: aggregate.id as string });`,
-        `    if (existing === null) {`,
+        `    if (existing === null && !${T.isStored}(aggregate)) {`,
         `      await em.insert(${row}, { id: aggregate.id as string, ${docData}, ${ROW_VERSION_FIELD}: 1 });`,
         `    } else {`,
-        `      await em.nativeUpdate(${row}, { id: aggregate.id as string }, { ${updateData}, ${ROW_VERSION_FIELD}: existing.${ROW_VERSION_FIELD} + 1 });`,
+        `      const affected = await em.nativeUpdate(${row}, { id: aggregate.id as string }, { ${updateData}, ${ROW_VERSION_FIELD}: (existing?.${ROW_VERSION_FIELD} ?? 0) + 1 });`,
+        rowGone("      ", "affected === 0", agg.name),
         `    }`,
       ];
 
@@ -298,9 +303,11 @@ export function renderMikroDocumentRepository(
     versioned
       ? `  async save(aggregate: ${agg.name}, expectedVersion?: number): Promise<void> {`
       : `  async save(aggregate: ${agg.name}): Promise<void> {`,
+    ...attach,
     versioned && savedVersionDecl("    "),
     ...mikroSaveTxLines([`    const data = ${N.stem(agg.name)}ToDoc(aggregate);`, ...saveLines]),
     versioned && applySavedVersion("    "),
+    rowSaved("    "),
     `    requestLog().debug({ event: "repository_save", aggregate: "${agg.name}", id: aggregate.id as string });`,
     "",
     `    for (const event of aggregate.pullEvents()) {`,

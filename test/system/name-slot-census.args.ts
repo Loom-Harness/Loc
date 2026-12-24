@@ -184,6 +184,20 @@ export const ARG_ROWS: Readonly<Record<string, ArgRow>> = {
       "zzzNotAParam",
     ),
   },
+  disclosureAudited: {
+    resolves: "loom.macro-arg-unknown",
+    fixture: fx(
+      `system S { subdomain D { context C { aggregate T is disclosureAudited(zzzNotAParam: 1), optimisticallyConcurrent has crud { name: string } response TResponse { name: string } } }  }`,
+      "zzzNotAParam",
+    ),
+  },
+  readAudited: {
+    resolves: "loom.macro-arg-unknown",
+    fixture: fx(
+      `system S { subdomain D { context C { aggregate T is readAudited(zzzNotAParam: 1), optimisticallyConcurrent has crud { name: string } response TResponse { name: string } } }  }`,
+      "zzzNotAParam",
+    ),
+  },
   optimisticallyConcurrent: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(

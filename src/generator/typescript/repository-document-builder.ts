@@ -1,6 +1,6 @@
 import { rowVersionGuarded } from "../../ir/enrich/version-check.js";
 import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
-import { rowScopeWriteGuard } from "../../ir/plan/row-scope.js";
+import { type ReadRestriction, rowScopeWriteGuard } from "../../ir/plan/row-scope.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type {
   AggregateIR,
@@ -57,6 +57,8 @@ import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { inRowTenant } from "./row-tenant.js";
 import {
   applySavedVersion,
+  rowGone,
+  rowSaved,
   savedVersionDecl,
   savedVersionOnInsert,
   savedVersionOnUpdate,
@@ -91,6 +93,8 @@ export function buildDocumentRepositoryFile(
   _emitTrace = false,
   /** The context's database, on a deployable with several (`ownHandle`). */
   database?: string,
+  /** What the save checks before anything else (`attachCheckLines`). */
+  attach: readonly string[] = [],
 ): string {
   const tableName = tsTableConst(agg.name);
   const idVar = `${TT.Ids}.${agg.name}Id`;
@@ -205,6 +209,7 @@ export function buildDocumentRepositoryFile(
     versioned
       ? `  async save(aggregate: ${agg.name}, expectedVersion?: number): Promise<void> {`
       : `  async save(aggregate: ${agg.name}): Promise<void> {`,
+    ...attach,
     `    const data = ${N.stem(agg.name)}ToDoc(aggregate);`,
     ...(versioned
       ? [
@@ -214,7 +219,7 @@ export function buildDocumentRepositoryFile(
       : []),
     ...saveTransaction(agg, [
       `      const existing = await tx.select({ ${ROW_VERSION_FIELD}: schema.${tableName}.${ROW_VERSION_FIELD} }).from(schema.${tableName}).where(eq(schema.${tableName}.id, aggregate.id));`,
-      `      if (existing.length === 0) {`,
+      `      if (existing.length === 0 && !${T.isStored}(aggregate)) {`,
       // The `onCreate` stamps (`timestamped` / `attributed`, `tenantOwned`'s tenantId, a
       // hand-written `stamp onCreate`) land HERE, on the doc payload, exactly as
       // the relational path lands them on the row (`.values(stampInsert(row))`,
@@ -241,11 +246,13 @@ export function buildDocumentRepositoryFile(
             savedVersionOnUpdate("        "),
           ]
         : [
-            `        await tx.update(schema.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: existing[0]!.${ROW_VERSION_FIELD} + 1 }).where(eq(schema.${tableName}.id, aggregate.id));`,
+            `        const updated = await tx.update(schema.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: (existing[0]?.${ROW_VERSION_FIELD} ?? 0) + 1 }).where(eq(schema.${tableName}.id, aggregate.id)).returning({ id: schema.${tableName}.id });`,
+            rowGone("        ", "updated.length === 0", agg.name),
           ]),
       `      }`,
     ]),
     versioned && applySavedVersion("    "),
+    rowSaved("    "),
     `    ${renderHonoStoreLogCall("repositorySave", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
     `    for (const event of dispatchAfterCommit) {`,
     `      ${renderHonoStoreLogCall("eventDispatched", `event_type: (event as { type: string }).type, aggregate: "${agg.name}", id: aggregate.id as string`)}`,
@@ -405,8 +412,10 @@ export function documentCapabilityBody(
   ctx: EnrichedBoundedContextIR,
   varName: string,
   bypass?: FilterBypass,
+  /** The restrictions to render; absent, every one. */
+  applies?: (r: ReadRestriction) => boolean,
 ): string | null {
-  const preds = allContextFilterEntries(agg, ctx, bypass).map(
+  const preds = allContextFilterEntries(agg, ctx, bypass, applies).map(
     (e) =>
       `(${renderTsExpr(desugarAuthzFilterInApp(e.predicate, agg.name), { thisName: varName })})`,
   );
@@ -738,7 +747,9 @@ export function entityFromDocFn(
     versionedRoot
       ? `function ${fnName}(d: ${docType(entity.name)}, rowVersion: number): ${entity.name} {`
       : `function ${fnName}(d: ${docType(entity.name)}): ${entity.name} {`,
-    `  return ${entity.name}._rehydrate({ ${entries.join(", ")} });`,
+    isRoot
+      ? `  return ${T.storedRow}(${entity.name}._rehydrate({ ${entries.join(", ")} }));`
+      : `  return ${entity.name}._rehydrate({ ${entries.join(", ")} });`,
     `}`,
   );
 }

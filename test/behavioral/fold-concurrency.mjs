@@ -1,18 +1,20 @@
-// Folds of one projection row that run at once, each kept
-// (`projection-store-builder.ts`): a fold computes from the row it reads, so two
-// that read the same version would keep only the later write.
+// Deliveries about one order that run at once, each kept.  A fold computes from
+// the projection row it reads (`projection-store-builder.ts`), a reaction from the
+// workflow instance it loads (`workflow-store-builder.ts`): two that read the same
+// version would keep only the later write, and two that append to one stream would
+// take the same version.
 //
-// Every order raises four events; its four folds run together, half of them over
-// a second connection, as deliveries by different routes or to different replicas
-// do.  Each counter then reads what a one-by-one delivery gives:
+// Every order raises its events twice.  What listens to them runs together, half
+// of it over a second connection, as deliveries by different routes or to
+// different replicas do.  Each counter then reads what a one-by-one delivery gives:
 //
-//   claiming    one of the events rides a durable channel, so the folds take
-//               their event ids to the inbox; each event is also delivered
-//               twice and counts once
-//   plain       no event is durable, so no fold claims anything
+//   claiming    one of the events rides a durable channel, so listeners take
+//               their event ids to the inbox; each event is also delivered to
+//               the projection twice and counts once
+//   plain       no event is durable, so nothing claims
 //
 //   node fold-concurrency.mjs              drizzle, on PGlite: one session, so it
-//                                          shows only that a fold is one transaction
+//                                          shows only that each is one transaction
 //   node fold-concurrency.mjs --postgres   both adapters, on the Postgres at
 //                                          DATABASE_URL, whose schemas are dropped first
 //
@@ -82,6 +84,7 @@ ${imports}
 import Decimal from "decimal.js";
 import { randomUUID } from "node:crypto";
 import * as P from ${J(join(dir, "host/projections.ts"))};
+import * as W from ${J(join(dir, "host/workflows.ts"))};
 
 export async function run() {
   ${open}
@@ -101,7 +104,21 @@ export async function run() {
     const [sums] = await q(
       "select count(*)::int as rows, sum(kept)::int as kept, sum(packed)::float8 as packed, sum(paid)::int as paid, sum(sent)::int as sent from shop.boards",
     );
-    return sums;
+    // The workflows' reactions, the two starts of an instance at once first.
+    const events = { dispatch: async () => {} };
+    const failed = [];
+    const together = async (order, handlers) => {
+      const runs = handlers.map((handle, i) => handle(replicas[i % 2], events, { order, price: new Decimal(1)${claiming ? ", __eventId: randomUUID()" : ""} }));
+      for (const r of await Promise.allSettled(runs)) if (r.status === "rejected") failed.push(String(r.reason?.cause ?? r.reason).slice(0, 200));
+    };
+    for (const order of orders) {
+      const starts = [W.tallyStartKept, W.tallyStartPacked, W.ledgerStartKept, W.ledgerStartPacked];
+      await together(order, starts);
+      await together(order, [...starts, W.tallyOnPaid, W.tallyOnSent, W.ledgerOnPaid]);
+    }
+    const [tallies] = await q("select sum(kept)::int as kept, sum(packed)::int as packed, sum(paid)::int as paid, sum(sent)::int as sent from shop.tallies");
+    const [ledger] = await q("select count(*)::int as counted from shop.shop_events where stream_type = 'Ledger'");
+    return { folds: sums, state: tallies, stream: { ...ledger, failed: failed.length, first: failed[0] } };
   } finally {
     await close();
   }
@@ -115,10 +132,19 @@ async function check(database) {
   const work = join(HERE, ".work", "fold-concurrency");
   mkdirSync(work, { recursive: true });
   const checks = [];
-  const want = { rows: ORDERS, kept: 2 * ORDERS, packed: 2.5 * ORDERS, paid: 2 * ORDERS, sent: 2 * ORDERS };
+  const want = {
+    folds: { rows: ORDERS, kept: 2 * ORDERS, packed: 2.5 * ORDERS, paid: 2 * ORDERS, sent: 2 * ORDERS },
+    state: { kept: 2 * ORDERS, packed: 2 * ORDERS, paid: ORDERS, sent: ORDERS },
+    stream: { counted: 5 * ORDERS, failed: 0 },
+  };
+  const said = {
+    folds: "folds of one projection row",
+    state: "reactions of one workflow instance",
+    stream: "reactions of one event-sourced instance",
+  };
   for (const claiming of [true, false]) {
     const genDir = mkdtempSync(join(tmpdir(), "loom-fold-concurrency-"));
-    const name = `${database}: ${claiming ? "claiming" : "plain"} folds of one row at once are each kept`;
+    const mode = `${database}, ${claiming ? "claiming" : "plain"}`;
     try {
       let model = readFileSync(join(HERE, "fold-concurrency.ddd"), "utf8");
       if (!claiming) model = model.replace("delivery: queue  retention: work", "delivery: broadcast  retention: ephemeral");
@@ -144,12 +170,13 @@ async function check(database) {
       process.chdir(dir);
       try {
         const got = await run();
-        checks.push({ name, ok: J(got) === J(want), detail: { got, want } });
+        for (const [part, name] of Object.entries(said))
+          checks.push({ name: `${mode}: ${name} at once are each kept`, ok: J(got[part]) === J(want[part]), detail: { got: got[part], want: want[part] } });
       } finally {
         process.chdir(cwd);
       }
     } catch (err) {
-      checks.push({ name, ok: false, detail: err instanceof Error ? err.stack : String(err) });
+      checks.push({ name: `${mode}: harness`, ok: false, detail: err instanceof Error ? err.stack : String(err) });
     } finally {
       rmSync(genDir, { recursive: true, force: true });
     }

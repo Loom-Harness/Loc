@@ -54,6 +54,7 @@ import {
   repositoryClass,
 } from "./emit/read-port.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
+import { openRepository } from "./open-repository.js";
 import { renderTsExpr } from "./render-expr.js";
 import { associationsOf } from "./repository-associations-builder.js";
 import {
@@ -352,7 +353,7 @@ function repositoryProbe(
     `${pad}  if (${fresh}.length > 0) {`,
     ...gate,
     `${pad}    const wanted = [...new ${set}(${fresh})].map((id) => ${T.Ids}.${target.name}Id(id));`,
-    `${pad}    const found = await new ${repositoryClass(target.name)}(${handle}, ${T.NoopDomainEventDispatcher}).findManyByIds(wanted);`,
+    `${pad}    const found = await ${openRepository(repositoryClass(target.name), handle, T.NoopDomainEventDispatcher)}.findManyByIds(wanted);`,
     `${pad}    if (found.length !== wanted.length) throw ${REFUSE}();`,
     `${pad}  }`,
     `${pad}}`,

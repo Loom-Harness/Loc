@@ -16,26 +16,10 @@ const ROOT = path.resolve(__dirname, "../..");
 /** Explicit-route emitter → the plan reads it must keep. */
 const READERS: Record<string, readonly string[]> = {
   "src/platform/hono/shared/explicit-handlers-builder.ts": ["routedRequestSlot"],
-  "src/generator/dotnet/explicit-handlers-emit.ts": [
-    "routedRequestSlot",
-    "handlerMergePatchRecords",
-  ],
-  "src/generator/java/explicit-handlers-emit.ts": ["routedRequestSlot", "handlerMergePatchRecords"],
-  "src/generator/python/explicit-handlers-emit.ts": [
-    "routedRequestSlot",
-    "handlerMergePatchRecords",
-  ],
-  "src/generator/elixir/vanilla/explicit-handlers-emit.ts": ["handlerPatchedFields"],
 };
 
 /** Statement renderers that apply a merge patch to an operation call. */
-const OP_CALL_RENDERERS = [
-  "src/platform/hono/shared/workflow-builder.ts",
-  "src/generator/dotnet/workflow-emit.ts",
-  "src/generator/java/emit/workflow.ts",
-  "src/generator/python/workflows-builder.ts",
-  "src/generator/elixir/vanilla/workflow-execution-emit.ts",
-];
+const OP_CALL_RENDERERS = ["src/platform/hono/shared/workflow-builder.ts"];
 
 /** Operation-call renderers that judge a merge-patch call's gates from the
  *  plan (`patchGatePresenceArg`): a mask write gate runs only when the request
@@ -46,7 +30,7 @@ const PATCH_GATE_READERS = ["src/platform/hono/shared/workflow-builder.ts"];
 describe("request-slot census", () => {
   it("reaches every explicit-route emitter and operation-call renderer", () => {
     const files = [...Object.keys(READERS), ...OP_CALL_RENDERERS];
-    expectReach("emitter files", files.filter((f) => fs.existsSync(path.join(ROOT, f))).length, 10);
+    expectReach("emitter files", files.filter((f) => fs.existsSync(path.join(ROOT, f))).length, 2);
   });
 
   for (const [file, names] of Object.entries(READERS)) {

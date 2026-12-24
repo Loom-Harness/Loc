@@ -92,7 +92,7 @@ function columns(
         const read = joinedMembers(own, s.alias ?? "");
         return producerReadContract(s).masks.filter((m) => read.some((r) => maskCovers(m, r)));
       })
-      .at(0)?.maskUnless;
+      .at(0)?.seenWhen;
     return mask ? { ...f, maskUnless: mask } : f;
   });
 }

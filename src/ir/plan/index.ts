@@ -185,7 +185,7 @@ export {
   historyActorTenant,
   resolvesHistoryActors,
 } from "./history-actor.js";
-export { type ByIdLoadScope, byIdLoadScope } from "./load-scope.js";
+export { type ByIdLoadScopes, byIdLoadScope } from "./load-scope.js";
 export {
   type MembershipRolePlan,
   membershipAdmitsSwitch,
@@ -206,6 +206,12 @@ export {
   observesAt,
 } from "./observers.js";
 export { lookupOp } from "./operation-lookup.js";
+export {
+  hostedMembershipRole,
+  type OrgAdmission,
+  type OrgAdmissionRule,
+  orgAdmission,
+} from "./org-admission.js";
 export { type CallParameter, callParameters, type PageApiCall, pageCallsOf } from "./page-calls.js";
 export {
   type AdapterSetting,
@@ -228,10 +234,12 @@ export {
   assignsFoldKey,
   type FoldRowSeed,
   type FoldRowZero,
+  type FoldStart,
   type FoldStep,
   foldRowHoldsValue,
   foldRowSeeds,
   foldRowUnseeded,
+  foldStart,
   foldSteps,
   foldsDedupe,
 } from "./projection-fold.js";
@@ -362,6 +370,7 @@ export {
   withParentFirstSaves,
 } from "./workflow-parent-saves.js";
 export {
+  commandStartAppends,
   POST_BODY_ORDER,
   type PostBodyStep,
   type PostBodyStepKind,
@@ -401,8 +410,11 @@ export {
 } from "./workflow-sets.js";
 export { isStatelessWorkflow } from "./workflow-stateless.js";
 export {
+  continuations,
   esStarterSharesEvent,
+  isContinuation,
   type SubscriptionHandler,
+  starterSharesEvent,
   subscriptionHandler,
   subscriptionOrdinal,
 } from "./workflow-subscriptions.js";

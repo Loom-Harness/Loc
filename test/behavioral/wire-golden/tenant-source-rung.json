@@ -1,0 +1,192 @@
+{
+  "case": "tenant-source-rung",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/notes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "GET",
+      "path": "/api/notes/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "rowVersion": 1,
+        "text": "hello"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/notes",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "the requested tenant context is outside the caller's tenant scope",
+        "instance": "/api/notes",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/notes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/notes/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "rowVersion": 1,
+        "text": "from support"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/notes/{id}",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "switching to a tenant outside your own requires a reason of 1 to 200 characters in the x-access-reason header",
+        "instance": "/api/notes/{id}",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/notes",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "the requested tenant context is outside the caller's tenant scope",
+        "instance": "/api/notes",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/notes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/notes/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "rowVersion": 1,
+        "text": "first note"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/api/notes",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "the requested tenant context is outside the caller's tenant scope",
+        "instance": "/api/notes",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/notes",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "the requested tenant context is outside the caller's tenant scope",
+        "instance": "/api/notes",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "PATCH",
+      "path": "/api/notes",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/notes",
+        "instance": "/api/notes",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/notes",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "the requested tenant context is outside the caller's tenant scope",
+        "instance": "/api/notes",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "email": null,
+        "emailVerified": null,
+        "id": "<volatile:key>",
+        "permissions": [],
+        "role": null,
+        "tenantId": "<volatile:key>"
+      }
+    }
+  ]
+}

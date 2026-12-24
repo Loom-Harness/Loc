@@ -177,6 +177,12 @@ export const R = {
     "row-data gate (an in-app `exists` over other rows), so the refusal turns on data, not on the " +
     "caller; the fixture's own `test e2e` drives both the refused (403/409) and the admitted arm " +
     "— see the gate-position block in the .ddd",
+  /** COVERED (by the fixture).  A `policy { deny }` over an event stream hides
+   *  every folded row from every caller.  The emitted census cannot locate an
+   *  event-stream read (#7980), so the pin is not redirected. */
+  streamDenyByFixture:
+    "`policy deny` over an event stream, decided on the folded row for every caller; the fixture's " +
+    "own `test e2e` asserts the 404 and the empty list",
   /** COVERED (by the fixture).  The gate reads the call's own arguments, not
    *  who is calling: a second principal is refused or admitted exactly as the
    *  first.  The fixture's own `test e2e` drives the refused (403) and the

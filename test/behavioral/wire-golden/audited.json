@@ -304,48 +304,54 @@
       "method": "GET",
       "path": "/api/orders/{id}/history",
       "status": 200,
-      "body": [
-        {
-          "action": "create",
-          "actor": null,
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "R1",
-              "before": null,
-              "field": "reference"
-            },
-            {
-              "after": 2,
-              "before": null,
-              "field": "quantity"
-            },
-            {
-              "after": 0,
-              "before": null,
-              "field": "status"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "cancel",
-          "actor": null,
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": 3,
-              "before": 0,
-              "field": "status"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": null,
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "R1",
+                "before": null,
+                "field": "reference"
+              },
+              {
+                "after": 2,
+                "before": null,
+                "field": "quantity"
+              },
+              {
+                "after": 0,
+                "before": null,
+                "field": "status"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          },
+          {
+            "action": "cancel",
+            "actor": null,
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": 3,
+                "before": 0,
+                "field": "status"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 26,
@@ -368,43 +374,49 @@
       "method": "GET",
       "path": "/api/shipments/{id}/history",
       "status": 200,
-      "body": [
-        {
-          "action": "create",
-          "actor": null,
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "SH-1",
-              "before": null,
-              "field": "code"
-            },
-            {
-              "after": false,
-              "before": null,
-              "field": "dispatched"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "dispatch",
-          "actor": null,
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": true,
-              "before": false,
-              "field": "dispatched"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": null,
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "SH-1",
+                "before": null,
+                "field": "code"
+              },
+              {
+                "after": false,
+                "before": null,
+                "field": "dispatched"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          },
+          {
+            "action": "dispatch",
+            "actor": null,
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": true,
+                "before": false,
+                "field": "dispatched"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 29,

@@ -1,3 +1,4 @@
+import { ref } from "../../../generator/_imports/symbol.js";
 import { refType, tsDeclSlot, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { requestComponentNamer } from "../../../generator/_openapi/request-component-names.js";
@@ -21,14 +22,7 @@ import {
   tsInstantWire,
   tsIntegerRange,
 } from "../../../generator/typescript/codec-spelling.js";
-import {
-  historyMapperName,
-  historyNeedsPrincipal,
-  historyReaderArgs,
-  historyReaderName,
-  historySelectStatement,
-  renderHistoryEntryMapper,
-} from "../../../generator/typescript/emit/audit-history.js";
+import { historyReaderRef } from "../../../generator/typescript/emit/history-query.js";
 import {
   authModule,
   barrel,
@@ -56,11 +50,6 @@ import { createInputFields, wireCreateDefault } from "../../../ir/enrich/wire-pr
 import { isChangeAudited } from "../../../ir/plan/change-audit.js";
 import { findLadder, ladderPredicates } from "../../../ir/plan/gate-ladder.js";
 import {
-  type HistoryActorHosts,
-  historyActorTenant,
-  resolvesHistoryActors,
-} from "../../../ir/plan/history-actor.js";
-import {
   QUERY_PARAM_MISMATCH_MESSAGES,
   type QueryParamMismatchKind,
   servesDerivedRoute,
@@ -72,6 +61,7 @@ import { serverDefaultedFields } from "../../../ir/plan/server-default.js";
 import {
   PAGED_DEFAULT_PAGE,
   PAGED_DEFAULT_PAGE_SIZE,
+  PAGED_DIRECTIONS,
   PAGED_MAX_PAGE,
   PAGED_MAX_PAGE_SIZE,
   pagedReturn,
@@ -87,7 +77,6 @@ import type {
   FindIR,
   InvariantIR,
   OperationIR,
-  PayloadIR,
   RepositoryIR,
   TypeIR,
 } from "../../../ir/types/loom-ir.js";
@@ -164,73 +153,10 @@ export function txWrapperCall(usingMikro: boolean): string {
 
 // ── Entity history — `GET /<agg>/{id}/history` (docs/audit.md) ──────────────
 
-/** The per-entity history read.  Three things make it safe, in order:
- *
- *  1. **The gate.** `historyFind.requires` is the aggregate's own list-read
- *     gate, copied at enrichment — so history is never easier to reach than
- *     the entity read it replays.  Fails → 403, before any query runs.
- *
- *  2. **Entity reachability.** `audit_records` is a cross-context machinery
- *     table: it carries `target_type`/`target_id` and NO tenant column, so
- *     there is nothing on it for a capability query-filter to scope.  Scoping
- *     is therefore done on the ENTITY: the handler resolves the row through
- *     `repo.findById`, which already carries every capability predicate
- *     (`tenantOwned`'s tenant floor included) and honours the find's
- *     `ignoring` stance.  A row the caller cannot read yields 404 here — the
- *     same answer the entity read gives, so history discloses nothing about
- *     rows in another tenant, not even their existence.
- *
- *  3. **The mask.** The row → entry mapper drops each `mask unless` field's
- *     change entry for a caller who fails the predicate.
- *
- *  All three are needed: the gate alone leaks across tenants, reachability
- *  alone leaks masked fields to legitimate readers, and the mask alone leaves
- *  the endpoint open. */
-/** The module-scope reader every history read calls — the derived route and a
- *  `queryHandler`'s `let h = Repo.history(id)` alike, so the trail has one
- *  implementation per aggregate.  It answers `null` when the row is absent or
- *  outside the caller's scope: the entity read resolves it, carrying every
- *  capability predicate (`tenantOwned`'s floor included) and the read's
- *  `ignoring` stance.  The read gate is the caller's, ahead of this call. */
-function emitHistoryReader(
-  ctx: Pick<BoundedContextIR, "name" | "payloads">,
-  agg: EnrichedAggregateIR,
-  usingMikro: boolean,
-  dbType: string,
-  resolvesActors = false,
-  /** The context's database, on a deployable with several: the reader takes
-   *  its handle through `onDatabase` at entry. */
-  database?: string,
-): string[] {
-  const masked = historyNeedsPrincipal(ctx.payloads, agg);
-  const principal = masked
-    ? `, currentUser: import("${authModule("user-types")}").User | null`
-    : "";
-  const mapped = `__rows.map((r) => ${historyMapperName(agg)}(${masked ? "r, currentUser" : "r"}))`;
-  const tenant = historyActorTenant(agg);
-  return [
-    `export async function ${historyReaderName(agg)}(${database === undefined ? "db" : "__given"}: ${dbType}, repo: ${refType(repositorySymbol(agg))}, id: string${principal}): Promise<${TT.AuditEntry}[] | null> {`,
-    ...(database === undefined ? [] : [`  const db = ${ownHandle(database, "__given")};`]),
-    `  const __target = await repo.findById(${T.Ids}.${agg.name}Id(id));`,
-    `  if (!__target) return null;`,
-    ...historySelectStatement(ctx.name, agg, usingMikro).map((l) => `  ${l}`),
-    // The actors are resolved when the trail is read, against the tenant that
-    // owns the viewed row: the name is never in the audit row.
-    ...(resolvesActors && tenant
-      ? [
-          `  return ${T.resolveHistoryActors}(db, ${mapped}, ${
-            tenant.kind === "self"
-              ? "String(__target.id)"
-              : `String(__target.${tenant.field} ?? "")`
-          });`,
-        ]
-      : [`  return ${mapped};`]),
-    `}`,
-  ];
-}
-
+/** The derived history route.  Its gate, `historyFind.requires`, runs ahead of
+ *  the read; the row's own scope and the serializer are the reader's
+ *  (`emit/history-query.ts`). */
 function emitHistoryRoute(
-  payloads: readonly PayloadIR[],
   agg: EnrichedAggregateIR,
   find: FindIR,
   /** The context's `httpStatus` overrides.  This route's declared set is
@@ -276,25 +202,13 @@ function emitHistoryRoute(
       `    if (!(${renderModuleExpr(findGate)})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: find ${find.name}`)});`,
     );
   }
-  // Fail-closed principal for the mask pass: unauthenticated → null → every
-  // masked field's change entry is dropped.  Bound only when there is a mask;
-  // otherwise the mapper takes no principal (and the project need not carry an
-  // `auth/user-types` module at all).
-  if (historyNeedsPrincipal(payloads, agg)) {
-    out.push(
-      `    const __histUser = (c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser") ?? null;`,
-    );
-  }
-  // (2) and (3) above — the shared reader resolves the row through the entity
-  // read (the audit table has no tenant column to filter on) and maps the
-  // trail through the mask.
-  out.push(
-    `    const __entries = await ${historyReaderName(agg)}(${historyReaderArgs(payloads, agg, "db", "repo", "id", "__histUser")});`,
-  );
+  // The reader resolves the row through the entity
+  // read and serializes the trail.
+  out.push(`    const __entries = await ${historyReaderRef(agg)}(db, id);`);
   // RS-27, same site class as the getById route above: history is a by-id read,
   // so its 404 carries the same sentence.
   out.push(`    if (!__entries) ${tsNotFoundThrow(agg.name, "id")}`);
-  out.push(`    return c.json(__entries, 200);`);
+  out.push(`    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, __entries, 200);`);
   out.push(`  },`);
   out.push(`);`);
   return out;
@@ -317,9 +231,6 @@ export function buildRoutesFile(
   // instead of drizzle's `db.transaction` + `tx.insert(schema.<table>)`.  The
   // drizzle default keeps `usingMikro = false`, so its output is byte-identical.
   usingMikro = false,
-  // What this deployable resolves a history actor against
-  // (`src/ir/plan/history-actor.ts`); absent when it resolves none.
-  historyActors?: HistoryActorHosts,
   /** The context's database, on a deployable keeping state in several
    *  (`ownHandle`): the router's handle is taken through `onDatabase`. */
   database?: string,
@@ -568,7 +479,7 @@ export function buildRoutesFile(
           `  page: z.coerce.number().int().min(1).max(${PAGED_MAX_PAGE}).default(${PAGED_DEFAULT_PAGE}),`,
           `  pageSize: z.coerce.number().int().min(1).max(${PAGED_MAX_PAGE_SIZE}).default(${PAGED_DEFAULT_PAGE_SIZE}),`,
           `  sort: z.enum([${[...sortableFields(agg), ""].map((f) => JSON.stringify(f)).join(", ")}]).default("id"),`,
-          `  dir: z.string().default("asc"),`,
+          `  dir: ${SORT_DIR_ZOD},`,
         );
       }
       lines.push(`}).openapi("${upperFirst(find.name)}Query");`);
@@ -677,28 +588,7 @@ export function buildRoutesFile(
   // The router.  Audited / provenanced aggregates also receive `db` +
   // `events` so the operation can run its save + audit insert + provenance
   // flush in one transaction.
-  // The per-aggregate history mapper — module scope, beside the schemas, so the
-  // route handler stays a few lines.  It is where `mask unless` composes into
-  // the trail (see `renderHistoryEntryMapper`).
-  if (historyFind) {
-    lines.push(renderHistoryEntryMapper(ctx.payloads, agg));
-    lines.push("");
-  }
-
   const dbType = usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${TT.schema}>`;
-  if (historyFind) {
-    lines.push(
-      ...emitHistoryReader(
-        ctx,
-        agg,
-        usingMikro,
-        dbType,
-        resolvesHistoryActors(historyActors, ctx, agg),
-        database,
-      ),
-      "",
-    );
-  }
   // A change-audited aggregate's history read queries the built-in store, so
   // its router takes `db` as well (`routes.ts` mounts it with the same rule).
   const routerParams =
@@ -720,16 +610,12 @@ export function buildRoutesFile(
   // Entity history — `GET /{id}/history` (docs/audit.md).  Two segments, so it
   // cannot be shadowed by the `/{id}` param route below the way a static
   // one-segment find can; registered here anyway to keep the reads together.
-  // The reader above stays: a handler's `Repo.history(id)` calls it whether or
-  // not the derived route is served.
   if (
     historyFind &&
     servesDerivedRoute(ctx, "get", `${API_BASE_PATH}/${routeSegmentFor(agg.name)}/{id}/history`)
   ) {
     lines.push(
-      ...emitHistoryRoute(ctx.payloads, agg, historyFind, ctx.structuralErrorStatuses).map(
-        (l) => `  ${l}`,
-      ),
+      ...emitHistoryRoute(agg, historyFind, ctx.structuralErrorStatuses).map((l) => `  ${l}`),
     );
     lines.push("");
   }
@@ -934,11 +820,11 @@ export const QUERY_BOOL = `z.preprocess((v) => (v === "true" || v === "1" ? true
  *  strings too, but each already has a parse or pattern a NUL cannot pass. */
 const NO_NUL = '.refine((s: string) => !s.includes("\\u0000"))';
 
-/** The base a plain `string` field starts from — the marker for "this field is
- *  a bare string and wants the NUL guard".  `guid`/`datetime`/`money` cross as
- *  strings too but each carries a parse or pattern a NUL cannot pass, so they
- *  are deliberately not matched here. */
-const PLAIN_STRING_BASE = "z.string()";
+/** A plain `string` in a request, wherever it sits: a field, an optional, a
+ *  list element, a union arm.  `emitWireSchema` recognises it as a field's base
+ *  and moves the guard behind the field's own checks.  `guid`/`datetime`/`money`
+ *  cross as strings too but each carries a parse or pattern a NUL cannot pass. */
+const REQUEST_STRING = `z.string()${NO_NUL}`;
 
 /** The bound carries the cross-backend range sentence (RS-42) rather than
  *  zod's own text, which is both framework-worded and zod-major-specific
@@ -995,7 +881,7 @@ const QUERY_PRIMITIVE: Record<WirePrimitive, string> = {
   money: T.moneySchema,
   // A query string is the same Postgres `text` a body string is, so it gets
   // the same NUL guard — without it a `%00` reached the driver as a 500.
-  string: `z.string()${NO_NUL}`,
+  string: REQUEST_STRING,
   bool: QUERY_BOOL,
   datetime: `z.coerce.date(${queryMismatch("datetime")})`,
   date: QUERY_DATE,
@@ -1008,12 +894,15 @@ const QUERY_PRIMITIVE: Record<WirePrimitive, string> = {
   AuditEntry: "z.never()",
 };
 
+/** The `dir` parameter of a paged read. */
+export const SORT_DIR_ZOD = `z.enum(${JSON.stringify(PAGED_DIRECTIONS).replace(",", ", ")}).default("asc")`;
+
 export const BODY_PRIMITIVE: Record<WirePrimitive, string> = {
   int: `z.number().int()${INT32}`,
   long: `z.number().int()${LONG_SAFE}`,
   decimal: "z.number()",
   money: T.moneySchema,
-  string: "z.string()",
+  string: REQUEST_STRING,
   bool: "z.boolean()",
   datetime: BODY_DATETIME,
   date: BODY_DATE,
@@ -1069,14 +958,10 @@ export function zodFor(t: TypeIR, context: "create-body" | "body" | "query" = "b
   }
   const info = wireTypeInfo(t, "request");
   if (info.isNullable) {
-    // A NULLABLE collection keeps "omitted → null", so the create-body
-    // collection default below must not fire inside it: `legs: Leg[]?` has to
-    // stay able to distinguish "not supplied" from "supplied empty".  Only the
-    // collection default is suppressed — the nullable-bool path is unchanged.
-    const inner = peelNullable(t);
-    const innerContext =
-      context === "create-body" && wireTypeInfo(inner, "request").isCollection ? "body" : context;
-    return nullishZod(zodFor(inner, innerContext));
+    // A NULLABLE type keeps "omitted → null" (D-ABSENCE-MODEL), so neither
+    // create-body default below fires inside it: `legs: Leg[]?` and
+    // `flag: bool?` stay able to say "not supplied".
+    return nullishZod(zodFor(peelNullable(t), context === "create-body" ? "body" : context));
   }
   if (info.isCollection) {
     const arr = `z.array(${zodFor(peelCollection(t), context)})`;
@@ -1201,7 +1086,9 @@ export function zodForResponseInner(t: TypeIR): string {
       // list so this route schema and every other target name the same two keys.
       return `z.object({ ${provenancedEntries(
         zodForResponseInner(info.carried!),
-        `${provenanceLineageRef()}.nullable()`,
+        // Lazy: `.nullable()` on the registered schema itself would make the
+        // shared component nullable (`nullishZod`).
+        `z.lazy(() => ${provenanceLineageRef()}).nullable()`,
       )
         .map(([k, v]) => `${k}: ${v}`)
         .join(", ")} })`;
@@ -1288,8 +1175,8 @@ export function emitWireSchema(
   const out: string[] = [];
   out.push(`${declPrefix} = z.object({`);
   for (const f of fields) {
-    let schema = f.base;
-    const isPlainString = f.base === PLAIN_STRING_BASE;
+    const isPlainString = f.base === REQUEST_STRING;
+    let schema = isPlainString ? "z.string()" : f.base;
     const patterns = chainByField.get(f.name);
     if (patterns) {
       // A DECLARED numeric bound is authoritative and lies inside int32, so the

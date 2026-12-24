@@ -38,7 +38,7 @@ import {
   type CallableFeature,
   callableSiteOf,
 } from "../callable-sites.js";
-import type { Model, Parameter } from "../generated/ast.js";
+import { isProjection, type Model, type Parameter } from "../generated/ast.js";
 import { modelContents } from "./model-contents.js";
 
 /** The callable sites whose lowerer passes `defaults: false` to
@@ -60,7 +60,6 @@ const DEFAULT_DROPPING_SITES: ReadonlySet<string> = new Set([
 /** `loom.param-default-unsupported` — one error per defaulted parameter at a
  *  site that drops defaults. */
 function checkDroppedParamDefaults(node: AstNode, label: string, accept: ValidationAcceptor): void {
-  if (!DEFAULT_DROPPING_SITES.has(node.$type)) return;
   const params: readonly Parameter[] =
     "params" in node && Array.isArray(node.params) ? (node.params as Parameter[]) : [];
   for (const p of params) {
@@ -95,9 +94,12 @@ function deny(accept: ValidationAcceptor, node: AstNode, property: string, messa
 
 export function checkCallableSites(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
+    // A projection's parameters are query parameters, optional through `T?`
+    // alone (D-PROJECTION-PARAMS); it takes no callable modifier or clause.
+    if (isProjection(node)) checkDroppedParamDefaults(node, "a projection", accept);
     const site = callableSiteOf(node.$type);
     if (!site) continue;
-    checkDroppedParamDefaults(node, site.label, accept);
+    if (DEFAULT_DROPPING_SITES.has(node.$type)) checkDroppedParamDefaults(node, site.label, accept);
     for (const feature of CALLABLE_FEATURES) {
       // `loom.rate-limit-placement` reports it, naming where it does stand.
       if (feature === "rateLimited") continue;

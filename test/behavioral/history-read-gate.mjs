@@ -80,11 +80,11 @@ async function ledger(send, check) {
       no.status === 403 && !/LABEL|PIN|EMAIL|PHONE|u-clerk/.test(no.text), no);
     const yes = await send("auditor", "GET", path);
     check(`admitted: the ${door} answers a caller the policy admits both entries`,
-      yes.status === 200 && yes.body.length === 2 && yes.text.includes("LABEL-1") && yes.text.includes("LABEL-2"), yes);
-    const change = (field) => yes.body?.[1]?.changes.find((c) => c.field === field);
+      yes.status === 200 && yes.body.total === 2 && yes.body.items.length === 2 && yes.text.includes("LABEL-1") && yes.text.includes("LABEL-2"), yes);
+    const change = (field) => yes.body?.items?.[1]?.changes.find((c) => c.field === field);
     check(`recorded: the ${door} shows a masked and a sensitive value as recorded, nested ones too`,
       change("pin")?.before === "PIN-1" && change("pin")?.after === "PIN-2" && change("email")?.after === "EMAIL-2" &&
-        change("contact")?.before.phone === "PHONE-1" && change("contact")?.after.phone === "PHONE-2", yes.body?.[1]);
+        change("contact")?.before.phone === "PHONE-1" && change("contact")?.after.phone === "PHONE-2", yes.body?.items?.[1]);
     check(`recorded: the ${door} shows no internal field`, !/INTERNAL|"note"/.test(yes.text), yes);
   }
   const gone = await send("clerk", "GET", "/api/accounts/00000000-0000-4000-8000-000000000000/history");

@@ -115,7 +115,7 @@ export function workflowWritePoint(
       transaction: "from-send",
       opensAt,
       stages: false,
-      steps: postBodySteps(wf, ctx, true, durable),
+      steps: postBodySteps(wf, ctx, true, durable, true),
     };
   }
   if (wf.transactional || opensAt >= 0) {
@@ -124,11 +124,11 @@ export function workflowWritePoint(
       transaction: "held",
       ...(level === undefined ? {} : { level }),
       stages: false,
-      steps: postBodySteps(wf, ctx, true, durable),
+      steps: postBodySteps(wf, ctx, true, durable, true),
     };
   }
   const stages = bodyWritesBeforeEnd(wf);
-  const after = postBodySteps(wf, ctx, true, durable);
+  const after = postBodySteps(wf, ctx, true, durable, true);
   const writes = stages || after.some((st) => WRITES.has(st.kind));
   const steps: WritePointStep[] = [
     ...(stages ? [{ kind: "staged-writes" as const }] : []),

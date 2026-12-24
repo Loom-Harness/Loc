@@ -29,31 +29,15 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   },
   {
     issue: "#7864",
-    what: "an enum a relayed event carries is revived by a name nothing imports",
-    error: /host\/workflows\.ts:\d+ TS2304 Cannot find name 'Colour'/,
-    cells: ["type/foldedProjection.enum.{opt,list}", "type/foldedProjection.voNest.opt"],
-  },
-  {
-    issue: "#7864",
     what: "a `money[]` or `decimal[]` state column takes strings and is given numbers",
     error: /TS2322 Type '(?:Decimal|number)\[\]' is not assignable to type 'string\[\]'/,
-    cells: ["type/{foldedProjection,workflowState}.{money,decimal}.list"],
+    cells: ["type/foldedProjection.{money,decimal}.list"],
   },
   {
     issue: "#7864",
     what: "an optional money fold dereferences null",
     error: /host\/projections\.ts:\d+ TS2531 /,
     cells: ["type/foldedProjection.money.opt"],
-  },
-  {
-    issue: "#7864",
-    what: "workflow state of this type is not on the state a create builds",
-    error:
-      /host\/workflows\.ts:\d+ TS2(?:339 Property 'f' does not exist|345 .*'WState|345 .*\{ h: HId; f: string; \}')/,
-    cells: [
-      "type/workflowState.{money,decimal}.opt",
-      "type/workflowState.{vo,voMoney,voNest}.{plain,opt}",
-    ],
   },
 
   // ── Node: storage shapes ────────────────────────────────────────────────
@@ -79,10 +63,17 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   },
   {
     issue: "#7927",
-    what: "two contexts' projections or domain services share a name",
+    what: "two contexts' projections share a name",
     error:
       /(?:query-projections|host\/services|a\/routes)\.ts:\d+ TS(?:2300|2308|2323|2352|2393|2451) /,
-    cells: ["contexts/{projection,domainService}.*"],
+    cells: ["contexts/projection.*"],
+  },
+  {
+    issue: "#7927",
+    what: "the same: one `sameWire` and one `readQuerySame` serve both contexts' rows",
+    error:
+      /host\/query-projections\.ts:\d+ TS2345 .*(?:type 'Left' is not assignable to parameter of type 'Right'|Handler<Env, "\/same")/s,
+    cells: ["contexts/projection.{same,different}"],
   },
 
   // ── Node: `currentUser` ─────────────────────────────────────────────────
@@ -97,17 +88,15 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   {
     issue: "#7733",
     what: "the emitter's local and the author's binding meet in one function",
-    error:
-      /(?:routes|dispatch|workflows)\.ts:\d+ TS(?:2300|2322|2339|2345|2349|2448|2451|2454|2698|7006|7022) /,
-    cells: [
-      "name/{workflowLet,workflowParam}.{body,deferredDispatcher,requestLog,requireJsonContentType}",
-      "name/{workflowLet,workflowParam}.tx",
-      "name/reactorLet.state",
-      "name/commandHandlerLet.tx",
-      "name/handlerParam.{deferredDispatcher,params,requireJsonContentType,tx}",
-      "name/queryHandlerLet.params",
-      "name/pagedHandlerParam.{hRepository,result}",
-    ],
+    error: /routes\.ts:\d+ TS(?:2339|2451|7006) /,
+    cells: ["name/pagedHandlerParam.hRepository"],
+  },
+
+  {
+    issue: "#8507",
+    what: "a field's backing slot meets a slot the class keeps for itself",
+    error: /c\/\w+\.ts:\d+ TS2(?:300|322|717) /,
+    cells: ["name/field.events"],
   },
 
   {
@@ -115,7 +104,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     what: "a repository's variable, its aggregate's plural, meets the emitter's local",
     error:
       /(?:routes|dispatch|services)\.ts:\d+ TS(?:2300|2339|2345|2349|2448|2451|2454|2554|7006|7022) /,
-    cells: ["lowered/plural.{Db,Events,Query,R,Result,Tx,V}"],
+    cells: ["lowered/plural.{Query,R,V}"],
   },
   {
     issue: "#8294",
@@ -128,17 +117,15 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   },
   {
     issue: "#8294",
+    what: "the same, in the workflow store",
+    error: /host\/workflows\.store\.ts:\d+ TS(?:2339|2345) .*PgSchema<"c">/s,
+    cells: ["lowered/workflow.CSchema"],
+  },
+  {
+    issue: "#8294",
     what: "an adapter's factory is imported beside a function of its name",
     error: /platform\/resources\/ports\.ts:\d+ TS2(?:440|554|741) /,
     cells: ["lowered/adapter.CallPort"],
-  },
-
-  // ── Node on MikroORM: the behavioural corpus ───────────────────────────
-  {
-    issue: "#7934",
-    what: "a workflow answers its saga row through a cast the row class does not allow",
-    error: /host\/workflows\.ts:\d+ TS2352 .*'HoldRow'/,
-    cells: ["corpus/workflow-tx-continuation"],
   },
 
   // ── Node: a type name the modules it lands in already hold ──────────────
@@ -148,7 +135,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     error: /^(?:host\/app|host\/boot|host\/workflows)\.ts:\d+ TS\d+ /,
     cells: [
       "landing/event.NoopDomainEventDispatcher",
-      "landing/workflow.{DELIVERY_TARGETS,DURABLE_EVENT_TYPES,DeliveryTarget,EventOrigin,FRAME_DESTINATION,InProcessDispatchOptions,OutboxClaim,PARK_UNDESTINED,PICK_DELIVERY,ReferencedInUseError,WState}",
+      "landing/workflow.{DELIVERY_TARGETS,DURABLE_EVENT_TYPES,DeliveryTarget,EventOrigin,FRAME_DESTINATION,InProcessDispatchOptions,OutboxClaim,PARK_UNDESTINED,PICK_DELIVERY,ReferencedInUseError}",
     ],
   },
   {
