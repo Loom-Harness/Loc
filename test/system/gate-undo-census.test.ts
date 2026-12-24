@@ -462,9 +462,7 @@ const ROWS: readonly Row[] = [
         "const order = await orders.getById(cmd.id);\n    await tx.select().from(schema.orders);",
       ),
     ],
-    // `dispatch.ts` may still name tables (`UNCONVERTED`); the generator joins
-    // here when it no longer may.
-    refusedBy: ["census"],
+    refusedBy: ["generator", "census"],
   },
   {
     undo: "a module that is no store imports the tables",
