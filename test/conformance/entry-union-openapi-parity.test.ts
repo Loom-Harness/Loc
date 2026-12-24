@@ -57,7 +57,7 @@ describe("expected-failure entry routes publish the operation union split", () =
     for (const r of ROUTES) {
       expect(src).toContain(`.openapi("${r.success}")`);
       const at = src.indexOf(`path: ${r.node}`);
-      const block = src.slice(at, src.indexOf("async (httpCtx)", at));
+      const block = src.slice(at, src.indexOf("async (c)", at));
       expect(block).toContain(`schema: ${r.success}`);
       expect(block).toContain(
         '409: { description: "Conflict", content: { "application/problem+json": { schema: z.union([ProblemDetails, PaymentDeclinedProblem]) } } }',

@@ -78,7 +78,7 @@ const CASES: Case[] = [
     // The reference pair's scaffold asks the probe through the api (`can SalesApi.completeTask(id)`).
     disabled:
       design === "shadcn"
-        ? "disabled={ (!taskCanComplete.data?.allowed) } disabledReason="
+        ? "disabled={ (!canCompleteTask.data?.allowed) } disabledReason="
         : "disabled={ canComplete.data?.allowed === false } disabledReason=",
     ungated: /canRename|can_rename/,
   })),
@@ -243,7 +243,7 @@ describe("vue: an `Action` over an async record binds its hooks to a getter id",
     expect(page).toContain('reactive(useCompleteTask(() => taskById.data?.id ?? ""))');
     expect(page).toContain('reactive(useCanCompleteTask(() => taskById.data?.id ?? ""))');
     expect(api).toContain("export function useCompleteTask(id: MaybeRefOrGetter<string>)");
-    expect(api).toContain("api.post(`/tasks/${seg(toValue(id))}/complete`");
+    expect(api).toContain("api.post(`/tasks/${pathSegment(toValue(id))}/complete`");
     expect(api).toContain('queryKey: computed(() => ["tasks", toValue(id), "can", "complete"])');
   });
 });

@@ -16,7 +16,7 @@
 // The repository read path was the FIRST half of that fix and this file pinned
 // only that half — which is why the RAW-ROW read routes kept shipping `.000Z`
 // for another wave: a folded projection / workflow instance / raw-table query
-// projection hands a persistence row straight to `httpCtx.json(...)`, so a
+// projection hands a persistence row straight to `c.json(...)`, so a
 // `datetime` column reaches `JSON.stringify` as a JS `Date` and serialises
 // through `Date.prototype.toJSON` — a bare `toISOString()`.  It surfaced as a
 // `behavioral-mikroorm` failure on #3023 (`GET /api/projections/order_board/
@@ -61,9 +61,9 @@ describe("node datetime wire form", () => {
   it("trims the zero fraction on required and optional datetime fields", async () => {
     const files = await generateSystemFiles(SOURCE);
     const repo = [...files].find(([p]) => p.endsWith("/widget.wire.ts"))![1];
-    expect(repo).toContain(`releasedAt: (root.releasedAt as Date)${TRIM}`);
+    expect(repo).toContain(`releasedAt: (widget.releasedAt as Date)${TRIM}`);
     expect(repo).toContain(
-      `retiredAt: (root.retiredAt == null ? null : (root.retiredAt as Date)${TRIM})`,
+      `retiredAt: (widget.retiredAt == null ? null : (widget.retiredAt as Date)${TRIM})`,
     );
     // No bare `.toISOString()` survives on the wire path — that spelling is
     // precisely the `.000Z` divergence.
@@ -90,7 +90,7 @@ describe("node datetime wire form", () => {
 });
 
 // The RAW-ROW read surfaces: no repository `toWire` stands between the
-// persistence row and `httpCtx.json`, so each emitter must canonicalise the
+// persistence row and `c.json`, so each emitter must canonicalise the
 // `datetime` props itself.  One source (`src/generator/typescript/
 // raw-row-wire.ts`) builds the helper from `canonicalIsoExpr`, so the trim
 // literal below is still the only spelling in the tree.
@@ -163,8 +163,8 @@ describe("node datetime wire form — raw persistence rows", () => {
         // the one row through it.
         const routes = files.get("d/a/routes.ts")!;
         const dispatch = files.get("d/c/dispatch.ts")!;
-        expect(routes).toContain("wireList(r.map((e) => orderBoardWire(e)))");
-        expect(dispatch).toContain("return orderBoardWire(r);");
+        expect(routes).toContain("wireList(result.map((e) => orderBoardWire(e)))");
+        expect(dispatch).toContain("return orderBoardWire(result);");
         // The pre-fix spelling: the row handed over verbatim.  This is the exact
         // text that shipped `.000Z`.
         for (const src of [proj, routes, dispatch]) {
@@ -181,8 +181,8 @@ describe("node datetime wire form — raw persistence rows", () => {
         const files = await generateSystemFiles(RAW_SOURCE(persistence));
         const wf = files.get("d/host/workflows.ts")!;
         expect(wf).toContain(RAW_HELPER);
-        expect(wf).toContain("rows.map((r) => ({ ...r, startedAt: __wireInstant(r.startedAt) }))");
-        expect(wf).toContain("{ ...row, startedAt: __wireInstant(row.startedAt) }");
+        expect(wf).toContain("rows.map((r) => ({ ...r, startedAt: wireInstant(r.startedAt) }))");
+        expect(wf).toContain("{ ...row, startedAt: wireInstant(row.startedAt) }");
         expect(wf).not.toMatch(/json\(rows as unknown as/);
         expect(wf).not.toMatch(/json\(row as unknown as/);
       });
@@ -244,8 +244,8 @@ system N {
 }`);
     const proj = files.get("d/host/projections.ts")!;
     // Both reads go through the row's serializer.
-    expect(files.get("d/a/routes.ts")!).toContain("wireList(r.map((e) => labelsWire(e)))");
-    expect(files.get("d/c/dispatch.ts")!).toContain("return labelsWire(r);");
+    expect(files.get("d/a/routes.ts")!).toContain("wireList(result.map((e) => labelsWire(e)))");
+    expect(files.get("d/c/dispatch.ts")!).toContain("return labelsWire(result);");
     expect(proj).toContain("return labelsRowWire(row);");
     const wire = files.get("d/host/projections.wire.ts")!;
     expect(wire).toContain("orderRef: r.orderRef,");
@@ -300,7 +300,7 @@ function answerOf(files: Map<string, string>, opName: string, result: unknown): 
   const fn = dispatch.slice(fnAt, dispatch.indexOf("\n}\n", fnAt));
   const answer = [...fn.matchAll(/^\s+return (.*);$/gm)]
     .map((m) => m[1]!)
-    .filter((a) => a !== "__response");
+    .filter((a) => !/^result\d*$/.test(a));
   const record = answer.find((a) => a.startsWith("wireArm("));
   const wires = files.get("d/c/record-wires.ts") ?? "";
   // The kit's marks return their argument; the imports are types or those.
@@ -308,7 +308,7 @@ function answerOf(files: Map<string, string>, opName: string, result: unknown): 
     ? `const wire = (v) => v, wireArm = (type, v) => ({ type, ...v });
        ${wires.slice(wires.indexOf("export function")).replace(/^export /gm, "")}
        return (${/(\w+)\)\)$/.exec(record)![1]}: unknown) => ${record};`
-    : `return (r: unknown) => ${answer.at(-1)};`;
+    : `return (${/result\d*/.exec(answer.at(-1)!)![0]}: unknown) => ${answer.at(-1)};`;
   const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022 } });
   return JSON.parse(JSON.stringify(new Function(js.outputText)()(result)));
 }

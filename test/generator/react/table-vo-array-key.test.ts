@@ -44,7 +44,7 @@ const page = (table: string) => `
 `;
 
 const emit = async (table: string): Promise<string> =>
-  (await generateSystemFiles(page(table))).get("web/src/pages/product_breaks.tsx")!;
+  (await generateSystemFiles(page(table))).get("web/src/pages/product-breaks.tsx")!;
 
 describe("Table row key", () => {
   it("keys a value-object array's rows on the index", async () => {

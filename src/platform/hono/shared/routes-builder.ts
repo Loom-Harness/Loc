@@ -1235,10 +1235,26 @@ const queryMismatch = (kind: QueryParamMismatchKind): string =>
  *  query mismatch sentence. */
 const QUERY_DATE = `z.string().date(${queryMismatch("date")})`;
 
+/** A required `json` value.  `z.unknown()` alone accepts `undefined`, so a
+ *  request that omits the field would pass, and the served document would call
+ *  it optional.  An optional one adds `.nullish()` back. */
+const REQUIRED_JSON = "z.unknown().nonoptional()";
+
+/** A number read off a query or path value.  `Number("")` is `0`, so an empty
+ *  value is turned into one that does not parse and refused as the mismatch it
+ *  is.  Query schemas take no chained refinements; bodies, which do, never
+ *  coerce. */
+const blankIsNoNumber = (parse: string): string =>
+  `z.preprocess((v) => (v === "" ? Number.NaN : v), ${parse})`;
+
 const QUERY_PRIMITIVE: Record<WirePrimitive, string> = {
-  int: `z.coerce.number(${queryMismatch("integer")}).int(${queryMismatch("integer")})${INT32}`,
-  long: `z.coerce.number(${queryMismatch("integer")}).int(${queryMismatch("integer")})${LONG_SAFE}`,
-  decimal: `z.coerce.number(${queryMismatch("decimal")})`,
+  int: blankIsNoNumber(
+    `z.coerce.number(${queryMismatch("integer")}).int(${queryMismatch("integer")})${INT32}`,
+  ),
+  long: blankIsNoNumber(
+    `z.coerce.number(${queryMismatch("integer")}).int(${queryMismatch("integer")})${LONG_SAFE}`,
+  ),
+  decimal: blankIsNoNumber(`z.coerce.number(${queryMismatch("decimal")})`),
   money: T.moneySchema,
   // A query string is the same Postgres `text` a body string is, so it gets
   // the same NUL guard — without it a `%00` reached the driver as a 500.
@@ -1249,7 +1265,7 @@ const QUERY_PRIMITIVE: Record<WirePrimitive, string> = {
   // A `guid` lands in a `uuid` column: a value that is none is a 422 here, not
   // a driver error.
   guid: T.UuidString,
-  json: "z.unknown()",
+  json: REQUIRED_JSON,
   File: FILE_REF_ZOD,
   // A request never carries the history entry record (`loom.audit-entry-position`).
   AuditEntry: "z.never()",
@@ -1265,7 +1281,7 @@ export const BODY_PRIMITIVE: Record<WirePrimitive, string> = {
   datetime: BODY_DATETIME,
   date: BODY_DATE,
   guid: T.UuidString,
-  json: "z.unknown()",
+  json: REQUIRED_JSON,
   File: FILE_REF_ZOD,
   // A request never carries the history entry record (`loom.audit-entry-position`).
   AuditEntry: "z.never()",
@@ -1281,10 +1297,7 @@ const RESPONSE_PRIMITIVE: Record<WirePrimitive, string> = {
   datetime: "z.string()",
   date: "z.string()",
   guid: "z.string()",
-  // `z.unknown()` alone accepts `undefined`, so zod-openapi publishes the
-  // field as optional; a required `json` field is required on the wire, as
-  // the reference contract says.  An optional one adds `.nullish()` back.
-  json: "z.unknown().nonoptional()",
+  json: REQUIRED_JSON,
   File: FILE_REF_ZOD,
   // The entry schema the history route serves (`audit/history.ts`).
   AuditEntry: T.AuditEntryResponse,

@@ -11,6 +11,7 @@ import {
   tsLocal,
   tsNamed,
   tsNamespace,
+  tsPrivate,
   tsSpecifier,
 } from "../../../src/generator/_imports/ts.js";
 import { tsClashAlias } from "../../../src/generator/_symbols/plan.js";
@@ -481,6 +482,33 @@ describe("names a module declares itself", () => {
   it("refuses the same name offered by two slots", () => {
     expect(() => finalizeTsModule(mod(tsDeclSlot([inner]), tsDeclSlot([inner])), at)).toThrow(
       "'InnerSchema' is offered twice",
+    );
+  });
+});
+
+describe("a type the module declares for itself", () => {
+  const Db = tsPrivate("Db");
+  const own = [`type ${Db} = unknown;`, `export const open = (db: ${Db}): ${Db} => db;`];
+
+  it("keeps its name in a module that binds no other", () => {
+    expect(finalizeTsModule(own.join("\n"))).toBe(
+      "type Db = unknown;\nexport const open = (db: Db): Db => db;",
+    );
+  });
+
+  it("moves aside for a model type of the name, which keeps its own", () => {
+    const text = [
+      'import type { Db } from "./value-objects";',
+      ...own,
+      "export const of = (d: Db): Db => d;",
+    ].join("\n");
+    expect(finalizeTsModule(text)).toBe(
+      [
+        'import type { Db } from "./value-objects";',
+        "type _Db = unknown;",
+        "export const open = (db: _Db): _Db => db;",
+        "export const of = (d: Db): Db => d;",
+      ].join("\n"),
     );
   });
 });

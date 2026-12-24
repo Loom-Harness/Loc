@@ -45,11 +45,11 @@ describe("expected-failure entry result — node", () => {
     const wf = await fileEnding("node", "host/workflows.ts");
     const pay = section(wf, 'path: "/pay"', 'path: "/hold"');
     expect(pay).toContain("schema: z.union([ProblemDetails, PaymentDeclinedProblem])");
-    expect(pay).toMatch(/type: "PaymentDeclined" \};\n\s+throw __rollback;/);
+    expect(pay).toMatch(/type: "PaymentDeclined" \};\n\s+throw rollback;/);
     expect(pay).toContain(
-      'if (!(workflowResult.type === "PaymentDeclined")) await __deferred.flush();',
+      'if (!(workflowResult.type === "PaymentDeclined")) await deferredEvents.flush();',
     );
-    const answer = pay.indexOf("return answerProblem(httpCtx, 409,");
+    const answer = pay.indexOf("return answerProblem(c, 409,");
     const dispatch = pay.indexOf("for (const ev of workflowEvents)");
     expect(answer).toBeGreaterThan(0);
     expect(dispatch).toBeGreaterThan(answer);
@@ -59,13 +59,13 @@ describe("expected-failure entry result — node", () => {
   it("answers the correlated workflow's instance state for `return this`", async () => {
     const wf = await fileEnding("node", "host/workflows.ts");
     const hold = section(wf, 'path: "/hold"', "app.openapi(");
-    expect(hold).toContain('return answer(httpCtx, wireArm("Hold", holdInstanceWire('));
+    expect(hold).toContain('return answer(c, wireArm("Hold", holdInstanceWire(');
   });
 
   it("a commandHandler answers the aggregate arm through its serializer", async () => {
     const routes = await fileEnding("node", "/bank-api/routes.ts");
     expect(routes).toContain('return wireArm("Account", accountWire(');
-    expect(routes).toContain("throw __rollback;");
+    expect(routes).toContain("throw rollback;");
   });
 });
 

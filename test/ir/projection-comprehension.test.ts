@@ -335,8 +335,8 @@ describe("projection comprehension — Hono emission", () => {
     // an absent join target fills the field with null instead of throwing.
     expect(qp).toContain("ordersViewWire(r, customerById.get(r.customerId as string))");
     const wire = dotnetFile(files, "host/query-projections.wire.ts");
-    expect(wire).toContain("__j0: Customer | undefined,");
-    expect(wire).toContain("customerName: __j0 === undefined ? null : __j0.name");
+    expect(wire).toContain("customer: Customer | undefined,");
+    expect(wire).toContain("customerName: customer === undefined ? null : customer.name");
     // The synthesised find lands on the Order repository.
     const repo = dotnetFile(files, "/order.repository.ts");
     expect(repo).toContain("async ordersView(): Promise<Order[]>");

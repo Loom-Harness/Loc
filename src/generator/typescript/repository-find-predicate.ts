@@ -44,7 +44,7 @@ import { durationCtorOperand } from "../../ir/util/temporal.js";
 import { guidFromStringSelfScope } from "../../ir/util/tenant-stance.js";
 import { runtimeTableStore } from "../../util/builtin-aggregates.js";
 import { intrinsicFor, intrinsicKey, isQueryableBoolIntrinsic } from "../../util/intrinsics.js";
-import { plural } from "../../util/naming.js";
+import { nestedKey, plural } from "../../util/naming.js";
 import { DURATION_UNIT_MS, type DurationUnit } from "../../util/temporal.js";
 import { pgRoundHalfEven } from "../_expr/pg-intrinsics.js";
 import { renderPrincipalTest } from "../_expr/principal-term.js";
@@ -53,8 +53,10 @@ import { ref, spellMarkers } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
+import { columnTypeOf, filterOperand, mayBeNull } from "./filter-operand.js";
 import { barrel } from "./layout.js";
-import { renderTsExpr, TS_INTRINSIC_RENDERERS } from "./render-expr.js";
+import { TS_INTRINSIC_RENDERERS } from "./render-expr.js";
+import { renderModuleExpr } from "./render-module-expr.js";
 import { associationsOf } from "./repository-associations-builder.js";
 import { T, TT } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
@@ -209,9 +211,10 @@ export function renderParamTerm(e: ExprIR): string {
   const inner = e.kind === "paren" ? e.inner : e;
   if (inner.kind === "binary" && (inner.op === "==" || inner.op === "!=")) {
     const nullTest = nullComparison(inner.op, inner.left, inner.right);
-    if (nullTest) return `${renderTsExpr(nullTest.operand)} ${nullTest.negated ? "!=" : "=="} null`;
+    if (nullTest)
+      return `${renderModuleExpr(nullTest.operand)} ${nullTest.negated ? "!=" : "=="} null`;
   }
-  return renderTsExpr(e);
+  return renderModuleExpr(e);
 }
 
 export interface DrizzleLoweringOptions {
@@ -299,8 +302,8 @@ export function lowerToDrizzleSymbols(
     // A leaf the parameters alone decide (`type == null`) is decided in JS and
     // enters the query as a constant.
     if (isParamTerm(e)) {
-      ops.add("sql");
-      return `(${renderParamTerm(e)} ? ${T.sql}\`true\` : ${T.sql}\`false\`)`;
+      const sql = op("sql");
+      return `(${renderParamTerm(e)} ? ${sql}\`true\` : ${sql}\`false\`)`;
     }
     if (e.kind === "exists") return lowerExists(e);
     if (e.kind === "binary") {
@@ -433,9 +436,9 @@ export function lowerToDrizzleSymbols(
         // capability-filter accessor), so the non-null branch asserts what the
         // ternary just tested.
         const narrowed = valueExpr.includes("(") ? `${valueExpr}!` : valueExpr;
-        return `(${valueExpr} == null ? ${onNull} : ${op(orientedFn)}(${colExpr}, ${numericBinding(oriented.value, narrowed, colExpr)}))`;
+        return `(${valueExpr} == null ? ${onNull} : ${op(orientedFn)}(${colExpr}, ${boundValue(oriented.value, narrowed, oriented.column, colExpr, true)}))`;
       }
-      return `${op(orientedFn)}(${colExpr}, ${numericBinding(oriented.value, valueExpr, colExpr)})`;
+      return `${op(orientedFn)}(${colExpr}, ${boundValue(oriented.value, valueExpr, oriented.column, colExpr)})`;
     }
     if (e.kind === "unary" && e.op === "!") {
       // A bare boolean column under `!` — `!this.isDeleted` — has no
@@ -624,16 +627,16 @@ export function lowerToDrizzleSymbols(
       e.receiver.receiver.refKind === "row"
     ) {
       const t = rows.get(e.receiver.receiver.name);
-      return t ? `${T.schema}.${t}.${e.receiver.member}_${e.member}` : null;
+      return t ? `${T.schema}.${t}.${nestedKey(e.receiver.member, e.member)}` : null;
     }
     // `this.field.subField` (value-object member access).  Schema
-    // flattens VO fields into `<field>_<subField>` columns.
+    // flattens VO fields into `<field><SubField>` keys.
     if (
       e.kind === "member" &&
       e.receiver.kind === "member" &&
       e.receiver.receiver.kind === "this"
     ) {
-      return `${T.schema}.${tableName}.${e.receiver.member}_${e.member}`;
+      return `${T.schema}.${tableName}.${nestedKey(e.receiver.member, e.member)}`;
     }
     // Bare-identifier reference to a `this` property (the validator
     // resolves these to `this-prop`).
@@ -652,26 +655,27 @@ export function lowerToDrizzleSymbols(
     return false;
   }
 
-  /** A value bound against a column, in the column's JS type.  Drizzle types
-   *  a `numeric()` column — every money and decimal field — as `string`, while
-   *  the runtime value is a `Decimal` (money) or a `number` (decimal), so a
-   *  money / decimal param, `let` or claim binds as its string form (a money
-   *  literal already renders quoted).  Binding it bare fails the generated
-   *  project's `tsc` (TS2769).  Against an `sql` fragment (a column under an
-   *  intrinsic, `round(price, 2)`) drizzle takes any value, so it binds as
-   *  rendered — as does anything else. */
-  function numericBinding(e: ExprIR, rendered: string, column: string): string {
-    if (column.startsWith(T.sql)) return rendered;
-    if (e.kind === "paren") return numericBinding(e.inner, rendered, column);
+  /** A value bound against a column, in the column's JS type
+   *  (`filter-operand.ts`).  A literal is already spelled for its column, a
+   *  `money` one quoted and a `decimal` one quoted here.  Against an `sql`
+   *  fragment (a column under an intrinsic, `round(price, 2)`) drizzle takes
+   *  any value, so it binds as rendered. */
+  function boundValue(
+    e: ExprIR,
+    rendered: string,
+    column: ExprIR,
+    colExpr: string,
+    /** The caller has already taken the null case (`isNull(col)`). */
+    present = false,
+  ): string {
+    if (colExpr.startsWith(T.sql)) return rendered;
+    if (e.kind === "paren") return boundValue(e.inner, rendered, column, colExpr, present);
     if (e.kind === "literal") {
       return e.lit === "decimal" && rendered === e.value ? JSON.stringify(e.value) : rendered;
     }
-    const t = e.kind === "ref" ? e.type : e.kind === "member" ? e.memberType : undefined;
-    const scalar = t?.kind === "optional" ? t.inner : t;
-    const numeric =
-      scalar?.kind === "primitive" && (scalar.name === "money" || scalar.name === "decimal");
-    if (!numeric || renderColumnRef(e) !== null) return rendered;
-    return `String(${rendered})`;
+    const type = columnTypeOf(column);
+    if (!type || renderColumnRef(e) !== null) return rendered;
+    return filterOperand(type, rendered, !present && mayBeNull(e));
   }
 
   function renderValue(e: ExprIR): string | null {

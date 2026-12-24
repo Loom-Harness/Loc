@@ -82,8 +82,8 @@ queryHandler OrderChangeCount(orderId: Order id): int {
 ```ts
 // <api>/order.routes.ts — the reader the history route and the handler share
 export async function readOrderHistory(db: NodePgDatabase<typeof schema>, repo: OrderRepository, id: string): Promise<AuditEntry[] | null> {
-  const __target = await repo.findById(Ids.OrderId(id));
-  if (!__target) return null;
+  const target = await repo.findById(Ids.OrderId(id));
+  if (!target) return null;
   // … the audit rows for ("Order", id), oldest first, mapped to entries
 }
 // the handler
@@ -169,7 +169,7 @@ end
 ```
 ::: end
 
-The emitted repository methods keep their own names (`getById`, `findById`, `findAll`, `run<Retrieval>`, `findAllBy<Criterion>`). Those are generated code, never `.ddd` spellings.
+The emitted repository methods keep their own names (`getById`, `findById`, `findAll`, `findByOwner` for a retrieval on node and `run<Retrieval>` elsewhere, `findAllBy<Criterion>`). Those are generated code, never `.ddd` spellings.
 
 ### `events(id)` — an event-sourced row's stream
 
@@ -379,11 +379,11 @@ aggregate Rack is optimisticallyConcurrent {
 
 ```ts
 // generated (node): the create handler
-if (!(((await new CategoryShareRepository(db, events).existsForRackCreate0(Ids.CategoryId(body.category), currentUser.id)) !== null))) throw new ForbiddenError("Forbidden: …");
+if (!(((await new CategoryShareRepository(db, events).findForRackCreate(Ids.CategoryId(body.category), currentUser.id)) !== null))) throw new ForbiddenError("Forbidden: …");
 // …and the synthesized read on CategoryShare's repository
-async existsForRackCreate0(arg0: Ids.CategoryId, arg1: string): Promise<CategoryShare | null> {
+async findForRackCreate(category: Ids.CategoryId, grantee: string): Promise<CategoryShare | null> {
   const rootRows = await this.db.select().from(schema.categoryShares)
-    .where(and(and(eq(schema.categoryShares.category, arg0), eq(schema.categoryShares.grantee, arg1)), categoryShareScope()))
+    .where(and(and(eq(schema.categoryShares.category, category), eq(schema.categoryShares.grantee, grantee)), categoryShareScope()))
     .orderBy(asc(schema.categoryShares.id)).limit(1);
   …
 }
@@ -559,12 +559,12 @@ retrieval BigActive(min: money) of Order {
 
 A retrieval is a domain declaration: it has no route and no `requires` of its own. To put one on the wire, expose it with [`pagedHandler(of: <Retrieval>, requires?: <Policy>)`](22-macros.md) + `pagedRoute(of: <Retrieval>)` — a paged route whose default order is the retrieval's `sort:` (§[paged `queryHandler`](#orderall--the-paged-queryhandler)).
 
-A retrieval lowers to a `run<Name>` repository method that consumes the reified criterion and applies the sort. Paging is a **call-site** argument (`Agg.all(BigActive(m), page: { offset: 0, limit: 100 })`), never part of the declaration:
+A retrieval lowers to one repository method (on node a phrase with its repository, `orders.findBigActive`; elsewhere `run<Name>`) that consumes the reified criterion and applies the sort. Paging is a **call-site** argument (`Agg.all(BigActive(m), page: { offset: 0, limit: 100 })`), never part of the declaration:
 
 ::: tabs backend
 == node
 ```ts
-async runBigActive(min: Decimal, page?: { offset?: number; limit?: number }): Promise<Order[]> {
+async findBigActive(min: Decimal, page?: { offset?: number; limit?: number }): Promise<Order[]> {
   let query = this.db.select().from(schema.orders)
     .where(and(highValueCriterion(min), not(eq(schema.orders.isDeleted, true))))
     .orderBy(desc(schema.orders.total), asc(schema.orders.ref)).$dynamic();
@@ -675,7 +675,7 @@ api CatalogApi has routes(of: Sales) { route GET "/big" -> Catalog.ListBig }
 request: { query: z.object({ min: moneySchema, page: z.coerce.number().int().min(1).max(1000000).default(1), pageSize: z.coerce.number().int().min(1).max(500).default(20), sort: z.string().default("id"), dir: z.string().default("asc") }) },
 // …
 const result = await orders.findAllByHighValue(min, query.page, query.pageSize, query.sort, query.dir);
-return httpCtx.json({ ...result, items: result.items.map((__e) => orders.toWire(__e)) }, 200);
+return httpCtx.json({ ...result, items: result.items.map((item) => orders.toWire(item)) }, 200);
 ```
 == dotnet
 ```csharp
@@ -744,7 +744,7 @@ A widened list read runs a retrieval of its own, named for its stance (`findAllB
 
 ```ts
 // node — let xs = Order.all(Big()) ignoring softDeletable
-async runFindAllByBigIgnoringSoftDeletable(page?: { offset?: number; limit?: number }): Promise<Order[]> {
+async findBigIgnoringSoftDeletable(page?: { offset?: number; limit?: number }): Promise<Order[]> {
   let query = this.db.select().from(schema.orders).where(bigCriterion()).orderBy(asc(schema.orders.id)).$dynamic();
 ```
 
@@ -781,7 +781,7 @@ async findFirstProductsInRegionIgnoringSoftDeletable(region: string): Promise<Pr
     .where(productsInRegionCriterion(region)).orderBy(asc(schema.products.id)).limit(1);
   …
 }
-// the plain read still filters: runFindAllByProductsInRegion … where(and(productsInRegionCriterion(region), not(eq(schema.products.isDeleted, true))))
+// the plain read still filters: findInRegion … where(and(productsInRegionCriterion(region), not(eq(schema.products.isDeleted, true))))
 ```
 == dotnet
 ```csharp
@@ -1189,8 +1189,8 @@ projection OrderBoard keyed by orderRef {
 ```ts
 // host/projections.ts — load-or-allocate the row by key, fold, upsert
 export async function foldOrderConfirmedIntoOrderBoard(db, e: Events.OrderConfirmed): Promise<void> {
-  const __key = e.orderRef;
-  const state = (await loadOrderBoard(db, __key)) ?? { orderRef: __key };
+  const key = e.orderRef;
+  const state = (await loadOrderBoard(db, key)) ?? { orderRef: key };
   state.confirmedAt = e.at;
   await saveOrderBoard(db, state);   // insert … onConflictDoUpdate({ target: schema.orderBoards.orderRef, set: state })
 }

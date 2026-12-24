@@ -2,7 +2,7 @@
 //
 // The shared phase-⑨ `MigrationsIR` spreads a value-object field into one column
 // per leaf (`st: Stamp { atTime, who }` → `st_at_time` / `st_who`), and both node
-// adapters name the row PROPS the same way (`st_atTime` / `st_who`) — while the
+// adapters name the row PROPS the same way (`stAtTime` / `stWho`) — while the
 // response DTO declares the value object NESTED, which is what java's
 // `StampResponse` and .NET's / python's response records publish too.
 //
@@ -95,16 +95,16 @@ describe("node folded projection — a value-object row field", () => {
         const proj = (await generateSystemFiles(SOURCE(persistence))).get("d/host/projections.ts")!;
         // The TS2339 half: the domain value is bound once, then spread over the
         // leaves the row actually has.
-        expect(proj).toContain("const __st = e.st;");
-        expect(proj).toContain("state.st_atTime = __st.atTime;");
-        expect(proj).toContain("state.st_who = __st.who;");
+        expect(proj).toContain("const st = e.st;");
+        expect(proj).toContain("state.stAtTime = st.atTime;");
+        expect(proj).toContain("state.stWho = st.who;");
         // A NESTED value object recurses to `au_made_*`.
-        expect(proj).toContain("state.au_made_atTime = __au.made.atTime;");
-        expect(proj).toContain("state.au_made_who = __au.made.who;");
-        expect(proj).toContain("state.au_note = __au.note;");
+        expect(proj).toContain("state.auMadeAtTime = au.made.atTime;");
+        expect(proj).toContain("state.auMadeWho = au.made.who;");
+        expect(proj).toContain("state.auNote = au.note;");
         // An OPTIONAL value-object field hops with `?.` — an absent ancestor
         // makes every descendant absent.
-        expect(proj).toContain("state.seen_atTime = __seen?.atTime;");
+        expect(proj).toContain("state.seenAtTime = seen?.atTime;");
         // The pre-fix spelling: the whole domain value assigned to one prop.
         expect(proj).not.toMatch(/state\.(st|au|seen) = /);
       });
@@ -118,18 +118,20 @@ describe("node folded projection — a value-object row field", () => {
         // before the field was added holds NULL in its leaves.
         for (const f of ["st", "seen"])
           expect(wire).toContain(
-            `${f}: r.${f}_atTime == null && r.${f}_who == null ? null : { atTime: ${iso(`r.${f}_atTime`)}, who: r.${f}_who! }`,
+            `${f}: r.${f}AtTime == null && r.${f}Who == null ? null : { atTime: ${iso(`r.${f}AtTime`)}, who: r.${f}Who! }`,
           );
         // Nested, and not double-guarded.
         expect(wire).toContain(
-          `? null : { made: { atTime: ${iso("r.au_made_atTime")}, who: r.au_made_who! }, note: `,
+          `? null : { made: { atTime: ${iso("r.auMadeAtTime")}, who: r.auMadeWho! }, note: `,
         );
         // The spread cannot serve this shape: it would ship the LEAF props and no
         // `st` at all.
         expect(wire).not.toMatch(/\.\.\.r(ow)?\b/);
         // Both routes project through the wire function, not just the by-key one.
-        expect(files.get("d/a/routes.ts")!).toContain("wireList(r.map((e) => orderBoardWire(e)))");
-        expect(files.get("d/c/dispatch.ts")!).toContain("return orderBoardWire(r);");
+        expect(files.get("d/a/routes.ts")!).toContain(
+          "wireList(result.map((e) => orderBoardWire(e)))",
+        );
+        expect(files.get("d/c/dispatch.ts")!).toContain("return orderBoardWire(result);");
       });
     });
   }
@@ -180,13 +182,13 @@ language Domain { term Order { plural: Orders } term Plain { plural: Plains } }
       for (const l of voLeaves(f.name, f.type, ctx)) derived.add(l.prop);
     }
     expect([...derived].sort()).toEqual([
-      "au_made_atTime",
-      "au_made_who",
-      "au_note",
-      "seen_atTime",
-      "seen_who",
-      "st_atTime",
-      "st_who",
+      "auMadeAtTime",
+      "auMadeWho",
+      "auNote",
+      "seenAtTime",
+      "seenWho",
+      "stAtTime",
+      "stWho",
     ]);
 
     // …and the same names really are the emitted row props, on each adapter.
