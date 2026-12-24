@@ -349,7 +349,7 @@ export function fillBlock(
     }
   } else if (inner.kind === "id") {
     if (selectStyle === "native") {
-      // Native `<select>` populated by `useAll<X>()` — option values
+      // Native `<select>` populated by `use<X>List()` — option values
       // carry the id.  `selectOption` auto-waits for the matching
       // option to mount, covering the async options load.
       lines.push(`  await this.page.getByTestId("${testId}").selectOption(${accessor}!);`);
@@ -357,7 +357,7 @@ export function fillBlock(
       return lines;
     }
     // `X id` renders as a Mantine `<Select>` populated by
-    // `useAll<X>()`.  Each option carries a `data-testid` of the form
+    // `use<X>List()`.  Each option carries a `data-testid` of the form
     // `<input-tid>-option-<id>`, set by the form's `renderOption`.
     // Click the input to open the listbox, wait for the options to
     // mount, then click the option whose testid matches the id we

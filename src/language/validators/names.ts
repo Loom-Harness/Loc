@@ -91,6 +91,7 @@ const CHECKED_CONTAINERS: ReadonlySet<string> = new Set([
   "WorkflowCreateDecl",
   "OnDecl",
   "Apply",
+  "RateLimit", // a header clause's `by:` key
   "TestBlock",
 ]);
 

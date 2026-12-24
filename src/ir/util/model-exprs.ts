@@ -139,6 +139,7 @@ export const SITES = {
     "BoundedContextIR.valueObjects",
     "BoundedContextIR.workflows",
     "CommandHandlerIR.params",
+    "CommandHandlerIR.rateLimit",
     "CommandHandlerIR.returnValue",
     "CommandHandlerIR.statements",
     "ComponentIR.actions",
@@ -151,6 +152,7 @@ export const SITES = {
     "CreateInputFieldIR.field",
     "CreateIR.correlation",
     "CreateIR.params",
+    "CreateIR.rateLimit",
     "CreateIR.returnValue",
     "CreateIR.statements",
     "CriterionIR.body",
@@ -190,6 +192,7 @@ export const SITES = {
     "OnIR.correlation",
     "OnIR.statements",
     "OperationIR.params",
+    "OperationIR.rateLimit",
     "OperationIR.statements",
     "OperationIR.when",
     "PageIR.actions",
@@ -230,8 +233,10 @@ export const SITES = {
     "ProjectionQueryIR.requires",
     "ProjectionQueryIR.selects",
     "QueryHandlerIR.params",
+    "QueryHandlerIR.rateLimit",
     "QueryHandlerIR.returnValue",
     "QueryHandlerIR.statements",
+    "RateLimitIR.key",
     "RepositoryIR.finds",
     "RepositoryIR.historyFind",
     "RetrievalIR.criterionRef",
@@ -291,6 +296,8 @@ export const SITES = {
    *    object the DECLARING context already exposes as `valueObjects`, which
    *    the walk visits there.  Walking it again would report each sibling VO's
    *    invariants and derived expressions once per consuming context.
+   *  - `EnrichedDeclaredSystemIR.tenancyViews` hold the contexts the enriched
+   *    system itself is put together from, so the walk reaches each one there.
    *  - `ExistsReadIR.args` are the row-free subterms of their `exists` node's
    *    own `where` — the very same objects, which the walk reaches there. */
   aliased: new Set<string>([
@@ -304,7 +311,8 @@ export const SITES = {
     "EnrichedLoomModel.rootValueObjects",
     "EnrichedLoomModel.systems",
     "EnrichedSubdomainIR.contexts",
-    "EnrichedSystemIR.subdomains",
+    "EnrichedDeclaredSystemIR.subdomains",
+    "EnrichedDeclaredSystemIR.tenancyViews",
   ]),
   inert: new Map<string, string>([]),
 } as const;

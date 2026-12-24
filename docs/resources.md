@@ -201,6 +201,10 @@ Each resource `use:`s a `storage` whose connection settings sit under
 
 The vocabulary is registry-defined (`src/ir/resource-verbs.ts`). Rules:
 
+- **a refused mail is a 502** (node) — `mail.send` to an invalid recipient, or
+  one the mailer cannot deliver, is logged (`port_call_failed`) and answers 502
+  `problem.upstream-failed`, as a failed port call does. The route's OpenAPI
+  document lists it.
 - **lexically shadowable** — unlike `currentUser`, the handle is an ordinary
   outer name: a parameter or `let` of the same name shadows it inside its
   scope, and so does a field of the enclosing aggregate, entity, value object,
@@ -530,16 +534,16 @@ The node read, for `Item is tenantOwned` and a `cost` masked unless
 
 ```ts
 // <api>/item.routes.ts — GET /{id}
-const __scope = JSON.stringify([requireCurrentUser().operatingTenant, requireCurrentUser().role]);
-const __hit = await itemCache.read(id, __scope);
-if (__hit) {
-  if (__hit.etag !== null) c.header("etag", __hit.etag);
+const cacheScope = JSON.stringify([requireCurrentUser().operatingTenant, requireCurrentUser().role]);
+const cached = await itemCache.read(id, cacheScope);
+if (cached) {
+  if (cached.etag !== null) c.header("etag", cached.etag);
   c.header("x-cache-status", "hit");
-  return c.json(__hit.wire as z.infer<typeof ItemResponse>, 200);
+  return c.json(cached.wire as z.infer<typeof ItemResponse>, 200);
 }
 const found = await repo.findById(Ids.ItemId(id));
 // … 404, masks, etag …
-await itemCache.write(id, __scope, JSON.stringify(out), versionETag(found.rowVersion));
+await itemCache.write(id, cacheScope, JSON.stringify(out), versionETag(found.rowVersion));
 c.header("x-cache-status", "miss");
 ```
 

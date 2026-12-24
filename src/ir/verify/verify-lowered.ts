@@ -50,7 +50,7 @@ import type {
 } from "../types/loom-ir.js";
 import { aggregateArg, allContexts } from "../types/loom-ir.js";
 import type { OriginRef } from "../types/origin.js";
-import type { SystemIR } from "../types/system.js";
+import type { DeclaredSystemIR } from "../types/system.js";
 import {
   walkExprChildren,
   walkExprDeep,
@@ -1066,7 +1066,7 @@ function checkWorkflowBlocks(block: readonly WorkflowStmtIR[], report: Report): 
 // ---------------------------------------------------------------------------
 
 /** The ui facet of `sys`: each aggregate's operations and finds. */
-function uiFacet(model: LoomModel, sys: SystemIR | undefined): UiFacet {
+function uiFacet(model: LoomModel, sys: DeclaredSystemIR | undefined): UiFacet {
   const operations = new Map<string, Set<string>>();
   const ctxs = sys?.subdomains.flatMap((sd) => sd.contexts) ?? [];
   for (const ctx of [...ctxs, ...model.contexts]) {
@@ -1085,7 +1085,7 @@ function uiFacet(model: LoomModel, sys: SystemIR | undefined): UiFacet {
 
 function verifyUiBodies(
   model: LoomModel,
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   modelWide: ContextIndex["modelWide"],
   out: LoweringViolation[],
 ): void {
@@ -1158,11 +1158,11 @@ function verifyTests(
   modelWide: ContextIndex["modelWide"],
   out: LoweringViolation[],
 ): void {
-  const systemOf = new Map<BoundedContextIR, SystemIR>();
+  const systemOf = new Map<BoundedContextIR, DeclaredSystemIR>();
   for (const sys of model.systems)
     for (const c of sys.subdomains.flatMap((sd) => sd.contexts)) systemOf.set(c, sys);
-  const facets = new Map<SystemIR | undefined, UiFacet>();
-  const facetFor = (sys: SystemIR | undefined): UiFacet => {
+  const facets = new Map<DeclaredSystemIR | undefined, UiFacet>();
+  const facetFor = (sys: DeclaredSystemIR | undefined): UiFacet => {
     let f = facets.get(sys);
     if (!f) {
       f = uiFacet(model, sys);
@@ -1254,7 +1254,9 @@ function verifyProjection(p: ProjectionIR, index: ContextIndex, out: LoweringVio
       index,
       self: sourceSelf,
       params: names(p.params),
-      functions: new Set(),
+      // A call through the `from` alias (`p.initials()`) is a self-call on the
+      // source row, so it names one of the source aggregate's functions.
+      functions: sourceFunctions(q, index),
       operations: new Set(),
       origin: p.origin,
     },
@@ -1272,6 +1274,19 @@ function verifyProjection(p: ProjectionIR, index: ContextIndex, out: LoweringVio
     ],
     out,
     [...(q.sourceAlias ? [q.sourceAlias] : []), ...q.joins.map((j) => j.alias)],
+  );
+}
+
+/** The functions of the aggregate a projection query selects from, inherited
+ *  ones included; a workflow or projection source has none a row can call. */
+function sourceFunctions(
+  q: NonNullable<ProjectionIR["query"]>,
+  index: ContextIndex,
+): ReadonlySet<string> {
+  if (!q.source || q.sourceKind !== "aggregate") return new Set();
+  const agg = index.aggregates.get(q.source) ?? index.modelWide.aggregates.get(q.source);
+  return new Set(
+    agg ? aggregateChain(agg, index).flatMap((a) => a.functions.map((f) => f.name)) : [],
   );
 }
 

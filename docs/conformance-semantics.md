@@ -1348,7 +1348,11 @@ the conforming backends, and the fix that established it.
   the field that failed, however deeply nested — `/lines/0/qty`, `/sku/code` —
   never just the top-level container it sits under, and never an empty array. It
   is what lets a frontend ACL (`applyServerErrors`) bind the denial to the form
-  control that caused it.
+  control that caused it.  A rule names a member only when it reads exactly
+  one, not counting its `when` guard; a rule that reads several (`spent <= budget * 2`) is about none of them,
+  so its pointer is `""`, or the value object itself (`/s`) for a value
+  object's rule, on the wire rung and the domain floor alike.  Node does this;
+  the frozen backends point at the first member at the wire rung.
 - **Trigger.** A violation inside a containment part, a value-object collection
   row, or a value-object field.
 - **The split.** 3-vs-1-vs-1. .NET's `PointerOf` converts `Items[0].Qty` to
@@ -1436,8 +1440,8 @@ the conforming backends, and the fix that established it.
 - **Per-backend shape.** .NET: `customerById.TryGetValue(d.CustomerId, out var
   __j0) ? __j0.Name : default!` — one `out var` PER joined select, all in one
   lambda scope (distinct temp names, `CS0128`-safe), the wire coercion sitting
-  INSIDE the guarded arm. Node: `const __j0 = customerById.get(r.customerId as
-  string); … __j0 === undefined ? null : __j0.name` — one binding per row
+  INSIDE the guarded arm. Node: `const customer = customerById.get(r.customerId as
+  string); … customer === undefined ? null : customer.name` — one binding per row
   per join alias, reused across every select reading that alias. Python: a
   walrus-bound guard inline per select, `(__j0.name if (__j0 :=
   customer_by_id.get(str(r.customer_id))) is not None else None)`. Elixir: a
@@ -2122,7 +2126,7 @@ the conforming backends, and the fix that established it.
 ### RS-47 · The generated `update` body is a JSON Merge Patch: an absent key keeps the stored value, `null` clears a `T?` field
 - **Guarantee.** The body of an aggregate's `update` operation that only assigns
   each parameter to the same-named field (`has crud` writes one) is a
-  [RFC 7396](https://www.rfc-editor.tenant/rfc/rfc7396) merge patch on every
+  [RFC 7396](https://www.rfc-editor.org/rfc/rfc7396) merge patch on every
   backend:
   - a key the body leaves out keeps the stored value;
   - `null` clears an optional (`T?`) field;

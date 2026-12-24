@@ -15,7 +15,7 @@
 // count while the source aggregate's own list still shows the row, trading one
 // silent failure for another.
 //
-// Node emits ONE per-row bind per join ALIAS (`const __j0 = …get(…)`) rather
+// Node emits ONE per-row bind per join ALIAS (`const customer = …get(…)`) rather
 // than the .NET arm's one `out var` per joined SELECT: a `Map.get` is the whole
 // lookup here, so every field on the same alias shares it.
 //
@@ -100,7 +100,7 @@ for (const [adapter, platform] of [
   describe(`query-projection join lookup is total — ${adapter}`, () => {
     it("keeps every wire wrap INSIDE the guarded branch", async () => {
       const src = await handler(platform);
-      const guarded = [...src.matchAll(/(__j\d+) === undefined \? null : (.*?),\n/g)].map((m) => ({
+      const guarded = [...src.matchAll(/(\w+) === undefined \? null : (.*?),\n/g)].map((m) => ({
         bind: m[1]!,
         arm: m[2]!,
       }));
@@ -136,6 +136,49 @@ describe("a join-free query projection keeps the expression-bodied map", () => {
     const src = files.get(key!)!;
     // Byte-for-byte the pre-existing shape: `rows.map((r) => ({ … }))`.
     expect(src).toContain("const projected = rows.map((r) => ({");
-    expect(src).not.toContain("__j0");
+    expect(src).not.toMatch(/const \w+ = \w+ById\.get\(/);
+  });
+});
+
+// Wiring no fixture boots: a key masked from the caller must not be followed,
+// or the chained row would tell them what the mask hides.
+describe("a join chained off a masked key", () => {
+  it("follows the key only for a caller who sees it", async () => {
+    const files = await generateSystemFiles(`
+      system MaskedKeySys {
+        user { id: guid  desk: string }
+        subdomain Sales { context Orders has handlers {
+          aggregate Region has crud { title: string }
+          aggregate Customer has crud {
+            name: string
+            region: Region id mask unless currentUser.desk == "north"
+          }
+          aggregate Order has crud { code: string  customerId: Customer id }
+          projection OrderRegion {
+            code: string
+            regionTitle: string?
+            from Order as o
+            join Customer as c on o.customerId
+            join Region as r on c.region
+            select code = o.code, regionTitle = r.title
+          }
+        }}
+        api OrdersApi has routes(of: Sales)
+        storage pg { type: postgres }
+        resource ordersState { for: Orders, kind: state, use: pg }
+        deployable d {
+          platform: node
+          contexts: [Orders]
+          dataSources: [ordersState]
+          serves: OrdersApi
+          port: 4000
+          auth: required
+        }
+      }
+    `);
+    const src = files.get([...files.keys()].find((k) => k.endsWith("host/query-projections.ts"))!)!;
+    expect(src).toContain(
+      "const __j1 = __j0 === undefined || !__j0_region_seen ? undefined : regionByC.get(__j0.region as string);",
+    );
   });
 });

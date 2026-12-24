@@ -18,6 +18,7 @@ import { buildFrontendContract } from "../../src/ir/contract/frontend-contract.j
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import type { EnrichedLoomModel } from "../../src/ir/types/loom-ir.js";
+import { tenancyViews } from "../../src/ir/util/tenancy-view.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { createDddServices } from "../../src/language/ddd-module.js";
 import { isLambda, isRepository, type Model } from "../../src/language/generated/ast.js";
@@ -58,7 +59,7 @@ const DERIVATIONS: Record<string, (loom: EnrichedLoomModel) => unknown> = {
   renderSystemReferences: (l) => renderSystemReferences(l.systems[0]!),
   evolveSystem: (l) => evolveSystem(l, l.systems[0]!, null, null).deltas,
   systemBriefs: (l) => systemBriefs(l.systems[0]!),
-  buildFrontendContract: (l) => buildFrontendContract(l, l.systems[0]!),
+  buildFrontendContract: (l) => buildFrontendContract(l, tenancyViews(l.systems[0]!)[0]!),
   backendProbeSets: (l) => backendProbeSets(l.systems[0]!),
   planTestStubs: (l) => planTestStubs(l),
   hatchViews: (l) => hatchViews(new Map(), l),
@@ -167,6 +168,7 @@ const UNSCOPED: Record<string, string> = {
   "src/api/evolve.ts diffModels": "derives nothing itself: `evolveSystem` scopes each side",
   "src/api/migrate.ts migrationStatusModels": "delegates to `migrationStatus`",
   "src/api/migrate.ts recordMigrationModels": "delegates to `recordPendingMigrations`",
+  "src/system/deployable-view.ts systemForSchema": "copies the system and marks audited members",
   "src/system/i18n-catalog.ts buildMessageCatalog": "keys and texts carry names as written",
   "src/system/i18n-catalog.ts renderMessageCatalog": "keys and texts carry names as written",
   "src/system/i18n-catalog.ts buildMessageSites": "keys and texts carry names as written",
@@ -194,7 +196,7 @@ describe("census: exported entry points", () => {
         /^export (?:async )?function (\w+)\(([\s\S]*?)\)(?:: [^\n]+)? \{\n([^\n]*)/gm,
       )) {
         const params = m[2]!.split(/\): /)[0]!;
-        if (!/:\s*Enriched(?:LoomModel|SystemIR)\b/.test(params)) continue;
+        if (!/:\s*Enriched(?:LoomModel|(?:Declared)?SystemIR)\b/.test(params)) continue;
         const site = `${file} ${m[1]}`;
         found.push(site);
         if (!m[3]!.includes("inLanguageOf(")) unscoped.push(site);

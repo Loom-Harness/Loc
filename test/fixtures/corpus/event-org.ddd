@@ -13,13 +13,14 @@ system EventOrg {
 
   subdomain Core {
     tenancy using Org
-    context Billing has handlers {
+    context Directory has handlers {
       aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Invoice is tenantOwned, optimisticallyConcurrent has crud {
-        number: string
-      }
+      // Who may found a tenant: the registry's create is the root-tenant create.
+      policy { write Org requires currentUser.role == admin }
+    }
+    context Plans has handlers {
       aggregate Plan is optimisticallyConcurrent, has crud {
         code: string
         operation note() {
@@ -36,17 +37,22 @@ system EventOrg {
           count := count + 1
         }
       }
-      // Who may found a tenant: the registry's create is the root-tenant create.
-      policy { write Org requires currentUser.role == admin }
+    }
+    context Billing has handlers, multitenancy {
+      aggregate Invoice is optimisticallyConcurrent has crud {
+        number: string
+      }
     }
   }
   api CoreApi has routes(of: Core)
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource plansState { for: Plans, kind: state, use: primary }
   resource billingState { for: Billing, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Billing]
-    dataSources: [billingState]
+    contexts: [Directory, Plans, Billing]
+    dataSources: [directoryState, plansState, billingState]
     serves: CoreApi
     port: 4000
     auth: required

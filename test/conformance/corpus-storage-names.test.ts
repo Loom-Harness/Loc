@@ -45,8 +45,12 @@ const ORM_TABLE: Record<Backend, { file: RegExp; table: RegExp }> = {
 const KNOWN: Partial<Record<Backend, { issue: string; features: readonly string[] }>> = {
   // A part of an event-sourced aggregate still carries its `@Entity`/`@Table`.
   java: { issue: "#7825", features: ["eventlog-collections"] },
-  // An abstract aggregate that extends another still has an Ecto schema.
-  vanilla: { issue: "#8214", features: ["inheritance-base-members"] },
+  // A value-object list on an embedded aggregate is a column of the root row;
+  // these map a child table.
+  dotnet: { issue: "#8099", features: ["embedded-values"] },
+  // `inheritance-base-members`: an abstract aggregate that extends another
+  // still has an Ecto schema (#8214).
+  vanilla: { issue: "#8099", features: ["embedded-values", "inheritance-base-members"] },
 };
 
 function migrationTables(files: Map<string, string>): Set<string> {

@@ -50,8 +50,8 @@ describe("value-object migration — flatten into columns on every backend", () 
   it("the drizzle schema column names match the migration (so boot ⇄ ORM agree)", async () => {
     const files = await generate();
     const schema = findFile(files, /^h\/c\/schema\.ts$/);
-    expect(schema).toMatch(/price_amount:\s*numeric\("price_amount"\)/);
-    expect(schema).toMatch(/price_currency:\s*text\("price_currency"\)/);
+    expect(schema).toMatch(/priceAmount:\s*numeric\("price_amount"\)/);
+    expect(schema).toMatch(/priceCurrency:\s*text\("price_currency"\)/);
   });
 
   it(".NET names the EF owned-type columns to match the migration's snake columns", async () => {

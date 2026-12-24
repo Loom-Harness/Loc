@@ -1945,12 +1945,12 @@ test e2e "shipping folds into the saga row" against api {
 
 ```ts
 // e2e/Shop.e2e.test.ts
-const ord = await __post(`${base}/api/orders`, ({ sku: "SKU-1", status: "Placed" }));
-await __post(`${base}/api/workflows/fulfillment`, ({ orderId: ord.id }));
-const running = await __get(`${base}/api/workflows/fulfillment/instances`);
+const ord = await post(`${base}/api/orders`, { sku: "SKU-1", status: "Placed" });
+await post(`${base}/api/workflows/fulfillment`, { orderId: ord.id });
+const running = await get(`${base}/api/workflows/fulfillment/instances`);
 expect(running.length).toBe(1);
-await __post(`${base}/api/orders/${ord.id}/ship`, {});
-const row = await __get(`${base}/api/workflows/fulfillment/instances/${ord.id}`);
+await post(`${base}/api/orders/${ord.id}/ship`, {});
+const row = await get(`${base}/api/workflows/fulfillment/instances/${ord.id}`);
 expect(row.status).toBe("Shipped");
 ```
 

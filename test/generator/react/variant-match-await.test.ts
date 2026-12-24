@@ -62,14 +62,14 @@ const STAGE2 = `
 describe("React variant-`match await` (MVU Stage 2)", () => {
   it("emits an async submit handler that awaits, reifies the error, and switches on result.type", async () => {
     const files = await generateSystemFiles(STAGE2);
-    const tsx = files.get("web/src/pages/order_detail.tsx")!;
+    const tsx = files.get("web/src/pages/order-detail.tsx")!;
     expect(tsx).toBeDefined();
 
     // The handler is async so it can `await`.
     expect(tsx).toContain("const submit = async () =>");
     // The mutation is hoisted off the route id and awaited.
-    expect(tsx).toContain('const orderPlaceOrder = usePlaceOrderOrder(id ?? "");');
-    expect(tsx).toContain("result = await orderPlaceOrder.mutateAsync({});");
+    expect(tsx).toContain('const placeOrder = usePlaceOrderOrder(id ?? "");');
+    expect(tsx).toContain("result = await placeOrder.mutateAsync({});");
     // A caught ApiError is reified into the error variant (its `type` re-stamped
     // to the statically-known error tag — the backend overwrote it with the URI).
     expect(tsx).toContain("if (e instanceof ApiError) {");
@@ -95,7 +95,7 @@ describe("React variant-`match await` (MVU Stage 2)", () => {
 
     // The union-returning op hook parses + RETURNS the discriminated union.
     expect(api).toContain("export function usePlaceOrderOrder(id: string) {");
-    expect(api).toContain("return PlaceOrderOrderResponse.parse(r);");
+    expect(api).toContain("return PlaceOrderOrderResponse.parse(response);");
     // The discriminated-union DTO: success variant extends its response schema,
     // the error variant is its own tagged object.
     expect(api).toContain('export const PlaceOrderOrderResponse = z.discriminatedUnion("type", [');
@@ -164,14 +164,14 @@ const MULTI = `
 describe("React variant-`match await` — multiple error variants", () => {
   it("maps the caught ProblemDetails `type` URI back to the matching error tag", async () => {
     const files = await generateSystemFiles(MULTI);
-    const tsx = files.get("web/src/pages/order_detail.tsx")!;
+    const tsx = files.get("web/src/pages/order-detail.tsx")!;
     expect(tsx).toBeDefined();
 
     // The reify inspects the ProblemDetails `type` URI and selects the tag — NOT
     // a single blind re-stamp — so both error arms route correctly.
-    expect(tsx).toContain("const __t = (e.body as Record<string, unknown>)?.type;");
-    expect(tsx).toContain('const __tag = __t === "/errors/failed" ? "Failed" : "Declined";');
-    expect(tsx).toContain("type: __tag } as ConfirmOrderResponse;");
+    expect(tsx).toContain("const t = (e.body as Record<string, unknown>)?.type;");
+    expect(tsx).toContain('const tag = t === "/errors/failed" ? "Failed" : "Declined";');
+    expect(tsx).toContain("type: tag } as ConfirmOrderResponse;");
     // Every variant (success + both errors) gets a switch case.
     expect(tsx).toContain('case "Order": {');
     expect(tsx).toContain('case "Failed": {');

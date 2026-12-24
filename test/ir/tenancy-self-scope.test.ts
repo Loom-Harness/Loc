@@ -18,6 +18,7 @@ import {
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { buildLoomModel, reEnrich } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
+import { theSystem } from "../_helpers/system-view.js";
 
 /** The own-tenant comparison of a registry slot: on a live host the slot is
  *  `<own> || <system read>` (#7368 Q14), on a frozen one the comparison alone. */
@@ -226,14 +227,14 @@ describe("guidFromStringSelfScope", () => {
 describe("guidFromStringTenancyClaim", () => {
   it("names the claim needing the coercion accessor, and only under that binding", async () => {
     const guidId = await parseString(TENANCY_SRC, { validate: false });
-    const sys = enrichLoomModel(lowerModel(guidId.model)).systems[0]!;
+    const sys = theSystem(enrichLoomModel(lowerModel(guidId.model)));
     expect(guidFromStringTenancyClaim(sys)).toBe("tenantId");
 
     const sameTyped = await parseString(TENANCY_SRC.replace("tenantId: string", "tenantId: guid"), {
       validate: false,
     });
     expect(
-      guidFromStringTenancyClaim(enrichLoomModel(lowerModel(sameTyped.model)).systems[0]!),
+      guidFromStringTenancyClaim(theSystem(enrichLoomModel(lowerModel(sameTyped.model)))),
     ).toBeUndefined();
   });
 });

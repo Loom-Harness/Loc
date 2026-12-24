@@ -15,6 +15,7 @@
 // Only the LOAD differs between the two adapters and the two carriers; the
 // caller supplies it as lines that bind every candidate instance to `all`.
 
+import { queryMethodName } from "../../ir/plan/query-method.js";
 import type { ReadBypass } from "../../ir/plan/row-scope.js";
 import type {
   EnrichedAggregateIR,
@@ -59,13 +60,14 @@ export type RunLocals = Record<
  *  site passes none, exactly as for the relational runner. */
 export function inMemoryRunMethod(
   agg: EnrichedAggregateIR,
+  ctx: EnrichedBoundedContextIR,
   retrieval: RetrievalIR,
   opts: {
     loadLines: (names: RunLocals) => readonly string[];
     capability?: string | null;
   },
 ): string {
-  const methodName = `run${N.type(retrieval.name)}`;
+  const methodName = queryMethodName(ctx, retrieval.name);
   const L = runLocals(retrieval.params);
   const params = [
     ...retrieval.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`),
@@ -116,7 +118,7 @@ export function eventLogRunMethods(
   return aggregateRetrievals(agg, ctx).map((r) => {
     const bypass = bypasses.get(r.name);
     const arg = bypass ? loadArg(bypass) : "";
-    return inMemoryRunMethod(agg, r, {
+    return inMemoryRunMethod(agg, ctx, r, {
       loadLines: ({ all }) => [`    const ${all} = await this._loadAll(${arg});`],
     });
   });

@@ -405,6 +405,7 @@ export function operation(
       name,
       params,
       gates: split.gates,
+      limits: [],
       body,
       private: opts.private ?? false,
       extern: opts.extern ?? false,
@@ -441,6 +442,7 @@ export function create(
       name: opts.name,
       params,
       gates: split.gates,
+      limits: [],
       body,
       // The callable modifier surface is uniform since M-T5.21 (one
       // `CallableSigModifiers` fragment at every site), so a macro-built node
@@ -480,6 +482,7 @@ export function destroy(
       name: opts.name,
       params,
       gates: split.gates,
+      limits: [],
       body,
       private: false,
       extern: false,
@@ -862,6 +865,7 @@ export function commandHandler(
       audited: false,
       params,
       gates: split.gates,
+      limits: [],
       body,
       ...(opts.returnType ? { returnType: opts.returnType } : {}),
     }),
@@ -901,6 +905,7 @@ export function queryHandler(
       audited: false,
       params,
       gates: split.gates,
+      limits: [],
       returnType,
       body,
     }),
@@ -2043,6 +2048,7 @@ export function aggregate(
       isAbstract: false,
       crossTenant: false,
       audited: false,
+      limits: [],
     }),
     origin,
   );
@@ -2234,7 +2240,10 @@ export function sendStmt(
   const origin = currentOrigin();
   const inits = emitFields(fields, origin);
   const target: SendTarget = tag(mkAst<SendTarget>({ $type: "SendTarget", record }), origin);
-  const rhs: SendRhs = tag(mkAst<SendRhs>({ $type: "SendRhs", target, fields: inits }), origin);
+  const rhs: SendRhs = tag(
+    mkAst<SendRhs>({ $type: "SendRhs", target, fields: inits, bypassAll: false, bypass: [] }),
+    origin,
+  );
   setContainer(target, rhs, "target");
   inits.forEach((f, i) => {
     setContainer(f, rhs, "fields", i);
@@ -2384,6 +2393,7 @@ export function workflowCreate(
       $type: "WorkflowCreateDecl",
       params,
       gates: split.gates,
+      limits: [],
       body,
       private: false,
       extern: false,

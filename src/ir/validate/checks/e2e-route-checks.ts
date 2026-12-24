@@ -48,12 +48,12 @@ import type {
   AggregateIR,
   ApiIR,
   BoundedContextIR,
+  DeclaredSystemIR,
   ExprIR,
   LiteralKind,
   ProjectionIR,
   RepositoryIR,
   SubdomainIR,
-  SystemIR,
   TestE2EIR,
   TestStmtIR,
   TypeIR,
@@ -96,7 +96,7 @@ export interface MagicCall {
 
 export function validateE2ERouteContract(
   test: TestE2EIR,
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   modulesByName: Map<string, SubdomainIR>,
   diags: LoomDiagnostic[],
 ): void {

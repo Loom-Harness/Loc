@@ -18,7 +18,7 @@ import { extractErrors } from "../../_helpers/parse.js";
 const SOURCE = `system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         operation relabel(next: string) { code := next }
       }

@@ -9,11 +9,12 @@ import { type Entry, entrySurface, httpEntries } from "../../../src/ir/plan/entr
 import { IF_MATCH_ANY, IF_MATCH_PATTERN } from "../../../src/ir/plan/version-rung.js";
 import type { BoundedContextIR, SystemIR } from "../../../src/ir/types/loom-ir.js";
 import { buildLoomModel } from "../../_helpers/index.js";
+import { theSystem } from "../../_helpers/system-view.js";
 import { corpusSourceFor } from "../../fixtures/corpus/harness.js";
 
 async function load(feature: string) {
   const loom = await buildLoomModel(corpusSourceFor(feature, "node"));
-  const sys = loom.systems[0] as SystemIR;
+  const sys = theSystem(loom) as SystemIR;
   const d = sys.deployables.find((x) => x.name === "d")!;
   const contexts: BoundedContextIR[] = sys.subdomains
     .flatMap((s) => s.contexts)

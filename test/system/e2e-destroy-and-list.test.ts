@@ -74,15 +74,15 @@ const e2eOf = async (src: string): Promise<string> =>
  *  vocabulary and can be compared to it directly. */
 function emittedRoutes(e2e: string): Set<string> {
   const METHOD: Record<string, string> = {
-    __post: "post",
-    __get: "get",
-    __getQuery: "get",
-    __delete: "delete",
+    post: "post",
+    get: "get",
+    getQuery: "get",
+    remove: "delete",
   };
   const out = new Set<string>();
   // `getQuery` BEFORE `get` — the alternation is ordered, and only a call site
   // is matched (the helper DEFINITIONS take `(url: string`, not a template).
-  for (const m of e2e.matchAll(/(__post|__getQuery|__get|__delete)\(`([^`]*)`/g)) {
+  for (const m of e2e.matchAll(/(post|getQuery|get|remove)\(`([^`]*)`/g)) {
     const path = m[2]!.replace(/^\$\{base\}/, "").replace(/\$\{[^}]*\}/g, "{id}");
     out.add(`${METHOD[m[1]!]} ${path}`);
   }
@@ -108,24 +108,24 @@ async function derivedRoutes(src: string): Promise<Set<string>> {
 describe("e2e `destroy` — the canonical DELETE route", () => {
   it("renders DELETE /api/<aggs>/{id}, not POST /{id}/destroy", async () => {
     const e2e = await e2eOf(SYS);
-    expect(e2e).toContain("await __delete(`${base}/api/orders/${a.id}`)");
+    expect(e2e).toContain("await remove(`${base}/api/orders/${a.id}`)");
     // The shape it used to be reachable-looking as, and which nothing mounts.
     expect(e2e).not.toContain("/destroy");
   });
 
-  it("emits a `__delete` helper that pins the declared 204-empty success", async () => {
+  it("emits a `remove` helper that pins the declared 204-empty success", async () => {
     const e2e = await e2eOf(SYS);
-    expect(e2e).toContain("async function __delete(");
+    expect(e2e).toContain("async function remove(");
     expect(e2e).toContain('method: "DELETE"');
     // Not just `r.ok`: the declared contract is 204 with an empty body on all
     // five backends, and a 200-with-body would satisfy `r.ok` (the #2342 class).
-    expect(e2e).toContain('if (r.status !== 204 || text !== "")');
+    expect(e2e).toContain('if (response.status !== 204 || text !== "")');
   });
 
-  it("emits `__delete` ONLY when a suite deletes", async () => {
+  it("emits `remove` ONLY when a suite deletes", async () => {
     const withoutDelete = SYS.replace("      api.orders.destroy(a)\n", "");
     const e2e = await e2eOf(withoutDelete);
-    expect(e2e).not.toContain("__delete");
+    expect(e2e).not.toContain("remove");
   });
 
   it("the emitted DELETE is a route the derivation says is mounted", async () => {
@@ -186,21 +186,21 @@ language Domain { term Order { plural: Orders } }
 describe("e2e `all` — the auto-findAll at the bare collection root", () => {
   it("renders GET /api/<aggs>, never GET /api/<aggs>/all", async () => {
     const e2e = await e2eOf(SYS);
-    expect(e2e).toContain("await __getQuery(`${base}/api/orders`, {})");
+    expect(e2e).toContain("await getQuery(`${base}/api/orders`, {})");
     expect(e2e).not.toContain("/api/orders/all");
   });
 
   it("still renders a named single-row read (`getHandler`) under its own path segment", async () => {
     const e2e = await e2eOf(SYS);
     expect(e2e).toContain(
-      'await __route("GET", __qs(`${base}/api/orders/by_status`, { status: "Open" }))',
+      'await route("GET", withQuery(`${base}/api/orders/by_status`, { status: "Open" }))',
     );
   });
 
   it("passes an argument object through as the query string (page / pageSize / sort)", async () => {
     const paged = SYS.replace("api.orders.all()\n", "api.orders.all({ page: 1, pageSize: 25 })\n");
     const e2e = await e2eOf(paged);
-    expect(e2e).toContain("await __getQuery(`${base}/api/orders`, ({ page: 1, pageSize: 25 }))");
+    expect(e2e).toContain("await getQuery(`${base}/api/orders`, { page: 1, pageSize: 25 })");
   });
 
   it("the emitted root GET is a route the derivation says is mounted", async () => {

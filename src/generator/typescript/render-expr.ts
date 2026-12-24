@@ -15,7 +15,7 @@ import { MONEY } from "../../util/builtin-type-names.js";
 import { bodyTypeOf } from "../../util/expr-body-type.js";
 import { intrinsicKey } from "../../util/intrinsics.js";
 import type { MoneyOp } from "../../util/money-algebra.js";
-import { escapeTsIdent, lowerFirst, upperFirst, workflowFnCamel } from "../../util/naming.js";
+import { escapeTsIdent, lowerFirst, workflowFnCamel } from "../../util/naming.js";
 import { escapeTargetFieldMember, escapeTargetMember } from "../../util/target-identifiers.js";
 import { DURATION_UNIT_MS } from "../../util/temporal.js";
 import {
@@ -87,6 +87,10 @@ export interface TsRenderContext {
    *  workflow path wires this — aggregate-op render contexts leave it undefined
    *  (and the validator forbids them calling a non-pure service anyway). */
   readRepoArgs?: (service: string, op: string) => string[];
+  /** The repository method a criterion or retrieval read runs
+   *  (`queryMethodName` over the body's context).  Set wherever a body may
+   *  read a repository. */
+  queryMethod?: (retrieval: string) => string;
   /** Text a `current-user` ref renders as, overriding the default bare
    *  `currentUser` parameter/local.  The persist-time audit-stamp helper (which
    *  has no `currentUser` in scope) passes `requireCurrentUser()` so a declared
@@ -614,14 +618,19 @@ function renderCall(
       // composes in any expression position (`(await …) == null`).  For a
       // `named` read the method is the declared find (`byHolder` / `getById`).
       // A criterion / retrieval read (`find`/`findAll`/`run`) renders against
-      // the synthesized retrieval method (`run<RetrievalName>`), exactly as the
+      // the synthesized retrieval's method (`queryMethodName`), exactly as the
       // workflow `repo-run` does — so the criterion actually filters the query
       // instead of being dropped for the whole-table read.  A single-result
       // `find` takes the first row (`((…)[0] ?? null)`), mirroring the if-let render.
       const read = e.repoRead!;
       const handle = lowerFirst(read.repo);
       if (read.retrievalName) {
-        const call = `${handle}.run${upperFirst(read.retrievalName)}(${argList})`;
+        if (!ctx.queryMethod) {
+          throw new Error(
+            `repository read '${read.retrievalName}' rendered outside a reading body`,
+          );
+        }
+        const call = `${handle}.${ctx.queryMethod(read.retrievalName)}(${argList})`;
         // Parenthesised whole: `??` binds looser than `===`, so a bare
         // `(await …)[0] ?? null === null` would compare `null === null`.
         return read.op === "select-one" ? `((await ${call})[0] ?? null)` : `(await ${call})`;
@@ -790,7 +799,7 @@ function renderMoneyOp(left: string, right: string, op: MoneyOp, ctx: TsRenderCo
     case "divide": {
       const [m, s] = op.moneyLeft ? [left, right] : [right, left];
       const method = op.kind === "scale" ? "times" : "div";
-      return `((__m: ${M}): ${M} => new ${M}(__m.amount.${method}(${s}), __m.currency))(${m})`;
+      return `((__money: ${M}): ${M} => new ${M}(__money.amount.${method}(${s}), __money.currency))(${m})`;
     }
     case "eq":
     case "ne":

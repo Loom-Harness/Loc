@@ -24,10 +24,10 @@ import { variantTag } from "../../stdlib/unions.js";
 import type {
   BoundedContextIR,
   CommandHandlerIR,
+  DeclaredSystemIR,
   EnrichedLoomModel,
   QueryHandlerIR,
   RouteIR,
-  SystemIR,
   TypeIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
@@ -717,7 +717,7 @@ function validateSendRoute(
  *  a system with no deployables at all (a domain-only model serves nothing on
  *  purpose), and an api a `resource { kind: api, use: … }` binds — that one
  *  already raises the `loom.resource-api-unserved` ERROR. */
-export function validateUnservedApis(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateUnservedApis(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   if (sys.deployables.length === 0) return;
   const served = new Set(
     sys.deployables.filter((d) => !descriptorFor(d.platform).isFrontend).flatMap((d) => d.serves),
@@ -749,7 +749,7 @@ export function validateUnservedApis(sys: SystemIR, diags: LoomDiagnostic[]): vo
  *  the deployable does not host is never mounted.  Hosting some of the
  *  subdomain's contexts is legal: one api may be split across deployables.
  *  IR-level for the same reason as `validateUnservedApis`. */
-export function validateServedApiContexts(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateServedApiContexts(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const contextsOf = new Map(sys.subdomains.map((sd) => [sd.name, sd.contexts.map((c) => c.name)]));
   for (const d of sys.deployables) {
     if (descriptorFor(d.platform).isFrontend) continue;
@@ -831,7 +831,10 @@ function routeTarget(route: RouteIR, contexts: ReadonlyMap<string, BoundedContex
  *  same-named handlers of two hosted contexts are left to
  *  `loom.hosted-type-name-collision`, which reports the clashing names: renaming
  *  them renames the scaffolded routes too. */
-export function validateServedRouteDuplicates(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateServedRouteDuplicates(
+  sys: DeclaredSystemIR,
+  diags: LoomDiagnostic[],
+): void {
   const contexts = new Map(sys.subdomains.flatMap((sd) => sd.contexts).map((c) => [c.name, c]));
   for (const d of sys.deployables) {
     if (descriptorFor(d.platform).isFrontend) continue;

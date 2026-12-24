@@ -3,6 +3,7 @@
 // on the resource; only the live targets render the statement form.
 
 import { describe, expect, it } from "vitest";
+import { tenancyViews } from "../../src/ir/util/tenancy-view.js";
 import { walkWorkflowStmtsDeep } from "../../src/ir/util/walk.js";
 import type { LoomDiagnostic } from "../../src/ir/validate/checks/diagnostic.js";
 import { validateFrozenTargets } from "../../src/ir/validate/checks/frozen-target-checks.js";
@@ -35,7 +36,7 @@ const BARE = "orders.createOrder({ code: code })";
 
 async function calls(src: string) {
   const out: unknown[] = [];
-  for (const sys of (await buildLoomModel(src)).systems)
+  for (const sys of (await buildLoomModel(src)).systems.flatMap((s) => tenancyViews(s)))
     for (const ctx of sys.subdomains.flatMap((s) => s.contexts))
       for (const wf of ctx.workflows)
         for (const create of wf.creates ?? [])
@@ -57,7 +58,7 @@ const errors = async (src: string) =>
 
 async function refusals(src: string) {
   const diags: LoomDiagnostic[] = [];
-  for (const sys of (await buildLoomModel(src)).systems)
+  for (const sys of (await buildLoomModel(src)).systems.flatMap((s) => tenancyViews(s)))
     validateFrozenTargets(sys, diags, ["call:bareRemoteApi@workflow"]);
   return diags.map((d) => [d.code, d.source]);
 }

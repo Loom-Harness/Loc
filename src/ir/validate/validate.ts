@@ -25,6 +25,7 @@ import { validateCacheReads, validateCacheTopology } from "./checks/cache-checks
 import { validateStampReadsBeforeFlush } from "./checks/capability-checks.js";
 import { validateServerInitialisedFields } from "./checks/constructibility-checks.js";
 import { validateContextRootNames } from "./checks/context-root-name-checks.js";
+import { validateContractNames } from "./checks/contract-name-checks.js";
 import { validateCreateCallSites } from "./checks/create-call-checks.js";
 import { validateDeclaredCreateParams } from "./checks/create-params-checks.js";
 import { validateCrossTenantWrites } from "./checks/cross-tenant-write-checks.js";
@@ -81,6 +82,7 @@ import {
   validateSeedFieldNames,
   validateWorkflowInstanceReadGates,
 } from "./checks/query-checks.js";
+import { validateRateLimitReach } from "./checks/rate-limit-checks.js";
 import {
   validateReactorGates,
   validateTimerTenantReads,
@@ -236,13 +238,16 @@ export {
 export { firstNonQueryableNode } from "./checks/shared.js";
 
 import { inLanguageOf } from "../../util/naming.js";
+import { contextView } from "../util/tenancy-view.js";
 import { validateCreatePosition } from "./checks/create-position-checks.js";
 import { validateInstanceViews } from "./checks/instance-view-checks.js";
 import { validateLoweringViolations } from "./checks/lowering-checks.js";
 import { validateOrgSwitch } from "./checks/org-switch-checks.js";
 import { validatePageCalls } from "./checks/page-call-checks.js";
 import { validateUnlinkedPages } from "./checks/page-unlinked.js";
+import { perTenancy } from "./checks/per-tenancy.js";
 import { validateRequiredContainments } from "./checks/required-containment-checks.js";
+import { validateSeveralTenancies } from "./checks/several-tenancies-checks.js";
 import { validateUnresolvedTypes } from "./checks/unresolved-type-checks.js";
 
 // ---------------------------------------------------------------------------
@@ -300,6 +305,11 @@ function validateLoomModelIn(
   // payload), wherever each file declares them.
   validateRootTypeNames(loom, diags);
   validateContextRootNames(loom, diags);
+  // Several tenancies: what may not cross from one to another.  Until nothing
+  // does, a tenancy's view is not a complete system, and the checks below that
+  // read one would report what the crossing causes.
+  const separate = loom.systems.map((sys) => validateSeveralTenancies(sys, diags));
+  if (separate.includes(false)) return diags;
   // `unique (...)` value-object column rejection (needs the resolved IR type).
   validateUniqueColumns(loom, diags);
   // TPC base `unique (...)`: per-table, not hierarchy-wide (warning).
@@ -319,43 +329,45 @@ function validateLoomModelIn(
   validateTestThrowShapes(loom, diags);
   validateE2ECallShapes(loom, diags);
   for (const sys of loom.systems) {
-    validateSystem(sys, diags);
+    perTenancy(sys, diags, validateSystem);
     validateUnservedApis(sys, diags);
     validateServedApiContexts(sys, diags);
     validateServedRouteDuplicates(sys, diags);
+    validateRateLimitReach(sys, diags);
     // A custom `design:` pack is loaded and checked here, when the host can
     // read it — the loader would otherwise be the first to find its defects.
     validateCustomDesignPacks(sys, options.designPacks, diags);
     validateThemeTokens(sys, diags);
     validateComposeUniqueness(sys, diags);
     validateGatewayParts(sys, diags);
-    validateDuplicateTables(sys, diags);
+    perTenancy(sys, diags, validateDuplicateTables);
     validateDataSourceCoverage(sys, diags);
     validateSingleStoragePerType(sys, diags);
     validateContextSingleHost(sys, diags);
-    validateCacheReads(sys, diags);
-    validateCacheTopology(sys, diags);
+    perTenancy(sys, diags, validateCacheReads);
+    perTenancy(sys, diags, validateCacheTopology);
     validateFileFieldObjectStorage(sys, diags);
     validateChannelWiring(sys, diags);
-    validateBrowserBackplane(sys, diags);
-    validateSavingShapeSupport(sys, diags);
-    validateVanillaDocumentScope(sys, diags);
+    perTenancy(sys, diags, validateBrowserBackplane);
+    perTenancy(sys, diags, validateSavingShapeSupport);
+    perTenancy(sys, diags, validateVanillaDocumentScope);
     validateElixirInvariantCoverage(sys, diags);
     validateElixirOpSelfCallPosition(sys, diags);
     validateContextFilterSupport(sys, diags);
     // F-005: dropping a TENANCY filter with `ignoring` is loud on its own
     // merits, in every `auth { enforcement: }` mode.
-    validateTenancyFilterBypass(sys, diags);
+    perTenancy(sys, diags, validateTenancyFilterBypass);
     validateDotnetNameCollisions(sys, diags);
     validateHostedTypeNames(sys, diags);
+    validateContractNames(sys, diags);
     validateModelTextOwners(sys, diags);
     validateReservedFieldNames(sys, diags);
-    validateStampSupport(sys, diags);
+    perTenancy(sys, diags, validateStampSupport);
     validateGuardPrincipalWithoutAuth(sys, diags);
-    validateDapperSupport(sys, diags);
+    perTenancy(sys, diags, validateDapperSupport);
     validateNeedCapabilities(sys, diags);
     validateResourceConfig(sys, diags);
-    validateApiResourceBindings(sys, diags);
+    perTenancy(sys, diags, validateApiResourceBindings);
     validateReservedSurfaces(sys, diags);
     validateReactIdReferences(sys, diags);
     validateAuthUiFramework(sys, diags);
@@ -369,16 +381,16 @@ function validateLoomModelIn(
     // is refused here rather than failing on a generated page.
     validateUiReadsServed(sys, diags);
     validatePageCalls(sys, diags);
-    validateOrgSwitch(sys, diags);
+    perTenancy(sys, diags, validateOrgSwitch);
     validateInstanceViews(sys, diags);
     validateUnlinkedPages(sys, diags);
     // Every construct × position a deployable's target cannot render, read off
     // the capability table (`src/util/target-capabilities.ts`).
-    validateTargetCapabilities(sys, diags);
-    validateFrozenTargets(sys, diags);
-    validateBrokerEventMasks(sys, diags);
-    validateAnonymousRoutes(sys, diags);
-    validateAnonymousPrincipalReads(sys, diags);
+    perTenancy(sys, diags, validateTargetCapabilities);
+    perTenancy(sys, diags, validateFrozenTargets);
+    perTenancy(sys, diags, validateBrokerEventMasks);
+    perTenancy(sys, diags, validateAnonymousRoutes);
+    perTenancy(sys, diags, validateAnonymousPrincipalReads);
     validateLiveViewHoisting(sys, diags);
     validateFrontendPropTypes(sys, diags);
     validateFlutterActionBodies(sys, diags);
@@ -401,8 +413,8 @@ function validateLoomModelIn(
     validatePagedQueryHandlerShape(sys, diags);
     validateAbstractProjectionSources(sys, diags);
     validateBaseReads(sys, diags);
-    validateColumnlessProjectionSources(sys, diags);
-    validateDocumentAggregationFilters(sys, diags);
+    perTenancy(sys, diags, validateColumnlessProjectionSources);
+    perTenancy(sys, diags, validateDocumentAggregationFilters);
     validateCrossContextRepositoryProjections(sys, diags);
     validateProjectionForeignSources(sys, diags);
     validateDefaultDeny(sys, diags);
@@ -410,26 +422,26 @@ function validateLoomModelIn(
     validatePermissions(sys, diags);
     // Tenancy (tenancy.md): registry existence, the explicit-
     // stance lint, marker-without-declaration, conflicting markers.
-    validateTenancy(sys, diags);
-    validateOrglessGates(sys, diags);
+    perTenancy(sys, diags, validateTenancy);
+    perTenancy(sys, diags, validateOrglessGates);
     // Timer sources (scheduling.md, M-T4.1): cadence well-formedness, the
     // infra-emitted tick-event shape, single-fire state requirement, and the
     // dead-config unbound warning.
-    validateTimerSources(sys, diags);
+    perTenancy(sys, diags, validateTimerSources);
     // Reactors run as the tenant-scoped system principal (ruling D1): a timer
     // tick has no tenant, so its tenant-owned reads must opt out explicitly.
-    validateTimerTenantReads(sys, diags);
+    perTenancy(sys, diags, validateTimerTenantReads);
     // Tenant-less bodies do tenant work only inside `with currentTenant = o.tenantId { … }`, and
     // `crossTenant` events stay in platform places.
-    validateTenantScopes(sys, diags);
-    validateWithOrg(sys, diags);
+    perTenancy(sys, diags, validateTenantScopes);
+    perTenancy(sys, diags, validateWithOrg);
     // The switch outside the caller's top tenant leaves an access record.
     // Advisory index-suggestion lint (uniqueness-and-indexes.md §11,
     // D-INDEX-SUGGEST) — WARNING-severity `loom.index-suggestion` for a
     // query-filtered column with no covering index.  Never auto-derives; rides
     // the normal IR-warning channel (api → LSP / playground / `parse --json`).
     // Warning-only, so it can't flip `ok` or block generation (both error-gated).
-    validateIndexSuggestions(sys, diags);
+    perTenancy(sys, diags, validateIndexSuggestions);
     // Update-gate bypass lint (audit D3, helpdesk H-01) — a counted WARNING
     // `loom.update-gate-suggestion` for a field that a gated operation
     // (`requires`, `when`, or a `precondition` reading the field) assigns AND
@@ -449,7 +461,7 @@ function validateLoomModelIn(
       for (const ctx of mod.contexts) validateTransactionHints(ctx, diags);
     }
     // `loom.port-unbound`: a hosted port with no adapter in `adapters:`.
-    validatePortBindings(sys, diags);
+    perTenancy(sys, diags, validatePortBindings);
     // Advisory `loom.crud-hard-delete`: a `softDeletable` aggregate whose
     // `crud`-synthesised `destroy` is a hard DELETE (documented; the remedy
     // is `crud(updateOnly: true)` + `softDelete`).  Same advisory channel.
@@ -472,7 +484,8 @@ function validateLoomModelIn(
   const backendPlatformsByContext = backendPlatformsHostingEachContext(loom);
   const systemOfContext = new Map<BoundedContextIR, SystemIR>();
   for (const sys of loom.systems) {
-    for (const m of sys.subdomains) for (const c of m.contexts) systemOfContext.set(c, sys);
+    for (const m of sys.subdomains)
+      for (const c of m.contexts) systemOfContext.set(c, contextView(sys, c.name));
   }
   // Per-context checks apply uniformly whether the context is
   // bundled in a system's modules or sits at the top level.
@@ -518,7 +531,7 @@ function validateLoomModelIn(
     validateEventSourcedDiscipline(c, diags);
     validateApplierBodies(c, diags);
     validatePartConstructionOwner(c, diags);
-    validateProjections(c, diags);
+    validateProjections(c, diags, systemOfContext.get(c));
     validateAggregateConstructible(c, diags);
     validateWorkflowUnusedParams(c, diags);
     validateUnusedLets(c, diags);

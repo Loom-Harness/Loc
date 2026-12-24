@@ -18,30 +18,32 @@ system PolicyRowRulesScaffolded {
 
   subdomain Core {
     tenancy using Org
-    context Catalog has handlers {
+    context Directory has handlers {
       aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Category is tenantOwned, optimisticallyConcurrent has crud {
+      // Who may found a tenant: the registry's create is the root-tenant create.
+      policy { write Org requires currentUser.role == manager }
+    }
+    context Catalog has handlers, multitenancy {
+      aggregate Category is optimisticallyConcurrent has crud {
         name: string
       }
-      aggregate CategoryShare is tenantOwned, optimisticallyConcurrent has crud {
+      aggregate CategoryShare is optimisticallyConcurrent has crud {
         category: Category id
         grantee: string
         write: bool
       }
-      aggregate Product is tenantOwned, optimisticallyConcurrent has crud {
+      aggregate Product is optimisticallyConcurrent has crud {
         name: string
         category: Category id
       }
-      aggregate Note is tenantOwned, timestamped, attributed, optimisticallyConcurrent has crud {
+      aggregate Note is timestamped, attributed, optimisticallyConcurrent has crud {
         body: string
       }
-      aggregate Ledger is tenantOwned, optimisticallyConcurrent has crud {
+      aggregate Ledger is optimisticallyConcurrent has crud {
         label: string
       }
-      // Who may found a tenant: the registry's create is the root-tenant create.
-      policy { write Org requires currentUser.role == manager }
 
       policy GranteeIsMe(s: CategoryShare): bool = s.grantee == currentUser.tenantId
       policy SharedWithMe(p: Product): bool =
@@ -64,11 +66,12 @@ system PolicyRowRulesScaffolded {
   }
   api CatalogApi has routes(of: Core)
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Catalog]
-    dataSources: [catalogState]
+    contexts: [Directory, Catalog]
+    dataSources: [directoryState, catalogState]
     serves: CatalogApi
     port: 4000
     auth: required

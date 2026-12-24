@@ -839,7 +839,7 @@ QueryView { of: SalesApi.listOrders(page: pageNum, pageSize: 10, sortKey: sortKe
 ```
 
 ```tsx
-const orderAll = useAllOrders({ page: pageNum, pageSize: 10, sort: sortKey, dir: sortDir });
+const orders = useOrderList({ page: pageNum, pageSize: 10, sort: sortKey, dir: sortDir });
 ```
 
 An `OperationForm` takes a write on an aggregate by name, with no argument list; the form supplies the
@@ -958,6 +958,7 @@ the table below is the map.
 | Component | Purpose |
 |---|---|
 | `CreateForm { of: T }`, `OperationForm { of: <record>.<op> }`, `WorkflowForm { runs: <wf> }`, `DestroyForm { of: T }` | The four named-leaf forms (the old polymorphic `Form { creates: \| runs: \| into: }` split into these). `DestroyForm`'s `of:` names the **aggregate**, not a loaded record — the emitter resolves it through the aggregate map, and anything else degrades to a comment on every target with no diagnostic (an honest gap to know about). |
+| `CreateForm { of: T, then: navigate("/ts") }` | What happens after the create, in place of opening the new record (the effects `DestroyForm`'s `then:` takes). React with `shadcn` only; other targets refuse it (`loom.target-frozen-unsupported`). The scaffold writes it on the tenant registry's New page, which also says that the new organization is separate and is opened only by its members. |
 | `Stack`, `Group`, `Grid`, `Tabs` (+ `Tab`), `Card`, `Toolbar`, `Container`, `Paper`, `Breadcrumbs`, `Divider`, `Section`, `Sticky` | Layout primitives. `Section` is a semantic anchor target; `Sticky` a sticky-position wrapper; `Tab` is the sub-element of `Tabs` — `Tab { <label>, …children }`, a children container like `Card`: every positional after the label renders in the panel. |
 | `Heading`, `Text`, `Bold`, `Italic`, `InlineCode`, `Badge`, `Stat`, `Empty`, `Anchor`, `Image`, `Avatar`, `Loader`, `Skeleton`, `Alert`, `KeyValueRow`, `Icon`, `Slot` | Display primitives. `Bold`/`Italic`/`InlineCode` are inline-emphasis spans, and a `Text` may interleave strings, `` `{hole}` `` templates and those spans as ONE sentence — `Text { "Read the ", Bold { "terms" }, " first" }` is the single catalog message `Read the <b>terms</b> first`, so a translator can reorder the parts (the tags are `<b>`, `<i>`, `<code>`; any other child is `loom.page-primitive-extra-children`); `Slot { }` renders the children a caller passed (component bodies only — `loom.slot-outside-component`); `Icon` is a builtin-name or `svg:` literal, decorative-by-default (`aria-hidden`) unless `label:` gives it meaning — which makes it a named `role="img"` and makes that name a user-visible slot, translated through the message catalog. |
 | `Field`, `NumberField`, `PasswordField`, `MultilineField`, `Toggle`, `SelectField { label, bind, options }`, `FileUpload` | Bindable inputs, each `bind:`-bound to a `state` field. `MultilineField` is the textarea twin of `Field`; `SelectField` is a controlled single-select over a string-array `options:` expression; `FileUpload` binds a `File` state field (`loom.file-upload-not-file-field`). All accept an optional `error:` expression rendered in the pack's inline error slot (§8.2). |
@@ -1195,10 +1196,10 @@ QueryView {
 ```
 
 ```tsx
-const orderAll = useAllOrders();
+const orders = useOrderList();
 …
-<Text>{orderAll.data.total}</Text>
-<Table>{ orderAll.data.items.map((row) => ( … )) }</Table>
+<Text>{orders.data.total}</Text>
+<Table>{ orders.data.items.map((row) => ( … )) }</Table>
 ```
 
 Note the two different levels of the same envelope. Which one `rows` itself
@@ -1441,7 +1442,7 @@ The area path is not cosmetic — **it is half of a page's identity**:
   `area Ops { page Dashboard }` emits the React component `OpsDashboard`, the
   Angular `OpsDashboardComponent`, the Feliz `Page` case `OpsDashboard`, the
   Phoenix `OpsDashboardLive`, the Flutter `OpsDashboardPage`, and the Playwright
-  page object `e2e/pages/ops_dashboard.ts`.  A page with no area keeps its bare
+  page object `e2e/pages/ops-dashboard.ts`.  A page with no area keeps its bare
   name.  Scaffold aggregate pages are the one exception: their role name
   (`List`) is replaced by the aggregate-qualified `OrderList`, which is already
   unique.  (`pageEmitName` / `pageFileBase`, `src/ir/util/page-kind.ts` +

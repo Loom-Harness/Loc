@@ -14,6 +14,7 @@ import {
 import { forEachUnion, unionInstanceName } from "../stdlib/unions.js";
 import type {
   AggregateIR,
+  ApiIR,
   AssociationIR,
   BoundedContextIR,
   ChannelIR,
@@ -22,11 +23,13 @@ import type {
   ContextStampIR,
   CriterionIR,
   DataSourceKind,
+  DeclaredSystemIR,
   DeployableIR,
   DerivedIR,
   DomainServiceIR,
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
+  EnrichedDeclaredSystemIR,
   EnrichedEntityPartIR,
   EnrichedLoomModel,
   EnrichedSubdomainIR,
@@ -41,6 +44,7 @@ import type {
   FunctionIR,
   GenericCtorName,
   InvariantIR,
+  LanguageTermIR,
   LoadPlanIR,
   LoomInterface,
   LoomModel,
@@ -76,6 +80,7 @@ import { nullSafeFilter } from "../util/null-safe-filter.js";
 import { pagedRunFindName, pagedRunReadsList, pagedRunStmt } from "../util/paged-run.js";
 import { responseWireFor } from "../util/response-wire.js";
 import { composeRowScope, rowScope, tenancySlot } from "../util/row-scope.js";
+import { tenancyOfContext, tenancyViews } from "../util/tenancy-view.js";
 import {
   buildDenyFilter,
   buildRegistryMemberRead,
@@ -167,10 +172,9 @@ export function enrichLoomModel(loom: RawLoomModel): EnrichedLoomModel {
   const rootEnums = loom.rootEnums;
   const rootPayloads = loom.rootPayloads;
   return {
-    systems: loom.systems.map((s) => ({
-      ...enrichSystem(s, enrichedRootVOs, rootEnums, rootPayloads),
-      language: loom.language,
-    })),
+    systems: loom.systems.map((s) =>
+      enrichDeclaredSystem(s, loom.language, enrichedRootVOs, rootEnums, rootPayloads),
+    ),
     contexts: attachSiblingValueObjects(
       applyMaskReadGates(
         loom.contexts.map((c) =>
@@ -202,6 +206,97 @@ export function enrichLoomModel(loom: RawLoomModel): EnrichedLoomModel {
     loweringViolations: loom.loweringViolations,
     traceability: computeTraceability(loom),
   } as EnrichedLoomModel;
+}
+
+/** App-wide fold of the structural-conflict statuses (expressible-builtins.md
+ * §3 / M-T3.4a). Unlike user `error` payloads (per-subdomain), the structural
+ * conflicts (unique / version / when / FK / event-store) surface in
+ * app-GLOBAL exception handlers with no per-context tag, so their status is
+ * resolved once across EVERY api (first-declared api wins on a conflicting
+ * code, mirroring urlStyle / errorStatuses), defaulting to 409. Consumed
+ * uniformly by every backend at both the runtime arm and the OpenAPI
+ * declaration so the two cannot drift.
+ *
+ * The fold covers more than the four structural conflicts: the rest of the
+ * denial ladder (`DomainError` domain floor, `Forbidden`, `NotFound`)
+ * surfaces in the SAME app-global handlers, so its status has to resolve the
+ * same app-wide way. Rather than enumerate a second name list here, fold
+ * EVERY name any api maps — a name nobody overrides simply isn't in the map
+ * and `resolveErrorStatus` falls back to its stdlib default, so output is
+ * byte-identical unless an `httpStatus` line actually asked for a move. */
+function foldStructuralStatuses(apis: readonly ApiIR[]): Record<string, number> {
+  const structuralErrorStatuses: Record<string, number> = {};
+  const appWideErrorNames = new Set<string>(STRUCTURAL_CONFLICT_ERRORS);
+  for (const a of apis)
+    for (const name of Object.keys(a.errorStatuses)) appWideErrorNames.add(name);
+  for (const name of appWideErrorNames) {
+    let code = defaultErrorStatus(name);
+    for (const a of apis) {
+      if (name in a.errorStatuses) {
+        code = a.errorStatuses[name];
+        break;
+      }
+    }
+    structuralErrorStatuses[name] = code;
+  }
+  return structuralErrorStatuses;
+}
+
+/** Enrich `sys` once per tenancy that sees it (`tenancyViews`), so every
+ *  derivation below reads a system with one tenancy.  With at most one tenancy
+ *  that is the whole system, enriched once.
+ *
+ *  With several, the enriched system keeps its views, and its own contexts are
+ *  theirs: a context of a tenancy is the one its view enriched, and a shared
+ *  context the one the shared view did.  What is derived over the whole system
+ *  (an error's status, a resource's needs) is gathered from the views too, so
+ *  nothing here reads a tenant fact without a tenancy. */
+function enrichDeclaredSystem(
+  sys: DeclaredSystemIR,
+  language: LanguageTermIR[],
+  rootValueObjects: EnrichedValueObjectIR[],
+  rootEnums: EnumIR[],
+  rootPayloads: PayloadIR[] = [],
+): EnrichedDeclaredSystemIR {
+  const enrich = (view: SystemIR): EnrichedSystemIR => ({
+    ...enrichSystem(view, rootValueObjects, rootEnums, rootPayloads),
+    language,
+  });
+  if (sys.tenancies.length <= 1) {
+    const { tenancy: _tenancy, ...enriched } = enrich(tenancyViews(sys)[0]!);
+    return enriched;
+  }
+  // A second pass over an enriched system starts from its declared contexts.
+  const { tenancyViews: _views, ...declared } = sys as EnrichedDeclaredSystemIR;
+  const views = tenancyViews(declared as DeclaredSystemIR).map(enrich);
+  const home = (name: string): EnrichedSystemIR => {
+    const t = tenancyOfContext(sys, name);
+    return views.find((v) => v.tenancy?.registryName === t?.registryName) ?? views[0]!;
+  };
+  const enrichedContext = (name: string): EnrichedBoundedContextIR[] =>
+    home(name)
+      .subdomains.flatMap((s) => s.contexts)
+      .filter((c) => c.name === name);
+  const deployables = enrichDeployables(sys.deployables);
+  return {
+    ...declared,
+    language,
+    deployables,
+    // A view drops the routes to built-ins no live backend serves.
+    apis: sys.apis.map((a) => views.flatMap((v) => v.apis).find((x) => x.name === a.name) ?? a),
+    subdomains: sys.subdomains.map((m) =>
+      assignMigrationsOwner(
+        { ...m, contexts: m.contexts.flatMap((c) => enrichedContext(c.name)) },
+        deployables,
+      ),
+    ),
+    needs: sys.subdomains.flatMap((m) =>
+      m.contexts.flatMap((c) => home(c.name).needs.filter((n) => n.contextName === c.name)),
+    ),
+    resourceInterfaces: Object.assign({}, ...views.map((v) => v.resourceInterfaces)),
+    structuralErrorStatuses: foldStructuralStatuses(sys.apis),
+    tenancyViews: views,
+  };
 }
 
 function enrichSystem(
@@ -253,36 +348,7 @@ function enrichSystem(
       explicitRouteSlotsBySubdomain.set(sub, slots);
     }
   }
-  // App-wide fold of the structural-conflict statuses (expressible-builtins.md
-  // §3 / M-T3.4a). Unlike user `error` payloads (per-subdomain), the structural
-  // conflicts (unique / version / when / FK / event-store) surface in
-  // app-GLOBAL exception handlers with no per-context tag, so their status is
-  // resolved once across EVERY api (first-declared api wins on a conflicting
-  // code, mirroring urlStyle / errorStatuses), defaulting to 409. Consumed
-  // uniformly by every backend at both the runtime arm and the OpenAPI
-  // declaration so the two cannot drift.
-  //
-  // The fold covers more than the four structural conflicts: the rest of the
-  // denial ladder (`DomainError` domain floor, `Forbidden`, `NotFound`)
-  // surfaces in the SAME app-global handlers, so its status has to resolve the
-  // same app-wide way. Rather than enumerate a second name list here, fold
-  // EVERY name any api maps — a name nobody overrides simply isn't in the map
-  // and `resolveErrorStatus` falls back to its stdlib default, so output is
-  // byte-identical unless an `httpStatus` line actually asked for a move.
-  const structuralErrorStatuses: Record<string, number> = {};
-  const appWideErrorNames = new Set<string>(STRUCTURAL_CONFLICT_ERRORS);
-  for (const a of sys.apis)
-    for (const name of Object.keys(a.errorStatuses)) appWideErrorNames.add(name);
-  for (const name of appWideErrorNames) {
-    let code = defaultErrorStatus(name);
-    for (const a of sys.apis) {
-      if (name in a.errorStatuses) {
-        code = a.errorStatuses[name];
-        break;
-      }
-    }
-    structuralErrorStatuses[name] = code;
-  }
+  const structuralErrorStatuses = foldStructuralStatuses(sys.apis);
   // First enrich each subdomain's contexts (auto-findAll, wire-shape,
   // routeSlug).
   const live = liveHostedContexts(sys);
@@ -1350,7 +1416,7 @@ function synthesizeFindAllRetrievals(
   // one materialises its `findAllBy<Criterion>`
   // retrieval exactly like a workflow — without this the criterion is dropped
   // and the read hits the whole-table `findAll` (or references a missing
-  // `runFindAllBy...` method).  Underpins the paged-run queryHandler.
+  // method of it).  Underpins the paged-run queryHandler.
   for (const h of [...(queryHandlers ?? []), ...(commandHandlers ?? [])]) {
     for (const st of flattenHandlerStmts(h.statements)) noteStmt(st);
   }

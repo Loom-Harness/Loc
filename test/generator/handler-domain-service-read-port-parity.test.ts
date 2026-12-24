@@ -137,7 +137,7 @@ const EXPECTED: Record<string, Expectation> = {
     reach: ["Registration", "Audit"],
     pureReach: "FeeQuote",
     declaration:
-      "async function registration_isHolderFree(accounts: AccountRepositoryPort, holder: string): Promise<boolean> {",
+      "async function registrationIsHolderFree(accounts: AccountRepositoryPort, holder: string): Promise<boolean> {",
     declaredIn: "d/c/services.ts",
   },
   dotnet: {

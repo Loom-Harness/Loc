@@ -23,10 +23,12 @@ import {
 import { type Entry, entrySurface, httpEntries } from "../ir/plan/entry-surface.js";
 import type {
   BoundedContextIR,
+  DeclaredSystemIR,
   DeployableIR,
-  EnrichedSystemIR,
+  EnrichedDeclaredSystemIR,
   SystemIR,
 } from "../ir/types/loom-ir.js";
+import { deployableView } from "../ir/util/tenancy-view.js";
 import { emissionSink } from "../util/emission-sink.js";
 import { inLanguageOf } from "../util/naming.js";
 import { serviceSlug } from "../util/service-slug.js";
@@ -98,14 +100,14 @@ function deployableBriefs(
 /** The briefs of every backend deployable of `sys` that has a reference
  *  document (`documents`, keyed by service slug; rendered here when absent). */
 export function systemBriefs(
-  sys: EnrichedSystemIR,
+  sys: EnrichedDeclaredSystemIR,
   documents: ReadonlyMap<string, string> = renderSystemOpenApi(sys),
 ): { deployable: DeployableIR; slug: string; briefs: Brief[] }[] {
   return inLanguageOf(sys, () => systemBriefsIn(sys, documents));
 }
 
 function systemBriefsIn(
-  sys: EnrichedSystemIR,
+  sys: EnrichedDeclaredSystemIR,
   documents: ReadonlyMap<string, string> = renderSystemOpenApi(sys),
 ): { deployable: DeployableIR; slug: string; briefs: Brief[] }[] {
   const out: { deployable: DeployableIR; slug: string; briefs: Brief[] }[] = [];
@@ -114,12 +116,13 @@ function systemBriefsIn(
     const text = documents.get(slug);
     if (text === undefined) continue;
     const want = new Set(d.contextNames);
-    const contexts = sys.subdomains
+    const view = deployableView(sys, d);
+    const contexts = view.subdomains
       .flatMap((m) => m.contexts)
       .filter((c) => want.has(c.name))
-      .map((c) => contextForEmission(c, d, sys.apis));
+      .map((c) => contextForEmission(c, d, view.apis));
     const briefs = deployableBriefs(
-      systemForEmission(sys, d),
+      systemForEmission(view, d),
       d,
       contexts,
       JSON.parse(text) as OpenApiDoc,
@@ -131,14 +134,14 @@ function systemBriefsIn(
 
 /** {@link systemBriefs} as output paths, with an index per deployable. */
 export function renderSystemBriefs(
-  sys: EnrichedSystemIR,
+  sys: EnrichedDeclaredSystemIR,
   documents: ReadonlyMap<string, string>,
 ): Map<string, string> {
   return inLanguageOf(sys, () => renderSystemBriefsIn(sys, documents));
 }
 
 function renderSystemBriefsIn(
-  sys: EnrichedSystemIR,
+  sys: EnrichedDeclaredSystemIR,
   documents: ReadonlyMap<string, string>,
 ): Map<string, string> {
   const out = emissionSink("system/briefs");
@@ -166,7 +169,7 @@ function unitName(e: Entry): string {
   }
 }
 
-function renderIndex(sys: SystemIR, d: DeployableIR, briefs: readonly Brief[]): string {
+function renderIndex(sys: DeclaredSystemIR, d: DeployableIR, briefs: readonly Brief[]): string {
   return [
     `# Briefs — ${sys.name} / ${d.name}`,
     "",

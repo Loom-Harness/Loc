@@ -161,7 +161,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the caller has no active membership in the operating organization",
+        "detail": "the caller has no active membership in the operating tenant",
         "instance": "/api/plans",
         "status": 403,
         "title": "Forbidden",
@@ -175,7 +175,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the caller has no active membership in the operating organization",
+        "detail": "the caller has no active membership in the operating tenant",
         "instance": "/api/projections/plan_views/{id}",
         "status": 403,
         "title": "Forbidden",
@@ -203,7 +203,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the caller has no active membership in the operating organization",
+        "detail": "the caller has no active membership in the operating tenant",
         "instance": "/api/plans/{id}/view",
         "status": 403,
         "title": "Forbidden",
@@ -217,7 +217,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the caller has no active membership in the operating organization",
+        "detail": "the caller has no active membership in the operating tenant",
         "instance": "/api/plans/{id}/view",
         "status": 403,
         "title": "Forbidden",
@@ -231,7 +231,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the caller has no active membership in the operating organization",
+        "detail": "the caller has no active membership in the operating tenant",
         "instance": "/api/plans/{id}/view",
         "status": 403,
         "title": "Forbidden",

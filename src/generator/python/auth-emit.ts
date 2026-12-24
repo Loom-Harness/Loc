@@ -577,7 +577,7 @@ function renderAuthMiddleware(
           '                        "type": "about:blank",',
           '                        "title": "Forbidden",',
           '                        "status": 403,',
-          '                        "detail": "the requested organization context is outside the caller\'s organization scope",',
+          '                        "detail": "the requested tenant context is outside the caller\'s tenant scope",',
           '                        "instance": request.url.path,',
           `                        "code": ${JSON.stringify(wireCode("forbidden"))},`,
           "                    },",

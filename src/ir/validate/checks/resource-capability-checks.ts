@@ -16,8 +16,9 @@ import { principalLessApiCalls } from "../../enrich/hosting-facts.js";
 import type {
   ConfigEntryIR,
   ConfigValueIR,
+  DeclaredSystemIR,
   EnrichedAggregateIR,
-  EnrichedSystemIR,
+  EnrichedDeclaredSystemIR,
   FieldIR,
   SystemIR,
 } from "../../types/loom-ir.js";
@@ -45,7 +46,10 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 // capabilities a sourceType may partially support.
 // ---------------------------------------------------------------------------
 
-export function validateNeedCapabilities(sys: EnrichedSystemIR, diags: LoomDiagnostic[]): void {
+export function validateNeedCapabilities(
+  sys: EnrichedDeclaredSystemIR,
+  diags: LoomDiagnostic[],
+): void {
   const storageType = new Map(sys.storages.map((s) => [s.name, s.type] as const));
   for (const need of sys.needs) {
     const resource = sys.dataSources.find(
@@ -147,7 +151,7 @@ export function validateApiResourceBindings(sys: SystemIR, diags: LoomDiagnostic
 // the required-key check applies only to the storage declaration.
 // ---------------------------------------------------------------------------
 
-export function validateResourceConfig(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateResourceConfig(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const storageType = new Map(sys.storages.map((s) => [s.name, s.type] as const));
   for (const s of sys.storages) {
     checkConfigBlock(s.config, s.type, `storage '${s.name}'`, true, sys.name, diags);
@@ -167,8 +171,8 @@ export function validateResourceConfig(sys: SystemIR, diags: LoomDiagnostic[]): 
  *  `for:` context. */
 
 function validateManualIndexes(
-  r: SystemIR["dataSources"][number],
-  sys: SystemIR,
+  r: DeclaredSystemIR["dataSources"][number],
+  sys: DeclaredSystemIR,
   diags: LoomDiagnostic[],
 ): void {
   if (!r.manualIndexes || r.manualIndexes.length === 0) return;

@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { anonymousRoutes, entrySurface } from "../../src/ir/plan/entry-surface.js";
+import { tenancyViews } from "../../src/ir/util/tenancy-view.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
 
@@ -215,7 +216,7 @@ describe("`currentUser` on a route answered without sign-in", () => {
     );
     const { model } = await parseString(src);
     const loom = enrichLoomModel(lowerModel(model));
-    const sys0 = loom.systems[0]!;
+    const sys0 = tenancyViews(loom.systems[0]!)[0]!;
     const open = anonymousRoutes(
       entrySurface({
         deployable: sys0.deployables[0]!,
@@ -228,7 +229,7 @@ describe("`currentUser` on a route answered without sign-in", () => {
     const { model: bare } = await parseString(
       src.replace(/read Art requires [^ ]+ == "a"/, "read Art requires true"),
     );
-    const bareSys = enrichLoomModel(lowerModel(bare)).systems[0]!;
+    const bareSys = tenancyViews(enrichLoomModel(lowerModel(bare)).systems[0]!)[0]!;
     expect(
       anonymousRoutes(
         entrySurface({

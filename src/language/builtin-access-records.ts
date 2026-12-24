@@ -16,16 +16,13 @@
 // read gate (`policy { read AccessRecord requires … }`).
 
 import { projectSystemMembers } from "./composed-roots.js";
-import { type BoundedContext, isAggregate, isPolicyDecl, isSubdomain } from "./generated/ast.js";
+import { type BoundedContext, isAggregate, isPolicyDecl } from "./generated/ast.js";
+import { tenancyDecls, tenancyOf } from "./tenancy-scope.js";
 
-/** The tenancy registry's name, as the `tenancy using` block spells it. */
+/** The registry of the tenancy `ctx` belongs to, as its `tenancy using` block
+ *  spells it. */
 function registryName(ctx: BoundedContext): string | undefined {
-  for (const m of projectSystemMembers(ctx)) {
-    if (!isSubdomain(m)) continue;
-    const name = m.tenancies[0]?.registry?.$refText;
-    if (name) return name;
-  }
-  return undefined;
+  return tenancyOf(ctx, tenancyDecls(projectSystemMembers(ctx)))?.registry || undefined;
 }
 
 /** Does `ctx` hold the tenancy registry and its read rung, so a caller may
