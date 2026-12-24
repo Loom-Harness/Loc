@@ -137,13 +137,16 @@ export function pageRouteOperationsOf(
   routes: readonly RouteIR[],
   contexts: readonly BoundedContextIR[],
 ): RouteOperation[] {
-  return resolvedRouteOperations(routes, contexts).map(({ operation, routed }) => ({
-    ...operation,
-    params: [
-      ...operation.params,
-      ...pageControls(routed.handler).filter(
-        (c) => !operation.params.some((p) => p.name === c.name),
-      ),
-    ],
-  }));
+  const handlers = new Map(
+    resolvedRouteOperations(routes, contexts).map((r) => [r.operation.id, r.routed.handler]),
+  );
+  return routeOperationsOf(routes, contexts).map((operation) => {
+    const h = handlers.get(operation.id);
+    if (!h) return operation;
+    const own = new Set(operation.params.map((p) => p.name));
+    return {
+      ...operation,
+      params: [...operation.params, ...pageControls(h).filter((c) => !own.has(c.name))],
+    };
+  });
 }
