@@ -66,8 +66,10 @@ function gatesOf(
     ...callerGates(agg).map((g) => ({ site: g.source, expr: g.expr })),
     ...mine(ctx.policyReadGates).map((g) => ({ site: g.source, expr: g.gate })),
     ...mine(ctx.policyWriteGates).map((g) => ({ site: g.source, expr: g.gate })),
-    ...mine(ctx.policyReadLevels).map((g) => ({ site: g.source, expr: g.where })),
-    ...mine(ctx.policyWriteLevels).map((g) => ({ site: g.source, expr: g.where })),
+    ...[...mine(ctx.policyReadLevels), ...mine(ctx.policyWriteLevels)].flatMap((g) => [
+      { site: g.source, expr: g.when },
+      { site: g.source, expr: g.where },
+    ]),
     ...mine(ctx.policyRowRules).map((g) => ({ site: g.source, expr: g.where })),
   ];
 }
