@@ -33,8 +33,7 @@ import { ref } from "../../_imports/symbol.js";
 import { refType, tsNamed } from "../../_imports/ts.js";
 import { NODE_MODULES } from "../layout.js";
 import { canonicalIsoExpr } from "../repository-wire-builder.js";
-import { TT } from "../ts-symbols.js";
-import { HISTORY_ROWS_OF, historyTableOf } from "./history-tables.js";
+import { historyTableOf } from "./history-tables.js";
 
 /** Name of the per-aggregate row → wire-entry mapper emitted into the route
  *  file. */
