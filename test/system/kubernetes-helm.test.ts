@@ -540,6 +540,14 @@ describe("kubernetes / helm — running in production", () => {
     );
   });
 
+  it("bounds the Erlang VM's port table, which the open-file limit would size", async () => {
+    const elixir = JAVA_SRC.replace("platform: java", "platform: elixir design: coreComponents");
+    const files = await filesFor(elixir, true);
+    for (const dir of ["k8s", "helm/templates"]) {
+      expect(files.get(`${dir}/api-config.yaml`)).toContain('ERL_MAX_PORTS: "65536"');
+    }
+  });
+
   it("prints --set flags that helm accepts", async () => {
     const notes = (await filesFor(SRC, true)).get("helm/templates/NOTES.txt")!;
     expect(notes).toContain(

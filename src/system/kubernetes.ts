@@ -317,6 +317,9 @@ export function buildWorkloads(sys: DeclaredSystemIR): WorkloadModel[] {
         configEnv.push({ name: k, value: v });
       }
     }
+    for (const [name, value] of Object.entries(platform.facts.clusterEnv ?? {})) {
+      configEnv.push({ name, value });
+    }
     // k8s prod-hardening: disable the interactive OpenAPI UI by default on
     // backends (Java's Swagger UI / Python's /docs+/redoc).  The machine
     // /openapi.json spec stays available; compose leaves it ON for the inner
