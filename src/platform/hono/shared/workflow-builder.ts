@@ -63,6 +63,7 @@ import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import {
   RAW_INSTANT_FN,
+  rawFileFields,
   rawInstantFields,
   rawRowWireExpr,
   renderRawInstantHelper,
@@ -1726,7 +1727,12 @@ function emitWorkflowRoute(
   const renderValue = (e: ExprIR) =>
     renderExprWithParams(e, paramExprs, wfThis, readScopeOf(ctx, handleOf));
   const selfRow = withoutMembers(
-    rawRowWireExpr("state", rawInstantFields(wf.instanceWireShape)),
+    rawRowWireExpr(
+      "state",
+      rawInstantFields(wf.instanceWireShape),
+      [],
+      rawFileFields(wf.instanceWireShape),
+    ),
     (wf.stateFields ?? []).filter(isNeverRead).map((f) => f.name),
   );
   const resultAssign = (ind: string): string[] =>
@@ -2275,7 +2281,7 @@ function emitInstanceReaders(wf: WorkflowIR, usingMikro: boolean, database?: str
       ]
     : [];
   const wireRow = (row: string): string => {
-    const expr = rawRowWireExpr(row, instants);
+    const expr = rawRowWireExpr(row, instants, [], rawFileFields(wf.instanceWireShape));
     const left = [
       ...(scope && !wf.eventSourced ? [scope.field] : []),
       ...wf.stateFields.filter(isNeverRead).map((f) => f.name),
