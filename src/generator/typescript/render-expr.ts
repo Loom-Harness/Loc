@@ -494,7 +494,19 @@ function renderMethodCall(
 // `orders.where(λ).count` means one thing in an aggregate `derived` and in a
 // page body — including the money / value-object equality special-cases the
 // arms carry.  `Decimal` is spelled through this backend's import symbol.
-export const TS_COLLECTION_RENDERERS = jsCollectionRenderers(T.Decimal);
+const JS_COLLECTIONS = jsCollectionRenderers(T.Decimal);
+export const TS_COLLECTION_RENDERERS: typeof JS_COLLECTIONS = {
+  ...JS_COLLECTIONS,
+  // TypeScript types a literal list as the union of the members written, and
+  // `includes` accepts only that union: asking a `StepKind` whether it is one
+  // of `[Start, End]` would not compile.  A comparison does.
+  contains: (recv, args, e) => {
+    const call = JS_COLLECTIONS.contains!(recv, args, e);
+    return e?.receiver.kind === "list" && call === `${recv}.includes(${args[0]})`
+      ? `${recv}.some((__x) => __x === ${args[0]})`
+      : call;
+  },
+};
 export { isDescendingSort } from "../_expr/js-collection-ops.js";
 
 /** True iff a `sum` reduction's numeric type is `decimal` — the λ-body type
@@ -795,6 +807,12 @@ function renderBinary(
     const eq = `((__l, __r) => __l === null || __r === null ? __l === __r : __l.equals(__r))(${left}, ${right})`;
     return e.op === "==" ? eq : `!${eq}`;
   }
+  // An ordering of two texts or instants where a side may be absent answers
+  // false for the absent side, as the numeric orderings do (`numericOpPlan`).
+  // TypeScript refuses `<` on a `T | null`.
+  if (ORDERINGS.has(e.op) && (isAbsentOrdered(e.leftType) || isAbsentOrdered(e.rightType))) {
+    return `((__l, __r) => __l !== null && __r !== null && __l ${e.op} __r)(${left}, ${right})`;
+  }
   // Equality comparisons in TS: prefer === / !==
   const opPrint = e.op === "==" ? "===" : e.op === "!=" ? "!==" : e.op;
   return tsCheckedInt(`${left} ${opPrint} ${right}`, checkedBinaryKind(e));
@@ -925,6 +943,15 @@ const FLIPPED_ORDERING: Record<string, BinOp | undefined> = {
   ">": "<",
   ">=": "<=",
 };
+
+const ORDERINGS: ReadonlySet<BinOp> = new Set(["<", "<=", ">", ">="]);
+
+/** A `string?` / `datetime?` / `date?` operand: no `numericOpPlan` arm covers
+ *  its absent side. */
+function isAbsentOrdered(t: TypeIR | undefined): boolean {
+  if (t?.kind !== "optional" || t.inner.kind !== "primitive") return false;
+  return ["string", "datetime", "date", "guid"].includes(t.inner.name);
+}
 
 const RELATIONAL_MONEY_METHOD: Record<string, string | undefined> = {
   "<": "lt",
