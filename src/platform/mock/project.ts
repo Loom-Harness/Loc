@@ -8,6 +8,7 @@
 // so the app bundles for a browser; only `index.ts` opens a socket.
 // ---------------------------------------------------------------------------
 
+import { MAX_BODY_BYTES } from "../../ir/plan/body-limit.js";
 import type { DeployableIR } from "../../ir/types/loom-ir.js";
 import { API_BASE_PATH, AUTH_BASE_PATH } from "../../util/api-base.js";
 import { lines } from "../../util/code-builder.js";
@@ -192,7 +193,7 @@ export function renderHttpIndex(args: {
     'import { cors } from "hono/cors";',
     'import { HTTPException } from "hono/http-exception";',
     'import type { ContentfulStatusCode } from "hono/utils/http-status";',
-    'import { emptyBodyAsEmptyObject, frameworkProblemBody } from "./problem-details";',
+    'import { emptyBodyAsEmptyObject, frameworkProblemBody, limitBody } from "./problem-details";',
     'import { MockStore, notImplemented } from "./mock-runtime";',
     ...[...imports].map(([module, names]) => `import { ${names.join(", ")} } from "${module}";`),
     "",
@@ -208,6 +209,7 @@ export function renderHttpIndex(args: {
     `    c.res.headers.set(${JSON.stringify(MOCK_HEADER)}, ${JSON.stringify(MOCK_HEADER_VALUE)});`,
     "  });",
     '  app.use("*", cors({ origin: (origin) => origin || "*", credentials: true }));',
+    `  app.use("*", limitBody(() => ${MAX_BODY_BYTES}));`,
     '  app.use("*", emptyBodyAsEmptyObject);',
     '  app.get("/", (c) => c.text(NOTICE));',
     `  app.get(${JSON.stringify(MOCK_HEALTH_PATH)}, (c) => c.json({ status: "ok" }));`,
