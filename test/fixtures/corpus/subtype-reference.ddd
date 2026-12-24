@@ -1,0 +1,51 @@
+// A reference to a subtype names a row of that subtype.  Siblings share one
+// table, so its foreign key alone would admit any of them: the save asks for the
+// kind too, on the aggregate's own field, in a list and inside a contained part.
+// A reference to the abstract base admits every subtype.
+system Yard {
+  subdomain Core {
+    context Site has handlers {
+      abstract aggregate Asset { code: string }
+      aggregate Van extends Asset has crud { seats: int }
+      aggregate Press extends Asset has crud { force: int }
+      aggregate Line has crud {
+        name: string
+        main: Van id?
+        vans: Van id[]
+        any: Asset id?
+        contains stops: Stop[]
+        entity Stop { van: Van id }
+        operation stop(van: Van id) { stops += Stop { van: van } }
+      }
+    }
+  }
+  api YardApi has routes(of: Core)
+  storage pg { type: postgres }
+  resource siteState { for: Site, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Site]
+    dataSources: [siteState]
+    serves: YardApi
+    port: 4000
+  }
+
+  test e2e "a reference to a subtype refuses a sibling's id" against d {
+    let van = api.vans.create({ code: "V", seats: 2 })
+    let press = api.presses.create({ code: "P", force: 5 })
+    let line = api.lines.create({ name: "ok", main: van.id, vans: [van.id], any: press.id })
+    expect(api.lines.getById(line).any).toBe(press.id)
+    expect(api.lines.create({ name: "main", main: press.id })).toThrow(422)
+    expect(api.lines.create({ name: "list", vans: [van.id, press.id] })).toThrow(422)
+    expect(api.lines.stop(line, { van: press.id })).toThrow(422)
+    api.lines.stop(line, { van: van.id })
+    expect(api.lines.getById(line).stops.count()).toBe(1)
+    expect(api.lines.all().total).toBe(1)
+  }
+}
+
+language Domain {
+  term Van { plural: Vans }
+  term Press { plural: Presses }
+  term Line { plural: Lines }
+}
