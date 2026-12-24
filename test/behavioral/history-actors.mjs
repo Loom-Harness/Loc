@@ -64,6 +64,7 @@ const J = JSON.stringify;
 const A1 = "a0000000-0000-4000-8000-000000000001";
 const A2 = "a0000000-0000-4000-8000-000000000002";
 const B1 = "b0000000-0000-4000-8000-000000000001";
+const C1 = "c0000000-0000-4000-8000-000000000001";
 const KEY = "history-actors-test-key";
 
 function entrySource(deplDir) {
@@ -76,7 +77,7 @@ import * as schema from ${J(join(deplDir, "host/schema.ts"))};
 import { bootApp } from ${J(join(deplDir, "host/boot.ts"))};
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const A1 = ${J(A1)}, A2 = ${J(A2)}, B1 = ${J(B1)}, KEY = ${J(KEY)};
+const A1 = ${J(A1)}, A2 = ${J(A2)}, B1 = ${J(B1)}, C1 = ${J(C1)}, KEY = ${J(KEY)};
 const claims = (id, tenantId, email, staff = false) =>
   Buffer.from(JSON.stringify({ id, tenantId, ...(email ? { email } : {}), staff })).toString("base64");
 
@@ -226,6 +227,38 @@ export async function run() {
     check("tenant block: a row the caller changed ahead of the block is written in the caller's tenant first, each change under the tenant it ran in",
       moved.status < 300 && entries.length === 2 && entries.every((e) => e.tenant_id === A1) &&
         entries[0].label === "changed here" && entries[0].operating_tenant === A1 && entries[1].operating_tenant === A2, { status: moved.status, body: moved.body, entries });
+
+    // Neither Olga nor Tess is a member of A1.  Olga, working in B1, opens an
+    // account in A1; Tess, switched into A1, changes it as the cause.
+    const olga = claims("olga-91c", B1, "olga@b1.test");
+    const tess = claims("tess-5d0", C1, "tess@c1.test");
+    const rawOf = (r) => ["Olga Other", "olga", "tess", B1, C1].filter((s) => r.text.includes(s));
+    const opened = await send(olga, "POST", "/api/open-elsewhere", { tenant: A1, label: "opened from B1" });
+    const theirs = (await q("select id from people.accounts where label = 'opened from B1'"))[0]?.id;
+    const entered = await send(admin, "GET", "/api/accounts/" + theirs + "/history");
+    check("tenant block: a caller of another tenant is a pseudonym in the history of the tenant the block entered",
+      opened.status < 300 && entered.body?.length === 1 && entered.body[0].actor?.kind === "pseudonym" && /^actor_[0-9a-f]{24}$/.test(entered.body[0].actor.id) && rawOf(entered).length === 0,
+      { status: opened.status, body: opened.body, entered: entered.body, raw: rawOf(entered) });
+    const asCause = await send(tess, "POST", "/api/relabel-as-cause", { account: theirs, label: "as the cause" }, { "x-tenant-context": A1, "x-access-reason": "ticket-42" });
+    const caused = await send(admin, "GET", "/api/accounts/" + theirs + "/history");
+    check("cause block: so is the cause of another tenant",
+      asCause.status < 300 && by(caused, "as the cause")?.kind === "pseudonym" && rawOf(caused).length === 0,
+      { status: asCause.status, body: asCause.body, actor: by(caused, "as the cause"), raw: rawOf(caused) });
+
+    // The reaction to a shared event runs as the system.  It names who raised the
+    // event only in the tenant they worked in.
+    const board = (await ok(olga, "POST", "/api/boards", { title: "board" })).id;
+    await ok(olga, "POST", "/api/boards/" + board + "/announce", { tenant: A1, label: "announced to A1" });
+    await ok(olga, "POST", "/api/boards/" + board + "/announce", { tenant: B1, label: "announced to B1" });
+    const idOf = async (label) => (await q("select id from people.accounts where label = '" + label + "'"))[0]?.id;
+    await until(async () => (await idOf("announced to A1")) && (await idOf("announced to B1")));
+    const inA1 = await send(admin, "GET", "/api/accounts/" + (await idOf("announced to A1")) + "/history");
+    const inB1 = await send(olga, "GET", "/api/accounts/" + (await idOf("announced to B1")) + "/history");
+    check("shared event: the tenant a reaction enters is not told which user of another tenant caused it",
+      inA1.status === 200 && inA1.body.length === 1 && inA1.body[0].actor.isSystem === true && inA1.body[0].actor.causedBy === null && rawOf(inA1).length === 0,
+      { status: inA1.status, body: inA1.body, raw: rawOf(inA1) });
+    check("shared event: in the tenant they worked in, the reaction still names them",
+      inB1.status === 200 && inB1.body[0]?.actor.causedBy === "olga-91c", { status: inB1.status, body: inB1.body });
 
     // batched
     check("batched: one membership read per history read, however many actors", reads === 1, reads);
