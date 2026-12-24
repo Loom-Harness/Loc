@@ -25,11 +25,14 @@ import { MAKE_INTERVAL_ARG, temporalInterval } from "../../_expr/pg-interval.js"
 import { pgRoundHalfEven } from "../../_expr/pg-intrinsics.js";
 import { renderPrincipalTest } from "../../_expr/principal-term.js";
 import { QueryEmissionRefusal, refuseOutOfVocabulary } from "../../_expr/target.js";
+import { spellMarkers } from "../../_imports/symbol.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { isReservedIdent } from "../../sql-reserved.js";
+import { columnTypeOf, filterOperand, isTextOperandColumn, mayBeNull } from "../filter-operand.js";
 import { TS_INTRINSIC_RENDERERS } from "../render-expr.js";
 import { documentWriteScopeBody, writeScopeDeniesAll } from "../repository-document-builder.js";
 import { GUID_CLAIM_RE_LITERAL, renderParamTerm } from "../repository-find-predicate.js";
+import { T } from "../ts-symbols.js";
 import { tsNotFoundThrow } from "../wire-policy-ts.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -290,7 +293,7 @@ function temporalComparisonEntry(
 /** `[raw("<sql>", [<params>])]: <value>` — one FilterQuery entry. */
 
 function rawEntry(frag: MikroRawFragment, value: string): string {
-  return `[raw(${JSON.stringify(frag.sql)}, [${frag.params.join(", ")}])]: ${value}`;
+  return `[${T.raw}(${JSON.stringify(frag.sql)}, [${frag.params.join(", ")}])]: ${value}`;
 }
 
 /** Render a `this.<col> <op> <param>` comparison as a `{ col: ... }` entry.
@@ -343,11 +346,25 @@ function comparisonEntry(e: Extract<ExprIR, { kind: "binary" }>, acc: string): s
     if (!rawOp) throw new Error(`mikroorm: unsupported operator '${oriented.op}' in find`);
     return rawEntry({ sql, params }, `{ ${rawOp}: ${rhs} }`);
   }
-  const rhs = filterValue(oriented.value, acc);
+  const rhs = boundValue(oriented.value, filterValue(oriented.value, acc), oriented.column);
   if (oriented.op === "==") return `${col}: ${rhs}`;
   const op = FILTER_OP[oriented.op];
   if (!op) throw new Error(`mikroorm: unsupported operator '${oriented.op}' in find`);
   return `${col}: { ${op}: ${rhs} }`;
+}
+
+/** A value compared with a column, in the form the row's property takes
+ *  (`../filter-operand.ts`).  A literal is spelled as the column holds it, and
+ *  `null` / an absent optional stays null (`IS NULL`). */
+function boundValue(value: ExprIR, rendered: string, column: ExprIR): string {
+  if (value.kind === "paren") return boundValue(value.inner, rendered, column);
+  const type = columnTypeOf(column);
+  if (!type || !isTextOperandColumn(type)) return rendered;
+  if (value.kind === "literal") {
+    // A `money` / `decimal` literal is spelled as a bare number.
+    return value.lit === "null" ? rendered : JSON.stringify(value.value);
+  }
+  return filterOperand(type, rendered, mayBeNull(value));
 }
 
 function filterValue(e: ExprIR, acc: string): string {
@@ -503,7 +520,7 @@ function predicateEntry(
   if (inner.kind === "unary" && inner.op === "!") {
     const negCol = booleanColumnName(inner.operand);
     if (negCol) return `${negCol}: false`;
-    return `$not: ${whereToMikroFilter(inner.operand, acc, assocs, aggs)}`;
+    return `$not: ${mikroFilterSymbols(inner.operand, acc, assocs, aggs)}`;
   }
   // `this.<refColl>.contains(x)` — membership over an `X id[]` reference
   // collection, which persists as a join TABLE rather than a column, so it is
@@ -523,7 +540,7 @@ function predicateEntry(
   // enters the query as a constant raw condition, built inside the object
   // literal like every other raw fragment here.
   // A leaf the parameters alone decide is a constant raw condition too.
-  if (isParamTerm(inner)) return `[raw(${renderParamTerm(inner)} ? "1 = 1" : "1 = 0")]: []`;
+  if (isParamTerm(inner)) return `[${T.raw}(${renderParamTerm(inner)} ? "1 = 1" : "1 = 0")]: []`;
   const pt = principalTerm(inner);
   if (pt) {
     const test = renderPrincipalTest(pt, {
@@ -534,7 +551,7 @@ function predicateEntry(
       eq: (l, r) => `${l} === ${r}`,
       ne: (l, r) => `${l} !== ${r}`,
     });
-    if (test !== null) return `[raw(${test} ? "1 = 1" : "1 = 0")]: []`;
+    if (test !== null) return `[${T.raw}(${test} ? "1 = 1" : "1 = 0")]: []`;
   }
   if (inner.kind === "binary" && (inner.op === "==" || FILTER_OP[inner.op] !== undefined)) {
     return comparisonEntry(inner, acc);
@@ -647,9 +664,10 @@ function isBooleanCombination(e: ExprIR): boolean {
   return inner.kind === "binary" && (inner.op === "&&" || inner.op === "||");
 }
 
-export function whereToMikroFilter(
+/** `e` as a FilterQuery literal, each imported name a symbol. */
+export function mikroFilterSymbols(
   e: ExprIR,
-  acc: string = AMBIENT_PRINCIPAL,
+  acc: string = `${T.requireCurrentUser}()`,
   /** The owning aggregate's reference-collection associations — needed only to
    *  resolve a `this.<refColl>.contains(x)` membership predicate to its join
    *  table.  Omitted by callers whose subject owns none (byte-identical). */
@@ -666,17 +684,28 @@ export function whereToMikroFilter(
     // object literal would silently keep only the last — so each conjunct
     // becomes its own object under `$and`.
     if (conjuncts.some(isBooleanCombination)) {
-      return `{ $and: [${conjuncts.map((c) => whereToMikroFilter(c, acc, assocs, aggs)).join(", ")}] }`;
+      return `{ $and: [${conjuncts.map((c) => mikroFilterSymbols(c, acc, assocs, aggs)).join(", ")}] }`;
     }
     const entries = conjuncts.map((c) => predicateEntry(c, acc, assocs, aggs));
     return `{ ${entries.join(", ")} }`;
   }
   if (inner.kind === "binary" && inner.op === "||") {
     return `{ $or: [${orBranches(inner)
-      .map((b) => whereToMikroFilter(b, acc, assocs, aggs))
+      .map((b) => mikroFilterSymbols(b, acc, assocs, aggs))
       .join(", ")}] }`;
   }
   return `{ ${predicateEntry(inner, acc, assocs, aggs)} }`;
+}
+
+/** {@link mikroFilterSymbols} in plain text, for a module that keeps its own
+ *  import lines. */
+export function whereToMikroFilter(
+  e: ExprIR,
+  acc: string = AMBIENT_PRINCIPAL,
+  assocs: readonly AssociationIR[] = [],
+  aggs: readonly EnrichedAggregateIR[] = [],
+): string {
+  return spellMarkers(mikroFilterSymbols(e, acc, assocs, aggs));
 }
 
 // ---------------------------------------------------------------------------
@@ -720,7 +749,7 @@ function existsEntry(
   if (sql === null) throw new Error(`mikroorm: unsupported 'exists ${e.aggregate}' predicate`);
   // A JS template literal: the outer alias is spliced in at query time.
   const body = sql.replace(/`/g, "\\`");
-  return `[raw((a: string) => \`${body}\`, [${scope.params.join(", ")}])]: []`;
+  return `[${T.raw}((a: string) => \`${body}\`, [${scope.params.join(", ")}])]: []`;
 }
 
 /** A predicate with no FilterQuery spelling, as one raw fragment over the
@@ -737,7 +766,7 @@ function rawPredicateEntry(e: ExprIR, acc: string, aggs: readonly EnrichedAggreg
   const sql = rawPredicateSql(e, scope);
   if (sql === null) throw new Error(`mikroorm: unsupported '${e.kind}' predicate`);
   const body = sql.replace(/`/g, "\\`");
-  return `[raw((a: string) => \`${body}\`, [${scope.params.join(", ")}])]: []`;
+  return `[${T.raw}((a: string) => \`${body}\`, [${scope.params.join(", ")}])]: []`;
 }
 
 function existsSql(e: Extract<ExprIR, { kind: "exists" }>, sc: ExistsSqlScope): string | null {
@@ -757,7 +786,7 @@ function existsSql(e: Extract<ExprIR, { kind: "exists" }>, sc: ExistsSqlScope): 
     ...sc,
     outer: alias,
     rows,
-    acc: AMBIENT_PRINCIPAL,
+    acc: `${T.requireCurrentUser}()`,
     assocs: inner.associations ?? [],
   };
   for (const pred of existsScopePredicates(inner.name, sc.aggs, e.ignoring)) {
