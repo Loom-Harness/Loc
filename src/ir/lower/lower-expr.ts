@@ -1068,10 +1068,10 @@ function applySuffixToRecv(
   }
   // `<Api>.<handler>` without parentheses, in a page or component: a named
   // route as a value (`OrgSwitch { mine: DeskApi.myMemberships }`), supplied
-  // its arguments by whoever reads it.
+  // its arguments by whoever reads it.  A workflow's start route is a form's
+  // operand, lowered below.
   if (!ms.call && env.ui && recv.kind === "ref" && recv.refKind === "unknown") {
     const route = findApiRouteOperation(recv.name, ms.member);
-    // A workflow's start route is a `WorkflowForm` operand, lowered below.
     if (route && !route.startsWorkflow) {
       return {
         recv: routeOpCall(recv.name, route, [], []),

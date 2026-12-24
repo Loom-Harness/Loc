@@ -48,6 +48,7 @@ import {
   isCriterion,
   isDeployable,
   isEventDecl,
+  isFrameClause,
   isMemberSuffix,
   isNameRef,
   isObserveDecl,
@@ -92,7 +93,14 @@ import {
 } from "../util/principal.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../util/row-version.js";
 import { readArgBool, readArgInt, readArgRef, readArgRefs, readArgString } from "./api/_read.js";
-import type { MacroDefinition, OriginToken, ParamSpec, ParamType, RefKinds } from "./api/define.js";
+import type {
+  MacroDefinition,
+  MacroFacts,
+  OriginToken,
+  ParamSpec,
+  ParamType,
+  RefKinds,
+} from "./api/define.js";
 import {
   _withOrigin,
   emitStmt,
@@ -410,7 +418,6 @@ function expandModel(
   // traversal — safe from cycle-via-parent-pointer recursion.
   for (const node of AstUtils.streamAllContents(model)) {
     if (isAggregate(node)) expandHost(node, "aggregate", doc, inv, buildRef);
-    else if (isUi(node)) expandHost(node, "ui", doc, inv, buildRef);
     else if (isBoundedContext(node)) expandHost(node, "context", doc, inv, buildRef);
     else if (isApi(node)) expandHost(node, "api", doc, inv, buildRef);
     else if (isEventDecl(node)) checkEventHeader(node, doc, inv);
@@ -420,6 +427,11 @@ function expandModel(
 
 function expandLate(model: Model, doc: LangiumDocument, inv: Inventory): void {
   const buildRef = buildCapabilityRef;
+  // A ui comes after the contexts it shows: its scaffolded frame asks which
+  // handlers they carry (`stdlib/scaffold/_frame.ts`).
+  for (const node of [...AstUtils.streamAllContents(model)].filter(isUi)) {
+    expandHost(node, "ui", doc, inv, buildRef);
+  }
   // An aggregate the first sweep spliced in (a `<X>Share` of `has sharing`) is
   // read through its own name like any other, and a `late` macro serves only
   // the aggregates that have their repository.
@@ -1086,12 +1098,7 @@ function expandOneCall(
         error: (code, message) =>
           recordDiagnostic(doc, { severity: "error", code, message, node: call, property: "name" }),
         sibling: markSibling,
-        // Assigned onto, never spread: a refusing fact is a getter.
-        facts: Object.assign(tenancyFacts(host, inv.tenancies), {
-          userIdType: inv.userIdType,
-          userFields: inv.userFields,
-          roles: [...inv.Role.keys()],
-        }),
+        facts: factsOf(host, inv),
       }),
     );
   } catch (err) {
@@ -1532,12 +1539,13 @@ function mergeScopedMembers(
   key: "members" | "routes" = "members",
 ): void {
   const list = (container as Record<string, unknown[]>)[key]!;
-  const append = (m: unknown): void => {
+  const put = (m: unknown, at: number): void => {
     (m as Record<string, unknown>).$container = container;
     (m as Record<string, unknown>).$containerProperty = key;
-    (m as Record<string, unknown>).$containerIndex = list.length;
-    list.push(m);
+    (m as Record<string, unknown>).$containerIndex = at;
+    list[at] = m;
   };
+  const append = (m: unknown): void => put(m, list.length);
   // A `test`'s name is its title, a string nothing refers to: it declares
   // nothing, so it overrides no synthesised member.
   const nameOf = (m: unknown): unknown =>
@@ -1564,6 +1572,13 @@ function mergeScopedMembers(
         continue;
       }
       append(m);
+    } else if (isFrameClause(m)) {
+      // One frame per scope.  The author's stands; one an earlier scaffold of
+      // the same ui wrote gives way to this one, which links that call's pages
+      // too.
+      const at = list.findIndex((x) => isFrameClause(x));
+      if (at < 0) append(m);
+      else if (originOf(list[at])) put(m, at);
     } else if (typeof name === "string" && list.some((x) => nameOf(x) === name)) {
       // suppressed by an existing same-named member at this scope (an explicit
       // override-by-name, or a prior synthesised member) — drop it.
@@ -1904,6 +1919,22 @@ export function collectUnresolvedMacroRefs(
     });
   });
   _macroDepsByDoc.set(AstUtils.getDocument(model), { unresolved, providers });
+}
+
+/** The workspace facts a macro on `host` reads (`ExpandContext.facts`). */
+function factsOf(host: AstNode, inv: Inventory): MacroFacts {
+  // Assigned onto, never spread: a refusing fact is a getter.
+  return Object.assign(tenancyFacts(host, inv.tenancies), {
+    userIdType: inv.userIdType,
+    userFields: inv.userFields,
+    roles: [...inv.Role.keys()],
+  });
+}
+
+/** The facts an expansion over `model` hands a macro on `host`, for a caller
+ *  that re-runs one (`unfold`). */
+export function macroFacts(host: AstNode, model: Model): MacroFacts {
+  return factsOf(host, buildInventory(model));
 }
 
 function resolveRef(inv: Inventory, kinds: RefKinds, name: string): AstNode | undefined {

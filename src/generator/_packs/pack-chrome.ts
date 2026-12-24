@@ -101,19 +101,26 @@ export function packChromeKey(family: string, role: string, message: string): st
   return `pack.${family}.${role}.${contentHash(message)}`;
 }
 
+/** The roles a pack's `app-shell` template alone reads. */
+const SHELL_ROLES: ReadonlySet<string> = new Set(["signOut"]);
+
 /** The full `{ key: message }` catalog a pack declares.  Every declared role,
  *  not the used-only subset: a template's use of a role is decided by the
  *  Handlebars conditionals around it (a `{{#if rowFields}}` branch), which is
  *  not statically knowable here.  That is the trade `FORM_CHROME` already
  *  documents — an unused key costs a translator one phrase, a missing one is a
  *  binding no locale can ever reach — and it is bounded by construction,
- *  because a pack only declares chrome it renders. */
-export function packChromeCatalog(manifest: {
-  name: string;
-  chrome?: Record<string, string>;
-}): Record<string, string> {
+ *  because a pack only declares chrome it renders.
+ *
+ *  `ownFrame`: the ui draws its own frame (`replacesShell`), so the roles only
+ *  the generated shell reads ({@link SHELL_ROLES}) are left out. */
+export function packChromeCatalog(
+  manifest: { name: string; chrome?: Record<string, string> },
+  opts: { ownFrame?: boolean } = {},
+): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [role, message] of Object.entries(manifest.chrome ?? {})) {
+    if (opts.ownFrame && SHELL_ROLES.has(role)) continue;
     out[packChromeKey(manifest.name, role, message)] = message;
   }
   return out;
