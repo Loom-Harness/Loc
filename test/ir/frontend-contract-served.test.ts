@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildFrontendContract } from "../../src/ir/contract/frontend-contract.js";
 import { buildLoomModel } from "../_helpers/index.js";
+import { theSystem } from "../_helpers/system-view.js";
 
 // The frontend contract lists the operations the apis serve (the list read under
 // the id the contract carries, `all<Agg>`): an api that writes
@@ -19,7 +20,7 @@ system S {
 
 async function ids(api: string): Promise<string[]> {
   const model = await buildLoomModel(sys(api));
-  return buildFrontendContract(model, model.systems[0]!).wire.operations.map((o) => o.id);
+  return buildFrontendContract(model, theSystem(model)).wire.operations.map((o) => o.id);
 }
 
 describe("frontend contract operations", () => {
