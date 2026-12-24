@@ -337,6 +337,7 @@ const fieldIR = record<FieldIR>("FieldIR", {
   optional: keep,
   provenanced: drop,
   sensitivity: drop,
+  subjectField: drop,
   access: drop,
   accessSource: drop,
   default: exprRule,

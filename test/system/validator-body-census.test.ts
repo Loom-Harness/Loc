@@ -38,6 +38,7 @@ const BODY_PROPERTIES = new Set([
   "OnIR.statements",
   "OperationIR.statements",
   "ProjectionOnIR.statements",
+  "ReadObserverIR.body",
   "QueryHandlerIR.statements",
   "TestE2EIR.statements",
   "TestIR.statements",

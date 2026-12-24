@@ -41,6 +41,7 @@ The reference backend (node) appends one built-in `AuditEntry` per written row,
 | `targetType` / `targetId` | The aggregate and row that changed |
 | `action` / `commandId` | The command that caused the write; a handler that writes two rows records two entries with one `commandId` |
 | `before` / `after` | Snapshots of the row (`null` on a create / a delete respectively) |
+| `subjectType` / `subjectId` | Whose data was disclosed; `null` on every entry but a `disclosure` |
 | `actor` | A copy of the caller (`currentUser.copy`) |
 | `operatingTenant` / `correlationId` | The tenant the command ran in and the request's correlation id, filled from the request frame |
 | `at` | When |
@@ -67,6 +68,14 @@ The rule on `actor` holds for every read: the list and by-id routes, a criterion
 read, and a handler that takes `.actor` off a row. A criterion or row rule may
 test `actor` only for absence (`actor == null`); comparing it is refused
 (`loom.audit-actor-compared`), since the predicate runs over the stored copy.
+
+### Reads and disclosures
+
+`is readAudited` and `is disclosureAudited` record who read a row and whose
+sensitive values were shown, in the same store (kinds `read` and `disclosure`).
+The language accepts and checks them; no backend renders them yet, so a model
+that uses one is refused (`loom.observe-read-unsupported`). See
+[the read join points](language-reference/11-capabilities-filters-stamps.md#observe-onread--ondisclose--what-an-answer-serves).
 
 ### Frozen backends
 

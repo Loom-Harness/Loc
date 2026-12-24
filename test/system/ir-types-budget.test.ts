@@ -36,11 +36,13 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `capabilityOrigin` on a hand-written one, as for a precondition, and an
   // `in { … }` test line's `tenant` and `reason` (each absent when the line omits it).
   // A `fail send` test line's `context` is absent when the author writes the
-  // record unqualified.
+  // record unqualified.  An aggregate's `readObservers` are absent when it
+  // declares none, and a read observer's `tags` (every tag), `guard` and
+  // `capabilityOrigin` as for an observer.
   // A stamp assignment's `capability` is absent on one an aggregate's own
   // `stamp` block writes.  An aggregate's `activeUniqueKey` is absent on every
   // aggregate but the system's membership table.
-  "aggregate.ts": 23,
+  "aggregate.ts": 27,
 
   // Kept: the read clauses a find may lack (`requires`, `filter`,
   // `criterionRef`, `defaultSort`) and its four synthesis flags, the history
@@ -56,10 +58,11 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // pools (absent on a loose, single-context lowering), a seed row's
   // `label` (absent on an unlabelled row), the marks of a declaration that
   // belongs to no one context: a payload's `systemLevel` and the `builtin` of an
-  // enum, value object and payload (absent on a context's own declaration), and
+  // enum, value object and payload (absent on a context's own declaration),
   // `joinsTenancy` with its registry (absent on a context that writes no
-  // `has multitenancy`, or names none).
-  "context.ts": 33,
+  // `has multitenancy`, or names none), and a context's own `readObservers`
+  // (absent when it declares none).
+  "context.ts": 34,
 
   // Kept: a binding's per-kind knobs (absent = not declared, which the
   // capability check tells apart from a declared knob), a frontend's target /
@@ -86,8 +89,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
 
   // Kept: `AssociationIR.unchecked` is absent on a checked collection; the join table
   // reads it to leave the target column without a foreign key.  `UniqueKeyIR.ignoring`
-  // is absent on every key but `unique (…) ignoring tenantOwned`.
-  "members.ts": 14,
+  // is absent on every key but `unique (…) ignoring tenantOwned`.  A field's
+  // `subjectField` is absent unless its `sensitive(…)` is written `of <field>`.
+  "members.ts": 15,
 
   // `UnresolvedTypeSite`/`LoweringViolation` carry `origin` through `Sourced`.
   // Kept: the table move's two contexts (qualified form only), an enum rename's

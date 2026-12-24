@@ -45,8 +45,8 @@ system C {
 }
 `;
 
-async function plan() {
-  const loom = await buildLoomModel(SRC);
+async function plan(src = SRC) {
+  const loom = await buildLoomModel(src);
   const sys = theSystem(loom);
   const ctx = sys.subdomains[0]!.contexts[0]!;
   return cachePlanFor(sys, ctx, sys.deployables[0]);
@@ -81,6 +81,26 @@ describe("cache plan", () => {
     expect(uncached).toEqual([
       expect.objectContaining({ aggregate: "Shared", reason: "scope-reads-other-rows" }),
     ]);
+  });
+
+  it("does not cache a read an observer records, and still caches its neighbours", async () => {
+    const recorded = async (src: string) => {
+      const { cached, uncached } = await plan(src);
+      const skipped = uncached.filter((u) => u.reason === "reads-recorded");
+      // The audit store the capability brings in is not what is asked about.
+      const kept = cached.filter((c) => c.aggregate !== "AuditEntry");
+      return [skipped.map((u) => u.aggregate), kept.map((c) => c.aggregate)];
+    };
+    const own = SRC.replace("aggregate Plan is", "aggregate Plan is readAudited,");
+    expect(await recorded(own)).toEqual([["Plan"], ["Org", "Note", "Doc", "Share"]]);
+    // Of a context that records disclosures, only a row that can make one.
+    const context = SRC.replace("context Main {", "context Main is disclosureAudited {")
+      .replace("subdomain Core {", "subdomain Core {\n    sensitivity { pii }")
+      .replace(
+        "code: string",
+        "code: string sensitive(pii) mask unless currentUser.role == manager",
+      );
+    expect((await recorded(context))[0]).toEqual(["Plan"]);
   });
 
   it("defaults the ttl and the prefix", async () => {
