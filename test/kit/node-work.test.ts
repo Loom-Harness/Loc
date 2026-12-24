@@ -9,6 +9,7 @@ import {
   type HandedWork,
   own,
   type Raised,
+  unboundedWork,
   type Work,
   withWork,
 } from "~/platform/work";
@@ -379,5 +380,57 @@ describe("what a work is typed as", () => {
       work.run,
     ];
     expect(uses).toBeTypeOf("function");
+  });
+});
+
+describe("the work of code without an entry", () => {
+  const open = (log: string[], caller: () => typeof ann = () => ann) =>
+    unboundedWork(fake(log), caller, delivery(log));
+
+  it("runs two transactions side by side, each delivering its own events", async () => {
+    const log: string[] = [];
+    const work = open(log);
+    await Promise.all(
+      ["a", "b"].map((name) =>
+        work.transaction(async (work) => {
+          await sql(work, name);
+          await work.raise([event(name)]);
+        }),
+      ),
+    );
+    expect(log.filter((l) => l.endsWith("commit"))).toHaveLength(2);
+    for (const name of ["a", "b"])
+      expect(log.indexOf(`deliver ${name}`)).toBeGreaterThan(log.indexOf(`1:${name}`));
+    await sql(work, "still open");
+    expect(log.at(-1)).toBe("0:still open");
+  });
+
+  it("asks for its caller at each use, once per transaction", async () => {
+    let who: typeof ann = ann;
+    const work = open([], () => who);
+    expect(work.caller).toBe(ann);
+    await work.transaction(async (inner) => {
+      who = bob as typeof ann;
+      expect([inner.caller, work.caller]).toEqual([ann, bob]);
+    });
+    await work.as("someone").transaction(async (work) => expect(work.caller).toBe("someone"));
+  });
+
+  it("keeps the rules inside its transactions", async () => {
+    const work = open([]);
+    let kept: Work<unknown> | undefined;
+    await work.transaction(async (work) => {
+      kept = work;
+    });
+    await expect(sql(kept!, "late")).rejects.toThrow(/after the work it was opened for ended/);
+    await expect(work.transaction(async (work) => void sql(work, "forgotten"))).rejects.toThrow(
+      /was not awaited/,
+    );
+  });
+
+  it("writes nothing apart: it may stand on an open transaction", async () => {
+    await expect(open([]).apart(systemScope("access record"), async () => {})).rejects.toThrow(
+      /before the entry opens its `work`/,
+    );
   });
 });

@@ -64,6 +64,8 @@ const KINDS = {
   entry: (path) => ENTRIES.has(path),
   /** Says who a request, a reaction or a `with` block runs as. */
   callers: (path) => path === authFile("callers"),
+  /** Opens a `work` for code that is not handed one yet. */
+  bridge: (path) => path === NODE_FILES.ambientWork,
   /** The generated project's own tests. */
   test: (path) => path.endsWith(".test.ts"),
   /** Still waits for its store. */
@@ -119,7 +121,7 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     // gate, or for another tenant's user.
     from: kit("store"),
     names: ["principalScope", "reactionScope", "anonymousScope"],
-    only: ["callers", "test", "makesItsCaller"],
+    only: ["callers", "bridge", "test", "makesItsCaller"],
     why: "only `platform/auth/callers.ts` says which user a body runs for",
   },
   {
@@ -132,7 +134,7 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
   {
     from: callersModule,
     names: ["requestCaller", "reactionTo"],
-    only: ["entry", "test"],
+    only: ["entry", "bridge", "test"],
     why: "only a module that starts work names its caller",
   },
   {
@@ -140,6 +142,12 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     names: ["withWork"],
     only: ["entry", "test"],
     why: "only a module that starts work opens a `work`",
+  },
+  {
+    from: kit("work"),
+    names: ["unboundedWork"],
+    only: ["bridge", "test"],
+    why: "only the bridge for code without an entry opens a `work` that never ends",
   },
   {
     // The whole `work` behind the narrow one hand-written code holds.
