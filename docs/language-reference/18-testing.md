@@ -315,6 +315,18 @@ A claim names a field of the system's `user { … }` block (`loom.test-principal
 
 A request body carries **wire** values, so each literal must be the JSON form of the field's declared type, or `loom.e2e-body-type-mismatch` refuses it: an enum member as its string (`"Placed"`), a `datetime` as an ISO-8601 string, and a `money` as its fixed-scale string, `"2.50"` or `money("2.50")`. A bare number for a `money` field is refused, because every backend's money ingress takes the string form only. A `decimal` takes a JSON number.
 
+A `let` bound to `api.<aggregate>.create(…)` or `.getById(…)` names its row wherever an `X id` is expected: as the id argument of a call, and in a request body, alone or in a list, where the field is declared `X id`.
+
+```ddd
+let ann = api.users.create({ name: "Ann" })
+api.articles.create({ title: "First", author: ann, favoritedBy: [ann] })
+```
+
+```ts
+const ann = await post(`${base}/api/users`, { name: "Ann" });
+await post(`${base}/api/articles`, { title: "First", author: ann.id, favoritedBy: [ann.id] });
+```
+
 The verb vocabulary per aggregate is `create`, `getById`, `all` (the paged list), every **public** operation, every repository `find`, `update` / `destroy` when declared, plus `api.<projection>.byKey(…)` / `.list(…)` (a parameterised projection takes its declared parameters, positionally, as the query string), a workflow's own `api.<workflow>.run(…)` / `.instances()` / `.instance(key)`, and an explicit route's `api.<context>.<handler>(…)` (both below).
 
 #### Calling a routed handler
