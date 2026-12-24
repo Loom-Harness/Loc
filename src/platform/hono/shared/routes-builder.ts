@@ -1296,11 +1296,11 @@ export const RESPONSE_UUID = 'z.string().openapi({ format: "uuid" })';
 export const responseKeyZod = (t: TypeIR): string =>
   t.kind === "id" ? RESPONSE_UUID : "z.string()";
 
-const RESPONSE_PRIMITIVE: Record<WirePrimitive, string> = {
+export const RESPONSE_PRIMITIVE: Record<WirePrimitive, string> = {
   int: `z.number().int()${INT32_FORMAT}`,
   long: "z.number().int()",
   decimal: "z.number()",
-  money: "z.string()",
+  money: 'z.string().openapi({ format: "decimal" })',
   string: "z.string()",
   bool: "z.boolean()",
   datetime: "z.string()",

@@ -1074,9 +1074,6 @@ function embeddedTableForAggregate(
   // The root row carries the capability columns exactly as the relational
   // root does — `versioned`'s `DEFAULT 1` included.
   stampCapabilityColumns(agg, columns);
-  const flattened = agg.fields.filter(
-    (f) => (f.type.kind === "optional" ? f.type.inner : f.type).kind === "valueobject",
-  );
   return {
     name: tableName,
     ownerModule,
@@ -1086,8 +1083,8 @@ function embeddedTableForAggregate(
     indexes,
     checks: finalizeChecks(
       [
-        ...checksForFields(tableName, flattened, voLookup),
-        ...enumChecksForFields(tableName, flattened, voLookup, enumLookup),
+        ...checksForFields(tableName, agg.fields, voLookup),
+        ...enumChecksForFields(tableName, agg.fields, voLookup, enumLookup),
       ],
       columns,
     ),

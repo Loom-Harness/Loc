@@ -10,10 +10,6 @@ const KNOWN = [
   // served without a schema.  An event stream's page has one.
   /200\[\]: no type served, \w+ declared$/,
   /^(?!.*\/events ).* 200: no type served, \w+ declared$/,
-  // #8484: money, and an `int` on a query-time projection's row, are served
-  // without their format.
-  /: format none served, decimal declared$/,
-  /\/projections\/.*: format none served, int32 declared$/,
 ];
 
 /** `schema` with its reference followed. */

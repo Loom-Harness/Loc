@@ -112,6 +112,7 @@ import { API_BASE_PATH } from "../../../util/api-base.js";
 import { plural, snake } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import {
+  RESPONSE_PRIMITIVE,
   RESPONSE_UUID,
   requiredParam,
   responseKeyZod,
@@ -1559,20 +1560,14 @@ export function zodForRow(t: TypeIR, enumValues: Map<string, string[]>): string 
           throw new Error("zod: a `bytes` field stands only on a request record");
         case "int":
         case "long":
-          return "z.number().int()";
         case "decimal":
-          return "z.number()";
         case "money":
-          return "z.string()";
         case "string":
-          return "z.string()";
         case "guid":
-          return RESPONSE_UUID;
         case "bool":
-          return "z.boolean()";
         case "date":
         case "datetime":
-          return "z.string()";
+          return RESPONSE_PRIMITIVE[t.name];
         case "json":
           return "z.unknown()";
         case "AuditEntry":
