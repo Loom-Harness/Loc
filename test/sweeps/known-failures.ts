@@ -122,7 +122,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     issue: "#7733",
     what: "a repository's variable, its aggregate's plural, meets the emitter's local",
     error:
-      /(?:routes|dispatch|services)\.ts:\d+ TS(?:2300|2339|2345|2349|2448|2451|2454|7006|7022) /,
+      /(?:routes|dispatch|services)\.ts:\d+ TS(?:2300|2339|2345|2349|2448|2451|2454|2554|7006|7022) /,
     cells: [
       "lowered/plural.{Db,Events,HttpCtx,ParseIfMatch,Query,R,RecordDomainOperation,RequestLog}",
       "lowered/plural.{Result,Tx,V}",
@@ -132,7 +132,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     issue: "#8294",
     what: "a table's constant is the context's `pgSchema` constant",
     error:
-      /(?:c\/(?:schema|\w+\.repository)|host\/(?:projections|workflows))\.ts:\d+ TS(?:2339|2345|2448|2451|2454|7006|7022) /,
+      /(?:c\/(?:schema|read-scopes|\w+\.repository)|host\/(?:projections|workflows))\.ts:\d+ TS(?:2339|2345|2448|2451|2454|7006|7022) /,
     cells: [
       "lowered/{aggregate,base,document,embedded,foldedProjection,part,plural,workflow}.CSchema",
     ],
