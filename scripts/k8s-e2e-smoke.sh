@@ -132,6 +132,14 @@ while read -r k; do
   [ "$k" = "$VK" ] && continue
   DISABLE+=( --set "${k}.enabled=false" )
 done < <(grep -E '^[A-Za-z]' "${OUT}/helm/values.yaml" | grep -vE '^(global|ingress):' | sed 's/:.*//')
+# The chart refuses to install without the backend's secrets; the throwaway
+# stack uses the dev values the compose file carries.
+SECRETS=()
+while read -r s; do
+  v="$(grep -E "^ +${s}: " "${OUT}/docker-compose.yml" | head -1 | sed -E 's/^[^:]+: *"?//; s/"?$//')"
+  [ -n "$v" ] || { echo "no dev value for secret '${s}' in docker-compose.yml"; exit 1; }
+  SECRETS+=( --set-string "${VK}.secrets.${s}=${v}" )
+done < <(awk -v k="${VK}:" '$0 == k {f=1; next} f && /^[^ ]/ {f=0} f && /^  [a-z]/ {g = ($1 == "secrets:")} f && g && /^    [A-Z]/ {sub(":", "", $1); print $1}' "${OUT}/helm/values.yaml")
 # NB: we do NOT --set database.url — the chart default (host `db`, the right
 # scheme for this backend, db `${DB}`) is exactly what the throwaway pg serves.
 helm install "$RELEASE" "${OUT}/helm" \
@@ -139,6 +147,7 @@ helm install "$RELEASE" "${OUT}/helm" \
   --set global.image.tag="${TAG}" \
   --set global.image.pullPolicy=IfNotPresent \
   "${DISABLE[@]}" \
+  "${SECRETS[@]}" \
   --wait --timeout 300s
 
 step "Wait for the backend workload to become available"

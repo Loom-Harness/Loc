@@ -101,10 +101,11 @@ api:                      # one block per deployable
   env: {}                 # extra env overlaid onto the ConfigMap
   database:
     url: "postgres://…@db:5432/api"   # placeholder — point at your managed DB
-  secrets: {}             # sensitive env (only present when the backend has any),
-                          # e.g. SECRET_KEY_BASE / SPRING_DATASOURCE_PASSWORD
+  startupSeconds: 1800    # how long a pod may take to start (it migrates first)
+  secrets:                # sensitive env, empty ⇒ the install refuses (`required`)
+    SCRAPE_TOKEN: ""      # also SECRET_KEY_BASE / SPRING_DATASOURCE_PASSWORD
   wiring:                 # deploy-tier env (only present when the backend has any)
-    ORDERS_URL: "http://orders-svc:4000"   # a `use: <Api>` → the server's Service
+    ORDERS_URL: ""                          # a `use: <Api>`; empty ⇒ the server's Service in this release
     OIDC_ISSUER: ""                         # empty ⇒ the install refuses (`required`)
 webApp:
   enabled: true
@@ -144,6 +145,12 @@ backend, set in `values.yaml`:
 
 `OIDC_POST_LOGIN_REDIRECT` is optional and goes under `env:`.
 
+A sign-in returns to the page it started from when that page's origin is in
+`OIDC_RETURN_ORIGINS`. The chart lists the hosts of the enabled Ingresses in
+front of the backend, as `https://` (`http://` when `env.SECURE_TRANSPORT` is
+off). With your own front door instead of the chart's Ingress, set the variable
+under `env:`.
+
 Every deployable carries a default-true `enabled` toggle; each
 Deployment/Service/ConfigMap/Ingress template is wrapped in
 `{{- if .Values.<key>.enabled }}`, so `--set <key>.enabled=false` installs a
@@ -157,7 +164,7 @@ A UI-serving deployable gets one optional `Ingress`, **off by default** —
 enable it per deployable:
 
 ```bash
---set webApp.ingress.enabled=true webApp.ingress.host=app.example.com
+--set webApp.ingress.enabled=true --set webApp.ingress.host=app.example.com
 ```
 
 When that deployable `targets:` a **distinct backend**, the `Ingress` is
@@ -191,6 +198,45 @@ the same process, so there is nothing to split.
 > **The relative base is load-bearing.** If you bake an absolute
 > `VITE_API_BASE_URL` into the bundle at build time, the browser calls that URL
 > directly and bypasses the `Ingress`. Leave it unset for same-origin.
+
+## Running it
+
+- **Several releases in one namespace.** Every selector carries the release
+  name (`app.kubernetes.io/instance`), so staging and production, or two
+  customers, do not serve each other's requests. Give each its own database.
+- **Configuration changes.** The pod template carries a checksum of its
+  `ConfigMap` and `Secret`, so a `helm upgrade` that changes only a setting
+  restarts the pods.
+- **Migrations.** A pod migrates its database before it answers. The
+  `startupProbe` keeps it alive while it does, for `startupSeconds`; raise it
+  for a longer migration. The old pods keep serving meanwhile.
+- **Rolling updates.** A stopping container serves for five more seconds
+  (`preStop`), so requests already routed to it are answered, then drains what
+  is in flight. The old and the new version run side by side during the
+  rollout, on the new schema.
+- **Hardened containers.** The `node` backend and the `web` frontend on the
+  `shadcn` pack run as uid 1000 with a read-only root file system and no
+  capabilities.
+
+### Backup and restore
+
+All state is in the database (and in the object store, if the model has one).
+The chart does not back it up. With `pg_dump`:
+
+```bash
+pg_dump -Fc "$DATABASE_URL_AS_OWNER" > shop.dump
+
+# restore, into an empty database owned by the migrator role
+kubectl scale deploy/<release>-<system>-api --replicas=0
+pg_restore -d "$DATABASE_URL_AS_OWNER" shop.dump
+kubectl scale deploy/<release>-<system>-api --replicas=2
+```
+
+Create the migrator and the runtime role first: a dump holds the ownership and
+the grants, not the roles. The migration ledger is in the dump, so the next
+start applies exactly the migrations the backup did not have yet. There are no
+down-migrations; to go back to an older release, install its image. It runs on
+the newer schema as long as the changes only added to it.
 
 ## Decisions (v1)
 
@@ -246,7 +292,7 @@ exactly like the compose sidecars (design §7):
 
 - **Image build/push.** Loom emits Dockerfiles, not a registry push. The
   chart references `<registry>/<name>:<tag>`; build and push the images, then
-  `--set global.image.registry=… global.image.tag=…`. (Frontend `VITE_*` env
+  `--set global.image.registry=… --set global.image.tag=…`. (Frontend `VITE_*` env
   is baked into the static bundle at *build* time, not at install. The bundle
   defaults to a **relative** `/api` base for the same-origin Ingress above —
   only bake an absolute `VITE_API_BASE_URL` if you deliberately want a
@@ -257,8 +303,9 @@ exactly like the compose sidecars (design §7):
   issuer annotation to taste); the chart does not presume a cert story.
 - **An identity provider.** The bundled dev Keycloak is compose-only; point the
   `OIDC_*` values at your own (see [Sign-in](#sign-in-auth--oidc-)).
-- **Secret values.** Only references + placeholders; the DB URL and any auth
-  secrets are supplied at install time.
+- **Secret values.** The DB URL is a placeholder that names a host no cluster
+  has. Every other secret with a dev value is empty in `values.yaml` and the
+  install refuses until it is set, because the dev value is public.
 - **Deferred:** infra-in-DSL clauses (`replicas` / `resources` / `ingress` on
   `Deployable`), per-platform workload defaults, in-cluster postgres,
   HPA/autoscaling, NetworkPolicy, securityContext hardening, Kustomize

@@ -3,6 +3,8 @@ import type { DeclaredSystemIR, DeployableIR } from "../ir/types/loom-ir.js";
 import { gatewaysOf } from "../ir/util/gateway.js";
 import { API_BASE_PATH } from "../util/api-base.js";
 import { emissionSink } from "../util/emission-sink.js";
+import { RETURN_ORIGINS_ENV } from "../util/return-to.js";
+import { SECURE_TRANSPORT_ENV, SECURE_TRANSPORT_OFF_VALUES } from "../util/security-headers.js";
 import type { GatewayTranslations } from "./gateway.js";
 import { buildGatewayRoutes } from "./gateway.js";
 import {
@@ -10,8 +12,12 @@ import {
   buildBrokers,
   buildWorkloads,
   kName,
+  preStopLines,
   renderGatewayIngressPaths,
   renderGatewaySelfObjects,
+  STARTUP_PERIOD_SECONDS,
+  STARTUP_SECONDS,
+  startupProbeLines,
   type WorkloadModel,
 } from "./kubernetes.js";
 
@@ -44,6 +50,10 @@ import {
 function chartName(sys: DeclaredSystemIR): string {
   return kName(sys.name) || "app";
 }
+
+/** Which installation an object belongs to.  Every selector carries it: two
+ *  releases in one namespace would otherwise serve each other's requests. */
+const RELEASE_LABEL = "app.kubernetes.io/instance: {{ .Release.Name }}";
 
 /** The chart's named templates, prefixed with the chart's own name (Helm's
  *  convention: a named template is global across a chart and its subcharts,
@@ -96,6 +106,7 @@ function renderHelpers(sys: DeclaredSystemIR): string {
     "",
     `{{- define "${h.labelsDef}" -}}`,
     `app.kubernetes.io/part-of: {{ include "${h.name}" . }}`,
+    RELEASE_LABEL,
     "app.kubernetes.io/managed-by: {{ .Release.Service }}",
     "{{- end -}}",
     "",
@@ -128,6 +139,9 @@ function renderValues(
     lines.push("  # install a subset of the system (e.g. one backend at a time).");
     lines.push("  enabled: true");
     lines.push("  replicas: 1");
+    lines.push("  # How long a pod may take to start before it is restarted.  A backend");
+    lines.push("  # migrates its schema first: raise this for a longer migration.");
+    lines.push(`  startupSeconds: ${STARTUP_SECONDS}`);
     lines.push("  resources:");
     lines.push("    requests:");
     lines.push(`      cpu: ${light ? "50m" : "100m"}`);
@@ -151,16 +165,25 @@ function renderValues(
     }
     if (w.secretEnv.length > 0) {
       lines.push("  secrets:");
-      lines.push("    # Sensitive env (passwords / app secret keys).  Dev-compose");
-      lines.push("    # values are placeholders — replace for production.");
-      for (const e of w.secretEnv) lines.push(`    ${e.name}: ${JSON.stringify(e.value)}`);
+      lines.push("    # Sensitive env (passwords / app secret keys).");
+      for (const e of w.secretEnv) {
+        if (e.value !== "")
+          lines.push(`    # ${e.name} is required: the install fails without it.`);
+        lines.push(`    ${e.name}: ""`);
+      }
     }
     if (w.deployEnv.length > 0) {
       lines.push("  wiring:");
       lines.push("    # Endpoints the service has no in-cluster default for (an IdP,");
       lines.push("    # an SMTP relay) or whose default is this chart's own Service.");
-      lines.push("    # An empty value fails the install — set it for your cluster.");
-      for (const e of w.deployEnv) lines.push(`    ${e.name}: ${JSON.stringify(e.value)}`);
+      lines.push("    # An empty value fails the install — set it for your cluster,");
+      lines.push("    # except where a comment names the Service it falls back to.");
+      for (const e of w.deployEnv) {
+        if (e.chartFormat) {
+          lines.push(`    # Empty = ${e.chartFormat.replace("%s", `<release>-${chartName(sys)}`)}`);
+        }
+        lines.push(`    ${e.name}: ""`);
+      }
     }
     if (w.channelEnv.length > 0) {
       lines.push("  channels:");
@@ -221,13 +244,27 @@ function renderDeploymentTemplate(h: HelmNames, w: WorkloadModel, inMemoryCache?
   lines.push("  selector:");
   lines.push("    matchLabels:");
   lines.push(`      app.kubernetes.io/name: ${w.name}`);
+  lines.push(`      ${RELEASE_LABEL}`);
   lines.push("  template:");
   lines.push("    metadata:");
   lines.push("      labels:");
   lines.push(`        app.kubernetes.io/name: ${w.name}`);
+  lines.push(`        ${RELEASE_LABEL}`);
   // Prometheus scrape discovery (M-T7.1) — parity with the raw k8s/ manifests.
+  // The checksums restart the pods when only their configuration changed: a
+  // pod reads its ConfigMap and Secret once, when it starts.
+  const secretRefs = [...w.dbEnv, ...w.secretEnv, ...w.channelEnv];
+  const readFrom = [
+    ...(w.configEnv.length > 0 ? [["config", `${w.name}-config.yaml`]] : []),
+    ...(secretRefs.length > 0 ? [["secret", "secret.yaml"]] : []),
+  ];
+  if (w.emitsMetrics || readFrom.length > 0) lines.push("      annotations:");
+  for (const [what, file] of readFrom) {
+    lines.push(
+      `        checksum/${what}: {{ include (print $.Template.BasePath "/${file}") . | sha256sum }}`,
+    );
+  }
   if (w.emitsMetrics) {
-    lines.push("      annotations:");
     lines.push('        prometheus.io/scrape: "true"');
     lines.push(`        prometheus.io/port: "${w.containerPort}"`);
     lines.push("        prometheus.io/path: /metrics");
@@ -246,7 +283,6 @@ function renderDeploymentTemplate(h: HelmNames, w: WorkloadModel, inMemoryCache?
     lines.push("            - configMapRef:");
     lines.push(`                name: ${h.fullname}-${w.name}-config`);
   }
-  const secretRefs = [...w.dbEnv, ...w.secretEnv, ...w.channelEnv];
   if (secretRefs.length > 0) {
     lines.push("          env:");
     for (const e of secretRefs) {
@@ -257,6 +293,13 @@ function renderDeploymentTemplate(h: HelmNames, w: WorkloadModel, inMemoryCache?
       lines.push(`                  key: ${e.secretKey}`);
     }
   }
+  lines.push(...preStopLines());
+  lines.push(
+    ...startupProbeLines(
+      w,
+      `{{ max 1 (div (int ${v}.startupSeconds) ${STARTUP_PERIOD_SECONDS}) }}`,
+    ),
+  );
   lines.push("          livenessProbe:");
   lines.push("            httpGet:");
   lines.push(`              path: ${w.livenessPath}`);
@@ -286,6 +329,7 @@ function renderServiceTemplate(h: HelmNames, w: WorkloadModel): string {
   lines.push("  type: ClusterIP");
   lines.push("  selector:");
   lines.push(`    app.kubernetes.io/name: ${w.name}`);
+  lines.push(`    ${RELEASE_LABEL}`);
   lines.push("  ports:");
   lines.push(`    - port: ${w.servicePort}`);
   lines.push(`      targetPort: ${w.containerPort}`);
@@ -310,10 +354,31 @@ function renderConfigMapTemplate(h: HelmNames, w: WorkloadModel): string {
   for (const e of w.deployEnv) {
     const ref = `${v}.wiring.${e.name}`;
     lines.push(
-      e.value === ""
-        ? `  ${e.name}: {{ required ${JSON.stringify(`set ${w.valuesKey}.wiring.${e.name}`)} ${ref} | quote }}`
-        : `  ${e.name}: {{ ${ref} | quote }}`,
+      e.chartFormat
+        ? `  ${e.name}: {{ ${ref} | default (printf ${JSON.stringify(e.chartFormat)} (include "${h.fullnameDef}" .)) | quote }}`
+        : `  ${e.name}: {{ required ${JSON.stringify(`set ${w.valuesKey}.wiring.${e.name}`)} ${ref} | quote }}`,
     );
+  }
+  // A sign-in returns to the page it left only when that page's origin is
+  // listed (src/util/return-to.ts): here, the hosts of the enabled Ingresses
+  // in front of this backend.  Anything else is the operator's `env` entry.
+  if (w.signInFrom.length > 0) {
+    lines.push(
+      `  {{- $scheme := ternary "http" "https" (has (toString ${v}.env.${SECURE_TRANSPORT_ENV} | trim | lower) (list ${SECURE_TRANSPORT_OFF_VALUES.map((o) => JSON.stringify(o)).join(" ")})) }}`,
+    );
+    lines.push("  {{- $origins := list }}");
+    for (const f of w.signInFrom) {
+      const ui = `.Values.${f.valuesKey}`;
+      const on = f.gated ? `and ${ui}.enabled ${ui}.ingress.enabled` : `${ui}.ingress.enabled`;
+      lines.push(`  {{- if ${on} }}`);
+      lines.push(`  {{- with ${ui}.ingress.host | default .Values.ingress.host }}`);
+      lines.push('  {{- $origins = append $origins (printf "%s://%s" $scheme .) }}');
+      lines.push("  {{- end }}");
+      lines.push("  {{- end }}");
+    }
+    lines.push(`  {{- if not (hasKey ${v}.env "${RETURN_ORIGINS_ENV}") }}`);
+    lines.push(`  ${RETURN_ORIGINS_ENV}: {{ join "," (uniq $origins) | quote }}`);
+    lines.push("  {{- end }}");
   }
   // Per-deployable env overlay from values.
   lines.push(`  {{- range $k, $val := ${v}.env }}`);
@@ -416,13 +481,19 @@ function renderSecretTemplate(h: HelmNames, workloads: WorkloadModel[]): string 
   lines.push("type: Opaque");
   lines.push("stringData:");
   for (const w of workloads) {
+    if (w.dbEnv.length + w.secretEnv.length + w.channelEnv.length === 0) continue;
+    lines.push(`  {{- if .Values.${w.valuesKey}.enabled }}`);
     for (const e of w.dbEnv) {
       lines.push(
         `  ${e.secretKey}: {{ .Values.${w.valuesKey}.database.${dbKnob(e.name)} | quote }}`,
       );
     }
     for (const e of w.secretEnv) {
-      lines.push(`  ${e.secretKey}: {{ .Values.${w.valuesKey}.secrets.${e.name} | quote }}`);
+      // A secret with a dev value has no safe default: that value is public.
+      const ref = `.Values.${w.valuesKey}.secrets.${e.name}`;
+      const what = JSON.stringify(`set ${w.valuesKey}.secrets.${e.name}`);
+      const set = e.value === "" ? ref : `required ${what} ${ref}`;
+      lines.push(`  ${e.secretKey}: {{ ${set} | quote }}`);
     }
     for (const e of w.channelEnv) {
       // Empty values default -> the chart's own broker Service (release-
@@ -431,6 +502,7 @@ function renderSecretTemplate(h: HelmNames, workloads: WorkloadModel[]): string 
         `  ${e.secretKey}: {{ .Values.${w.valuesKey}.channels.${e.name} | default (printf ${JSON.stringify(e.chartFormat)} (include "${h.fullnameDef}" .)) | quote }}`,
       );
     }
+    lines.push("  {{- end }}");
   }
   return lines.join("\n") + "\n";
 }
@@ -467,10 +539,12 @@ function renderBrokerTemplate(h: HelmNames, b: BrokerModel): string {
   lines.push("  selector:");
   lines.push("    matchLabels:");
   lines.push(`      app.kubernetes.io/name: ${b.name}`);
+  lines.push(`      ${RELEASE_LABEL}`);
   lines.push("  template:");
   lines.push("    metadata:");
   lines.push("      labels:");
   lines.push(`        app.kubernetes.io/name: ${b.name}`);
+  lines.push(`        ${RELEASE_LABEL}`);
   lines.push("    spec:");
   lines.push("      containers:");
   lines.push(`        - name: ${b.name}`);
@@ -525,6 +599,7 @@ function renderBrokerTemplate(h: HelmNames, b: BrokerModel): string {
   lines.push("  type: ClusterIP");
   lines.push("  selector:");
   lines.push(`    app.kubernetes.io/name: ${b.name}`);
+  lines.push(`    ${RELEASE_LABEL}`);
   lines.push("  ports:");
   lines.push(`    - port: ${b.port}`);
   lines.push(`      targetPort: ${b.port}`);
@@ -544,7 +619,7 @@ function renderNotes(sys: DeclaredSystemIR, workloads: WorkloadModel[]): string 
   const lines: string[] = [];
   lines.push(`The ${sys.name} system has been deployed as release {{ .Release.Name }}.`);
   lines.push("");
-  lines.push("IMPORTANT — two seams this chart does NOT cover:");
+  lines.push("IMPORTANT — what this chart does NOT cover:");
   lines.push("");
   lines.push("  1. Images. Loom emits Dockerfiles, not a registry push. Build and");
   lines.push("     push each deployable's image, then set:");
@@ -563,7 +638,7 @@ function renderNotes(sys: DeclaredSystemIR, workloads: WorkloadModel[]): string 
     lines.push("");
     lines.push("Frontends are ClusterIP by default. Expose one with, e.g.:");
     lines.push(`  --set ${w.valuesKey}.ingress.enabled=true \\`);
-    lines.push(`        ${w.valuesKey}.ingress.host=app.example.com`);
+    lines.push(`  --set ${w.valuesKey}.ingress.host=app.example.com`);
     if (w.apiBackend) {
       lines.push("");
       lines.push(

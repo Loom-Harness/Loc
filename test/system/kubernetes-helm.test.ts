@@ -327,10 +327,12 @@ describe("kubernetes / helm — deploy-tier wiring", () => {
       'ORDERS_URL: "http://orders-svc:4000"',
     );
     expect(files.get("helm/templates/shipping-svc-config.yaml")).toContain(
-      "ORDERS_URL: {{ .Values.shippingSvc.wiring.ORDERS_URL | quote }}",
+      'ORDERS_URL: {{ .Values.shippingSvc.wiring.ORDERS_URL | default (printf "http://%s-orders-svc:4000" ',
     );
+    // The chart prefixes its Services with the release, so the plain name the
+    // raw manifests use must not be the chart's default.
     expect(files.get("helm/values.yaml")).toMatch(
-      /shippingSvc:[\s\S]*?wiring:[\s\S]*?ORDERS_URL: "http:\/\/orders-svc:4000"/,
+      /shippingSvc:[\s\S]*?wiring:[\s\S]*?ORDERS_URL: ""/,
     );
   });
 
@@ -398,5 +400,118 @@ language Domain { term Product { plural: Products } }
       "helm/templates/api-deployment.yaml",
     )!;
     expect(deployment).not.toContain("{{- fail ");
+  });
+});
+
+// String pins: a rollout, a second release in a namespace and an ingress host
+// are only observable on a cluster, and the cluster smoke installs one release
+// of one backend once.
+describe("kubernetes / helm — running in production", () => {
+  const selectorBlocks = (yaml: string): string[] =>
+    [...yaml.matchAll(/(?:matchLabels|selector):\n((?: +app\.kubernetes\.io\/.*\n)+)/g)].map(
+      (m) => m[1]!,
+    );
+
+  it("puts the release name in every selector and pod label", async () => {
+    const files = await filesFor(BROKER_SRC, true);
+    let seen = 0;
+    for (const [path, body] of files) {
+      if (!path.startsWith("helm/templates/")) continue;
+      for (const block of selectorBlocks(body)) {
+        seen++;
+        expect(block, path).toContain("app.kubernetes.io/instance: {{ .Release.Name }}");
+      }
+      if (!body.includes("kind: Deployment")) continue;
+      expect(body, path).toMatch(
+        / {6}labels:\n {8}app\.kubernetes\.io\/name: .*\n {8}app\.kubernetes\.io\/instance: /,
+      );
+    }
+    expect(seen).toBeGreaterThanOrEqual(6);
+  });
+
+  it("restarts the pods when only the ConfigMap or the Secret changed", async () => {
+    const files = await filesFor(SRC, true);
+    const api = files.get("helm/templates/api-deployment.yaml")!;
+    expect(api).toContain(
+      'checksum/config: {{ include (print $.Template.BasePath "/api-config.yaml") . | sha256sum }}',
+    );
+    expect(api).toContain(
+      'checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}',
+    );
+    // A frontend reads no Secret, so another workload's never restarts it.
+    expect(files.get("helm/templates/web-deployment.yaml")).not.toContain("checksum/secret");
+  });
+
+  it("lets a pod migrate for as long as startupSeconds before liveness counts", async () => {
+    const files = await filesFor(SRC, true);
+    expect(files.get("helm/values.yaml")).toContain("  startupSeconds: 1800");
+    expect(files.get("helm/templates/api-deployment.yaml")).toMatch(
+      /startupProbe:\n {12}httpGet:\n {14}path: \/health\n.*\n {12}periodSeconds: 5\n {12}failureThreshold: \{\{ max 1 \(div \(int \.Values\.api\.startupSeconds\) 5\) \}\}/,
+    );
+    expect(files.get("k8s/api-deployment.yaml")).toContain("failureThreshold: 360");
+  });
+
+  it("keeps serving for a moment after the pod is told to stop", async () => {
+    const files = await filesFor(SRC, true);
+    for (const dir of ["k8s", "helm/templates"]) {
+      for (const w of ["api", "web"]) {
+        expect(files.get(`${dir}/${w}-deployment.yaml`)).toMatch(
+          /preStop:\n {14}exec:\n {16}command: \["sleep", "5"\]/,
+        );
+      }
+    }
+  });
+
+  it("refuses the install until a secret with a public dev value is set", async () => {
+    for (const [src, name, dev] of [
+      [SRC, "SCRAPE_TOKEN", "dev-scrape-token"],
+      [JAVA_SRC, "SPRING_DATASOURCE_PASSWORD", undefined],
+      [
+        JAVA_SRC.replace("platform: java", "platform: elixir design: coreComponents"),
+        "SECRET_KEY_BASE",
+        undefined,
+      ],
+    ] as const) {
+      const files = await filesFor(src, true);
+      expect(files.get("helm/values.yaml")).toMatch(new RegExp(`\\n {4}${name}: ""\\n`));
+      expect(files.get("helm/templates/secret.yaml")).toContain(
+        `{{ required "set api.secrets.${name}" .Values.api.secrets.${name} | quote }}`,
+      );
+      expect(files.get("k8s/secret.yaml")).toContain(
+        `api-${name.toLowerCase().replaceAll("_", "-")}: ""`,
+      );
+      if (dev) {
+        for (const [path, body] of files) {
+          if (/^(helm|k8s)\//.test(path)) expect(body, path).not.toContain(dev);
+        }
+      }
+    }
+  });
+
+  it("lets a sign-in return to the hosts of the Ingresses in front of the backend", async () => {
+    const src = SRC.replace(
+      "system Shop {",
+      `system Shop {
+  user { id: string }
+  auth {
+    enforcement: opt
+    provider: keycloak
+    oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") }
+  }`,
+    ).replace("port: 8080 }", "port: 8080 auth: required }");
+    const config = (await filesFor(src, true)).get("helm/templates/api-config.yaml")!;
+    expect(config).toContain("{{- if and .Values.web.enabled .Values.web.ingress.enabled }}");
+    expect(config).toContain('OIDC_RETURN_ORIGINS: {{ join "," (uniq $origins) | quote }}');
+    // A backend that signs nobody in gets no such setting.
+    expect((await filesFor(SRC, true)).get("helm/templates/api-config.yaml")).not.toContain(
+      "OIDC_RETURN_ORIGINS",
+    );
+  });
+
+  it("prints --set flags that helm accepts", async () => {
+    const notes = (await filesFor(SRC, true)).get("helm/templates/NOTES.txt")!;
+    expect(notes).toContain(
+      "--set web.ingress.enabled=true \\\n  --set web.ingress.host=app.example.com",
+    );
   });
 });

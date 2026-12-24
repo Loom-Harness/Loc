@@ -62,6 +62,23 @@ const FIXTURES: string[] = [
   "examples/acme.ddd", // multi-deployable showcase
 ];
 
+/** `--set` flags for the secrets the chart refuses to install without. */
+function secrets(helmDir: string): string[] {
+  const flags: string[] = [];
+  let workload = "";
+  let block = "";
+  for (const line of fs.readFileSync(path.join(helmDir, "values.yaml"), "utf8").split("\n")) {
+    const key = /^( *)([A-Za-z_][\w-]*):/.exec(line);
+    if (!key) continue;
+    if (key[1] === "") workload = key[2]!;
+    else if (key[1] === "  ") block = key[2]!;
+    else if (key[1] === "    " && block === "secrets") {
+      flags.push("--set", `${workload}.secrets.${key[2]}=x`);
+    }
+  }
+  return flags;
+}
+
 describe.skipIf(!TOOLS)("generated Helm chart + k8s manifests validate (LOOM_K8S=1)", () => {
   it.each(FIXTURES)("%s — helm lint + kubeconform", (fixture) => {
     const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-k8s-"));
@@ -80,7 +97,7 @@ describe.skipIf(!TOOLS)("generated Helm chart + k8s manifests validate (LOOM_K8S
       execFileSync("helm", ["lint", helmDir], { stdio: "inherit", cwd: repoRoot });
 
       // 2. Rendered manifests validate against the k8s API schemas.
-      const rendered = execFileSync("helm", ["template", "rel", helmDir], {
+      const rendered = execFileSync("helm", ["template", "rel", helmDir, ...secrets(helmDir)], {
         cwd: repoRoot,
         maxBuffer: 32 * 1024 * 1024,
       });

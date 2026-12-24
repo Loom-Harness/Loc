@@ -27,6 +27,7 @@ import {
 import { emissionSink } from "../util/emission-sink.js";
 import { resourceEnvUrlVar } from "../util/resource-env.js";
 import { DEV_SCRAPE_TOKEN, RUNTIME_ENV } from "../util/runtime-wire-names.js";
+import { signInFrontDoors } from "./front-doors.js";
 import {
   buildGatewayRoutes,
   GATEWAY_IMAGE,
@@ -130,7 +131,51 @@ export interface WorkloadModel {
    *  Service URL), else empty: the chart then refuses to install until the
    *  operator sets it (`required`), and the raw manifests carry an empty value
    *  the service fails on loudly rather than a dev host it would dial. */
-  deployEnv: WorkloadEnv[];
+  deployEnv: (WorkloadEnv & {
+    /** For an in-cluster answer, the printf format the chart resolves with the
+     *  release fullname (`http://%s-orders-svc:4000`): the chart prefixes its
+     *  Services, so the raw view's plain name does not resolve there. */
+    chartFormat?: string;
+  })[];
+  /** On a backend that signs users in, the values keys of the deployables a
+   *  browser reaches it through (`signInFrontDoors`), each with whether the
+   *  whole workload can be switched off: the chart allows a sign-in to return
+   *  to their Ingress hosts. */
+  signInFrom: { valuesKey: string; gated: boolean }[];
+}
+
+/** Seconds a stopping container keeps serving before it is told to stop: the
+ *  Ingress and the Service learn that the pod is going a moment after the
+ *  kubelet does, and requests routed in between would find nobody. */
+export const PRE_STOP_SECONDS = 5;
+
+/** How long a container may take to start (it migrates its schema first)
+ *  before the kubelet restarts it.  A crash still restarts it at once. */
+export const STARTUP_SECONDS = 1800;
+export const STARTUP_PERIOD_SECONDS = 5;
+
+/** The container's stop hook, indented for `spec.template.spec.containers[]`. */
+export function preStopLines(): string[] {
+  return [
+    "          lifecycle:",
+    "            preStop:",
+    "              exec:",
+    `                command: ["sleep", "${PRE_STOP_SECONDS}"]`,
+  ];
+}
+
+/** The probe that holds liveness off until the service answers.  Without it a
+ *  migration longer than liveness tolerates is killed and begun again, for
+ *  ever.  `failureThreshold` is the chart's knob or the default's number. */
+export function startupProbeLines(w: WorkloadModel, failureThreshold: string): string[] {
+  return [
+    "          startupProbe:",
+    "            httpGet:",
+    `              path: ${w.livenessPath}`,
+    `              port: ${w.containerPort}`,
+    `            periodSeconds: ${STARTUP_PERIOD_SECONDS}`,
+    `            failureThreshold: ${failureThreshold}`,
+  ];
 }
 
 /** A sensitive env entry sourced from the shared `Secret`. */
@@ -139,8 +184,9 @@ export interface SecretEnv {
   name: string;
   /** The Secret's data key (deployable-namespaced, DNS-1123). */
   secretKey: string;
-  /** Dev-default value, used as the placeholder baked into the raw Secret
-   *  and the `values.yaml` default. */
+  /** Dev-default value.  For a connection it is the placeholder in the raw
+   *  Secret and `values.yaml`; for any other secret it only says that the
+   *  service needs one, and is never written into a cluster artefact. */
   value: string;
 }
 
@@ -279,13 +325,30 @@ export function buildWorkloads(sys: DeclaredSystemIR): WorkloadModel[] {
     const inCluster = new Map(
       apiResourceBindings(d, sys).map((b) => [
         resourceEnvUrlVar(b.resource.name),
-        `http://${kName(b.server.name)}:${b.server.port}`,
+        { host: kName(b.server.name), port: b.server.port },
       ]),
     );
-    const deployEnv: WorkloadEnv[] = platform.operations
+    const deployEnv: WorkloadModel["deployEnv"] = platform.operations
       .env({ deployable: d, sys: view })
       .filter((e) => e.need !== "optional" && !wired.has(e.name))
-      .map((e) => ({ name: e.name, value: inCluster.get(e.name) ?? "" }));
+      .map((e) => {
+        const at = inCluster.get(e.name);
+        if (!at) return { name: e.name, value: "" };
+        return {
+          name: e.name,
+          value: `http://${at.host}:${at.port}`,
+          chartFormat: `http://%s-${at.host}:${at.port}`,
+        };
+      });
+    const signInFrom =
+      !platform.isFrontend &&
+      sys.auth?.oidc &&
+      deployEnv.some((e) => e.name === "OIDC_REDIRECT_URI")
+        ? signInFrontDoors(sys, d).map((f) => ({
+            valuesKey: f.name,
+            gated: !platformFor(f.platform).facts.gathersWebDeployables,
+          }))
+        : [];
     return {
       deployableName: d.name,
       name,
@@ -309,6 +372,7 @@ export function buildWorkloads(sys: DeclaredSystemIR): WorkloadModel[] {
       secretEnv,
       channelEnv,
       deployEnv,
+      signInFrom,
     };
   });
 }
@@ -504,6 +568,8 @@ function renderDeployment(sys: DeclaredSystemIR, w: WorkloadModel): string {
       lines.push(`                  key: ${e.secretKey}`);
     }
   }
+  lines.push(...preStopLines());
+  lines.push(...startupProbeLines(w, String(STARTUP_SECONDS / STARTUP_PERIOD_SECONDS)));
   lines.push("          livenessProbe:");
   lines.push("            httpGet:");
   lines.push(`              path: ${w.livenessPath}`);
@@ -568,12 +634,14 @@ function renderSecret(sys: DeclaredSystemIR, workloads: WorkloadModel[]): string
   lines.push(`    app.kubernetes.io/part-of: ${PART_OF(sys)}`);
   lines.push("type: Opaque");
   lines.push("stringData:");
-  // Placeholder values — REPLACE with your managed-DB URLs / real secrets.
-  // The dev-compose values are kept as recognisable defaults.
+  // The connection strings keep the dev-compose values as recognisable
+  // placeholders: they name a host no cluster has.  Every other secret is
+  // empty, since a dev value would work and is public.
   for (const w of workloads) {
-    for (const e of [...w.dbEnv, ...w.secretEnv, ...w.channelEnv]) {
+    for (const e of [...w.dbEnv, ...w.channelEnv]) {
       lines.push(`  ${e.secretKey}: ${JSON.stringify(e.value)}`);
     }
+    for (const e of w.secretEnv) lines.push(`  ${e.secretKey}: ""`);
   }
   return lines.join("\n") + "\n";
 }

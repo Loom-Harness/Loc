@@ -94,6 +94,7 @@ import { renderSystemBriefs } from "./briefs.js";
 import { renderDataSourcesMd } from "./datasources.js";
 import { contextForEmission, systemForEmission, systemForSchema } from "./deployable-view.js";
 import { type DevIdpTokenSource, type DevIdpUser, renderE2EFile } from "./e2e-render.js";
+import { signInFrontDoors } from "./front-doors.js";
 import { healthPath, renderGatewayProject } from "./gateway.js";
 import { collectGiveUps, type GiveUpReport } from "./give-up-report.js";
 import { renderHelmChart } from "./helm.js";
@@ -858,22 +859,6 @@ function frontendOrigins(sys: DeclaredSystemIR): string[] {
   return sys.deployables
     .filter((f) => platformFor(f.platform).isFrontend)
     .map((f) => `http://localhost:${f.port}`);
-}
-
-/** The origins a sign-in at `backend` may return to: each frontend that
- *  targets it, and each gateway that gathers one of those.  Narrower than the
- *  CORS allow-list (every frontend in the system), and kept apart from it: a
- *  redirect target is an open-redirect surface, so it never inherits a widened
- *  CORS list. */
-function returnOrigins(sys: DeclaredSystemIR, backend: DeployableIR): string[] {
-  const parts = sys.deployables.filter(
-    (f) => f.targetName === backend.name && platformFor(f.platform).isFrontend,
-  );
-  const names = new Set(parts.map((f) => f.name));
-  const gateways = gatewaysOf(sys).filter((g) =>
-    (g.gathers ?? []).some((p) => names.has(p.deployable)),
-  );
-  return [...parts, ...gateways].map((d) => `http://localhost:${d.port}`);
 }
 
 export { serviceSlug };
@@ -2135,7 +2120,7 @@ function renderDeployableService(d: DeployableIR, sys: DeclaredSystemIR): string
     // Where a sign-in may return to (src/util/return-to.ts): the frontends
     // that started it.  Each sign-in link sends the page it left, so the user
     // lands back there; POST_LOGIN is only the fallback.
-    const returnTo = returnOrigins(sys, d);
+    const returnTo = signInFrontDoors(sys, d).map((f) => `http://localhost:${f.port}`);
     if (returnTo.length > 0) {
       lines.push(`    ${RETURN_ORIGINS_ENV}: ${JSON.stringify(returnTo.join(","))}`);
     }
