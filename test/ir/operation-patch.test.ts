@@ -79,6 +79,24 @@ describe("patch(…)", () => {
   });
 });
 
+describe("an update that only assigns", () => {
+  // The contract, not a request: a `test e2e` that leaves a required parameter
+  // out is refused (`loom.e2e-missing-required-field`).
+  const required = async (body: string): Promise<unknown> => {
+    const op = `operation update(title: string, body: string?) { ${body} }`;
+    const files = await generateSystemFiles(model(op));
+    const doc = [...files].find(([k]) => k.endsWith(".openapi.json"))?.[1] ?? "{}";
+    const schemas = JSON.parse(doc).components.schemas as Record<string, { required?: string[] }>;
+    const [, request] = Object.entries(schemas).find(([k]) => /^Update.*Request$/.test(k)) ?? [];
+    return request?.required ?? [];
+  };
+
+  it("requires what `patch(…)` lets a caller leave out", async () => {
+    expect(await required("title := title  body := body")).toEqual(["title"]);
+    expect(await required("patch(title, body)")).toEqual([]);
+  });
+});
+
 describe("n.patch(cmd)", () => {
   const handler = (cmd: string, call = "n.patch(cmd)"): string =>
     model(
