@@ -1,0 +1,5 @@
+{
+  "title": "capabilities on a context: every aggregate in it gets the fields, the stamp and the read filter",
+  "doc": "capabilities",
+  "backends": ["node"]
+}
