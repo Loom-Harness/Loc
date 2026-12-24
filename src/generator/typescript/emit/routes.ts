@@ -817,6 +817,8 @@ export function renderHttpIndex(
     `      return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: trace_id });`,
     "    }",
   ];
+  const dbName = options.idempotencyKeys ? "baseDb" : "db";
+  const eventsName = options.idempotencyKeys ? "baseEvents" : "events";
   return (
     lines(
       "// Auto-generated.",
@@ -865,12 +867,23 @@ export function renderHttpIndex(
       'const PROBE_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;',
       "",
       "export function createApp(",
-      usingMikro ? `  db: ${T.EntityManager},` : `  db: ${TT.NodePgDatabase}<typeof ${TT.schema}>,`,
+      // A keyed deployable wraps both, so the routes follow the request's
+      // transaction; the raw handles keep their own names.
+      usingMikro
+        ? `  ${dbName}: ${T.EntityManager},`
+        : `  ${dbName}: ${TT.NodePgDatabase}<typeof ${TT.schema}>,`,
       // When dispatch is wired, the default builds the in-process dispatcher
       // from `db` (a later default param may reference an earlier one); a caller
       // can still pass an explicit dispatcher (e.g. a broker publisher).
-      `  events: ${TT.DomainEventDispatcher} = ${defaultEventsExpr},`,
+      `  ${eventsName}: ${TT.DomainEventDispatcher} = ${defaultEventsExpr.replace(/\bdb\b/g, dbName)},`,
       `): ${T.OpenAPIHono} {`,
+      ...(options.idempotencyKeys
+        ? [
+            `  const request = ${ref(tsNamed(NODE_MODULES.requestTransaction, "requestTransaction"))}();`,
+            `  const db = request.db(${dbName});`,
+            `  const events = request.events(${eventsName});`,
+          ]
+        : []),
       ...(options.byIdCache
         ? [`  ${ref(tsNamed(NODE_MODULES.byIdCache, "installByIdCacheEviction"))}();`]
         : []),
@@ -915,7 +928,7 @@ export function renderHttpIndex(
       membershipMount,
       partnerMount,
       options.idempotencyKeys
-        ? `  app.use("*", ${ref(tsNamed(NODE_MODULES.idempotency, "idempotencyKeys"))}(db));`
+        ? `  app.use("*", ${ref(tsNamed(NODE_MODULES.idempotency, "idempotencyKeys"))}(${dbName}, request));`
         : null,
       authRoutesMount,
       "  // Liveness probe — cheap, no I/O.  K8s livenessProbe / docker-compose",
