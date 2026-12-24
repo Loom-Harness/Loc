@@ -1,7 +1,7 @@
 // Unfold a `with X(...)` macro call into its expanded source.
 //
 // Unfold is **one level only**: when the macro composes child macros
-// via `invokeMacro` (e.g. `softDeleteByDefault` runs `softDelete` on
+// via `invokeMacro` (e.g. a context `softDelete` runs the aggregate one on
 // the context and `softDeletable` on each child aggregate), those
 // children are NOT executed.  Instead, each `invokeMacro` call
 // becomes a `with <child>(...)` clause on its target.  The user can
@@ -96,7 +96,7 @@ export function unfoldMacro(document: LangiumDocument, call: MacroCall): UnfoldR
   const hostKind = hostKindOf(host);
   if (!hostKind) return undefined;
 
-  const macro = lookupMacro(call.name);
+  const macro = lookupMacro(call.name, hostKind);
   // No macro by this name — try a typed capability, mirroring the
   // expander's resolution order (`expandOneCall`: macro wins on a name
   // collision, capability is the fallback).
@@ -219,7 +219,7 @@ export function unfoldMacro(document: LangiumDocument, call: MacroCall): UnfoldR
     if (hostHeaderEdit) edits.push(hostHeaderEdit);
   }
 
-  // Non-host targets (e.g. child aggregates for `softDeleteByDefault`) get
+  // Non-host targets (e.g. child aggregates for a context `softDelete`) get
   // their header items added via the simpler path — they aren't entangled
   // with the call-removal logic above.
   for (const [target, added] of additionsByTarget) {
@@ -669,7 +669,7 @@ export function enumerateScaffoldPageUnfolds(
 ): PageUnfoldOption[] {
   const host = findCallHost(call);
   if (!host || hostKindOf(host) !== "ui") return [];
-  const macro = lookupMacro(call.name);
+  const macro = lookupMacro(call.name, "ui");
   if (macro?.target !== "ui") return [];
 
   const args = bindArgsForUnfold(document, macro, call);
