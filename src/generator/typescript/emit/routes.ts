@@ -66,6 +66,7 @@ import {
   resourceModule,
   routesModule,
 } from "../layout.js";
+import { openRepository } from "../open-repository.js";
 import { drizzleScopeFnName } from "../repository-find-predicate.js";
 import { savePreconditionArmLines } from "../save-precondition-arm.js";
 import { T, TT } from "../ts-symbols.js";
@@ -580,7 +581,7 @@ export function renderHttpIndex(
       a.operations.some((o) => o.visibility === "public" && opHasProvSite(o)) ||
       existsReadAggregates(a).length > 0 ||
       isChangeAudited(a);
-    const repoArg = `new ${a.name}Repository(db, events)`;
+    const repoArg = `${openRepository(`${a.name}Repository`, "db", "events")}`;
     const args = needsTx ? `${repoArg}, db, events` : repoArg;
     return `  app.route("${API_BASE_PATH}/${routeSegmentFor(a.name)}", ${lowerFirst(a.name)}Routes(${args}));`;
   });

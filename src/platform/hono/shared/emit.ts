@@ -7,6 +7,7 @@ import { historyTargets } from "../../../generator/typescript/emit/history-table
 import { rowClassOf } from "../../../generator/typescript/emit/mikroorm-entities.js";
 import { mikroFilterOption } from "../../../generator/typescript/emit/mikroorm-schema-filters.js";
 import { renderCommandModule } from "../../../generator/typescript/emit/observe.js";
+import { openRepository } from "../../../generator/typescript/open-repository.js";
 import type { ForeignProbe } from "../../../generator/typescript/ref-admission.js";
 import { cachePlanFor } from "../../../ir/plan/cache.js";
 import {
@@ -3560,7 +3561,7 @@ function hostedOrgRegistry(sys: SystemIR, dep: DeployableIR): ProjectEntryConfig
 function registryRepositoryRead(name: string, usingMikro: boolean): string {
   const repository = ref(tsNamed(repositoryModule(name), `${name}Repository`));
   const handle = usingMikro ? "db" : "(handle ?? db) as typeof db";
-  return `(await new ${repository}(${handle}, ${T.NoopDomainEventDispatcher}).findById(${T.Ids}.${name}Id(org))) !== null`;
+  return `(await ${openRepository(repository, handle, T.NoopDomainEventDispatcher)}.findById(${T.Ids}.${name}Id(org))) !== null`;
 }
 
 /** The claimless gate's registry read: no self-scope, in both ORMs' spelling. */

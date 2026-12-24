@@ -1,1 +1,0 @@
-Rework B: rules live at the repository — only store modules hold `db` and tables; scope and write gates are applied there

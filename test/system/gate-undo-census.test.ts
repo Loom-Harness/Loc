@@ -408,12 +408,7 @@ const ROWS: readonly Row[] = [
       body("Create", "newOrder(acting,", 'newOrder(reactionScope(currentUser, null, "x"),'),
       imports('import { reactionScope } from "../platform/store";'),
     ],
-    refusedBy: [],
-    open: {
-      deferred: "any module may make a caller; it closes when the makers join the import table",
-      blockedBy: "#7878",
-      reviewUntil: "2027-01-23",
-    },
+    refusedBy: ["generator"],
   },
   // Gates: the gated function hollowed out.
   ...(["newOrder", "shipOrder", "reopenOrder", "settleOrder", "destroyOrder"] as const).map(

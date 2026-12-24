@@ -1,5 +1,6 @@
-// The one exception of the import rules that goes away (`restricted-imports.ts`):
-// generated modules that name a table although they are not stores.
+// The exceptions of the import rules that go away (`restricted-imports.ts`):
+// generated modules that name a table although they are not stores, and those that
+// say themselves which user they run for.
 
 /** Modules that still query beside a store, each waiting for the store that
  *  takes its rows (#7878).  The list only shrinks: an entry no generated app
@@ -10,4 +11,10 @@ export const UNCONVERTED: readonly { readonly file: RegExp; readonly rows: strin
   { file: /^host\/boot\.ts$/, rows: "the tenant registry" },
   { file: /^host\/app\.ts$/, rows: "memberships" },
   { file: /(^|\/)([\w-]+\.)?routes\.ts$/, rows: "audit and provenance history" },
+];
+
+/** Modules that make the user's caller themselves, each until its entry hands it a
+ *  `work` (#7878).  Shrinks the same way, and opens no table. */
+export const MAKES_ITS_CALLER: readonly { readonly file: RegExp; readonly caller: string }[] = [
+  { file: /^host\/projections\.ts$/, caller: "the reader of a folded projection" },
 ];

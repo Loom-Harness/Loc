@@ -53,6 +53,7 @@ import {
 } from "../../../generator/typescript/emit/history-tables.js";
 import { MIKRO_OUTBOX_ROW_CLASS } from "../../../generator/typescript/emit/mikroorm.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
+import { openRepository } from "../../../generator/typescript/open-repository.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import {
   RAW_INSTANT_FN,
@@ -1671,7 +1672,7 @@ function emitWorkflowRoute(
     exitSaves: (st) =>
       st.saves.map((save) =>
         endTx
-          ? `${ind}await new ${save.aggName}Repository(tx, __deferred).save(${DOMAIN_NAMES.ts.binding(save.name)});`
+          ? `${ind}await ${openRepository(`${save.aggName}Repository`, "tx", "__deferred")}.save(${DOMAIN_NAMES.ts.binding(save.name)});`
           : `${ind}await ${handleOf(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`,
       ),
     // The plan owes an after-save audit flush to a command-audited write only,
@@ -1727,14 +1728,18 @@ function emitWorkflowRoute(
   for (const r of reposNeeded) {
     const stem = handleOf(r.repoName);
     if (inTx) {
-      out.push(`${bodyInd}const ${stem} = new ${r.aggName}Repository(tx, __deferred);`);
+      out.push(
+        `${bodyInd}const ${stem} = ${openRepository(`${r.aggName}Repository`, "tx", "__deferred")};`,
+      );
     } else if (ownCopies.has(r.aggName)) {
       ownCopyRepos.set(r.aggName, stem);
       out.push(
-        `${bodyInd}const ${stem} = ownCopies(new ${r.aggName}Repository(db, events), (row): row is ${r.aggName} => row instanceof ${r.aggName});`,
+        `${bodyInd}const ${stem} = ownCopies(${openRepository(`${r.aggName}Repository`, "db", "events")}, (row): row is ${r.aggName} => row instanceof ${r.aggName});`,
       );
     } else {
-      out.push(`${bodyInd}const ${stem} = new ${r.aggName}Repository(db, events);`);
+      out.push(
+        `${bodyInd}const ${stem} = ${openRepository(`${r.aggName}Repository`, "db", "events")};`,
+      );
     }
   }
   out.push(...stateLoad(inTx ? "tx" : "db", bodyInd));
@@ -1774,7 +1779,8 @@ function emitWorkflowRoute(
     ...reposNeeded
       .filter((r) => used.includes(handleOf(r.repoName)))
       .map(
-        (r) => `${ind}const ${handleOf(r.repoName)} = new ${r.aggName}Repository(tx, __deferred);`,
+        (r) =>
+          `${ind}const ${handleOf(r.repoName)} = ${openRepository(`${r.aggName}Repository`, "tx", "__deferred")};`,
       ),
   ];
   // An aggregate answer reads the saved row back, over the same transaction.
@@ -3270,7 +3276,9 @@ function emitHandlerFn(
   const bi = wrapsFrame ? "    " : "  ";
   if (wrapsFrame) out.push(`  await runInChildContext(async () => {`);
   for (const r of reactorRepos) {
-    out.push(`${bi}const ${handleOf(r.repoName)} = new ${r.aggName}Repository(db, events);`);
+    out.push(
+      `${bi}const ${handleOf(r.repoName)} = ${openRepository(`${r.aggName}Repository`, "db", "events")};`,
+    );
   }
   const stmtChunks = renderWorkflowStmtChunks(
     statements,
@@ -3483,7 +3491,9 @@ function emitEventSourcedHandlerFn(
   const bi = wrapsFrame ? "    " : "  ";
   if (wrapsFrame) out.push(`  await runInChildContext(async () => {`);
   for (const r of reactorRepos) {
-    out.push(`${bi}const ${handleOf(r.repoName)} = new ${r.aggName}Repository(db, events);`);
+    out.push(
+      `${bi}const ${handleOf(r.repoName)} = ${openRepository(`${r.aggName}Repository`, "db", "events")};`,
+    );
   }
   const stmtChunks = renderWorkflowStmtChunks(
     statements,
@@ -4008,7 +4018,7 @@ export function honoWorkflowStmtTarget(
       `${pad}${STAGED_WRITES}.push(async (tx) => {`,
       ...saves.map(
         (sv) =>
-          `${inner}await new ${sv.aggName}Repository(tx, __deferred).save(${DOMAIN_NAMES.ts.binding(sv.name)});`,
+          `${inner}await ${openRepository(`${sv.aggName}Repository`, "tx", "__deferred")}.save(${DOMAIN_NAMES.ts.binding(sv.name)});`,
       ),
       ...(provDbHandle
         ? renderProvFlush(
@@ -4192,7 +4202,7 @@ export function honoWorkflowStmtTarget(
             ? [`${indent}${ownCopyRepos.get(st.aggName)}.forget(${renderArg(st.entity)}.id);`]
             : []),
           `${indent}${STAGED_WRITES}.push(async (tx) => {`,
-          `${indent}  await new ${st.aggName}Repository(tx, __deferred).delete(${entity}.id${expected});`,
+          `${indent}  await ${openRepository(`${st.aggName}Repository`, "tx", "__deferred")}.delete(${entity}.id${expected});`,
           `${indent}});`,
         ];
       }

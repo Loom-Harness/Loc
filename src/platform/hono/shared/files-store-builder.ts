@@ -33,6 +33,7 @@ import {
   repositoryModule,
   resourceModule,
 } from "../../../generator/typescript/layout.js";
+import { openRepository } from "../../../generator/typescript/open-repository.js";
 import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
 import { fileUrlExpr } from "../../../generator/typescript/repository-wire-builder.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
@@ -245,7 +246,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       `    visible: async (db: ${dbType}, events: ${events}, id: string) => {`,
       ...(usesUser ? [`      const currentUser = ${T.requireCurrentUser}();`] : []),
       ...(gate === undefined ? [] : [`      if (!(${renderTsExpr(gate)})) return null;`]),
-      `      const repo = new ${repo}(${handle} as never, events);`,
+      `      const repo = ${openRepository(repo, `${handle} as never`, "events")};`,
       `      const row = await repo.findById(${idType}(id));`,
       `      return row ? ${wire} : null;`,
       "    },",
