@@ -719,8 +719,8 @@ operation update(title: string, note: string?) {
 }
 // written by `has handlers`: load and call
 commandHandler UpdateMemo(cmd: UpdateMemoCommand) {
-  let o = Memo.get(cmd.id)
-  o.update(cmd)
+  let memo = Memo.get(cmd.id)
+  memo.update(cmd)
 }
 ```
 
@@ -728,7 +728,7 @@ Gates, events and masks written on `update` therefore hold for every caller, the
 route included. An `update` that assigns the parameters itself (`title := title`)
 is a plain command: every required parameter is required.
 
-A `commandHandler` passes a `command` to the update **whole** (`o.update(cmd)`):
+A `commandHandler` passes a `command` to the update **whole** (`memo.update(cmd)`):
 its fields go to the same-named parameters, the row's id aside, and which of
 them the request carried goes with them. A parameter the record has no field for
 keeps the row's value. Passing an optional field on its own
