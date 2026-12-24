@@ -1,5 +1,5 @@
 // `filter` / `stamp` / `implements` are hard keywords only at aggregate /
-// context member position (`FilterDecl` / `StampDecl` / `ImplementsDecl`).
+// context member position (`FilterDecl` / `StampDecl` ).
 // They are soft everywhere `LooseName` / `Property.name` are used, so a
 // pre-existing field, parameter, or call-arg named `filter` / `stamp` /
 // `implements` keeps parsing (previously they parsed as state fields and in

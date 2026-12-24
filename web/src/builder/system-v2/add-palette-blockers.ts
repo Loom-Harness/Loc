@@ -4,7 +4,7 @@
 // no-op (M-T8.17 slice 4, audit H10).
 //
 // The templates behind these entries carry a mandatory cross-reference (a
-// repository is `for` an aggregate, a channel `carries` an event, a resource
+// channel `carries` an event, a resource
 // `use`s a storage, …); `add.ts` / `add-extra.ts` return null when the target
 // is absent.  The predicates here mirror those null paths one-for-one, so a
 // blocked entry is exactly an entry whose add would have returned null.
@@ -54,9 +54,6 @@ export function paletteBlockers(ast: Model, path: ViewPath): PaletteBlockers {
   if (last.kind === "context") {
     const ctx = findContext(ast, last.name);
     const members = ctx?.members ?? [];
-    if (!members.some((m) => m.$type === "Aggregate")) {
-      out.set("repository", "Add an aggregate to this context first — a repository is for one.");
-    }
     if (!members.some((m) => m.$type === "EventDecl")) {
       out.set("channel", "Add an event to this context first — a channel carries one.");
     }

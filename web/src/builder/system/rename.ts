@@ -22,7 +22,6 @@ const KIND_TO_TYPE: Record<NodeKind, string> = {
   aggregate: "Aggregate",
   valueobject: "ValueObject",
   event: "EventDecl",
-  repository: "Repository",
   workflow: "Workflow",
   deployable: "Deployable",
   api: "Api",

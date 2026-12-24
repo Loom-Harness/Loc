@@ -40,7 +40,7 @@ interface Props {
   path: ViewPath;
   source: string;
   /** Hand a candidate to the pane, NAMED after the entry that produced it
-   *  (`what` is the button label, e.g. "+ Repository"); null is a refusal. */
+   *  (`what` is the button label, e.g. "+ Workflow"); null is a refusal. */
   onAdd: (what: string, next: string | null) => void;
   /** Selected member of the WORKFLOW at the path leaf; undefined = its primary
    *  `create` starter. An aggregate's members each have a path step of their
@@ -201,8 +201,6 @@ export default function AddPalette({ path, source, onAdd, bodyMember }: Props): 
           onClick={() => onAdd("+ Event", addConstructSource(source, "event", { context: ctxName }))} />
         <Entry label="+ Workflow" variant="light" testid="c4system-v2-add-workflow"
           onClick={() => onAdd("+ Workflow", addConstructSource(source, "workflow", { context: ctxName }))} />
-        <Entry label="+ Repository" variant="light" testid="c4system-v2-add-repository" blocked={blockers.get("repository")}
-          onClick={() => onAdd("+ Repository", addConstructSource(source, "repository", { context: ctxName }))} />
         <Text size="xs" c="dimmed" mx={2}>|</Text>
         {CONTEXT_EXTRAS.map((e) => (
           <Entry key={e.kind} label={e.label} variant="default" testid={`c4system-v2-add-${e.kind}`} blocked={blockers.get(e.kind)}

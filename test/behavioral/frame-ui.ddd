@@ -9,8 +9,9 @@
 // carry a `requires` gate under `auth: ui`: a menu link to one renders only
 // for a session that passes it, in a component menu and in the frame's footer.
 // `area Settings` adds a sub-frame inside the ui's frame (a side menu and a top
-// bar), and its nested `area Advanced` stacks a second one.  React with the
-// `shadcn` pack only: every frozen target refuses `frame:` and `subframe:`.
+// bar), and its nested `area Advanced` stacks a second one.  `About` hands two of its
+// actions to a component, which fires them.  React with the `shadcn`
+// pack only: every frozen target refuses `frame:` and `subframe:`.
 system FrameUi {
   roles { admin auditor }
   user { id: string  role: string }
@@ -47,7 +48,24 @@ system FrameUi {
       requires currentUser.role == admin || currentUser.role == auditor
       body: Text { "audit-body" }
     }
-    page About { route: "/about" title: "About" body: Text { "about-body" } }
+    component Share(channel: string, onShare: action(string), onReset: action) {
+      body: Stack {
+        Button { channel, onClick: onShare(channel) },
+        Button { "Reset", onClick: onReset }
+      }
+    }
+    page About {
+      route: "/about"
+      title: "About"
+      state { shared: string = "nowhere" }
+      action share(c: string) { shared := c }
+      action reset() { shared := "nowhere" }
+      body: Stack {
+        Text { "about-body" },
+        Share { channel: "By mail", onShare: share, onReset: reset },
+        Text { shared }
+      }
+    }
     area Reports {
       page Revenue { route: "/reports/revenue" title: "Revenue" body: Text { "revenue-body" } }
     }
