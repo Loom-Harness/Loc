@@ -51,7 +51,7 @@ import {
   workflowInstanceRouteStatuses,
 } from "../ir/plan/read-route-status.js";
 import { contextOperations, routedPolymorphicRead } from "../ir/plan/repo-polymorphic.js";
-import { routedRequestSlot } from "../ir/plan/request-slot.js";
+import { handlerPatchedTypes, routedRequestSlot } from "../ir/plan/request-slot.js";
 import { resolveRoute } from "../ir/plan/route-handler.js";
 import { routeSuccess } from "../ir/plan/route-success.js";
 import { tenantSourceOf } from "../ir/plan/tenant-source.js";
@@ -102,11 +102,7 @@ import {
 import { joinReadFieldNames } from "../ir/util/join-read.js";
 import { mergeContexts } from "../ir/util/merge-contexts.js";
 import { isMergePatchUpdate } from "../ir/util/merge-patch.js";
-import {
-  eventStreamReadStmt,
-  pagedRunSortColumns,
-  pagedRunSortDefault,
-} from "../ir/util/paged-run.js";
+import { pagedRowRead, pagedRunSortColumns, pagedRunSortDefault } from "../ir/util/paged-run.js";
 import { wholeTableAggregates } from "../ir/util/projection-aggregate.js";
 import { responseWireFor } from "../ir/util/response-wire.js";
 import {
@@ -748,8 +744,8 @@ function explicitRoutes(
           schema: schemaFor(s.type, "query", doc.used),
         }));
       if (paged) {
-        // An event-stream read pages oldest first by `page` / `pageSize` only.
-        const stream = eventStreamReadStmt(h) !== undefined;
+        // One row's events or trail page oldest first by `page` / `pageSize` only.
+        const stream = pagedRowRead(h) !== undefined;
         const sortColumns = pagedRunSortColumns(h, ctx);
         parameters.push(
           ...pagingParameters({
@@ -794,12 +790,14 @@ function explicitRoutes(
           content: json(ref(name)),
         };
       } else if (body.length > 0) {
+        // A field the handler passes on to a `patch(…)` update may be left out.
+        const patched = handlerPatchedTypes(ctx, h);
         operation.requestBody = {
           required: true,
           content: json(
             objectSchema(
-              body,
-              (n) => body.some((b) => b.name === n && mustSend(b)),
+              body.map((b) => ({ ...b, type: patched.get(b.name) ?? b.type })),
+              (n) => !patched.has(n) && body.some((b) => b.name === n && mustSend(b)),
               "request",
               doc.used,
             ),

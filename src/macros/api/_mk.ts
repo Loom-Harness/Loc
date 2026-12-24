@@ -27,6 +27,7 @@
 // authors do not see this module.
 
 import type {
+  ActionDecl,
   ApiStatus,
   Area,
   AssignOrCallStmt,
@@ -391,4 +392,8 @@ export function mkStateField(shape: AstLiteral<StateField>): StateField {
 
 export function mkStateBlock(shape: AstLiteral<StateBlock>): StateBlock {
   return mkAst<StateBlock>(shape);
+}
+
+export function mkActionDecl(shape: AstLiteral<ActionDecl>): ActionDecl {
+  return mkAst<ActionDecl>(shape);
 }

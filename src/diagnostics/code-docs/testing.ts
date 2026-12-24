@@ -21,22 +21,10 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.context-filter-no-principal":
     "11-capabilities-filters-stamps.md#filter-expr--a-predicate-and-ed-into-every-read",
 
-  // --- src/language/validators/traceability.ts (M-T9.56 drain) ------------
-  "loom.requirement-property-unknown": "19-requirements-traceability.md#requirement",
   "loom.language-term-property-unknown": "24-language-dictionary.md#term",
   "loom.language-term-duplicate": "24-language-dictionary.md#term",
   "loom.language-term-value-invalid": "24-language-dictionary.md#term",
-  "loom.requirement-property-duplicate": "19-requirements-traceability.md#requirement",
-  "loom.requirement-property-missing": "19-requirements-traceability.md#requirement",
-  "loom.requirement-type-invalid": "19-requirements-traceability.md#requirement",
-  "loom.requirement-status-invalid": "19-requirements-traceability.md#requirement",
-  "loom.requirement-title-not-string": "19-requirements-traceability.md#requirement",
-  "loom.requirement-priority-not-int": "19-requirements-traceability.md#requirement",
-  "loom.requirement-parent-cycle": "19-requirements-traceability.md#relations-summary",
-  "loom.requirement-value-invalid": "19-requirements-traceability.md#requirement",
   "loom.test-verifies-without-expect": "19-requirements-traceability.md#verifies-from-tests",
-  "loom.requirement-target-ambiguous":
-    "19-requirements-traceability.md#code-references-entitles--covers",
   "loom.test-statement-invalid": "18-testing.md#test---an-in-process-unit-test",
   "loom.test-redundant-for": "18-testing.md#test---an-in-process-unit-test",
   "loom.test-principal-placement": "18-testing.md#running-as-a-principal",
@@ -51,6 +39,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.e2e-principal-ui": "18-testing.md#running-as-a-principal",
   "loom.e2e-unsupported-statement":
     "18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test",
+  "loom.e2e-frozen-history-list": "10-repositories-and-queries.md#reads-go-through-the-aggregate",
   "loom.e2e-unrouted-verb": "18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test",
   "loom.e2e-call-options": "18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test",
   "loom.e2e-routed-handler-arity":

@@ -1,6 +1,6 @@
 // The row a node writer inserts into `provenance_records` for one drained
-// lineage: one definition, read by every writer (the history store, a handler's
-// saves and a workflow's), so none of them can leave a column out.
+// lineage: one definition for the history store and a handler's saves, so neither
+// can leave a column out.
 
 import { auditRowTenant } from "../../../ir/plan/audit-snapshot.js";
 import type { AggregateIR } from "../../../ir/types/loom-ir.js";

@@ -8,6 +8,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.query-send-cycle": "13-workflows.md#send",
   "loom.instance-read-placement": "13-workflows.md#body-vocabulary",
   "loom.instance-read-unobservable": "13-workflows.md#body-vocabulary",
+  "loom.projection-skips-read-gate": "../auth.md#read-gates-live-in-the-policy-block",
   "loom.projection-row-ruled-source": "../auth.md#row-rules-leaving-the-aggregate",
   "loom.projection-fill-invalid":
     "../migrations.md#a-new-folded-projection-states-its-initial-fill--loommigration-projection-fill",
@@ -26,6 +27,7 @@ export const anchors: Readonly<Record<string, string>> = {
     "10-repositories-and-queries.md#folded--keyed-by--one-event",
   "loom.projection-field-no-start": "10-repositories-and-queries.md#folded--keyed-by--one-event",
   "loom.projection-select-duration": "04-type-system.md#duration--expression-only",
+  "loom.projection-select-optional": "10-repositories-and-queries.md#query-time--from--select-",
   "loom.projection-aggregate-arg-not-columnar": "10-repositories-and-queries.md#grouped--group-by",
   "loom.projection-money-sum-mixed-currency": "10-repositories-and-queries.md#grouped--group-by",
   "loom.projection-aggregate-arity":

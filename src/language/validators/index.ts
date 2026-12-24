@@ -57,6 +57,7 @@ export { checkModelText } from "./model-text.js";
 export { checkUnknownNameRefs } from "./names.js";
 export { checkNullableReceivers } from "./nullable-receiver.js";
 export { checkIntegerLiteralPrecision } from "./numeric-literals.js";
+export { checkObserveJoinPoints } from "./observe.js";
 export { checkPageLinks } from "./page-link.js";
 export { checkPayloads } from "./payload.js";
 export { checkPermissionImplies } from "./permissions.js";
@@ -77,6 +78,7 @@ export { checkReservedTypeNames } from "./reserved-type-names.js";
 export { checkRoles } from "./roles.js";
 export { checkSavePreconditions } from "./save-precondition.js";
 export { checkSeeds } from "./seed.js";
+export { checkSensitivitySubjects } from "./sensitivity-subject.js";
 export {
   checkAssignOrCall,
   checkCallStmt,

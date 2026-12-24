@@ -9,6 +9,7 @@
 // response; a command changes nothing.
 // ---------------------------------------------------------------------------
 
+import { tsDeclSlot } from "../../generator/_imports/ts.js";
 import { requestComponentNamer } from "../../generator/_openapi/request-component-names.js";
 import {
   camelId,
@@ -52,7 +53,7 @@ import { peelCollection, peelNullable, wireTypeInfo } from "../../ir/types/wire-
 import { normalizeHandlerReturn, requestRecordFor } from "../../ir/util/handler-contracts.js";
 import { isMergePatchUpdate } from "../../ir/util/merge-patch.js";
 import {
-  eventStreamReadStmt,
+  pagedRowRead,
   pagedRunArgs,
   pagedRunFindName,
   pagedRunSortColumns,
@@ -88,7 +89,7 @@ import {
   routedProblemResponseLines,
 } from "../hono/shared/explicit-handlers-builder.js";
 import { emitWireSchema, zodFor, zodForResponse } from "../hono/shared/routes-builder.js";
-import { voSchemaFields } from "../hono/shared/wire-schema-decls.js";
+import { PROVENANCE_LINEAGE_DECL, voSchemaFields } from "../hono/shared/wire-schema-decls.js";
 import {
   emitInstanceResponseSchemas,
   zodForWorkflowParam,
@@ -219,6 +220,7 @@ function routerFile(
     `import { type MockStore${runtime.map((n) => `, ${n}`).join("")} } from "./mock-runtime";`,
     ...[...imports].map(([m, names]) => `import { ${[...names].sort().join(", ")} } from "${m}";`),
     "",
+    tsDeclSlot([PROVENANCE_LINEAGE_DECL], [""]),
     full,
     "",
   );
@@ -345,9 +347,9 @@ function pagedRunRoute(
   // One slot per flat param or per field of a `query` record param.
   const slots = routedParamBindings(route, h, ctx).flatMap((b) => b.slots);
   const pathParams = slots.filter((s) => s.source === "path");
-  // An event-stream read pages by `page` / `pageSize` only, oldest first; the
-  // mock keeps no stored events, so every stream reads empty.
-  const stream = eventStreamReadStmt(h);
+  // One row's events or trail page by `page` / `pageSize` only, oldest first;
+  // the mock keeps neither, so every such read is empty.
+  const stream = pagedRowRead(h);
   const queryParams = stream ? [] : slots.filter((s) => s.source !== "path");
   const run = stream ?? requirePagedRunStmt(h, ctx.name);
   const paged = h.returnType ? pagedReturn(h.returnType) : null;

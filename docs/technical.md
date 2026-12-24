@@ -165,7 +165,7 @@ shared IR vocabulary are exempt), and
 - `src/macros/api/` — the `defineMacro(...)` authoring API.
 - `src/macros/stdlib/` — stdlib macros: `scaffold` (+ `scaffoldSubdomain`
   / `scaffoldContext` / `scaffoldAggregate` /
-  `scaffoldWorkflow`), `softDelete` (+ `softDeleteByDefault`), `crud`.
+  `scaffoldWorkflow`), `softDelete` (aggregate and context), `crud`.
   The `timestamped` / `softDeletable` capabilities are prelude mixins
   (`src/macros/prelude.ts`).
 - Wired by `bootMacros(shared)` in `src/language/ddd-module.ts`, which
@@ -612,7 +612,7 @@ the IR consumers need.  The derivations, in order:
    backend's response-DTO emitter calls the same helpers:
 
    - Hono `routes-builder` → `<Agg>Response = z.object({ ... })` zod schema
-   - Hono `repository-builder` → `repo.toWire(root)` JS object literal
+   - Hono `aggregate-wire` → the `<agg>Wire(root)` serializer in `<agg>.wire.ts`
    - .NET `dto-mapping` → `<Agg>Response(...)` C# record + projection
    - React `api-builder` → matching response Zod schema
 
@@ -658,6 +658,13 @@ the IR consumers need.  The derivations, in order:
    a module with no owner gets no migrations.  Which deployables carry
    and apply them is a property of the database
    (`src/ir/util/databases.ts`).
+
+The pass also places the gates a `mask unless` field puts on reads and writes
+(`src/ir/enrich/mask-gates.ts`): a read shaped by a masked field, and an
+operation that changes one, require the mask.  What a value was computed from
+is answered by one flow, `src/ir/enrich/mask-flow.ts`, which phase ⑦ also asks
+to refuse a value that leaves where its mask does not follow
+([D-MASK-FLOW](decisions/D-MASK-FLOW.md)).
 
 **Idempotent** — `enrich(enrich(m))` deep-equals `enrich(m)`.
 Asserted by `test/ir/enrichments.test.ts` ("enrichLoomModel is
@@ -865,11 +872,31 @@ emitters that the registered package calls.
 | `generator/typescript/emit/routes.ts` | `host/app.ts` composer (CORS + sub-router mount + `/openapi.json`). |
 | `generator/typescript/emit/tests.ts` | Per-aggregate vitest spec when `test` blocks present. |
 | `generator/typescript/emit/migrations.ts` | Per-module Drizzle SQL migration file from the `MigrationsIR` slice. |
-| `generator/typescript/repository-builder.ts` | Per-aggregate repository — find-by-id (load + hydrate), get-by-id (throws), save (upsert + diff-sync + dispatch), find-all + user finds (with Drizzle `where`-clause lowering), `toWire` serializer. |
+| `generator/typescript/repository-builder.ts` | Per-aggregate repository — find-by-id (load + hydrate), get-by-id (throws), save (upsert + diff-sync + dispatch), find-all + user finds (with Drizzle `where`-clause lowering). Its `toWire` / `toWireMasked` methods call the serializer module. |
+| `generator/typescript/aggregate-wire.ts` | `<context>/<agg>.wire.ts` — the aggregate's pure serializers ([D-TYPED-EXITS](decisions/D-TYPED-EXITS.md)). |
+| `platform/hono/shared/*-store-builder.ts` | Store modules (`*.store.ts`) for rows that are not an aggregate's: folded projections, files, and the platform tables. |
+| `generator/typescript/restricted-imports.ts` | Which generated modules may import the serializer marks, the database handle and the tables. |
+| `kit/node/platform/` | Real TypeScript copied into the generated app, such as `store.ts` and `wire.ts`, tested in `test/kit/`. |
 | `generator/typescript/repository-imports-builder.ts` | Imports the per-aggregate repository needs (drizzle ops, id types, etc.). |
 | `generator/typescript/extern-builder.ts` | Generated handler stubs for `extern` operations. |
 | `generator/zod-refine.ts` | Shared helpers for emitting Zod `refine` chains from wire-translatable invariants. |
 | `generator/typescript/render-expr.ts` / `render-stmt.ts` | IR → idiomatic TS for invariants / preconditions / op bodies. |
+
+#### Serializers and stores in the generated node app
+
+Among the rules the generator checks on every file it writes, reading the
+finished import lines (`restricted-imports.ts`), two hold the row and the
+answer:
+
+- **Serializer modules** (`*.wire.ts`, `record-wires.ts`) are the only ones that
+  may mark a value as serialized ([D-TYPED-EXITS](decisions/D-TYPED-EXITS.md)).
+- **Store modules** (`*.store.ts`, `*.repository.ts`) are the ones that name a
+  table and open the `Db` handle ([D-STORES](decisions/D-STORES.md)). The
+  modules that also query are listed in `store-imports.ts`. Both rules are rows
+  of the one table in `restricted-imports.ts`.
+
+A module that breaks either rule makes generation fail with an `internal:`
+error, so it cannot reach a user's project.
 
 ### .NET backend (`src/generator/dotnet/`)
 

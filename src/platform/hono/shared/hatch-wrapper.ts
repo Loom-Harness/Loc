@@ -23,6 +23,7 @@ import {
   repositoryModule,
   resourceModule,
 } from "../../../generator/typescript/layout.js";
+import { openRepository } from "../../../generator/typescript/open-repository.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
@@ -215,7 +216,7 @@ function callLines(
   const owner = JSON.stringify(hatch.owner);
   const repos = hatch.ctx.repositories.map(
     (r) =>
-      `${DOMAIN_NAMES.ts.stem(r.repoName)}: new ${r.aggName}Repository(${handle}, ${dispatcher})`,
+      `${DOMAIN_NAMES.ts.stem(r.repoName)}: ${openRepository(`${r.aggName}Repository`, handle, dispatcher)}`,
   );
   // Typed locals rather than literals in the call: a body that declares its
   // own, narrower type for either argument still accepts a member the model

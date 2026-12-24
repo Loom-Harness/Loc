@@ -32,6 +32,7 @@ import {
   isNamedType,
   isProperty,
 } from "../../language/generated/ast.js";
+import { isPatchStmt } from "../../language/patch-stmt.js";
 // Re-exported so this leaf and its `lower-workflow` sibling share the one
 // conservative plural rule set (`y→ies`, `s/x/z/ch/sh→es`, else `+s`) from
 // `util/naming` rather than a hand-copied twin.
@@ -139,6 +140,9 @@ export function lowerField(p: Property, env?: Env): FieldIR {
     optional: !!p.type?.optional,
     provenanced: !!p.provenanced,
     ...(sensitivity ? { sensitivity } : {}),
+    ...(p.sensitivity?.subject && p.sensitivity.subject !== "this"
+      ? { subjectField: p.sensitivity.subject }
+      : {}),
     // `access` lives on the field, not the type — it's a field role
     // (input-shaping, read exposure) rather than a type property.
     // Enrichment fills in the default / inferred-from-type cases.
@@ -362,6 +366,7 @@ export function lowerOperation(op: Operation, outer: Env): OperationIR {
     ];
   }
   ir.origin = originFor(op);
+  if (op.body.some(isPatchStmt)) ir.patch = true;
   return ir;
 }
 

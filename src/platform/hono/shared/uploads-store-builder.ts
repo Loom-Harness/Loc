@@ -23,7 +23,8 @@ import { lines } from "../../../util/code-builder.js";
 /** A query: literal SQL chunks and the parameters between them. */
 type Query = readonly (string | { readonly p: string })[];
 
-/** `platform/uploads.store.ts`. */
+/** `platform/uploads.store.ts`.  A save asks about the one key it brings in, so it
+ *  needs no scope; only the cleanup looks at every tenant's uploads. */
 export function renderUploadStore(usingMikro: boolean, tables: SystemTables): string {
   const t = tables.ref("upload");
   const run = (parts: Query): string =>
@@ -35,6 +36,7 @@ export function renderUploadStore(usingMikro: boolean, tables: SystemTables): st
       : `conn.execute(${T.sql}\`${parts.map((x) => (typeof x === "string" ? x : `\${${x.p}}`)).join("")}\`)`;
   const rows = (parts: Query): string =>
     usingMikro ? `(await ${run(parts)}) as unknown[]` : `(await ${run(parts)}).rows as unknown[]`;
+  const conn = `const conn = ${T.sqlOf}<${usingMikro ? TT.EntityManager : TT.NodePgDatabase}>(db);`;
   const key: Query = [" where key = ", { p: "key" }];
   return lines(
     "// Auto-generated — the uploads, until a row is seen to hold each.",
@@ -45,17 +47,23 @@ export function renderUploadStore(usingMikro: boolean, tables: SystemTables): st
     "  marked: boolean;",
     "}",
     "",
+    "/** Record an upload, before its bytes are stored. */",
+    `export async function recordUpload(db: ${TT.Db}, key: string, tenant: string | null): Promise<void> {`,
+    `  ${conn}`,
+    `  await ${run([`insert into ${t} (key, tenant) values (`, { p: "key" }, ", ", { p: "tenant" }, ")"])};`,
+    "}",
+    "",
+    `/** Is \`key\` an upload older than ${UPLOAD_ATTACH_HOURS} hours that no look saw a row hold? */`,
+    `export async function uploadExpired(db: ${TT.Db}, key: string): Promise<boolean> {`,
+    `  ${conn}`,
+    `  const found = ${rows([`select 1 from ${t}`, ...key, ` and settled_at is null and uploaded_at < now() - interval '${UPLOAD_ATTACH_HOURS} hours'`])};`,
+    "  return found.length > 0;",
+    "}",
+    "",
+    "/** The uploads of every tenant, for the cleanup. */",
     `export function openUploads(db: ${TT.Db}, _within: ${TT.SystemScope}) {`,
-    `  const conn = ${T.sqlOf}<${usingMikro ? TT.EntityManager : TT.NodePgDatabase}>(db);`,
+    `  ${conn}`,
     "  return {",
-    "    async record(key: string, tenant: string | null): Promise<void> {",
-    `      await ${run([`insert into ${t} (key, tenant) values (`, { p: "key" }, ", ", { p: "tenant" }, ")"])};`,
-    "    },",
-    `    /** Is \`key\` an upload older than ${UPLOAD_ATTACH_HOURS} hours that no look saw a row hold? */`,
-    "    async expired(key: string): Promise<boolean> {",
-    `      const found = ${rows([`select 1 from ${t}`, ...key, ` and settled_at is null and uploaded_at < now() - interval '${UPLOAD_ATTACH_HOURS} hours'`])};`,
-    "      return found.length > 0;",
-    "    },",
     "    /** The next uploads after `after` that are due a look. */",
     "    async due(after: string): Promise<DueUpload[]> {",
     `      return ${rows([

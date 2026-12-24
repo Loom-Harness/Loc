@@ -2,10 +2,16 @@
 {{indent}}{ {{{queryExpr}}}.isLoading && (
 {{branchIndent}}{{{loadingJsx}}}
 {{indent}}) }
-{{indent}}{ {{{queryExpr}}}.isError && (
+{{#if hasForbidden}}{{#if forbiddenJsx}}{{indent}}{ {{{queryExpr}}}.error instanceof ApiError && {{{queryExpr}}}.error.status === 403 && (
+{{branchIndent}}{{{forbiddenJsx}}}
+{{indent}}) }
+{{/if}}{{indent}}{ {{{queryExpr}}}.isError && !({{{queryExpr}}}.error instanceof ApiError && {{{queryExpr}}}.error.status === 403) && (
 {{branchIndent}}{{{errorJsx}}}
 {{indent}}) }
-{{#if single}}{{indent}}{ !{{{queryExpr}}}.isLoading && !{{{queryExpr}}}.isError && !{{{queryExpr}}}.data && (
+{{else}}{{indent}}{ {{{queryExpr}}}.isError && (
+{{branchIndent}}{{{errorJsx}}}
+{{indent}}) }
+{{/if}}{{#if single}}{{indent}}{ !{{{queryExpr}}}.isLoading && !{{{queryExpr}}}.isError && !{{{queryExpr}}}.data && (
 {{branchIndent}}{{{emptyJsx}}}
 {{indent}}) }
 {{indent}}{ {{{queryExpr}}}.data && (

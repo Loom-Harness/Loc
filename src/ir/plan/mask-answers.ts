@@ -58,6 +58,7 @@ const ANSWERS: Record<BodyKind, "answers" | { not: string }> = {
   destroy: { not: ROW_OR_NOTHING },
   applier: { not: NO_CALLER },
   observer: { not: NO_CALLER },
+  "read-observer": { not: "records what an answer serves; answers nothing itself" },
   "workflow-reactor": { not: NO_CALLER },
   "projection-fold": { not: NO_CALLER },
   seed: { not: NO_CALLER },
@@ -76,6 +77,7 @@ const ANSWERS: Record<BodyKind, "answers" | { not: string }> = {
   "operation-gate": { not: GATE },
   "save-precondition": { not: GATE },
   "observer-guard": { not: GATE },
+  "read-observer-guard": { not: "decides whether a served row is recorded, not what is answered" },
   "find-gate": { not: GATE },
   "projection-gate": { not: GATE },
   "workflow-read-gate": { not: GATE },
@@ -134,7 +136,13 @@ function answerOf(b: Body, scope: BodyScope): { unit: string; flow: AnswerFlow }
 /** Every masked value a routed body of `ctx` answers in clear, once per body,
  *  exit and field. */
 export function maskedAnswers(ctx: BoundedContextIR): MaskedAnswer[] {
-  const scope = maskScope(ctx);
+  return labelledAnswers(ctx, maskScope(ctx));
+}
+
+/** Every value `scope` labels that a routed body of `ctx` answers as a value of
+ *  its own, apart from the row it stands in.  A row the body answers whole is
+ *  its serializer's and is not listed. */
+export function labelledAnswers(ctx: BoundedContextIR, scope: BodyScope): MaskedAnswer[] {
   const out: MaskedAnswer[] = [];
   eachContextBody(ctx, EXCEPT, (b) => {
     const answer = answerOf(b, scope);

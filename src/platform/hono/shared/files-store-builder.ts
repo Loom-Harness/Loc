@@ -38,6 +38,7 @@ import {
   repositoryModule,
   resourceModule,
 } from "../../../generator/typescript/layout.js";
+import { openRepository } from "../../../generator/typescript/open-repository.js";
 import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
 import { fileUrlExpr } from "../../../generator/typescript/repository-wire-builder.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
@@ -170,6 +171,10 @@ function candidateSelects({ agg, ctx }: Holder, sys: SystemIR, key: string): str
   });
 }
 
+/** The connection of `database`, or the one in hand. */
+const handleOf = (database: string | undefined): string =>
+  database === undefined ? "db" : `${T.databaseHandle}(${JSON.stringify(database)})`;
+
 /** One query per database: does anything in it hold the key?  One statement
  *  reads one snapshot, so a key that moves between two rows is seen in one.  It
  *  counts, because `exists` has the planner bet on an early match and read the
@@ -211,9 +216,6 @@ function uploadLines(
   uploads: NonNullable<FilesStoreOptions["uploads"]>,
   conn: string,
 ): string[] {
-  const [first] = uploads.databases ?? [];
-  const handleOf = (database: string | undefined): string =>
-    database === undefined ? "db" : `${T.databaseHandle}(${JSON.stringify(database)})`;
   const asks = heldQueries(o, uploads, o.usingMikro ? "?::text" : "${key}::text")
     .filter((q) => q.sql !== "")
     .map(({ database, sql }) => {
@@ -248,8 +250,6 @@ function uploadLines(
     "  return head === undefined ? undefined : pointerTo(file, tail, (holder as Record<string, unknown>)[head], `${at}/${head}`);",
     "}",
     "",
-    `const uploads = (db: ${TT.Db}) => ${T.openUploads}(${handleOf(first)}, ${T.systemScope}("uploads"));`,
-    "",
   ];
 }
 
@@ -257,6 +257,8 @@ export function buildFilesStore(o: FilesStoreOptions): string {
   const holders = holdersOf(o.contexts);
   const fn = (name: string): string =>
     ref(tsNamed(resourceModule(o.sourceType), `${o.resource}$${name}`));
+  // The first database keeps the upload records.
+  const records = handleOf(o.uploads?.databases?.[0]);
   const put = fn("putBytes");
   const get = fn("getBytes");
   const conn = `${T.sqlOf}<${o.usingMikro ? TT.EntityManager : TT.NodePgDatabase}>`;
@@ -277,8 +279,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
     // With several databases, a holder is read on its own database's
     // connection: the handle in hand may be another's transaction.
     const database = o.databaseOf(ctx.name);
-    const handle =
-      database === undefined ? "db" : `${T.databaseHandle}(${JSON.stringify(database)})`;
+    const handle = handleOf(database);
     const wire =
       aggregateWireMasked(agg) && o.authRequired
         ? "repo.toWireMasked(row, currentUser)"
@@ -302,7 +303,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       `    visible: async (db: ${TT.Db}, events: ${events}, id: string) => {`,
       ...(usesUser ? [`      const currentUser = ${T.requireCurrentUser}();`] : []),
       ...(gate === undefined ? [] : [`      if (!(${renderTsExpr(gate)})) return null;`]),
-      `      const repo = new ${repo}(${handle} as never, events);`,
+      `      const repo = ${openRepository(repo, `${handle} as never`, "events")};`,
       `      const row = await repo.findById(${idType}(id));`,
       `      return row ? ${wire} : null;`,
       "    },",
@@ -353,7 +354,9 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       `  const key = \`\${digest(uuid, ${tenantOf})}~\${digest(uuid, ${idOf})}~\${uuid}\`;`,
       // Before the bytes: a stored file without a record would stay for good.
       ...(o.uploads
-        ? [`  await uploads(db).record(key, ${o.tenantMember ? `${tenantOf} || null` : "null"});`]
+        ? [
+            `  await ${T.recordUpload}(${records}, key, ${o.tenantMember ? `${tenantOf} || null` : "null"});`,
+          ]
         : []),
       `  await ${put}(key, bytes, contentType);`,
       `  return { url: ${JSON.stringify(`${FILES_PATH}/`)} + key, key, contentType, size: bytes.byteLength };`,
@@ -417,7 +420,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       ...(o.uploads
         ? [
             "        // The writer's own upload, but too old to take, or deleted for its age.",
-            '        if (as === "uploader" && (!facts || ((await uploads(db).expired(file.key)) && !(await isHeld(db, file.key))))) {',
+            `        if (as === "uploader" && (!facts || ((await ${T.uploadExpired}(${records}, file.key)) && !(await isHeld(db, file.key))))) {`,
             `          throw new ${T.DomainError}(${JSON.stringify(UPLOAD_EXPIRED)}, "precondition", "field.upload-expired", pointerTo(file, path, row));`,
             "        }",
           ]

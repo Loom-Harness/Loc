@@ -205,6 +205,18 @@ export const messages = {
     `projection '${p.name}' select '${p.field}' is a 'duration' (a 'datetime - datetime' ` +
     `span), and a duration is expression-only: it has no column and no wire form on any ` +
     `backend.  Select the two datetimes instead and compute the span where it is read.`,
+  "loom.projection-select-optional": (p: { name: unknown; field: unknown; type: unknown }) =>
+    `projection '${p.name}': 'select ${p.field} = …' can be absent, but the row declares ` +
+    `'${p.field}: ${p.type}' required, so a source row without a value has no answer. Give it a ` +
+    `fallback ('select ${p.field} = … ?? <value>'), or declare '${p.field}: ${p.type}?'.`,
+  "loom.projection-select-optional#group-key": (p: {
+    name: unknown;
+    field: unknown;
+    type: unknown;
+  }) =>
+    `projection '${p.name}': 'select ${p.field} = …' is a grouping key that can be absent, but the ` +
+    `row declares '${p.field}: ${p.type}' required, so the group of rows without a value has no ` +
+    `answer. Declare '${p.field}: ${p.type}?'.`,
   "loom.projection-aggregate-arity#count": (p: { name: unknown; field: unknown }) =>
     `projection '${p.name}': 'select ${p.field} = count(…)' passes a column to 'count', which ` +
     `takes none — 'count()' counts the rows (per group under 'group by'), never the values of ` +
@@ -395,6 +407,24 @@ export const messages = {
     `A projection fold must be a pure, replayable function of the event — ` +
     `assignments and 'let' only.  To read a repository or emit, use a reactor ` +
     `('on(e: Event)' in a workflow) instead.`,
+
+  // ----------------------------------------------------------------------
+  // src/ir/validate/checks/projection-read-gate-checks.ts
+  // ----------------------------------------------------------------------
+  "loom.projection-skips-read-gate": (p: { name: unknown; aggregate: unknown; gate: unknown }) =>
+    `projection '${p.name}' reads aggregate '${p.aggregate}', which \`policy { read ${p.aggregate} ` +
+    `requires ${p.gate} }\` guards, and declares no \`requires\` of its own, so its route would ` +
+    `serve those rows to callers the policy refuses. Repeat that gate on the projection header ` +
+    `(\`projection ${p.name} requires …\`), or write \`requires true\` to publish it on purpose.`,
+  "loom.projection-skips-read-gate#gated-source": (p: {
+    name: unknown;
+    kind: unknown;
+    source: unknown;
+  }) =>
+    `projection '${p.name}' reads ${p.kind} '${p.source}', whose own \`requires\` guards its rows, ` +
+    `and declares none, so its route would serve those rows to callers '${p.source}' refuses. ` +
+    `Repeat the \`requires\` of '${p.source}' on the header of '${p.name}', or write ` +
+    `\`requires true\` to publish it on purpose.`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/query-checks.ts
