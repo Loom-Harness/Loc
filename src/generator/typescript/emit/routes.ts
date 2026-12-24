@@ -474,6 +474,9 @@ export function renderHttpIndex(
      *  Absent (a single-context emit) → captured when a hosted workflow
      *  subscribes and the context carries a durable channel. */
     outbox?: boolean;
+    /** The deployable announces read-model completion notices
+     *  (\`readModelNotices\`), so the stream is mounted for them too. */
+    notices?: boolean;
     /** A typed in-system call to an `auth: required` callee forwards the
      *  caller's credential, so the request's credential is captured right
      *  after the auth middleware.  Absent → byte-identical output. */
@@ -494,6 +497,10 @@ export function renderHttpIndex(
     /** The partner rows a cross-tenant emit's check reads (`hostedPartnerLink`),
      *  bound to this deployable's db.  Absent → byte-identical output. */
     partnerLink?: PartnerLinkPlan;
+    /** A tenant can be closed: the statement binding the middleware's closed-tenant
+     *  read to this deployable's db.  Present → the default dispatcher drops a
+     *  closed tenant's events.  Absent → byte-identical output. */
+    bindClosedOrgs?: string;
     /** The project ships no migrator module.  Absent → byte-identical. */
     noMigrator?: boolean;
   },
@@ -589,7 +596,7 @@ export function renderHttpIndex(
   // default dispatcher with the realtime tee and mounts GET /realtime/events.
   // Persistence-neutral: `http/realtime.ts` emits on both adapters (it reads no
   // `db`), so the tee + the `/realtime` mount are NOT drizzle-gated.
-  const wireRealtime = realtimeEventTypes(ctx).size > 0;
+  const wireRealtime = realtimeEventTypes(ctx).size > 0 || !!options.notices;
   const realtimeMount = wireRealtime
     ? `  app.route("${API_BASE_PATH}/realtime", ${T.realtimeRoutes}());`
     : null;
@@ -612,7 +619,9 @@ export function renderHttpIndex(
     : T.NoopDomainEventDispatcher;
   // The projection tee wraps the in-process/Noop base so folds run on every
   // dispatched event before the (workflow) fan-out; realtime + outbox wrap that.
-  const defaultEventsExpr = layered(inProcessExpr);
+  const defaultEventsExpr = options.bindClosedOrgs
+    ? `${T.dropClosedOrgs}(${layered(inProcessExpr)})`
+    : layered(inProcessExpr);
   const workflowMount = hasWorkflows
     ? `  app.route("${API_BASE_PATH}/workflows", ${T.workflowsRoutes}(db, events));`
     : null;
@@ -914,6 +923,7 @@ export function renderHttpIndex(
       authMount,
       membershipMount,
       partnerMount,
+      options.bindClosedOrgs ?? null,
       options.idempotencyKeys
         ? `  app.use("*", ${ref(tsNamed(NODE_MODULES.idempotency, "idempotencyKeys"))}(db));`
         : null,

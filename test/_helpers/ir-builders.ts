@@ -144,5 +144,7 @@ export const systemIR = (over: Partial<SystemIR> = {}): SystemIR => ({
   dataSources: [],
   channelSources: [],
   timerSources: [],
+  tenancies: over.tenancy ? [over.tenancy] : [],
+  tenancy: undefined,
   ...over,
 });

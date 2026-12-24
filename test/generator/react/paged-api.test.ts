@@ -20,6 +20,7 @@ import { withBackendSystem } from "../../_helpers/backend-system.js";
 import { enrichedContexts } from "../../_helpers/ir.js";
 import { parseString } from "../../_helpers/parse.js";
 import { withPlurals } from "../../_helpers/plurals.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 const SRC = `
   context Inventory {
@@ -45,7 +46,7 @@ async function apiModule(): Promise<string> {
       returnType: f.returnType,
       ...(pagedReturn(f.returnType) ? { sortDefault: pagedSortDefault(f) } : {}),
     }));
-  const contract = buildFrontendContract(enriched, enriched.systems[0]!);
+  const contract = buildFrontendContract(enriched, theSystem(enriched));
   return buildApiModule(contractAggregate(contract, "Warehouse", finds), {
     operations: contractOperations(ctx),
     records: ctx.payloads,
