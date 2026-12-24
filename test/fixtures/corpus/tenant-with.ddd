@@ -219,6 +219,7 @@ system TenantWith {
     let before = api.billing.trail().total
 
     as { id: "alice", tenantId: "acme", role: "clerk" }
+    expect(api.billing.trail()).toThrow(403)
     expect(api.billing.remindOrgHandler({ org: "umbrella", note: "kept" })).toBe(1)
     expect(api.billing.remindOrgHandler({ org: "umbrella", note: "refused" })).toThrow(422)
 

@@ -892,6 +892,8 @@ Enum.map(rows, fn record -> %{orderId: record.id, ref: record.ref, customerName:
 ```
 ::: end
 
+A field declared required takes a value that is always there: selecting an optional one into it is `loom.projection-select-optional`. Give it a fallback (`nick = e.nick ?? ""`), or declare the field optional (`nick: string?`). A grouping key takes no fallback, so its field is declared optional.
+
 A `select` that names nothing resolvable is `loom.projection-select-unresolved`; a `where` outside the queryable subset is `loom.projection-where-not-queryable`.
 
 ### Shorthand — the `select`-less form

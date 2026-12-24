@@ -129,6 +129,9 @@ export async function run() {
       pages.slice(1).flatMap((p) => p.rows.map((r) => r.auditId)).join() === [1, 2, 3, 4, 5, 6].map(twin).join() &&
         pages[0].rows.length === 1 && pages.every((p) => p.total === 7),
       pages.map((p) => [p.total, p.rows.map((r) => r.auditId)]));
+    const whole = await as("carol", A1, A1, "read", () => openAccountHistory(db).trail(two));
+    check("trail: entries of one instant are ordered by id",
+      whole.slice(1).map((r) => r.auditId).join() === [1, 2, 3, 4, 5, 6].map(twin).join(), whole.map((r) => r.auditId));
 
     const shared = await as("sam", B1, B1, "create", () => db.transaction(async (tx) => {
       const t = Tariff.create({ code: "T" });

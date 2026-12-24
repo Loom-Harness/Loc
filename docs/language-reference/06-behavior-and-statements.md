@@ -802,7 +802,7 @@ The full runnable example is [`examples/event-sourcing.ddd`](../../examples/even
 
 ## `return` — the exception-less outcome
 
-`operation foo(): X or Error { … return … }` declares an `or`-union return; instead of throwing, the body answers a designed-in outcome that the route translates: `return` a success, answered 200, and [`fail`](#fail--the-declared-error) a declared error, answered at its RFC-7807 status. Each answer is tagged at lowering with the variant whose structural shape matches the returned value. An `error` with no stdlib status and no `httpStatus <Error> -> <code>` line on the serving `api` defaults to **500** and warns (`loom.unmapped-error-status`).
+`operation foo(): X or Error { … return … }` declares an `or`-union return; instead of throwing, the body answers a designed-in outcome that the route translates: `return` a success, answered 200 (on a hand-written route, at the success status its api declares), and [`fail`](#fail--the-declared-error) a declared error, answered at its RFC-7807 status. Each answer is tagged at lowering with the variant whose structural shape matches the returned value. An `error` with no stdlib status and no `httpStatus <Error> -> <code>` line on the serving `api` defaults to **500** and warns (`loom.unmapped-error-status`).
 
 ```ddd
 context Orders {

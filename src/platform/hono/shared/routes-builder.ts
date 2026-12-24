@@ -389,7 +389,7 @@ export function buildRoutesFile(
       // MikroORM edition: `db` is the EntityManager and the history rows are
       // its Row entities (`em.insert(<Row>, …)`), so pull the entity classes +
       // the EntityManager type in place of the drizzle schema module.
-      const histRows = [...(fileHasProv || fileHasProvField ? [HISTORY_ROWS_OF.provenance] : [])];
+      const histRows = [...(fileHasProv || fileHasProvField ? [HISTORY_ROWS_OF] : [])];
       lines.push(`import { ${histRows.join(", ")} } from "${barrel("entities")}";`);
       lines.push(`import { requestContext } from "${obsModule("als")}";`);
       lines.push(

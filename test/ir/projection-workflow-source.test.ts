@@ -35,7 +35,7 @@ system S {
       apply(pa: Paid) { paid := paid + 1 }
     }
     workflow Stateless {
-      create(p: OrderPlaced) { emit Paid { order: p.order } }
+      on(p: OrderPlaced) { emit Paid { order: p.order } }
     }
     ${body}
   }}

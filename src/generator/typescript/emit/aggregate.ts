@@ -33,6 +33,7 @@ import { isConstantDefault } from "../../../ir/util/constant-default.js";
 import { directParentName } from "../../../ir/util/containment-parent.js";
 import { disallowedDetail } from "../../../ir/util/denial-detail.js";
 import { readsRepository } from "../../../ir/util/in-app-exists.js";
+import { provenancedPatchFields } from "../../../ir/util/merge-patch.js";
 import {
   createBodyParams,
   createBodyStatements,
@@ -725,7 +726,14 @@ function renderEntity(
       .map((p) => `${DOMAIN_NAMES.ts.binding(p.name)}: ${renderTsType(p.type)}`)
       .join(", ");
     const userParam = usesUser ? `currentUser: ${TT.User}` : "";
-    const params = [baseParams, userParam].filter(Boolean).join(", ");
+    // A merge patch says which provenanced fields it carries; a call that says
+    // nothing writes them all.
+    const patched = emitProvenance ? provenancedPatchFields(op) : [];
+    const patchParam =
+      patched.length > 0
+        ? `__carries: { ${patched.map((n) => `${n}?: boolean`).join("; ")} } = {}`
+        : "";
+    const params = [baseParams, userParam, patchParam].filter(Boolean).join(", ");
     if (op.extern) {
       // Extern operation (case-1 domain logic): the route/workflow calls
       // `aggregate.<op>(...)`, which runs preconditions → the aggregate-owned
@@ -837,6 +845,12 @@ function renderEntity(
             }),
           }
         : {}),
+    }).map((chunk, i) => {
+      const s = opBody[i]!;
+      const field = s.kind === "assign" ? s.target.segments[0] : undefined;
+      return field !== undefined && patched.includes(field)
+        ? `    if (__carries.${field} !== false) {\n${chunk}\n    }`
+        : chunk;
     });
     const body = chunks.join("\n");
     if (opFragments && chunks.length > 0) {

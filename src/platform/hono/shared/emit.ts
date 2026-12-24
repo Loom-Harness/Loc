@@ -68,7 +68,7 @@ import type { EmitCtx, StyleAdapter } from "../../../generator/_adapters/index.j
 import { UUID_PATTERN } from "../../../generator/_auth/claim-decode.js";
 import { DEV_AUTH_DISABLED_LOG, DEV_AUTH_ENV } from "../../../generator/_auth/dev-claims.js";
 import { ref, spellMarkers } from "../../../generator/_imports/symbol.js";
-import { jsGlobal, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
+import { jsGlobal, refType, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { kitFile } from "../../../generator/_kit/kit.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { BOOT_DB_RETRY } from "../../../generator/_obs/boot-db-retry.js";
@@ -88,6 +88,7 @@ import {
   buildBaseReaderFile,
   buildBaseRoutesFile,
   buildBaseUnionFile,
+  buildBaseWireFile,
   buildMikroBaseReaderFile,
   buildTpcBaseReaderFile,
 } from "../../../generator/typescript/base-reader-builder.js";
@@ -126,7 +127,11 @@ import {
   type PortSourceRead,
   renderReadPort,
 } from "../../../generator/typescript/emit/read-port.js";
-import { emitMikroSeeds, emitTypescriptSeeds } from "../../../generator/typescript/emit/seed.js";
+import {
+  type DatasetOrder,
+  emitMikroSeeds,
+  emitTypescriptSeeds,
+} from "../../../generator/typescript/emit/seed.js";
 import {
   type OpFragment,
   renderAggregate,
@@ -138,6 +143,7 @@ import {
   renderTestsFile,
   renderVoTestsFile,
 } from "../../../generator/typescript/emit.js";
+import { buildEventStreamWireFile } from "../../../generator/typescript/event-stream-read.js";
 import {
   buildExternSubclassFile,
   externReexportFile,
@@ -176,6 +182,7 @@ import {
   renderReadScopesFile,
   wantsReadScope,
 } from "../../../generator/typescript/read-scopes-builder.js";
+import { renderRecordWires } from "../../../generator/typescript/record-wire.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { buildRepositoryFile } from "../../../generator/typescript/repository-builder.js";
 import { buildDocumentRepositoryFile } from "../../../generator/typescript/repository-document-builder.js";
@@ -218,6 +225,7 @@ import {
   workflowNotices,
 } from "../../../ir/plan/read-model-notices.js";
 import { reachedWorkflowStarts } from "../../../ir/plan/route-handler.js";
+import { seedOrder } from "../../../ir/plan/seed-order.js";
 import { type SystemTables, systemTablesOf } from "../../../ir/plan/system-tables.js";
 import { tenantSourceOf } from "../../../ir/plan/tenant-source.js";
 import { usesTestClock } from "../../../ir/plan/test-clock.js";
@@ -337,6 +345,7 @@ import {
   emitExternHandlerImpls,
 } from "./explicit-handlers-builder.js";
 import { buildFilesStore } from "./files-store-builder.js";
+import { answeredParts, handlerAnswers } from "./handler-answer.js";
 import { renderIdempotencyModule, renderIdempotencyStore } from "./idempotency-builder.js";
 import { renderInboxPurge, renderInboxStore } from "./inbox-builder.js";
 import { emitObservabilityFiles } from "./observability-builder.js";
@@ -354,7 +363,7 @@ import { buildProjectionStoreFile } from "./projection-store-builder.js";
 import { buildRealtimeFile } from "./realtime-builder.js";
 import { anyTimerUsesCron, renderTimerScheduler, renderTimerStore } from "./scheduler-builder.js";
 import { buildWorkflowsFile, type SentRecord, startUsesUser } from "./workflow-builder.js";
-import { structuralResultTs } from "./workflow-send-builder.js";
+import { resultRevival, structuralResultTs } from "./workflow-send-builder.js";
 
 /** A value object's invariant refused a value — see
  *  `src/generator/typescript/value-object-problem.ts`.  With the domain-floor
@@ -1062,7 +1071,7 @@ function redirectAllowed(c: Context, target: string, origins: string[]): boolean
 
 export function replyWith(
   c: Context,
-  value: Record<string, unknown>,
+  answer: ${refType(tsNamed(NODE_MODULES.wire, "Wire"))}<object>,
   status: number,
   spec: {
     raw?: { field: string; mediaType: string; bytes: boolean };
@@ -1072,6 +1081,7 @@ export function replyWith(
     redirect?: { origins: string[] };
   },
 ): Response {
+  const value = answer as unknown as Record<string, unknown>;
   const headers: Record<string, string> = {};
   const rest: Record<string, unknown> = { ...value };
   for (const [field, header] of spec.headers) {
@@ -1287,7 +1297,7 @@ export function generateTypeScriptForContexts(
   const emitProvenance = contextsHaveProvenancedField(contexts);
   // The aggregates whose provenance rows this deployable writes, each against
   // its context's schema — the tables the schema module declares.
-  const provenanceTargets = historyTargets(contexts, system.sys, "provenance");
+  const provenanceTargets = historyTargets(contexts, system.sys);
 
   // Multi-context Hono deployables (e.g. acme's catalogWeb spanning
   // Catalog + CustomerMgmt) need the shared domain files to UNION
@@ -1382,10 +1392,17 @@ export function generateTypeScriptForContexts(
   });
   for (const { c, file } of servicesOf) out.set(contextFiles(c.name).services, file);
   if (servicesOf.length > 0) {
-    out.set(
-      NODE_FILES.hostServices,
-      `// Auto-generated.\n${servicesOf.map(({ c }) => `export * from "${contextModules(c.name).services}";`).join("\n")}\n`,
+    // The built-in parse service is declared in each context that parses; an
+    // explicit export picks the first copy, where two `export *` would clash.
+    const shared = new Map<string, string[]>();
+    for (const { c } of servicesOf)
+      for (const s of c.domainServices ?? [])
+        shared.set(s.name, [...(shared.get(s.name) ?? []), contextModules(c.name).services]);
+    const picks = [...shared].flatMap(([name, [first, ...rest]]) =>
+      rest.length > 0 ? [`export { ${name} } from "${first}";`] : [],
     );
+    const stars = servicesOf.map(({ c }) => `export * from "${contextModules(c.name).services}";`);
+    out.set(NODE_FILES.hostServices, `// Auto-generated.\n${[...stars, ...picks].join("\n")}\n`);
   }
   // `ConcurrencyError` only when some aggregate in this deployable declares
   // `versioned` OR is event-sourced — mirrors the emitProvenance / emitAudit
@@ -1660,6 +1677,7 @@ export function generateTypeScriptForContexts(
       ...databaseOfRecord(ctx.name),
       ...(payload?.kind === "query" ? { query: true } : {}),
       ...(returnType ? { resultTs: structuralResultTs(returnType, ctx.payloads) } : {}),
+      ...resultRevival(returnType, contexts),
     });
   };
   // A handler sends queries, so a dispatch entry's body names other entries,
@@ -1712,7 +1730,10 @@ export function generateTypeScriptForContexts(
       fields: sentRecord(ctx, start.record)?.fields ?? [],
       ...databaseOfRecord(start.context),
       ...(answer.kind === "result"
-        ? { resultTs: structuralResultTs(answer.type, ctx.payloads) }
+        ? {
+            resultTs: structuralResultTs(answer.type, ctx.payloads),
+            ...resultRevival(answer.type, contexts),
+          }
         : answer.kind === "instance-id"
           ? { resultTs: renderTsType(answer.type) }
           : {}),
@@ -1798,23 +1819,24 @@ export function generateTypeScriptForContexts(
         noticed,
       }),
     );
-    out.set(
-      NODE_FILES.projections,
-      buildProjectionsFile(
-        merged,
-        chPlan.receivesDurable,
-        system.sys,
-        delivery,
-        chPlan.runsBrokerConsumer,
-        !!system.sys &&
-          tenantContextPlan(
-            system.sys,
-            system.deployable.contextNames,
-            tenantSourceOf(system.sys, system.deployable),
-          ).gate,
-        noticed,
-      ),
+    const folds = buildProjectionsFile(
+      merged,
+      chPlan.receivesDurable,
+      system.sys,
+      delivery,
+      chPlan.runsBrokerConsumer,
+      !!system.sys &&
+        tenantContextPlan(
+          system.sys,
+          system.deployable.contextNames,
+          tenantSourceOf(system.sys, system.deployable),
+        ).gate,
+      noticed,
     );
+    if (folds) {
+      out.set(NODE_FILES.projections, folds.routes);
+      out.set(NODE_FILES.projectionWires, folds.wires);
+    }
   }
   // The consumer inbox's retention purge, wherever the deployable carries it.
   if (inboxPurge) {
@@ -1846,16 +1868,15 @@ export function generateTypeScriptForContexts(
           })
         : [];
     };
-    out.set(
-      NODE_FILES.queryProjections,
-      buildQueryProjectionsFile(
-        merged,
-        usingMikro,
-        readsOf,
-        (p) => databaseOfContext(owningContextOf((c) => c.projections ?? [], p.name)),
-        portSources,
-      ),
+    const built = buildQueryProjectionsFile(
+      merged,
+      usingMikro,
+      readsOf,
+      (p) => databaseOfContext(owningContextOf((c) => c.projections ?? [], p.name)),
+      portSources,
     );
+    if (built) out.set(NODE_FILES.queryProjections, built.readers);
+    if (built?.wires) out.set(NODE_FILES.queryProjectionWires, built.wires);
   }
   // Explicit transport layer (unfoldable-api-derivation.md, A2): one router
   // file per served api whose `route <M> <p> -> <Ctx>.<Handler>` list resolves
@@ -2072,7 +2093,7 @@ export function generateTypeScriptForContexts(
   };
   // The callee's key store, beside the app shell that mounts it.
   if (keepsKeys) {
-    out.set(NODE_FILES.idempotency, renderIdempotencyModule());
+    out.set(NODE_FILES.idempotency, renderIdempotencyModule(usingMikro ? "mikroorm" : "drizzle"));
     writeStore(
       NODE_FILES.idempotencyStore,
       renderIdempotencyStore(usingMikro ? "mikroorm" : "drizzle", systemTables),
@@ -2161,6 +2182,13 @@ export function generateTypeScriptForContexts(
     // Scaffold-once impl modules for any extern commandHandler / queryHandler.
     // No-op (byte-identical) for a context with none.
     emitExternHandlerImpls(ctx, out, hatchHost);
+    // The serializers of the records the context's handlers answer.
+    const recordWires = renderRecordWires(handlerAnswers(ctx), ctx);
+    if (recordWires)
+      out.set(
+        contextFiles(ctx.name).recordWires,
+        `// Auto-generated.  Do not edit by hand.\n${recordWires}`,
+      );
     for (const agg of ctx.aggregates) {
       // A TPH abstract base owns the shared table (emitted in db/schema.ts)
       // but is never instantiated — no domain module, repository, routes, or
@@ -2235,7 +2263,7 @@ export function generateTypeScriptForContexts(
         ctx.name,
         "aggregate-wire",
         agg.name,
-        buildAggregateWireFile(agg, ctx),
+        buildAggregateWireFile(agg, ctx, answeredParts(ctx)),
         agg.origin,
         construct,
       );
@@ -2245,6 +2273,9 @@ export function generateTypeScriptForContexts(
         put("history-wire", renderHistoryWire(ctx.payloads, agg));
         put("history-query", renderHistoryQuery(ctx, agg, usingMikro, databaseOfContext(ctx.name)));
       }
+      const eventStreamWire = buildEventStreamWireFile(agg, ctx);
+      if (eventStreamWire)
+        place(ctx.name, "event-stream-wire", agg.name, eventStreamWire, agg.origin, construct);
       place(
         ctx.name,
         "aggregate-gates",
@@ -2419,8 +2450,16 @@ export function generateTypeScriptForContexts(
         "drizzle-repository",
         base.name,
         usingMikro
-          ? buildMikroBaseReaderFile(base, concretes, ctx, read, masked)
-          : buildBaseReaderFile(base, concretes, ctx, read, masked, databaseOfContext(ctx.name)),
+          ? buildMikroBaseReaderFile(base, concretes, ctx, read)
+          : buildBaseReaderFile(base, concretes, ctx, read, databaseOfContext(ctx.name)),
+        base.origin,
+        baseConstruct,
+      );
+      place(
+        ctx.name,
+        "aggregate-wire",
+        base.name,
+        buildBaseWireFile(base, read, masked),
         base.origin,
         baseConstruct,
       );
@@ -2459,14 +2498,15 @@ export function generateTypeScriptForContexts(
         ctx.name,
         "drizzle-repository",
         base.name,
-        buildTpcBaseReaderFile(
-          base,
-          concretes,
-          ctx,
-          read,
-          masked,
-          usingMikro ? "mikroorm" : "drizzle",
-        ),
+        buildTpcBaseReaderFile(base, concretes, ctx, usingMikro ? "mikroorm" : "drizzle"),
+        base.origin,
+        baseConstruct,
+      );
+      place(
+        ctx.name,
+        "aggregate-wire",
+        base.name,
+        buildBaseWireFile(base, read, masked),
         base.origin,
         baseConstruct,
       );
@@ -2646,8 +2686,10 @@ export function generateTypeScriptForContexts(
     // …drizzle only: the mikroorm adapter maps its tables with no schema and
     // creates them itself, so its raw INSERT stays unqualified (see
     // `emitMikroSeeds`).
-    if (usingMikro) emitMikroSeeds(merged, out, systemTables, databaseOfContext);
-    else emitTypescriptSeeds(merged, out, systemTables, seedSchemaFor, databaseOfContext);
+    const order: DatasetOrder = (datasets) =>
+      seedOrder(datasets, sysContexts, { sys: system.sys, dep: system.deployable });
+    if (usingMikro) emitMikroSeeds(merged, out, systemTables, databaseOfContext, order);
+    else emitTypescriptSeeds(merged, out, systemTables, seedSchemaFor, databaseOfContext, order);
   }
   const hasSeeds = out.has(NODE_FILES.seed);
   // decimal.js is conditional: only depended on when at least one
@@ -2709,6 +2751,19 @@ export function generateTypeScriptForContexts(
   // The send-fault switch, only for a model whose tests fail a send.
   if (system && usesSendFaults(system.sys)) {
     out.set(NODE_FILES.testFaults, kitFile("node", NODE_FILES.testFaults));
+  }
+
+  // The request transaction ships as kit source wherever something imports it:
+  // the key middleware, and a route that declares its isolation level.
+  const requestModule = `/${NODE_FILES.requestTransaction.replace(/\.ts$/, "")}"`;
+  if ([...out.values()].some((text) => text.includes(requestModule))) {
+    out.set(NODE_FILES.requestTransaction, kitFile("node", NODE_FILES.requestTransaction));
+  }
+
+  // The write-only marks ship where a schema has such a member.
+  const writeOnlyModule = `/${NODE_FILES.writeOnly.replace(/\.ts$/, "")}"`;
+  if ([...out.values()].some((text) => text.includes(writeOnlyModule))) {
+    out.set(NODE_FILES.writeOnly, kitFile("node", NODE_FILES.writeOnly));
   }
 
   // The test clock ships as kit source, only for a model whose tests move time.

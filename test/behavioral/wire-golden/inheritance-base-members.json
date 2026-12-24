@@ -1,0 +1,340 @@
+{
+  "case": "inheritance-base-members",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/drivers",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "GET",
+      "path": "/api/drivers/{id}",
+      "status": 200,
+      "body": {
+        "code": "D1",
+        "display": "Dana (D1)",
+        "id": "<volatile:key>",
+        "license": "B2",
+        "name": "Dana",
+        "rowVersion": 1,
+        "tag": "Dana (D1)!"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/hear/{id}",
+      "status": 200,
+      "body": "Dana (D1)!"
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/drivers/{id}/shout",
+      "status": 200,
+      "body": "Dana (D1)!"
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/parties",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "code": "D1",
+            "display": "Dana (D1)",
+            "id": "<volatile:key>",
+            "license": "B2",
+            "name": "Dana",
+            "rowVersion": 2,
+            "tag": "Dana (D1)!",
+            "type": "Driver"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/parties/{id}",
+      "status": 200,
+      "body": {
+        "code": "D1",
+        "display": "Dana (D1)",
+        "id": "<volatile:key>",
+        "license": "B2",
+        "name": "Dana",
+        "rowVersion": 2,
+        "tag": "Dana (D1)!",
+        "type": "Driver"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/drivers",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "Staff.Person.rule.longEnough",
+            "message": "Long enough",
+            "params": {
+              "name": "Al"
+            },
+            "pointer": "/name"
+          }
+        ],
+        "instance": "/api/drivers",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/drivers",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "Staff.Party.rule.codeIsNotEmpty",
+            "message": "Code is not empty",
+            "params": {
+              "code": ""
+            },
+            "pointer": "/code"
+          }
+        ],
+        "instance": "/api/drivers",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/drivers",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "Staff.Party.rule.codeIsShort",
+            "message": "Code is short",
+            "params": {
+              "code": "123456789"
+            },
+            "pointer": "/code"
+          }
+        ],
+        "instance": "/api/drivers",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/api/drivers",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "Staff.Driver.rule.longEnough",
+            "message": "Long enough",
+            "params": {
+              "license": "B"
+            },
+            "pointer": "/license"
+          }
+        ],
+        "instance": "/api/drivers",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/drivers/{id}/update",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "Staff.Person.rule.longEnough",
+            "message": "Long enough",
+            "params": {
+              "name": "Al"
+            },
+            "pointer": "/name"
+          }
+        ],
+        "instance": "/api/drivers/{id}/update",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/drivers",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "code": "D1",
+            "display": "Dana (D1)",
+            "id": "<volatile:key>",
+            "license": "B2",
+            "name": "Dana",
+            "rowVersion": 2,
+            "tag": "Dana (D1)!"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 12,
+      "method": "DELETE",
+      "path": "/api/drivers/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/drivers",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 14,
+      "method": "PATCH",
+      "path": "/api/drivers",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/drivers",
+        "instance": "/api/drivers",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/drivers",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/drivers",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/drivers/{id}/shout",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Driver {id} not found",
+        "instance": "/api/drivers/{id}/shout",
+        "params": {
+          "type": "Staff.Driver"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/drivers/{id}/shout",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Driver {id} not found",
+        "instance": "/api/drivers/{id}/shout",
+        "params": {
+          "type": "Staff.Driver"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/drivers/{id}/shout",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Driver {id} not found",
+        "instance": "/api/drivers/{id}/shout",
+        "params": {
+          "type": "Staff.Driver"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

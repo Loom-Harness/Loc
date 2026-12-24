@@ -17,6 +17,7 @@
       "path": "/api/credit_cards/{id}",
       "status": 200,
       "body": {
+        "display": "Ada Lovelace",
         "expiryMonth": 4,
         "expiryYear": 2030,
         "holderName": "Ada Lovelace",
@@ -39,6 +40,7 @@
       "path": "/api/credit_cards/{id}",
       "status": 200,
       "body": {
+        "display": "Ada Lovelace",
         "expiryMonth": 12,
         "expiryYear": 2031,
         "holderName": "Ada Lovelace",
@@ -55,6 +57,7 @@
       "status": 200,
       "body": [
         {
+          "display": "Ada Lovelace",
           "expiryMonth": 12,
           "expiryYear": 2031,
           "holderName": "Ada Lovelace",
@@ -73,6 +76,7 @@
       "body": {
         "items": [
           {
+            "display": "Ada Lovelace",
             "expiryMonth": 12,
             "expiryYear": 2031,
             "holderName": "Ada Lovelace",
@@ -147,6 +151,7 @@
       "path": "/api/bank_accounts/{id}",
       "status": 200,
       "body": {
+        "display": "Grace Hopper",
         "holderName": "Grace Hopper",
         "id": "<volatile:key>",
         "last4": "0007",
@@ -167,6 +172,7 @@
       "path": "/api/bank_accounts/{id}",
       "status": 200,
       "body": {
+        "display": "Grace Hopper",
         "holderName": "Grace Hopper",
         "id": "<volatile:key>",
         "last4": "0007",
@@ -180,6 +186,7 @@
       "path": "/api/payment_methods/{id}",
       "status": 200,
       "body": {
+        "display": "Grace Hopper",
         "holderName": "Grace Hopper",
         "id": "<volatile:key>",
         "last4": "0007",
@@ -196,6 +203,7 @@
       "body": {
         "items": [
           {
+            "display": "Grace Hopper",
             "holderName": "Grace Hopper",
             "id": "<volatile:key>",
             "last4": "0007",
@@ -218,6 +226,7 @@
       "body": {
         "items": [
           {
+            "display": "Grace Hopper",
             "holderName": "Grace Hopper",
             "id": "<volatile:key>",
             "last4": "0007",

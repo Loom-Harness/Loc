@@ -47,9 +47,12 @@ export const NODE_FILES = {
   scheduler: "host/scheduler.ts",
   workflows: "host/workflows.ts",
   idempotency: "host/idempotency.ts",
+  requestTransaction: "platform/request-transaction.ts",
   projections: "host/projections.ts",
+  projectionWires: "host/projections.wire.ts",
   projectionStore: "host/projections.store.ts",
   queryProjections: "host/query-projections.ts",
+  queryProjectionWires: "host/query-projections.wire.ts",
   channels: "host/channels.ts",
   realtime: "host/realtime.ts",
   purgeTenant: "host/purge-tenant.ts",
@@ -68,6 +71,7 @@ export const NODE_FILES = {
   hostReadScopes: "host/read-scopes.ts",
   problemDetails: "platform/problem-details.ts",
   wire: "platform/wire.ts",
+  writeOnly: "platform/write-only.ts",
   store: "platform/store.ts",
   settledWrites: "platform/settled-writes.ts",
   row: "platform/row.ts",
@@ -157,6 +161,7 @@ export const contextFiles = (context: string) => {
     aggregateWire: (a: string) => agg(a, SERIALIZER_SUFFIX),
     historyWire: (a: string) => agg(a, `.history${SERIALIZER_SUFFIX}`),
     historyQuery: (a: string) => agg(a, ".history.query.ts"),
+    eventStreamWire: (a: string) => agg(a, `.events${SERIALIZER_SUFFIX}`),
     aggregateGates: (a: string) => agg(a, GATES_SUFFIX),
     recordWires: `${dir}/${RECORD_WIRES}`,
     handlerImpl: (slug: string) => `${dir}/${slug}-handler-impl.ts`,
@@ -192,6 +197,7 @@ export const contextModules = (context: string) => {
     aggregateWire: (a: string) => mod(f.aggregateWire(a)),
     historyWire: (a: string) => mod(f.historyWire(a)),
     historyQuery: (a: string) => mod(f.historyQuery(a)),
+    eventStreamWire: (a: string) => mod(f.eventStreamWire(a)),
     recordWires: mod(f.recordWires),
     handlerImpl: (slug: string) => mod(f.handlerImpl(slug)),
     handlerContract: (slug: string) => mod(f.handlerContract(slug)),
@@ -252,6 +258,7 @@ export type HonoArtifactCategory =
   | "aggregate-wire"
   | "history-wire"
   | "history-query"
+  | "event-stream-wire"
   | "aggregate-gates"
   | "http-routes";
 
@@ -283,6 +290,8 @@ function pathForCategory(a: HonoArtifact): string {
       return ctx.historyWire(a.aggregateName);
     case "history-query":
       return ctx.historyQuery(a.aggregateName);
+    case "event-stream-wire":
+      return ctx.eventStreamWire(a.aggregateName);
     case "aggregate-gates":
       return ctx.aggregateGates(a.aggregateName);
     case "http-routes":
@@ -357,6 +366,8 @@ export const aggregateWireModule = (name: string): string => `~@aggregate-wire/$
 export const historyWireModule = (name: string): string => `~@history-wire/${name}`;
 /** The virtual module of the reads of aggregate `name`'s history. */
 export const historyQueryModule = (name: string): string => `~@history-query/${name}`;
+/** The virtual module of aggregate `name`'s event-stream serializer. */
+export const eventStreamWireModule = (name: string): string => `~@event-stream-wire/${name}`;
 /** The virtual module of aggregate `name`'s derived routes, in the api unit
  *  that serves its context. */
 export const routesModule = (name: string): string => `~@routes/${name}`;
@@ -439,6 +450,8 @@ export function nodeModuleResolver(
         return contextModules(owner(name!)).historyQuery(name!);
       case "history-store":
         return mod(contextFiles(name!).historyStore);
+      case "event-stream-wire":
+        return contextModules(owner(name!)).eventStreamWire(name!);
       case "dispatch":
         return contextModules(name!).dispatch;
       case "bus":

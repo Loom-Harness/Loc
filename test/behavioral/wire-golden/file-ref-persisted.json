@@ -177,6 +177,17 @@
     }
   ],
   "effects": {
-    "files": []
+    "files": [
+      {
+        "resource": "docsFiles",
+        "key": "{minted}",
+        "size": 10
+      },
+      {
+        "resource": "docsFiles",
+        "key": "{minted}",
+        "size": 11
+      }
+    ]
   }
 }

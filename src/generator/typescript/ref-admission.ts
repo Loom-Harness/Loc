@@ -25,6 +25,7 @@
 // read port (`emit/read-port.ts`) before the save transaction opens: the port
 // runs on its own database, and no transaction spans two.
 
+import { admitsByExistence } from "../../ir/plan/read-port.js";
 import {
   admittedReferences,
   type ForeignReference,
@@ -47,7 +48,12 @@ import { PG_FOREIGN_KEY_VIOLATION } from "../_persistence/pg-sqlstate.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { joinRowClassOf, partRowClassOf, rowClassOf } from "./emit/mikroorm-entities.js";
 import { rowRef } from "./emit/mikroorm-shared.js";
-import { admitsMethod, readPortRef } from "./emit/read-port.js";
+import {
+  admitsMethod,
+  byIdThroughRepository,
+  readPortRef,
+  repositoryClass,
+} from "./emit/read-port.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
 import { renderTsExpr } from "./render-expr.js";
 import { associationsOf } from "./repository-associations-builder.js";
@@ -56,6 +62,7 @@ import {
   drizzleScopeFnName,
   repoTableName,
 } from "./repository-find-predicate.js";
+import { T } from "./ts-symbols.js";
 
 /** A reference into another context the save checks, with the producer's
  *  context (its tables and read scope, or its read port). */
@@ -78,7 +85,7 @@ export function hasAdmittedReferences(
   return admittedReferences(agg, ctx.aggregates).length > 0 || foreign.length > 0;
 }
 
-/** The aggregates the save's admission probes read, once each. */
+/** The aggregates whose tables the save's admission probes read, once each. */
 export function admittedTargets(
   agg: AggregateIR,
   ctx: BoundedContextIR,
@@ -87,7 +94,7 @@ export function admittedTargets(
   const names = new Set(admittedReferences(agg, ctx.aggregates).map((r) => r.target));
   const own = ctx.aggregates.filter((a) => names.has(a.name));
   const others = [...new Map(probedHere(foreign).map((f) => [f.target.name, f.target])).values()];
-  return [...own, ...others];
+  return [...own, ...others].filter((t) => !throughRepository(t));
 }
 
 /** The module-level helper: the refusal a probe miss throws.  Empty when the
@@ -121,8 +128,8 @@ export function refAdmissionLines(
   const out: string[] = [];
   refs.forEach((r, i) => {
     const target = ctx.aggregates.find((a) => a.name === r.target)!;
-    const table = `schema.${repoTableName(target, ctx)}`;
     const values = referencedIdsLocal(r.field, i);
+    const table = `schema.${repoTableName(target, ctx)}`;
     const held = `__held__${i}`;
     const fresh = `__fresh__${i}`;
     out.push(
@@ -131,17 +138,21 @@ export function refAdmissionLines(
       ...drizzleHeldLines(r, agg, ctx, "tx", held, "        "),
       `        const ${fresh} = ${values}.filter((v) => !${held}.has(v));`,
       `        if (${fresh}.length > 0) {`,
-      `          const found = await tx.select({ id: ${table}.id }).from(${table}).where(and(inArray(${table}.id, ${fresh}), ${drizzleScopeFnName(target)}()));`,
-      `          if (new ${jsGlobal("Set")}(found.map((row) => row.id as string)).size !== new ${jsGlobal("Set")}(${fresh}).size) throw ${REFUSE}();`,
+      ...(throughRepository(target)
+        ? repositoryProbe(target, "tx", fresh, "          ")
+        : [
+            `          const found = await tx.select({ id: ${table}.id }).from(${table}).where(and(inArray(${table}.id, ${fresh}), ${drizzleScopeFnName(target)}()));`,
+            `          if (new ${jsGlobal("Set")}(found.map((row) => row.id as string)).size !== new ${jsGlobal("Set")}(${fresh}).size) throw ${REFUSE}();`,
+          ]),
       `        }`,
       `      }`,
     );
   });
   probedHere(foreign).forEach(({ ref, target, producer }, i) => {
-    const table = `schema.${repoTableName(target, producer)}`;
     const values = referencedIdsLocal(ref.field, i, true);
     const held = `__held__0${i}`;
     const fresh = `__fresh__0${i}`;
+    const table = `schema.${repoTableName(target, producer)}`;
     const scope = hasTenantRegistry(target) ? undefined : drizzleScopeCall(target, producer);
     const where = scope
       ? `and(inArray(${table}.id, ${fresh}), ${scope})`
@@ -153,8 +164,12 @@ export function refAdmissionLines(
       `        const ${fresh} = ${values}.filter((v) => !${held}.has(v));`,
       `        if (${fresh}.length > 0) {`,
       ...foreignGateLines(ref, target, "          "),
-      `          const found = await tx.select({ id: ${table}.id }).from(${table}).where(${where});`,
-      `          if (new ${jsGlobal("Set")}(found.map((row) => row.id as string)).size !== new ${jsGlobal("Set")}(${fresh}).size) throw ${REFUSE}();`,
+      ...(throughRepository(target)
+        ? repositoryProbe(target, "tx", fresh, "          ")
+        : [
+            `          const found = await tx.select({ id: ${table}.id }).from(${table}).where(${where});`,
+            `          if (new ${jsGlobal("Set")}(found.map((row) => row.id as string)).size !== new ${jsGlobal("Set")}(${fresh}).size) throw ${REFUSE}();`,
+          ]),
       `        }`,
       `      }`,
     );
@@ -305,6 +320,20 @@ export function refPortLines(
     });
 }
 
+const throughRepository = (target: AggregateIR): boolean =>
+  byIdThroughRepository(target, admitsByExistence(target));
+
+/** The check of `ids` against a target its repository reads: the ids it answers,
+ *  on the save's own transaction.  A read raises no event, so it gets the
+ *  dispatcher that drops them. */
+function repositoryProbe(target: AggregateIR, handle: string, ids: string, pad: string): string[] {
+  return [
+    `${pad}const wanted = [...new ${jsGlobal("Set")}(${ids})].map((id) => ${T.Ids}.${target.name}Id(id));`,
+    `${pad}const found = await new ${repositoryClass(target.name)}(${handle}, ${T.NoopDomainEventDispatcher}).findManyByIds(wanted);`,
+    `${pad}if (found.length !== wanted.length) throw ${REFUSE}();`,
+  ];
+}
+
 /** The producer's read gate on a foreign reference, as the caller: a refused
  *  caller names no row of it. */
 function foreignGateLines(ref: ForeignReference, target: AggregateIR, pad: string): string[] {
@@ -353,6 +382,7 @@ export function mikroRefAdmissionLines(
   const out: string[] = [];
   admittedReferences(agg, ctx.aggregates).forEach((r, i) => {
     const values = referencedIdsLocal(r.field, i);
+    const target = ctx.aggregates.find((a) => a.name === r.target)!;
     const held = `__held__${i}`;
     const fresh = `__fresh__${i}`;
     out.push(
@@ -361,8 +391,12 @@ export function mikroRefAdmissionLines(
       ...mikroHeldLines(r, agg, held, "      "),
       `      const ${fresh} = ${values}.filter((v) => !${held}.has(v));`,
       `      if (${fresh}.length > 0) {`,
-      `        const found = await em.count(${rowRef(rowClassOf(r.target))}, { id: { $in: [...new ${jsGlobal("Set")}(${fresh})] } });`,
-      `        if (found !== new ${jsGlobal("Set")}(${fresh}).size) throw ${REFUSE}();`,
+      ...(throughRepository(target)
+        ? repositoryProbe(target, "em", fresh, "        ")
+        : [
+            `        const found = await em.count(${rowRef(rowClassOf(r.target))}, { id: { $in: [...new ${jsGlobal("Set")}(${fresh})] } });`,
+            `        if (found !== new ${jsGlobal("Set")}(${fresh}).size) throw ${REFUSE}();`,
+          ]),
       `      }`,
       `    }`,
     );
@@ -378,8 +412,12 @@ export function mikroRefAdmissionLines(
       `      const ${fresh} = ${values}.filter((v) => !${held}.has(v));`,
       `      if (${fresh}.length > 0) {`,
       ...foreignGateLines(ref, target, "        "),
-      `        const found = await em.count(${rowRef(rowClassOf(ref.target))}, { id: { $in: [...new ${jsGlobal("Set")}(${fresh})] } }${hasTenantRegistry(target) ? ", { filters: false }" : ""});`,
-      `        if (found !== new ${jsGlobal("Set")}(${fresh}).size) throw ${REFUSE}();`,
+      ...(throughRepository(target)
+        ? repositoryProbe(target, "em", fresh, "        ")
+        : [
+            `        const found = await em.count(${rowRef(rowClassOf(ref.target))}, { id: { $in: [...new ${jsGlobal("Set")}(${fresh})] } }${hasTenantRegistry(target) ? ", { filters: false }" : ""});`,
+            `        if (found !== new ${jsGlobal("Set")}(${fresh}).size) throw ${REFUSE}();`,
+          ]),
       `      }`,
       `    }`,
     );

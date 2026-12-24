@@ -174,7 +174,7 @@ function openerLines(
   const insert = (pad: string, members: readonly string[]) => [
     usingMikro
       ? `${pad}await conn.insert(${T.provenanceRecordRowOf}.${ctx.name}.${agg.name}, {`
-      : `${pad}await conn.insert(${historyTableOf("provenance", ctx.name, agg.name, T.schema)}).values({`,
+      : `${pad}await conn.insert(${historyTableOf(ctx.name, agg.name, T.schema)}).values({`,
     ...members.map((m) => `${pad}  ${m}`),
     `${pad}});`,
   ];
