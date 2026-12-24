@@ -18,6 +18,7 @@ import { esCreateGateUnsupportedOn } from "../../util/op-gates.js";
 import { byIdRouteFind } from "../../util/read-gates.js";
 import { aggregateIsEventSourced } from "../../util/resolve-datasource.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
+import { skippedReadGate } from "./projection-read-gate-checks.js";
 // Page/component `derived name: T = expr` bindings are supported on every
 // frontend now — React/Vue/Svelte/Angular hoist a reactive computed
 // (`useMemo` / `computed` / `$derived` / `computed`); Phoenix/HEEx
@@ -70,6 +71,7 @@ export function validateDefaultDeny(sys: DeclaredSystemIR, diags: LoomDiagnostic
     }
   }
   if (guarded.size === 0) return;
+  const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
   // A handler's enrichment-added read gate authorizes the read, not the
   // exposure, so it is not the handler's own `requires`.
   // An operation's enrichment-added mask WRITE gate (`maskWriteOf`) authorizes
@@ -339,6 +341,8 @@ export function validateDefaultDeny(sys: DeclaredSystemIR, diags: LoomDiagnostic
       // demanding one is satisfiable.
       for (const proj of c.projections) {
         if (proj.query?.requires) continue;
+        // One that reads past a gate is refused by the rule that names the gate.
+        if (skippedReadGate(proj, c, contexts)) continue;
         // A MACRO-emitted projection has no declaration header, so "add a
         // `requires` after its declaration header" names a line the author
         // cannot open.  `dashboard` copies the source aggregate's

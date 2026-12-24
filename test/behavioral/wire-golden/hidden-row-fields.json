@@ -4,6 +4,20 @@
   "entries": [
     {
       "seq": 0,
+      "method": "GET",
+      "path": "/api/any-code",
+      "status": 200,
+      "body": null
+    },
+    {
+      "seq": 1,
+      "method": "GET",
+      "path": "/api/maybe-codes",
+      "status": 200,
+      "body": null
+    },
+    {
+      "seq": 2,
       "method": "POST",
       "path": "/api/doors",
       "status": 201,
@@ -12,14 +26,14 @@
       }
     },
     {
-      "seq": 1,
+      "seq": 3,
       "method": "POST",
       "path": "/api/doors/{id}/enter",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 2,
+      "seq": 4,
       "method": "POST",
       "path": "/api/doors/{id}/enter",
       "status": 422,
@@ -33,7 +47,7 @@
       }
     },
     {
-      "seq": 3,
+      "seq": 5,
       "method": "GET",
       "path": "/api/doors/{id}/events",
       "status": 200,
@@ -60,7 +74,7 @@
       }
     },
     {
-      "seq": 4,
+      "seq": 6,
       "method": "GET",
       "path": "/api/projections/codes/{id}",
       "status": 200,
@@ -71,7 +85,7 @@
       }
     },
     {
-      "seq": 5,
+      "seq": 7,
       "method": "GET",
       "path": "/api/projections/codes",
       "status": 200,
@@ -84,7 +98,7 @@
       ]
     },
     {
-      "seq": 6,
+      "seq": 8,
       "method": "GET",
       "path": "/api/all-codes",
       "status": 200,
@@ -97,14 +111,64 @@
       ]
     },
     {
-      "seq": 7,
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/any-code",
+      "status": 200,
+      "body": {
+        "door": "<uuid>",
+        "double": 14,
+        "name": "north"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/some-codes?all=true",
+      "status": 200,
+      "body": [
+        {
+          "door": "<uuid>",
+          "double": 14,
+          "name": "north"
+        }
+      ]
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/some-codes?all=false",
+      "status": 200,
+      "body": [
+        {
+          "door": "<uuid>",
+          "double": 14,
+          "name": "north"
+        }
+      ]
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/maybe-codes",
+      "status": 200,
+      "body": [
+        {
+          "door": "<uuid>",
+          "double": 14,
+          "name": "north"
+        }
+      ]
+    },
+    {
+      "seq": 13,
       "method": "GET",
       "path": "/api/weight-of/{id}",
       "status": 200,
       "body": 21
     },
     {
-      "seq": 8,
+      "seq": 14,
       "method": "GET",
       "path": "/api/workflows/watch/instances/{id}",
       "status": 200,
@@ -114,7 +178,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 15,
       "method": "GET",
       "path": "/api/workflows/watch/instances",
       "status": 200,
@@ -126,7 +190,7 @@
       ]
     },
     {
-      "seq": 10,
+      "seq": 16,
       "method": "GET",
       "path": "/api/doors/{id}",
       "status": 200,
@@ -136,7 +200,7 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 17,
       "method": "GET",
       "path": "/api/doors",
       "status": 200,
@@ -148,21 +212,21 @@
       ]
     },
     {
-      "seq": 12,
+      "seq": 18,
       "method": "PATCH",
-      "path": "/api/doors",
+      "path": "/api/any-code",
       "status": 405,
       "body": {
         "code": "problem.method-not-allowed",
-        "detail": "method PATCH is not supported for /api/doors",
-        "instance": "/api/doors",
+        "detail": "method PATCH is not supported for /api/any-code",
+        "instance": "/api/any-code",
         "status": 405,
         "title": "Method Not Allowed",
         "type": "about:blank"
       }
     },
     {
-      "seq": 13,
+      "seq": 19,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -176,21 +240,7 @@
       }
     },
     {
-      "seq": 14,
-      "method": "POST",
-      "path": "/api/doors",
-      "status": 400,
-      "body": {
-        "code": "problem.malformed-body",
-        "detail": "Malformed JSON in request body",
-        "instance": "/api/doors",
-        "status": 400,
-        "title": "Bad Request",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 15,
+      "seq": 20,
       "method": "GET",
       "path": "/api/projections/codes/{id}",
       "status": 404,
@@ -204,7 +254,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 21,
       "method": "GET",
       "path": "/api/workflows/watch/instances/{id}",
       "status": 404,
@@ -218,7 +268,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 22,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -228,7 +278,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 23,
       "method": "POST",
       "path": "/api/doors/{id}/enter",
       "status": 422,

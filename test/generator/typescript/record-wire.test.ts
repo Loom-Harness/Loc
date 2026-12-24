@@ -156,7 +156,8 @@ describe("record serializers", () => {
       days: ["2026-01-01T10:00:00Z"],
       who: "e1",
       extra: { any: [1] },
-      doc: { url: "u", key: "k", contentType: "t", size: 1 },
+      // A file's address is derived from its key.
+      doc: { url: "/api/files/k", key: "k", contentType: "t", size: 1 },
       note: null,
       fees: null,
     };
