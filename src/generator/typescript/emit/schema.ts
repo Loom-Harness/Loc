@@ -53,7 +53,12 @@ import {
 import { lines as joinLines } from "../../../util/code-builder.js";
 import { lowerFirst, nestedKey, snake, workflowStateTableName } from "../../../util/naming.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../../../util/row-version.js";
-import { DRIZZLE_BUILDERS, TS_RUNTIME, tsPgSchemaConst, tsTableConst } from "../../_symbols/plan.js";
+import {
+  DRIZZLE_BUILDERS,
+  TS_RUNTIME,
+  tsPgSchemaConst,
+  tsTableConst,
+} from "../../_symbols/plan.js";
 import { drizzleIdColumn, drizzleRuntimeColumn, drizzleScalarColumn } from "../codec-spelling.js";
 import { authModule, NODE_MODULES } from "../layout.js";
 import { tsProvSibling } from "../prov-names.js";
