@@ -10,7 +10,7 @@ import { namedInstanceWritesOf } from "../../ir/util/named-instance-writes.js";
 import { classifyPage } from "../../ir/util/page-kind.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { emissionSink } from "../../util/emission-sink.js";
-import { humanize, lowerFirst, snake } from "../../util/naming.js";
+import { humanize, lowerFirst, snake, upperFirst } from "../../util/naming.js";
 import {
   BASELINE_SECURITY_HEADERS,
   HSTS_HEADER,
@@ -94,6 +94,13 @@ import {
 } from "./frames-emitter.js";
 import { renderLocaleSwitcherModule } from "./locale-switcher.js";
 import { deriveSidebarFromUi } from "./menu-emitter.js";
+import {
+  REACT_ORG_SWITCH_PATH,
+  REACT_TENANT_LIB_PATH,
+  renderOrgSwitchModule,
+  renderTenantModule,
+  withTenantHeaders,
+} from "./org-switch.js";
 import { deriveExtraRoutesFromUi, emitPagesForUi } from "./pages-emitter.js";
 import { buildRealtimeHandlers } from "./realtime-handlers-builder.js";
 import { REACT_REF_LABEL, REACT_REF_LABEL_PATH, REF_LABEL_MARKER } from "./ref-label-runtime.js";
@@ -244,6 +251,8 @@ export function generateReactFromContract(
     );
   }
 
+  // The ui's tenant switcher, when it places one (`OrgSwitch`).
+  const orgSwitch = contract.ui.orgSwitches?.find((o) => o.ui === ui.name);
   const workflows = [...clientWorkflows(contract, contextNames)].sort((a, b) =>
     a.name.localeCompare(b.name),
   );
@@ -327,7 +336,10 @@ export function generateReactFromContract(
   }
   const pages = emitPagesForUi(ui, emitCtx);
   for (const [path, content] of pages) out.set(path, content);
-  const pageObjects = emitPageObjectsForUi(ui, emitCtx, { walkerTarget: tsxTarget });
+  const pageObjects = emitPageObjectsForUi(ui, emitCtx, {
+    walkerTarget: tsxTarget,
+    rowLink: "href",
+  });
   for (const [path, content] of pageObjects) out.set(path, content);
 
   // Store modules (named-actions-and-stores.md §3, Stage 5) — one Zustand
@@ -365,6 +377,7 @@ export function generateReactFromContract(
       "src/api/projections.ts",
       buildProjectionsApiModule(clientProjs, {
         enums: contract.wire.enums,
+        valueObjects: contract.wire.valueObjects,
         usesMoney: contractUsesMoney(contract, contextNames),
       }),
     );
@@ -373,15 +386,16 @@ export function generateReactFromContract(
   const routeReads = routeReadsOf(ui);
   if (routeReads.length > 0) {
     const exported = new Map<string, string>();
-    const lists = new Set<string>();
     for (const [path, src] of out) {
       if (!path.startsWith("src/api/")) continue;
-      for (const m of src.matchAll(/^export const (\w+) = z\.array\(/gm)) lists.add(m[1]!);
       for (const m of src.matchAll(/^export const (\w+) =/gm)) {
         if (!exported.has(m[1]!)) exported.set(m[1]!, `./${path.slice("src/api/".length, -3)}`);
       }
     }
-    out.set("src/api/routes.ts", buildRoutesApiModule(routeReads, exported, lists));
+    const listSchemas = new Set(
+      clientProjs.filter((p) => p.many).map((p) => `${upperFirst(p.name)}Response`),
+    );
+    out.set("src/api/routes.ts", buildRoutesApiModule(routeReads, exported, { listSchemas }));
   }
 
   for (const [path, content] of e2eHarnessFiles(ui, pageCtx, e2eSignsIn(authUi, host))) {
@@ -392,7 +406,8 @@ export function generateReactFromContract(
 
   // `authUi` computed above (before page emission, which consumes it for the
   // `page { requires … }` gate).  Drives the session client + route guard emits.
-  out.set("src/api/client.ts", kitFile("react", "src/api/client.ts"));
+  const kitClient = kitFile("react", "src/api/client.ts");
+  out.set("src/api/client.ts", orgSwitch ? withTenantHeaders(kitClient) : kitClient);
   out.set(
     "src/api/client.params.ts",
     [
@@ -523,6 +538,7 @@ export function generateReactFromContract(
       name: f.name.replace(/Layout$/, ""),
       usesNavigate: f.usesNavigate,
       usesCurrentUser: f.usesCurrentUser,
+      storeDecls: f.storeDecls,
       routes: extraRouteSplit.areaFrames.get(f.key) ?? [],
       frameJsx: f.jsx,
       subframesJsx: subframeRoutesJsx(
@@ -540,6 +556,7 @@ export function generateReactFromContract(
       jsx: s.jsx,
       usesNavigate: s.usesNavigate,
       usesCurrentUser: s.usesCurrentUser,
+      storeDecls: s.storeDecls,
     })),
     routes: extraRouteSplit.subframed.flatMap((g) => g.routes),
     shellRoutesJsx: subframeRoutesJsx(extraRouteSplit.subframed, { kind: "shell" }, 8),
@@ -650,10 +667,16 @@ export function generateReactFromContract(
         notFoundJsx: uiFrame.notFoundJsx,
         usesNavigate: uiFrame.usesNavigate,
         usesCurrentUser: uiFrame.usesCurrentUser,
+        storeDecls: uiFrame.storeDecls,
       },
       subframeShell,
+      orgSwitch !== undefined,
     ),
   );
+  if (orgSwitch) {
+    out.set(REACT_TENANT_LIB_PATH, renderTenantModule(orgSwitch));
+    out.set(REACT_ORG_SWITCH_PATH, renderOrgSwitchModule(orgSwitch, i18nEnabled));
+  }
   // The gateway's apps, when a page or layout renders `Apps {}`.
   if ([...out.values()].some((c) => c.includes('lib/apps"'))) {
     out.set("src/lib/apps.tsx", renderAppsModule(i18nEnabled));

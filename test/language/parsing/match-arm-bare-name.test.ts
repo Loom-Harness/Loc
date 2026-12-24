@@ -26,7 +26,7 @@ import { parseString } from "../../_helpers/parse.js";
 
 const ui = (body: string) => `
 system M {
-  subdomain S { context C has handlers { aggregate T has crud { n: string } } }
+  subdomain S { context C has handlers { aggregate T is optimisticallyConcurrent, has crud { n: string } } }
   api CApi has routes(of: S)
   ui W {
     api C: CApi

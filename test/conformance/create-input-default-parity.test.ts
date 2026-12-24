@@ -102,7 +102,7 @@ function createBlock(source: string, marker: string): string {
  *  not listed, so extending the fixture extends the gate.
  *
  *  Intersected with `createInputFields` deliberately: `version` (spliced by the
- *  `versioned` capability as `version: int = 1`) also carries a default, but it
+ *  `optimisticallyConcurrent` capability as `version: int = 1`) also carries a default, but it
  *  is a `token`-access field the client never supplies at create, so no backend
  *  owes it a create-request default slot. */
 async function defaultedFields(): Promise<string[]> {

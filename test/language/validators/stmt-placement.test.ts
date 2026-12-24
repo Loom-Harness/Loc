@@ -107,7 +107,7 @@ system S {
 system S {
   subdomain D { context C {
     error NotFound { resource: string }
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       code: string
       operation probe(): string or NotFound { return code }
       operation touch() {
@@ -129,7 +129,7 @@ system S {
     const { diagnostics } = await parseString(`
 system S {
   subdomain D { context C {
-    aggregate Order has crud { code: string }
+    aggregate Order is optimisticallyConcurrent, has crud { code: string }
     queryHandler Code(note: string?): string {
       match note {
         string s => { return s }
@@ -149,7 +149,7 @@ system S {
     const { diagnostics } = await parseString(`
 system S {
   subdomain D { context C {
-    aggregate Order has crud { code: string }
+    aggregate Order is optimisticallyConcurrent, has crud { code: string }
     workflow W {
       create(note: string?): string {
         match note {

@@ -146,8 +146,8 @@ const STMTS: readonly { kind: string; src: (s: Scope) => string }[] = [
   { kind: "for", src: () => "for o7 in Order.all() { o7.place() }" },
   { kind: "domain-service-call", src: () => "let d = Pricing.twice(2)" },
   {
-    kind: "mutating-service-call",
-    src: (s) => `let o8 = Order.get(${s.orderId})\n Mover.bump(o8)`,
+    kind: "bare-service-call",
+    src: (s) => `let o8 = Order.get(${s.orderId})\n Mover.verify(o8)`,
   },
   { kind: "resource-call", src: () => `mail.send("a@b.c", "s", "b")` },
   // An entity part of ANOTHER aggregate (Basket's `Line`) …
@@ -260,7 +260,7 @@ system S {
         operation twice(n: int): int { return n * 2 }
       }
       domainService Mover {
-        operation bump(o: Order) { o.place() }
+        operation verify(o: Order) { precondition o.status != "" }
       }
 ${copies("account", accountHost)}
 ${copies("fulfil", fulfilHost)}

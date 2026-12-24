@@ -80,10 +80,15 @@ context Work {
     done: bool
     operation close() { done := true }
   }
+  command CloseWorkOrder { id: WorkOrder id }
+  commandHandler CloseWorkOrder(cmd: CloseWorkOrder) {
+    let o = WorkOrder.get(cmd.id)
+    o.close()
+  }
+
   workflow closeOrder {
     create(id: WorkOrder id) {
-      let wo = WorkOrder.get(id)
-      wo.close()
+      send CloseWorkOrder { id: id }
     }
   }
 }
@@ -203,7 +208,7 @@ language Domain { term WorkOrder { plural: WorkOrders } }
 system FindShadow {
   subdomain Ops {
     context Work has handlers {
-      aggregate WorkOrder {
+      aggregate WorkOrder is optimisticallyConcurrent {
         title: string
         done: bool
       }
@@ -239,15 +244,14 @@ const FIVE_BACKENDS = `
 system IdShadow {
   subdomain Ops {
     context Work has handlers {
-      aggregate WorkOrder {
+      aggregate WorkOrder is optimisticallyConcurrent {
         title: string
         done: bool
         operation close() { done := true }
       }
       workflow closeOrder {
         create(id: WorkOrder id) {
-          let wo = WorkOrder.get(id)
-          wo.close()
+          send CloseWorkOrderCommand { id: id }
         }
       }
     }

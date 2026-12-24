@@ -69,7 +69,7 @@ describe("React `toast()` effect", () => {
       forReferencePair(`
       system Demo {
         subdomain S { context C has handlers {
-          aggregate Order { customerId: string
+          aggregate Order is optimisticallyConcurrent { customerId: string
             operation cancel() { customerId := "" } }
         } }
         api DemoApi has routes(of: S)

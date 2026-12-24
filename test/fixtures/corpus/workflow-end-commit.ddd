@@ -5,14 +5,14 @@
 system WorkflowEndCommit {
   subdomain Shop {
     context Shop has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         note: string
         operation boom() {
           precondition note == "never"
         }
       }
 
-      aggregate Counter has crud {
+      aggregate Counter is optimisticallyConcurrent, has crud {
         order: Order id
         n: int
         operation bump() {
@@ -25,34 +25,31 @@ system WorkflowEndCommit {
       // Bumps the order's counter in a branch, then fails.
       workflow BumpThenFail {
         create(o: Order id) {
-          if let c = Counter.find(ForOrder(o)) { c.bump() }
-          let x = Order.get(o)
-          x.boom()
+          if let c = Counter.find(ForOrder(o)) { send BumpCounterCommand { id: c.id } }
+          send BoomOrderCommand { id: o }
         }
       }
 
       // Bumps every counter of the order in a loop, then fails.
       workflow BumpAllThenFail {
         create(o: Order id) {
-          for c in Counter.all(ForOrder(o), page: { offset: 0, limit: 50 }) { c.bump() }
-          let x = Order.get(o)
-          x.boom()
+          for c in Counter.all(ForOrder(o), page: { offset: 0, limit: 50 }) { send BumpCounterCommand { id: c.id } }
+          send BoomOrderCommand { id: o }
         }
       }
 
       // Bumps every counter of the order in a loop and succeeds.
       workflow BumpAll {
         create(o: Order id) {
-          for c in Counter.all(ForOrder(o), page: { offset: 0, limit: 50 }) { c.bump() }
+          for c in Counter.all(ForOrder(o), page: { offset: 0, limit: 50 }) { send BumpCounterCommand { id: c.id } }
           let x = Order.get(o)
         }
       }
 
       workflow BumpThenFailAtomically transactional {
         create(o: Order id) {
-          if let c = Counter.find(ForOrder(o)) { c.bump() }
-          let x = Order.get(o)
-          x.boom()
+          if let c = Counter.find(ForOrder(o)) { send BumpCounterCommand { id: c.id } }
+          send BoomOrderCommand { id: o }
         }
       }
     }

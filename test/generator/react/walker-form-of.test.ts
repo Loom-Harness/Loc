@@ -34,8 +34,8 @@ const buildAndGenerate = generateSystemFiles;
 const baseOrderSystem = (body: string) => `
   system S {
     subdomain M {
-      context C {
-        aggregate Order has crud {
+      context C has handlers {
+        aggregate Order is optimisticallyConcurrent, has crud {
           customerId: string
           derived display: string = customerId
           quantity:   int
@@ -50,7 +50,8 @@ const baseOrderSystem = (body: string) => `
     }
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
-    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+    api MApi has routes(of: M)
+    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
     deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
   }
@@ -93,8 +94,8 @@ describe("CreateForm { of: <Aggregate> } auto-dispatch", () => {
       forReferencePair(`
       system S {
         subdomain M {
-          context C {
-            aggregate Order has crud {
+          context C has handlers {
+            aggregate Order is optimisticallyConcurrent, has crud {
               customerId: string
               derived display: string = customerId
               note:       string?
@@ -106,7 +107,8 @@ describe("CreateForm { of: <Aggregate> } auto-dispatch", () => {
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+        api MApi has routes(of: M)
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
@@ -127,12 +129,12 @@ language Domain { term Order { plural: Orders } }
       forReferencePair(`
       system S {
         subdomain M {
-          context C {
-            aggregate Customer {
+          context C has handlers {
+            aggregate Customer is optimisticallyConcurrent {
               name: string
               derived display: string = name
             }
-            aggregate Order has crud {
+            aggregate Order is optimisticallyConcurrent, has crud {
               customerId: Customer id
               quantity:   int
             }
@@ -143,7 +145,8 @@ language Domain { term Order { plural: Orders } }
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+        api MApi has routes(of: M)
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
@@ -171,13 +174,13 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
       forReferencePair(`
       system S {
         subdomain M {
-          context C {
-            aggregate Customer {
+          context C has handlers {
+            aggregate Customer is optimisticallyConcurrent {
               firstName: string
               lastName: string
               derived display: string = firstName + " " + lastName
             }
-            aggregate Order has crud {
+            aggregate Order is optimisticallyConcurrent, has crud {
               customerId: Customer id
               quantity:   int
             }
@@ -188,7 +191,8 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+        api MApi has routes(of: M)
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
@@ -248,11 +252,12 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
     const files = await buildAndGenerate(
       forReferencePair(`
       system S {
-        subdomain M { context C { } }
+        subdomain M { context C has handlers { } }
         ui WebApp {
           page Broken { route: "/x"  body: CreateForm {} }
         }
-        deployable api { platform: node, contexts: [C], port: 3000, serves: none
+        api MApi has routes(of: M)
+        deployable api { platform: node, contexts: [C], port: 3000, serves: MApi
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
@@ -273,8 +278,8 @@ describe("CreateForm renders the create-input contract, not raw fields (S1b)", (
       system S {
         user { id: guid  role: string }
         subdomain M {
-          context C {
-            aggregate Order has crud {
+          context C has handlers {
+            aggregate Order is optimisticallyConcurrent, has crud {
               customerId: string
               createdByRole: string
               stamp onCreate { createdByRole := currentUser.role }
@@ -289,7 +294,8 @@ describe("CreateForm renders the create-input contract, not raw fields (S1b)", (
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, auth: required, serves: none
+        api MApi has routes(of: M)
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, auth: required, serves: MApi
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
@@ -318,9 +324,9 @@ language Domain { term Order { plural: Orders } }
       forReferencePair(`
       system S {
         subdomain M {
-          context C {
+          context C has handlers {
             enum Priority { High Low }
-            aggregate Order has crud {
+            aggregate Order is optimisticallyConcurrent, has crud {
               customerId: string
               derived display: string = customerId
               quantity:   int      = 3
@@ -335,7 +341,8 @@ language Domain { term Order { plural: Orders } }
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+        api MApi has routes(of: M)
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
@@ -358,29 +365,30 @@ language Domain { term Order { plural: Orders } }
 });
 
 describe("CreateForm { of: <Aggregate> } on shadcn — scalar array", () => {
-  // String tier: the bare `control` an array input's <Controller> names has to
-  // be declared, or the page throws a ReferenceError the moment it renders
-  // (the corpus react build/e2e legs are the behavioural proof).
-  it("declares `control` beside `form` when an array input needs it", async () => {
+  // String tier: the control an array input's <Controller> names has to be the
+  // one shadcn's `form` object carries (the react build of
+  // `subform-showcase.ddd` is the compile proof).
+  it("names `form.control` on an array input's <Controller>", async () => {
     const files = await buildAndGenerate(
       forReferencePair(`
       system S {
         subdomain M {
-          context C {
-            aggregate Order has crud {
+          context C has handlers {
+            aggregate Order is optimisticallyConcurrent, has crud {
               customerId: string
               derived display: string = customerId
               tags:       string[]
             }
           }
         }
-        api ShopApi has routes(of: M)
         ui WebApp {
           page CreateOrder { route: "/orders/new"  body: CreateForm { of: Order } }
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: ShopApi }
+        api MApi has routes(of: M)
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
+}
         deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
       }
     
@@ -388,7 +396,6 @@ language Domain { term Order { plural: Orders } }
 `),
     );
     const tsx = files.get("web/src/pages/create_order.tsx")!;
-    expect(tsx).toMatch(/<Controller control=\{control\} name="tags"/);
-    expect(tsx).toContain("const { control } = form;");
+    expect(tsx).toMatch(/<Controller control=\{form\.control\} name="tags"/);
   });
 });

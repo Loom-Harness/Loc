@@ -21,7 +21,7 @@ const BARE = `context Sales {
 // blocks — `missingUiFix`'s ambiguous path, which yields `kind: "choose"`.
 const CHOOSE = `system Shop {
   context Orders {
-    aggregate Order { name: string }
+    aggregate Order is optimisticallyConcurrent { name: string }
   }
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }

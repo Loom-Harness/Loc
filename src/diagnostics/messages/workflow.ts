@@ -288,14 +288,6 @@ export const messages = {
     `error, but this body also creates or changes '${p.target}' elsewhere, which would save ` +
     `the error path's change too. Make the matched call the only change to '${p.target}' in ` +
     `this body.`,
-  "loom.workflow-mutation-unsaved#unbound": (p: {
-    owner: unknown;
-    call: unknown;
-    aggName: unknown;
-  }) =>
-    `${p.owner}: '${p.call}' mutates the '${p.aggName}' passed to it, but that argument is an ` +
-    `expression rather than a bound local, so nothing can save the change. Bind the ` +
-    `'${p.aggName}' with 'let' first and pass the local.`,
   // A workflow that declares `on(…)` reactors but no `create(…)` starter.
   // Sibling of `loom.reactor-event-uncarried` above, which performs this class
   // of check for a different cause (no channel carries the event).  Here the
@@ -331,22 +323,20 @@ export const messages = {
     `there would run it where the source does not (a 'get' throws on a miss), so it is left ` +
     `unbound and every backend renders '${p.repoName}' as a bare name nothing binds. Bind the ` +
     `read before the statement and reference the binding: 'let ${p.binding} = ${p.call}'.`,
-  "loom.workflow-emit-unknown-event": (p: { name: unknown; eventName: unknown }) =>
-    `workflow '${p.name}': emit refers to unknown event '${p.eventName}'.`,
-  "loom.workflow-emit-missing-field": (p: { name: unknown; evName: unknown; f: unknown }) =>
-    `workflow '${p.name}': emit '${p.evName}' is missing field '${p.f}'.`,
+  "loom.workflow-emit-unknown-event": (p: { owner: unknown; eventName: unknown }) =>
+    `${p.owner}: emit refers to unknown event '${p.eventName}'.`,
+  "loom.workflow-emit-missing-field": (p: { owner: unknown; evName: unknown; f: unknown }) =>
+    `${p.owner}: emit '${p.evName}' is missing field '${p.f}'.`,
   "loom.workflow-emit-unknown-field": (p: {
-    name: unknown;
+    owner: unknown;
     evName: unknown;
     f: unknown;
     suggestion?: unknown;
-  }) =>
-    `workflow '${p.name}': emit '${p.evName}' has unknown field '${p.f}'.` +
-    didYouMean(p.suggestion),
+  }) => `${p.owner}: emit '${p.evName}' has unknown field '${p.f}'.` + didYouMean(p.suggestion),
   "loom.workflow-create-position": (p: { aggName: unknown }) =>
     `'${p.aggName}.create(...)' cannot be written here. A new aggregate is made by 'let x = ${p.aggName}.create(...)' as its own statement in a command handler or workflow body, which also saves it — not as a returned or nested value, and not from an aggregate's operation, which changes only its own aggregate.`,
-  "loom.workflow-create-unknown-aggregate": (p: { name: unknown; aggName: unknown }) =>
-    `workflow '${p.name}': '${p.aggName}.create(...)' references unknown aggregate '${p.aggName}'.`,
+  "loom.workflow-create-unknown-aggregate": (p: { owner: unknown; aggName: unknown }) =>
+    `${p.owner}: '${p.aggName}.create(...)' references unknown aggregate '${p.aggName}'.`,
   "loom.workflow-create-missing-field": (p: { name: unknown; aggName: unknown; r: unknown }) =>
     `workflow '${p.name}': '${p.aggName}.create(...)' is missing required field '${p.r}'.`,
   "loom.workflow-create-missing-field#handler": (p: {
@@ -362,8 +352,8 @@ export const messages = {
   }) =>
     `workflow '${p.name}': '${p.aggName}.create(...)' has unknown field '${p.p}'.` +
     didYouMean(p.suggestion),
-  "loom.workflow-unknown-repository": (p: { name: unknown; repoName: unknown; method: unknown }) =>
-    `workflow '${p.name}': '${p.repoName}.${p.method}(...)' references unknown repository '${p.repoName}'.`,
+  "loom.workflow-unknown-repository": (p: { owner: unknown; repoName: unknown; method: unknown }) =>
+    `${p.owner}: '${p.repoName}.${p.method}(...)' references unknown repository '${p.repoName}'.`,
   "loom.workflow-cross-context-repository": (p: {
     where: unknown;
     repoName: unknown;
@@ -372,103 +362,95 @@ export const messages = {
   }) =>
     `${p.where}: repository '${p.repoName}' is declared in context '${p.otherContext}', not in this workflow's own context '${p.ownContext}' — a workflow orchestrates the aggregates of ONE context, so it may only load through its own repositories. No backend can emit this read: the repository is never constructed and the call is never awaited, so the generated code references a name that does not exist. Cross-context data crosses at the context's PUBLIC surface instead: fetch it through '${p.otherContext}''s api (a 'resource { kind: api }' binding gives a typed in-system call), or read a local projection folded over '${p.otherContext}''s published events (via a channel), and pass the value in as a parameter. If the two aggregates really do change together in one transaction, they belong in the SAME context — move one across, or move this workflow into '${p.otherContext}'.`,
   "loom.workflow-unknown-repository-method": (p: {
-    name: unknown;
+    owner: unknown;
     repoName: unknown;
     method: unknown;
     suggestion?: unknown;
   }) =>
-    `workflow '${p.name}': repository '${p.repoName}' has no method '${p.method}'.${didYouMean(p.suggestion)}  A repository declares no reads of its own: read with get / find(id), getBy / findBy over a declared \`unique (…)\` key, or find / all over a criterion or retrieval.`,
+    `${p.owner}: repository '${p.repoName}' has no method '${p.method}'.${didYouMean(p.suggestion)}  A repository declares no reads of its own: read with get / find(id), getBy / findBy over a declared \`unique (…)\` key, or find / all over a criterion or retrieval.`,
   "loom.workflow-load-array-unsupported": (p: {
-    name: unknown;
+    owner: unknown;
     repoName: unknown;
     method: unknown;
   }) =>
-    `workflow '${p.name}': '${p.repoName}.${p.method}(...)' returns an array; a 'let' over a repository read binds a single row (or none, as 'T?').  Iterate the rows with 'for x in ${p.repoName}.all(…) { … }', or use get.`,
+    `${p.owner}: '${p.repoName}.${p.method}(...)' returns an array; a 'let' over a repository read binds a single row (or none, as 'T?').  Iterate the rows with 'for x in ${p.repoName}.all(…) { … }', or use get.`,
   "loom.workflow-run-unknown-repository#workflow-a-criterion-query": (p: {
-    name: unknown;
+    owner: unknown;
     repoName: unknown;
   }) =>
-    `workflow '${p.name}': a criterion query on '${p.repoName}' references unknown repository '${p.repoName}'.`,
+    `${p.owner}: a criterion query on '${p.repoName}' references unknown repository '${p.repoName}'.`,
   "loom.workflow-run-unknown-repository#workflow-run-references": (p: {
-    name: unknown;
+    owner: unknown;
     repoName: unknown;
-  }) =>
-    `workflow '${p.name}': '${p.repoName}.all(...)' references unknown repository '${p.repoName}'.`,
-  "loom.workflow-run-unknown-retrieval#handler": (p: {
-    handler: unknown;
-    aggName: unknown;
-    retrievalName: unknown;
-  }) =>
-    `${p.handler}: '${p.aggName}.all(${p.retrievalName}(...))' names no criterion or retrieval '${p.retrievalName}' in this context.`,
+  }) => `${p.owner}: '${p.repoName}.all(...)' references unknown repository '${p.repoName}'.`,
   "loom.workflow-run-unknown-retrieval": (p: {
-    name: unknown;
+    owner: unknown;
     repoName: unknown;
     retrievalName: unknown;
   }) =>
-    `workflow '${p.name}': '${p.repoName}.all(${p.retrievalName}(...))' names no criterion or retrieval '${p.retrievalName}' in this context.`,
+    `${p.owner}: '${p.repoName}.all(${p.retrievalName}(...))' names no criterion or retrieval '${p.retrievalName}' in this context.`,
   "loom.workflow-run-retrieval-mismatch": (p: {
-    name: unknown;
+    owner: unknown;
     retrievalName: unknown;
     target: unknown;
     repoName: unknown;
     aggName: unknown;
   }) =>
-    `workflow '${p.name}': retrieval '${p.retrievalName}' is over '${p.target}', but '${p.repoName}' is a repository for '${p.aggName}'.`,
-  "loom.workflow-foreach-source": (p: { name: unknown; var: unknown }) =>
-    `workflow '${p.name}': 'for ${p.var} in ...' must iterate a 'let xs = Repo.all(...)' result (the only aggregate array in v1).`,
+    `${p.owner}: retrieval '${p.retrievalName}' is over '${p.target}', but '${p.repoName}' is a repository for '${p.aggName}'.`,
+  "loom.workflow-foreach-source": (p: { owner: unknown; var: unknown }) =>
+    `${p.owner}: 'for ${p.var} in ...' must iterate a 'let xs = Repo.all(...)' result (the only aggregate array in v1).`,
   "loom.workflow-foreach-unknown-binding#workflow-in-for-references": (p: {
-    name: unknown;
+    owner: unknown;
     var: unknown;
     target: unknown;
     op: unknown;
   }) =>
-    `workflow '${p.name}': in 'for ${p.var}', '${p.target}.${p.op}(...)' references unknown binding '${p.target}'.`,
+    `${p.owner}: in 'for ${p.var}', '${p.target}.${p.op}(...)' references unknown binding '${p.target}'.`,
   "loom.workflow-foreach-unknown-binding#workflow-in-if-let-references": (p: {
-    name: unknown;
+    owner: unknown;
     var: unknown;
     target: unknown;
     op: unknown;
   }) =>
-    `workflow '${p.name}': in 'if let ${p.var}', '${p.target}.${p.op}(...)' references unknown binding '${p.target}'.`,
+    `${p.owner}: in 'if let ${p.var}', '${p.target}.${p.op}(...)' references unknown binding '${p.target}'.`,
   "loom.workflow-foreach-unknown-binding#workflow-in-if-references": (p: {
-    name: unknown;
+    owner: unknown;
     target: unknown;
     op: unknown;
   }) =>
-    `workflow '${p.name}': in an 'if' branch, '${p.target}.${p.op}(...)' references unknown binding '${p.target}'.`,
+    `${p.owner}: in an 'if' branch, '${p.target}.${p.op}(...)' references unknown binding '${p.target}'.`,
   "loom.workflow-foreach-unknown-binding#workflow-in-with-references": (p: {
-    name: unknown;
+    owner: unknown;
     target: unknown;
     op: unknown;
   }) =>
-    `workflow '${p.name}': in a 'with' block, '${p.target}.${p.op}(...)' references unknown binding '${p.target}'.`,
+    `${p.owner}: in a 'with' block, '${p.target}.${p.op}(...)' references unknown binding '${p.target}'.`,
   "loom.workflow-foreach-unknown-binding#workflow-in-match-references": (p: {
-    name: unknown;
+    owner: unknown;
     var: unknown;
     target: unknown;
     op: unknown;
   }) =>
-    `workflow '${p.name}': in the 'match' arm '${p.var}', '${p.target}.${p.op}(...)' references unknown binding '${p.target}'.`,
-  "loom.workflow-unknown-binding": (p: { name: unknown; target: unknown; op: unknown }) =>
-    `workflow '${p.name}': '${p.target}.${p.op}(...)' references unknown let-binding '${p.target}', or '${p.target}' isn't bound to an aggregate.`,
+    `${p.owner}: in the 'match' arm '${p.var}', '${p.target}.${p.op}(...)' references unknown binding '${p.target}'.`,
+  "loom.workflow-unknown-binding": (p: { owner: unknown; target: unknown; op: unknown }) =>
+    `${p.owner}: '${p.target}.${p.op}(...)' references unknown let-binding '${p.target}', or '${p.target}' isn't bound to an aggregate.`,
   "loom.workflow-unknown-operation": (p: {
-    name: unknown;
+    owner: unknown;
     aggName: unknown;
     op: unknown;
     suggestion?: unknown;
   }) =>
-    `workflow '${p.name}': aggregate '${p.aggName}' has no operation '${p.op}'.` +
-    didYouMean(p.suggestion),
+    `${p.owner}: aggregate '${p.aggName}' has no operation '${p.op}'.` + didYouMean(p.suggestion),
   "loom.workflow-remove-without-destroy": (p: { aggregate: unknown; body: unknown }) =>
     `'${p.body}' removes a '${p.aggregate}', but '${p.aggregate}' declares no \`destroy\`.  A remove is that aggregate's destroy: declare \`destroy { }\` (or \`has crud\`) on '${p.aggregate}', with a \`requires\` for who may delete, or drop the remove.`,
-  "loom.workflow-private-operation": (p: { name: unknown; aggName: unknown; opName: unknown }) =>
-    `workflow '${p.name}': '${p.aggName}.${p.opName}' is private.  Workflows can only call public operations.`,
-  "loom.workflow-eventsourced-assign": (p: { name: unknown; segments: unknown }) =>
-    `workflow '${p.name}': an event-sourced workflow can't assign its own state directly ('${p.segments}').  Change state by emitting an event with a matching 'apply' clause.`,
+  "loom.workflow-private-operation": (p: { owner: unknown; aggName: unknown; opName: unknown }) =>
+    `${p.owner}: '${p.aggName}.${p.opName}' is private.  Only the aggregate's own operations can call it.`,
+  "loom.workflow-eventsourced-assign": (p: { owner: unknown; segments: unknown }) =>
+    `${p.owner}: an event-sourced workflow can't assign its own state directly ('${p.segments}').  Change state by emitting an event with a matching 'apply' clause.`,
   "loom.workflow-send-placement#handler": (p: { handler: unknown; what: unknown }) =>
-    `handler '${p.handler}': \`${p.what}\` — only a workflow sends a command or groups sends in a step.  A handler changes its aggregates itself; to run another handler's work, start a workflow (emit an event, or route a command to a workflow \`create\`).`,
+    `handler '${p.handler}': \`${p.what}\` — only a workflow sends a command.  A handler changes its aggregates itself (it may send a \`query\`); to run another handler's write, start a workflow (emit an event, or route a command to a workflow \`create\`).`,
   "loom.workflow-send-placement#outside": (p: { owner: unknown }) =>
-    `a \`send\` sits in ${p.owner}, but only a workflow body sends commands.  Move it into a workflow's \`create\` or \`on\` body.`,
+    `a \`send\` sits in ${p.owner}, but only a workflow body or a handler sends.  Move it into a workflow's \`create\` or \`on\` body, or a handler (queries only).`,
   "loom.workflow-send-record#unknown": (p: { owner: unknown; record: unknown; context: unknown }) =>
     `${p.owner}: \`send ${p.record}\` — context '${p.context}' declares no \`command\` or \`query\` record '${p.record}'.  Declare it (\`command ${p.record} { … }\`), or qualify the name with the context that declares it (\`send Billing.${p.record} { … }\`).`,
   "loom.workflow-send-record#unknown-field": (p: {
@@ -527,6 +509,13 @@ export const messages = {
     reached: unknown;
   }) =>
     `${p.owner}: ${p.scope} must commit in one transaction, and in deployable '${p.deployable}' it reaches more than one database: ${p.reached}.  Send to one database only, or host the contexts on one storage.`,
+  "loom.workflow-send-outbox-unsupported#query": (p: {
+    owner: unknown;
+    record: unknown;
+    deployable: unknown;
+    context: unknown;
+  }) =>
+    `${p.owner}: \`send ${p.record}\` from deployable '${p.deployable}': '${p.deployable}' does not host context '${p.context}', and a sent query runs in this request.  Host '${p.context}' in '${p.deployable}', or ask the deployable that hosts it through its api (a \`resource … kind: api\` call).`,
   "loom.workflow-send-outbox-unsupported": (p: {
     owner: unknown;
     record: unknown;
@@ -534,8 +523,10 @@ export const messages = {
     context: unknown;
   }) =>
     `${p.owner}: \`send ${p.record}\` from deployable '${p.deployable}': '${p.deployable}' does not host context '${p.context}', and a command never crosses deployables.  Ask the deployable that hosts '${p.context}' through its api (a \`resource … kind: api\` call inside a reaction), or tell it through an event it listens to.`,
-  "loom.workflow-unrecognised-statement": (p: { name: unknown }) =>
-    `workflow '${p.name}': statement isn't a recognised workflow form.  Allowed: precondition, let (factory / repo / scalar), name.op(args), emit, own-state assignment ('field := value').`,
+  "loom.workflow-unrecognised-statement": (p: { owner: unknown }) =>
+    `${p.owner}: statement isn't a recognised workflow form.  Allowed: precondition, let (factory / repo / scalar), name.op(args), emit, own-state assignment ('field := value').`,
+  "loom.workflow-changes-aggregate": (p: { workflow: unknown; body: unknown; change: unknown }) =>
+    `workflow '${p.workflow}' ${p.body}: '${p.change}' changes an aggregate in the workflow's own body.  A workflow changes aggregates only through commands: move the change into a 'commandHandler' and 'send' its command.`,
   "loom.workflow-send-isolation": (p: {
     owner: unknown;
     record: unknown;

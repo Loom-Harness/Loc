@@ -16,7 +16,7 @@ system WorkflowSaveOnceReturning {
     context Store has handlers {
       error Closed { label: string }
 
-      aggregate Bin has crud {
+      aggregate Bin is optimisticallyConcurrent, has crud {
         label: string
         stock: int
 
@@ -58,18 +58,17 @@ system WorkflowSaveOnceReturning {
         }
       }
 
-      aggregate Receipt has crud {
+      aggregate Receipt is optimisticallyConcurrent, has crud {
         bin: Bin id
         left: int
       }
 
       workflow drain {
         create(b: Bin id) {
-          let x = Bin.get(b)
-          let left = x.take(2)
-          x.take(3)
-          x.takeOne()
-          let r = Receipt.create(bin: b, left: left)
+          let left: int = send TakeBinCommand { id: b, n: 2 }
+          send TakeBinCommand { id: b, n: 3 }
+          send TakeOneBinCommand { id: b }
+          send CreateReceiptCommand { bin: b, left: left }
         }
       }
     }

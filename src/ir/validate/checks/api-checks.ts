@@ -20,6 +20,7 @@ import {
   startedWorkflow,
 } from "../../plan/route-handler.js";
 import { ROUTE_CREATED_STATUS } from "../../plan/route-success.js";
+import { variantTag } from "../../stdlib/unions.js";
 import type {
   BoundedContextIR,
   CommandHandlerIR,
@@ -34,8 +35,13 @@ import { allContexts } from "../../types/loom-ir.js";
 import { macroNameOf } from "../../types/origin.js";
 import { bytesType } from "../../util/bytes-type.js";
 import { requestRecordFor } from "../../util/handler-contracts.js";
+import { wholeRecordName } from "../../util/request-record.js";
 import { routePathTokens } from "../../util/route-path.js";
-import { routedParamSource, routeFormBody } from "../../util/routed-handler.js";
+import {
+  routedParamBindings,
+  routedParamSource,
+  routeFormBody,
+} from "../../util/routed-handler.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import { handlerWrites, validateHandlerEffectVocabulary } from "./body-effect-vocabulary.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -101,7 +107,7 @@ function aggregatesTouched(h: CommandHandlerIR | QueryHandlerIR): Set<string> {
       case "if":
       case "send":
       case "with-user":
-      case "with-org":
+      case "with-tenant":
         break;
       default: {
         const _exhaustive: never = s;
@@ -247,6 +253,14 @@ export function validateRoutes(loom: EnrichedLoomModel, diags: LoomDiagnostic[])
           });
           continue;
         }
+        validateRouteRecordParams(
+          ctx,
+          route,
+          routed.handler,
+          label,
+          `${sys.name}/${api.name}`,
+          diags,
+        );
         if (route.binding.kind === "handler") {
           // Every placeholder binds a handler parameter, or a field of the
           // request record it takes; an unbound one would be sent literally.
@@ -291,6 +305,109 @@ export function validateRoutes(loom: EnrichedLoomModel, diags: LoomDiagnostic[])
           }
         }
       }
+    }
+  }
+}
+
+function unwrapped(t: TypeIR): TypeIR {
+  if (t.kind === "array") return unwrapped(t.element);
+  return t.kind === "optional" ? unwrapped(t.inner) : t;
+}
+
+/** A record a request body cannot spell: an aggregate's or part's response
+ *  projection (the server's answer, whose `id` and nested parts no request
+ *  contract carries), or a record with another record as a field. */
+function isNestedResponse(ctx: BoundedContextIR, name: string): boolean {
+  const record = ctx.payloads.find((p) => p.name === name);
+  if (!record) return false;
+  const owner = record.kind === "response" ? name.replace(/Response$/, "") : name;
+  const projects =
+    owner !== name &&
+    ctx.aggregates.some((a) => a.name === owner || a.parts.some((p) => p.name === owner));
+  return projects || record.fields.some((f) => unwrapped(f.type).kind === "entity");
+}
+
+/** `loom.route-param-undecodable` — a route reads a whole record off its JSON
+ *  body.  It refuses an event (a public body would forge a fact the system
+ *  raises), a union arm no body can rebuild, a response projection or nested
+ *  record, and a record bound anywhere but the body, which carries text. */
+function validateRouteRecordParams(
+  ctx: BoundedContextIR,
+  route: RouteIR,
+  handler: CommandHandlerIR | QueryHandlerIR,
+  label: string,
+  source: string,
+  diags: LoomDiagnostic[],
+): void {
+  for (const binding of routedParamBindings(route, handler, ctx)) {
+    // Field by field: a `command` / `query` record's fields are its slots.
+    for (const slot of binding.slots) {
+      const name = wholeRecordName(slot.type, ctx);
+      if (name === undefined) continue;
+      const push = (message: string): void => {
+        diags.push({
+          severity: "error",
+          code: "loom.route-param-undecodable",
+          message,
+          source,
+        });
+      };
+      const variants = ctx.payloads.find((p) => p.name === name)?.variants ?? [];
+      const event =
+        ctx.events.some((e) => e.name === name) ||
+        variants.some((v) => v.kind === "entity" && v.declKind === "event");
+      const arm = variants.find((v) => {
+        const bare = unwrapped(v);
+        if (bare.kind !== "entity") return false;
+        return (
+          bare !== v ||
+          bare.declKind === "aggregate" ||
+          bare.declKind === "part" ||
+          !!ctx.payloads.find((p) => p.name === bare.name)?.variants
+        );
+      });
+      const nested = [name, ...variants.flatMap((v) => (v.kind === "entity" ? [v.name] : []))].find(
+        (n) => isNestedResponse(ctx, n),
+      );
+      if (event)
+        push(
+          diagMessage("loom.route-param-undecodable#event", {
+            label,
+            handler: handler.name,
+            param: binding.param.name,
+            record: name,
+          }),
+        );
+      else if (arm)
+        push(
+          diagMessage("loom.route-param-undecodable#variant", {
+            label,
+            handler: handler.name,
+            param: binding.param.name,
+            record: name,
+            variant: variantTag(arm),
+          }),
+        );
+      else if (nested !== undefined)
+        push(
+          diagMessage("loom.route-param-undecodable#nested", {
+            label,
+            handler: handler.name,
+            param: binding.param.name,
+            record: name,
+            nested,
+          }),
+        );
+      else if (slot.source !== "body")
+        push(
+          diagMessage("loom.route-param-undecodable#source", {
+            label,
+            handler: handler.name,
+            param: binding.param.name,
+            record: name,
+            from: slot.source,
+          }),
+        );
     }
   }
 }

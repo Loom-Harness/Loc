@@ -27,10 +27,6 @@ export interface Defaulted {
  *  types the field nullable.  Absent = the field is always visible. */
 export interface Masked {
   maskUnless?: ExprIR;
-  /** `exposed` — the author accepts that this masked value is readable in clear
-   *  along a path the mask cannot follow (the event stream behind an applier,
-   *  a broker message).  Silences that refusal; warns on every build. */
-  exposed?: boolean;
 }
 
 /** A declared `: T` return type (exception-less.md) — an `or`-union or a
@@ -296,14 +292,8 @@ export interface OperationIR extends Sourced, Returns {
    * itself does NOT get a method body for an extern operation;
    * the user owns the business decision. */
   extern: boolean;
-  /** When true, every HTTP invocation of this operation appends an
-   * audit record (who/what/when + before/after wire snapshot) to the
-   * generated Hono project's in-memory audit sink.  Inert on private
-   * operations (no route).  Emission is implemented on the Hono (`node`)
-   * backend only — hosting an `audited` operation on another backend is
-   * rejected at validate time (`loom.audited-backend-unsupported`,
-   * `validateAuditedOperationSupport`) rather than silently recording
-   * nothing.  See `https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/audit-and-logging.md`. */
+  /** Set only by the frozen view of a change-audited aggregate
+   *  (`plan/frozen-change-audit.ts`). */
   audited: boolean;
   /** The `when Expr` canCommand state gate (criterion.md, use site 2):
    * a pure predicate over the aggregate's own state, evaluated against

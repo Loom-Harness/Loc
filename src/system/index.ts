@@ -51,11 +51,14 @@ import { apiResourceBindings } from "../ir/util/api-resource-binding.js";
 import { databasesOf, systemDatabases } from "../ir/util/databases.js";
 import {
   bundlesDevKeycloak,
+  DEMO_OTHER_TENANT_ID,
+  DEMO_OTHER_USER,
   DEMO_TENANT_DATASET,
   DEMO_TENANT_ID,
   demoRoleEmail,
   demoRoleUser,
   demoTenantClaim,
+  hasOnlyLiveBackends,
 } from "../ir/util/demo-tenant.js";
 import { gatewaysOf } from "../ir/util/gateway.js";
 import { catalogueRoleNames } from "../ir/util/role-names.js";
@@ -86,8 +89,8 @@ import { ARTIFACT_PATHS, messageCatalogPath, openApiPath } from "./artifact-path
 import { renderAsyncApi } from "./asyncapi.js";
 import { renderSystemBriefs } from "./briefs.js";
 import { renderDataSourcesMd } from "./datasources.js";
-import { contextForEmission, systemForEmission } from "./deployable-view.js";
-import { type DevIdpTokenSource, renderE2EFile } from "./e2e-render.js";
+import { contextForEmission, systemForEmission, systemForSchema } from "./deployable-view.js";
+import { type DevIdpTokenSource, type DevIdpUser, renderE2EFile } from "./e2e-render.js";
 import { healthPath, renderGatewayProject } from "./gateway.js";
 import { collectGiveUps, type GiveUpReport } from "./give-up-report.js";
 import { renderHelmChart } from "./helm.js";
@@ -268,10 +271,13 @@ export function generateSystems(model: Model, options: GenerateSystemOptions = {
  *  above is the single-document shorthand that still does its own
  *  lower + enrich. */
 export function generateSystemsFromLoom(
-  loom: EnrichedLoomModel,
+  authored: EnrichedLoomModel,
   options: GenerateSystemOptions = {},
 ): SystemEmission {
-  if (options.verifyIr) assertLoomModelVerifies(loom, "generateSystemsFromLoom");
+  if (options.verifyIr) assertLoomModelVerifies(authored, "generateSystemsFromLoom");
+  // What only frozen backends host is composed from its lowered view
+  // everywhere (schema, catalogs, docs), not in the backend's tree alone.
+  const loom: EnrichedLoomModel = { ...authored, systems: authored.systems.map(systemForSchema) };
   const out = emissionSink("system/index");
   // One recorder for the whole model — systems share one flat output map
   // (same pattern as traceability below), so a single recorder's paths
@@ -429,7 +435,11 @@ function emitSystem(
       emitTrace: options.emitTrace,
       migrations: ownedMigrations,
       topLevelComponents: loom.components,
-      frontendContract,
+      // A client resolves the contract's entries by name, so one bound to a ui
+      // gets the contract as the contexts it reads see it.
+      frontendContract: d.uiName
+        ? buildFrontendContract(loom, sys, new Set(d.contextNames))
+        : frontendContract,
       sourcemap: options.sourcemap,
       sourceTexts: options.sourceTexts,
       translations: options.translations,
@@ -787,10 +797,9 @@ function systemMigrations(
       }),
     );
   }
-  // Drift is a fact about the model, not a decision: whether a drop is allowed
-  // was settled when the generation was recorded, so the check diffs as if it
-  // were and only asks whether anything is left to record.
-  const drift = pendingMigrations(loom, chain, { allowDestructive: true });
+  // Drift is a fact about the model, not a decision: the check only classifies
+  // (a `destructiveRefusals` sink collects what `migrate add` would refuse).
+  const drift = pendingMigrations(loom, chain, { destructiveRefusals: [] });
   const drifted = drift.filter(deltaRecords).map((d) => `${d.chain} ${d.module}`);
   if (drifted.length > 0 && options.unrecordedChanges !== "render-chain") {
     throw new MigrationDriftError(drifted);
@@ -1127,7 +1136,28 @@ function devIdpTokenSource(sys: SystemIR): DevIdpTokenSource | undefined {
   return {
     tokenUrl: `http://localhost:${hostPort}/realms/${realm}/protocol/openid-connect/token`,
     clientId,
+    // The realm's users, so a `test e2e … as { … }` block can sign in as the
+    // one whose claims it names.
+    ...(hasOnlyLiveBackends(sys) ? { users: devRealmUsers(sys) } : {}),
   };
+}
+
+/** The bundled realm's password users and the claims their tokens carry, read
+ *  off the realm document itself. */
+function devRealmUsers(sys: SystemIR): DevIdpUser[] {
+  const { users } = JSON.parse(renderKeycloakRealm(sys)) as {
+    users: {
+      username: string;
+      email: string;
+      credentials: { value: string }[];
+      attributes?: Record<string, string[]>;
+    }[];
+  };
+  return users.map((u) => ({
+    username: u.username,
+    password: u.credentials[0]!.value,
+    claims: { ...u.attributes, email: [u.email] },
+  }));
 }
 
 function renderKeycloakService(sys: SystemIR): string[] {
@@ -1310,7 +1340,7 @@ function renderKeycloakRealm(sys: SystemIR): string {
     //
     // The TENANCY claim is a uuid, not `demo-<field>` (#26): every registry's
     // self-scope matches `<registry>.id = <claim>` only for a uuid claim, so a
-    // `demo-org-id` tenant could never see its own registry row.  It is the
+    // `demo-tenant-id` tenant could never see its own registry row.  It is the
     // same `DEMO_TENANT_ID` enrichment seeds a first-boot registry row with
     // (`src/ir/enrich/demo-tenant.ts`), so the demo user starts with a tenant.
     demoAttributes[f.name] =
@@ -1396,6 +1426,7 @@ function renderKeycloakRealm(sys: SystemIR): string {
         }
       : {};
 
+  const secondTenantClaim = hasOnlyLiveBackends(sys) ? demoTenantClaim(sys) : undefined;
   const clientMappers = [...audienceMappers, ...claimMappers];
   const doc = {
     realm,
@@ -1492,6 +1523,23 @@ function renderKeycloakRealm(sys: SystemIR): string {
           ]
         : []),
       ...roleUsers,
+      // The second demo tenant's user (`src/ir/util/demo-tenant.ts`), holding
+      // no permission.
+      ...(secondTenantClaim
+        ? [
+            {
+              username: DEMO_OTHER_USER,
+              enabled: true,
+              email: `${DEMO_OTHER_USER}@example.com`,
+              firstName: "Demo",
+              lastName: "Other",
+              emailVerified: true,
+              credentials: [{ type: "password", value: DEMO_OTHER_USER, temporary: false }],
+              realmRoles: ["user", "offline_access"],
+              attributes: { ...demoAttributes, [secondTenantClaim]: [DEMO_OTHER_TENANT_ID] },
+            },
+          ]
+        : []),
     ],
   };
   return `${JSON.stringify(doc, null, 2)}\n`;

@@ -29,7 +29,7 @@ Eleven primitives: `int`, `long`, `decimal`, `money`, `string`, `bool`, `date`, 
 > **Declined — there is no `time` (time-of-day) scalar.** A time without a date has no defined ordering across a daylight-saving change, so `time` is refused with that reason (`Unknown type 'time'. Loom has no time-of-day type …`) rather than offered as a near miss. Use `datetime` for an instant, or `date` for a calendar day.
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   qty: int
   bigQty: long
   rate: decimal
@@ -189,7 +189,7 @@ follow-up if the ceiling ever pinches.
 `money` is **not** `decimal`. It is a distinct primitive with two guarantees: the **column is `DECIMAL(19, 4)`** (`MONEY_WIRE_SCALE`, `src/generator/money-scale.ts`), and the **wire representation is a string at a fixed scale of 4** (`"12.5"`, `"12.50"` and `"12"` all read back as `"12.5000"`, quantized half-even, so `0.12345` reads back as `"0.1234"` and `0.12355` as `"0.1236"`; `round` on `money` and `decimal` is half-even on the exact value on every backend) — never a float, so no JSON-number rounding can corrupt an amount in transit. The matching literal form is `money("10.50")` (a `STRING` argument, never a `DECIMAL`); see [Lexical structure](01-lexical-structure.md). `money` carries no currency dimension; pair it with a `Currency` enum in a value object when you need one.
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   rate: decimal
   total: money
 }
@@ -316,7 +316,7 @@ The operators are the comparisons (`==`, `<`, `>=`, …) between two dates. Arit
 None is queryable — a `find … where` compares a date column with a date parameter (`this.birthDate < cutoff`), which needs no intrinsic. A UI message formats one with the existing ICU spec, `"Born {p.birthDate, date, ::yMMMd}"`; the runtime renders it at local midnight of that day, so the day shown is the day stored in every zone.
 
 ```ddd
-aggregate Patient {
+aggregate Patient is optimisticallyConcurrent {
   birthDate: date
   nextVisit: date?
   derived birthYear: int = birthDate.year()
@@ -383,7 +383,7 @@ The corpus fixture `test/fixtures/corpus/date-scalar.ddd` drives create / update
 `duration` is the type of a temporal span. It has no field syntax (`d: duration` does not resolve) and no column; it exists so `datetime` arithmetic type-checks. It is produced by the intrinsics `days(n)` / `hours(n)` / `minutes(n)` (an `int` amount — `days(1.5)` is `loom.duration-arg-type`: *Fractional spans are written in the finer unit ('hours(36)', not 'days(1.5)')*; the wrong arity is `loom.duration-arity`) and by `datetime - datetime`. The closed rules (`temporalArithmetic` in `type-system.ts`): `datetime ± duration → datetime`, `datetime - datetime → duration`, `duration ± duration → duration`, `duration × int → duration`; everything else is rejected. Calendar-relative units (`months`, `years`) are deliberately absent — every unit is absolute. (The `DURATION` *token* — `15s`, `5m`, `1h` — is a separate literal admitted only in a `timerSource`'s `every:` clause; [Channels](14-apis-storage-resources-channels.md).)
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   placedAt: datetime
   derived dueAt: datetime = placedAt + days(3)
   derived overdue: bool = now() - placedAt > hours(48)
@@ -429,7 +429,7 @@ def overdue(self) -> bool:
 `File` is a primitive modelled on `json`: a JSONB-backed, wire-only value with no expression semantics, whose wire shape is the fixed record `FileRef = { url, key, contentType, size }`. The bytes live in an object store — a deployable hosting a `File`-bearing aggregate must bind a `kind: objectStore` dataSource (`storage blobs { type: localDisk }` or `s3`), else `loom.file-field-needs-object-storage`. Every backend then serves `POST /files` (multipart → `FileRef`) and `GET /files/{key}`; the page-side `FileUpload` / `FileLink` primitives are in [UI walker primitives](16-ui-walker-primitives.md).
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   reference: string
   attachment: File
 }
@@ -529,7 +529,7 @@ The target must carry an identity: an aggregate (an `abstract` base included) or
 valueObject Point { x: int  y: int }
 enum Color { red, green }
 
-aggregate Shape {
+aggregate Shape is optimisticallyConcurrent {
   origin: Point id   // error
   color: Color id    // error
 }
@@ -542,9 +542,9 @@ loom.id-target-not-identity: 'Point id' names a value object 'Point', which has 
 Hold a value object or enum directly (`origin: Point`, `color: Color`); reference another aggregate's root with `Customer id`.
 
 ```ddd
-aggregate Customer { name: string }
+aggregate Customer is optimisticallyConcurrent { name: string }
 
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   customer: Customer id
 }
 ```
@@ -604,7 +604,7 @@ On the wire the reference flattens to its id value (`customer: z.string()` / `Gu
 A trailing `[]` makes the field an array. For scalar/enum elements this is a native array column.
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   tags: string[]
 }
 ```
@@ -655,7 +655,7 @@ A collection of references (`X id[]`) or of value objects (`Money[]`) needs a ta
 `X id[]?` is refused everywhere: a reference collection is a set, and the empty set already means "none". Each refusal is `loom.collection-field-unpersisted`:
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   tags: Tag id[]?          // error: drop the '?'
   contains lines: Line[]
   entity Line { refs: Tag id[] }   // error: no join table for a part
@@ -677,7 +677,7 @@ A projection or workflow state field `refs: Order id[]` is stored as one `jsonb`
 A trailing `?` makes the field nullable: a `NULL`-able column and an optional/nullable host member and wire field. A `token` field may not be nullable (`loom.token-nullable`).
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   notes: string?
 }
 ```
@@ -713,7 +713,7 @@ field :notes, :string                 # migration: add :notes, :text, null: true
 **Nullable receivers.** Reading any member of a `T?` value — a field, `.length`, an intrinsic or a collection op — is rejected until the value is narrowed (`loom.nullable-receiver`). Every backend emits a bare dereference (`this._note.length` on a `string | null`) that the generated project's own compiler refuses or that crashes at runtime. A null test narrows the path it tests (including a `this.` path) in the part of the expression it decides: a ternary's branch, and the later operands of an `&&` (`!= null`) or `||` (`== null`) chain:
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   notes: string?
   shipTo: Address?
   derived trimmed: string = notes.trim()                               // loom.nullable-receiver
@@ -878,7 +878,7 @@ return httpCtx.json(orders.toWire(o) as z.infer<typeof OrderResponse>, 200);
 
 ```ddd
 context Sales {
-  aggregate Order has crud { ref: string }
+  aggregate Order is optimisticallyConcurrent, has crud { ref: string }
   criterion ByRef(ref: string) of Order = this.ref == ref
   queryHandler OrderByRef(ref: string): Order? {
     return Order.find(ByRef(ref))

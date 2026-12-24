@@ -63,7 +63,7 @@ const relationalSystem = `
   system Shop {
     subdomain Sales {
       context Ordering has handlers {
-        aggregate Customer {
+        aggregate Customer is optimisticallyConcurrent {
           email: string
           name: string
         }
@@ -126,7 +126,7 @@ describe("hono/drizzle generator — event-sourced concurrency rider", () => {
     expect(errors).toContain("export class ConcurrencyError extends Error {");
   });
 
-  it("a plain relational sibling is versioned by default and carries the 409 arm — default-on (M-T3.4)", async () => {
+  it("an `optimisticallyConcurrent` relational sibling carries the 409 arm", async () => {
     const files = await generateSystemFiles(relationalSystem);
     const repo = fileEndingWith(files, "/customer.repository.ts");
     const routes = fileEndingWith(files, "customer.routes.ts");

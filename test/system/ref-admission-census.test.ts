@@ -44,6 +44,7 @@ const FIXTURES = [
   "tenancy-gated",
   "policy-row-rules",
   "policy-row-rules-scaffolded",
+  "projection-abstract-base",
   "shareable",
   "tenant-membership",
 ] as const;
@@ -115,11 +116,15 @@ describe("reference admission census — every admitting save probes", () => {
     for (const leg of LEGS) {
       const { backend, persistence } = leg;
       const label = persistence ? `${backend}/${persistence}` : backend;
-      // A backend the fixture's sidecar lists under `frozenRefused` refuses the
-      // model, so it has no repository to read (the unfreeze-debt test proves
-      // the refusal).
-      const refused = corpusFeature(fixture)?.frozenRefused?.includes(backend) ?? false;
-      it.skipIf(refused)(
+      // A backend the fixture's sidecar does not list does not generate the
+      // model (a refusal), so there is no repository to read.  node's mikroorm
+      // save renders no observer, so it refuses a change-audited aggregate
+      // (`loom.observe-persistence-unsupported`).
+      const unlisted =
+        !(corpusFeature(fixture)?.backends.includes(backend) ?? true) ||
+        (persistence === "mikroorm" &&
+          corpusSourceFor(fixture, backend).includes("is changeAudited"));
+      it.skipIf(unlisted)(
         `${fixture} × ${label}: each admitting repository spells the probe`,
         async () => {
           const aggs = await admittingAggregates(fixture);

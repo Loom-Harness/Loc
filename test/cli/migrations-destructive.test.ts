@@ -8,9 +8,9 @@ import { describe, expect, it } from "vitest";
 // ---------------------------------------------------------------------------
 // CLI gate for the destructive-change policy (A8.3 / audit finding 19).
 // Recording a generation that would ADD a required (NOT NULL, no default)
-// column to a table the chain already created must abort — unless
-// `migrate add` gets --allow-destructive, which records the safe
-// add-nullable / backfill-TODO / SET NOT NULL sequence instead.
+// column to a table the chain already created must abort, with or without
+// --allow-destructive, until a migration block says what the rows already
+// there hold.  The flag records a change that loses data.
 // ---------------------------------------------------------------------------
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -34,7 +34,7 @@ const V1 = `
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Order { total: int }
+      aggregate Order is optimisticallyConcurrent { total: int }
     }
   }
   storage pg { type: postgres }
@@ -51,7 +51,7 @@ const V2 = `
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Order { total: int  status: string }
+      aggregate Order is optimisticallyConcurrent { total: int  status: string }
     }
   }
   storage pg { type: postgres }
@@ -63,6 +63,10 @@ system Shop {
 language Domain { term Order { plural: Orders } }
 `;
 
+// V3 drops the other column: data loss, which the flag accepts.
+const V3 = `migration "backfill-status" { Order.status := "new" }
+${V2.replace("total: int  status: string", "status: string")}`;
+
 /** Every chain file under `<dir>/migrations/`, as its path inside it. */
 const chainFiles = (dir: string): string[] =>
   (fs.readdirSync(path.join(dir, "migrations"), { recursive: true }) as string[])
@@ -71,7 +75,7 @@ const chainFiles = (dir: string): string[] =>
     .sort();
 
 describe("migrate add — destructive-change gate", () => {
-  it("aborts a NOT-NULL-add delta without --allow-destructive, then records it with the flag", () => {
+  it("aborts a NOT-NULL add until a backfill is declared", () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "loom-destructive-"));
     const dddPath = path.join(tmp, "main.ddd");
     const out = path.join(tmp, "out");
@@ -96,17 +100,16 @@ describe("migrate add — destructive-change gate", () => {
     expect(unrecorded.status).not.toBe(0);
     expect(unrecorded.stderr).toMatch(/not recorded in migrations\//);
 
-    // 3) With --allow-destructive the delta is recorded, marked as allowed,
-    //    and rendered through the safe add-nullable / backfill / SET NOT NULL
-    //    path.
-    const allowed = runCli(["migrate", "add", "add-status", dddPath, "--allow-destructive"]);
-    expect(allowed.status).toBe(0);
-    const entries = chainFiles(tmp).sort();
-    expect(entries).toHaveLength(2);
-    expect(
-      JSON.parse(fs.readFileSync(path.join(tmp, "migrations", entries[1]!), "utf8"))
-        .allowDestructive,
-    ).toBe(true);
+    // 3) The flag does not cover it: the SQL would fail on a populated table.
+    //    The message spells out the block to add.
+    const flagged = runCli(["migrate", "add", "add-status", dddPath, "--allow-destructive"]);
+    expect(flagged.status).not.toBe(0);
+    expect(flagged.stderr).toContain("{ Order.status := <value> }");
+    expect(chainFiles(tmp)).toHaveLength(1);
+
+    // 4) With the backfill declared it records, no flag needed.
+    fs.writeFileSync(dddPath, `migration "backfill-status" { Order.status := "new" }\n${V2}`);
+    expect(runCli(["migrate", "add", "add-status", dddPath]).status).toBe(0);
     expect(runCli(["generate", "system", dddPath, "-o", out]).status).toBe(0);
     const migDir = path.join(out, "api", "migrations");
     const delta = (fs.readdirSync(migDir, { recursive: true }) as string[])
@@ -115,10 +118,30 @@ describe("migrate add — destructive-change gate", () => {
       .join("\n");
     // The context defaults to its own `orders` Postgres schema, so the
     // relation is schema-qualified `orders.orders`.
-    expect(delta).toMatch(/ADD COLUMN "status" TEXT NULL/);
-    expect(delta).toMatch(/-- TODO backfill orders\.orders\.status/);
-    expect(delta).toMatch(/ALTER COLUMN "status" SET NOT NULL/);
+    expect(delta).toMatch(/ADD COLUMN "status" TEXT NOT NULL DEFAULT 'new'/);
 
     fs.rmSync(tmp, { recursive: true, force: true });
   });
+
+  // Its own case: each `runCli` starts a toolchain, so one test holding both
+  // scenarios outruns the timeout on a loaded runner.
+  it("aborts a drop until the flag", () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "loom-destructive-drop-"));
+    const dddPath = path.join(tmp, "main.ddd");
+    fs.writeFileSync(dddPath, V2);
+    expect(runCli(["migrate", "add", "initial", dddPath]).status).toBe(0);
+
+    fs.writeFileSync(dddPath, V3);
+    expect(runCli(["migrate", "add", "drop-total", dddPath]).status).not.toBe(0);
+    expect(runCli(["migrate", "add", "drop-total", dddPath, "--allow-destructive"]).status).toBe(0);
+    const entries = chainFiles(tmp);
+    expect(entries).toHaveLength(2);
+    expect(
+      JSON.parse(fs.readFileSync(path.join(tmp, "migrations", entries[1]!), "utf8"))
+        .allowDestructive,
+    ).toBe(true);
+
+    fs.rmSync(tmp, { recursive: true, force: true });
+    // Eight CLI processes: about 12s alone, past the 30s default on a loaded shard.
+  }, 120_000);
 });

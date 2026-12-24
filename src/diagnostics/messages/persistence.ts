@@ -267,6 +267,17 @@ export const messages = {
     "correlated EXISTS needs a second alias of the same table, which no query renderer emits; " +
     "compare the row's own fields directly, quantify over a different aggregate, or test it in " +
     "an application-layer gate ('requires' / 'when'), where the read is a query of its own.",
+  "loom.exists-unsupported#ref-membership": (p: {
+    aggregate: unknown;
+    source: unknown;
+    dName: unknown;
+    platform: unknown;
+  }) =>
+    `${p.source}: 'exists ${p.aggregate}' reaches a reference-collection membership ` +
+    `('….contains(…)' over an 'X id[]' field), which deployable '${p.dName}' ` +
+    `(platform: ${p.platform}) cannot spell inside a subquery. Move the membership outside the ` +
+    "'exists', model the collection as its own aggregate and quantify over that, or host the " +
+    "context on 'platform: node'.",
   "loom.exists-unsupported#storage": (p: { aggregate: unknown; source: unknown; why: unknown }) =>
     `${p.source}: 'exists ${p.aggregate}' — ${p.why}. An EXISTS subquery reads a relational ` +
     "state table, so both the quantified aggregate and the row it filters must be stored as " +
@@ -279,6 +290,15 @@ export const messages = {
     `aggregate '${p.name}': a 'filter' capability predicate is not selectable (${p.offending}). ` +
     `Capability filters install at the query layer, so they must lower to the queryable subset: ` +
     `comparisons, &&/||/!, parens, 'this.<column>' / 'this.<vo>.<sub>' refs, 'currentUser.<field>', literals.`,
+  "loom.criterion-not-selectable#ref-membership": (p: {
+    name: unknown;
+    dName: unknown;
+    platform: unknown;
+  }) =>
+    `aggregate '${p.name}': a row filter tests membership of a reference collection ` +
+    `('….contains(…)' over an 'X id[]' field), which deployable '${p.dName}' ` +
+    `(platform: ${p.platform}) cannot spell in a row filter. Read through a 'criterion' instead, ` +
+    "model the collection as its own aggregate, or host the context on 'platform: node'.",
   "loom.criterion-not-selectable#unknown-field": (p: {
     name: unknown;
     unknown: unknown;
@@ -369,14 +389,14 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.unique-ignoring-invalid": (p: { source: unknown; name: unknown }) =>
     `\`${p.source}\` on '${p.name}': \`ignoring tenantOwned\` keeps a key unique across every ` +
-    `org, so it belongs only on a \`tenantOwned\` aggregate, whose keys are otherwise unique ` +
-    `inside each org. '${p.name}' is not tenant-owned: drop the clause.`,
+    `tenant, so it belongs only on a \`tenantOwned\` aggregate, whose keys are otherwise unique ` +
+    `inside each tenant. '${p.name}' is not tenant-owned: drop the clause.`,
   "loom.unique-ignoring-invalid#capability": (p: {
     source: unknown;
     name: unknown;
     capability: unknown;
   }) =>
-    `\`${p.source}\` on '${p.name}': a unique key ignores only \`tenantOwned\` (the org ` +
+    `\`${p.source}\` on '${p.name}': a unique key ignores only \`tenantOwned\` (the tenant ` +
     `scope of its index); '${p.capability}' scopes no key.`,
 
   // ----------------------------------------------------------------------
@@ -426,25 +446,25 @@ export const messages = {
     `Move it into a queryHandler: \`let h = Orders.history(id)\` then \`return h\`.`,
   "loom.history-not-audited": (p: { handler: unknown; repoName: unknown; aggName: unknown }) =>
     `queryHandler '${p.handler}' reads '${p.repoName}.history(…)', but '${p.aggName}' keeps no history: ` +
-    `it needs an \`audited\` command and a response record with at least one field that is not managed or secret.`,
+    `the aggregate must be \`is changeAudited\`, with a response record with at least one field that is not managed or secret.`,
   "loom.findall-criterion-mismatch": (p: {
-    name: unknown;
+    owner: unknown;
     critName: unknown;
     candidate: unknown;
     repoName: unknown;
     aggName: unknown;
   }) =>
-    `workflow '${p.name}': criterion '${p.critName}' is over '${p.candidate}', but the criterion query on '${p.repoName}' queries '${p.aggName}'.  It needs a criterion 'of ${p.aggName}'.`,
+    `${p.owner}: criterion '${p.critName}' is over '${p.candidate}', but the criterion query on '${p.repoName}' queries '${p.aggName}'.  It needs a criterion 'of ${p.aggName}'.`,
   "loom.findall-criterion-arity": (p: {
-    name: unknown;
+    owner: unknown;
     critName: unknown;
     length: unknown;
     repoName: unknown;
     retrievalArgsLength: unknown;
   }) =>
-    `workflow '${p.name}': criterion '${p.critName}' takes ${p.length} argument(s), but the criterion query on '${p.repoName}' passed ${p.retrievalArgsLength}.`,
-  "loom.findall-no-page": (p: { name: unknown; critName: unknown; repoName: unknown }) =>
-    `workflow '${p.name}': criterion query '${p.critName}' on '${p.repoName}' reads the full result set — an unbounded list read.  Supply 'page: { offset: 0, limit: N }' to bound it.`,
+    `${p.owner}: criterion '${p.critName}' takes ${p.length} argument(s), but the criterion query on '${p.repoName}' passed ${p.retrievalArgsLength}.`,
+  "loom.findall-no-page": (p: { owner: unknown; critName: unknown; repoName: unknown }) =>
+    `${p.owner}: criterion query '${p.critName}' on '${p.repoName}' reads the full result set — an unbounded list read.  Supply 'page: { offset: 0, limit: N }' to bound it.`,
   "loom.repo-all-arg#integration-test": (p: { receiver: unknown }) =>
     `'${p.receiver}.all(…)' in a context 'test' reads the whole collection through the ` +
     `generated repository, which takes no criterion, retrieval, 'sort:' or 'page:' there. ` +

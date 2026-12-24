@@ -17,7 +17,7 @@ system Shop {
         operation confirm() { status := "confirmed" }
       }
       workflow Ship {
-        create(note: string) { let o = Order.create(status: note) }
+        create(note: string) { precondition note != "" }
       }
       projection OrderTotals {
         orders: int

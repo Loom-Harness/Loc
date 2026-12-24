@@ -20,7 +20,7 @@ A frontend is generated against the ONE backend its `targets:` names, so every a
 system Frontends {
   subdomain Sales {
     context Sales has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         status: string
         operation confirm() { }
@@ -690,6 +690,69 @@ ui Web {
   </Route>
   <Route path="*" element={…} />
 </Route>
+```
+
+## The tenant switcher
+
+`OrgSwitch { }` lists the tenants the caller can work in and switches the tab
+between them. It reads two routes of the api, each named as
+`<Api>.<handler>` with no parentheses:
+
+| Argument | Route | Gives |
+|---|---|---|
+| `mine:` | the caller's own memberships, each row `{ tenant, name, role }` (the tenancy block writes `MyMemberships`; `has routes` mounts it at `GET /me/memberships`) | "Your tenants" |
+| `others:` | a paged registry search with a query parameter (the tenancy block writes `SearchOrgs`; `has routes` mounts it at `GET /tenants/search`) | "Support access" |
+
+```ddd
+api PeopleApi has routes(of: Core)
+ui Web {
+  frame: Frame {
+    banner: {
+      end: OrgSwitch {
+        mine: PeopleApi.myMemberships,
+        others: PeopleApi.searchOrgs
+      }
+    }
+  }
+}
+```
+
+```ts
+// react: src/lib/tenant.ts — added to every request of the tab's api client
+return {
+  "x-tenant-context": current.tenant,
+  ...(current.reason ? { "x-access-reason": current.reason } : {}),
+};
+```
+
+"Support access" appears only when `others` answers more tenants than the
+caller has memberships in. Entering one asks for a reason, which the tab sends
+with every request until it leaves that tenant, and the frame shows it. The
+choice lasts per browser tab, and every live view is re-read on a switch. The
+`mine:` and `others:` requests carry no tenant header. A caller with one tenant
+and nothing to support sees nothing. A tenant is named by the registry's
+`display`, else `name`.
+
+The deployable behind the ui needs `tenant: user.<claim>` or `tenant: header`;
+a `path` source is refused (`loom.ui-tenant-switch-path-tenant`). A switcher whose
+argument names the wrong route is `loom.ui-tenant-switch-source`, and two that
+disagree are `loom.ui-tenant-switch-conflict`.
+
+**Links.** A link sends no header, so a link to a link-only route (one that
+answers a raw body or a redirect) carries the tab's tenant as the `tenant`
+query parameter, and the node backend reads it on those routes in place of
+`x-tenant-context`. Membership still decides entry; a tenant entered without one
+needs a reason, which a link cannot send, so the request answers 400. Every
+other route ignores the parameter. A route may not bind its own `tenant` query
+parameter (`loom.route-tenant-param-reserved`), and a frozen backend refuses the
+link.
+
+```ddd
+Anchor { "Export", href: SalesApi.exportOrders(since: d) }
+```
+
+```tsx
+<a href={tenantHref(`${API_BASE_URL}/orders.csv?${new URLSearchParams({ "since": String(d) })}`)}>Export</a>
 ```
 
 ## `has scaffold(...)`

@@ -31,7 +31,7 @@ const BARE = `context Sales {
  *  that ships today. */
 const TWO_UIS = `system Shop {
   context Orders {
-    aggregate Order { name: string }
+    aggregate Order is optimisticallyConcurrent { name: string }
   }
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }

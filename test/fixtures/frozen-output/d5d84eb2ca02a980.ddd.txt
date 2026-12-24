@@ -1,14 +1,14 @@
 
 system InvApp {
   subdomain S {
-    context C {
-      aggregate Product has crud {
+    context C has handlers {
+      aggregate Product is optimisticallyConcurrent, has crud {
         qty: int
         ratio: decimal
         invariant qty <= 99
         invariant ratio >= 0.5 && ratio <= 2.5
       }
-      aggregate Other { label: string }
+      aggregate Other is optimisticallyConcurrent { label: string }
     }
   }
   storage db { type: postgres }
@@ -19,7 +19,8 @@ system InvApp {
       body: Stack { CreateForm { of: Product } }
     }
   }
-  deployable api { platform: node contexts: [C] dataSources: [cState] port: 3000  serves: none }
+  api SApi has routes(of: S)
+  deployable api { platform: node contexts: [C] dataSources: [cState] port: 3000  serves: SApi }
   deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
 }
 

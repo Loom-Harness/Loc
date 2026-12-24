@@ -1,0 +1,485 @@
+// Phase ⑥ — the gates a `mask unless` field puts on others.
+//
+// Two things a caller does would tell them a hidden value, or change it,
+// with no value of the field in the answer:
+//
+//   - a read whose `where`, whose `sort:`, or a capability filter it runs under
+//     depends on the field answers it by which rows come back, and in what
+//     order (`applyMaskReadGates`);
+//   - an operation that puts the caller's own value into the field changes what
+//     they may not read (`applyMaskWriteGates`).
+//
+// Each inherits the mask predicate as a `requires`.  The predicate reads only
+// `currentUser` (`loom.field-mask-not-current-user`), never the row or what the
+// caller sent, so a right guess and a wrong one get the same answer.
+//
+// What a value was computed from is the label flow's answer (`mask-flow.ts`).
+
+import type {
+  AggregateIR,
+  CommandHandlerIR,
+  CriterionIR,
+  DomainServiceIR,
+  EnrichedBoundedContextIR,
+  EntityPartIR,
+  ExprIR,
+  FindIR,
+  OperationIR,
+  QueryHandlerIR,
+  RepositoryIR,
+  RetrievalIR,
+  SortTermIR,
+  StmtIR,
+  WorkflowIR,
+  WorkflowStmtIR,
+} from "../types/loom-ir.js";
+import {
+  walkExprDeep,
+  walkStmtExprsDeep,
+  walkWorkflowStmtExprsDeep,
+  walkWorkflowStmtsDeep,
+} from "../util/walk.js";
+import {
+  callerWrites,
+  entityNameOf,
+  exprKey,
+  type FieldRef,
+  type FlowScope,
+  labelOf,
+  partMemberKey,
+} from "./mask-flow.js";
+import {
+  allMaskPredicates,
+  carriesFieldMask,
+  conjoinPredicates,
+  flowScope,
+} from "./mask-members.js";
+
+/** A read's `ignoring` stance — which capability query-filters it skips. */
+interface BypassStance {
+  bypassAll?: boolean;
+  bypassCaps?: readonly string[];
+}
+
+/** The capability query-filters a read of `agg` runs under: every
+ *  `contextFilters` entry, minus the ones its `ignoring` stance bypasses. */
+function carriedFilters(agg: AggregateIR, stance: BypassStance | undefined): ExprIR[] {
+  if (stance?.bypassAll) return [];
+  const bypassed = new Set(stance?.bypassCaps ?? []);
+  return (agg.contextFilters ?? []).filter((_, i) => {
+    const cap = agg.contextFilterOrigins?.[i];
+    return cap === undefined || !bypassed.has(cap);
+  });
+}
+
+/** The rows a predicate can reach, by aggregate name: its own context's, and
+ *  through an `exists` those of any other context of the system. */
+type Rows = ReadonlyMap<string, AggregateIR>;
+
+/** Every predicate `e` runs per row of `agg`, with the aggregate whose row is
+ *  its `this`: itself, and the capability filters of each aggregate an
+ *  `exists` in it reads. */
+function predicatesRun(
+  agg: AggregateIR,
+  e: ExprIR,
+  rows: Rows,
+  entered: Set<string>,
+): { over: AggregateIR; pred: ExprIR }[] {
+  const out = [{ over: agg, pred: e }];
+  walkExprDeep(e, (n) => {
+    if (n.kind !== "exists" || entered.has(n.aggregate)) return;
+    entered.add(n.aggregate);
+    const read = rows.get(n.aggregate);
+    if (!read) return;
+    for (const f of carriedFilters(read, { bypassCaps: n.ignoring })) {
+      out.push(...predicatesRun(read, f, rows, entered));
+    }
+  });
+  return out;
+}
+
+/** The label scope of a predicate over `agg`: a name it reads off another
+ *  aggregate's row, or a contained part of one, is resolved in `rows`. */
+function rowScope(agg: AggregateIR, rows: Rows): FlowScope {
+  const own = flowScope(agg, allMaskPredicates(agg));
+  const holder = (name: string | undefined): AggregateIR | undefined => {
+    if (name === undefined || agg.parts.some((p) => p.name === name)) return undefined;
+    return rows.get(name) ?? [...rows.values()].find((a) => a.parts.some((p) => p.name === name));
+  };
+  const seenFrom = (name: string, at: AggregateIR): string | undefined =>
+    name === at.name ? undefined : name;
+  return {
+    memberLabel(owner, member) {
+      const at = holder(owner);
+      if (!at) return own.memberLabel(owner, member);
+      return flowScope(at, allMaskPredicates(at)).memberLabel(seenFrom(owner!, at), member);
+    },
+    functionOf(owner, name) {
+      const at = holder(owner);
+      return at
+        ? flowScope(at, new Map()).functionOf(seenFrom(owner!, at), name)
+        : own.functionOf(owner, name);
+    },
+  };
+}
+
+/** The member a `sort:` term orders by, as the mask table keys it: a member of
+ *  the row, or of a contained part the path steps into (`lines[].cost`). */
+function sortedMember(agg: AggregateIR, term: SortTermIR): string {
+  let owner: AggregateIR | EntityPartIR = agg;
+  for (const [i, { name }] of term.path.entries()) {
+    const held: string | undefined = owner.contains.find((c) => c.name === name)?.partName;
+    const part: EntityPartIR | undefined = agg.parts.find((p) => p.name === held);
+    if (!part || i === term.path.length - 1) {
+      return owner === agg ? name : partMemberKey(owner.name, name);
+    }
+    owner = part;
+  }
+  return "";
+}
+
+/** The predicate a read of `agg` must inherit, or undefined: the conjunction
+ *  of the mask predicates of every masked member its `where` (a find /
+ *  criterion / retrieval predicate), a capability filter it runs under, or its
+ *  `sort:` reads.  Ordering by a hidden value discloses it through row order as
+ *  surely as filtering on it does. */
+function readMaskOf(
+  agg: AggregateIR,
+  rows: Rows,
+  where: ExprIR | undefined,
+  stance: BypassStance | undefined,
+  sort?: readonly SortTermIR[],
+): ExprIR | undefined {
+  const read: ExprIR[] = [];
+  for (const pred of [where, ...carriedFilters(agg, stance)]) {
+    if (!pred) continue;
+    for (const run of predicatesRun(agg, pred, rows, new Set())) {
+      read.push(...labelOf(run.pred, rowScope(run.over, rows)).values());
+    }
+  }
+  const masks = allMaskPredicates(agg);
+  for (const term of sort ?? []) {
+    const mask = masks.get(sortedMember(agg, term));
+    if (mask) read.push(mask);
+  }
+  return conjoinPredicates(read);
+}
+
+// ── Write sinks ──────────────────────────────────────────────────────────────
+//
+// The gate is the mask predicate ALONE — never a comparison against the stored
+// value: `requires <value> == this.<f> || <mask>` would answer 204 for a
+// correct guess and 403 for a wrong one, an oracle on the hidden value one
+// guess at a time.
+//
+// A merge-patch update (RS-47) writes a field only when its key is present, so
+// its route evaluates the gate only then (`maskWritePresenceParam`, op-gates):
+// a patch that leaves the masked key out keeps the stored value and passes.
+// Every other operation always writes, so it requires the mask outright.
+
+/** A masked field an operation writes what the caller sent into. */
+interface MaskWrite {
+  /** The member as `maskWriteOf` names it: the field name on the root,
+   *  `<Part>.<field>` (`partMemberKey`) on a contained part. */
+  key: string;
+  /** The declaring entity's name, for the gate's 403 detail. */
+  owner: string;
+  field: string;
+  mask: ExprIR;
+}
+
+/** The masked fields `op` writes what its caller sent into, wherever the
+ *  assignment is: in its own body, in an operation it calls, or in the fold of
+ *  an event it raises.  A new row or part is not such a write: there is no
+ *  stored value to overwrite, and whoever adds it chose it. */
+function maskWrites(agg: AggregateIR, op: OperationIR): MaskWrite[] {
+  const entities = new Map([agg, ...agg.parts].map((e) => [e.name, e] as const));
+  const out: MaskWrite[] = [];
+  for (const { owner, field } of writtenByCaller(agg, op)) {
+    const mask = entities.get(owner)?.fields.find((f) => f.name === field)?.maskUnless;
+    const key = owner === agg.name ? field : partMemberKey(owner, field);
+    if (mask && !out.some((w) => w.key === key)) out.push({ key, owner, field, mask });
+  }
+  return out;
+}
+
+function writtenByCaller(agg: AggregateIR, op: OperationIR): FieldRef[] {
+  const entity = (name: string | undefined) =>
+    name === undefined || name === agg.name ? agg : agg.parts.find((p) => p.name === name);
+  return callerWrites(op, agg.name, agg.appliers, {
+    functionOf: (owner, name) => entity(owner)?.functions.find((fn) => fn.name === name),
+    operationOf: (owner, name) =>
+      owner === agg.name ? agg.operations.find((o) => o.name === name) : undefined,
+    partOf: (owner, member) =>
+      entity(owner)?.contains.find((c) => c.name === member)?.partName ??
+      entityNameOf(entity(owner)?.fields.find((f) => f.name === member)?.type),
+  });
+}
+
+/** Prepend each mask write gate to its operation — after the operation's own
+ *  leading `requires` run, so it hoists with them.  A private operation has no
+ *  route to gate: the operation that calls it carries the gate.  Idempotent: an
+ *  operation already carrying the gate is left alone. */
+export function applyMaskWriteGates<A extends AggregateIR>(agg: A): A {
+  if (!carriesFieldMask(agg)) return agg;
+  let changed = false;
+  const operations = agg.operations.map((op) => {
+    if (op.visibility === "private") return op;
+    const fresh = maskWrites(agg, op).filter(
+      (w) => !op.statements.some((st) => st.kind === "requires" && st.maskWriteOf === w.key),
+    );
+    if (fresh.length === 0) return op;
+    changed = true;
+    let lead = 0;
+    while (lead < op.statements.length && op.statements[lead]!.kind === "requires") lead++;
+    const gates: StmtIR[] = fresh.map((w) => ({
+      kind: "requires",
+      expr: structuredClone(w.mask),
+      source: `mask unless — only a caller who can read ${w.owner}.${w.field} may change it`,
+      maskWriteOf: w.key,
+    }));
+    return {
+      ...op,
+      statements: [...op.statements.slice(0, lead), ...gates, ...op.statements.slice(lead)],
+    };
+  });
+  return changed ? { ...agg, operations } : agg;
+}
+
+// ── Read-predicate sinks ─────────────────────────────────────────────────────
+
+/** A read gate widened by the mask predicate: `existing && mask`. */
+function withMask(existing: ExprIR | undefined, mask: ExprIR): ExprIR {
+  return existing ? conjoinPredicates([existing, mask])! : structuredClone(mask);
+}
+
+/** A find whose `where` reads a masked field inherits the mask as its gate,
+ *  so a caller who cannot read the field cannot probe it either.  Idempotent:
+ *  a gate that already conjoins the mask is not widened again. */
+function withFindGates(repos: RepositoryIR[], rows: Rows): RepositoryIR[] {
+  return repos.map((r) => {
+    const agg = rows.get(r.aggregateName);
+    if (!agg) return r;
+    let changed = false;
+    const finds = r.finds.map((f: FindIR) => {
+      const mask = readMaskOf(agg, rows, f.filter, f, f.defaultSort);
+      if (!mask || (f.requires && conjoins(f.requires, mask))) return f;
+      changed = true;
+      return { ...f, requires: withMask(f.requires, mask) };
+    });
+    return changed ? { ...r, finds } : r;
+  });
+}
+
+/** True when `gate` is `mask` or a conjunction that has `mask` as a term. */
+export function conjoins(gate: ExprIR, mask: ExprIR): boolean {
+  const k = exprKey(mask);
+  const terms: ExprIR[] = [];
+  const collect = (e: ExprIR): void => {
+    if (e.kind === "binary" && e.op === "&&") {
+      collect(e.left);
+      collect(e.right);
+    } else terms.push(e);
+  };
+  collect(gate);
+  return terms.some((t) => exprKey(t) === k);
+}
+
+/** Everything a body's reads resolve against. */
+interface ReadScope {
+  aggregates: Rows;
+  repos: ReadonlyMap<string, RepositoryIR>;
+  criteria: ReadonlyMap<string, CriterionIR>;
+  retrievals: ReadonlyMap<string, RetrievalIR>;
+  services: ReadonlyMap<string, DomainServiceIR>;
+}
+
+function readScope(ctx: EnrichedBoundedContextIR, aggregates: Rows): ReadScope {
+  return {
+    aggregates,
+    repos: new Map(ctx.repositories.map((r) => [r.name, r] as const)),
+    criteria: new Map(ctx.criteria.map((c) => [c.name, c] as const)),
+    retrievals: new Map(ctx.retrievals.map((r) => [r.name, r] as const)),
+    services: new Map((ctx.domainServices ?? []).map((d) => [d.name, d] as const)),
+  };
+}
+
+/** The masked predicate every repository read of a handler / workflow body
+ *  runs, per aggregate, in first-read order — the statement forms
+ *  (`repo-let` / `repo-run` / `if let`), the expression form (a `repo-read`
+ *  call), and, through each `reading` domain-service operation the body calls
+ *  (transitively), that operation's own reads.  The expression a body answers
+ *  is read like any other: `return Prices.known(p)` runs that service's
+ *  reads. */
+function bodyReadMasks(
+  statements: readonly WorkflowStmtIR[],
+  answered: ExprIR | undefined,
+  scope: ReadScope,
+): { agg: string; mask: ExprIR; filtered: boolean }[] {
+  const out: { agg: string; mask: ExprIR; filtered: boolean }[] = [];
+  const consider = (
+    aggName: string,
+    where: ExprIR | undefined,
+    stance: BypassStance | undefined,
+    sort?: readonly SortTermIR[],
+  ): void => {
+    const agg = scope.aggregates.get(aggName);
+    if (!agg) return;
+    const mask = readMaskOf(agg, scope.aggregates, where, stance, sort);
+    if (mask) {
+      out.push({
+        agg: aggName,
+        mask,
+        filtered: readMaskOf(agg, scope.aggregates, where, stance) !== undefined,
+      });
+    }
+  };
+  const find = (repoName: string, method: string | undefined): FindIR | undefined =>
+    method ? scope.repos.get(repoName)?.finds.find((f) => f.name === method) : undefined;
+  const criterionBody = (c: { name: string } | undefined): ExprIR | undefined =>
+    c?.name ? scope.criteria.get(c.name)?.body : undefined;
+  const visitedOps = new Set<string>();
+  // An expression-level read: a `reading` domain service's repository query,
+  // or a call into a domain service whose operation body reads.
+  const visitCall = (e: ExprIR): void => {
+    if (e.kind !== "call") return;
+    if (e.callKind === "repo-read" && e.repoRead) {
+      const r = e.repoRead;
+      const stance = r.bypassRead ?? r;
+      if (r.synthCriterion) consider(r.aggregate, criterionBody(r.synthCriterion), stance);
+      else if (r.retrievalName) {
+        const rt = scope.retrievals.get(r.retrievalName);
+        consider(r.aggregate, rt?.where, rt ?? stance, rt?.sort);
+      } else {
+        const f = find(r.repo, r.method);
+        consider(r.aggregate, f?.filter, f ?? stance, f?.defaultSort);
+      }
+    } else if (e.callKind === "domain-service" && e.serviceRef) {
+      const key = `${e.serviceRef.service}.${e.serviceRef.op}`;
+      if (visitedOps.has(key)) return;
+      visitedOps.add(key);
+      const op = scope.services
+        .get(e.serviceRef.service)
+        ?.operations.find((o) => o.name === e.serviceRef!.op);
+      for (const st of op?.body ?? []) walkStmtExprsDeep(st, visitCall);
+    }
+  };
+  for (const st of statements) {
+    walkWorkflowStmtsDeep(st, (n) => {
+      if (n.kind === "repo-let") {
+        const stance = n.bypassRead;
+        if (n.synthCriterion) consider(n.aggName, criterionBody(n.synthCriterion), stance);
+        else {
+          const f = find(n.repoName, n.method);
+          consider(n.aggName, f?.filter, stance ?? f, f?.defaultSort);
+        }
+      } else if (n.kind === "repo-run") {
+        if (n.synthCriterion) {
+          consider(n.aggName, criterionBody(n.synthCriterion), n, n.synthSort);
+        } else {
+          const rt = scope.retrievals.get(n.retrievalName);
+          consider(n.aggName, rt?.where, n.bypassAll || n.bypassCaps ? n : rt, rt?.sort);
+        }
+      } else if (n.kind === "if-let" && n.op !== "bound") {
+        const f = find(n.repoName, n.findMethod);
+        const stance = n.bypassRead ?? f;
+        consider(n.aggName, criterionBody(n.synthCriterion), stance);
+        consider(n.aggName, f?.filter, stance, f?.defaultSort);
+      }
+    });
+    walkWorkflowStmtExprsDeep(st, visitCall);
+  }
+  if (answered) walkExprDeep(answered, visitCall);
+  return out;
+}
+
+/** `statements` with a leading mask read gate per distinct masked predicate
+ *  its reads run — each marked `readGateOf` (it authorizes that read only,
+ *  like a `policy { read … }` handler gate).  A gate the body already leads
+ *  with (an authored copy) is not repeated, so the pass is idempotent. */
+function withMaskReadGates(
+  statements: WorkflowStmtIR[],
+  answered: ExprIR | undefined,
+  scope: ReadScope,
+): WorkflowStmtIR[] {
+  const masks = bodyReadMasks(statements, answered, scope);
+  if (masks.length === 0) return statements;
+  const keys = new Set<string>();
+  for (const st of statements) {
+    if (st.kind !== "requires") break;
+    keys.add(exprKey(st.expr));
+  }
+  const gates: WorkflowStmtIR[] = [];
+  for (const { agg, mask, filtered } of masks) {
+    const k = exprKey(mask);
+    if (keys.has(k)) continue;
+    keys.add(k);
+    gates.push({
+      kind: "requires",
+      expr: structuredClone(mask),
+      source: `mask unless — the read ${filtered ? "filters" : "orders"} ${agg} on a masked field`,
+      readGateOf: agg,
+    });
+  }
+  return gates.length === 0 ? statements : [...gates, ...statements];
+}
+
+/** Put the mask predicate ahead of every hand-written handler whose body
+ *  reads an aggregate through a predicate on a masked field — the handler
+ *  twin of `withFindGates`. */
+function withHandlerGates<H extends QueryHandlerIR | CommandHandlerIR>(
+  handlers: H[],
+  scope: ReadScope,
+): H[] {
+  return handlers.map((h) => {
+    if (h.extern) return h;
+    const statements = withMaskReadGates(h.statements, h.returnValue, scope);
+    return statements === h.statements ? h : { ...h, statements };
+  });
+}
+
+/** The workflow twin: every command-triggered `create` — a caller's own
+ *  route — inherits the mask gates of the reads its body makes.  An
+ *  event-triggered `create` or an `on(…)` reactor runs as the system
+ *  principal on an event, with no caller to probe anything, so it is left
+ *  alone.  The deprecated `statements` facade (the primary create's body)
+ *  follows its create. */
+function withWorkflowGates(workflows: WorkflowIR[], scope: ReadScope): WorkflowIR[] {
+  return workflows.map((wf) => {
+    let changed = false;
+    const creates = wf.creates.map((c) => {
+      if (c.triggerKind !== "command") return c;
+      const statements = withMaskReadGates(c.statements, c.returnValue, scope);
+      if (statements === c.statements) return c;
+      changed = true;
+      return { ...c, statements };
+    });
+    if (!changed) return wf;
+    const primary = wf.creates.find((c) => c.name === null) ?? wf.creates[0];
+    const facade =
+      primary && primary.triggerKind === "command"
+        ? withMaskReadGates(wf.statements, primary.returnValue, scope)
+        : wf.statements;
+    return { ...wf, creates, statements: facade };
+  });
+}
+
+/** Gate every read of `contexts`, one system's, that a masked field shapes.
+ *  Over all of them at once: an `exists` may read a row of another context. */
+export function applyMaskReadGates<C extends EnrichedBoundedContextIR>(contexts: C[]): C[] {
+  const all = contexts.flatMap((c) => c.aggregates);
+  if (!all.some(carriesFieldMask)) return contexts;
+  return contexts.map((ctx) => {
+    // The context's own aggregate wins over one that shares its name.
+    const rows: Rows = new Map([...all, ...ctx.aggregates].map((a) => [a.name, a] as const));
+    const repositories = withFindGates(ctx.repositories, rows);
+    const scope = readScope({ ...ctx, repositories }, rows);
+    return {
+      ...ctx,
+      repositories,
+      queryHandlers: withHandlerGates(ctx.queryHandlers, scope),
+      commandHandlers: withHandlerGates(ctx.commandHandlers, scope),
+      workflows: withWorkflowGates(ctx.workflows, scope),
+    };
+  });
+}

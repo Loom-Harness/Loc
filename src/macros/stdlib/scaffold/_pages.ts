@@ -216,7 +216,12 @@ export function pagesForAggregate(agg: Aggregate, ui: Ui, routed?: string): Page
       // the loaded record and a `this.<field>` param default seeds from it.  The
       // outer Stack testid (`<plural>-detail`) anchors the e2e page-objects.
       body: callExpr("Stack", [
-        ...scaffoldDetailsParts(agg, { apiHandle, api, withOperations: true }),
+        ...scaffoldDetailsParts(agg, {
+          apiHandle,
+          api,
+          withOperations: true,
+          withDelete: uiReadsThroughApis(ui),
+        }),
         { name: "testid", value: stringLit(`${pluralSnake}-detail`) },
       ]),
       menu: { hidden: boolLit(true) },

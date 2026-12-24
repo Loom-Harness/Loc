@@ -1,11 +1,11 @@
-// A workflow calls the same value-returning operation twice on one aggregate
+// A command handler calls the same value-returning operation twice on one aggregate
 // handle, and the operation also emits an event.  Every backend applies both
 // calls to the handle in memory and saves it once, so the row ends with both
 // changes and its version moves by one.
 system WorkflowOpTwiceEmitting {
   subdomain Stock {
     context Stock has handlers {
-      aggregate Bin has crud {
+      aggregate Bin is optimisticallyConcurrent, has crud {
         name: string
         stock: int
 
@@ -18,18 +18,19 @@ system WorkflowOpTwiceEmitting {
 
       event Taken { bin: Bin id, n: int }
 
-      workflow drain {
-        create(b: Bin id) {
-          let x = Bin.get(b)
-          let a = x.take(1)
-          x.take(2)
-          precondition a >= 0
-        }
+      command Drain { b: Bin id }
+      commandHandler Drain(cmd: Drain) {
+        let x = Bin.get(cmd.b)
+        let a = x.take(1)
+        x.take(2)
+        precondition a >= 0
       }
     }
   }
 
-  api StockApi has routes(of: Stock)
+  api StockApi has routes(of: Stock) {
+    route POST "/drain" send Stock.Drain
+  }
   storage pg { type: postgres }
   resource stockState { for: Stock, kind: state, use: pg }
   deployable d {
@@ -42,7 +43,7 @@ system WorkflowOpTwiceEmitting {
 
   test e2e "two calls of an emitting returning operation on one handle save once" against d {
     let bin = api.bins.create({ name: "main", stock: 10 })
-    api.drain.run({ b: bin.id })
+    api.stock.drain({ b: bin.id })
     let after = api.bins.getById(bin.id)
     expect(after.stock).toBe(7)
 
@@ -59,5 +60,4 @@ system WorkflowOpTwiceEmitting {
 
 language Domain {
   term Bin { plural: Bins }
-  term drain { plural: drains }
 }

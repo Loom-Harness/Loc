@@ -445,8 +445,8 @@ function emitWorkflow(wf: WorkflowSpec, aggs: readonly AggSpec[]): string {
     return (
       `      workflow ${wf.name} {\n` +
       `        create(${params}) {\n` +
-      `          let built = ${agg.name}.create(${assigns})\n` +
-      `          emit ${wf.event} { item: built.id, at: now() }\n` +
+      `          let built = send Create${agg.name}Command { ${assigns} }\n` +
+      `          emit ${wf.event} { item: built, at: now() }\n` +
       `        }\n      }`
     );
   }

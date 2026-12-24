@@ -22,6 +22,7 @@ import {
 } from "../../ir/enrich/codec.js";
 import type { TypeIR } from "../../ir/types/loom-ir.js";
 import type { ColumnType } from "../../ir/types/migrations-ir.js";
+import { isLocalSchemaRef } from "../_imports/ts.js";
 import { numericEncode } from "../_numeric/target.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
 
@@ -96,12 +97,9 @@ export interface MikroScalar {
  *
  *  A `decimal` pins `columnType` because MikroORM's bare `type: "decimal"`
  *  DEFAULTS to `numeric(10,0)`, which rounds every fractional value to an
- *  integer on store (9.99 → 10).
- *
- *  `File` is a `json` column in the fact, but this adapter maps it to a plain
- *  string — a divergence kept byte-identical here, to be fixed in the adapter. */
+ *  integer on store (9.99 → 10). */
 export function mikroScalar(name: CodecPrimitive): MikroScalar {
-  if (name === "string" || name === "File") return { mikro: "string", ts: "string" };
+  if (name === "string") return { mikro: "string", ts: "string" };
   const c = scalarCodec(name).column;
   switch (c.kind) {
     case "int":
@@ -220,13 +218,16 @@ export function tsEnvelopeInstant(dateExpr: string): string {
 export const FILE_REF_ZOD =
   'z.object({ url: z.string(), key: z.string(), contentType: z.string(), size: z.number().int() }).openapi("FileRef")';
 
-/** The `null | undefined` spelling of a zod schema.  A named `FileRef` takes a
- *  union instead of `.nullish()`: the spec generator folds `.nullish()` on a
- *  registered schema into the shared `FileRef` component (making every
- *  required `File` nullable too) and leaves the property a bare `$ref`, while a
- *  union keeps the property `anyOf: [FileRef, null]`. */
+/** The `null | undefined` spelling of a zod schema.  The spec generator folds
+ *  `.nullish()` on a registered schema into the shared component, which makes
+ *  every other use of that component nullable too.  So a named `FileRef` takes a
+ *  union (the property publishes `anyOf: [FileRef, null]`), and a named enum or
+ *  value-object schema is wrapped in `z.lazy` (the property publishes
+ *  `oneOf: [$ref, null]`, and a refused value reports the schema's own issue,
+ *  where a union would report `invalid_union`). */
 export function nullishZod(z: string): string {
-  return z === FILE_REF_ZOD ? `z.union([${FILE_REF_ZOD}, z.null()]).optional()` : `${z}.nullish()`;
+  if (z === FILE_REF_ZOD) return `z.union([${FILE_REF_ZOD}, z.null()]).optional()`;
+  return isLocalSchemaRef(z) ? `z.lazy(() => ${z}).nullish()` : `${z}.nullish()`;
 }
 
 /** Whether {@link nullishZod} already spelled `z` as nullable. */

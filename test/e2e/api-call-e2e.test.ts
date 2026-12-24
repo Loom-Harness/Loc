@@ -120,7 +120,7 @@ function cacheDir(backend: string, name: string): string {
   mkdirSync(dir, { recursive: true });
   // The Gradle container reads init scripts from its user home's init.d: with
   // LOOM_E2E_GRADLE_INIT set, plugins and dependencies resolve through the
-  // Maven Central mirror (repo.maven.apache.org answers 429 under load).
+  // Maven Central mirror (repo.maven.apache.tenant answers 429 under load).
   const init = process.env.LOOM_E2E_GRADLE_INIT;
   if (name === "gradle" && init) {
     mkdirSync(join(dir, "init.d"), { recursive: true });
@@ -320,7 +320,7 @@ system Acme {
     // \`getHandler\` + \`getRoute\` serve \`GET /api/orders/by_code?code=\`,
     // the callee-side read the write test below verifies through.
     context Orders has handlers, getHandler(of: ByCode) {
-      aggregate Order is auditable has crud {
+      aggregate Order is timestamped, attributed has crud {
         code: string
         status: string
       }
@@ -334,7 +334,7 @@ system Acme {
       workflow fulfil {
         create(orderId: Orders.Order id) {
           let o = orders.getOrderById(orderId)
-          let s = Shipment.create(orderCode: o.code, status: "Pending")
+          send CreateShipmentCommand { orderCode: o.code, status: "Pending" }
         }
       }
       // A WRITE through the typed client: the row is created in the CALLEE's
@@ -342,7 +342,7 @@ system Acme {
       workflow placeOrder {
         create(code: string) {
           let created = orders.createOrder({ code: code, status: "Draft" })
-          let s = Shipment.create(orderCode: code, status: "Placed")
+          send CreateShipmentCommand { orderCode: code, status: "Placed" }
         }
       }
       // A COLLECTION read through the typed client — the callee's paged
@@ -351,7 +351,7 @@ system Acme {
         create(label: string) {
           let listing = orders.listOrders()
           let note = match { listing.total > 0 => "SEEN", else => "EMPTY" }
-          let s = Shipment.create(orderCode: label, status: note)
+          send CreateShipmentCommand { orderCode: label, status: note }
         }
       }
     }

@@ -35,6 +35,7 @@ export {
   validateStampSupport,
 } from "./principal-guard-checks.js";
 export {
+  validateAbstractProjectionSources,
   validateColumnlessProjectionSources,
   validateCrossContextRepositoryProjections,
   validateDocumentAggregationFilters,
@@ -48,7 +49,6 @@ export {
 } from "./resource-capability-checks.js";
 export {
   backendPlatformsHostingEachContext,
-  validateAuditedOperationSupport,
   validateEventSourcedStorage,
   validateFieldMask,
   validateInheritanceStorage,

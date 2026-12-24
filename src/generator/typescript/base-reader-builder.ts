@@ -56,6 +56,7 @@ import {
   routesModule,
 } from "./layout.js";
 import { ownHandle } from "./own-handle.js";
+import { synthProjectionFinds } from "./projection-finds.js";
 import { renderTsExpr } from "./render-expr.js";
 import { hydrateRootExpr } from "./repository-find-hydrate.js";
 import {
@@ -140,6 +141,42 @@ function renderImport(spec: ImportSpec, used: (n: string) => boolean): string[] 
 const repoCtor = (n: string): string => `${n}Repository`;
 const repoField = (n: string): string => `${N.stem(n)}Repo`;
 
+const projectionFindNames = (base: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): string[] =>
+  synthProjectionFinds(base.name, ctx).map((f) => f.name);
+
+/** The reads other emitters call on a base by name: the bulk load of a
+ *  projection `join`, and each query-time projection `from <Base>`.  Both merge
+ *  the concrete repositories' own reads, so every concrete's whole read scope
+ *  applies, in the one global `id` order. */
+function mergedReadLines(
+  base: EnrichedAggregateIR,
+  concretes: EnrichedAggregateIR[],
+  finds: readonly string[],
+): string[] {
+  const merged = (name: string, params: string, args: (c: EnrichedAggregateIR) => string) => [
+    `  async ${name}(${params}): Promise<${base.name}[]> {`,
+    `    const results = await Promise.all([`,
+    ...concretes.map((c) => `      this.${repoField(c.name)}.${name}(${args(c)}),`),
+    `    ]);`,
+    `    const merged: ${base.name}[] = results.flat();`,
+    `    return merged.sort((a, b) => ((a.id as string) < (b.id as string) ? -1 : (a.id as string) > (b.id as string) ? 1 : 0));`,
+    `  }`,
+    "",
+  ];
+  // A projection's parameters are the same on every concrete's find.
+  const first = concretes[0]!.name;
+  return [
+    ...merged(
+      "findManyByIds",
+      `ids: ${TT.Ids}.${base.name}Id[]`,
+      (c) => `ids as unknown as ${TT.Ids}.${c.name}Id[]`,
+    ),
+    ...finds.flatMap((name) =>
+      merged(name, `...args: Parameters<${repoCtor(first)}["${name}"]>`, () => "...args"),
+    ),
+  ];
+}
+
 /** The read-only `<Base>Repository` for a TPH (`sharedTable`) hierarchy: one
  *  select over the shared table per read, dispatching each row on `kind`. */
 export function buildBaseReaderFile(
@@ -212,6 +249,7 @@ export function buildBaseReaderFile(
     `    return { items: await this.hydrate(rows), page, pageSize, total, totalPages };`,
     `  }`,
     "",
+    ...mergedReadLines(base, concretes, projectionFindNames(base, ctx)),
     ...toWireLines(base, read, masked),
     "",
     `  private async hydrate(rows: (typeof schema.${table}.$inferSelect)[]): Promise<${base.name}[]> {`,
@@ -302,6 +340,7 @@ function toWireLines(
 export function buildTpcBaseReaderFile(
   base: EnrichedAggregateIR,
   concretes: EnrichedAggregateIR[],
+  ctx: EnrichedBoundedContextIR,
   read: PolymorphicRead,
   masked: ReadonlySet<string>,
   persistence: "drizzle" | "mikroorm" = "drizzle",
@@ -343,6 +382,7 @@ export function buildTpcBaseReaderFile(
     `    return { items: merged.slice(offset, offset + pageSize), page, pageSize, total, totalPages };`,
     `  }`,
     "",
+    ...mergedReadLines(base, concretes, projectionFindNames(base, ctx)),
     ...toWireLines(base, read, masked),
     `}`,
   );
@@ -439,6 +479,7 @@ export function buildMikroBaseReaderFile(
     `    return { items: await this.hydrate(rows), page, pageSize, total, totalPages };`,
     `  }`,
     "",
+    ...mergedReadLines(base, concretes, projectionFindNames(base, ctx)),
     ...toWireLines(base, read, masked),
     "",
     `  private async hydrate(rows: ${rootRow}[]): Promise<${base.name}[]> {`,

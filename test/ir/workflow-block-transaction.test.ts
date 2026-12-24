@@ -19,15 +19,22 @@ system S {
   subdomain M { context C {
     error Declined { reason: string }
     payload Receipt { left: int }
-    aggregate Account has crud {
+    aggregate Account is optimisticallyConcurrent, has crud {
       balance: int
       operation withdraw(amt: int) { precondition amt <= balance  balance := balance - amt }
     }
+    command WithdrawAccount { id: Account id  amt: int }
+    commandHandler WithdrawAccount(cmd: WithdrawAccount) {
+      let o = Account.get(cmd.id)
+      o.withdraw(cmd.amt)
+    }
+
     workflow Pay${keyword} {
       create(account: Account id, amt: int): Receipt or Declined {
         let a = Account.get(account)
-        a.withdraw(amt)
-        return Receipt { left: a.balance }
+        send WithdrawAccount { id: account, amt: amt }
+        let aNow = Account.get(account)
+        return Receipt { left: aNow.balance }
       }
     }
   } }

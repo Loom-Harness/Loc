@@ -252,9 +252,9 @@ export default defineMacro({
 ```
 ```ddd
 context C {
-  aggregate Doc has noted { title: string }
+  aggregate Doc is optimisticallyConcurrent, has noted { title: string }
   // unfolds to, beside Doc:
-  aggregate DocNote { text: string }
+  aggregate DocNote is optimisticallyConcurrent { text: string }
 }
 ```
 
@@ -314,7 +314,7 @@ export default defineMacro({
 Usage:
 
 ```ddd
-aggregate Order has tagged {
+aggregate Order is optimisticallyConcurrent, has tagged {
   total: int
 }
 ```
@@ -322,7 +322,7 @@ aggregate Order has tagged {
 …lowers to:
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   total: int
   tag: string                          // <- spliced by `tagged`
 }

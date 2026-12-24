@@ -41,6 +41,7 @@ import {
   camelId,
   listCallName,
   opCreate,
+  opDestroy,
   opGetById,
   opHandler,
   opOperation,
@@ -148,6 +149,15 @@ function removesRecordFromReads(op: Operation): boolean {
       s.value?.$type === "BoolLit" &&
       s.value.value === "true",
   );
+}
+
+/** The unnamed `destroy` (written, or added by `has crud`). */
+function hasCanonicalDestroy(agg: Aggregate): boolean {
+  return agg.members.some((m) => m.$type === "Destroy" && !m.name);
+}
+
+function softDeletes(agg: Aggregate): boolean {
+  return agg.members.some((m) => m.$type === "Operation" && removesRecordFromReads(m));
 }
 
 /** `scaffoldOperations` — scaffolds the Detail page's operation surface:
@@ -790,6 +800,9 @@ export function scaffoldDetailsParts(
      *  read as `SalesApi.getOrderById(id: id)`. */
     api?: string;
     withOperations?: boolean;
+    /** Offer the hard delete.  Set for a ui on the reference pair only: a
+     *  frozen target takes no new rendering. */
+    withDelete?: boolean;
   } = {},
 ): Array<{ name?: string; value: Expression }> {
   const slug = routeSegmentFor(agg.name);
@@ -807,6 +820,18 @@ export function scaffoldDetailsParts(
   const dataExtras: Expression[] = [...related];
   if (opts.withOperations && hasPublicOps)
     dataExtras.push(scaffoldOperations(agg, cellVar, opts.api));
+  // The hard delete the api serves (`DELETE /<plural>/{id}`).  A soft-deletable
+  // aggregate already offers its delete as an operation above, and a second
+  // button that destroys the row for good would sit beside it.
+  if (opts.withDelete && hasCanonicalDestroy(agg) && !softDeletes(agg))
+    dataExtras.push(
+      callExpr("DestroyForm", [
+        opts.api
+          ? { value: memberAccess(nameRefExpr(opts.api), camelId(opDestroy(agg.name))) }
+          : { name: "of", value: nameRefExpr(agg.name) },
+        { name: "testid", value: stringLit(`${slug}-destroy`) },
+      ]),
+    );
   const dataBody =
     dataExtras.length === 0
       ? card
@@ -1142,7 +1167,7 @@ function valueObjectColumns(
   vo: ValueObject,
 ): PartColumn[] {
   const out: PartColumn[] = [];
-  for (const lf of propertiesOf(vo.members)) {
+  for (const lf of apiVisibleProperties(vo.members)) {
     if (lf.type.array) continue;
     const name = String(lf.name);
     const label = `${labelPrefix} ${humanize(name)}`;
@@ -1169,7 +1194,7 @@ function valueObjectRows(
   vo: ValueObject,
 ): Array<{ name?: string; value: Expression }> {
   const out: Array<{ name?: string; value: Expression }> = [];
-  for (const lf of propertiesOf(vo.members)) {
+  for (const lf of apiVisibleProperties(vo.members)) {
     if (lf.type.array) continue;
     const name = String(lf.name);
     const label = `${labelPrefix} ${humanize(name)}`;
@@ -1416,18 +1441,18 @@ export interface ListShape {
  *    field would as readily pick a foreign key as a name).
  *  - The stored fields `display` reads directly are already on screen inside
  *    the label, so they do not get a column of their own.
- *  - The `auditable` bookkeeping fields in {@link AUDIT_LIST_HIDDEN} drop.
+ *  - The `timestamped` / `attributed` bookkeeping fields in {@link AUDIT_LIST_HIDDEN} drop.
  *  - At most {@link MAX_LIST_COLUMNS} data columns remain, in declaration
  *    order. */
 export function listShapeForAggregate(agg: Aggregate): ListShape {
   const label = listLabelFor(agg);
   const caps = (agg as { [CAPABILITIES_TAG]?: string[] })[CAPABILITIES_TAG] ?? [];
-  const audited = caps.includes("auditable");
+  const stamped = caps.includes("timestamped") || caps.includes("attributed");
   const shown = new Set<string>(label ? [label.name, ...labelReads(agg, label)] : []);
   const props = userFacingProperties(agg).filter(
     (p) =>
       !shown.has(String(p.name)) &&
-      !(audited && p.access === "managed" && AUDIT_LIST_HIDDEN.has(String(p.name))),
+      !(stamped && p.access === "managed" && AUDIT_LIST_HIDDEN.has(String(p.name))),
   );
   return { label, columns: columnsFromProperties(props).slice(0, MAX_LIST_COLUMNS) };
 }
@@ -1509,7 +1534,11 @@ function userFacingProperties(agg: Aggregate): Property[] {
  *  renders. */
 function isConcurrencyToken(agg: Aggregate, p: Property): boolean {
   const caps = (agg as { [CAPABILITIES_TAG]?: string[] })[CAPABILITIES_TAG] ?? [];
-  return caps.includes("versioned") && p.access === "token" && p.name === VERSIONED_TOKEN_FIELD;
+  return (
+    caps.includes("optimisticallyConcurrent") &&
+    p.access === "token" &&
+    p.name === VERSIONED_TOKEN_FIELD
+  );
 }
 
 /** Dispatch a field's display `kind` from its AST type.  Arrays never have a
@@ -1525,7 +1554,7 @@ function kindForType(type: TypeRef, voAsText: boolean): ColumnKind | null {
     // cell/row renders as `IdLink(of: <Agg>)`, whose markup is a link to the
     // aggregate's conventional `/<plural-snake>/{id}` detail route — but the
     // principal has no `aggregate User`, so no `/users` route is ever
-    // registered and `auditable`'s `createdBy`/`updatedBy` link straight into
+    // registered and `timestamped` / `attributed`'s `createdBy`/`updatedBy` link straight into
     // the router's catch-all.  (Live today on a checked-in model:
     // `https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/audits/models/claimshub-v3.ddd` emits eight `/users/${…}` links
     // across its list and detail pages.)  Render it for what it is instead —

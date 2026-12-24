@@ -23,7 +23,7 @@
 // wherever it is also evaluated as code (a criterion's `IsSatisfiedBy`).
 //
 // Scope: ordinary filters and queries only.  An AUTHORIZATION predicate — a
-// principal term (`currentUser…`, `organizationContext…`) — keeps its own rule
+// principal term (`currentUser…`, `currentTenant…`) — keeps its own rule
 // (an absent claim admits nothing; owner ruling 312), so any comparison that
 // reads the principal is left exactly as written, and the capability / policy /
 // tenancy scopes and write scopes are never passed through here.
@@ -64,7 +64,7 @@ function rootedInRow(e: ExprIR): boolean {
 function readsPrincipal(e: ExprIR): boolean {
   let found = false;
   walkExprDeep(e, (n) => {
-    if (n.kind === "ref" && (n.refKind === "current-user" || n.name === "organizationContext")) {
+    if (n.kind === "ref" && (n.refKind === "current-user" || n.name === "currentTenant")) {
       found = true;
     }
   });

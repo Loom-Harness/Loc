@@ -52,7 +52,7 @@ system Shop {
   subdomain Sales {
     context Orders has handlers {
       enum OrderStatus { Draft Confirmed }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         total: money
         status: OrderStatus
@@ -110,7 +110,11 @@ async function fixture(): Promise<Fixture> {
     ctx,
     contract,
     projections: clientProjections(contract, ["Orders"]),
-    scope: { enums: contract.wire.enums, usesMoney: true },
+    scope: {
+      enums: contract.wire.enums,
+      valueObjects: contract.wire.valueObjects,
+      usesMoney: true,
+    },
   };
 }
 

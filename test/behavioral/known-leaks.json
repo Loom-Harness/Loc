@@ -1,16 +1,5 @@
 {
-  "leaks": [
-    {
-      "app": "masked-copy/d",
-      "finding": "mask read Emp.pay GET /api/notes",
-      "issue": "#7862"
-    },
-    {
-      "app": "masked-copy/d",
-      "finding": "mask read Emp.pay GET /api/notes/{id}",
-      "issue": "#7862"
-    }
-  ],
+  "leaks": [],
   "declared": [
     {
       "app": "find-bypass/d",
@@ -51,12 +40,22 @@
       "app": "inheritance-read-restrictions/d",
       "finding": "tenancy read Car GET /api/cars/by_plate_any_tenant",
       "why": "the handler reads `ignoring tenantOwned`"
+    },
+    {
+      "app": "projection-abstract-base/d",
+      "finding": "tenancy read Flat GET /api/projections/units_ever",
+      "why": "the projection reads `ignoring *`"
+    },
+    {
+      "app": "projection-abstract-base/d",
+      "finding": "tenancy read Shop GET /api/projections/units_ever",
+      "why": "the projection reads `ignoring *`"
     }
   ],
   "refused": [
     {
       "model": "provenance-inputs",
-      "code": "loom.provenanced-mask-leak"
+      "code": "loom.mask-flow"
     },
     {
       "model": "service-operation-gate",
@@ -67,7 +66,15 @@
       "code": "loom.mask-flow"
     },
     {
+      "model": "service-operation-gate",
+      "code": "loom.domain-service-changes-aggregate"
+    },
+    {
       "model": "payload-copy",
+      "code": "loom.mask-flow"
+    },
+    {
+      "model": "masked-copy",
       "code": "loom.mask-flow"
     }
   ],

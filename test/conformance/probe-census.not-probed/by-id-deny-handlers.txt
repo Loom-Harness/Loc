@@ -1,1 +1,0 @@
-d: requires on GET /api/store/secrets/{id} :: the gate runs once the body has found its row, and the probe does not know which rows GET /api/store/secrets/{id} looks for

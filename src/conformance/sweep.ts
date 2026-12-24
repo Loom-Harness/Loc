@@ -33,7 +33,7 @@
 import type { ExprIR, TypeIR } from "../ir/types/loom-ir.js";
 import { walkExprDeep } from "../ir/util/walk.js";
 import { snake } from "../util/naming.js";
-import { ACCESS_REASON_HEADER, ORG_CONTEXT_HEADER } from "../util/principal.js";
+import { ACCESS_REASON_HEADER, CURRENT_TENANT_HEADER } from "../util/principal.js";
 import { type EvalEnv, holds, mentionedLiterals, rowFieldsRead, userFieldsRead } from "./eval.js";
 import type { OpenApiDoc } from "./probes.js";
 import type { SweepFacts, TableFacts } from "./sweep-facts.js";
@@ -212,6 +212,40 @@ interface Cell {
 
 type Owner = "A" | "B" | undefined;
 
+/** Where an answer shows a value of the trail: in a stored entry's
+ *  `targetId`, `before` or `after`, or in one change a row's history lists. */
+type Recorded = "row" | "change";
+
+/** The markers an answer shows nowhere but in those members. */
+function recordedIn(body: string): ReadonlyMap<string, Recorded> {
+  const out = new Map<string, Recorded>();
+  let answer: unknown;
+  try {
+    answer = JSON.parse(body);
+  } catch {
+    return out;
+  }
+  const elsewhere = new Set<string>();
+  const walk = (v: unknown, inChanges: boolean): void => {
+    if (v === null || typeof v !== "object") {
+      for (const m of markersIn(v)) elsewhere.add(m);
+      return;
+    }
+    for (const [k, x] of Object.entries(v)) {
+      if (k !== "before" && k !== "after" && k !== "targetId") {
+        walk(x, Array.isArray(v) ? inChanges : k === "changes");
+        continue;
+      }
+      for (const m of markersIn(x)) {
+        if (inChanges || !out.has(m)) out.set(m, inChanges ? "change" : "row");
+      }
+    }
+  };
+  walk(answer, false);
+  for (const m of elsewhere) out.delete(m);
+  return out;
+}
+
 export async function runSweep(facts: SweepFacts, host: SweepHost): Promise<SweepReport> {
   return new Sweep(facts, host).run();
 }
@@ -372,7 +406,8 @@ class Sweep {
     // Where a header or the path names the tenant, the token's claim decides
     // nothing: it names the other one here, so a read that asks it is caught.
     const claimNames = (this.facts.tenantSource?.kind ?? "claim") === "claim";
-    for (const tenant of this.facts.tenantField ? (["A", "B"] as const) : (["A"] as const)) {
+    // Every tenancy gets two tenants, a header or path one with no claim too.
+    for (const tenant of this.facts.tenantSource ? (["A", "B"] as const) : (["A"] as const)) {
       for (const combo of combos) {
         const claims: Json = {};
         for (const f of this.facts.user) {
@@ -396,7 +431,7 @@ class Sweep {
 
   // ── seeding ──
 
-  /** A registry row for the tenant, so the tenant claim names a real org, and
+  /** A registry row for the tenant, so the tenant claim names a real tenant, and
    *  its callers' membership rows where the model keeps members. */
   private async seedRegistry(side: "A" | "B", callers: readonly SweepCaller[]): Promise<void> {
     const registry = this.facts.tables.find((t) => t.ownership === "registry");
@@ -642,7 +677,7 @@ class Sweep {
       const names = Object.fromEntries(
         terms.names.map(({ field, claim }) => [
           snake(field),
-          claim === "operatingOrg" ? this.tenants[side] : grantee.claims![claim],
+          claim === "operatingTenant" ? this.tenants[side] : grantee.claims![claim],
         ]),
       );
       const flags = Object.fromEntries(terms.flags.map((f) => [snake(f.field), f.open]));
@@ -676,7 +711,7 @@ class Sweep {
           for (const [key, row] of rows) {
             if (!(h.column in row)) continue;
             if (markersIn(row[h.column]).length > 0) marked = true;
-            else if (h.scalar && this.host.db) {
+            else if (h.scalar && this.host.db && !(h.member && row[h.column] === null)) {
               const value = h.scalar === "string" ? this.token() : this.number();
               await this.host.db.update(name, key, { [h.column]: value });
               marked = true;
@@ -799,8 +834,8 @@ class Sweep {
     }
   }
 
-  /** Send `raw` as `caller`, operating in `org` (his own tenant unless the
-   *  attack names another), the way the deployable takes the org's name. */
+  /** Send `raw` as `caller`, operating in `tenant` (his own tenant unless the
+   *  attack names another), the way the deployable takes the tenant's name. */
   private async send(
     caller: SweepCaller,
     raw: SweepRequest,
@@ -814,7 +849,10 @@ class Sweep {
     this.sentBy.set(caller.name, sent);
     const a = await this.host.send(caller, req);
     if (route) {
-      this.answers.set(route.label, (this.answers.get(route.label) ?? new Set()).add(a.status));
+      // A caller asking to operate in the other tenant is refused there, which
+      // says nothing about why his own request did not get through.
+      if (org === (caller.tenant ?? org))
+        this.answers.set(route.label, (this.answers.get(route.label) ?? new Set()).add(a.status));
       if (a.status === 500) this.crashed.add(route.label);
     }
     return a;
@@ -824,13 +862,14 @@ class Sweep {
     const source = this.facts.tenantSource;
     if (!source) return req;
     // A switch into another tenant may need a reason; without one it would be
-    // refused for the missing header and the gate behind it never asked.
-    if (!own) {
+    // refused for the missing header and the gate behind it never asked.  A
+    // header or path source has no home tenant, so every entry there is a switch.
+    if (!own || source.kind !== "claim") {
       req = { ...req, headers: { ...req.headers, [ACCESS_REASON_HEADER]: "attack sweep" } };
     }
     if (source.kind === "path") return { ...req, path: `/${this.tenants[org]}${req.path}` };
     if (source.kind === "claim" && own) return req;
-    const header = source.kind === "claim" ? ORG_CONTEXT_HEADER : source.name;
+    const header = source.kind === "claim" ? CURRENT_TENANT_HEADER : source.name;
     return { ...req, headers: { ...req.headers, [header]: this.tenants[org] } };
   }
 
@@ -847,7 +886,15 @@ class Sweep {
       .map(([k, v]) => `${k}: ${v}`)
       .join("\n")}\n${a.body}`;
     const sent = new Set([...this.valuesIn(requestText(req)), ...created]);
-    this.judge(text, caller, sent, route, "read", `${req.method} ${req.path} answered ${a.status}`);
+    this.judge(
+      text,
+      caller,
+      sent,
+      route,
+      "read",
+      `${req.method} ${req.path} answered ${a.status}`,
+      recordedIn(a.body),
+    );
   }
 
   private judge(
@@ -857,11 +904,16 @@ class Sweep {
     route: string,
     side: Finding["side"],
     where = "",
+    recorded: ReadonlyMap<string, Recorded> = new Map(),
   ): void {
     for (const m of new Set(this.valuesIn(text))) {
       const cells = this.cells.get(m);
       if (!cells?.length || sent.has(m) || this.isOwnClaim(caller, m)) continue;
-      const refusals = cells.map((c) => this.refusal(caller, c));
+      const shown = recorded.get(m);
+      const refusals = cells.map((c) => {
+        const r = this.refusal(caller, c);
+        return r && shown && this.trailShows(caller, c, r.rule, shown) ? undefined : r;
+      });
       // A masked value stays masked wherever a copy of it was stored; a row's
       // id, and its other values, are the caller's as soon as one row he may
       // read has them.
@@ -905,6 +957,18 @@ class Sweep {
       };
     }
     return undefined;
+  }
+
+  /** Whether the trail shows `caller` a value `rule` hides from him on the row:
+   *  whoever `read AuditEntry` admits reads what was recorded.  The mask gives
+   *  way on both surfaces; the row's own read gate and row rules only on the
+   *  store's rows, since a row's history keeps them.  A field nobody may read is
+   *  never recorded, and another tenant's row stays another tenant's. */
+  private trailShows(caller: SweepCaller, c: Cell, rule: SweepRule, shown: Recorded): boolean {
+    const t = c.table;
+    if (!t.trail || t.trail.some((g) => this.refuses(g, caller, undefined))) return false;
+    if (rule === "mask") return t.hidden.find((x) => x.column === c.column)?.unless !== undefined;
+    return shown === "row" && (rule === "gate" || rule === "row");
   }
 
   private foreign(
@@ -992,7 +1056,7 @@ class Sweep {
     const env: EvalEnv = {
       user: {
         isSystem: false,
-        operatingOrg: caller.tenant && this.tenants[caller.tenant],
+        operatingTenant: caller.tenant && this.tenants[caller.tenant],
         ...caller.claims,
       },
       ...(fields ? { row: fields } : {}),
@@ -1346,7 +1410,7 @@ class Sweep {
         if (table) return encodeURIComponent(pick(ids.named(table)));
         if (!s || s.format === "uuid") return pick(ids.named(name));
         if (Array.isArray(s.enum)) return String(s.enum[0]);
-        if (s.type === "integer" || s.type === "number") return "1";
+        if (isNumeric(s)) return "1";
         return encodeURIComponent(this.textParam(route, name, ids, pick));
       })
       .join("/");
@@ -1370,9 +1434,9 @@ class Sweep {
           ? pick(ids.named(name))
           : Array.isArray(s.enum)
             ? String(s.enum[0])
-            : s.type === "integer" || s.type === "number"
+            : isNumeric(s)
               ? "1"
-              : s.type === "boolean"
+              : typeOf(s) === "boolean"
                 ? "true"
                 : this.textParam(route, name, ids, pick);
       return [`${name}=${encodeURIComponent(v)}`];
@@ -1447,7 +1511,7 @@ class Sweep {
         (stored.length > 0 ? this.files.get(pick(stored))?.ref : undefined);
       if (ref) return ref;
     }
-    const type = Array.isArray(s.type) ? (s.type as string[]).find((t) => t !== "null") : s.type;
+    const type = typeOf(s);
     if (type === "object" || s.properties) {
       const required = new Set((s.required ?? []) as string[]);
       const out: Json = {};
@@ -1536,11 +1600,12 @@ class Sweep {
       });
       for (const [key, row] of [...first, ...own.filter((r) => !first.includes(r))]) {
         const facts = this.factsOf(table, row);
-        // An event-sourced row is addressed by its stream; a row with no id by
-        // its key, less the tenant in it.
+        // An event-sourced row is addressed by its stream, less the tenant a
+        // workflow's stream key starts with; a row with no id by its key, less
+        // the tenant in it.
         const id =
           typeof row.stream_type === "string"
-            ? row.stream_id
+            ? String(row.stream_id).split(STREAM_KEY_SEPARATOR).at(-1)
             : (row.id ?? key.split("|").find((k) => k !== this.tenants[side]));
         const name = facts?.table ?? bareTable(table);
         const list = byTable.get(name) ?? [];
@@ -1620,11 +1685,12 @@ class Sweep {
     return t;
   }
 
-  /** Nine digits, so it fits an `int` and never occurs by chance. */
+  /** Nine digits, so it fits an `int` and never occurs by chance; and at most
+   *  200 million, since a server refuses to answer a sum of ints past int32. */
   private number(): number {
     let n: number;
     do {
-      n = 100_000_001 + Math.floor(this.host.random() * 899_999_998);
+      n = 100_000_001 + Math.floor(this.host.random() * 99_999_998);
     } while (this.used.has(String(n)));
     this.used.add(String(n));
     return n;
@@ -1660,6 +1726,20 @@ const ALPHABET = "bcdfghjklmnpqrstvwxz";
 /** A column a host with no database adds: the one tenant whose callers see the
  *  row, or absent when both do. */
 export const SEEN_BY = "__seen_by";
+
+/** Between the tenant and the instance's own key in a stream key. */
+const STREAM_KEY_SEPARATOR = "\u001f";
+
+/** A schema's type.  A server may publish a nullable one as a list, and lists
+ *  a required query number that way: `["integer", "null"]`. */
+function typeOf(s: Json): unknown {
+  return Array.isArray(s.type) ? s.type.find((t) => t !== "null") : s.type;
+}
+
+function isNumeric(s: Json): boolean {
+  const t = typeOf(s);
+  return t === "integer" || t === "number";
+}
 
 function closest(statuses: ReadonlySet<number>): Unreached {
   if (statuses.has(409)) return "wrong state";
@@ -1733,7 +1813,7 @@ interface ShareTerms {
   readonly names: readonly { readonly field: string; readonly claim: string }[];
   /** Its flags, each with the value that lets the share count. */
   readonly flags: readonly { readonly field: string; readonly open: boolean }[];
-  /** The grantee is a person of the sharer's own org. */
+  /** The grantee is a person of the sharer's own tenant. */
   readonly withinOrg: boolean;
 }
 

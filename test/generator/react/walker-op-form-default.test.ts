@@ -13,8 +13,8 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SYSTEM = (body: string) => `
   system S {
     subdomain M {
-      context C {
-        aggregate Shipment {
+      context C has handlers {
+        aggregate Shipment is optimisticallyConcurrent {
           eta:    datetime
           status: string
           derived display: string = status
@@ -33,7 +33,8 @@ const SYSTEM = (body: string) => `
     }
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
-    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+    api MApi has routes(of: M)
+    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
     deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
   }

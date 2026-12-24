@@ -16,7 +16,7 @@ system Docs {
   api DocsApi has routes(of: Media)
   subdomain Media {
     context Documents has handlers {
-      aggregate Attachment has crud {
+      aggregate Attachment is optimisticallyConcurrent, has crud {
         title: string
         attachment: File
       }

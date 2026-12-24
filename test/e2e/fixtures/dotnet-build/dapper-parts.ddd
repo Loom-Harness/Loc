@@ -12,7 +12,7 @@ system DapperParts {
     context Orders has handlers {
       enum LineKind { Physical, Digital }
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         placedAt: datetime
         contains lineItems: LineItem[]

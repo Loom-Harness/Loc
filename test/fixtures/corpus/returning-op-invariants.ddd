@@ -4,7 +4,7 @@
 system ReturningOpInvariants {
   subdomain Stock {
     context Counters has handlers {
-      aggregate Counter has crud {
+      aggregate Counter is optimisticallyConcurrent, has crud {
         qty: int
         invariant qty >= 0
 

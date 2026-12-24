@@ -12,7 +12,7 @@ system SvelteShop {
 
             valueObject ContactTag { label: string  weight: int }
 
-            aggregate Customer has crud {
+            aggregate Customer is optimisticallyConcurrent, has crud {
                 name: string
                 email: string check emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
                 // The MONEY-PRIMITIVE form witness (M-T1.23 / audit F18).
@@ -31,7 +31,7 @@ system SvelteShop {
                 derived display: string = name
             }
 
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
                 customerId: Customer id
                 status: OrderStatus
                 placedAt: datetime
@@ -64,13 +64,15 @@ system SvelteShop {
                 select confirmed = count, revenue = sum(o.total)
             }
 
+            command CreateOrder { customerId: Customer id  status: OrderStatus  placedAt: datetime }
+            commandHandler CreateOrder(cmd: CreateOrder): Order id {
+              let o = Order.create(customerId: cmd.customerId, status: cmd.status, placedAt: cmd.placedAt)
+              return o.id
+            }
+
             workflow placeOrder {
                 create(customerId: Customer id) {
-                    let order = Order.create(
-                        customerId: customerId,
-                        status: Draft,
-                        placedAt: now()
-                    )
+                    send CreateOrder { customerId: customerId, status: Draft, placedAt: now() }
                 }
             }
 

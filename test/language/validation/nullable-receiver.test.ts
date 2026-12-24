@@ -103,7 +103,7 @@ system Demo {
   subdomain S {
     context C {
       valueObject Addr { city: string }
-      aggregate R has crud { name: string  note: string?  addr: Addr? }
+      aggregate R is optimisticallyConcurrent, has crud { name: string  note: string?  addr: Addr? }
     }
   }
   api A has routes(of: S)

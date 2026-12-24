@@ -1,8 +1,8 @@
 // The model the conformance gate's member probes are proved on: the corpus
 // fixture `tenant-membership` with what the gate needs of it.
 //
-//   - `founderRole: admin`: a new org's first member is invited by the
-//     founding listener, the one way in the model to seat a member of an org
+//   - `founderRole: admin`: a new tenant's first member is invited by the
+//     founding listener, the one way in the model to seat a member of a tenant
 //     the gate itself created.
 //   - `auth { oidc … }`: the gate's mock issuer is its only credential.
 //     `enforcement: opt` keeps the reads as open as under the fixture's

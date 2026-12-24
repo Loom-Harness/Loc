@@ -11,7 +11,7 @@ import { designClauseFor } from "../../fixtures/corpus/backends.js";
 // ---------------------------------------------------------------------------
 
 const BASE = `
-  subdomain M { context C { aggregate A { x: int } } }
+  subdomain M { context C { aggregate A is optimisticallyConcurrent { x: int } } }
 `;
 
 const sys = (body: string): string => `
@@ -42,7 +42,7 @@ describe("validator: web deployable", () => {
       system S {
         subdomain M {
           context C {
-            aggregate A { name: string  derived display: string = name }
+            aggregate A is optimisticallyConcurrent { name: string  derived display: string = name }
           }
         }
         ui WebApp has scaffold(subdomains: [M]) { }
@@ -130,5 +130,27 @@ describe("validator: web deployable", () => {
       errors.some((e) => /realization axes apply to backend deployables/.test(e)),
       errors.join("\n"),
     ).toBe(true);
+  });
+});
+
+describe("validator: a web deployable of an `auth: required` backend", () => {
+  const app = (guard: string): string => `
+    system S {
+      user { id: string }
+      ${BASE}
+      ui WebApp { }
+      deployable api { platform: node, contexts: [C], auth: required, port: 3000, serves: none }
+      deployable web { platform: web design: shadcn, targets: api, ui: WebApp${guard}, port: 3001 }
+    }
+  `;
+
+  it("warns that it has no sign-in without `auth: ui`", async () => {
+    const { warnings } = await parseString(app(""));
+    expect(warnings.join("\n")).toContain("no 'auth: ui'");
+  });
+
+  it("is silent with `auth: ui`", async () => {
+    const { warnings } = await parseString(app(", auth: ui"));
+    expect(warnings.join("\n")).not.toContain("auth: ui");
   });
 });

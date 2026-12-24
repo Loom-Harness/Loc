@@ -8,6 +8,9 @@
 // Each store names the kind of scope it takes, so one opened at boot, where
 // there is no caller, does not compile.  Every access without a caller gives its
 // reason as a string: a search for `tenantScope(` and `systemScope(` lists them.
+//
+// A scope names one tenant, never one per tenancy: a deployable serves a single
+// tenancy, so a caller works in one org at a time.
 
 /** The database as code outside a store holds it.  A connection and a
  *  transaction, drizzle's or MikroORM's, are both one; it has no query method. */

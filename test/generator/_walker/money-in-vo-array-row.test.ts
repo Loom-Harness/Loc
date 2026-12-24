@@ -28,7 +28,7 @@ system S {
   subdomain D {
     context C has handlers {
       valueObject LineItem { sku: string  qty: int  price: money }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         reference: string
         items: LineItem[]
       }
