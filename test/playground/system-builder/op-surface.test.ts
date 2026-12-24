@@ -68,9 +68,7 @@ const SRC = `system Shop {
     }
 
     // Reads over the order book.
-    repository Orders for Order {
-      // one customer's own orders
-    }
+    // one customer's own orders
     policy { read Order requires currentUser.isAdmin }
   }
 }`;

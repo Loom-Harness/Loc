@@ -28,7 +28,7 @@ import type {
   EntityPartMember,
   EnumDecl,
   FilterDecl,
-  ImplementsDecl,
+  AppliedCapability,
   Migration,
   Model,
   PayloadDecl,
@@ -45,7 +45,6 @@ import type {
   StampDecl,
   Subdomain,
   Operation,
-  Repository,
   Statement,
   System,
   SystemMember,
@@ -79,7 +78,6 @@ export type ViewKind =
   | "entity"
   | "operation"
   | "workflow"
-  | "repository"
   // read-only containers with a shallow drill-in of their own members
   | "domainservice"
   | "projection"
@@ -386,8 +384,8 @@ const stampItem = (m: StampDecl, index: number): RawItem => ({
   summary: [plural(m.assignments.length, "assignment")],
 });
 
-/** `implements <Capability>` — the typed capability application. */
-const implementsItem = (m: ImplementsDecl): RawItem => ({
+/** A capability a macro applied to its host. */
+const implementsItem = (m: AppliedCapability): RawItem => ({
   id: nid("implements", m.cap),
   kind: "implements",
   name: m.cap,
@@ -427,12 +425,11 @@ const PIVOT_CONTAINS_KINDS: ReadonlySet<ViewKind> = new Set<ViewKind>([
 
 /** ViewKinds for which we skip the `contains` backdrop entirely. These
  *  children belong to the container, but their position in the layout (left
- *  sidebar for repos/views) or their downstream relationship to another tree
+ *  sidebar for value objects) or their downstream relationship to another tree
  *  node (events are emitted by aggregates already) makes the root→child link
  *  visually redundant — drawing it just crowds the view. */
 const NO_CONTAINS_KINDS: ReadonlySet<ViewKind> = new Set<ViewKind>([
   "event",
-  "repository",
   "valueobject",
 ]);
 
@@ -474,7 +471,7 @@ function withRoot(
   };
   // Decide which children get a containment edge from the root. The
   // `connectAll` option fans an edge out to every member (default for the
-  // structural views — aggregate/context/system/module/repository); the
+  // structural views — aggregate/context/system/module); the
   // statement-flow views keep the chain visually clean by linking only the
   // first statement and letting `next` edges carry the rest.
   const targets = opts.connectAll
@@ -489,7 +486,7 @@ function withRoot(
   //     visually prominent in the centre column.
   //   - Anything else gets routed via the root's LEFT/RIGHT handle as a faint
   //     smoothstep tracing the periphery.
-  //   - NO_CONTAINS kinds (events emitted by aggregates, repositories living
+  //   - NO_CONTAINS kinds (events emitted by aggregates, value objects living
   //     in the side support column) are omitted entirely — their containment
   //     is already obvious from the layout / from the semantic edges
   //     converging on them.
@@ -797,30 +794,17 @@ const CONTEXT_TIER: Partial<Record<ViewKind, number>> = {
   test: 3,
 };
 
-/** ViewKinds rendered as side support columns instead of a tier of the main
- *  tree. The LEFT column holds infrastructure (repositories) that
- *  feeds the domain. The RIGHT column holds auxiliary domain types
- *  (value objects) — they tend to be widely re-used by aggregates, so
- *  inlining them into the tree would spray edges everywhere; parking them
- *  in a side column keeps the central tree readable. Semantic edges still
- *  cross from these sidebars into the tree, visibly showing what supports
- *  which aggregate. */
-const LEFT_SIDEBAR_KINDS: ReadonlySet<ViewKind> = new Set<ViewKind>([
-  "repository",
-]);
-const RIGHT_SIDEBAR_KINDS: ReadonlySet<ViewKind> = new Set<ViewKind>([
-  "valueobject",
-]);
-const SIDEBAR_KINDS: ReadonlySet<ViewKind> = new Set<ViewKind>([
-  ...LEFT_SIDEBAR_KINDS,
-  ...RIGHT_SIDEBAR_KINDS,
-]);
+/** ViewKinds rendered in a support column on the RIGHT instead of a tier of the
+ *  main tree: auxiliary domain types (value objects) tend to be widely re-used
+ *  by aggregates, so inlining them into the tree would spray edges everywhere.
+ *  Semantic edges still cross from the sidebar into the tree, visibly showing
+ *  what supports which aggregate. */
+const SIDEBAR_KINDS: ReadonlySet<ViewKind> = new Set<ViewKind>(["valueobject"]);
 
 const CONTEXT_KIND: Partial<Record<string, ViewKind>> = {
   Aggregate: "aggregate",
   ValueObject: "valueobject",
   EventDecl: "event",
-  Repository: "repository",
   Workflow: "workflow",
 };
 
@@ -837,8 +821,8 @@ interface RawCtxNode extends RawItem {
 }
 
 function contextLayout(items: RawCtxNode[]): VNode[] {
-  // Split the children into the main tree vs the left-side support column.
-  // Sidebar items (repositories) sit OUTSIDE the tree at a fixed X
+  // Split the children into the main tree vs the support column.
+  // Sidebar items (value objects) sit OUTSIDE the tree at a fixed X
   // offset; the tier layout below only runs over tree items, so workflows
   // and aggregates aren't pulled left by anchors pointing into the sidebar.
   const treeItems = items.filter((i) => !SIDEBAR_KINDS.has(i.kind));
@@ -874,7 +858,7 @@ function contextLayout(items: RawCtxNode[]): VNode[] {
     col++;
   }
   // Pass 2: place each non-pivot tier in order of distance from pivot so an
-  // outer-tier anchor (e.g. workflow → repository) lands on already-placed X.
+  // outer-tier anchor (e.g. workflow → aggregate) lands on already-placed X.
   // Tiers ABOVE the pivot snap their X into HALF-COLUMN slots offset from the
   // aggregate grid (so a workflow centred over Account doesn't sit on the
   // same column the pivot's `contains` edge needs to drop through to reach
@@ -915,39 +899,18 @@ function contextLayout(items: RawCtxNode[]): VNode[] {
       placedX.set(it.name, x);
     }
   }
-  // Pass 3: the supporting sidebar columns. Left holds infrastructure (repos
-  // / views) feeding the domain; right holds widely-reused auxiliary domain
-  // types (value objects). Both stack vertically at a fixed offset from the
-  // tree, centred over the tree's vertical mid-line. Their X becomes
-  // available to anchors (e.g. workflow→repo semantic edges), but they
-  // weren't included in tree placement so workflows stay centred over the
-  // aggregates they touch rather than being pulled toward a sidebar.
+  // Pass 3: the supporting column holds widely-reused auxiliary domain types
+  // (value objects), stacked vertically at a fixed offset right of the tree and
+  // centred over its vertical mid-line.
   const treeXs = [...placed.values()].map((p) => p.x);
   const treeYs = [...placed.values()].map((p) => p.y);
   const treeMidY = treeYs.length > 0 ? (Math.min(...treeYs) + Math.max(...treeYs)) / 2 : 0;
   const treeMaxX = treeXs.length > 0 ? Math.max(...treeXs) : 0;
-  const placeSidebar = (
-    bucket: { id: string; name: string }[],
-    sideX: number,
-  ): void => {
-    if (bucket.length === 0) return;
-    const height = (bucket.length - 1) * CTX_ROW_H;
-    const startY = Math.round(treeMidY - height / 2);
-    for (let i = 0; i < bucket.length; i++) {
-      const it = bucket[i]!;
-      const y = startY + i * CTX_ROW_H;
-      placed.set(it.id, { x: sideX, y });
-      placedX.set(it.name, sideX);
-    }
-  };
-  placeSidebar(
-    sidebarItems.filter((i) => LEFT_SIDEBAR_KINDS.has(i.kind)),
-    -Math.round(CTX_COL_W * 1.4),
-  );
-  placeSidebar(
-    sidebarItems.filter((i) => RIGHT_SIDEBAR_KINDS.has(i.kind)),
-    treeMaxX + Math.round(CTX_COL_W * 1.4),
-  );
+  const sideX = treeMaxX + Math.round(CTX_COL_W * 1.4);
+  const startY = Math.round(treeMidY - ((sidebarItems.length - 1) * CTX_ROW_H) / 2);
+  sidebarItems.forEach((it, i) => {
+    placed.set(it.id, { x: sideX, y: startY + i * CTX_ROW_H });
+  });
   return items.map((it) => ({
     id: it.id,
     kind: it.kind,
@@ -1104,8 +1067,8 @@ function contextExtraItem(m: ContextMember, next: (kind: string) => number): Raw
       return filterItem(m as FilterDecl, next("filter"));
     case "StampDecl":
       return stampItem(m as StampDecl, next("stamp"));
-    case "ImplementsDecl":
-      return implementsItem(m as ImplementsDecl);
+    case "AppliedCapability":
+      return implementsItem(m as AppliedCapability);
     case "TestBlock":
       return testItem(m as TestBlock, next("test"));
     default:
@@ -1131,8 +1094,7 @@ function contextView(ast: Model, name: string): ViewGraph {
   if (!ctx) return { title: name, nodes: [], edges: [] };
   const rel = computeContextRelations(ctx);
   // Build the raw item list with optional `anchors` (multi-valued) so non-
-  // aggregate nodes can centre over the aggregate(s) they reference: repos
-  // to their single source aggregate, workflows to every aggregate they
+  // aggregate nodes can centre over the aggregate(s) they reference: workflows to every aggregate they
   // touch, events to every aggregate that emits them.
   // Set of every event name reached by an `emits` edge — either from an
   // aggregate operation or from a workflow body. Anything declared but absent
@@ -1155,23 +1117,10 @@ function contextView(ast: Model, name: string): ViewGraph {
     }
     let anchors: string[] | undefined;
     let unused: boolean | undefined;
-    if (kind === "repository") {
-      const a = rel.repoFor.get(childName);
-      if (a) anchors = [a];
-    } else if (kind === "workflow") {
-      // Anchor a workflow over the aggregates it touches — directly via
-      // `workflowUses`, and transitively via `workflowUsesRepo` (a repo
-      // `Accounts.getById(x)` resolves to `Account` via `repoFor`). Repos
-      // themselves live in the sidebar; anchoring straight to them would
-      // pull the workflow sideways out of the tree, so we follow the repo
-      // through to the aggregate it serves instead.
-      const anchorSet = new Set<string>();
-      for (const a of rel.workflowUses.get(childName) ?? []) anchorSet.add(a);
-      for (const r of rel.workflowUsesRepo.get(childName) ?? []) {
-        const agg = rel.repoFor.get(r);
-        if (agg) anchorSet.add(agg);
-      }
-      if (anchorSet.size > 0) anchors = [...anchorSet];
+    if (kind === "workflow") {
+      // Anchor a workflow over the aggregates it names.
+      const touched = rel.workflowUses.get(childName);
+      if (touched) anchors = [...touched];
     } else if (kind === "event") {
       // Anchor an event to every aggregate that emits it — the layout
       // averages their X so the event sits between its sources.
@@ -1186,15 +1135,6 @@ function contextView(ast: Model, name: string): ViewGraph {
   }
 
   const edges: VEdge[] = [];
-  for (const [repo, agg] of rel.repoFor) {
-    edges.push({
-      id: `repo-for:${repo}->${agg}`,
-      source: nid("repository", repo),
-      target: nid("aggregate", agg),
-      kind: "reads",
-      label: "for",
-    });
-  }
   for (const [agg, set] of rel.emits) {
     for (const ev of set) {
       edges.push({
@@ -1212,17 +1152,6 @@ function contextView(ast: Model, name: string): ViewGraph {
         id: `wf-uses:${wf}->${agg}`,
         source: nid("workflow", wf),
         target: nid("aggregate", agg),
-        kind: "reads",
-        label: "uses",
-      });
-    }
-  }
-  for (const [wf, set] of rel.workflowUsesRepo) {
-    for (const repo of set) {
-      edges.push({
-        id: `wf-uses-repo:${wf}->${repo}`,
-        source: nid("workflow", wf),
-        target: nid("repository", repo),
         kind: "reads",
         label: "uses",
       });
@@ -1529,8 +1458,8 @@ function aggregateView(ast: Model, name: string): ViewGraph {
       case "StampDecl":
         items.push({ ...stampItem(m as StampDecl, next("stamp")), readsOf: EMPTY });
         break;
-      case "ImplementsDecl":
-        items.push({ ...implementsItem(m as ImplementsDecl), readsOf: EMPTY });
+      case "AppliedCapability":
+        items.push({ ...implementsItem(m as AppliedCapability), readsOf: EMPTY });
         break;
       case "TestBlock":
         items.push({ ...testItem(m as TestBlock, next("test")), readsOf: EMPTY });

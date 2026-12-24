@@ -1,10 +1,9 @@
-// D-DECL-HEADER: the `with` header and `implements` are removed forms.
 import { describe, expect, it } from "vitest";
 import type { LspDiagnostic as Diagnostic } from "../../_helpers/diagnostics.js";
 import { parseString } from "../../_helpers/parse.js";
 
-// Window 1A: a spelling the language dropped still parses, so the error lands on
-// the keyword the author wrote and names its replacement (`loom.removed-*`).
+// A spelling the language dropped is refused on the keyword the author wrote,
+// with its replacement named (`loom.removed-*`).
 
 const codes = (d: Diagnostic[]): string[] => d.map((x) => String(x.code ?? "")).filter(Boolean);
 

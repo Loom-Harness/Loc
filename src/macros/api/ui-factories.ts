@@ -328,7 +328,7 @@ export function pageMenuMeta(entries: Record<string, Expression>): PageMenuMeta 
   const origin = _currentOrigin();
   const entryNodes = Object.entries(entries).map(([k, v]) => menuMetaEntry(k, v));
   const meta: PageMenuMeta = _tag(
-    mkPageMenuMeta({ $type: "PageMenuMeta", legacySpelling: false, entries: entryNodes }),
+    mkPageMenuMeta({ $type: "PageMenuMeta", entries: entryNodes }),
     origin,
   );
   entryNodes.forEach((e, i) => {

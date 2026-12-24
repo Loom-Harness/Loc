@@ -28,6 +28,7 @@
 
 import type {
   ApiStatus,
+  AppliedCapability,
   Area,
   AssignOrCallStmt,
   BinaryChain,
@@ -45,7 +46,6 @@ import type {
   HandlerRef,
   IdType,
   IfLetStmt,
-  ImplementsDecl,
   IntLit,
   Lambda,
   LetStmt,
@@ -321,8 +321,8 @@ export function mkStampDecl(shape: AstLiteral<StampDecl>): StampDecl {
   return mkAst<StampDecl>(shape);
 }
 
-export function mkImplementsDecl(shape: AstLiteral<ImplementsDecl>): ImplementsDecl {
-  return mkAst<ImplementsDecl>(shape);
+export function mkAppliedCapability(shape: AstLiteral<AppliedCapability>): AppliedCapability {
+  return mkAst<AppliedCapability>(shape);
 }
 
 // ---------------------------------------------------------------------------

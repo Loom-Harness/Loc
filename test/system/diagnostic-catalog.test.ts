@@ -75,6 +75,8 @@ function catalogedSources(): string[] {
   // The macro-synthesised attribution (`loom.macro-synthesised`) wraps another
   // check's message when the diagnostic is built, not at a coded site.
   out.push(path.join("src", "language", "ddd-document-validator.ts"));
+  // A dropped spelling's message is put on the parse error it replaces.
+  out.push(path.join("src", "language", "removed-spellings.ts"));
   out.push(path.join("src", "macros", "expander.ts"));
   // A stdlib macro's `warn(...)` text (`loom.scaffold-name-taken`) renders from
   // the catalog at the macro, not from the expander.

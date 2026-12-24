@@ -107,6 +107,7 @@ import { macroCreateNarrows, PRINCIPAL_REF_MARK } from "../../util/principal.js"
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import {
   mkApiStatus,
+  mkAppliedCapability,
   mkAssignOrCallStmt,
   mkAst,
   mkBuilderCall,
@@ -121,7 +122,6 @@ import {
   mkHandlerRef,
   mkIdType,
   mkIfLetStmt,
-  mkImplementsDecl,
   mkLetStmt,
   mkLValue,
   mkMatchStmt,
@@ -395,7 +395,7 @@ export function operation(
   name: string,
   params: Parameter[],
   rawBody: Statement[],
-  opts: { private?: boolean; extern?: boolean; audited?: boolean } = {},
+  opts: { private?: boolean; extern?: boolean } = {},
 ): Operation {
   const origin = currentOrigin();
   const split = headerGates(rawBody);
@@ -410,7 +410,6 @@ export function operation(
       body,
       private: opts.private ?? false,
       extern: opts.extern ?? false,
-      audited: opts.audited ?? false,
     }),
     origin,
   );
@@ -432,7 +431,7 @@ export function operation(
 export function create(
   params: Parameter[],
   rawBody: Statement[],
-  opts: { name?: string; audited?: boolean } = {},
+  opts: { name?: string } = {},
 ): Create {
   const origin = currentOrigin();
   const split = headerGates(rawBody);
@@ -450,7 +449,6 @@ export function create(
       // states the whole set explicitly, at the defaults it already had.
       private: false,
       extern: false,
-      audited: opts.audited ?? false,
     }),
     origin,
   );
@@ -471,7 +469,7 @@ export function create(
  * AST node. */
 export function destroy(
   rawBody: Statement[] = [],
-  opts: { name?: string; params?: Parameter[]; audited?: boolean } = {},
+  opts: { name?: string; params?: Parameter[] } = {},
 ): Destroy {
   const origin = currentOrigin();
   const params = opts.params ?? [];
@@ -487,7 +485,6 @@ export function destroy(
       body,
       private: false,
       extern: false,
-      audited: opts.audited ?? false,
     }),
     origin,
   );
@@ -863,7 +860,6 @@ export function commandHandler(
       name,
       private: false,
       extern: false,
-      audited: false,
       params,
       gates: split.gates,
       limits: [],
@@ -903,7 +899,6 @@ export function queryHandler(
       name,
       private: false,
       extern: false,
-      audited: false,
       params,
       gates: split.gates,
       limits: [],
@@ -1070,7 +1065,6 @@ function payloadDecl(
       name,
       fields,
       variants: [],
-      legacyBar: false,
     }),
     origin,
   );
@@ -1096,7 +1090,6 @@ export function namedUnionPayload(
       name,
       fields: [],
       variants: atoms,
-      legacyBar: false,
     }),
     origin,
   );
@@ -1865,7 +1858,7 @@ export function nullLit(): import("../../language/generated/ast.js").NullLit {
 
 // ---------------------------------------------------------------------------
 // Capability factories — produce real `FilterDecl` / `StampDecl` /
-// `ImplementsDecl` AST nodes that the expander splices into the
+// `AppliedCapability` AST nodes that the expander splices into the
 // host's `members` array, exactly like Property / Operation.  No
 // side table, no special bag mechanism — capabilities are first-
 // class source members.  These factories are sugar over the same
@@ -1874,7 +1867,7 @@ export function nullLit(): import("../../language/generated/ast.js").NullLit {
 
 type FilterDeclAst = import("../../language/generated/ast.js").FilterDecl;
 type StampDeclAst = import("../../language/generated/ast.js").StampDecl;
-type ImplementsDeclAst = import("../../language/generated/ast.js").ImplementsDecl;
+type AppliedCapabilityAst = import("../../language/generated/ast.js").AppliedCapability;
 
 /** Construct a `filter <expr>` aggregate / context member.
  * Equivalent to writing `filter <expr>` directly in source. */
@@ -1989,10 +1982,13 @@ function buildStamp(
  * carries the bare capability name in `cap` and no source text; `unfold` prints
  * it as an `is` item in the host's header.  Emitted on a context host it
  * applies the capability to every aggregate in the context. */
-export function applyCapability(cap: string): ImplementsDeclAst & AggregateMember {
+export function applyCapability(cap: string): AppliedCapabilityAst & AggregateMember {
   const origin = currentOrigin();
-  const node: ImplementsDeclAst = tag(mkImplementsDecl({ $type: "ImplementsDecl", cap }), origin);
-  return node as ImplementsDeclAst & AggregateMember;
+  const node: AppliedCapabilityAst = tag(
+    mkAppliedCapability({ $type: "AppliedCapability", cap }),
+    origin,
+  );
+  return node as AppliedCapabilityAst & AggregateMember;
 }
 
 // ---------------------------------------------------------------------------
@@ -2022,7 +2018,6 @@ function attachIsHeader(
       mkAst<HeaderItem>({
         $type: "HeaderItem",
         word: i === 0 ? "is" : undefined,
-        legacyWith: false,
         call,
       }),
       origin,
@@ -2053,8 +2048,6 @@ export function aggregate(
       name,
       members,
       isAbstract: false,
-      crossTenant: false,
-      audited: false,
       limits: [],
     }),
     origin,
@@ -2161,7 +2154,6 @@ export function policyBlock(
           ? {
               $type: "PolicyReadRule",
               effect: "allow",
-              crossTenant: false,
               ...(r.verb ? { verb: r.verb } : {}),
               target: r.target,
               binding: r.binding,
@@ -2170,7 +2162,6 @@ export function policyBlock(
           : {
               $type: "PolicyReadRule",
               effect: "allow",
-              crossTenant: false,
               ...(r.write ? { verb: "write" } : {}),
               level: r.level,
               target: r.target,
@@ -2211,7 +2202,6 @@ export function eventDecl(
       $type: "EventDecl",
       published: opts.published ?? false,
       name,
-      crossTenant: false,
       fields,
     }),
     origin,
@@ -2323,7 +2313,7 @@ export function paren(inner: Expression): ParenExpr {
   return node;
 }
 
-/** `repository <name> for <aggregate> { }`. */
+/** The repository node of `<aggregate>`, named `<name>`: no source spells it. */
 export function repositoryDecl(name: string, aggregateName: string): Repository & ContextMember {
   const origin = currentOrigin();
   const node: Repository = tag(
@@ -2375,7 +2365,6 @@ export function workflowDecl(
     mkAst<Workflow>({
       $type: "Workflow",
       name,
-      legacyEventSourced: false,
       eventSourced: false,
       transactional: false,
       members,
@@ -2408,7 +2397,6 @@ export function workflowCreate(
       body,
       private: false,
       extern: false,
-      audited: false,
       ...(opts.correlation ? { correlation: opts.correlation } : {}),
     }),
     origin,

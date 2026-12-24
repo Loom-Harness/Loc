@@ -1,7 +1,7 @@
 // Tenancy surface: the `tenancy using <Registry>` block in a subdomain
 // (registry → an aggregate, resolved via `.ref`), a deployable's
 // `tenant: user.<claim>` (claim → the system's `user { … }` field), the
-// `crossTenant` aggregate header flag, and the soft-keyword escape hatches
+// refusal of `crossTenant`, and the soft-keyword escape hatches
 // (`tenancy` / `crossTenant` stay legal as field / parameter / expression
 // names).  The stance lint is not asserted here.
 
@@ -85,14 +85,14 @@ describe("tenancy using — the subdomain block and the deployable claim", () =>
   });
 });
 
-// `crossTenant` left the language: it still parses, so the refusal lands on
-// the word the author wrote (`loom.removed-cross-tenant`).
+// `crossTenant` is not in the language: the refusal lands on the word the
+// author wrote (`loom.removed-cross-tenant`).
 describe("crossTenant — a removed stance word", () => {
   const refused = (errors: string[]) =>
     errors.length === 1 && errors[0]!.includes("`crossTenant` is not part of the language");
 
   it("is refused on an aggregate header", async () => {
-    const { model, errors } = await parseString(`
+    const { errors } = await parseString(`
       system D {
         subdomain M { context C {
           aggregate Plan crossTenant is optimisticallyConcurrent { code: string }
@@ -100,7 +100,6 @@ describe("crossTenant — a removed stance word", () => {
       }
     `);
     expect(refused(errors), errors.join("\n")).toBe(true);
-    expect(aggByName(systemOf(model), "Plan").crossTenant).toBe(true);
   });
 
   it("is refused on an event", async () => {
@@ -112,18 +111,6 @@ describe("crossTenant — a removed stance word", () => {
       }
     `);
     expect(refused(errors), errors.join("\n")).toBe(true);
-  });
-
-  it("stays absent (falsy) on an unmarked aggregate", async () => {
-    const { model, errors } = await parseString(`
-      system D {
-        subdomain M { context C {
-          aggregate Order is optimisticallyConcurrent { subject: string }
-        }}
-      }
-    `);
-    expect(errors).toEqual([]);
-    expect(aggByName(systemOf(model), "Order").crossTenant).toBeFalsy();
   });
 });
 

@@ -123,8 +123,8 @@ system M {
   user { id: guid  role: string  permissions: string[] }
   subdomain D {
     permissions { edit }
-    context C with handlers {
-      aggregate Item with crud { name: string }
+    context C has handlers {
+      aggregate Item has crud { name: string }
       event Made { item: Item id }
       command Cmd { n: int }
       query Q { n: int }

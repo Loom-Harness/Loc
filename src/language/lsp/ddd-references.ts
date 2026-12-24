@@ -10,7 +10,7 @@ import {
 import { DefaultReferencesProvider, type LangiumServices } from "langium/lsp";
 import { Location, type Position, type ReferenceParams } from "vscode-languageserver";
 import { composedFor } from "../composed-roots.js";
-import { isCapability, isImplementsDecl, isMacroCall, type Model } from "../generated/ast.js";
+import { isCapability, isMacroCall, type Model } from "../generated/ast.js";
 import { collectMemberUsages, memberDeclAt } from "./member-refs.js";
 import { collectNameSites, declarationAt, USE_SITE_TYPES } from "./name-refs.js";
 
@@ -98,9 +98,6 @@ export class DddReferencesProvider extends DefaultReferencesProvider {
       for (const node of AstUtils.streamAllContents(root)) {
         if (isMacroCall(node) && node.name === name) {
           const cst = GrammarUtils.findNodeForProperty(node.$cstNode, "name") ?? node.$cstNode;
-          if (cst) out.push(Location.create(uri, cst.range));
-        } else if (isImplementsDecl(node) && node.cap === name) {
-          const cst = GrammarUtils.findNodeForProperty(node.$cstNode, "cap") ?? node.$cstNode;
           if (cst) out.push(Location.create(uri, cst.range));
         }
       }
