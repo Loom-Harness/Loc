@@ -291,8 +291,9 @@ describe("react generator", () => {
       // Section headers (the one cross-pack section-label style).
       // Headings and labels the scaffold's page `menu:` metadata authors read
       // through their catalog keys (acme is i18n-enabled).
-      expect(app).toMatch(
-        /<div className="app-nav-section">\{t\("WebApp\.page\.List\.menu\.section\.\w+", "Orders"\)\}<\/div>/,
+      // The context `Orders` is named like its aggregate's plural, so the heading shares that key.
+      expect(app).toContain(
+        `<div className="app-nav-section">{t("Orders.Order.name.other", "Orders")}</div>`,
       );
       // The workflow entries stand under their context's heading.
       expect(app).not.toMatch(/section\.\w+", "(Aggregates|Workflows)"/);
