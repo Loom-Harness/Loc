@@ -192,6 +192,7 @@ import {
 import { reactorNeedsPrincipal } from "../../../ir/util/system-principal.js";
 import { TENANT_OWNED_TENANT_ID_FIELD as TENANT_ROW_FIELD } from "../../../ir/util/tenant-stance.js";
 import { walkExprDeep, walkWorkflowStmtsDeep, workflowEmits } from "../../../ir/util/walk.js";
+import { isNeverRead } from "../../../ir/util/wire-access.js";
 import {
   errorVariantResponse,
   notFoundStmtDetail,
@@ -1568,7 +1569,10 @@ function emitWorkflowRoute(
   }
   const renderValue = (e: ExprIR) =>
     renderExprWithParams(e, paramExprs, wfThis, readRepoResolver(ctx, handleOf));
-  const selfRow = rawRowWireExpr("state", rawInstantFields(wf.instanceWireShape));
+  const selfRow = withoutMembers(
+    rawRowWireExpr("state", rawInstantFields(wf.instanceWireShape)),
+    (wf.stateFields ?? []).filter(isNeverRead).map((f) => f.name),
+  );
   const resultAssign = (ind: string): string[] =>
     er
       ? [
@@ -2101,7 +2105,11 @@ function emitInstanceReaders(wf: WorkflowIR, usingMikro: boolean, database?: str
     : [];
   const wireRow = (row: string): string => {
     const expr = rawRowWireExpr(row, instants);
-    return scope && !wf.eventSourced ? `{ ...${expr}, ${scope!.field}: undefined }` : expr;
+    const left = [
+      ...(scope && !wf.eventSourced ? [scope.field] : []),
+      ...wf.stateFields.filter(isNeverRead).map((f) => f.name),
+    ];
+    return withoutMembers(expr, left);
   };
   const list = wf.eventSourced
     ? `  const rows = await ${helpers.loadAll}(db${scope ? ", __orgs" : ""});`
@@ -2157,6 +2165,10 @@ function emitInstanceReaders(wf: WorkflowIR, usingMikro: boolean, database?: str
     `}`,
   ];
 }
+
+/** `row` as a wire object without `names`: JSON leaves an undefined member out. */
+const withoutMembers = (row: string, names: readonly string[]): string =>
+  names.length === 0 ? row : `{ ...${row}, ${names.map((n) => `${n}: undefined`).join(", ")} }`;
 
 /** `read<Wf>Instances` — the instance list reader. */
 export function instancesReaderName(wf: { name: string }): string {

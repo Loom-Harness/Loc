@@ -33,6 +33,10 @@ export type PostFreezeConstruct =
   /** An `internal` / `secret` field on a value object: the live serializers
    *  leave it off every wire (`forApiRead` over the value object's fields). */
   | "member:hiddenField@valueObject"
+  /** An `internal` or `secret` field of an event, a folded projection or a
+   *  workflow's state (`isNeverRead`, `src/ir/util/wire-access.ts`): the reads
+   *  of the reference leave it out. */
+  | "member:hiddenField@row"
   | "stmt:withTenant@workflow"
   /** A `fail` ahead of a handler's or workflow `create`'s own answer (an `if`
    *  branch, a loop, an arm other statements follow): the body stops there,
@@ -268,6 +272,7 @@ export type PostFreezeConstruct =
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "member:hiddenField@valueObject",
+  "member:hiddenField@row",
   "stmt:withTenant@workflow",
   "stmt:earlyFail@entry",
   "audit:nestedCall@commandHandler",

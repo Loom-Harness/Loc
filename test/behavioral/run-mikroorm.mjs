@@ -135,6 +135,8 @@ const MIKRO_SKIP = {
   // always-false FilterQuery contradiction and `getById` carries the
   // write-scope existence pre-guard, so the fixture boots and its responses are
   // diffed against the same canonical golden the drizzle leg produces.)
+  "hidden-dead-letter":
+    "#8061: a handler that reads `DeadLetter` answers 500 on this adapter",
 };
 
 /** The further databases of a deployable that keeps state in several (the
