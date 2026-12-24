@@ -254,7 +254,7 @@ describe("what a frame looks up", () => {
     const enter = () => m.inTenant(work, "globex", at, async () => "ran");
     await expect(enter()).rejects.toThrow("lookups are not bound");
     m.bindCallerLookups({ isClosed: async (_w: unknown, org: string) => org === "globex" });
-    await expect(enter()).rejects.toThrow("Forbidden: the organization is closed");
+    await expect(enter()).rejects.toThrow("Forbidden: the tenant is closed");
     m.bindCallerLookups({ isClosed: async () => false });
     await expect(enter()).resolves.toBe("ran");
   });
