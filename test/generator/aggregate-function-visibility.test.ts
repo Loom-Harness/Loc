@@ -122,7 +122,7 @@ describe("an aggregate `function` is callable from the code that calls it", () =
         "Commands/CloseHandler.cs",
         "Queries/CanCloseHandler.cs",
       );
-      expect(handlers).toContain("aggregate.IsOpen()");
+      expect(handlers).toContain("doc.IsOpen()");
     });
 
     it("java: public method, and the service reaches it", async () => {

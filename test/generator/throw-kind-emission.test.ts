@@ -106,11 +106,11 @@ const PINS: Record<string, { precondition: string[]; invariant: string[] }> = {
   dotnet: {
     precondition: [
       "Assert.Throws<DomainException>",
-      "Assert.Equal(DomainErrorKind.Precondition, __thrown",
+      "Assert.Equal(DomainErrorKind.Precondition, exception.Kind",
     ],
     invariant: [
       "Assert.Throws<DomainException>",
-      "Assert.Equal(DomainErrorKind.Invariant, __thrown",
+      "Assert.Equal(DomainErrorKind.Invariant, exception.Kind",
     ],
   },
   // JUnit: same shape; the failure message is the thrown one, so a wrong rung

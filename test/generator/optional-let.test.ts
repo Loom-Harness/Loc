@@ -47,8 +47,8 @@ const CASES: [string, string[]][] = [
   [
     "dotnet",
     [
-      "var __cHits = await _customers.RunFindAllByByEmailAsync(command.E, (null, 1), cancellationToken: cancellationToken);",
-      "var c = __cHits.Count > 0 ? __cHits[0] : null;",
+      "var matches = await _customers.FindByEmailAsync(query.E, (null, 1), cancellationToken: cancellationToken);",
+      "var c = matches.Count > 0 ? matches[0] : null;",
       "var o = await _orders.GetByIdAsync(command.Oid, cancellationToken);",
       "var o = x;",
       // The domain-service read of `findById`: `GetByIdAsync`, not a
@@ -59,7 +59,7 @@ const CASES: [string, string[]][] = [
   [
     "dotnet { persistence: dapper }",
     [
-      "var c = __cHits.Count > 0 ? __cHits[0] : null;",
+      "var c = matches.Count > 0 ? matches[0] : null;",
       "var o = await _orders.GetByIdAsync(command.Oid, cancellationToken);",
     ],
   ],

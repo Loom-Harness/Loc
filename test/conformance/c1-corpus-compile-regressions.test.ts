@@ -44,15 +44,11 @@ function bySuffix(files: Map<string, string>, suffix: string): string {
 
 describe("dotnet (Dapper) — a paged read over a non-relational carrier implements the paged contract", () => {
   it.each([
-    [
-      "shape: document",
-      "Infrastructure/Repositories/InvoiceRepository.cs",
-      "FindAllByInvoicesInRegion",
-    ],
+    ["shape: document", "Infrastructure/Repositories/InvoiceRepository.cs", "PageInRegionAsync"],
     [
       "persistedAs: eventLog",
       "Infrastructure/Repositories/AccountRepository.cs",
-      "FindAllByAccountsByOwner",
+      "PageByOwnerAsync",
     ],
   ])("%s", async (_carrier, file, method) => {
     const files = await generateCorpusCase("paged-nonrelational", "dotnet", "dapper");

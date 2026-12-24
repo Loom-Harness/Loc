@@ -42,7 +42,7 @@ const CASES: { platform: string; read: RegExp }[] = [
   },
   {
     platform: "dotnet",
-    read: /domain\.Select\(d => new ActiveOrdersRow\(d\.Id\.Value, d\.Total, d\.Status, d.RowVersion\)\)\.ToList\(\)/,
+    read: /rows\.Select\(d => new ActiveOrdersRow\(d\.Id\.Value, d\.Total, d\.Status, d.RowVersion\)\)\.ToList\(\)/,
   },
   { platform: "elixir", read: /Enum\.map\(rows, &serialize\/1\)/ },
 ];

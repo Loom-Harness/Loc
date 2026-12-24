@@ -129,7 +129,7 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
         'if (!((currentUser.Permissions).Contains("ops.manage")))\n' +
         "        {\n" +
         '            throw new ForbiddenException("Forbidden: currentUser.permissions.contains(permissions.manage)");',
-      before: ["var aggregate = Shipment.Create(", "await _repo.SaveAsync(aggregate"],
+      before: ["var shipment = Shipment.Create(", "await _shipments.SaveAsync(shipment"],
     },
     destroy: {
       region: {
@@ -138,13 +138,13 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
         to: "\n    }",
       },
       gate:
-        'if (!((currentUser.Permissions).Contains("ops.manage") && aggregate.Quantity == 0))\n' +
+        'if (!((currentUser.Permissions).Contains("ops.manage") && shipment.Quantity == 0))\n' +
         "        {\n" +
         '            throw new ForbiddenException("Forbidden: currentUser.permissions.contains(permissions.manage) && quantity == 0");',
-      after: ["var aggregate = await _repo.GetByIdAsync(command.Id, cancellationToken)"],
+      after: ["var shipment = await _shipments.GetByIdAsync(command.Id, cancellationToken)"],
       // The seeded defect #2450's gate could not see: the deny moved BELOW the
       // delete, which denies a deletion that already happened.
-      before: ["await _repo.DeleteAsync(aggregate, cancellationToken);"],
+      before: ["await _shipments.DeleteAsync(shipment, cancellationToken);"],
     },
     ungatedCreate: {
       file: "Crates/Commands/CreateCrateHandler.cs",
@@ -162,9 +162,9 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
         "        {\n" +
         '            throw new ForbiddenException("Forbidden: currentUser.permissions.contains(permissions.manage)");',
       before: [
-        "var aggregate = await _repo.GetByIdAsync(command.Id, cancellationToken)",
+        "var crate = await _crates.GetByIdAsync(command.Id, cancellationToken)",
         "_audit.Stage(new AuditRecord",
-        "await _repo.DeleteAsync(aggregate, cancellationToken);",
+        "await _crates.DeleteAsync(crate, cancellationToken);",
       ],
     },
   },

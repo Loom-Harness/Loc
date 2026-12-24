@@ -78,11 +78,11 @@ describe(".NET: transactional workflow defers aggregate events past commit", () 
   it("opens a DomainEventDeferral before the transaction and flushes it after commit", async () => {
     const files = await generateSystemFiles(source("dotnet"));
     const handler = fileEnding(files, "Application/Workflows/PayHandler.cs");
-    const scope = handler.indexOf("using var __deferral = DomainEventDeferral.Begin();");
-    const begin = handler.indexOf("await using var tx = await _uow.BeginTransactionAsync(");
+    const scope = handler.indexOf("using var deferral = DomainEventDeferral.Begin();");
+    const begin = handler.indexOf("await using var tx = await _unitOfWork.BeginTransactionAsync(");
     const commit = handler.indexOf("await tx.CommitAsync(cancellationToken);");
     const rethrow = handler.indexOf("throw;", commit);
-    const flush = handler.indexOf("await __deferral.FlushAsync(cancellationToken);");
+    const flush = handler.indexOf("await deferral.FlushAsync(cancellationToken);");
     expect(scope, "no deferral scope opened").toBeGreaterThan(-1);
     expect(begin).toBeGreaterThan(scope);
     expect(rethrow).toBeGreaterThan(commit);

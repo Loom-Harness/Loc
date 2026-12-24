@@ -168,8 +168,8 @@ describe("defaulted aggregate — parameterized create (invariant gate)", () => 
     expect(domain).toMatch(
       /public static Counter Create\(int\? count = null, string\? label = null\)/,
     );
-    expect(domain).toMatch(/e\.Count = count \?\? 0;/);
-    expect(domain).toMatch(/e\.Label = label \?\? "untitled";/);
+    expect(domain).toMatch(/counter\.Count = count \?\? 0;/);
+    expect(domain).toMatch(/counter\.Label = label \?\? "untitled";/);
   });
 
   it("Phoenix: defaulted fields carry an Ecto `default:` so they are optional input", async () => {

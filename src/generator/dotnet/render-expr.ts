@@ -36,6 +36,7 @@ import {
   csProjectType,
   csSystemRoot,
 } from "./bcl-collision.js";
+import { reservedLocal } from "./cs-names.js";
 import { CS, CS_NAME } from "./cs-symbols.js";
 import { joinDbSetName, joinFkPropName } from "./emit/join-entities.js";
 import { csStateHolderOf } from "./emit/state-holder.js";
@@ -507,7 +508,7 @@ const CS_TARGET_EF: ExprTarget<CsRenderContext> = {
   ...CS_TARGET,
   member: (recv, e) => renderMember(recv, e, true),
   binary: (left, right, e, ctx) => renderCsBinary(left, right, e, true, ctx.memberScope),
-  // `exists <Agg> as s where p` → `<db>.Set<Agg>().Any(q_s => p)`, which EF
+  // `exists <Agg> as s where p` → `<db>.Set<Agg>().Any(s => p)`, which EF
   // translates to a correlated `EXISTS` subquery.  EF applies the quantified
   // entity's own query filters to the `Set<Agg>()` it reads, so the subquery
   // carries that aggregate's read scope with no help from here.
@@ -515,10 +516,11 @@ const CS_TARGET_EF: ExprTarget<CsRenderContext> = {
     `${ctx.dbContextExpr ?? "_db"}.Set<${e.aggregate}>().Any(${csRowParam(e.binding)} => ${renderCsExpr(e.where, ctx)})`,
 };
 
-/** The lambda parameter an `exists … as <row>` binding renders as — prefixed
- *  so it can never shadow the enclosing query's own parameter (`x`). */
+/** The lambda parameter an `exists … as <row>` binding renders as — reserved,
+ *  so it is respelled where it would shadow the enclosing query's own
+ *  parameter (`x`). */
 function csRowParam(binding: string): string {
-  return `q_${binding}`;
+  return reservedLocal(binding, "exists");
 }
 
 export function renderCsExpr(e: ExprIR, ctx: CsRenderContext = DEFAULT): string {
@@ -1278,7 +1280,7 @@ function renderMethodCall(
         const dbSet = joinDbSetName(assoc);
         const owner = joinFkPropName(assoc.ownerFk);
         const target = joinFkPropName(assoc.targetFk);
-        return `_db.${dbSet}.Any(__j => __j.${owner} == ${ctx.thisName}.Id && __j.${target} == ${args[0]})`;
+        return `_db.${dbSet}.Any(__link => __link.${owner} == ${ctx.thisName}.Id && __link.${target} == ${args[0]})`;
       }
     }
   }

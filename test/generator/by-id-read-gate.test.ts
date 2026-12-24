@@ -75,7 +75,7 @@ const BACKENDS = [
     region: (out: string): string => out,
     guard:
       'if (!(currentUser.Role == "admin")) throw new ForbiddenException("Forbidden: find byId");',
-    read: "_repo.GetByIdAsync(",
+    read: "_orders.GetByIdAsync(",
   },
   {
     name: "java",

@@ -1223,7 +1223,7 @@ export function whereToSql(e: ExprIR, sqlCtx?: WhereSqlCtx): string {
     }
     case "method-call": {
       // `this.<refColl>.contains(x)` → EXISTS join subquery, the raw-SQL
-      // mirror of EF's `_db.<JoinDbSet>.Any(__j => __j.owner == x.Id && …)`.
+      // mirror of EF's `_db.<JoinDbSet>.Any(link => link.owner == x.Id && …)`.
       // Detection is structural (receiverType `array<id>`, `this.<field>`
       // receiver resolving to an AssociationIR) so a regular collection
       // `.contains` never reaches here — those aren't queryable predicates.

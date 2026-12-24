@@ -188,7 +188,7 @@ describe("dotnet — paged-run queryHandler over run(criterion)", () => {
   it("the aggregate controller does NOT auto-expose the synthesized find", async () => {
     const m = await generateSystemFiles(PAGED_SRC);
     const key = dotnetPaths(m, "Api/OrdersController.cs")[0];
-    if (key) expect(m.get(key)!).not.toContain("FindAllByInRegion");
+    if (key) expect(m.get(key)!).not.toContain("PageInRegion");
   });
 });
 

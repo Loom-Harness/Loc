@@ -77,7 +77,7 @@ describe("criterion reads on document, embedded and event-log repositories", () 
       const platform = persistence === "dapper" ? "dotnet { persistence: dapper }" : "dotnet";
       const files = await generateSystemFiles(src(platform));
       for (const { agg, crit } of AGGS) {
-        const run = `RunFindAllBy${crit}Async`;
+        const run = `Find${crit}Async`;
         expect(fileEndingWith(files, `/I${agg}Repository.cs`)).toContain(
           `Task<IReadOnlyList<${agg}>> ${run}(string l,`,
         );
@@ -88,7 +88,7 @@ describe("criterion reads on document, embedded and event-log repositories", () 
       // The document runner keeps the capability restriction unless the call
       // site's bypass names it.
       expect(fileEndingWith(files, "/Repositories/DocRepository.cs")).toContain(
-        '__all.Where(x => (bypass.All || (bypass.Capabilities?.Contains("softDeletable") ?? false) || (!x.IsDeleted)) && (x.Label == l))',
+        'all.Where(x => (bypass.All || (bypass.Capabilities?.Contains("softDeletable") ?? false) || (!x.IsDeleted)) && (x.Label == l))',
       );
     });
   }

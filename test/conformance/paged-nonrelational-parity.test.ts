@@ -76,7 +76,7 @@ const CARRIERS: readonly Carrier[] = [
     carrier: "shape: document",
     method: {
       node: "pageInRegion",
-      dotnet: "FindAllByInvoicesInRegion",
+      dotnet: "PageInRegionAsync",
       java: "findAllByInvoicesInRegion",
       python: "find_all_by_invoices_in_region",
       vanilla: "find_all_by_invoices_in_region",
@@ -109,7 +109,7 @@ const CARRIERS: readonly Carrier[] = [
     carrier: "persistedAs: eventLog",
     method: {
       node: "pageByOwner",
-      dotnet: "FindAllByAccountsByOwner",
+      dotnet: "PageByOwnerAsync",
       java: "findAllByAccountsByOwner",
       python: "find_all_by_accounts_by_owner",
       vanilla: "find_all_by_accounts_by_owner",

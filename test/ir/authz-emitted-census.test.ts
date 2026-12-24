@@ -719,7 +719,7 @@ const LEAK_DENY: Record<VariantId, Edit[]> = {
   dotnet: [
     {
       file: /Repositories\/SecretRepository\.cs$/,
-      after: " FindFirstSecretsEverythingIgnoringAll(",
+      after: " FindFirstEverythingIgnoringAllAsync(",
       from: 'IgnoreQueryFilters(["TenantIdFilter"])',
       to: "IgnoreQueryFilters()",
     },
@@ -727,7 +727,7 @@ const LEAK_DENY: Record<VariantId, Edit[]> = {
   dapper: [
     {
       file: /Repositories\/SecretRepository\.cs$/,
-      after: " FindFirstSecretsEverythingIgnoringAll(",
+      after: " FindFirstEverythingIgnoringAllAsync(",
       from: 'WHERE (code = @c) AND " + SecretScope.WhereIgnoringAll',
       to: 'WHERE (code = @c)"',
     },
@@ -958,15 +958,15 @@ const MASK_PART_LEAK: Record<VariantId, Edit[]> = {
   dotnet: [
     {
       file: /GetEmployeeByIdHandler\.cs$/,
-      from: '"people.unmask"))) ? (string?)(__e.Note)',
-      to: '"people.view"))) ? (string?)(__e.Note)',
+      from: '"people.unmask"))) ? (string?)(item.Note)',
+      to: '"people.view"))) ? (string?)(item.Note)',
     },
   ],
   dapper: [
     {
       file: /GetEmployeeByIdHandler\.cs$/,
-      from: '"people.unmask"))) ? (string?)(__e.Note)',
-      to: '"people.view"))) ? (string?)(__e.Note)',
+      from: '"people.unmask"))) ? (string?)(item.Note)',
+      to: '"people.view"))) ? (string?)(item.Note)',
     },
   ],
   java: [

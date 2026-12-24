@@ -30,7 +30,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 //
 // SIX OF THE SEVEN route the per-row query projection through the aggregate's
 // repository method (`repo.thing_titles()`, `thingsRepository.thingTitles()`,
-// `_repo.ThingTitles(...)`), so ordering the repository read orders the
+// `_things.ThingTitlesAsync(...)`), so ordering the repository read orders the
 // projection too.  Elixir is the one that does not, and so is asserted twice.
 // ---------------------------------------------------------------------------
 
@@ -156,16 +156,16 @@ describe("document query-projection source read ordering", () => {
     [
       "dotnet",
       "Infrastructure/Repositories/ThingRepository.cs",
-      "public async Task<List<Thing>> ThingTitles(",
+      "public async Task<List<Thing>> ThingTitlesAsync(",
       "Application/Projections/ThingTitlesQpHandler.cs",
-      "await _repo.ThingTitles(cancellationToken);",
+      "await _things.ThingTitlesAsync(cancellationToken);",
     ],
     [
       "dotnet { persistence: dapper }",
       "Infrastructure/Repositories/ThingRepository.cs",
-      "public async Task<List<Thing>> ThingTitles(",
+      "public async Task<List<Thing>> ThingTitlesAsync(",
       "Application/Projections/ThingTitlesQpHandler.cs",
-      "await _repo.ThingTitles(cancellationToken);",
+      "await _things.ThingTitlesAsync(cancellationToken);",
     ],
   ])("%s reaches the projection through the repository, so the ordered read serves both", async (platform, repoSuffix, decl, callerSuffix, call) => {
     const files = await generateSystemFiles(withPlurals(sourceFor(platform)));

@@ -10,7 +10,7 @@ import {
 import type { AggPool } from "../../../ir/util/inheritance.js";
 import { wireStatus } from "../../../ir/util/wire-policy.js";
 import { lines } from "../../../util/code-builder.js";
-import { lowerFirst, plural } from "../../../util/naming.js";
+import { plural } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { renderCsGate } from "../cqrs/queries.js";
@@ -273,7 +273,7 @@ export function renderBaseController(
   // `switch` over type patterns must still name each concrete once.
   const arms = variants.map(
     (v) =>
-      `        ${v.agg.name} ${reservedLocal(lowerFirst(v.agg.name), v.agg.name)} => Tagged(${JSON.stringify(v.tag)}, ${projectEntityExpr(reservedLocal(lowerFirst(v.agg.name), v.agg.name), v.agg, ctx)}),`,
+      `        ${v.agg.name} ${reservedLocal(N.stem(v.agg.name), v.agg.name)} => Tagged(${JSON.stringify(v.tag)}, ${projectEntityExpr(reservedLocal(N.stem(v.agg.name), v.agg.name), v.agg, ctx)}),`,
   );
   const responseUsings = [
     ...new Set(
