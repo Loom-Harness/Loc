@@ -127,6 +127,6 @@ describe("the limits of the emitted app", () => {
       "host/app.ts",
     );
     expect(source).toContain(`process.env.MAX_UPLOAD_BYTES ?? ${MAX_UPLOAD_BYTES})`);
-    expect(source).toContain('path === "/files" ? maxUpload : maxBody');
+    expect(source).toContain('path === "/files" || path === "/api/files" ? maxUpload : maxBody');
   });
 });

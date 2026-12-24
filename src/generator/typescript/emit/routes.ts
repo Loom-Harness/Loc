@@ -925,7 +925,7 @@ export function renderHttpIndex(
       ...(fileUpload
         ? [
             `  const maxUpload = Number(process.env.${RUNTIME_ENV.maxUploadBytes} ?? ${MAX_UPLOAD_BYTES});`,
-            '  app.use("*", limitBody((path) => (path === "/files" ? maxUpload : maxBody)));',
+            '  app.use("*", limitBody((path) => (path === "/files" || path === "/api/files" ? maxUpload : maxBody)));',
           ]
         : ['  app.use("*", limitBody(() => maxBody));']),
       "  // An empty request body reads as `{}` on every route (RS-39) — so a",
