@@ -4,12 +4,11 @@
 // the inbox.
 //
 // A claim commits or rolls back with the effects it guards, so a consumer opens
-// the store on the transaction it writes them in:
+// the store on the transaction it writes them in.  A claim is a platform row, so the
+// entry that delivers makes the scope:
 //
-//   openInbox(tx, within).claim("Billing/on/Tab.Charged", event.eventId)
+//   openInbox(tx, system).claim("Billing/on/Tab.Charged", event.eventId)
 
-import { refType, tsNamed } from "../../../generator/_imports/ts.js";
-import { NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { inboxClaimSql, inboxPurgeSql } from "../../../ir/plan/index.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
@@ -35,11 +34,10 @@ export function renderInboxStore(usingMikro: boolean, tables: SystemTables): str
         rows: "claimed.rows",
         prune: `conn.execute(${T.sql}\`${inboxPurgeSql("${cutoff}", tables)}\`)`,
       };
-  const reaction = refType(tsNamed(NODE_MODULES.store, "ReactionScope"));
   return lines(
     "// Auto-generated — the consumer inbox's claims.",
     "",
-    `export function openInbox(db: ${TT.Db}, _within: ${TT.SystemScope} | ${reaction}<unknown>) {`,
+    `export function openInbox(db: ${TT.Db}, _within: ${TT.SystemScope}) {`,
     `  const conn = ${T.sqlOf}<${store.handle}>(db);`,
     "  return {",
     "    /** Claim one delivery for `consumer`, in the transaction its effects are written",

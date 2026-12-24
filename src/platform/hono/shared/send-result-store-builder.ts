@@ -1,15 +1,21 @@
 // The store of what sends to another database answered —
 // `platform/send-results.store.ts`, on a deployable that keeps `sendResult`
-// (`keepsSendResults`).
+// (`keepsSendResults`), and `platform/send-once.ts`, the one function that opens it.
 //
-//   openSendResults(databaseHandle("ledger")).once(key, (tx) => dispatchOpenBill(tx, …))
+//   sendOnce(databaseHandle("ledger"), key, (tx) => dispatchOpenBill(tx, …))
 //
 // Such a send is one transaction in the target's database.  It claims its effect
 // key there first, so a re-run of the sender's body answers the stored result and
-// runs nothing.  The rows belong to no tenant and are found by their key alone.
+// runs nothing.  A row is found by its key alone, so the key has to tell apart
+// whatever may not share a result.  Sends run in workflow bodies, which may not
+// make a system caller (`restricted-imports.ts`): `sendOnce` makes its own and
+// hands the body the transaction only.
 // Drizzle only: on MikroORM such a send is refused
 // (`loom.datasource-several-databases-unsupported`).
 
+import { ref } from "../../../generator/_imports/symbol.js";
+import { tsNamed } from "../../../generator/_imports/ts.js";
+import { NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { lines } from "../../../util/code-builder.js";
@@ -20,7 +26,7 @@ export function renderSendResultStore(tables: SystemTables): string {
   return lines(
     "// Auto-generated — what the sends to another database answered.",
     "",
-    `export function openSendResults(db: ${TT.Db}) {`,
+    `export function openSendResults(db: ${TT.Db}, _within: ${TT.SystemScope}) {`,
     `  const conn = ${T.sqlOf}<${TT.NodePgDatabase}>(db);`,
     "  return {",
     "    /** Run `send` once under its effect key, in one transaction of this database",
@@ -39,6 +45,21 @@ export function renderSendResultStore(tables: SystemTables): string {
     "      });",
     "    },",
     "  };",
+    "}",
+    "",
+  );
+}
+
+/** `platform/send-once.ts`. */
+export function renderSendOnce(): string {
+  const open = ref(tsNamed(NODE_MODULES.sendResultStore, "openSendResults"));
+  return lines(
+    "// Auto-generated — a send to another database, run once.",
+    "",
+    "/** Run `send` once under its effect key, in one transaction of `db`, or answer",
+    " *  what the run under that key stored (`ran: false`). */",
+    `export function sendOnce<R>(db: ${TT.Db}, key: string, send: (tx: ${TT.Db}) => Promise<R>): Promise<{ ran: boolean; result: R }> {`,
+    `  return ${open}(db, ${T.systemScope}("send results")).once(key, send);`,
     "}",
     "",
   );

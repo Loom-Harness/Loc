@@ -12,7 +12,7 @@
 //   effect-key  the stored key is `<request key>:Billing.OpenBill:0`      → `effectKeyOf` + `sendEffectStep`
 //   unkeyed     a request without the header opens a bill every time      → a fresh base per execution
 //   apart       the bill is written in Billing's database only            → `databaseHandle(<target database>)`
-//   store       `openSendResults`, opened by itself: a key runs its send once and
+//   store       `sendOnce`, called by itself: a key runs its send once and
 //               then answers what it stored, a send that throws stores nothing,
 //               and a send with no result replays as none
 //
@@ -42,7 +42,7 @@ import * as schema from ${J(join(dir, "host/schema.ts"))};
 import { createApp } from ${J(join(dir, "host/app.ts"))};
 import { registerDatabase } from ${J(join(dir, "platform/databases.ts"))};
 
-import { openSendResults } from ${J(join(dir, "platform/send-results.store.ts"))};
+import { sendOnce } from ${J(join(dir, "platform/send-once.ts"))};
 
 export async function run() {
   const mainPg = new PGlite();
@@ -109,7 +109,6 @@ export async function run() {
 
     // store
     const ledgerDb = drizzle(ledgerPg, { schema });
-    const box = openSendResults(ledgerDb);
     const ran = [];
     const open1 = (ref, answer) => async (tx) => {
       ran.push(ref);
@@ -119,14 +118,14 @@ export async function run() {
     };
     const [S1, S2] = ["d0000000-0000-4000-8000-000000000001", "d0000000-0000-4000-8000-000000000002"];
     const held = async (id) => (await ledgerPg.query("select id from billing.bills where id = $1", [id])).rows.length;
-    const answers = [await box.once("s1", open1(S1, { n: 1 })), await box.once("s1", open1("never", { n: 2 }))];
+    const answers = [await sendOnce(ledgerDb, "s1", open1(S1, { n: 1 })), await sendOnce(ledgerDb, "s1", open1("never", { n: 2 }))];
     check("store: a key runs its send once, then answers what it stored",
       JSON.stringify(answers) === '[{"ran":true,"result":{"n":1}},{"ran":false,"result":{"n":1}}]' && ran.length === 1 && (await held(S1)) === 1, { answers, ran });
-    const refused = await box.once("s2", open1(S2, new Error("no"))).catch((e) => e.message);
-    const afterwards = [await held(S2), await box.once("s2", async () => "ok")];
+    const refused = await sendOnce(ledgerDb, "s2", open1(S2, new Error("no"))).catch((e) => e.message);
+    const afterwards = [await held(S2), await sendOnce(ledgerDb, "s2", async () => "ok")];
     check("store: a send that throws keeps neither its rows nor its key",
       refused === "no" && afterwards[0] === 0 && afterwards[1].ran && afterwards[1].result === "ok", { refused, afterwards });
-    const none = [await box.once("s3", async () => undefined), await box.once("s3", async () => "never")];
+    const none = [await sendOnce(ledgerDb, "s3", async () => undefined), await sendOnce(ledgerDb, "s3", async () => "never")];
     check("store: a send with no result replays as none", none[0].ran && !none[1].ran && none[1].result === undefined, none);
   } catch (err) {
     check("harness", false, err instanceof Error ? err.stack : String(err));
@@ -149,13 +148,14 @@ async function renderedStore(src) {
   const { systemTablesOf } = await out("ir/plan/system-tables.js");
   const { NODE_FILES, nodeModuleResolver } = await out("generator/typescript/layout.js");
   const { TsOutputMap } = await out("generator/typescript/ts-output.js");
-  const { renderSendResultStore } = await out("platform/hono/shared/send-result-store-builder.js");
+  const { renderSendOnce, renderSendResultStore } = await out("platform/hono/shared/send-result-store-builder.js");
   const { shared } = createDddServices(NodeFileSystem).Ddd;
   const doc = await shared.workspace.LangiumDocuments.getOrCreateDocument(URI.file(src));
   await shared.workspace.DocumentBuilder.build([doc], { validation: false });
   const sys = enrichLoomModel(lowerModel(doc.parseResult.value)).systems[0];
   const files = new TsOutputMap("send results store", nodeModuleResolver(sys.subdomains.flatMap((s) => s.contexts)));
   files.set(NODE_FILES.sendResultStore, renderSendResultStore(systemTablesOf(sys.deployables[0])));
+  files.set(NODE_FILES.sendOnce, renderSendOnce());
   return files.assertFinal();
 }
 
