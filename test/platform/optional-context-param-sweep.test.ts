@@ -178,6 +178,10 @@ const ALLOWLIST: Readonly<Record<string, string>> = {
   "src/generator/_frontend/form-helpers.ts::initialValuesTs::seedCtx":
     "benign: forwards to renderDefaultSeed; {} = new-form seed (no record var)",
 
+  // --- BENIGN: the default is the frozen backends' answer -------------------
+  "src/generator/_i18n/domain-floor.ts::workflowPreconditionThrowArgs::pointer":
+    "benign: node, the one live caller, passes nodeRulePointer; the default is the first-field pointer the frozen backends keep (#8137)",
+
   // --- BENIGN: every real caller passes the framework escaper --------------
   // Every walker call site passes `ctx.target.escapeText`; the `escapeJsxText`
   // default is the framework-free fallback for the v0 primitives that predate
@@ -213,6 +217,8 @@ const ALLOWLIST: Readonly<Record<string, string>> = {
     "benign-boundary: buildMigrations passes contextHasOutbox(ctx, sys); the system-less default serves schema-only unit tests",
   "src/system/migrations-builder.ts::schemaFromModule::crossContextRefs":
     "benign-boundary: buildMigrations answers it from crossContextForeignKeys; the no-system default serves schema-only unit tests, which have no other context to reference",
+  "src/system/migrations-builder.ts::schemaFromModule::fileIndexesOf":
+    "benign-boundary: buildMigrations answers it from fileIndexes; the no-system default serves schema-only unit tests, which have no host to read a file's holders",
 
   // --- BENIGN: an opt-in traversal channel, not output context -------------
   // `nestedStmt` lets a visitor descend into `variant-match` arm bodies.

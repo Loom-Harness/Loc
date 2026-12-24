@@ -28,9 +28,7 @@
 import { polymorphicReadFor } from "../../ir/enrich/read-scope.js";
 import type { EnrichedBoundedContextIR, FindIR } from "../../ir/types/loom-ir.js";
 import { isQueryTimeProjection, PLAIN_FIND_FLAGS } from "../../ir/types/loom-ir.js";
-import { DOMAIN_NAMES } from "../_symbols/plan.js";
-
-const N = DOMAIN_NAMES.ts;
+import { tsProjectionFind } from "../_symbols/plan.js";
 
 /** The synthesised repository finds for every query-time projection in `ctx`
  *  sourced from the aggregate named `aggName`, in declaration order. */
@@ -49,7 +47,7 @@ export function synthProjectionFinds(aggName: string, ctx: EnrichedBoundedContex
     )
     .map((p) => ({
       ...PLAIN_FIND_FLAGS,
-      name: N.stem(p.name),
+      name: tsProjectionFind(p.name),
       params: p.params ?? [],
       returnType: {
         kind: "array",

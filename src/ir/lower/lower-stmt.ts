@@ -5,6 +5,7 @@ import {
   observerAppendCallOf,
 } from "../../language/factory-call.js";
 import type {
+  AssignOrCallStmt,
   EmitStmt,
   EventDecl,
   Expression,
@@ -14,6 +15,7 @@ import type {
   Statement,
 } from "../../language/generated/ast.js";
 import {
+  isAggregate,
   isAssignOrCallStmt,
   isBoundedContext,
   isEmitStmt,
@@ -22,6 +24,7 @@ import {
   isLetStmt,
   isMatchExpr,
   isMatchStmt,
+  isNameRef,
   isParenExpr,
   isPreconditionStmt,
   isProperty,
@@ -29,6 +32,8 @@ import {
   isReturnStmt,
   isWithStmt,
 } from "../../language/generated/ast.js";
+import { isPatchStmt } from "../../language/patch-stmt.js";
+import { aggregateChainProperty } from "../../language/type-system.js";
 import { upperFirst } from "../../util/naming.js";
 import { findVerb } from "../resource-verbs.js";
 import { typeKey, variantTag as unionVariantTag } from "../stdlib/unions.js";
@@ -45,6 +50,7 @@ import {
   pageApiOpCall,
   passTargetSteps,
   passType,
+  patchCallArgs,
   provSiteFor,
   retargetCallArgs,
 } from "./lower-expr.js";
@@ -82,6 +88,7 @@ export function lowerStatements(stmts: readonly Statement[], env: Env): StmtIR[]
  *  domain method, which reads no repository and saves nothing.  Every other
  *  statement lowers to itself. */
 export function lowerBodyStatement(stmt: Statement, env: Env): { stmts: StmtIR[]; envAfter: Env } {
+  if (isPatchStmt(stmt)) return { stmts: lowerPatch(stmt, env), envAfter: env };
   if (isWithStmt(stmt) && stmt.provider === "currentTenant") {
     const inOrg = lowerExpr(stmt.value, env);
     const stmts = lowerStatements(stmt.body, env).map((s) =>
@@ -91,6 +98,30 @@ export function lowerBodyStatement(stmt: Statement, env: Env): { stmts: StmtIR[]
   }
   const lowered = lowerStatement(stmt, env);
   return { stmts: [lowered.stmt], envAfter: lowered.envAfter };
+}
+
+/** `patch(a, b)` is the assignments `a := a`, `b := b`; the operation's
+ *  `patch` flag (`lowerOperation`) is what makes a request able to leave one
+ *  out.  An argument the validator refuses (`loom.operation-patch`) lowers to
+ *  nothing. */
+function lowerPatch(stmt: AssignOrCallStmt, env: Env): StmtIR[] {
+  const agg = AstUtils.getContainerOfType(stmt, isAggregate);
+  return stmt.target.args.flatMap((arg): StmtIR[] => {
+    const value = arg.value;
+    if (!isNameRef(value)) return [];
+    const field = agg && aggregateChainProperty(agg, value.name);
+    if (!field) return [];
+    const path: PathIR = { segments: [field.name] };
+    const ir: StmtIR = {
+      kind: "assign",
+      target: path,
+      value: lowerExpr(value, env),
+      targetType: lowerType(field.type, env),
+      prov: provSiteFor(path, value, stmt, env),
+      origin: originFor(stmt),
+    };
+    return [ir];
+  });
 }
 
 /** Lower one statement, then stamp its `.ddd` (or macro-call) origin onto
@@ -517,7 +548,9 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
           recvType = stringType;
         }
         const lastMember = lv.tail[lv.tail.length - 1]!;
-        const args = (lv.args ?? []).map((a) => lowerExpr(a.value, env));
+        const written = (lv.args ?? []).map((a) => lowerExpr(a.value, env));
+        const args =
+          patchCallArgs(lastMember, lv.args ?? [], written, recv, recvType, env)?.args ?? written;
         const expr: ExprIR = {
           kind: "method-call",
           receiver: recv,

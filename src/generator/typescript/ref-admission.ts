@@ -41,11 +41,10 @@ import type {
 import { tableOwnerName } from "../../ir/util/inheritance.js";
 import { hasTenantRegistry } from "../../ir/util/tenant-stance.js";
 import { wireFixedDetail } from "../../ir/util/wire-policy.js";
-import { plural } from "../../util/naming.js";
 import { escapeTargetFieldMember } from "../../util/target-identifiers.js";
 import { jsGlobal } from "../_imports/ts.js";
 import { PG_FOREIGN_KEY_VIOLATION } from "../_persistence/pg-sqlstate.js";
-import { DOMAIN_NAMES } from "../_symbols/plan.js";
+import { tsTableConst } from "../_symbols/plan.js";
 import { joinRowClassOf, partRowClassOf, rowClassOf } from "./emit/mikroorm-entities.js";
 import { rowRef } from "./emit/mikroorm-shared.js";
 import {
@@ -55,6 +54,7 @@ import {
   repositoryClass,
 } from "./emit/read-port.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
+import { openRepository } from "./open-repository.js";
 import { renderTsExpr } from "./render-expr.js";
 import { associationsOf } from "./repository-associations-builder.js";
 import {
@@ -129,21 +129,22 @@ export function refAdmissionLines(
   refs.forEach((r, i) => {
     const target = ctx.aggregates.find((a) => a.name === r.target)!;
     const values = referencedIdsLocal(r.field, i);
-    const table = `schema.${repoTableName(target, ctx)}`;
     const held = `__held__${i}`;
     const fresh = `__fresh__${i}`;
+    if (throughRepository(target)) {
+      const stored = { held, fresh, lines: drizzleHeldLines(r, agg, ctx, "tx", held, "        ") };
+      out.push(...repositoryProbe(target, "tx", values, valuesExpr(r), stored, [], "      "));
+      return;
+    }
+    const table = `schema.${repoTableName(target, ctx)}`;
     out.push(
       `      const ${values} = ${valuesExpr(r)};`,
       `      if (${values}.length > 0) {`,
       ...drizzleHeldLines(r, agg, ctx, "tx", held, "        "),
       `        const ${fresh} = ${values}.filter((v) => !${held}.has(v));`,
       `        if (${fresh}.length > 0) {`,
-      ...(throughRepository(target)
-        ? repositoryProbe(target, "tx", fresh, "          ")
-        : [
-            `          const found = await tx.select({ id: ${table}.id }).from(${table}).where(and(inArray(${table}.id, ${fresh}), ${drizzleScopeFnName(target)}()));`,
-            `          if (new ${jsGlobal("Set")}(found.map((row) => row.id as string)).size !== new ${jsGlobal("Set")}(${fresh}).size) throw ${REFUSE}();`,
-          ]),
+      `          const found = await tx.select({ id: ${table}.id }).from(${table}).where(and(inArray(${table}.id, ${fresh}), ${drizzleScopeFnName(target)}()));`,
+      `          if (new ${jsGlobal("Set")}(found.map((row) => row.id as string)).size !== new ${jsGlobal("Set")}(${fresh}).size) throw ${REFUSE}();`,
       `        }`,
       `      }`,
     );
@@ -152,6 +153,16 @@ export function refAdmissionLines(
     const values = referencedIdsLocal(ref.field, i, true);
     const held = `__held__0${i}`;
     const fresh = `__fresh__0${i}`;
+    if (throughRepository(target)) {
+      const stored = {
+        held,
+        fresh,
+        lines: drizzleHeldLines(ref, agg, ctx, "tx", held, "        "),
+      };
+      const gate = foreignGateLines(ref, target, "          ");
+      out.push(...repositoryProbe(target, "tx", values, valuesExpr(ref), stored, gate, "      "));
+      return;
+    }
     const table = `schema.${repoTableName(target, producer)}`;
     const scope = hasTenantRegistry(target) ? undefined : drizzleScopeCall(target, producer);
     const where = scope
@@ -164,12 +175,8 @@ export function refAdmissionLines(
       `        const ${fresh} = ${values}.filter((v) => !${held}.has(v));`,
       `        if (${fresh}.length > 0) {`,
       ...foreignGateLines(ref, target, "          "),
-      ...(throughRepository(target)
-        ? repositoryProbe(target, "tx", fresh, "          ")
-        : [
-            `          const found = await tx.select({ id: ${table}.id }).from(${table}).where(${where});`,
-            `          if (new ${jsGlobal("Set")}(found.map((row) => row.id as string)).size !== new ${jsGlobal("Set")}(${fresh}).size) throw ${REFUSE}();`,
-          ]),
+      `          const found = await tx.select({ id: ${table}.id }).from(${table}).where(${where});`,
+      `          if (new ${jsGlobal("Set")}(found.map((row) => row.id as string)).size !== new ${jsGlobal("Set")}(${fresh}).size) throw ${REFUSE}();`,
       `        }`,
       `      }`,
     );
@@ -215,13 +222,13 @@ function drizzleHeldLines(
     return out;
   }
   if (r.via.length === 0) {
-    const own = `schema.${DOMAIN_NAMES.ts.stem(plural(tableOwnerName(agg, ctx.aggregates)))}`;
+    const own = `schema.${tsTableConst(tableOwnerName(agg, ctx.aggregates))}`;
     out.push(
       `${pad}const ${held} = ${set}((await ${db}.select({ ref: ${own}.${r.field} }).from(${own}).where(eq(${own}.id, aggregate.id as string))).map((row) => row.ref as string));`,
     );
     return out;
   }
-  const chain = partChain(r, agg).map((p) => `schema.${DOMAIN_NAMES.ts.stem(plural(p.name))}`);
+  const chain = partChain(r, agg).map((p) => `schema.${tsTableConst(p.name)}`);
   let parents = "[aggregate.id as string]";
   chain.slice(0, -1).forEach((table, depth) => {
     const ids = `__parentIds__${depth}`;
@@ -323,14 +330,33 @@ export function refPortLines(
 const throughRepository = (target: AggregateIR): boolean =>
   byIdThroughRepository(target, admitsByExistence(target));
 
-/** The check of `ids` against a target its repository reads: the ids it answers,
- *  on the save's own transaction.  A read raises no event, so it gets the
- *  dispatcher that drops them. */
-function repositoryProbe(target: AggregateIR, handle: string, ids: string, pad: string): string[] {
+/** A probe of a target its repository reads: the ids it answers, on the save's
+ *  own transaction, for the values the stored row does not hold (`stored`).
+ *  A read raises no event, so it gets the dispatcher that
+ *  drops them. */
+function repositoryProbe(
+  target: AggregateIR,
+  handle: string,
+  values: string,
+  read: string,
+  stored: { held: string; fresh: string; lines: readonly string[] },
+  gate: readonly string[],
+  pad: string,
+): string[] {
+  const set = jsGlobal("Set");
+  const { held, fresh } = stored;
   return [
-    `${pad}const wanted = [...new ${jsGlobal("Set")}(${ids})].map((id) => ${T.Ids}.${target.name}Id(id));`,
-    `${pad}const found = await new ${repositoryClass(target.name)}(${handle}, ${T.NoopDomainEventDispatcher}).findManyByIds(wanted);`,
-    `${pad}if (found.length !== wanted.length) throw ${REFUSE}();`,
+    `${pad}const ${values} = ${read};`,
+    `${pad}if (${values}.length > 0) {`,
+    ...stored.lines,
+    `${pad}  const ${fresh} = ${values}.filter((v) => !${held}.has(v));`,
+    `${pad}  if (${fresh}.length > 0) {`,
+    ...gate,
+    `${pad}    const wanted = [...new ${set}(${fresh})].map((id) => ${T.Ids}.${target.name}Id(id));`,
+    `${pad}    const found = await ${openRepository(repositoryClass(target.name), handle, T.NoopDomainEventDispatcher)}.findManyByIds(wanted);`,
+    `${pad}    if (found.length !== wanted.length) throw ${REFUSE}();`,
+    `${pad}  }`,
+    `${pad}}`,
   ];
 }
 
@@ -382,21 +408,22 @@ export function mikroRefAdmissionLines(
   const out: string[] = [];
   admittedReferences(agg, ctx.aggregates).forEach((r, i) => {
     const values = referencedIdsLocal(r.field, i);
-    const target = ctx.aggregates.find((a) => a.name === r.target)!;
     const held = `__held__${i}`;
     const fresh = `__fresh__${i}`;
+    const own = ctx.aggregates.find((a) => a.name === r.target)!;
+    if (throughRepository(own)) {
+      const stored = { held, fresh, lines: mikroHeldLines(r, agg, held, "      ") };
+      out.push(...repositoryProbe(own, "em", values, valuesExpr(r), stored, [], "    "));
+      return;
+    }
     out.push(
       `    const ${values} = ${valuesExpr(r)};`,
       `    if (${values}.length > 0) {`,
       ...mikroHeldLines(r, agg, held, "      "),
       `      const ${fresh} = ${values}.filter((v) => !${held}.has(v));`,
       `      if (${fresh}.length > 0) {`,
-      ...(throughRepository(target)
-        ? repositoryProbe(target, "em", fresh, "        ")
-        : [
-            `        const found = await em.count(${rowRef(rowClassOf(r.target))}, { id: { $in: [...new ${jsGlobal("Set")}(${fresh})] } });`,
-            `        if (found !== new ${jsGlobal("Set")}(${fresh}).size) throw ${REFUSE}();`,
-          ]),
+      `        const found = await em.count(${rowRef(rowClassOf(r.target))}, { id: { $in: [...new ${jsGlobal("Set")}(${fresh})] } });`,
+      `        if (found !== new ${jsGlobal("Set")}(${fresh}).size) throw ${REFUSE}();`,
       `      }`,
       `    }`,
     );
@@ -405,6 +432,12 @@ export function mikroRefAdmissionLines(
     const values = referencedIdsLocal(ref.field, i, true);
     const held = `__held__0${i}`;
     const fresh = `__fresh__0${i}`;
+    if (throughRepository(target)) {
+      const stored = { held, fresh, lines: mikroHeldLines(ref, agg, held, "      ") };
+      const gate = foreignGateLines(ref, target, "        ");
+      out.push(...repositoryProbe(target, "em", values, valuesExpr(ref), stored, gate, "    "));
+      return;
+    }
     out.push(
       `    const ${values} = ${valuesExpr(ref)};`,
       `    if (${values}.length > 0) {`,
@@ -412,12 +445,8 @@ export function mikroRefAdmissionLines(
       `      const ${fresh} = ${values}.filter((v) => !${held}.has(v));`,
       `      if (${fresh}.length > 0) {`,
       ...foreignGateLines(ref, target, "        "),
-      ...(throughRepository(target)
-        ? repositoryProbe(target, "em", fresh, "        ")
-        : [
-            `        const found = await em.count(${rowRef(rowClassOf(ref.target))}, { id: { $in: [...new ${jsGlobal("Set")}(${fresh})] } }${hasTenantRegistry(target) ? ", { filters: false }" : ""});`,
-            `        if (found !== new ${jsGlobal("Set")}(${fresh}).size) throw ${REFUSE}();`,
-          ]),
+      `        const found = await em.count(${rowRef(rowClassOf(ref.target))}, { id: { $in: [...new ${jsGlobal("Set")}(${fresh})] } }${hasTenantRegistry(target) ? ", { filters: false }" : ""});`,
+      `        if (found !== new ${jsGlobal("Set")}(${fresh}).size) throw ${REFUSE}();`,
       `      }`,
       `    }`,
     );

@@ -92,6 +92,16 @@ const PINNED: Record<string, Pin> = {
     reason:
       "WeakMap keyed by the enriched system, which nothing mutates after enrichment; a re-lowered model is a fresh object, so the entry dies with the one it describes.",
   },
+  "src/ir/plan/disclosures.ts:tagScopes": {
+    discipline: "keyed-cache",
+    reason:
+      "WeakMap keyed by the enriched context the label flow was read from, which nothing mutates after enrichment; a re-lowered model is a fresh object, so the entry dies with the one it describes.",
+  },
+  "src/generator/typescript/emit/tests.ts:recording": {
+    discipline: "scoped-restore",
+    reason:
+      "The helper uses of the test file being rendered, set for the length of `collectTestHelperUses` and restored in its `finally`.",
+  },
   "src/ir/enrich/exists-reads.ts:DERIVED": {
     discipline: "keyed-cache",
     reason:
@@ -301,6 +311,20 @@ const PINNED: Record<string, Pin> = {
     reason:
       "Parsed library declarations by path, one compiler target for every caller; a " +
       "source file is never changed after it is parsed.",
+  },
+  "test/_helpers/node-calls.ts:PARSED": {
+    discipline: "build-once-cache",
+    reason:
+      "Parsed generated files by path, used only where the text is the same; a source " +
+      "file is never changed after it is parsed, and one compiler target serves every caller.",
+  },
+  "test/_helpers/node-gate-sites.ts:APPS": {
+    discipline: "keyed-cache",
+    reason: "WeakMap keyed by the emission's file map; a changed tree is a new map.",
+  },
+  "test/_helpers/node-gate-sites.ts:GUARDS": {
+    discipline: "keyed-cache",
+    reason: "WeakMap keyed by a body of one resolved app; dies with that app.",
   },
   "test/_helpers/parse.ts:_chain": {
     discipline: "ordering-chain",

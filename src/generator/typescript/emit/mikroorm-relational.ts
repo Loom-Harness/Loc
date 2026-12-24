@@ -9,6 +9,7 @@
 
 import { readOrderFor } from "../../../ir/enrich/read-scope.js";
 import { rowVersionGuarded } from "../../../ir/enrich/version-check.js";
+import { claimsReadRows } from "../../../ir/plan/delivery.js";
 import { hasSavePreconditions } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import type { MembershipRolePlan } from "../../../ir/plan/membership-role.js";
@@ -647,10 +648,14 @@ export function mikroRetrievalMethod(
   // Only the first path segment (a direct column) is used in v1 — nested /
   // collection sort paths are gated by validateRetrievals, same as drizzle.
   const orderBy = `, ${mikroOrderBy(readOrderFor(r.sort), codePointSortFields(agg.fields))}`;
+  // MikroORM takes a pessimistic lock only inside a transaction.
+  const claim = claimsReadRows(agg)
+    ? `, lockMode: ${L.em}.isInTransaction() ? ${T.MikroLockMode}.PESSIMISTIC_PARTIAL_WRITE : undefined`
+    : "";
   return lines(
     `  async ${methodName}(${params}): Promise<${agg.name}[]> {`,
     `    const ${L.em} = this.em.fork({ keepTransactionContext: true });`,
-    `    const ${L.rows} = ${reads.many(L.em, `${L.em}.find(${row}, ${filter}, { limit: ${L.page}?.limit, offset: ${L.page}?.offset${orderBy}${ignoring ? `, ${ignoring}` : ""} })`)};`,
+    `    const ${L.rows} = ${reads.many(L.em, `${L.em}.find(${row}, ${filter}, { limit: ${L.page}?.limit, offset: ${L.page}?.offset${orderBy}${claim}${ignoring ? `, ${ignoring}` : ""} })`)};`,
     `    requestLog().debug({ event: "find_executed", aggregate: "${agg.name}", find: "${r.name}", rows: ${L.rows}.length });`,
     ...hydrateTail(L),
     `  }`,
@@ -687,6 +692,8 @@ export function renderMikroRepository(
   /** The field naming the tenant whose view decides a row's actor, on the audit
    *  store (`auditEntryActorTenant`). */
   actorTenant?: string,
+  /** What the save checks before anything else (`attachCheckLines`). */
+  attach: readonly string[] = [],
   /** `agg` is the system's membership table. */
   membership?: MembershipRolePlan,
 ): string {
@@ -1060,6 +1067,7 @@ export function renderMikroRepository(
       : versioned
         ? `  async save(aggregate: ${agg.name}, expectedVersion?: number): Promise<void> {`
         : `  async save(aggregate: ${agg.name}): Promise<void> {`,
+    ...attach,
     ...MIKRO_OUTBOX_DRAIN_LINES,
     versioned && savedVersionDecl("    "),
     ...refPortLines(agg, ctx, foreign, "mikroorm"),

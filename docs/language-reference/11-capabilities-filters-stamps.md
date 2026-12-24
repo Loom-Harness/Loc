@@ -1,6 +1,6 @@
 # 11. Capabilities, filters & stamps
 
-A `capability` is a **pure typed mixin** — a named bundle of *fields* + a query `filter` + lifecycle `stamp`s + save-time `precondition`s that an aggregate (or every aggregate in a context) opts into with `is <Cap>` in its declaration header. The two building blocks are also usable directly on an aggregate or context: `filter <expr>` AND-s a predicate into every read of the host, and `stamp onCreate|onUpdate { … }` runs assignments at the persistence boundary. Six capabilities ship built in — `timestamped`, `attributed`, `softDeletable`, `tenantOwned`, `tenantRegistry`, and `versioned` (applied to every aggregate by default) — alongside the `softDelete` / `softDeleteByDefault` / `crud` operation macros. Reach for this chapter when you want a cross-cutting read rule, automatic audit/tenant stamping, or to bundle either into a reusable opt-in.
+A `capability` is a **pure typed mixin** — a named bundle of *fields* + a query `filter` + lifecycle `stamp`s + save-time `precondition`s that an aggregate (or every aggregate in a context) opts into with `is <Cap>` in its declaration header. The two building blocks are also usable directly on an aggregate or context: `filter <expr>` AND-s a predicate into every read of the host, and `stamp onCreate|onUpdate { … }` runs assignments at the persistence boundary. Six capabilities ship built in — `timestamped`, `attributed`, `softDeletable`, `tenantOwned`, `tenantRegistry`, and `versioned` (applied to every aggregate by default) — alongside the `softDelete` / `crud` operation macros. Reach for this chapter when you want a cross-cutting read rule, automatic audit/tenant stamping, or to bundle either into a reusable opt-in.
 
 > **Grammar:** `Capability`, `CapabilityMember`, `FilterDecl`, `StampDecl`, `StampEvent`, `SavePrecondition`, `SavePreconditionEvent`, `DeclHeader`, `SelfType` (`Self id`), `IgnoringClause` · **Validators:** `loom.unknown-capability`, `loom.unknown-macro`, `loom.macro-word-mismatch`, `loom.removed-with-header`, `loom.removed-implements`, `loom.capability-host-invalid`, `loom.self-outside-capability`, `loom.criterion-not-selectable`, `loom.context-filter-no-principal`, `loom.stamp-principal-without-auth`, `loom.stamp-on-event-sourced-invalid`, `loom.stamp-read-before-flush`, `loom.save-precondition-expr-invalid` / `-token-ambiguous` / `-unknown-error`, `loom.softdelete-field-collision`, `loom.version-field-collision`, `loom.filter-bypass-unknown-capability` / `-no-filter`, `loom.ignoring-clause-placement`, `loom.tenant-owned-without-tenancy` / `loom.tenant-owned-claim-type` / `loom.tenant-registry-authored`, `loom.audit-history-ungated` · **Docs:** [`../capabilities.md`](../capabilities.md), [`../tenancy.md`](../tenancy.md), [`../scaffold-macros.md`](../scaffold-macros.md)
 
@@ -358,6 +358,62 @@ Validation:
 - an observer listing `onCreate` reads no `persisted` (a created row has no stored state) → `loom.observe-persisted-on-create`;
 - a deployable on `persistence: mikroorm` refuses observers → `loom.observe-persistence-unsupported`.
 
+### `observe onRead` / `onDisclose` — what an answer serves
+
+Two join points stand at the response instead of the save. `onRead` fires for each row an answer serves; `onDisclose` for the `sensitive(…)` fields of that row whose mask let them through, once per data subject. Both run after every filter, gate, row rule and mask, so they see only what leaves.
+
+**No target renders them yet.** A model that uses one is refused, so no read is served unrecorded: `loom.observe-read-unsupported` on node, `loom.target-frozen-unsupported` on every other backend.
+
+```ddd
+context Wards is disclosureAudited has handlers {
+  policy { read AuditEntry requires currentUser.role == auditor }
+  aggregate Patient is optimisticallyConcurrent, has crud { name: string sensitive(pii) of this mask unless currentUser.role == medic }
+  aggregate Doctor is optimisticallyConcurrent, has crud { name: string }
+  aggregate Visit is readAudited, optimisticallyConcurrent has crud {
+    patient: Patient id
+    doctor: Doctor id
+    notes: string sensitive(phi) of patient mask unless currentUser.role == medic
+  }
+}
+```
+
+`readAudited` and `disclosureAudited` are prelude source, which `unfold` prints. `readAudited` is written as both observers:
+
+```ddd
+observe onRead {
+  AuditEntry.create(kind: read, targetType: served.shape, targetId: served.id, action: command.name,
+    commandId: command.id, fields: served.fields, actor: currentUser.copy, at: now())
+}
+observe onDisclose {
+  AuditEntry.create(kind: disclosure, targetType: served.shape, targetId: served.id, action: command.name,
+    commandId: command.id, fields: served.fields, subjectType: served.subjectType,
+    subjectId: served.subjectId, actor: currentUser.copy, at: now())
+}
+```
+
+**Body.** There is no host row, so the body reads `served` in place of `this`:
+
+| Member | Is |
+|---|---|
+| `served.shape` | the aggregate, projection or workflow the row belongs to |
+| `served.id` | the row's id, or its key |
+| `served.fields` | the names of the fields served; in `onDisclose`, of the disclosed ones |
+| `served.subjectType`, `served.subjectId` | whose data was disclosed, in `onDisclose` only |
+
+`command`, `currentUser`, `currentUser.copy` and `now()` read as in any observer. `onDisclose(phi, …)` fires only for fields carrying one of the listed tags.
+
+**Reach.** One declared on a context, or brought by a capability the context takes, reaches every shape the context serves: aggregates, projections and workflow instances. One on an aggregate reaches that aggregate's rows wherever they are served, a projection that joins it in another context included, and an abstract base hands its own to every concrete. The same observer reached both ways runs once. The built-in stores fire none, so reading the trail adds nothing to it. A row that sums up many (`group by`, `count()`) is no row of the shape and fires no `onRead`.
+
+**Whose data.** A disclosure names a person, not only a row. Each tagged field says whose data it is, `of <reference>` or `of this` ([`sensitive(...)`](03-domain-modeling.md#sensitive)): `Visit.notes` above could be about the patient or the doctor, so it says `of patient`.
+
+Validation, besides the body rules above:
+
+- one member lists join points of a save or of a response, not both → `loom.observe-mixed-join-points`;
+- a tag list stands after `onDisclose` alone → `loom.observe-tags-misplaced`, and names declared tags → `loom.sensitive-tag-unknown`;
+- the body reads no `this`, field or `persisted`, and no subject outside `onDisclose` → `loom.observe-read-body`;
+- `of <field>` names an `X id` field of the same row → `loom.disclosure-subject-field`;
+- it leaves in a row that can be named, so neither in a grouped projection nor as a value of its own in a handler's answer, `exposed(…)` or not → `loom.disclosure-unnamed`.
+
 ## `appendOnly` — rows written once
 
 `is appendOnly` is prelude source, `capability appendOnly { precondition onUpdate, onDelete false else Immutable }`: the row is written at create and never changed or deleted. The plan reads the constant `false` as a fact (no capability-name check), so a hand-written `precondition onUpdate false` behaves the same.
@@ -590,7 +646,7 @@ public restore(): void {
 
 ## Relationship to macros
 
-A `capability` subsumes the field/filter/stamp surface; **operations and structure stay macros** — `softDelete` (the `softDelete()`/`restore()` ops), `softDeleteByDefault` (context-wide application), `crud` (canonical `create(...)` / `destroy {}` plus an `update(...)`, built from the host's writable fields; `crud(updateOnly: true)` leaves deletion to `softDelete`), and the `scaffold*` family. `crud` builds its parameters from the host's fields minus three sets: fields another macro contributed (origin-tagged), fields a `stamp` assigns (`createdAt`, `touchedAt`), and fields whose access modifier keeps them off the payload (`managed`, `token`, `internal`; `update` also drops `immutable`) — so the `timestamped` / `attributed` columns, `softDeletable`'s `isDeleted`, `tenantOwned`'s `internal tenantId` and the default `version` token are all out. A plain field a user capability contributes is **in**: `tenantScoped`'s `tenantId: string` above lands in `create(input: { subject; total; tenantId; … })`. The aggregate-header `audited` modifier (an `audit_records` trail plus `GET /<aggs>/{id}/history`; under `denyByDefault` the history read inherits the list gate — `loom.audit-history-ungated`) is a sibling facility, not a capability — see [chapter 20](20-observability-provenance.md). See [`../scaffold-macros.md`](../scaffold-macros.md).
+A `capability` subsumes the field/filter/stamp surface; **operations and structure stay macros** — `softDelete` (the `softDelete()`/`restore()` ops), `softDelete` on a context (context-wide application), `crud` (canonical `create(...)` / `destroy {}` plus an `update(...)`, built from the host's writable fields; `crud(updateOnly: true)` leaves deletion to `softDelete`), and the `scaffold*` family. `crud` builds its parameters from the host's fields minus three sets: fields another macro contributed (origin-tagged), fields a `stamp` assigns (`createdAt`, `touchedAt`), and fields whose access modifier keeps them off the payload (`managed`, `token`, `internal`; `update` also drops `immutable`) — so the `timestamped` / `attributed` columns, `softDeletable`'s `isDeleted`, `tenantOwned`'s `internal tenantId` and the default `version` token are all out. A plain field a user capability contributes is **in**: `tenantScoped`'s `tenantId: string` above lands in `create(input: { subject; total; tenantId; … })`. The aggregate-header `audited` modifier (an `audit_records` trail plus `GET /<aggs>/{id}/history`; under `denyByDefault` the history read inherits the list gate — `loom.audit-history-ungated`) is a sibling facility, not a capability — see [chapter 20](20-observability-provenance.md). See [`../scaffold-macros.md`](../scaffold-macros.md).
 
 ## Validation rules
 

@@ -52,6 +52,7 @@ import { ownHandle } from "../own-handle.js";
 import { T, TT } from "../ts-symbols.js";
 import { type HistoryPageSpelling, historyCountExpr, historyRowsExpr } from "./audit-history.js";
 import { historyTableOf } from "./history-tables.js";
+import { lineageRowMembers } from "./lineage-row.js";
 
 /** What a deployable can do with an aggregate's history. */
 interface Holds {
@@ -190,19 +191,7 @@ function openerLines(
           "      const lineage = row.drainLineage();",
           `      const request = ${T.requestContext}();`,
           "      for (const entry of lineage) {",
-          ...insert("        ", [
-            `traceId: ${T.randomUUID}(),`,
-            "snapshotId: entry.snapshotId,",
-            "targetType: entry.target.type,",
-            "field: entry.target.field,",
-            "inputs: entry.inputs,",
-            "computedValue: entry.computedValue,",
-            "at: new Date(),",
-            "correlationId: request?.correlationId ?? null,",
-            "scopeId: request?.scopeId ?? null,",
-            "actorId: request?.actorId ?? null,",
-            "parentId: request?.parentId ?? null,",
-          ]),
+          ...insert("        ", lineageRowMembers(agg, "entry", "row", "request")),
           "      }",
           "      if (lineage.length > 0) {",
           `        ${renderHonoStoreLogCall("provenanceRecorded", `aggregate: ${type}, count: lineage.length`, T.requestLog)}`,

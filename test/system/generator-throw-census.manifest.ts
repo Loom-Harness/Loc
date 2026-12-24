@@ -1759,9 +1759,6 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/platform/hono/shared/handler-answer.ts#answeredArm": {
     invariant: "a leaf's tag is one lowering read off the handler's own declared union",
   },
-  "src/platform/hono/shared/handler-answer.ts#auditEntry": {
-    invariant: "`answersRaw` keeps an audit trail away from the serializers",
-  },
   "src/platform/hono/shared/handler-answer.ts#owned": {
     invariant:
       "a handler's result names an aggregate, a part of one or a projection; a workflow's rows go out through `answersRaw`",
@@ -1838,6 +1835,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/platform/hono/shared/workflow-builder.ts#historyLet": {
     invariant:
       "A `history-let` names a repository of the same context, and lowering takes its aggregate from that repository, so the aggregate is in `ctx.aggregates`.",
+  },
+  "src/platform/hono/shared/workflow-builder.ts#tenantOfUser": {
+    invariant:
+      "Instances carry a tenant only under a `tenancy using`, and there `tenantSourceOf` answers a source for every deployable: a claim, which names the member, or a header or path, which turns the tenant-switch gate on and with it the operating tenant.",
   },
   "src/platform/hono/shared/workflow-builder.ts#workflowResultTsType": {
     guardedBy: ["loom.workflow-return-type-unsupported"],

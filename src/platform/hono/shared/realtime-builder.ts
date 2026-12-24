@@ -29,7 +29,7 @@
 //     value); an unauthenticated connection joins no room.
 
 import { ref } from "../../../generator/_imports/symbol.js";
-import { jsGlobal, tsNamed } from "../../../generator/_imports/ts.js";
+import { jsGlobal, refType, tsNamed } from "../../../generator/_imports/ts.js";
 import { barrel, NODE_MODULES, obsModule } from "../../../generator/typescript/layout.js";
 import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
 import { wireProjectionValue } from "../../../generator/typescript/repository-wire-builder.js";
@@ -60,7 +60,7 @@ export function buildRealtimeFile(
   sys: Pick<SystemIR, "tenancy" | "uis"> | undefined,
   /** The deployable's replicas pass notices over a broker (`noticeBackplane`). */
   backplane = false,
-): string | null {
+): { routes: string; frames: string } | null {
   const types = [...realtimeEventTypes(ctx)].sort();
   const projections = readModelNotices(ctx, sys);
   const workflows = workflowNotices(ctx, sys);
@@ -87,19 +87,16 @@ export function buildRealtimeFile(
     ? buildRoomScopedRealtime(typeList, plan)
     : buildBroadcastRealtime(typeList);
   // What a frame carries (encoded and redacted), then who receives it.
-  const encoders = eventWireEncoders(ctx, types, redacted);
-  const sent =
-    Object.keys(redacted).length === 0 && encoders.length === 0
-      ? built
-      : withFrameWire(built, redacted, encoders);
+  const frames = buildFrameWire(redacted, eventWireEncoders(ctx, types, redacted));
   const gates: (readonly [string, readonly ExprIR[]])[] = [
     ...[...eventReadGates(ctx)].filter(([name]) => types.includes(name)),
     ...notices.filter(([, predicates]) => predicates.length > 0),
   ];
-  const admitted = gates.length === 0 ? sent : withAdmission(sent, ctx, gates, plan.tenantScoped);
-  if (notices.length === 0) return admitted;
+  const admitted = gates.length === 0 ? built : withAdmission(built, ctx, gates, plan.tenantScoped);
+  if (notices.length === 0) return { routes: admitted, frames };
   const announcing = withNotices(admitted, plan.tenantScoped, backplane);
-  return workflows.length === 0 ? announcing : withWorkflowNotices(announcing);
+  const routes = workflows.length === 0 ? announcing : withWorkflowNotices(announcing);
+  return { routes, frames };
 }
 
 /** Read-model completion notices (\`on <Projection>.updated\`): the row's key,
@@ -306,12 +303,12 @@ function eventWireEncoders(
     const writes = fields
       .map((f) => {
         const value = frameValue(`e.${f.name}`, f.type, !!f.optional, ctx);
-        return `      if (e.${f.name} !== undefined) wire.${f.name} = ${value};`;
+        return `      if (e.${f.name} !== undefined) frame.${f.name} = ${value};`;
       })
       .join("\n");
     return [
       `    case ${JSON.stringify(type)}: {
-      const e = event as Partial<Events.${type}>;
+      const e = event as Partial<${refType(tsNamed(barrel("events"), type))}>;
 ${writes}
       break;
     }`,
@@ -319,14 +316,10 @@ ${writes}
   });
 }
 
-/** Route every SSE write through `realtimeWire`, which encodes the fields the
- *  wire spells its own way and drops the redacted ones.  Only a context with
- *  one or the other takes this path, so every other wire stays byte-identical. */
-function withFrameWire(
-  source: string,
-  redacted: Record<string, string[]>,
-  encoders: readonly string[],
-): string {
+/** `host/realtime.wire.ts`: what a frame carries.  It is the one way onto
+ *  the stream (`sseEvent` takes nothing else), so the fields a browser never
+ *  receives are dropped wherever a frame is written from. */
+function buildFrameWire(redacted: Record<string, string[]>, encoders: readonly string[]): string {
   const table = Object.entries(redacted)
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([type, names]) => `  ${type}: ${JSON.stringify(names)},`)
@@ -351,20 +344,18 @@ ${encoders.join("\n")}
   const drop =
     table === ""
       ? ""
-      : `  for (const name of REALTIME_REDACTED[event.type] ?? []) delete wire[name];
+      : `  for (const name of REALTIME_REDACTED[event.type] ?? []) delete frame[name];
 `;
-  const helper = `${redaction}/** A frame's data: the event with each \`datetime\` and \`money\` spelled as a
- *  REST read spells it. */
-function realtimeWire(event: { readonly type: string }): string {
-  const wire: Record<string, unknown> = { ...event };
-${encode}${drop}  return JSON.stringify(wire);
-}
+  return `// Auto-generated.  Do not edit by hand.
+import { wire } from "${NODE_MODULES.wire}";
 
+${redaction}/** A frame's data: the event with each \`datetime\` and \`money\` spelled as a
+ *  REST read spells it. */
+export function frameWire(event: { readonly type: string }) {
+  const frame: Record<string, unknown> = { ...event };
+${encode}${drop}  return wire(frame);
+}
 `;
-  return source
-    .replace("type Subscriber =", () => `${helper}type Subscriber =`)
-    .replace("data: JSON.stringify(event)", "data: realtimeWire(event)")
-    .replace("data: JSON.stringify(frame)", "data: realtimeWire(frame)");
 }
 
 /** v1 broadcast-to-all wire — kept byte-identical for untenanted contexts. */
@@ -376,6 +367,8 @@ function buildBroadcastRealtime(typeList: string): string {
 // authorized read remains the gate — clients refetch through it.
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { streamSSE } from "hono/streaming";
+import { frameWire } from "${NODE_MODULES.realtimeWire}";
+import { sseEvent } from "${NODE_MODULES.wire}";
 import type { DomainEventDispatcher } from "${barrel("events")}";
 import type * as Events from "${barrel("events")}";
 
@@ -423,7 +416,7 @@ export function realtimeRoutes(): OpenAPIHono {
   app.get("/events", (c) =>
     streamSSE(c, async (stream) => {
       const sub: Subscriber = (event) => {
-        void stream.writeSSE({ data: JSON.stringify(event), event: event.type });
+        void sseEvent(stream, event.type, frameWire(event));
       };
       subscribers.add(sub);
       stream.onAbort(() => {
@@ -480,6 +473,8 @@ function buildRoomScopedRealtime(typeList: string, plan: RealtimeRoomPlan): stri
 // clients refetch through it.
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { streamSSE } from "hono/streaming";
+import { frameWire } from "${NODE_MODULES.realtimeWire}";
+import { sseEvent } from "${NODE_MODULES.wire}";
 import type { DomainEventDispatcher } from "${barrel("events")}";
 import type * as Events from "${barrel("events")}";
 import { requestContext } from "${obsModule("als")}";
@@ -611,7 +606,7 @@ export function realtimeRoutes(): OpenAPIHono {
       ).get("currentUser");
       const tenant = orgOf(principal);
       const sub: Subscriber = (frame) => {
-        void stream.writeSSE({ data: JSON.stringify(frame), event: frame.type });
+        void sseEvent(stream, frame.type, frameWire(frame));
       };
       subscribers.add(sub);
       const room = tenant !== undefined ? roomFor(tenant) : undefined;

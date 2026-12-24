@@ -26,7 +26,7 @@ system S {
     context Clinic has handlers {
       aggregate Patient has handlers {
         name: string
-        diagnosis: string sensitive(health) mask unless currentUser.role == doctor
+        diagnosis: string sensitive(health) of this mask unless currentUser.role == doctor
         note: string internal = ""
         pin: string secret = ""
         create(name: string, diagnosis: string) { name := name  diagnosis := diagnosis }

@@ -66,6 +66,8 @@ describe("runtime kit census", () => {
       // (`src/generator/typescript/gates-builder.ts`); their verbatim-copy check
       // is below.
       if (f === "platform/row.ts" || f === "platform/gate.ts") continue;
+      // The unit of work ships when repositories open with it (#7878, step 10).
+      if (f === "platform/work.ts") continue;
       expect(out.get(f), `${f} is not emitted by any kit consumer`).toBe(
         readFileSync(join(root, f), "utf8"),
       );

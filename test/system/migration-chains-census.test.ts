@@ -52,6 +52,26 @@ describe("migration-chain census", () => {
     expect(code(file)).not.toMatch(/\.contextNames\b/);
   });
 
+  // `schemaFromModule` answers a system-wide question (a file index, a foreign
+  // key into another context, an outbox) with "none" unless its caller passes
+  // the resolver.  `buildMigrations` passes them all, so a second caller would
+  // record or compare another schema than the one rendered.
+  it("only buildMigrations derives a schema", () => {
+    const files = ["src", "web/src"].flatMap((root) =>
+      fs
+        .readdirSync(path.join(repo, root), { recursive: true, encoding: "utf8" })
+        .filter((f) => /\.tsx?$/.test(f))
+        .map((f) => `${root}/${f.split(path.sep).join("/")}`),
+    );
+    expectReach("product sources", files.length, 500);
+    const uses = files.flatMap((f) => [...code(f).matchAll(/\bschemaFromModule\b/g)].map(() => f));
+    // The declaration, and the call in `buildMigrations`.
+    expect(uses).toEqual(Array(2).fill("src/system/migrations-builder.ts"));
+    const builder = code("src/system/migrations-builder.ts");
+    const inBuild = builder.slice(builder.indexOf("export function buildMigrations("));
+    expect(inBuild).toMatch(/\bschemaFromModule\(/);
+  });
+
   it("the plan fact is what the pipeline reads", () => {
     expect(code("src/system/migrations-builder.ts")).toMatch(/\bmigrationChains\(/);
     expect(code("src/system/index.ts")).toMatch(/\bmigrationChains\(/);

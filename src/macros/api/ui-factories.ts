@@ -425,6 +425,7 @@ function pageAction(name: string, stmts: Statement[]): ActionDecl {
       audited: false,
       extern: false,
       gates: [],
+      limits: [],
       private: false,
     }),
     _currentOrigin(),
