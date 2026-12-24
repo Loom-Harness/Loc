@@ -131,8 +131,8 @@ describe("conditional requests — ETag out, If-Match in", () => {
     const routes = fileEndingWith(files, "-api/routes.ts");
     const route = routes.slice(routes.indexOf('path: "/either/{id}"'));
     const body = route.slice(0, route.indexOf("app.openapi("));
-    expect(body).toContain("__cc.rowVersion = o.rowVersion;");
-    expect(body.indexOf('httpCtx.header("etag"')).toBeGreaterThan(body.indexOf("410,"));
+    expect(body).toContain("concurrency.rowVersion = o.rowVersion;");
+    expect(body.indexOf('c.header("etag"')).toBeGreaterThan(body.indexOf("410,"));
   });
 
   it("parseIfMatch accepts the RFC forms and rejects the rest with a 400", async () => {
