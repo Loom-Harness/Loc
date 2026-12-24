@@ -1893,7 +1893,7 @@ import { type Context, Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { principalWire, sessionRenewedWire } from "${authModule("principal.wire")}";
 import { requestLog } from "${obsModule("als")}";
-import { answer, answerAuthError, answerRedirect } from "${NODE_MODULES.wire}";
+import { answer, answerRedirect, answerRefusalBody } from "${NODE_MODULES.wire}";
 
 const ISSUER = ${issuerExpr};
 const CLIENT_ID = ${clientIdExpr};
@@ -2070,7 +2070,7 @@ export function authRoutes(): Hono {
     const state = c.req.query("state");
     const verifier = getCookie(c, "oidc_verifier");
     if (!code || !state || state !== getCookie(c, "oidc_state") || !verifier) {
-      return answerAuthError(c, "invalid_state", 400);
+      return answerRefusalBody(c, { error: "invalid_state" }, 400);
     }
     const { token_endpoint } = await disco();
     const body = new URLSearchParams({
@@ -2085,7 +2085,7 @@ export function authRoutes(): Hono {
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body,
     });
-    if (!res.ok) return answerAuthError(c, "token_exchange_failed", 401);
+    if (!res.ok) return answerRefusalBody(c, { error: "token_exchange_failed" }, 401);
     const tokens = (await res.json()) as TokenResponse;
     // Session: stash the access token in an HttpOnly cookie; the SPA
     // forwards it as a Bearer that auth/oidc.ts verifies.  The refresh
@@ -2105,7 +2105,7 @@ export function authRoutes(): Hono {
   // Bypassed by the auth middleware — the caller has no valid access token yet.
   app.post("/refresh", async (c) => {
     const refresh = getCookie(c, "refresh");
-    if (!refresh) return answerAuthError(c, "no_refresh_token", 401);
+    if (!refresh) return answerRefusalBody(c, { error: "no_refresh_token" }, 401);
     let exchange = refreshing.get(refresh);
     if (!exchange) {
       exchange = redeem(refresh).finally(() => refreshing.delete(refresh));
@@ -2117,7 +2117,7 @@ export function authRoutes(): Hono {
       // SPA falls back to a full /login rather than looping on a dead token.
       deleteCookie(c, "session", { path: "/" });
       deleteCookie(c, "refresh", { path: "/" });
-      return answerAuthError(c, "refresh_failed", 401);
+      return answerRefusalBody(c, { error: "refresh_failed" }, 401);
     }
     storeTokens(c, tokens);
     return answer(c, sessionRenewedWire(), 200);

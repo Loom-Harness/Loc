@@ -25,6 +25,18 @@ describe("the table", () => {
       line: 'import { sqlOf } from "../platform/store";',
       admits: ["sales/totals.store.ts", "sales/order.repository.ts"],
     },
+    "only a sign-in module (`platform/auth/`) redirects": {
+      line: 'import { answerRedirect } from "../platform/wire";',
+      admits: ["platform/auth/handshake.ts"],
+    },
+    "only a sign-in module or the host app": {
+      line: 'import { answerRefusalBody } from "../platform/wire";',
+      admits: ["platform/auth/handshake.ts", "host/app.ts"],
+    },
+    "only the host app answers text": {
+      line: 'import { answerText } from "../platform/wire";',
+      admits: ["host/app.ts"],
+    },
     "only a gates module": {
       line: 'import { gatedAsync } from "../platform/gate";',
       admits: ["sales/order.gates.ts"],

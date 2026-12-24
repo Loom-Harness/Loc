@@ -66,6 +66,7 @@ export const NODE_FILES = {
   hostReadScopes: "host/read-scopes.ts",
   problemDetails: "platform/problem-details.ts",
   wire: "platform/wire.ts",
+  probeWires: "platform/probes.wire.ts",
   store: "platform/store.ts",
   row: "platform/row.ts",
   gate: "platform/gate.ts",

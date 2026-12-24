@@ -155,7 +155,18 @@ export function answerRedirect(c: AnswerContext, location: string) {
   return sender(c).redirect(location);
 }
 
-/** Refuse a sign-in step: the OAuth `{ error }` body, not a problem. */
-export function answerAuthError<S extends 400 | 401>(c: AnswerContext, error: string, status: S) {
-  return sender(c).json({ error }, status);
+/** Refuse with a plain body of strings, where the caller expects no problem:
+ *  the OAuth `{ error }`, a probe's `{ status, error }`. */
+export function answerRefusalBody<S extends 400 | 401 | 403 | 503>(
+  c: AnswerContext,
+  body: { readonly [member: string]: string },
+  status: S,
+) {
+  return sender(c).json(body, status);
+}
+
+/** Answer text in the given media type: the metrics exposition. */
+export function answerText(c: AnswerContext, text: string, contentType: string) {
+  if (/json/i.test(contentType)) throw new Error("JSON is answered through answer()");
+  return sender(c).text(text, 200, { "Content-Type": contentType });
 }
