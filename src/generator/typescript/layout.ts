@@ -47,6 +47,7 @@ export const NODE_FILES = {
   scheduler: "host/scheduler.ts",
   workflows: "host/workflows.ts",
   idempotency: "host/idempotency.ts",
+  requestTransaction: "platform/request-transaction.ts",
   projections: "host/projections.ts",
   projectionWires: "host/projections.wire.ts",
   projectionStore: "host/projections.store.ts",
