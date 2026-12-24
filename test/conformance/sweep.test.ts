@@ -302,6 +302,32 @@ function fakeApp(leak?: Leak): SweepHost {
   };
 }
 
+describe("what the sweep asks about gated rows", () => {
+  const asked = async (criterion: string, org = "") =>
+    (
+      await facts(
+        MODEL.replace(
+          "policy { write Org requires currentUser.role == hr }",
+          `policy { write Org requires currentUser.role == hr  read Emp requires currentUser.role == hr }
+          criterion C() of Org = ${criterion}`,
+        ).replace("has crud { name: string }", `has crud { name: string  ${org} }`),
+      )
+    ).asks;
+  const ROW = "exists Emp as e where e.name == this.name && e.salary > 3";
+
+  it("the columns the two rows must share", async () => {
+    const equal = [{ asked: "name", about: "name" }];
+    expect(await asked(`name != "" && !(${ROW})`)).toEqual([{ asked: "Emp", about: "Org", equal }]);
+  });
+
+  it.each([
+    ["a row the author publishes", `exposed(${ROW})`, ""],
+    ["a row that decides which rows a caller has", ROW, `filter ${ROW}`],
+  ])("nothing about %s", async (_, criterion, org) => {
+    expect(await asked(criterion, org)).toEqual([]);
+  });
+});
+
 describe("the attack sweep", () => {
   it("finds nothing on an app that keeps every rule, and reaches every route", async () => {
     const r = await runSweep(await facts(), fakeApp());
@@ -652,7 +678,7 @@ describe("the attack sweep", () => {
       gaps: { what: string; why: string }[];
     };
     expect(known.leaks.length).toBe(0);
-    expect(known.declared.length).toBe(10);
+    expect(known.declared.length).toBe(11);
     for (const g of known.gaps) expect(g.why.length, g.what).toBeGreaterThan(20);
     for (const l of known.leaks) expect(l.issue, l.finding).toMatch(/^#\d+$/);
     for (const d of known.declared) expect(d.why.length, d.finding).toBeGreaterThan(20);

@@ -1,0 +1,51 @@
+{
+  "title": "A read shaped by an `exists` over a read-gated aggregate takes that aggregate's read gate",
+  "doc": "auth",
+  "backends": "ALL",
+  "authzLadder": {
+    "//": [
+      "A read whose predicate asks whether a booking exists requires what reading bookings requires."
+    ],
+    "seed": [
+      {
+        "path": "/api/desks",
+        "body": {
+          "label": "ladder"
+        }
+      }
+    ],
+    "gated": [
+      {
+        "label": "a list filtered by an `exists`",
+        "method": "GET",
+        "path": "/api/taken",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "a page filtered by one",
+        "method": "GET",
+        "path": "/api/taken-page",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "a service's read filtered by one",
+        "method": "GET",
+        "path": "/api/held?holder=ann",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      }
+    ],
+    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  }
+}
