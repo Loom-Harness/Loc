@@ -107,7 +107,7 @@ export function inheritBaseCapabilities(aggs: readonly AggregateIR[]): Aggregate
     const inherited = filterEntries(base);
     const baseCaps = base.capabilities ?? [];
     const baseStamps = base.contextStamps ?? [];
-    const basePreconditions = loweredAggregate(base).savePreconditions ?? [];
+    const basePreconditions = loweredAggregate(base).savePreconditions;
     const baseObservers = base.observers ?? [];
     const baseReadObservers = base.readObservers ?? [];
     if (
@@ -134,7 +134,7 @@ export function inheritBaseCapabilities(aggs: readonly AggregateIR[]): Aggregate
       contextStamps: stamps,
       savePreconditions: mergeSavePreconditions(
         basePreconditions,
-        loweredAggregate(a).savePreconditions ?? [],
+        loweredAggregate(a).savePreconditions,
       ),
       ...(baseObservers.length + (a.observers ?? []).length > 0
         ? { observers: mergeObservers(baseObservers, a.observers ?? []) }

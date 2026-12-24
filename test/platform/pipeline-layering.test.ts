@@ -215,9 +215,9 @@ describe("pipeline layering — value imports point one way", () => {
 
   it("only ir/ imports ir/types/lowered, types included, and nothing re-exports it", () => {
     // `lowered.ts` is the door from a node's narrow type to the members only
-    // `src/ir/` may read.  Every member there is optional, so naming the full
-    // type is enough to read one: a type-only import counts like any other,
-    // and a re-export would open a second door.
+    // `src/ir/` may read.  Naming the full type, or casting to it, is enough to
+    // read one (where the member is optional, no cast is needed): a type-only
+    // import counts like any other, and a re-export would open a second door.
     const door = path.join(srcDir, "ir", "types", "lowered");
     const irDir = path.join(srcDir, "ir") + path.sep;
     const reaches = (file: string, spec: string): boolean =>
@@ -247,7 +247,8 @@ describe("pipeline layering — value imports point one way", () => {
     expect(inside, "the scan reaches the importers inside ir/").toBeGreaterThan(3);
     expect(
       out,
-      "read a mask through `src/ir/util/mask-of.ts`, not through ir/types/lowered",
+      "ask a function in src/ir/ for what the member says (`src/ir/util/mask-of.ts` for a mask), " +
+        "not ir/types/lowered",
     ).toEqual([]);
   });
 

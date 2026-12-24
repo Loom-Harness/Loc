@@ -27,12 +27,12 @@ export function savePreconditionsOf(
   agg: AggregateIR,
   write: SaveWrite,
 ): readonly SavePreconditionIR[] {
-  return (loweredAggregate(agg).savePreconditions ?? []).filter((p) => p.event === write);
+  return loweredAggregate(agg).savePreconditions.filter((p) => p.event === write);
 }
 
 /** True when any save-time precondition guards one of `agg`'s writes. */
 export function hasSavePreconditions(agg: AggregateIR): boolean {
-  return (loweredAggregate(agg).savePreconditions ?? []).length > 0;
+  return loweredAggregate(agg).savePreconditions.length > 0;
 }
 
 /** Every distinct `token` field of `agg` a save-time precondition reads
@@ -41,7 +41,7 @@ export function hasSavePreconditions(agg: AggregateIR): boolean {
  *  answers at most one. */
 export function savePreconditionTokenFields(agg: AggregateIR): FieldIR[] {
   const out: FieldIR[] = [];
-  for (const p of loweredAggregate(agg).savePreconditions ?? []) {
+  for (const p of loweredAggregate(agg).savePreconditions) {
     walkExprDeep(p.predicate, (e) => {
       if (e.kind !== "member" || e.receiver.kind !== "ref") return;
       if (e.receiver.refKind !== "persisted") return;
