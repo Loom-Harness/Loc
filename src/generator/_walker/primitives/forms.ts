@@ -40,7 +40,12 @@ import type { FormFieldVM } from "../../_frontend/view-models.js";
 import { isBuiltinFrozenPack } from "../../_packs/pack-defects.js";
 import { FIELD_ERROR_TEXT, prepareFormFieldVM } from "../form-fields-vm.js";
 import { GIVE_UP_SENTINEL, giveUp } from "../give-up.js";
-import { opDialogChrome, operationToastName, sentenceChromeName } from "../i18n-chrome.js";
+import {
+  opDialogChrome,
+  operationToastName,
+  opGateReasonName,
+  sentenceChromeName,
+} from "../i18n-chrome.js";
 import {
   localizedNamedAttr,
   localizedNamedText,
@@ -1454,7 +1459,7 @@ export function emitModal(
     gateDisabled: triggerDisabled ?? gate?.disabledExpr,
     gateReason:
       triggerDisabled !== undefined
-        ? localizedPageChromeValue(ctx, "opNotAllowed")
+        ? localizedPageChromeValue(ctx, opGateReasonName(ctx.pack.manifest.sentenceChrome))
         : gate?.reasonExpr,
   });
   // The `when` gate above DISABLES the trigger (the state may change); a
