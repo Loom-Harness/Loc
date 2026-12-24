@@ -2309,6 +2309,9 @@ export function emitExpr(expr: ExprIR, ctx: WalkContext): string {
         recordStoreUse(ctx, expr.storeName, expr.actionName);
         return storeActionLocalUseSite(ctx, expr.storeName, expr.actionName);
       }
+      // Passed on as a value (`Panel { onDone: go }`), so the shell must
+      // declare it like one a control binds.
+      ctx.usedActions?.add(expr.actionName);
       // The shell binds the handler under the target's identifier spelling
       // (Dart `class_`, F# ``member``) — the same one a call site gets.
       return targetIdent(ctx, expr.actionName);

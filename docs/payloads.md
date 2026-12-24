@@ -29,6 +29,22 @@ error    OutOfStock { sku: string }
 `event` is the sixth member of the family — it keeps its own legacy
 declaration surface but is unified into the same payload view at the IR layer.
 
+**Records are structurally typed.** A payload-family record fits a slot that
+names another one when the two have **exactly the same field names** and each
+field's type fits the slot's (`int` fits `int?`, arrays element by element). An
+extra or a missing field does not fit: nothing is dropped or defaulted.
+
+```ddd
+command  PartnerLine { sku: string, qty: int }
+response Line        { sku: string, qty: int? }
+commandHandler Relay(line: PartnerLine): Line { return line }
+```
+
+What stays nominal: aggregates, entity parts, value objects, enums, `X id`,
+named unions, and a union slot (`Line or NotFound` takes the variant by name,
+since the name is the wire `type` tag). Node needs no conversion; a frozen
+backend refuses the crossing (`loom.target-frozen-unsupported`).
+
 Payload names share one namespace per context with value objects and events;
 duplicates and empty/repeated field names are rejected (`loom.*` payload
 checks). Payloads are offered as a **type** only where a transport record makes

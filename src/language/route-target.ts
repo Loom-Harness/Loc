@@ -16,16 +16,13 @@ import type {
   CommandHandler,
   QueryHandler,
   Route,
-  TypeRef,
   Workflow,
   WorkflowCreateDecl,
 } from "./generated/ast.js";
 import {
   isCommandHandler,
-  isIdType,
   isNamedType,
   isPayloadDecl,
-  isProperty,
   isQueryHandler,
   isWorkflow,
   isWorkflowCreateDecl,
@@ -62,25 +59,6 @@ function recordHandler(
   );
   return catchers.length === 1 ? catchers[0] : undefined;
 }
-
-/** The declared type of what sending `record` to `ctx` answers: its handler's
- *  result, else the result of the workflow `create` that catches it, else the
- *  started instance's id.  The AST twin of `lowerSendResult`
- *  (`src/ir/lower/lower-send.ts`); undefined when the record has no one
- *  catcher or the catcher answers nothing. */
-export function sentRecordAnswer(record: string, ctx: BoundedContext): TypeRef | undefined {
-  const handler = recordHandler(record, ctx);
-  const starts = recordStarts(record, ctx);
-  if (handler) return starts.length === 0 ? handler.returnType : undefined;
-  if (starts.length !== 1) return undefined;
-  const { workflow, create } = starts[0]!;
-  if (create.returnType) return create.returnType;
-  const ids = workflow.members.filter(isProperty).filter((p) => isPlainId(p.type));
-  return ids.length === 1 ? ids[0]!.type : undefined;
-}
-
-const isPlainId = (t: TypeRef): boolean =>
-  isIdType(t.base) && !t.array && !t.optional && t.alternatives.length === 0;
 
 /** The workflow `create`s of `ctx` that catch `record`: each takes it as its
  *  only parameter, or is the positional primary create of the implicit
