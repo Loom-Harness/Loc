@@ -67,7 +67,7 @@ describe("the bundled dev IdP covers hosted presets", () => {
       const files = await generateSystemFiles(SYS(block));
       const compose = files.get("docker-compose.yml")!;
       expect(compose).toContain("keycloak:");
-      expect(compose).toContain('OIDC_ISSUER: "http://host.docker.internal:8081/realms/shop"');
+      expect(compose).toContain('OIDC_ISSUER: "http://keycloak.localhost:8081/realms/shop"');
       expect(files.has("keycloak/realm.json")).toBe(true);
     });
   }

@@ -69,6 +69,15 @@ const SHARED_POLICY: Waiver = {
 /** Today's hand-derived copies: file → rule → row.  Only ever lowered. */
 const LEDGER: Record<string, Record<string, Row>> = {
   "src/generator/_channels/delivery-policy.ts": { pick: { count: 1, waiver: SHARED_POLICY } },
+  "src/generator/typescript/repository-find-builder.ts": {
+    pick: {
+      count: 1,
+      waiver: {
+        standing:
+          "not a relay pick: drizzle's spelling of the claim `claimsReadRows` (the delivery plan) decides for a bulk dead-letter retry",
+      },
+    },
+  },
   "src/generator/dotnet/emit/channels.ts": { "envelope-attr": { count: 3, waiver: FROZEN } },
   "src/generator/dotnet/projection-emit.ts": { "order-key": { count: 1, waiver: FROZEN } },
   "src/generator/dotnet/workflow-emit.ts": { "order-key": { count: 2, waiver: FROZEN } },

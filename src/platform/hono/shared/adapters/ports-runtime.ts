@@ -17,7 +17,8 @@
 //   adapters/<adapter>.ts — the hand-written adapter, written once
 //       (`hatchStub`); its stub throws, so an unfilled adapter answers 502.
 //
-// A deployable with no port emits neither file.
+// A deployable with no port emits neither file.  `platform/resources/port-kit.ts`
+// (`portKitSource`) holds `UpstreamFailed`, which a mailer client raises too.
 
 import { ref } from "../../../../generator/_imports/symbol.js";
 import { tsNamed } from "../../../../generator/_imports/ts.js";
@@ -104,6 +105,36 @@ function payloadDecls(text: string, ctxs: readonly BoundedContextIR[]): string[]
       out.push(`export interface ${pl.name} { ${fields} }`);
     }
   return out;
+}
+
+/** `platform/resources/port-kit.ts`: the failure an outside call raises, and the
+ *  calls type of a hand-written body's ports.  A module of its own that binds no
+ *  model name, so a domain record of the same name is imported beside them under
+ *  an alias. */
+export function portKitSource(): string {
+  return [
+    `/** A port as a hand-written body calls it: an effect without its options,`,
+    ` *  which the generated wrapper supplies. */`,
+    `export type PortCallsOf<I> = {`,
+    `  [K in keyof I]: I[K] extends (...a: infer P) => infer R`,
+    `    ? (...a: P extends [...infer A, { idempotencyKey: string }] ? A : P) => R`,
+    `    : never;`,
+    `};`,
+    "",
+    `/** A call on an outside system that failed: a port call in a way its`,
+    ` *  operation does not declare, or a mail.  The request answers 502. */`,
+    `export class UpstreamFailed extends Error {`,
+    `  readonly port: string;`,
+    `  readonly op: string;`,
+    `  constructor(port: string, op: string, cause: unknown) {`,
+    "    super(`${port}.${op} failed`, { cause });",
+    `    this.name = "UpstreamFailed";`,
+    `    this.port = port;`,
+    `    this.op = op;`,
+    `  }`,
+    `}`,
+    "",
+  ].join("\n");
 }
 
 /** The files a deployable's ports need, or none when it hosts no port. */
@@ -294,36 +325,6 @@ export function emitPortsRuntime(
   // An id type renders as `Ids.<Agg>Id`; spelled through the namespace
   // symbol, the module imports `Ids` exactly when a port names an id.
   out.set(resourceFile("ports"), `${lines.join("\n").replace(/\bIds\./g, `${TT.Ids}.`)}\n`);
-
-  // The failure and the calls type live in a module of their own, which binds
-  // no model name, so a domain record of the same name is imported beside them
-  // under an alias.
-  out.set(
-    resourceFile("port-kit"),
-    [
-      `/** A port as a hand-written body calls it: an effect without its options,`,
-      ` *  which the generated wrapper supplies. */`,
-      `export type PortCallsOf<I> = {`,
-      `  [K in keyof I]: I[K] extends (...a: infer P) => infer R`,
-      `    ? (...a: P extends [...infer A, { idempotencyKey: string }] ? A : P) => R`,
-      `    : never;`,
-      `};`,
-      "",
-      `/** A port call that threw or timed out, which its operation does not`,
-      ` *  declare: the request answers 502. */`,
-      `export class UpstreamFailed extends Error {`,
-      `  readonly port: string;`,
-      `  readonly op: string;`,
-      `  constructor(port: string, op: string, cause: unknown) {`,
-      "    super(`${port}.${op} failed`, { cause });",
-      `    this.name = "UpstreamFailed";`,
-      `    this.port = port;`,
-      `    this.op = op;`,
-      `  }`,
-      `}`,
-      "",
-    ].join("\n"),
-  );
 
   for (const [i, a] of adapters.entries()) {
     const b = bindings[i]!;

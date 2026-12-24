@@ -5,7 +5,7 @@
             <FormItem>
               <FormLabel>{{#if labelExpr}}{ {{{labelExpr}}} }{{else}}{{label}}{{/if}}</FormLabel>
               <FormControl>
-                <Input type="datetime-local" data-testid="{{testId}}" {...field} value={(field.value as string) ?? ""} />
+                <DateTimeInput data-testid="{{testId}}" {...field} value={(field.value as string) ?? ""} />
               </FormControl>
               <FormMessage />
             </FormItem>

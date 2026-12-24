@@ -39,7 +39,7 @@ system G {
         amount: int
         create(amount: int) { amount := amount }
         operation update(amount: int) requires currentUser.role == agent requires amount < 100 {
-          amount := amount
+          patch(amount)
         }
       }
     }

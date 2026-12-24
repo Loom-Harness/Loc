@@ -37,4 +37,9 @@ export const UNLOCATED_READ_PINS: Readonly<Record<string, readonly string[]>> = 
   "corpus/es-tenant-bypass × java": EVENT_STREAM_READS,
   "corpus/es-tenant-bypass × python": EVENT_STREAM_READS,
   "corpus/es-tenant-bypass × elixir": EVENT_STREAM_READS,
+  "corpus/row-rules-ignoring-stream × node": [
+    "Entry.all",
+    "Entry.findAllByAnyEntryIgnoringTenantOwned",
+    "Entry.<byId>",
+  ],
 };
