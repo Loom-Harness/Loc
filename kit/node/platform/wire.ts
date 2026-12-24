@@ -68,6 +68,37 @@ export function answerEmpty<S extends 201 | 202 | 204>(c: AnswerContext, status:
   return sender(c).body(null, status);
 }
 
+/** A stored object: its bytes, and the media type recorded when it was uploaded. */
+export interface StoredObject {
+  readonly body: Uint8Array;
+  readonly contentType: string;
+}
+
+const MEDIA_TYPE = /^[\w!#$&^.+-]+\/[\w!#$&^.+-]+(?:\s*;[\x20-\x7e]*)?$/;
+/** What a browser shows as it is. */
+const SHOWN = /^(?:image\/(?!svg)[^;]+|audio\/[^;]+|video\/[^;]+|application\/pdf|text\/plain)\s*(?:;|$)/i;
+
+/** Answer a stored object.  Every header a file needs is decided here:
+ *
+ *   - its type is the recorded one, and no browser guesses another;
+ *   - what a browser shows as it is opens in place, anything else is a download;
+ *   - nothing keeps a copy: who may read a file changes with the row that holds it.
+ *
+ *  No recorded answer holds these headers.  The `answer:` checks of
+ *  `test/behavioral/file-access.mjs` do, and for `nosniff`, which the app sets on
+ *  every response as well, `test/kit/node-wire.test.ts`. */
+export function answerBytes(c: AnswerContext, file: StoredObject): Response {
+  const contentType = MEDIA_TYPE.test(file.contentType)
+    ? file.contentType
+    : "application/octet-stream";
+  return sender(c).body(file.body as Uint8Array<ArrayBuffer>, 200, {
+    "content-type": contentType,
+    "content-disposition": SHOWN.test(contentType) ? "inline" : "attachment",
+    "x-content-type-options": "nosniff",
+    "cache-control": "private, no-store",
+  });
+}
+
 /** A list of serialized rows, or of scalars. */
 export function wireList<B>(rows: readonly B[] & Door<B>): Wire<B[]> {
   return rows as unknown as Wire<B[]>;

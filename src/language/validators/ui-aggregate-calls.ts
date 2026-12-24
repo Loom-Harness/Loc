@@ -38,6 +38,7 @@ import {
   type Model,
   type Workflow,
 } from "../generated/ast.js";
+import { resolvePageLink } from "../page-link.js";
 import { envForNode } from "../type-system.js";
 import {
   findAggregateInModule,
@@ -177,6 +178,9 @@ export function checkUiAggregateCalls(model: Model, accept: ValidationAcceptor):
       continue;
     }
     const aggregates = names.aggregates.get(head);
+    // `Item.List()` with an `area Item` is a page link: an area scaffolded for
+    // an aggregate without a declared plural has the aggregate's own name.
+    if (aggregates && isPostfixChain(node) && resolvePageLink(node)) continue;
     if (aggregates) {
       if (!aggregates.some((a) => servesApiOperation(a, second)))
         reportUnknownApiOperation(aggregates[0]!, second, call.node, accept);
