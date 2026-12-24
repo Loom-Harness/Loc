@@ -29,7 +29,7 @@
 //     value); an unauthenticated connection joins no room.
 
 import { ref } from "../../../generator/_imports/symbol.js";
-import { jsGlobal, tsNamed } from "../../../generator/_imports/ts.js";
+import { jsGlobal, refType, tsNamed } from "../../../generator/_imports/ts.js";
 import { barrel, NODE_MODULES, obsModule } from "../../../generator/typescript/layout.js";
 import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
 import { wireProjectionValue } from "../../../generator/typescript/repository-wire-builder.js";
@@ -308,7 +308,7 @@ function eventWireEncoders(
       .join("\n");
     return [
       `    case ${JSON.stringify(type)}: {
-      const e = event as Partial<Events.${type}>;
+      const e = event as Partial<${refType(tsNamed(barrel("events"), type))}>;
 ${writes}
       break;
     }`,
@@ -346,11 +346,9 @@ ${encoders.join("\n")}
       ? ""
       : `  for (const name of REALTIME_REDACTED[event.type] ?? []) delete frame[name];
 `;
-  const eventsImport =
-    encoders.length === 0 ? "" : `import type * as Events from "${barrel("events")}";\n`;
   return `// Auto-generated.  Do not edit by hand.
 import { wire } from "${NODE_MODULES.wire}";
-${eventsImport}
+
 ${redaction}/** A frame's data: the event with each \`datetime\` and \`money\` spelled as a
  *  REST read spells it. */
 export function frameWire(event: { readonly type: string }) {
