@@ -10,6 +10,7 @@ import {
   platformBackendOwnedBy,
 } from "../../../util/target-capabilities.js";
 import type { AggregateIR, BoundedContextIR, ExprIR, TypeIR } from "../../types/loom-ir.js";
+import { isParamTerm } from "../../util/param-term.js";
 import { principalTerm } from "../../util/principal-term.js";
 import { durationCtorOperand, isDatetimeTypedIR } from "../../util/temporal.js";
 import { walkExprDeep } from "../../util/walk.js";
@@ -396,6 +397,7 @@ export function firstNonQueryablePredicate(
     if (PREDICATE_COMPARE_OPS.has(inner.op)) {
       const bad = firstNonQueryableNode(inner);
       if (bad) return bad;
+      if (isParamTerm(inner)) return null;
       const hasColumn = (x: ExprIR) => isColumnRooted(x) || isRowColumn(x);
       if (!hasColumn(inner.left) && !hasColumn(inner.right)) {
         if (opts.admitPrincipalTerms && principalTerm(inner)) return null;
@@ -422,6 +424,7 @@ export function firstNonQueryablePredicate(
   // `exists <Agg> as s where p` is a whole predicate; its body is one too.
   if (inner.kind === "exists") return firstNonQueryablePredicate(inner.where, opts);
   if (isColumnRootedBool(inner)) return null;
+  if (isParamTerm(inner)) return null;
   if (isRowColumn(inner) && isBoolTyped(inner)) return null;
   if (inner.kind === "method-call") {
     // `this.<refColl>.contains(x)` membership and a bool-returning queryable

@@ -1068,7 +1068,7 @@ const SELF_HOSTED: ReadonlySet<string> = new Set(["feliz", "flutter"]);
 const provSystem = (framework: string): string => `
   system ProvDemo {
     subdomain Ordering {
-      context Ordering {
+      context Ordering has handlers {
         aggregate Order has crud {
           reference: string
           total: int provenanced
@@ -1082,7 +1082,8 @@ const provSystem = (framework: string): string => `
     }
     storage primary { type: postgres }
     resource orderingState { for: Ordering, kind: state, use: primary }
-    deployable api { platform: node, contexts: [Ordering], dataSources: [orderingState], port: 3000, serves: none }
+    api OrderingApi has routes(of: Ordering)
+    deployable api { platform: node, contexts: [Ordering], dataSources: [orderingState], port: 3000, serves: OrderingApi }
     deployable web { platform: ${SELF_HOSTED.has(framework) ? framework : "web"}${designClauseFor(framework)}, targets: api, ui: Web, port: 3001 }
   }`;
 

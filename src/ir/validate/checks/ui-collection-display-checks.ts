@@ -593,7 +593,28 @@ export function checkPrimitiveNamedArgValues(
         const accepted = walkerPrimitiveArgValues(e.name, argName);
         if (accepted === undefined) continue;
         const arg = e.args[i];
-        // Only a STRING LITERAL is checkable.  A dynamic value (a state read,
+        // A bare word (`variant: primary`) names nothing, and the walker reads
+        // string literals only, so it would render as the default.  `format:
+        // locale` (`Money`) is the one bare spelling an emitter reads.
+        if (arg?.kind === "ref" && arg.refKind === "unknown" && argName !== "format") {
+          const key = `${e.name}.${argName}.${arg.name}`;
+          if (flagged.has(key)) continue;
+          flagged.add(key);
+          diags.push({
+            severity: "error",
+            code: "loom.page-primitive-unknown-arg-value",
+            message: diagMessage("loom.page-primitive-unknown-arg-value#bare-word", {
+              name: e.name,
+              arg: argName,
+              value: arg.name,
+              known: accepted.map((v) => `\`"${v}"\``).join(", "),
+            }),
+            source: where,
+            origin: host.origin,
+          });
+          continue;
+        }
+        // Only a STRING LITERAL is checkable otherwise.  A dynamic value (a state read,
         // a ternary) is the caller's to get right, and refusing it here would
         // reject a legal page over an expression this layer cannot evaluate.
         if (arg === undefined || arg.kind !== "literal" || arg.lit !== "string") continue;

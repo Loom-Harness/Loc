@@ -61,6 +61,8 @@ export interface PageObjectEmitOptions {
    *  frontends rendering a real `<select>` — Playwright drives those with
    *  `selectOption`, and native mode needs no per-option testids. */
   selectStyle?: SelectStyle;
+  /** See `buildPageObjectModule`. */
+  rowLink?: "test-id" | "href";
 }
 
 export function emitPageObjectsForUi(
@@ -91,7 +93,7 @@ export function emitPageObjectsForUi(
         if (!model) break;
         out.set(
           `e2e/pages/${lowerFirst(model.name)}.ts`,
-          buildPageObjectModule(model, undefined, selectStyle),
+          buildPageObjectModule(model, undefined, selectStyle, options.rowLink),
         );
         break;
       }
