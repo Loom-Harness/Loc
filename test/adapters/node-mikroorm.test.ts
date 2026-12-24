@@ -224,7 +224,7 @@ language Domain { term Order { plural: Orders } }
     const { files } = await emit(RETRIEVAL_SRC);
     const repo = files.get("api/o/order.repository.ts")!;
     expect(repo).toContain(
-      "async findBulkOrders(min: number, page?: { offset?: number; limit?: number }): Promise<Order[]>",
+      "async findBulkOrders(min: number, page?: { offset?: number; limit?: number }): Promise<StoredOrder[]>",
     );
     // where → FilterQuery (enum value + scalar $gte), page → limit/offset,
     // sort → orderBy.
@@ -404,14 +404,14 @@ language Domain { term Order { plural: Orders } }
     );
     // …so the plain read states only its own where…
     expect(repo).toContain(
-      'async findActive(customer: string, page?: { offset?: number; limit?: number }): Promise<Order[]> {\n    const em = this.em.fork({ keepTransactionContext: true });\n    const rows = await em.find(OrderRow, { customer: customer }, { limit: page?.limit, offset: page?.offset, orderBy: { id: "asc" } });',
+      'async findActive(customer: string, page?: { offset?: number; limit?: number }): Promise<StoredOrder[]> {\n    const em = this.em.fork({ keepTransactionContext: true });\n    const rows = await em.find(OrderRow, { customer: customer }, { limit: page?.limit, offset: page?.offset, orderBy: { id: "asc" } });',
     );
     // …and a read that bypasses it by name or with `*` switches that filter off.
     expect(repo).toContain(
-      'async findFirstOrdersWithDeletedIgnoringSoftDeletable(customer: string): Promise<Order | null> {\n    const em = this.em.fork({ keepTransactionContext: true });\n    const row = await em.findOne(OrderRow, { customer: customer }, { orderBy: { id: "asc" }, filters: { "softDeletable": false } });',
+      'async findFirstOrdersWithDeletedIgnoringSoftDeletable(customer: string): Promise<StoredOrder | null> {\n    const em = this.em.fork({ keepTransactionContext: true });\n    const row = await em.findOne(OrderRow, { customer: customer }, { orderBy: { id: "asc" }, filters: { "softDeletable": false } });',
     );
     expect(repo).toContain(
-      'async findFirstOrdersReallyAllIgnoringAll(customer: string): Promise<Order | null> {\n    const em = this.em.fork({ keepTransactionContext: true });\n    const row = await em.findOne(OrderRow, { customer: customer }, { orderBy: { id: "asc" }, filters: { "softDeletable": false } });',
+      'async findFirstOrdersReallyAllIgnoringAll(customer: string): Promise<StoredOrder | null> {\n    const em = this.em.fork({ keepTransactionContext: true });\n    const row = await em.findOne(OrderRow, { customer: customer }, { orderBy: { id: "asc" }, filters: { "softDeletable": false } });',
     );
   });
 });

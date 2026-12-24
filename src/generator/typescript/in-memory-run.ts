@@ -27,6 +27,7 @@ import { lines } from "../../util/code-builder.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { runBypassesByRetrieval } from "../_persistence/run-bypass.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
+import { storedRowType } from "./marked-rows.js";
 import { findParamBindings, pagedLocalNames } from "./paged-locals.js";
 import { renderTsExpr, renderTsType } from "./render-expr.js";
 import { aggregateRetrievals, inMemoryFieldCompare } from "./repository-document-builder.js";
@@ -89,7 +90,7 @@ export function inMemoryRunMethod(
     })
     .join(" || ");
   return lines(
-    `  async ${methodName}(${params}): Promise<${agg.name}[]> {`,
+    `  async ${methodName}(${params}): Promise<${storedRowType(agg, ctx)}[]> {`,
     bindPrincipal && `    const currentUser = requireCurrentUser();`,
     ...opts.loadLines(L),
     `    const ${L.result} = ${L.all}.filter((x) => ${conds.join(" && ")});`,

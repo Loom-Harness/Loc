@@ -29,6 +29,7 @@ import {
   stampUpdateCall,
 } from "./emit/audit-stamp.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
+import { markedWrites, saveOpening, storedRowType } from "./marked-rows.js";
 import { ownHandle } from "./own-handle.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "./paged-locals.js";
 import { synthProjectionFinds } from "./projection-finds.js";
@@ -286,7 +287,7 @@ export function buildEmbeddedRepositoryFile(
     `    this.events = events;`,
     `  }`,
     "",
-    `  async findById(id: ${idVar}): Promise<${agg.name} | null> {`,
+    `  async findById(id: ${idVar}): Promise<${storedRowType(agg, ctx)} | null> {`,
     `    const rows = await this.db.select().from(schema.${tableName}).where(${combinePredicate(`eq(schema.${tableName}.id, id)`, filterPred)});`,
     `    const row = rows[0];`,
     `    ${renderHonoStoreLogCall("aggregateLoaded", `aggregate: "${agg.name}", id: id as string, found: !!row`)}`,
@@ -295,7 +296,7 @@ export function buildEmbeddedRepositoryFile(
     `    return ${hydrateRootExpr(agg, "row", ctx)};`,
     `  }`,
     "",
-    `  async getById(id: ${idVar}): Promise<${agg.name}> {`,
+    `  async getById(id: ${idVar}): Promise<${storedRowType(agg, ctx)}> {`,
     // An embedded root keeps queryable columns, so a narrowing write scope is
     // a real SQL pre-guard here — the same one the relational builder emits
     // (F2-ADP-5); nothing is emitted when the write scope does not narrow.
@@ -305,7 +306,7 @@ export function buildEmbeddedRepositoryFile(
     `    return found;`,
     `  }`,
     "",
-    `  async findManyByIds(ids: ${idVar}[]): Promise<${agg.name}[]> {`,
+    `  async findManyByIds(ids: ${idVar}[]): Promise<${storedRowType(agg, ctx)}[]> {`,
     `    if (ids.length === 0) return [];`,
     `    const rows = await this.db.select().from(schema.${tableName}).where(${combinePredicate(`inArray(schema.${tableName}.id, ids)`, filterPred)}).orderBy(${drizzleOrderBy(tableName)});`,
     `    return rows.map((row) => {`,
@@ -316,7 +317,7 @@ export function buildEmbeddedRepositoryFile(
     "",
     // The unbounded list read an explicit list handler calls: every row, under
     // the same read filter as the by-id reads.
-    `  async findAll(): Promise<${agg.name}[]> {`,
+    `  async findAll(): Promise<${storedRowType(agg, ctx)}[]> {`,
     `    const rows = await this.db.select().from(schema.${tableName})${filterPred ? `.where(${filterPred})` : ""}.orderBy(${drizzleOrderBy(tableName)});`,
     `    return rows.map((row) => {`,
     ...hydrateLocals(agg, "row", "      ", ctx),
@@ -325,10 +326,8 @@ export function buildEmbeddedRepositoryFile(
     `  }`,
     "",
     guarded
-      ? `  async save(aggregate: ${agg.name}${expectedParam(agg)}): Promise<void> {`
-      : versioned
-        ? `  async save(aggregate: ${agg.name}, expectedVersion?: number): Promise<void> {`
-        : `  async save(aggregate: ${agg.name}): Promise<void> {`,
+      ? saveOpening(agg, ctx, expectedParam(agg))
+      : saveOpening(agg, ctx, versioned ? ", expectedVersion?: number" : ""),
     ...attach,
     // The row to write and the version it expects, ahead of the transaction.
     guarded || !versioned ? `    const rootRow = ${rootRow};` : false,
@@ -395,6 +394,8 @@ export function buildEmbeddedRepositoryFile(
               "",
             ]
       : []),
+    markedWrites(agg, ctx),
+    "",
     ...findMethods.flatMap((m) => [m, ""]),
     ...runMethods.flatMap((m) => [m, ""]),
     toWireMethod(agg, ctx),
@@ -484,7 +485,8 @@ function embeddedFindMethod(
   const whereClause = buildFindWhereClause(agg, find, tableName, ctx, readPred);
   const isArray = find.returnType.kind === "array";
   const isOptional = find.returnType.kind === "optional";
-  const ret = isArray ? `${agg.name}[]` : isOptional ? `${agg.name} | null` : agg.name;
+  const stored = storedRowType(agg, ctx);
+  const ret = isArray ? `${stored}[]` : isOptional ? `${stored} | null` : stored;
   const rowsExpr = isArray ? "result.length" : "result == null ? 0 : 1";
   // Map a loaded row → domain instance (root columns + containment jsonb).
   const mapRow = lines(
@@ -528,7 +530,7 @@ function embeddedFindMethod(
       findParamBindings(find.params),
     );
     return lines(
-      `  async ${find.name}(${pagedAll}): Promise<${pagedReturnType(agg.name)}> {`,
+      `  async ${find.name}(${pagedAll}): Promise<${pagedReturnType(storedRowType(agg, ctx))}> {`,
       `    const ${L.offset} = (page - 1) * pageSize;`,
       `    const ${L.sortColumns}: ${sortCols.type} = { ${sortCols.entries} };`,
       // `Object.hasOwn`, never a bare index: `sort` is CALLER-supplied, and a

@@ -29,6 +29,7 @@ import {
   rungReadsParam,
 } from "../../ir/plan/gate-ladder.js";
 import type {
+  BoundedContextIR,
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
   ExprIR,
@@ -60,6 +61,8 @@ export interface GateNames {
   /** The row without a mark: what a loaded and a new one both are. */
   readonly readOnly: string;
   readonly loaded: string;
+  /** The class instance and the loaded row at once: what a store hands out. */
+  readonly stored: string;
   readonly changed: string;
   readonly fresh: string;
   readonly removed: string;
@@ -80,7 +83,7 @@ const publicOperations = (agg: EnrichedAggregateIR): readonly OperationIR[] =>
   agg.operations.filter((op) => op.visibility === "public");
 
 /** The model names a gate or a parameter spells plainly. */
-const modelNames = (ctx: EnrichedBoundedContextIR) => ({
+const modelNames = (ctx: BoundedContextIR) => ({
   types: [...valueObjectPool(ctx), ...enumPool(ctx)].map((d) => d.name),
   services: (ctx.domainServices ?? []).map((s) => s.name),
 });
@@ -88,7 +91,7 @@ const modelNames = (ctx: EnrichedBoundedContextIR) => ({
 /** The names of `agg`'s gates module.  A model may declare operations whose
  *  functions would meet (`ship` and `mayShip`), or a type the module imports
  *  (an enum `LoadedOrder`); the later one, the module's own, steps aside. */
-export function gateNames(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): GateNames {
+export function gateNames(agg: EnrichedAggregateIR, ctx: BoundedContextIR): GateNames {
   const A = agg.name;
   const model = modelNames(ctx);
   const taken = new Set(["writable", "events", A, ...model.types, ...model.services]);
@@ -101,6 +104,7 @@ export function gateNames(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextI
   const fixed = {
     readOnly: take(`ReadOnly${A}`),
     loaded: take(`Loaded${A}`),
+    stored: take(`Stored${A}`),
     changed: take(`Changed${A}`),
     fresh: take(`New${A}`),
     removed: take(`Removed${A}`),
@@ -232,6 +236,8 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     `/** ${A} as a body holds it: everything to read, nothing to change. */`,
     `export type ${readOnly} = ${TT.ReadOnlyRow}<${A}, ${operationMembers(ops)}>;`,
     `export type ${names.loaded} = ${TT.Loaded}<${readOnly}>;`,
+    "/** What the repository hands out: a body acts on it here, or calls it. */",
+    `export type ${names.stored} = ${A} & ${names.loaded};`,
     `export type ${names.changed} = ${TT.Changed}<${readOnly}>;`,
     `export type ${names.fresh} = ${TT.New}<${readOnly}>;`,
     "",
