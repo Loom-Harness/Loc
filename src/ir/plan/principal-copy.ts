@@ -63,6 +63,12 @@ export type CopySource =
   /** The principal's member of this name (a declared claim, or a derived
    *  member such as `operatingTenant`). */
   | { kind: "member"; member: string }
+  /** The tenant the caller's token names, in its claim `member`.  A frame that
+   *  works in another tenant (`with currentTenant`, `with currentUser = cause`)
+   *  rewrites that claim, so it keeps the caller's own for the copy: the history
+   *  of the tenant worked in hides an actor by it
+   *  (`src/ir/plan/history-actor.ts`). */
+  | { kind: "home"; member: string }
   /** The constant system id, as a value of the principal id type. */
   | { kind: "systemId"; value: string | number }
   /** A constant boolean. */
@@ -102,7 +108,7 @@ export function principalCopy(
     role: { request: claim("role"), system: { kind: "absent" } },
     permissions: { request: claim("permissions"), system: { kind: "absent" } },
     homeOrg: {
-      request: claim(sys.tenancy?.claimField),
+      request: homeOf(claim(sys.tenancy?.claimField)),
       system: sys.tenancy ? { kind: "member", member: "sentFrom" } : { kind: "absent" },
     },
     operatingTenant: { request: operating, system: operating },
@@ -112,11 +118,10 @@ export function principalCopy(
   return PRINCIPAL_COPY_FIELDS.map((field) => ({ field, ...entries[field] }));
 }
 
-/** Whether the copy names the caller's home tenant from a claim.  A frame that
- *  works in another tenant (`with currentTenant`, `with currentUser = cause`)
- *  rewrites that claim, so it has to keep the caller's own for the copy: the
- *  history of the tenant worked in hides an actor by it
- *  (`src/ir/plan/history-actor.ts`). */
+const homeOf = (s: CopySource): CopySource => (s.kind === "member" ? { ...s, kind: "home" } : s);
+
+/** Whether the copy names the caller's home tenant: a frame that works in
+ *  another one then has to keep it. */
 export function copiesHomeOrg(copy: readonly PrincipalCopyEntry[] | undefined): boolean {
-  return copy?.some((e) => e.field === "homeOrg" && e.request.kind === "member") ?? false;
+  return copy?.some((e) => e.request.kind === "home") ?? false;
 }
