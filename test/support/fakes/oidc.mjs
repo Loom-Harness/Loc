@@ -97,8 +97,14 @@ export async function start(opts) {
       ...(audience ? { OIDC_AUDIENCE: audience } : {}),
     },
     /** An access token for `persona` (not logged as a grant). */
-    async mint(persona, claims) {
-      return (await provider.mint({ persona, ...(claims ? { claims } : {}) })).access_token;
+    async mint(persona, claims, expiresIn) {
+      return (
+        await provider.mint({
+          persona,
+          ...(claims ? { claims } : {}),
+          ...(expiresIn === undefined ? {} : { expiresIn }),
+        })
+      ).access_token;
     },
     setAutoLogin(persona) {
       provider.settings({ autoLogin: persona });

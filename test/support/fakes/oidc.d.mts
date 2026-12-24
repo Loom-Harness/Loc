@@ -31,7 +31,7 @@ export interface FakeOidc {
   readonly provider: OidcProvider;
   readonly principals: Record<string, { sub: string }>;
   readonly env: Record<string, string>;
-  mint(persona: string, claims?: Record<string, unknown>): Promise<string>;
+  mint(persona: string, claims?: Record<string, unknown>, expiresIn?: number): Promise<string>;
   setAutoLogin(persona: string | null): void;
   observe(): ObservedToken[];
   reset(): void;

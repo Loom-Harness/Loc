@@ -37,6 +37,11 @@ export const BEHAVIOURAL_PERSONAS = [
   },
 ];
 
+/** A leg mints its tokens once and runs its cases for over an hour, so they
+ *  outlive any leg: the provider's own hour would make a case's answer depend
+ *  on how late it ran. */
+const LEG_TOKEN_LIFETIME_S = 24 * 3600;
+
 /** Start the issuer.  `issuer` / `env` → the backend's OIDC env; `token` →
  *  E2E_BEARER_TOKEN (the authorized principal); `unauthorizedToken` → the
  *  authenticated-but-not-authorized one.  The authorization endpoint signs
@@ -45,10 +50,10 @@ export async function startMockIssuer() {
   const fake = await start({ personas: BEHAVIOURAL_PERSONAS, autoLogin: "agent" });
   return {
     ...fake,
-    token: await fake.mint("agent"),
-    unauthorizedToken: await fake.mint("visitor"),
+    token: await fake.mint("agent", undefined, LEG_TOKEN_LIFETIME_S),
+    unauthorizedToken: await fake.mint("visitor", undefined, LEG_TOKEN_LIFETIME_S),
     // The accepted token with one difference: it says it is an ID token.
-    idToken: await fake.mint("agent", { typ: "ID" }),
+    idToken: await fake.mint("agent", { typ: "ID" }, LEG_TOKEN_LIFETIME_S),
   };
 }
 
