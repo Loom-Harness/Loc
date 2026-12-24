@@ -85,7 +85,7 @@ describe("a level rule on an aggregate with no tenant", () => {
       validate: false,
     });
     const once = enrichLoomModel(lowerModel(model));
-    const twice = enrichLoomModel(once);
+    const twice = enrichLoomModel(once as never);
     const filters = (m: typeof once) =>
       m.systems[0]!.subdomains[0]!.contexts[0]!.aggregates.map((a) => a.contextFilters.length);
     expect(filters(twice)).toEqual(filters(once));
