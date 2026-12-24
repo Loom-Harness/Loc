@@ -646,7 +646,7 @@ A system-level design-token block — framework-agnostic visual identity consume
 | `primary` `secondary` `accent` `success` `warning` `error` `neutral` | CSS hex (`#RGB` / `#RRGGBB` / `#RRGGBBAA`) — named colours / `rgb()` / CSS vars rejected; a colour no text colour clears WCAG-AA on warns `loom.a11y-theme-contrast` |
 | `radius` | `none` \| `sm` \| `md` \| `lg` \| `xl` |
 | `colorScheme` | `light` \| `dark` \| `auto` |
-| `fontFamily` `fontFamilyMono` | a CSS font stack; its first family is a [Fontsource](https://fontsource.tenant) family or a generic one (see [Fonts](#fonts)) |
+| `fontFamily` `fontFamilyMono` | a CSS font stack; its first family is a [Fontsource](https://fontsource.org) family or a generic one (see [Fonts](#fonts)) |
 
 ```ddd
 theme {

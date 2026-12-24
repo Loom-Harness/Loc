@@ -26,7 +26,7 @@ operates, such as the hosted playground, under those services' terms.
 ## 2. What about the code Loom *generates*?
 
 **The output Loom generates is yours.  It is licensed to you under the
-[MIT License](https://opensource.tenant/license/mit), unencumbered by the
+[MIT License](https://opensource.org/license/mit), unencumbered by the
 generator's license.**
 
 Concretely:
