@@ -16,9 +16,9 @@ import {
   apiStatusContext,
   operationCallName,
   routeSlot,
-} from "../util/api-surface.js";
-import type { HandlerAction } from "../util/handler-action.js";
-import { handlerAction } from "../util/handler-action.js";
+} from "./api-surface.js";
+import type { HandlerAction } from "./handler-action.js";
+import { handlerAction } from "./handler-action.js";
 import {
   commandOperation,
   createOperation,
@@ -26,8 +26,8 @@ import {
   gateProbeOperation,
   getByIdOperation,
   listOperation,
-} from "../util/operation-shape.js";
-import { resolvedRouteOperations } from "../util/route-operations.js";
+} from "./operation-shape.js";
+import { resolvedRouteOperations } from "./route-operations.js";
 
 export function routedApiOperations(
   routes: readonly RouteIR[],

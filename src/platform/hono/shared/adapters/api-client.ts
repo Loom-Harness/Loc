@@ -37,7 +37,7 @@ import {
   idempotentMethod,
   remoteCallRetry,
 } from "../../../../ir/plan/effect-key.js";
-import { accessRecord, contextOperations } from "../../../../ir/plan/index.js";
+import { accessRecord, routedContextOperations } from "../../../../ir/plan/index.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -273,7 +273,9 @@ export function emitApiClientModule(
   for (const b of bindings) {
     const envVar = resourceEnvUrlVar(b.resource.name);
     const ops = servedContextsFor(b, sys).flatMap((ctx) =>
-      contextOperations(ctx).map((op) => ({ op, ctx, poly: polymorphicRowOf(op, ctx) })),
+      routedContextOperations(sys.apis.find((a) => a.name === b.apiName)?.routes ?? [], ctx).map(
+        (op) => ({ op, ctx, poly: polymorphicRowOf(op, ctx) }),
+      ),
     );
     out.push(`// ---- ${b.resource.name} → api '${b.apiName}' (served by '${b.server.name}')`);
     out.push(

@@ -15,7 +15,6 @@
 import { describe, expect, it } from "vitest";
 import { createRequestFields } from "../../src/ir/plan/create-request.js";
 import { polymorphicReadOperations } from "../../src/ir/plan/repo-polymorphic.js";
-import { routedApiOperations } from "../../src/ir/plan/routed-api-operations.js";
 import { type RoutedOperation, routedOperations } from "../../src/ir/plan/routed-operations.js";
 import type { BoundedContextIR, TypeIR } from "../../src/ir/types/loom-ir.js";
 import { apiSubdomains } from "../../src/ir/util/api-scope.js";
@@ -27,6 +26,7 @@ import {
   successStatus,
 } from "../../src/ir/util/api-surface.js";
 import { deriveContextOperations } from "../../src/ir/util/derived-operations.js";
+import { routedApiOperations } from "../../src/ir/util/routed-api-operations.js";
 import { plural } from "../../src/util/naming.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { dddSourceOf, trackedDddFiles } from "../_helpers/ddd-corpus.js";
