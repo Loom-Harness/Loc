@@ -766,6 +766,10 @@ const TYPE_PREDICATE = {
 } as const;
 
 const WAIVERS: Record<string, Waiver> = {
+  "src/ir/plan/structural-crossings.ts#answers": {
+    standing:
+      "follows only the value positions of an answer (`paren`, the ternary branches, the value `match` arms); every other kind IS the answer, so nothing is traversed",
+  },
   "src/platform/hono/shared/adapters/api-client.ts#visit": TYPE_IMPORT_COLLECTOR,
   "src/generator/_frontend/aggregate-model.ts#reachesMoney": TYPE_PREDICATE,
   "src/generator/_frontend/api-module.ts#member": TYPE_POSITION,
@@ -829,6 +833,10 @@ const WAIVERS: Record<string, Waiver> = {
   "src/ir/plan/gate-ladder.ts#bind": {
     standing:
       "a rewrite that binds a route gate to an operation call — `this`, the id, a field and a parameter — and recurses into every other kind through `mapExprChildren`, which is exhaustive and never-checked — no child is skipped",
+  },
+  "src/ir/util/param-term.ts#hasParamTerm": {
+    standing:
+      "walks predicate positions only (`&&`, `||`, `!`, parens, an `exists` body): an operand of a comparison must not be visited, since the `d` of `this.open == d` is not a condition of its own; any other kind is a leaf `isParamTerm` already answered",
   },
   "src/ir/util/row-scope.ts#negate": {
     standing:
