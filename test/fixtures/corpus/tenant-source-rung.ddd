@@ -27,6 +27,7 @@ system TenantSourceRung {
         Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
         Member { id: "00000000-0000-4000-8000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "ann", role: "admin", name: "Ann", status: "active" }
         Member { id: "00000000-0000-4000-8000-000000000002", tenantId: "00000000-0000-4000-8000-0000000000b2", user: "gil", role: "admin", name: "Gil", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000003", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "ivy@example.com", role: "admin", name: "Ivy", status: "invited", invitedAt: now() }
       }
 
       policy {
@@ -65,6 +66,16 @@ system TenantSourceRung {
     expect(api.notes.getById(n).text).toBe("from support")
     in { tenant: acme }
     expect(api.notes.getById(n)).toThrow(400)
+  }
+
+  test e2e "an invited person enters with a verified e-mail, and not without one" against d {
+    as { id: "ivy", tenantId: "none", email: "ivy@example.com", emailVerified: false }
+    in { tenant: acme }
+    expect(api.notes.create({ text: "too early" })).toThrow(403)
+    as { id: "ivy", tenantId: "none", email: "ivy@example.com", emailVerified: true }
+    in { tenant: acme }
+    let n = api.notes.create({ text: "first note" })
+    expect(api.notes.getById(n).text).toBe("first note")
   }
 
   test e2e "a caller with neither enters no tenant, with a reason or without" against d {
