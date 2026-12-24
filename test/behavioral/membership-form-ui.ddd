@@ -1,6 +1,7 @@
 // A membership's forms, driven in a browser by `membership-form-ui.pw.ts`: the
 // role is chosen from the `roles { }` catalogue, and a blank or malformed input
-// is named at its field before anything is sent.
+// is named at its field before anything is sent.  The read gates name no
+// system principal: a page gate that reads it has no wire field.
 
 system MembershipForm {
   roles {
@@ -21,8 +22,8 @@ system MembershipForm {
       aggregate Member is tenantOwned, optimisticallyConcurrent { }
       policy {
         write Org requires currentUser.permissions.contains(permissions.found)
-        read Org requires !currentUser.isSystem
-        read Member requires currentUser.isSystem || currentUser.permissions.contains(membersManage)
+        read Org requires currentUser.permissions.contains(permissions.found)
+        read Member requires currentUser.permissions.contains(membersManage)
       }
     }
   }

@@ -1,5 +1,5 @@
 // The rules a client checks before sending a membership's create: read off the
-// preconditions the `tenantMembership` entry writes on its aggregate
+// preconditions the membership entry writes on its aggregate
 // (`AggregateIR.activeUniqueKey` marks it), so the form and the server agree by
 // construction.
 
