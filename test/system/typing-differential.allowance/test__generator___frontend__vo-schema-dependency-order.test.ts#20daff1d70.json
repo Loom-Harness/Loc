@@ -1,3 +1,0 @@
-{
-  "test/generator/_frontend/vo-schema-dependency-order.test.ts#20daff1d70 :: ir-differs": {"n": 2, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
-}

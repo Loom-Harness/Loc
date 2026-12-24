@@ -87,12 +87,15 @@ export function validateMaskSinks(ctx: BoundedContextIR, diags: LoomDiagnostic[]
       source: `${ctx.name}/${unit}`,
     });
   }
-  const masksEvents = ctx.events.some((e) => e.fields.some((f) => f.maskUnless));
+  const masksRows = [
+    ...ctx.events,
+    ...ctx.projections.map((p) => ({ fields: p.stateFields })),
+  ].some((r) => r.fields.some((f) => f.maskUnless));
   const keepsSecrets = [
     ...ctx.valueObjects,
     ...ctx.aggregates.flatMap((a) => [a, ...a.parts]),
   ].some((h) => h.fields.some((f) => f.access === "secret"));
-  if (!masksEvents && !keepsSecrets && !ctx.aggregates.some(carriesFieldMask)) return;
+  if (!masksRows && !keepsSecrets && !ctx.aggregates.some(carriesFieldMask)) return;
   for (const { unit, via, exit, secret } of maskedAnswers(ctx)) {
     const source = `${ctx.name}/${unit}`;
     if (secret) {
