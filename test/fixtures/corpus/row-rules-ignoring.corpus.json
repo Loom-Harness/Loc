@@ -4,7 +4,13 @@
   "backends": [
     "node"
   ],
-  "note": "the frozen backends drop the rules with the floor (#6373) and give the system principal no reach",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "note": "The frozen backends refuse the `unchecked` reference (`loom.target-frozen-unsupported`). They would also drop the rules with the floor (#6373) and give the system principal no reach.",
   "apiCaller": {
     "uncalled": {
       "route:DELETE /api/memos/{id}": "destroy",
