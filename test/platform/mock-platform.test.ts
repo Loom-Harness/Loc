@@ -44,6 +44,7 @@ describe("platform: mock — generated project", () => {
       "api/http/task.routes.ts",
       "api/http/tasksApi-routes.ts",
       "api/index.ts",
+      "api/kernel/problem-params.ts",
       "api/package.json",
       "api/tsconfig.json",
       "api/tsup.config.ts",

@@ -10,7 +10,8 @@
 
 import { assertNoMarkers } from "../../generator/_imports/symbol.js";
 import { assertNoSlots, finalizeTsModule } from "../../generator/_imports/ts.js";
-import { NODE_MODULES } from "../../generator/typescript/layout.js";
+import { kitFile } from "../../generator/_kit/kit.js";
+import { NODE_FILES, NODE_MODULES } from "../../generator/typescript/layout.js";
 import { anyRouteReadsIfMatch } from "../../ir/enrich/version-check.js";
 import type { DeployableIR, EnrichedBoundedContextIR, SystemIR } from "../../ir/types/loom-ir.js";
 import { mergeContexts } from "../../ir/util/merge-contexts.js";
@@ -128,6 +129,7 @@ export function generateMockProject(args: {
       true,
     ),
   );
+  out.set(NODE_FILES.problemParamsType, kitFile("node", NODE_FILES.problemParamsType));
   out.set("http/mock-runtime.ts", mockRuntimeTs());
   out.set("http/index.ts", renderHttpIndex({ models, routers, auth }));
   finalizeModules(out);
