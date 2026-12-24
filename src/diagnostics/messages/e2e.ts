@@ -91,7 +91,7 @@ export const messages = {
     `supported there.  Write the block against the backend's 'api', or drop the clause.`,
   "loom.e2e-unsupported-statement": (p: { name: unknown; badKind: unknown; magicId: unknown }) =>
     `e2e test '${p.name}': '${p.badKind}' is not supported in an e2e test body. ` +
-    `Only expect, expect-throws, let, expression, and ${p.magicId}.<...> calls are allowed.`,
+    `Only expect, let, expression, and ${p.magicId}.<...> calls are allowed.`,
   "loom.e2e-unaddressable-call": (p: { magicId: unknown; method: unknown }) =>
     `\`${p.magicId}.${p.method}(…)\` is not a shape the e2e harness can address. Every call it emits is two-level — \`${p.magicId}.<aggregate>.<method>(…)\`, \`${p.magicId}.<projection>.{byKey,list}(…)\`, \`${p.magicId}.<workflow>.{run,instances,instance}(…)\` or, for an explicit \`route … -> <Context>.<Handler>\` binding, \`${p.magicId}.<context>.<handler>(…)\`.`,
   "loom.e2e-unresolved-ref": (p: { testName: unknown; name: unknown }) =>
@@ -102,7 +102,7 @@ export const messages = {
   "loom.e2e-unresolved-call": (p: { testName: unknown; name: unknown }) =>
     `e2e test '${p.testName}': '${p.name}(…)' resolves to no function. ` +
     `An e2e body drives the deployable over HTTP and resolves no domain names; ` +
-    `the conversions it may call (money(…), decimal(…), string(…), int(…)) are ` +
+    `the conversions it may call (money(…), decimal(…), string(…)) are ` +
     `built in. Emitting it verbatim would ship an undefined identifier in the ` +
     `generated test.`,
   "loom.e2e-unknown-workflow": (p: { magicId: unknown; method: unknown; known: unknown }) =>
@@ -177,10 +177,7 @@ export const messages = {
     `e2e: 'api.${p.slug}.history(…)' has no route — '${p.aggregate}' keeps no change trail, so no ` +
     `backend mounts 'GET /api/${p.slug}/{id}/history'. Add 'is changeAudited' to the header of '${p.aggregate}'.`,
   "loom.e2e-unrouted-verb#find": (p: { slug: unknown; verb: unknown; aggregate: unknown }) =>
-    `e2e: 'api.${p.slug}.${p.verb}(…)' has no route — the find '${p.verb}' on '${p.aggregate}' is ` +
-    `compiler-synthesized (an internal retrieval materialised behind a criterion read), and the ` +
-    `api surface mounts only DECLARED finds. Declare 'find ${p.verb}(...)' on the repository to ` +
-    `give it a 'GET /api/${p.slug}/${p.verb}' route.`,
+    `e2e: 'api.${p.slug}.${p.verb}(…)' has no route — the find '${p.verb}' on '${p.aggregate}' is compiler-synthesized (an internal retrieval materialised behind a criterion read), and no route serves it. Write a 'queryHandler' that does the read, route it on the api ('route GET "/${p.slug}/…" -> <Context>.<Handler>'), and call 'api.<context>.<handler>(…)'.`,
   "loom.e2e-unrouted-verb#verb": (p: {
     slug: unknown;
     verb: unknown;

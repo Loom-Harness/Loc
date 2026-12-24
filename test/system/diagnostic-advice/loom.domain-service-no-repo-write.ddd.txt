@@ -1,0 +1,7 @@
+// advice: belong to a command handler
+system S { subdomain D { context C has handlers {
+aggregate A has crud { n: int
+ operation bump() { n := n + 1 } }
+ event E { n: int }
+commandHandler H(id: A id) { let a = A.get(id)  A.remove(a) }
+} } }

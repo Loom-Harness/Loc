@@ -20,7 +20,7 @@ export const messages = {
     `'aggregate ${p.part} { parentId: ${p.part} id? … }' is a foreign key to the same table and ` +
     `loads one level at a time.`,
   "loom.containment-required-unset": (p: Unset) =>
-    `'${p.owner}.${p.name}' holds no part until something sets it, and a create of '${p.owner}' leaves it unset. Write \`contains ${p.name}: ${p.part}?\`, or set \`${p.name}\` in every create.`,
+    `'${p.owner}.${p.name}' holds no part until something sets it, and a create of '${p.owner}' leaves it unset. Write \`contains ${p.name}: ${p.part}?\`, or, on an event-sourced aggregate, set \`${p.name}\` in every create.`,
   "loom.containment-required-unset#literal": (p: Unset) =>
     `This '${p.owner}' is built without '${p.name}'. Give it a '${p.name}', or write \`contains ${p.name}: ${p.part}?\` on '${p.owner}'.`,
   "loom.containment-optional-collection": (p: { name: unknown }) =>

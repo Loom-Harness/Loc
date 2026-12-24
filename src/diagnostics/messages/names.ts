@@ -37,10 +37,7 @@ export const messages = {
     `runtime, never by Loom code.  Call one of its operations instead (see the stdlib ` +
     `reference, "Built-in aggregates").`,
   "loom.builtin-position": (p: { name: unknown; position: unknown }) =>
-    `'${p.name} id' cannot stand in ${p.position}: '${p.name}' is a built-in aggregate, the ` +
-    `runtime's own rows, and a domain row, event, value object or domain signature never ` +
-    `points at one.  Name it in a command, query or response record, or a handler, ` +
-    `workflow-create, page or component parameter.`,
+    `'${p.name} id' cannot stand in ${p.position}: '${p.name}' is a built-in aggregate, the runtime's own rows, and a domain row, event, value object or domain signature never points at one.  Name it in a command, query or response record, or a handler or workflow-create parameter.`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/structural.ts
@@ -57,7 +54,7 @@ export const messages = {
   // The repository contract verbs are the aggregate's static read surface, so a
   // `create` of the same name would shadow `Order.get(id)`.
   "loom.reserved-aggregate-verb": (p: { name: unknown; aggregate: unknown }) =>
-    `'${p.name}' is a read on the aggregate itself (\`${p.aggregate}.${p.name}(…)\`), so a \`create\` cannot take it. Rename it.`,
+    `'${p.name}' is a read on the aggregate itself (\`${p.aggregate}.${p.name}(…)\`), so a \`create\` cannot take it. Drop its name (\`create(…)\`).`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/reserved-member-names.ts

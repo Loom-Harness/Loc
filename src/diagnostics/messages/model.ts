@@ -103,11 +103,7 @@ export const messages = {
     `every aggregate its own id type), so the call would not compile. Declare the field ` +
     `'${p.actual}' if it references that aggregate.`,
   "loom.aggregate-not-constructible": (p: { name: unknown }) =>
-    `No code path can create a '${p.name}': it declares no 'create' (and no ` +
-    `'has crud'), no workflow or commandHandler builds one, and it is not ` +
-    `seeded or event-sourced. Its table can only ever be empty, so 'POST' is ` +
-    `405 and every read over it returns nothing. Add a 'create', give it ` +
-    `'has crud', or say in a comment that it is populated out of band.`,
+    `No code path can create a '${p.name}': it declares no 'create' (and no 'has crud'), no workflow or commandHandler builds one, and it is not seeded or event-sourced. Its table can only ever be empty, so 'POST' is 405 and every read over it returns nothing. Add a 'create' or give it 'has crud'; if its rows are written from outside the app, this warning can stay.`,
   "loom.aggregate-not-a-builder": (p: { name: unknown }) =>
     `'${p.name}' is an aggregate — construct it with '${p.name}.create(…)', not '${p.name} { … }'. ` +
     `The '{ }' builder literal is for value objects and entity parts.`,
@@ -175,7 +171,7 @@ export const messages = {
     `break the cycle so one abstract base sits at the top.`,
   "loom.abstract-repository": (p: { name: unknown; targetName: unknown }) =>
     `'repository ${p.name} for ${p.targetName}': '${p.targetName}' is an abstract ` +
-    `aggregate and has no repository of its own. Repositories belong to concrete subtypes.`,
+    `aggregate and has no repository of its own. Delete the declaration: each concrete subtype is read through its own name.`,
   "loom.polymorphic-id-ref-unsupported": (p: { name: unknown }) =>
     `'${p.name} id' references the abstract base '${p.name}', which uses ` +
     `\`inheritanceUsing: { ${p.name}: ownTable }\` (TPC) — there is no single table to key against, so the ` +
@@ -432,7 +428,7 @@ export const messages = {
     `'${p.ctxName}.${p.name}' with a lifecycle stamp (a \`stamp onCreate\` / \`onUpdate\` ` +
     `assignment such as \`createdAt := now()\`) — stamps mutate state fields, but an ` +
     `event-sourced aggregate's state is folded from its event stream. ` +
-    `Record the value in an event instead, or drop persistedAs: eventLog.`,
+    `Record the value in an event instead, or drop 'persistedAs: eventLog' and the 'apply' blocks with it.`,
   "loom.stamp-reads-aggregate-unsupported": (p: {
     dep: unknown;
     family: unknown;
@@ -440,13 +436,7 @@ export const messages = {
     name: unknown;
     field: unknown;
   }) =>
-    `Deployable '${p.dep}' (platform ${p.family}) hosts document-shaped aggregate ` +
-    `'${p.ctxName}.${p.name}' whose lifecycle stamp of '${p.field}' reads the aggregate itself ` +
-    `(a field, derived value or function of '${p.name}'). This backend merges a document ` +
-    `aggregate's stamps into the request attributes before any record exists, so there is ` +
-    `nothing to evaluate the value against. Compute the value in the create/operation body ` +
-    `instead, keep the stamp to values that do not read the aggregate (now(), currentUser, ` +
-    `literals), or store the aggregate relationally.`,
+    `Deployable '${p.dep}' (platform ${p.family}) hosts document-shaped aggregate '${p.ctxName}.${p.name}' whose lifecycle stamp of '${p.field}' reads the aggregate itself (a field, derived value or function of '${p.name}'). This backend merges a document aggregate's stamps into the request attributes before any record exists, so there is nothing to evaluate the value against. Compute the value in an operation body instead, keep the stamp to values that do not read the aggregate (now(), currentUser, literals), or store the aggregate relationally.`,
   "loom.tph-backend-unsupported": (p: { name: unknown; role: unknown; how: unknown }) =>
     `aggregate '${p.name}' (${p.role}) resolves to sharedTable (TPH) inheritance via ` +
     `${p.how}, but no backend deployable hosts this context, so there is no TPH storage ` +
@@ -482,7 +472,7 @@ export const messages = {
   "loom.aggregate-test-context": (p: { name: unknown; testName: unknown; reason: unknown }) =>
     `aggregate '${p.name}' test '${p.testName}': ${p.reason} ` +
     `Aggregate-level tests are bound to a value-object / pure-function context — they don't have a 'this' aggregate to mutate.  ` +
-    `Move the operation invocation inside an aggregate operation or rewrite the test to assert via 'expect' / 'expect-throws'.`,
+    `Move the operation invocation inside an aggregate operation or rewrite the test to assert via 'expect(…).toBe(…)' / 'expect(…).toThrow()'.`,
   "loom.aggregate-test-context#repository": (p: Record<"name" | "testName" | "call", unknown>) =>
     `'${p.name}' test '${p.testName}': '${p.call}' reads a repository, and a unit test has none. ` +
     `Build the value the test needs ('<Aggregate>.create(…)'), or move the read into a context 'test' ` +

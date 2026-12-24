@@ -32,9 +32,7 @@ type LayoutEntryParams = { name: unknown; clause: unknown; aggregate: unknown };
 
 export const messages = {
   "loom.api-call-unmatched": (p: { site: unknown; api: unknown; operation: unknown }) =>
-    `${p.site} calls the write \`${p.api}.${p.operation}(…)\` and drops its result.  A write's ` +
-    `result is matched, so the page says what happens on each outcome: ` +
-    `\`match await ${p.api}.${p.operation}(…) { … }\`.`,
+    `${p.site} calls the write \`${p.api}.${p.operation}(…)\` and drops its result.  A write's result is matched, so the page says what happens on each outcome: \`match await ${p.api}.${p.operation}(…) { … }\` for an operation; a create or a delete goes through \`CreateForm\` / \`DestroyForm\`.`,
   "loom.api-use-not-a-call": (p: { name: unknown }) =>
     `\`use ${p.name} = …\` names a call on an api operation, \`<Api>.<operation>(args)\`, ` +
     `as in \`use order = SalesApi.getOrderById(id: id)\`; its parts read as ` +
@@ -101,7 +99,7 @@ export const messages = {
   "loom.api-call-argument#onresult": (p: { site: unknown; reason: unknown }) =>
     `${p.site} has an \`onResult:\` a form cannot run: ${p.reason}.`,
   "loom.api-call-argument#bare": (p: { site: unknown; api: unknown; operation: unknown }) =>
-    `${p.site} names \`${p.api}.${p.operation}\` without calling it; only an \`OperationForm\` takes a write on an aggregate by name.`,
+    `${p.site} names \`${p.api}.${p.operation}\` without calling it; only an \`OperationForm\` takes an operation by name (a create goes in \`CreateForm { of: <Aggregate> }\`).`,
   "loom.api-call-unserved": (p: {
     site: unknown;
     api: unknown;
@@ -113,7 +111,7 @@ export const messages = {
   }) =>
     `${p.site} of ui '${p.ui}' calls \`${p.api}.${p.operation}(…)\`, but frontend deployable ` +
     `'${p.deployable}' is generated against '${p.backend}', which serves only [${p.served}].  A page ` +
-    `calls only operations of the apis its backend serves.  Add '${p.api}' to the \`serves:\` of '${p.backend}', or call an operation of a served api.`,
+    `calls only operations of the apis its backend serves.  Add '${p.api}' to the \`serves:\` of '${p.backend}' (which has to host its contexts), or call an operation of a served api.`,
   "loom.anonymous-route-tenant-data": (p: { route: unknown; names: unknown }) =>
     `${p.route} is answered without sign-in (its only gate is \`requires true\`), but it reaches the tenant-owned rows of ${p.names}.  An anonymous caller has no tenant, so there is no tenant its reads could be scoped to or its writes stamped with.  Gate the route on the signed-in caller (\`requires currentUser.…\`), or serve data that is not tenant-owned.`,
   "loom.cache-read-uncached#event-sourced": (p: { aggregate: unknown; resource: unknown }) =>
@@ -271,7 +269,7 @@ export const messages = {
   "loom.targets-misplaced": (p: { frontends: unknown }) =>
     `'targets:' is only valid on a frontend deployable (${p.frontends}).`,
   "loom.platform-unknown": (p: { raw: unknown; name: unknown; menu: unknown }) =>
-    `Unknown platform '${p.raw}' on deployable '${p.name}'. Valid: ${p.menu} (backends also accept a pinned form, e.g. 'node@v5').`,
+    `Unknown platform '${p.raw}' on deployable '${p.name}'. Valid: ${p.menu} (backends also accept a pinned form, e.g. '"node@v5"', in quotes).`,
   "loom.platform-version-unknown": (p: {
     raw: unknown;
     name: unknown;

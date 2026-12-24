@@ -92,9 +92,7 @@ export const messages = {
     `that actor), and a value-object or domain-service unit test never reaches the auth ` +
     `layer.  Move the clause to the test's head, or the test to its context.`,
   "loom.test-principal-value": (p: { name: unknown }) =>
-    `Principal claim '${p.name}' must be a string literal (\`${p.name}: "acme"\`), a bool ` +
-    `literal (\`${p.name}: true\`) or a list of string literals (\`${p.name}: ["agent"]\`) — a ` +
-    `test principal is fixed data, not an expression.`,
+    `Principal claim '${p.name}' must be a string literal (\`${p.name}: "acme"\`), a bool literal (\`${p.name}: true\`, in a 'test e2e' only) or a list of string literals (\`${p.name}: ["agent"]\`) — a test principal is fixed data, not an expression.`,
   "loom.test-principal-duplicate-claim": (p: { name: unknown }) =>
     `Principal claim '${p.name}' is set twice in one 'as { … }' clause — keep one.`,
   "loom.context-test-unsupported": (p: { name: unknown }) =>
@@ -188,7 +186,7 @@ export const messages = {
     `test '${p.test}': this toThrow expects an invariant of '${p.aggregate}' to reject ` +
     `'${p.operation}', and a '${p.platform}' unit test runs on a pure domain core that checks ` +
     "invariants through the changeset, which a document-shaped aggregate's operation does not " +
-    "reach. Assert the rejection in a context-integration test, or name the rung the operation " +
+    "reach. Assert the rejection in a context-integration test with a bare 'toThrow()', or name the rung the operation " +
     "itself guards with (a precondition or a `when` gate).",
   "loom.test-principal-claim-type": (p: { name: unknown; shape: unknown }) =>
     p.shape === "string"
@@ -216,5 +214,5 @@ export const messages = {
   }) =>
     `${p.owner} test '${p.testName}': ${p.reason} ` +
     `A ${p.tier} test body may only contain ${p.allowed} statements — it has no operation to guard and no aggregate to mutate. ` +
-    `Exercise the behaviour through an operation call and assert on the result with 'expect' / 'expect-throws'.`,
+    `Exercise the behaviour through an operation call and assert on the result with 'expect(…).toBe(…)' / 'expect(…).toThrow()'.`,
 } satisfies Record<string, MessageEntry>;

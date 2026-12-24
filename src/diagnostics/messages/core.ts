@@ -92,7 +92,7 @@ export const messages = {
     `Repository '${p.name}' is a second repository for aggregate '${p.agg}' in context ` +
     `'${p.ctxName}'; '${p.first}' already serves it. An aggregate has one repository — every ` +
     `repository exposes the same verb contract, so a second one is only another name for the ` +
-    `same store. Use '${p.first}' and remove '${p.name}'.`,
+    `same store. Delete both declarations: the aggregate is read through its own name ('${p.agg}.get(id)').`,
   "loom.duplicate-handler": (p: { name: unknown; ctxName: unknown; kind: unknown }) =>
     `Duplicate handler '${p.name}' in context '${p.ctxName}'; a ${p.kind} shares its name ` +
     `with another handler. A 'route -> ${p.ctxName}.${p.name}' would ` +
@@ -238,7 +238,7 @@ export const messages = {
   "loom.duplicate-table": (p: { who: unknown; key: unknown }) =>
     `aggregates ${p.who} all map to the same database table \`${p.key}\` — ` +
     `their migrations would create and clobber one relation. Give the ` +
-    `owning contexts distinct \`dataSource\` schemas (\`schema: "..."\`) so ` +
+    `owning contexts distinct \`resource\` schemas (\`schema: "..."\`) so ` +
     `each lands in its own Postgres schema, or rename one aggregate.`,
 
   // --- M-T5.34 / #2864 D6, decision D-2 -----------------------------------
@@ -302,7 +302,7 @@ export const messages = {
   "loom.unknown-primitive-member#money": (p: { member: unknown; known: unknown }) =>
     `'${p.member}' is not a member of 'money'. 'money' is a PRIMITIVE — a precise decimal (decimal.js / decimal / BigDecimal / Decimal per backend), not a record: it carries an amount and nothing else, so it has no '.amount' and no '.currency' to read.${p.known} Compare or arithmetic the value directly ('limit > deductible'); if you wanted an amount with its currency, type the field with the built-in 'Money' ('{ amount: money, currency: Currency }'). Left un-rejected, '.${p.member}' reaches the generated code verbatim: node/.NET/Java fail their own compile, python/elixir do not, so an invariant over it silently never fires.`,
   "loom.unknown-primitive-member#json": (p: { member: unknown }) =>
-    `'${p.member}' is not a member of 'json'. 'json' is an OPAQUE blob — Loom does not model its interior, so no member of it can be typed, validated, or rendered. Declare a 'valueobject' (or an entity part) when the shape is known, and keep 'json' for genuinely freeform payloads.`,
+    `'${p.member}' is not a member of 'json'. 'json' is an OPAQUE blob — Loom does not model its interior, so no member of it can be typed, validated, or rendered. Declare a 'valueObject' (or an entity part) when the shape is known, and keep 'json' for genuinely freeform payloads.`,
   "loom.unknown-primitive-member#file": (p: { member: unknown }) =>
     `'${p.member}' is not a member of 'File'. A 'File' field carries a wire-only REFERENCE — its '{ url, key, contentType, size }' shape is emitted at the boundary, but Loom does not expose those members to expressions on any backend, so '.${p.member}' would be rendered verbatim into code that has no such value. Pass the whole 'File' value to the primitive that renders it ('FileLink { a.attachment }' downloads it, 'FileUpload' writes it); if you need a member in domain logic, store it as its own field.`,
 

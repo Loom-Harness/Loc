@@ -1,0 +1,20 @@
+// advice: id unchecked
+system S {
+  user { id: string  tenantId: string }
+  subdomain M {
+    tenancy using Org
+    context A has handlers {
+      aggregate Org has crud { name: string }
+      aggregate Invoice has crud { number: string }
+      policy { write Org requires currentUser.id == "r" }
+    }
+    context B has handlers {
+      aggregate Claim is tenantOwned has crud { invoice: A.Invoice id unchecked }
+    }
+  }
+  storage pg { type: postgres }
+  resource a { for: A, kind: state, use: pg }
+  resource b { for: B, kind: state, use: pg }
+  deployable da { platform: node, contexts: [A], dataSources: [a], port: 3000, auth: required, tenant: user.tenantId, serves: none }
+  deployable db { platform: node, contexts: [B], dataSources: [b], port: 3001, auth: required, tenant: user.tenantId, serves: none }
+}

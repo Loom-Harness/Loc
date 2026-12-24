@@ -34,7 +34,7 @@ export const messages = {
   // src/language/validators/workflow-explicit-save.ts
   // ----------------------------------------------------------------------
   "loom.workflow-explicit-save": (p: { repo: unknown; verb: unknown; owner: unknown }) =>
-    `'${p.repo}.${p.verb}(…)' in ${p.owner}: a workflow or handler body persists at its exit — every aggregate it creates, or loads and changes through one of its operations, is saved once on the way out (a 'for' iteration and an 'if let' branch save at their own end). There is no persistence statement. Remove the '${p.verb}' call; to change the aggregate, call one of its operations and the exit save writes it.`,
+    `'${p.repo}.${p.verb}(…)' in ${p.owner}: a workflow or handler body persists at its exit — every aggregate it creates, or loads and changes through one of its operations, is saved once on the way out (a 'for' iteration and an 'if let' branch save at their own end). There is no persistence statement. Remove the '${p.verb}' call; to change the aggregate, call one of its operations in a command handler and the exit save writes it.`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/structural.ts
@@ -148,8 +148,7 @@ export const messages = {
     `workflow '${p.name}': the header \`requires\` gate guards the instance READS ` +
     "(`/workflows/<wf>/instances`) and runs before any instance is loaded, so it may only " +
     `reference \`currentUser\` (and constants) — \`${p.offending}\` is not available here. ` +
-    "To gate a COMMAND on instance state, put a `requires` in that `create` / `handle` body, " +
-    "where the instance is bound.",
+    "To gate a COMMAND on instance state, put a `requires` in the `create` / `on` body, after the binding it reads.",
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/sensitivity-checks.ts
@@ -311,7 +310,7 @@ export const messages = {
     `Read the projection through its GET endpoint or a page instead.  To use that data inside ` +
     `the workflow, keep a local replica aggregate (fed by a correlated ` +
     `'create(e: <Event>) by …' starter) and read it with a let-bound repository call ` +
-    `('let r = <Replicas>.find(<Criterion>)').`,
+    `('let r = <Replica>.find(<Criterion>)').`,
   "loom.workflow-inline-repository-call": (p: {
     where: unknown;
     repoName: unknown;
@@ -335,7 +334,7 @@ export const messages = {
     suggestion?: unknown;
   }) => `${p.owner}: emit '${p.evName}' has unknown field '${p.f}'.` + didYouMean(p.suggestion),
   "loom.workflow-create-position": (p: { aggName: unknown }) =>
-    `'${p.aggName}.create(...)' cannot be written here. A new aggregate is made by 'let x = ${p.aggName}.create(...)' as its own statement in a command handler or workflow body, which also saves it — not as a returned or nested value, and not from an aggregate's operation, which changes only its own aggregate.`,
+    `'${p.aggName}.create(...)' cannot be written here. A new aggregate is made by 'let x = ${p.aggName}.create(...)' as its own statement in a command handler, which also saves it (a workflow sends that handler's command) — not as a returned or nested value, and not from an aggregate's operation, which changes only its own aggregate.`,
   "loom.workflow-create-unknown-aggregate": (p: { owner: unknown; aggName: unknown }) =>
     `${p.owner}: '${p.aggName}.create(...)' references unknown aggregate '${p.aggName}'.`,
   "loom.workflow-create-missing-field": (p: { name: unknown; aggName: unknown; r: unknown }) =>
@@ -449,7 +448,7 @@ export const messages = {
   "loom.workflow-send-placement#outside": (p: { owner: unknown }) =>
     `a \`send\` sits in ${p.owner}, but only a workflow body sends commands.  Move it into a workflow's \`create\` or \`on\` body.`,
   "loom.workflow-send-record#unknown": (p: { owner: unknown; record: unknown; context: unknown }) =>
-    `${p.owner}: \`send ${p.record}\` — context '${p.context}' declares no \`command\` or \`query\` record '${p.record}'.  Declare it (\`command ${p.record} { … }\`), or qualify the name with the context that declares it (\`send Billing.${p.record} { … }\`).`,
+    `${p.owner}: \`send ${p.record}\` — context '${p.context}' declares no \`command\` or \`query\` record '${p.record}'.  Declare it (\`command ${p.record} { … }\`), or qualify the name with the context that declares it (\`send Billing.${p.record} { … }\`), which has to mark the record \`published\`.`,
   "loom.workflow-send-record#unknown-field": (p: {
     owner: unknown;
     record: unknown;
@@ -514,7 +513,7 @@ export const messages = {
   }) =>
     `${p.owner}: \`send ${p.record}\` from deployable '${p.deployable}': '${p.deployable}' does not host context '${p.context}', and a command never crosses deployables.  Ask the deployable that hosts '${p.context}' through its api (a \`resource … kind: api\` call inside a reaction), or tell it through an event it listens to.`,
   "loom.workflow-unrecognised-statement": (p: { owner: unknown }) =>
-    `${p.owner}: statement isn't a recognised workflow form.  Allowed: precondition, let (factory / repo / scalar), name.op(args), emit, own-state assignment ('field := value').`,
+    `${p.owner}: statement isn't a recognised workflow form.  Allowed: precondition, let, send, emit, own-state assignment ('field := value'); creating or changing an aggregate belongs in the 'commandHandler' the command is sent to.`,
   "loom.workflow-changes-aggregate": (p: { workflow: unknown; body: unknown; change: unknown }) =>
     `workflow '${p.workflow}' ${p.body}: '${p.change}' changes an aggregate in the workflow's own body.  A workflow changes aggregates only through commands: move the change into a 'commandHandler' and 'send' its command.`,
   "loom.workflow-send-isolation": (p: {

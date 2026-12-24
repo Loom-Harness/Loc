@@ -237,19 +237,14 @@ export const messages = {
   // src/ir/validate/checks/structural-checks.ts
   // ----------------------------------------------------------------------
   "loom.collection-op-in-ui#distinct":
-    "collection op '.distinct' isn't available in a page body — the frontends render " +
-    "the ops that RESHAPE a collection (count, where, any, all, map, sortBy, take, " +
-    "skip, join), but not this one: it needs VALUE equality, and Flutter's generated " +
-    "wire models define no 'operator ==', so a page would silently keep the " +
-    "duplicates. Do the transformation server-side instead — a view, a 'derived', or " +
-    "a 'projection' read model.",
+    "collection op '.distinct' isn't available in a page body — the frontends render the ops that RESHAPE a collection (count, where, any, all, map, sortBy, take, skip, join), but not this one: it needs VALUE equality, and Flutter's generated wire models define no 'operator ==', so a page would silently keep the duplicates. Do the transformation server-side instead — a 'derived' or a 'projection' read model.",
   "loom.collection-op-in-ui#any-op": (p: { member: unknown }) =>
     `collection op '.${p.member}' isn't available in a page body — the frontends ` +
     `render the ops that RESHAPE a collection (count, where, any, all, map, sortBy, ` +
     `take, skip, join), but not this one: it folds arithmetic over the projected ` +
     `values, and 'money' is a Decimal object on React/Vue/Svelte/Angular and Phoenix ` +
     `but a native scalar on Feliz and Flutter. Do the transformation server-side ` +
-    `instead — a view, a 'derived', or a 'projection' read model.`,
+    `instead — a 'derived' or a 'projection' read model.`,
 
   // --- M-T5.34 / #2864 D6, decision D-2 -----------------------------------
   "loom.distinct-non-scalar":
@@ -285,7 +280,7 @@ export const messages = {
     variants: unknown;
     first: unknown;
   }) =>
-    `'${p.receiver}.${p.op}()' invokes an operation on an 'or'-union value (${p.variants}) — it holds ONE of those variants, so there is no aggregate to run it on until the value is discriminated. Load it with a find declared ': ${p.first}' (absent → 404) or 'get', or branch on the variant with 'match'.`,
+    `'${p.receiver}.${p.op}()' invokes an operation on an 'or'-union value (${p.variants}) — it holds ONE of those variants, so there is no aggregate to run it on until the value is discriminated. Load it with 'get' (absent → 404), or branch on the variant with 'match'.`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/template.ts
@@ -383,19 +378,14 @@ export const messages = {
     `An invariant / check / derived is a PURE predicate over the instance: it runs in the per-instance floor with only 'this' in scope, ` +
     `so it may not call a repository, an operation, or a workflow (the same rule a pure 'function' follows). ` +
     `Emitting it anyway produces an unresolvable identifier in the generated backend. ` +
-    `Denormalize the value onto this aggregate (copy the field at write time) and assert over that, or move the rule into the operation / workflow that already loads '${p.name}'.`,
+    `Denormalize the value onto this aggregate (copy the field at write time) and assert over that, or move the rule into a workflow that loads both.`,
   "loom.rule-expr-impure#operation": (p: { where: unknown; name: unknown }) =>
     `This ${p.where} calls '${p.name}', which is an action (operation / create / destroy) on this aggregate. ` +
     `A rule expression is a PURE predicate over the instance — it runs inside the invariant floor that the action itself triggers, ` +
     `so calling back into the mutating layer is both unrenderable and unbounded. ` +
     `Extract the logic into a pure 'function' and call that from both places.`,
   "loom.collection-op-in-ui#avg":
-    "collection op '.avg' isn't available in a page body — the frontends render the " +
-    "ops that RESHAPE a collection (count, where, any, all, map, sortBy, take, skip, " +
-    "join), but not this one: it desugars to a sum over the projected values, and " +
-    "'money' is a Decimal object on React/Vue/Svelte/Angular and Phoenix but a native " +
-    "scalar on Feliz and Flutter. Do the transformation server-side instead — a view, " +
-    "a 'derived', or a 'projection' read model.",
+    "collection op '.avg' isn't available in a page body — the frontends render the ops that RESHAPE a collection (count, where, any, all, map, sortBy, take, skip, join), but not this one: it desugars to a sum over the projected values, and 'money' is a Decimal object on React/Vue/Svelte/Angular and Phoenix but a native scalar on Feliz and Flutter. Do the transformation server-side instead — a 'derived' or a 'projection' read model.",
   "loom.avg-non-numeric": "`.avg` requires a numeric projection (int, long, decimal, or money).",
   "loom.nullable-receiver": (p: { member: unknown; recv: unknown }) =>
     `'${p.member}' can't be read on '${p.recv}' — the receiver may be null and every backend emits a bare dereference. ` +
@@ -431,14 +421,9 @@ export const messages = {
   "loom.union-position#built-variant": (p: { owner: unknown; union: unknown }) =>
     `${p.owner} answers '${p.union}', a union with no 'error' variant, with a value that is one ` +
     `variant.  Such a handler may only pass on a result that already is the union ` +
-    `('let r = order.classify(kind)  return r').  Return one record, or add an 'error' variant ` +
+    `('let r = Pricing.classify(kind)  return r', a 'domainService' call).  Return one record, or add an 'error' variant ` +
     `to the result.`,
-  "loom.union-position#payload-field":
-    `An inline 'or' union cannot be a payload field: the tagged union wire is emitted only ` +
-    `at the top of an operation or find return, and no backend renders one nested inside a ` +
-    `record (an error payload, a command or workflow input).  Return the union from the ` +
-    `operation itself ('operation x(): A or B'), or give the payload one field per variant ` +
-    `('circle: Circle?', 'square: Square?').`,
+  "loom.union-position#payload-field": `An inline 'or' union cannot be a payload field: the tagged union wire is emitted only at the top of an operation or find return, and no backend renders one nested inside a record (an error payload, a command or workflow input).  Return the union from the operation itself ('operation x(): A or B'), or, when the variants are value objects, give the payload one field per variant ('circle: Circle?', 'square: Square?').`,
   "loom.transport-type-position": (p: {
     name: unknown;
     kind: unknown;

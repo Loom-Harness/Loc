@@ -42,9 +42,9 @@ export const messages = {
   "loom.ignoring-clause-placement": (p: { clause: unknown }) =>
     `'${p.clause}' sits in a position that DROPS it. A capability-filter bypass has four homes: ` +
     "a query-time projection's 'where' slot (before 'join' / 'group by' / 'select'), an inline " +
-    "read bound by a 'let' ('let xs = Repo.all(C) ignoring …' / 'let o = Repo.find(C) ignoring …'), " +
-    "an 'if let' source ('if let o = Repo.find(C) ignoring …' / 'Repo.findBy(…) ignoring …'), or a " +
-    "single-row read in a domainService operation ('Repo.find(id) ignoring … == null'); in a " +
+    "read bound by a 'let' ('let xs = <Aggregate>.all(C) ignoring …' / 'let o = <Aggregate>.find(C) ignoring …'), " +
+    "an 'if let' source ('if let o = <Aggregate>.find(C) ignoring …' / '<Aggregate>.findBy(…) ignoring …'), or a " +
+    "single-row read in a domainService operation ('<Aggregate>.find(id) ignoring … == null'); in a " +
     "context 'test' body, 'let o = Agg.find(id) ignoring …'. Written on any other expression it " +
     "parses, binds to that expression, and is " +
     "never read back — the read still applies every filter you asked it to skip. Move the clause " +
@@ -59,9 +59,9 @@ export const messages = {
   // `src/language/callable-sites.ts`); this is only its wording.  Before
   // M-T5.21 these were bare parse errors with nothing to say why.
   "loom.callable-modifier-not-allowed-here#lifecycle": (p: { feature: unknown; label: unknown }) =>
-    `'${p.feature}' is not allowed on ${p.label}. A lifecycle action has no LOADED instance to gate: the framework allocates (create) or removes (destroy) around the body, so a 'when' canCommand predicate has nothing to evaluate. A lifecycle action carries 'audited' and a header 'requires' gate. Drop the modifier, or move the rule to the operation that owns the state.`,
+    `'${p.feature}' is not allowed on ${p.label}. A lifecycle action has no LOADED instance to gate: the framework allocates (create) or removes (destroy) around the body, so a 'when' canCommand predicate has nothing to evaluate. A lifecycle action carries a header 'requires' gate. Drop the modifier, or move the rule to the operation that owns the state.`,
   "loom.callable-modifier-not-allowed-here#applier": (p: { feature: unknown; label: unknown }) =>
-    `'${p.feature}' is not allowed on ${p.label}. An applier is a PURE FOLD replayed from the event log — it must produce the same state on every replay — so nothing that can refuse the fold ('requires' / 'when'), hand it to a hand-written module ('extern') or write a second record ('audited') belongs on it. The command that emitted the event is where those rules go.`,
+    `'${p.feature}' is not allowed on ${p.label}. An applier is a PURE FOLD replayed from the event log — it must produce the same state on every replay — so nothing that can refuse the fold ('requires' / 'when') or hand it to a hand-written module ('extern') belongs on it. The command that emitted the event is where those rules go.`,
   "loom.callable-modifier-not-allowed-here#function": (p: { feature: unknown; label: unknown }) =>
     `'${p.feature}' is not allowed on ${p.label}. A 'function' is a pure helper over its parameters: no receiver to gate, no route to authorize, no persistence to audit. Put the rule on the operation that calls it.`,
   "loom.callable-modifier-not-allowed-here#handler": (p: { feature: unknown; label: unknown }) =>
@@ -83,10 +83,7 @@ export const messages = {
   // src/language/validators/handlers.ts
   // ----------------------------------------------------------------------
   "loom.extern-handler-has-body": (p: { kind: unknown; name: unknown }) =>
-    `extern ${p.kind} '${p.name}': its body holds only 'requires' gates — the ` +
-    `implementation is a scaffold-once, user-owned file the generated wrapper calls ` +
-    `after the gates pass. Move this statement into that file, or drop 'extern' to ` +
-    `write the handler in Loom.`,
+    `extern ${p.kind} '${p.name}': it has no body — the implementation is a scaffold-once, user-owned file the generated wrapper calls after the header's 'requires' gates pass. Move this statement into that file (a gate into the header: 'requires <expr> extern;'), or drop 'extern' to write the handler in Loom.`,
   "loom.handler-duplicate": (p: { kind: unknown; record: unknown; handlers: unknown }) =>
     `${p.kind} '${p.record}' is caught by '${p.handlers}'. A record has at most one handler; keep one and give the others their own record.`,
   "loom.handler-missing-body": (p: { kind: unknown; name: unknown }) =>
@@ -139,10 +136,7 @@ export const messages = {
   // src/language/validators/statements.ts
   // ----------------------------------------------------------------------
   "loom.when-references-op-param": (p: { name: unknown; param: unknown }) =>
-    `'when' on operation '${p.name}' references parameter '${p.param}' — a 'when' gate ` +
-    `is a predicate over the aggregate's state only (its can-${p.name} query has no ` +
-    `arguments). Move argument-aware checks into a 'precondition' in the body, or ` +
-    `express them as 'from <Criterion>(args)'.`,
+    `'when' on operation '${p.name}' references parameter '${p.param}' — a 'when' gate is a predicate over the aggregate's state only (its can-${p.name} query has no arguments). Move argument-aware checks into a 'precondition' in the body.`,
 
   // --- the M-T9.56 drain of `statements.ts` -------------------------------
   "loom.when-private-operation": (p: { name: unknown }) =>
@@ -159,7 +153,7 @@ export const messages = {
   "loom.if-let-placement": (p: { owner: unknown }) =>
     `'if let' binds the optional result of a repository read and branches on its presence; only a workflow body ('create' / 'on') or a top-level 'commandHandler' / 'queryHandler' lowers it. This one is in ${p.owner}, which has no such lowering — do the optional read in a workflow or handler and pass the resolved value in. This is a permanent placement rule, not a missing feature.`,
   "loom.for-placement": (p: { owner: unknown }) =>
-    `'for … in …' is lowered only inside a workflow body ('create' / 'on') or a top-level 'commandHandler' / 'queryHandler' — that lowering owns the per-iteration save the loop needs. This one is in ${p.owner}, where the loop would be dropped silently. Put it in a workflow or handler for now; this is a GAP, not a design rule — mission M-T5.30 tracks lowering 'for' into domain bodies.`,
+    `'for … in …' is lowered only inside a workflow body ('create' / 'on') or a top-level 'commandHandler' / 'queryHandler' — that lowering owns the per-iteration save the loop needs. This one is in ${p.owner}, where the loop would be dropped silently. Move it to a workflow or handler, where it iterates the rows of a read ('for o in <Aggregate>.all(<Criterion>(…))'); a check over a list is one expression ('lines.all(l => l.qty > 0)').`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/structural.ts
@@ -205,8 +199,8 @@ export const messages = {
     `aggregate '${p.name}' operation '${p.opName}': 'extern' isn't valid on a private operation. ` +
     `Private operations are callable only from inside the aggregate, so there's nowhere for an external handler to plug in. Make the operation public, or drop 'extern'.`,
   "loom.extern-body-not-precondition": (p: { name: unknown; opName: unknown; kind: unknown }) =>
-    `aggregate '${p.name}' operation '${p.opName}': 'extern' bodies may only contain 'requires' and 'precondition' statements (found '${p.kind}'). ` +
-    `The user-supplied handler owns mutation, emit, and any other logic — leave the .ddd body to the gates that run before it.`,
+    `aggregate '${p.name}' operation '${p.opName}': an 'extern' body may only contain 'precondition' statements (found '${p.kind}'). ` +
+    `The user-supplied handler owns mutation, emit, and any other logic — leave the .ddd body to the checks that run before it, and write a 'requires' gate in the header.`,
   "loom.loop-gate-not-implied": (p: {
     where: unknown;
     loopVar: unknown;
@@ -248,7 +242,7 @@ export const messages = {
     `another top-level function that calls back.`,
   "loom.unhandled-result": (p: { call: unknown; type: unknown; errors: unknown }) =>
     `'${p.call}' returns '${p.type}' and its ${p.errors} case is discarded. ` +
-    `Match it, or bind it with 'let' and match that.`,
+    `Bind it with 'let' and 'match' that name.`,
   "loom.unhandled-result#form": (p: {
     site: unknown;
     api: unknown;
@@ -266,10 +260,10 @@ export const messages = {
     `run, so an arm may end in 'return' only when the 'match' is the body's last statement, every ` +
     `arm ends in 'return', 'fail' or 'notFound', and the result declares an expected failure ('T or E').  ` +
     `Otherwise compute the answer with the value form — 'let r = match x { A a => …, ` +
-    `B b => … }' — and end the body with 'return r'.`,
+    `B b => … }' — and end the body with 'return r' (not for the result of an operation that changes an aggregate: its 'match' has to be the last statement).`,
   "loom.can-receiver": (p: { name: unknown; op: unknown }) =>
     `'can ${p.name}.${p.op}(…)' asks an aggregate's operation, but '${p.name}' is not an ` +
-    `aggregate.  Load the row first — 'let o = Repo.get(id)' — and ask 'can o.${p.op}(…)'.`,
+    `aggregate.  Load the row first — 'let o = <Aggregate>.get(id)' — and ask 'can o.${p.op}(…)'.`,
   "loom.can-operation": (p: { aggregate: unknown; name: unknown; op: unknown }) =>
     `'can ${p.name}.${p.op}(…)': aggregate '${p.aggregate}' declares no operation '${p.op}'.`,
   "loom.can-args": (p: { aggregate: unknown; op: unknown; expected: unknown; actual: unknown }) =>
@@ -367,7 +361,7 @@ export const messages = {
     recvName: unknown;
     member: unknown;
   }) =>
-    `${p.where}: repository WRITE '${p.recvName}.${p.member}(…)' is not allowed — a domain service may run read-only queries (the 'reading' tier), but persistence writes (remove, and the refused save/insert/update/add/commit) belong to the orchestrator (workflow / command handler).`,
+    `${p.where}: repository WRITE '${p.recvName}.${p.member}(…)' is not allowed — a domain service may run read-only queries (the 'reading' tier), but persistence writes (remove, and the refused save/insert/update/add/commit) belong to a command handler.`,
   "loom.domain-service-read-unsupported": (p: {
     where: unknown;
     recvName: unknown;
@@ -501,7 +495,7 @@ export const messages = {
     `${p.handler}: ${p.where} references '${p.name}', which binds to nothing in a handler body — ` +
     `it is ${p.reason}. Every backend would render '${p.name}' verbatim as a name the generated ` +
     `handler never binds, so the project would not compile. Use a parameter, a 'let' binding, or ` +
-    `a read of this context's own repositories bound to a 'let' ('let x = <Repo>.get(…)').`,
+    `a read of one of this context's aggregates bound to a 'let' ('let x = <Aggregate>.get(…)').`,
   "loom.statement-receiver": (p: { shown: unknown; receiver: unknown; kind: unknown }) =>
     `'${p.shown}(…)' calls nothing: '${p.receiver}' is ${p.kind}, which has no operation to call. Call an operation on an aggregate value (\`let x = <Aggregate>.get(id)\`, then \`x.<operation>(…)\`), or delete the line.`,
   "loom.statement-receiver#workflow-from-page": (p: { shown: unknown; receiver: unknown }) =>
@@ -530,7 +524,7 @@ export const messages = {
     `${p.handler}: statement isn't a recognised handler form.  Allowed: precondition, requires, ` +
     "let (repo / factory / scalar), name.op(args), emit, and a final `return`.  A handler has " +
     "no state of its own, so it assigns nothing — call an operation on a loaded aggregate " +
-    "(`let o = Orders.get(id)` then `o.close()`) instead.",
+    "(`let o = Order.get(id)` then `o.close()`) instead.",
   "loom.iflet-bad-source": (p: { owner: unknown; var: unknown }) =>
     `${p.owner}: 'if let ${p.var} = ...' must bind '<Aggregate>.find(<Criterion>)', '<Aggregate>.find(id)' or '<Aggregate>.findBy(…)' (a read that answers 'T?'), or a 'let' binding of one of these.`,
   "loom.iflet-bad-source#handler": (p: { kind: unknown; name: unknown; var: unknown }) =>

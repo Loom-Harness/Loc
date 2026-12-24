@@ -156,7 +156,7 @@ export const messages = {
     `'${p.targetContext}', which has no table beside '${p.context}': the write cannot check that the ` +
     `referenced row belongs to the caller's tenant, so any id is stored as given.  Move the ` +
     `reference into '${p.targetContext}' beside '${p.target}', or reference shared or ` +
-    `registry data instead, or declare the field \`unchecked\` (\`${p.field}: ${p.target} id unchecked\`) to store ` +
+    `registry data instead, or declare the field \`unchecked\` (\`${p.field}: ${p.targetContext}.${p.target} id unchecked\`) to store ` +
     `the id as given.  (An error under \`enforcement: denyByDefault\`; a warning under ` +
     `\`enforcement: opt\`.)`,
   "loom.tenancy-ref-unresolvable#unreachable": (p: {
@@ -167,13 +167,7 @@ export const messages = {
     targetContext: unknown;
     deployable: unknown;
   }) =>
-    `'${p.owner}.${p.field}' references '${p.targetContext}.${p.target}', which deployable ` +
-    `'${p.deployable}' does not host: the save cannot check ` +
-    `that the row exists and the caller may read it.  ` +
-    `Host '${p.targetContext}' in '${p.deployable}' beside ` +
-    `'${p.context}', move the reference into '${p.targetContext}' beside ` +
-    `'${p.target}', carry a value the model owns instead of the id, or declare the field ` +
-    `\`unchecked\` (\`${p.field}: ${p.target} id unchecked\`) to store the id as given.`,
+    `'${p.owner}.${p.field}' references '${p.targetContext}.${p.target}', which deployable '${p.deployable}' does not host: the save cannot check that the row exists and the caller may read it.  Host '${p.targetContext}' and '${p.context}' in one deployable, move the reference into '${p.targetContext}' beside '${p.target}', carry a value the model owns instead of the id, or declare the field \`unchecked\` (\`${p.field}: ${p.targetContext}.${p.target} id unchecked\`) to store the id as given.`,
   // ----------------------------------------------------------------------
   // `shareable` (D-SHARING) — src/macros/expander.ts and
   // src/ir/validate/checks/policy-scope-checks.ts
@@ -200,10 +194,10 @@ export const messages = {
   "loom.tenant-membership-no-tenancy": (p: { name: unknown }) =>
     `aggregate '${p.name}' is a \`tenantMembership\`, but the system declares no \`tenancy using <Registry>\` block: ` +
     `a membership is one row per tenant the user belongs to, and without a tenancy there is no tenant to hold it in.  ` +
-    `Declare the tenancy, or drop \`tenantMembership\`.`,
+    `Declare the tenancy and bind it there (\`membership using ${p.name}(manage: <permission>)\`), or drop \`tenantMembership\`.`,
   "loom.tenant-membership-not-bound": (p: { name: unknown; registry: unknown }) =>
     `aggregate '${p.name}' applies \`tenantMembership\` by hand.  Membership is a binding of the tenancy: write ` +
-    `\`membership using ${p.name}(manage: <permission>)\` in the \`tenancy using ${p.registry} { … }\` block.`,
+    `\`membership using ${p.name}(manage: <permission>)\` in the \`tenancy using ${p.registry} { … }\` block, and drop \`has tenantMembership\` from the aggregate.`,
   "loom.tenant-membership-not-tenant-owned": (p: { name: unknown }) =>
     `aggregate '${p.name}' is bound by \`membership using\` but is not tenant data: a membership belongs to one tenant, ` +
     `and erasing a user fans out across those tenants.  Put '${p.name}' in a \`has multitenancy\` context, or add \`is tenantOwned\` to it.`,
@@ -212,7 +206,7 @@ export const messages = {
     `stays bindable by its invitee's first verified sign-in.`,
   "loom.tenant-membership-no-manage": (p: { name: unknown }) =>
     `aggregate '${p.name}' is a \`tenantMembership\` with no \`manage\`: inviting, re-roling and removing members ` +
-    `is gated by a named permission that roles grant.  Write \`tenantMembership(manage: <permission>)\`, and grant ` +
+    `is gated by a named permission that roles grant.  Write \`membership using ${p.name}(manage: <permission>)\` in the \`tenancy using … { … }\` block, and grant ` +
     `that permission to the roles that manage members in \`roles { … }\`.`,
   "loom.tenant-membership-user-fields": (p: { name: unknown; missing: unknown }) =>
     `aggregate '${p.name}' is a \`tenantMembership\`, but the \`user { … }\` block has no ${p.missing}: a member is ` +
@@ -227,10 +221,10 @@ export const messages = {
     `a partnership joins two tenants, and without a tenancy there are none.  Declare the tenancy, or drop the partnership.`,
   "loom.partnership-not-bound": (p: { name: unknown; registry: unknown }) =>
     `aggregate '${p.name}' applies \`partnership\` by hand.  A partnership is a binding of the tenancy: write ` +
-    `\`partnership using ${p.name}(manage: <permission>)\` in the \`tenancy using ${p.registry} { … }\` block.`,
+    `\`partnership using ${p.name}(manage: <permission>)\` in the \`tenancy using ${p.registry} { … }\` block, and drop \`has partnership\` from the aggregate.`,
   "loom.partnership-not-tenant-owned": (p: { name: unknown }) =>
     `aggregate '${p.name}' is bound by \`partnership using\` but is not \`tenantOwned\`: a partnership is one row ` +
-    `in each of the two tenants.  Add \`with tenantOwned\` to '${p.name}'.`,
+    `in each of the two tenants.  Add \`is tenantOwned\` to '${p.name}'.`,
   // The registry marker the `tenancy using` block writes — src/macros/expander.ts
   "loom.tenant-registry-authored": (p: { name: unknown }) =>
     `aggregate '${p.name}' applies \`tenantRegistry\` by hand.  The registry is named by the ` +
@@ -281,7 +275,7 @@ export const messages = {
   }) =>
     `${p.where} constructs '${p.name} { … }', an entity part of aggregate '${p.ownerName}'. ` +
     `An entity part is built only inside the aggregate that owns it — outside it there is nothing to hold it: ` +
-    `call an operation on '${p.ownerName}' that adds the part, passing its fields as plain parameters.`,
+    `call an operation on '${p.ownerName}' that adds the part, passing its fields as plain parameters (from a 'commandHandler'; a workflow sends its command).`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/tenancy.ts
@@ -446,11 +440,7 @@ export const messages = {
     claimType: unknown;
     registryName: unknown;
   }) =>
-    `system '${p.name}': tenancy claim 'user.${p.claimField}' is typed ` +
-    `'${p.claimType}' but registry '${p.registryName}' has a guid id. ` +
-    `The derived registry self-scope filter compares ${p.registryName}.id to the claim, so ` +
-    `declare the claim as '${p.claimField}: guid'` +
-    ` (or '${p.claimField}: string', bound as a guid at the accessor site).`,
+    `system '${p.name}': tenancy claim 'user.${p.claimField}' is typed '${p.claimType}' but registry '${p.registryName}' has a guid id. The derived registry self-scope filter compares ${p.registryName}.id to the claim, so declare the claim as '${p.claimField}: string' (it is bound as a guid at the accessor site).`,
   "loom.tenant-owned-claim-type": (p: { name: unknown; claimField: unknown; claimType: unknown }) =>
     `system '${p.name}': tenancy claim 'user.${p.claimField}' is typed ` +
     `'${p.claimType}' but 'tenantOwned' provides 'tenantId: string' — the ` +
@@ -461,10 +451,7 @@ export const messages = {
     `declares no 'tenancy using <Registry>' block.  Add the tenancy ` +
     `declaration, or drop 'is tenantOwned'.`,
   "loom.tenancy-registry-event-sourced-unsupported": (p: { name: unknown }) =>
-    `aggregate '${p.name}' is the tenancy registry and is \`persistedAs: eventLog\`: an ` +
-    `event-stream read is not scoped to the caller's tenant, so it would answer every tenant's ` +
-    `registry entry to any signed-in caller.  Store the registry as state (drop ` +
-    `\`persistedAs: eventLog\`).`,
+    `aggregate '${p.name}' is the tenancy registry and is \`persistedAs: eventLog\`: an event-stream read is not scoped to the caller's tenant, so it would answer every tenant's registry entry to any signed-in caller.  Store the registry as state (drop \`persistedAs: eventLog\` and the \`apply\` blocks).`,
   "loom.tenancy-registry-marked": (p: { name: unknown; owned: unknown }) =>
     `aggregate '${p.name}' is the tenancy registry (named in ` +
     `'tenancy using ${p.name}') and must not be marked ` +

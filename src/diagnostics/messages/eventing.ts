@@ -205,7 +205,7 @@ export const messages = {
   "loom.event-sourcing-backend-unsupported": (p: { name: unknown }) =>
     `aggregate '${p.name}' is persistedAs: eventLog, but no backend deployable hosts this ` +
     `context, so there is no event-sourced storage emission target. Host the context on a ` +
-    `backend deployable, or drop persistedAs: eventLog to use state persistence. ` +
+    `backend deployable, or drop 'persistedAs: eventLog' and the 'apply' blocks with it to use state persistence. ` +
     `Tracked in workflow-and-applier.md (appliers A2).`,
 
   // ----------------------------------------------------------------------
@@ -302,9 +302,9 @@ export const messages = {
     `a queryHandler returns the stored events of '${p.aggregate}' one page at a time: ` +
     `write the return as \`${p.name} paged\`, with no \`[]\`, \`?\` or \`or\`.`,
   "loom.event-stream-read-placement": (p: { where: unknown }) =>
-    `${p.where} reads an event stream with '<Repo>.events(id)', but the read stands only as ` +
+    `${p.where} reads an event stream with '<Aggregate>.events(id)', but the read stands only as ` +
     `the whole body of a paged queryHandler: \`queryHandler H(id: X id): XEvent paged ` +
-    `{ let e = Xs.events(id)  return e }\`, whose route takes the page window. Move it ` +
+    `{ let e = X.events(id)  return e }\`, whose route takes the page window. Move it ` +
     `into such a handler and route to it.`,
   "loom.event-stream-not-event-sourced": (p: {
     handler: unknown;

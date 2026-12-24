@@ -119,7 +119,7 @@ export const messages = {
   // src/language/validators/a11y.ts
   "loom.a11y-missing-alt": (p: { type: unknown }) =>
     `'${p.type}' renders an image but has no text alternative. Add 'alt: "…"' describing it, or 'decorative: true' if it conveys nothing (renders alt=""). Alt text is human content Loom can't derive — a missing alt fails WCAG 1.1.1.`,
-  "loom.a11y-icon-only-no-name": `Icon-only 'Button' has no accessible name — a screen reader announces the meaningless default "Button". Add visible text ('Button { "Delete", icon: "trash" }') or an accessible name ('label: "Delete"', emitted as aria-label). A control without a name fails WCAG 4.1.2.`,
+  "loom.a11y-icon-only-no-name": `Icon-only 'Button' has no accessible name — a screen reader announces the meaningless default "Button". Add visible text ('Button { "Delete", icon: "x" }') or an accessible name ('label: "Delete"', emitted as aria-label). A control without a name fails WCAG 4.1.2.`,
   // M-T5.42, V8 — the button emitter renders NO glyph on a registry miss.
   "loom.button-icon-unknown": (p: { name: unknown; known: unknown }) =>
     `'Button { icon: "${p.name}" }' names no builtin icon, so the button renders with no glyph at all. The builtin names are: ${p.known}. Pick one of those, or pass your own SVG with 'iconSvg: "<svg …/>"'.`,
@@ -346,18 +346,7 @@ export const messages = {
     detail: unknown;
     fw: unknown;
   }) =>
-    `${p.where} ${p.detail}. Every closed-table gate renderer implements the SAME ` +
-    `client-evaluable subset — \`currentUser\` and its claim chain, enum members, ` +
-    `string/bool/int/long/decimal literals, \`.contains(…)\` membership, comparisons, ` +
-    `boolean operators, \`!\`, parentheses and a ternary — and THROWS on anything else ` +
-    `(\`expression kind '${p.kind}' is not supported in a UI gate\`): ` +
-    `src/generator/_frontend/gate-expr.ts (React/Vue/Svelte/Angular), ` +
-    `src/generator/feliz/auth-gate.ts (Feliz), src/generator/flutter/auth-gate.ts (Flutter). ` +
-    `So on '${p.fw}' this \`.ddd\` validates and then CRASHES \`ddd generate system\` with a ` +
-    `raw stack trace. Rewrite the gate over the claims themselves ` +
-    `(\`requires currentUser.role == admin\`), put the computation on the backend gate ` +
-    `(\`operation … requires\`, which is the enforcing half anyway), or host this ui on ` +
-    `Phoenix LiveView, whose page gate goes through the general HEEx expression renderer.`,
+    `${p.where} ${p.detail}. Every closed-table gate renderer implements the SAME client-evaluable subset — \`currentUser\` and its claim chain, enum members, string/bool/int/long/decimal literals, \`.contains(…)\` membership, comparisons, boolean operators, \`!\`, parentheses and a ternary — and THROWS on anything else (\`expression kind '${p.kind}' is not supported in a UI gate\`): src/generator/_frontend/gate-expr.ts (React/Vue/Svelte/Angular), src/generator/feliz/auth-gate.ts (Feliz), src/generator/flutter/auth-gate.ts (Flutter). So on '${p.fw}' this \`.ddd\` validates and then CRASHES \`ddd generate system\` with a raw stack trace. Rewrite the gate over the claims themselves (\`requires currentUser.role == admin\`), or put the computation on the backend gate (\`operation … requires\`, which is the enforcing half anyway).`,
 
   // src/ir/validate/checks/ui-framework-checks.ts — the two LiveView
   // component-HOISTING collisions (§18 emitter sentinels).  Both used to be a
@@ -479,8 +468,7 @@ export const messages = {
   }) =>
     `UI-mounting deployable '${p.deployableName}': '${p.source}' references ${p.target} id, but no aggregate '${p.target}' is declared in the system.`,
   "loom.ui-id-ref-unmounted": (p: { deployableName: unknown; source: unknown; target: unknown }) =>
-    `UI-mounting deployable '${p.deployableName}': '${p.source}' references ${p.target} id, but '${p.target}' is not mounted on this deployable's modules.  ` +
-    `Mount the module containing '${p.target}' on the deployable's targeted backend, or remove the reference.`,
+    `UI-mounting deployable '${p.deployableName}': '${p.source}' references ${p.target} id, but '${p.target}' is in no context this deployable reads.  Host its context on the deployable's targeted backend ('contexts:'), or remove the reference.`,
   "loom.ui-id-ref-no-display": (p: { deployableName: unknown; source: unknown; target: unknown }) =>
     `UI-mounting deployable '${p.deployableName}': '${p.source}' references ${p.target} id, but '${p.target}' has no 'derived display' clause.  ` +
     `Add 'derived display: string = <field>' to '${p.target}' so the form's <Select> picker can label options.`,
@@ -556,7 +544,7 @@ export const messages = {
     `and \`has routes(of: …)\` write both.  Show any other read with \`QueryView\`.`,
   "loom.ui-read-api-shaped": (p: { primitive: unknown; spelling: unknown }) =>
     `\`${p.primitive} { of: ${p.spelling} }\` reads an aggregate or a workflow's instances by name, ` +
-    `which this ui's target does not render.  A page there reads an api: \`SalesApi.listOrders(…)\`, ` +
+    `which this ui's target does not render.  A page there reads an api: \`SalesApi.listOrder(…)\` (its plural when the dictionary declares one), ` +
     `\`SalesApi.getOrderById(id: id)\`, or the route's handler (\`SalesApi.getOrderHistory(id: id)\`).`,
   "loom.ui-read-unresolved#unbound": (p: {
     primitive: unknown;

@@ -1,0 +1,9 @@
+// advice: write the condition itself over the row's fields
+system S {
+  user { id: string  role: string }
+  subdomain Sub { context C has handlers {
+aggregate Thing has crud { name: string  n: int }
+ criterion A of Thing = n > 3
+ workflow w { create(c: string) { let xs = Thing.all(A, page: { offset: 0, limit: 5 }) } }
+  } }
+}
