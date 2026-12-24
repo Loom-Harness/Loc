@@ -10,6 +10,7 @@ import {
 } from "../generator/_walker/i18n-chrome.js";
 import { collectUiMessages } from "../generator/_walker/i18n-extract.js";
 import { walkerModelOf } from "../generator/_walker/walker-model-enriched.js";
+import { replacesShell } from "../ir/plan/page-frame.js";
 import type { BoundedContextIR, EnrichedDeclaredSystemIR, UiIR } from "../ir/types/loom-ir.js";
 import { isMacroEmitted, type OriginRef, type SourceRef } from "../ir/types/origin.js";
 import { gatewayAppMessages } from "../ir/util/gateway.js";
@@ -60,7 +61,9 @@ function packChromeForUi(sys: EnrichedDeclaredSystemIR, ui: UiIR): Record<string
     if (packFormatForBuiltin(design) === undefined) continue;
     Object.assign(
       out,
-      packChromeCatalog(loadPack(resolvePackDir(design, dep.designBaseDir)).manifest),
+      packChromeCatalog(loadPack(resolvePackDir(design, dep.designBaseDir)).manifest, {
+        ownFrame: replacesShell(ui),
+      }),
     );
   }
   return out;
@@ -215,7 +218,9 @@ export function buildMessageCatalog(sys: EnrichedDeclaredSystemIR): Record<strin
         flashOnCustomSubmit: formats.has("heex"),
         authGate: uiDrawsAuthGate(sys, ui),
         sessionView: uiDrawsSessionView(sys, ui),
+        signInNotice: authUiDeployables(sys, ui).some((d) => deployableUiFormat(d) === "tsx"),
         crashPanel: uiDrawsCrashPanel(sys, ui),
+        liveProblems: formats.has("tsx"),
         fallbackLabels: formats.has("heex"),
         // Feliz's navbar and Flutter's app bar label an untitled page by name.
         pageNames: formats.has("flutter")

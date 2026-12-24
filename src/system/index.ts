@@ -77,7 +77,7 @@ import { AUTH_BASE_PATH } from "../util/api-base.js";
 import { DEV_AUTH_ENV } from "../util/dev-claims.js";
 import { type EmissionSink, emissionSink } from "../util/emission-sink.js";
 import { type HatchFile, splitHatches } from "../util/hatch.js";
-import { kebabFile } from "../util/naming.js";
+import { inLanguageOf, kebabFile } from "../util/naming.js";
 import {
   resourceEnvEndpointVar,
   resourceEnvUrlVar,
@@ -121,7 +121,7 @@ import {
   unrecordedMigrations,
 } from "./migration-chain.js";
 import { migrationIntents, pendingMigrations, removedContextHosts } from "./migration-diff.js";
-import { buildMigrations, deltaRecords, type MigrationWarning } from "./migrations-builder.js";
+import { buildMigrations, deltaPending, type MigrationWarning } from "./migrations-builder.js";
 import { renderSystemOpenApi } from "./openapi.js";
 import { renderSystemReadme, SYSTEM_README_PATH } from "./readme.js";
 import { renderSmap } from "./smap.js";
@@ -279,6 +279,13 @@ export function generateSystems(model: Model, options: GenerateSystemOptions = {
  *  above is the single-document shorthand that still does its own
  *  lower + enrich. */
 export function generateSystemsFromLoom(
+  authored: EnrichedLoomModel,
+  options: GenerateSystemOptions = {},
+): SystemEmission {
+  return inLanguageOf(authored, () => generateSystemsFromLoomIn(authored, options));
+}
+
+function generateSystemsFromLoomIn(
   authored: EnrichedLoomModel,
   options: GenerateSystemOptions = {},
 ): SystemEmission {
@@ -846,7 +853,7 @@ function systemMigrations(
   // Drift is a fact about the model, not a decision: the check only classifies
   // (a `destructiveRefusals` sink collects what `migrate add` would refuse).
   const drift = pendingMigrations(loom, chain, { destructiveRefusals: [] });
-  const drifted = drift.filter(deltaRecords).map((d) => `${d.chain} ${d.module}`);
+  const drifted = drift.filter(deltaPending).map((d) => `${d.chain} ${d.module}`);
   if (drifted.length > 0 && options.unrecordedChanges !== "render-chain") {
     throw new MigrationDriftError(drifted);
   }

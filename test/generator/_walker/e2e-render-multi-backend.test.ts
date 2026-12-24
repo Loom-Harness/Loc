@@ -159,7 +159,7 @@ const TO_THROW = `
       expect(api.accounts.create({ balance: -1 })).toThrow(400)
     }
     test e2e "missing account is 404" against honoApi {
-      expect(api.accounts.getById("nope")).toThrow(404)
+      expect(api.accounts.getById("00000000-0000-0000-0000-000000000000")).toThrow(404)
     }
     test e2e "bare toThrow keeps an unconstrained throw" against honoApi {
       expect(api.accounts.create({ balance: -1 })).toThrow()

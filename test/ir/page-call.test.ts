@@ -305,8 +305,10 @@ language Domain { term Order { plural: Orders } }
     const found = await problems("SalesApi.shipOrder");
     expect(found).toHaveLength(1);
     expect(found[0]).toMatch(/^loom\.unhandled-result: .*drops its Rejected case/);
-    // The aggregate-shaped form keeps its default handling.
-    expect(await problems("of: Order, op: ship")).toEqual([]);
+    // The aggregate-shaped form is refused on the reference pair, not for its result.
+    const shaped = await problems("of: Order, op: ship");
+    expect(shaped).toHaveLength(1);
+    expect(shaped[0]).toMatch(/^loom\.ui-call-api-shaped/);
   });
 
   it("refuses onResult on a form that names no api operation", async () => {
@@ -366,7 +368,7 @@ language Domain { term Order { plural: Orders } }
 
   it("refuses a route no call names", async () => {
     expect(
-      await problems("Text { SalesApi.listOrdersByCustomer(customerId: 1, nope: 2) }"),
+      await problems("Text { SalesApi.listOrdersByCustomer(customerId: 1, nope: 2).count }"),
     ).toContain("loom.api-call-argument");
   });
 
@@ -430,9 +432,8 @@ language Domain { term Order { plural: Orders } }
   });
 
   it("refuses the wrong number of arguments", async () => {
-    expect(await problems('Button { "Ship", onClick: ship("a", "b") }')).toEqual([
-      "loom.action-payload-mismatch",
-    ]);
+    const { errors } = await parseString(page('Button { "Ship", onClick: ship("a", "b") }'));
+    expect(errors).toEqual([expect.stringContaining("Action 'ship' expects 1 argument, got 2")]);
   });
 
   it("refuses arguments in any slot but a button's onClick", async () => {

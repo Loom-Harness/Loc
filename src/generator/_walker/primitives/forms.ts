@@ -11,7 +11,7 @@ import type { ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import { errorVariantResponse } from "../../../ir/util/wire-policy.js";
 import { escapeTsIdent, humanize, lowerFirst, snake, upperFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
-import { typeParsesFormText } from "../../_frontend/api-module.js";
+import { formStateDiffers } from "../../_frontend/api-module.js";
 import {
   clientPrefillSource,
   clockInputJs,
@@ -33,7 +33,12 @@ import type { FormFieldVM } from "../../_frontend/view-models.js";
 import { isBuiltinFrozenPack } from "../../_packs/pack-defects.js";
 import { FIELD_ERROR_TEXT, prepareFormFieldVM } from "../form-fields-vm.js";
 import { GIVE_UP_SENTINEL, giveUp } from "../give-up.js";
-import { opDialogChrome, operationToastName, sentenceChromeName } from "../i18n-chrome.js";
+import {
+  opDialogChrome,
+  operationToastName,
+  opGateReasonName,
+  sentenceChromeName,
+} from "../i18n-chrome.js";
 import {
   localizedNamedAttr,
   localizedNamedText,
@@ -98,7 +103,7 @@ function formStateTypeFor(
   fields: readonly { type: TypeIR }[],
   home: WalkerHome,
 ): string | undefined {
-  return fields.some((f) => typeParsesFormText(f.type, home)) ? `${action}FormState` : undefined;
+  return fields.some((f) => formStateDiffers(f.type, home)) ? `${action}FormState` : undefined;
 }
 
 export function emitCreateForm(
@@ -522,6 +527,7 @@ function renderFormResult(
         ? ctx
         : { ...ctx, lambdaParams: extendLambdaParams(ctx, arm.binding, arm.binding) };
     const message = emitExpr(effect.message, armCtx);
+    if (armCtx !== ctx) propagateChildFlags(ctx, armCtx);
     return `sonnerToast.${arm.isError ? "error" : "success"}(${message});`;
   };
   const success = plan.arms.find((a) => !a.isError);
@@ -1477,7 +1483,7 @@ export function emitModal(
     gateDisabled: triggerDisabled ?? gate?.disabledExpr,
     gateReason:
       triggerDisabled !== undefined
-        ? localizedPageChromeValue(ctx, "opNotAllowed")
+        ? localizedPageChromeValue(ctx, opGateReasonName(ctx.pack.manifest.sentenceChrome))
         : gate?.reasonExpr,
   });
   // The `when` gate above DISABLES the trigger (the state may change); a

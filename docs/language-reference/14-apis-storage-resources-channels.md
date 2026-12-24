@@ -352,6 +352,8 @@ deployable shipSvc   { platform: node  contexts: [Shipping]  serves: OrdersApi  
 deployable billing   { platform: node  contexts: [Invoicing] serves: OrdersApi  … }  // loom.serves-context-unhosted
 ```
 
+A ui renders a form only where the server it targets serves what the form reads: a `<X> id` field's picker lists X with `GET /<x>`, so a form over an unrouted list is `loom.ui-aggregate-unserved`.
+
 A deployable mounts each method and path once. Two routes it serves with the same method and path (path parameters compare by position) are refused with **`loom.serves-route-duplicate`**, one diagnostic per pair of apis naming every shared route; serving two apis that scaffold the same subdomain is the usual way to get there:
 
 ```ddd
@@ -379,9 +381,9 @@ On `platform: node`, every command a deployable with a database serves is dedupe
 | the same request | the first status and body; nothing runs again |
 | a different method, path, query or body | 422 |
 | another caller | 403 |
-| while the first is still running | 409 |
+| while the first is still running, however long that takes | 409 |
 
-A request without the header runs as usual. A 5xx answer releases the key, so a retry runs again. Keys are kept 24 hours. Because the result is stored, a command whose result carries a `sensitive(…)` field is refused (`loom.command-sensitive-result`): return the id and let the caller read the record. A frozen backend keeps the store only where another deployable calls its api.
+A request without the header runs as usual. A 5xx answer releases the key, so a retry runs again. Keys are kept at least 24 hours. A running request renews its hold on the key; if its process dies, a retry takes the key over after 30 seconds. Because the result is stored, a command whose result carries a `sensitive(…)` field is refused (`loom.command-sensitive-result`): return the id and let the caller read the record. A frozen backend keeps the store only where another deployable calls its api.
 
 ## `storage`
 
@@ -573,6 +575,8 @@ CREATE INDEX "orders_code_idx" ON "orders"."orders" ("code");
 CREATE INDEX "orders_status_code_idx" ON "orders"."orders" ("status", "code");
 ```
 
+An entry goes on the table that holds the field. A subtype of a `sharedTable` hierarchy is indexed on the shared table, and a field of an `ownTable` abstract base on each concrete subtype's table. An entry no table column can carry is `loom.resource-index-no-column`: a field of an aggregate stored as an event stream or a JSON document, of a part folded into an `embedded` root, or a value object or collection that a relational table spreads over several columns or a child table.
+
 ### `use: <Api>` — the typed in-system client
 
 Bind an `api` instead of a `storage` on a `kind: api` resource and the caller gets a **typed** client for a sibling deployable — named operations, derived request/response types, and a compose address derived from the servers' service slug + port (no `baseUrl` is authored). Binding an api on any other kind is `loom.resource-api-target-kind`; the api must be served by exactly one backend deployable (`loom.resource-api-unserved` / `loom.resource-api-ambiguous-server`), and a deployable may not wire a resource pointing at an api it serves itself (`loom.resource-api-self-call` — call the context in-process). Every backend emits the typed client; the untyped `get` / `post` verbs over a `storage restApi` binding are the escape hatch for an api Loom does not own.
@@ -605,8 +609,8 @@ The `File` primitive is [chapter 4](04-type-system.md#file--a-stored-object-refe
 
 ```ts
 // orders_svc/host/app.ts
-app.post("/files", async (c) => { /* multipart → ordersFiles$putBytes(key, bytes, contentType) */ });
-app.get("/files/:key", async (c) => { /* → ordersFiles$getBytes(key) */ });
+app.post("/api/files", async (c) => { /* multipart → ordersFiles$putBytes(key, bytes, contentType) */ });
+app.get("/api/files/:key", async (c) => { /* → ordersFiles$getBytes(key) */ });
 
 // orders_svc/resources/localDisk.ts — the `type: localDisk` client
 export const ordersFilesDir = process.env.ORDERS_FILES_URL_DIR ?? path.join(process.cwd(), "data", "ordersFiles");

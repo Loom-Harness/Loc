@@ -111,7 +111,7 @@ system R {
       }
       projection BoardEcho {
         orderRef: Order id
-        at: datetime
+        at: datetime?
         from OrderBoard select orderRef = orderRef, at = at
       }
       workflow Fulfil {

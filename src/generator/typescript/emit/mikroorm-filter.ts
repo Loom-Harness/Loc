@@ -9,6 +9,7 @@
 import { existsScopePredicates } from "../../../ir/enrich/read-scope.js";
 import { aggregateTableName } from "../../../ir/enrich/storage-names.js";
 import { rowScopeWriteGuard } from "../../../ir/plan/row-scope.js";
+import { orderingCollatesByCodePoint } from "../../../ir/plan/sort-order.js";
 import type { AssociationIR, EnrichedAggregateIR, ExprIR } from "../../../ir/types/loom-ir.js";
 import { orientComparison } from "../../../ir/util/comparison-operands.js";
 import {
@@ -16,14 +17,14 @@ import {
   idColumnVsTenantColumn,
 } from "../../../ir/util/current-tenant.js";
 import { isParamTerm } from "../../../ir/util/param-term.js";
-import { principalTerm } from "../../../ir/util/principal-term.js";
+import { principalMembership, principalTerm } from "../../../ir/util/principal-term.js";
 import { refCollectionFieldName } from "../../../ir/util/ref-collection.js";
 import { guidFromStringSelfScope } from "../../../ir/util/tenant-stance.js";
 import { intrinsicFor, intrinsicKey, isQueryableBoolIntrinsic } from "../../../util/intrinsics.js";
 import { nestedKey, snake } from "../../../util/naming.js";
 import { MAKE_INTERVAL_ARG, temporalInterval } from "../../_expr/pg-interval.js";
 import { pgRoundHalfEven } from "../../_expr/pg-intrinsics.js";
-import { renderPrincipalTest } from "../../_expr/principal-term.js";
+import { renderPrincipalMembership, renderPrincipalTest } from "../../_expr/principal-term.js";
 import { QueryEmissionRefusal, refuseOutOfVocabulary } from "../../_expr/target.js";
 import { spellMarkers } from "../../_imports/symbol.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
@@ -225,6 +226,10 @@ const RAW_COMPARE_OP: Record<string, string> = {
   ">=": ">=",
 };
 
+/** The column side of comparison `e`: an ordering of text is by code point. */
+const collated = (e: Extract<ExprIR, { kind: "binary" }>, sql: string): string =>
+  orderingCollatesByCodePoint(e) ? `${sql} collate "C"` : sql;
+
 /** Render EITHER side of a comparison to raw SQL: a column (or an intrinsic
  *  over one) inlines, a temporal interval recurses, and anything else binds as
  *  a `?`.  Null for a shape with no raw spelling at all. */
@@ -325,7 +330,7 @@ function comparisonEntry(e: Extract<ExprIR, { kind: "binary" }>, acc: string): s
     const r = l === null ? null : mikroColumnSql(e.right, params, acc);
     const rawOp = RAW_COMPARE_OP[e.op];
     if (l !== null && r !== null && rawOp)
-      return rawEntry({ sql: `${l} ${rawOp} ${r}`, params }, "[]");
+      return rawEntry({ sql: `${collated(e, l)} ${rawOp} ${r}`, params }, "[]");
   }
   // FilterQuery keys are entity PROPERTY names (== field names), not DB
   // columns — or, for an intrinsic over a column, a `raw()` SQL fragment.
@@ -336,9 +341,9 @@ function comparisonEntry(e: Extract<ExprIR, { kind: "binary" }>, acc: string): s
   if (oriented === null)
     throw new Error("mikroorm: unsupported find predicate (neither operand is this.<field>)");
   const col = thisFieldColumn(oriented.column);
-  if (col === null) {
-    // …unless the column side is an intrinsic over a column, which has no
-    // FilterQuery spelling at all — it becomes a `raw()` KEY with the
+  if (col === null || orderingCollatesByCodePoint(e)) {
+    // …unless the column side is an intrinsic over a column, or a collated
+    // one, which have no FilterQuery spelling at all — it becomes a `raw()` KEY with the
     // comparison's value (or operator object) as the payload.
     const params: string[] = [];
     const sql = mikroColumnSql(oriented.column, params, acc);
@@ -348,7 +353,7 @@ function comparisonEntry(e: Extract<ExprIR, { kind: "binary" }>, acc: string): s
     if (oriented.op === "==") return rawEntry({ sql, params }, rhs);
     const rawOp = FILTER_OP[oriented.op];
     if (!rawOp) throw new Error(`mikroorm: unsupported operator '${oriented.op}' in find`);
-    return rawEntry({ sql, params }, `{ ${rawOp}: ${rhs} }`);
+    return rawEntry({ sql: collated(e, sql), params }, `{ ${rawOp}: ${rhs} }`);
   }
   const rhs = boundValue(oriented.value, filterValue(oriented.value, acc), oriented.column);
   if (oriented.op === "==") return `${col}: ${rhs}`;
@@ -557,6 +562,9 @@ function predicateEntry(
     });
     if (test !== null) return `[${T.raw}(${test} ? "1 = 1" : "1 = 0")]: []`;
   }
+  const held = principalMembership(inner);
+  if (held)
+    return `[raw(${renderPrincipalMembership(held, acc, (v) => filterValue(v, acc))} ? "1 = 1" : "1 = 0")]: []`;
   if (inner.kind === "binary" && (inner.op === "==" || FILTER_OP[inner.op] !== undefined)) {
     return comparisonEntry(inner, acc);
   }
@@ -799,7 +807,7 @@ function existsSql(e: Extract<ExprIR, { kind: "exists" }>, sc: ExistsSqlScope): 
     aggs: pool,
     assocs: inner.associations ?? [],
   };
-  for (const pred of existsScopePredicates(inner.name, pool, e.ignoring)) {
+  for (const pred of existsScopePredicates(inner.name, pool, e.ignoring, { split: true })) {
     const t = rawPredicateSql(pred, own);
     if (t === null) return null;
     terms.push(t);
@@ -911,7 +919,7 @@ function rawPredicateSql(e: ExprIR, sc: ExistsSqlScope): string | null {
       if (l === null) return null;
       const r = rawOperandSql(e.right, sc);
       if (r === null) return null;
-      return `${l} ${op} ${r}`;
+      return `${collated(e, l)} ${op} ${r}`;
     }
     case "member":
     case "ref": {
@@ -922,6 +930,11 @@ function rawPredicateSql(e: ExprIR, sc: ExistsSqlScope): string | null {
     case "literal":
       return e.lit === "bool" ? (e.value === "true" ? "1 = 1" : "1 = 0") : null;
     case "method-call": {
+      const held = principalMembership(e);
+      if (held) {
+        const test = renderPrincipalMembership(held, sc.acc, (v) => filterValue(v, sc.acc));
+        return test === null ? null : `\${${test} ? "1 = 1" : "1 = 0"}`;
+      }
       // `this.<refColl>.contains(x)` inside a quantifier's predicate: the join
       // table correlated to the filtered row, `x` a value or a quantified
       // row's column.
@@ -1030,7 +1043,7 @@ function mikroWriteScopeFilter(
   agg: EnrichedAggregateIR,
   aggs: readonly EnrichedAggregateIR[],
 ): string | null {
-  const guard = rowScopeWriteGuard(agg);
+  const guard = rowScopeWriteGuard(agg, { split: true });
   if (!guard) return null;
   return whereToMikroFilter(guard.predicate, AMBIENT_PRINCIPAL, agg.associations, aggs);
 }
@@ -1084,7 +1097,7 @@ export function mikroBlobGetByIdLines(agg: EnrichedAggregateIR, idVar: string): 
   }
   const pred = documentWriteScopeBody(agg, "found");
   const bind =
-    pred && rowScopeWriteGuard(agg)?.usesPrincipal
+    pred && rowScopeWriteGuard(agg, { split: true })?.usesPrincipal
       ? [`    const currentUser = requireCurrentUser();`]
       : [];
   return [

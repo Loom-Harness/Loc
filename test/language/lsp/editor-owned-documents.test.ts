@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { EmptyFileSystem, URI } from "langium";
 import { describe, expect, it } from "vitest";
 import { createDddServices } from "../../../src/language/ddd-module.js";
@@ -11,23 +9,11 @@ import { EditorOwnedDocumentsModule } from "../../../src/language/lsp/editor-own
 // workspace, or its declarations keep competing with the next workspace's
 // same-named ones.
 
-// The built-in `Money` is one shared declaration, so two live copies of the
-// source only clash over a value object the file declares itself: swap the
-// built-in for a declared `Cost`.
-const ACME = readFileSync(resolve(__dirname, "../../../web/src/examples/acme.ddd"), "utf8")
-  .replace(/currency: ([A-Z]{3})\b/g, 'currency: "$1"')
-  .replace(/toBe\(([A-Z]{3})\)/g, 'toBe("$1")')
-  .replace(/\bMoney\b/g, "Cost")
-  .replace(
-    "aggregate Product",
-    "valueObject Cost { amount: decimal  currency: string }\n            aggregate Product",
-  );
-
-// The previous workspace's copy keeps `Cost` (the clash under test) but not
-// `Product`: a `handlers` record that binds `Product id` stays linked
-// to the declaration it first resolved to, so a shared `Product` would leave the
-// survivor's synthesised code pointing at the closed copy.
-const STALE = ACME.replace(/\bProduct\b/g, "StaleProduct");
+// The previous workspace's file declares a value object the new one only names:
+// the reference links for as long as the closed copy stays in the server.
+const STALE = "valueObject Cost { amount: int }";
+const CURRENT = "context Orders { aggregate Order { total: Cost } }";
+const UNLINKED = expect.stringContaining("Unknown type 'Cost'");
 
 type Shared = ReturnType<typeof createDddServices>["shared"];
 
@@ -38,17 +24,16 @@ async function settle(shared: Shared): Promise<void> {
   await shared.workspace.WorkspaceLock.read(async () => {});
 }
 
-async function setup(withModule: boolean) {
+async function setup(withModule: boolean, staleText = STALE, currentText = CURRENT) {
   const { shared } = withModule
     ? createDddServices(EmptyFileSystem, EditorOwnedDocumentsModule)
     : createDddServices(EmptyFileSystem);
   await shared.workspace.WorkspaceManager.initializeWorkspace([]);
   const factory = shared.workspace.LangiumDocumentFactory;
   const docs = shared.workspace.LangiumDocuments;
-  // The previous workspace's file, still in the server, then the new one's —
-  // both declare `valueobject Cost` and a `has crud` aggregate using it.
-  const stale = factory.fromString(STALE, URI.parse("inmemory:///old/main.ddd"));
-  const current = factory.fromString(ACME, URI.parse("inmemory:///workspace/main.ddd"));
+  // The previous workspace's file, still in the server, then the new one's.
+  const stale = factory.fromString(staleText, URI.parse("inmemory:///old/main.ddd"));
+  const current = factory.fromString(currentText, URI.parse("inmemory:///workspace/main.ddd"));
   docs.addDocument(stale);
   docs.addDocument(current);
   await shared.workspace.DocumentBuilder.build([stale, current], { validation: true });
@@ -65,20 +50,38 @@ async function setup(withModule: boolean) {
 }
 
 describe("EditorOwnedDocumentsModule", () => {
-  it("closing a document removes it from the workspace and re-validates its dependents clean", async () => {
+  it("closing a document removes it from the workspace and re-validates its dependents", async () => {
     const { docs, stale, close, errors } = await setup(true);
-    // Two live copies of the same declarations: the precondition the
-    // playground hit after a workspace switch.
-    expect(errors()).toContain("Cannot assign 'Cost' to 'Cost' (in code synthesised by 'crud')");
+    // the precondition the playground hit after a workspace switch
+    expect(errors()).toEqual([]);
     await close();
     expect(docs.hasDocument(stale.uri)).toBe(false);
-    expect(errors()).toEqual([]);
+    expect(errors()).toEqual([UNLINKED]);
   });
 
   it("without it a closed document stays in the workspace (Langium's default, right on a real filesystem)", async () => {
     const { docs, stale, close, errors } = await setup(false);
     await close();
     expect(docs.hasDocument(stale.uri)).toBe(true);
-    expect(errors()).toContain("Cannot assign 'Cost' to 'Cost' (in code synthesised by 'crud')");
+    expect(errors()).toEqual([]);
+  });
+
+  // A handler `has handlers` writes copies the field's `Context.Name` type, and
+  // that copy follows the source's reference when the declaration goes away.
+  it("leaves no synthesised code linked into the closed document", async () => {
+    const lib = "context Catalog { aggregate Product has crud { sku: string } }";
+    const main = `import "../old/main.ddd"
+      system S { subdomain D { context Orders has handlers {
+        aggregate Order has crud {
+          contains lines: Line[]
+          entity Line { productId: Catalog.Product id }
+          operation addLine(productId: Catalog.Product id) { lines += Line { productId: productId } }
+        }
+      } } }`;
+    const { close, errors } = await setup(true, lib, main);
+    expect(errors()).toEqual([]);
+    await close();
+    expect(errors().length).toBeGreaterThan(0);
+    for (const error of errors()) expect(error).toContain("Unknown type 'Catalog.Product'");
   });
 });

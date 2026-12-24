@@ -207,11 +207,15 @@ The vocabulary is registry-defined (`src/ir/resource-verbs.ts`). Rules:
   document lists it.
 - **lexically shadowable** — unlike `currentUser`, the handle is an ordinary
   outer name: a parameter or `let` of the same name shadows it inside its
-  scope, so `create(name: string, st: string) { st := st }` next to a
-  `resource st { … }` copies the parameter, not the handle. (An entity field of
-  the same name does not shadow it; rename one of the two if that bites.)
+  scope, and so does a field of the enclosing aggregate, entity, value object,
+  workflow or projection. `create(name: string, st: string) { st := st }` next
+  to a `resource st { … }` copies the parameter, not the handle, and in an
+  aggregate with a `state` field `when state == Waiting` reads the field even
+  when a `resource state { … }` serves the context. The field hides the handle
+  there; to reach the resource, rename it.
 
-- **workflows only** — resource-ops are legal in a `workflow` body (a
+- **workflows only** — resource-ops, and the typed calls of a resource bound to
+  an in-system `api` (`orders.getOrderById(id)`), are legal in a `workflow` body (a
   command `create`, an event-triggered `create(e) by …` starter, an `on(e)`
   reactor) and a command/query handler body's statements, and nowhere else
   (`loom.resource-op-outside-workflow`). The legal positions are one declared
@@ -428,8 +432,8 @@ read its row, and on a provider host spelled in an emitter.
 
 ## Who reads an uploaded file
 
-A node deployable with a `File` field serves `POST /files` and
-`GET /files/{key}`. Both go through `host/files.store.ts`, the only module that
+A node deployable with a `File` field serves `POST /api/files` and
+`GET /api/files/{key}`. Both go through `host/files.store.ts`, the only module that
 touches those objects. The key is not a secret.
 
 | Ask | Answered when |
@@ -437,6 +441,24 @@ touches those objects. The key is not a secret.
 | download a key a row holds | the caller can read that row: its read scope and `policy { read … requires }`, with the `File` field visible under `mask unless` |
 | download a key no row holds | the caller uploaded it, in the same tenant |
 | save a row naming a new key | the key is from the caller's tenant, the caller could download it now, and the object exists (else 422) |
+
+A download answers the stored bytes, and its headers follow one rule for every file
+(`answerBytes` in `platform/wire.ts`):
+
+| Header | Value |
+|---|---|
+| `Content-Type` | the media type recorded at the upload; `application/octet-stream` when that is not one |
+| `Content-Disposition` | `inline` for images (not SVG), audio, video, PDF and plain text; `attachment` for the rest |
+| `X-Content-Type-Options` | `nosniff` |
+| `Cache-Control` | `private, no-store`: who may read a file changes with the row that holds it |
+
+An `<img>` shows an SVG all the same: the disposition counts only when the address
+itself is opened.
+
+A client names a file by its `key` alone. The save writes the file's address, type
+and size from the upload, or from the row that already holds it, and ignores
+what the client sends for them. An answer derives the address from the key, so a
+row stored with another address still answers the right one.
 
 Every refused download is the same 404 as an unknown key. The server mints the
 key as `<tenant digest>~<uploader digest>~<uuid>`, so whoever can read a row
@@ -591,6 +613,11 @@ system Acme {
 }
 }
 ```
+
+A call whose answer the body does not read may be written as a statement
+(`orders.shipOrder(orderId)`). The statement form renders on `platform: node`; a
+frozen backend refuses it (`loom.target-frozen-unsupported`), and takes
+`let x = orders.shipOrder(orderId)`.
 
 No URL is written anywhere in that source. `docker compose` gets the wiring:
 

@@ -61,9 +61,19 @@ import { REPO_ROOT, trackedDddFiles } from "../_helpers/ddd-corpus.js";
  *  carries.  Shrink-only: narrowing a suppression lowers its row (and deletes
  *  it at 0); adding one fails until it is declared here with a reason. */
 const SUPPRESSION_BASELINE: Record<string, number> = {
+  // An `expect(…)` subject whose type did not resolve: the subject is reported
+  // where it is written, so the matcher's argument is not judged against it.
+  "src/language/validators/match.ts": 1,
+  // A call statement on a value whose type did not resolve: the unresolved
+  // name is reported where it is written, so its member is not judged.
+  "src/language/validators/call-statement.ts": 1,
   // The statement validator is the big one — lvalue walks, call-arg checks and
   // assignment all stop on an unknown receiver.
-  "src/language/validators/statements.ts": 7,
+  "src/language/validators/statements.ts": 5,
+  // The one walk over values flowing into slots: a slot whose declared type, or
+  // a call whose receiver, did not resolve is reported where it is written.
+  // Also a sum (`n += x`) whose target or operand did not resolve, reported there.
+  "src/language/validators/value-sites.ts": 4,
   // Binary-operand folding, ternary branch agreement, and the `match`
   // subject/arm check, and a collection op: `zero:` stands down on a `sum`
   // whose own type did not resolve.
@@ -75,7 +85,8 @@ const SUPPRESSION_BASELINE: Record<string, number> = {
   "src/language/validators/template.ts": 1,
   // A `let` whose declared type did not resolve: the type reference is
   // reported where it is written ("Unknown type").
-  "src/language/validators/let-annotation.ts": 1,
+  // Also a `send` whose handler or result the IR refuses.
+  "src/language/validators/let-annotation.ts": 2,
   // A page parameter whose declared type did not resolve: the type reference
   // is reported where it is written, so a link's argument is not checked
   // against it.

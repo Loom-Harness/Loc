@@ -30,6 +30,10 @@ const SORTED = [
    *  resolved against the api's routed operations and rendered through the
    *  operation's hooks. */
   "call:apiOperation@page",
+  /** A call to an operation of an in-system api written as a statement in a
+   *  workflow or handler body (`orders.shipOrder(id)`), its answer discarded:
+   *  the typed call lowered into a `resource-call` statement. */
+  "call:bareRemoteApi@workflow",
   /** `X.create(…)` on an event-sourced aggregate whose `create(…)` action
    *  declares parameters: the call binds to the action's parameters and runs
    *  the action (`declaredCreateParams`, `src/language/factory-call.ts`). */
@@ -120,6 +124,10 @@ const SORTED = [
    *  its join points, in the save's transaction (`observersOf`,
    *  `src/ir/plan/observers.ts`). */
   "member:observe@aggregate",
+  /** An `observe onRead | onDisclose` member, on a context or an aggregate: its
+   *  body runs before an answer is sent (`readObserversAt`,
+   *  `src/ir/plan/read-observers.ts`). */
+  "member:observeRead@context",
   /** A member named by a word only the one name rule admits: an operation,
    *  function, `create` or enum value called by a grammar keyword or a
    *  contract verb (`operation find()`, `enum E { import }`).  Only the live
@@ -188,6 +196,13 @@ const SORTED = [
    *  attachment }`): the route writes result-record fields to the raw body, the
    *  response headers and the attachment's file name. */
   "reply:route@api",
+  /** A command or query handler, or a workflow `create`, that answers from the
+   *  branches of its last statement: an `if let … else` whose branches
+   *  `return`, a `match` that does for a result with no expected failure, or a
+   *  `return` reading a `let` of its own arm (`terminalReturns`,
+   *  `src/language/handler-return.ts`; `branchAnswer`,
+   *  `src/ir/plan/branch-answer.ts`). */
+  "result:branchReturn@entry",
   /** A hand-written (`extern`) command or query handler declaring a `T or E`
    *  result: the wrapper rolls a declared error back and answers it at its
    *  status (the call step's `declaredErrors`, `src/ir/plan/handler-hatch.ts`). */
@@ -197,11 +212,18 @@ const SORTED = [
    *  tagged `type` wire tells the variants apart, which the frozen backends'
    *  handler results do not carry. */
   "result:multiSuccess@handler",
+  /** A returned `match` of a union result with another `match` — written, or a
+   *  union-typed value re-dispatched — in one of its arms
+   *  (`ReturnVariantIR.arms`, `EntryResultLeaf.nested`). */
+  "result:nestedMatch@return",
   /** A command or query handler, or a workflow `create`, whose answered
    *  `return match { cond => value, …, else => value }` yields different
    *  variants of a `T or E` result: each arm answers its own tag
    *  (`EntryResultLeaf.cond`, `src/ir/util/entry-result.ts`). */
   "result:perArmMatch@entry",
+  /** A named command `create` beside the workflow's own start, routed at
+   *  `/workflows/<workflow>/<name>` (`commandStarts`). */
+  "route:namedStart@workflow",
   /** A `route … send <Ctx>.<Record>` whose record a workflow `create`
    *  catches, at a path other than that workflow's own command route: the
    *  route starts the workflow (`routedStart`, `src/ir/plan/route-handler.ts`). */

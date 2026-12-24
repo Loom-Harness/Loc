@@ -3,6 +3,7 @@
 // Phoenix targets share one catalog entry.
 
 import { describe, expect, it } from "vitest";
+import { forReferencePair } from "../../_helpers/api-reads.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SRC = (body: string): string => `
@@ -38,7 +39,7 @@ const page = (files: Map<string, string>): string => {
 describe("WorkflowForm run button", () => {
   it("binds through t() under i18n and is catalogued under the workflow's identity key", async () => {
     const files = await generateSystemFiles(
-      SRC(`Stack { Heading { "Place" }, WorkflowForm { runs: PlaceOrder } }`),
+      forReferencePair(SRC(`Stack { Heading { "Place" }, WorkflowForm { runs: PlaceOrder } }`)),
     );
     expect(page(files)).toContain(`t("Sales.PlaceOrder.op.run", "Run")`);
     const catalog = JSON.parse(
@@ -48,7 +49,9 @@ describe("WorkflowForm run button", () => {
   });
 
   it("keeps the literal `Run` when nothing in the app is translatable", async () => {
-    const files = await generateSystemFiles(SRC(`WorkflowForm { runs: PlaceOrder }`));
+    const files = await generateSystemFiles(
+      forReferencePair(SRC(`WorkflowForm { runs: PlaceOrder }`)),
+    );
     expect(page(files)).toContain(">Run<");
     expect(page(files)).not.toContain("op.run");
   });
@@ -66,9 +69,11 @@ describe("WorkflowForm run button on every JSX-family frontend", () => {
   for (const [framework, design, file] of FRONTENDS) {
     it(`${framework} looks the run label up under Sales.PlaceOrder.op.run`, async () => {
       const files = await generateSystemFiles(
-        SRC(`Stack { Heading { "Place" }, WorkflowForm { runs: PlaceOrder } }`)
-          .replace("ui Web {", `ui Web { framework: ${framework}`)
-          .replace("design: shadcn", `design: ${design}`),
+        forReferencePair(
+          SRC(`Stack { Heading { "Place" }, WorkflowForm { runs: PlaceOrder } }`)
+            .replace("ui Web {", `ui Web { framework: ${framework}`)
+            .replace("design: shadcn", `design: ${design}`),
+        ),
       );
       const pages = [...files].filter(([p]) => p.startsWith("web/") && file.test(p));
       expect(pages.length, `no ${file} under web/`).toBeGreaterThan(0);

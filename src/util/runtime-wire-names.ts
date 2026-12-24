@@ -82,6 +82,14 @@ export const RUNTIME_ENV = {
   /** The bearer token `/metrics` and `/openapi.json` answer to; unset, they
    *  answer every request with 401. */
   scrapeToken: "SCRAPE_TOKEN",
+  /** The database connections one process holds. */
+  dbPoolMax: "DATABASE_POOL_MAX",
+  /** Milliseconds a caller waits for a free database connection. */
+  dbPoolTimeoutMs: "DATABASE_POOL_TIMEOUT_MS",
+  /** The largest request body in bytes, uploads aside. */
+  maxBodyBytes: "MAX_BODY_BYTES",
+  /** The largest file upload in bytes. */
+  maxUploadBytes: "MAX_UPLOAD_BYTES",
 } as const;
 
 /** The scrape token the generated compose stack sets on each live backend and

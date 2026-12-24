@@ -5,9 +5,14 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.ui-slot-type": "16-ui-walker-primitives.md#arity-argument-and-placement-gates",
+  "loom.component-missing-arg": "15-ui-pages-structure.md#component--reusable-region-tree",
+  "loom.ui-target-unknown":
+    "16-ui-walker-primitives.md#the-form-family--createform-operationform-workflowform-destroyform",
   "loom.ui-tenant-switch-source": "15-ui-pages-structure.md#the-tenant-switcher",
   "loom.ui-tenant-switch-conflict": "15-ui-pages-structure.md#the-tenant-switcher",
   "loom.ui-tenant-switch-path-tenant": "15-ui-pages-structure.md#the-tenant-switcher",
+  "loom.ui-call-api-shaped": "16-ui-walker-primitives.md#queryview--async-data-branching",
   "loom.ui-listener-row-ruled-field": "15-ui-pages-structure.md#live-events--on-contextevent",
   "loom.ui-listener-internal-event": "15-ui-pages-structure.md#live-events--on-contextevent",
   "loom.ui-listener-not-read-model": "15-ui-pages-structure.md#live-events--on-contextevent",

@@ -656,6 +656,9 @@ export interface WalkEnv {
   /** Page route → the gate a menu link to it evaluates (`navLinkGates`).  A
    *  `NavLink` whose route is here renders behind it and sets `usesCurrentUser`. */
   navGates?: ReadonlyMap<string, ExprIR>;
+  /** Inside a `Nav`: its links that are current only on their own page
+   *  (`exactNavRoutes`). */
+  exactNavRoutes?: ReadonlySet<string>;
   /** True when the hosting frontend deployable has `auth: ui`.  Lets
    *  `Action(<instance>.<op>)` hide its button at runtime when the
    *  operation's `requires` predicate is currentUser-only (the action-level
@@ -1104,7 +1107,12 @@ export function walk(
       // String literal in a child position becomes a markup text node.
       // Other literal kinds (int / decimal / bool) stay as
       // interpolated JS literals.
-      if (expr.lit === "string") return ctx.target.escapeText(expr.value);
+      // A value slot may be a JS expression (`{cond && (…)}`, a prop), where
+      // bare text would read as a name: a fragment holds it.
+      if (expr.lit === "string") {
+        const text = ctx.target.escapeText(expr.value);
+        return slot === "value" ? (ctx.target.wrapMultiRoot?.(text) ?? text) : text;
+      }
       if (expr.lit === "bool") return ctx.target.renderInterpolation(expr.value);
       if (expr.lit === "null") return ctx.target.renderInterpolation("null");
       return ctx.target.renderInterpolation(expr.value);
@@ -1513,6 +1521,7 @@ export function renderActionHandlers(
         ? { ...baseCtx, lambdaParams: extendLambdaParams(baseCtx, srcParam, param) }
         : baseCtx;
     const bodyStmts = action.body.map((s) => emitStmt(s, handlerCtx));
+    if (handlerCtx !== baseCtx) propagateChildFlags(baseCtx, handlerCtx);
     // An action whose body awaits a remote effect (a `variant-match` over
     // `await <op>()` — async-actions-and-effects.md Stage 2) must be `async` so
     // the emitted body can `await`.
@@ -2633,16 +2642,7 @@ function emitVariantMatch(
       ? { ...ctx, lambdaParams: extendLambdaParams(ctx, arm.binding, arm.binding) }
       : ctx;
     const body = arm.body.map((s) => emitStmt(s, armCtx));
-    // ONE propagator.  This used to be `propagateSinkFlags`, a near-copy of
-    // `propagateChildFlags` that had drifted five entries behind it
-    // (`usesTableSort`, `usesTableFilter`, `usesDataGrid`, `tabsDefault`, and
-    // the `formOfs` list).  Nothing a statement arm can write reaches those
-    // today — the page-statement vocabulary is assign/add/remove/let/
-    // expression/call/variant-match, none of which renders markup — so the
-    // divergence was latent, which is exactly why it survived: the copy stayed
-    // correct while the original grew.  Folding removes the second place to
-    // remember (G2667 §D7).
-    if (armCtx !== ctx) propagateChildFlags(armCtx, ctx);
+    if (armCtx !== ctx) propagateChildFlags(ctx, armCtx);
     return { tag, binding: arm.binding, body, isError: isErrorTag(tag, arm.isError) };
   });
   // All error arms (not just the first) — each paired with the RFC-7807 `type`
@@ -3027,9 +3027,20 @@ function interpolationAbsence(
   return expr.receiverType.kind === "optional" ? "path" : undefined;
 }
 
+/** Whether `expr` reads a `json` value, which has no text until it is written
+ *  out (`WalkerTarget.renderJsonText`). */
+function readsJson(expr: ExprIR): boolean {
+  const type =
+    expr.kind === "ref" ? expr.type : expr.kind === "member" ? expr.memberType : undefined;
+  const value = type?.kind === "optional" ? type.inner : type;
+  return value?.kind === "primitive" && value.name === "json";
+}
+
 export function renderTextContent(expr: ExprIR, ctx: WalkContext): string | undefined {
   const overridden = ctx.target.renderTextContentOverride?.(expr, ctx);
   if (overridden !== undefined) return overridden;
+  if (ctx.target.renderJsonText && readsJson(expr))
+    return ctx.target.renderInterpolation(ctx.target.renderJsonText(emitExpr(expr, ctx)));
   if (expr.kind === "literal" && expr.lit === "string") {
     return JSON.stringify(expr.value);
   }

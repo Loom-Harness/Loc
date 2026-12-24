@@ -12,6 +12,7 @@ import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import type { WireMaskPlan } from "../../ir/util/response-wire.js";
 import { responseWireFor } from "../../ir/util/response-wire.js";
 import { forApiRead } from "../../ir/util/wire-access.js";
+import { FILES_PATH } from "../../util/api-base.js";
 import { lines } from "../../util/code-builder.js";
 import { numericEncode } from "../_numeric/target.js";
 import { provenancedEntries } from "../_payload/provenanced-wire.js";
@@ -20,7 +21,7 @@ import { aggregateSnapshotRef, aggregateWireRef } from "./aggregate-wire-names.j
 import { tsInstantWire } from "./codec-spelling.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
 import { tsProvSibling } from "./prov-names.js";
-import { renderTsExpr } from "./render-expr.js";
+import { renderTsExpr, renderTsType } from "./render-expr.js";
 import { TT } from "./ts-symbols.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -177,6 +178,10 @@ export function canonicalIsoExpr(dateExpr: string): string {
   return tsInstantWire(dateExpr);
 }
 
+/** The address of the stored file `expr` names, as a JS expression. */
+export const fileUrlExpr = (expr: string): string =>
+  `${JSON.stringify(`${FILES_PATH}/`)} + ${expr}.key`;
+
 /** Render one DOMAIN value to its wire form.  Exported because the query-time
  *  projection route emitter must serialise a `select`ed domain value EXACTLY as
  *  the aggregate's own `toWire` does — money's fixed RS-12 scale in particular
@@ -207,6 +212,12 @@ export function wireProjectionValue(
       return optional
         ? `(${expr} == null ? null : ${numericEncode(TS_NUMERIC, "money", "dto-map", expr)})`
         : numericEncode(TS_NUMERIC, "money", "dto-map", expr);
+    // A file's address follows from its key: the one a row stores may come from
+    // a client, or from before the routes moved.
+    if (t.name === "File") {
+      const file = `{ ...${expr}, url: ${fileUrlExpr(expr)} }`;
+      return optional ? `(${expr} == null ? null : ${file})` : file;
+    }
     // decimal: JSON number — .NET serializes decimal the same way, so
     // both backends round-trip identically.
     return expr;
@@ -239,6 +250,16 @@ export function wireProjectionValue(
     // element — so it crosses the wire through the part's own projection.
     // Returning the instance itself put the private-field class on the wire
     // (every `sku` read `undefined`; wave C3 D1).
+    const record = recordOf(t, ctx);
+    if (record) {
+      const members = record.fields
+        .map(
+          (f) =>
+            `${f.name}: ${wireProjectionValue(`${expr}.${f.name}`, f.type, ctx, !!f.optional)}`,
+        )
+        .join(", ");
+      return optional ? `(${expr} == null ? null : { ${members} })` : `{ ${members} }`;
+    }
     const part = ctx.aggregates.flatMap((a) => a.parts).find((p) => p.name === t.name);
     if (!part) return expr;
     const projected = wireProjectionEntity(part, expr, ctx);
@@ -258,4 +279,76 @@ export function wireProjectionValue(
     return `{ ${members} }`;
   }
   return expr;
+}
+
+/** The payload record `t` names; an aggregate, a part or an error has none. */
+function recordOf(
+  t: Extract<TypeIR, { kind: "entity" }>,
+  ctx: Pick<BoundedContextIR, "payloads">,
+): PayloadIR | undefined {
+  if (t.declKind === "aggregate" || t.declKind === "part") return undefined;
+  return ctx.payloads.find((p) => p.name === t.name);
+}
+
+/** Whether a DOMAIN value of type `t` serializes to something else than its wire
+ *  form: a `money` loses its scale and a `datetime` keeps an empty fraction
+ *  (RS-12, RS-4), and a value object is a class instance, not the record its
+ *  response declares.  Read through optionals, lists and payload records. */
+function needsWireAnswer(t: TypeIR, ctx: BoundedContextIR): boolean {
+  switch (t.kind) {
+    case "optional":
+      return needsWireAnswer(t.inner, ctx);
+    case "array":
+      return needsWireAnswer(t.element, ctx);
+    case "primitive":
+      return t.name === "money" || t.name === "datetime";
+    case "valueobject":
+      return true;
+    case "entity":
+      return !!recordOf(t, ctx)?.fields.some((f) => needsWireAnswer(f.type, ctx));
+    // Text already, or an answer another step encodes (a union per variant, a
+    // page per row).
+    case "id":
+    case "enum":
+    case "union":
+    case "genericInstance":
+    case "none":
+    case "slot":
+    case "action":
+      return false;
+    default: {
+      const unreachable: never = t;
+      return unreachable;
+    }
+  }
+}
+
+/** The wire form of an answered domain value that is a value object, a payload
+ *  record or a list; `undefined` for any other type, and when the value
+ *  serializes to its wire form as it is.  `expr` is evaluated once. */
+export function wireAnswer(
+  expr: string,
+  t: TypeIR | undefined,
+  ctx: BoundedContextIR,
+): string | undefined {
+  const inner = t?.kind === "optional" ? t.inner : t;
+  if (!t || !inner || inner.kind === "primitive" || !needsWireAnswer(inner, ctx)) return undefined;
+  const body = wireProjectionValue("__v", inner, ctx, false);
+  const absent = t.kind === "optional" ? "__v == null ? null : " : "";
+  const value = body.startsWith("{") ? `(${body})` : body;
+  return `((__v: ${answerType(t, ctx)}) => ${absent}${value})(${expr})`;
+}
+
+/** The TS type of an answered domain value.  A payload record is spelled by its
+ *  members: it is a plain object, with no declared type to import. */
+function answerType(t: TypeIR, ctx: BoundedContextIR): string {
+  if (t.kind === "optional") return `${answerType(t.inner, ctx)} | null | undefined`;
+  if (t.kind === "array") return `(${answerType(t.element, ctx)})[]`;
+  const record = t.kind === "entity" ? recordOf(t, ctx) : undefined;
+  if (!record) return renderTsType(t);
+  const members = record.fields.map((f) => {
+    const absent = f.optional && f.type.kind !== "optional" ? " | null | undefined" : "";
+    return `${f.name}: ${answerType(f.type, ctx)}${absent}`;
+  });
+  return `{ ${members.join("; ")} }`;
 }

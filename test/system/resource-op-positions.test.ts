@@ -110,7 +110,7 @@ const POSITIVE_CASES: Record<string, Case> = {
   "ProjectionOnIR.statements": {
     body: `projection Board keyed by orderRef {
       orderRef: Order id
-      blob: string
+      blob: json?
       on(e: OrderPlaced) { blob := salesFiles.get("x") }
     }`,
   },
@@ -273,6 +273,83 @@ describe("legal positions render on every backend", () => {
   }
 });
 
+// A typed call of an in-system api renders through the same resource client as a
+// raw verb, so the one position table decides both.
+describe("a typed in-system api call is held to the same positions", () => {
+  const TYPED = `orders.getOrderById(o)`;
+  const src = (body: string, api = "") => `
+system AC {
+  subdomain D {
+    context Orders has handlers {
+      aggregate Order is optimisticallyConcurrent, has crud { code: string }
+    }
+  }
+  subdomain E {
+    context Shipping has handlers {
+      ${body}
+    }
+  }
+  api OrdersApi has routes(of: D)
+  api ShippingApi has routes(of: E)${api ? ` { ${api} }` : ""}
+  storage pg { type: postgres }
+  resource ordersState   { for: Orders,   kind: state, use: pg }
+  resource shippingState { for: Shipping, kind: state, use: pg }
+  resource orders        { for: Shipping, kind: api,   use: OrdersApi }
+  deployable ordersSvc { platform: node contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 4000 }
+  deployable shippingSvc { platform: node contexts: [Shipping] dataSources: [shippingState, orders] serves: ShippingApi port: 4001 }
+}`;
+  const placement = async (body: string, api?: string) =>
+    validateLoomModel(await enriched(src(body, api))).filter(
+      (d) => d.code === "loom.resource-op-outside-workflow",
+    );
+
+  const REFUSED: [string, string, string?][] = [
+    [
+      "OperationIR.statements",
+      `aggregate Shipment has crud { code: string  operation pull(o: Orders.Order id) { code := ${TYPED}.code } }`,
+    ],
+    [
+      "FunctionBodyIR.expr",
+      `workflow w {
+        function peek(o: Orders.Order id): string = ${TYPED}.code
+        create(o: Orders.Order id) { let x = peek(o) }
+      }`,
+    ],
+    [
+      "DomainServiceOperationIR.body",
+      `domainService Reader { operation read(o: Orders.Order id): string { return ${TYPED}.code } }`,
+    ],
+    [
+      "QueryHandlerIR.returnValue",
+      `queryHandler Peek(o: Orders.Order id): string { return ${TYPED}.code }`,
+      `route GET "/peek/{o}" -> Shipping.Peek`,
+    ],
+  ];
+  for (const [site, body, api] of REFUSED) {
+    it(`refused: ${site}`, async () => {
+      const policy = resourceOpSitePolicy(site);
+      if (policy.verdict !== "refused") throw new Error("unreachable");
+      const hits = await placement(body, api);
+      expect(hits).toHaveLength(1);
+      expect(hits[0]!.severity).toBe("error");
+      expect(hits[0]!.message).toContain("orders.getOrderById");
+      expect(hits[0]!.message).toContain(`(${policy.what})`);
+    });
+  }
+
+  it("legal: a workflow body and a handler body", async () => {
+    expect(
+      await placement(`workflow w { create(o: Orders.Order id) { let x = ${TYPED} } }`),
+    ).toEqual([]);
+    expect(
+      await placement(
+        `queryHandler Peek(o: Orders.Order id): string { let x = ${TYPED}  return x.code }`,
+        `route GET "/peek/{o}" -> Shipping.Peek`,
+      ),
+    ).toEqual([]);
+  });
+});
+
 // A raw verb on an `api` resource bound to an IN-SYSTEM api is a vocabulary
 // question, not a position one: no backend has a raw-verb client for it (the
 // client module is derived from the callee's operations), so node/python
@@ -346,5 +423,32 @@ system AC {
   it("the typed spelling is clean", async () => {
     const diags = validateLoomModel(await enriched(apiSrc(`orders.listOrder()`)));
     expect(diags.filter((d) => d.severity === "error")).toEqual([]);
+  });
+});
+
+describe("loom.resource-verb-invalid — a verb the resource's kind does not have", () => {
+  const model = (body: string) => `
+system V {
+  subdomain D { context C has handlers {
+    aggregate Item has crud { code: string }
+    ${body}
+  } }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 }
+}`;
+
+  it.each([
+    ["a command handler", "commandHandler H(c: string): int { st.bogus(c)  return 1 }", "C/H"],
+    ["a query handler", "queryHandler H(c: string): int { st.bogus(c)  return 1 }", "C/H"],
+    ["a bound call", "commandHandler H(c: string): int { let z = st.bogus(c)  return 1 }", "C/H"],
+    ["a workflow", "workflow W { create(c: string) { st.bogus(c) } }", "C/W"],
+  ])("is refused once in %s", async (_what, body, source) => {
+    const hits = validateLoomModel(await enriched(model(body))).filter(
+      (d) => d.code === "loom.resource-verb-invalid",
+    );
+    expect(hits.map((d) => d.source?.split("/").slice(0, 2).join("/"))).toEqual([source]);
+    expect(hits[0]!.message).toContain("'bogus' is not a valid verb for a state resource");
   });
 });

@@ -29,6 +29,7 @@ import type {
   SubdomainIR,
   SystemIR,
   TenancyIR,
+  TestE2EIR,
   UiIR,
 } from "../types/loom-ir.js";
 import { apiSubdomains } from "./api-scope.js";
@@ -150,6 +151,9 @@ function viewOf(sys: DeclaredSystemIR, tenancy: TenancyIR | undefined): SystemIR
   );
   const { registry: _registry, ...user } = sys.user ?? { fields: [] };
   return {
+    // `e2eTests` stay whole: one suite drives the system, and the test hooks a
+    // backend serves (`advance`, `settle`) answer to all of it.  A reader that
+    // judges a test takes `testView`.
     ...sys,
     tenancies: tenancy ? [tenancy] : [],
     tenancy,
@@ -169,7 +173,6 @@ function viewOf(sys: DeclaredSystemIR, tenancy: TenancyIR | undefined): SystemIR
     ),
     channelSources: sys.channelSources.filter((c) => channels.has(c.channelName)),
     timerSources: sys.timerSources.filter((t) => contexts.has(t.context)),
-    e2eTests: sys.e2eTests.filter((t) => deployableNames.has(t.deployableName)),
     ...(sys.adapters ? { adapters: sys.adapters.filter((a) => contexts.has(a.context)) } : {}),
   };
 }
@@ -215,6 +218,13 @@ export function deployableView(sys: DeclaredSystemIR, d: DeployableIR): SystemIR
   return pick(sys, served[0], `deployable '${d.name}'`);
 }
 
+/** `sys` as `test e2e` block `t` sees it: as the deployable it runs against
+ *  does. */
+export function testView(sys: DeclaredSystemIR, t: Pick<TestE2EIR, "deployableName">): SystemIR {
+  const target = sys.deployables.find((d) => d.name === t.deployableName);
+  return target ? deployableView(sys, target) : tenancyViews(sys)[0]!;
+}
+
 /** `sys` as context `name` sees it. */
 export function contextView(sys: EnrichedDeclaredSystemIR, name: string): EnrichedSystemIR;
 export function contextView(sys: DeclaredSystemIR, name: string): SystemIR;
@@ -234,4 +244,21 @@ export function onlyTenancyView(sys: DeclaredSystemIR, reader: string): SystemIR
       `internal: ${reader} reads one tenancy, and system '${sys.name}' declares ${sys.tenancies.length}`,
     );
   return tenancyViews(sys)[0]!;
+}
+
+/** Make reading `tenancy` off the declared system throw.  The type refuses it
+ *  already, but a plain-JavaScript caller of the compiled output would read
+ *  `undefined`, which every tenant fact takes for "this system has no tenancy".
+ *  The property isn't enumerable, so a view (`{ ...sys, tenancy }`) replaces it. */
+export function refuseTenancyRead(sys: EnrichedDeclaredSystemIR): EnrichedDeclaredSystemIR {
+  return Object.defineProperty(sys, "tenancy", {
+    enumerable: false,
+    configurable: true,
+    get(): never {
+      throw new Error(
+        `system '${sys.name}' is the declared one and has no single tenancy; ` +
+          "take a view of it (`deployableView`, src/ir/util/tenancy-view.ts)",
+      );
+    },
+  });
 }

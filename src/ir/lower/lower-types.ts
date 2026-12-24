@@ -21,6 +21,7 @@ import type {
   Projection,
   Repository,
   Retrieval,
+  Statement,
   TypeAtom,
   TypeRef,
   ValueObject,
@@ -51,6 +52,7 @@ import {
   isValueObject,
   isWorkflow,
 } from "../../language/generated/ast.js";
+import { localDeclarations } from "../../language/local-decl.js";
 import { printExpr } from "../../language/print/index.js";
 import { PRINCIPAL_REF_MARK, PRINCIPAL_TYPE_NAME } from "../../util/principal.js";
 import { canonicalUnion } from "../stdlib/unions.js";
@@ -79,6 +81,21 @@ export const USER_SHAPE_NAME = "__User__";
 /** The type of `command` in an `observe` body: a shape the generated
  *  runtime defines (`src/util/observe-ambient.ts`). */
 export const COMMAND_TYPE: TypeIR = { kind: "entity", name: "Command", declKind: "synthetic" };
+
+/** The type of `served` in a read observer's body, a shape the generated
+ *  runtime defines like `Command`. */
+export const SERVED_TYPE: TypeIR = { kind: "entity", name: "Served", declKind: "synthetic" };
+
+/** What a local name in an `Env` is. */
+export type LocalKind =
+  | "param"
+  | "let"
+  | "lambda"
+  | "match-binding"
+  | "row"
+  | "persisted"
+  | "command"
+  | "served";
 
 export interface Env {
   /** The enclosing bounded context.  Undefined for `test e2e` blocks
@@ -111,7 +128,7 @@ export interface Env {
   locals: Map<
     string,
     {
-      kind: "param" | "let" | "lambda" | "match-binding" | "row" | "persisted" | "command";
+      kind: LocalKind;
       type: TypeIR;
       /** True when this local holds a repository union-find result — an
        *  absence-shaped runtime value (bare aggregate-or-absent, never the
@@ -243,6 +260,9 @@ export interface Env {
    *  local never repeats a name another block of the same body declares
    *  (C# refuses the shadowing). */
   bodyNames?: Set<string>;
+  /** In a body that answers from the branches of its last statement: the env
+   *  each branch ends in, by its statement list.  Shared by the whole body. */
+  branchEnvs?: Map<readonly Statement[], Env>;
 }
 
 export function newEnv(
@@ -263,7 +283,7 @@ export interface ResultGuard {
 export function withLocal(
   env: Env,
   name: string,
-  kind: "param" | "let" | "lambda" | "match-binding" | "row" | "persisted" | "command",
+  kind: LocalKind,
   type: TypeIR,
   opts?: { absenceUnion?: boolean; resultGuard?: ResultGuard },
 ): Env {
@@ -328,6 +348,7 @@ export interface ScopeCandidate {
     | "row"
     | "persisted"
     | "command"
+    | "served"
     | "property"
     | "derived"
     | "helper-fn"
@@ -454,6 +475,7 @@ export function findDomainServiceByName(env: Env, name: string): DomainService |
       if (isDomainService(m) && m.name === name) return m;
     }
   }
+  if (declaresLocally(env, name)) return undefined;
   return ambientDeclIndex.domainServices.get(name);
 }
 
@@ -610,6 +632,12 @@ function entityDeclKindOf(
 // Name lookups
 // ---------------------------------------------------------------------------
 
+/** The body's own context declares `name`, so a lookup for another kind must
+ *  not reach past it to a declaration elsewhere (`local-decl.ts`). */
+function declaresLocally(env: Env, name: string): boolean {
+  return localDeclarations(env.ctx, name).length > 0;
+}
+
 export function findEntityByName(env: Env, name: string): Aggregate | EntityPart | undefined {
   if (env.ctx) {
     for (const m of contextMembers(env.ctx)) {
@@ -621,6 +649,7 @@ export function findEntityByName(env: Env, name: string): Aggregate | EntityPart
       }
     }
   }
+  if (declaresLocally(env, name)) return undefined;
   return ambientDeclIndex.entities.get(name);
 }
 
@@ -645,6 +674,7 @@ export function findValueObjectByName(env: Env, name: string): ValueObject | und
     for (const m of contextMembers(env.ctx)) {
       if (isValueObject(m) && m.name === name) return m;
     }
+    if (declaresLocally(env, name)) return undefined;
     // Fall back to root-level value objects declared at the top of the same
     // document (the ambient shared kernel: `valueobject` outside any
     // context).  Without this, a root VO constructed by name in an
@@ -686,6 +716,7 @@ export function findEnumByName(env: Env, name: string): EnumDecl | undefined {
       if (isEnumDecl(m) && m.name === name) return m;
     }
   }
+  if (declaresLocally(env, name)) return undefined;
   return ambientDeclIndex.enums.get(name);
 }
 
@@ -722,6 +753,7 @@ export function findEventByName(env: Env, name: string): EventDecl | undefined {
   for (const m of env.ctx.members) {
     if (isEventDecl(m) && m.name === name) return m;
   }
+  if (declaresLocally(env, name)) return undefined;
   // Cross-context reactors (M-T4.4): `on(e: X)` / projection folds resolve
   // events system-wide (the ddd-scope arm mirroring `timerSource for:`), so
   // member typing must reach the same declarations — a local event shadows
@@ -769,6 +801,7 @@ export function findPayloadByName(env: Env, name: string): PayloadDecl | undefin
       if (isPayloadDecl(m) && m.name === name) return m;
     }
   }
+  if (declaresLocally(env, name)) return undefined;
   // Ambient root-level payloads (exception-less.md A1): a context-local payload
   // shadows (checked first above), else fall back to a file-scope `payload`/
   // `error` declared on the Model root.
@@ -795,6 +828,21 @@ export function findFunctionInEnv(env: Env, name: string): FunctionDecl | undefi
     for (const m of o.members) {
       if (isFunctionDecl(m) && m.name === name) return m;
     }
+  }
+  return inheritedFunction(env.aggregate, name);
+}
+
+/** The `function` called `name` that `agg` inherits, nearest ancestor first.
+ *  Enrichment brings every base function down to the concrete. */
+export function inheritedFunction(
+  agg: Aggregate | undefined,
+  name: string,
+): FunctionDecl | undefined {
+  const seen = new Set<Aggregate>();
+  for (let cur = agg?.superType?.ref; cur && !seen.has(cur); cur = cur.superType?.ref) {
+    seen.add(cur);
+    const fn = cur.members.find((m): m is FunctionDecl => isFunctionDecl(m) && m.name === name);
+    if (fn) return fn;
   }
   return undefined;
 }

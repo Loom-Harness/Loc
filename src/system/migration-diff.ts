@@ -2,6 +2,7 @@ import { chainKey, migrationChains } from "../ir/plan/migration-chains.js";
 import type { EnrichedLoomModel } from "../ir/types/loom-ir.js";
 import type { SchemaSnapshot } from "../ir/types/migrations-ir.js";
 import { contextDatabase, databaseOf } from "../ir/util/databases.js";
+import { inLanguageOf } from "../util/naming.js";
 import {
   type ChainEntry,
   entryChainKey,
@@ -14,9 +15,10 @@ import {
 import {
   applyDestructivePolicy,
   buildMigrations,
-  deltaRecords,
+  deltaPending,
   describeMigration,
   diffSchema,
+  isReshapeBackup,
   type MigrationDelta,
   MigrationDestructiveError,
   type MigrationShapeChangeError,
@@ -66,9 +68,41 @@ export function pendingMigrations(
     warnings?: MigrationWarning[];
     destructiveRefusals?: (MigrationDestructiveError | MigrationShapeChangeError)[];
     requireProjectionFill?: boolean;
+    /** `false` never asks for the drop of a reshape's backup. */
+    dropReshapeBackups?: boolean;
   } = {},
 ): MigrationDelta[] {
   for (const sys of loom.systems) refuseContextDatabaseMoves(sys, chain);
+  // A reshape's backup holds the only copy of its rows until the operator has
+  // moved them, so its drop is never pending by itself and never rides along
+  // with another change: it is an acknowledged entry of its own.
+  const held = derivePending(loom, chain, options, true);
+  const dropAlone =
+    options.allowDestructive === true &&
+    options.dropReshapeBackups !== false &&
+    heldReshapeBackups(chain).length > 0 &&
+    !held.some(deltaPending);
+  return dropAlone ? derivePending(loom, chain, { ...options, warnings: [] }, false) : held;
+}
+
+/** The backup tables earlier reshapes left behind, by qualified name, as the
+ *  chains' heads record them. */
+function heldReshapeBackups(chain: MigrationChain): string[] {
+  const heads = new Map<string, ChainEntry>();
+  for (const e of chain.entries) heads.set(entryChainKey(e), e);
+  return [...heads.values()].flatMap((h) =>
+    h.schema.tables
+      .filter((t) => isReshapeBackup(t.name))
+      .map((t) => (t.schema ? `${t.schema}.${t.name}` : t.name)),
+  );
+}
+
+function derivePending(
+  loom: EnrichedLoomModel,
+  chain: MigrationChain,
+  options: Parameters<typeof pendingMigrations>[2] & {},
+  holdReshapeBackups: boolean,
+): MigrationDelta[] {
   return [
     ...loom.systems.flatMap((sys) =>
       buildMigrations(sys, headSnapshots(chain), {
@@ -77,6 +111,7 @@ export function pendingMigrations(
         warnings: options.warnings,
         destructiveRefusals: options.destructiveRefusals,
         requireProjectionFill: options.requireProjectionFill,
+        holdReshapeBackups,
       }),
     ),
     ...removedContextDeltas(loom.systems, chain, options),
@@ -211,12 +246,27 @@ function removedContextDeltas(
 export function recordPendingMigrations(
   loom: EnrichedLoomModel,
   chain: MigrationChain,
-  options: { name: string; now: string; allowDestructive?: boolean; warnings?: MigrationWarning[] },
+  options: {
+    name: string;
+    now: string;
+    allowDestructive?: boolean;
+    warnings?: MigrationWarning[];
+    dropReshapeBackups?: boolean;
+  },
+): ChainEntry[] {
+  return inLanguageOf(loom, () => recordPendingMigrationsIn(loom, chain, options));
+}
+
+function recordPendingMigrationsIn(
+  loom: EnrichedLoomModel,
+  chain: MigrationChain,
+  options: Parameters<typeof recordPendingMigrations>[2],
 ): ChainEntry[] {
   const deltas = pendingMigrations(loom, chain, {
     allowDestructive: options.allowDestructive,
     warnings: options.warnings,
     requireProjectionFill: true,
+    dropReshapeBackups: options.dropReshapeBackups,
   });
   return recordGeneration(chain, deltas, {
     name: options.name,
@@ -256,6 +306,9 @@ export interface MigrationStatus {
   /** The `loom.migration-block-applied` advisories: `migration` blocks the
    *  chain has fully applied, which the source may drop. */
   spentBlocks: string[];
+  /** Backup tables of earlier reshapes, still to be dropped once their rows
+   *  are copied. */
+  reshapeBackups: string[];
 }
 
 /** `ddd migrate status` and the `loom_migration_status` tool, on one core:
@@ -263,6 +316,10 @@ export interface MigrationStatus {
  *  destructive gate's verdict on them.  Throws any derivation refusal other
  *  than the destructive gate. */
 export function migrationStatus(loom: EnrichedLoomModel, chain: MigrationChain): MigrationStatus {
+  return inLanguageOf(loom, () => migrationStatusIn(loom, chain));
+}
+
+function migrationStatusIn(loom: EnrichedLoomModel, chain: MigrationChain): MigrationStatus {
   const warnings: MigrationWarning[] = [];
   const refusals: (MigrationDestructiveError | MigrationShapeChangeError)[] = [];
   const deltas = pendingMigrations(loom, chain, { warnings, destructiveRefusals: refusals });
@@ -276,7 +333,7 @@ export function migrationStatus(loom: EnrichedLoomModel, chain: MigrationChain):
       ...(head ? { head: { version: head.version, name: head.name } } : {}),
       // A stored-event shape change writes no step and still has to be
       // recorded, so it counts as one.
-      unrecordedSteps: d.steps.length || (deltaRecords(d) ? 1 : 0),
+      unrecordedSteps: d.steps.length || (deltaPending(d) ? 1 : 0),
       destructive: messages.length > 0,
       ...(messages.length > 0 ? { destructiveMessage: messages.join("\n") } : {}),
     };
@@ -284,7 +341,7 @@ export function migrationStatus(loom: EnrichedLoomModel, chain: MigrationChain):
   const spentBlocks = warnings
     .filter((w) => w.code === "loom.migration-block-applied")
     .map((w) => w.message);
-  return { modules, spentBlocks };
+  return { modules, spentBlocks, reshapeBackups: heldReshapeBackups(chain) };
 }
 
 /** One system's evolution from a baseline to the current model. */
@@ -317,6 +374,16 @@ export function evolveSystem(
   chainHeads: SnapshotStore | null,
   baseLoom: EnrichedLoomModel | null = null,
 ): SystemEvolution {
+  return inLanguageOf(loom, () => evolveSystemIn(loom, curSys, baseSys, chainHeads, baseLoom));
+}
+
+function evolveSystemIn(
+  loom: EnrichedLoomModel,
+  curSys: EnrichedDeclaredSystemIR,
+  baseSys: EnrichedDeclaredSystemIR | null,
+  chainHeads: SnapshotStore | null,
+  baseLoom: EnrichedLoomModel | null,
+): SystemEvolution {
   return evolveAgainst(
     loom,
     curSys,
@@ -338,6 +405,10 @@ export interface SystemReferences {
 /** Render `sys`'s reference artefacts.  Neither needs a backend: both are
  *  derived from the model. */
 export function renderSystemReferences(sys: EnrichedDeclaredSystemIR): SystemReferences {
+  return inLanguageOf(sys, () => renderSystemReferencesIn(sys));
+}
+
+function renderSystemReferencesIn(sys: EnrichedDeclaredSystemIR): SystemReferences {
   const schema: Record<string, SchemaSnapshot> = {};
   for (const bm of buildMigrations(sys, memorySnapshotStore())) {
     schema[chainKey(bm.chain, bm.module)] = canonicalSnapshot(bm.next);
@@ -349,6 +420,14 @@ export function renderSystemReferences(sys: EnrichedDeclaredSystemIR): SystemRef
  *  `ddd diff` uses: the schema through the destructive migration gate, the
  *  contracts through the OpenAPI classifier. */
 export function evolveAgainstReferences(
+  loom: EnrichedLoomModel,
+  curSys: EnrichedDeclaredSystemIR,
+  refs: SystemReferences,
+): SystemEvolution {
+  return inLanguageOf(loom, () => evolveAgainstReferencesIn(loom, curSys, refs));
+}
+
+function evolveAgainstReferencesIn(
   loom: EnrichedLoomModel,
   curSys: EnrichedDeclaredSystemIR,
   refs: SystemReferences,
@@ -394,6 +473,7 @@ function evolveAgainst(
     ...buildMigrations(curSys, store, {
       ...migrationIntents(loom),
       destructiveRefusals: refusals,
+      holdReshapeBackups: true,
     }),
     // A context the model no longer declares: its tables drop, gated.
     ...(store.keys?.() ?? [])

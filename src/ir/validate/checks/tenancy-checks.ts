@@ -495,9 +495,15 @@ function validateRootCreateGated(sys: SystemIR, diags: LoomDiagnostic[]): void {
  *  clause needs a tenancy to name a tenant of, and a tenant named by header or
  *  path resolves against the registry, so the deployable hosts it. */
 /** A backend deployable that hosts a tenant-stamped aggregate or the registry
- *  serves tenant data, so it must say how a request names its tenant. */
+ *  serves tenant data, so it must say how a request names its tenant.  One that
+ *  serves no api and no ui takes no request: its listeners get their tenant
+ *  from the event.  A frozen backend holds that tenant in the claim, so it
+ *  needs one the system's other deployables name. */
 function hostsTenantData(sys: SystemIR, d: SystemIR["deployables"][number]): boolean {
   if (!backendPlatformNames().includes(d.platform)) return false;
+  const takesRequests = d.serves.length > 0 || d.uiName !== undefined || d.hostedUiNames.length > 0;
+  if (!takesRequests && (sys.tenancy?.claimField || factsFor(d.platform)?.frozen === false))
+    return false;
   const hosted = new Set(d.contextNames);
   for (const sd of sys.subdomains)
     for (const ctx of sd.contexts) {

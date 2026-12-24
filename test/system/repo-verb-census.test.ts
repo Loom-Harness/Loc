@@ -61,9 +61,11 @@ const E2E_API_VERB =
 
 const WAIVERS: Record<string, Waiver> = {
   "src/ir/validate/checks/test-checks.ts": { count: 3, reason: E2E_API_VERB },
+  "src/ir/validate/checks/e2e-call-shape-checks.ts": { count: 2, reason: E2E_API_VERB },
   "src/ir/validate/checks/e2e-route-checks.ts": { count: 3, reason: E2E_API_VERB },
-  "src/system/e2e-render.ts": { count: 1, reason: E2E_API_VERB },
+  "src/system/e2e-render.ts": { count: 2, reason: E2E_API_VERB },
   "src/system/ui-e2e-render.ts": { count: 2, reason: E2E_API_VERB },
+  "src/language/lsp/name-refs.ts": { count: 1, reason: E2E_API_VERB },
   "src/language/typing/elaborate.ts": {
     count: 3,
     reason:

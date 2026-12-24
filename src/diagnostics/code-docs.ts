@@ -24,6 +24,7 @@ import { anchors as backends } from "./code-docs/backends.js";
 import { anchors as behavior } from "./code-docs/behavior.js";
 import { anchors as bytes } from "./code-docs/bytes.js";
 import { anchors as core } from "./code-docs/core.js";
+import { anchors as e2e } from "./code-docs/e2e.js";
 import { anchors as eventing } from "./code-docs/eventing.js";
 import { anchors as frame } from "./code-docs/frame.js";
 import { anchors as frontends } from "./code-docs/frontends.js";
@@ -35,6 +36,7 @@ import { anchors as model } from "./code-docs/model.js";
 import { anchors as names } from "./code-docs/names.js";
 import { anchors as observe } from "./code-docs/observe.js";
 import { anchors as page } from "./code-docs/page.js";
+import { anchors as parts } from "./code-docs/parts.js";
 import { anchors as persistence } from "./code-docs/persistence.js";
 import { anchors as port } from "./code-docs/port.js";
 import { anchors as projection } from "./code-docs/projection.js";
@@ -74,12 +76,14 @@ const CHAPTER_DIR = "language-reference";
  *  `test/system/diagnostic-catalog.test.ts`. */
 export const CODE_DOCS_FAMILIES = {
   core,
+  e2e,
   behavior,
   types,
   bytes,
   port,
   hosted,
   model,
+  parts,
   names,
   workflow,
   transaction,
@@ -123,12 +127,14 @@ export const CODE_DOCS_FAMILIES = {
  *  ratchet exists to discourage. */
 export const CODE_DOCS_ANCHORS: Readonly<Record<string, string>> = {
   ...core,
+  ...e2e,
   ...behavior,
   ...types,
   ...bytes,
   ...port,
   ...hosted,
   ...model,
+  ...parts,
   ...names,
   ...workflow,
   ...transaction,

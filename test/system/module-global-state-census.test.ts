@@ -92,6 +92,11 @@ const PINNED: Record<string, Pin> = {
     reason:
       "WeakMap keyed by the enriched system, which nothing mutates after enrichment; a re-lowered model is a fresh object, so the entry dies with the one it describes.",
   },
+  "src/ir/plan/disclosures.ts:tagScopes": {
+    discipline: "keyed-cache",
+    reason:
+      "WeakMap keyed by the enriched context the label flow was read from, which nothing mutates after enrichment; a re-lowered model is a fresh object, so the entry dies with the one it describes.",
+  },
   "src/generator/typescript/emit/tests.ts:recording": {
     discipline: "scoped-restore",
     reason:
@@ -171,7 +176,7 @@ const PINNED: Record<string, Pin> = {
       "WeakMap keyed by the AST ROOT node the index was built from; a re-parse " +
       "produces a fresh root, so the entry dies with the document version it describes.",
   },
-  "src/language/validators/statements.ts:domainServicesByRoot": {
+  "src/language/validators/value-sites.ts:domainServicesByRoot": {
     discipline: "keyed-cache",
     reason:
       "WeakMap keyed by the AST root node the index was built from; a re-parse produces a fresh root.",

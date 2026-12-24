@@ -22,7 +22,11 @@
 
 import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
-import { generateSystemFiles, toLoomModel } from "../_helpers/index.js";
+import {
+  generateSystemFiles,
+  generateSystemFilesUnchecked,
+  toLoomModel,
+} from "../_helpers/index.js";
 import { parseString } from "../_helpers/parse.js";
 import { withPlurals } from "../_helpers/plurals.js";
 
@@ -99,7 +103,14 @@ describe("e2e workflow accessor — the three verbs", () => {
   });
 
   it("`run()` with no argument still sends a body, like `create()`", async () => {
-    const e2e = await e2eOf(sys(`api.fulfillment.run()`));
+    // The model is invalid (the workflow requires `orderId`); the claim is
+    // about what the renderer writes for no argument.
+    const e2e = (
+      await generateSystemFilesUnchecked(
+        withPlurals(sys(`api.fulfillment.run()`)),
+        "a run() with no argument omits a required parameter",
+      )
+    ).get("e2e/Shop.e2e.test.ts")!;
     expect(e2e).toContain("await post(`${base}/api/workflows/fulfillment`, {})");
   });
 

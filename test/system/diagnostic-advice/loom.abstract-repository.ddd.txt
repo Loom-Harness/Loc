@@ -1,0 +1,10 @@
+// advice: each concrete subtype is read through its own name
+system S { subdomain D { context C has handlers {
+  abstract aggregate Party { name: string }
+ aggregate Cust extends Party has crud { n: int }
+} }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  
+  deployable d { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none }
+}

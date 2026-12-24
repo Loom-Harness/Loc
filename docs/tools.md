@@ -37,7 +37,7 @@ ddd render <file.ddd> --hatches [-o <outdir>] [--json]  # every hatch file with 
 ddd migrate add <name> <file.ddd>                 # record schema changes in migrations/ (see Migrations workflow)
 ddd migrate status <file.ddd> [--json]            # each module's recorded head and its unrecorded changes
 ddd migrate remove <file.ddd>                     # delete the newest recorded migration
-ddd migrate rebase <file.ddd>                     # after a merge leaves two heads, re-record one on top of the other
+ddd migrate rebase <file.ddd> [--allow-destructive]  # after a merge leaves two heads, re-record one on top of the other
 ddd diff <file.ddd> [--baseline <old.ddd> | --git <ref>] [--json]  # classify changes as compatible / breaking-for-clients / breaking-for-data; exit 1 on breaking
 ddd verify <file.ddd> --results <results.json>    # join test results onto the requirements graph
 ddd verify <file.ddd> --from-vitest <report.json> # …the same, straight from `vitest run --reporter=json`
@@ -106,6 +106,12 @@ By default the **patched source is printed to stdout** so the command
 composes (`ddd patch m.ddd --patches p.json > m2.ddd`); `--json` emits
 the structured `PatchResult` instead. Exits non-zero if any patch fails
 to apply.
+
+A `rename` is refused when it would leave a model invalid: the file with
+what it imports, or any project that imports the file. Importers are
+looked for under the repository that holds the file (the nearest `.git`
+directory; without one, the working directory, else the file's own
+directory). An importer outside that is not seen.
 
 ### `new` — scaffold a starter project
 
@@ -204,7 +210,7 @@ project the .NET namespace and `.csproj` keep the capitalised form.
 | `--locales <dir>` | `generate system` | Translator tree root to read locale catalogs from (default `<.ddd dir>/locales`); each locale found is emitted into every frontend with a translation runtime — see [i18n](#i18n-translator-workflow-ddd-i18n). |
 | `--verify-ir` | `generate system` | Run the IR verifier (a compiler self-check of the lowering/enrichment output) before validation and exit non-zero on a violation. |
 | `--trace` | `generate system` | Emit trace-level domain instrumentation (`value_computed`, `precondition_evaluated`, …) into the generated project.  Off by default — see [`observability.md`](observability.md). |
-| `--allow-destructive` | `migrate add` | Permit destructive steps (column/table drops, NOT-NULL column adds without a default on an existing table, reshapes) in the recorded migration.  Off by default a destructive delta aborts with a `loom.migration-destructive` error — see [`migrations.md`](migrations.md) § Destructive changes. |
+| `--allow-destructive` | `migrate add` | Permit destructive steps (column/table drops, narrowing type changes, reshapes) in the recorded migration. A column that becomes NOT NULL with no value for the stored rows needs a backfill either way.  Off by default a destructive delta aborts with a `loom.migration-destructive` error — see [`migrations.md`](migrations.md) § Destructive changes. |
 | `--all-warnings` | `parse`, `generate system` | Print every IR-level warning in full.  By default a warning code that fires more than three times (a per-field `exposed` warning, typically) prints its first occurrence plus one line naming the rest — `… and 3 more loom.field-exposed warning(s): Desk/Agent.note, Desk/Queue.note, Desk/Tag.note`.  The `N warning(s)` count and `--json` output always carry every diagnostic. |
 
 `ddd parse` exits non-zero if the source has errors.  `ddd generate`
@@ -239,7 +245,7 @@ decides.  The set lives in `src/diagnostics/advisory.ts`:
 | `loom.index-suggestion` | a query-filtered column with no covering leading-column index |
 | `loom.crud-hard-delete` | a `softDeletable` aggregate whose `crud` destroy is a hard `DELETE` |
 | `loom.aggregate-not-constructible` | an aggregate no code path can construct |
-| `loom.loop-gate-not-implied` | a loop over a list read calling a `when`-gated operation whose gate the read's predicate does not carry |
+| `loom.loop-gate-not-implied` | a loop over a list read calling a `when`-gated operation, or sending the command that runs one, whose gate the read's predicate does not carry |
 
 Every command that validates — `parse`, `generate system`, `verify`,
 `snapshot` — prints these through one printer, under `Suggestions (N):` with
@@ -414,7 +420,11 @@ looked like before.
   into its own root) are never counted or pruned.  Dot-entries (`.env`,
   `.git`, `.venv`), a build tool's directories (`node_modules`, `bin`, `obj`,
   `_build`, `deps`, `target`, `build`, `dist`, `out`, `__pycache__`) and
-  `.loomignore`d paths are skipped too.  A hand-written file you keep inside
+  `.loomignore`d paths are skipped too, as are
+  two kinds of file that are yours wherever they sit: the `*.crt` files in a
+  deployable's `certs/` ([Proxy CAs](#proxy-cas-sandboxed-builds)) and package
+  managers' lock files (`package-lock.json`, `mix.lock`, `uv.lock`, …).  A
+  hand-written file you keep inside
   a generated folder belongs in `.loomignore`: otherwise it is counted with
   the unproduced files and `--prune` deletes it.
 - **Hatch files** — the `extern` implementations, [`extern.md`](extern.md) —
@@ -492,9 +502,14 @@ User-visible strings in generated UIs route through a `t(key, default)` catalog.
 `ddd i18n` is the translator side: `git merge` for strings, backed by the pure
 three-way merge core in `src/i18n/merge.ts` (CLI in `src/cli/i18n/`).
 
+Every `ddd` command that takes a model, the `i18n` ones included, loads and
+validates the whole project first: on an invalid model it prints the
+diagnostics, exits non-zero and writes nothing. Two are exceptions: `ddd patch`,
+the repair surface, and `ddd migrate remove`, which reads only the chain.
+
 | Command | What it does |
 |---|---|
-| `ddd i18n extract <file> [-o out]` | write the fresh source catalog to `<out>/contracts/messages.<source>.json` (front of the pipeline only, no codegen) |
+| `ddd i18n extract <file> [-o out]` | write the fresh source catalog to `<out>/contracts/messages.<source>.json` (no codegen) |
 | `ddd i18n init <file> <locale>` | scaffold an empty `locales/<locale>/<ns>.json` set (untranslated = absent) and the source lock if absent; the source language gets no scaffold; `en-XA` is generated (see Pseudo-locale) |
 | `ddd i18n sync <file> [--locale l] [--keep-stale]` | three-way merge every locale (one file at a time), then advance the lock; migrates a flat `locales/<locale>.json` tree to the split layout and lifts legacy `TODO:` / conflict-block / `_stale.*` values out of band; `--keep-stale` parks source-deleted translations in `locales/.sync/stale/` |
 | `ddd i18n status <file>` | what `sync` would do, including a pending layout or legacy-marker migration; exits non-zero if anything is pending |
@@ -1294,6 +1309,18 @@ TEST_RESET=1 <start each backend>     # backend: switch + token
 cd e2e && npm test                         # suite: same token
 ```
 
+Under the generated compose stack, which passes neither variable to a backend,
+add them in a `docker-compose.override.yml` beside it (one entry per backend
+service), with `TEST_RESET_TOKEN` exported in the same shell:
+
+```yaml
+services:
+  api:
+    environment:
+      TEST_RESET: "1"
+      TEST_RESET_TOKEN: ${TEST_RESET_TOKEN:-}
+```
+
 `E2E_RESET` chooses when it fires:
 
 | Value | Behaviour |
@@ -1500,6 +1527,30 @@ where local object-store resources write by default — is owned by that user.
 The standalone React web image with the `shadcn` pack does the same: `vite
 preview` runs as uid 1000 and sends the four headers, plus HSTS under
 `SECURE_TRANSPORT`.  The other frontend images do not.
+
+A `platform: node` backend that gets no database connection (the database is
+stopped, restarting, or has no free connection within
+`DATABASE_POOL_TIMEOUT_MS`) answers **503** (`problem.unavailable`) with
+`Retry-After: 2`, and logs `database_unavailable`. A 503 means that nothing of
+the request happened and it can be sent again. A request that may have changed
+something answers 500 instead: one that already sent a changing statement, and
+any request other than a read in an app that calls other systems (a port, an
+api, mail, a queue, files, a channel broker) or runs `extern` code.
+
+A `platform: node` backend refuses a request body that is too large with **413**
+(`problem.content-too-large`), before it holds the body in memory and before
+sign-in. A body that states its length is refused by that; one sent in chunks is
+counted, and no more than the limit is kept.
+
+| Variable | Default | Applies to |
+| -------- | ------- | ---------- |
+| `MAX_BODY_BYTES` | `1048576` (1 MB) | every request body except an upload |
+| `MAX_UPLOAD_BYTES` | `26214400` (25 MB) | `POST /files` |
+
+Declared [`bytes(max: N)`](language-reference/04-type-system.md#byte-strings--bytesmax-n)
+fields come on top of `MAX_BODY_BYTES`, at their base64 size, so a model that
+allows a 5 MB attachment needs no setting. A proxy in front with a smaller limit
+still refuses first.
 
 ### Proxy CAs (sandboxed builds)
 

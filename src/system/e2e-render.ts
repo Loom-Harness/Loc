@@ -1,5 +1,7 @@
 import { nullishOperand } from "../generator/_expr/coalesce.js";
 import { groupedOperand, groupedOperands } from "../generator/_expr/grouping.js";
+import { FRONTEND_DECIMAL } from "../generator/_expr/js-decimal.js";
+import { jsIntrinsicRenderers } from "../generator/_expr/js-intrinsics.js";
 import { isDescendingSort } from "../generator/typescript/render-expr.js";
 import { CACHE_STATUS_HEADER } from "../ir/plan/cache.js";
 import { polymorphicReadOperations } from "../ir/plan/repo-polymorphic.js";
@@ -25,7 +27,7 @@ import type {
   TypeIR,
   WorkflowIR,
 } from "../ir/types/loom-ir.js";
-import { canonicalDestroy } from "../ir/util/canonical-lifecycle.js";
+import { canonicalCreate, canonicalDestroy } from "../ir/util/canonical-lifecycle.js";
 import { readE2eCallOptions } from "../ir/util/e2e-call-options.js";
 import {
   E2E_WORKFLOW_VERBS,
@@ -33,7 +35,7 @@ import {
   workflowRouteSlug,
   workflowSlugHints,
 } from "../ir/util/e2e-workflow-accessor.js";
-import { isRequestRecordType } from "../ir/util/handler-contracts.js";
+import { isRequestRecordType, requestRecordFor } from "../ir/util/handler-contracts.js";
 import {
   apisServedBy,
   type RoutedHandlerTarget,
@@ -56,6 +58,7 @@ import {
 import { emitsInstanceRoutes } from "../ir/util/workflow-instances.js";
 import { platformFor } from "../platform/registry.js";
 import { API_BASE_PATH } from "../util/api-base.js";
+import { intrinsicKey } from "../util/intrinsics.js";
 import { escapeTsIdent, lowerFirst, plural, snake } from "../util/naming.js";
 import { ACCESS_REASON_HEADER, CURRENT_TENANT_HEADER } from "../util/principal.js";
 import { RUNTIME_ENV, RUNTIME_HEADERS } from "../util/runtime-wire-names.js";
@@ -155,6 +158,10 @@ interface RenderCtx {
    *  (`create(…): Account id`).  Such a local already IS the id, so
    *  `renderIdArg` passes it through instead of appending `.id`. */
   valueLocals: Set<string>;
+  /** `let`s bound to an aggregate's record (`api.<aggs>.create(…)` /
+   *  `.getById(…)`).  Such a local names its row where a request body declares
+   *  an `X id` field (`withRecordIds`). */
+  recordLocals: Set<string>;
   /** `let` names that are actually referenced later in the test body.
    *  A `let` whose binding is unused emits as a bare expression so the
    *  generated test doesn't carry a dead `const` (Biome's noUnusedVariables). */
@@ -274,7 +281,13 @@ export function renderE2EFile(
     // render time.  Frontend deployables are always excluded —
     // there's no API to call.
     const referenced = collectReferencedAggregateSlugs(t.statements);
-    const replay = compatibleBackends(referenced, sys.deployables, modulesByName, declared);
+    // Another tenancy's backend has neither the tenants nor the claims the block
+    // names, so a block about shared data stays in its target's tenancy too.
+    const tenancy = deployableView(sys, declared).tenancy?.registryName;
+    const peers = sys.deployables.filter(
+      (d) => deployableView(sys, d).tenancy?.registryName === tenancy,
+    );
+    const replay = compatibleBackends(referenced, peers, modulesByName, declared);
     // A block that uses a test hook replays only where the hooks are served.
     const hooked = advancesTime(t.statements) || actsOnDelivery(t.statements);
     const compatible = hooked ? replay.filter(carriesTestHooks) : replay;
@@ -287,6 +300,7 @@ export function renderE2EFile(
         apis: apisServedBy(d, sys.apis),
         locals: new Set(),
         valueLocals: new Set(),
+        recordLocals: new Set(),
         usedLetNames: collectUsedLetNames(t.statements),
         apiBasePath: apiBasePath(d.platform),
         principals,
@@ -652,6 +666,7 @@ function renderE2EStmt(s: TestStmtIR, ctx: RenderCtx): string {
   if (s.kind === "let") {
     ctx.locals.add(s.name);
     if (isWorkflowResultCall(s.expr, ctx)) ctx.valueLocals.add(s.name);
+    if (isAggregateRecordCall(s.expr, ctx)) ctx.recordLocals.add(s.name);
     // Drop the `const <name> =` binding when nothing in the test body
     // references it — `Sales.Order.create({...})` as a bare seed line
     // shouldn't leave a dead local in the emitted test.
@@ -741,6 +756,19 @@ function renderCachedExpect(expr: ExprIR, ctx: RenderCtx): string | null {
 // becomes a typed fetch + await + JSON parse expression.
 // ---------------------------------------------------------------------------
 
+const TEMPORAL_RENDERERS = jsIntrinsicRenderers(FRONTEND_DECIMAL);
+
+/** The renderer of a `date` / `datetime` intrinsic.  A test body holds both as
+ *  their wire strings, which is what the shared JavaScript table reads.  Only
+ *  these two receivers: a test body's placeholder type is never temporal. */
+function temporalIntrinsic(
+  e: Extract<ExprIR, { kind: "method-call" }>,
+): ((recv: string, args: string[]) => string) | undefined {
+  const t = e.receiverType.kind === "optional" ? e.receiverType.inner : e.receiverType;
+  if (t.kind !== "primitive" || (t.name !== "date" && t.name !== "datetime")) return undefined;
+  return TEMPORAL_RENDERERS[intrinsicKey(t.name, e.member)];
+}
+
 function renderE2EExpr(e: ExprIR, ctx: RenderCtx): string {
   const apiCall = matchApiCall(e);
   if (apiCall) return renderApiCall(apiCall, ctx);
@@ -795,6 +823,8 @@ function renderE2EExpr(e: ExprIR, ctx: RenderCtx): string {
     case "method-call": {
       const recv = parenAwaited(renderE2EExpr(e.receiver, ctx));
       const args = e.args.map((a) => renderE2EExpr(a, ctx));
+      const temporal = temporalIntrinsic(e);
+      if (temporal) return temporal(`(${recv})`, args);
       if (e.isCollectionOp) {
         const op = E2E_COLLECTION_RENDERERS[e.member];
         // Guarded rather than asserted: `isCollectionOp` is set by lowering
@@ -1106,7 +1136,8 @@ function renderApiCall(call: ApiCallShape, ctx: RenderCtx): string {
 
   const prefix = ctx.apiBasePath;
   if (call.method === "create") {
-    const body = args[0] ? renderE2EExpr(args[0], ctx) : "{}";
+    const input = [...(canonicalCreate(agg)?.params ?? []), ...agg.fields];
+    const body = args[0] ? renderBody(args[0], input, ctx) : "{}";
     return `await __post(\`\${base}${prefix}/${slug}\`, ${body})`;
   }
   if (call.method === "getById") {
@@ -1257,9 +1288,10 @@ function renderRoutedHandlerCall(
   const values = t.bindings.flatMap((b, i) => {
     const arg = call.args[i] as ExprIR;
     if (isRequestRecordType(b.param.type) && arg.kind === "object") {
+      const declared = requestRecordFor(b.param.type, t.context)?.fields ?? [];
       return arg.fields.map((f) => ({
         name: routedWireName(f.name, t.route) ?? f.name,
-        expr: renderE2EExpr(f.value, ctx),
+        expr: renderE2EExpr(withRecordIds(f.value, typeOfField(declared, f.name), ctx), ctx),
         source: routedParamSource(f.name, t.route, routedPagedRun(t.handler)),
       }));
     }
@@ -1340,7 +1372,7 @@ function renderOperationCall(
     throw new Error(`e2e: api.${slug}.${op.name}(id, body?) requires an id argument`);
   }
   const idExpr = renderIdArg(args[0], ctx);
-  const body = args.length >= 2 ? renderE2EExpr(args[1], ctx) : "{}";
+  const body = args.length >= 2 ? renderBody(args[1]!, op.params, ctx) : "{}";
   const opSnake = snake(op.name);
   const prefix = ctx.apiBasePath;
   const url = `\`\${base}${prefix}/${slug}/\${${idExpr}}/${opSnake}\``;
@@ -1359,7 +1391,7 @@ function renderOperationCall(
 
 function renderFindCall(find: FindIR, slug: string, args: ExprIR[], ctx: RenderCtx): string {
   const findSnake = snake(find.name);
-  const queryArg = args[0] ? renderE2EExpr(args[0], ctx) : "{}";
+  const queryArg = args[0] ? renderBody(args[0], find.params, ctx) : "{}";
   const prefix = ctx.apiBasePath;
   // The auto-`findAll` is NOT mounted at `/<aggs>/all` — the derivation skips
   // `all` in the declared-find loop and registers it at the bare collection
@@ -1389,6 +1421,75 @@ function renderIdArg(arg: ExprIR, ctx: RenderCtx): string {
     return `${rendered}.id`;
   }
   return rendered;
+}
+
+interface DeclaredField {
+  readonly name: string;
+  readonly type: TypeIR;
+}
+
+const typeOfField = (declared: readonly DeclaredField[], name: string): TypeIR | undefined =>
+  declared.find((d) => d.name === name)?.type;
+
+/** The object a call sends, whose members `declared` types. */
+function renderBody(arg: ExprIR, declared: readonly DeclaredField[], ctx: RenderCtx): string {
+  return renderE2EExpr(arg.kind === "object" ? withMemberIds(arg, declared, ctx) : arg, ctx);
+}
+
+/** `value`, sent where `type` is declared, with a record standing for its row's
+ *  id wherever the type is an `X id` — alone, in a list, or in a value
+ *  object's member — as the positional id of a call does (`renderIdArg`). */
+function withRecordIds(value: ExprIR, type: TypeIR | undefined, ctx: RenderCtx): ExprIR {
+  switch (type?.kind) {
+    case "optional":
+      return withRecordIds(value, type.inner, ctx);
+    case "id":
+      return value.kind === "ref" && ctx.recordLocals.has(value.name)
+        ? {
+            kind: "member",
+            receiver: value,
+            member: "id",
+            receiverType: { kind: "entity", name: type.targetName, declKind: "aggregate" },
+            memberType: type,
+          }
+        : value;
+    case "array":
+      return value.kind === "list"
+        ? { ...value, elements: value.elements.map((e) => withRecordIds(e, type.element, ctx)) }
+        : value;
+    case "valueobject":
+      return value.kind === "object"
+        ? withMemberIds(value, valueObjectFields(type.name, ctx), ctx)
+        : value;
+    default:
+      return value;
+  }
+}
+
+/** An object literal with `withRecordIds` applied to each member. */
+function withMemberIds(
+  value: Extract<ExprIR, { kind: "object" }>,
+  declared: readonly DeclaredField[],
+  ctx: RenderCtx,
+): ExprIR {
+  return {
+    ...value,
+    fields: value.fields.map((f) => ({
+      ...f,
+      value: withRecordIds(f.value, typeOfField(declared, f.name), ctx),
+    })),
+  };
+}
+
+const valueObjectFields = (name: string, ctx: RenderCtx): readonly DeclaredField[] =>
+  ctx.contexts.flatMap((c) => c.valueObjects).find((v) => v.name === name)?.fields ?? [];
+
+/** `api.<aggs>.create(…)` / `.getById(…)`: the call answers an aggregate's
+ *  record, which carries its `id`. */
+function isAggregateRecordCall(e: ExprIR, ctx: RenderCtx): boolean {
+  const call = matchApiCall(e);
+  if (call?.method !== "create" && call?.method !== "getById") return false;
+  return findAggregateBySlug(call.aggregateSlug, ctx.contexts) !== undefined;
 }
 
 /** `api.<wf>.run(…)` on a workflow whose create declares a result — the call
@@ -1439,7 +1540,7 @@ function renderWorkflowCall(wf: WorkflowIR, call: ApiCallShape, ctx: RenderCtx):
     }
     // One argument, and it IS the body: the facade's `create` params by name,
     // exactly like `api.<aggs>.create({…})`.
-    const body = call.args[0] ? renderE2EExpr(call.args[0], ctx) : "{}";
+    const body = call.args[0] ? renderBody(call.args[0], wf.params, ctx) : "{}";
     const url = `\`\${base}${prefix}${workflowRunPath(wf)}\``;
     // The optional second argument sends an `If-Match` header the workflow's
     // saves must not act on (validated as `loom.e2e-call-options`).

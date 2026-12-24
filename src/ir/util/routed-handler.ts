@@ -32,6 +32,7 @@ import { entryLimits, RATE_LIMITED_STATUS } from "../plan/rate-limit.js";
 import { bodyReachesDelete, referencedDeleteAnswer } from "../plan/referenced-delete.js";
 import { routeConcurrency } from "../plan/route-concurrency.js";
 import { resolveRoute, routeHandler } from "../plan/route-handler.js";
+import { bodyCanRepeatKey, uniqueConflictStatus } from "../plan/unique-conflict.js";
 import { bodyCallsUpstream } from "../plan/upstream-answer.js";
 import { pagedReturn } from "../stdlib/generics.js";
 import type {
@@ -52,7 +53,7 @@ import { workflowCanAnswerNotFound } from "../types/queries.js";
 import { aggregateSegment, explicitRouteSlot, routeSlot } from "./api-surface.js";
 import { bytesType } from "./bytes-type.js";
 import { emitsRestCreate } from "./canonical-lifecycle.js";
-import { requestRecordFor } from "./handler-contracts.js";
+import { requestRecordFor, routedAbsenceAnswers404 } from "./handler-contracts.js";
 import { routePathTokens } from "./route-path.js";
 import { savePreconditionsOf } from "./save-preconditions.js";
 import { walkWorkflowStmtsDeep } from "./walk.js";
@@ -399,7 +400,8 @@ function bodyAnswers(h: CommandHandlerIR | QueryHandlerIR, ctx: BoundedContextIR
  *   - 400 and 415 where a JSON body is read (the media-type guard and the body
  *     parse run only then);
  *   - the context's not-found status (`httpStatus NotFound` resolved), where
- *     the body loads a row that may be absent;
+ *     the body loads a row that may be absent, or the route refuses the
+ *     `null` of a single-row `T?` result (`routedAbsenceAnswers404`);
  *   - 403 where the body refuses a caller (`routedGates`: its own
  *     `requires`, its call-site gates, a query's by-id read deny);
  *   - 409 where the route reads `If-Match` (`routeConcurrency`) and where an
@@ -407,6 +409,8 @@ function bodyAnswers(h: CommandHandlerIR | QueryHandlerIR, ctx: BoundedContextIR
  *   - the context's `ReferencedInUse` status where the body reaches a delete
  *     of a row another row can still name, itself or through a `send`
  *     (`referenced-delete.ts`);
+ *   - the context's `UniquenessConflict` status where the body writes a row
+ *     under a `unique (…)` key (`unique-conflict.ts`);
  *   - 422 where any request part is parsed — a typed path / query param, a
  *     body field, or a paged run's `page` / `pageSize` — since a value that
  *     fails its type answers the shared wire-validation 422, and for every
@@ -429,11 +433,16 @@ export function routedErrorStatuses(
   const overrides = ctx.structuralErrorStatuses;
   const statuses = [
     ...(hasBody ? [wireStatus("malformed-body"), wireStatus("unsupported-media-type")] : []),
-    ...(answers.notFound ? [wireStatus("not-found", overrides)] : []),
+    ...(answers.notFound || routedAbsenceAnswers404(h, ctx)
+      ? [wireStatus("not-found", overrides)]
+      : []),
     ...(gated ? [wireStatus("forbidden", overrides)] : []),
     ...(answers.stateGate ? [wireStatus("state-gate", overrides)] : []),
     ...(answers.referencedInUse || (!h.extern && bodyReachesDelete(h.statements, [ctx]))
       ? [referencedDeleteAnswer(ctx).status]
+      : []),
+    ...(!h.extern && bodyCanRepeatKey(h.statements, [ctx])
+      ? [uniqueConflictStatus(ctx.structuralErrorStatuses)]
       : []),
     ...answers.saveErrors,
     ...(validates ? [wireStatus("field-invalid")] : []),

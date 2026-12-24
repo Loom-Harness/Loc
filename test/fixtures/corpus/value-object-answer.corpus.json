@@ -1,0 +1,53 @@
+{
+  "title": "a value object as the answer of an operation or a query",
+  "doc": "language",
+  "backends": [
+    "node",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8274",
+        "expect": "error",
+        "match": "CS0246.*TermsResponse",
+        "reason": "The response type of the value object is not in scope."
+      },
+      "dapper": {
+        "issue": "#8274",
+        "expect": "error",
+        "match": "CS0246.*TermsResponse",
+        "reason": "The response type of the value object is not in scope."
+      },
+      "java": {
+        "issue": "#8274",
+        "expect": "fail",
+        "tests": {
+          "a value object is answered as an aggregate read shows it": "4.5"
+        },
+        "reason": "Money goes out as a number without its scale."
+      },
+      "python": {
+        "issue": "#8274",
+        "expect": "fail",
+        "tests": {
+          "a value object is answered as an aggregate read shows it": "undefined"
+        },
+        "reason": "The instant nested in the value object is missing."
+      },
+      "elixir": {
+        "issue": "#8274",
+        "expect": "wire",
+        "reason": "A decimal nested in the value object goes out as text."
+      }
+    }
+  },
+  "typing": {
+    "ir-differs": {
+      "n": 1,
+      "why": "a bare `null` literal: the pass types it never?, the IR's untyped null literal carries the string placeholder"
+    }
+  }
+}

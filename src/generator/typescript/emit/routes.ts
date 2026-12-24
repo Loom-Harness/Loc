@@ -1,3 +1,4 @@
+import { DEFAULT_BODY_LIMIT, DEFAULT_UPLOAD_LIMIT } from "../../../ir/plan/body-limit.js";
 import { isChangeAudited } from "../../../ir/plan/change-audit.js";
 import type { PartnerLinkPlan } from "../../../ir/plan/cross-org-emit.js";
 import { INFO_PATH, SCRAPE_PATHS } from "../../../ir/plan/entry-surface.js";
@@ -26,7 +27,7 @@ import {
   wireStatus,
   wireTitle,
 } from "../../../ir/util/wire-policy.js";
-import { API_BASE_PATH, AUTH_BASE_PATH } from "../../../util/api-base.js";
+import { API_BASE_PATH, AUTH_BASE_PATH, FILES_PATH } from "../../../util/api-base.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst, plural } from "../../../util/naming.js";
 import { RUNTIME_ENV } from "../../../util/runtime-wire-names.js";
@@ -54,6 +55,7 @@ import { renderHonoBaseLogCall, renderHonoLogCall } from "../../_obs/render-hono
 import { CHAIN_MANIFEST } from "../../_persistence/chain-folders.js";
 import { PG_UNIQUE_VIOLATION } from "../../_persistence/pg-sqlstate.js";
 import { baseRoutesImports, baseRoutesMount } from "../base-reader-builder.js";
+import { databaseUnavailableArmLines } from "../database-unavailable-arm.js";
 import {
   authModule,
   barrel,
@@ -519,6 +521,8 @@ export function renderHttpIndex(
      *  idempotency key answers once (`keepsIdempotencyStore`).  Absent →
      *  byte-identical output. */
     idempotencyKeys?: boolean;
+    /** Bytes a declared `bytes` field may add to a request's body. */
+    bytesAllowance?: number;
     /** The deployable caches by-id reads (`cache/by-id-cache.ts`): imported
      *  here, before any repository is written through, so every write evicts. */
     byIdCache?: boolean;
@@ -541,7 +545,7 @@ export function renderHttpIndex(
 ): string {
   const authRequired = !!options.authRequired;
   const explicitRouters = options.explicitRouters ?? [];
-  // File upload/download — global `POST /files` + `GET /files/:key`
+  // File upload/download (M-T1.2) — global `POST /api/files` + `GET /api/files/:key`
   // over the deployable's bound objectStore adapter.  Absent → no import, no
   // routes (byte-identical).
   const fileUpload = options.fileUpload;
@@ -730,7 +734,7 @@ export function renderHttpIndex(
     ? [
         `  // File upload — multipart POST, stores raw bytes in the '${fileUpload.resource}' object store,`,
         `  // returns a FileRef { url, key, contentType, size } to persist on a File field.`,
-        `  app.post("/files", async (c) => {`,
+        `  app.post("${FILES_PATH}", async (c) => {`,
         `    const body = await c.req.parseBody();`,
         `    const file = body["file"];`,
         `    if (!(file instanceof File)) {`,
@@ -743,7 +747,7 @@ export function renderHttpIndex(
         `    return c.json(await ${files!.upload}(bytes, contentType), 201);`,
         `  });`,
         `  // File download — only to a caller entitled to the row that holds it.`,
-        `  app.get("/files/:key", async (c) => {`,
+        `  app.get("${FILES_PATH}/:key", async (c) => {`,
         `    const key = c.req.param("key");`,
         `    const obj = await ${files!.download}(db, events, key);`,
         // M-T6.39 — an absent object raises the app's ONE 404 producer instead of
@@ -753,13 +757,7 @@ export function renderHttpIndex(
         // including the `httpStatus NotFound -> <Code>` override, which a
         // hand-built body would not honour.
         `    if (!obj) ${tsNotFoundThrow("File", "key")}`,
-        `    // Copy into a standalone ArrayBuffer — Hono's c.body() rejects a`,
-        `    // Uint8Array whose backing buffer is only ArrayBufferLike.`,
-        `    const ab = obj.body.buffer.slice(`,
-        `      obj.body.byteOffset,`,
-        `      obj.body.byteOffset + obj.body.byteLength,`,
-        `    ) as ArrayBuffer;`,
-        `    return c.body(ab, 200, { "content-type": obj.contentType });`,
+        `    return ${ref(tsNamed(NODE_MODULES.wire, "answerBytes"))}(c, obj);`,
         `  });`,
       ].join("\n")
     : null;
@@ -870,7 +868,7 @@ export function renderHttpIndex(
       'import { secureHeaders } from "hono/secure-headers";',
       'import { TrieRouter } from "hono/router/trie-router";',
       'import type { ContentfulStatusCode } from "hono/utils/http-status";',
-      `import { emptyBodyAsEmptyObject, frameworkProblemBody, problemParams } from "${NODE_MODULES.problemDetails}";`,
+      `import { emptyBodyAsEmptyObject, frameworkProblemBody, limitBody, problemParams } from "${NODE_MODULES.problemDetails}";`,
       tsImportSlot("drizzle-orm"),
       `import { requestIdMiddleware } from "${obsModule("request-id")}";`,
       // `recordDomainFault` joins `registry` here for the root DOMAIN ladder
@@ -951,6 +949,14 @@ export function renderHttpIndex(
       "      credentials: true,",
       "    }),",
       "  );",
+      `  // No request body over ${RUNTIME_ENV.maxBodyBytes} is read${fileUpload ? `, nor an upload over ${RUNTIME_ENV.maxUploadBytes}` : ""}.`,
+      `  const maxBody = Number(process.env.${RUNTIME_ENV.maxBodyBytes} ?? ${DEFAULT_BODY_LIMIT})${options.bytesAllowance ? ` + ${options.bytesAllowance}` : ""};`,
+      ...(fileUpload
+        ? [
+            `  const maxUpload = Number(process.env.${RUNTIME_ENV.maxUploadBytes} ?? ${DEFAULT_UPLOAD_LIMIT});`,
+            '  app.use("*", limitBody((path) => (path === "/files" || path === "/api/files" ? maxUpload : maxBody)));',
+          ]
+        : ['  app.use("*", limitBody(() => maxBody));']),
       ...(authRequired && options.cookieSession
         ? [
             "  // A page of another origin may not use the caller's session cookie.",
@@ -1192,6 +1198,7 @@ export function renderHttpIndex(
       `    return frameworkProblem(c, ${wireStatus("no-route")}, ${tsSentence("no-route", "${c.req.method} ${c.req.path}")});`,
       "  });",
       "  app.onError((err, c) => {",
+      ...databaseUnavailableArmLines(),
       ...rootDomainLadder,
       // HTTPException is what Hono itself throws for the faults it detects
       // (unreadable body, an aborted request); anything else reaching here is

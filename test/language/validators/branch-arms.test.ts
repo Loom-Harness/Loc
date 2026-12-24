@@ -92,9 +92,12 @@ describe("every branch is judged against the expected type", () => {
 
   it("judges both sides of `??`", async () => {
     const errs = await errors(model(pick("n ?? s", "string")));
-    expect(errs.map((e) => e.code)).toEqual(["loom.return-type-mismatch"]);
-    expect(errs[0]!.message).toContain("returns 'int'");
-    expect(errs[0]!.message).toContain("does not fit is 'n'");
+    expect(errs.map((e) => e.code)).toEqual([
+      "loom.operator-operand-mismatch",
+      "loom.return-type-mismatch",
+    ]);
+    expect(errs[1]!.message).toContain("returns 'int'");
+    expect(errs[1]!.message).toContain("does not fit is 'n'");
   });
 
   it.each([

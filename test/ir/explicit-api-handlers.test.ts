@@ -121,6 +121,31 @@ describe("explicit api handlers — lowering", () => {
     expect(found).not.toContain("loom.command-handler-multi-aggregate");
   });
 
+  it("reports a loop over plain values as such, not as a second aggregate", async () => {
+    const found = await codesFor(
+      `commandHandler Pile(orderId: Order id, amounts: int[]) {
+         let o = Order.get(orderId)
+         for a in amounts { o.cancel() }
+       }`,
+      "",
+    );
+    expect(found).toContain("loom.workflow-foreach-source");
+    expect(found).not.toContain("loom.command-handler-multi-aggregate");
+  });
+
+  it("a loop over no row list is that mistake, not a second aggregate", async () => {
+    const found = await codesFor(
+      `commandHandler Check(orderId: Order id, notes: string[]) {
+         let o = Order.get(orderId)
+         for n in notes { precondition n != "" }
+         o.cancel()
+       }`,
+      "",
+    );
+    expect(found).toContain("loom.workflow-foreach-source");
+    expect(found).not.toContain("loom.command-handler-multi-aggregate");
+  });
+
   it("lowers a handler `return <expr>` to returnValue, not the __bad__ sentinel", async () => {
     // Regression: handler bodies lower through lowerWorkflowStatement, which has
     // no `return` arm (workflow handles never return a value) — so a `return`

@@ -16,6 +16,7 @@ import {
   findUsesCurrentUser,
 } from "../../../ir/types/loom-ir.js";
 import { canonicalDestroy } from "../../../ir/util/canonical-lifecycle.js";
+import { directParentName } from "../../../ir/util/containment-parent.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { lines } from "../../../util/code-builder.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
@@ -42,7 +43,6 @@ import {
 import { deletesByRowVersion } from "../repository-guarded-write.js";
 import { repoPortImportSlot, repoPortRef } from "../repository-port-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js";
-import { inRowTenant } from "../row-tenant.js";
 import {
   applySavedVersion,
   savedVersionDecl,
@@ -57,7 +57,7 @@ import {
   stampImportLine,
   stampInsertCall,
 } from "./audit-stamp.js";
-import { mikroSaveTxLines } from "./mikroorm-config.js";
+import { mikroSaveDispatchLines, mikroSaveTxLines } from "./mikroorm-config.js";
 import { rowClassOf } from "./mikroorm-entities.js";
 import { mikroBlobGetByIdLines } from "./mikroorm-filter.js";
 import { mikroRowVersionDeleteMethod } from "./mikroorm-guarded-write.js";
@@ -299,14 +299,14 @@ export function renderMikroDocumentRepository(
       ? `  async save(aggregate: ${agg.name}, expectedVersion?: number): Promise<void> {`
       : `  async save(aggregate: ${agg.name}): Promise<void> {`,
     versioned && savedVersionDecl("    "),
-    ...mikroSaveTxLines([`    const data = ${N.stem(agg.name)}ToDoc(aggregate);`, ...saveLines]),
+    ...mikroSaveTxLines(agg, [
+      `    const data = ${N.stem(agg.name)}ToDoc(aggregate);`,
+      ...saveLines,
+    ]),
     versioned && applySavedVersion("    "),
     `    requestLog().debug({ event: "repository_save", aggregate: "${agg.name}", id: aggregate.id as string });`,
     "",
-    `    for (const event of aggregate.pullEvents()) {`,
-    `      requestLog().info({ event: "event_dispatched", event_type: (event as { type: string }).type, aggregate: "${agg.name}", id: aggregate.id as string });`,
-    `      await ${inRowTenant(agg, "this.events.dispatch(event)")};`,
-    `    }`,
+    ...mikroSaveDispatchLines(agg),
     `  }`,
     deleteMethod ? "" : null,
     deleteMethod || null,
@@ -336,7 +336,10 @@ export function renderMikroDocumentRepository(
     ...agg.parts.flatMap((p) => [entityToDocFn(p, ctx), ""]),
     entityFromDocFn(agg, true, agg.name, ctx),
     "",
-    ...agg.parts.flatMap((p) => [entityFromDocFn(p, false, agg.name, ctx), ""]),
+    ...agg.parts.flatMap((p) => [
+      entityFromDocFn(p, false, directParentName(agg, p.name, agg.name), ctx),
+      "",
+    ]),
   );
 
   const bodyScan = blankTsLiterals(body);

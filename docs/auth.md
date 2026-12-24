@@ -196,11 +196,25 @@ line gates it, under every enforcement.
 
 A repository declares no reads of its own, so there is no per-read `requires`:
 who may read an aggregate is an access fact, not a property of one query, so it
-lives beside the `allow` / `deny` rules and covers every read at once
+lives beside the `allow` / `deny` rules and covers every read made through the
+aggregate at once: its list, by-id, find and history reads, and each handler
+that reads it
 ([D-READ-GATE-IN-POLICY](decisions/D-READ-GATE-IN-POLICY.md)):
 
 ```ddd
 policy { read Order requires currentUser.role == clerk }
+```
+
+A projection is served under a gate of its own, so the policy line does not
+reach a query-time projection over an aggregate of its own context. One that
+declares none is refused under every `enforcement`
+(`loom.projection-skips-read-gate`): repeat the gate on its header, or write
+`requires true` to publish it on purpose. The same holds for a projection over
+a projection, or over a workflow's instances, that carries a gate. A source of
+a sibling context brings its producer's gate along (see `projection`s above).
+
+```ddd
+projection OrderBook requires currentUser.role == clerk { … from Order as o … }
 ```
 
 Two reads of one aggregate that must answer to different principals
@@ -1097,7 +1111,8 @@ write = the same, over the write rules
   write share.
 - **The registry rung** — `allow [write] on <Registry> when <cond>` — lets the
   callers `<cond>` admits read (with `write`, change) every tenant's registry row,
-  and so switch into any tenant. It is valid on the `is tenantRegistry` aggregate
+  and so switch into any tenant. `<cond>` may also ask for a permission
+  (`currentUser.permissions.contains(support)`). It is valid on the `is tenantRegistry` aggregate
   only (`loom.policy-rung-not-registry`); the `when` is required
   (`loom.cross-tenant-rung-ungated`), and the rung only widens. A share record
   and the rung are the only ways a rule widens access across tenants: a row rule
@@ -1202,6 +1217,12 @@ policy {
 - **`deny write on X`** denies **write** only: reads still work, but every instance
   mutation (update-style ops, `destroy`, applier dispatch) 404s.
 <!-- gate: `test/fixtures/corpus/policy-deny.ddd` -->
+
+**A body that only reads a row loads it under the read scope.** `let b = Badge.get(id)`
+in a workflow or handler answers every row the caller may read, as `GET` does. It
+takes the write scope only when that body changes, deletes or saves the row. A
+workflow's loads are therefore always reads: the handler of a command it sends
+loads the row for itself.
 
 **Every mutation re-checks the write scope, whatever loaded the row.** A workflow
 command or `commandHandler` can hold a row no write-scope load produced — one
@@ -1531,6 +1552,42 @@ A [named policy function](#named-policy-functions) called on a masked field is
 read as if its body stood there: its result is refused, hidden or gated like the
 comparison it makes.
 
+#### What an `exists` tells
+
+A read whose predicate asks whether a row of another aggregate `exists` answers
+with that aggregate's rows without showing one: the desks that come back are the
+booked ones.  So the read inherits the `policy { read X requires … }` gate of
+every aggregate its `criterion` or `retrieval` asks about, as a leading
+`requires` (403).
+
+```ddd
+policy { read Booking requires currentUser.role == clerk }
+criterion Taken() of Desk = exists Booking as b where b.room == this.label
+queryHandler TakenDesks(): Desk[] { let t = Desk.all(Taken())  return t }   // 403 for who is no clerk
+```
+```ts
+// generated (Hono) — ahead of the read
+if (!(currentUser.role === Role.clerk)) throw new ForbiddenError("Forbidden: read Booking requires currentUser.role == clerk");
+```
+
+It holds for a query handler, for a domain service it calls, and for a command
+whose result is computed from such a read.  Three things take no gate:
+
+- a command that answers something else, a `precondition` and a `requires`: the
+  caller learns only that he was refused;
+- a capability `filter` or a row rule (`allow on Desk as d where exists …`): it
+  decides which rows the caller has, whoever may read the rows it asks about;
+- an `exists` written `exposed(…)`: the author says that this much may be seen,
+  and the build warns (`loom.mask-exposed`), naming the aggregate.
+
+```ddd
+criterion Occupied() of Desk = exposed(exists Booking as b where b.room == this.label)
+```
+
+The rows an `exists` looks through are always the ones the caller's tenant and
+the aggregate's row rules leave him.
+<!-- gate: `test/fixtures/corpus/exists-read-gate.ddd` -->
+
 #### Accepting that a masked value leaves — `exposed(…)`
 
 Sometimes the value is meant to go out: a receipt goes to a masked address.
@@ -1550,7 +1607,8 @@ note := c.email                                  // still refused
 ```
 
 Around a value that carries no mask, or where nobody reads it, it accepts
-nothing and is refused (`loom.mask-exposed-nothing`).
+nothing and is refused (`loom.mask-exposed-nothing`), unless it asks whether a
+read-gated row exists: see [What an `exists` tells](#what-an-exists-tells).
 
 It accepts the value the expression computes, never what it was computed from.
 A `provenanced` field is served with its lineage, which lists each input, so a
@@ -1625,7 +1683,7 @@ on another field has the same shape:
 | --- | --- |
 | `loom.field-mask-not-current-user` | the predicate references the row / a param, not just `currentUser` |
 | `loom.mask-flow` | a value computed from a masked field reaches an answer the caller is not held to, a projection row that does not redact it, or a place its mask does not follow |
-| `loom.mask-exposed` (warning) | an `exposed(…)` accepts that a masked value leaves there |
+| `loom.mask-exposed` (warning) | an `exposed(…)` accepts that a masked value leaves there, or that a read tells whether a read-gated row exists |
 | `loom.mask-exposed-nothing` | an `exposed(…)` accepts nothing |
 | `loom.field-mask-principal-without-auth` | the predicate reads `currentUser` but the hosting deployable has no auth (no `auth: required` + `user {}`) — there is no principal to evaluate it against, so the field could only ever read as null; the mask-side sibling of `loom.guard-principal-without-auth` |
 | `loom.field-mask-unsupported` | no backend deployable hosts the context, so no read projection emits the redaction |
@@ -2001,7 +2059,8 @@ catalogue) from the realm's default group. `emailVerified` is
 then read from the realm's own verified flag, so a registered user binds an
 invite only once an admin marks the e-mail verified. Under a tenancy with a
 `membership using` entry, the demo tenant also holds a pending invite per role
-for that user's e-mail; the first sign-in binds it.
+for that user's e-mail; the first sign-in binds it. `demo` and `demo-admin` get the
+first role of the catalogue there, and `demo-other` gets it in the second tenant.
 
 ```ddd
 roles { admin grants [membersManage]  clerk }
@@ -2327,6 +2386,13 @@ auth { oidc { issuer: env("OIDC_ISSUER") clientId: "gate" audience: env("OIDC_AU
 
 A literal value needs no check: it is its own fallback.
 
+The node backend also runs the browser sign-in, so it checks two more settings
+the same way: an `env("…")`-bound `clientId`, and `OIDC_REDIRECT_URI`. The
+latter falls back to `http://localhost:3000/api/auth/callback`, so an unset one
+stops the start only under `NODE_ENV=production`, which the generated image
+sets; an empty one always does. It logs every missing setting before it exits.
+<!-- gate: `test/generator/typescript/auth-oidc-boot-settings.test.ts` -->
+
 ## Token audience (`aud`)
 
 `oidc { audience: … }` is the token's intended recipient. When it resolves to a
@@ -2368,7 +2434,8 @@ by setting `OIDC_AUDIENCE` in compose — no `.ddd` edit, no rebuild.
 > **A rejected token is logged.** Every verifier still answers a failed
 > verification with 401 (never 500), and now also logs the catalog event
 > `auth_token_rejected` at `debug` with a `reason` field (`unexpected "aud"
-> claim value`, `Audience doesn't match`, a discovery failure, …). Set
+> claim value`, `Audience doesn't match`, …; on the frozen backends also a
+> discovery failure). Set
 > `LOG_LEVEL=debug` to see why a token was refused.
 >
 > **An ID token is not a credential.** The node verifier refuses a token whose
@@ -2548,12 +2615,42 @@ The handshake is hardened by default (no knobs):
   On node, tabs that renew at the same moment share one exchange, because they
   present the same cookie and the token is good for one. The bundled dev realm
   of an all-node system refuses a spent token; a real IdP decides that itself.
-- **Sign-out revokes the refresh token** (node) — `/api/auth/logout` sends the
-  refresh token to the IdP's revocation endpoint (RFC 7009) when discovery names
-  one, so a copy of it cannot open a new session. Both cookies are cleared
-  whatever the IdP answers, and sign-out waits for it 2 seconds at most; a
-  failure is logged as `auth_revoke_failed`. The access token stays valid until
-  it expires, and the IdP's own session stays open.
+- **A token larger than one cookie** (node) — a browser silently drops a cookie
+  over 4096 bytes, so a longer access token is split over `session`, `session.1`
+  and `session.2` (12,000 bytes together). A larger one fails the sign-in and
+  logs `auth_sign_in_failed`. A proxy may allow less: nginx refuses a `Cookie`
+  header over 8 KB unless `large_client_header_buffers` says otherwise.
+- **An identity provider that can't be reached is a 503** (node), never a 401 or
+  a sign-out: no answer within 5 seconds, a 5xx, or a discovery or key document
+  that can't be read. It holds for `/api/auth/login`, `/api/auth/refresh`, which
+  keeps the cookies, and any request whose token can't be checked because the
+  signing keys were never read. Keys already read keep working. The answer is
+  `problem.unavailable` with `Retry-After`; `/api/auth/callback` sends the
+  browser back to the app instead. The log names the host and the innermost
+  cause:
+
+  ```json
+  {"level":"error","event":"identity_provider_unavailable","host":"id.example.com","path":"/realms/shop/.well-known/openid-configuration","reason":"getaddrinfo ENOTFOUND id.example.com"}
+  ```
+  <!-- gate: `test/generator/typescript/auth-oidc-keys-outage.test.ts` -->
+- **Sign-out ends the session everywhere it can** (node) — `/api/auth/logout`
+  clears the cookies, sends the refresh token to the IdP's revocation endpoint
+  (RFC 7009) when discovery names one, and then sends the browser on to the IdP's
+  `end_session_endpoint` (OpenID Connect RP-Initiated Logout), which ends the
+  IdP's own session and returns to the app. Without that, the next person at the
+  browser would be signed straight back in. When the IdP offers no such endpoint,
+  or doesn't say so in time, the next sign-in from this browser sends
+  `prompt=login`, so the IdP asks for the password. There is no setting for this.
+  - The request carries the ID token as `id_token_hint`, so the IdP doesn't ask
+    whether to sign out. It is kept in an HttpOnly cookie that only
+    `/api/auth/logout` receives.
+  - `post_logout_redirect_uri` is `OIDC_POST_LOGIN_REDIRECT`, read against the
+    origin of `OIDC_REDIRECT_URI`. **Register it with the IdP**; Keycloak uses the
+    client's valid redirect URIs unless you list others.
+  - Other apps that share the IdP's session are signed out of it as well.
+  - Sign-out waits 2 seconds at most for the IdP; a failed revocation is logged
+    as `auth_revoke_failed`. The access token stays valid until it expires.
+  <!-- gate: `test/e2e/auth-oidc-e2e.test.ts` -->
 - **`Secure` cookies, gated on the deploy flag** — the session, refresh and
   PKCE cookies carry `Secure` (and `SameSite=Lax`, so the IdP's redirect back
   to `/callback` still carries them) unless `SECURE_TRANSPORT` is
@@ -2567,6 +2664,27 @@ The handshake is hardened by default (no knobs):
 Hono, .NET, Java/Spring, Python/FastAPI and Phoenix each emit the handshake
 with these three properties.
 <!-- gate: `test/harness/fake-oidc.test.ts` (the code-flow driver every backend's behavioural leg runs, proven against hand-written handshakes) -->
+
+### When a sign-in fails, and when a session ends
+
+On node the cookies of a sign-in carry its `state` in their name, so two tabs can
+sign in at once; they last 30 minutes. A sign-in that cannot be finished (an
+unknown `state`, a refusal by the IdP, a failed code exchange) goes back to the
+page it started from, or to `OIDC_POST_LOGIN_REDIRECT`, with `signInFailed=1` in
+the query, and logs `auth_sign_in_failed` with the reason:
+
+```http
+GET /api/auth/callback?error=access_denied&state=…
+302 Location: https://app.example.com/orders?signInFailed=1
+```
+
+The React app shows "Signing in did not work. Please try again." above the
+Sign in button and takes the mark off the address. It also goes to the Sign in
+screen when a request answers 401 and the session cannot be renewed, for example
+after a sign-out in another tab; a tab notices at its next request. A tenant
+chosen in the [tenant switcher](language-reference/15-ui-pages-structure.md#the-tenant-switcher)
+is dropped when a different user signs in on the tab.
+<!-- gate: `test/harness/fake-oidc.test.ts` -->
 
 ### Requests from another origin's page
 

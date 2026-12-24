@@ -21,9 +21,13 @@
 import {
   API_BASE_PATH,
   AUTH_BASE_PATH,
+  FILES_PATH,
   GATEWAY_APPS_PATH,
   GATEWAY_HEALTH_PATH,
+  ROOT_FILES_PATH,
 } from "../../util/api-base.js";
+import { AUDIT_ENTRY_AGGREGATE } from "../../util/builtin-type-names.js";
+import { eventStreamUnionName } from "../../util/event-stream.js";
 import { snake } from "../../util/naming.js";
 import { RUNTIME_ROUTES } from "../../util/runtime-wire-names.js";
 import { isLivePlatform, withReadsBeforeWrites } from "../enrich/builtin-hosting.js";
@@ -36,9 +40,13 @@ import type {
   AggregateIR,
   ApiIR,
   BoundedContextIR,
+  CommandHandlerIR,
   DeployableIR,
   ExprIR,
   ObserveEventIR,
+  ProjectionIR,
+  QueryHandlerIR,
+  ReadEventIR,
   SystemIR,
   TimerCadenceIR,
   TypeIR,
@@ -46,7 +54,6 @@ import type {
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { isMaterializedProjection, isQueryTimeProjection } from "../types/projection.js";
-import { workflowEmitsCommandRoute } from "../types/queries.js";
 import { type ApiOperationIR, aggregateSegment, servedOperations } from "../util/api-surface.js";
 import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
 import { realtimeEventTypes } from "../util/channels.js";
@@ -57,7 +64,7 @@ import { byIdRouteFind } from "../util/read-gates.js";
 import { realtimeRoomPlan } from "../util/realtime-rooms.js";
 import { classifyTenantStance, type TenantStance } from "../util/tenant-stance.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
-import { workflowRunPath } from "../util/workflow-command-route.js";
+import { commandStarts, workflowRunPath } from "../util/workflow-command-route.js";
 import { withoutBaseReadRoutes } from "./base-reads.js";
 import { channelPlan } from "./channel-plan.js";
 import { deployableNeedsInbox } from "./consumer-inbox.js";
@@ -115,10 +122,16 @@ export type EntryRole = "api" | "infrastructure" | "internal";
  *  infrastructure and fires no observer. */
 export type EntryWrites = "none" | "body" | readonly ObserveEventIR[];
 
+/** The read join points an entry fires (`src/ir/plan/read-observers.ts`): a
+ *  fixed list for a route that answers rows, `body` when what its body returns
+ *  decides, `none` when it answers no row of the model.  A kind that answers
+ *  rows and fires nothing says why. */
+export type EntryReads = "none" | "body" | readonly ReadEventIR[] | { readonly none: string };
+
 /** Every entry kind a deployable can have, with its role, how it is reached,
  *  whether it names row-scope targets (`route-scope.ts`), which gate ladder it
  *  renders (`gate-ladder.ts`), whether it answers with values that can
- *  carry a mask (`mask-points.ts`) and which write join points it fires.  `EntryKind` is this table's key set, so a kind exists only with
+ *  carry a mask (`mask-points.ts`) and which write and read join points it fires.  `EntryKind` is this table's key set, so a kind exists only with
  *  its row, and the census checks every row is reached: a gateway's kinds on
  *  a gateway, every other kind on every backend. */
 export const ENTRY_KINDS = {
@@ -130,6 +143,7 @@ export const ENTRY_KINDS = {
     ladder: "create",
     masks: "none",
     writes: ["create"],
+    reads: "none",
   },
   getById: {
     role: "api",
@@ -138,6 +152,7 @@ export const ENTRY_KINDS = {
     ladder: "read",
     masks: "always",
     writes: "none",
+    reads: ["read", "disclose"],
   },
   destroy: {
     role: "api",
@@ -146,6 +161,7 @@ export const ENTRY_KINDS = {
     ladder: "destroy",
     masks: "none",
     writes: ["delete"],
+    reads: "none",
   },
   operation: {
     role: "api",
@@ -154,6 +170,7 @@ export const ENTRY_KINDS = {
     ladder: "operation",
     masks: "body",
     writes: ["update"],
+    reads: "body",
   },
   gateProbe: {
     role: "api",
@@ -162,6 +179,7 @@ export const ENTRY_KINDS = {
     ladder: "probe",
     masks: "none",
     writes: "none",
+    reads: "none",
   },
   find: {
     role: "api",
@@ -170,6 +188,7 @@ export const ENTRY_KINDS = {
     ladder: "read",
     masks: "always",
     writes: "none",
+    reads: ["read", "disclose"],
   },
   history: {
     role: "api",
@@ -178,6 +197,7 @@ export const ENTRY_KINDS = {
     ladder: "read",
     masks: "always",
     writes: "none",
+    reads: ["read", "disclose"],
   },
   workflowStart: {
     role: "api",
@@ -186,6 +206,7 @@ export const ENTRY_KINDS = {
     ladder: "body",
     masks: "body",
     writes: "body",
+    reads: "body",
   },
   workflowInstances: {
     role: "api",
@@ -194,6 +215,7 @@ export const ENTRY_KINDS = {
     ladder: "instance",
     masks: "always",
     writes: "none",
+    reads: ["read", "disclose"],
   },
   workflowInstance: {
     role: "api",
@@ -202,6 +224,7 @@ export const ENTRY_KINDS = {
     ladder: "instance",
     masks: "always",
     writes: "none",
+    reads: ["read", "disclose"],
   },
   projectionList: {
     role: "api",
@@ -210,6 +233,7 @@ export const ENTRY_KINDS = {
     ladder: "projection",
     masks: "always",
     writes: "none",
+    reads: ["read", "disclose"],
   },
   projectionGet: {
     role: "api",
@@ -218,6 +242,7 @@ export const ENTRY_KINDS = {
     ladder: "projection",
     masks: "always",
     writes: "none",
+    reads: ["read", "disclose"],
   },
   queryProjection: {
     role: "api",
@@ -226,6 +251,7 @@ export const ENTRY_KINDS = {
     ladder: "projection",
     masks: "always",
     writes: "none",
+    reads: ["read", "disclose"],
   },
   explicitRoute: {
     role: "api",
@@ -234,6 +260,7 @@ export const ENTRY_KINDS = {
     ladder: "body",
     masks: "body",
     writes: "body",
+    reads: "body",
   },
   // HTTP — infrastructure.
   health: {
@@ -243,6 +270,7 @@ export const ENTRY_KINDS = {
     ladder: "none",
     masks: "none",
     writes: "none",
+    reads: "none",
   },
   ready: {
     role: "infrastructure",
@@ -251,6 +279,7 @@ export const ENTRY_KINDS = {
     ladder: "none",
     masks: "none",
     writes: "none",
+    reads: "none",
   },
   metrics: {
     role: "infrastructure",
@@ -259,6 +288,7 @@ export const ENTRY_KINDS = {
     ladder: "none",
     masks: "none",
     writes: "none",
+    reads: "none",
   },
   openapi: {
     role: "infrastructure",
@@ -267,6 +297,7 @@ export const ENTRY_KINDS = {
     ladder: "none",
     masks: "none",
     writes: "none",
+    reads: "none",
   },
   info: {
     role: "infrastructure",
@@ -275,6 +306,7 @@ export const ENTRY_KINDS = {
     ladder: "none",
     masks: "none",
     writes: "none",
+    reads: "none",
   },
   testReset: {
     role: "infrastructure",
@@ -283,6 +315,7 @@ export const ENTRY_KINDS = {
     ladder: "none",
     masks: "none",
     writes: "none",
+    reads: "none",
   },
   testSettle: {
     role: "infrastructure",
@@ -291,6 +324,7 @@ export const ENTRY_KINDS = {
     ladder: "none",
     masks: "none",
     writes: "none",
+    reads: "none",
   },
   testFailSend: {
     role: "infrastructure",
@@ -299,6 +333,7 @@ export const ENTRY_KINDS = {
     ladder: "none",
     masks: "none",
     writes: "none",
+    reads: "none",
   },
   testClock: {
     role: "infrastructure",
@@ -307,6 +342,7 @@ export const ENTRY_KINDS = {
     ladder: "none",
     masks: "none",
     writes: "none",
+    reads: "none",
   },
   authMe: {
     role: "infrastructure",
@@ -315,6 +351,7 @@ export const ENTRY_KINDS = {
     ladder: "none",
     masks: "none",
     writes: "none",
+    reads: "none",
   },
   authLogin: {
     role: "infrastructure",
@@ -323,6 +360,7 @@ export const ENTRY_KINDS = {
     ladder: "none",
     masks: "none",
     writes: "none",
+    reads: "none",
   },
   authCallback: {
     role: "infrastructure",
@@ -331,6 +369,7 @@ export const ENTRY_KINDS = {
     ladder: "none",
     masks: "none",
     writes: "none",
+    reads: "none",
   },
   authRefresh: {
     role: "infrastructure",
@@ -339,6 +378,7 @@ export const ENTRY_KINDS = {
     ladder: "none",
     masks: "none",
     writes: "none",
+    reads: "none",
   },
   authLogout: {
     role: "infrastructure",
@@ -347,6 +387,7 @@ export const ENTRY_KINDS = {
     ladder: "none",
     masks: "none",
     writes: "none",
+    reads: "none",
   },
   fileUpload: {
     role: "infrastructure",
@@ -355,6 +396,7 @@ export const ENTRY_KINDS = {
     ladder: "none",
     masks: "none",
     writes: "none",
+    reads: "none",
   },
   fileDownload: {
     role: "infrastructure",
@@ -363,6 +405,7 @@ export const ENTRY_KINDS = {
     ladder: "none",
     masks: "none",
     writes: "none",
+    reads: { none: "the read that served the file's key disclosed it" },
   },
   realtimeEvents: {
     role: "infrastructure",
@@ -372,6 +415,7 @@ export const ENTRY_KINDS = {
     // Its event frames; a stream of completion notices alone carries only keys.
     masks: "body",
     writes: "none",
+    reads: { none: "a push leaves tagged fields out, and the listener refetches" },
   },
   uiHost: {
     role: "infrastructure",
@@ -380,6 +424,7 @@ export const ENTRY_KINDS = {
     ladder: "none",
     masks: "none",
     writes: "none",
+    reads: "none",
   },
   // HTTP — a gateway's own, under its reserved prefix.
   gatewayHealth: {
@@ -389,6 +434,7 @@ export const ENTRY_KINDS = {
     ladder: "none",
     masks: "none",
     writes: "none",
+    reads: "none",
   },
   gatewayApps: {
     role: "infrastructure",
@@ -397,6 +443,7 @@ export const ENTRY_KINDS = {
     ladder: "none",
     masks: "none",
     writes: "none",
+    reads: "none",
   },
   // Non-HTTP.
   reactor: {
@@ -406,6 +453,7 @@ export const ENTRY_KINDS = {
     ladder: "body",
     masks: "none",
     writes: "body",
+    reads: "none",
   },
   workflowEventStart: {
     role: "internal",
@@ -414,6 +462,7 @@ export const ENTRY_KINDS = {
     ladder: "body",
     masks: "none",
     writes: "body",
+    reads: "none",
   },
   projectionFold: {
     role: "internal",
@@ -422,6 +471,7 @@ export const ENTRY_KINDS = {
     ladder: "none",
     masks: "none",
     writes: "none",
+    reads: "none",
   },
   timer: {
     role: "internal",
@@ -430,6 +480,7 @@ export const ENTRY_KINDS = {
     ladder: "none",
     masks: "none",
     writes: "body",
+    reads: "none",
   },
   brokerConsumer: {
     role: "internal",
@@ -438,6 +489,7 @@ export const ENTRY_KINDS = {
     ladder: "none",
     masks: "none",
     writes: "none",
+    reads: "none",
   },
   outboxRelay: {
     role: "internal",
@@ -446,6 +498,7 @@ export const ENTRY_KINDS = {
     ladder: "none",
     masks: "none",
     writes: "none",
+    reads: "none",
   },
   inboxPurge: {
     role: "internal",
@@ -454,6 +507,7 @@ export const ENTRY_KINDS = {
     ladder: "none",
     masks: "none",
     writes: "none",
+    reads: "none",
   },
 } as const satisfies Record<
   string,
@@ -464,6 +518,7 @@ export const ENTRY_KINDS = {
     ladder: LadderKind;
     masks: EntryMasks;
     writes: EntryWrites;
+    reads: EntryReads;
   }
 >;
 
@@ -732,10 +787,12 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
   }
 
   // File routes: a hosted File-bearing aggregate over an objectStore the
-  // deployable binds.  They sit at the root, outside the api base.
+  // deployable binds.  A live backend serves them under the api base like every
+  // other domain route.
   if (servesFiles(d, contexts, sys)) {
-    http("fileUpload", "post", "/files");
-    http("fileDownload", "get", "/files/{key}", {
+    const filesPath = live ? FILES_PATH : ROOT_FILES_PATH;
+    http("fileUpload", "post", filesPath);
+    http("fileDownload", "get", `${filesPath}/{key}`, {
       rowScopes: fileHolderTargets(contexts),
       checks: [{ step: "load" }],
     });
@@ -781,28 +838,27 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
 
     for (const wf of ctx.workflows) {
       const base = `${API_BASE_PATH}/workflows/${snake(wf.name)}`;
-      const runPath = `${API_BASE_PATH}${workflowRunPath(wf)}`;
       const owner = { context, workflow: wf.name };
-      if (workflowEmitsCommandRoute(wf) && mounted) {
-        http("workflowStart", "post", runPath, {
+      for (const { wf: start } of mounted ? commandStarts(wf) : []) {
+        http("workflowStart", "post", `${API_BASE_PATH}${workflowRunPath(start)}`, {
           tenancy: callerTenant,
-          gates: workflowGates(wf.statements, ctx, "start"),
+          gates: workflowGates(start.statements, ctx, "start"),
           owner,
           // The gates of a handler the body sends to refuse this route's
           // caller, so the ladder names them; the route's own gates alone say
           // whether it is open to a caller who is not signed in.
           checks: bodyLadder([
-            ...workflowGates(wf.statements, ctx, "start"),
-            ...sentHandlers(wf, contexts).flatMap((s) =>
+            ...workflowGates(start.statements, ctx, "start"),
+            ...sentHandlers(start, contexts).flatMap((s) =>
               routedGates(s.routed, s.context).map((g) => g.expr),
             ),
           ]),
-          maskPoints: responsePoints(wf.returnType, ctx, contexts),
+          maskPoints: responsePoints(start.returnType, ctx, contexts),
           rowScopes: bodyTargets(
             ctx,
             contexts,
-            commandCreates(wf).map((c) => c.statements),
-            commandCreates(wf).flatMap((c) => c.savesAtExit),
+            commandCreates(start).map((c) => c.statements),
+            commandCreates(start).flatMap((c) => c.savesAtExit),
           ),
         });
       }
@@ -840,7 +896,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
         owner,
         rowScopes: projectionReadTargets(p, ctx, contexts),
         checks: projectionLadder(p),
-        maskPoints: projectionReadTargets(p, ctx, contexts).map(projectionMaskPoint),
+        maskPoints: projectionPoints(p, ctx, contexts),
       };
       if (isMaterializedProjection(p)) {
         http("projectionList", "get", base, read);
@@ -882,9 +938,17 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
       if (action) {
         const agg = action.aggregate;
         const ref = actionRef(action, ctx);
+        // A permission probe's body evaluates the read gate enrichment put in
+        // front of it, so a `requires true` operation alone does not open it.
+        const probeReadGates =
+          action.kind === "gateProbe"
+            ? handler.statements.flatMap((s) =>
+                s.kind === "requires" && s.readGateOf ? [s.expr] : [],
+              )
+            : [];
         http(action.kind, method, path, {
           tenancy: tenancyOn ? classifyTenantStance(agg, sys) : "none",
-          gates: operationEntryGates(ref, agg, ctx),
+          gates: [...probeReadGates, ...operationEntryGates(ref, agg, ctx)],
           owner: {
             context: ctx.name,
             aggregate: agg.name,
@@ -915,7 +979,10 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
         },
         rowScopes: bodyTargets(ctx, contexts, [handler.statements]),
         checks: bodyLadder(gates),
-        maskPoints: responsePoints(handler.returnType, ctx, contexts),
+        maskPoints: [
+          ...responsePoints(handler.returnType, ctx, contexts),
+          ...readPoints(handler, ctx, contexts),
+        ],
       });
     }
   }
@@ -1045,7 +1112,11 @@ function servesFiles(
   contexts: readonly BoundedContextIR[],
   sys: SystemIR,
 ): boolean {
-  if (!contexts.some((c) => c.aggregates.some(aggregateHasFileField))) return false;
+  // The entry surface is the node deployable's, which looks inside value objects.
+  const holdsFile = contexts.some((c) =>
+    c.aggregates.some((a) => aggregateHasFileField(a, c.valueObjects)),
+  );
+  if (!holdsFile) return false;
   const wired = new Set(d.dataSourceNames);
   const store = sys.dataSources.find((r) => wired.has(r.name) && r.kind === "objectStore");
   return !!store && sys.storages.some((s) => s.name === store.storageName);
@@ -1219,6 +1290,97 @@ function responsePoints(
   };
   visit(t);
   return out;
+}
+
+/** The points of the rows `handler` answers that are no aggregate's response: a
+ *  projection's, a workflow's instances, a row's history or stored events.
+ *  Each is a read of its own in the body, answered when the result type names
+ *  the rows it binds, so a body that only counts a history answers none. */
+function readPoints(
+  handler: Pick<CommandHandlerIR | QueryHandlerIR, "statements" | "returnType">,
+  host: BoundedContextIR,
+  contexts: readonly BoundedContextIR[],
+): MaskPoint[] {
+  const answered = new Set<string>();
+  const name = (t: TypeIR | undefined): void => {
+    if (!t) return;
+    if (t.kind === "entity" || (t.kind === "primitive" && t.name === AUDIT_ENTRY_AGGREGATE))
+      answered.add(t.name);
+    else if (t.kind === "array") name(t.element);
+    else if (t.kind === "optional") name(t.inner);
+    else if (t.kind === "genericInstance") name(t.arg);
+    else if (t.kind === "union") t.variants.forEach(name);
+  };
+  name(handler.returnType);
+  // An instance read is answered as a record its handler names freely.
+  const record = host.payloads.some((p) => p.kind !== "event" && answered.has(p.name));
+  const out = new Map<string, MaskPoint>();
+  const add = (p: MaskPoint): void => {
+    out.set(JSON.stringify(p), p);
+  };
+  const visit = (s: WorkflowStmtIR): void => {
+    switch (s.kind) {
+      case "projection-let": {
+        const p = (host.projections ?? []).find((x) => x.name === s.projectionName);
+        if (p && answered.has(p.name)) projectionPoints(p, host, contexts).forEach(add);
+        return;
+      }
+      case "instance-let":
+        if (record) add({ kind: "workflowInstance", context: host.name, workflow: s.workflowName });
+        return;
+      case "history-let":
+        if (answered.has(AUDIT_ENTRY_AGGREGATE))
+          add({ kind: "history", context: host.name, aggregate: s.aggName });
+        return;
+      case "event-stream-let":
+        if (answered.has(eventStreamUnionName(s.aggName)))
+          add({ kind: "eventStream", context: host.name, aggregate: s.aggName });
+        return;
+      // Aggregate rows are the response record's own point, and the rest
+      // read no rows; a nested body is walked by the caller.
+      case "precondition":
+      case "requires":
+      case "emit":
+      case "factory-let":
+      case "repo-let":
+      case "expr-let":
+      case "assign":
+      case "repo-run":
+      case "op-call":
+      case "repo-delete":
+      case "resource-call":
+      case "domain-service-call":
+      case "fail":
+      case "not-found":
+      case "send":
+      case "for-each":
+      case "if-let":
+      case "if":
+      case "variant-match":
+      case "with-user":
+      case "with-tenant":
+        return;
+      default: {
+        const never: never = s;
+        void never;
+      }
+    }
+  };
+  for (const s of handler.statements) walkWorkflowStmtsDeep(s, visit);
+  return [...out.values()];
+}
+
+/** The points a read of projection `p` answers through. */
+function projectionPoints(
+  p: ProjectionIR,
+  host: BoundedContextIR,
+  contexts: readonly BoundedContextIR[],
+): MaskPoint[] {
+  const through = p.query ? { through: { context: host.name, projection: p.name } } : {};
+  return projectionReadTargets(p, host, contexts).map((t) => ({
+    ...projectionMaskPoint(t),
+    ...through,
+  }));
 }
 
 /** The mask point of one row a projection read goes through. */

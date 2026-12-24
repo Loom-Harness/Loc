@@ -17,6 +17,7 @@ import {
   NOBODY,
   revealsToNobody,
 } from "../enrich/mask-flow.js";
+import { existsReadGates, readGatesOf } from "../enrich/mask-gates.js";
 import type {
   BoundedContextIR,
   ExprIR,
@@ -77,6 +78,8 @@ export interface Exposure {
   /** The masked fields it accepts the exit of; empty when it waives none and
    *  no other rule asks for it. */
   waives: readonly string[];
+  /** The read-gated aggregates it lets a read tell a row of. */
+  rows: readonly string[];
   /** It answers a rule about the field that takes the value (an event log, a
    *  broker), whatever the value was computed from. */
   asked: boolean;
@@ -89,6 +92,7 @@ const LISTED_AGAIN = "listed again under the entry point that declares it";
 const NOT_AT_RUN_TIME = "runs in no request";
 const MIGRATION = "a migration declares it, outside every context (`migrationCopies`)";
 const BROWSER = "the browser holds only responses already redacted";
+const SERVED_NAMES = "reads `served`, which names a row and its fields and holds no value of them";
 
 /** Whether a body of each kind can leave a value for somebody else.  Total
  *  over the kinds, so a new kind of body says which it is. */
@@ -98,6 +102,7 @@ const STORES: Record<BodyKind, typeof FOLLOWED | { not: string }> = {
   destroy: FOLLOWED,
   applier: FOLLOWED,
   observer: FOLLOWED,
+  "read-observer": { not: SERVED_NAMES },
   stamp: FOLLOWED,
   "domain-service": FOLLOWED,
   "command-handler": FOLLOWED,
@@ -126,6 +131,7 @@ const STORES: Record<BodyKind, typeof FOLLOWED | { not: string }> = {
   "write-scope": { not: NO_WRITE },
   "save-precondition": { not: NO_WRITE },
   "observer-guard": { not: NO_WRITE },
+  "read-observer-guard": { not: NO_WRITE },
   "find-gate": { not: NO_WRITE },
   "find-filter": { not: NO_WRITE },
   "criterion-argument": { not: NO_WRITE },
@@ -340,7 +346,7 @@ export function migrationCopies(loom: LoomModel): { stores: MaskedStore[]; expos
       store: () => {},
       accept: (e, waived) => {
         const at = e.origin ? { origin: e.origin } : {};
-        accepted.set(e, { source, waives: [...waived.keys()], asked: false, ...at });
+        accepted.set(e, { source, waives: [...waived.keys()], rows: [], asked: false, ...at });
       },
     });
     const taker = maskScope(to.ctx);
@@ -358,7 +364,8 @@ export function migrationCopies(loom: LoomModel): { stores: MaskedStore[]; expos
 }
 
 /** True when `e` is written `exposed(…)`. */
-const isExposed = (e: ExprIR): boolean => e.kind === "paren" && e.exposed === true;
+const isExposed = (e: ExprIR): e is ExprIR & { kind: "paren" } =>
+  e.kind === "paren" && e.exposed === true;
 
 // ── The event log ────────────────────────────────────────────────────────────
 
@@ -505,13 +512,21 @@ export function exposures(ctx: BoundedContextIR, sys: SystemIR | undefined): Exp
   for (const [e, members] of secretFilters(ctx, contextsOf(sys, ctx)).waived) {
     waives.set(e, [...new Set([...(waives.get(e) ?? []), ...members])]);
   }
+  const gates = readGatesOf(contextsOf(sys, ctx), ctx);
   const asked = new Set<ExprIR>(maskedStateLoggedInClear(ctx).accepted);
   for (const m of sys ? brokerMasks(sys) : []) for (const w of m.writes) asked.add(w);
   const out = new Map<ExprIR, Exposure>();
   forEachContextExpr(ctx, ({ expr, source }) => {
     if (!isExposed(expr) || out.has(expr)) return;
     const at = expr.origin ? { origin: expr.origin } : {};
-    out.set(expr, { source, waives: waives.get(expr) ?? [], asked: asked.has(expr), ...at });
+    const rows = existsReadGates(expr.inner, gates).map((g) => g.aggregate);
+    out.set(expr, {
+      source,
+      waives: waives.get(expr) ?? [],
+      rows,
+      asked: asked.has(expr),
+      ...at,
+    });
   });
   return [...out.values()];
 }

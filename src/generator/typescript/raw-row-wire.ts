@@ -26,13 +26,13 @@
 // cannot spell the instant a second way.
 
 import { absenceProbe, isFlattenedValueObject } from "../../ir/plan/value-object-columns.js";
-import type { EnrichedBoundedContextIR, TypeIR, WireField } from "../../ir/types/loom-ir.js";
+import type { BoundedContextIR, TypeIR, WireField } from "../../ir/types/loom-ir.js";
 import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import { forApiRead } from "../../ir/util/wire-access.js";
 import { nestedKey } from "../../util/naming.js";
 import { ref } from "../_imports/symbol.js";
 import { tsLocal } from "../_imports/ts.js";
-import { canonicalIsoExpr } from "./repository-wire-builder.js";
+import { canonicalIsoExpr, fileUrlExpr } from "./repository-wire-builder.js";
 
 /** The emitted helper's name.  `__`-prefixed like `__intWire`, the other
  *  module-level helper the projection emitters write into generated files. */
@@ -79,6 +79,23 @@ export function rawDecimalFields(shape: readonly WireField[] | undefined): strin
     .map((f) => f.name);
 }
 
+function isFileWireType(t: TypeIR): boolean {
+  if (t.kind === "optional") return isFileWireType(t.inner);
+  if (t.kind === "array") return isFileWireType(t.element);
+  return t.kind === "primitive" && t.name === "File";
+}
+
+/** The raw-row prop names a read route over `shape` answers as files. */
+export function rawFileFields(shape: readonly WireField[] | undefined): string[] {
+  return (shape ?? [])
+    .filter((f) => f.source !== "id" && isFileWireType(f.type))
+    .map((f) => f.name);
+}
+
+/** A file, or a list of them, off a raw row, each with the address its key gives. */
+const fileWire = (read: string): string =>
+  `((v: unknown) => { const at = (f: { key: string }) => ({ ...f, url: ${fileUrlExpr("f")} }); return v == null ? null : Array.isArray(v) ? v.map(at) : at(v as { key: string }); })(${read})`;
+
 const decimalWire = (read: string): string =>
   `((v: unknown) => (v == null ? null : Array.isArray(v) ? v.map(Number) : Number(v)))(${read})`;
 
@@ -86,14 +103,10 @@ const decimalWire = (read: string): string =>
  *  rebuilt as the NESTED object its response DTO declares (its leaves live in
  *  separate props — see `ir/plan/value-object-columns.ts`); every other field is the prop itself,
  *  through the instant helper when it carries a `datetime`. */
-function rawWireValue(
-  rowExpr: string,
-  name: string,
-  t: TypeIR,
-  ctx: EnrichedBoundedContextIR,
-): string {
+function rawWireValue(rowExpr: string, name: string, t: TypeIR, ctx: BoundedContextIR): string {
   if (isFlattenedValueObject(t, ctx)) return voWireExpr(rowExpr, name, t, ctx);
   if (isInstantWireType(t)) return `${RAW_INSTANT}(${rowExpr}.${name})`;
+  if (isFileWireType(t)) return fileWire(`${rowExpr}.${name}`);
   return isDecimalWireType(t) ? decimalWire(`${rowExpr}.${name}`) : `${rowExpr}.${name}`;
 }
 
@@ -109,12 +122,7 @@ function rawWireValue(
  *  unconditionally — its leaves reading null is the partial-read-model story
  *  every scalar column shares (a fold writes only the fields its event carries),
  *  not something to special-case for a value object. */
-function voWireExpr(
-  rowExpr: string,
-  prop: string,
-  t: TypeIR,
-  ctx: EnrichedBoundedContextIR,
-): string {
+function voWireExpr(rowExpr: string, prop: string, t: TypeIR, ctx: BoundedContextIR): string {
   const optional = t.kind === "optional";
   const inner = optional ? t.inner : t;
   if (inner.kind !== "valueobject") return `${rowExpr}.${prop}`;
@@ -139,7 +147,7 @@ const optionalOf = (t: TypeIR): TypeIR => ({ kind: "optional", inner: t });
  *  per-field projection `rawRowWireObject` builds. */
 export function needsWireProjection(
   shape: readonly WireField[] | undefined,
-  ctx: EnrichedBoundedContextIR,
+  ctx: BoundedContextIR,
 ): boolean {
   return (shape ?? []).some((f) => f.source !== "id" && isFlattenedValueObject(f.type, ctx));
 }
@@ -151,7 +159,7 @@ export function needsWireProjection(
 export function rawRowWireObject(
   rowExpr: string,
   shape: readonly WireField[],
-  ctx: EnrichedBoundedContextIR,
+  ctx: BoundedContextIR,
 ): string {
   const entries = shape.map((f) =>
     f.source === "id"
@@ -168,11 +176,13 @@ export function rawRowWireExpr(
   rowExpr: string,
   instants: readonly string[],
   decimals: readonly string[] = [],
+  files: readonly string[] = [],
 ): string {
-  if (instants.length === 0 && decimals.length === 0) return rowExpr;
+  if (instants.length === 0 && decimals.length === 0 && files.length === 0) return rowExpr;
   const conv = [
     ...instants.map((n) => `${n}: ${RAW_INSTANT}(${rowExpr}.${n})`),
     ...decimals.map((n) => `${n}: ${decimalWire(`${rowExpr}.${n}`)}`),
+    ...files.map((n) => `${n}: ${fileWire(`${rowExpr}.${n}`)}`),
   ].join(", ");
   return `{ ...${rowExpr}, ${conv} }`;
 }

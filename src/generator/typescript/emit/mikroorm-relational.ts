@@ -66,7 +66,6 @@ import {
   valueCollectionRows,
 } from "../repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js";
-import { inRowTenant } from "../row-tenant.js";
 import { expectedParam } from "../save-precondition-repo.js";
 import {
   applySavedVersion,
@@ -85,11 +84,7 @@ import {
   stampUpsertCall,
   updateStampEntries,
 } from "./audit-stamp.js";
-import {
-  MIKRO_OUTBOX_DRAIN_LINES,
-  mikroOutboxRecordLine,
-  mikroSaveTxLines,
-} from "./mikroorm-config.js";
+import { mikroSaveDispatchLines, mikroSaveTxLines } from "./mikroorm-config.js";
 import {
   joinRowClassOf,
   partRowClassOf,
@@ -189,7 +184,8 @@ function assocSaveLines(agg: EnrichedAggregateIR, emVar: string, indent: string)
     return [
       `${indent}// Full-list replace of the '${a.fieldName}' reference set.`,
       `${indent}await ${emVar}.nativeDelete(${jc}, { ${oc}: aggregate.id as string });`,
-      `${indent}for (const t of aggregate.${a.fieldName}) {`,
+      // `X id[]` is a set: an id given twice is one join row, as on drizzle.
+      `${indent}for (const t of new globalThis.Set(aggregate.${a.fieldName})) {`,
       `${indent}  await ${emVar}.insert(${jc}, { ${oc}: aggregate.id as string, ${tc}: t as string });`,
       `${indent}}`,
     ];
@@ -1039,10 +1035,9 @@ export function renderMikroRepository(
       : versioned
         ? `  async save(aggregate: ${agg.name}, expectedVersion?: number): Promise<void> {`
         : `  async save(aggregate: ${agg.name}): Promise<void> {`,
-    ...MIKRO_OUTBOX_DRAIN_LINES,
     versioned && savedVersionDecl("    "),
     ...refPortLines(agg, ctx, foreign, "mikroorm"),
-    ...mikroSaveTxLines([
+    ...mikroSaveTxLines(agg, [
       // Reference admission first, so a refused reference writes nothing.
       ...(membership ? mikroInviteGuardLines(membership) : []),
       ...mikroRefAdmissionLines(agg, ctx, foreign),
@@ -1057,15 +1052,11 @@ export function renderMikroRepository(
         "    ",
         ctx,
       ),
-      mikroOutboxRecordLine(agg),
     ]),
     versioned && applySavedVersion("    "),
     `    requestLog().debug({ event: "repository_save", aggregate: "${agg.name}", id: aggregate.id as string });`,
     "",
-    `    for (const event of dispatchAfterCommit) {`,
-    `      requestLog().info({ event: "event_dispatched", event_type: (event as { type: string }).type, aggregate: "${agg.name}", id: aggregate.id as string });`,
-    `      await ${inRowTenant(agg, "this.events.dispatch(event)")};`,
-    `    }`,
+    ...mikroSaveDispatchLines(agg),
     `  }`,
   ];
 

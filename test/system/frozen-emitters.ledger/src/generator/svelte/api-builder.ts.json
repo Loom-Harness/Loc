@@ -1,6 +1,6 @@
 {
   "kind": "flow-through",
-  "why": "Flow-through of a shared builder: _frontend's zod schemas are references now, so svelte's two api builders pass their text through declareLocals, which spells them and refuses one nothing declares. Output unchanged on every pack. Generated names read as words (#7747): the shared API client, form runtime and pack templates name their locals, hooks and search schemas once for every frontend, so the frozen ones follow; names only, no new rendering.",
-  "reviewUntil": "2027-01-22",
-  "hash": "c0e7ff0014904a8208759b47311459d29363ed22faeda6c288525cd745179617"
+  "why": "The shared gate on a form's separate input type is renamed (formStateDiffers): svelte's api builder calls it by its new name; an optional enum in a form now has the alias too, on every frontend.",
+  "reviewUntil": "2027-01-23",
+  "hash": "9f97976431217c733ea0915baa9b709c3e9192ee7ce6ec080bc4c54cb18bfb58"
 }

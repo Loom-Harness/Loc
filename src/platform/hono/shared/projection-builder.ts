@@ -9,12 +9,14 @@ import {
   opProjectionList,
   SCHEMA_NAMES,
 } from "../../../generator/_symbols/plan.js";
+import { databaseUnavailableArmLines } from "../../../generator/typescript/database-unavailable-arm.js";
 import { authModule, barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import {
   needsWireProjection,
   RAW_INSTANT_FN,
   rawDecimalFields,
+  rawFileFields,
   rawInstantFields,
   rawRowWireExpr,
   rawRowWireObject,
@@ -22,6 +24,7 @@ import {
 } from "../../../generator/typescript/raw-row-wire.js";
 import type { TsRenderContext } from "../../../generator/typescript/render-expr.js";
 import { renderModuleExpr as renderTsExpr } from "../../../generator/typescript/render-module-expr.js";
+import { hydrateValueObjectColumns } from "../../../generator/typescript/repository-find-hydrate.js";
 import { T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../generator/typescript/wire-policy-ts.js";
 import { foldTenancyFor } from "../../../ir/enrich/fold-tenancy.js";
@@ -271,7 +274,9 @@ function emitFoldHandler(
     ...seeds.flatMap((sd) => sd.pre),
     ...(announced ? [`  const __key = ${keyExpr};`] : []),
     `  ${announced ? "const __saved = " : ""}await ${foldIntoProjectionStore(p, "db", "__tenant", why)}${announced ? "__key" : keyExpr}, ${event}{${seed === "" ? "" : ` ${seed} `}}, (state) => {`,
-    ...foldSteps(p, h).map((step) => `  ${renderFoldStep(step, foldContext(p), ctxDecls)}`),
+    ...foldSteps(p, h).map(
+      (step) => `  ${renderFoldStep(step, foldContext(p, ctxDecls), ctxDecls)}`,
+    ),
     `  });`,
     // A redelivered event saves nothing, so it announces nothing.
     ...(announced
@@ -311,12 +316,15 @@ function tsRowSeed(sd: FoldRowSeed): string {
 /** One fold step (`foldSteps`) as TypeScript against the loaded row `state`. */
 /** The fold's render context: a state field read in an expression is the
  *  domain value, decoded from the column representation `toColumn` stores. */
-function foldContext(p: ProjectionIR): TsRenderContext {
+function foldContext(p: ProjectionIR, decls?: EnrichedBoundedContextIR): TsRenderContext {
   const types = new Map(p.stateFields.map((f) => [f.name, f.type] as const));
   return {
     thisName: "state",
     propExpr: (name) => {
       const t = types.get(name);
+      // A value object is its leaf columns: the row has no prop of its name.
+      if (t && decls && isFlattenedValueObject(t, decls))
+        return hydrateValueObjectColumns(name, t, "state", decls);
       const prim = unwrapOptional(t);
       if (prim?.kind !== "primitive" || (prim.name !== "money" && prim.name !== "decimal"))
         return undefined;
@@ -587,7 +595,7 @@ function emitProjectionReaders(
     ? rawRowWireObject("row", p.wireShape ?? [], ctx)
     : masks.length > 0 && instants.length === 0 && decimals.length === 0
       ? "{ ...row }"
-      : rawRowWireExpr("row", instants, decimals);
+      : rawRowWireExpr("row", instants, decimals, rawFileFields(p.wireShape));
   return [
     `export async function ${projectionRowsReaderName(p)}(db: ${db}): Promise<${rowType}[]> {`,
     ...principal,
@@ -711,6 +719,7 @@ function emitProjectionRoutes(
       nest ||
       instants.length > 0 ||
       rawDecimalFields(p.wireShape).length > 0 ||
+      rawFileFields(p.wireShape).length > 0 ||
       projectionRowMasks(p).length > 0
         ? `rows.map(${projectionWireName(p)})`
         : "rows";
@@ -761,6 +770,7 @@ function emitProjectionRoutes(
   // this one was serving a 404 as a 500 on node alone (java/python/dotnet/elixir
   // all answer 404), and adding the 403 arm meant adding the handler regardless.
   out.push(`  app.onError((err, c) => {`);
+  out.push(...databaseUnavailableArmLines());
   out.push(`    const traceId = c.get("requestId") ?? "";`);
   out.push(
     `    const problem = (status: ${[...new Set(anyGate ? [forbiddenStatus, notFoundStatus, wireStatus("internal")] : [notFoundStatus, wireStatus("internal")])].sort((a, b) => a - b).join(" | ")}, title: string, detail: string, code: string, params?: Record<string, unknown>) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...problemParams(code, c.req.path, params) }), status, { "content-type": "application/problem+json", "x-request-id": traceId });`,

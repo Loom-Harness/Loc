@@ -371,12 +371,12 @@
       "path": "/api/members",
       "status": 422,
       "body": {
-        "code": "People.Member.rule.emailMustBeAnAddress",
-        "detail": "Email must be an address",
+        "code": "People.Member.rule.emailMustBeGiven",
+        "detail": "Email must be given",
         "errors": [
           {
-            "code": "People.Member.rule.emailMustBeAnAddress",
-            "message": "Email must be an address",
+            "code": "People.Member.rule.emailMustBeGiven",
+            "message": "Email must be given",
             "params": {
               "email": null
             },
@@ -468,14 +468,14 @@
       "path": "/api/members",
       "status": 409,
       "body": {
-        "code": "problem.unique-conflict",
-        "detail": "A resource with these values already exists.",
+        "code": "problem.state-gate",
+        "detail": "an open invite exists for this address; revoke it first, then invite again",
         "instance": "/api/members",
         "params": {
           "type": "People.Member"
         },
         "status": 409,
-        "title": "Conflict",
+        "title": "Disallowed",
         "type": "about:blank"
       }
     },
@@ -515,14 +515,14 @@
       "path": "/api/members",
       "status": 409,
       "body": {
-        "code": "problem.unique-conflict",
-        "detail": "A resource with these values already exists.",
+        "code": "problem.state-gate",
+        "detail": "this address already has a membership in this tenant",
         "instance": "/api/members",
         "params": {
           "type": "People.Member"
         },
         "status": 409,
-        "title": "Conflict",
+        "title": "Disallowed",
         "type": "about:blank"
       }
     },

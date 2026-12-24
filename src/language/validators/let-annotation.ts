@@ -4,25 +4,34 @@
 
 import type { ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
-import { isLetStmt, type Model } from "../generated/ast.js";
-import { envForNode, isAssignable, resolveTypeRef, typeToString } from "../type-system.js";
+import { isLetStmt, type Model, type SendRhs } from "../generated/ast.js";
+import { envForNode, isAssignable, resolveTypeRef, type Ty, typeToString } from "../type-system.js";
+import { typingFor } from "../typing/shared.js";
 import { canPromoteLiteralTo } from "./_shared.js";
-import { misfit } from "./branch-values.js";
+import { type Misfit, misfit } from "./branch-values.js";
 import { modelContents } from "./model-contents.js";
+
+/** The answer of a `send` that does not fit.  A result that may be an error is a
+ *  union the body has to `match` first (`loom.workflow-send-result-unmatched`). */
+function sendMisfit(send: SendRhs, declared: Ty): Pick<Misfit, "type" | "branch"> | undefined {
+  const answer = typingFor(send).synthAt(send);
+  if (!answer || answer.kind === "unknown" || answer.kind === "union") return undefined;
+  return isAssignable(answer, declared) ? undefined : { type: answer };
+}
 
 export function checkLetAnnotations(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
-    // A `let` bound to a `send` carries no expression to compare with its
-    // declared type; the IR checks it against the handler's result.
-    if (!isLetStmt(node) || !node.type || !node.expr) continue;
+    if (!isLetStmt(node) || !node.type) continue;
     const declared = resolveTypeRef(node.type);
     // An unresolved declared type is reported where it is written.
     if (declared.kind === "unknown") continue;
-    const bad = misfit(
-      node.expr,
-      envForNode(node.expr),
-      (t, e) => isAssignable(t, declared) || canPromoteLiteralTo(e, declared),
-    );
+    const bad = node.send
+      ? sendMisfit(node.send, declared)
+      : misfit(
+          node.expr,
+          envForNode(node),
+          (t, e) => isAssignable(t, declared) || canPromoteLiteralTo(e, declared),
+        );
     if (bad) {
       accept(
         "error",
@@ -32,7 +41,7 @@ export function checkLetAnnotations(model: Model, accept: ValidationAcceptor): v
           declared: typeToString(declared),
           branch: bad.branch,
         }),
-        { node, property: "expr", code: "loom.let-type-mismatch" },
+        { node, property: node.send ? "send" : "expr", code: "loom.let-type-mismatch" },
       );
     }
   }

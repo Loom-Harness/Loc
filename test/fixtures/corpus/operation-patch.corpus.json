@@ -1,5 +1,5 @@
 {
-  "title": "patch(\u2026) in operation update: the scaffolded and a hand-written handler keep an absent field, clear on null and run the update's gate; a plain assigning update requires every field",
+  "title": "patch(\u2026) in operation update: the scaffolded and a hand-written handler keep an absent field, clear on null and run the update's gate; a plain assigning update clears no required field",
   "doc": "scaffold-macros",
   "backends": [
     "node"

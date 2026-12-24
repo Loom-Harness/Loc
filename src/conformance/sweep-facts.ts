@@ -29,8 +29,8 @@ import {
   eventOrg,
   TENANT_OWNED_TENANT_ID_FIELD,
 } from "../ir/util/tenant-stance.js";
-import { walkWorkflowStmtsDeep } from "../ir/util/walk.js";
-import { AUDIT_ENTRY_AGGREGATE } from "../util/builtin-type-names.js";
+import { walkExprChildren, walkExprDeep, walkWorkflowStmtsDeep } from "../ir/util/walk.js";
+import { ACCESS_RECORD, AUDIT_ENTRY_AGGREGATE } from "../util/builtin-type-names.js";
 import { snake, workflowStateTableName } from "../util/naming.js";
 import { routeSegmentFor, tableNameFor } from "../util/storage-names.js";
 
@@ -130,6 +130,19 @@ export interface TableFacts {
   readonly byEvents?: true;
 }
 
+/** A predicate of the model asks, per row of `about`, whether a row of the
+ *  read-gated `asked` exists: which rows of `about` come back tells what is in
+ *  rows the gate closes. */
+export interface AskedRow {
+  readonly asked: string;
+  readonly about: string;
+  /** The columns the two rows must share for the answer to be yes. */
+  readonly equal: readonly { readonly asked: string; readonly about: string }[];
+  /** The columns of the asked row compared with a value the caller sends: a
+   *  right guess and a wrong one are told apart. */
+  readonly sent: readonly string[];
+}
+
 export interface UserField {
   readonly name: string;
   readonly kind: "string" | "guid" | "bool" | "number" | "list";
@@ -151,7 +164,12 @@ export interface SweepFacts {
     readonly table: string;
     readonly roles: Readonly<Record<string, readonly string[]>>;
   };
+  /** The table of the built-in `AccessRecord`: one row per entry into a tenant
+   *  by a caller of another one, stored in the tenant he entered. */
+  readonly accessRecords?: string;
   readonly tables: readonly TableFacts[];
+  /** The rows a predicate asks about across a read gate. */
+  readonly asks: readonly AskedRow[];
   /** Every gate and mask the model writes, for choosing the callers. */
   readonly predicates: readonly ExprIR[];
   /** Declared rules the sweep does not judge, with the reason. */
@@ -255,6 +273,7 @@ export function sweepFacts(
       predicates.push(...requiresOf(h.statements));
     }
   }
+  const entries = pool.find((a) => a.builtin && a.name === ACCESS_RECORD);
   return {
     deployable: deployable.name,
     signIn: deployable.auth?.required === true,
@@ -273,10 +292,78 @@ export function sweepFacts(
           },
         }
       : {}),
+    ...(entries ? { accessRecords: tableOf(entries, pool) } : {}),
     tables,
+    asks: contexts.flatMap((c) => asksOf(c, contexts)),
     predicates,
     notJudged,
   };
+}
+
+/** What the criteria and retrievals of `ctx` ask about read-gated rows.  One
+ *  written `exposed(…)` says that much may be seen, and an aggregate a filter
+ *  or a row rule asks about decides whose rows a caller has, so its rows shape
+ *  answers by declaration. */
+function asksOf(ctx: BoundedContextIR, contexts: readonly BoundedContextIR[]): AskedRow[] {
+  const gated = new Set(contexts.flatMap((c) => c.policyReadGates.map((g) => g.aggregate)));
+  for (const c of contexts) {
+    const scopes = [
+      ...c.aggregates.flatMap((a) => a.contextFilters ?? []),
+      ...c.policyRowRules.map((r) => r.where),
+      ...[...c.policyReadLevels, ...c.policyWriteLevels].map((l) => l.where),
+    ];
+    for (const s of scopes)
+      walkExprDeep(s, (e) => {
+        if (e.kind === "exists") gated.delete(e.aggregate);
+      });
+  }
+  const out: AskedRow[] = [];
+  const ask = (about: string, e: ExprIR): void => {
+    if (e.kind === "paren" && e.exposed) return;
+    if (e.kind === "exists" && gated.has(e.aggregate)) {
+      const terms = conjuncts(e.where).flatMap((c) => comparedColumn(c, e.binding));
+      const equal = terms.flatMap((t) => (t.about ? [{ asked: t.asked, about: t.about }] : []));
+      const sent = terms.flatMap((t) => (t.about ? [] : [t.asked]));
+      if (terms.length > 0) out.push({ asked: e.aggregate, about, equal, sent });
+    }
+    walkExprChildren(e, { expr: (x) => ask(about, x) });
+  };
+  for (const c of ctx.criteria) if (c.targetType.kind === "entity") ask(c.targetType.name, c.body);
+  for (const r of ctx.retrievals)
+    if (r.targetType.kind === "entity") ask(r.targetType.name, r.where);
+  return out;
+}
+
+function conjuncts(e: ExprIR): ExprIR[] {
+  if (e.kind === "paren") return conjuncts(e.inner);
+  return e.kind === "binary" && e.op === "&&" ? [...conjuncts(e.left), ...conjuncts(e.right)] : [e];
+}
+
+/** `<binding>.<column> == this.<column>`, or `== <parameter>` (then without
+ *  `about`), either way round. */
+function comparedColumn(
+  e: ExprIR,
+  binding: string,
+): { readonly asked: string; readonly about?: string }[] {
+  if (e.kind !== "binary" || e.op !== "==") return [];
+  const asked = (x: ExprIR): string | undefined =>
+    x.kind === "member" && x.receiver.kind === "ref" && x.receiver.name === binding
+      ? snake(x.member)
+      : undefined;
+  const about = (x: ExprIR): string | undefined => {
+    if (x.kind === "member" && x.receiver.kind === "this") return snake(x.member);
+    if (x.kind === "id") return "id";
+    return x.kind === "ref" && x.refKind === "this-prop" ? snake(x.name) : undefined;
+  };
+  for (const [l, r] of [
+    [e.left, e.right],
+    [e.right, e.left],
+  ] as const) {
+    const [a, b] = [asked(l), about(r)];
+    if (a !== undefined && b !== undefined) return [{ asked: a, about: b }];
+    if (a !== undefined && r.kind === "ref" && r.refKind === "param") return [{ asked: a }];
+  }
+  return [];
 }
 
 /** The table an aggregate's rows live in: its own, or the topmost base's when

@@ -227,7 +227,7 @@ const GATE: Record<(typeof BACKENDS)[number], string> = {
 /** Each backend's paged-route `sort` default — the empty string every paged
  *  find reads as "the declared order, then `id`". */
 const SORT_DEFAULT: Record<(typeof BACKENDS)[number], string> = {
-  node: 'sort: z.string().default("")',
+  node: 'sort: z.enum(["id", "region", "rank", ""]).default("")',
   python: 'sort: str = ""',
   java: '@RequestParam(defaultValue = "") String sort',
   dotnet: '[FromQuery] string sort = ""',

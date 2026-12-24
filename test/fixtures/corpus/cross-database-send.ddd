@@ -30,11 +30,25 @@ system CrossDatabaseSend {
           send CreateOrder { ref: ref, bill: b }
         }
       }
+
+      // The answer is a money amount the body computes on: a re-run reads the
+      // same value back from the stored result.
+      workflow PriceTwice {
+        create(ref: string, cost: money): bool {
+          let p = send Billing.PriceBill { ref: ref, cost: cost }
+          return p + p > cost
+        }
+      }
     }
     context Billing has handlers {
       aggregate Bill is optimisticallyConcurrent, has crud {
         ref: string
         amt: int
+      }
+
+      published command PriceBill { ref: string, cost: money }
+      commandHandler PriceBillHandler(cmd: PriceBill): money {
+        return cmd.cost
       }
 
       published command OpenBill { ref: string, amt: int }
@@ -66,6 +80,7 @@ system CrossDatabaseSend {
     let bills = api.bills.all({ sort: "ref", dir: "asc" })
     expect(bills.items.length).toBe(2)
     expect(api.bills.getById(orders.items.first().bill).amt).toBe(5)
+    expect(api.priceTwice.run({ ref: "b0", cost: "1.25" })).toBe(true)
   }
 
   test e2e "each context's own routes run on its own database" against shop {
@@ -83,5 +98,6 @@ language Domain {
   term Order { plural: Orders }
   term OpenOnly { plural: OpenOnlies }
   term Checkout { plural: Checkouts }
+  term PriceTwice { plural: PriceTwices }
   term Bill { plural: Bills }
 }

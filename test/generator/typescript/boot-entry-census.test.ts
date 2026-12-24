@@ -49,6 +49,8 @@ const INDEX_LOCAL_IMPORTS = [
   /^\.\.\/platform\/migrate$/,
   /^\.\/schema$/,
   /^\.\.\/platform\/obs\/log$/,
+  // The watch around the server's own pool.
+  /^\.\.\/platform\/obs\/database$/,
   /^\.\.\/platform\/obs\/tracing$/,
   /^\.\.\/mikro-orm\.config$/,
   // mikroorm's schema bootstrap: the FK DDL applied right after
@@ -137,7 +139,8 @@ function indexViolations(index: string): string[] {
     out.push(`names start-up symbol \`${name}\` — it belongs in bootApp (boot.ts)`);
   }
   const code = codeOnly(index);
-  const boots = code.match(/\bawait bootApp\(db\)/g) ?? [];
+  // The server boots under the one-replica-at-a-time lock.
+  const boots = code.match(/\bawait (?:underBootLock\(\(\) => )?bootApp\(db\)/g) ?? [];
   if (boots.length !== 1) out.push(`calls \`await bootApp(db)\` ${boots.length} times, not once`);
   const bootAt = code.indexOf("bootApp(db)");
   const serveAt = code.indexOf("serve(");

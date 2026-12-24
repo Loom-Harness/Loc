@@ -24,13 +24,12 @@
 //      by `validators/payload.ts` (`loom.payload-name-conflict`).
 //   2. loom.duplicate-field          — property / derived / containment
 //      *field* names must be unique within an aggregate / value object /
-//      event (they all lower to one member of the wire shape).  Duplicate
+//      event / workflow / projection (they all lower to one member of the wire shape).  Duplicate
 //      entity-part *type* names and reserved `derived display`/`inspect`
 //      collisions are owned by `validators/structural.ts`; payload fields by
 //      `validators/payload.ts` (`loom.payload-duplicate-field`).
-//   3. loom.duplicate-parameter      — operation / function / create /
-//      destroy / commandHandler / queryHandler parameter names must be
-//      distinct.
+//   3. loom.duplicate-parameter      — parameter names must be distinct
+//      within every declaration that takes a parameter list.
 //   4. loom.duplicate-enum-value     — enum values must be distinct.
 //   5. loom.duplicate-handler        — within a context, a `commandHandler` /
 //      `queryHandler` name must not collide with another handler in the same
@@ -51,10 +50,13 @@ import { diagMessage } from "../../diagnostics/messages.js";
 import type {
   Aggregate,
   BoundedContext,
+  DomainService,
   EnumDecl,
   EventDecl,
   Model,
   Parameter,
+  PortDecl,
+  Property,
   ValueObject,
 } from "../generated/ast.js";
 import {
@@ -62,18 +64,20 @@ import {
   isBoundedContext,
   isCommandHandler,
   isContainment,
-  isCreate,
   isDerivedProp,
-  isDestroy,
+  isDomainService,
   isEntityPart,
   isEnumDecl,
   isEventDecl,
   isFunctionDecl,
   isOperation,
+  isPortDecl,
+  isProjection,
   isProperty,
   isQueryHandler,
   isRepository,
   isValueObject,
+  isWorkflow,
 } from "../generated/ast.js";
 import { modelContents } from "./model-contents.js";
 
@@ -119,6 +123,30 @@ function checkContextTypeNames(ctx: BoundedContext, accept: ValidationAcceptor):
       `event / enum names must be unique within a context (the later one silently replaces the first).`,
     accept,
   );
+}
+
+/** The context members a call or a clause finds by name within their kind. */
+const NAMED_KINDS: Readonly<Record<string, string>> = {
+  Channel: "channel",
+  Criterion: "criterion",
+  DomainService: "domainService",
+  PortDecl: "port",
+  Projection: "projection",
+  Retrieval: "retrieval",
+};
+
+/** Two members of one kind and name: a reference finds the first, and the
+ *  second's body is never used. */
+function checkNamedMembers(ctx: BoundedContext, accept: ValidationAcceptor): void {
+  for (const [type, kind] of Object.entries(NAMED_KINDS)) {
+    const named = ctx.members.filter((m): m is typeof m & { name: string } => m.$type === type);
+    reportDuplicates(
+      named.map((m) => ({ name: m.name, node: m })),
+      "loom.duplicate-declaration",
+      (name) => diagMessage("loom.duplicate-declaration", { ctx: ctx.name, kind, name }),
+      accept,
+    );
+  }
 }
 
 /** Application-layer handler names within a context — `commandHandler` /
@@ -255,17 +283,70 @@ function checkEnumValueNames(en: EnumDecl, accept: ValidationAcceptor): void {
   );
 }
 
-/** Parameter names within a single signature (operation / function / create /
- *  destroy). */
-function checkParamNames(
-  params: readonly Parameter[],
+/** The state fields of a workflow, or the columns of a projection. */
+function checkFieldNames(
+  fields: readonly Property[],
   owner: string,
   accept: ValidationAcceptor,
 ): void {
   reportDuplicates(
-    params.map((p) => ({ name: p.name, node: p })),
+    fields.map((f) => ({ name: f.name, node: f })),
+    "loom.duplicate-field",
+    (name) => `Duplicate field '${name}' in ${owner}.`,
+    accept,
+  );
+}
+
+/** A service's or port's operations are called by name, with no overloads. */
+function checkServiceOperationNames(
+  owner: DomainService | PortDecl,
+  accept: ValidationAcceptor,
+): void {
+  const what = isDomainService(owner) ? "domainService" : "port";
+  reportDuplicates(
+    owner.operations.map((o) => ({ name: o.name, node: o })),
+    "loom.duplicate-operation",
+    (name) => diagMessage("loom.duplicate-operation", { name, owner: `${what} '${owner.name}'` }),
+    accept,
+  );
+}
+
+type ParamOwner = Parameter["$container"];
+
+/** Every declaration that takes a parameter list, with the word its author
+ *  wrote for it.  Keyed by the grammar's own union, so a rule that gains a
+ *  parameter list does not compile until it is named here. */
+const PARAM_OWNER_WORD: Record<ParamOwner["$type"], string> = {
+  ActionDecl: "action",
+  CommandHandler: "commandHandler",
+  Component: "component",
+  Create: "create",
+  Criterion: "criterion",
+  Destroy: "destroy",
+  DomainServiceOperation: "operation",
+  FunctionDecl: "function",
+  Operation: "operation",
+  Page: "page",
+  PolicyDecl: "policy",
+  PortOperation: "port operation",
+  Projection: "projection",
+  QueryHandler: "queryHandler",
+  Retrieval: "retrieval",
+  UiFunction: "function",
+  WorkflowCreateDecl: "create",
+};
+
+function hasParams(node: AstNode): node is ParamOwner {
+  return Object.hasOwn(PARAM_OWNER_WORD, node.$type);
+}
+
+/** Parameter names within a single signature. */
+function checkParamNames(owner: ParamOwner, accept: ValidationAcceptor): void {
+  const label = `${PARAM_OWNER_WORD[owner.$type]}${owner.name ? ` '${owner.name}'` : ""}`;
+  reportDuplicates(
+    owner.params.map((p) => ({ name: p.name, node: p })),
     "loom.duplicate-parameter",
-    (name) => `Duplicate parameter '${name}' in ${owner}.`,
+    (name) => `Duplicate parameter '${name}' in ${label}.`,
     accept,
   );
 }
@@ -274,6 +355,7 @@ export function checkDuplicateNames(model: Model, accept: ValidationAcceptor): v
   for (const node of modelContents(model)) {
     if (isBoundedContext(node)) {
       checkContextTypeNames(node, accept);
+      checkNamedMembers(node, accept);
       checkHandlerNames(node, accept);
       checkRepositoryTargets(node, accept);
     } else if (isAggregate(node)) {
@@ -286,16 +368,12 @@ export function checkDuplicateNames(model: Model, accept: ValidationAcceptor): v
       checkMemberNamespace(`value object '${node.name}'`, node.members, accept);
     } else if (isEventDecl(node)) checkEventFieldNames(node, accept);
     else if (isEnumDecl(node)) checkEnumValueNames(node, accept);
+    else if (isProjection(node))
+      checkFieldNames(node.members.filter(isProperty), `projection '${node.name}'`, accept);
+    else if (isWorkflow(node))
+      checkFieldNames(node.members.filter(isProperty), `workflow '${node.name}'`, accept);
+    else if (isDomainService(node) || isPortDecl(node)) checkServiceOperationNames(node, accept);
 
-    if (isOperation(node)) checkParamNames(node.params, `operation '${node.name}'`, accept);
-    else if (isFunctionDecl(node)) checkParamNames(node.params, `function '${node.name}'`, accept);
-    else if (isCreate(node))
-      checkParamNames(node.params, `create${node.name ? ` '${node.name}'` : ""}`, accept);
-    else if (isDestroy(node))
-      checkParamNames(node.params, `destroy${node.name ? ` '${node.name}'` : ""}`, accept);
-    else if (isCommandHandler(node))
-      checkParamNames(node.params, `commandHandler '${node.name}'`, accept);
-    else if (isQueryHandler(node))
-      checkParamNames(node.params, `queryHandler '${node.name}'`, accept);
+    if (hasParams(node)) checkParamNames(node, accept);
   }
 }

@@ -6,7 +6,8 @@
 // typing session and the AST-level binding reader depend on it without
 // depending on each other.
 
-import type { Model } from "./generated/ast.js";
+import { type AstNode, AstUtils, type Stream, stream } from "langium";
+import { isSystem, type Model } from "./generated/ast.js";
 
 /** How to find the other documents of a root's import closure, keyed by the
  *  root itself (`registerTypingRoot`, called by `createDddServices` as each
@@ -32,4 +33,23 @@ export function registerTypingRoot(
  *  to a workspace). */
 export function composedFor(root: Model): Model[] {
   return composedRootsOf.get(root)?.(root) ?? [];
+}
+
+/** Every node of the project `node` belongs to: its own document first, then
+ *  the other documents of the import closure — never an unrelated file of the
+ *  workspace.  A declaration may sit in any of them, inside the `system` or in
+ *  a root-level `subdomain` / `context` that folds into it. */
+export function projectNodes(node: AstNode): Stream<AstNode> {
+  const root = AstUtils.findRootNode(node) as Model;
+  return stream([root, ...composedFor(root)]).flatMap((r) => AstUtils.streamAllContents(r));
+}
+
+/** The members of the project's single system, as seen from `node`: what every
+ *  `system { }` block of its import closure holds, and every root-level
+ *  declaration, which folds into that system.  Its own document's come first. */
+export function projectSystemMembers(node: AstNode): AstNode[] {
+  const root = AstUtils.findRootNode(node) as Model;
+  return [root, ...composedFor(root)].flatMap((r) =>
+    r.members.flatMap((m): AstNode[] => (isSystem(m) ? [...m.members] : [m])),
+  );
 }

@@ -1899,9 +1899,8 @@ system S {
 }`),
 
   // An e2e operation call's optional THIRD argument in a shape the renderer
-  // does not read — it used to be dropped silently, so a test that MEANT to
-  // send a stale `If-Match` sent none (M-T6.91).  `{ version: 1 }` is the
-  // natural misspelling of `{ ifMatch: 1 }`.
+  // does not read: a test that means to send a stale `If-Match` would send
+  // none.  `{ version: 1 }` is the natural misspelling of `{ ifMatch: 1 }`.
   "loom.e2e-call-options": withPlurals(`
 system S {
   subdomain D { context C has handlers {
@@ -6062,6 +6061,7 @@ system P {
     }`,
   ),
 
+  // A hand-written aggregate-shaped call on the reference pair.
   // --- hand-authored `area` identity (the clause census's `Area` fixture) --
   // All three arrived with the page-identity fix and are the next instance of
   // the pattern the lifecycle trio above records: a code landing on `main` with
@@ -7400,6 +7400,8 @@ const DRIVEN_ELSEWHERE: Record<string, string> = {
   "loom.migration-projection-column-start": "test/system/migration-projection-fill.test.ts",
   "loom.migration-projection-fill": "test/system/migration-projection-fill.test.ts",
   "loom.migration-stored-event": "test/system/migration-stored-events.test.ts",
+  "loom.migration-stored-json": "test/system/stored-json.test.ts",
+  "loom.migration-shared-table-rows": "test/system/stored-json.test.ts",
   // Phase ⑨, same reason: a declared enum value rename announces the JSON
   // places it cannot rewrite only on a generation that runs it, against a
   // BASELINE. The pointed-at file drives it on a document-shaped aggregate and

@@ -21,7 +21,7 @@
 // its own `JSON.parse(JSON.stringify(…))`.
 
 import { isBuiltinShared } from "../../util/builtin-type-names.js";
-import { snake } from "../../util/naming.js";
+import { inLanguageOf, snake } from "../../util/naming.js";
 import { PRINCIPAL_ROLE } from "../../util/principal.js";
 import { createRequestRecord } from "../plan/create-request.js";
 import { instanceReadsOf } from "../plan/instance-view.js";
@@ -57,6 +57,7 @@ import {
   type ApiOperationParamIR,
   operationCallName,
 } from "../util/api-surface.js";
+import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
 import {
   type ContractResponse,
   type ContractResponseField,
@@ -338,6 +339,7 @@ const fieldIR = record<FieldIR>("FieldIR", {
   optional: keep,
   provenanced: drop,
   sensitivity: drop,
+  subjectField: drop,
   access: drop,
   accessSource: drop,
   default: exprRule,
@@ -567,6 +569,15 @@ export function buildFrontendContract(
       sys.apis.flatMap((a) => a.routes),
       ctx,
     ),
+): FrontendContract {
+  return inLanguageOf(model, () => buildFrontendContractIn(model, sys, reads, operationsOf));
+}
+
+function buildFrontendContractIn(
+  model: EnrichedLoomModel,
+  sys: EnrichedSystemIR,
+  reads: ReadonlySet<string> | undefined,
+  operationsOf: (ctx: EnrichedBoundedContextIR) => readonly ApiOperationIR[],
 ): FrontendContract {
   const at = `system ${sys.name}`;
   const served = exposedContexts(sys);
@@ -1004,12 +1015,22 @@ function operationFacts(
   serverOnlyRole: boolean,
 ): OperationFacts {
   const domain = op.operation;
-  if (!domain) return {};
+  if (!domain) {
+    // Create and DELETE are lifted without their members; the member's gate
+    // still decides whether a client offers it.
+    const member = !agg
+      ? null
+      : op.kind === "create"
+        ? canonicalCreate(agg)
+        : op.kind === "destroy"
+          ? canonicalDestroy(agg)
+          : null;
+    const gates = member ? clientActionGates(member, serverOnlyRole) : undefined;
+    return gates ? { clientGates: gates } : {};
+  }
   const optional = [...maskedPatchParams(domain)];
   const clientGates =
-    op.kind === "operation" || op.kind === "destroy"
-      ? clientActionGates(domain, serverOnlyRole)
-      : undefined;
+    op.kind === "operation" ? clientActionGates(domain, serverOnlyRole) : undefined;
   const paramDefaults =
     op.kind === "operation"
       ? domain.params.flatMap((p) => (p.default ? [{ name: p.name, value: p.default }] : []))

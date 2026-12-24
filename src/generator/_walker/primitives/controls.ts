@@ -114,7 +114,6 @@ export function emitButton(
   ctx: WalkContext,
   depth: number,
 ): string {
-  void depth;
   // `onClick:` lambda named arg wires the button to
   // a multi-statement event handler.  Takes priority over `to:` if
   // both are written.
@@ -212,7 +211,7 @@ export function emitButton(
   if (!resolvedIconSvg && icon) {
     resolvedIconSvg = lookupBuiltinIcon(icon);
   }
-  return renderPrimitive(ctx, "primitive-button", {
+  const button = renderPrimitive(ctx, "primitive-button", {
     label: localizedText(call, ctx, "button", '"Button"'),
     toAttr: navigateTo ? navAttrFragment(navigateTo, ctx, "to") : "",
     hasText: positionalArgs(call).length > 0,
@@ -239,6 +238,20 @@ export function emitButton(
     testidAttr: testidAttr(call, ctx),
     styleAttr: styleAttr(call, ctx),
   });
+  const gate = createLinkGate(call, ctx);
+  return gate === null ? button : ctx.target.renderConditionalChild(gate, button, "null", depth);
+}
+
+/** The client gate of a list page's "New <agg>" link: a caller the create's
+ *  `requires` refuses is not offered the form.  The link is known by the testid
+ *  the scaffold gives it, so an unfolded page keeps the behaviour. */
+function createLinkGate(call: ExprIR & { kind: "call" }, ctx: WalkContext): string | null {
+  const testid = stringNamed(call, "testid");
+  if (!testid) return null;
+  const agg = [...ctx.aggregatesByName.values()].find(
+    (a) => testid === `${routeSegmentFor(a.name)}-list-create`,
+  );
+  return agg ? opRequiresClientGate({ clientGates: agg.createGates }, ctx) : null;
 }
 
 /** `Action(<instance>.<operation>, then?: <effect>)` — a button bound
@@ -956,14 +969,30 @@ function componentAttr(
     // against the caller's scope, not the component's.  Any walker
     // flags raised inside (usesNavigate, usesRouterLink, …) propagate
     // through `ctx` directly since we walk against the same context.
-    const jsx = walk(expr, ctx, depth + 1);
+    const jsx = asBranchExpr(walk(expr, ctx, depth + 1), ctx);
     return `${name}={${jsx}}`;
   }
   // Dynamic non-slot value — the target owns the cross-framework
   // dynamic-attr form (`name={expr}` JSX vs `:name="expr"` v-bind).
   // `renderAttrBinding` returns the attr with a leading separator
   // space; the open-tag assembly adds its own, so trim it here.
-  return ctx.target.renderAttrBinding(name, emitExpr(expr, ctx)).trimStart();
+  return ctx.target
+    .renderAttrBinding(name, emitExpr(asPropValue(expr, paramType), ctx))
+    .trimStart();
+}
+
+/** A numeric literal given to a `money` prop is an amount, as it is in a
+ *  `money` field: `Price { due: 5 }`. */
+function asPropValue(expr: ExprIR, type: TypeIR | undefined): ExprIR {
+  const declared = type?.kind === "optional" ? type.inner : type;
+  if (declared?.kind !== "primitive" || declared.name !== "money") return expr;
+  if (expr.kind === "literal" && (expr.lit === "int" || expr.lit === "decimal"))
+    return { ...expr, lit: "money" };
+  if (expr.kind !== "unary" || expr.op !== "-" || expr.operand.kind !== "literal") return expr;
+  const { lit, value } = expr.operand;
+  return lit === "int" || lit === "decimal"
+    ? { ...expr.operand, lit: "money", value: `-${value}` }
+    : expr;
 }
 
 /** Render a lambda passed to an `action`-typed component param as a TS

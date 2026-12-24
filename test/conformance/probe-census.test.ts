@@ -80,6 +80,7 @@ describe("probe decision tables", () => {
     expect(Object.keys(MASK_POINT_PROBES).sort()).toEqual(
       [
         "eventFrame",
+        "eventStream",
         "history",
         "projectionJoin",
         "projectionRows",

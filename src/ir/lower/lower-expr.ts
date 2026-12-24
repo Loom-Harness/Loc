@@ -68,7 +68,11 @@ import {
   isValueObject,
   type TemplateStr,
 } from "../../language/generated/ast.js";
-import { type ModelTextIndex, resolveModelText } from "../../language/model-text.js";
+import {
+  contextsReadBy,
+  type ModelTextIndex,
+  resolveModelText,
+} from "../../language/model-text.js";
 import { moneyLiteralText } from "../../language/money-literal.js";
 import { requiresGateExprs } from "../../language/op-gate-params.js";
 import {
@@ -96,7 +100,11 @@ import {
   COMMAND_NAME,
   type CommandMember,
   isCommandMember,
+  isServedMember,
   PRINCIPAL_COPY_MEMBER,
+  SERVED_MEMBERS,
+  SERVED_NAME,
+  type ServedMember,
 } from "../../util/observe-ambient.js";
 import { PARSE_SERVICE, parseMethod } from "../../util/parse-methods.js";
 import { CURRENT_TENANT_ACCESSOR, PRINCIPAL_OPERATING_TENANT } from "../../util/principal.js";
@@ -155,10 +163,12 @@ import {
   findPortByName,
   findValueObjectByName,
   inAggregate,
+  inheritedFunction,
   lowerAtom,
   lowerCandidate,
   lowerType,
   markUnchecked,
+  SERVED_TYPE,
   USER_SHAPE_NAME,
   withLocal,
 } from "./lower-types.js";
@@ -212,10 +222,13 @@ export function setAmbientEnumIndex(index: ReadonlyMap<string, readonly string[]
 // `ambientEnumIndex`).  The validator resolves through the SAME
 // `src/language/model-text.ts`, so a path it accepted lowers to the key it
 // checked.
-let modelTextIndex: ModelTextIndex = new Map();
+let modelTextIndex: { index: ModelTextIndex; roots: readonly AstNode[] } = {
+  index: new Map(),
+  roots: [],
+};
 
-export function setModelTextIndex(index: ModelTextIndex): void {
-  modelTextIndex = index;
+export function setModelTextIndex(index: ModelTextIndex, roots: readonly AstNode[]): void {
+  modelTextIndex = { index, roots };
 }
 
 // Project-global index of TOP-LEVEL (ambient) helper `function`s, name →
@@ -597,10 +610,9 @@ function lowerPostfixChain(chain: PostfixChain, env: Env): ExprIR {
     const sub = subdomainNamed(chain, chain.head.name);
     if (sub) {
       const decl = subdomainPermissions(sub).find((d) => d.name === second.member);
-      let recv: ExprIR = lit(
-        "string",
-        decl ? decl.runtimeString : `__unknown_permission__:${second.member}`,
-      );
+      let recv: ExprIR = decl
+        ? lit("string", decl.runtimeString)
+        : unknownPermissionLit(second.member, chain);
       let recvType: TypeIR = { kind: "primitive", name: "string" };
       for (let i = 2; i < chain.suffixes.length; i++) {
         const out = applySuffixToRecv(recv, recvType, chain.suffixes[i]!, env);
@@ -631,7 +643,7 @@ function lowerPostfixChain(chain: PostfixChain, env: Env): ExprIR {
       // Unknown permission name — leave a sentinel string so the
       // validator surfaces a clear diagnostic; downstream rendering
       // still has a typed expression.
-      permIR = lit("string", `__unknown_permission__:${first.member}`);
+      permIR = unknownPermissionLit(first.member, chain);
     }
     let recv = permIR;
     let recvType: TypeIR = { kind: "primitive", name: "string" };
@@ -642,7 +654,7 @@ function lowerPostfixChain(chain: PostfixChain, env: Env): ExprIR {
     }
     return recv;
   }
-  // Probe: `command.<member>` and `currentUser.copy` in an `observe` body,
+  // Probe: `served.<member>`, `command.<member>` and `currentUser.copy` in an `observe` body,
   // where `command` is bound (`src/util/observe-ambient.ts`).  `command.<m>`
   // is a typed member of the invocation; `currentUser.copy` is its own ref,
   // not a principal member: it is null with no principal bound, so it
@@ -654,11 +666,23 @@ function lowerPostfixChain(chain: PostfixChain, env: Env): ExprIR {
     isNameRef(chain.head) &&
     env.locals.get(COMMAND_NAME)?.kind === "command" &&
     ((chain.head.name === COMMAND_NAME && isCommandMember(first.member)) ||
+      (chain.head.name === SERVED_NAME &&
+        env.locals.get(SERVED_NAME)?.kind === "served" &&
+        isServedMember(first.member)) ||
       (chain.head.name === "currentUser" && first.member === PRINCIPAL_COPY_MEMBER))
   ) {
     let recv: ExprIR;
     let recvType: TypeIR;
-    if (chain.head.name === COMMAND_NAME) {
+    if (chain.head.name === SERVED_NAME) {
+      recvType = { kind: "primitive", name: SERVED_MEMBERS[first.member as ServedMember] };
+      recv = {
+        kind: "member",
+        receiver: { kind: "ref", name: SERVED_NAME, refKind: "served", type: SERVED_TYPE },
+        member: first.member,
+        receiverType: SERVED_TYPE,
+        memberType: recvType,
+      };
+    } else if (chain.head.name === COMMAND_NAME) {
       recvType = { kind: "primitive", name: COMMAND_MEMBERS[first.member as CommandMember] };
       recv = {
         kind: "member",
@@ -1044,10 +1068,11 @@ function applySuffixToRecv(
   }
   // `<Api>.<handler>` without parentheses, in a page or component: a named
   // route as a value (`OrgSwitch { mine: DeskApi.myMemberships }`), supplied
-  // its arguments by whoever reads it.
+  // its arguments by whoever reads it.  A workflow's start route is a form's
+  // operand, lowered below.
   if (!ms.call && env.ui && recv.kind === "ref" && recv.refKind === "unknown") {
     const route = findApiRouteOperation(recv.name, ms.member);
-    if (route) {
+    if (route && !route.startsWorkflow) {
       return {
         recv: routeOpCall(recv.name, route, [], []),
         recvType: route.responseType ?? { kind: "primitive", name: "string" },
@@ -1182,35 +1207,14 @@ function applySuffixToRecv(
       }
     }
     if (recv.kind === "ref" && recv.refKind === "resource" && recv.resourceApiName) {
-      const ops = findApiOperations(recv.resourceApiName);
-      const opDef = ops?.find((o) => operationCallName(o) === ms.member);
-      if (opDef) {
-        const callIR: ExprIR = {
-          kind: "call",
-          callKind: "remote-api-op",
-          name: ms.member,
-          args,
-          ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
-          remoteApiOp: {
-            resourceName: recv.resourceName ?? recv.name,
-            apiName: recv.resourceApiName,
-            operationId: opDef.id,
-            method: opDef.method,
-            path: opDef.path,
-            params: opDef.params.map((p) => ({ name: p.name, location: p.location, type: p.type })),
-            errorStatuses: [...opDef.errorStatuses],
-            ...(opDef.kind === "create" ? { answersId: true as const } : {}),
-          },
-        };
-        // A 204 (destroy) has no success body.  There is no `void` primitive in
-        // the IR, so it falls back to `string` exactly as the existing void
-        // resource verbs (`put` / `enqueue` / `send`) do in `verbResultType`.
-        // Consistent, but a known wart: `let x = orders.destroyOrder(id)` will
-        // type-check against a value that isn't there.  Minting a real `void`
-        // primitive touches every backend's TypeTarget — its own change.
-        const resultType: TypeIR = opDef.responseType ?? { kind: "primitive", name: "string" };
-        return { recv: callIR, recvType: resultType };
-      }
+      const remote = remoteApiCall(
+        recv.resourceApiName,
+        recv.resourceName ?? recv.name,
+        ms.member,
+        args,
+        argNames,
+      );
+      if (remote) return { recv: remote.call, recvType: remote.resultType };
       // Unknown operation: fall through so the call lowers as a `free` call and
       // the IR validator reports it precisely, rather than lowering silently.
     }
@@ -1561,6 +1565,32 @@ function applySuffixToRecv(
         recvType: opDef.responseType ?? { kind: "primitive", name: "string" },
       };
     }
+    // `<Api>.start<W>` named, as the operand of a `WorkflowForm`.
+    const start = findApiRouteOperation(recv.name, ms.member);
+    if (start?.startsWorkflow) {
+      return {
+        recv: {
+          kind: "call",
+          callKind: "page-api-op",
+          name: ms.member,
+          args: [],
+          pageApiOp: {
+            apiName: recv.name,
+            operationId: start.id,
+            method: start.method,
+            path: start.path,
+            params: [],
+            errorStatuses: [],
+            kind: "route",
+            aggregate: "",
+            verb: start.id,
+            startsWorkflow: start.startsWorkflow,
+            bare: true,
+          },
+        },
+        recvType: { kind: "primitive", name: "string" },
+      };
+    }
   }
   // Following an `unchecked` id reads a row that may not exist: `X?`.
   const recvIr =
@@ -1781,7 +1811,9 @@ function lowerExprInner(expr: Expression | undefined, env: Env): ExprIR {
   if (isNullLit(expr)) return lit("null", "null");
   if (isNowExpr(expr)) return lit("now", "now");
   if (isModelText(expr)) {
-    const r = resolveModelText(expr.kind ?? "label", expr.path, modelTextIndex);
+    const r = resolveModelText(expr.kind ?? "label", expr.path, modelTextIndex.index, () =>
+      contextsReadBy(expr, modelTextIndex.roots),
+    );
     // An unresolved path is already a `loom.model-text-*` error; lower to its
     // spelling so the rest of the pipeline stays total.
     if (!r.ok) return lit("string", expr.path.join("."));
@@ -2023,10 +2055,14 @@ function lowerBuilderCall(expr: BuilderCall, env: Env): ExprIR {
       fieldNames,
       slotTypes,
     );
-    const optional = new Set(
-      props.filter((p) => slotTypes.get(p.name)?.kind === "optional").map((p) => p.name),
-    );
-    return completeValueObjectArgs(call, fieldNames, optional);
+    const omitted = (field: string): ExprIR | undefined => {
+      const p = props.find((q) => q.name === field)!;
+      return (
+        declaredDefault(p, slotTypes.get(field), env) ??
+        (slotTypes.get(field)?.kind === "optional" ? lit("null", "null") : undefined)
+      );
+    };
+    return completeValueObjectArgs(call, fieldNames, omitted);
   }
   const ent = findEntityByName(env, name);
   if (ent && isEntityPart(ent)) {
@@ -2044,6 +2080,13 @@ function lowerBuilderCall(expr: BuilderCall, env: Env): ExprIR {
         name: e.name as string,
         value: lowerInSlot(e.value, partSlots.get(e.name as string), env),
       }));
+    // A defaulted field the construction leaves out holds its declared default.
+    for (const p of ent.members.filter(isProperty)) {
+      const value = fields.some((f) => f.name === p.name)
+        ? undefined
+        : declaredDefault(p, partSlots.get(p.name), env);
+      if (value) fields.push({ name: p.name, value });
+    }
     // A part contained by a SIBLING part (not the aggregate root) is nested:
     // its enclosing parent has no id at construction time, so the FK is stamped
     // from tree position on save rather than passed here (tree-position parentId,
@@ -2064,16 +2107,23 @@ function lowerBuilderCall(expr: BuilderCall, env: Env): ExprIR {
     const fields = expr.entries
       .filter((e) => e.name !== undefined)
       .map((e) => ({ name: e.name as string, value: lowerExpr(e.value, env) }));
-    // An optional field the construction leaves out is an explicit `null`, as
-    // in a value object or an `emit`: the record type declares the field and
-    // the wire carries the key.  A `command` keeps it absent: absence is what a
-    // partial update reads as "keep the stored value", and `null` as "clear".
+    // A field the construction leaves out holds its declared default; an
+    // optional one without a default is an explicit `null`, as in a value
+    // object or an `emit`: the record type declares the field and the wire
+    // carries the key.  A `command` keeps it absent: absence is what a partial
+    // update reads as "keep the stored value", and `null` as "clear".
     const given = new Set(fields.map((f) => f.name));
+    const absent: { name: string; type: TypeIR }[] = [];
     for (const f of payload.fields) {
-      if (payload.kind !== "command" && f.type.optional && !given.has(f.name))
-        fields.push({ name: f.name, value: lit("null", "null") });
+      if (given.has(f.name)) continue;
+      const type = lowerType(f.type, env);
+      const value = declaredDefault(f, type, env);
+      if (value) fields.push({ name: f.name, value });
+      else if (!f.type.optional) continue;
+      else if (payload.kind === "command") absent.push({ name: f.name, type });
+      else fields.push({ name: f.name, value: lit("null", "null") });
     }
-    return { kind: "object", fields };
+    return { kind: "object", fields, ...(absent.length > 0 ? { absent } : {}) };
   }
   const call = lowerBuilderCallAsCall(expr, env, name, "free");
   return env.ui ? withNavLinkLabel(expr, call) : call;
@@ -2165,29 +2215,51 @@ function rowBindingEnv(
   return { ...env, rowElem: element };
 }
 
+/** The declared `= default` of a record field a construction leaves out.  It
+ *  reads the declaration's own scope: a local of the constructing body never
+ *  captures a name in it. */
+function declaredDefault(
+  field: { readonly default?: Expression },
+  slot: TypeIR | undefined,
+  env: Env,
+): ExprIR | undefined {
+  if (!field.default) return undefined;
+  const declared: Env = {
+    ...env,
+    locals: new Map(),
+    aggregate: undefined,
+    part: undefined,
+    valueObject: undefined,
+    workflow: undefined,
+    projection: undefined,
+  };
+  return lowerInSlot(field.default, slot, declared);
+}
+
 /** A value-object construction as one argument per declared field, in
  *  declaration order: every positional backend (TS / .NET / Java constructors)
  *  takes the full parameter list, so a literal that names its fields out of
- *  order or omits an optional one (`Audit { made: s }`) must not reach them
- *  as spelled.  An omitted optional field is an explicit `null`.  Left as
+ *  order or omits one (`Audit { made: s }`) must not reach them as spelled.
+ *  `omitted` is the value of a field left out: its default, or `null` when it
+ *  is optional; undefined for a required one.  Left as
  *  spelled when the names cannot be mapped (a mixed positional/named
  *  construction that repeats a slot, or a name that is not a field) or a
  *  required field is missing — the validator reports those. */
 function completeValueObjectArgs(
   call: ExprIR,
   fieldNames: string[],
-  optional: ReadonlySet<string>,
+  omitted: (field: string) => ExprIR | undefined,
 ): ExprIR {
   if (call.kind !== "call" || !call.argNames) return call;
   const names = call.argNames;
   if (names.some((n) => n === undefined || !fieldNames.includes(n))) return call;
   if (new Set(names).size !== names.length) return call;
-  if (fieldNames.some((f) => !names.includes(f) && !optional.has(f))) return call;
   const byName = new Map(names.map((n, i) => [n as string, call.args[i]!]));
-  const nullLit: ExprIR = { kind: "literal", lit: "null", value: "null" };
+  const args = fieldNames.map((f) => byName.get(f) ?? omitted(f));
+  if (args.some((a) => a === undefined)) return call;
   return {
     ...call,
-    args: fieldNames.map((f) => byName.get(f) ?? nullLit),
+    args: args as ExprIR[],
     argNames: [...fieldNames],
   };
 }
@@ -3066,6 +3138,43 @@ function hasIdBinding(env: Env): boolean {
   );
 }
 
+/** The typed call `<resource>.<operationId>(…)` on a resource bound to an
+ *  in-system api, or `undefined` when the api serves no such operation.  Read
+ *  by the expression path and by a workflow's bare call statement, so the two
+ *  lower to the same node. */
+export function remoteApiCall(
+  apiName: string,
+  resourceName: string,
+  operationId: string,
+  args: ExprIR[],
+  argNames: (string | undefined)[],
+): { call: ExprIR; resultType: TypeIR } | undefined {
+  const opDef = findApiOperations(apiName)?.find((o) => operationCallName(o) === operationId);
+  if (!opDef) return undefined;
+  const call: ExprIR = {
+    kind: "call",
+    callKind: "remote-api-op",
+    name: operationId,
+    args,
+    ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
+    remoteApiOp: {
+      resourceName,
+      apiName,
+      operationId: opDef.id,
+      method: opDef.method,
+      path: opDef.path,
+      params: opDef.params.map((p) => ({ name: p.name, location: p.location, type: p.type })),
+      errorStatuses: [...opDef.errorStatuses],
+      ...(opDef.kind === "create" ? { answersId: true as const } : {}),
+    },
+  };
+  // A 204 (destroy) has no success body.  There is no `void` primitive in the
+  // IR, so it falls back to `string` as the void resource verbs (`put` /
+  // `enqueue` / `send`) do in `verbResultType`: `let x = orders.destroyOrder(id)`
+  // type-checks against a value that is not there.
+  return { call, resultType: opDef.responseType ?? { kind: "primitive", name: "string" } };
+}
+
 /** `{ boundApi }` when the resource handle `name` binds an in-system `api`
  *  (M-T4.8), else `{}` — spread into a `resourceOp` so the IR validator can
  *  refuse a raw verb on such a resource (`loom.resource-verb-invalid`). */
@@ -3075,14 +3184,19 @@ export function boundApiOf(name: string, env: Env): { boundApi?: string } {
 }
 
 /** The kind of the ambient resource handle `name` names, or `undefined` when
- *  no resource of that name is in scope OR a lexical binder (a param, a `let`,
- *  an absence-match alias) shadows it — ruling D7.  The single test every
- *  "is this head a resource handle" site asks, so the expression path and the
- *  two statement paths (`lower-stmt.ts`, `lower-workflow.ts`) cannot disagree
- *  about what a shadowed name means. */
+ *  no resource of that name is in scope or an inner name shadows it: a lexical
+ *  binder (a param, a `let`, an absence-match alias), or a data member of the
+ *  enclosing aggregate / part / value object / workflow / projection.  The
+ *  single test every "is this head a resource handle" site asks, so the
+ *  expression path and the two statement paths (`lower-stmt.ts`,
+ *  `lower-workflow.ts`) cannot disagree about what a shadowed name means. */
 export function ambientResourceKind(name: string, env: Env): DataSourceKind | undefined {
-  if (env.locals.has(name) || env.refAliases?.has(name)) return undefined;
-  return env.resources?.get(name);
+  const kind = env.resources?.get(name);
+  if (!kind || env.locals.has(name) || env.refAliases?.has(name)) return undefined;
+  const owner = ownerOfEnv(env);
+  const shadowed =
+    owner && ownerMembersOf(owner, env).some((m) => dataMemberRef(m, name, false) !== undefined);
+  return shadowed ? undefined : kind;
 }
 
 /** The enclosing entity / value object / workflow / projection a bare name or `this.` read resolves against. */
@@ -3120,9 +3234,12 @@ function dataMemberRef(m: AstNode, name: string, isVo: boolean): ExprIR | undefi
   }
   if (isContainment(m) && m.name === name) {
     const partName = m.partType?.ref?.name ?? "Unknown";
+    const part: TypeIR = { kind: "entity", name: partName, declKind: "part" };
     const t: TypeIR = m.collection
-      ? { kind: "array", element: { kind: "entity", name: partName, declKind: "part" } }
-      : { kind: "entity", name: partName, declKind: "part" };
+      ? { kind: "array", element: part }
+      : m.optional
+        ? { kind: "optional", inner: part }
+        : part;
     return { kind: "ref", name, refKind: "this-prop", type: t };
   }
   if (isDerivedProp(m) && m.name === name) {
@@ -3208,15 +3325,9 @@ function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
     return { kind: "ref", name, refKind, type: local.type };
   }
   // Ambient resource handle (`files`, `jobs`, …) — a `resource X { for:
-  // <thisCtx>, … }` declaration in scope.  Resolved AFTER the lexical binders
-  // above (ruling D7): a param or `let` named like a resource shadows it, the
-  // way any inner binding shadows an outer name.  It used to be resolved
-  // first ("not shadowable"), so `create(name, st) { st := st }` next to a
-  // `resource st` lowered the RHS to the resource handle and the lifecycle
-  // gate reported a spurious `loom.lifecycle-body-dropped`.  Still ahead of
-  // the enclosing entity's fields.  The type is a synthetic marker; a
-  // `.verb(...)` call on this ref lowers to a `resource-op` (see
-  // `applySuffixToRecv`).
+  // <thisCtx>, … }` declaration in scope, unless an inner name shadows it
+  // (`ambientResourceKind`).  The type is a synthetic marker; a `.verb(...)`
+  // call on this ref lowers to a `resource-op` (see `applySuffixToRecv`).
   const resourceKind = ambientResourceKind(name, env);
   if (resourceKind) {
     const boundApi = env.resourceApis?.get(name);
@@ -3372,6 +3483,17 @@ function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
   return { kind: "ref", name, refKind: "unknown" };
 }
 
+/** The literal an undeclared `permissions.<name>` lowers to: a sentinel string
+ *  no principal holds, which `loom.unknown-permission` refuses. */
+function unknownPermissionLit(name: string, node: AstNode): ExprIR {
+  return {
+    kind: "literal",
+    lit: "string",
+    value: `__unknown_permission__:${name}`,
+    origin: originFor(node),
+  };
+}
+
 /** The target of a call `resolveCallKind` classified, with the payload its
  *  kind carries.  A workflow `function` is emitted as a per-workflow-scoped
  *  helper (a workflow body is not a class), so the call carries the enclosing
@@ -3426,6 +3548,7 @@ function resolveCallKind(
       }
     }
   }
+  if (inheritedFunction(env.aggregate, name)) return "function";
   // Value-object constructor (only when a context is in scope).
   if (env.ctx) {
     for (const m of env.ctx.members) {

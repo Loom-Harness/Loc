@@ -1,6 +1,7 @@
 import type { FrontendContract } from "../../ir/contract/frontend-contract.js";
 import type { FrontendHost } from "../../ir/contract/host.js";
 import { navLinkGates } from "../../ir/plan/nav-link-gate.js";
+import { replacesShell } from "../../ir/plan/page-frame.js";
 import { type ExprIR, type PageIR, type UiIR, uiUsesMoney } from "../../ir/types/loom-ir.js";
 import type { OriginRef } from "../../ir/types/origin.js";
 import { uiUsesChart } from "../../ir/util/chart.js";
@@ -288,13 +289,15 @@ export function generateReactFromContract(
   // translatable by its authored strings, so a string-less app never grows a
   // runtime it doesn't need and its output stays byte-identical.
   pack.setChromeI18n(i18nEnabled);
-  const packChrome = packChromeCatalog(pack.manifest);
+  const packChrome = packChromeCatalog(pack.manifest, { ownFrame: replacesShell(ui) });
   const formScope = {
     model: walkerModelOfContract(contract, contextNames, "contexts"),
     sentences: pack.manifest.sentenceChrome ?? [],
     implicitModelText: tsxTarget.modelTextImplicitSites === true,
     sessionView: authUi,
+    signInNotice: authUi,
     crashPanel: pack.manifest.crashPanel === true,
+    liveProblems: true,
     menuPageNames: navPageNameFallbacks(ui, pageCtx),
   };
   const emitCtx = {
@@ -437,7 +440,7 @@ export function generateReactFromContract(
   );
   if (authUi) {
     out.set("src/auth/session.ts", AUTH_SESSION_TS);
-    out.set("src/auth/AuthGate.tsx", authGateTsx(i18nEnabled));
+    out.set("src/auth/AuthGate.tsx", authGateTsx(i18nEnabled, orgSwitch !== undefined));
   }
   // Realtime SSE client (channels.md Part I): when the targeted backend
   // exposes the realtime wire (any `delivery: broadcast` channel; Hono is
@@ -466,7 +469,10 @@ export function generateReactFromContract(
   // Gated on the wire actually existing for this deployable.
   const hasRealtimeHandlers = realtimeTypes.length > 0 && listens;
   if (hasRealtimeHandlers) {
-    out.set("src/components/RealtimeHandlers.tsx", buildRealtimeHandlers(ui, pack, livePack));
+    out.set(
+      "src/components/RealtimeHandlers.tsx",
+      buildRealtimeHandlers(ui, pack, livePack, routeReads.length > 0),
+    );
   }
   // The `toast(<msg>)` page effect (docs/page-metamodel.md §15) — an `action`
   // body or an `Action { …, then: … }` slot.  The walker renders it as a bare
@@ -526,7 +532,10 @@ export function generateReactFromContract(
   // A web font the theme names is bundled: its Fontsource package is a
   // dependency and the entry loads its stylesheets.
   const themeFonts = prepareThemeFonts(host.theme, pack.manifest.name);
-  out.set("src/main.tsx", withFontImports(renderMain(pack, routerBasename, authUi), themeFonts));
+  out.set(
+    "src/main.tsx",
+    withFontImports(renderMain(pack, routerBasename, authUi, routeReads.length > 0), themeFonts),
+  );
   // Explicit pages with non-conventional names need
   // to register their import + route in App.tsx so React Router
   // can mount them.  Pages that override a scaffolded shape at the

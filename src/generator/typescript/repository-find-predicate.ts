@@ -13,11 +13,12 @@
 
 import { type ReadOrderTerm, readOrderFor } from "../../ir/enrich/read-scope.js";
 import { streamTenancyFor } from "../../ir/enrich/stream-tenancy.js";
-import { clientSortTieBreak } from "../../ir/plan/index.js";
+import { clientSortTieBreak, orderingCollatesByCodePoint } from "../../ir/plan/index.js";
 import { isMoneyType } from "../../ir/plan/money-ops.js";
 import {
   hasIgnoring,
   type ReadBypass,
+  type ReadRestriction,
   type ReadScope,
   readDiscriminator,
   readFilterRestrictions,
@@ -38,7 +39,7 @@ import { nullComparison, orientComparison } from "../../ir/util/comparison-opera
 import { idColumnVsOperatingTenant, idColumnVsTenantColumn } from "../../ir/util/current-tenant.js";
 import { tableOwnerName } from "../../ir/util/inheritance.js";
 import { isParamTerm } from "../../ir/util/param-term.js";
-import { principalTerm } from "../../ir/util/principal-term.js";
+import { principalMembership, principalTerm } from "../../ir/util/principal-term.js";
 import { refCollectionFieldName } from "../../ir/util/ref-collection.js";
 import { durationCtorOperand } from "../../ir/util/temporal.js";
 import { guidFromStringSelfScope } from "../../ir/util/tenant-stance.js";
@@ -47,7 +48,7 @@ import { intrinsicFor, intrinsicKey, isQueryableBoolIntrinsic } from "../../util
 import { nestedKey, plural } from "../../util/naming.js";
 import { DURATION_UNIT_MS, type DurationUnit } from "../../util/temporal.js";
 import { pgRoundHalfEven } from "../_expr/pg-intrinsics.js";
-import { renderPrincipalTest } from "../_expr/principal-term.js";
+import { renderPrincipalMembership, renderPrincipalTest } from "../_expr/principal-term.js";
 import { refuseOutOfVocabulary } from "../_expr/target.js";
 import { ref, spellMarkers } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
@@ -315,6 +316,14 @@ export function lowerToDrizzleSymbols(
       return `(${renderParamTerm(e)} ? ${sql}\`true\` : ${sql}\`false\`)`;
     }
     if (e.kind === "exists") return lowerExists(e);
+    // A permission test (the registry rung's `when`) is decided in JS too.
+    const held = principalMembership(e);
+    if (held) {
+      const test = renderPrincipalMembership(held, principal, renderValue);
+      if (test === null) return null;
+      ops.add("sql");
+      return `(${test} ? sql\`true\` : sql\`false\`)`;
+    }
     if (e.kind === "binary") {
       if (e.op === "&&" || e.op === "||") {
         const l = lowerExpr(e.left);
@@ -421,6 +430,10 @@ export function lowerToDrizzleSymbols(
       // value, so the other side renders as its column reference.
       const valueExpr = renderValue(oriented.value) ?? renderColumnRef(oriented.value);
       if (colExpr === null || valueExpr === null) return null;
+      // Text orders by code point, as a sort does; equality needs no collation.
+      const collates = orderingCollatesByCodePoint(e);
+      if (collates) ops.add("sql");
+      const compared = collates ? `${T.sql}\`\${${colExpr}} collate "C"\`` : colExpr;
       // A NULLABLE value operand — `this.techId == currentUser.techId` with the
       // claim declared `Technician id?`, or an optional find param.  Drizzle
       // types the value slot `column | value` with no `null`, so binding it
@@ -445,9 +458,9 @@ export function lowerToDrizzleSymbols(
         // capability-filter accessor), so the non-null branch asserts what the
         // ternary just tested.
         const narrowed = valueExpr.includes("(") ? `${valueExpr}!` : valueExpr;
-        return `(${valueExpr} == null ? ${onNull} : ${op(orientedFn)}(${colExpr}, ${boundValue(oriented.value, narrowed, oriented.column, colExpr, true)}))`;
+        return `(${valueExpr} == null ? ${onNull} : ${op(orientedFn)}(${compared}, ${boundValue(oriented.value, narrowed, oriented.column, colExpr, true)}))`;
       }
-      return `${op(orientedFn)}(${colExpr}, ${boundValue(oriented.value, valueExpr, oriented.column, colExpr)})`;
+      return `${op(orientedFn)}(${compared}, ${boundValue(oriented.value, valueExpr, oriented.column, colExpr)})`;
     }
     if (e.kind === "unary" && e.op === "!") {
       // A bare boolean column under `!` — `!this.isDeleted` — has no
@@ -825,7 +838,7 @@ function drizzleReadScope(
   ctx: BoundedContextIR,
   bypass?: FilterBypass,
 ): ReadScope {
-  return rowScopeRestrictions(agg, ctx.aggregates, { ignoring: bypass });
+  return rowScopeRestrictions(agg, ctx.aggregates, { ignoring: bypass, split: true });
 }
 
 /** The predicate-carrying restrictions of one read of `agg` (the `kind` scope
@@ -837,11 +850,11 @@ export function allContextFilterEntries(
   agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
   bypass?: FilterBypass,
+  applies: (r: ReadRestriction) => boolean = () => true,
 ): { predicate: ExprIR; criterionRef?: { name: string; args: ExprIR[] } }[] {
-  return readFilterRestrictions(drizzleReadScope(agg, ctx, bypass)).map((r) => ({
-    predicate: r.predicate,
-    criterionRef: r.criterionRef,
-  }));
+  return readFilterRestrictions(drizzleReadScope(agg, ctx, bypass))
+    .filter(applies)
+    .map((r) => ({ predicate: r.predicate, criterionRef: r.criterionRef }));
 }
 
 /** The WRITE scope of `agg` as a call of its generated scope helper
@@ -1065,7 +1078,7 @@ function drizzleEventLogTable(ctx: { name: string }): string {
 /** True when `agg` has a stream-scope helper: a tenant-scoped stream with at
  *  least one tenancy restriction. */
 export function aggregateHasStreamScope(agg: EnrichedAggregateIR, ctx: BoundedContextIR): boolean {
-  return (streamTenancyFor(agg, ctx.aggregates)?.restrictions.length ?? 0) > 0;
+  return (streamTenancyFor(agg, ctx.aggregates, { split: true })?.restrictions.length ?? 0) > 0;
 }
 
 /** The call of `agg`'s stream-scope helper for one read, or `"undefined"` when
@@ -1076,7 +1089,7 @@ export function drizzleStreamScopeCall(
   ignoring?: FilterBypass,
 ): string {
   if (!aggregateHasStreamScope(agg, ctx)) return "undefined";
-  const kept = streamTenancyFor(agg, ctx.aggregates, { ignoring })?.restrictions ?? [];
+  const kept = streamTenancyFor(agg, ctx.aggregates, { ignoring, split: true })?.restrictions ?? [];
   if (kept.length === 0) return "undefined";
   const fn = drizzleStreamScopeRef(agg);
   return hasIgnoring(ignoring) ? `${fn}({ ignoring: ${ignoringArg(ignoring)} })` : `${fn}()`;
@@ -1100,7 +1113,7 @@ export function drizzleStreamScopeConjuncts(
   ctx: EnrichedBoundedContextIR,
 ): DrizzleScopeConjunct[] {
   const table = drizzleEventLogTable(ctx);
-  return (streamTenancyFor(agg, ctx.aggregates)?.restrictions ?? []).map((r) => ({
+  return (streamTenancyFor(agg, ctx.aggregates, { split: true })?.restrictions ?? []).map((r) => ({
     expr: (
       lowerToDrizzle(r.predicate!, table, ctx, { principalAccessor: "requireCurrentUser()" }) ??
       // Dropping this would ship an unscoped stream — a hard stop, not a fallback.
@@ -1279,7 +1292,7 @@ export function writeScopePredicate(
   ctx: EnrichedBoundedContextIR,
   ops: Set<string>,
 ): string | null {
-  const guard = rowScopeWriteGuard(agg);
+  const guard = rowScopeWriteGuard(agg, { split: true });
   if (!guard) return null;
   const l = lowerToDrizzle(guard.predicate, tableName, ctx, {
     principalAccessor: "requireCurrentUser()",

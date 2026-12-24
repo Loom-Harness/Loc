@@ -20,8 +20,32 @@ export const segments = [
 ] as const;
 
 export const messages = {
+  "loom.ui-call-api-shaped": (p: { spelling: unknown; form: unknown }) =>
+    `\`${p.spelling}\` calls an aggregate, a workflow or a projection by name, which this ui's ` +
+    `target does not render.  A page calls an api: write \`${p.form}\`, with \`SalesApi\` the api ` +
+    `that routes it.`,
   "loom.ui-listener-row-ruled-field": (p: { ui: unknown; event: unknown; field: unknown }) =>
     `ui '${p.ui}' reads '${p.field}' of '${p.event}', whose source not every signed-in user may read (a row rule, or a read gate on an event no tenant owns), so the browser receives a notice with no payload. Show text that reads no field, or \`refetch(<Aggregate>)\` and read the row through the page.`,
+  "loom.ui-slot-type": (p: {
+    primitive: unknown;
+    slot: unknown;
+    kind: unknown;
+    actual: unknown;
+    branch?: unknown;
+  }) =>
+    `\`${p.primitive}\` reads a ${p.kind} from \`${p.slot}:\`, got '${p.actual}'.${misfitBranch(p.branch)}`,
+  "loom.ui-slot-type#text": (p: { primitive: unknown; actual: unknown; branch?: unknown }) =>
+    `\`${p.primitive}\` shows text, and '${p.actual}' has none.${misfitBranch(p.branch)} Name a field of it, or list its rows with \`For\` or \`Table\`.`,
+  "loom.component-missing-arg": (p: { label: unknown; missing: unknown }) =>
+    `${p.label} is used without ${p.missing}, which it requires. Pass it, or give the parameter a default.`,
+  "loom.ui-target-unknown": (p: {
+    primitive: unknown;
+    slot: unknown;
+    kind: unknown;
+    name: unknown;
+    suggestion?: unknown;
+  }) =>
+    `\`${p.primitive} { ${p.slot}: ${p.name} }\` names no declared ${p.kind}, so the page would show nothing in its place.${didYouMean(p.suggestion)}`,
   "loom.ui-listener-internal-event": (p: { event: unknown }) =>
     `a ui is outside every context, so it listens only to published events: declare '${p.event}' as \`published event\`.`,
   "loom.ui-listener-not-read-model": (p: { name: unknown }) =>
@@ -49,7 +73,7 @@ export const messages = {
   // src/language/validators/a11y.ts
   "loom.a11y-missing-alt": (p: { type: unknown }) =>
     `'${p.type}' renders an image but has no text alternative. Add 'alt: "…"' describing it, or 'decorative: true' if it conveys nothing (renders alt=""). Alt text is human content Loom can't derive — a missing alt fails WCAG 1.1.1.`,
-  "loom.a11y-icon-only-no-name": `Icon-only 'Button' has no accessible name — a screen reader announces the meaningless default "Button". Add visible text ('Button { "Delete", icon: "trash" }') or an accessible name ('label: "Delete"', emitted as aria-label). A control without a name fails WCAG 4.1.2.`,
+  "loom.a11y-icon-only-no-name": `Icon-only 'Button' has no accessible name — a screen reader announces the meaningless default "Button". Add visible text ('Button { "Delete", icon: "x" }') or an accessible name ('label: "Delete"', emitted as aria-label). A control without a name fails WCAG 4.1.2.`,
   // M-T5.42, V8 — the button emitter renders NO glyph on a registry miss.
   "loom.button-icon-unknown": (p: { name: unknown; known: unknown }) =>
     `'Button { icon: "${p.name}" }' names no builtin icon, so the button renders with no glyph at all. The builtin names are: ${p.known}. Pick one of those, or pass your own SVG with 'iconSvg: "<svg …/>"'.`,
@@ -129,14 +153,10 @@ export const messages = {
     `Prop '${p.name}' of ${p.label} expects '${p.expected}' but got '${p.actual}'.${misfitBranch(p.branch)}`,
 
   // src/language/validators/structural.ts
-  // ----------------------------------------------------------------------
-  // --- the M-T9.56 drain of `structural.ts` -------------------------------
   "loom.slot-out-of-position": (p: { where: unknown }) =>
     `'slot' is only valid on a component's parameter list; found on ${p.where}.`,
 
-  // ----------------------------------------------------------------------
   // src/language/validators/types.ts
-  // ----------------------------------------------------------------------
   // --- the M-T9.56 drain of `types.ts` ------------------------------------
   "loom.slot-member-access": (p: { member: unknown }) =>
     `'${p.member}' is not accessible on a slot value — slots are opaque JSX and have no addressable members.  Use a primitive- or aggregate-typed param if the body needs to read fields off this value.`,
@@ -158,6 +178,13 @@ export const messages = {
     apiName: unknown;
     moduleName: unknown;
   }) => `Aggregate '${p.aggName}' not found in api '${p.apiName}' (subdomain '${p.moduleName}').`,
+  "loom.ui-api-operation-unknown#no-lifecycle": (p: {
+    op: unknown;
+    aggName: unknown;
+    member: unknown;
+    allowed: unknown;
+  }) =>
+    `'${p.aggName}' has no '${p.op}': its api serves none. Declare it — a \`${p.member}\` member, or \`aggregate ${p.aggName} has crud { … }\`. Available: ${p.allowed}.`,
   "loom.ui-api-operation-unknown": (p: { op: unknown; aggName: unknown; allowed: unknown }) =>
     `Operation '${p.op}' is not declared on aggregate '${p.aggName}'. Available: ${p.allowed}.`,
   "loom.component-unknown-arg": (p: {
@@ -185,9 +212,7 @@ export const messages = {
   "loom.ui-handler-statement-unknown": (p: { where: unknown }) =>
     `Unsupported statement in ${p.where}.  A handler body supports 'toast(<message expression>)' (one argument) and 'refetch(<Aggregate>[, …])'.`,
 
-  // ----------------------------------------------------------------------
   // src/ir/validate/checks/store-checks.ts
-  // ----------------------------------------------------------------------
   // Three more backend-body statement forms in a ui body, gated on exactly the
   // reasoning above.  Measured before the gate: each crashed the JS walker with
   // a bare `throw` (raw stack trace, no code) and emitted a silent
@@ -209,11 +234,9 @@ export const messages = {
     `backend operation own the \`precondition\` / \`requires\` / \`return\` — or host this ` +
     `ui on Phoenix LiveView, whose handler renderer is the one that has arms for all three.`,
 
-  // ----------------------------------------------------------------------
   // src/ir/validate/checks/ui-body-vocabulary-checks.ts — the frontend body
   // vocabulary.  The first three are modelling errors no frontend can render;
   // the fourth is the per-target table (`UI_BODY_FEATURE_RENDERERS`).
-  // ----------------------------------------------------------------------
   "loom.ui-assign-not-state": (p: {
     where: unknown;
     uiName: unknown;
@@ -277,25 +300,12 @@ export const messages = {
     detail: unknown;
     fw: unknown;
   }) =>
-    `${p.where} ${p.detail}. Every closed-table gate renderer implements the SAME ` +
-    `client-evaluable subset — \`currentUser\` and its claim chain, enum members, ` +
-    `string/bool/int/long/decimal literals, \`.contains(…)\` membership, comparisons, ` +
-    `boolean operators, \`!\`, parentheses and a ternary — and THROWS on anything else ` +
-    `(\`expression kind '${p.kind}' is not supported in a UI gate\`): ` +
-    `src/generator/_frontend/gate-expr.ts (React/Vue/Svelte/Angular), ` +
-    `src/generator/feliz/auth-gate.ts (Feliz), src/generator/flutter/auth-gate.ts (Flutter). ` +
-    `So on '${p.fw}' this \`.ddd\` validates and then CRASHES \`ddd generate system\` with a ` +
-    `raw stack trace. Rewrite the gate over the claims themselves ` +
-    `(\`requires currentUser.role == admin\`), put the computation on the backend gate ` +
-    `(\`operation … requires\`, which is the enforcing half anyway), or host this ui on ` +
-    `Phoenix LiveView, whose page gate goes through the general HEEx expression renderer.`,
+    `${p.where} ${p.detail}. Every closed-table gate renderer implements the SAME client-evaluable subset — \`currentUser\` and its claim chain, enum members, string/bool/int/long/decimal literals, \`.contains(…)\` membership, comparisons, boolean operators, \`!\`, parentheses and a ternary — and THROWS on anything else (\`expression kind '${p.kind}' is not supported in a UI gate\`): src/generator/_frontend/gate-expr.ts (React/Vue/Svelte/Angular), src/generator/feliz/auth-gate.ts (Feliz), src/generator/flutter/auth-gate.ts (Flutter). So on '${p.fw}' this \`.ddd\` validates and then CRASHES \`ddd generate system\` with a raw stack trace. Rewrite the gate over the claims themselves (\`requires currentUser.role == admin\`), or put the computation on the backend gate (\`operation … requires\`, which is the enforcing half anyway).`,
 
-  // ----------------------------------------------------------------------
   // src/ir/validate/checks/ui-framework-checks.ts — the two LiveView
   // component-HOISTING collisions (§18 emitter sentinels).  Both used to be a
   // bare `throw new Error` in `liveview-emit.ts`, raised mid-generate on a
   // `.ddd` that had just validated `0 error(s), 0 warning(s)`.
-  // ----------------------------------------------------------------------
   "loom.component-children-unsupported": (p: {
     what: unknown;
     component: unknown;
@@ -356,6 +366,11 @@ export const messages = {
     `'scaffold(subdomains: …)' or remove the pages reading it; or host those pages in a ` +
     `separate ui on a frontend deployable whose 'targets:' serves '${p.ctx}'. One frontend ` +
     `reading several backends is not supported yet.`,
+  "loom.ui-aggregate-unserved#picker": (p: Record<string, unknown>) =>
+    `ui '${p.uiName}' renders ${p.forms}, whose picker lists ${p.aggregate} with 'GET ${p.path}', ` +
+    `but '${p.targetName}' serves no such route for frontend deployable '${p.dName}': the ` +
+    `request answers 404. Route the list read in an api '${p.targetName}' serves, or serve one ` +
+    `that 'has routes(of: ${p.subdomain})'.`,
   "loom.ui-aggregate-unserved#no-route": (p: {
     uiName: unknown;
     dName: unknown;
@@ -426,15 +441,12 @@ export const messages = {
   }) =>
     `UI-mounting deployable '${p.deployableName}': '${p.source}' references ${p.target} id, but no aggregate '${p.target}' is declared in the system.`,
   "loom.ui-id-ref-unmounted": (p: { deployableName: unknown; source: unknown; target: unknown }) =>
-    `UI-mounting deployable '${p.deployableName}': '${p.source}' references ${p.target} id, but '${p.target}' is not mounted on this deployable's modules.  ` +
-    `Mount the module containing '${p.target}' on the deployable's targeted backend, or remove the reference.`,
+    `UI-mounting deployable '${p.deployableName}': '${p.source}' references ${p.target} id, but '${p.target}' is in no context this deployable reads.  Host its context on the deployable's targeted backend ('contexts:'), or remove the reference.`,
   "loom.ui-id-ref-no-display": (p: { deployableName: unknown; source: unknown; target: unknown }) =>
     `UI-mounting deployable '${p.deployableName}': '${p.source}' references ${p.target} id, but '${p.target}' has no 'derived display' clause.  ` +
     `Add 'derived display: string = <field>' to '${p.target}' so the form's <Select> picker can label options.`,
 
-  // ----------------------------------------------------------------------
   // src/ir/validate/checks/ui-render-slot-checks.ts
-  // ----------------------------------------------------------------------
   "loom.markup-primitive-in-collection-lambda": (p: {
     op: unknown;
     primitive: unknown;
@@ -451,9 +463,7 @@ export const messages = {
     `(\`Text { rows.map(r => r.name).join(", ") }\`) — it is only the markup case that has ` +
     `nowhere to go.`,
 
-  // ----------------------------------------------------------------------
   // src/ir/validate/checks/ui-checks.ts
-  // ----------------------------------------------------------------------
   "loom.ui-projection-read-unsupported#not-ui-consumable": (p: {
     where: unknown;
     member: unknown;
@@ -466,7 +476,6 @@ export const messages = {
     `its materialized table; neither has a frontend client yet, so this would emit an ` +
     `unresolved receiver.`,
 
-  // --------------------------------------------------------------------
   // The BODY-WALKER GIVE-UP codes (M-T9.55).
   //
   // These four name the conditions under which the frontend body walker
@@ -480,7 +489,6 @@ export const messages = {
   // phase puts it in front of them.  When `generate system` grows a
   // give-up-reporting pass these become ordinary reported diagnostics with
   // no change to the emitters.
-  // --------------------------------------------------------------------
   "loom.ui-read-unresolved": (p: { aggregate: unknown; operation: unknown; known: unknown }) =>
     `reads \`${p.aggregate}.${p.operation}\`, which '${p.aggregate}' does not expose.  A page ` +
     `read names one of: \`all\` (the auto-\`findAll\`), \`byId\`, \`history\` on a change-audited ` +
@@ -507,10 +515,10 @@ export const messages = {
     `api read that answers one: \`InstanceView { of: SalesApi.getShipInstance(id: id) }\`.  That ` +
     `read is a query handler returning \`Ship.instance(…)\`, routed by the api; \`has handlers\` ` +
     `and \`has routes(of: …)\` write both.  Show any other read with \`QueryView\`.`,
-  "loom.ui-read-api-shaped": (p: { primitive: unknown; spelling: unknown }) =>
-    `\`${p.primitive} { of: ${p.spelling} }\` reads an aggregate or a workflow's instances by name, ` +
-    `which this ui's target does not render.  A page there reads an api: \`SalesApi.listOrders(…)\`, ` +
-    `\`SalesApi.getOrderById(id: id)\`, or the route's handler (\`SalesApi.getOrderHistory(id: id)\`).`,
+  "loom.ui-read-api-shaped": (p: { primitive: unknown; spelling: unknown; form: unknown }) =>
+    `\`${p.primitive} { of: ${p.spelling} }\` reads an aggregate, a workflow's instances or a ` +
+    `projection by name, which this ui's target does not render.  A page there reads an api: ` +
+    `write \`${p.form}\`, with \`SalesApi\` the api that routes it.`,
   "loom.ui-read-unresolved#unbound": (p: {
     primitive: unknown;
     spelling: unknown;

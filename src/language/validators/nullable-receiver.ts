@@ -14,7 +14,9 @@
 //     null-safe (`p.budget?.amount`, `_frontend/optional-member.ts`), so a
 //     detail page reads an optional value object's leaves without a guard;
 //   - anything in a `test` body: a null there fails the test, which is what an
-//     assertion over the value (`expect(p.office.line1).toBe(…)`) means.
+//     assertion over the value (`expect(p.office.line1).toBe(…)`) means.  A
+//     collection op on an optional list is still refused in a unit `test`: it
+//     is rendered on the list's own type.
 
 import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
@@ -40,13 +42,6 @@ function inFrontend(node: AstNode): boolean {
   );
 }
 
-function inTest(node: AstNode): boolean {
-  return (
-    AstUtils.getContainerOfType(node, isTestE2E) !== undefined ||
-    AstUtils.getContainerOfType(node, isTestBlock) !== undefined
-  );
-}
-
 function isDereference(recv: Ty & { kind: "optional" }, ms: MemberSuffix, frontend: boolean) {
   const inner = recv.inner.kind;
   const fieldRead = !ms.call && (inner === "record" || inner === "valueobject" || inner === "id");
@@ -55,7 +50,8 @@ function isDereference(recv: Ty & { kind: "optional" }, ms: MemberSuffix, fronte
 
 export function checkNullableReceivers(model: Model, accept: ValidationAcceptor): void {
   for (const chain of modelContents(model).filter(isPostfixChain)) {
-    if (inTest(chain)) continue;
+    const inUnitTest = AstUtils.getContainerOfType(chain, isTestBlock) !== undefined;
+    if (AstUtils.getContainerOfType(chain, isTestE2E)) continue;
     const typing = typingFor(chain);
     const frontend = inFrontend(chain);
     let recv = typing.synthAt(chain.head);
@@ -64,7 +60,8 @@ export function checkNullableReceivers(model: Model, accept: ValidationAcceptor)
       if (
         recv?.kind === "optional" &&
         isMemberSuffix(suffix) &&
-        isDereference(recv, suffix, frontend)
+        isDereference(recv, suffix, frontend) &&
+        (!inUnitTest || recv.inner.kind === "array")
       ) {
         // A member that does not exist at all is reported by the member and
         // intrinsic checks; that outranks its receiver's nullability.

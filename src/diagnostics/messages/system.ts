@@ -33,16 +33,12 @@ type LayoutEntryParams = { name: unknown; clause: unknown; aggregate: unknown };
 
 export const messages = {
   "loom.api-call-unmatched": (p: { site: unknown; api: unknown; operation: unknown }) =>
-    `${p.site} calls the write \`${p.api}.${p.operation}(…)\` and drops its result.  A write's ` +
-    `result is matched, so the page says what happens on each outcome: ` +
-    `\`match await ${p.api}.${p.operation}(…) { … }\`.`,
+    `${p.site} calls the write \`${p.api}.${p.operation}(…)\` and drops its result.  A write's result is matched, so the page says what happens on each outcome: \`match await ${p.api}.${p.operation}(…) { … }\` for an operation; a create or a delete goes through \`CreateForm\` / \`DestroyForm\`.`,
   "loom.api-use-not-a-call": (p: { name: unknown }) =>
     `\`use ${p.name} = …\` names a call on an api operation, \`<Api>.<operation>(args)\`, ` +
     `as in \`use order = SalesApi.getOrderById(id: id)\`; its parts read as ` +
     `\`${p.name}.data\`, \`${p.name}.isLoading\` and \`${p.name}.error\`.`,
-  // ----------------------------------------------------------------------
   // src/ir/validate/checks/page-call-checks.ts — a page's call on an api
-  // ----------------------------------------------------------------------
   "loom.api-call-unknown-operation": (p: { site: unknown; api: unknown; operation: unknown }) =>
     `${p.site} calls \`${p.api}.${p.operation}(…)\`, and api '${p.api}' routes no operation named ` +
     `'${p.operation}'.  A page names an operation by its operationId (\`shipOrder\`, \`getOrderById\`, ` +
@@ -82,6 +78,15 @@ export const messages = {
   }) =>
     `${p.site}: \`${p.api}.${p.operation}(…)\` takes the id of ${p.expected} as '${p.arg}', ` +
     `and is given a \`${p.got} id\`.`,
+  "loom.api-call-argument#wrong-type": (p: {
+    site: unknown;
+    api: unknown;
+    operation: unknown;
+    arg: unknown;
+    expected: unknown;
+    got: unknown;
+  }) =>
+    `${p.site}: \`${p.api}.${p.operation}(…)\` takes '${p.expected}' as '${p.arg}', and is given '${p.got}'.`,
   "loom.api-call-argument#missing": (p: {
     site: unknown;
     api: unknown;
@@ -112,7 +117,7 @@ export const messages = {
   "loom.api-call-argument#onresult": (p: { site: unknown; reason: unknown }) =>
     `${p.site} has an \`onResult:\` a form cannot run: ${p.reason}.`,
   "loom.api-call-argument#bare": (p: { site: unknown; api: unknown; operation: unknown }) =>
-    `${p.site} names \`${p.api}.${p.operation}\` without calling it; only an \`OperationForm\` takes a write on an aggregate by name.`,
+    `${p.site} names \`${p.api}.${p.operation}\` without calling it; only an \`OperationForm\` takes an operation by name (a create goes in \`CreateForm { of: <Aggregate> }\`).`,
   "loom.api-call-unserved": (p: {
     site: unknown;
     api: unknown;
@@ -124,7 +129,7 @@ export const messages = {
   }) =>
     `${p.site} of ui '${p.ui}' calls \`${p.api}.${p.operation}(…)\`, but frontend deployable ` +
     `'${p.deployable}' is generated against '${p.backend}', which serves only [${p.served}].  A page ` +
-    `calls only operations of the apis its backend serves.  Add '${p.api}' to the \`serves:\` of '${p.backend}', or call an operation of a served api.`,
+    `calls only operations of the apis its backend serves.  Add '${p.api}' to the \`serves:\` of '${p.backend}' (which has to host its contexts), or call an operation of a served api.`,
   "loom.anonymous-route-tenant-data": (p: { route: unknown; names: unknown }) =>
     `${p.route} is answered without sign-in (its only gate is \`requires true\`), but it reaches the tenant-owned rows of ${p.names}.  An anonymous caller has no tenant, so there is no tenant its reads could be scoped to or its writes stamped with.  Gate the route on the signed-in caller (\`requires currentUser.…\`), or serve data that is not tenant-owned: store the request in a tenant-less aggregate, and let a listener take it into the tenant.`,
   "loom.cache-read-uncached#event-sourced": (p: { aggregate: unknown; resource: unknown }) =>
@@ -166,9 +171,7 @@ export const messages = {
     `'auth: required', but '${p.name}' authenticates no one, so it has no caller credential ` +
     `to forward and every call would answer 401.  Add 'auth: required' to '${p.name}', or drop ` +
     `it on '${p.server}'.  A service credential for such callers is tracked in #4804.`,
-  // ----------------------------------------------------------------------
   // src/language/validators/datasource.ts
-  // ----------------------------------------------------------------------
   // --- the M-T9.56 drain of `datasource.ts` -------------------------------
   // Three codes for nine sites, because there are three RULES: the kind must
   // suit the storage, a knob must suit the kind, and a knob must suit the
@@ -282,7 +285,7 @@ export const messages = {
   "loom.targets-misplaced": (p: { frontends: unknown }) =>
     `'targets:' is only valid on a frontend deployable (${p.frontends}).`,
   "loom.platform-unknown": (p: { raw: unknown; name: unknown; menu: unknown }) =>
-    `Unknown platform '${p.raw}' on deployable '${p.name}'. Valid: ${p.menu} (backends also accept a pinned form, e.g. 'node@v5').`,
+    `Unknown platform '${p.raw}' on deployable '${p.name}'. Valid: ${p.menu} (backends also accept a pinned form, e.g. '"node@v5"', in quotes).`,
   "loom.platform-version-unknown": (p: {
     raw: unknown;
     name: unknown;
@@ -453,6 +456,10 @@ export const messages = {
     `resource '${p.name}' (sourceType '${p.sourceType}') does not offer ` +
     `${p.missing} required by context ` +
     `'${p.contextName}' for kind '${p.kind}'.`,
+  "loom.resource-api-args": (p: { name: unknown; takes: unknown; got: unknown }) =>
+    `'${p.name}' takes ${p.takes || "no argument"}, and the call passes ${p.got} argument(s).`,
+  "loom.resource-api-args#optional": (p: { name: unknown }) =>
+    `'${p.name}' names its row by its first argument, and the value passed may be absent. Test it first: 'if x != null { … }', or make it required.`,
   "loom.resource-api-unserved": (p: { name: unknown; apiName: unknown }) =>
     `resource '${p.name}' binds api '${p.apiName}', but no backend deployable serves it, ` +
     `so its address cannot be derived.  Add 'serves: ${p.apiName}' to the deployable that hosts it.`,
@@ -508,13 +515,13 @@ export const messages = {
   // src/ir/validate/checks/workflow-checks.ts
   // ----------------------------------------------------------------------
   "loom.resource-verb-invalid": (p: {
-    name: unknown;
+    location: unknown;
     resourceName: unknown;
     verb: unknown;
     resourceKind: unknown;
-    resourceKind2: unknown;
+    verbs: unknown;
   }) =>
-    `workflow '${p.name}': '${p.resourceName}.${p.verb}(...)' — '${p.verb}' is not a valid verb for a ${p.resourceKind} resource.  Available: ${p.resourceKind2}.`,
+    `${p.location}: '${p.resourceName}.${p.verb}(...)' — '${p.verb}' is not a valid verb for a ${p.resourceKind} resource.  Available: ${p.verbs}.`,
   "loom.resource-verb-invalid#api-bound": (p: {
     location: unknown;
     resourceName: unknown;

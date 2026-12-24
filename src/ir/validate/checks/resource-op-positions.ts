@@ -1,7 +1,8 @@
 // ---------------------------------------------------------------------------
 // WHERE A RESOURCE OPERATION MAY APPEAR — one declared list (M-T9.80).
 //
-// A resource-op (`salesFiles.get(k)`, `mail.send(…)`) only renders where the
+// A resource-op (`salesFiles.get(k)`, `mail.send(…)`), or a typed call of an
+// in-system api (`orders.getOrderById(id)`), only renders where the
 // emitter threads a resource client into its render context.  The set of such
 // positions used to live in two places that disagreed: the gate below walked a
 // hand-written DENY list of member surfaces, and every surface it forgot
@@ -31,7 +32,9 @@
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { verbsForKind } from "../../resource-verbs.js";
 import type { BoundedContextIR, ExprIR } from "../../types/loom-ir.js";
+import type { OriginRef } from "../../types/origin.js";
 import { listReadCallName } from "../../util/api-surface.js";
 import { forEachContextExpr } from "../../util/model-exprs.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -84,6 +87,8 @@ export const RESOURCE_OP_SITES: Readonly<Record<string, ResourceOpSitePolicy>> =
   "ApplyIR.statements": refused("an event-sourced `apply` fold"),
   "AggregateIR.contextFilters": refused("a context filter"),
   "AggregateIR.contextFilterRefs": refused("a context filter"),
+  "RowScopeSplit.read": refused("a row scope"),
+  "RowScopeSplit.write": refused("a row scope"),
   "AggregateIR.writeScopeFilter": refused("a write-scope filter"),
   "ContextStampAssignmentIR.value": refused("a context stamp"),
   "WorkflowIR.instanceReadGate": refused("a workflow instance read gate"),
@@ -193,7 +198,8 @@ export function resourceOpSitePolicy(site: string): ResourceOpSitePolicy {
 // the honest answer is an error at the source, not five silent failures.
 
 /** `loom.resource-op-outside-workflow` over {@link RESOURCE_OP_SITES}, plus the
- *  api-bound vocabulary rule (`loom.resource-verb-invalid#api-bound`).
+ *  verb vocabulary (`loom.resource-verb-invalid`): an api-bound resource has no
+ *  raw verb at all, any other only those of its kind.
  *
  *  One diagnostic per (location, resource.verb) — an operation calling the same
  *  verb twice is one authoring mistake, not two. */
@@ -212,11 +218,11 @@ export function validateResourceOpPlacement(
     if (!seenNodes.has(expr) && checkCreateAnswerMember(ctx, expr, source, diags)) {
       seenNodes.add(expr);
     }
-    const op = resourceOpOf(expr);
-    if (!op || seenNodes.has(expr)) return;
+    const called = outboundCallOf(expr);
+    if (!called || seenNodes.has(expr)) return;
     seenNodes.add(expr);
     const location = source.startsWith(prefix) ? source.slice(prefix.length) : source;
-    const key = `${location}\0${op.resourceName}.${op.verb}`;
+    const key = `${location}\0${called.resourceName}.${called.verb}`;
     if (seen.has(key)) return;
     seen.add(key);
     const policy = resourceOpSitePolicy(site);
@@ -226,14 +232,16 @@ export function validateResourceOpPlacement(
         code: "loom.resource-op-outside-workflow",
         message: diagMessage("loom.resource-op-outside-workflow", {
           location: `${location} (${policy.what})`,
-          resourceName: op.resourceName,
-          verb: op.verb,
+          resourceName: called.resourceName,
+          verb: called.verb,
         }),
         source: `${ctx.name}/${location}`,
         origin: ctx.origin,
       });
       return;
     }
+    const op = called.raw;
+    if (!op) return;
     // A raw verb on an `api` resource bound to an IN-SYSTEM api.  Such a
     // resource's vocabulary is the callee's typed operation set (M-T4.8) —
     // lowering resolves `orders.getOrderById(id)` to a `remote-api-op` and
@@ -263,6 +271,24 @@ export function validateResourceOpPlacement(
             }),
         source: `${ctx.name}/${location}`,
         origin: ctx.origin,
+      });
+      return;
+    }
+    // Lowering leaves the capability empty on a verb the resource's kind does
+    // not have, and no renderer writes such a call.
+    if (op.capability === "" && policy.verdict === "legal") {
+      diags.push({
+        severity: "error",
+        code: "loom.resource-verb-invalid",
+        message: diagMessage("loom.resource-verb-invalid", {
+          location,
+          resourceName: op.resourceName,
+          verb: op.verb,
+          resourceKind: op.resourceKind,
+          verbs: verbsForKind(op.resourceKind).join(", ") || "(none)",
+        }),
+        source: `${ctx.name}/${location}`,
+        origin: ownerOrigin(ctx, location),
       });
     }
   });
@@ -295,9 +321,30 @@ function checkCreateAnswerMember(
   return true;
 }
 
-function resourceOpOf(
+/** The outbound resource call `e` is: a raw verb (`salesFiles.get(k)`), or a
+ *  typed call of an in-system api (`orders.getOrderById(id)`).  Both render
+ *  through the resource's client, so both are held to the same positions. */
+function outboundCallOf(
   e: ExprIR,
-): { resourceName: string; verb: string; boundApi?: string } | undefined {
-  if (e.kind !== "call" || e.callKind !== "resource-op" || !e.resourceOp) return undefined;
-  return e.resourceOp;
+): { resourceName: string; verb: string; raw?: RawResourceOp } | undefined {
+  if (e.kind !== "call") return undefined;
+  if (e.callKind === "resource-op") {
+    const raw = e.resourceOp;
+    return raw && { resourceName: raw.resourceName, verb: raw.verb, raw };
+  }
+  if (e.callKind === "remote-api-op" && e.remoteApiOp)
+    return { resourceName: e.remoteApiOp.resourceName, verb: e.name };
+  return undefined;
+}
+
+type RawResourceOp = NonNullable<Extract<ExprIR, { callKind: "resource-op" }>["resourceOp"]>;
+
+/** Where the workflow or handler that `location` names is declared. */
+function ownerOrigin(ctx: BoundedContextIR, location: string): OriginRef | undefined {
+  const name = location.split("/")[0];
+  return (
+    [...ctx.workflows, ...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])].find(
+      (d) => d.name === name,
+    )?.origin ?? ctx.origin
+  );
 }

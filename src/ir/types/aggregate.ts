@@ -12,7 +12,15 @@ import type {
   UniqueKeyIR,
 } from "./members.js";
 import type { StmtIR } from "./stmt.js";
-import type { Sourced } from "./types.js";
+import type { SensitivityTags, Sourced } from "./types.js";
+
+/** See {@link AggregateIR.rowScopeSplit}. */
+export interface RowScopeSplit {
+  /** Absent when no level rule narrows the read. */
+  read?: { floor: ExprIR; reach: ExprIR };
+  /** The whole write scope.  Absent when no level rule narrows the write. */
+  write?: ExprIR;
+}
 
 export interface AggregateIR extends Sourced {
   name: string;
@@ -90,6 +98,13 @@ export interface AggregateIR extends Sourced {
    *  restriction's `contextFilters` slot with the `policy {}` composite, so the
    *  input the composite was built from stays readable. */
   tenancyFloor?: ExprIR;
+  /** The tenancy restriction and the write scope in the form a live backend
+   *  renders (`rowScopeRestrictions` / `rowScopeWriteGuard` with `split`): the
+   *  floor apart from the caller's reach, so `ignoring tenantOwned` drops the
+   *  floor alone, and a reach that admits the system principal.  Set where
+   *  `policy {}` levels give the aggregate a reach; elsewhere the stored filters
+   *  already say all of it. */
+  rowScopeSplit?: RowScopeSplit;
   /** Lifecycle stamping rules contributed by `stamp onCreate { ... }`
    * / `stamp onUpdate { ... }` declarations (hand-written or
    * macro-emitted) on the aggregate, plus any propagated from the
@@ -110,6 +125,9 @@ export interface AggregateIR extends Sourced {
   /** `observe` members: bodies run after the write of their join points, in
    *  the save's transaction.  Read through `src/ir/plan/observers.ts`. */
   observers?: ObserverIR[];
+  /** `observe onRead | onDisclose` members of the aggregate itself.  Read
+   *  through `src/ir/plan/read-observers.ts`, which adds the context's. */
+  readObservers?: ReadObserverIR[];
   /** Typed capabilities this aggregate implements (via `with <Cap>` /
    * `implements <Cap>`, at aggregate or context scope).  Sorted + deduped at
    * lowering time; empty when the aggregate implements none.  Capability
@@ -255,6 +273,25 @@ export interface ObserverIR extends Sourced {
   body: StmtIR[];
   /** The capability that contributed this observer, else undefined.  An
    *  `ignoring <Cap>` never drops it. */
+  capabilityOrigin?: string;
+}
+
+/** A read join point: `read` fires for each row an answer serves, `disclose`
+ *  for the `sensitive(…)` fields of it served in clear. */
+export type ReadEventIR = "read" | "disclose";
+
+/** An `observe onRead | onDisclose` member: a body run at the response, before
+ *  it is sent.  It has no host row: a `ref` with `refKind: "served"` is the row
+ *  served (`src/util/observe-ambient.ts`), so one member declared on a context
+ *  reaches every shape the context serves.  Read through
+ *  `src/ir/plan/read-observers.ts`. */
+export interface ReadObserverIR extends Sourced {
+  events: ReadEventIR[];
+  /** `onDisclose(phi, …)`: only fields carrying one of these tags. */
+  tags?: SensitivityTags;
+  guard?: ExprIR;
+  body: StmtIR[];
+  /** The capability that contributed this observer, else undefined. */
   capabilityOrigin?: string;
 }
 

@@ -347,7 +347,7 @@ The mutating route evaluates the same predicate post-load before the body runs; 
 
 ### A loop over a read that the gate does not cover
 
-A sweep that loops over a list read and calls a `when`-gated operation on each row aborts with 409 on the first row the gate refuses. When the read's predicate does not carry every `&&` conjunct of the gate, Loom suggests adding them (`loom.loop-gate-not-implied`, on the advisory `Suggestions:` channel — the check is syntactic, so the data may still satisfy the gate):
+A sweep that loops over a list read and calls a `when`-gated operation on each row — directly, or by sending the command whose handler runs it — aborts with 409 on the first row the gate refuses. When the read's predicate does not carry every `&&` conjunct of the gate, Loom suggests adding them (`loom.loop-gate-not-implied`, on the advisory `Suggestions:` channel — the check is syntactic, so the data may still satisfy the gate):
 
 ```ddd
 operation close() when status == Resolved { status := Closed }   // on Ticket
@@ -545,6 +545,25 @@ changeset =
 A collection `-=` removes **every** element equal to the value, not only the first, on every backend and in every body that has it: an operation, an event-sourced `apply`, a projection fold and page state.
 
 `+=` / `-=` on a `contains` collection append/remove an entity part; on an `X id[]` reference collection they attach/detach a target id (the join-table row is written on save).
+
+## Call statements
+
+A call on a line of its own is a statement: a sibling operation or function
+(`recalculate()`), an operation on a value (`order.confirm()`), a domain-service
+or port operation (`Pricing.quote(order)`), a resource verb, or a delete
+(`Order.remove(o)`).
+
+```ddd
+commandHandler Close(id: Order id) {
+  let o = Order.get(id)   // a read binds with `let`
+  o.close()               // a call statement
+}
+```
+
+A head that answers no call is refused (`loom.statement-receiver`): a
+criterion, enum, value object, event, projection, payload or channel; an
+operation a domain service or port does not declare; and, in a handler or
+workflow body, a read or `create` whose result the line would drop.
 
 ## `create` / `destroy` — lifecycle actions
 
@@ -1248,7 +1267,7 @@ An `extern` handler keeps the routed dispatch but calls a user-owned implementat
 
 ## `if` — the boolean branch
 
-`if cond { … } [else if cond { … }]* [else { … }]` branches on a boolean expression inside any domain body (an `operation`, `create`, `destroy`, applier, or domain-service body). `else` is optional and `else if` chains. The condition is a full boolean expression except that a form opening its own `{` (a part / value-object construction, an object literal, a `match`) must be parenthesised, or it would claim the `if`'s body block. A `return` inside a branch is an early exit: lowering moves the statements after the `if` into the branch that does not return, so every backend receives each `return` as the last statement of its block. A `ui` body refuses it with `loom.if-stmt-page-body-unsupported` — a page expresses a condition as a value (`cond ? a : b` or `match`).
+`if cond { … } [else if cond { … }]* [else { … }]` branches on a boolean expression inside any domain body (an `operation`, `create`, `destroy`, applier, or domain-service body). `else` is optional and `else if` chains. The condition is a `bool` (`loom.if-not-bool`): a number or a text is compared, not tested. It is a full boolean expression except that a form opening its own `{` (a part / value-object construction, an object literal, a `match`) and a ternary must be parenthesised, or it would claim the `if`'s body block. A `return` inside a branch is an early exit: lowering moves the statements after the `if` into the branch that does not return, so every backend receives each `return` as the last statement of its block. A `ui` body refuses it with `loom.if-stmt-page-body-unsupported` — a page expresses a condition as a value (`cond ? a : b` or `match`).
 
 ```ddd
 context Tasks {

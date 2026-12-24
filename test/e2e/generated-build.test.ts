@@ -308,7 +308,7 @@ describe.skipIf(!ENABLED)(
       },
     );
 
-    // Lifecycle stamping (capabilities.md) — `is timestamped, attributed` on an
+    // Lifecycle stamping (capabilities.md) — `is auditable` on an
     // `auth: required` node deployable.  node-persist-time-auditing relocated
     // stamping into the drizzle `save()` (db/audit-stamp.ts): the upsert wraps
     // its insert values in `stampInsert` and conflict `set` in `stampUpdate`,
@@ -377,8 +377,8 @@ describe.skipIf(!ENABLED)(
           expect(adapterSrc).toContain("docsFiles$getBytes");
           // The global upload/download routes were mounted in createApp.
           const indexSrc = fs.readFileSync(path.join(proj, "host", "app.ts"), "utf8");
-          expect(indexSrc).toContain('app.post("/files"');
-          expect(indexSrc).toContain('app.get("/files/:key"');
+          expect(indexSrc).toContain('app.post("/api/files"');
+          expect(indexSrc).toContain('app.get("/api/files/:key"');
           // The File field serialises as the fixed FileRef object in the aggregate
           // Response schema, and stores as a JSONB column.
           const routesSrc = readGen(proj, "attachment.routes.ts");
