@@ -74,7 +74,8 @@ const PROBE: Record<Backend, { file: (agg: string) => RegExp; probe: string }> =
   dotnet: { file: (a) => new RegExp(`/${a}Repository\\.cs$`), probe: "__admit0Found" },
   java: {
     file: (a) => new RegExp(`/${a}RepositoryImpl\\.java$`),
-    probe: "_admitReferences(aggregate)",
+    // The call at the start of a statement, not the method's declaration.
+    probe: "\n        admitReferences(",
   },
   python: {
     file: (a) => new RegExp(`/${snake(a)}_repository\\.py$`),

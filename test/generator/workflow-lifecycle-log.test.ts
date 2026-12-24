@@ -126,12 +126,12 @@ describe("workflow_failed — the terminal event of a FAILED run", () => {
 
   it("Java logs it from a catch on the child-frame try, then re-throws", async () => {
     const svc = await fileEndingWith("platform: java", "SWorkflows.java");
-    expect(svc).toContain("} catch (RuntimeException __e) {");
+    expect(svc).toContain("} catch (RuntimeException e) {");
     expect(svc).toContain(
-      'StructuredLog.event("workflow_failed", "error", "workflow", "shipOrder", "error", String.valueOf(__e.getMessage()));',
+      'StructuredLog.event("workflow_failed", "error", "workflow", "shipOrder", "error", String.valueOf(e.getMessage()));',
     );
     // Re-thrown unchanged: the @ControllerAdvice status mapping is untouched.
-    expect(svc).toMatch(/workflow_failed[\s\S]{0,200}throw __e;/);
+    expect(svc).toMatch(/workflow_failed[\s\S]{0,200}throw e;/);
   });
 
   it("Python logs it from an except around the body, then bare-raises", async () => {

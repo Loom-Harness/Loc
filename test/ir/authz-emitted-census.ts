@@ -1820,6 +1820,10 @@ interface MaskLocator {
   readonly rawUse: (agg: string) => RegExp;
   /** The line of a raw use that makes it an audit SNAPSHOT (allowed). */
   readonly snapshot: RegExp;
+  /** The snapshot local is only ever an argument on a line of its own (the
+   *  audit row's constructor).  Its name is an ordinary word, so the name alone
+   *  does not prove that the value stays out of a response. */
+  readonly snapshotIsArgument?: true;
   /** A masked key spelled as an audit-history literal. */
   readonly historyKey: (field: string) => RegExp;
 }
@@ -1834,7 +1838,8 @@ const MASK_LOCATORS: Record<VariantId, MaskLocator> = {
     partRecord: (part) => new RegExp(`\\b${esc(part)}Response(?:::|\\.)fromMasked\\b`),
     partMapper: (part) => new RegExp(`\\bstatic\\s+${esc(part)}Response\\s+fromMasked\\(`),
     rawUse: (agg) => new RegExp(`\\b${esc(agg)}Response(?:\\.from|::from)\\b(?!Masked)`),
-    snapshot: /\bvar\s+__(?:before|after|auditBefore\d+)\s*=/,
+    snapshot: /\bvar\s+(?:before|after|auditBefore)\d*\s*=/,
+    snapshotIsArgument: true,
     historyKey: (f) => new RegExp(`snapshotValue\\([^,]+,\\s*"${esc(f)}"\\)`),
   },
   python: {
@@ -2024,8 +2029,15 @@ export function maskSweep(
         // java: the audit row's constructor takes the `after` snapshot as the
         // argument following the captured `before` one.
         const before = text.slice(text.lastIndexOf("\n", lineStart - 2) + 1, lineStart);
-        if (/^\s*__auditBefore\d+,\s*$/.test(before)) continue;
-        if (!m.snapshot.test(line)) {
+        if (/^\s*auditBefore\d*,\s*$/.test(before)) continue;
+        const local = m.snapshotIsArgument && /\bvar\s+(\w+)\s*=/.exec(line)?.[1];
+        const rest = text.slice(lineEnd, scopeAt(scopes, at).end).split("\n");
+        const escapes =
+          !!local &&
+          rest.some(
+            (l) => new RegExp(`\\b${local}\\b`).test(l) && !new RegExp(`^\\s*${local},$`).test(l),
+          );
+        if (!m.snapshot.test(line) || escapes) {
           findings.push(
             `M2 ${variant} ${fact.aggregate}: raw serializer used outside an audit snapshot at ${short}:${lineOf(text, at)}: ${line.trim().slice(0, 120)}`,
           );

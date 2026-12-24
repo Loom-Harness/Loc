@@ -101,13 +101,13 @@ const CASES: { backend: string; path: string; expect: string[]; never: string[] 
   {
     backend: "java",
     path: "aj/src/main/java/com/loom/aj/application/workflows/CountBigHandler.java",
-    expect: ["var readItems = itemsRepository.runFindAllByBig(n);", "return readItems.size();"],
+    expect: ["var readItems = itemRepository.findBig(n);", "return readItems.size();"],
     never: ["allMatch"],
   },
   {
     backend: "java",
     path: "aj/src/main/java/com/loom/aj/application/workflows/SkuOfHandler.java",
-    expect: ["var readItems = itemsRepository.getById(itemId);", "return readItems.sku();"],
+    expect: ["var readItems = itemRepository.getById(itemId);", "return readItems.sku();"],
     never: ["Items.get"],
   },
   {

@@ -131,7 +131,7 @@ describe("log-event catalog — Java emission parity", () => {
     // is the timestamp provider in logback.xml, and emission gates on LOG_LEVEL.
     const files = await generateSystemFiles(JAVA_SYSTEM);
     const java = sourceFor(files, ".java");
-    expect(java, "StructuredLog must emit a level key/value").toContain('.addKeyValue("level", lvl)');
+    expect(java, "StructuredLog must emit a level key/value").toContain('.addKeyValue("level", severity)');
     expect(java, "StructuredLog must emit an event key/value").toContain(
       '.addKeyValue("event", name)',
     );
