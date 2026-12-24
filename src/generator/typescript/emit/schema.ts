@@ -719,6 +719,7 @@ function provenanceTable(name: string, tableFactory: string): string {
   scopeId: text("scope_id"),
   actorId: text("actor_id"),
   parentId: text("parent_id"),
+  tenantId: text("tenant_id"),
 }, (t) => [
   index("provenance_records_target_idx").on(t.targetType, t.field),
   index("provenance_records_correlation_idx").on(t.correlationId),
