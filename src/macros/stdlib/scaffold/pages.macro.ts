@@ -38,7 +38,7 @@ export default defineMacro({
           if (agg.isAbstract || all.includes(agg)) continue;
           all.push(agg);
           apiOf.set(agg, api.name);
-          out.push(areaForAggregate(agg, ui, api.name));
+          out.push(areaForAggregate(agg, ui, api.name, facts));
         }
       }
     }

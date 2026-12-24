@@ -1,12 +1,13 @@
-// The history store (`src/generator/typescript/emit/history-store.ts`), rendered
-// for `history-store.ddd`, written beside the generated app and run on PGlite.
-// Each check names what it rests on:
+// The history store (`src/generator/typescript/emit/history-store.ts`) of the app
+// generated from `history-store.ddd`, run on PGlite.  Each check names what it
+// rests on:
 //
 //   owner     an entry belongs to the tenant of the row, whoever ran the command
 //   frame     the actor, the operating tenant and the request are the caller's
-//   lineage   the drained lineage is stored once
+//   lineage   the drained lineage is stored once, with the ids of its request
 //   atomic    rows written in a transaction that rolls back are gone
 //   trail     a trail holds its own row's entries only, oldest first
+//   page      a page of a trail is ordered by time, then by id
 //   resolved  another tenant's actor leaves the store as an opaque id
 //
 //   node history-store.mjs        (from test/behavioral, after `npm ci`)
@@ -24,37 +25,10 @@ import { MIGRATOR_IMPORT, applyMigrationsStmt } from "./emitted-schema.mjs";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..");
 const J = JSON.stringify;
-const out = (p) => import(pathToFileURL(join(REPO, "out", p)).href);
 
 const A1 = "a0000000-0000-4000-8000-000000000001";
 const B1 = "b0000000-0000-4000-8000-000000000001";
 const KEY = "history-store-test-key";
-
-/** The store of the model's one context, as a file of the generated project. */
-export async function renderedStore(src, usingMikro = false) {
-  const { createDddServices } = await out("language/ddd-module.js");
-  const { NodeFileSystem } = await import(pathToFileURL(join(REPO, "node_modules/langium/lib/node/index.js")).href);
-  const { URI } = await import(pathToFileURL(join(REPO, "node_modules/vscode-uri/lib/esm/index.mjs")).href);
-  const { lowerModel } = await out("ir/lower/lower.js");
-  const { enrichLoomModel } = await out("ir/enrich/enrichments.js");
-  const { historyActorsOn } = await out("ir/plan/history-actor.js");
-  const { renderHistoryStore } = await out("generator/typescript/emit/history-store.js");
-  const { contextFiles, nodeModuleResolver } = await out("generator/typescript/layout.js");
-  const { TsOutputMap } = await out("generator/typescript/ts-output.js");
-  const { shared } = createDddServices(NodeFileSystem).Ddd;
-  const doc = await shared.workspace.LangiumDocuments.getOrCreateDocument(URI.file(src));
-  await shared.workspace.DocumentBuilder.build([doc], { validation: false });
-  const { deployableView } = await out("ir/util/tenancy-view.js");
-  const declared = enrichLoomModel(lowerModel(doc.parseResult.value)).systems[0];
-  const sys = deployableView(declared, declared.deployables[0]);
-  const contexts = sys.subdomains.flatMap((s) => s.contexts);
-  const files = new TsOutputMap("history store", nodeModuleResolver(contexts));
-  for (const ctx of contexts) {
-    const text = renderHistoryStore(ctx, usingMikro, historyActorsOn(sys, sys.deployables[0]));
-    if (text) files.set(contextFiles(ctx.name).historyStore, text);
-  }
-  return files.assertFinal();
-}
 
 function entrySource(dir) {
   return `
@@ -120,6 +94,7 @@ export async function run() {
       last.tenant_id === A1 && last.actor.homeOrg === B1 && last.actor.id === "sam" && last.correlation_id === "req-sam", last);
     const stored = await lineages();
     check("lineage: one drained write is stored once", stored.length === 1 && stored[0].field === "total" && stored[0].actor_id === "sam", stored);
+    check("lineage: it holds the ids of the request", stored[0].correlation_id === "req-sam" && stored[0].scope_id === "s-sam", stored);
     check("lineage: another tenant's caller leaves the row's tenant as the owner", stored[0].tenant_id === A1, stored);
 
     const kept = [(await rows()).length, (await lineages()).length];
@@ -140,6 +115,25 @@ export async function run() {
     check("resolved: another tenant's actor is an opaque id, the tenant's own is kept",
       trail[1].actor.id === id && trail[1].actor.role === null && !JSON.stringify(trail).includes(B1) && trail[0].actor.id === "carol", trail.map((r) => r.actor));
 
+    // Six more entries of the second account at one instant, stored in the opposite order of
+    // their ids, read one a page.
+    const twin = (n) => "00000000-0000-4000-8000-00000000000" + n;
+    for (const n of [6, 5, 4, 3, 2, 1])
+      await pg.query(
+        "insert into people.audit_entries select (jsonb_populate_record(e, jsonb_build_object('id', $1::text, 'at', '2030-01-01T00:00:00Z'))).* from people.audit_entries e where target_id = $2 and at < '2030-01-01'",
+        [twin(n), String(two.id)],
+      );
+    const pages = [];
+    for (let n = 1; n <= 8; n++)
+      pages.push(await as("carol", A1, A1, "read", () => openAccountHistory(db).trailPage(two, n, 1)));
+    check("page: entries of one instant are ordered by id, each on one page, none past the end",
+      pages.slice(1).flatMap((p) => p.rows.map((r) => r.auditId)).join() === [1, 2, 3, 4, 5, 6].map(twin).join() &&
+        pages[0].rows.length === 1 && pages.every((p) => p.total === 7),
+      pages.map((p) => [p.total, p.rows.map((r) => r.auditId)]));
+    const whole = await as("carol", A1, A1, "read", () => openAccountHistory(db).trail(two));
+    check("trail: entries of one instant are ordered by id",
+      whole.slice(1).map((r) => r.auditId).join() === [1, 2, 3, 4, 5, 6].map(twin).join(), whole.map((r) => r.auditId));
+
     const shared = await as("sam", B1, B1, "create", () => db.transaction(async (tx) => {
       const t = Tariff.create({ code: "T" });
       await new TariffRepository(tx, NoopDomainEventDispatcher).save(t);
@@ -157,7 +151,7 @@ export async function run() {
 `;
 }
 
-/** Generate the model, add its store, bundle the entry, run the checks. */
+/** Generate the model, bundle the entry, run the checks. */
 export async function runHistoryStoreChecks() {
   const genDir = mkdtempSync(join(tmpdir(), "loom-history-store-"));
   const workDir = join(HERE, ".work", "history-store");
@@ -166,7 +160,6 @@ export async function runHistoryStoreChecks() {
     const src = join(HERE, "history-store.ddd");
     execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", genDir], { stdio: "pipe" });
     const dir = join(genDir, "d");
-    for (const [file, text] of await renderedStore(src)) writeFileSync(join(dir, file), text);
     const entry = join(workDir, "entry.mts");
     const bundle = join(workDir, `bundle-${Date.now()}.mjs`);
     writeFileSync(entry, entrySource(dir));

@@ -4,7 +4,7 @@ system S {
   subdomain Sub { sensitivity { phi }  context C has handlers {
     policy { read AuditEntry requires currentUser.role == medic }
     aggregate Note is disclosureAudited has crud {
-      text: string sensitive(phi) mask unless currentUser.role == medic
+      text: string sensitive(phi) of this mask unless currentUser.role == medic
     }
     response Copy { text: string }
     queryHandler TextOf(id: Note id): Copy {

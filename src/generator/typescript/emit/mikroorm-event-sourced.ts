@@ -19,11 +19,7 @@ import { lines } from "../../../util/code-builder.js";
 import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
-import {
-  eventStreamElementFn,
-  eventStreamMasked,
-  mikroEventStreamMethod,
-} from "../event-stream-read.js";
+import { eventStreamMasked, mikroEventStreamMethod } from "../event-stream-read.js";
 import { eventLogRunMethods } from "../in-memory-run.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
 import { ownHandle } from "../own-handle.js";
@@ -68,6 +64,8 @@ export function renderMikroEventSourcedRepository(
   durableOverride?: boolean,
   /** The context's database, on a deployable with several (`ownHandle`). */
   database?: string,
+  /** What the save checks before anything else (`attachCheckLines`). */
+  attach: readonly string[] = [],
 ): string {
   const eventRow = rowRef(eventRowClassOf(ctx.name));
   // With a durable channel in the context, the append and the outbox capture
@@ -209,6 +207,7 @@ export function renderMikroEventSourcedRepository(
     "  }",
     "",
     `  async save(aggregate: ${agg.name}): Promise<void> {`,
+    ...attach,
     "    const em = this.em.fork({ keepTransactionContext: true });",
     "    const pending = aggregate.pullEvents();",
     ...(durable ? ["    let dispatchAfterCommit = pending;"] : []),
@@ -309,7 +308,6 @@ export function renderMikroEventSourcedRepository(
     "      throw new Error(`unknown event type: ${row.type}`);",
     "  }",
     "}",
-    ...(readsStream ? ["", ...eventStreamElementFn(streamEvents, ctx)] : []),
   );
 
   const bodyScan = blankTsLiterals(body);

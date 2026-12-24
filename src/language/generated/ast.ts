@@ -4018,7 +4018,7 @@ export function isSensitivityCatalogue(item: unknown): item is SensitivityCatalo
 export interface SensitivityClause extends langium.AstNode {
     readonly $container: Property;
     readonly $type: 'SensitivityClause';
-    subject?: Name;
+    subject?: 'this' | Name;
     tags: Array<string>;
 }
 
