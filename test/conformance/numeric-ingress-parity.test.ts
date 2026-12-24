@@ -198,7 +198,7 @@ const BAD_MONEY_STRING: Record<Platform, Seam[]> = {
     },
     {
       why: "value-object money goes through it",
-      shape: /new Offer\(WireFormatException\.money\(request\.price\(\), at \+ "\/price"\)/,
+      shape: /new Offer\(WireFormatException\.money\(request\.price\(\), pointer \+ "\/price"\)/,
     },
     { why: "@ExceptionHandler arm", shape: /@ExceptionHandler\(WireFormatException\.class\)/ },
   ],

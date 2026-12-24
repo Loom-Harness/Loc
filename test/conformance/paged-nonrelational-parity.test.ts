@@ -77,7 +77,7 @@ const CARRIERS: readonly Carrier[] = [
     method: {
       node: "pageInRegion",
       dotnet: "FindAllByInvoicesInRegion",
-      java: "findAllByInvoicesInRegion",
+      java: "pageInRegion",
       python: "find_all_by_invoices_in_region",
       vanilla: "find_all_by_invoices_in_region",
     },
@@ -110,7 +110,7 @@ const CARRIERS: readonly Carrier[] = [
     method: {
       node: "pageByOwner",
       dotnet: "FindAllByAccountsByOwner",
-      java: "findAllByAccountsByOwner",
+      java: "pageByOwner",
       python: "find_all_by_accounts_by_owner",
       vanilla: "find_all_by_accounts_by_owner",
     },
