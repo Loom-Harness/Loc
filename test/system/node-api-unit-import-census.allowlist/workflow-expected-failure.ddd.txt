@@ -7,5 +7,4 @@ workflow-expected-failure.ddd d/bank-api/routes.ts repository ledger/auditEntry.
 workflow-expected-failure.ddd d/bank-api/routes.ts repository ledger/note.repository
 workflow-expected-failure.ddd d/bank-api/routes.ts repository ledger/wallet.repository
 workflow-expected-failure.ddd d/bank-api/wallet.routes.ts host-schema host/schema
-workflow-expected-failure.ddd d/bank-api/wallet.routes.ts other ledger/history.store
 workflow-expected-failure.ddd d/bank-api/wallet.routes.ts repository ledger/wallet.repository
