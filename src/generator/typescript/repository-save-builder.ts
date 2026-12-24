@@ -28,18 +28,19 @@ import {
 } from "../../ir/util/value-collections.js";
 import { builtinDescriptor, runtimeTableStore } from "../../util/builtin-aggregates.js";
 import { lines } from "../../util/code-builder.js";
-import { nestedKey, plural } from "../../util/naming.js";
+import { nestedKey } from "../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { PERSISTED_NAME } from "../../util/save-precondition.js";
 import { jsGlobal } from "../_imports/ts.js";
 import { numericEncode } from "../_numeric/target.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
-import { DOMAIN_NAMES, TS_RUNTIME } from "../_symbols/plan.js";
+import { DOMAIN_NAMES, TS_RUNTIME, tsTableConst } from "../_symbols/plan.js";
 import { aggregateIsAudited, stampInsertCall, stampUpdateCall } from "./emit/audit-stamp.js";
 import { observerStep } from "./emit/observe.js";
 import { camelizeSnake } from "./emit/schema.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
 import { inviteGuardLines } from "./invite-guard.js";
+import { saveOpening } from "./marked-rows.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
 import { tsProvSibling } from "./prov-names.js";
 import { type ForeignProbe, refAdmissionLines, refPortLines } from "./ref-admission.js";
@@ -122,7 +123,7 @@ function valueCollectionSyncLines(
 function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: boolean): string[] {
   // Under TPH the upsert targets the shared base table; non-TPH aggregates
   // resolve to their own table (byte-identical output).
-  const tableName = N.stem(plural(tableOwnerName(agg, ctx.aggregates)));
+  const tableName = tsTableConst(tableOwnerName(agg, ctx.aggregates));
   // Diff-sync one containment level and RECURSE into each part's own nested
   // containments.  `ownerExpr`/`ownerIdExpr` are the domain object holding this
   // collection and its id — child rows are reconciled against the DB rows whose
@@ -140,7 +141,7 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
   ): string[] => {
     const part = agg.parts.find((p) => p.name === c.partName);
     if (!part) return [];
-    const childTable = N.stem(plural(part.name));
+    const childTable = tsTableConst(part.name);
     const cap = N.type(c.name);
     // Two containments may hold the same part, so the names are numbered here
     // and settled by `spellLocals`.
@@ -345,6 +346,8 @@ export function saveMethod(
   /** An operation of `agg` raises events in another tenant
    *  (`aggregateCrossOrgEmits`): the save checks them and keeps their tenant. */
   crossOrg = false,
+  /** What the save checks before anything else (`attachCheckLines`). */
+  attach: readonly string[] = [],
   /** `agg` is the system's membership table: a new pending row is checked
    *  against the tenant's rows for its address. */
   membership?: MembershipRolePlan,
@@ -367,10 +370,15 @@ export function saveMethod(
   // and still get a guarded write (the tx body falls back to
   // `aggregate.version`).  A non-versioned aggregate's signature is
   // byte-identical to before.
-  const saveSig =
-    rowVersionGuarded(agg) || hasSavePreconditions(agg)
-      ? `  async save(aggregate: ${agg.name}${hasSavePreconditions(agg) ? expectedParam(agg) : ", expectedVersion?: number"}): Promise<void> {`
-      : `  async save(aggregate: ${agg.name}): Promise<void> {`;
+  const saveSig = saveOpening(
+    agg,
+    ctx,
+    hasSavePreconditions(agg)
+      ? expectedParam(agg)
+      : rowVersionGuarded(agg)
+        ? ", expectedVersion?: number"
+        : "",
+  );
   // Transactional outbox (docs/channels.md):
   // the pending events are drained BEFORE the write transaction opens so the
   // dispatcher can record the DURABLE ones on the very `tx` handle the
@@ -396,6 +404,7 @@ export function saveMethod(
   body.push(...observe.inTx);
   return lines(
     saveSig,
+    ...attach,
     ...drainLines,
     ...observe.before,
     versioned && savedVersionDecl("    "),
@@ -695,7 +704,7 @@ function builtinSaveMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContext
     return [head, stmt, "    }"].join("\n");
   });
   return lines(
-    `  async save(aggregate: ${agg.name}): Promise<void> {`,
+    saveOpening(agg, ctx),
     `    const effect = aggregate.pullRuntimeEffect();`,
     `    const where = ${where};`,
     arms.join(""),

@@ -6,7 +6,7 @@
 // key filed under the wrong family.
 
 /** The code first-segments this family owns. */
-export const segments = ["observe"] as const;
+export const segments = ["observe", "disclosure"] as const;
 
 export const messages = {
   // ----------------------------------------------------------------------
@@ -32,6 +32,22 @@ export const messages = {
     `${p.aggregate}: an \`observe\` member on an event-sourced aggregate (\`persistedAs: eventLog\`) is refused: its save is the event append, and no target renders an observer on it. Observe the events it emits from a workflow subscription instead.`,
   "loom.observe-persisted-on-create": (p: { aggregate: unknown }) =>
     `${p.aggregate}: an \`observe\` member listing \`onCreate\` cannot read \`persisted\`: a created row has no stored state before the write. List \`onCreate\` in an observer of its own.`,
+  "loom.observe-mixed-join-points": (p: { writes: unknown }) =>
+    `An \`observe\` member lists the join points of a response (\`onRead\`, \`onDisclose\`) or those of a save, not both: a save's body reads the written row as \`this\`, a response's reads the served row as \`served\`. Move \`${p.writes}\` into an \`observe\` of its own.`,
+  "loom.observe-tags-misplaced": (p: { events: unknown }) =>
+    `A tag list chooses among the \`sensitive(…)\` fields an answer discloses, so it stands after \`onDisclose\` alone, not after \`${p.events}\`.`,
+  "loom.observe-read-body": (p: { owner: unknown; what: unknown }) =>
+    `${p.owner}: an \`observe onRead\` or \`onDisclose\` body has no row of its own, so it cannot read ${p.what}. It reads \`served\` (\`shape\`, \`id\`, \`fields\`), \`command\`, \`currentUser\` and \`now()\`.`,
+  "loom.observe-read-body#subject": (p: { owner: unknown; member: unknown }) =>
+    `${p.owner}: \`served.${p.member}\` names whose data was disclosed, so only an \`observe onDisclose\` body can read it. Move it into an \`observe onDisclose\` of its own.`,
+  "loom.observe-read-unsupported": (p: { context: unknown; deployable: unknown }) =>
+    `${p.context}: \`observe onRead\` and \`onDisclose\` (\`is readAudited\`, \`is disclosureAudited\`) are not rendered yet, and deployable '${p.deployable}' would answer reads without recording them. Remove them until they are.`,
+  "loom.disclosure-subject-field": (p: { field: unknown; subject: unknown }) =>
+    `${p.field}: \`of ${p.subject}\` must name an \`X id\` field of the same row, the reference to the person the value is about.`,
+  "loom.disclosure-unnamed": (p: { projection: unknown; field: unknown; members: unknown }) =>
+    `Projection ${p.projection} answers ${p.field} in '${p.members}', in a row that sums up many, so no disclosure can name a row or a person for it. Leave the field out of the \`select\` and the \`group by\`, or read the rows themselves.`,
+  "loom.disclosure-unnamed#copy": (p: { unit: unknown; field: unknown }) =>
+    `${p.unit} answers ${p.field} as a value of its own, and a disclosure is recorded for a row. Answer the row that holds it, which redacts it and records it.`,
   "loom.observe-persistence-unsupported": (p: { aggregate: unknown; deployable: unknown }) =>
     `${p.aggregate}: an \`observe\` member is rendered on the drizzle save only, and deployable '${p.deployable}' uses \`persistence: mikroorm\`.`,
 };

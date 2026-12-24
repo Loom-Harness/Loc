@@ -9,6 +9,7 @@
 
 import { readOrderFor } from "../../../ir/enrich/read-scope.js";
 import { rowVersionGuarded } from "../../../ir/enrich/version-check.js";
+import { claimsReadRows } from "../../../ir/plan/delivery.js";
 import { hasSavePreconditions } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import type { MembershipRolePlan } from "../../../ir/plan/membership-role.js";
@@ -42,6 +43,7 @@ import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { joinColumnName } from "../emit.js";
 import { mikroInviteGuardLines } from "../invite-guard.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
+import { markedWrites, saveOpening, storedRow } from "../marked-rows.js";
 import { ownHandle } from "../own-handle.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "../paged-locals.js";
 import { synthProjectionFinds } from "../projection-finds.js";
@@ -645,10 +647,14 @@ export function mikroRetrievalMethod(
   // Only the first path segment (a direct column) is used in v1 — nested /
   // collection sort paths are gated by validateRetrievals, same as drizzle.
   const orderBy = `, ${mikroOrderBy(readOrderFor(r.sort), codePointSortFields(agg.fields))}`;
+  // MikroORM takes a pessimistic lock only inside a transaction.
+  const claim = claimsReadRows(agg)
+    ? `, lockMode: ${L.em}.isInTransaction() ? ${T.MikroLockMode}.PESSIMISTIC_PARTIAL_WRITE : undefined`
+    : "";
   return lines(
-    `  async ${methodName}(${params}): Promise<${agg.name}[]> {`,
+    `  async ${methodName}(${params}): Promise<${storedRow(agg, ctx)}[]> {`,
     `    const ${L.em} = this.em.fork({ keepTransactionContext: true });`,
-    `    const ${L.rows} = await ${L.em}.find(${row}, ${filter}, { limit: ${L.page}?.limit, offset: ${L.page}?.offset${orderBy}${ignoring ? `, ${ignoring}` : ""} });`,
+    `    const ${L.rows} = await ${L.em}.find(${row}, ${filter}, { limit: ${L.page}?.limit, offset: ${L.page}?.offset${orderBy}${claim}${ignoring ? `, ${ignoring}` : ""} });`,
     `    requestLog().debug({ event: "find_executed", aggregate: "${agg.name}", find: "${r.name}", rows: ${L.rows}.length });`,
     ...hydrateTail(L),
     `  }`,
@@ -663,6 +669,8 @@ export function renderMikroRepository(
   foreign: readonly ForeignProbe[] = [],
   /** The context's database, on a deployable with several (`ownHandle`). */
   database?: string,
+  /** What the save checks before anything else (`attachCheckLines`). */
+  attach: readonly string[] = [],
   /** `agg` is the system's membership table. */
   membership?: MembershipRolePlan,
 ): string {
@@ -898,7 +906,7 @@ export function renderMikroRepository(
       const declaredTerms = defaultSortOrder(f.defaultSort);
       const declaredOrder = declaredTerms ? mikroOrderTerms(declaredTerms, codePoint) : undefined;
       return lines(
-        `  async ${name}(${pagedParams}): Promise<{ items: ${agg.name}[]; page: number; pageSize: number; total: number; totalPages: number }> {`,
+        `  async ${name}(${pagedParams}): Promise<{ items: ${storedRow(agg, ctx)}[]; page: number; pageSize: number; total: number; totalPages: number }> {`,
         `    const ${L.em} = this.em.fork({ keepTransactionContext: true });`,
         // `globalThis.Set`: a model type named `Set` is imported into this module.
         `    const ${L.sortable} = new globalThis.Set<string>([${sortable}]);`,
@@ -916,7 +924,7 @@ export function renderMikroRepository(
     if (isList) {
       const L = pagedLocalNames(["em", "rows", "rootIds"] as const, findParamBindings(f.params));
       return lines(
-        `  async ${name}(${params}): Promise<${agg.name}[]> {`,
+        `  async ${name}(${params}): Promise<${storedRow(agg, ctx)}[]> {`,
         `    const ${L.em} = this.em.fork({ keepTransactionContext: true });`,
         `    const ${L.rows} = await ${L.em}.find(${row}, ${readArgs(filter, ignoring ? `{ ${ignoring} }` : null)});`,
         dbg(f.name, `${L.rows}.length`),
@@ -931,7 +939,7 @@ export function renderMikroRepository(
     // A must-exist read (`T`) answers the find-absence 404 on a miss, as the
     // drizzle path does; only a `T?` read answers null.
     const optional = f.returnType.kind === "optional" || f.returnType.kind === "union";
-    const rowType = optional ? `${agg.name} | null` : agg.name;
+    const rowType = optional ? `${storedRow(agg, ctx)} | null` : storedRow(agg, ctx);
     const onMiss = optional
       ? "return null"
       : `throw new ${T.AggregateNotFoundError}(${JSON.stringify(FIND_ABSENT_DETAIL)})`;
@@ -1029,11 +1037,12 @@ export function renderMikroRepository(
 
   const builtinStore = agg.builtin && runtimeTableStore(agg.name) !== undefined;
   const authoredSaveLines = () => [
-    guarded
-      ? `  async save(aggregate: ${agg.name}${expectedParam(agg)}): Promise<void> {`
-      : versioned
-        ? `  async save(aggregate: ${agg.name}, expectedVersion?: number): Promise<void> {`
-        : `  async save(aggregate: ${agg.name}): Promise<void> {`,
+    saveOpening(
+      agg,
+      ctx,
+      guarded ? expectedParam(agg) : versioned ? ", expectedVersion?: number" : "",
+    ),
+    ...attach,
     ...MIKRO_OUTBOX_DRAIN_LINES,
     versioned && savedVersionDecl("    "),
     ...refPortLines(agg, ctx, foreign, "mikroorm"),
@@ -1078,7 +1087,7 @@ export function renderMikroRepository(
     `    this.events = events;`,
     `  }`,
     "",
-    `  async findById(id: ${TT.Ids}.${agg.name}Id): Promise<${agg.name} | null> {`,
+    `  async findById(id: ${TT.Ids}.${agg.name}Id): Promise<${storedRow(agg, ctx)} | null> {`,
     `    const em = this.em.fork({ keepTransactionContext: true });`,
     `    const row = await em.findOne(${row}, { id: id as string });`,
     `    if (row === null) {`,
@@ -1093,18 +1102,20 @@ export function renderMikroRepository(
     `    return loaded;`,
     `  }`,
     "",
-    ...mikroGetByIdLines(agg, `${TT.Ids}.${agg.name}Id`, row, ctx.aggregates),
+    ...mikroGetByIdLines(agg, ctx, `${TT.Ids}.${agg.name}Id`, row),
     "",
-    `  async findManyByIds(ids: ${TT.Ids}.${agg.name}Id[]): Promise<${agg.name}[]> {`,
+    `  async findManyByIds(ids: ${TT.Ids}.${agg.name}Id[]): Promise<${storedRow(agg, ctx)}[]> {`,
     `    if (ids.length === 0) return [];`,
     `    const em = this.em.fork({ keepTransactionContext: true });`,
     `    const rows = await em.find(${row}, { id: { $in: ids as string[] } });`,
     ...assocHydrateBind(agg, ctx, "em", "", "return", "    "),
     `  }`,
     "",
-    ...(builtinStore ? mikroBuiltinSaveLines(agg, row) : authoredSaveLines()),
+    ...(builtinStore ? mikroBuiltinSaveLines(agg, ctx, row) : authoredSaveLines()),
     deleteMethod ? "" : null,
     deleteMethod || null,
+    "",
+    markedWrites(agg, ctx),
     ...findMethods.flatMap((m) => ["", m]),
     ...retrievalMethods.flatMap((m) => ["", m]),
     "",
@@ -1192,7 +1203,11 @@ export function renderMikroRepository(
  *  to the one row it loaded, within the entity's row filter — so a row that
  *  stopped being this aggregate's (a dead letter another caller already
  *  retried) is left alone. */
-function mikroBuiltinSaveLines(agg: EnrichedAggregateIR, row: string): string[] {
+function mikroBuiltinSaveLines(
+  agg: EnrichedAggregateIR,
+  ctx: EnrichedBoundedContextIR,
+  row: string,
+): string[] {
   const { fields, operations } = builtinDescriptor(agg.name);
   const propOf = (column: string): string =>
     fields.find((f) => f.column === column)?.name ?? camelizeSnake(column);
@@ -1210,7 +1225,7 @@ function mikroBuiltinSaveLines(agg: EnrichedAggregateIR, row: string): string[] 
     ];
   });
   return [
-    `  async save(aggregate: ${agg.name}): Promise<void> {`,
+    saveOpening(agg, ctx),
     `    const effect = aggregate.pullRuntimeEffect();`,
     `    const em = this.em.fork({ keepTransactionContext: true });`,
     ...arms.flat(),

@@ -12,15 +12,15 @@ import { canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
 import { tableOwnerName } from "../../ir/util/inheritance.js";
 import { valueObjectPool } from "../../ir/util/reachable-types.js";
 import { lines } from "../../util/code-builder.js";
-import { plural } from "../../util/naming.js";
 import { PERSISTED_NAME } from "../../util/save-precondition.js";
 import { spellMarkers } from "../_imports/symbol.js";
 import { tsImportSlot } from "../_imports/ts.js";
-import { DOMAIN_NAMES } from "../_symbols/plan.js";
+import { DOMAIN_NAMES, tsTableConst } from "../_symbols/plan.js";
 import { drizzleImportLine, stripStringLiterals } from "./drizzle-imports.js";
 import { aggregateIsAudited, stampImportLine } from "./emit/audit-stamp.js";
 import { observerCall, writeAppendedMethodLines } from "./emit/observe.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
+import { markedWrites, storedRow } from "./marked-rows.js";
 import { ownHandle } from "./own-handle.js";
 import { synthProjectionFinds } from "./projection-finds.js";
 import { admittedTargets, type ForeignProbe, refAdmissionHelper } from "./ref-admission.js";
@@ -52,7 +52,7 @@ import { inRowTenant } from "./row-tenant.js";
 import { DB, T, TT, TX } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
-const N = DOMAIN_NAMES.ts;
+const _N = DOMAIN_NAMES.ts;
 
 // ---------------------------------------------------------------------------
 // Generates the TypeScript repository file for an aggregate.
@@ -83,6 +83,8 @@ export function buildRepositoryFile(
   /** An operation of `agg` raises events in another tenant
    *  (`aggregateCrossOrgEmits`): the save checks them and keeps their tenant. */
   crossOrg = false,
+  /** What the save checks before anything else (`attachCheckLines`). */
+  attach: readonly string[] = [],
   /** The tenant column whose view decides the rows' actors, for the audit store
    *  (`auditEntryActorTenant`). */
   actorTenant?: string,
@@ -184,7 +186,7 @@ export function buildRepositoryFile(
   // expressions.  Same hydration path as the array-return finds; filter is a
   // single `inArray`.
   const findManyByIdsM = findManyByIdsMethod(agg, ctx, filterPred, actorTenant);
-  const saveM = saveMethod(agg, ctx, emitTrace, foreign, crossOrg, membership);
+  const saveM = saveMethod(agg, ctx, emitTrace, foreign, crossOrg, attach, membership);
   // Hard delete — emitted only when the aggregate has a canonical `destroy`
   // (declared or via `crud`), so plain aggregates' repos are unchanged.
   const deleteM = canonicalDestroy(agg) ? deleteMethod(agg, ctx) : null;
@@ -234,6 +236,8 @@ export function buildRepositoryFile(
     "",
     ...writeAppendedMethodLines(agg),
     ...(deleteM ? [deleteM, ""] : []),
+    markedWrites(agg, ctx),
+    "",
     ...findMs.flatMap((m) => [m, ""]),
     ...viewFindMs.flatMap((m) => [m, ""]),
     ...runMs.flatMap((m) => [m, ""]),
@@ -337,7 +341,7 @@ function getByIdMethod(
 ): string {
   const tableName = repoTableName(agg, ctx);
   return lines(
-    `  async getById(id: ${TT.Ids}.${agg.name}Id): Promise<${agg.name}> {`,
+    `  async getById(id: ${TT.Ids}.${agg.name}Id): Promise<${storedRow(agg, ctx)}> {`,
     ...writeScopeGuardLines(agg, tableName, ctx, drizzleOps),
     `    const found = await this.findById(id);`,
     `    if (!found) ${tsNotFoundThrow(agg.name, "id")}`,
@@ -355,7 +359,7 @@ function deleteMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): 
   // A TPH concrete subtype lives in its abstract base's shared table, so the
   // delete targets the owner's table (`tableOwnerName`) — not the subtype's
   // own pluralised name, which has no `schema` export (matches save/find).
-  const tableName = N.stem(plural(tableOwnerName(agg, ctx.aggregates)));
+  const tableName = tsTableConst(tableOwnerName(agg, ctx.aggregates));
   // …and it must carry the same `kind` predicate every READ on that shared
   // table carries.  Without it a concrete's delete is `WHERE id = …` over the
   // WHOLE hierarchy's table, so `carRepo.delete(id)` happily deletes a Truck

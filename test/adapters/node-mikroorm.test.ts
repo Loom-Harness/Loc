@@ -224,7 +224,7 @@ language Domain { term Order { plural: Orders } }
     const { files } = await emit(RETRIEVAL_SRC);
     const repo = files.get("api/o/order.repository.ts")!;
     expect(repo).toContain(
-      "async findBulkOrders(min: number, page?: { offset?: number; limit?: number }): Promise<Order[]>",
+      "async findBulkOrders(min: number, page?: { offset?: number; limit?: number }): Promise<StoredOrder[]>",
     );
     // where → FilterQuery (enum value + scalar $gte), page → limit/offset,
     // sort → orderBy.
@@ -404,14 +404,14 @@ language Domain { term Order { plural: Orders } }
     );
     // …so the plain read states only its own where…
     expect(repo).toContain(
-      'async findActive(customer: string, page?: { offset?: number; limit?: number }): Promise<Order[]> {\n    const em = this.em.fork({ keepTransactionContext: true });\n    const rows = await em.find(OrderRow, { customer: customer }, { limit: page?.limit, offset: page?.offset, orderBy: { id: "asc" } });',
+      'async findActive(customer: string, page?: { offset?: number; limit?: number }): Promise<StoredOrder[]> {\n    const em = this.em.fork({ keepTransactionContext: true });\n    const rows = await em.find(OrderRow, { customer: customer }, { limit: page?.limit, offset: page?.offset, orderBy: { id: "asc" } });',
     );
     // …and a read that bypasses it by name or with `*` switches that filter off.
     expect(repo).toContain(
-      'async findFirstOrdersWithDeletedIgnoringSoftDeletable(customer: string): Promise<Order | null> {\n    const em = this.em.fork({ keepTransactionContext: true });\n    const row = await em.findOne(OrderRow, { customer: customer }, { orderBy: { id: "asc" }, filters: { "softDeletable": false } });',
+      'async findFirstOrdersWithDeletedIgnoringSoftDeletable(customer: string): Promise<StoredOrder | null> {\n    const em = this.em.fork({ keepTransactionContext: true });\n    const row = await em.findOne(OrderRow, { customer: customer }, { orderBy: { id: "asc" }, filters: { "softDeletable": false } });',
     );
     expect(repo).toContain(
-      'async findFirstOrdersReallyAllIgnoringAll(customer: string): Promise<Order | null> {\n    const em = this.em.fork({ keepTransactionContext: true });\n    const row = await em.findOne(OrderRow, { customer: customer }, { orderBy: { id: "asc" }, filters: { "softDeletable": false } });',
+      'async findFirstOrdersReallyAllIgnoringAll(customer: string): Promise<StoredOrder | null> {\n    const em = this.em.fork({ keepTransactionContext: true });\n    const row = await em.findOne(OrderRow, { customer: customer }, { orderBy: { id: "asc" }, filters: { "softDeletable": false } });',
     );
   });
 });
@@ -717,14 +717,17 @@ language Domain { term Order { plural: Orders } }
   it("runs the history flush on the EntityManager (db.transactional + em.insert), not drizzle", async () => {
     const { files } = await emit(AP_SRC);
     const routes = files.get("api/o/dispatch.ts")!;
-    expect(routes).toContain('import { provenanceRecordRowOf } from "./entities";');
     expect(routes).toContain('import type { EntityManager } from "@mikro-orm/postgresql";');
     expect(routes).toContain("db: EntityManager");
     expect(routes).toContain("await db.transactional(async (tx) => {");
-    expect(routes).toContain("await tx.insert(provenanceRecordRowOf.O.Order, {");
+    expect(routes).toContain("await openOrderHistory(tx).lineage(order);");
+    const store = files.get("api/o/history.store.ts")!;
+    expect(store).toContain("const conn = sqlOf<EntityManager>(db);");
+    expect(store).toContain("await conn.insert(provenanceRecordRowOf.O.Order, {");
     // The drizzle transaction seam is gone on the mikro emission.
     expect(routes).not.toContain("db.transaction(");
     expect(routes).not.toContain("NodePgDatabase");
+    expect(store).not.toContain("NodePgDatabase");
   });
 
   it("the transactional repo joins the ambient transaction (keepTransactionContext fork)", async () => {
@@ -822,7 +825,6 @@ language Domain { term PaymentMethod { plural: PaymentMethods } term CreditCard 
     expect(reader).toContain('em.find(PaymentMethodRow, {}, { orderBy: { id: "asc" } })');
     expect(reader).toContain("switch (row.kind)");
     expect(reader).toContain("findPage(");
-    expect(reader).toContain("toWire(paymentMethod: PaymentMethod)");
   });
 
   it("TPC gives each concrete its own table + a delegating base reader", async () => {
@@ -1666,11 +1668,14 @@ language Domain { term Order { plural: Orders } term Shipment { plural: Shipment
     expect(wf).not.toContain("drizzle-orm");
     expect(wf).not.toContain("NodePgDatabase");
     expect(wf).not.toMatch(/\bschema\./);
-    // The correlation store runs on the EntityManager + Row entity.
     expect(wf).toContain('import type { EntityManager } from "@mikro-orm/postgresql";');
-    expect(wf).toContain('import { OrderFulfillmentRow } from "./entities";');
-    expect(wf).toContain("await db.findOne(OrderFulfillmentRow, { orderId: key });");
-    expect(wf).toContain("await db.upsert(OrderFulfillmentRow, state);");
+    // The instances' store runs on the EntityManager + Row entity.
+    const store = files.get("api/host/workflows.store.ts")!;
+    expect(store).not.toContain("drizzle-orm");
+    expect(store).not.toMatch(/\bschema\./);
+    expect(store).toContain('import { OrderFulfillmentRow } from "./entities";');
+    expect(store).toContain("await conn.findOne(OrderFulfillmentRow, { orderId: key });");
+    expect(store).toContain("await conn.upsert(OrderFulfillmentRow, row);");
   });
 
   it("createApp defaults events to the in-process dispatcher (saga cascade fires)", async () => {

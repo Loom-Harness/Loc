@@ -56,7 +56,7 @@ const isGates = (file: string): boolean => file.endsWith(".gates.ts");
 const lineOf = (n: ts.Node): number =>
   n.getSourceFile().getLineAndCharacterOfPosition(n.getStart()).line + 1;
 
-interface Guard extends Refusal {
+export interface Guard extends Refusal {
   readonly at: ts.IfStatement;
 }
 
@@ -79,18 +79,24 @@ function constant(e: ts.Expression): boolean | undefined {
   return undefined;
 }
 
-/** The refusal a statement throws at once: `throw new ForbiddenError("…")`. */
+/** The refusal a statement always ends in: `throw new ForbiddenError("…")`, a log
+ *  line before it at most. */
 function refusal(s: ts.Statement): string | undefined {
-  const first = ts.isBlock(s) ? s.statements[0] : s;
-  if (!first || !ts.isThrowStatement(first)) return undefined;
-  const e = first.expression;
+  const steps = ts.isBlock(s) ? s.statements : [s];
+  const last = steps.at(-1);
+  if (!last || !ts.isThrowStatement(last)) return undefined;
+  if (!steps.slice(0, -1).every(ts.isExpressionStatement)) return undefined;
+  const e = last.expression;
   if (!ts.isNewExpression(e) || e.expression.getText() !== "ForbiddenError") return undefined;
   const detail = e.arguments?.[0];
-  return detail && ts.isStringLiteralLike(detail) ? detail.text : undefined;
+  if (!detail) return undefined;
+  // A refusal that names a value is known by how it starts.
+  if (ts.isTemplateExpression(detail)) return detail.head.text;
+  return ts.isStringLiteralLike(detail) ? detail.text : undefined;
 }
 
 const GUARDS = new WeakMap<Body, Guard[]>();
-function guardsOf(body: Body, calls: NodeCalls): Guard[] {
+export function guardsOf(body: Body, calls: NodeCalls): Guard[] {
   const hit = GUARDS.get(body);
   if (hit) return hit;
   const out: Guard[] = [];

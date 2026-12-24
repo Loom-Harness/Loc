@@ -112,7 +112,7 @@ describe("soft keyword before `:` is an identifier, not a trailing modifier (F4)
       aggregate Doc {
         a: string provenanced secret
         b: string secret provenanced
-        c: string sensitive(pii) secret
+        c: string sensitive(pii) of this secret
       }
     }`);
     expect(err).toBe("");

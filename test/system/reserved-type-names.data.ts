@@ -19,6 +19,12 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     // those units bind no model name.
     "Logger",
     "RequestContext",
+    // The outbox's store (`platform/outbox.store.ts`) binds no model name.
+    "OutboxFailure",
+    "OutboxIsolation",
+    "OutboxMessage",
+    "OutboxRelay",
+    "OutboxRow",
     // The observer's command frame (`platform/obs/command.ts`) binds no model
     // name either.
     "Command",
@@ -36,6 +42,10 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     // beside a domain type of the same name.
     "UpstreamFailed",
     "PortCallsOf",
+    // The `rateLimited` counter's refusal (`platform/rate-limit.store.ts`) binds
+    // no model name; the error ladder imports it under an alias beside a domain
+    // type of the same name.
+    "RateLimitedError",
     // MikroORM's enum, named by a transaction that pins a level; it is imported
     // under an alias beside a domain type of the same name.
     "IsolationLevel",

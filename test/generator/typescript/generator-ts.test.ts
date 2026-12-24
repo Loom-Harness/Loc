@@ -671,7 +671,7 @@ language Domain { term Order { plural: Orders } }
     const repo = nodeFile(files, "db/repositories/order-repository.ts")!;
     expect(repo).toMatch(/toWire\(order: Order\): unknown/);
     expect(repo).toMatch(
-      /async all\(page: number, pageSize: number, sort: string, dir: string\): Promise<\{ items: Order\[\]; page: number; pageSize: number; total: number; totalPages: number \}>/,
+      /async all\(page: number, pageSize: number, sort: string, dir: string\): Promise<\{ items: StoredOrder\[\]; page: number; pageSize: number; total: number; totalPages: number \}>/,
     );
   });
 
@@ -730,7 +730,7 @@ language Domain { term Order { plural: Orders } term Address { plural: Addresses
     // builds a per-parent map keyed by parentId; hydrate looks up
     // the singular row with `?? null`.
     expect(repo).toMatch(
-      /async all\(page: number, pageSize: number, sort: string, dir: string\): Promise<\{ items: Order\[\]; page: number; pageSize: number; total: number; totalPages: number \}>/,
+      /async all\(page: number, pageSize: number, sort: string, dir: string\): Promise<\{ items: StoredOrder\[\]; page: number; pageSize: number; total: number; totalPages: number \}>/,
     );
     expect(repo).toMatch(
       /const addressRows = await this\.db\.select\(\)\.from\(schema\.addresses\)\.where\(inArray\(schema\.addresses\.parentId, orderIds\)\)/,
@@ -1716,7 +1716,7 @@ language Domain { term User { plural: Users } }
       expect(userClass).toMatch(/\/\^\[\^@\]\+@\.\+\$\/\.test\(this\._email\)/);
     });
 
-    it("emits cross-field invariants as `.refine()` with field-path attribution", async () => {
+    it("emits a cross-field invariant as a form-level `.refine()`", async () => {
       // Use an in-memory model with a synthetic cross-field invariant
       // since sales.ddd's only cross-field rule is non-translatable.
       const src = `
@@ -1733,9 +1733,10 @@ language Domain { term Reservation { plural: Reservations } }
 `;
       const files = await generateBackendFromSource(src, "node");
       const routes = nodeFile(files, "http/reservation.routes.ts")!;
-      // `fromTime < toTime` is cross-field — falls through to .refine.
+      // `fromTime < toTime` is cross-field — falls through to .refine, and a rule
+      // over two fields names neither (no `path`).
       expect(routes).toMatch(
-        /CreateReservationRequest = z\.object\(\{[\s\S]*?\}\)\.openapi\("CreateReservationRequest"\)\.refine\(\(data: any\) => data\.fromTime < data\.toTime, \{ path: \["fromTime"\], message: "Business rule violated", params: \{ code: "problem\.domain-floor" \} \}\)/,
+        /CreateReservationRequest = z\.object\(\{[\s\S]*?\}\)\.openapi\("CreateReservationRequest"\)\.refine\(\(data: any\) => data\.fromTime < data\.toTime, \{ message: "Business rule violated", params: \{ code: "problem\.domain-floor" \} \}\)/,
       );
     });
   });

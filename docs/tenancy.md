@@ -399,6 +399,7 @@ The tenant fields only ever come from a capability the model names: a context's
 |---|---|---|
 | linking error (`Could not resolve reference …`) | `tenant: user.<claim>` names a field not on the `user {}` shape, or `tenancy using` names a non-existent aggregate — both bindings are real cross-references (navigation / rename / find-refs work) | error |
 | `loom.tenancy-claim-disagreement` | two deployables name different claims in `tenant: user.<claim>` | error |
+| `loom.tenancy-nobody-enters` | a deployable takes its tenant from a header or path, and neither a membership nor an `allow on <Registry> when …` rule lets any caller into one | error |
 | `loom.tenancy-tenant-missing` | a backend deployable serves tenant data (a `tenantOwned` aggregate or the registry) but declares no `tenant:` | error |
 | `loom.removed-tenancy-by` | the system-level line `tenancy by user.<claim> of <Registry>` — write the `tenancy using` block and `tenant: user.<claim>` | error |
 | `loom.tenant-owned-without-tenancy` | `is tenantOwned` but no `tenancy using` block | error |
@@ -1010,12 +1011,12 @@ block (`loom.tenancy-e2e-several-unsupported`).
 
 Where the tenancy binds a membership, the `tenancy using <Registry>` block
 writes the founding beside the registry: `published event <Registry>Founded
-{ tenant: <Registry> id, owner: string? }` (`owner` is `sensitive(pii)` when the
+{ tenant: <Registry> id, owner: string? }` (`owner` is `sensitive(pii) of this` when the
 subdomain's catalogue declares `pii`), and an input-only `owner` parameter on
 the registry's canonical create, which raises the event. The registry's context
 holds no tenant data, so the event carries no tenant. `owner` is the founder's
 e-mail: the create request takes it, the event carries it, and the registry row
-does not store it. A tenant created with no owner, such as a seeded one, raises
+does not store it. A blank `owner` is refused (422 on `owner`) and founds nothing; any other value is invited as written, an admin's later invites needing the shape of an e-mail address. A tenant created with no owner, such as a seeded one, raises
 the event with none. `unfold` shows the event and the parameter. A declared
 event of that name, or a create that already takes `owner`, is the author's and
 is kept.
@@ -1031,7 +1032,7 @@ subdomain Core {
     //     name: string
     //     create(name: string, owner: string?) { emit OrgFounded { tenant: id, owner: owner } }
     //   }
-    //   published event OrgFounded { tenant: Org id, owner: string? sensitive(pii) }
+    //   published event OrgFounded { tenant: Org id, owner: string? sensitive(pii) of this }
   }
 }
 ```
@@ -1099,7 +1100,7 @@ subdomain Core {
   (`loom.target-frozen-unsupported`).
 
 ```ts
-// platform/tenants.store.ts (generated): the one read of the fact
+// platform/orgs.store.ts (generated): the one read of the fact
 async isClosed(tenant: string): Promise<boolean> {
   if (!ORG_ID.test(tenant)) return false;
   const found = (await conn.execute(sql`select 1 from "accounts"."tenants" where "id" = ${tenant} and "is_deleted" limit 1`)).rows as unknown[];

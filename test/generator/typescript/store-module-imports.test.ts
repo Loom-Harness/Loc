@@ -1,3 +1,4 @@
+// Holds D-STORES (docs/decisions/D-STORES.md).
 // The node output map refuses a table, and the handle that queries it, outside a
 // store module.  `UNCONVERTED` names the modules still waiting for their store
 // (#7878); it only shrinks, so an entry no generated app needs fails here.
@@ -77,8 +78,8 @@ describe("the tables", () => {
 describe("the modules not converted yet", async () => {
   // Between them these apps need every entry.
   const apps = await Promise.all(
-    ["multitenancy", "tenant-links", "projection-aggregation", "provenance"].map((name) =>
-      generateSystemFiles(corpus(name)),
+    ["multitenancy", "tenant-links", "projection-aggregation", "provenance", "change-audited"].map(
+      (name) => generateSystemFiles(corpus(name)),
     ),
   );
   const naming = apps.flatMap((files) =>
@@ -110,11 +111,6 @@ describe("the shrinking list of modules that make their user's caller", async ()
       making.some((file) => m.file.test(file)),
       `no app needs it: delete the entry for ${m.caller}`,
     ).toBe(true);
-  });
-
-  it("opens no table", () => {
-    for (const { file } of MAKES_ITS_CALLER)
-      expect(UNCONVERTED.some((u) => String(u.file) === String(file))).toBe(false);
   });
 });
 

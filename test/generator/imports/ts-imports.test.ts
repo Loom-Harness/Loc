@@ -233,6 +233,17 @@ describe("finalizeTsModule: a model type that shares a library symbol's name", (
     expect(out).toContain("export class Decimal {");
   });
 
+  it("aliases an import a function's own local hides at the call", () => {
+    const log = tsNamed("~/platform/obs/als", "requestLog");
+    const own = `export function f(): void {\n  const requestLog = load();\n  ${ref(log)}().info(requestLog.id);\n}\n`;
+    expect(finalizeTsModule(own, { path: "c/a.ts" })).toBe(
+      'import { requestLog as _requestLog } from "../platform/obs/als";\nexport function f(): void {\n  const requestLog = load();\n  _requestLog().info(requestLog.id);\n}\n',
+    );
+    // A local of another function hides nothing here.
+    const other = `export function f(): void {\n  const requestLog = load();\n  use(requestLog);\n}\nexport function g(): void {\n  ${ref(log)}().info("x");\n}\n`;
+    expect(finalizeTsModule(other, { path: "c/a.ts" })).not.toContain("_requestLog");
+  });
+
   it("aliases a namespace import and a type-position reference alike", () => {
     const out = finalizeTsModule(
       mod(

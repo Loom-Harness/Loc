@@ -1,3 +1,4 @@
+// Holds D-MASK-FLOW (docs/decisions/D-MASK-FLOW.md).
 // Mask-point census: where `mask unless` applies is decided once, in the plan.
 //
 // `entrySurface` gives each entry the places a value it answers with leaves
@@ -62,7 +63,7 @@ type ReaderRole =
 /** How many files render a predicate they read off a field.  A renderer should
  *  be handed the predicate by the plan's mask point, so this may only shrink:
  *  lower it with each file that stops. */
-const MAX_RENDERERS = 18;
+const MAX_RENDERERS = 15;
 
 const READERS: Readonly<Record<string, ReaderRole>> = {
   "src/conformance/probes.ts": "probes",
@@ -79,8 +80,6 @@ const READERS: Readonly<Record<string, ReaderRole>> = {
   "src/generator/python/emit/audit-history.ts": "renders",
   "src/generator/python/routes-builder.ts": "renders",
   "src/generator/typescript/emit/history-actors.ts": "renders",
-  "src/generator/typescript/emit/read-port.ts": "renders",
-  "src/generator/typescript/event-stream-read.ts": "renders",
   "src/ir/enrich/enrichments.ts": "carries",
   "src/ir/enrich/mask-gates.ts": "flow",
   "src/ir/enrich/mask-members.ts": "flow",
@@ -107,7 +106,6 @@ const READERS: Readonly<Record<string, ReaderRole>> = {
   "src/ir/validate/checks/storage-inheritance-checks.ts": "declaration",
   "src/ir/validate/checks/target-capability-checks.ts": "declaration",
   "src/ir/validate/checks/tenant-scope-checks.ts": "declaration",
-  "src/platform/hono/shared/projection-query-routes-builder.ts": "renders",
   "src/platform/hono/shared/routes-builder.ts": "renders",
   "src/platform/mock/shape.ts": "renders",
   "src/system/openapi.ts": "renders",
@@ -162,6 +160,10 @@ const RENDERERS: Readonly<Record<MaskPointKind, Readers | LiveRenderers | Waiver
     reviewUntil: "2027-03-31",
     blockedBy: "#6568",
   },
+  eventStream: {
+    live: ["src/generator/typescript/event-stream-read.ts"],
+    refusedOnFrozen: "read:eventStream@queryHandler",
+  },
   eventFrame: {
     deferred: "live-event frames relay the event with no mask; phase ⑦ refuses a masked one",
     reviewUntil: "2027-03-31",
@@ -169,10 +171,10 @@ const RENDERERS: Readonly<Record<MaskPointKind, Readers | LiveRenderers | Waiver
   },
 };
 
-/** What a `response` / `history` renderer must read: the redaction plan of
- *  the record it serializes. */
+/** What a renderer must read: the redaction plan of the record it serializes,
+ *  or the predicate of a plan's `ReadMask` (`seenWhen`). */
 const REDACTS =
-  /\bresponseMaskPlan\b|\bmaskUnless\b|\bmaskedHistoryFields\b|\bprojectionRowMasks\b/;
+  /\bresponseMaskPlan\b|\bmaskUnless\b|\bmaskedHistoryFields\b|\bprojectionRowMasks\b|\bseenWhen\b|\beventPayloadMasks\b/;
 
 /** The backends that take new rendering. */
 const LIVE_BACKENDS = backendPlatformNames().filter((p) => factsFor(p)?.frozen === false);

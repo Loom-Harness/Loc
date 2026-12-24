@@ -78,6 +78,7 @@ import {
   nodeGates,
   unguardedActs,
 } from "../_helpers/node-gate-sites.js";
+import { owedRefusals } from "../_helpers/node-refusals.js";
 import { droppedScopes, storeScopes } from "../_helpers/node-store-scopes.js";
 import type { Backend } from "../fixtures/corpus/backends.js";
 
@@ -466,17 +467,18 @@ function tsClassify(label: string): ReadKind | undefined {
       "findpage",
       "history",
       "auditrows",
-      // The `x-tenant-context` switch gate's admission read of the registry
-      // (boot.ts `registerOrgRegistry`): it must carry the registry's full
-      // read scope, exactly like a by-id read.
-      "canread",
+      // The tenant gate's admission read of the registry (`platform/orgs.store.ts`
+      // `orgReadable`): it must carry the registry's full read scope, exactly
+      // like a by-id read.
+      "orgreadable",
       // The membership lookup behind `currentUser.role`
-      // (`membershipRoleMiddleware`): the membership table read through its
-      // own read scope, like a by-id read.
-      "roleof",
-      // The partner read behind a cross-tenant emit (`bindPartnerLookup`): the
-      // partnership table read through its own read scope, like a by-id read.
-      "bindpartnerlookup",
+      // (`platform/memberships.store.ts` `activeRole`): the membership table
+      // read through its own read scope, like a by-id read.
+      "activerole",
+      // The partner read behind a cross-tenant emit (`platform/partners.store.ts`
+      // `isPartner`): the partnership table read through its own read scope,
+      // like a by-id read.
+      "ispartner",
     ].includes(l)
   )
     return "root";
@@ -1377,21 +1379,24 @@ export function classifySite(variant: VariantId, site: ReadSite, agg: AggFacts):
   }
   // The history reader selects one target's `audit_entries` rows by (kind,
   // targetType, targetId), with no predicate of the store's own: it runs only
-  // after that target row's filtered load, which the target's sites judge.
-  if (agg.name === "AuditEntry" && /^read\w+History$/.test(site.scope))
+  // after that target row's filtered load, which the target's sites judge.  The
+  // history store's `trail` and `trailPage` are the same read, and take the
+  // loaded row itself.
+  const trail = /^trail(Page)?$/.test(site.scope) && site.file.endsWith("/history.store.ts");
+  if (agg.name === "AuditEntry" && (trail || /^read\w+History$/.test(site.scope)))
     return { ...site, aggregate: agg.name, kind: "helper", bypass: NO_BYPASS };
   const k = loc.classify(site.scope, site.fileLabel);
   if (k) return { ...site, aggregate: agg.name, kind: k, bypass: NO_BYPASS };
   return { ...site, aggregate: agg.name, kind: "unclassified", bypass: NO_BYPASS };
 }
 
-/** The switch gate's admission read (`canRead`) of a tenancy with no claim
+/** The switch gate's admission read (`orgReadable`) of a tenancy with no claim
  *  names the conjunct it drops: the registry's self-scope keys on the
  *  operating tenant, the value the gate is deciding, so the read passes
  *  `{ ignoring: ["tenancy"] }` and a membership admits the switch.  Read off
  *  the site's raw source line (the window has the scope call expanded). */
 function gateBypass(site: ClassifiedSite, files: ReadonlyMap<string, string>): BypassFact {
-  if (norm(site.scope) !== "canread") return site.bypass;
+  if (norm(site.scope) !== "orgreadable") return site.bypass;
   const line = files.get(site.file)?.split("\n")[site.line - 1] ?? "";
   const m = /\{\s*ignoring:\s*\[([^\]]*)\]\s*\}/.exec(line);
   if (!m) return site.bypass;
@@ -1732,7 +1737,8 @@ export const isNodeVariant = (variant: VariantId): boolean =>
 
 /** The rules only a followed call can tell, over a node emission.  Empty when the
  *  app is sound: every act behind its gate (A), every handler running what it owes
- *  (B), every scoped store narrowed (O), no scope built and dropped (D). */
+ *  (B), every other refusal the plan decides (R), every scoped store narrowed (O),
+ *  no scope built and dropped (D). */
 export function nodeCallFindings(
   files: ReadonlyMap<string, string>,
   gates: readonly GateFact[],
@@ -1741,6 +1747,7 @@ export function nodeCallFindings(
   return [
     ...ungatedActs(files, gates).map((f) => `A ${f}`),
     ...handlerGaps(files, model).map((f) => `B ${f}`),
+    ...owedRefusals(nodeAppsOf(files), model).findings.map((f) => `R ${f}`),
     ...nodeAppsOf(files).flatMap((app) => [
       ...storeScopes(app).findings.map((f) => `O ${f}`),
       ...droppedScopes(app).map((f) => `D ${f}`),

@@ -257,7 +257,7 @@ describe.skipIf(!ENABLED)(
           );
           const proj = path.join(outDir, "api");
           const repo = readGen(proj, "product.repository.ts");
-          expect(repo).toContain("async getBySku(sku: string): Promise<Product>");
+          expect(repo).toContain("async getBySku(sku: string): Promise<StoredProduct>");
           expect(repo).toContain("async findByRegionAndName(region: string, name: string)");
           await linkDependencies(proj);
           await sh("npx tsc --noEmit", { cwd: proj, timeout: STEP_TIMEOUT });
@@ -377,8 +377,8 @@ describe.skipIf(!ENABLED)(
           expect(adapterSrc).toContain("docsFiles$getBytes");
           // The global upload/download routes were mounted in createApp.
           const indexSrc = fs.readFileSync(path.join(proj, "host", "app.ts"), "utf8");
-          expect(indexSrc).toContain('app.post("/files"');
-          expect(indexSrc).toContain('app.get("/files/:key"');
+          expect(indexSrc).toContain('app.post("/api/files"');
+          expect(indexSrc).toContain('app.get("/api/files/:key"');
           // The File field serialises as the fixed FileRef object in the aggregate
           // Response schema, and stores as a JSONB column.
           const routesSrc = readGen(proj, "attachment.routes.ts");
@@ -813,6 +813,23 @@ describe.skipIf(!ENABLED)(
         }
       },
     );
+
+    // One service on a redis, a rabbitmq and a kafka channel: the transports'
+    // literal types differ per binding, which no single-broker model shows.
+    compileCase("a deployable on three brokers — generated project type-checks", async () => {
+      const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-tsc-brokers-"));
+      try {
+        await sh(
+          `node ${cli} generate system web/src/examples/broker-channels-system.ddd -o ${outDir}`,
+          { cwd: repoRoot },
+        );
+        const proj = path.join(outDir, "admin");
+        await linkDependencies(proj);
+        await sh("npx tsc --noEmit", { cwd: proj, timeout: STEP_TIMEOUT });
+      } finally {
+        fs.rmSync(outDir, { recursive: true, force: true });
+      }
+    });
 
     // Event sourcing (appliers A2): a `persistedAs: eventLog` aggregate emits
     // the `<agg>_events` stream table, the `_apply`/`_fromEvents` fold, the

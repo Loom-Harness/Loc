@@ -12,6 +12,7 @@ import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import type { WireMaskPlan } from "../../ir/util/response-wire.js";
 import { responseWireFor } from "../../ir/util/response-wire.js";
 import { forApiRead } from "../../ir/util/wire-access.js";
+import { FILES_PATH } from "../../util/api-base.js";
 import { lines } from "../../util/code-builder.js";
 import { numericEncode } from "../_numeric/target.js";
 import { provenancedEntries } from "../_payload/provenanced-wire.js";
@@ -177,6 +178,10 @@ export function canonicalIsoExpr(dateExpr: string): string {
   return tsInstantWire(dateExpr);
 }
 
+/** The address of the stored file `expr` names, as a JS expression. */
+export const fileUrlExpr = (expr: string): string =>
+  `${JSON.stringify(`${FILES_PATH}/`)} + ${expr}.key`;
+
 /** Render one DOMAIN value to its wire form.  Exported because the query-time
  *  projection route emitter must serialise a `select`ed domain value EXACTLY as
  *  the aggregate's own `toWire` does — money's fixed RS-12 scale in particular
@@ -207,15 +212,23 @@ export function wireProjectionValue(
       return optional
         ? `(${expr} == null ? null : ${numericEncode(TS_NUMERIC, "money", "dto-map", expr)})`
         : numericEncode(TS_NUMERIC, "money", "dto-map", expr);
+    // A file's address follows from its key: the one a row stores may come from
+    // a client, or from before the routes moved.
+    if (t.name === "File") {
+      const file = `{ ...${expr}, url: ${fileUrlExpr(expr)} }`;
+      return optional ? `(${expr} == null ? null : ${file})` : file;
+    }
     // decimal: JSON number — .NET serializes decimal the same way, so
-    // both backends round-trip identically.
+    // both backends round-trip identically.  Every other primitive is held in
+    // its wire form.
     return expr;
   }
   if (t.kind === "id") return `${expr} as string`;
-  if (t.kind === "enum") return `${expr} as string`;
+  // An enum is its text already; its own type is what the response schema checks.
+  if (t.kind === "enum") return expr;
   if (t.kind === "valueobject") {
     const vo = findValueObjectInScope(ctx, t.name);
-    if (!vo) return expr;
+    if (!vo) throw unserializable(`value object '${t.name}', which is not in scope`);
     const fields = forApiRead(vo.fields)
       .map(
         (vf) =>
@@ -240,7 +253,7 @@ export function wireProjectionValue(
     // Returning the instance itself put the private-field class on the wire
     // (every `sku` read `undefined`; wave C3 D1).
     const part = ctx.aggregates.flatMap((a) => a.parts).find((p) => p.name === t.name);
-    if (!part) return expr;
+    if (!part) throw unserializable(`${t.declKind} '${t.name}'`);
     const projected = wireProjectionEntity(part, expr, ctx);
     return optional ? `(${expr} == null ? null : ${projected})` : projected;
   }
@@ -257,5 +270,22 @@ export function wireProjectionValue(
       .join(", ");
     return `{ ${members} }`;
   }
-  return expr;
+  switch (t.kind) {
+    case "genericInstance":
+    case "union":
+    case "none":
+    case "slot":
+    case "action":
+      throw unserializable(t.kind === "genericInstance" ? t.ctor : t.kind);
+    default: {
+      const unreachable: never = t;
+      return unreachable;
+    }
+  }
+}
+
+/** A field whose value would leave as it is held in memory: no serializer may
+ *  write one. */
+function unserializable(what: string): Error {
+  return new Error(`internal: a serializer cannot write ${what}`);
 }

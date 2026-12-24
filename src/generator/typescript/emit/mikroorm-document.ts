@@ -23,6 +23,7 @@ import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
+import { markedWrites, saveOpening, storedRow } from "../marked-rows.js";
 import { ownHandle } from "../own-handle.js";
 import { synthProjectionFinds } from "../projection-finds.js";
 import { renderTsType } from "../render-expr.js";
@@ -83,6 +84,8 @@ export function renderMikroDocumentRepository(
   ctx: EnrichedBoundedContextIR,
   /** The context's database, on a deployable with several (`ownHandle`). */
   database?: string,
+  /** What the save checks before anything else (`attachCheckLines`). */
+  attach: readonly string[] = [],
 ): string {
   const row = rowRef(rowClassOf(agg.name));
   const idVar = `${TT.Ids}.${agg.name}Id`;
@@ -126,7 +129,8 @@ export function renderMikroDocumentRepository(
     const pred = findPredicate(agg, f, ctx);
     const isArray = f.returnType.kind === "array";
     const isOptional = f.returnType.kind === "optional";
-    const ret = isArray ? `${agg.name}[]` : isOptional ? `${agg.name} | null` : agg.name;
+    const stored = storedRow(agg, ctx);
+    const ret = isArray ? `${stored}[]` : isOptional ? `${stored} | null` : stored;
     // Per-find capability predicate: the aggregate-wide `capX` above cannot see
     // THIS find's `ignoring <Cap>` / `ignoring *`, so reusing it here silently
     // re-applied a bypassed capability filter — the MikroORM twin of the
@@ -169,7 +173,7 @@ export function renderMikroDocumentRepository(
       );
       const L = inMemoryPagedLocals(f.params);
       return lines(
-        `  async ${f.name}(${pagedAll}): Promise<${pagedReturnType(agg.name)}> {`,
+        `  async ${f.name}(${pagedAll}): Promise<${pagedReturnType(storedRow(agg, ctx))}> {`,
         ...loadLines,
         `    const ${L.matched} = ${pred ? `${allExpr}.filter(${pred})` : allExpr};`,
         ...inMemoryPagedTailLines(agg, L, f),
@@ -262,7 +266,7 @@ export function renderMikroDocumentRepository(
     `    this.events = events;`,
     `  }`,
     "",
-    `  async findById(id: ${idVar}): Promise<${agg.name} | null> {`,
+    `  async findById(id: ${idVar}): Promise<${storedRow(agg, ctx)} | null> {`,
     `    const em = this.em.fork({ keepTransactionContext: true });`,
     `    const row = await em.findOne(${row}, { id: id as string });`,
     `    requestLog().debug({ event: "aggregate_loaded", aggregate: "${agg.name}", id: id as string, found: !!row });`,
@@ -277,9 +281,9 @@ export function renderMikroDocumentRepository(
       : [`    return ${fromDocOf("row")};`]),
     `  }`,
     "",
-    ...mikroBlobGetByIdLines(agg, idVar),
+    ...mikroBlobGetByIdLines(agg, ctx, idVar),
     "",
-    `  async findManyByIds(ids: ${idVar}[]): Promise<${agg.name}[]> {`,
+    `  async findManyByIds(ids: ${idVar}[]): Promise<${storedRow(agg, ctx)}[]> {`,
     `    if (ids.length === 0) return [];`,
     ...(principalBind && capX ? [principalBind] : []),
     `    const em = this.em.fork({ keepTransactionContext: true });`,
@@ -288,16 +292,15 @@ export function renderMikroDocumentRepository(
     `  }`,
     "",
     // The unbounded list read: every row, capability-filtered like the by-id reads.
-    `  async findAll(): Promise<${agg.name}[]> {`,
+    `  async findAll(): Promise<${storedRow(agg, ctx)}[]> {`,
     ...(principalBind && capX ? [principalBind] : []),
     `    const em = this.em.fork({ keepTransactionContext: true });`,
     `    const rows = await em.find(${row}, {}, { orderBy: { id: "ASC" } });`,
     `    return rows.map((r) => ${fromDocOf("r")})${capX ? `.filter((x) => ${capX})` : ""};`,
     `  }`,
     "",
-    versioned
-      ? `  async save(aggregate: ${agg.name}, expectedVersion?: number): Promise<void> {`
-      : `  async save(aggregate: ${agg.name}): Promise<void> {`,
+    saveOpening(agg, ctx, versioned ? ", expectedVersion?: number" : ""),
+    ...attach,
     versioned && savedVersionDecl("    "),
     ...mikroSaveTxLines([`    const data = ${N.stem(agg.name)}ToDoc(aggregate);`, ...saveLines]),
     versioned && applySavedVersion("    "),
@@ -310,6 +313,8 @@ export function renderMikroDocumentRepository(
     `  }`,
     deleteMethod ? "" : null,
     deleteMethod || null,
+    "",
+    markedWrites(agg, ctx),
     ...findMethods.flatMap((m) => ["", m]),
     ...runMethods.flatMap((m) => ["", m]),
     "",

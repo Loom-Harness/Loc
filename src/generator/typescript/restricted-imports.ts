@@ -28,6 +28,8 @@ const WIRING: ReadonlySet<string> = new Set([
   NODE_FILES.hostIndex,
   NODE_FILES.seedCli,
   NODE_FILES.mikroConfig,
+  // It creates the tables, and compares the database with them.
+  NODE_FILES.migrate,
   // First-boot rows, written before anyone can call.
   NODE_FILES.seed,
 ]);
@@ -35,6 +37,7 @@ const WIRING: ReadonlySet<string> = new Set([
 /** Modules that start work, so they say who it is for. */
 const ENTRIES: ReadonlySet<string> = new Set([
   NODE_FILES.hostApp,
+  NODE_FILES.hostBoot,
   NODE_FILES.idempotency,
   NODE_FILES.inboxPurge,
   NODE_FILES.projections,
@@ -168,9 +171,10 @@ const REACHES = new RegExp(
   "gm",
 );
 /** `import(path)`, `require(path)`: a module nobody can check.  A model may call
- *  an operation `import` or `require`, so a declaration (typed parameters) is
- *  not one, nor is a call of a function the module declares itself. */
-const COMPUTED = /(?<![.\w])(?<!function )(import|require)\s*\(\s*(?!["'`)]|\w+\??\s*:)/g;
+ *  an operation `import` or `require`, so a declaration (typed parameters, or a
+ *  body after them) is not one, nor is a call of a function the module declares itself. */
+const COMPUTED =
+  /(?<![.\w])(?<!function )(import|require)\s*\(\s*(?!["'`)]|\w+\??\s*:|[^()]*\)\s*\{)/g;
 const computesAnImport = (text: string): boolean =>
   [...text.matchAll(COMPUTED)].some(([, verb]) => !new RegExp(`\\bfunction ${verb}\\b`).test(text));
 

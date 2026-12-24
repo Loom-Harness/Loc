@@ -71,6 +71,8 @@ export interface HatchWrapperEnv {
   /** A `T or E` result's 200 answer for its success variants (the money /
    *  datetime re-encoding the bodied handler's answer runs). */
   readonly successAnswer?: (v: string) => string[];
+  /** The `rateLimited` count, taken once the gates have passed. */
+  readonly count?: string;
   /** Rewrites `__result` from what the hand-written body returned into the
    *  response body: an aggregate leaves as its (masked) wire projection, never
    *  as the domain object. */
@@ -92,7 +94,10 @@ export function renderHatchWrapper(
   for (const step of hatch.steps) {
     switch (step.kind) {
       case "gates": {
-        if (step.gates.length === 0) break;
+        if (step.gates.length === 0) {
+          if (env.count) out.push(env.count);
+          break;
+        }
         const target = honoWorkflowStmtTarget(
           ctx,
           bodyGatePlan(step.gates, ctx, "request"),
@@ -100,6 +105,7 @@ export function renderHatchWrapper(
           byIdLoadScope(hatch.role === "query" ? "query-handler" : "command-handler"),
         );
         out.push(...renderWorkflowStmtChunks(step.gates, target, "    ").flat());
+        if (env.count) out.push(env.count);
         break;
       }
       case "unit-of-work": {
