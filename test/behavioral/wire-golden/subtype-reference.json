@@ -155,6 +155,177 @@
     },
     {
       "seq": 10,
+      "method": "POST",
+      "path": "/api/lines/{id}/update",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/lines/{id}/update",
+        "params": {
+          "type": "Site.Line"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/lines/{id}",
+      "status": 200,
+      "body": {
+        "any": "<uuid>",
+        "id": "<volatile:key>",
+        "main": "<uuid>",
+        "name": "ok",
+        "stops": [
+          {
+            "id": "<volatile:key>",
+            "van": "<uuid>"
+          }
+        ],
+        "vans": [
+          "<uuid>"
+        ]
+      }
+    },
+    {
+      "seq": 12,
+      "method": "DELETE",
+      "path": "/api/lines/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/vans/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/presses/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/vans/{id}",
+      "status": 200,
+      "body": {
+        "code": "V",
+        "id": "<volatile:key>",
+        "seats": 3
+      }
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/presses/{id}",
+      "status": 200,
+      "body": {
+        "code": "P",
+        "force": 6,
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/vans",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "code": "V",
+            "id": "<volatile:key>",
+            "seats": 3
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/presses",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "code": "P",
+            "force": 6,
+            "id": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/asset/{id}",
+      "status": 200,
+      "body": {
+        "code": "V",
+        "id": "<volatile:key>",
+        "seats": 3,
+        "type": "Van"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/asset",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "code": "V",
+            "id": "<volatile:key>",
+            "seats": 3,
+            "type": "Van"
+          },
+          {
+            "code": "P",
+            "force": 6,
+            "id": "<volatile:key>",
+            "type": "Press"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 21,
+      "method": "DELETE",
+      "path": "/api/vans/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 22,
+      "method": "DELETE",
+      "path": "/api/presses/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 23,
       "method": "PATCH",
       "path": "/api/vans",
       "status": 405,
@@ -168,7 +339,7 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 24,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -182,7 +353,7 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 25,
       "method": "POST",
       "path": "/api/vans",
       "status": 400,
@@ -196,7 +367,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 26,
       "method": "POST",
       "path": "/api/lines/{id}/stop",
       "status": 422,

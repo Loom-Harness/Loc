@@ -41,6 +41,19 @@ system Yard {
     api.lines.stop(line, { van: van.id })
     expect(api.lines.getById(line).stops.count()).toBe(1)
     expect(api.lines.all().total).toBe(1)
+    expect(api.lines.update(line, { main: press.id })).toThrow(422)
+    expect(api.lines.getById(line).main).toBe(van.id)
+    api.lines.destroy(line)
+    api.vans.update(van, { seats: 3 })
+    api.presses.update(press, { force: 6 })
+    expect(api.vans.getById(van).seats).toBe(3)
+    expect(api.presses.getById(press).force).toBe(6)
+    expect(api.vans.all().total).toBe(1)
+    expect(api.presses.all().total).toBe(1)
+    expect(api.asset.getById(van.id).code).toBe("V")
+    expect(api.asset.all().total).toBe(2)
+    api.vans.destroy(van)
+    api.presses.destroy(press)
   }
 }
 

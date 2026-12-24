@@ -44,6 +44,16 @@ system Drawings {
     let s = api.sheets.getById(sheet)
     expect(s.cells.count()).toBe(2)
     expect(s.cells.first().marks.first().text).toBe("x")
+    api.plans.update(plan, { title: "P2" })
+    api.sheets.update(sheet, { title: "S2" })
+    expect(api.plans.getById(plan).layers.first().notes.first().text).toBe("a")
+    expect(api.sheets.getById(sheet).cells.first().marks.first().text).toBe("x")
+    expect(api.plans.all().length).toBe(1)
+    expect(api.sheets.all().length).toBe(1)
+    api.plans.destroy(plan)
+    api.sheets.destroy(sheet)
+    expect(api.plans.getById(plan)).toThrow(404)
+    expect(api.sheets.getById(sheet)).toThrow(404)
   }
 }
 
