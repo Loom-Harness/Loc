@@ -104,7 +104,9 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Document",
     "DomainError",
     // obs/query-error.ts patches drizzle's error class; that unit binds no model name.
+    "ArrayType",
     "DrizzleQueryError",
+    "PgTimestamp",
     "Element",
     "EntityManager",
     "Error",

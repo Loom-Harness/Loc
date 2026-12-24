@@ -35,6 +35,14 @@ system StoredValues {
     expect(r.ats.first()).toBe("0099-06-01T12:00:00Z")
     expect(r.flags.first()).toBe(true)
     expect(r.flags.count()).toBe(2)
+
+    api.recs.update(rec, { at: "0099-01-01T00:00:00.000Z", tags: ["NULL"], amounts: [], ats: [], flags: [] })
+    let after = api.recs.all()
+    expect(after.total).toBe(1)
+    expect(api.recs.getById(rec).at).toBe("0099-01-01T00:00:00Z")
+    expect(api.recs.getById(rec).tags.first()).toBe("NULL")
+    api.recs.destroy(rec)
+    expect(api.recs.getById(rec)).toThrow(404)
   }
 }
 
