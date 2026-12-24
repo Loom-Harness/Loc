@@ -22,6 +22,7 @@
   "Orders.Order.op.update": "Update",
   "Orders.Order.rule.confirmedOrderMustHaveLines": "Confirmed order must have lines",
   "Orders.Order.rule.customerIdIsRequired": "Customer id is required",
+  "Orders.Order.rule.lineQuantityMustBePositive": "Line quantity must be positive",
   "Orders.Order.rule.linesCanOnlyBeAddedToDraftOrders": "Lines can only be added to draft orders",
   "Orders.Order.rule.onlyDraftOrdersCanBeConfirmed": "Only draft orders can be confirmed",
   "Orders.Order.rule.orderMustHaveAtLeastOneLine": "Order must have at least one line",

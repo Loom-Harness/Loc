@@ -12,6 +12,7 @@ export {
   type DevClaimKind,
   devClaimFields,
   devClaimKind,
+  nodeDevClaimFields,
 } from "../../util/dev-claims.js";
 
 // ---------------------------------------------------------------------------

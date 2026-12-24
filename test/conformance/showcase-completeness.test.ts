@@ -264,6 +264,11 @@ const ALLOWLIST = new Set<string>([
   "PortOperation",
   "Adapter",
   "AdapterParam",
+  // A ui's `on <Projection>.updated(k)` listener is refused on the frozen
+  // targets (`loom.target-frozen-unsupported`), and showcase.ddd must generate
+  // on all five; covered on node by test/behavioral/browser-backplane.ddd
+  // (booted) and parsed in test/language-corpus/surface/frame.ddd.
+  "UiReadModelUpdate",
 ]);
 
 async function buildShowcase(): Promise<LangiumDocument<Model>> {
