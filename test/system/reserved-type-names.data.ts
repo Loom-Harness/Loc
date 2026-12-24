@@ -60,7 +60,6 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "AnyPgColumn",
     "Array",
     "ArrayBuffer",
-    "ArrayBufferLike",
     "AsyncGenerator",
     "AsyncIterator",
     "AsyncLocalStorage",
