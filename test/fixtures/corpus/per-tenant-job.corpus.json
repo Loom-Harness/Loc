@@ -1,6 +1,0 @@
-{
-  "title": "A job for every tenant — a timer listener lists the registry through the platform and enters each open tenant in turn",
-  "doc": "tenancy",
-  "backends": ["node"],
-  "frozenRefused": ["dotnet", "java", "python", "vanilla"]
-}
