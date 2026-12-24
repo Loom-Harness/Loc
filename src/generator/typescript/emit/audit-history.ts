@@ -302,9 +302,10 @@ export function historyCountExpr(agg: EnrichedAggregateIR, spelling: HistoryRead
 
 /** The read of one row's history as an expression over several lines, the last
  *  one closing the statement: the entries as the rows the serializer diffs, an
- *  entry's `commandId` being the operation id.  With `page`, one page of it:
- *  entries of the same instant are then ordered by their id, so no entry falls
- *  between two pages or shows on both. */
+ *  entry's `commandId` being the operation id.  Entries of the same instant are
+ *  ordered by their id, a UUIDv7, so they keep the order one process wrote them
+ *  in, and no entry falls between two pages or shows on both.  With `page`, one
+ *  page of it. */
 export function historyRowsExpr(
   agg: EnrichedAggregateIR,
   spelling: HistoryReadSpelling,
@@ -317,7 +318,7 @@ export function historyRowsExpr(
     `    .select()`,
     `    .from(${table})`,
     `    .where(${where})`,
-    `    .orderBy(${table}.at${page ? `, ${table}.id` : ""})`,
+    `    .orderBy(${table}.at, ${table}.id)`,
     ...(page ? [`    .limit(${page.limit})`, `    .offset(${page.offset})`] : []),
     `).map((r) => ({ auditId: r.id, operationId: r.commandId, action: r.action, actor: r.actor, before: r.before, after: r.after, at: r.at, correlationId: r.correlationId }));`,
   ];
