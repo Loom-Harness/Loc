@@ -191,6 +191,7 @@ import { polymorphicReadFor } from "../../../ir/enrich/read-scope.js";
 import { eventsKeepOriginFrame } from "../../../ir/enrich/stream-tenancy.js";
 import { anyRouteReadsIfMatch } from "../../../ir/enrich/version-check.js";
 import { auditEntryActorTenant } from "../../../ir/plan/audit-entry-actors.js";
+import { declaredBytesAllowance } from "../../../ir/plan/body-limit.js";
 import { hostedClosableRegistry } from "../../../ir/plan/closed-org.js";
 import { codeLayout, isKernelDecl } from "../../../ir/plan/code-layout.js";
 import { busEntries, handlerFor, sentRecord } from "../../../ir/plan/command-bus.js";
@@ -643,6 +644,8 @@ export function problemDetailsTs(
   rawBody = false,
   /** A served route has a `reply { … }` block (`replyWith`). */
   reply = false,
+  /** The app limits request bodies (`limitBody`). */
+  limits = rawBody,
 ): string {
   // The codes whose body carries `params.type` (`wireParams`).
   const typedCodes = WIRE_REJECTION_CLASSES.filter((cls) => wireParams(cls).includes("type")).map(
@@ -905,7 +908,7 @@ export function newApp(): OpenAPIHono {
  *  The values are node's verbatim.  A status outside this set falls back to
  *  "Error", as node's own table does for a code it doesn't carry. */
 const REASON_PHRASES: Record<number, string> = {
-${REASON_PHRASE_STATUSES.map((st) => `  ${st}: ${JSON.stringify(frameworkReasonPhrase(st))},`).join("\n")}${rawBody ? `\n  ${RAW_BODY_TOO_LARGE}: ${JSON.stringify(reasonPhrase(RAW_BODY_TOO_LARGE))},` : ""}
+${REASON_PHRASE_STATUSES.map((st) => `  ${st}: ${JSON.stringify(frameworkReasonPhrase(st))},`).join("\n")}${limits ? `\n  ${RAW_BODY_TOO_LARGE}: ${JSON.stringify(reasonPhrase(RAW_BODY_TOO_LARGE))},` : ""}
 };
 
 /** RFC 7807 body for a fault the FRAMEWORK raised — one no domain error class
@@ -953,7 +956,7 @@ function frameworkCode(status: number, detail: string): string {
 }
 
 const FRAMEWORK_CODES: Record<number, string> = {
-${(["no-route", "method-not-allowed", "unsupported-media-type", "unauthenticated", "forbidden", "field-invalid"] as const).map((cls) => `  ${wireStatus(cls)}: ${JSON.stringify(wireCode(cls))},`).join("\n")}${rawBody ? `\n  ${RAW_BODY_TOO_LARGE}: ${JSON.stringify(RAW_BODY_TOO_LARGE_CODE)},` : ""}
+${(["no-route", "method-not-allowed", "unsupported-media-type", "unauthenticated", "forbidden", "field-invalid"] as const).map((cls) => `  ${wireStatus(cls)}: ${JSON.stringify(wireCode(cls))},`).join("\n")}${limits ? `\n  ${RAW_BODY_TOO_LARGE}: ${JSON.stringify(RAW_BODY_TOO_LARGE_CODE)},` : ""}
 };
 
 /** Hono's OWN \`json\` media-type predicate (\`hono/validator/validator.ts\`'s
@@ -1026,7 +1029,7 @@ export const emptyBodyAsEmptyObject: MiddlewareHandler = async (c, next) => {
   }
   await next();
 };
-${rawBody ? RAW_BODY_TS : ""}${reply ? REPLY_TS : ""}`;
+${limits ? LIMIT_BODY_TS : ""}${rawBody ? RAW_BODY_TS : ""}${reply ? REPLY_TS : ""}`;
 }
 
 /** The answer of a route with a \`reply { … }\` block: the result record laid on
@@ -1092,6 +1095,42 @@ export function replyWith(
     return c.body(bytes as never, status as never, headers);
   }
   return c.json(rest, status as never, headers);
+}
+`;
+
+/** The ceiling every request body stands under (`src/ir/plan/body-limit.ts`). */
+const LIMIT_BODY_TS = `
+/** Refuses a body over \`maxFor(path)\` bytes with ${RAW_BODY_TOO_LARGE}: by its Content-Length, or by
+ *  counting where it has none, and then no more than the maximum is held.
+ *  It stands before every reader of the body, the ones ahead of sign-in included. */
+export function limitBody(maxFor: (path: string) => number): MiddlewareHandler {
+  return async (c, next) => {
+    const raw = c.req.raw;
+    if (raw.body === null) return next();
+    const max = maxFor(c.req.path);
+    const tooLarge = (): HTTPException =>
+      new HTTPException(${RAW_BODY_TOO_LARGE}, { message: \`The request body is larger than \${max} bytes.\` });
+    const length = raw.headers.get("Content-Length");
+    if (length !== null) {
+      if (Number(length) > max) throw tooLarge();
+      return next();
+    }
+    const reader = raw.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > max) {
+        await reader.cancel();
+        throw tooLarge();
+      }
+      chunks.push(value);
+    }
+    c.req.raw = new Request(raw.url, { method: raw.method, headers: raw.headers, body: Buffer.concat(chunks), signal: raw.signal });
+    return next();
+  };
 }
 `;
 
@@ -1421,6 +1460,7 @@ export function generateTypeScriptForContexts(
       aggregateRouteTypes(contexts),
       servesRawBody(system),
       servesReply(system),
+      true,
     ),
   );
   out.set(NODE_FILES.wire, kitFile("node", NODE_FILES.wire));
@@ -1969,6 +2009,7 @@ export function generateTypeScriptForContexts(
       notices: announcedReadModels(merged, system?.sys).length > 0,
       forwardCallerCredential: !!system && forwardsCallerCredential(system.deployable, system.sys),
       idempotencyKeys: keepsKeys,
+      bytesAllowance: declaredBytesAllowance(contexts),
       // `currentUser.role` reads the caller's membership row; the lookup is
       // bound to this deployable's db, so it is wired only where the
       // membership's context is hosted (elsewhere a role reads as absent).
