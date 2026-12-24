@@ -40,7 +40,7 @@ import { gatheredRead } from "./gathered-read.js";
 import { labelledAnswers } from "./mask-answers.js";
 import type { MaskPoint } from "./mask-points.js";
 import { type MaskScope, maskScope } from "./mask-scope.js";
-import type { ServedShape } from "./read-observers.js";
+import { readObserversAt, type ServedShape } from "./read-observers.js";
 import { sensitivePaths } from "./sensitive-paths.js";
 
 /** Whose data a tagged field is: the row that holds it, or the row its `X id`
@@ -435,6 +435,22 @@ function servedAt(point: MaskPoint, contexts: readonly BoundedContextIR[]): Serv
       return unknown;
     }
   }
+}
+
+/** What a row of `agg` can disclose wherever it is served, and to whom it
+ *  matters: undefined when no observer of its context records it. */
+export function recordedRow(
+  agg: AggregateIR,
+  ctx: BoundedContextIR,
+): { readonly fields: readonly DisclosedField[] } | undefined {
+  const shape = { kind: "aggregate", name: agg.name } as const;
+  const onDisclose = readObserversAt(ctx, shape, "disclose");
+  const fields = disclosed(carriedByRow(agg, ctx), [ctx]).filter((f) =>
+    onDisclose.some((o) => !o.tags || o.tags.some((t) => f.tags.includes(t))),
+  );
+  return fields.length > 0 || readObserversAt(ctx, shape, "read").length > 0
+    ? { fields }
+    : undefined;
 }
 
 /** Whether `entry` runs the read observers of the rows it answers. */
