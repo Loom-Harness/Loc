@@ -654,7 +654,8 @@ export function verifyLoweredModel(model: LoomModel): LoweringViolation[] {
           index,
           self: agg ? aggregateMembers(agg, index) : undefined,
           params: names(c.params),
-          functions: new Set(),
+          // The criterion reads its candidate, so the candidate's functions.
+          functions: names(agg?.functions ?? []),
           operations: new Set(),
         },
         [],

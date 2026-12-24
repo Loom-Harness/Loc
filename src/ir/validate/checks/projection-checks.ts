@@ -956,6 +956,14 @@ function foldImpurity(stmt: StmtIR): string | undefined {
 function outboundCallIn(stmt: StmtIR): string | undefined {
   let found: string | undefined;
   walkStmtExprsDeep(stmt, (e) => {
+    // A read of another aggregate (`T.get(id)`): a fold has no repository, so
+    // the call stays unresolved on the repository's name.
+    if (!found && e.kind === "method-call" && e.receiver.kind === "ref") {
+      if (e.receiver.refKind === "unknown" && e.receiver.name.endsWith("Repository")) {
+        found = `reads '${e.receiver.name.slice(0, -"Repository".length)}.${e.member}(...)'`;
+        return;
+      }
+    }
     if (found || e.kind !== "call") return;
     if (e.callKind === "resource-op" && e.resourceOp) {
       found = `${e.resourceOp.resourceName}.${e.resourceOp.verb}`;
@@ -963,6 +971,7 @@ function outboundCallIn(stmt: StmtIR): string | undefined {
       found = `${e.remoteApiOp.resourceName}.${e.remoteApiOp.operationId}`;
     }
   });
+  if (found?.startsWith("reads ")) return found;
   return found ? `calls the resource operation '${found}(...)'` : undefined;
 }
 
