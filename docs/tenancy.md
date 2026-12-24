@@ -399,7 +399,7 @@ The tenant fields only ever come from a capability the model names: a context's
 |---|---|---|
 | linking error (`Could not resolve reference …`) | `tenant: user.<claim>` names a field not on the `user {}` shape, or `tenancy using` names a non-existent aggregate — both bindings are real cross-references (navigation / rename / find-refs work) | error |
 | `loom.tenancy-claim-disagreement` | two deployables name different claims in `tenant: user.<claim>` | error |
-| `loom.tenancy-tenant-missing` | a backend deployable serves tenant data (a `tenantOwned` aggregate or the registry) but declares no `tenant:` | error |
+| `loom.tenancy-tenant-missing` | a backend deployable serves tenant data (a `tenantOwned` aggregate or the registry) but declares no `tenant:`. A deployable that serves no api and no ui needs none where another deployable reads its tenant from a claim: its listeners take the tenant from the event | error |
 | `loom.removed-tenancy-by` | the system-level line `tenancy by user.<claim> of <Registry>` — write the `tenancy using` block and `tenant: user.<claim>` | error |
 | `loom.tenant-owned-without-tenancy` | `is tenantOwned` but no `tenancy using` block | error |
 | `loom.tenancy-registry-marked` | the registry carries `tenantOwned` — written on it, or applied by a `has multitenancy` context; move it to a context of its own | error |
@@ -1737,7 +1737,10 @@ needs a reason and leaves a record. Which switches can reach another tenant is t
 registry's read scope: the switch admits a tenant the caller can read there, and
 the registry rung (`allow on <Registry> when …`) lets the callers its `when`
 admits read, and so switch into, every tenant. Where the rung exists, the
-registry's context carries the built-in `AccessRecord`, like `DeadLetter`:
+registry's context carries the built-in `AccessRecord`, like `DeadLetter`. It
+sits there even when that context is shared, because the switch gate that writes
+it runs on the deployable hosting the registry; each row still belongs to the
+tenant that was entered, so reads see the operating tenant's rows only:
 nothing is declared, and the author writes only its read gate.
 
 ```ddd
