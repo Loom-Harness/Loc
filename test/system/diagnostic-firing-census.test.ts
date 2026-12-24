@@ -4360,16 +4360,16 @@ system S {
 
   // The `|` union spelling is the point of this fixture, so keep it as written.
   // The removed system-level tenancy line.
-  "loom.removed-timer-clause":
-    "system S { subdomain M { context C {\n" +
-    "  aggregate Order { code: string }\n  event Tick { at: datetime }\n} }\n" +
-    '  timerSource nightly { for: Tick, cron: "0 2 * * *", overlap: allow }\n}',
   "loom.removed-tenancy-by": `
 system S {
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Org
   subdomain M { context C { aggregate Org { name: string } } }
 }`,
+  "loom.removed-timer-clause":
+    "system S { subdomain M { context C {\n" +
+    "  aggregate Order { code: string }\n  event Tick { at: datetime }\n} }\n" +
+    '  timerSource nightly { for: Tick, cron: "0 2 * * *", overlap: allow }\n}',
   "loom.removed-ui-channel": `
 system S {
   ui WebApp {
