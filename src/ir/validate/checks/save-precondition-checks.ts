@@ -98,7 +98,7 @@ export function validateSavePreconditions(
 ): void {
   const errors = errorsInScope(ctx, model);
   for (const agg of ctx.aggregates) {
-    const preconditions = loweredAggregate(agg).savePreconditions ?? [];
+    const preconditions = loweredAggregate(agg).savePreconditions;
     if (preconditions.length === 0) continue;
     const source = `${ctx.name}/${agg.name}`;
     if (aggregateIsEventSourced(agg)) {
