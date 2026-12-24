@@ -26,16 +26,16 @@
 
 import { ref } from "../../../generator/_imports/symbol.js";
 import { refType, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
-import { numericKindOf } from "../../../generator/_numeric/codec.js";
-import { numericEncode } from "../../../generator/_numeric/target.js";
 import { DOMAIN_NAMES, tsTableConst } from "../../../generator/_symbols/plan.js";
 import {
   eventRowClassOf,
   mikroWorkflowRowClass,
 } from "../../../generator/typescript/emit/mikroorm.js";
 import { barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
-import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
+import { renderTsType } from "../../../generator/typescript/render-expr.js";
+import { hydrateFieldExpr } from "../../../generator/typescript/repository-find-hydrate.js";
+import { projectFieldEntries } from "../../../generator/typescript/repository-save-builder.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { hasStateRow } from "../../../ir/plan/index.js";
 import {
@@ -44,7 +44,14 @@ import {
   type WorkflowInstanceRowScope,
   workflowInstanceRowScope,
 } from "../../../ir/plan/route-scope.js";
-import type { EnrichedBoundedContextIR, WorkflowIR } from "../../../ir/types/loom-ir.js";
+import { isFlattenedValueObject } from "../../../ir/plan/value-object-columns.js";
+import type {
+  BoundedContextIR,
+  EnrichedBoundedContextIR,
+  FieldIR,
+  TypeIR,
+  WorkflowIR,
+} from "../../../ir/types/loom-ir.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { lines } from "../../../util/code-builder.js";
 import { blankTsLiterals } from "../../../util/ts-scan.js";
@@ -99,7 +106,7 @@ export function buildWorkflowStoreFile(
     "",
     ...(streams ? [...emitWorkflowStreamSerializers(ctx), ""] : []),
     ...kept.flatMap((wf) => [
-      ...(wf.eventSourced ? streamStore(wf, ctx, args) : rowStore(wf, args)),
+      ...(wf.eventSourced ? streamStore(wf, ctx, args) : rowStore(wf, ctx, args)),
       "",
     ]),
   ];
@@ -307,38 +314,34 @@ function streamStore(
 // A state-based workflow: its instance is a row
 // ---------------------------------------------------------------------------
 
-/** A state field whose column (a Postgres `numeric`, text to both adapters) is
- *  not the form a body computes with: a `money` is a `Decimal` there, a `decimal`
- *  a number. */
-interface NumericState {
-  readonly name: string;
-  readonly kind: "money" | "decimal";
-  readonly nullable: boolean;
+/** A state field whose stored form is not the form a body computes with: a
+ *  `numeric` column is text to both adapters while a `money` is a `Decimal` and a
+ *  `decimal` a number, and a value object is its leaf columns. */
+function isCodecState(t: TypeIR, ctx: BoundedContextIR): boolean {
+  if (t.kind === "optional") return isCodecState(t.inner, ctx);
+  const scalar = t.kind === "array" ? t.element : t;
+  if (scalar.kind === "primitive") return scalar.name === "money" || scalar.name === "decimal";
+  return isFlattenedValueObject(t, ctx);
 }
 
-function numericState(wf: WorkflowIR): NumericState[] {
-  return (wf.stateFields ?? []).flatMap((f) => {
-    const kind = numericKindOf(f.type);
-    if (f.name === wf.correlationField || (kind !== "money" && kind !== "decimal")) return [];
-    return [{ name: f.name, kind, nullable: !!f.optional || f.type.kind === "optional" }];
-  });
-}
-
-const guarded = (f: NumericState, value: string, converted: string): string =>
-  f.nullable ? `${value} == null ? null : ${converted}` : converted;
-
-const inBody = (f: NumericState, value: string): string =>
-  guarded(f, value, numericEncode(TS_NUMERIC, f.kind, "repo-read", value));
-
-/** Money is stored at its fixed wire scale. */
-const inColumn = (f: NumericState, value: string): string =>
-  guarded(
-    f,
-    value,
-    f.kind === "money" ? numericEncode(TS_NUMERIC, "money", "dto-map", value) : `String(${value})`,
+/** The state fields the store converts as it loads and saves a row. */
+export function codecStateFields(wf: WorkflowIR, ctx: BoundedContextIR): FieldIR[] {
+  return (wf.stateFields ?? []).filter(
+    (f) => f.name !== wf.correlationField && isCodecState(f.type, ctx),
   );
+}
 
-function rowStore(wf: WorkflowIR, args: WorkflowStoreArgs): string[] {
+/** The type of a converted field in a body: absent is `null`, as in an aggregate. */
+const inBodyType = (f: FieldIR): string =>
+  f.type.kind === "optional"
+    ? `${renderTsType(f.type.inner)} | null`
+    : `${renderTsType(f.type)}${f.optional ? " | null" : ""}`;
+
+function rowStore(
+  wf: WorkflowIR,
+  ctx: EnrichedBoundedContextIR,
+  args: WorkflowStoreArgs,
+): string[] {
   const { usingMikro } = args;
   const type = N.type(wf.name);
   const state = stateTypeName(wf);
@@ -347,8 +350,11 @@ function rowStore(wf: WorkflowIR, args: WorkflowStoreArgs): string[] {
   const corr = wf.correlationField as string;
   const scope = workflowInstanceRowScope(wf);
   const tenant = scope?.field;
-  const numeric = numericState(wf);
-  const hidden = [...(tenant ? [tenant] : []), ...numeric.map((f) => f.name)]
+  // Converted at the store's boundary exactly as a repository converts an
+  // aggregate's row; the stored leaves of a value object are no state of a body.
+  const codec = codecStateFields(wf, ctx);
+  const stored = codec.flatMap((f) => projectFieldEntries(f, "state", ctx));
+  const hidden = [...(tenant ? [tenant] : []), ...stored.map((e) => e.fieldName)]
     .map((f) => JSON.stringify(f))
     .join(" | ");
   const less = (row: string, names: string): string =>
@@ -359,14 +365,7 @@ function rowStore(wf: WorkflowIR, args: WorkflowStoreArgs): string[] {
     ? `{ [K in keyof ${rowClass} as null extends ${rowClass}[K] ? never : K]: ${rowClass}[K] } & { [K in keyof ${rowClass} as null extends ${rowClass}[K] ? K : never]?: ${rowClass}[K] }`
     : `typeof ${table}.$inferInsert`;
   const domain =
-    numeric.length > 0
-      ? ` & { ${numeric
-          .map((f) => {
-            const t = f.kind === "money" ? TT.Decimal : "number";
-            return f.nullable ? `${f.name}?: ${t} | null` : `${f.name}: ${t}`;
-          })
-          .join("; ")} }`
-      : "";
+    codec.length > 0 ? ` & { ${codec.map((f) => `${f.name}: ${inBodyType(f)}`).join("; ")} }` : "";
   const own = scope ? [`const { ${tenant}: _tenant, ...own } = row;`] : [];
   const kept = scope ? "own" : usingMikro ? "{ ...row }" : "row";
 
@@ -419,10 +418,12 @@ function rowStore(wf: WorkflowIR, args: WorkflowStoreArgs): string[] {
         "",
       ];
 
-  const fromRow = numeric.map((f) => `${f.name}: ${inBody(f, `row.${f.name}`)}`).join(", ");
+  const fromRow = codec.map((f) => `${f.name}: ${hydrateFieldExpr(f, "row", ctx)}`).join(", ");
+  // A value object's own name is no column.
+  const objects = codec.map((f) => f.name).filter((n) => !stored.some((e) => e.fieldName === n));
   const toRow = [
-    "...state",
-    ...numeric.map((f) => `${f.name}: ${inColumn(f, `state.${f.name}`)}`),
+    objects.length > 0 ? "...rest" : "...state",
+    ...stored.map((e) => `${e.fieldName}: ${e.expr}`),
     ...(tenant ? [`${tenant}: tenant`] : []),
   ].join(", ");
   const target = scope ? `[${table}.${tenant}, ${table}.${corr}]` : `${table}.${corr}`;
@@ -446,6 +447,9 @@ function rowStore(wf: WorkflowIR, args: WorkflowStoreArgs): string[] {
         ]
       : []),
     `    async save(state: ${state}): Promise<void> {`,
+    ...(objects.length > 0
+      ? [`      const { ${objects.map((n) => `${n}: _${n}`).join(", ")}, ...rest } = state;`]
+      : []),
     `      const row = { ${toRow} };`,
     usingMikro
       ? `      await conn.upsert(${rowClass}, row);`

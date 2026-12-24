@@ -74,7 +74,7 @@ import {
 import { reasonPhrase, wireStatus } from "../../ir/util/wire-policy.js";
 import {
   commandCreateResult,
-  emitsCommandRoute,
+  commandStarts,
   workflowRunPath,
 } from "../../ir/util/workflow-command-route.js";
 import { lines } from "../../util/code-builder.js";
@@ -138,11 +138,12 @@ function scopeFor(
           `const ${ref} = z.enum([${e.values.map((v) => JSON.stringify(v)).join(", ")}]).openapi("${name}");`,
         ];
       } else if (vo) {
-        const names = new Set(voSchemaFields(vo).map((f) => f.name));
+        const members = voSchemaFields(vo, (zod) => `${zod}.openapi({ writeOnly: true })`);
+        const names = new Set(members.map((f) => f.name));
         decl = emitWireSchema(
           `const ${ref}`,
           name,
-          voSchemaFields(vo),
+          members,
           singleFieldRules(vo.invariants, names),
           names,
         );
@@ -648,10 +649,10 @@ export function buildMockWorkflowsFile(ctx: EnrichedBoundedContextIR): MockRoute
   const routes: string[] = [];
   const notFound = wireStatus("not-found", ctx.structuralErrorStatuses);
   const invalid = wireStatus("field-invalid");
-  for (const wf of ctx.workflows) {
-    if (wf.instanceWireShape) preamble.push(...emitInstanceResponseSchemas(wf));
-    if (emitsCommandRoute(wf)) {
-      const reqName = reqNameFor({ kind: "workflow", workflow: wf.name });
+  for (const declared of ctx.workflows) {
+    if (declared.instanceWireShape) preamble.push(...emitInstanceResponseSchemas(declared));
+    for (const { wf, beside } of commandStarts(declared)) {
+      const reqName = reqNameFor({ kind: "workflow", workflow: wf.name, create: beside });
       preamble.push(
         `const ${reqName} = z.object({`,
         ...workflowRequestParams(wf, ctx).map(
@@ -669,14 +670,14 @@ export function buildMockWorkflowsFile(ctx: EnrichedBoundedContextIR): MockRoute
           : self
             ? SCHEMA_NAMES.instanceResponse(wf.name)
             : zodForResponse(result.type, false);
-      const key = `workflow:${wf.name}`;
+      const key = `workflow:${wf.name}${beside ? `.${beside}` : ""}`;
       routes.push(
         "  app.openapi(",
         "    createRoute({",
         '      method: "post",',
         `      path: "${workflowRunPath(wf).slice("/workflows".length)}",`,
         '      tags: ["workflows"],',
-        `      operationId: "${camelId(opWorkflow(wf.name))}",`,
+        `      operationId: "${camelId(opWorkflow(wf.name, beside))}",`,
         "      request: {",
         `        body: { content: { "application/json": { schema: ${reqName} } }${workflowRequestParams(wf, ctx).length === 0 ? ", required: false" : ""} },`,
         "      },",
@@ -708,7 +709,8 @@ export function buildMockWorkflowsFile(ctx: EnrichedBoundedContextIR): MockRoute
         "",
       );
     }
-    if (wf.instanceWireShape) {
+    if (declared.instanceWireShape) {
+      const wf = declared;
       const slug = snake(wf.name);
       routes.push(
         "  app.openapi(",
