@@ -5,8 +5,9 @@
 // `RateLimitedError`, which the error ladder answers 429 with `Retry-After`.
 //
 // The counters are platform rows: no tenant owns one, and the key a limit
-// counts by is an expression of the model.  So the store takes no scope, and a
-// body that counts its own call opens nothing for the system.
+// counts by is an expression of the model.  Counting is the same for every caller,
+// so the store takes none: it is opened in routes and bodies, which may not make a
+// system caller (`restricted-imports.ts`).
 
 import { ref } from "../../../generator/_imports/symbol.js";
 import { refType, tsNamed } from "../../../generator/_imports/ts.js";
