@@ -1,3 +1,5 @@
+import { createServer } from "node:http";
+
 // The `signOut()` probe — `sign-out-ui.ddd` on the BUILT app, in a browser.
 //
 // What the generated markup cannot show: that the frame banner's button runs
@@ -37,6 +39,35 @@ export async function signOutProbe(page, origin) {
   await check("signed in: /auth/me answers the principal", async () => {
     const r = await page.request.get(meUrl);
     if (!r.ok()) throw new Error(`status ${r.status()}`);
+  });
+
+  // A page on another port is the same site, so SameSite=Lax lets its form
+  // send the session cookies; the api has to refuse the request itself.
+  await check("a form on another origin's page cannot use the session cookie", async () => {
+    const refreshUrl = meUrl.replace(ME, "/auth/refresh");
+    const attacker = createServer((_req, res) => {
+      res.setHeader("content-type", "text/html");
+      res.end(
+        `<form id="f" method="post" enctype="text/plain" action="${refreshUrl}"></form><script>f.submit()</script>`,
+      );
+    });
+    await new Promise((resolve) => attacker.listen(0, "127.0.0.1", resolve));
+    const other = await page.context().newPage();
+    try {
+      const answer = other.waitForResponse((r) => r.url() === refreshUrl);
+      await other.goto(`http://${new URL(origin).hostname}:${attacker.address().port}/`, { waitUntil: "commit" });
+      const r = await answer;
+      const sent = (await r.request().allHeaders()).cookie ?? "";
+      if (!/(^|; )refresh=/.test(sent)) throw new Error("the browser sent no cookie, so nothing was proven");
+      if (r.status() !== 403) throw new Error(`status ${r.status()}`);
+    } finally {
+      // `other` stays open until the context closes: closing a page whose
+      // navigation has just been answered can take the whole browser down.
+      attacker.close();
+      attacker.closeAllConnections();
+    }
+    const own = await page.evaluate((u) => fetch(u, { method: "POST", credentials: "include" }).then((r) => r.status), refreshUrl);
+    if (own !== 200) throw new Error(`the app's own renewal answers ${own}`);
   });
 
   await check("the Sign out button ends the session", async () => {
