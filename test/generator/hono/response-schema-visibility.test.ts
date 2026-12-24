@@ -32,7 +32,7 @@ describe("Hono response schema visibility (forApiRead parity with toWire)", () =
     const routes = await routesFile();
     // Scope to the response schema — `apiKey` legitimately appears in
     // CreateSquadRequest (secret = client write-only, accepted on create).
-    const m = /export const SquadResponse = z\.object\(\{[\s\S]*?\}\)/.exec(routes);
+    const m = /export const SquadResponse = z\.object\(\{[\s\S]*?\}\)\.openapi\("/.exec(routes);
     expect(m, "SquadResponse schema present").toBeTruthy();
     const schema = m![0];
     // internal (softDeletable's isDeleted) and secret (apiKey) never cross a read.

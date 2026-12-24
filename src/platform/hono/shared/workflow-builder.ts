@@ -238,6 +238,8 @@ import { queryProjectionReaderName } from "./projection-query-routes-builder.js"
 import { referencedDeleteArmLines } from "./referenced-delete.js";
 import {
   emitWireSchema,
+  RESPONSE_UUID,
+  responseKeyZod,
   txWrapperCall,
   wireToDomainExpr,
   zodFor,
@@ -621,7 +623,7 @@ export function buildWorkflowsFile(
   {
     const seen = new Set<string>();
     const fieldZod = (f: UnionMemberField): string =>
-      f.isId ? "z.string()" : zodForResponse(f.type, f.optional);
+      f.isId ? RESPONSE_UUID : zodForResponse(f.type, f.optional);
     for (const wf of ctx.workflows) {
       const r = commandCreateResult(wf);
       if (r?.type.kind !== "union" || !commandCreateEntryResult(wf)) continue;
@@ -2056,14 +2058,14 @@ function workflowResultTsType(t: TypeIR): string {
 /** The instance-response Zod DTO + its list carrier for an observable
  *  workflow (workflow-instance-visibility.md).  Walks `instanceWireShape` the
  *  same way `routes-builder.emitResponseDtoSchema` walks an aggregate's
- *  `wireShape` — id-source rows are `z.string()`, the rest go through the
+ *  `wireShape` — id-source rows are the key, the rest go through the
  *  shared `zodForResponse`.  Exported: the scaffolded instance-read routes name the response schema. */
 export function emitInstanceResponseSchemas(wf: WorkflowIR): string[] {
   const out: string[] = [];
   out.push(`export const ${SCHEMA_NAMES.instanceResponse(wf.name)} = z.object({`);
   for (const f of wf.instanceWireShape ?? []) {
     if (f.source === "id") {
-      out.push(`  ${f.name}: z.string(),`);
+      out.push(`  ${f.name}: ${responseKeyZod(f.type)},`);
     } else {
       out.push(`  ${f.name}: ${zodForResponse(f.type, f.optional)},`);
     }

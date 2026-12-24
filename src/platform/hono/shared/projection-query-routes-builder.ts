@@ -111,7 +111,13 @@ import {
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { plural, snake } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
-import { requiredParam, wireToDomainExpr, zodFor } from "./routes-builder.js";
+import {
+  RESPONSE_UUID,
+  requiredParam,
+  responseKeyZod,
+  wireToDomainExpr,
+  zodFor,
+} from "./routes-builder.js";
 import { enumSchemaDecls, valueObjectSchemaDecls } from "./wire-schema-decls.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -359,7 +365,7 @@ export function buildQueryProjectionsFile(
     const joined = joinReadFieldNames(p);
     lines.push(`const ${T}Row = z.object({`);
     for (const f of p.wireShape ?? []) {
-      const z = f.source === "id" ? "z.string()" : zodForRow(f.type, enumValues);
+      const z = f.source === "id" ? responseKeyZod(f.type) : zodForRow(f.type, enumValues);
       lines.push(`  ${f.name}: ${joined.has(f.name) && !isNullishZod(z) ? nullishZod(z) : z},`);
     }
     lines.push(`}).openapi("${T}Row");`);
@@ -1542,7 +1548,7 @@ function joinIdsSource(idRef: ExprIR, aliasMap: Map<string, JoinAlias>): string 
 }
 
 /** Zod schema for a projection-output field's TS type.  Decimals stay as
- *  `z.number()`, ids emit as `z.string()`, enum values are emitted
+ *  `z.number()`, ids emit as a `uuid` string, enum values are emitted
  *  inline as a string-literal union pulled from `enumValues`. */
 export function zodForRow(t: TypeIR, enumValues: Map<string, string[]>): string {
   switch (t.kind) {
@@ -1559,8 +1565,9 @@ export function zodForRow(t: TypeIR, enumValues: Map<string, string[]>): string 
         case "money":
           return "z.string()";
         case "string":
-        case "guid":
           return "z.string()";
+        case "guid":
+          return RESPONSE_UUID;
         case "bool":
           return "z.boolean()";
         case "date":
@@ -1580,7 +1587,7 @@ export function zodForRow(t: TypeIR, enumValues: Map<string, string[]>): string 
       }
     /* eslint-disable-next-line no-fallthrough */
     case "id":
-      return "z.string()";
+      return RESPONSE_UUID;
     case "enum": {
       const values = enumValues.get(t.name) ?? [];
       const lits = values.map((v) => `"${v}"`).join(", ");

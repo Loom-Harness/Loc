@@ -158,9 +158,11 @@ import { requestComponentNamer } from "../../../generator/_openapi/request-compo
 import {
   discriminatedUnionZod,
   opUnionResponses,
+  type UnionMember,
   type UnionMemberField,
   type UnionMoneyKey,
   unionMemberObjects,
+  unionMembers,
   unionMoneyArms,
 } from "../../../generator/_payload/union-wire.js";
 import {
@@ -173,6 +175,7 @@ import { renderWorkflowStmtChunks } from "../../../generator/_workflow/stmt-targ
 import { renderOperationReturnType } from "../../../generator/typescript/emit/aggregate.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { dispatchedRecord } from "../../../ir/plan/command-bus.js";
+import { eventStreamUnionAggregate } from "../../../ir/plan/event-stream.js";
 import { pageMethodName } from "../../../ir/plan/query-method.js";
 import {
   PAGED_DEFAULT_PAGE,
@@ -230,12 +233,14 @@ import {
 } from "../../../ir/util/routed-handler.js";
 import { workflowEmits } from "../../../ir/util/walk.js";
 import { writeScopeContext } from "../../../ir/util/write-scope-guards.js";
+import { EVENT_STREAM_META_FIELDS } from "../../../util/event-stream.js";
 import { repositoryName, snake } from "../../../util/naming.js";
 import { FIND_ABSENT_DETAIL } from "../../../util/repository-contract.js";
 import {
   emitWireSchema,
   PROVENANCE_LINEAGE_DECL,
   QUERY_BOOL,
+  RESPONSE_UUID,
   requiredParam,
   serverDefaultCoalesce,
   tsMoneyEntry,
@@ -520,15 +525,49 @@ function responseEntityOwners(
 }
 
 /** The `<Agg> paged` return of a paged handler whose carrier is an aggregate or
- *  part entity: the one shape whose `<Carrier>Paged` schema the api file can
- *  name (its items are the entity's `<Entity>Response`).  A payload-record
- *  carrier (an event stream, an audit history) keeps the loose 200 body. */
+ *  part entity, whose items are the entity's `<Entity>Response`.  A
+ *  payload-record carrier (an audit history) keeps the loose 200 body. */
 function entityPagedReturn(
   h: Handler,
   ctx: EnrichedBoundedContextIR,
 ): { arg: TypeIR; name: string } | undefined {
   const paged = h.returnType ? pagedReturn(h.returnType) : null;
   return paged && responseEntityOwners(paged.arg, ctx).length > 0 ? paged : undefined;
+}
+
+/** The page an event-stream read answers: `<Aggregate>EventPaged` over the
+ *  stream's tagged union, whose every arm also carries the log row's members
+ *  (`EVENT_STREAM_META_FIELDS`), as the reference document declares them. */
+function eventStreamPagedReturn(
+  h: Handler,
+  ctx: EnrichedBoundedContextIR,
+): { name: string; itemName: string; members: UnionMember[] } | undefined {
+  const paged = h.returnType ? pagedReturn(h.returnType) : null;
+  if (paged?.arg.kind !== "entity" || !eventStreamReadStmt(h)) return undefined;
+  const union = paged.arg.name;
+  const variants = ctx.payloads.find((p) => p.name === union)?.variants;
+  if (!variants || eventStreamUnionAggregate(ctx, union) === undefined) return undefined;
+  const meta = EVENT_STREAM_META_FIELDS.map(
+    (m): UnionMemberField => ({
+      name: m.name,
+      type: { kind: "primitive", name: m.type },
+      optional: false,
+      isId: false,
+    }),
+  );
+  const members = unionMembers([...variants], ctx).map(
+    (m): UnionMember => ({
+      tag: m.tag,
+      shape: "record",
+      fields: [...(m.shape === "record" ? m.fields : []), ...meta],
+    }),
+  );
+  return { name: paged.name, itemName: `${union}Response`, members };
+}
+
+/** The declaration of a `<Carrier>Paged` response schema over one item's. */
+function pagedSchemaDecl(name: string, item: string): string {
+  return `const ${name} = z.object({ items: z.array(${item}), page: z.number().int(), pageSize: z.number().int(), total: z.number().int(), totalPages: z.number().int() }).openapi("${name}");`;
 }
 
 /** Emit the `app.openapi(...)` block for a paged-run queryHandler (`queryHandler
@@ -596,7 +635,7 @@ function emitPagedRunHandler(
   reqParts.push(`query: z.object({ ${queryFields.join(", ")} })`);
   out.push(`    request: { ${reqParts.join(", ")} },`);
   out.push(`    responses: {`);
-  const pagedName = entityPagedReturn(h, ctx)?.name;
+  const pagedName = (entityPagedReturn(h, ctx) ?? eventStreamPagedReturn(h, ctx))?.name;
   const pagedCast = pagedName ? ` as unknown as z.infer<typeof ${pagedName}>` : "";
   out.push(
     `      200: { description: "OK", content: { "application/json": { schema: ${pagedName ?? "z.unknown()"} } } },`,
@@ -2085,10 +2124,30 @@ export function buildExplicitRoutesFile(
           responseImports.set(o.respName, routesModule(o.agg));
         }
         bodySchemaSeeds.push(pagedOut.arg);
-        pagedDecls.push(
-          `const ${pagedOut.name} = z.object({ items: z.array(${zodForResponse(pagedOut.arg, false)}), page: z.number().int(), pageSize: z.number().int(), total: z.number().int(), totalPages: z.number().int() }).openapi("${pagedOut.name}");`,
-        );
+        pagedDecls.push(pagedSchemaDecl(pagedOut.name, zodForResponse(pagedOut.arg, false)));
       }
+    }
+    const streamOut = h.extern ? undefined : eventStreamPagedReturn(h, ctx);
+    if (streamOut && !pagedDeclared.has(streamOut.name)) {
+      pagedDeclared.add(streamOut.name);
+      for (const m of streamOut.members) {
+        if (m.shape !== "record") continue;
+        for (const f of m.fields) {
+          for (const o of responseEntityOwners(f.type, ctx)) {
+            responseImports.set(o.respName, routesModule(o.agg));
+          }
+          bodySchemaSeeds.push(f.type);
+        }
+      }
+      const arms = unionMemberObjects(
+        streamOut.members,
+        (f) => zodForResponse(f.type, f.optional),
+        zodForResponseInner,
+      );
+      pagedDecls.push(
+        `const ${streamOut.itemName} = ${discriminatedUnionZod(arms)}.openapi("${streamOut.itemName}");`,
+        pagedSchemaDecl(streamOut.name, streamOut.itemName),
+      );
     }
     if (!h.extern && !(h.returnType && pagedReturn(h.returnType))) {
       const ent = returnEntity(h, ctx);
@@ -2101,7 +2160,7 @@ export function buildExplicitRoutesFile(
     if (h.returnType?.kind === "union" && entryResult(h)) {
       const split = opUnionResponses(h.returnType.variants, ctx);
       const fieldZod = (f: UnionMemberField): string =>
-        f.isId ? "z.string()" : zodForResponse(f.type, f.optional);
+        f.isId ? RESPONSE_UUID : zodForResponse(f.type, f.optional);
       // The success arms' and error arms' own field types need their value-object
       // and enum schemas declared here too.
       // The inlined arms spell `<Entity>Response` for an entity-typed field, so
@@ -2141,7 +2200,7 @@ export function buildExplicitRoutesFile(
     if (idOf && !unionSeen.has(`Create${idOf}Response`)) {
       unionSeen.add(`Create${idOf}Response`);
       unionDecls.push(
-        `const Create${idOf}Response = z.object({ id: z.string() }).openapi("Create${idOf}Response");`,
+        `const Create${idOf}Response = z.object({ id: ${RESPONSE_UUID} }).openapi("Create${idOf}Response");`,
       );
     }
     const routedStart = resolved.routed.kind === "command" ? resolved.routed.start : undefined;

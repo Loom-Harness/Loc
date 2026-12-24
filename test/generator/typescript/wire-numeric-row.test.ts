@@ -109,7 +109,7 @@ describe("node per-row wire encoder — RS-12 (money) / RS-24 (decimal)", () => 
 
     const routes = get("/invoice.routes.ts");
     const start = routes.indexOf("export const InvoiceResponse = z.object({");
-    responseSchema = routes.slice(start, routes.indexOf("})", start));
+    responseSchema = routes.slice(start, routes.indexOf(`}).openapi("`, start));
   });
 
   /** What the client actually receives: the encoder's output through JSON. */
