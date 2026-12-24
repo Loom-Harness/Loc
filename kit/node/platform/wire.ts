@@ -174,3 +174,16 @@ export function answerProblem<S extends ContentfulStatusCode, F extends ProblemP
     "content-type": "application/problem+json",
   }) as never;
 }
+
+/** Answer a stored answer again, byte for byte: it left through this door when
+ *  it was first given. */
+export function answerReplay(stored: {
+  readonly status: number;
+  readonly content_type: string | null;
+  readonly body: string | null;
+}): Response {
+  return new Response(stored.body, {
+    status: stored.status,
+    headers: stored.content_type ? { "content-type": stored.content_type } : {},
+  });
+}

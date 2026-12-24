@@ -915,12 +915,18 @@ ${REASON_PHRASE_STATUSES.map((st) => `  ${st}: ${JSON.stringify(frameworkReasonP
  *  fault as a server fault.  Both are a second error contract on a wire that
  *  already committed to \`application/problem+json\`.  Shared by host/app.ts's
  *  root handlers and every router's \`HTTPException\` arm so they can't drift. */
-export function frameworkProblemBody(status: number, detail: string, instance: string): string {
+export function frameworkProblemFields(status: number, detail: string): { title: string; detail: string; code: string } {
   const title = REASON_PHRASES[status] ?? "Error";
   // A 415 reads the same whether hono's own media-type gate or
   // \`requireJsonContentType\` raised it (RS-39).
   const said = status === ${wireStatus("unsupported-media-type")} ? ${JSON.stringify(wireFixedDetail("unsupported-media-type"))} : detail;
-  return JSON.stringify({ type: "about:blank", title, status, detail: said, instance, code: frameworkCode(status, detail) });
+  return { title, detail: said, code: frameworkCode(status, detail) };
+}
+
+/** The same refusal as a body, for a middleware that has no route to answer on. */
+export function frameworkProblemBody(status: number, detail: string, instance: string): string {
+  const { title, detail: said, code } = frameworkProblemFields(status, detail);
+  return JSON.stringify({ type: "about:blank", title, status, detail: said, instance, code });
 }
 
 /** The aggregate each \`/api/<segment>\` route serves: a refusal answered for one
