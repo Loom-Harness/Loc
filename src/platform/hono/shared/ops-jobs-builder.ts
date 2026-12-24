@@ -159,6 +159,18 @@ export function renderPurgeStore(jobs: OpsJobs): string {
             tenant.kept,
             (t) => templateText(tableSql(t)),
           ),
+          ...perDatabase(
+            jobs,
+            "Lineage of tenants' rows that names no tenant: written before it did, by database.",
+            "UNATTRIBUTED",
+            "Rows",
+            tenant.unattributed,
+            (t) =>
+              tableEntry(
+                t,
+                `"tenant_id" IS NULL AND "target_type" IN (${t.types.map((n) => `'${n}'`).join(", ")})`,
+              ),
+          ),
         ]
       : []),
     ...(jobs.aged.length > 0
@@ -247,6 +259,9 @@ export function renderPurgeStore(jobs: OpsJobs): string {
           `        keptRows(database).map((r) => ({ table: r.table, where: \`\${r.where} AND strpos(lower(r::text), lower({tenant}::text)) > 0\` })),`,
           `        { tenant },`,
           `      ),`,
+          `    /** How many rows of any tenant's lineage name none, by table: whose they are`,
+          `     *  cannot be told, so no purge deletes them. */`,
+          `    unattributed: (): Promise<TableRows[]> => count(conn, UNATTRIBUTED[database] ?? [], {}),`,
           ...(tenant.files
             ? [
                 `    /** The keys of the tenant's files that its rows hold. */`,
@@ -390,7 +405,8 @@ export function renderPurgeTenantJob(purge: NonNullable<OpsJobs["tenant"]>): str
     `//   node dist/purge-tenant.js <tenant id> [--confirm]`,
     `//`,
     `// The registry row stays: it is what says the tenant is closed.  \`kept\` counts the`,
-    `// rows left that still name the tenant, and \`not_covered\` names what no job reaches.`,
+    `// rows left that still name the tenant, \`unattributed\` lineage from before it named`,
+    `// one, and \`not_covered\` names what no job reaches.`,
     ``,
     `const NOT_COVERED: readonly string[] = [`,
     ...purge.notCovered.map((n) => `  ${JSON.stringify(n)},`),
@@ -420,9 +436,10 @@ export function renderPurgeTenantJob(purge: NonNullable<OpsJobs["tenant"]>): str
       : []),
     `    for (const { database, rows } of stores) {`,
     `      const kept = await rows.kept(tenant);`,
+    `      const unattributed = await rows.unattributed();`,
     `      if (!confirmed) {`,
     ...(files ? [`        const files = await split(await rows.files(tenant));`] : []),
-    `        ${log(LogEvents.tenantPurgePlanned, `rows: await rows.count(tenant), ${files ? "files: files.gone.length, files_kept: files.kept.length" : "files: 0, files_kept: 0"}, kept, not_covered: NOT_COVERED`)}`,
+    `        ${log(LogEvents.tenantPurgePlanned, `rows: await rows.count(tenant), ${files ? "files: files.gone.length, files_kept: files.kept.length" : "files: 0, files_kept: 0"}, kept, unattributed, not_covered: NOT_COVERED`)}`,
     `        continue;`,
     `      }`,
     ...(files
@@ -434,7 +451,7 @@ export function renderPurgeTenantJob(purge: NonNullable<OpsJobs["tenant"]>): str
           `      });`,
         ]
       : [`      const purged = await rows.purge(tenant);`]),
-    `      ${log(LogEvents.tenantPurged, `rows: purged, ${files ? "files: files.gone.length, files_kept: files.kept.length" : "files: 0, files_kept: 0"}, kept, not_covered: NOT_COVERED`)}`,
+    `      ${log(LogEvents.tenantPurged, `rows: purged, ${files ? "files: files.gone.length, files_kept: files.kept.length" : "files: 0, files_kept: 0"}, kept, unattributed, not_covered: NOT_COVERED`)}`,
     `    }`,
     `  });`,
     `  if (!confirmed) console.error("Nothing was deleted.  Run it again with --confirm to delete these rows for good.");`,

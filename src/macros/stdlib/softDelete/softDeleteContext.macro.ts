@@ -1,13 +1,14 @@
 import { applyCapability, defineMacro } from "../../api/index.js";
 
-/** Apply soft-delete to every aggregate in a context (typed-capabilities.md).
+/** `has softDelete` on a context: soft-delete for every aggregate in it
+ * (typed-capabilities.md).
  *
  * Emits a typed `is softDeletable` on the CONTEXT host — the expander
  * applies that capability (isDeleted/deletedAt + filter) to every aggregate in
  * the context — and invokes the `softDelete` ops macro against each child to add
  * the `softDelete()`/`restore()` operations.
  *
- *   context Sales has softDeleteByDefault {
+ *   context Sales has softDelete {
  *     aggregate Order   { subject: string }
  *     aggregate Customer { name: string }
  *   }
@@ -21,10 +22,10 @@ import { applyCapability, defineMacro } from "../../api/index.js";
  *
  * `requires:` forwards straight through to every `softDelete` invocation, so
  * one named policy gates the whole context's soft-delete surface — without it,
- * `softDeleteByDefault` under `enforcement: denyByDefault` would leave two
+ * a context `softDelete` under `enforcement: denyByDefault` would leave two
  * ungated commands per aggregate with nowhere to put a gate. */
 export default defineMacro({
-  name: "softDeleteByDefault",
+  name: "softDelete",
   target: "context",
   apiVersion: 1,
   params: {

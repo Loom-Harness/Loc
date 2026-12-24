@@ -12,6 +12,17 @@ import type { MessageEntry } from "./_shared.js";
 export const segments = ["route"] as const;
 
 export const messages = {
+  "loom.route-operation-duplicate": (p: {
+    name: unknown;
+    first: unknown;
+    second: unknown;
+    handler: unknown;
+    operationId: unknown;
+  }) =>
+    `Deployable '${p.name}' serves routes '${p.first}' and '${p.second}', which both reach ` +
+    `'${p.handler}', so its OpenAPI document would publish operationId '${p.operationId}' twice.  ` +
+    `An operation is named by the handler its route reaches: keep one of the routes, or give the ` +
+    `second its own handler.`,
   "loom.route-tenant-param-reserved": (p: { api: unknown; path: unknown }) =>
     `api '${p.api}': route '${p.path}' binds a query parameter named \`tenant\`, which a link-only ` +
     'route reads as the tenant switch.  Give the field another wire name (`query "…"`).',

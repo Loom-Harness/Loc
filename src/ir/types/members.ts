@@ -273,6 +273,9 @@ export interface OperationIR extends Sourced, Returns {
    *  only. */
   rateLimit?: RateLimitIR;
   name: string;
+  /** The body says `patch(…)` (`src/language/patch-stmt.ts`): the parameters
+   *  it names are a partial update, any of which a request may leave out. */
+  patch?: true;
   /** Lifecycle kind discriminator.  `"mutate"` for the `operation`
    * keyword.  `agg.operations` only ever holds `"mutate"` actions; `"create"` /
    * `"destroy"` actions live in `agg.creates` / `agg.destroys`. */
