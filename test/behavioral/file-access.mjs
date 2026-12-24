@@ -53,11 +53,11 @@ async function fileAccessChecks({ call, query, persistence }) {
     const upload = async (user) => {
       const form = new FormData();
       form.set("file", new Blob(["bytes"], { type: "text/plain" }), "a.txt");
-      const res = await call("/files", { method: "POST", headers: claims(user), body: form });
+      const res = await call("/api/files", { method: "POST", headers: claims(user), body: form });
       return await res.json();
     };
     const download = async (user, file) =>
-      (await call("/files/" + encodeURIComponent(file.key), { headers: claims(user) })).status;
+      (await call("/api/files/" + encodeURIComponent(file.key), { headers: claims(user) })).status;
     const create = async (user, path, body) => {
       const res = await send(user, "POST", path, body);
       if (res.status !== 201) throw new Error("create " + path + ": " + JSON.stringify(res));
