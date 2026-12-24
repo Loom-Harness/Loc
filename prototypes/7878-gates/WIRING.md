@@ -109,6 +109,14 @@ write (`src/ir/enrich/exists-reads.ts`).
 4. REC1's decision record D-GATED-WRITES (77804c66ca) lands here, every snippet checked
    against emitted code; its paragraphs on hand-written handlers land with W6.
 
+### W6: proposed on #7878 (comment 8042589297), for ARCHLEAD to decide
+
+- W6 comes after W7 and takes over W8's narrowing of the repositories (`save` takes only
+  `ChangedOrder`, reads answer `LoadedOrder`, `delete` goes). Otherwise hand-written files
+  break at W6 and again at W8.
+- `generate system` judges hand-written files with the restricted-imports table and refuses
+  (#8523); no lint rule in the generated project.
+
 ### What W6 leaves alone
 
 A1's head lands first and settles what a hand-written handler answers (`hatchResultTs`,
