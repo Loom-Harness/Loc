@@ -105,7 +105,7 @@ export interface RefetchTargetIR {
    *  aggregate in the enclosing system by the validator). */
   aggregate: string;
   /** The query-key tag — `routeSegmentFor(aggregate)`.  Frontends emit
-   *  `qc.invalidateQueries({ queryKey: ["<queryTag>"] })`, prefix-matching
+   *  `queryClient.invalidateQueries({ queryKey: ["<queryTag>"] })`, prefix-matching
    *  the aggregate's list / detail / find queries. */
   queryTag: string;
 }

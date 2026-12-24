@@ -109,8 +109,8 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     edits: [
       {
         file: "billing-api/routes.ts",
-        find: "httpCtx.json(r.map((__e) => notes.toWireMasked(__e, __maskUser)), 200)",
-        replace: "httpCtx.json(r.map((__e) => notes.toWire(__e)), 200)",
+        find: "c.json(r.map((__e) => notes.toWireMasked(__e, __maskUser)), 200)",
+        replace: "c.json(r.map((__e) => notes.toWire(__e)), 200)",
       },
     ],
   },

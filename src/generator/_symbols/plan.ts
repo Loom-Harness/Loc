@@ -4,7 +4,7 @@
 //
 // A `.ddd` name is spelled in generated code at its definition and at every
 // use.  When each site formats the name itself, the copies drift: the TS
-// domain-service function is DEFINED as `calc_base` while a sibling call
+// domain-service function is DEFINED as `calcBase` while a sibling call
 // spells `base`; a python method is escaped to `raise_` at its `def` while a
 // caller spells `raise`.  The plan computes each spelling once, from the IR
 // plus the target's tables, and both sides read it.
@@ -192,19 +192,32 @@ export { COMPONENT_NAMES as SCHEMA_NAMES } from "../../ir/util/component-names.j
 /** The TS function a domain-service operation is DEFINED as, and the
  *  spelling every call from inside its own service body uses.  TS emits
  *  every service of a context into one module of free functions, so the
- *  operation is qualified by its service (`calc_base`): two services may
- *  declare the same operation name. */
-export function tsServiceOpFn(service: string, op: string): string {
-  return `${lowerFirst(service)}_${lowerFirst(op)}`;
+ *  operation is qualified by its service (`pricingQuote`): two services may
+ *  declare the same operation name.  Where the joined words of two services
+ *  meet (`Tax.rateFor`, `TaxRate.for`), an underscore keeps them apart.
+ *  Reserved spelling, settled by `spellLocals`: `Rating.quote` may bind a
+ *  `let ratingPremium = premium(x)` of its own. */
+export function tsServiceOpFn(
+  services: readonly Pick<DomainServiceIR, "name" | "operations">[],
+  service: string,
+  op: string,
+): string {
+  const join = (s: string, o: string): string => `${lowerFirst(s)}${upperFirst(o)}`;
+  const name = join(service, op);
+  const wanted = services.flatMap((s) => s.operations.filter((o) => join(s.name, o.name) === name));
+  return `__${wanted.length > 1 ? `${lowerFirst(service)}_${lowerFirst(op)}` : name}__0`;
 }
 
 /** Resolves a bare call name inside one of `service`'s TS operation bodies:
  *  a sibling operation's name → its {@link tsServiceOpFn}; anything else →
  *  `undefined` (the caller spells it as written). */
 export function tsServiceSiblingScope(
+  services: readonly Pick<DomainServiceIR, "name" | "operations">[],
   service: Pick<DomainServiceIR, "name" | "operations">,
 ): (name: string) => string | undefined {
-  const ops = new Map(service.operations.map((o) => [o.name, tsServiceOpFn(service.name, o.name)]));
+  const ops = new Map(
+    service.operations.map((o) => [o.name, tsServiceOpFn(services, service.name, o.name)]),
+  );
   return (name) => ops.get(name);
 }
 

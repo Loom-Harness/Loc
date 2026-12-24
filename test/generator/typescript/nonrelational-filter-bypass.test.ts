@@ -98,12 +98,12 @@ describe.each([
     expect(mentionsSoftDeleteFilter(methodBody(file, "all"))).toBe(true);
   });
 
-  // A plain `Repo.find(C)` read calls `repo.runFindAllBy<C>(…)` whatever the
+  // A plain `Repo.find(C)` read calls `repo.find<C>(…)` whatever the
   // saving shape, and that runner keeps the capability conjunct the
   // `ignoring` reads above drop.
   it("the plain criterion read is emitted and keeps the conjunct", async () => {
     const file = await repoFile(shape, persistence);
-    expect(mentionsSoftDeleteFilter(methodBody(file, "runFindAllByOrdersNormal"))).toBe(true);
+    expect(mentionsSoftDeleteFilter(methodBody(file, "findOrdersNormal"))).toBe(true);
   });
 
   it("`ignoring *` drops every capability conjunct", async () => {

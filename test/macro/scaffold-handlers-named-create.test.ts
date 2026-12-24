@@ -25,7 +25,7 @@ describe("handlers over a named event-sourced create", () => {
       .find((c) => c.name === "OpenAccount");
     expect(h).toBeDefined();
     const text = printStructural(h!).replace(/\s+/g, " ");
-    expect(text).toContain("let o = Account.open(owner: cmd.owner, opening: cmd.opening)");
+    expect(text).toContain("let account = Account.open(owner: cmd.owner, opening: cmd.opening)");
   });
 
   it("validates clean", async () => {

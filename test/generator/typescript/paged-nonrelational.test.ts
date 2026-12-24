@@ -73,9 +73,9 @@ for (const [label, persistence] of [
       const get = (n: string) => files.get(`d/c/${n}.repository.ts`)!;
 
       // Every one of the three shapes carries the paged arity + wrapper.
-      expect(get("emb")).toContain(sig("findAllByEmbsByOwner", "owner: string", "Emb"));
-      expect(get("doc")).toContain(sig("findAllByDocsInRegion", "region: string", "Doc"));
-      expect(get("ledger")).toContain(sig("findAllByLedgersByOwner", "owner: string", "Ledger"));
+      expect(get("emb")).toContain(sig("pageByOwner", "owner: string", "Emb"));
+      expect(get("doc")).toContain(sig("pageInRegion", "region: string", "Doc"));
+      expect(get("ledger")).toContain(sig("pageByOwner", "owner: string", "Ledger"));
       // …and each returns the wrapper, not a bare aggregate.
       for (const n of ["emb", "doc", "ledger"]) {
         expect(get(n)).toContain("return { items, page, pageSize, total, totalPages };");
@@ -87,15 +87,15 @@ for (const [label, persistence] of [
       // moves with them — this is what the route's `repo` variable is typed as.
       const ports = files.get("d/c/repository-ports.ts")!;
       expect(ports).toContain(
-        "findAllByEmbsByOwner(owner: string, page: number, pageSize: number, sort: string, dir: string): Promise<{ items: Emb[]; page: number; pageSize: number; total: number; totalPages: number }>;",
+        "pageByOwner(owner: string, page: number, pageSize: number, sort: string, dir: string): Promise<{ items: Emb[]; page: number; pageSize: number; total: number; totalPages: number }>;",
       );
       expect(ports).toContain(
-        "findAllByDocsInRegion(region: string, page: number, pageSize: number, sort: string, dir: string): Promise<{ items: Doc[]; page: number; pageSize: number; total: number; totalPages: number }>;",
+        "pageInRegion(region: string, page: number, pageSize: number, sort: string, dir: string): Promise<{ items: Doc[]; page: number; pageSize: number; total: number; totalPages: number }>;",
       );
 
       // The call site the repository has to match, unchanged.
       expect(files.get("d/a/routes.ts")!).toContain(
-        "await docs.findAllByDocsInRegion(region, query.page, query.pageSize, query.sort, query.dir)",
+        "await docs.pageInRegion(region, query.page, query.pageSize, query.sort, query.dir)",
       );
     });
 
@@ -106,10 +106,10 @@ for (const [label, persistence] of [
       // Filter → sort allowlist (unknown key falls back to `id`) → slice →
       // total over the MATCHED set, not the page.
       expect(doc).toContain("const matched = all.filter((x) => x.region === region);");
-      expect(doc).toContain('const __base = __cmps[sort] ?? __cmps["id"]!;');
+      expect(doc).toContain('const compareBy = comparators[sort] ?? comparators["id"]!;');
       expect(doc).toContain("const total = matched.length;");
       expect(doc).toContain(
-        "const items = [...matched].sort(__cmp).slice(offset, offset + pageSize);",
+        "const items = [...matched].sort(compare).slice(offset, offset + pageSize);",
       );
       // The comparator table is the whitelist: `id` + declared scalars, with
       // money ordered numerically rather than as text.

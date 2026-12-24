@@ -15,7 +15,7 @@
 // count while the source aggregate's own list still shows the row, trading one
 // silent failure for another.
 //
-// Node emits ONE per-row bind per join ALIAS (`const __j0 = …get(…)`) rather
+// Node emits ONE per-row bind per join ALIAS (`const customer = …get(…)`) rather
 // than the .NET arm's one `out var` per joined SELECT: a `Map.get` is the whole
 // lookup here, so every field on the same alias shares it.
 //
@@ -100,7 +100,7 @@ for (const [adapter, platform] of [
   describe(`query-projection join lookup is total — ${adapter}`, () => {
     it("keeps every wire wrap INSIDE the guarded branch", async () => {
       const src = await handler(platform);
-      const guarded = [...src.matchAll(/(__j\d+) === undefined \? null : (.*?),\n/g)].map((m) => ({
+      const guarded = [...src.matchAll(/(\w+) === undefined \? null : (.*?),\n/g)].map((m) => ({
         bind: m[1]!,
         arm: m[2]!,
       }));
@@ -136,7 +136,7 @@ describe("a join-free query projection keeps the expression-bodied map", () => {
     const src = files.get(key!)!;
     // Byte-for-byte the pre-existing shape: `rows.map((r) => ({ … }))`.
     expect(src).toContain("const projected = rows.map((r) => ({");
-    expect(src).not.toContain("__j0");
+    expect(src).not.toMatch(/const \w+ = \w+ById\.get\(/);
   });
 });
 

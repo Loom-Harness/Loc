@@ -343,6 +343,7 @@ export function renderMikroEmbeddedRepository(
   const runMethods = aggregateRetrievals(agg, ctx).map((r) =>
     mikroRetrievalMethod(
       agg,
+      ctx,
       r,
       row,
       ({ rows }) => [

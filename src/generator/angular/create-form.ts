@@ -41,7 +41,7 @@ export interface AngularCreateFormSpec {
   submitMethod: string;
   redirectSlug: string;
   controls: AngularFormControlSpec[];
-  /** `useAll<X>()` queries the page-shell hoists for the form's `X id` Select
+  /** `use<X>List()` queries the page-shell hoists for the form's `X id` Select
    *  fields (empty when no field renders as a reference Select). */
   idTargets: AngularIdTargetSpec[];
   /** Dynamic-row (`X[]` of a value-object) fields — the page-shell declares a

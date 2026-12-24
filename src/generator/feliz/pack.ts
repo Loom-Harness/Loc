@@ -439,7 +439,7 @@ function primitiveIdLink(c: Ctx): string {
   const prefix = String(c.pathPrefix ?? "/");
   // Plain `link` (not `link-primary`) for AA colour contrast — see primitiveAnchor.
   const href = `Html.a [ prop.className "link"; prop.href ("${prefix}" + ${idExpr}); `;
-  // A referenced record with a `display` is labelled by the `LoomRefLabel`
+  // A referenced record with a `display` is labelled by the `RefLabel`
   // child the target wraps around the id text (its loading / error fallback).
   const open = String(c.refOpen ?? "");
   if (open !== "") {

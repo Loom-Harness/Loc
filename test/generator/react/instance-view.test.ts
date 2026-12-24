@@ -53,7 +53,7 @@ describe("InstanceView on React with shadcn", () => {
   it("shows each state field with its type's rendering", async () => {
     const files = await generateSystemFiles(system(VIEW));
     const page = files.get("web/src/pages/p.tsx") ?? "";
-    expect(row(page, "order")).toContain("<LoomRefLabel path=");
+    expect(row(page, "order")).toContain("<RefLabel path=");
     expect(row(page, "status")).toContain('t("Orders.ShipStatus.value.Packed", "Packed")');
     expect(row(page, "total")).toContain("currency={ getShipInstance.data.total.currency }");
     expect(row(page, "started_on")).toContain("<DateTimeValue");

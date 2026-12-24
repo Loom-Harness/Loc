@@ -73,15 +73,14 @@ describe("hono event-sourced workflows", () => {
   it("the create starter folds the stream, emits, and appends its own events", async () => {
     const wf = file(await gen(), "host/workflows.ts");
     expect(wf).toContain("export async function tallyStartOrderPlaced(");
-    expect(wf).toContain("const __key = p.order;");
-    expect(wf).toContain("const __run = openTallyRun(db);");
-    expect(wf).toContain(
-      "const { state, started: __started } = await __run.load(__key as string);",
-    );
+    expect(wf).toContain("const key = p.order;");
+    expect(wf).toContain("const run = openTallyRun(db);");
+    expect(wf).toContain("const stored = await run.load(key as string);");
+    expect(wf).toContain("const state = stored.state;");
     expect(wf).toContain(
       'workflowEvents.push({ type: "PaymentReceived", order: p.order, amount: 0 });',
     );
-    expect(wf).toContain("await __run.append(__key as string, workflowEvents);");
+    expect(wf).toContain("await run.append(key as string, workflowEvents);");
     // The store appends only what the workflow folds.
     expect(file(await gen(), "host/workflows.store.ts")).toContain(
       "await appendTallyEvents(conn, key, events.filter((e) => Tally_FOLDED_EVENTS.has(e.type)));",
@@ -92,7 +91,7 @@ describe("hono event-sourced workflows", () => {
   it("the on-reactor drops + logs when the saga stream is empty", async () => {
     const wf = file(await gen(), "host/workflows.ts");
     expect(wf).toContain("export async function tallyOnPaymentReceived(");
-    expect(wf).toContain("if (!__started) {");
+    expect(wf).toContain("if (!stored.started) {");
     expect(wf).toContain('event: "event_unrouted"');
     // The reactor reads folded state.
     expect(wf).toContain("amount: state.total");

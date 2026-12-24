@@ -97,15 +97,14 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     error:
       /(?:routes|dispatch|workflows)\.ts:\d+ TS(?:2300|2322|2339|2345|2349|2448|2451|2454|2698|7006|7022) /,
     cells: [
-      "name/{workflowLet,workflowParam}.{body,deferredDispatcher,dispatchRen,httpCtx,requestLog,requireJsonContentType}",
+      "name/{workflowLet,workflowParam}.{body,deferredDispatcher,dispatchRen,requestLog,requireJsonContentType}",
       "name/{workflowLet,workflowParam}.tx",
       "name/reactorLet.{dispatchRen,state}",
       "name/commandHandlerLet.{parseIfMatch,recordDomainOperation,requestLog,tx}",
-      "name/handlerParam.{deferredDispatcher,httpCtx,params,parseIfMatch,recordDomainOperation}",
+      "name/handlerParam.{deferredDispatcher,params,parseIfMatch,recordDomainOperation}",
       "name/handlerParam.{requestLog,requireJsonContentType,tx}",
-      "name/queryHandlerLet.{httpCtx,params}",
-      "name/listLet.httpCtx",
-      "name/pagedHandlerParam.{hRepository,httpCtx,result}",
+      "name/queryHandlerLet.params",
+      "name/pagedHandlerParam.{hRepository,result}",
     ],
   },
 
@@ -113,8 +112,8 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     issue: "#8169",
     what: "the table constant of an aggregate named after a JavaScript reserved word",
     error:
-      /\/(?:schema\.ts:\d+ TS(?:1389|1109|2364) |new\.repository\.ts:\d+ TS2339 Property 'new' )/,
-    cells: ["name/aggregateType.New"],
+      /\/(?:schema\.ts:\d+ TS(?:1389|1109|2364|17013) |new\.repository\.ts:\d+ TS2339 Property 'new' )/,
+    cells: ["name/aggregateType.New", "landing/aggregate.New"],
   },
 
   // ── Node: a type name the modules it lands in already hold ──────────────
