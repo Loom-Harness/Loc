@@ -21,6 +21,7 @@ import type {
   Projection,
   Repository,
   Retrieval,
+  Statement,
   TypeAtom,
   TypeRef,
   ValueObject,
@@ -243,6 +244,9 @@ export interface Env {
    *  local never repeats a name another block of the same body declares
    *  (C# refuses the shadowing). */
   bodyNames?: Set<string>;
+  /** In a body that answers from the branches of its last statement: the env
+   *  each branch ends in, by its statement list.  Shared by the whole body. */
+  branchEnvs?: Map<readonly Statement[], Env>;
 }
 
 export function newEnv(
@@ -795,6 +799,21 @@ export function findFunctionInEnv(env: Env, name: string): FunctionDecl | undefi
     for (const m of o.members) {
       if (isFunctionDecl(m) && m.name === name) return m;
     }
+  }
+  return inheritedFunction(env.aggregate, name);
+}
+
+/** The `function` called `name` that `agg` inherits, nearest ancestor first.
+ *  Enrichment brings every base function down to the concrete. */
+export function inheritedFunction(
+  agg: Aggregate | undefined,
+  name: string,
+): FunctionDecl | undefined {
+  const seen = new Set<Aggregate>();
+  for (let cur = agg?.superType?.ref; cur && !seen.has(cur); cur = cur.superType?.ref) {
+    seen.add(cur);
+    const fn = cur.members.find((m): m is FunctionDecl => isFunctionDecl(m) && m.name === name);
+    if (fn) return fn;
   }
   return undefined;
 }

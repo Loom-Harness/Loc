@@ -9,6 +9,7 @@ import type {
   EventDecl,
   Expression,
   LValue,
+  MatchExpr as MatchExprAst,
   MatchStmt,
   Statement,
 } from "../../language/generated/ast.js";
@@ -21,12 +22,14 @@ import {
   isLetStmt,
   isMatchExpr,
   isMatchStmt,
+  isParenExpr,
   isPreconditionStmt,
   isProperty,
   isRequiresStmt,
   isReturnStmt,
   isWithStmt,
 } from "../../language/generated/ast.js";
+import { upperFirst } from "../../util/naming.js";
 import { findVerb } from "../resource-verbs.js";
 import { typeKey, variantTag as unionVariantTag } from "../stdlib/unions.js";
 import type { ExprIR, PathIR, ReturnVariantIR, StmtIR, TypeIR } from "../types/loom-ir.js";
@@ -235,9 +238,13 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
     // value has no single variant, so tagging it with one (the first arm's)
     // mislabels every other arm on the wire.
     if (env.returnVariants) {
-      const armVariants = matchArmVariants(stmt.value, value, env.returnVariants, env);
-      if (armVariants) {
-        return { stmt: { kind: "return", value, armVariants }, envAfter: env };
+      const variants = env.returnVariants;
+      if (unparenValue(value).kind === "match") {
+        const r = tagAnswer(stmt.value, value, env, (t) => returnVariantOf(t, variants));
+        if (r && Array.isArray(r.tag)) {
+          const armVariants = armVariantsOf(r.tag);
+          return { stmt: { kind: "return", value: r.value, armVariants }, envAfter: env };
+        }
       }
       const whole = returnVariantOf(passType(stmt.value, env), env.returnVariants);
       return { stmt: { kind: "return", value, ...whole }, envAfter: env };
@@ -591,30 +598,74 @@ export function returnVariantOf(
   };
 }
 
-/** The per-arm variants of a returned value `match` — index-aligned with its
- *  arms (`arms` for the predicate form, `variantArms` for the variant form),
- *  then its `else`.  Undefined unless the match is exhaustive (an `else`, or a
- *  variant form naming every variant of its subject) and every arm resolves to
- *  a declared variant: a non-exhaustive match has a fall-through with no
- *  variant to answer, so it keeps the whole-value tagging. */
-function matchArmVariants(
+/** The variant tag of a returned value: a leaf where the value produces one
+ *  declared variant, or a list — index-aligned with a value `match`'s arms
+ *  (`arms` for the predicate form, `variantArms` for the variant form), then
+ *  its `else` — where it decides between several. */
+export type Tagged<L> = L | Tagged<L>[];
+
+type MatchExpr = Extract<ExprIR, { kind: "match" }>;
+
+function unparenValue(value: ExprIR): ExprIR {
+  return value.kind === "paren" ? unparenValue(value.inner) : value;
+}
+
+/** Tag one answered value of a union result.  A nested `match` is tagged arm by
+ *  arm, and a value that already has a union type is re-dispatched on its own
+ *  variants (`passThroughMatch`), so every leaf names exactly one variant.  The
+ *  returned `value` is the one to render — it differs from the input where a
+ *  union-typed value became a `match`.  Undefined when some leaf has no
+ *  declared variant, or a `match` can fall through without answering. */
+export function tagAnswer<L>(
   ast: Expression,
   value: ExprIR,
-  variants: readonly TypeIR[],
   env: Env,
-): ReturnVariantIR[] | undefined {
-  if (!isMatchExpr(ast) || value.kind !== "match") return undefined;
-  const armTypes: TypeIR[] = [];
-  if (value.subject) {
-    const subject = value.subject;
+  leaf: (t: TypeIR) => L | undefined,
+): { value: ExprIR; tag: Tagged<L> } | undefined {
+  let at = ast;
+  while (isParenExpr(at)) at = at.inner;
+  const inner = unparenValue(value);
+  if (isMatchExpr(at) && inner.kind === "match") {
+    const m = tagMatch(at, inner, env, leaf);
+    return m && { value: m.value, tag: m.tags };
+  }
+  const t = passType(at, env);
+  if (t.kind === "union") {
+    if (inner.kind !== "ref") return undefined;
+    const through = passThroughMatch(inner, t, env);
+    const tags = t.variants.map(leaf);
+    if (!tags.every((x) => x !== undefined)) return undefined;
+    return { value: through, tag: tags as Tagged<L>[] };
+  }
+  const tag = leaf(t);
+  return tag === undefined ? undefined : { value, tag };
+}
+
+function tagMatch<L>(
+  ast: MatchExprAst,
+  value: MatchExpr,
+  env: Env,
+  leaf: (t: TypeIR) => L | undefined,
+): { value: MatchExpr; tags: Tagged<L>[] } | undefined {
+  const subject = value.subject;
+  const tags: Tagged<L>[] = [];
+  const one = (arm: Expression, lowered: ExprIR, at: Env): ExprIR | undefined => {
+    const r = tagAnswer(arm, lowered, at, leaf);
+    if (r) tags.push(r.tag);
+    return r?.value;
+  };
+  let arms = value.arms;
+  let variantArms = value.variantArms;
+  if (subject) {
     const subjectVariants = value.subjectType?.kind === "union" ? value.subjectType.variants : [];
     const named = new Set(value.variantArms.map((a) => typeKey(a.varType)));
     const exhaustive =
       subjectVariants.length > 0 && subjectVariants.every((v) => named.has(typeKey(v)));
     if (!ast.elseExpr && !exhaustive) return undefined;
-    ast.varArms.forEach((arm, i) => {
-      const varType = value.variantArms[i]?.varType;
-      if (!varType) return;
+    const out: MatchExpr["variantArms"] = [];
+    for (const [i, arm] of ast.varArms.entries()) {
+      const low = value.variantArms[i];
+      if (!low) return undefined;
       // The arm value reads its binding narrowed to the arm's variant, exactly
       // as `lowerExpr` bound it (an alias of the subject on an absence
       // subject, a match-binding local otherwise).
@@ -625,24 +676,69 @@ function matchArmVariants(
               ...env,
               refAliases: new Map([
                 ...(env.refAliases ?? []),
-                [arm.binding, { ...subject, type: varType }],
+                [arm.binding, { ...subject, type: low.varType }],
               ]),
             }
-          : withLocal(env, arm.binding, "match-binding", varType);
-      armTypes.push(passType(arm.value, armEnv));
-    });
+          : withLocal(env, arm.binding, "match-binding", low.varType);
+      const v = one(arm.value, low.value, armEnv);
+      if (!v) return undefined;
+      out.push({ ...low, value: v });
+    }
+    variantArms = out;
   } else {
     if (!ast.elseExpr) return undefined;
-    for (const arm of ast.arms) armTypes.push(passType(arm.value, env));
+    const out: MatchExpr["arms"] = [];
+    for (const [i, arm] of ast.arms.entries()) {
+      const low = value.arms[i];
+      const v = low && one(arm.value, low.value, env);
+      if (!low || !v) return undefined;
+      out.push({ ...low, value: v });
+    }
+    arms = out;
   }
-  if (ast.elseExpr) armTypes.push(passType(ast.elseExpr, env));
-  const out: ReturnVariantIR[] = [];
-  for (const t of armTypes) {
-    const v = returnVariantOf(t, variants);
-    if (!v) return undefined;
-    out.push(v);
+  let otherwise = value.otherwise;
+  if (ast.elseExpr) {
+    otherwise = otherwise && one(ast.elseExpr, otherwise, env);
+    if (!otherwise) return undefined;
   }
-  return out;
+  return { value: { ...value, arms, variantArms, ...(otherwise ? { otherwise } : {}) }, tags };
+}
+
+/** A value `match` over `r`, a ref that already has a union type, whose every
+ *  arm answers its own binding. */
+export function passThroughMatch(
+  subject: Extract<ExprIR, { kind: "ref" }>,
+  t: Extract<TypeIR, { kind: "union" }>,
+  env: Env,
+): MatchExpr {
+  const absence = env.locals.get(subject.name)?.absenceUnion === true;
+  const variantArms = t.variants.map((varType) => {
+    const binding = `${subject.name}${upperFirst(unionVariantTag(varType))}`;
+    const value: ExprIR = absence
+      ? { ...subject, type: varType }
+      : { kind: "ref", name: binding, refKind: "match-binding", type: varType };
+    return {
+      varType,
+      binding,
+      value,
+      isError: isErrorVariantTag(unionVariantTag(varType), env),
+    };
+  });
+  return {
+    kind: "match",
+    subject,
+    subjectType: t,
+    ...(absence ? { subjectShape: "absence" as const } : {}),
+    arms: [],
+    variantArms,
+  };
+}
+
+/** `StmtIR.return.armVariants` for a tagged `match`. */
+function armVariantsOf(tags: Tagged<ReturnVariantIR>[]): ReturnVariantIR[] {
+  return tags.map((t) =>
+    Array.isArray(t) ? { variantTag: "", variantShape: "record", arms: armVariantsOf(t) } : t,
+  );
 }
 
 /** An `observe` body's `Agg.create(…)` statement: its arguments map onto the

@@ -86,20 +86,20 @@ describe("workflow create(…): T — parse, print, lower", () => {
   });
 });
 
-describe("workflow create(…): T — the routed-create rule (phase ⑦)", () => {
+describe("workflow create(…): T — which creates answer a caller (phase ⑦)", () => {
   async function irCodes(members: string): Promise<(string | undefined)[]> {
     const { model } = await parseString(src(members), { validate: false });
     return validateLoomModel(enrichLoomModel(lowerModel(model))).map((d) => d.code);
   }
 
-  it("refuses a result on a NAMED command create beside the unnamed one", async () => {
+  it("accepts a result on a NAMED command create beside the unnamed one (it is routed)", async () => {
     const codes = await irCodes(`
       create(n: string) { send NewAccount { number: n, balance: 0 } }
       create other(n: string): Account id {
         let a: Account id = send NewAccount { number: n, balance: 1 }
         return a
       }`);
-    expect(codes).toContain("loom.workflow-return-no-caller");
+    expect(codes).not.toContain("loom.workflow-return-no-caller");
   });
 
   it("accepts a result on the routed (unnamed) create", async () => {

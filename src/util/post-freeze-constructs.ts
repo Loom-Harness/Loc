@@ -86,6 +86,17 @@ export type PostFreezeConstruct =
    *  variants of a `T or E` result: each arm answers its own tag
    *  (`EntryResultLeaf.cond`, `src/ir/util/entry-result.ts`). */
   | "result:perArmMatch@entry"
+  /** A command or query handler, or a workflow `create`, that answers from the
+   *  branches of its last statement: an `if let … else` whose branches
+   *  `return`, a `match` that does for a result with no expected failure, or a
+   *  `return` reading a `let` of its own arm (`terminalReturns`,
+   *  `src/language/handler-return.ts`; `branchAnswer`,
+   *  `src/ir/plan/branch-answer.ts`). */
+  | "result:branchReturn@entry"
+  /** A returned `match` of a union result with another `match` — written, or a
+   *  union-typed value re-dispatched — in one of its arms
+   *  (`ReturnVariantIR.arms`, `EntryResultLeaf.nested`). */
+  | "result:nestedMatch@return"
   /** One deployable writing the audit (or provenance) history of contexts in
    *  more than one schema: each context keeps its own history table in its
    *  own schema (`src/ir/plan/history-tables.ts`), and a frozen backend maps
@@ -252,13 +263,16 @@ export type PostFreezeConstruct =
   /** A default on a stored event's field: a logged payload lacking the field
    *  reads it on replay (`src/ir/plan/stored-events.ts`). */
   | "default:storedEvent@replay"
-  /** `mask unless` on a folded projection's column: the projection's rows are
-   *  redacted where they leave (`projectionRowMasks`,
-   *  `src/ir/plan/mask-points.ts`). */
+  /** A named command `create` beside the workflow's own start, routed at
+   *  `/workflows/<workflow>/<name>` (`commandStarts`). */
+  | "route:namedStart@workflow"
   /** A payload-family record flowing into another one with the same fields
    *  (`structuralCrossings`, `src/ir/plan/structural-crossings.ts`): a frozen
    *  backend's host types keep the two records apart. */
   | "type:structuralRecord@body"
+  /** `mask unless` on a folded projection's column: the projection's rows are
+   *  redacted where they leave (`projectionRowMasks`,
+   *  `src/ir/plan/mask-points.ts`). */
   | "mask:projectionRow@projection";
 
 /** Every post-freeze construct, in a stable order. */
@@ -278,6 +292,8 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "result:declaredError@externHandler",
   "result:multiSuccess@handler",
   "result:perArmMatch@entry",
+  "result:branchReturn@entry",
+  "result:nestedMatch@return",
   "history:multiSchema@deployable",
   "read:eventStream@queryHandler",
   "verb:stats@queue",
@@ -322,6 +338,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "type:structuralRecord@body",
   "stmt:advance@e2e",
   "stmt:settle@e2e",
+  "route:namedStart@workflow",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

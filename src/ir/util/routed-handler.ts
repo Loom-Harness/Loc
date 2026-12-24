@@ -35,6 +35,7 @@ import type {
   BoundedContextIR,
   CommandHandlerIR,
   DeployableIR,
+  ExprIR,
   FieldIR,
   ParamIR,
   PayloadIR,
@@ -239,6 +240,8 @@ export interface RoutedRequestSlot {
   /** The name the value carries on the wire (`routedWireName`): the field's
    *  own unless its binding names another.  The raw body's is the field's. */
   readonly wire: string;
+  /** The record field's declared default: the value may be left off the wire. */
+  readonly default?: ExprIR;
 }
 
 /** How one handler param binds from the request: a flat param is one slot;
@@ -262,12 +265,15 @@ export function routedParamBindings(
   const paged = routedPagedRun(h);
   return h.params.map((p) => {
     const rec = requestRecordFor(p.type, ctx);
-    const fields = rec ? rec.fields.map((f) => ({ name: f.name, type: f.type })) : [p];
+    const fields: readonly { name: string; type: TypeIR; default?: ExprIR }[] = rec
+      ? rec.fields
+      : [p];
     const slots = fields.map((f) => ({
       name: f.name,
       type: f.type,
       source: routedParamSource(f.name, route, paged),
       wire: routedWireName(f.name, route) ?? f.name,
+      ...(rec && f.default ? { default: f.default } : {}),
     }));
     return rec ? { param: p, record: rec.name, slots } : { param: p, slots };
   });

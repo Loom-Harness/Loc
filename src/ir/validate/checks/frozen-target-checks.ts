@@ -90,9 +90,9 @@ import { hasParamTerm } from "../../util/param-term.js";
 import { uiSignOutHosts } from "../../util/sign-out-effect.js";
 import { isPrincipalRoleRead } from "../../util/system-principal.js";
 import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
-import { walkExprDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
+import { walkExprDeep, walkStmtsDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
 import { forApiRead } from "../../util/wire-access.js";
-import { commandCreateEntryResult } from "../../util/workflow-command-route.js";
+import { commandCreateEntryResult, commandStarts } from "../../util/workflow-command-route.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { foreignExists, guardedOpCalls } from "./exists-checks.js";
 import type { ConstructUse } from "./target-capability-checks.js";
@@ -807,6 +807,64 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         })),
     ],
   },
+  "result:branchReturn@entry": {
+    label: "a body that answers from the branches of its last statement",
+    backend: (ctx) => [
+      ...[...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]
+        .filter((h) => h.branchAnswer)
+        .map((h) => ({
+          what: `handler '${ctx.name}.${h.name}'`,
+          source: `${ctx.name}/handler/${h.name}`,
+        })),
+      ...ctx.workflows
+        .filter((wf) => wf.creates.some((c) => c.branchAnswer))
+        .map((wf) => ({
+          what: `workflow '${ctx.name}.${wf.name}'`,
+          source: `${ctx.name}/workflow/${wf.name}`,
+        })),
+    ],
+  },
+  "result:nestedMatch@return": {
+    label: "a returned `match` with a `match` or a union-typed value in an arm",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      eachContextBody(ctx, {}, (b) => {
+        if (b.form !== "stmts") return;
+        let nested = false;
+        for (const top of b.stmts) {
+          walkStmtsDeep(top, (s) => {
+            if (s.kind === "return" && s.armVariants?.some((v) => v.arms)) nested = true;
+          });
+        }
+        if (nested) {
+          const kind = b.kind === "domain-service" ? "domain service" : "operation";
+          uses.push({
+            what: `${kind} '${b.source.replaceAll("/", ".")}'`,
+            source: b.source,
+          });
+        }
+      });
+      const entries: [string, string, EntryResult | undefined][] = [
+        ...[...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]
+          .filter((h) => !h.extern)
+          .map((h): [string, string, EntryResult | undefined] => [
+            "handler",
+            h.name,
+            entryResult(h),
+          ]),
+        ...ctx.workflows.map((wf): [string, string, EntryResult | undefined] => [
+          "workflow",
+          wf.name,
+          commandCreateEntryResult(wf),
+        ]),
+      ];
+      for (const [kind, name, er] of entries) {
+        if (!er?.leaves.some((l) => l.nested)) continue;
+        uses.push({ what: `${kind} '${ctx.name}.${name}'`, source: `${ctx.name}/${kind}/${name}` });
+      }
+      return uses;
+    },
+  },
   "history:multiSchema@deployable": {
     label: "audit or provenance history in more than one context schema of one deployable",
     backend: (ctx, sys, d) => {
@@ -830,6 +888,22 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         ? []
         : [{ what: `context '${ctx.name}' (in database '${own.name}')`, source: ctx.name }];
     },
+  },
+  "route:namedStart@workflow": {
+    label: "a named command `create` beside the workflow's own start",
+    backend: (ctx) =>
+      (ctx.workflows ?? []).flatMap((wf) => {
+        const named = commandStarts(wf).flatMap((s) => (s.beside ? [s.beside] : []));
+        return named.length === 0
+          ? []
+          : [
+              {
+                what: `workflow '${wf.name}' (create ${quoted(named)})`,
+                source: `${ctx.name}/${wf.name}`,
+                origin: wf.origin,
+              },
+            ];
+      }),
   },
   "type:structuralRecord@body": {
     label: "a record answered where another record with the same fields is named",

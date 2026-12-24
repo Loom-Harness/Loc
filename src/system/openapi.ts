@@ -81,7 +81,6 @@ import type {
   WorkflowIR,
 } from "../ir/types/loom-ir.js";
 import { isMaterializedProjection, isQueryTimeProjection } from "../ir/types/projection.js";
-import { workflowEmitsCommandRoute } from "../ir/types/queries.js";
 import { peelCollection, peelNullable, wireTypeInfo } from "../ir/types/wire-types.js";
 import {
   type ApiOperationIR,
@@ -121,6 +120,7 @@ import { reasonPhrase, successPhrase } from "../ir/util/wire-policy.js";
 import {
   commandCreateEntryResult,
   commandCreateResult,
+  commandStarts,
   workflowRunPath,
 } from "../ir/util/workflow-command-route.js";
 import { descriptorFor, factsFor } from "../platform/metadata.js";
@@ -357,7 +357,9 @@ interface Used {
   audit: boolean;
   /** The reference of a live backend says what its server does: an absent named
    *  value is `$ref` or `null` (`docs/decisions/D-ABSENCE-MODEL.md`), and
-   *  money is a `decimal` string.  A frozen backend's reference is unchanged. */
+   *  money is a `decimal` string; a request record's defaults are filled by the
+   *  server, and a union is answered at the route's declared status.  A frozen
+   *  backend's reference is unchanged. */
   live: boolean;
   /** The deployable's server refuses a `guid` input that is no uuid, and says
    *  `format: uuid` for it (a frozen backend does neither). */
@@ -718,6 +720,10 @@ function explicitRoutes(
       const h = routed.handler;
       const paged = routedPagedRun(h);
       const slots = routedParamBindings(route, h, ctx).flatMap((b) => b.slots);
+      // A defaulted field may be left out where the server fills it (a frozen
+      // backend requires it).
+      const mustSend = (s: (typeof slots)[number]): boolean =>
+        s.type.kind !== "optional" && !(doc.used.live && s.default);
       // A parameter is named by its wire name; the raw body and a form's
       // fields and parts are the request body.
       const parameters: Schema[] = slots
@@ -725,7 +731,7 @@ function explicitRoutes(
         .map((s) => ({
           name: s.wire,
           in: s.source,
-          required: s.source === "path" || s.type.kind !== "optional",
+          required: s.source === "path" || mustSend(s),
           schema: schemaFor(s.type, "query", doc.used),
         }));
       if (paged) {
@@ -763,7 +769,7 @@ function explicitRoutes(
               ? new Set(createRequestRequiredNames(ctx.payloads, slot.aggregate))
               : request.patched
                 ? new Set<string>()
-                : new Set(body.filter((b) => b.type.kind !== "optional").map((b) => b.name));
+                : new Set(body.filter(mustSend).map((b) => b.name));
           doc.schemas.set(
             name,
             objectSchema(body, (n) => required.has(n), "request", doc.used),
@@ -779,7 +785,7 @@ function explicitRoutes(
           content: json(
             objectSchema(
               body,
-              (n) => body.some((b) => b.name === n && b.type.kind !== "optional"),
+              (n) => body.some((b) => b.name === n && mustSend(b)),
               "request",
               doc.used,
             ),
@@ -796,7 +802,7 @@ function explicitRoutes(
             s.source === "part" && bytesType(s.type.kind === "optional" ? s.type.inner : s.type)
               ? { type: "string", format: "binary" }
               : schemaFor(s.type, "query", doc.used);
-        const required = parts.filter((s) => s.type.kind !== "optional").map((s) => s.wire);
+        const required = parts.filter(mustSend).map((s) => s.wire);
         operation.requestBody = {
           required: true,
           content: {
@@ -834,6 +840,19 @@ function explicitRoutes(
           description: success.status === 201 ? "Created" : "OK",
           content: json(ref(name)),
         };
+      }
+      // A declared 201 moves the success answer there.  A paged read has one
+      // status, and a frozen backend answers a union at 200.
+      if (
+        success.status === 201 &&
+        success.body !== "id-object" &&
+        !paged &&
+        (h.returnType?.kind !== "union" || doc.used.live)
+      ) {
+        const { content } = (responses[200] ?? {}) as Schema;
+        delete responses[200];
+        delete responses[204];
+        responses[201] = { description: "Created", ...(content ? { content } : {}) };
       }
       const reply = routeReplyPlan(route, h, ctx);
       if (reply) {
@@ -880,11 +899,10 @@ function workflowRoutes(
   doc: Document,
 ): void {
   const base = `${API_BASE_PATH}/workflows`;
-  for (const wf of ctx.workflows) {
-    const wfPath = `${base}/${snake(wf.name)}`;
+  for (const { wf, beside } of ctx.workflows.flatMap(commandStarts)) {
     const runPath = `${API_BASE_PATH}${workflowRunPath(wf)}`;
-    if (workflowEmitsCommandRoute(wf) && servesDerivedRoute(ctx, "post", runPath)) {
-      const name = reqName({ kind: "workflow", workflow: wf.name });
+    if (servesDerivedRoute(ctx, "post", runPath)) {
+      const name = reqName({ kind: "workflow", workflow: wf.name, create: beside });
       const request = workflowRequestParams(wf, ctx);
       doc.schemas.set(
         name,
@@ -912,7 +930,7 @@ function workflowRoutes(
       for (const st of workflowRouteErrorStatuses(wf, ctx, contexts)) responses[st] ??= problem(st);
       addOperation(doc, runPath, "post", {
         tags: ["workflows"],
-        operationId: camelId(opWorkflow(wf.name)),
+        operationId: camelId(opWorkflow(wf.name, beside)),
         requestBody: {
           content: json(ref(name)),
           required: !commandBodyOptional(request),
@@ -920,6 +938,9 @@ function workflowRoutes(
         responses,
       });
     }
+  }
+  for (const wf of ctx.workflows) {
+    const wfPath = `${base}/${snake(wf.name)}`;
     if (wf.instanceWireShape) {
       instanceSchemas(wf, doc);
       const statuses = workflowInstanceRouteStatuses(wf, ctx);

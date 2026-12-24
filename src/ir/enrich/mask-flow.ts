@@ -28,6 +28,7 @@ import type {
   FunctionIR,
   OperationIR,
   ParamIR,
+  ReturnTag,
   StmtIR,
   TypeIR,
   ValueObjectIR,
@@ -412,13 +413,14 @@ type MatchIR = Extract<ExprIR, { kind: "match" }>;
 
 /** A value `match`.  `tags` names the declared variant of each arm, then of
  *  the `else`, where the answer is a union. */
-function matchFlow(e: MatchIR, f: Frame, tags: readonly (string | undefined)[] = []): Flow {
+function matchFlow(e: MatchIR, f: Frame, tags: readonly (ReturnTag | undefined)[] = []): Flow {
   const subject = e.subject ? flowOf(e.subject, f) : CLEAN;
   const count = e.arms.length + e.variantArms.length;
   const known = tags.length === count + (e.otherwise ? 1 : 0);
   const error = (i: number): boolean => {
     const tag = known ? tags[i] : undefined;
-    return tag !== undefined && f.body?.isError(tag) === true;
+    // A `match` in an arm answers successes only: an error is a `fail`.
+    return typeof tag === "string" && f.body?.isError(tag) === true;
   };
   const arms: Arm[] = [
     ...e.arms.map((a, i) => {
@@ -1001,7 +1003,7 @@ export function workflowAnswer(
   unit: {
     statements: readonly WorkflowStmtIR[];
     returnValue?: ExprIR;
-    returnTags?: readonly string[];
+    returnTags?: readonly ReturnTag[];
   },
   scope: BodyScope,
 ): AnswerFlow {

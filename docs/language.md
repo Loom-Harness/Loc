@@ -1001,7 +1001,7 @@ A bare `Identifier` in type position must resolve to one of:
 | Enum (any context) | An `enum` value. |
 | Value object (any context) | An embedded value object — copied by value into the wire shape. |
 | Entity part of the *same* aggregate | An addressable child of this aggregate, by-reference at runtime (the engine has the loaded object). |
-| Event / payload — **at a transport boundary only** | A wire record: a workflow `create` parameter or result, a `commandHandler` / `queryHandler` parameter or return, a union variant (see below). |
+| Event / payload — **at a transport boundary only** | A wire record: a workflow `create` parameter or result, a `commandHandler` / `queryHandler` parameter or return, a union variant (see below).  A **routed** handler takes no event parameter. |
 
 Cross-aggregate references must use **`X id`** — an explicit foreign
 key.  The validator rejects a bare aggregate name in storage / wire
@@ -1015,7 +1015,10 @@ pointing at the owning aggregate's id.
 identifier at a transport boundary: a workflow **`create`** parameter or
 result (`create(c: PlaceOrder)`, `create(e: OrderPlaced) by e.order`; see
 [`workflow.md`](workflow.md)), a `commandHandler` / `queryHandler` contract, or
-a union variant.  The bound parameter is a flat transport record: `e.field`
+a union variant.  A handler an `api` routes takes no event: an event records
+something that happened, and a route would let any caller forge one
+(`loom.route-param-undecodable`).  React to an event in a workflow instead.
+The bound parameter is a flat transport record: `e.field`
 resolves to the field's declared type and participates in the usual
 comparison / arithmetic / assignment checks.  Anywhere else — an aggregate
 field, an operation parameter, a UI parameter — the name is refused with

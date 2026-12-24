@@ -91,6 +91,9 @@ interface ContextIndex {
    *  two contexts maps to `undefined`: no claim is made about it. */
   modelWide: {
     aggregates: ReadonlyMap<string, AggregateIR | undefined>;
+    /** The base each aggregate `extends`, looked up in its own context: a ui
+     *  over several contexts has no context of its own to look in. */
+    bases: ReadonlyMap<AggregateIR, AggregateIR>;
     parts: ReadonlyMap<string, EntityPartIR | undefined>;
     valueObjects: ReadonlyMap<string, ValueObjectIR | undefined>;
     /** Every context's enums (a sibling context's are folded in only at
@@ -118,8 +121,16 @@ function mergedEnums(enums: readonly EnumIR[]): Map<string, Set<string>> {
 function indexModel(model: LoomModel): ContextIndex["modelWide"] {
   const ctxs = allContexts(model);
   const aggregates = ctxs.flatMap((c) => c.aggregates);
+  const bases = new Map<AggregateIR, AggregateIR>();
+  for (const c of ctxs) {
+    for (const a of c.aggregates) {
+      const base = c.aggregates.find((b) => b.name === a.extendsAggregate);
+      if (base) bases.set(a, base);
+    }
+  }
   return {
     aggregates: uniqueByName(aggregates),
+    bases,
     parts: uniqueByName(aggregates.flatMap((a) => a.parts)),
     valueObjects: uniqueByName([...model.rootValueObjects, ...ctxs.flatMap((c) => c.valueObjects)]),
     enums: mergedEnums([...model.rootEnums, ...ctxs.flatMap((c) => c.enums)]),
@@ -158,7 +169,7 @@ function aggregateChain(agg: AggregateIR, index: ContextIndex): AggregateIR[] {
   for (let a: AggregateIR | undefined = agg; a && !seen.has(a.name); ) {
     seen.add(a.name);
     chain.push(a);
-    a = a.extendsAggregate ? index.aggregates.get(a.extendsAggregate) : undefined;
+    a = index.modelWide.bases.get(a);
   }
   return chain;
 }
@@ -1231,7 +1242,9 @@ function verifyProjection(p: ProjectionIR, index: ContextIndex, out: LoweringVio
       index,
       self: sourceSelf,
       params: names(p.params),
-      functions: new Set(),
+      // A call through the `from` alias (`p.initials()`) is a self-call on the
+      // source row, so it names one of the source aggregate's functions.
+      functions: sourceFunctions(q, index),
       operations: new Set(),
       origin: p.origin,
     },
@@ -1249,6 +1262,19 @@ function verifyProjection(p: ProjectionIR, index: ContextIndex, out: LoweringVio
     ],
     out,
     [...(q.sourceAlias ? [q.sourceAlias] : []), ...q.joins.map((j) => j.alias)],
+  );
+}
+
+/** The functions of the aggregate a projection query selects from, inherited
+ *  ones included; a workflow or projection source has none a row can call. */
+function sourceFunctions(
+  q: NonNullable<ProjectionIR["query"]>,
+  index: ContextIndex,
+): ReadonlySet<string> {
+  if (!q.source || q.sourceKind !== "aggregate") return new Set();
+  const agg = index.aggregates.get(q.source) ?? index.modelWide.aggregates.get(q.source);
+  return new Set(
+    agg ? aggregateChain(agg, index).flatMap((a) => a.functions.map((f) => f.name)) : [],
   );
 }
 

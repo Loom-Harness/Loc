@@ -178,7 +178,7 @@ export {
   historyActorTenant,
   resolvesHistoryActors,
 } from "./history-actor.js";
-export { type ByIdLoadScope, byIdLoadScope } from "./load-scope.js";
+export { type ByIdLoadScopes, byIdLoadScope } from "./load-scope.js";
 export {
   type MembershipRolePlan,
   membershipAdmitsSwitch,
@@ -330,6 +330,7 @@ export {
   systemTablesOfHost,
 } from "./system-tables.js";
 export { valueObjectBorne, valueObjectParams } from "./value-object-params.js";
+export { answersWireValue } from "./wire-answer.js";
 export {
   type RemoteApiOpRef,
   type ResourceCalls,
@@ -353,6 +354,7 @@ export {
   withParentFirstSaves,
 } from "./workflow-parent-saves.js";
 export {
+  commandStartAppends,
   POST_BODY_ORDER,
   type PostBodyStep,
   type PostBodyStepKind,
@@ -392,8 +394,11 @@ export {
 } from "./workflow-sets.js";
 export { isStatelessWorkflow } from "./workflow-stateless.js";
 export {
+  continuations,
   esStarterSharesEvent,
+  isContinuation,
   type SubscriptionHandler,
+  starterSharesEvent,
   subscriptionHandler,
   subscriptionOrdinal,
 } from "./workflow-subscriptions.js";

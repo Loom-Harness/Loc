@@ -1226,8 +1226,10 @@ export function validatePermissionRefs(ctx: BoundedContextIR, diags: LoomDiagnos
     // call` / `resource-call`, and never descended into `for-each` / `if-
     // let` bodies at all — an unknown-permission reference nested in any of
     // those silently skipped `loom.unknown-permission`.
-    for (const s of wf.statements) {
-      walkWorkflowStmtExprsDeep(s, (e) => flagOne(`workflow[${wf.name}]`, e));
+    for (const body of wf.creates.length > 0 ? wf.creates : [wf]) {
+      for (const s of body.statements) {
+        walkWorkflowStmtExprsDeep(s, (e) => flagOne(`workflow[${wf.name}]`, e));
+      }
     }
   }
 }

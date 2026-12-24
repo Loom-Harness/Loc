@@ -165,6 +165,13 @@ export class DddScopeProvider extends DefaultScopeProvider {
         all,
       );
     }
+    // `aggregate Company extends Contact` — the base of the aggregate's own
+    // context wins: two contexts may each declare a `Contact`.
+    if (context.container.$type === "Aggregate" && context.property === "superType") {
+      const own = AstUtils.getContainerOfType(context.container, isBoundedContext);
+      const all = super.getScope(context);
+      return own ? this.createScopeForNodes(own.members.filter(isAggregate), all) : all;
+    }
     // `on Orders.OrderShipped(e) { … }` — the event resolves only within the
     // named context.
     if (context.container.$type === "UiNotification" && context.property === "event") {
