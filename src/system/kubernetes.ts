@@ -151,7 +151,7 @@ export interface WorkloadModel {
 /** Seconds a stopping container keeps serving before it is told to stop: the
  *  Ingress and the Service learn that the pod is going a moment after the
  *  kubelet does, and requests routed in between would find nobody. */
-export const PRE_STOP_SECONDS = 5;
+const PRE_STOP_SECONDS = 5;
 
 /** How long a container may take to start (it migrates its schema first)
  *  before the kubelet restarts it.  A crash still restarts it at once. */
@@ -183,7 +183,7 @@ export function startupProbeLines(w: WorkloadModel, failureThreshold: string): s
 }
 
 /** The chart's `<chart>.fullname`, for use inside a template string. */
-export function chartFullname(sys: DeclaredSystemIR): string {
+function chartFullname(sys: DeclaredSystemIR): string {
   return `{{ include \`${PART_OF(sys)}.fullname\` . }}`;
 }
 
