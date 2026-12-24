@@ -55,6 +55,10 @@ export const INVITE_VERIFIED_CLAIM = "emailVerified";
  *  writes no `inviteTtl:`. */
 export const INVITE_TTL_DAYS = 14;
 
+/** The workflow `tenantMembership` emits on the aggregate `host`: it erases a
+ *  person's membership rows in every tenant. */
+export const membershipEraseWorkflow = (host: string): string => `${host}EraseEverywhere`;
+
 /** The query handler `tenantMembership` emits: the caller's own active
  *  memberships in every tenant, the tenant switcher's "your tenants" source. */
 export const MEMBERSHIP_FEED_HANDLER = "MyMemberships";

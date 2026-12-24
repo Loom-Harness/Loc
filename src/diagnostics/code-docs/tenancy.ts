@@ -46,6 +46,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.tenant-membership-not-tenant-owned": "17-auth.md#membership--tenantmembership",
   "loom.tenant-membership-invite-ttl": "17-auth.md#membership--tenantmembership",
   "loom.tenant-membership-no-manage": "17-auth.md#membership--tenantmembership",
+  "loom.tenant-membership-erase-gate": "17-auth.md#membership--tenantmembership",
   "loom.tenant-membership-user-fields": "17-auth.md#membership--tenantmembership",
   "loom.partnership-no-tenancy": "../tenancy.md#partnership-between-tenants",
   "loom.partnership-not-bound": "../tenancy.md#partnership-between-tenants",

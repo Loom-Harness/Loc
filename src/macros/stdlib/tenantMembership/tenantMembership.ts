@@ -90,6 +90,7 @@ import {
   INVITE_TTL_DAYS,
   INVITE_VERIFIED_CLAIM,
   MEMBERSHIP_FEED_HANDLER,
+  membershipEraseWorkflow,
 } from "../../../util/principal.js";
 import type { AggregateMember, ContextMember, Expression, TypeRef } from "../../api/index.js";
 import {
@@ -154,7 +155,7 @@ function names(host: string) {
     criterion: `${host}OfUser`,
     activeCriterion: `Active${host}OfUser`,
     feed: MEMBERSHIP_FEED_HANDLER,
-    workflow: `${host}EraseEverywhere`,
+    workflow: membershipEraseWorkflow(host),
     founding: `${host}Founding`,
     eraseOne: `${host}EraseOne`,
     inviteFounder: `${host}InviteFounder`,
