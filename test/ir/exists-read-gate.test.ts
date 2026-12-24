@@ -170,7 +170,9 @@ it("is not asked of a write whose own `requires` looks for the row", async () =>
   const seat =
     "operation seat() requires exists Booking as b where b.floor == 1 { label := label }";
   const ctx = (await load("", seat)).systems[0]!.subdomains[0]!.contexts[0]!;
-  const looks = ctx.repositories.flatMap((r) => r.finds).filter((f) => f.name.startsWith("exists"));
+  const looks = ctx.repositories
+    .filter((r) => r.aggregateName === "Booking")
+    .flatMap((r) => r.finds.filter((f) => f.synthesized && f.filter));
   expect(looks.map((f) => f.requires)).toEqual([undefined]);
 });
 
