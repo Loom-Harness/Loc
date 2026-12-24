@@ -1,0 +1,184 @@
+{
+  "case": "workflow-result-values",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/accounts",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/workflows/pay",
+      "status": 200,
+      "body": {
+        "at": "<timestamp>",
+        "fee": {
+          "amount": "0.5000",
+          "since": "<timestamp>"
+        },
+        "left": "7.5000",
+        "note": null,
+        "type": "Receipt"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/workflows/pay",
+      "status": 409,
+      "body": {
+        "code": "Ledger.Declined.message",
+        "detail": "Declined",
+        "instance": "/api/workflows/pay",
+        "missing": "92.0000",
+        "params": {
+          "missing": "92.0000"
+        },
+        "status": 409,
+        "title": "Declined",
+        "type": "/errors/declined"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "balance": "7.5000",
+        "id": "<volatile:key>",
+        "owner": "Ada"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/accounts",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/api/workflows/hold",
+      "status": 200,
+      "body": {
+        "amount": "2.5000",
+        "holdOf": "<uuid>",
+        "rate": 0.5,
+        "type": "Hold"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/workflows/hold",
+      "status": 409,
+      "body": {
+        "code": "Ledger.Declined.message",
+        "detail": "Declined",
+        "instance": "/api/workflows/hold",
+        "missing": "89.5000",
+        "params": {
+          "missing": "89.5000"
+        },
+        "status": 409,
+        "title": "Declined",
+        "type": "/errors/declined"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/accounts",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/settlements",
+      "status": 200,
+      "body": {
+        "at": "<timestamp>",
+        "fee": {
+          "amount": "2.5000",
+          "since": "<timestamp>"
+        },
+        "left": "7.5000",
+        "note": null,
+        "type": "Receipt"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/api/settlements",
+      "status": 409,
+      "body": {
+        "code": "Ledger.Declined.message",
+        "detail": "Declined",
+        "instance": "/api/settlements",
+        "missing": "89.5000",
+        "params": {
+          "missing": "89.5000"
+        },
+        "status": 409,
+        "title": "Declined",
+        "type": "/errors/declined"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "PATCH",
+      "path": "/api/accounts",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/accounts",
+        "instance": "/api/accounts",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/accounts",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/accounts",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    }
+  ]
+}
