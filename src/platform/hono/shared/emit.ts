@@ -3302,7 +3302,9 @@ function renderHonoBootMigrate(
     renderHonoBaseLogCall("migrationsStarting"),
     `for (let attempt = 1, maxAttempts = ${maxAttempts}; ; attempt++) {`,
     "  try {",
-    ...migrateCalls,
+    "    await underBootLock(async () => {",
+    ...migrateCalls.map((l) => `  ${l}`),
+    "    });",
     `    ${renderHonoBaseLogCall("migrationsComplete")}`,
     "    break;",
     "  } catch (err) {",
@@ -3316,6 +3318,39 @@ function renderHonoBootMigrate(
     `    ${renderHonoBaseLogCall("migrationFailed", "error: bootMigrationError(err)")}`,
     "    throw err;",
     "  }",
+    "}",
+    "",
+  );
+}
+
+/** `underBootLock`, the boot entry's one-replica-at-a-time door.  Replicas of a
+ *  deployable start together, and neither the migrator nor the `CREATE … IF NOT
+ *  EXISTS` of the start-up sequence is safe to run twice at once.  The lock is a
+ *  transaction's, so a connection pooler cannot strand it, and it is polled:
+ *  a replica blocked inside a lock call would hold a snapshot, which a
+ *  `CREATE INDEX CONCURRENTLY` in the lock holder's migration waits for. */
+function renderBootLock(usingMikro: boolean): string {
+  const attempt = "select pg_try_advisory_xact_lock(hashtext('boot')) as locked";
+  const wait = "await new Promise((resolve) => setTimeout(resolve, 200));";
+  return lines(
+    "",
+    "// One replica starts at a time: the statements a boot runs to create and",
+    "// fill its tables are not safe to run twice at once.",
+    "function underBootLock<T>(run: () => Promise<T>): Promise<T> {",
+    ...(usingMikro
+      ? [
+          "  const connection = db.getConnection();",
+          "  return connection.transactional(async (trx) => {",
+          `    while (!((await connection.execute(${JSON.stringify(attempt)}, [], "all", trx)) as { locked: boolean }[])[0]?.locked) {`,
+        ]
+      : [
+          "  return db.transaction(async (tx) => {",
+          `    while (!(await tx.execute(${T.sql}\`${attempt}\`)).rows[0]?.locked) {`,
+        ]),
+    `      ${wait}`,
+    "    }",
+    "    return run();",
+    "  });",
     "}",
     "",
   );
@@ -3997,13 +4032,13 @@ import { shutdownTracing } from "${obsModule("tracing")}";`;
 ${importHeader}
 ${resourceImportBlock}
 ${connectionBlock}${extraConnections}
-
+${renderBootLock(usingMikro)}
 const port = Number(process.env.PORT ?? ${nativePort});
 baseLogger.info({ event: "server_starting", port, env: process.env.NODE_ENV ?? "development" });
 ${migCall}
 // Start-up sequence (boot.ts): seeds, verifier, dispatchers, channel
 // consumers, outbox relay, timers — resolved before the port opens.
-const { app, stop } = await bootApp(${bootArgs});
+const { app, stop } = await underBootLock(() => bootApp(${bootArgs}));
 const server = serve({ fetch: app.fetch, port });
 baseLogger.info({ event: "server_listening", port });
 

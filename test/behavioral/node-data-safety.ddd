@@ -104,6 +104,13 @@ system NodeDataSafety {
     expect(api.articles.favorite(post.id, { by: ann.id })).toBe(1)
     expect(api.articles.getById(post.id).favoritedBy.count()).toBe(1)
   }
+  test e2e "a member listed twice on a write is held once" against d {
+    let bob = api.profiles.create({ handle: "bob" })
+    let post = api.articles.create({ title: "d", favoritedBy: [bob.id, bob.id] })
+    expect(api.articles.getById(post.id).favoritedBy.count()).toBe(1)
+    api.articles.update(post.id, { title: "d2", favoritedBy: [bob.id, bob.id] })
+    expect(api.articles.getById(post.id).favoritedBy.count()).toBe(1)
+  }
   test e2e "a fold accumulates into the column it reads" against d {
     let a = api.accounts.create({ owner: "ann" })
     api.accounts.pay(a.id, { amount: money("10.50"), rate: 0.25 })

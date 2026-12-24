@@ -492,7 +492,6 @@ export const UNCALLED_PINS: Record<string, Record<string, string>> = {
     "route:GET /api/profiles/{id}": R.getById,
     "route:POST /api/profiles/{id}/update": R.crudishUpdate,
     "route:DELETE /api/profiles/{id}": R.destroy,
-    "route:POST /api/articles/{id}/update": R.crudishUpdate,
     "route:DELETE /api/articles/{id}": R.destroy,
     "route:GET /api/accounts/{id}": R.getById,
     "route:POST /api/accounts/{id}/update": R.crudishUpdate,
