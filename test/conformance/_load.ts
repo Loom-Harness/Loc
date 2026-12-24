@@ -6,6 +6,7 @@ import type { BoundedContextIR, DeployableIR, SystemIR } from "../../src/ir/type
 import { renderSystemOpenApi } from "../../src/system/openapi.js";
 import { serviceSlug } from "../../src/util/service-slug.js";
 import { buildLoomModel } from "../_helpers/index.js";
+import { theSystem } from "../_helpers/system-view.js";
 import { corpusSourceFor } from "../fixtures/corpus/harness.js";
 
 export interface Loaded {
@@ -15,7 +16,7 @@ export interface Loaded {
 
 export async function loadSource(source: string): Promise<Loaded> {
   const loom = await buildLoomModel(source);
-  const sys = loom.systems[0] as SystemIR;
+  const sys = theSystem(loom) as SystemIR;
   const docs = renderSystemOpenApi(loom.systems[0]!);
   const backends = sys.deployables.flatMap((d) => {
     const doc = docs.get(serviceSlug(d.name));

@@ -119,7 +119,7 @@ describe("e2e `destroy` — the canonical DELETE route", () => {
     expect(e2e).toContain('method: "DELETE"');
     // Not just `r.ok`: the declared contract is 204 with an empty body on all
     // five backends, and a 200-with-body would satisfy `r.ok` (the #2342 class).
-    expect(e2e).toContain('if (r.status !== 204 || text !== "")');
+    expect(e2e).toContain('if (response.status !== 204 || text !== "")');
   });
 
   it("emits `remove` ONLY when a suite deletes", async () => {

@@ -141,7 +141,7 @@ describe("mikroorm repositories — reads state only their own where", () => {
     // A soft-deleted row is still the row: the existence probe must see it, or
     // the save would INSERT a duplicate key.
     expect(drivers).toContain(
-      "em.findOne(DriverRow, { id: aggregate.id as string }, { filters: false })",
+      "em.findOne(DriverRow, { id: driver.id as string }, { filters: false })",
     );
     expect(drivers).toContain("{ filters: false });");
     const trucks = file(f, "/truck.repository.ts");
@@ -161,7 +161,7 @@ describe("mikroorm polymorphic base reader", () => {
     // It states no restriction of its own: the root schema's filters apply.
     expect(reader).not.toMatch(/\bkind: \{ \$ne|requireCurrentUser|isDeleted/);
     expect(reader).toContain("switch (row.kind)");
-    expect(reader).toContain("toWire(root:");
+    expect(reader).toContain("toWire(equipment:");
   });
 
   it("routes the base read (list, and by-id for TPH) on the mikroorm adapter", async () => {

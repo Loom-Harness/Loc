@@ -33,9 +33,9 @@ describe("a part's value-object collection — the part's child table", () => {
   it("node drizzle loads it per part row and replaces it under each part on save", async () => {
     const repo = await emitted(RELATIONAL, "node", "/ruleSet.repository.ts");
     expect(repo).toContain(
-      "const ruleConditionsRows = await tx.select().from(schema.ruleConditions).where(inArray(schema.ruleConditions.parentId, rulesRows.map((r) => r.id))).orderBy(schema.ruleConditions.ordinal);",
+      "const ruleConditionsRows = await tx.select().from(schema.ruleConditions).where(inArray(schema.ruleConditions.parentId, ruleRows.map((row) => row.id))).orderBy(schema.ruleConditions.ordinal);",
     );
-    expect(repo).toContain("conditions: ruleConditionsByPart.get(r.id) ?? []");
+    expect(repo).toContain("conditions: ruleConditionsByPart.get(row.id) ?? []");
     expect(repo).toContain(
       "await tx.delete(schema.ruleConditions).where(eq(schema.ruleConditions.parentId, rule.id));",
     );

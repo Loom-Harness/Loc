@@ -92,6 +92,7 @@ import {
   instanceLadder,
   ladderPredicates,
 } from "../../../ir/plan/gate-ladder.js";
+import { importedStampFields } from "../../../ir/plan/imported-stamps.js";
 import {
   type ByIdLoadScope,
   bodyIsolation,
@@ -197,6 +198,7 @@ import {
 import { reactorNeedsPrincipal } from "../../../ir/util/system-principal.js";
 import { TENANT_OWNED_TENANT_ID_FIELD as TENANT_ROW_FIELD } from "../../../ir/util/tenant-stance.js";
 import { walkExprDeep, walkWorkflowStmtsDeep, workflowEmits } from "../../../ir/util/walk.js";
+import { isNeverRead } from "../../../ir/util/wire-access.js";
 import {
   errorVariantResponse,
   notFoundStmtDetail,
@@ -220,6 +222,7 @@ import {
   OUTBOX_RETENTION_ENV,
 } from "../../../util/channels.js";
 import { plural, repositoryName, snake, workflowFnCamel } from "../../../util/naming.js";
+import { noticeType } from "../../../util/read-model-notice.js";
 import {
   REPOSITORY_CONTRACT,
   type RepoOp,
@@ -267,6 +270,7 @@ import {
   deliveryPickSql,
   frameDestination,
   type ListenerOrderKey,
+  parkedCountSql,
   parkUndestinedSql,
   workflowOrderKey,
 } from "../../../ir/plan/delivery.js";
@@ -293,7 +297,7 @@ function hasSend(statements: readonly WorkflowStmtIR[]): boolean {
 }
 
 /** True when a body sends a record whose dispatch takes the caller's user. */
-function sendsNeedUser(
+export function sendsNeedUser(
   statements: readonly WorkflowStmtIR[],
   records: ReadonlyMap<string, SentRecord>,
 ): boolean {
@@ -302,7 +306,7 @@ function sendsNeedUser(
 
 /** The send rendering of one body: the scope its sends run on, or `undefined`
  *  when it sends nothing. */
-function bodySends(
+export function bodySends(
   statements: readonly WorkflowStmtIR[],
   scope: SendScope,
   records: ReadonlyMap<string, SentRecord>,
@@ -502,6 +506,9 @@ export function buildWorkflowsFile(
   /** The database a workflow's code runs on, on a deployable keeping state in
    *  several (`ownHandle`); absent with one. */
   databaseOf: (wf: WorkflowIR) => string | undefined = () => undefined,
+  /** Workflows whose completion notice a ui listens to (\`workflowNotices\`):
+   *  each handler that saves an instance announces its key. */
+  noticed: ReadonlySet<string> = new Set(),
 ): string {
   if (ctx.workflows.length === 0)
     return buildProducerOutboxFile(ctx, tables, usingMikro, carriesOrigin, delivery, durable);
@@ -742,6 +749,7 @@ export function buildWorkflowsFile(
         },
         databaseOf(start.body),
         sys,
+        noticed.has(start.body.name),
       ),
       "",
     );
@@ -770,6 +778,7 @@ export function buildWorkflowsFile(
       undefined,
       databaseOf(wf),
       sys,
+      noticed.has(wf.name),
     ).map((l) => `  ${l}`);
     const database = databaseOf(wf);
     // On a deployable with several databases the route runs on its workflow's
@@ -967,6 +976,7 @@ export function buildWorkflowsFile(
         delivery,
         durable,
         databaseOf,
+        noticed,
       ),
     );
   } else if (durable.size > 0) {
@@ -1084,6 +1094,7 @@ export function buildWorkflowsFile(
         : `import type { DomainEventDispatcher } from "${barrel("events")}";`,
     );
   if (usesEvents) imports.push(`import type * as Events from "${barrel("events")}";`);
+  imports.push(tsImportSlot(NODE_MODULES.realtime));
   // An event-sourced workflow's folded state may carry a money field, whose
   // typed default (`new Decimal(0)`) and arithmetic need decimal.js.
   if (refsTsSymbol(bodyStr, "Decimal")) imports.push(`import Decimal from "decimal.js";`);
@@ -1376,6 +1387,8 @@ function emitWorkflowRoute(
   database?: string,
   /** The system's tenancy, which decides the body's cross-tenant emits. */
   tenancy?: Pick<SystemIR, "tenancy">,
+  /** A ui listens to this workflow's completion notice. */
+  announced = false,
 ): string[] {
   // The body's emits that raise their event across tenants (`crossOrgEmits`).
   const routeCrossOrg = tenancy ? crossOrgEmits(tenancy, wf.statements) : NO_CROSS_ORG;
@@ -1572,7 +1585,10 @@ function emitWorkflowRoute(
   }
   const renderValue = (e: ExprIR) =>
     renderExprWithParams(e, paramExprs, wfThis, readScopeOf(ctx, handleOf));
-  const selfRow = rawRowWireExpr("state", rawInstantFields(wf.instanceWireShape));
+  const selfRow = withoutMembers(
+    rawRowWireExpr("state", rawInstantFields(wf.instanceWireShape)),
+    (wf.stateFields ?? []).filter(isNeverRead).map((f) => f.name),
+  );
   const resultAssign = (ind: string): string[] =>
     er
       ? [
@@ -1845,6 +1861,11 @@ function emitWorkflowRoute(
   // error short-circuit before reaching here, so the line fires only when the
   // body ran to its terminal 204.
   out.push(`    ${renderHonoStoreLogCall("workflowCompleted", `workflow: "${wf.name}"`)}`);
+  if (announced && corrParam) {
+    const announce = announceInstance(wf, "events", corrParam.name, instanceTenantExpr());
+    // A failed start wrote no instance.
+    out.push(er ? `    if (!(${entryErrorTest(er)})) ${announce.trim()}` : `  ${announce}`);
+  }
   if (dispatch) {
     // What the start answers (`startAnswer`): the create's result, else the
     // started instance's id, else nothing.
@@ -1867,6 +1888,13 @@ function emitWorkflowRoute(
   out.push(`  },`);
   out.push(`);`);
   return out;
+}
+
+/** Announce an instance's key through the dispatcher, which holds it until the
+ *  write commits (`workflowNotice`, `http/realtime.ts`). */
+function announceInstance(wf: WorkflowIR, events: string, key: string, tenant: string): string {
+  const org = workflowInstanceRowScope(wf) ? `, ${tenant}` : "";
+  return `  await ${events}.dispatch(${ref(tsNamed(NODE_MODULES.realtime, "workflowNotice"))}(${JSON.stringify(noticeType(wf.name))}, String(${key})${org}));`;
 }
 
 /** The TS test that the answered `workflowResult` is an `error` variant. */
@@ -2103,7 +2131,11 @@ function emitInstanceReaders(wf: WorkflowIR, usingMikro: boolean, database?: str
     : [];
   const wireRow = (row: string): string => {
     const expr = rawRowWireExpr(row, instants);
-    return scope && !wf.eventSourced ? `{ ...${expr}, ${scope!.field}: undefined }` : expr;
+    const left = [
+      ...(scope && !wf.eventSourced ? [scope.field] : []),
+      ...wf.stateFields.filter(isNeverRead).map((f) => f.name),
+    ];
+    return withoutMembers(expr, left);
   };
   const list = wf.eventSourced
     ? `  const rows = await ${helpers.loadAll}(db${scope ? ", __orgs" : ""});`
@@ -2159,6 +2191,10 @@ function emitInstanceReaders(wf: WorkflowIR, usingMikro: boolean, database?: str
     `}`,
   ];
 }
+
+/** `row` as a wire object without `names`: JSON leaves an undefined member out. */
+const withoutMembers = (row: string, names: readonly string[]): string =>
+  names.length === 0 ? row : `{ ...${row}, ${names.map((n) => `${n}: undefined`).join(", ")} }`;
 
 /** `read<Wf>Instances` — the instance list reader. */
 export function instancesReaderName(wf: { name: string }): string {
@@ -2321,6 +2357,7 @@ function emitSubscriptionHandlers(
   durable: ReadonlySet<string> = durableEventTypes(ctx),
   /** The database a workflow's reactors run on, on a deployable with several. */
   databaseOf: (wf: WorkflowIR) => string | undefined = () => undefined,
+  noticed: ReadonlySet<string> = new Set(),
 ): string[] {
   const subs = ctx.eventSubscriptions;
   const out: string[] = [];
@@ -2386,6 +2423,7 @@ function emitSubscriptionHandlers(
             (agg) => resolveStreamContext?.(agg) ?? ctx.name,
             databaseOf(wf),
             sys,
+            noticed.has(wf.name),
           )
         : emitHandlerFn(
             fn,
@@ -2408,6 +2446,7 @@ function emitSubscriptionHandlers(
             (agg) => resolveStreamContext?.(agg) ?? ctx.name,
             databaseOf(wf),
             sys,
+            noticed.has(wf.name),
           )),
     );
     out.push("");
@@ -2909,7 +2948,21 @@ function emitDeliveryRelay(
   out.push(`        if (halted) throw halted;`);
   out.push(`        if (!more) break;`);
   out.push(`      }`);
-  out.push(...relayPassTail());
+  // While the relay runs, its parked rows are counted on each scrape.
+  const tail = relayPassTail();
+  tail.pop();
+  out.push(
+    ...tail,
+    `  const untrackParked = ${T.trackParkedDeliveries}(async () => {`,
+    `    const parked = await db.execute(sql.raw(${JSON.stringify(parkedCountSql(tables))}));`,
+    `    return parked.rows as unknown as { listener: string; count: number }[];`,
+    `  });`,
+    `  const stop = ${T.startRelayLoop}(drain, intervalMs);`,
+    `  return () => {`,
+    `    untrackParked();`,
+    `    stop();`,
+    `  };`,
+  );
   out.push(`}`);
   return out;
 }
@@ -3373,6 +3426,8 @@ function emitHandlerFn(
   database?: string,
   /** The system's tenancy, which decides the body's cross-tenant emits. */
   tenancy?: Pick<SystemIR, "tenancy">,
+  /** A ui listens to this workflow's completion notice. */
+  announced = false,
 ): string[] {
   // The body's emits that raise their event across tenants (`crossOrgEmits`).
   const bodyCrossOrg = tenancy ? crossOrgEmits(tenancy, statements) : NO_CROSS_ORG;
@@ -3535,6 +3590,7 @@ function emitHandlerFn(
   );
   if (wrapsFrame) out.push(`  });`);
   if (persisted) out.push(`  await ${stateHelper("save", wf)}(db, state);`);
+  if (persisted && announced) out.push(announceInstance(wf, "events", "__key", "__tenant"));
   // A reactor runs inside its consumer-claim transaction: a durable emit's
   // outbox row commits with the reactor's writes, the rest dispatch after.
   if (hasEmit)
@@ -3594,6 +3650,8 @@ function emitEventSourcedHandlerFn(
   database?: string,
   /** The system's tenancy, which decides the body's cross-tenant emits. */
   tenancy?: Pick<SystemIR, "tenancy">,
+  /** A ui listens to this workflow's completion notice. */
+  announced = false,
 ): string[] {
   // The body's emits that raise their event across tenants (`crossOrgEmits`).
   const bodyCrossOrg = tenancy ? crossOrgEmits(tenancy, statements) : NO_CROSS_ORG;
@@ -3748,6 +3806,7 @@ function emitEventSourcedHandlerFn(
   out.push(
     `  await ${helpers.append}(db, __key as string, workflowEvents.filter((e) => ${helpers.foldedSet}.has(e.type))${tenantArg});`,
   );
+  if (announced) out.push(announceInstance(wf, "events", "__key", "__tenant"));
   out.push(
     `  workflowEvents.splice(0, workflowEvents.length, ...((await events.recordDurable?.(workflowEvents, db)) ?? workflowEvents));`,
   );
@@ -4286,14 +4345,22 @@ export function honoWorkflowStmtTarget(
     },
     factoryLet: (st, indent) => {
       const rendered = new Map(st.fields.map((f) => [f.name, renderArg(f.value)] as const));
-      const fields = st.fields.map((f) => `${f.name}: ${rendered.get(f.name)}`).join(", ");
+      // `ignoring X`: the values X would have stamped ride beside the create
+      // input, under `_imported`.
+      const createAgg = ctx.aggregates.find((a) => a.name === st.aggName);
+      const imported = new Set(createAgg ? importedStampFields(createAgg, st) : []);
+      const pair = (f: { name: string }) => `${f.name}: ${rendered.get(f.name)}`;
+      const supplied = st.fields.filter((f) => imported.has(f.name)).map(pair);
+      const fields = [
+        ...st.fields.filter((f) => !imported.has(f.name)).map(pair),
+        ...(supplied.length > 0 ? [`_imported: { ${supplied.join(", ")} }`] : []),
+      ].join(", ");
       // At the request door the create runs the canonical create's gates
       // before the factory, as `POST /api/<aggs>` does: a gate parameter is the
       // create-input field of the same name this call passes.
       const repo = ownCopyRepos.get(st.aggName);
       // A create whose body reads `currentUser` takes the in-scope principal
       // as its trailing argument, as an operation call does.
-      const createAgg = ctx.aggregates.find((a) => a.name === st.aggName);
       const userArg = createAgg && createBodyUsesCurrentUser(createAgg) ? ", currentUser" : "";
       return [
         ...callGateLines(st, indent, "this", (name) => rendered.get(name)),

@@ -97,7 +97,6 @@ import type {
   Statement,
   TypeAtom,
   TypeRef,
-  Ui,
   UiFunction,
   UseProp,
   ValueObject,
@@ -189,14 +188,17 @@ import {
   isUi,
   isUiFunction,
   isUiNotification,
+  isUiReadModelUpdate,
   isUnaryExpr,
   isValueObject,
   isWithStmt,
   isWorkflow,
   isWorkflowCreateDecl,
   type PayloadDecl,
+  type SendRhs,
 } from "../generated/ast.js";
 import { resolvePageLink } from "../page-link.js";
+import { sendAnswer } from "../send-result.js";
 import { stdFunction } from "../stdlib.js";
 import type { DeclIndex } from "./decl-index.js";
 import {
@@ -207,7 +209,7 @@ import {
   provenanceLineage,
 } from "./e2e-wire.js";
 import { primitiveFieldType } from "./primitive-fields.js";
-import { astProjectionReadShape, astProjectionWireShape } from "./projection-shape.js";
+import { astProjectionReadShape } from "./projection-shape.js";
 import { qualifiedOutOfScopePolicyCall } from "./qualified-policy.js";
 import { isPrim, PAGED_META, type RecordShape, Ty, wireOf } from "./ty.js";
 
@@ -597,13 +599,15 @@ export class Elaborator {
       if (isLetStmt(n)) {
         // A declared type is the binding's type; the value is checked against
         // it by the validator (`loom.let-type-mismatch`).
-        // A `let` bound to a `send` has no expression here: its type is the
-        // sent record's handler result, resolved in lowering.
+        // A `let` bound to a `send` has no expression: its type is the sent
+        // record's handler result (`sendAnswer`).
         const t = n.type
           ? this.resolveType(n.type, block)
           : n.expr
             ? (this.types.get(n.expr) ?? Ty.unknown("no-rule"))
-            : Ty.unknown("no-rule");
+            : n.send
+              ? this.sendResultTy(n.send, block)
+              : Ty.unknown("no-rule");
         block.bind(n.name, t, n, "let");
       }
     }
@@ -710,6 +714,12 @@ export class Elaborator {
       if (ev) s.bind(node.bind, Ty.record({ of: "event", ref: ev }), node, "event-param");
       return s;
     }
+    // `on <Projection>.updated(k)`: the binding is the row's key, as text.
+    if (isUiReadModelUpdate(node)) {
+      const s = scope.child();
+      s.bind(node.bind, Ty.prim("string"), node, "param");
+      return s;
+    }
     if (isPage(node) || isComponent(node) || isStore(node)) {
       const s = scope.child();
       if (!isStore(node)) this.bindParams(s, node.params);
@@ -781,6 +791,20 @@ export class Elaborator {
 
   // ---- types ------------------------------------------------------------
 
+  /** The type of a sent record's answer, resolved in the record's context. */
+  private sendResultTy(send: SendRhs, scope: Scope): Ty {
+    const ctx = send.target.context?.ref ?? scope.frame.ctx;
+    const answer = ctx ? sendAnswer(ctx, send.target.record) : undefined;
+    if (!ctx || !answer) return Ty.unknown("no-rule");
+    const inCtx = scope.child({ ctx });
+    if (answer.kind === "declared") return this.resolveType(answer.type, inCtx);
+    const ids = answer.workflow.members
+      .filter(isProperty)
+      .map((p) => this.resolveType(p.type, inCtx))
+      .filter((t) => t.kind === "id");
+    return ids.length === 1 ? ids[0]! : Ty.unknown("no-rule");
+  }
+
   resolveType(t: TypeRef | undefined, scope: Scope | undefined): Ty {
     if (!t) return Ty.unknown("unresolved-type");
     const head = this.resolveAtom(t, scope);
@@ -845,12 +869,25 @@ export class Elaborator {
       if (isAggregate(decl)) return Ty.record({ of: "aggregate", ref: decl });
       if (isEntityPart(decl)) return Ty.record({ of: "part", ref: decl });
       if (isEventDecl(decl)) return Ty.record({ of: "event", ref: decl });
-      if (isPayloadDecl(decl)) return Ty.record({ of: "payload", ref: decl });
+      if (isPayloadDecl(decl)) return this.payloadRecord(decl);
       if (isWorkflow(decl)) return Ty.record({ of: "workflow", ref: decl });
       if (isProjection(decl)) return Ty.record({ of: "projection", ref: decl });
       return Ty.unknown("unresolved-type");
     }
     return Ty.unknown("unresolved-type");
+  }
+
+  /** A payload-family record type.  Its field types are read lazily: two
+   *  records may name each other. */
+  private payloadRecord(decl: PayloadDecl): Ty {
+    return Ty.record({
+      of: "payload",
+      ref: decl,
+      fields: () =>
+        Object.fromEntries(
+          decl.fields.map((f) => [f.name, this.resolveType(f.type, undefined)] as const),
+        ),
+    });
   }
 
   private propertyType(p: Property, scope: Scope | undefined): Ty {
@@ -1075,7 +1112,7 @@ export class Elaborator {
     return (
       this.apiParamNamed(name, node) ||
       this.uiApiNamed(name, node) !== undefined ||
-      this.componentNamed(name, node) ||
+      this.componentDecl(name, node) !== undefined ||
       this.pageNamed(name, node) ||
       this.storeNamed(name, node) !== undefined
     );
@@ -1141,25 +1178,16 @@ export class Elaborator {
     return undefined;
   }
 
+  /** The component a page body's `name(…)` calls: the enclosing ui's own,
+   *  else a file-level one (ambient across the whole workspace). */
   private componentDecl(name: string, node: AstNode): Component | undefined {
     for (let c: AstNode | undefined = node; c; c = c.$container) {
-      if (isUi(c) || c.$type === "Model") {
-        return (c as Ui | Model).members.find(
-          (m): m is Component => isComponent(m) && m.name === name,
-        );
+      if (isUi(c)) {
+        const own = c.members.find((m): m is Component => isComponent(m) && m.name === name);
+        if (own) return own;
       }
     }
-    return undefined;
-  }
-
-  private componentNamed(name: string, node: AstNode): boolean {
-    for (let c: AstNode | undefined = node; c; c = c.$container) {
-      if (isUi(c)) return c.members.some((m) => isComponent(m) && m.name === name);
-      if (c.$type === "Model") {
-        return (c as Model).members.some((m) => isComponent(m) && m.name === name);
-      }
-    }
-    return false;
+    return this.index.find("component", name, node);
   }
 
   private storeNamed(name: string, node: AstNode): import("../generated/ast.js").Store | undefined {
@@ -1276,7 +1304,7 @@ export class Elaborator {
     const ev = this.index.find("event", name, e);
     if (ev) return Ty.record({ of: "event", ref: ev });
     const pl = this.index.find("payload", name, e);
-    if (pl) return Ty.record({ of: "payload", ref: pl });
+    if (pl) return this.payloadRecord(pl);
     // A walker primitive or a user component builds a ui element.
     if (isWalkerPrimitive(name) || scope.frame.ui) return { kind: "slot" };
     return Ty.unknown("unresolved-name");
@@ -1479,7 +1507,7 @@ export class Elaborator {
       const p = named.projection;
       const row = Ty.record({ of: "projection", ref: p });
       if (verb === "byKey") return wireOf(row);
-      return wireOf(astProjectionWireShape(p) === "one" ? row : Ty.array(row));
+      return wireOf(astProjectionReadShape(p) === "one" ? row : Ty.array(row));
     }
     const target = named.aggregate;
     if (target) {
@@ -2273,7 +2301,7 @@ export class Elaborator {
       return Ty.unknown("unresolved-name");
     }
     // A walker primitive / user component invoked in call form builds a ui element.
-    if (scope.frame.ui && (isWalkerPrimitive(name) || this.componentNamed(name, node)))
+    if (scope.frame.ui && (isWalkerPrimitive(name) || this.componentDecl(name, node) !== undefined))
       return { kind: "slot" };
     // The ui effects (`then: toast("…")`, `then: navigate(Home)`) yield nothing.
     if (scope.frame.ui && UI_EFFECTS.has(name)) return Ty.never;
@@ -2440,7 +2468,7 @@ export class Elaborator {
         if (name === PRINCIPAL_COPY_MEMBER && AstUtils.getContainerOfType(ms, isObserveDecl))
           return Ty.opt(Ty.prim("json"));
         // The membership role is a string whether or not `user { }` declares it.
-        if (name === PRINCIPAL_ROLE && this.index.hasTenantMembership()) return Ty.prim("string");
+        if (name === PRINCIPAL_ROLE && this.index.hasTenantMembership(ms)) return Ty.prim("string");
         const f = shape.ref?.fields.find((x) => x.name === name);
         return f ? this.resolveType(f.type, scope) : Ty.unknown("unresolved-member");
       }

@@ -1,0 +1,17 @@
+// A request-frame block replaces the caller's tenant.
+system S {
+  user { id: string  tenantId: string  role: string }
+  subdomain M {
+    tenancy using Org
+    context C has handlers {
+      aggregate Org has crud { name: string }
+      aggregate Note is tenantOwned has crud { text: string }
+      command Remind { org: string }
+      commandHandler Handler(cmd: Remind): int {
+        with currentTenant = cmd.org { }
+        return 1
+      }
+      policy { write Org requires currentUser.role == "admin" }
+    }
+  }
+}

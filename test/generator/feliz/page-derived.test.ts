@@ -21,6 +21,7 @@ import { giveUpText } from "../../../src/generator/_walker/give-up.js";
 import { generateFelizForContexts } from "../../../src/generator/feliz/index.js";
 import { buildFrontendContract } from "../../../src/ir/contract/frontend-contract.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 const sys = (pageBody: string) => `
 system P {
@@ -35,7 +36,7 @@ ${pageBody}
 
 async function app(pageBody: string): Promise<string> {
   const model = await buildLoomModel(sys(pageBody));
-  const system = model.systems[0]!;
+  const system = theSystem(model);
   const web = system.deployables.find((d) => d.name === "web")!;
   return generateFelizForContexts([], system, web, {
     frontendContract: buildFrontendContract(model, system),

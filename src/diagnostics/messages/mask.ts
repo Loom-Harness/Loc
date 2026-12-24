@@ -1,4 +1,4 @@
-// Diagnostic wording: the `mask unless` label flow (docs/auth.md, "Where a
+// Diagnostic wording: the `mask unless` and `secret` label flow (docs/auth.md, "Where a
 // masked value flows"), and the read access a value object field cannot have.
 //
 // Every `loom.mask-…` code lives here; `../messages.ts` merges the families
@@ -57,12 +57,70 @@ export const messages = {
     `which carries no mask: the event stream of '${p.aggregate}' answers the value in clear. Put the ` +
     `same \`mask unless\` on the event field, or accept it with ` +
     `\`${p.field} := exposed(…)\` in the applier.`,
+  "loom.mask-flow#secret-result": (p: { unit: unknown; via: unknown }) =>
+    `'${p.unit}' answers a value computed from the \`secret\` field '${p.via}', which is never ` +
+    `disclosed; no \`requires\` changes that. A comparison counts: it tells a caller whether a guess ` +
+    `is right. Refuse the call with a \`precondition\` or a declared error instead, or accept this ` +
+    `one answer with \`exposed(…)\`.`,
+  "loom.mask-flow#secret-echoed": (p: { unit: unknown; via: unknown }) =>
+    `'${p.unit}' passes a value computed from the \`secret\` field '${p.via}' to an operation or a ` +
+    `value object whose rule names it in the \`params\` of its refusal, so a refused call answers it. ` +
+    `Check the value before the call.`,
+  "loom.mask-flow#secret-derived": (p: { owner: unknown; derived: unknown; via: unknown }) =>
+    `\`derived\` '${p.owner}.${p.derived}' is served, and it is computed from the \`secret\` field ` +
+    `'${p.via}', which is never disclosed. Make it a \`function\`, which no read serves, or accept ` +
+    `it with \`exposed(…)\`.`,
+  "loom.mask-flow#secret-projected": (p: { name: unknown; src: unknown; vias: unknown }) =>
+    `projection '${p.name}' reads the \`secret\` '${p.vias}' of '${p.src}', which is never disclosed: ` +
+    `a selected value is served, and a filter or a group tells what it compared. Leave it out, or ` +
+    `accept it with \`exposed(…)\`.`,
+  "loom.mask-flow#secret-written": (p: { unit: unknown; via: unknown; target: unknown }) =>
+    `'${p.unit}' passes a value computed from the \`secret\` field '${p.via}' to '${p.target}', which ` +
+    `does not keep it. Only another \`secret\` field does. Mark the target \`secret\`, leave the ` +
+    `value out, or accept this one exit with \`exposed(…)\`.`,
+  "loom.mask-flow#secret-logged": (p: {
+    aggregate: unknown;
+    field: unknown;
+    event: unknown;
+    eventField: unknown;
+  }) =>
+    `'${p.aggregate}.${p.field}' is \`secret\`, but it is filled from '${p.event}.${p.eventField}', and ` +
+    `the event stream of '${p.aggregate}' answers that in clear. Mark the event field \`secret\` too, or ` +
+    `accept it with \`${p.field} := exposed(…)\` in the applier.`,
+  "loom.mask-flow#secret-filter": (p: { unit: unknown; via: unknown }) =>
+    `'${p.unit}' filters rows by the \`secret\` field '${p.via}', so its answer tells a caller whether ` +
+    `a guess is right. That is harmless for the hash of a long random token, and gives away a short ` +
+    `code. Where it is harmless, accept it with \`exposed(…)\` around the predicate.`,
+  "loom.mask-flow#secret-key": (p: { unit: unknown; via: unknown }) =>
+    `'${p.unit}' looks a row up by the \`secret\` field '${p.via}', so its answer tells a caller ` +
+    `whether a guess is right. That is harmless for the hash of a long random token, and gives away ` +
+    `a short code. Where it is harmless, accept it with \`exposed(…)\` around the key's value.`,
+  "loom.mask-flow#secret-order": (p: { unit: unknown; via: unknown }) =>
+    `'${p.unit}' sorts rows by the \`secret\` field '${p.via}', and the order tells its values. Sort by ` +
+    `another field.`,
+  "loom.mask-row-field#key": (p: { row: unknown; field: unknown }) =>
+    `'${p.row}.${p.field}' is the key its rows are read by, so every read answers it. It cannot be ` +
+    `\`internal\` or \`secret\`.`,
+  "loom.mask-row-field#query": (p: { row: unknown; field: unknown }) =>
+    `projection '${p.row}' computes '${p.field}' only to answer it, so \`internal\` or \`secret\` would ` +
+    `leave a column nobody reads. Remove the column, or the modifier.`,
+  "loom.mask-row-field#record": (p: {
+    kind: unknown;
+    record: unknown;
+    field: unknown;
+    access: unknown;
+  }) =>
+    `${p.kind} '${p.record}' field '${p.field}' is \`${p.access}\`, but a record is sent as declared. ` +
+    `Leave the field out of the record.`,
+  "loom.mask-row-field#instance": (p: { row: unknown; field: unknown }) =>
+    `'${p.field}' is \`internal\` or \`secret\` in workflow '${p.row}', and an instance read leaves it ` +
+    `out. Only the workflow's own bodies read it.`,
   "loom.mask-exposed#masked": (p: { vias: unknown }) =>
-    `\`exposed(…)\` lets a value computed from '${p.vias}' leave here for readers its mask refuses.`,
+    `\`exposed(…)\` lets a value computed from '${p.vias}' leave here for readers who may not read that.`,
   "loom.mask-exposed#asked":
     "`exposed(…)` accepts that this value is readable in clear in the event stream or on the broker.",
   "loom.mask-exposed-nothing":
-    "`exposed(…)` accepts nothing here: the value inside is not computed from a `mask unless` field, " +
+    "`exposed(…)` accepts nothing here: the value inside is not computed from a `mask unless` or `secret` field, " +
     "or this position answers nobody or is redacted already. Remove `exposed`.",
   "loom.mask-value-object-field#event": (p: { event: unknown; field: unknown }) =>
     `event '${p.event}' field '${p.field}' carries a value object with an \`internal\` or ` +

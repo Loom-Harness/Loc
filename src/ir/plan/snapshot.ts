@@ -4,8 +4,8 @@
 // A snapshot is the aggregate's declared wire record (`<Agg>Response`) without
 // the stamp churn (`managed` / `token` rows); a `sensitive(…)` row enters it in
 // the form `snapshotMemberForm` names.  `internal` and `secret` fields are not
-// rows of the response, so they are absent by construction.  A mask travels with the member, as it does on the
-// history entry (`maskedHistoryFields`).
+// rows of the response, so they are absent by construction.  A mask travels with the member, also of a
+// change-audited aggregate, whose history shows its values as recorded.
 //
 // `changes(a, b)` lists one entry per member whose value differs.  A member
 // absent on either side reads as absent (null), so snapshots taken before and
@@ -15,9 +15,9 @@
 
 import { AUDIT_ENTRY_AGGREGATE } from "../../util/builtin-type-names.js";
 import type { AggregateIR, BoundedContextIR, PayloadIR, WireField } from "../types/loom-ir.js";
-import { historyDiffFields } from "../util/audit-history.js";
+import { snapshotFields } from "../util/audit-history.js";
 import { forEachContextExpr } from "../util/model-exprs.js";
-import { auditSensitiveFields } from "./audit-snapshot.js";
+import { type SensitiveScope, sensitivePaths } from "./sensitive-paths.js";
 
 /** How a `sensitive(…)` member enters a snapshot.  The one place that
  *  decision is made: a target renders whatever form this names.  The member
@@ -36,19 +36,18 @@ export interface SnapshotMember {
   readonly name: string;
   /** The wire row the member reads (its type, its mask). */
   readonly wire: WireField;
-  /** A `sensitive(…)` member: the snapshot holds whether it changed, never the
-   *  value. */
+  /** A member that is, or holds, a `sensitive(…)` field. */
   readonly sensitive: boolean;
 }
 
 /** The members of `agg`'s snapshot record, in wire order.  Empty for an
  *  aggregate with no declared response (it has no read contract to snapshot). */
 export function snapshotMembers(
-  payloads: readonly PayloadIR[],
+  ctx: SensitiveScope & { readonly payloads: readonly PayloadIR[] },
   agg: AggregateIR,
 ): SnapshotMember[] {
-  const tagged = new Set(auditSensitiveFields(agg));
-  return historyDiffFields(payloads, agg).map((wire) => ({
+  const tagged = new Set(sensitivePaths(agg, ctx).map((p) => p.path[0]));
+  return snapshotFields(ctx.payloads, agg).map((wire) => ({
     name: wire.name,
     wire,
     sensitive: tagged.has(wire.name),

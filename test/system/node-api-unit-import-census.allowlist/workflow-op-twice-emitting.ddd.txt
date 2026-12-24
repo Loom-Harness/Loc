@@ -1,0 +1,3 @@
+workflow-op-twice-emitting.ddd d/stock-api/bin.routes.ts repository stock/bin.repository
+workflow-op-twice-emitting.ddd d/stock-api/routes.ts host-schema host/schema
+workflow-op-twice-emitting.ddd d/stock-api/routes.ts repository stock/bin.repository

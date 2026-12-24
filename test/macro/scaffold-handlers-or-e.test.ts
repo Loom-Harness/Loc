@@ -43,14 +43,18 @@ describe("handlers over an operation answering `T or E`", () => {
       "commandHandler SettleOrder(cmd: SettleOrderCommand): int or Unsettled",
     );
     expect(settle).toContain("let order = Orders.get(cmd.id)");
-    expect(settle).toContain("let r = order.settle()");
-    expect(settle).toContain("match r { int v => { return v } Unsettled v => { fail v } }");
+    expect(settle).toContain("let result = order.settle()");
+    expect(settle).toContain(
+      "match result { int value => { return value } Unsettled value => { fail value } }",
+    );
 
     const close = squash(await handler(SOURCE, "CloseOrder"));
     expect(close).toContain(
       "commandHandler CloseOrder(cmd: CloseOrderCommand): Order or Unsettled",
     );
-    expect(close).toContain("match r { Order v => { return v } Unsettled v => { fail v } }");
+    expect(close).toContain(
+      "match result { Order value => { return value } Unsettled value => { fail value } }",
+    );
   });
 
   it("validates clean: the minted union result is an expected failure", async () => {
@@ -67,8 +71,8 @@ describe("handlers over an operation answering `T or E`", () => {
   it("returns an operation's value result", async () => {
     const total = squash(await handler(WITH_PLAIN_OPS, "TotalOrder"));
     expect(total).toContain("commandHandler TotalOrder(cmd: TotalOrderCommand): int");
-    expect(total).toContain("let r = order.total()");
-    expect(total).toContain("return r");
+    expect(total).toContain("let result = order.total()");
+    expect(total).toContain("return result");
     expect(total).not.toContain("match");
   });
 

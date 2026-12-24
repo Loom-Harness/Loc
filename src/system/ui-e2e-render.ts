@@ -3,11 +3,11 @@ import { groupedOperand, groupedOperands } from "../generator/_expr/grouping.js"
 import type {
   AggregateIR,
   BoundedContextIR,
+  DeclaredSystemIR,
   DeployableIR,
   ExprIR,
   OperationIR,
   SubdomainIR,
-  SystemIR,
   TestE2EIR,
   TestStmtIR,
   WorkflowIR,
@@ -67,12 +67,12 @@ interface RenderCtx {
 }
 
 export function renderUIE2EFile(
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   modulesByName: Map<string, SubdomainIR>,
   reactDeployable: DeployableIR,
   steps: boolean,
   /** How the frontend spells its page-object paths. */
-  spellPath: (path: string) => string = (path) => path,
+  spellPath: (path: string) => string,
 ): string | null {
   // Only emit a spec for the UI tests that target THIS frontend.
   const uiTests = sys.e2eTests.filter(

@@ -62,7 +62,7 @@ const STAGE2 = `
 describe("React variant-`match await` (MVU Stage 2)", () => {
   it("emits an async submit handler that awaits, reifies the error, and switches on result.type", async () => {
     const files = await generateSystemFiles(STAGE2);
-    const tsx = files.get("web/src/pages/order_detail.tsx")!;
+    const tsx = files.get("web/src/pages/order-detail.tsx")!;
     expect(tsx).toBeDefined();
 
     // The handler is async so it can `await`.
@@ -95,7 +95,7 @@ describe("React variant-`match await` (MVU Stage 2)", () => {
 
     // The union-returning op hook parses + RETURNS the discriminated union.
     expect(api).toContain("export function usePlaceOrderOrder(id: string) {");
-    expect(api).toContain("return PlaceOrderOrderResponse.parse(r);");
+    expect(api).toContain("return PlaceOrderOrderResponse.parse(response);");
     // The discriminated-union DTO: success variant extends its response schema,
     // the error variant is its own tagged object.
     expect(api).toContain('export const PlaceOrderOrderResponse = z.discriminatedUnion("type", [');
@@ -164,7 +164,7 @@ const MULTI = `
 describe("React variant-`match await` — multiple error variants", () => {
   it("maps the caught ProblemDetails `type` URI back to the matching error tag", async () => {
     const files = await generateSystemFiles(MULTI);
-    const tsx = files.get("web/src/pages/order_detail.tsx")!;
+    const tsx = files.get("web/src/pages/order-detail.tsx")!;
     expect(tsx).toBeDefined();
 
     // The reify inspects the ProblemDetails `type` URI and selects the tag — NOT

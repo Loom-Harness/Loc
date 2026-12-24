@@ -28,6 +28,8 @@
 // validator accepts is the order the lowering assigns.
 
 import { type AstNode, AstUtils } from "langium";
+import { FILTER_ORIGIN_TAG } from "../util/capability-tag.js";
+import { UNIGNORABLE_STAMP_CAPABILITY } from "../util/unignorable-stamp.js";
 import { builtinDecl } from "./builtin-libraries.js";
 import {
   type Aggregate,
@@ -46,12 +48,39 @@ import {
   isObserveDecl,
   isPostfixChain,
   isProperty,
+  isStampDecl,
   type LValue,
   type Parameter,
   type PostfixChain,
   type Property,
 } from "./generated/ast.js";
 import { originOf } from "./macro-origin.js";
+
+/** The fields a factory call's `ignoring` clause hands to the caller: what the
+ *  named capabilities (`ignoring *`: every one but `tenantOwned`) would have
+ *  stamped on the aggregate.  Empty without a clause.  The AST reading of
+ *  `importedStampFields` (`ir/plan/imported-stamps.ts`). */
+export function ignoredStampFields(fc: FactoryCall): Set<string> {
+  const fields = new Set<string>();
+  if (!isPostfixChain(fc.chain)) return fields;
+  const all = fc.chain.bypassAll === true;
+  const named = new Set(fc.chain.bypass ?? []);
+  if (!all && named.size === 0) return fields;
+  // A capability's stamps are spliced onto the aggregate, or onto the context
+  // that hosts it, tagged with the capability's name.
+  const container = fc.agg.$container;
+  const members: AstNode[] = [
+    ...fc.agg.members,
+    ...(isBoundedContext(container) ? container.members : []),
+  ];
+  for (const m of members) {
+    if (!isStampDecl(m)) continue;
+    const cap = (m as { [FILTER_ORIGIN_TAG]?: string })[FILTER_ORIGIN_TAG];
+    if (!cap || cap === UNIGNORABLE_STAMP_CAPABILITY || !(all || named.has(cap))) continue;
+    for (const a of m.assignments) fields.add(a.target.head);
+  }
+  return fields;
+}
 
 /** A factory call: the node it is written as, the aggregate it constructs and
  *  its argument list. */
