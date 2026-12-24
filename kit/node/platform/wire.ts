@@ -170,7 +170,9 @@ export function answerAuthError<S extends 400 | 401>(
   return sender(c).json(body, status);
 }
 
-/** Refuse a probe or a test hook: `{ status }` with a sentence, not a problem. */
+/** Refuse a probe or a test hook: `{ status }` with a sentence, not a problem.
+ *  The sentence is `detail` from a test hook and `error` from `/ready`: the wire
+ *  serves both. */
 export function answerProbeRefusal<S extends 400 | 403 | 503>(
   c: AnswerContext,
   body: {

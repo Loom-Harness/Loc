@@ -117,7 +117,7 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     from: kit("wire"),
     names: ["answerAuthError"],
     only: ["auth"],
-    why: "only a sign-in module (`platform/auth/`) answers the OAuth error body",
+    why: "only a sign-in module (`platform/auth/`) answers the OAuth error body: its description is a free string",
   },
   {
     from: kit("wire"),
@@ -129,7 +129,7 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     from: kit("wire"),
     names: ["answerText"],
     only: ["hostApp"],
-    why: "only the host app answers text (the metrics exposition)",
+    why: "only the host app (`host/app.ts`, the metrics exposition) answers text: it takes any string",
   },
   {
     from: kit("store"),
