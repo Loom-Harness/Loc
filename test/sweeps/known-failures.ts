@@ -100,12 +100,11 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     error:
       /(?:routes|dispatch|workflows)\.ts:\d+ TS(?:2300|2322|2339|2345|2349|2448|2451|2454|2698|7006|7022) /,
     cells: [
-      "name/{workflowLet,workflowParam}.{body,deferredDispatcher,dispatchRen,requestLog,requireJsonContentType}",
+      "name/{workflowLet,workflowParam}.{body,deferredDispatcher,requestLog,requireJsonContentType}",
       "name/{workflowLet,workflowParam}.tx",
-      "name/reactorLet.{dispatchRen,state}",
-      "name/commandHandlerLet.{parseIfMatch,recordDomainOperation,requestLog,tx}",
-      "name/handlerParam.{deferredDispatcher,params,parseIfMatch,recordDomainOperation}",
-      "name/handlerParam.{requestLog,requireJsonContentType,tx}",
+      "name/reactorLet.state",
+      "name/commandHandlerLet.tx",
+      "name/handlerParam.{deferredDispatcher,params,requireJsonContentType,tx}",
       "name/queryHandlerLet.params",
       "name/pagedHandlerParam.{hRepository,result}",
     ],
@@ -116,10 +115,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     what: "a repository's variable, its aggregate's plural, meets the emitter's local",
     error:
       /(?:routes|dispatch|services)\.ts:\d+ TS(?:2300|2339|2345|2349|2448|2451|2454|2554|7006|7022) /,
-    cells: [
-      "lowered/plural.{Db,Events,ParseIfMatch,Query,R,RecordDomainOperation,RequestLog}",
-      "lowered/plural.{Result,Tx,V}",
-    ],
+    cells: ["lowered/plural.{Db,Events,Query,R,Result,Tx,V}"],
   },
   {
     issue: "#8294",
