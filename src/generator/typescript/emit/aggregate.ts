@@ -52,7 +52,7 @@ import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { isServerSourcedDefault } from "../../_frontend/server-default.js";
 import { HOOK_CONTRACT_NOTE } from "../../_hatch-note.js";
-import { domainFloorCode, domainFloorPointer } from "../../_i18n/domain-floor.js";
+import { domainFloorCode, nodeRulePointer } from "../../_i18n/domain-floor.js";
 import { floorRuleText } from "../../_i18n/rule-text.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { provenancedEntries } from "../../_payload/provenanced-wire.js";
@@ -61,6 +61,7 @@ import { constructionSeededFields } from "../../construction-default.js";
 import { authModule, barrel, contextFiles, NODE_MODULES, obsModule } from "../layout.js";
 import { tsProvSibling } from "../prov-names.js";
 import { renderTsExpr, renderTsType } from "../render-expr.js";
+import { domainTypeRef } from "../render-module-expr.js";
 import {
   declarationSubRegion,
   renderTsStatementChunks,
@@ -231,7 +232,9 @@ export function renderAggregate(
   // uses `new <Vo>(` (value-object construction) or `<Name>.<member>` (enum
   // value access). Type-only positions (annotation, `as <Name>`) qualify
   // for `type <Name>` inline. Symbols never referenced are dropped.
-  const isValueUsed = (n: string): boolean => new RegExp(`new\\s+${n}\\(|\\b${n}\\.\\w`).test(body);
+  // An observer's body and a stamp's value write such a use as a reference.
+  const isValueUsed = (n: string): boolean =>
+    new RegExp(`new\\s+${n}\\(|\\b${n}\\.\\w`).test(body) || body.includes(domainTypeRef(n));
   const usedVoOrEnum = [...valueObjectAliases, ...enumAliases].filter((n) =>
     new RegExp(`\\b${n}\\b`).test(body),
   );
@@ -717,7 +720,9 @@ function renderEntity(
         )});`
       : null;
   for (const op of e.operations) {
-    const visibility = op.visibility === "public" ? "public" : "private";
+    // A private `patch` operation is a handler's `n.patch(cmd)`
+    // (`lower-patch.ts`): called from outside the class, served by no route.
+    const visibility = op.visibility === "public" || op.patch ? "public" : "private";
     const usesUser = operationBodyUsesCurrentUser(op);
     // The authorization gate is the CALLER's job — the handler evaluates it
     // post-load, before this method is entered (op-gates.ts).
@@ -896,7 +901,7 @@ function renderEntity(
     const code = domainFloorCode(inv.message);
     const params = code ? tsRuleParams(inv, renderTsExpr, e) : undefined;
     const exprSrc = code
-      ? `${text}, "invariant", ${JSON.stringify(code)}, ${JSON.stringify(domainFloorPointer(inv))}${params ? `, ${params}` : ""}`
+      ? `${text}, "invariant", ${JSON.stringify(code)}, ${JSON.stringify(nodeRulePointer(inv))}${params ? `, ${params}` : ""}`
       : `${text}, "invariant"`;
     if (!emitTrace) {
       const check = inv.guard

@@ -1923,6 +1923,34 @@
     "paramName",
     "stateField"
   ],
+  "onDisclose": [
+    "callArg",
+    "enumValue",
+    "fieldName",
+    "fieldNameAfterField",
+    "functionName",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "operationName",
+    "paramName",
+    "stateField"
+  ],
+  "onRead": [
+    "callArg",
+    "enumValue",
+    "fieldName",
+    "fieldNameAfterField",
+    "functionName",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "operationName",
+    "paramName",
+    "stateField"
+  ],
   "onUpdate": [
     "callArg",
     "enumValue",
@@ -2264,6 +2292,20 @@
     "stateField"
   ],
   "queryHandler": [
+    "callArg",
+    "enumValue",
+    "fieldName",
+    "fieldNameAfterField",
+    "functionName",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "operationName",
+    "paramName",
+    "stateField"
+  ],
+  "rateLimited": [
     "callArg",
     "enumValue",
     "fieldName",

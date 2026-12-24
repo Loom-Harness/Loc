@@ -53,6 +53,7 @@ import {
 import type { TerminalReturns } from "../../language/handler-return.js";
 import { handlerReturnGuard, isEarlyFail, terminalReturns } from "../../language/handler-return.js";
 import { queryNamesOf } from "../../language/repo-query-arg.js";
+import { aggregateChainProperty } from "../../language/type-system.js";
 import { menuValue } from "../../language/validators/value-menus.js";
 import { repositoryName, upperFirst } from "../../util/naming.js";
 import {
@@ -74,6 +75,7 @@ import type {
   LoadSegmentIR,
   OnIR,
   PathIR,
+  PayloadIR,
   QueryHandlerIR,
   ReturnTag,
   SortTermIR,
@@ -96,6 +98,7 @@ import {
   lowerExprInContext,
   lowerPortCall,
   passType,
+  patchCallArgs,
 } from "./lower-expr.js";
 import {
   computeSaves,
@@ -105,12 +108,16 @@ import {
   lowerField,
   lowerFunction,
 } from "./lower-members.js";
+import { rowPatchCall } from "./lower-patch.js";
+import { lowerRateLimit } from "./lower-rate-limit.js";
 import { lowerSendFields, lowerSendResult, sendContext } from "./lower-send.js";
 import { emitEventOf, matchStmtHasElse, passThroughMatch, tagAnswer } from "./lower-stmt.js";
 import {
   cstText,
   type Env,
   findDomainServiceByName,
+  findEntityByName,
+  findPayloadByName,
   inWorkflow,
   lowerAtom,
   lowerType,
@@ -253,6 +260,11 @@ function lowerWorkflowCreate(
   const { returnValue, returnTags, branchAnswer } = lowered;
   return {
     name: c.name ?? null,
+    ...lowerRateLimit(
+      c.limits,
+      inner,
+      [baseEnv.ctx?.name, c.$container.name, c.name].filter(Boolean).join("."),
+    ),
     triggerKind,
     params,
     ...(correlation ? { correlation } : {}),
@@ -318,6 +330,7 @@ export function lowerCommandHandler(
     return {
       name: h.name,
       params,
+      ...lowerRateLimit(h.limits, inner, `${ctx.name}.${h.name}`),
       extern: true,
       ...(h.returnType ? { returnType: lowerType(h.returnType, env) } : {}),
       ...isolationOf(h),
@@ -343,6 +356,7 @@ export function lowerCommandHandler(
     name: h.name,
     ...(macroNameOf(origin) ? { origin } : {}),
     params,
+    ...lowerRateLimit(h.limits, inner, `${ctx.name}.${h.name}`),
     ...(declared ? { returnType: declared } : {}),
     ...isolationOf(h),
     statements,
@@ -387,6 +401,7 @@ export function lowerQueryHandler(h: QueryHandler, env: Env, ctx: BoundedContext
     return {
       name: h.name,
       params,
+      ...lowerRateLimit(h.limits, inner, `${ctx.name}.${h.name}`),
       extern: true,
       returnType: lowerType(h.returnType, env),
       statements: lowerExternGates(gatedBody(h), inner, ctx),
@@ -407,6 +422,7 @@ export function lowerQueryHandler(h: QueryHandler, env: Env, ctx: BoundedContext
     name: h.name,
     ...(macroNameOf(origin) ? { origin } : {}),
     params,
+    ...lowerRateLimit(h.limits, inner, `${ctx.name}.${h.name}`),
     returnType: declared,
     statements,
     savesAtExit: computeSaves(statements, repoForAgg),
@@ -1756,13 +1772,29 @@ function lowerWorkflowStatementInner(
       // `name.op(args)` — op-call on a let binding.
       const aggName = aggNameForLocal(env, lv.head);
       const args = (lv.args ?? []).map((a) => lowerExpr(a.value, env));
+      const local = env.locals.get(lv.head);
+      const rowPatch =
+        lv.tail[0] === "patch" && local ? rowPatchStmt(aggName, args, env) : undefined;
+      const patched = rowPatch
+        ? rowPatch
+        : local
+          ? patchCallArgs(
+              lv.tail[0]!,
+              lv.args ?? [],
+              args,
+              { kind: "ref", name: lv.head, refKind: local.kind, type: local.type },
+              local.type,
+              env,
+            )
+          : undefined;
       return {
         stmt: {
           kind: "op-call",
           target: lv.head,
           aggName: aggName ?? "Unknown",
-          op: lv.tail[0]!,
-          args,
+          op: rowPatch?.op ?? lv.tail[0]!,
+          args: patched?.args ?? args,
+          ...(patched?.fromRecord ? { fromRecord: true as const } : {}),
         },
         envAfter: env,
       };
@@ -1901,6 +1933,34 @@ function lowerBoundMutatingCall(
     envAfter: withLocal(env, stmt.name, "let", type, resultGuard ? { resultGuard } : {}),
   };
 }
+
+/** `n.patch(cmd)` on an aggregate with no `patch` member of its own. */
+function rowPatchStmt(
+  aggName: string | undefined,
+  args: ExprIR[],
+  env: Env,
+): ReturnType<typeof rowPatchCall> {
+  const agg = aggName ? findEntityByName(env, aggName) : undefined;
+  if (!aggName || !agg || !isAggregate(agg)) return undefined;
+  if (agg.members.some((m) => (isOperation(m) || isFunctionDecl(m)) && m.name === "patch")) {
+    return undefined;
+  }
+  const [cmd] = args;
+  const type = cmd?.kind === "ref" && cmd.type?.kind === "entity" ? cmd.type : undefined;
+  const decl = type && type.declKind === "command" ? findPayloadByName(env, type.name) : undefined;
+  if (!decl) return undefined;
+  const record: PayloadIR = {
+    name: decl.name,
+    kind: "command",
+    fields: decl.fields.map((f) => ({ name: f.name, type: lowerType(f.type, env) })),
+  } as PayloadIR;
+  return rowPatchCall(aggName, args, record, (name) =>
+    aggregateChainProperty(agg, name) ? UNTYPED : undefined,
+  );
+}
+
+/** `rowPatchCall` asks only whether the aggregate has the field. */
+const UNTYPED: TypeIR = { kind: "primitive", name: "string" };
 
 /** Look up the let-binding's bound aggregate name from its local
  *  type.  Returns undefined when the binding doesn't resolve to an

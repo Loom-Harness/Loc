@@ -435,7 +435,7 @@ system DevPlatform {
                   check handleMustBeThreeToThirtyTwoCharacters: handle.length >= 3 && handle.length <= 32
                 // SensitivityClause — PII tagging on a field, redacted on the
                 // wire for every caller but an admin (`mask unless`).
-                email: string sensitive(pii)
+                email: string sensitive(pii) of this
                   check emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$") && email.length <= 120
                   mask unless currentUser.role == admin
                 level: int check levelMustBeBetweenOneAndTen: level >= 1 && level <= 10

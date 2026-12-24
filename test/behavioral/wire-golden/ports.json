@@ -272,13 +272,55 @@
     },
     {
       "seq": 26,
+      "method": "POST",
+      "path": "/api/workflows/remind",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 27,
+      "method": "POST",
+      "path": "/api/workflows/remind",
+      "status": 502,
+      "body": {
+        "code": "problem.upstream-failed",
+        "detail": "An outside system this request depends on failed.",
+        "instance": "/api/workflows/remind",
+        "status": 502,
+        "title": "Bad Gateway",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 28,
+      "method": "POST",
+      "path": "/api/notify",
+      "status": 200,
+      "body": 1
+    },
+    {
+      "seq": 29,
+      "method": "POST",
+      "path": "/api/notify",
+      "status": 502,
+      "body": {
+        "code": "problem.upstream-failed",
+        "detail": "An outside system this request depends on failed.",
+        "instance": "/api/notify",
+        "status": 502,
+        "title": "Bad Gateway",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 30,
       "method": "GET",
       "path": "/api/charges-made",
       "status": 200,
       "body": 3
     },
     {
-      "seq": 27,
+      "seq": 31,
       "method": "POST",
       "path": "/api/pay-by-hand",
       "status": 200,
@@ -288,14 +330,14 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 32,
       "method": "GET",
       "path": "/api/charges-made",
       "status": 200,
       "body": 4
     },
     {
-      "seq": 29,
+      "seq": 33,
       "method": "POST",
       "path": "/api/pay-by-hand",
       "status": 502,
@@ -309,7 +351,7 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 34,
       "method": "PATCH",
       "path": "/api/pay",
       "status": 405,
@@ -323,7 +365,7 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 35,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -337,7 +379,7 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 36,
       "method": "POST",
       "path": "/api/pay",
       "status": 400,
@@ -351,7 +393,7 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 37,
       "method": "POST",
       "path": "/api/orders/{id}/checkout",
       "status": 404,
@@ -368,7 +410,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 38,
       "method": "POST",
       "path": "/api/orders/{id}/checkout",
       "status": 404,
@@ -385,7 +427,7 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 39,
       "method": "POST",
       "path": "/api/orders/{id}/checkout",
       "status": 404,
@@ -402,7 +444,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 40,
       "method": "POST",
       "path": "/api/orders/{id}/update",
       "status": 404,
@@ -418,5 +460,25 @@
         "type": "about:blank"
       }
     }
-  ]
+  ],
+  "effects": {
+    "mail": [
+      {
+        "from": "no-reply@ports.test",
+        "to": [
+          "ada@ports.test"
+        ],
+        "subject": "Reminder",
+        "text": "Your invoice is due"
+      },
+      {
+        "from": "no-reply@ports.test",
+        "to": [
+          "bo@ports.test"
+        ],
+        "subject": "Notice",
+        "text": "Your card was charged"
+      }
+    ]
+  }
 }

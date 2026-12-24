@@ -22,7 +22,8 @@
 //              nothing provides is a thrown error.
 //   clashes    a symbol whose local name the module binds another way (a hand
 //              import of the name from a different module, a top-level
-//              declaration of that name, or another referenced symbol) is
+//              declaration of that name, another referenced symbol, or a
+//              function's own local around the reference) is
 //              imported under an alias (`tsClashAlias`,
 //              src/generator/_symbols/plan.ts) and every reference to it
 //              spells the alias — a model type that shares a library's or the
@@ -35,10 +36,12 @@
 import { blankTsLiterals } from "../../util/ts-scan.js";
 import { UndeclaredNameError } from "../../util/undeclared-name.js";
 import { tsClashAlias } from "../_symbols/plan.js";
+import { shadowedNames } from "../_symbols/ts-locals.js";
 import {
   CLOSE,
   hasMarkers,
   type ImportSymbol,
+  mapMarkers,
   OPEN,
   ref,
   resolveMarkers,
@@ -412,6 +415,20 @@ function topLevelDeclarations(text: string): Set<string> {
   return out;
 }
 
+/** The names of referenced values a local of the same name hides at a
+ *  reference: a handler's record called `requestLog` around a call of the
+ *  imported `requestLog()`.  Type positions are left out, since a value hides
+ *  no type. */
+function hiddenByLocals(text: string): Set<string> {
+  const sites: { readonly name: string; readonly at: number }[] = [];
+  const plain = new Set(mapMarkers(text, () => " ").match(/[A-Za-z_$][\w$]*/g));
+  mapMarkers(text, (sym, at) => {
+    if (!sym.typeOnly && plain.has(spelling(sym))) sites.push({ name: spelling(sym), at });
+    return "";
+  });
+  return shadowedNames(text, sites);
+}
+
 /** One hand-written import binding that moves to an alias. */
 interface HandRewrite {
   readonly spec: string;
@@ -425,7 +442,8 @@ interface HandRewrite {
  *  it.
  *
  *  Who keeps a bare name several claim:
- *    1. a declaration of the module's own;
+ *    1. a declaration of the module's own, or a local that stands around a
+ *       reference;
  *    2. a hand-written import no reference stands for, since its uses are
  *       plain text that cannot be respelled;
  *    3. one referenced symbol: the model's own type (`isModelType`), else the
@@ -442,6 +460,9 @@ function clashAliases(
    *  parameter or a local `_X`; an alias that is no word of the text collides
    *  with none of them and is shadowed by none, whatever the scope. */
   words: ReadonlySet<string>,
+  /** Names a function of the module binds where it also reads the symbol of
+   *  that name (`hiddenByLocals`). */
+  hidden: ReadonlySet<string>,
 ): { aliases: Map<string, string>; rewrites: HandRewrite[] } {
   const aliases = new Map<string, string>();
   const rewrites: HandRewrite[] = [];
@@ -467,7 +488,8 @@ function clashAliases(
     );
     const own = syms.map(specifier);
     const specs = hand.get(local) ?? new Set<string>();
-    const fixed = declared.has(local) || [...specs].some((spec) => !own.includes(spec));
+    const fixed =
+      declared.has(local) || hidden.has(local) || [...specs].some((spec) => !own.includes(spec));
     syms.forEach((sym, i) => {
       if (i === 0 && !fixed) return;
       const alias = tsClashAlias(local, taken);
@@ -632,6 +654,7 @@ function resolveTsModule(input: string, opts: FinalizeTsOptions): string {
     opts.path,
     (s) => modelTypes.has(bindingKey(s)),
     new Set(text.match(/(?<![\w$])_[\w$]*/g)),
+    hiddenByLocals(text),
   );
   const rebound = rewrites.reduce(rebindHandImport, text);
   const hand = handBindings(rebound);

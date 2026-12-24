@@ -1,3 +1,4 @@
+import { DEFAULT_BODY_LIMIT, DEFAULT_UPLOAD_LIMIT } from "../../../ir/plan/body-limit.js";
 import { isChangeAudited } from "../../../ir/plan/change-audit.js";
 import type { PartnerLinkPlan } from "../../../ir/plan/cross-org-emit.js";
 import { INFO_PATH, SCRAPE_PATHS } from "../../../ir/plan/entry-surface.js";
@@ -17,7 +18,6 @@ import {
 import { contextStaticSubpathRoutes } from "../../../ir/util/api-surface.js";
 import { realtimeEventTypes } from "../../../ir/util/channels.js";
 import { existsReadAggregates } from "../../../ir/util/in-app-exists.js";
-import { revokedSinceInviteSql } from "../../../ir/util/membership-aggregate.js";
 import { opHasProvSite } from "../../../ir/util/prov-id.js";
 import {
   MISSING_FILE_PART_DETAIL,
@@ -26,9 +26,9 @@ import {
   wireStatus,
   wireTitle,
 } from "../../../ir/util/wire-policy.js";
-import { API_BASE_PATH, AUTH_BASE_PATH } from "../../../util/api-base.js";
+import { API_BASE_PATH, AUTH_BASE_PATH, FILES_PATH } from "../../../util/api-base.js";
 import { lines } from "../../../util/code-builder.js";
-import { lowerFirst, plural } from "../../../util/naming.js";
+import { lowerFirst } from "../../../util/naming.js";
 import { RUNTIME_ENV } from "../../../util/runtime-wire-names.js";
 import {
   BASELINE_SECURITY_HEADERS,
@@ -49,10 +49,9 @@ import {
 } from "../../../util/test-reset.js";
 import { TOOLCHAIN_VERSION } from "../../../util/toolchain-version.js";
 import { ref } from "../../_imports/symbol.js";
-import { jsGlobal, tsImportSlot, tsNamed } from "../../_imports/ts.js";
+import { tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { renderHonoBaseLogCall, renderHonoLogCall } from "../../_obs/render-hono.js";
 import { CHAIN_MANIFEST } from "../../_persistence/chain-folders.js";
-import { PG_UNIQUE_VIOLATION } from "../../_persistence/pg-sqlstate.js";
 import { baseRoutesImports, baseRoutesMount } from "../base-reader-builder.js";
 import {
   authModule,
@@ -64,13 +63,12 @@ import {
   resourceModule,
   routesModule,
 } from "../layout.js";
-import { drizzleScopeFnName } from "../repository-find-predicate.js";
+import { openRepository } from "../open-repository.js";
 import { savePreconditionArmLines } from "../save-precondition-arm.js";
 import { T, TT } from "../ts-symbols.js";
 import { tsNotFoundThrow, tsSentence } from "../wire-policy-ts.js";
 import { BUILD_HASH_FILE } from "./build-info.js";
 import { MIGRATIONS_DIR } from "./migrations.js";
-import { rowClassOf } from "./mikroorm-entities.js";
 // The per-aggregate routes file is built procedurally in
 // `routes-builder.ts` because the OpenAPI annotations push it past
 // what's pleasant to read in a template.  This file owns just the
@@ -374,95 +372,26 @@ function renderTestResetRoute(
   ];
 }
 
-/** The registry-style object `membershipRoleMiddleware` is given: `roleOf` reads
- *  the role of the user's active membership row in the tenant it is given (the
- *  request's operating tenant, or the one a `with` block enters), or null; `bind` claims the pending rows invited by the caller's e-mail.
- *  `roleOf` names that tenant AND reads through the aggregate's own read scope,
- *  whose tenant floor is the ambient operating tenant: a caller asking from
- *  another tenant's frame gets no role, never a role held elsewhere.  `bind` crosses tenants by design (an invite binds wherever it was made),
- *  so under mikroorm it turns the entity's tenant filter off — left on, the
- *  filter narrows the update to the operating tenant and an invite made in any
- *  other tenant never binds. */
+/** The memberships as `membershipRoleMiddleware` asks them.  A lookup inside a
+ *  body reads through the body's transaction. */
 function renderMembershipRoleLookup(
-  plan: MembershipRolePlan,
   usingMikro: boolean,
   /** The membership's database, on a deployable with several. */
   database: string | undefined,
 ): string {
-  const { aggregate: agg, bind: b } = plan;
-  const ttlMs = b.ttlDays * 24 * 60 * 60 * 1000;
-  const cutoff = `new Date(Date.now() - ${ttlMs})`;
-  const nameSet = (name: string) => `...(${name} === null ? {} : { ${b.nameField}: ${name} })`;
-  // A concurrent request of the same person may claim a tenant first: the
-  // active-row unique index refuses the second claim, which is then done.
-  const claimed = `.catch((err: unknown) => {\n          const e = err as { code?: string; cause?: { code?: string } };\n          if ((e.code ?? e.cause?.code) !== "${PG_UNIQUE_VIOLATION}") throw err;\n        })`;
-  if (usingMikro) {
-    const row = ref(tsNamed(barrel("entities"), rowClassOf(agg.name)));
-    return [
-      "{",
-      "    async roleOf(userId, org) {",
-      `      return (await db.fork().findOne(${row}, { ${plan.tenantField}: org, ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)} }))?.${plan.roleField} ?? null;`,
-      "    },",
-      "    async bind(userId, email, name) {",
-      "      const em = db.fork();",
-      `      const address = email.replace(/[\\\\%_]/g, (m) => "\\\\" + m);`,
-      `      const rows = await em.find(${row}, { ${plan.statusField}: ${JSON.stringify(b.invitedValue)}, ${b.emailField}: { $ilike: address }, $or: [{ ${b.invitedAtField}: null }, { ${b.invitedAtField}: { $gt: ${cutoff} } }] }, { filters: false, orderBy: [{ ${b.invitedAtField}: "asc" }, { id: "asc" }] });`,
-      `      const held = new ${jsGlobal("Set")}((await em.find(${row}, { ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)} }, { filters: false })).map((m) => m.${plan.tenantField}));`,
-      // An invite issued before the caller's latest revocation in its tenant
-      // stays pending (`revokedSinceInviteSql`).
-      `      const meta = em.getMetadata().get(${row});`,
-      '      const table = [meta.schema, meta.tableName].filter(Boolean).map((part) => `"${part}"`).join(".");',
-      `      const stale = new ${jsGlobal("Set")}((await em.getConnection().execute<{ id: string }[]>(\`select i."id" from \${table} i where ${revokedSinceInviteSql("i", "${table}", "?")}\`, [userId])).map((r) => r.id));`,
-      "      for (const invite of rows) {",
-      "        if (stale.has(invite.id)) continue;",
-      `        if (held.has(invite.${plan.tenantField})) continue;`,
-      `        held.add(invite.${plan.tenantField});`,
-      `        await db.fork().nativeUpdate(${row}, { id: invite.id, ${plan.statusField}: ${JSON.stringify(b.invitedValue)} }, { ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)}, ${nameSet("name")} }, { filters: false })${claimed};`,
-      "      }",
-      "    },",
-      "  }",
-    ].join("\n");
-  }
-  const t = `${T.schema}.${lowerFirst(plural(agg.name))}`;
-  const scope = ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName(agg)));
+  const store = (name: string): string => ref(tsNamed(NODE_MODULES.membershipStore, name));
   const on =
     database === undefined
-      ? "((handle ?? db) as typeof db)"
+      ? "(handle ?? db) as typeof db"
       : `${ref(tsNamed(NODE_MODULES.databases, "readingOn"))}(${JSON.stringify(database)}, handle)`;
   return [
     "{",
-    // A lookup inside a body reads through the body's transaction.
-    "    async roleOf(userId, org, handle) {",
-    `      return (await ${on}.select({ role: ${t}.${plan.roleField} }).from(${t}).where(${T.and}(${T.eq}(${t}.${plan.userField}, userId), ${T.eq}(${t}.${plan.tenantField}, org), ${T.eq}(${t}.${plan.statusField}, ${JSON.stringify(plan.activeValue)}), ${scope}())).limit(1))[0]?.role ?? null;`,
-    "    },",
-    "    async bind(userId, email, name) {",
-    // One row per tenant, the oldest invite, and none in a tenant where the
-    // caller is already active: a person holds one membership there.
-    `      const open = ${T.and}(${T.eq}(${t}.${plan.statusField}, ${JSON.stringify(b.invitedValue)}), ${T.sql}\`lower(\${${t}.${b.emailField}}) = lower(\${email})\`, ${T.sql}\`(\${${t}.${b.invitedAtField}} is null or \${${t}.${b.invitedAtField}} > \${${cutoff}})\`, ${T.sql}\`not ${revokedSinceInviteSql(`\${${t}}`, `\${${t}}`, "${userId}")}\`);`,
-    `      const invites = await db.select({ id: ${t}.id, tenant: ${t}.${plan.tenantField} }).from(${t}).where(open).orderBy(${t}.${b.invitedAtField}, ${t}.id);`,
-    `      const held = new ${jsGlobal("Set")}((await db.select({ tenant: ${t}.${plan.tenantField} }).from(${t}).where(${T.and}(${T.eq}(${t}.${plan.userField}, userId), ${T.eq}(${t}.${plan.statusField}, ${JSON.stringify(plan.activeValue)})))).map((m) => m.tenant));`,
-    "      for (const invite of invites) {",
-    "        if (held.has(invite.tenant)) continue;",
-    "        held.add(invite.tenant);",
-    `        await db.update(${t}).set({ ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)}, ${nameSet("name")} }).where(${T.and}(${T.eq}(${t}.id, invite.id), ${T.eq}(${t}.${plan.statusField}, ${JSON.stringify(b.invitedValue)})))${claimed};`,
-    "      }",
-    "    },",
+    usingMikro
+      ? `    roleOf: (userId, org) => ${store("activeRole")}(db, userId, org),`
+      : `    roleOf: (userId, org, handle) => ${store("activeRole")}(${on}, userId, org),`,
+    `    bind: (userId, email, name) => ${store("openMemberships")}(db, ${T.systemScope}("bind invites")).bind(userId, email, name),`,
     "  }",
   ].join("\n");
-}
-
-/** The partner read `bindPartnerLookup` is given: does the operating tenant hold
- *  a partner row naming `from`?  Under drizzle it reads through the
- *  aggregate's own read scope, whose tenant floor is the operating tenant. */
-function renderPartnerLookup(plan: PartnerLinkPlan, usingMikro: boolean): string {
-  const { aggregate: agg } = plan;
-  if (usingMikro) {
-    const row = ref(tsNamed(barrel("entities"), rowClassOf(agg.name)));
-    return `async function partnerOf(from: string) {\n    return (await db.fork().findOne(${row}, { ${plan.tenantField}: ${ref(tsNamed(authModule("middleware"), "currentEventOrigin"))}()?.tenant ?? "", ${plan.field}: from })) !== null;\n  }`;
-  }
-  const t = `${T.schema}.${lowerFirst(plural(agg.name))}`;
-  const scope = ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName(agg)));
-  return `async function partnerOf(from: string, handle?: unknown) {\n    return (await ((handle ?? db) as typeof db).select({ id: ${t}.id }).from(${t}).where(${T.and}(${T.eq}(${t}.${plan.field}, from), ${scope}())).limit(1)).length > 0;\n  }`;
 }
 
 export function renderHttpIndex(
@@ -520,6 +449,8 @@ export function renderHttpIndex(
      *  idempotency key answers once (`keepsIdempotencyStore`).  Absent →
      *  byte-identical output. */
     idempotencyKeys?: boolean;
+    /** Bytes a declared `bytes` field may add to a request's body. */
+    bytesAllowance?: number;
     /** The deployable caches by-id reads (`cache/by-id-cache.ts`): imported
      *  here, before any repository is written through, so every write evicts. */
     byIdCache?: boolean;
@@ -542,7 +473,7 @@ export function renderHttpIndex(
 ): string {
   const authRequired = !!options.authRequired;
   const explicitRouters = options.explicitRouters ?? [];
-  // File upload/download — global `POST /files` + `GET /files/:key`
+  // File upload/download (M-T1.2) — global `POST /api/files` + `GET /api/files/:key`
   // over the deployable's bound objectStore adapter.  Absent → no import, no
   // routes (byte-identical).
   const fileUpload = options.fileUpload;
@@ -577,7 +508,7 @@ export function renderHttpIndex(
       a.operations.some((o) => o.visibility === "public" && opHasProvSite(o)) ||
       existsReadAggregates(a).length > 0 ||
       isChangeAudited(a);
-    const repoArg = `new ${a.name}Repository(db, events)`;
+    const repoArg = `${openRepository(`${a.name}Repository`, "db", "events")}`;
     const args = needsTx ? `${repoArg}, db, events` : repoArg;
     return `  app.route("${API_BASE_PATH}/${routeSegmentFor(a.name)}", ${lowerFirst(a.name)}Routes(${args}));`;
   });
@@ -693,11 +624,12 @@ export function renderHttpIndex(
     : null;
   const membershipMount =
     authRequired && options.membershipRole
-      ? `  app.use("*", ${T.membershipRoleMiddleware}(${renderMembershipRoleLookup(options.membershipRole, usingMikro, options.membershipDatabase)}));`
+      ? `  app.use("*", ${T.membershipRoleMiddleware}(${renderMembershipRoleLookup(usingMikro, options.membershipDatabase)}));`
       : null;
+  const isPartner = ref(tsNamed(NODE_MODULES.partnerStore, "isPartner"));
   const partnerMount =
     authRequired && options.partnerLink
-      ? `  ${ref(tsNamed(authModule("middleware"), "bindPartnerLookup"))}(${renderPartnerLookup(options.partnerLink, usingMikro)});`
+      ? `  ${ref(tsNamed(authModule("middleware"), "bindPartnerLookup"))}(${usingMikro ? `(from) => ${isPartner}(db, from)` : `(from, handle) => ${isPartner}((handle ?? db) as typeof db, from)`});`
       : null;
   // The dev-only reset re-applies seed data after truncating (it takes the
   // `_seed` marker with it), so it needs `runSeeds` when — and only
@@ -731,7 +663,7 @@ export function renderHttpIndex(
     ? [
         `  // File upload — multipart POST, stores raw bytes in the '${fileUpload.resource}' object store,`,
         `  // returns a FileRef { url, key, contentType, size } to persist on a File field.`,
-        `  app.post("/files", async (c) => {`,
+        `  app.post("${FILES_PATH}", async (c) => {`,
         `    const body = await c.req.parseBody();`,
         `    const file = body["file"];`,
         `    if (!(file instanceof File)) {`,
@@ -744,7 +676,7 @@ export function renderHttpIndex(
         `    return c.json(await ${files!.upload}(bytes, contentType), 201);`,
         `  });`,
         `  // File download — only to a caller entitled to the row that holds it.`,
-        `  app.get("/files/:key", async (c) => {`,
+        `  app.get("${FILES_PATH}/:key", async (c) => {`,
         `    const key = c.req.param("key");`,
         `    const obj = await ${files!.download}(db, events, key);`,
         // M-T6.39 — an absent object raises the app's ONE 404 producer instead of
@@ -871,7 +803,7 @@ export function renderHttpIndex(
       'import { secureHeaders } from "hono/secure-headers";',
       'import { TrieRouter } from "hono/router/trie-router";',
       'import type { ContentfulStatusCode } from "hono/utils/http-status";',
-      `import { emptyBodyAsEmptyObject, frameworkProblemBody, problemParams } from "${NODE_MODULES.problemDetails}";`,
+      `import { emptyBodyAsEmptyObject, frameworkProblemBody, limitBody, problemParams } from "${NODE_MODULES.problemDetails}";`,
       tsImportSlot("drizzle-orm"),
       `import { requestIdMiddleware } from "${obsModule("request-id")}";`,
       // `recordDomainFault` joins `registry` here for the root DOMAIN ladder
@@ -966,6 +898,14 @@ export function renderHttpIndex(
       "      credentials: true,",
       "    }),",
       "  );",
+      `  // No request body over ${RUNTIME_ENV.maxBodyBytes} is read${fileUpload ? `, nor an upload over ${RUNTIME_ENV.maxUploadBytes}` : ""}.`,
+      `  const maxBody = Number(process.env.${RUNTIME_ENV.maxBodyBytes} ?? ${DEFAULT_BODY_LIMIT})${options.bytesAllowance ? ` + ${options.bytesAllowance}` : ""};`,
+      ...(fileUpload
+        ? [
+            `  const maxUpload = Number(process.env.${RUNTIME_ENV.maxUploadBytes} ?? ${DEFAULT_UPLOAD_LIMIT});`,
+            '  app.use("*", limitBody((path) => (path === "/files" || path === "/api/files" ? maxUpload : maxBody)));',
+          ]
+        : ['  app.use("*", limitBody(() => maxBody));']),
       ...(authRequired && options.cookieSession
         ? [
             "  // A page of another origin may not use the caller's session cookie.",
@@ -1017,7 +957,7 @@ export function renderHttpIndex(
             options.severalDatabases
               ? `        const dbs = ${T.DATABASES}.map(({ name }) => ${T.databaseHandle}(name));`
               : "        const dbs = [db];",
-            `        const gaps = await ${T.schemaGaps}(dbs, ${T.schema});`,
+            `        const gaps = await ${T.schemaGaps}(dbs);`,
             "        if (gaps.length > 0) {",
             `          ${renderHonoLogCall("dbError", 'error: `database does not match the model: ${gaps.join("; ")}. Record the change with \\`ddd migrate add\\` and redeploy.`')}`,
             '          return c.json({ status: "not_ready", error: "database does not match the model; see the server log" }, 503);',

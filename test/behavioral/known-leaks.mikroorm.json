@@ -2,6 +2,11 @@
   "leaks": [],
   "declared": [
     {
+      "app": "exists-read-gate/d",
+      "finding": "existence read Booking GET /api/occupied",
+      "why": "the criterion asks for a booking inside `exposed(…)`: whether a desk is booked may be seen"
+    },
+    {
       "app": "find-bypass/d",
       "finding": "tenancy read Order GET /api/orders/any_tenant",
       "why": "the handler reads `ignoring tenantOwned`"
@@ -40,6 +45,11 @@
       "app": "projection-abstract-base/d",
       "finding": "tenancy read Shop GET /api/projections/units_ever",
       "why": "the projection reads `ignoring *`"
+    },
+    {
+      "app": "tenant-source-rung/d",
+      "finding": "tenancy read Member GET /api/access_records",
+      "why": "an access record names who entered the tenant, here a member of the other one (docs/tenancy.md)"
     }
   ],
   "refused": [
@@ -67,7 +77,11 @@
       "model": "masked-copy",
       "code": "loom.mask-flow"
     },
-    { "model": "two-tenancies", "code": "loom.exists-cross-context", "issue": "#7652" }
+    {
+      "model": "two-tenancies",
+      "code": "loom.exists-cross-context",
+      "issue": "#7652"
+    }
   ],
   "unlisted": [
     {
@@ -79,12 +93,12 @@
       "why": "the browser event stream is runtime infrastructure outside the document"
     },
     {
-      "route": "POST /files",
-      "why": "the file upload is mounted outside the api and its document (#6280)"
+      "route": "POST /api/files",
+      "why": "the file upload is not in the served document (#6280)"
     },
     {
-      "route": "GET /files/{key}",
-      "why": "the file download is mounted outside the api and its document (#6280)"
+      "route": "GET /api/files/{key}",
+      "why": "the file download is not in the served document (#6280)"
     }
   ],
   "gaps": [

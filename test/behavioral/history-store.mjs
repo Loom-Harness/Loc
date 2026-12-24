@@ -95,6 +95,7 @@ export async function run() {
     const stored = await lineages();
     check("lineage: one drained write is stored once", stored.length === 1 && stored[0].field === "total" && stored[0].actor_id === "sam", stored);
     check("lineage: it holds the ids of the request", stored[0].correlation_id === "req-sam" && stored[0].scope_id === "s-sam", stored);
+    check("lineage: another tenant's caller leaves the row's tenant as the owner", stored[0].tenant_id === A1, stored);
 
     const kept = [(await rows()).length, (await lineages()).length];
     await as("carol", A1, A1, "charge", () => db.transaction(async (tx) => {

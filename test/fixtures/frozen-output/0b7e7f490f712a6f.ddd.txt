@@ -33,7 +33,7 @@ system PrincipalCopy {
       policy { write Org requires currentUser.role == admin }
       aggregate Note is changeAudited, tenantOwned, timestamped, attributed, optimisticallyConcurrent {
         body: string
-        phone: string? sensitive(pii) mask unless currentUser.role == clerk
+        phone: string? sensitive(pii) of this mask unless currentUser.role == clerk
         create(body: string) {
           body := body
         }

@@ -29,6 +29,26 @@ describe("the table", () => {
       line: 'import { gatedAsync } from "../platform/gate";',
       admits: ["sales/order.gates.ts"],
     },
+    "only `platform/auth/callers.ts`": {
+      line: 'import { reactionScope } from "../platform/store";',
+      admits: ["platform/auth/callers.ts", "sales/order.test.ts", "host/projections.ts"],
+    },
+    "only a module that starts work opens a store": {
+      line: 'import { type Db, systemScope } from "../platform/store";',
+      admits: ["host/scheduler.ts", "sales/order.test.ts"],
+    },
+    "only a module that starts work names": {
+      line: 'import { reactionTo } from "../platform/auth/callers";',
+      admits: ["host/scheduler.ts", "sales/order.test.ts"],
+    },
+    "only a module that starts work opens a `work`": {
+      line: 'import { type Work, withWork } from "../platform/work";',
+      admits: ["host/app.ts", "sales/order.test.ts"],
+    },
+    "only a store or a gates module": {
+      line: 'import { own } from "../platform/work";',
+      admits: ["sales/order.repository.ts", "sales/order.gates.ts"],
+    },
     "only a store module (`*.store.ts`, `*.repository.ts`) names": {
       line: 'import { orders } from "../sales/schema";',
       admits: [
@@ -77,6 +97,7 @@ describe("a restricted name", () => {
 
   it.each([
     ["  public import(code: string): void {}"],
+    ["    async import(_import) {\n    },"],
     ["  public require(): void {}"],
     ["order.import(code);"],
     ["export function require(n: number) {}\nexport function twice(n: number) { require(n); }"],
@@ -118,6 +139,24 @@ describe("a restricted name", () => {
     const text =
       'import { wire } from "../platform/wire";\nexport const row = wire({ a: 1 });\nexport { type Wire } from "../platform/wire";';
     expect(write("sales/order.wire.ts", text)).not.toThrow();
+  });
+
+  it.each([
+    ["sales/order.store.ts", 'import { systemScope } from "./../platform/store";', /starts work/],
+    ["host/scheduler.ts", 'import { reactionScope } from "../platform/store";', /which user/],
+    ["host/projections.ts", 'import { orders } from "../sales/schema";', /names a table/],
+    ["sales/bus.ts", 'export { requestCaller } from "../platform/auth/callers";', /starts work/],
+  ])("opens one door only: %s", (file, line, why) => {
+    expect(write(file, line)).toThrow(why);
+  });
+
+  it("is not a type, nor what a body calls to change its caller", () => {
+    for (const line of [
+      'import type { Caller } from "../platform/store";',
+      'import type { Work } from "../platform/work";',
+      'import { inTenant, requestWork } from "../platform/auth/callers";',
+    ])
+      expect(write("sales/bus.ts", line), line).not.toThrow();
   });
 
   it("is a table: handed on by the barrels of the tables only", () => {

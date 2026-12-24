@@ -6,7 +6,8 @@
 // expected-failure result (`T or E`), the status each `error` arm answers at
 // (its `httpStatus` override, else its stdlib default), and the
 // still-referenced refusal when the body sends to a handler that deletes a
-// row (`referenced-delete.ts`).  The runtime answers
+// row (`referenced-delete.ts`), and 502 when the body calls a port or sends a
+// mail (`upstream-answer.ts`).  The runtime answers
 // those same statuses, so a backend that resolved the set any other way would
 // publish an OpenAPI document its own server contradicts.
 
@@ -17,8 +18,11 @@ import { walkWorkflowStmtsDeep } from "../util/walk.js";
 import { errorVariantResponse, wireStatusResolver } from "../util/wire-policy.js";
 import { commandCreateEntryResult, commandCreateResult } from "../util/workflow-command-route.js";
 import { callGates, routedGates } from "./gate-ladder.js";
+import { UPSTREAM_FAILED } from "./ports.js";
+import { RATE_LIMITED_STATUS } from "./rate-limit.js";
 import { referencedDeleteAnswer, workflowReachesDelete } from "./referenced-delete.js";
 import { type RoutedHandler, sentHandler } from "./route-handler.js";
+import { bodyCallsUpstream } from "./upstream-answer.js";
 import { sendsIn } from "./workflow-sends.js";
 
 /** The rung resolver every route of `ctx` threads into `errorStatuses`. */
@@ -73,9 +77,19 @@ export function workflowRouteErrorStatuses(
   const referenced = workflowReachesDelete(wf, contexts)
     ? [referencedDeleteAnswer(ctx).status]
     : [];
-  return [...new Set([...base, ...referenced, ...workflowEntryErrorStatuses(wf, ctx)])].sort(
-    (a, b) => a - b,
-  );
+  // A failed port call or mail answers 502 on a live backend.
+  const upstream =
+    ctx.readsBeforeWrites && bodyCallsUpstream(wf.statements) ? [UPSTREAM_FAILED.status] : [];
+  const limited = wf.creates.some((c) => c.rateLimit) ? [RATE_LIMITED_STATUS] : [];
+  return [
+    ...new Set([
+      ...base,
+      ...referenced,
+      ...upstream,
+      ...limited,
+      ...workflowEntryErrorStatuses(wf, ctx),
+    ]),
+  ].sort((a, b) => a - b);
 }
 
 /** The handlers the workflow's command body sends to, once each, with the

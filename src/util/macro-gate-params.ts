@@ -5,7 +5,6 @@
 export const MACROS_WITH_REQUIRES_PARAM: ReadonlySet<string> = new Set([
   "crud",
   "softDelete",
-  "softDeleteByDefault",
   "getHandler",
   "pagedHandler",
 ]);

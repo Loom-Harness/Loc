@@ -46,6 +46,7 @@ export const NODE_FILES = {
   testFaults: "platform/test-faults.ts",
   scheduler: "host/scheduler.ts",
   workflows: "host/workflows.ts",
+  workflowStore: "host/workflows.store.ts",
   idempotency: "host/idempotency.ts",
   requestTransaction: "platform/request-transaction.ts",
   projections: "host/projections.ts",
@@ -55,6 +56,7 @@ export const NODE_FILES = {
   queryProjectionWires: "host/query-projections.wire.ts",
   channels: "host/channels.ts",
   realtime: "host/realtime.ts",
+  realtimeWire: "host/realtime.wire.ts",
   purgeTenant: "host/purge-tenant.ts",
   purgeAudit: "host/purge-audit.ts",
   closedOrgDelivery: "host/closed-orgs.ts",
@@ -75,9 +77,13 @@ export const NODE_FILES = {
   store: "platform/store.ts",
   row: "platform/row.ts",
   gate: "platform/gate.ts",
+  work: "platform/work.ts",
   idempotencyStore: "platform/idempotency.store.ts",
-  orgStore: "platform/orgs.store.ts",
+  rateLimitStore: "platform/rate-limit.store.ts",
   timerStore: "platform/timers.store.ts",
+  orgStore: "platform/orgs.store.ts",
+  membershipStore: "platform/memberships.store.ts",
+  partnerStore: "platform/partners.store.ts",
   purgeStore: "platform/purge.store.ts",
   jobDatabases: "platform/job-databases.ts",
   db: "platform/db.ts",
@@ -88,6 +94,7 @@ export const NODE_FILES = {
   platformEntities: "platform/entities.ts",
   inboxPurge: "platform/inbox-purge.ts",
   inboxStore: "platform/inbox.store.ts",
+  outboxStore: "platform/outbox.store.ts",
   auditStamp: "platform/audit-stamp.ts",
   entityHistory: "platform/audit/history.ts",
   historyActors: "platform/audit/actors.store.ts",
@@ -345,12 +352,14 @@ export type ModelBarrel =
 
 /** The virtual module of a model barrel. */
 export const barrel = (b: ModelBarrel): string => `~@${b}`;
-/** Whether a virtual module's exports are named by the model: its value objects
- *  and enums, its domain services, an aggregate's class.  The other barrels
+/** Whether a module's exports are named by the model: its value objects and
+ *  enums (the barrel, or one unit's own module), its domain services, an
+ *  aggregate's class.  The other barrels
  *  also export names the runtime owns (`DomainEventDispatcher`). */
 export const isModelModule = (module: string): boolean =>
   module === barrel("value-objects") ||
   module === barrel("services") ||
+  /^~\/[^/]+\/value-objects$/.test(module) ||
   /^~@aggregate(-base|-extern)?\//.test(module);
 /** The virtual module of aggregate (or part) `name`'s class. */
 export const aggregateModule = (name: string): string => `~@aggregate/${name}`;
