@@ -40,7 +40,7 @@ Format: symptom → cause → fix → where it's pinned / who found it.
   with the same major and shifts `com.fasterxml.jackson.*` behavior — watch the
   document/event-store JSON columns.)
 - **Fix:** emit the `spring-boot-starter-flyway` starter **plus**
-  `tenant.flywaydb:flyway-database-postgresql` when migrations exist — exactly what
+  `org.flywaydb:flyway-database-postgresql` when migrations exist — exactly what
   `renderGradleBuild` now does (`src/generator/java/emit/program.ts`, the
   `options.flyway` branch). A future Spring Boot major: re-check the Flyway
   starter name and the auto-config story before trusting the compile gate.
