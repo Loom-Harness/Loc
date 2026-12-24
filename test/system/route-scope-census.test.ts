@@ -194,8 +194,8 @@ function maskProblems(e: Entry, where: string, contexts: readonly BoundedContext
         ? ctx?.workflows.some((w) => w.name === p.workflow)
         : p.kind === "projectionRows"
           ? ctx?.projections?.some((x) => x.name === p.projection)
-          : p.kind === "eventFrame"
-            ? !!ctx
+          : "event" in p
+            ? !!ctx && (p.kind === "eventFrame" || ctx.events.some((e) => e.name === p.event))
             : ctx?.aggregates.some((a) => a.name === p.aggregate);
     if (!declared) out.push(`${where}: mask point ${JSON.stringify(p)} is not a declaration`);
   }
