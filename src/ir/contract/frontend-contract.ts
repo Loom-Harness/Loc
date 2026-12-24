@@ -72,6 +72,7 @@ import { isFrontendReadableProjection, projectionReadShape } from "../util/proje
 import { requestNamesForContexts } from "../util/request-names.js";
 import { aggregateIsVersioned } from "../util/versioned-capability.js";
 import { walkExprDeep } from "../util/walk.js";
+import { forApiRead } from "../util/wire-access.js";
 import {
   emitsCommandRoute,
   workflowResultSegment,
@@ -746,7 +747,11 @@ function buildFrontendContractIn(
       if (!exposed.has(ctx.name) && !eventNames.has(ev.name)) continue;
       if (events.some((e) => e.name === ev.name)) continue;
       events.push({
-        ...as<ContractRecord>(eventRule, ev, `${at}.events.${ev.name}`),
+        ...as<ContractRecord>(
+          eventRule,
+          { ...ev, fields: forApiRead(ev.fields) },
+          `${at}.events.${ev.name}`,
+        ),
         context: ctx.name,
       });
     }

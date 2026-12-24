@@ -1867,7 +1867,7 @@ function dispatchFunction(
     `${/\bevents\b/.test(text) ? "events" : "_events"}: ${TT.DomainEventDispatcher}`,
     `${DOMAIN_NAMES.ts.binding(param.name)}: ${record}`,
     ...(usesUser ? [`__currentUser?: import("${authModule("user-types")}").User`] : []),
-    ...(/\b__entry\b/.test(text) ? ["__entry = false"] : []),
+    ...(/\bif \(__entry\)/.test(text) ? ["__entry = false"] : []),
     ...(/\b__cc\b/.test(text) ? [`__cc: ${CONCURRENCY_CARRIER_TS} = {}`] : []),
   ];
   // The caller passes the request's user, absent on an anonymous call.  The

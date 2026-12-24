@@ -50,6 +50,7 @@ import { validateLoopGateImplication } from "./checks/loop-gate-implication-chec
 import {
   validateBrokerEventMasks,
   validateExposures,
+  validateHiddenRowFields,
   validateMaskSinks,
   validateMigrationMasks,
   validateProjectionMaskReads,
@@ -177,6 +178,7 @@ import {
   validateVanillaDocumentScope,
 } from "./checks/system-checks.js";
 import {
+  validateHostedTableCollisions,
   validatePersistedTableCollisions,
   validateReservedTableNames,
   validateReservedTablePrefixes,
@@ -593,6 +595,7 @@ function validateLoomModelIn(
     validateSecretFilters(c, systemOfContext.get(c), diags);
     validateProjectionMaskReads(c, systemOfContext.get(c), diags);
     validateStateMasks(c, diags);
+    validateHiddenRowFields(c, diags);
     validateExposures(c, systemOfContext.get(c), diags);
     validateSensitiveFlow(c, diags);
   }
@@ -626,6 +629,7 @@ function validateLoomModelIn(
   // is silently dropped.
   validateTablePrefixSupport(loom, diags);
   validateReservedTablePrefixes(loom, diags);
+  validateHostedTableCollisions(loom, diags);
   // `sensitive(...)` redacts the DEBUG surface (the synthesized `inspect`) and
   // nothing else — the response DTO serves the value in cleartext.  Say so at
   // the declaration until the wire masking lands (M-T3.8 phases 2-4).

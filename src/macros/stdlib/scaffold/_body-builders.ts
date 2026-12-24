@@ -1256,13 +1256,13 @@ function workflowCorrelation(wf: Workflow): Property | undefined {
 }
 
 /** A workflow's persisted-instance properties in wire-shape order — the
- *  correlation field first (the `token`), then the remaining state fields in
- *  declaration order.  Twin of `workflowInstanceWire`; no correlation ⇒ no
+ *  correlation field first (the `token`), then the remaining state fields a
+ *  read discloses, in declaration order.  Twin of `workflowInstanceWire`; no correlation ⇒ no
  *  instance shape (empty).  Shared by the instance builders. */
 function workflowInstanceProperties(wf: Workflow): Property[] {
   const corr = workflowCorrelation(wf);
   if (!corr) return [];
-  return [corr, ...propertiesOf(wf.members).filter((p) => p.name !== corr.name)];
+  return [corr, ...apiVisibleProperties(wf.members).filter((p) => p.name !== corr.name)];
 }
 
 /** The display dispatch a list/table column renders through — the

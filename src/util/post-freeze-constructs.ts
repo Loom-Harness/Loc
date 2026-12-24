@@ -113,6 +113,10 @@ const SORTED = [
    *  redacted where they leave (`projectionRowMasks`,
    *  `src/ir/plan/mask-points.ts`). */
   "mask:projectionRow@projection",
+  /** An `internal` or `secret` field of an event, a folded projection or a
+   *  workflow's state (`isNeverRead`, `src/ir/util/wire-access.ts`): the reads
+   *  of the reference leave it out. */
+  "member:hiddenField@row",
   /** An `internal` / `secret` field on a value object: the live serializers
    *  leave it off every wire (`forApiRead` over the value object's fields). */
   "member:hiddenField@valueObject",

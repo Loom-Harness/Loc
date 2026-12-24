@@ -411,6 +411,18 @@ export const messages = {
     `table names are derived from declared names (snake case, pluralised), so the migration ` +
     `would create '${p.table}' twice and every backend would bind two models to one relation. ` +
     `Rename one of them.`,
+  "loom.persisted-table-collision#hosted": (p: {
+    deployable: unknown;
+    persistence: unknown;
+    first: unknown;
+    second: unknown;
+    table: unknown;
+  }) =>
+    `deployable '${p.deployable}': ${p.first} and ${p.second} both persist to table ` +
+    `'${p.table}'. Each context has its own schema, but 'persistence: ${p.persistence}' names ` +
+    `tables without it, so one context would read and write the other's rows. Give one of them ` +
+    `another plural in the 'language' dictionary, rename it, host the contexts on separate ` +
+    `deployables, or use the platform's default persistence.`,
   "loom.persisted-table-reserved#declaration": (p: {
     ctx: unknown;
     owner: unknown;

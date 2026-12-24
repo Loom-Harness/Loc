@@ -98,6 +98,7 @@ import {
   walkWorkflowStmtExprsDeep,
   walkWorkflowStmtsDeep,
 } from "../util/walk.js";
+import { forApiRead } from "../util/wire-access.js";
 import { applyBaseReadGates } from "./base-read-gates.js";
 import {
   liveHostedContexts,
@@ -1569,7 +1570,8 @@ function enrichWorkflowInstanceShape(wf: WorkflowIR): WorkflowIR {
 }
 
 /** Derive a projection's canonical wire shape (projection.md) — the correlation
- *  field as the id token, then the remaining state fields as properties.
+ *  field as the id token, then the remaining state fields a read discloses
+ *  (`forApiRead`) as properties.
  *  Structurally identical to a workflow instance's `instanceWireShape`, so the
  *  read endpoint + query-time projection read reuse the same DTO machinery.
  *
@@ -1623,7 +1625,7 @@ function enrichProjection(
       access: "token",
     });
   }
-  for (const f of fields) {
+  for (const f of forApiRead(fields)) {
     if (f.name === corr) continue;
     wireShape.push({
       name: f.name,
@@ -1655,7 +1657,8 @@ function selectDerivedFields(proj: ProjectionIR): readonly FieldIR[] {
   })) as readonly FieldIR[];
 }
 
-/** The wire shape of a persisted workflow instance: the correlation field as
+/** The wire shape of a persisted workflow instance, without the state no read
+ *  discloses (`forApiRead`): the correlation field as
  *  the `id`-shaped `token` row (mirroring an aggregate's synthetic `id`),
  *  then the remaining `stateFields` as `property` rows in declaration order.
  *  Order is the contract, exactly like an aggregate's read rows.  The
@@ -1676,7 +1679,7 @@ function workflowInstanceWire(wf: WorkflowIR): WireField[] {
       access: "token",
     });
   }
-  for (const f of fields) {
+  for (const f of forApiRead(fields)) {
     if (f.name === corr) continue;
     out.push({
       name: f.name,
