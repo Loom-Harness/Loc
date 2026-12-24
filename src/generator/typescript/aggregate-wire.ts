@@ -25,9 +25,18 @@ import { TT } from "./ts-symbols.js";
 
 const kit = (name: "wire" | "snapshot"): string => ref(tsNamed(NODE_MODULES.wire, name));
 
+/** The masks of a part answered by itself. */
+export const partMaskPlan = (
+  agg: EnrichedAggregateIR,
+  part: EnrichedAggregateIR["parts"][number],
+  ctx: EnrichedBoundedContextIR,
+): ReturnType<typeof responseMaskPlan> => responseMaskPlan(ctx.payloads, part, agg.parts);
+
 export function buildAggregateWireFile(
   agg: EnrichedAggregateIR,
   ctx: EnrichedBoundedContextIR,
+  /** The contained parts a body answers by themselves. */
+  parts: ReadonlySet<string> = new Set(),
 ): string {
   const masked = aggregateWireMasked(agg);
   const plan = masked ? responseMaskPlan(ctx.payloads, agg, agg.parts) : null;
@@ -44,9 +53,26 @@ export function buildAggregateWireFile(
       ...(withPlan && plan ? { plan } : {}),
       partType: domain,
     });
+  const principal = `, currentUser: ${TT.User} | null`;
+  const partSerializers = agg.parts
+    .filter((p) => parts.has(p.name))
+    .flatMap((p) => {
+      const inner = partMaskPlan(agg, p, ctx);
+      const part = `__${lowerFirst(p.name)}__0`;
+      const project = wireProjectionEntity(p, part, ctx, {
+        ...(inner ? { plan: inner } : {}),
+        partType: domain,
+      });
+      return [
+        "",
+        `export function ${aggregateWireName(p.name)}(${part}: ${domain(p.name)}${inner ? principal : ""}) {`,
+        `  return ${kit("wire")}(${project});`,
+        "}",
+      ];
+    });
   const root = `${instance}: ${domain(agg.name)}`;
   const body = lines(
-    `export function ${aggregateWireName(agg.name)}(${root}${masked ? `, currentUser: ${TT.User} | null` : ""}) {`,
+    `export function ${aggregateWireName(agg.name)}(${root}${masked ? principal : ""}) {`,
     `  return ${kit("wire")}(${project(true)});`,
     "}",
     ...(masked
@@ -58,6 +84,7 @@ export function buildAggregateWireFile(
           "}",
         ]
       : []),
+    ...partSerializers,
     "",
   );
   return lines(
