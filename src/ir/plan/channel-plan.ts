@@ -120,7 +120,7 @@ function durableCarries(channels: readonly ChannelIR[]): Set<string> {
  *  included, are at-most-once too.  An event no channel carries is not one,
  *  and neither is an event some durable channel also carries — durable stays
  *  durable (docs/target-language.md section 5). */
-function ephemeralOnlyEvents(channels: readonly ChannelIR[]): Set<string> {
+export function ephemeralOnlyEvents(channels: readonly ChannelIR[]): Set<string> {
   const carried = new Set(channels.flatMap((ch) => ch.carries));
   const durable = durableCarries(channels);
   return new Set([...carried].filter((ev) => !durable.has(ev)));

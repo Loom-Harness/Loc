@@ -257,7 +257,7 @@ describe("policy deny write — MikroORM blob shapes (document / event-sourced)"
     const ledger = [...out].find(([p]) => p.includes("ledger.repository"))?.[1] ?? "";
     expect(doc).toContain("// policy { deny write on Doc } — no row is in write scope.");
     expect(doc).toMatch(
-      /async getById\(id: Ids\.DocId\): Promise<StoredDoc> \{\n[^\n]*\n\s*throw new AggregateNotFoundError/,
+      /async getById\(id: Ids\.DocId\): Promise<Doc> \{\n[^\n]*\n\s*throw new AggregateNotFoundError/,
     );
     expect(ledger).toContain("// policy { deny write on Ledger } — no row is in write scope.");
     // No `if (!(false))` constant-condition body.
