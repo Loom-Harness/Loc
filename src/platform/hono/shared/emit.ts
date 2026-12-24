@@ -322,7 +322,12 @@ import {
   emitExternHandlerImpls,
 } from "./explicit-handlers-builder.js";
 import { buildFilesStore } from "./files-store-builder.js";
-import { answersOwnInstance, handlerAnswers, workflowAnswers } from "./handler-answer.js";
+import {
+  answeredParts,
+  answersOwnInstance,
+  handlerAnswers,
+  workflowAnswers,
+} from "./handler-answer.js";
 import { renderIdempotencyModule, renderIdempotencyStore } from "./idempotency-builder.js";
 import { renderInboxPurge, renderInboxStore } from "./inbox-builder.js";
 import { emitObservabilityFiles } from "./observability-builder.js";
@@ -2219,7 +2224,7 @@ export function generateTypeScriptForContexts(
         ctx.name,
         "aggregate-wire",
         agg.name,
-        buildAggregateWireFile(agg, ctx),
+        buildAggregateWireFile(agg, ctx, answeredParts(ctx)),
         agg.origin,
         construct,
       );
@@ -2625,6 +2630,12 @@ export function generateTypeScriptForContexts(
   const requestModule = `/${NODE_FILES.requestTransaction.replace(/\.ts$/, "")}"`;
   if ([...out.values()].some((text) => text.includes(requestModule))) {
     out.set(NODE_FILES.requestTransaction, kitFile("node", NODE_FILES.requestTransaction));
+  }
+
+  // The write-only marks ship where a schema has such a member.
+  const writeOnlyModule = `/${NODE_FILES.writeOnly.replace(/\.ts$/, "")}"`;
+  if ([...out.values()].some((text) => text.includes(writeOnlyModule))) {
+    out.set(NODE_FILES.writeOnly, kitFile("node", NODE_FILES.writeOnly));
   }
 
   // The test clock ships as kit source, only for a model whose tests move time.

@@ -58,7 +58,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // enum, value object and payload (absent on a context's own declaration), and
   // `joinsTenancy` with its registry (absent on a context that writes no
   // `has multitenancy`, or names none).
-  "context.ts": 33,
+  "context.ts": 34,
 
   // Kept: a binding's per-kind knobs (absent = not declared, which the
   // capability check tells apart from a declared knob), a frontend's target /

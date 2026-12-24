@@ -50,6 +50,9 @@ describe("runtime kit census", () => {
       // The request transaction ships with a project that keeps request keys or
       // declares a route's level; its verbatim-copy check is below.
       if (f === "platform/request-transaction.ts") continue;
+      // The write-only marks ship with a value object that has a `secret` field;
+      // the verbatim-copy check is below.
+      if (f === "platform/write-only.ts") continue;
       // `serve()` ships when the route builders register through it (#7877); the
       // check below pins that nothing ships it.
       if (f === "platform/route.ts") continue;
@@ -77,6 +80,24 @@ describe("runtime kit census", () => {
       readFileSync(join(root, "platform/request-transaction.ts"), "utf8"),
     );
     expect(files.has("d/platform/route.ts")).toBe(false);
+  });
+
+  it("the write-only marks ship verbatim, and only where a schema has one", async () => {
+    const model = (access: string) =>
+      generateSystemFiles(`system S {
+  subdomain M { context C has handlers {
+    valueObject Contact { city: string  phone: string ${access} }
+    aggregate A has crud { contact: Contact }
+  } }
+  api A has routes(of: M)
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
+}`);
+    expect((await model("secret")).get("d/platform/write-only.ts")).toBe(
+      readFileSync(join(root, "platform/write-only.ts"), "utf8"),
+    );
+    expect((await model("")).has("d/platform/write-only.ts")).toBe(false);
   });
 
   it("the kit is checked against the versions a generated project installs", () => {

@@ -108,6 +108,21 @@ system HandlerReadSources {
     expect(api.catalog.totalAgainHandler({ product: p.id })).toBe("9.0000")
     expect(api.catalog.dueOfHandler({ product: p.id })).toBe("9.0000")
   }
+
+  test e2e "the reads a handler answers from show the same values" against d {
+    as { id: "m", role: "manager" }
+    let p = api.products.create({ name: "Pot", price: { amount: "4.5", since: "2026-01-02T03:04:05Z" }, cost: "1" })
+    api.products.update(p, { name: "Teapot" })
+    api.products.sell(p)
+    expect(api.products.getById(p).price.amount).toBe("4.5000")
+    expect(api.takings.byKey(p).total).toBe("4.5000")
+    expect(api.takings.list().first().rate).toBe(0.5)
+    expect(api.payout.instance(p).due).toBe("4.5000")
+    expect(api.payout.instances().first().due).toBe("4.5000")
+    let q = api.products.create({ name: "Spare", price: { amount: "1", since: "2026-01-02T03:04:05Z" }, cost: "1" })
+    api.products.destroy(q)
+    expect(api.products.all().total).toBeGreaterThanOrEqual(1)
+  }
 }
 
 language Domain { term Product { plural: Products }  term Payout { plural: Payouts } }

@@ -137,11 +137,12 @@ function scopeFor(
           `const ${ref} = z.enum([${e.values.map((v) => JSON.stringify(v)).join(", ")}]).openapi("${name}");`,
         ];
       } else if (vo) {
-        const names = new Set(voSchemaFields(vo).map((f) => f.name));
+        const members = voSchemaFields(vo, (zod) => `${zod}.openapi({ writeOnly: true })`);
+        const names = new Set(members.map((f) => f.name));
         decl = emitWireSchema(
           `const ${ref}`,
           name,
-          voSchemaFields(vo),
+          members,
           singleFieldRules(vo.invariants, names),
           names,
         );

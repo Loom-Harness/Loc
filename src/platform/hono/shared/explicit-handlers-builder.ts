@@ -81,16 +81,17 @@ import {
   answerEmptyLine,
   answered,
   answeredArm,
+  answeredFieldTypes,
   answeredId,
   answeredPage,
   answerLines,
+  answerSchema,
   answersMasked,
   answersRaw,
   MASK_USER,
   REFUSED,
   refusalAnswers,
   refusalType,
-  schemaNamesSecret,
 } from "./handler-answer.js";
 import { handlerAnnouncer } from "./handler-history.js";
 import { answeredSend, readsLocal, rowReads, sentLocal } from "./handler-reads.js";
@@ -481,15 +482,6 @@ function declaredAnswer(
   return t.kind === "entity" ? recordAnswer(h.returnType, ctx) : undefined;
 }
 
-/** The types whose schemas `recordAnswer` names: its records' field types. */
-function recordAnswerSeeds(t: TypeIR, ctx: EnrichedBoundedContextIR): TypeIR[] {
-  if (t.kind === "array") return recordAnswerSeeds(t.element, ctx);
-  if (t.kind === "optional") return recordAnswerSeeds(t.inner, ctx);
-  if (t.kind !== "entity") return [t];
-  const rec = ctx.payloads.find((p) => p.name === t.name);
-  return (rec?.fields ?? []).flatMap((f) => recordAnswerSeeds(f.type, ctx));
-}
-
 /** The aggregate a handler's return resolves to, and whether it is a collection.
  *  A declared `<Agg>Response` return is the entity it projects (a scaffolded read
  *  declares the response record; its body returns the domain entity), so the
@@ -676,7 +668,7 @@ function emitPagedRunHandler(
   const pagedName = entityPagedReturn(h, ctx)?.name;
   const pagedCast = pagedName ? ` as unknown as z.infer<typeof ${pagedName}>` : "";
   out.push(
-    `      200: { description: "OK", content: { "application/json": { schema: ${pagedName ?? "z.unknown()"} } } },`,
+    `      200: { description: "OK", content: { "application/json": { schema: ${pagedName ? answerSchema(pagedName, stream ? undefined : h.returnType, ctx) : "z.unknown()"} } } },`,
   );
   out.push(...routedProblemResponseLines(route, h, ctx));
   out.push(`    },`);
@@ -761,11 +753,7 @@ function emitPagedRunHandler(
   out.push(`    const result = await ${repoVar}.${pagedRunFindName(run)}(${callArgs});`);
   const runMasked = !!ctx.aggregates.find((a) => a.name === run.aggName && aggregateWireMasked(a));
   out.push(...maskBind(runMasked, "route"));
-  out.push(
-    ...answerLines(answeredPage(run.aggName, "result", ctx), 200, {
-      untyped: schemaNamesSecret(h.returnType!, ctx),
-    }),
-  );
+  out.push(...answerLines(answeredPage(run.aggName, "result", ctx), 200));
   out.push(`  },`);
   out.push(`);`);
   return out;
@@ -996,12 +984,11 @@ function emitRouteHandler(
   const redirects = success.status >= 300 && success.status < 400;
   const reply =
     plan && replySpecLiteral(plan, redirects ? (hatchHost?.deployable.origins ?? []) : undefined);
-  const untyped = hasReturn && !h.extern && !answersRaw(h) && schemaNamesSecret(h.returnType!, ctx);
   /** The route's exit for a serialized value. */
   const exit = (value: string, trace = false): string[] =>
     reply
       ? [`    return replyWith(httpCtx, ${value}, ${success.status}, ${reply}) as never;`]
-      : answerLines(value, success.status, { trace, untyped });
+      : answerLines(value, success.status, trace);
   /** The exit of a value no serializer made, spelled as its schema's type. */
   const rawExit = (value: string, type: string): string =>
     reply
@@ -1020,6 +1007,11 @@ function emitRouteHandler(
       : undefined;
   // A scalar or declared-record answer declares its own wire schema, so the served 200 reads as the reference contract's does.
   const scalar = declaredAnswer(h, ctx);
+  /** The schema that says what the answer holds; a loose one says nothing. */
+  const named = typedResponseName ?? scalar?.schema;
+  /** The 200 schema, as its answer is typed. */
+  const answeredAs = (schema: string): string =>
+    h.extern || !hasReturn || answersRaw(h) ? schema : answerSchema(schema, h.returnType, ctx);
   // A collection answer keeps a loose body but declares the array, so the
   // served document reads as the reference contract's list does.
   const answersList =
@@ -1126,7 +1118,7 @@ function emitRouteHandler(
     out.push(`      ${success.status}: ${replyResponseZod(plan, success.status, ctx)},`);
   } else if (split) {
     out.push(
-      `      ${success.status}: { description: ${JSON.stringify(successPhrase(success.status))}, content: { "application/json": { schema: ${split.successName} } } },`,
+      `      ${success.status}: { description: ${JSON.stringify(successPhrase(success.status))}, content: { "application/json": { schema: ${answeredAs(split.successName)} } } },`,
     );
   } else if (success.body === "id-object") {
     out.push(
@@ -1134,7 +1126,7 @@ function emitRouteHandler(
     );
   } else if (success.body === "value") {
     out.push(
-      `      ${success.status}: { description: "${success.status === 201 ? "Created" : "OK"}", content: { "application/json": { schema: ${typedResponseName ?? scalar?.schema ?? looseBodySchema} } } },`,
+      `      ${success.status}: { description: "${success.status === 201 ? "Created" : "OK"}", content: { "application/json": { schema: ${named ? answeredAs(named) : looseBodySchema} } } },`,
     );
   } else {
     out.push(
@@ -1566,8 +1558,7 @@ function emitRouteHandler(
           cachedType,
           "    ",
           "httpCtx",
-          (wire) =>
-            `${ref(tsNamed(NODE_MODULES.wire, "answer"))}(httpCtx, ${wire}, 200)${untyped ? " as never" : ""}`,
+          (wire) => `${ref(tsNamed(NODE_MODULES.wire, "answer"))}(httpCtx, ${wire}, 200)`,
         )
       : [];
   const store = (value: string, etag: string): string[] =>
@@ -2123,7 +2114,7 @@ export function buildExplicitRoutesFile(
       }
     }
     const answer = declaredAnswer(h, ctx);
-    if (answer?.ts === "never") bodySchemaSeeds.push(...recordAnswerSeeds(h.returnType!, ctx));
+    if (answer?.ts === "never") bodySchemaSeeds.push(...answeredFieldTypes(h.returnType!, ctx));
     // An expected-failure result's OpenAPI split: the success arms and each
     // error arm's problem body, declared once per file.
     if (h.returnType?.kind === "union" && entryResult(h)) {

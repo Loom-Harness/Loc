@@ -442,7 +442,8 @@ export function renderHttpIndex(
     /** Where the deployable keeps its system tables. */
     systemTables: SystemTables;
     /** The deployable keeps state in several databases (`platform/databases.ts`):
-     *  the test reset clears each one. */
+     *  the test reset clears each one, and `createApp` registers the handle it
+     *  wraps. */
     severalDatabases?: boolean;
     /** The model's tests move time (`advance`): the test-clock hook is
      *  registered beside the reset, under the same opt-in. */
@@ -886,7 +887,11 @@ export function renderHttpIndex(
             // middleware takes the connection itself.
             `  const request = ${ref(tsNamed(NODE_MODULES.requestTransaction, "requestTransaction"))}();`,
             "  const connection = db;",
-            "  db = request.db(db);",
+            // A wrapped handle is a new object, so it is registered as the
+            // primary database's, or other contexts would run on it.
+            options.severalDatabases
+              ? `  db = ${T.ownedBy}(${T.DATABASES}[0].name, request.db(db));`
+              : "  db = request.db(db);",
             "  events = request.events(events);",
           ]
         : []),

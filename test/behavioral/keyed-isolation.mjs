@@ -9,6 +9,11 @@
 //   retried      the same key then runs again and applies once
 //   replayed     the winner's key replays without running
 //
+// and under a key, on the same deployables:
+//
+//   gate         an `exists` gate reads on the transaction    → the wrapped `db`
+//   databases    a second database's rows are still its own   → its handle
+//
 //   DATABASE_URL=… node keyed-isolation.mjs      (from test/behavioral)
 //
 // `run-mikroorm.mjs` runs it after the corpus, so the MikroORM leg gates it.
@@ -56,46 +61,62 @@ async function freshDatabase(url, name) {
   return own.toString();
 }
 
-async function checkAdapter(databaseUrl, persistence) {
+/** Generate `source` for `persistence`, boot its deployable on an empty
+ *  database (and an empty one for each variable in `extra`) and run `body`
+ *  with a client for it. */
+async function booted(databaseUrl, persistence, source, { dir, name, extra = [] }, body) {
   const results = [];
-  const check = (name, ok, detail) => results.push({ name: `${persistence}: ${name}`, ok: !!ok, detail });
-  const genDir = mkdtempSync(join(tmpdir(), "loom-keyed-iso-"));
+  const check = (label, ok, detail) => results.push({ name: `${persistence}: ${label}`, ok: !!ok, detail });
+  const genDir = mkdtempSync(join(tmpdir(), `loom-${name}-`));
   let server;
   try {
-    const source = readFileSync(FIXTURE, "utf8").replace(
-      /__PLATFORM__/,
-      persistence === "mikroorm" ? "node { persistence: mikroorm }" : "node",
-    );
     const src = join(genDir, "system.ddd");
-    writeFileSync(src, source);
+    writeFileSync(
+      src,
+      source.replace(/__PLATFORM__/, persistence === "mikroorm" ? "node { persistence: mikroorm }" : "node"),
+    );
     const out = join(genDir, "out");
     execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", out], { stdio: "pipe" });
-    const deployable = join(out, "d");
+    const deployable = join(out, dir);
     execFileSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: deployable, stdio: "pipe" });
-    const url = await freshDatabase(databaseUrl, `keyed_iso_${persistence}`);
+    const url = await freshDatabase(databaseUrl, `${name}_${persistence}`);
+    const env = { ...process.env, DATABASE_URL: url };
+    for (const variable of extra)
+      env[variable] = await freshDatabase(databaseUrl, `${name}_${persistence}_${variable.toLowerCase()}`);
     const port = await probePort();
-    server = spawn("npm", ["run", "dev"], {
-      cwd: deployable,
-      stdio: "pipe",
-      detached: true,
-      env: { ...process.env, DATABASE_URL: url, PORT: String(port) },
-    });
+    env.PORT = String(port);
+    server = spawn("npm", ["run", "dev"], { cwd: deployable, stdio: "pipe", detached: true, env });
     let log = "";
     server.stdout.on("data", (d) => { log += d; });
     server.stderr.on("data", (d) => { log += d; });
     await waitForPort(port, 90_000);
 
     const api = `http://127.0.0.1:${port}/api`;
-    const post = async (path, body, key) => {
+    const send = async (method, path, body, key) => {
       const res = await fetch(api + path, {
-        method: "POST",
+        method,
         headers: { "content-type": "application/json", ...(key ? { "idempotency-key": key } : {}) },
-        body: JSON.stringify(body),
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
       return { status: res.status, body: await res.text() };
     };
-    const created = await post("/accounts", { name: "a", bal: 0 });
-    const id = JSON.parse(created.body).id;
+    const post = (path, body, key) => send("POST", path, body, key);
+    await body({ url, env, post, send, check, log: () => log.slice(-1500) });
+  } catch (err) {
+    check("harness", false, err instanceof Error ? err.stack : String(err));
+  } finally {
+    if (server) await stopServer(server);
+    rmSync(genDir, { recursive: true, force: true });
+  }
+  return results;
+}
+
+const idOf = (res) => JSON.parse(res.body).id;
+
+/** Two keyed requests at once on a `serializable` handler. */
+const checkIsolation = (databaseUrl, persistence) =>
+  booted(databaseUrl, persistence, readFileSync(FIXTURE, "utf8"), { dir: "d", name: "keyed_iso" }, async ({ url, post, check, log }) => {
+    const id = idOf(await post("/accounts", { name: "a", bal: 0 }));
     // Records the level each update runs at, and holds the row long enough for
     // the two requests to overlap.
     await query(url, `create table ledger.seen(level text);
@@ -108,7 +129,7 @@ async function checkAdapter(databaseUrl, persistence) {
 
     const [a, b] = await Promise.all([reserve("a"), reserve("b")]);
     const statuses = [a.status, b.status].sort();
-    check("refused: one of two concurrent serializable requests answers 500", statuses[0] === 200 && statuses[1] === 500 && (await balance()) === 1, { a, b, log: log.slice(-1500) });
+    check("refused: one of two concurrent serializable requests answers 500", statuses[0] === 200 && statuses[1] === 500 && (await balance()) === 1, { a, b, log: log() });
     const [winner, loser] = a.status === 200 ? ["a", "b"] : ["b", "a"];
     const won = a.status === 200 ? a : b;
     const retried = await reserve(loser);
@@ -117,18 +138,88 @@ async function checkAdapter(databaseUrl, persistence) {
     check("replayed: the winner's key answers the first answer and runs nothing", replayed.status === 200 && replayed.body === won.body && (await balance()) === 2, { replayed, won });
     const levels = (await query(url, "select distinct level from ledger.seen")).map((r) => r.level);
     check("level: every keyed write ran serializable", levels.length === 1 && levels[0] === "serializable", { levels });
-  } catch (err) {
-    check("harness", false, err instanceof Error ? err.stack : String(err));
-  } finally {
-    if (server) await stopServer(server);
-    rmSync(genDir, { recursive: true, force: true });
+  });
+
+// A gate that reads the database (`exists`), on a route that declares a level.
+// The only other free seat is the one the same transaction has just freed, so
+// the gate passes only when its read runs on that transaction.
+const GATE = `
+system KeyedGate {
+  subdomain Office {
+    context Desks has handlers {
+      aggregate Seat has crud {
+        name: string
+        taken: bool
+        operation free() { taken := false }
+        operation give() requires exists Seat as s where s.taken == false && s.id != this.id {
+          taken := true
+        }
+      }
+      command Free { seat: Seat id }
+      commandHandler Free(cmd: Free): bool {
+        let s = Seat.get(cmd.seat)
+        s.free()
+        return true
+      }
+      command Give { seat: Seat id }
+      commandHandler Give(cmd: Give): bool {
+        let s = Seat.get(cmd.seat)
+        s.give()
+        return true
+      }
+      workflow Swap transactional(serializable) {
+        create(seat: Seat id, other: Seat id) {
+          send Free { seat: other }
+          send Give { seat: seat }
+        }
+      }
+    }
   }
-  return results;
+  api DesksApi has routes(of: Office)
+  storage primary { type: postgres }
+  resource desksState { for: Desks, kind: state, use: primary }
+  deployable d { platform: __PLATFORM__ contexts: [Desks] dataSources: [desksState] serves: DesksApi port: 4000 }
 }
+language Domain { term Seat { plural: Seats } term Swap { plural: Swaps } }
+`;
+
+const checkGate = (databaseUrl, persistence) =>
+  booted(databaseUrl, persistence, GATE, { dir: "d", name: "keyed_gate" }, async ({ post, send, check, log }) => {
+    const seat = idOf(await post("/seats", { name: "A", taken: false }));
+    const other = idOf(await post("/seats", { name: "B", taken: true }));
+    const swapped = await post("/workflows/swap", { seat, other }, "swap-1");
+    const after = JSON.parse((await send("GET", `/seats/${seat}`)).body);
+    check("gate: an exists read under a key sees the transaction's own write", swapped.status === 204 && after.taken === true, { swapped, after, log: log() });
+  });
+
+/** A keyed request on a deployable keeping state in two databases. */
+const checkDatabases = (databaseUrl, persistence) =>
+  booted(
+    databaseUrl,
+    persistence,
+    readFileSync(join(REPO, "test", "fixtures", "corpus", "several-databases.ddd"), "utf8"),
+    { dir: "shop", name: "keyed_dbs", extra: ["DATABASE_URL_LEDGER"] },
+    async ({ env, post, check, log }) => {
+      const first = await post("/bills", { ref: "b1", amt: 2 }, "bill-1");
+      const again = await post("/bills", { ref: "b1", amt: 2 }, "bill-1");
+      const order = await post("/orders", { ref: "o1", amt: 5 }, "order-1");
+      const rows = async (url, table) => (await query(url, `select count(*)::int as n from ${table}`))[0].n;
+      check(
+        "databases: a keyed write of the second database lands there once, and the first one's beside it",
+        first.status === 201 && again.body === first.body && order.status === 201 &&
+          (await rows(env.DATABASE_URL_LEDGER, "billing.bills")) === 1 && (await rows(env.DATABASE_URL, "sales.orders")) === 1,
+        { first, again, order, log: log() },
+      );
+    },
+  );
 
 /** The checks for both adapters, against the server `databaseUrl` names. */
 export async function runKeyedIsolationChecks(databaseUrl) {
-  return [...(await checkAdapter(databaseUrl, "drizzle")), ...(await checkAdapter(databaseUrl, "mikroorm"))];
+  const results = [];
+  for (const persistence of ["drizzle", "mikroorm"])
+    for (const check of [checkIsolation, checkGate, checkDatabases])
+      results.push(...(await check(databaseUrl, persistence)));
+  return results;
 }
 
 /** Print the checks; returns how many failed. */

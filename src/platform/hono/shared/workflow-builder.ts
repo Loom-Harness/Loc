@@ -297,6 +297,7 @@ import {
   answerEmptyLine,
   answered,
   answerLines,
+  answerSchema,
   answersMasked,
   MASK_USER,
   refusalAnswers,
@@ -762,7 +763,6 @@ export function buildWorkflowsFile(
         },
         databaseOf(start.body),
         sys,
-        undefined,
         noticed.has(start.body.name),
       ),
       "",
@@ -792,8 +792,8 @@ export function buildWorkflowsFile(
       undefined,
       databaseOf(wf),
       sys,
-      beside,
       noticed.has(wf.name),
+      beside,
     ).map((l) => `  ${l}`);
     const database = databaseOf(wf);
     // On a deployable with several databases the route runs on its workflow's
@@ -1402,10 +1402,10 @@ function emitWorkflowRoute(
   database?: string,
   /** The system's tenancy, which decides the body's cross-tenant emits. */
   tenancy?: Pick<SystemIR, "tenancy">,
-  /** A named create routed beside the workflow's own start (`commandStarts`). */
-  beside?: string,
   /** A ui listens to this workflow's completion notice. */
   announced = false,
+  /** A named create routed beside the workflow's own start (`commandStarts`). */
+  beside?: string,
 ): string[] {
   // The body's emits that raise their event across tenants (`crossOrgEmits`).
   const routeCrossOrg = tenancy ? crossOrgEmits(tenancy, wf.statements) : NO_CROSS_ORG;
@@ -1448,7 +1448,7 @@ function emitWorkflowRoute(
     out.push(`    responses: {`);
     if (result && split) {
       out.push(
-        `      200: { description: "OK", content: { "application/json": { schema: ${split.successName} } } },`,
+        `      200: { description: "OK", content: { "application/json": { schema: ${answerSchema(split.successName, result.type, ctx)} } } },`,
       );
       for (const s of split.errorStatuses) {
         out.push(
@@ -1457,11 +1457,11 @@ function emitWorkflowRoute(
       }
     } else if (result && commandCreateReturnsSelf(wf)) {
       out.push(
-        `      200: { description: "OK", content: { "application/json": { schema: ${SCHEMA_NAMES.instanceResponse(wf.name)} } } },`,
+        `      200: { description: "OK", content: { "application/json": { schema: ${answerSchema(SCHEMA_NAMES.instanceResponse(wf.name), result.type, ctx)} } } },`,
       );
     } else if (result) {
       out.push(
-        `      200: { description: "OK", content: { "application/json": { schema: ${zodForResponse(result.type, false)} } } },`,
+        `      200: { description: "OK", content: { "application/json": { schema: ${answerSchema(zodForResponse(result.type, false), result.type, ctx)} } } },`,
       );
     } else {
       out.push(`      204: { description: "No content" },`);
