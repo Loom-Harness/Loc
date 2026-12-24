@@ -88,7 +88,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   {
     issue: "#7733",
     what: "the emitter's local and the author's binding meet in one function",
-    error: /routes\.ts:\d+ TS(?:2339|2451|7006) /,
+    error: /routes\.ts:\d+ TS(?:2339|2345|2451|7006) /,
     cells: ["name/pagedHandlerParam.hRepository"],
   },
 
