@@ -904,7 +904,7 @@ export function buildRoutesFile(
           `  page: z.coerce.number().int().min(1).max(${PAGED_MAX_PAGE}).default(${PAGED_DEFAULT_PAGE}),`,
           `  pageSize: z.coerce.number().int().min(1).max(${PAGED_MAX_PAGE_SIZE}).default(${PAGED_DEFAULT_PAGE_SIZE}),`,
           `  sort: z.enum([${[...sortableFields(agg), ""].map((f) => JSON.stringify(f)).join(", ")}]).default("id"),`,
-          `  dir: z.string().default("asc"),`,
+          `  dir: z.enum(["asc", "desc"]).default("asc"),`,
         );
       }
       lines.push(`}).openapi("${upperFirst(find.name)}Query");`);
@@ -2691,6 +2691,12 @@ const queryMismatch = (kind: QueryParamMismatchKind): string =>
  *  query mismatch sentence. */
 const QUERY_DATE = `z.string().date(${queryMismatch("date")})`;
 
+/** A wrapped string (`string?`, `string[]`) is guarded here: the plain required
+ *  field's guard goes on after its declared bounds (`emitWireSchema`), which a
+ *  wrapper no longer lets it reach. */
+export const guardString = (z: string, context: string): string =>
+  context !== "query" && z === PLAIN_STRING_BASE ? `${z}${NO_NUL}` : z;
+
 const QUERY_PRIMITIVE: Record<WirePrimitive, string> = {
   int: `z.coerce.number(${queryMismatch("integer")}).int(${queryMismatch("integer")})${INT32}`,
   long: `z.coerce.number(${queryMismatch("integer")}).int(${queryMismatch("integer")})${LONG_SAFE}`,
@@ -2777,15 +2783,19 @@ export function zodFor(t: TypeIR, context: "create-body" | "body" | "query" = "b
   if (info.isNullable) {
     // A NULLABLE collection keeps "omitted → null", so the create-body
     // collection default below must not fire inside it: `legs: Leg[]?` has to
-    // stay able to distinguish "not supplied" from "supplied empty".  Only the
-    // collection default is suppressed — the nullable-bool path is unchanged.
+    // stay able to distinguish "not supplied" from "supplied empty".  A `bool?`
+    // likewise takes no `false` default: an absent value is `null`.
     const inner = peelNullable(t);
     const innerContext =
-      context === "create-body" && wireTypeInfo(inner, "request").isCollection ? "body" : context;
-    return nullishZod(zodFor(inner, innerContext));
+      context === "create-body" &&
+      (wireTypeInfo(inner, "request").isCollection ||
+        (inner.kind === "primitive" && inner.name === "bool"))
+        ? "body"
+        : context;
+    return nullishZod(guardString(zodFor(inner, innerContext), context));
   }
   if (info.isCollection) {
-    const arr = `z.array(${zodFor(peelCollection(t), context)})`;
+    const arr = `z.array(${guardString(zodFor(peelCollection(t), context), context)})`;
     // A non-nullable collection in a CREATE body defaults to the empty array
     // when omitted — the wire half of `hasImplicitDefault`'s `array` arm
     // (audit #2864 G4).  Without it Hono alone marks the collection required

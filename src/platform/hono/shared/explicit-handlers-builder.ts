@@ -588,7 +588,7 @@ function emitPagedRunHandler(
     ...(run
       ? [
           `sort: ${sortZod(pagedRunSortColumns(h, ctx))}.default(${JSON.stringify(pagedRunSortDefault(h, ctx))})`,
-          `dir: z.string().default("asc")`,
+          `dir: z.enum(["asc", "desc"]).default("asc")`,
         ]
       : []),
   ];

@@ -10,6 +10,7 @@ import {
 } from "../../../ir/enrich/wire-projection.js";
 import { inputOnlyCreateParams } from "../../../ir/plan/input-only-create.js";
 import { unprintedMembers } from "../../../ir/plan/mask-points.js";
+import { neutralZero } from "../../../ir/plan/projection-fold.js";
 import { snapshottedAggregates } from "../../../ir/plan/snapshot.js";
 import type {
   AggregateIR,
@@ -623,10 +624,15 @@ function renderEntity(
       `  get ${DOMAIN_NAMES.ts.field(c.name)}(): ${containsGetterType(c)} { return this._${c.name}; }`,
     );
   }
+  // A model member named `inspect` keeps the name; the synthesized debug
+  // string then moves aside (`toString()` follows it).
+  const inspectTaken = [e.fields, e.contains, e.operations, e.functions].some((members) =>
+    members.some((m) => m.name === "inspect"),
+  );
+  const debugName = inspectTaken ? "_inspectText" : "inspect";
   for (const d of e.derived) {
-    getters.push(
-      `  get ${DOMAIN_NAMES.ts.field(d.name)}(): ${renderTsType(d.type)} { return ${renderTsExpr(d.expr)}; }`,
-    );
+    const member = d.name === "inspect" ? debugName : DOMAIN_NAMES.ts.field(d.name);
+    getters.push(`  get ${member}(): ${renderTsType(d.type)} { return ${renderTsExpr(d.expr)}; }`);
   }
   // Host-language debug-string hooks delegate to the `inspect` getter
   // emitted by the loop above.  Two slots: `toString()` for
@@ -635,8 +641,10 @@ function renderEntity(
   // structural form so library consumers see a consistent debug
   // representation regardless of the call shape.
   if (e.derived.some((d) => d.name === "inspect")) {
-    getters.push(`  toString(): string { return this.inspect; }`);
-    getters.push(`  [Symbol.for("nodejs.util.inspect.custom")](): string { return this.inspect; }`);
+    getters.push(`  toString(): string { return this.${debugName}; }`);
+    getters.push(
+      `  [Symbol.for("nodejs.util.inspect.custom")](): string { return this.${debugName}; }`,
+    );
   }
 
   // An event-sourced root's applier may build a part through a `function`, so
@@ -1035,15 +1043,22 @@ function renderEntity(
   // ONCE after `_init` has emitted-and-folded the creation event(s), so they
   // guard the initial folded state — matching the fold-then-check order the
   // Java/Python backends use.
-  // The pre-fold shell carries the id and every collection, empty: an applier's
-  // `+=` pushes onto the field, and no applier is obliged to assign it first.
+  // The pre-fold shell carries the id and every field's start: no applier is
+  // obliged to assign a field, so each starts at its declared default, else
+  // `null` when optional, else its type's zero.  A required field whose type
+  // has no zero (a datetime, an enum, an id, a value object) is left unset.
   // Both ways an event-sourced aggregate comes to life (`create` and
   // `_fromEvents`) start from this literal.
   const emptyShell = (id: string): string =>
     `{ ${[
       id,
-      ...e.fields.filter((f) => f.type.kind === "array").map((f) => `${f.name}: []`),
-      ...e.contains.filter((c) => c.collection).map((c) => `${c.name}: []`),
+      ...e.fields.flatMap((f) => {
+        const start = shellStart(f);
+        return start === undefined ? [] : [`${f.name}: ${start}`];
+      }),
+      ...e.contains.flatMap((c) =>
+        c.collection ? [`${c.name}: []`] : c.optional ? [`${c.name}: null`] : [],
+      ),
     ].join(", ")} } as unknown as ${stateLiteral}`;
   const esCreate = e.creates?.[0];
   const esCreateFactory =
@@ -1385,4 +1400,25 @@ function renderEntity(
     ...esCreateFactory,
     "}",
   );
+}
+
+/** What an event-sourced field holds before any event has assigned it. */
+function shellStart(f: FieldIR): string | undefined {
+  if (f.default) return renderTsExpr(f.default);
+  if (f.optional || f.type.kind === "optional") return "null";
+  switch (neutralZero(f.type)) {
+    case "int":
+    case "decimal":
+      return "0";
+    case "money":
+      return `new ${T.Decimal}(0)`;
+    case "bool":
+      return "false";
+    case "string":
+      return `""`;
+    case "list":
+      return "[]";
+    case undefined:
+      return undefined;
+  }
 }

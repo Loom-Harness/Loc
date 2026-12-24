@@ -157,7 +157,7 @@ export function foldRowHoldsValue(f: FieldIR): boolean {
   return f.optional !== true && f.type.kind !== "optional";
 }
 
-function neutralZero(t: TypeIR): FoldRowZero | undefined {
+export function neutralZero(t: TypeIR): FoldRowZero | undefined {
   if (t.kind === "array") return "list";
   if (t.kind !== "primitive") return undefined;
   switch (t.name) {

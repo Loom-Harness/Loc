@@ -437,7 +437,12 @@ function pagingParameters(sort: Schema): Schema[] {
       },
     },
     { name: "sort", in: "query", required: false, schema: sort },
-    { name: "dir", in: "query", required: false, schema: { type: "string", default: "asc" } },
+    {
+      name: "dir",
+      in: "query",
+      required: false,
+      schema: { type: "string", enum: ["asc", "desc"], default: "asc" },
+    },
   ];
 }
 

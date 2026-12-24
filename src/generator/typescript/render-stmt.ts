@@ -220,6 +220,31 @@ function tsStmtTarget(
   auditOwner?: string,
 ): LiveStmtTarget {
   const rx = (e: ExprIR): string => renderTsExpr(e, exprCtx);
+  // `n += v` on a scalar is arithmetic (only an event applier reaches this; an
+  // operation body refuses it), rendered as `n := n + v` would be.
+  const compound = (
+    st: Extract<StmtIR, { kind: "add" | "remove" }>,
+    op: "+" | "-",
+    ix: { prov: number },
+  ): string => {
+    const current: ExprIR = {
+      kind: "ref",
+      name: st.target.segments[0]!,
+      refKind: "this-prop",
+      type: st.elementType,
+    };
+    const value = rx({
+      kind: "binary",
+      op,
+      left: current,
+      right: st.value,
+      leftType: st.elementType,
+      rightType: st.elementType,
+      resultType: st.elementType,
+    });
+    const base = `${INDENT}${renderPath(st.target)} = ${value};`;
+    return withTrace(base, st.prov, st.target, st.value, emitProvenance, ix.prov, st.elementType);
+  };
   return {
     backendName: "TS",
     // PRESERVED INCONSISTENCY (audit C1): node numbers statement temps by
@@ -258,6 +283,7 @@ function tsStmtTarget(
 
     add: (s, ix) => {
       const path = renderPath(s.target);
+      if (!s.collection) return compound(s, "+", ix);
       // An `X id[]` is a set (its join table is keyed by the pair): appending a
       // member already held changes nothing, in memory as in the store.
       const base =
@@ -268,10 +294,11 @@ function tsStmtTarget(
     },
 
     remove: (s, ix) => {
+      if (!s.collection) return compound(s, "-", ix);
       const path = renderPath(s.target);
       const value = rx(s.value);
       // `xs -= v` removes every element equal to `v`, in place.
-      const eq = s.collection ? removeElementEquals(s.elementType, "__rm") : "e === __rm";
+      const eq = removeElementEquals(s.elementType, "__rm");
       const base = `${INDENT}{ const __rm = ${value}; const __kept = ${path}.filter((e) => !(${eq})); ${path}.splice(0, ${path}.length, ...__kept); }`;
       return withTrace(base, s.prov, s.target, s.value, emitProvenance, ix.prov);
     },

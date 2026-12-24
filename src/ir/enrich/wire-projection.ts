@@ -248,7 +248,15 @@ export type CreateOmissionValue =
 export function createOmissionValue(f: FieldIR): CreateOmissionValue {
   if (f.default !== undefined) return { kind: "default", expr: f.default };
   const base = f.type.kind === "optional" ? f.type.inner : f.type;
-  if (base.kind === "primitive" && base.name === "bool") return { kind: "false" };
+  // A `bool?` omits to `null`: an absent value is `null` (D-ABSENCE-MODEL).
+  if (
+    base.kind === "primitive" &&
+    base.name === "bool" &&
+    f.type.kind !== "optional" &&
+    !f.optional
+  ) {
+    return { kind: "false" };
+  }
   // A NON-nullable collection omits to the empty collection; a nullable one
   // keeps omitting to `null`, so `legs: Leg[]?` still distinguishes "not
   // supplied" from "supplied empty".  Order matters: the nullable test is the
