@@ -722,11 +722,9 @@ export type CallTarget =
         startsWorkflow?: string;
         /** What an explicit `route` answers: its handler's return type.  Absent on every other kind. */
         responseType?: TypeIR;
-        /** The operation is NAMED, not called (`OperationForm { SalesApi.shipOrder }`): the form
-         *  supplies its arguments, so `args` is empty and the argument check does not apply. */
+        /** NAMED, not called (`OperationForm { SalesApi.shipOrder }`): the form supplies the args. */
         bare?: true;
-        /** A `find` that answers one page of rows (`paged<T>`): the call also takes the paging
-         *  controls (`pagingControls`, `ir/plan/page-calls.ts`). */
+        /** A `find` answering one page: the call also takes `pagingControls` (`ir/plan/page-calls.ts`). */
         paged?: true;
       };
     }
