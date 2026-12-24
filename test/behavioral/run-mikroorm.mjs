@@ -46,6 +46,7 @@ import { startSidecars } from "../support/fakes/index.mjs";
 import { makeCaseLoop } from "./case-loop.mjs";
 import { makeWireGate, recorderPreamble } from "./wire-differential.mjs";
 import { startMockIssuer } from "./oidc-mock.mjs";
+import { runDbMigrateChecks } from "./db-migrate.mjs";
 
 /** In-process mock OIDC issuer, started when the corpus has an `auth {}` case. */
 let oidc = null;
@@ -135,6 +136,8 @@ const MIKRO_SKIP = {
   // always-false FilterQuery contradiction and `getById` carries the
   // write-scope existence pre-guard, so the fixture boots and its responses are
   // diffed against the same canonical golden the drizzle leg produces.)
+  "hidden-dead-letter":
+    "#8061: a handler that reads `DeadLetter` answers 500 on this adapter",
 };
 
 /** The further databases of a deployable that keeps state in several (the
@@ -476,4 +479,17 @@ await oidc?.stop();
 
 const wireBad = await wire.finish();
 
-process.exit(loop.finish(wireBad));
+// `npm run db:migrate` over two databases (db-migrate.mjs), on both adapters:
+// this leg has the Postgres it needs.
+let migrateFailed = 0;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("db-migrate"))) {
+  process.stdout.write("\n▶ db-migrate\n");
+  const checks = await runDbMigrateChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) migrateFailed = 1;
+}
+
+process.exit(loop.finish(wireBad) || migrateFailed);

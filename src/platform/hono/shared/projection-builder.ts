@@ -53,6 +53,7 @@ import type {
 } from "../../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser, isMaterializedProjection } from "../../../ir/types/loom-ir.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
+import { isNeverRead } from "../../../ir/util/wire-access.js";
 import {
   reasonPhrase,
   wireCode,
@@ -575,7 +576,7 @@ function emitProjectionReaders(
   const rowType = storedProjectionRow(p);
   const instants = rawInstantFields(p.wireShape);
   const decimals = rawDecimalFields(p.wireShape);
-  const nest = needsWireProjection(p.wireShape, ctx) || foldTenancyFor(p) !== undefined;
+  const nest = answersNamedColumns(p, ctx);
   // The principal is read once: whoever the frame runs as.
   const scoped = foldTenancyFor(p) !== undefined;
   const principal = scoped ? [`  const user = ${TS.requireCurrentUser}();`] : [];
@@ -617,6 +618,14 @@ function emitProjectionReaders(
     "",
   ];
 }
+
+/** Whether a stored row holds more than the projection serves, or in another
+ *  form (a tenant column, a flattened value object, a column no read
+ *  discloses): each served column is then named. */
+const answersNamedColumns = (p: ProjectionIR, ctx: EnrichedBoundedContextIR): boolean =>
+  needsWireProjection(p.wireShape, ctx) ||
+  foldTenancyFor(p) !== undefined ||
+  p.stateFields.some(isNeverRead);
 
 /** `read<P>Rows` — every row of a folded projection, under its read scope. */
 export function projectionRowsReaderName(p: { name: string }): string {
@@ -661,7 +670,7 @@ function emitProjectionRoutes(
     // `Date` canonicalised on the way out), a flattened value object, or a
     // scoped fold's tenant columns; otherwise the rows go out as they are.
     const instants = rawInstantFields(p.wireShape);
-    const nest = needsWireProjection(p.wireShape, ctx) || foldTenancyFor(p) !== undefined;
+    const nest = answersNamedColumns(p, ctx);
     const problemLine = (status: number): string =>
       `        ${status}: { description: ${JSON.stringify(reasonPhrase(status))}, content: { "application/problem+json": { schema: ${TS.ProblemDetails} } } },`;
     // A read is mounted only where the deployable serves it
