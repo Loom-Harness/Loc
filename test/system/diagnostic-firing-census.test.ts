@@ -1917,21 +1917,6 @@ system S {
   }
 }`),
 
-  "loom.e2e-frozen-history-list": withPlurals(`
-system S {
-  subdomain D { context C has handlers {
-    policy { read AuditEntry requires true }
-    aggregate Product is changeAudited has crud { sku: string }
-  } }
-  api A has routes(of: D)
-  storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
-  deployable d { platform: python, contexts: [C], dataSources: [st], serves: A, port: 4100 }
-  test e2e "t" against d {
-    let p = api.products.create({ sku: "W-1" })
-    expect(api.products.history(p).total).toBe(1)
-  }
-}`),
   "loom.e2e-missing-required-field": withPlurals(`
 system S {
   subdomain D { context C has handlers {
@@ -2797,15 +2782,6 @@ system S {
       let t = Thing.get(tid)
       t.rename("x")
     }`),
-  "loom.history-read-unpaged": repoOnly(`    aggregate Thing has crud {
-      name: string
-      operation rename(n: string) audited { name := n }
-    }
-    queryHandler ThingTrail(tid: Thing id): AuditEntry[] {
-      let h = Thing.history(tid)
-      return h
-    }
-   `),
   // Two contexts one deployable hosts, each declaring an `Order` aggregate.
   "loom.hosted-type-name-collision": `
 system S {
