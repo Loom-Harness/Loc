@@ -623,7 +623,7 @@ ui Web has pages(of: [SalesApi]), home {
 | `action`, `navigate`, `toast`, `match await` | A named handler is the only home of an effect: a state write, a store action, a view effect or an API call. `match await` runs a write inside an action and matches its result. | today |
 | `signOut()` | A view effect like `navigate()` and `toast()`, legal only in an action body, under `auth: ui`. Sign-out is the author's own action calling it. | today |
 | `action` declared on the `ui` itself | Shared by the frame's regions and the pages. The scaffold writes the sign-out action there, into the frame it writes as visible source. | coming |
-| Scaffolded pages (`has pages(of: …)`, `has home`): list, details, new, workflow forms, home with dashboard tiles | Full bodies as plain source; `unfold` ejects them. A payload-typed `create` parameter shows as a nested field group in a scaffolded `WorkflowForm`. | today, changing |
+| Scaffolded pages (`has pages(of: …)`, `has home`): list, details, new, workflow forms, home with dashboard tiles, and the ui's `frame:` | Full bodies as plain source; `unfold` ejects them. A payload-typed `create` parameter shows as a nested field group in a scaffolded `WorkflowForm`. | today, changing |
 | Design packs (`designs/<family>/<vNN>`) | `shadcn` is the reference pack; the other packs are frozen. A `theme {}` token a pack cannot honour is an error. | today, changing |
 | Data cache | TanStack Query v5 on the web targets (stale after 5 s, one retry). | today |
 | `component X(…) extern`, `function f(x: int): string extern from "./f"` | Hand-written UI units; `extern` follows the whole signature. | today, changing |

@@ -13,6 +13,7 @@
 // page" (angular, phoenix) don't list it twice.
 
 import { navLinkGate } from "../../ir/plan/nav-link-gate.js";
+import { replacesShell } from "../../ir/plan/page-frame.js";
 import type { BoundedContextIR, PageIR, UiIR } from "../../ir/types/loom-ir.js";
 import { areaQualifiedName, classifyPage, type PageNameCtx } from "../../ir/util/page-kind.js";
 import {
@@ -287,6 +288,7 @@ export function requiresJsField(page: PageIR, authUi: boolean): { requiresJs?: s
  *  cannot disagree.  Derived from the same sidebar the shell renders (no
  *  default sections: those are scaffold-labelled, never name-labelled). */
 export function navPageNameFallbacks(ui: UiIR, nameCtx: PageNameCtx): PageIR[] {
+  if (replacesShell(ui)) return [];
   const out = new Set<PageIR>();
   const sections = deriveSidebarFromUi(ui, nameCtx, false, [], { nameLabelKeys: true }) ?? [];
   for (const entry of sections.flatMap((s) => s.entries)) {

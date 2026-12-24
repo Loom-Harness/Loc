@@ -1504,15 +1504,20 @@ export function objectLit(fields: { name: string; value: Expression }[]): Object
 }
 
 /** A record construction `Record { field: <expr>, … }` (grammar `BuilderCall`):
- *  the scaffolded permission query answers `CanResult { allowed: … }`. */
+ *  the scaffolded permission query answers `CanResult { allowed: … }`.  An entry
+ *  with no name is positional, as a walker primitive's children are. */
 export function builderCall(
   type: string,
-  fields: { name: string; value: Expression }[],
+  fields: { name?: string; value: Expression }[],
 ): BuilderCall {
   const origin = currentOrigin();
   const entries = fields.map((f) => {
     const node = tag(
-      mkBuilderEntry({ $type: "BuilderEntry", name: f.name, value: f.value }),
+      mkBuilderEntry({
+        $type: "BuilderEntry",
+        value: f.value,
+        ...(f.name === undefined ? {} : { name: f.name }),
+      }),
       origin,
     );
     setContainer(f.value, node, "value");
