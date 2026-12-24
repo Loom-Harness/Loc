@@ -2,7 +2,7 @@
 // parse of its wire text.
 
 import { T } from "../../../../generator/typescript/ts-symbols.js";
-import type { EnrichedBoundedContextIR, TypeIR } from "../../../../ir/types/loom-ir.js";
+import type { EnrichedBoundedContextIR, ExprIR, TypeIR } from "../../../../ir/types/loom-ir.js";
 import { enumPool } from "../../../../ir/util/reachable-types.js";
 import { QUERY_BOOL, requiredParam, zodFor } from "../routes-builder.js";
 
@@ -54,3 +54,15 @@ export function wireKey(wire: string): string {
 export function sortZod(columns: readonly string[] | undefined): string {
   return columns ? `z.enum(${JSON.stringify(columns).replace(/,/g, ", ")})` : "z.string()";
 }
+
+/** One handler param as the route builds it: a record param is an object
+ *  literal of its field slots, every other param one wire-coerced local. */
+export type Materialised =
+  | { kind: "scalar"; name: string }
+  | {
+      kind: "record";
+      name: string;
+      fields: { field: string; type: TypeIR; patched?: boolean; default?: ExprIR }[];
+      /** Filling a server-sourced default reads the principal. */
+      readsPrincipal: boolean;
+    };

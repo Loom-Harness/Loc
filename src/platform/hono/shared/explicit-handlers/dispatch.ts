@@ -139,6 +139,11 @@ export interface DispatchBlock {
   onDatabase(database: string): string[];
 }
 
+/** `dispatch<Record>` — the one generated entry a request record is
+ *  dispatched through: the handler's body (its repositories, transaction,
+ *  saves, events and result) with the HTTP edge left to the caller.  The
+ *  route binds the record and answers the result; a later caller (the
+ *  command bus, a workflow `send`) calls the same function. */
 export function dispatchFunction(
   context: string,
   record: string,
