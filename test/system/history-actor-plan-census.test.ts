@@ -20,6 +20,7 @@ import {
 } from "../../src/ir/plan/history-actor.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 const ROOT = path.resolve(__dirname, "../..");
 
@@ -40,14 +41,6 @@ const VOCABULARY = new RegExp(
     `["'\`]${HISTORY_PSEUDONYM.prefix}["'\`]`,
   ].join("|"),
 );
-
-function sources(dir: string): string[] {
-  return fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap((e) => {
-    const rel = path.posix.join(dir, e.name);
-    if (e.isDirectory()) return e.name === "generated" ? [] : sources(rel);
-    return e.name.endsWith(".ts") ? [rel] : [];
-  });
-}
 
 const MODEL = (membership: boolean) => `
 system S {
@@ -76,7 +69,7 @@ system S {
 `;
 
 describe("history-actor plan census", () => {
-  const files = sources("src");
+  const files = liveSourceFiles("src");
 
   it("reaches the source tree", () => {
     expectReach("source files", files.length, 500);
@@ -135,8 +128,8 @@ describe("history-actor plan census", () => {
         .replace(" tenant: user.tenantId", ""),
     );
     expect([...out.keys()].filter((p) => p.endsWith("audit/actors.store.ts"))).toEqual([]);
-    const routes = [...out].find(([p]) => p.endsWith("/note.routes.ts"))?.[1] ?? "";
-    expect(routes).toContain("export async function readNoteHistory");
-    expect(routes).not.toContain("resolveHistoryActors");
+    const reads = [...out].filter(([p]) => /\/(note\.history\.query|history\.store)\.ts$/.test(p));
+    expect(reads.map(([p]) => p.split("/").pop())).toContain("note.history.query.ts");
+    for (const [p, text] of reads) expect(text, p).not.toContain("resolveHistoryActors");
   });
 });

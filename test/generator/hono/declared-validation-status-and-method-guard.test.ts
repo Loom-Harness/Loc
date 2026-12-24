@@ -135,7 +135,7 @@ describe("hono static sub-paths — a wrong verb answers 405, not the {id} valid
     );
     expect(index).toContain('app.use("/api/*", async (c, next) => {');
     expect(index).toContain('allow: allow.join(", ")');
-    expect(index).toContain("frameworkProblemBody(405,");
+    expect(index).toContain("frameworkProblemFields(405,");
     // BEFORE every router: the `@hono/zod-openapi` param validator runs inside
     // the matched route's own handler chain, so a guard registered after the
     // router holding `/{id}` has already lost — the 422 is on the wire.

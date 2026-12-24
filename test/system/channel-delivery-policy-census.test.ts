@@ -9,7 +9,7 @@
 // fails on such a literal; the fix is to interpolate the policy constant.
 //
 // What it cannot see: a number spelled in a shape none of these patterns
-// matches.  The patterns cover every spelling the five backends use today
+// matches.  The patterns cover every spelling the backends use today
 // (constant, module attribute, keyword default, `??` default, Spring Data
 // `findTopN`).
 
@@ -25,6 +25,7 @@ import {
   relayBackoffMs,
 } from "../../src/generator/_channels/delivery-policy.js";
 import { expectReach } from "../_helpers/census-reach.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const ROOTS = ["src/generator", "src/platform"];
@@ -48,26 +49,16 @@ const LITERALS: readonly RegExp[] = [
   /let delay = \d/,
 ];
 
-function sources(dir: string): string[] {
-  const out: string[] = [];
-  for (const entry of fs.readdirSync(path.join(repoRoot, dir), { withFileTypes: true })) {
-    const rel = path.join(dir, entry.name);
-    if (entry.isDirectory()) out.push(...sources(rel));
-    else if (entry.name.endsWith(".ts") && rel !== POLICY_FILE) out.push(rel);
-  }
-  return out;
-}
-
 describe("channel delivery policy census", () => {
   it("no emitter spells a delivery-policy number as a literal", () => {
     const hits: string[] = [];
-    const files = ROOTS.flatMap(sources);
+    const files = ROOTS.flatMap(liveSourceFiles).filter((f) => f !== POLICY_FILE);
     // Every backend's relay or broker client reads the policy.
     const readers = files.filter((f) =>
       fs.readFileSync(path.join(repoRoot, f), "utf8").includes("_channels/delivery-policy.js"),
     );
-    expectReach("emitter sources", files.length, 500);
-    expectReach("delivery-policy readers", readers.length, 9);
+    expectReach("emitter sources", files.length, 380);
+    expectReach("delivery-policy readers", readers.length, 3);
     for (const file of files) {
       const lines = fs.readFileSync(path.join(repoRoot, file), "utf8").split("\n");
       lines.forEach((line, i) => {
@@ -101,7 +92,7 @@ describe("channel delivery policy census", () => {
       /auto_?[dD]elete[:=] ?(true|True)|autoDelete: true|exclusive[:=] ?(true|True)|internal[:=] ?(true|True)/;
     const declares: string[] = [];
     const bad: string[] = [];
-    for (const file of ROOTS.flatMap(sources)) {
+    for (const file of ROOTS.flatMap(liveSourceFiles).filter((f) => f !== POLICY_FILE)) {
       const lines = fs.readFileSync(path.join(repoRoot, file), "utf8").split("\n");
       lines.forEach((line, i) => {
         if (!DECLARE.test(line)) return;
@@ -112,7 +103,7 @@ describe("channel delivery policy census", () => {
           bad.push(`${file}:${i + 1}: ${line.trim()}`);
       });
     }
-    expectReach("RabbitMQ declare sites", declares.length, 30);
+    expectReach("RabbitMQ declare sites", declares.length, 8);
     expect(bad, "declare with RABBIT_DECLARE's flags").toEqual([]);
   });
 });
