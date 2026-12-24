@@ -41,6 +41,7 @@ import {
   presenceSides,
   renderWorkflowStmtChunks,
 } from "../../../generator/_workflow/stmt-target.js";
+import { aggregateWireRef } from "../../../generator/typescript/aggregate-wire-names.js";
 import { tsTodayCalendarDate } from "../../../generator/typescript/codec-spelling.js";
 import type { OpFragment } from "../../../generator/typescript/emit/aggregate.js";
 import {
@@ -74,8 +75,10 @@ import {
   answerHeld,
   heldRead,
   heldType,
+  type ReadsOn,
   readHeld,
   recordedAnswer,
+  recordsRow,
   servedArg,
   servedParam,
   servedStateLines,
@@ -264,7 +267,7 @@ import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { commandMiddlewareLines, commandNameIn, pgIsolationLevel } from "./command-entry.js";
 import { writesCanTripDanglingReference } from "./dangling-reference.js";
 import { nodeHasDomainFloorAnswer } from "./domain-floor.js";
-import { heldLocal, recordsInstances } from "./handler-reads.js";
+import { heldLocal, recordsHistory, recordsInstances } from "./handler-reads.js";
 import { reviveTs } from "./json-revive.js";
 import { projectionRowReaderName, projectionRowsReaderName } from "./projection-builder.js";
 import {
@@ -1622,11 +1625,27 @@ function emitWorkflowRoute(
     corrParam && codecStateFields(wf, ctx).length > 0
       ? `((row) => (${instanceRowWire(wf, ctx, "row")}))(${stateHelper("rowOf", wf)}(state))`
       : instanceRowWire(wf, ctx, "state");
+  // A row the start answers is recorded on the transaction that wrote it.
+  const home = declarerIn(ctx, "workflows", wf);
+  const answersOn = (): ReadsOn => (handle === "tx" ? "transaction" : "request");
+  const selfAnswer = (): string =>
+    recordsInstances(wf, ctx)
+      ? recordedAnswer(
+          `{ ${serveInstanceName(wf)}(state${servedArg}); return ${selfRow}; }`,
+          wf.name,
+          answersOn(),
+        )
+      : selfRow;
+  const answersRow = (name: string): AnsweredRow => {
+    const agg = home.aggregates.find((a) => a.name === name);
+    if (!agg || !recordsRow(agg, home)) return {};
+    return { recorded: (answer) => recordedAnswer(answer, wf.name, answersOn()) };
+  };
   const resultAssign = (ind: string): string[] =>
     er
       ? [
           ...entryResultLines(er, renderValue, ind, (leaf, rendered, pad) => [
-            `${pad}workflowResult = ${taggedEntryValue(leaf, rendered, repoVarByAgg, selfRow, maskedAggregates(ctx))};`,
+            `${pad}workflowResult = ${taggedEntryValue(leaf, rendered, repoVarByAgg, selfAnswer(), maskedAggregates(ctx), answersRow)};`,
           ]),
           // An error rolls the whole command back: leave the transaction by
           // throwing the request's rollback marker.
@@ -1634,7 +1653,7 @@ function emitWorkflowRoute(
         ]
       : result
         ? [
-            `${ind}workflowResult = ${commandCreateReturnsSelf(wf) ? selfRow : renderValue(result.value)};`,
+            `${ind}workflowResult = ${commandCreateReturnsSelf(wf) ? selfAnswer() : renderValue(result.value)};`,
           ]
         : [];
   // The body's one write point (`workflowWritePoint`): a `transactional`
@@ -1972,6 +1991,11 @@ export function savedRow(aggregate: string, rendered: string, repo: string): str
   return `await ${repo}.getById(${T.Ids}.${aggregate}Id(String(${rendered}.id)))`;
 }
 
+/** How an answered aggregate leaves: through `recorded` where its reads are. */
+interface AnsweredRow {
+  readonly recorded?: (answer: string) => string;
+}
+
 /** One answered value, tagged with the declared variant it produces: a scalar
  *  wraps `value`, a payload / error spreads its fields, an aggregate spreads
  *  its wire projection (`toWire`, read after the body's saves), and the
@@ -1982,6 +2006,7 @@ function taggedEntryValue(
   repoVarByAgg: ReadonlyMap<string, string>,
   selfRow: string,
   masked: ReadonlySet<string>,
+  answersRow: (aggregate: string) => AnsweredRow,
 ): string {
   const tag = JSON.stringify(leaf.arm.tag);
   switch (leaf.arm.kind) {
@@ -1996,6 +2021,10 @@ function taggedEntryValue(
       // It is the response body, so a masked aggregate goes out redacted for
       // the ambient caller.
       const read = savedRow(leaf.arm.name, rendered, repo);
+      const { recorded } = answersRow(leaf.arm.name);
+      const caller = masked.has(leaf.arm.name) ? `, ${TS.requireCurrentUser}()` : "";
+      if (recorded)
+        return `{ type: ${tag}, ...(${recorded(`${aggregateWireRef(leaf.arm.name)}(${read}${caller}${servedArg})`)}) }`;
       const wire = masked.has(leaf.arm.name)
         ? `${repo}.toWireMasked(${read}, ${TS.requireCurrentUser}())`
         : `${repo}.toWire(${read})`;
@@ -2209,6 +2238,10 @@ function boundRead(
   ];
 }
 
+/** The function naming an instance of `wf` to the answer it goes into. */
+const serveInstanceName = (wf: { readonly name: string }): string =>
+  `serve${DOMAIN_NAMES.ts.type(wf.name)}`;
+
 function emitInstanceReaders(
   wf: WorkflowIR,
   ctx: EnrichedBoundedContextIR,
@@ -2259,7 +2292,7 @@ function emitInstanceReaders(
   /** `value`, held with the rows `serve` names where they are recorded. */
   const handed = (value: string, serve: string): string =>
     recorded ? heldRead(`{ ${serve} return ${value}; }`) : value;
-  const serveRow = `serve${DOMAIN_NAMES.ts.type(wf.name)}`;
+  const serveRow = serveInstanceName(wf);
   const served = recorded
     ? [
         "/** Names an instance to the answer it goes into. */",
@@ -4945,6 +4978,7 @@ export function honoWorkflowStmtTarget(
       const agg = ctx.aggregates.find((a) => a.name === st.aggName);
       if (!agg) throw new Error(`history read over unknown aggregate '${st.aggName}'`);
       const name = DOMAIN_NAMES.ts.binding(st.name);
+      const id = renderArg(st.id);
       const reader = ref(tsNamed(`${routesModule(agg.name)}`, historyReaderName(agg)));
       const masked = historyNeedsPrincipal(ctx.payloads, agg);
       const user = `__${name}User`;
@@ -4954,8 +4988,13 @@ export function honoWorkflowStmtTarget(
               `${indent}const ${user} = (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser") ?? null;`,
             ]
           : []),
-        `${indent}const ${name} = await ${reader}(${historyReaderArgs(ctx.payloads, agg, "db", handleOf(st.repoName), renderArg(st.id), user)});`,
-        `${indent}if (!${name}) ${tsNotFoundThrow(agg.name, renderArg(st.id))}`,
+        ...boundRead(
+          st.name,
+          `await ${reader}(${historyReaderArgs(ctx.payloads, agg, "db", handleOf(st.repoName), id, user)})`,
+          recordsHistory(st.aggName, ctx as EnrichedBoundedContextIR),
+          indent,
+          (v) => `if (!${v}) ${tsNotFoundThrow(agg.name, id)}`,
+        ),
       ];
     },
     // A workflow's instance rows through the module-scope instance readers in

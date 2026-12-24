@@ -15,7 +15,7 @@ import { tsNamed } from "../../../generator/_imports/ts.js";
 import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
 import type { WorkflowStmtTarget } from "../../../generator/_workflow/stmt-target.js";
 import { NODE_MODULES } from "../../../generator/typescript/layout.js";
-import { answerHeld, recordsState } from "../../../generator/typescript/read-record.js";
+import { answerHeld, recordsRow, recordsState } from "../../../generator/typescript/read-record.js";
 import { recordMembers } from "../../../generator/typescript/record-wire.js";
 import {
   type CommandHandlerIR,
@@ -25,7 +25,7 @@ import {
   type QueryHandlerIR,
   type WireField,
 } from "../../../ir/types/loom-ir.js";
-import { declarerIn } from "../../../ir/util/merge-contexts.js";
+import { declarerIn, mergedFrom } from "../../../ir/util/merge-contexts.js";
 import { walkExprDeep, walkWorkflowStmtExprsDeep } from "../../../ir/util/walk.js";
 import { needsRevival, reviveRecordTs } from "./json-revive.js";
 import {
@@ -73,6 +73,10 @@ export const recordsInstances = (
   wf: { readonly name: string },
   ctx: EnrichedBoundedContextIR,
 ): boolean => recordsState({ kind: "workflow", name: wf.name }, declarerIn(ctx, "workflows", wf));
+
+/** Whether a history read of the aggregate `name` hands its entries over held. */
+export const recordsHistory = (name: string, ctx: EnrichedBoundedContextIR): boolean =>
+  mergedFrom(ctx).some((c) => c.aggregates.some((a) => a.name === name && recordsRow(a, c)));
 
 /** The local a body keeps the held rows of the read `name` in. */
 export const heldLocal = (name: string): string => `__${name}Held`;
@@ -144,6 +148,10 @@ export function rowReads<T extends WorkflowStmtTarget>(
           (name) => target.projectionLet({ ...st, name }, indent),
           indent,
         );
+      },
+      historyLet: (st, indent) => {
+        const lines = target.historyLet(st, indent);
+        return recordsHistory(st.aggName, ctx) ? heldAs(st.name, st.name, lines) : lines;
       },
       instanceLet: (st, indent) =>
         inDomain(

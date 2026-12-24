@@ -6,6 +6,8 @@ import {
   type DisclosedField,
   dataSubject,
   entryDisclosures,
+  partAnswers,
+  recordedPart,
 } from "../../plan/disclosures.js";
 import { entrySurface } from "../../plan/entry-surface.js";
 import {
@@ -45,7 +47,8 @@ import {
 //   - over what each entry can disclose (`src/ir/plan/disclosures.ts`), where
 //     an observer would record it: `loom.disclosure-subject-unresolved` when
 //     nothing says whose data a field is, and `loom.disclosure-unnamed` when
-//     it leaves with no row to name, in a grouped projection or as a copy;
+//     it leaves with no row to name: in a grouped projection, as a copy, or in
+//     a part answered without its aggregate;
 //   - `loom.observe-read-unsupported`: no live backend renders one yet.  The
 //     frozen ones refuse it with `loom.target-frozen-unsupported`.
 // ---------------------------------------------------------------------------
@@ -217,6 +220,22 @@ export function validateDisclosures(sys: SystemIR, diags: LoomDiagnostic[]): voi
       }
     }
     for (const ctx of contexts) {
+      for (const { handler, part, root } of partAnswers(ctx)) {
+        const lacks = recordedPart(part, root, ctx)?.unnamed;
+        if (!lacks) continue;
+        reportUnnamed(
+          diagMessage("loom.disclosure-unnamed#part", {
+            handler,
+            part: part.name,
+            root: root.name,
+            lacks:
+              lacks === "row"
+                ? `the ${root.name}`
+                : `whose data '${lacks.owner}.${lacks.field}' is`,
+          }),
+          `${ctx.name}/${handler}`,
+        );
+      }
       for (const c of copiedDisclosures(ctx)) {
         const root =
           ctx.aggregates.find((a) => a.parts.some((p) => p.name === c.owner))?.name ?? c.owner;

@@ -26,8 +26,10 @@ import {
   type GatheredRecord,
   type GatheredRow,
   memberKey,
+  recordedPart,
   recordedRow,
   recordedState,
+  recordedStream,
   type StateShape,
 } from "../../ir/plan/disclosures.js";
 import {
@@ -40,6 +42,7 @@ import type {
   AggregateIR,
   BoundedContextIR,
   EntityPartIR,
+  EventIR,
   ExprIR,
   ReadObserverIR,
 } from "../../ir/types/loom-ir.js";
@@ -80,6 +83,47 @@ const kitType = (name: string): string => refType(tsNamed(NODE_MODULES.recording
 
 /** The serializer's parameter, and what an exit binds for it. */
 const SERVED = "__served";
+
+/** Whether the serializer of `part`, answered by itself, takes the rows its
+ *  answer holds. */
+export const recordsPart = (part: EntityPartIR, agg: AggregateIR, ctx: BoundedContextIR): boolean =>
+  hasReadObservers(ctx) && recordedPart(part, agg, ctx) !== undefined;
+
+/** The statement that names the row of `agg` the part `at` belongs to. */
+export function servedPartLines(
+  part: EntityPartIR,
+  agg: AggregateIR,
+  ctx: BoundedContextIR,
+  plan: WireMaskPlan | undefined,
+  at: string,
+): string[] {
+  const found = recordedPart(part, agg, ctx);
+  if (!found) return [];
+  const tenant = auditRowTenant(agg);
+  const root = `${at}.parentId as string`;
+  const self = `[${JSON.stringify(agg.name)}, ${root}]`;
+  const of = (f: DisclosedField): string => {
+    if (f.subject?.kind !== "field") return self;
+    const { field, type } = f.subject;
+    const id = `${at}.${N.prop(field)}`;
+    const named = `[${JSON.stringify(type)}, ${id} as string]`;
+    return part.fields.find((x) => x.name === field)?.optional
+      ? `${id} == null ? ${self} : ${named}`
+      : named;
+  };
+  return addRow(ctx, {
+    shape: JSON.stringify(agg.name),
+    id: root,
+    fields: responseWireFor(ctx.payloads, part).map(({ name }) =>
+      unlessHidden(name, plan, JSON.stringify(name)),
+    ),
+    disclosed: found.row.fields.flatMap((f) =>
+      f.members.map((m) => unlessHidden(m, plan, disclosedItem(f, of(f)))),
+    ),
+    // The part carries no tenant: its entry takes the reader's.
+    tenant: tenant?.kind === "self" ? root : undefined,
+  });
+}
 
 /** Whether the serializer of `agg` takes the rows its answer holds.  That of an
  *  abstract base hands its row to the concrete's. */
@@ -164,6 +208,105 @@ const where = (test: string | undefined, item: string): string =>
   test === undefined ? item : `...(${test} ? [${item}] : [])`;
 
 // ---------------------------------------------------------------------------
+// A row's history: the versions its trail kept
+// ---------------------------------------------------------------------------
+
+const servedHistoryName = (agg: { name: string }): string => `serve${agg.name}History`;
+
+/** `serve<Agg>History`: names the row to the answer that holds `entry`, the
+ *  changes read off the kept `row`.  A field counts where the entry shows a
+ *  change of it.  The trail is shown as recorded, so no mask is asked, and whom
+ *  a value is about is what each version says: the row may have moved to another
+ *  person since. */
+export function servedHistoryFunction(agg: AggregateIR, ctx: BoundedContextIR): string[] {
+  const found = recordsRow(agg, ctx) ? recordedRow(agg, ctx) : undefined;
+  if (!found) return [];
+  const type = refType(tsNamed(aggregateModule(agg.name), agg.name));
+  const tenant = auditRowTenant(agg);
+  const shown = found.fields.flatMap((f) =>
+    f.members.map((m) =>
+      where(
+        `changed.includes(${JSON.stringify(m.split(".")[0])})`,
+        disclosure(f, m, agg, undefined, "version", true),
+      ),
+    ),
+  );
+  return [
+    "/** Names the row to the answer that holds one entry of its history. */",
+    `function ${servedHistoryName(agg)}(current: ${type}, row: ${refType(tsNamed(NODE_MODULES.entityHistory, "AuditHistoryRow"))}, entry: ${refType(tsNamed(NODE_MODULES.entityHistory, "AuditEntry"))}${servedParam()}): void {`,
+    "  const changed = entry.changes.map((c) => c.field);",
+    "  for (const version of [row.before, row.after] as (typeof current | null)[]) {",
+    "    if (version == null) continue;",
+    ...addRow(ctx, {
+      shape: JSON.stringify(agg.name),
+      id: "current.id as string",
+      fields: ["...changed"],
+      disclosed: shown,
+      tenant:
+        tenant &&
+        (tenant.kind === "self" ? "current.id as string" : `current.${N.prop(tenant.field)}`),
+    }).map((l) => `  ${l}`),
+    "  }",
+    "}",
+    "",
+  ];
+}
+
+/** The held `entries`, one per kept row of `rows`, of the history of `current`. */
+export const heldHistory = (
+  agg: AggregateIR,
+  { current, rows, entries }: { current: string; rows: string; entries: string },
+): string =>
+  heldRead(
+    `{ ${rows}.forEach((r, i) => ${servedHistoryName(agg)}(${current}, r, ${entries}[i]!${servedArg})); return ${entries}; }`,
+  );
+
+// ---------------------------------------------------------------------------
+// A stored event: part of the row whose stream it is
+// ---------------------------------------------------------------------------
+
+/** How the serializer of a stored event reads it. */
+export interface EventAccess {
+  /** The parameters holding the event and the row whose stream it is. */
+  readonly event: string;
+  readonly row: string;
+  readonly passes: (field: string) => string | undefined;
+}
+
+/** The statement naming the row of `agg` the stored `event` belongs to. */
+export function servedEventLines(
+  agg: AggregateIR,
+  ctx: BoundedContextIR,
+  event: EventIR,
+  fields: readonly string[],
+  at: EventAccess,
+): string[] {
+  const row = recordedStream(agg, ctx);
+  if (!row) return [];
+  const id = `${at.row}.id as string`;
+  const self = `[${JSON.stringify(agg.name)}, ${id}]`;
+  const of = (f: DisclosedField): string => {
+    if (f.subject?.kind !== "field") return self;
+    const { field, type } = f.subject;
+    const ref = `${at.event}.${field}`;
+    const named = `[${JSON.stringify(type)}, ${ref} as string]`;
+    return event.fields.find((x) => x.name === field)?.optional
+      ? `${ref} == null ? ${self} : ${named}`
+      : named;
+  };
+  const tenant = auditRowTenant(agg);
+  return addRow(ctx, {
+    shape: JSON.stringify(agg.name),
+    id,
+    fields: fields.map((f) => where(at.passes(f), JSON.stringify(f))),
+    disclosed: row.fields
+      .filter((f) => f.owner === event.name)
+      .map((f) => where(at.passes(f.field), disclosedItem(f, of(f)))),
+    tenant: tenant && (tenant.kind === "self" ? id : `${at.row}.${N.prop(tenant.field)}`),
+  });
+}
+
+// ---------------------------------------------------------------------------
 // A row of kept state: a folded projection's, a workflow's instance
 // ---------------------------------------------------------------------------
 
@@ -226,6 +369,8 @@ function disclosure(
   agg: AggregateIR,
   plan: WireMaskPlan | undefined,
   root: string,
+  /** `root` is a version kept by the trail: it can predate any field. */
+  kept = false,
 ): string {
   const steps = member.split(".");
   const leaf = steps.pop()!;
@@ -237,7 +382,7 @@ function disclosure(
   ): string => {
     const [step, ...more] = rest;
     if (step === undefined) {
-      const of = subject(f, row, holder, agg, root);
+      const of = subject(f, row, holder, agg, root, kept);
       return unlessHidden(leaf, masks, disclosedItem(f, of));
     }
     const c = holder.contains.find((x) => x.name === step);
@@ -247,7 +392,7 @@ function disclosure(
     const below = masks?.nested.find((n) => n.name === step)?.plan;
     if (!c.collection) return `...(${at} == null ? [] : [${spell(at, part, below, more)}])`;
     const each = `p${steps.length - rest.length}`;
-    return `...${at}.flatMap((${each}) => [${spell(each, part, below, more)}])`;
+    return `...${kept ? `(${at} ?? [])` : at}.flatMap((${each}) => [${spell(each, part, below, more)}])`;
   };
   return spell(root, agg, plan, steps);
 }
@@ -260,13 +405,14 @@ function subject(
   holder: AggregateIR | EntityPartIR,
   agg: AggregateIR,
   root: string,
+  kept: boolean,
 ): string {
   const self = `[${JSON.stringify(agg.name)}, ${root}.id as string]`;
   if (f.subject?.kind !== "field") return self;
   const { field, type } = f.subject;
   const own = holder.fields.find((x) => x.name === field);
   const at = `${own ? row : root}.${N.prop(field)}`;
-  const optional = (own ?? agg.fields.find((x) => x.name === field))?.optional === true;
+  const optional = kept || (own ?? agg.fields.find((x) => x.name === field))?.optional === true;
   const named = `[${JSON.stringify(type)}, ${at} as string]`;
   return optional ? `${at} == null ? ${self} : ${named}` : named;
 }
@@ -449,6 +595,7 @@ export type ReadsOn = "request" | "transaction";
 // ---------------------------------------------------------------------------
 
 const RAISED = "raised";
+const READER = "reader";
 
 /** `<context>/read-recorder.ts`: what the read observers of `ctx` write for the
  *  rows of one answer, or null when it has none.  `auth`: the deployable signs
@@ -476,8 +623,11 @@ export function renderReadRecorder(
     : undefined;
   const rowType = targets.map((t) => refType(tsNamed(aggregateModule(t), t))).join(" | ");
   const command = (name: string): string => ref(tsNamed(obsModule("command"), name));
+  // The copy an entry keeps names the person, not the principal a block runs as.
+  const copy = `${command("currentPrincipalCopy")}()`;
   const body = reach
     .flatMap((r) => observerLines(r, owner))
+    .map((l) => (auth ? l.replaceAll(copy, READER) : l))
     .map((l) => (l === "" ? l : `    ${l}`));
   const usesSchema = `${TT.NodePgDatabase}<typeof schema>`;
   return lines(
@@ -490,8 +640,9 @@ export function renderReadRecorder(
     `  ${command("runRead")}(name, async () => {`,
     ...(auth
       ? [
-          "    // A read nobody caused (a reaction, a fold) discloses nothing to anyone.",
-          `    if (!${command("readByPerson")}()) return;`,
+          "    // A read with nobody behind it (a reaction, a fold) discloses nothing to anyone.",
+          `    const ${READER} = ${command("readerCopy")}();`,
+          `    if (${READER} === undefined) return;`,
         ]
       : []),
     `    const db = ${ownHandle(database, `at.db as ${usesSchema}`)};`,

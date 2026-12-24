@@ -23,6 +23,7 @@ import {
   repositoryModule,
   resourceModule,
 } from "../../../generator/typescript/layout.js";
+import type { ReadsOn } from "../../../generator/typescript/read-record.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
@@ -72,8 +73,12 @@ export interface HatchWrapperEnv {
   readonly successAnswer?: (v: string) => string[];
   /** Rewrites `__result` from what the hand-written body returned into the
    *  response body: an aggregate leaves as its (masked) wire projection, never
-   *  as the domain object. */
-  readonly project?: (v: string) => string[];
+   *  as the domain object.  One that records the rows it answers runs in the
+   *  body's transaction, so a record that fails keeps nothing. */
+  readonly project?: {
+    readonly lines: (v: string, on: ReadsOn) => string[];
+    readonly records: boolean;
+  };
 }
 
 /** The wrapper's statements at route-body indent (4), ending with the answer.
@@ -86,6 +91,12 @@ export function renderHatchWrapper(
 ): string[] {
   const out: string[] = [];
   let inTx = false;
+  const { project } = env;
+  /** The projection, inside the transaction when it records. */
+  const projectedInTx = (pad: string): string[] =>
+    env.hasReturn && project?.records
+      ? project.lines("__result", "transaction").map((l) => `${pad}${l}`)
+      : [];
   let txOpts = "";
   let declaredErrors: readonly string[] = [];
   for (const step of hatch.steps) {
@@ -122,6 +133,7 @@ export function renderHatchWrapper(
           out.push(`      await ${txWrapperCall(env.usingMikro)}`);
           out.push(...callLines(hatch, env, "        ", "tx", "__deferred"));
           out.push(`        if (${errorTest(declaredErrors)}) throw __rollback;`);
+          out.push(...projectedInTx("    "));
           out.push(`      }${txOpts});`);
           out.push(`    } catch (err) {`);
           out.push(`      if (err !== __rollback) throw err;`);
@@ -129,6 +141,7 @@ export function renderHatchWrapper(
         } else if (inTx) {
           out.push(`    await ${txWrapperCall(env.usingMikro)}`);
           out.push(...callLines(hatch, env, "      ", "tx", "__deferred"));
+          out.push(...projectedInTx("  "));
           out.push(`    }${txOpts});`);
         } else {
           out.push(...callLines(hatch, env, "    ", "db", "events"));
@@ -159,7 +172,8 @@ export function renderHatchWrapper(
       }
     }
   }
-  if (env.hasReturn && env.project) out.push(...env.project("__result"));
+  if (env.hasReturn && project && !(inTx && project.records))
+    out.push(...project.lines("__result", "request"));
   if (env.errorAnswer === "dispatch") {
     // A dispatch entry hands the result back to the route, which answers it.
     if (env.hasReturn) out.push(`    return __result;`);

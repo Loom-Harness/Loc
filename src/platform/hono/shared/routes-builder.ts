@@ -43,6 +43,14 @@ import {
 } from "../../../generator/typescript/layout.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
+import {
+  answerHeld,
+  heldHistory,
+  heldType,
+  recordedAnswer,
+  recordsRow,
+  servedHistoryFunction,
+} from "../../../generator/typescript/read-record.js";
 import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
 import { refsTsSymbol, T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../generator/typescript/wire-policy-ts.js";
@@ -221,7 +229,7 @@ export function txWrapperCall(usingMikro: boolean): string {
  *  capability predicate (`tenantOwned`'s floor included) and the read's
  *  `ignoring` stance.  The read gate is the caller's, ahead of this call. */
 function emitHistoryReader(
-  ctx: Pick<BoundedContextIR, "name" | "payloads">,
+  ctx: EnrichedBoundedContextIR,
   agg: EnrichedAggregateIR,
   usingMikro: boolean,
   dbType: string,
@@ -236,8 +244,19 @@ function emitHistoryReader(
     : "";
   const mapped = `__rows.map((r) => ${historyMapperName(agg)}(${masked ? "r, currentUser" : "r"}))`;
   const tenant = historyActorTenant(agg);
+  const recorded = recordsRow(agg, ctx);
+  const answers = (entries: string): string[] =>
+    recorded
+      ? [
+          `  const __entries = ${entries};`,
+          `  return ${heldHistory(agg, { current: "__target", rows: "__rows", entries: "__entries" })};`,
+        ]
+      : [`  return ${entries};`];
+  // The function returns a promise, so only a kept result is awaited.
+  const now = recorded ? "await " : "";
   return [
-    `export async function ${historyReaderName(agg)}(${database === undefined ? "db" : "__given"}: ${dbType}, repo: ${agg.name}Repository, id: string${principal}): Promise<AuditEntry[] | null> {`,
+    ...servedHistoryFunction(agg, ctx),
+    `export async function ${historyReaderName(agg)}(${database === undefined ? "db" : "__given"}: ${dbType}, repo: ${agg.name}Repository, id: string${principal}): Promise<${recorded ? heldType("AuditEntry[]") : "AuditEntry[]"} | null> {`,
     ...(database === undefined ? [] : [`  const db = ${ownHandle(database, "__given")};`]),
     `  const __target = await repo.findById(${T.Ids}.${agg.name}Id(id));`,
     `  if (!__target) return null;`,
@@ -249,14 +268,14 @@ function emitHistoryReader(
     // The actors are resolved when the trail is read, against the tenant that
     // owns the viewed row: the name is never in the audit row.
     ...(resolvesActors && tenant
-      ? [
-          `  return ${T.resolveHistoryActors}(db, ${mapped}, ${
+      ? answers(
+          `${now}${T.resolveHistoryActors}(db, ${mapped}, ${
             tenant.kind === "self"
               ? "String(__target.id)"
               : `String(__target.${tenant.field} ?? "")`
-          });`,
-        ]
-      : [`  return ${mapped};`]),
+          })`,
+        )
+      : answers(mapped)),
     `}`,
   ];
 }
@@ -271,6 +290,8 @@ function emitHistoryRoute(
    *  `forbidden` / `not-found` rungs here: the runtime answer comes from the
    *  router's shared arms, which resolve the same map. */
   statuses: Record<string, number> | undefined,
+  /** The aggregate's reads are recorded. */
+  recorded: boolean,
 ): string[] {
   const out: string[] = [];
   const findGate = ladderPredicates(findLadder(find))[0];
@@ -326,7 +347,10 @@ function emitHistoryRoute(
   // RS-27, same site class as the getById route above: history is a by-id read,
   // so its 404 carries the same sentence.
   out.push(`    if (!__entries) ${tsNotFoundThrow(agg.name, "id")}`);
-  out.push(`    return c.json(__entries, 200);`);
+  const entries = recorded
+    ? recordedAnswer(answerHeld("__entries"), `${agg.name}.history`, "request")
+    : "__entries";
+  out.push(`    return c.json(${entries}, 200);`);
   out.push(`  },`);
   out.push(`);`);
   return out;
@@ -909,9 +933,13 @@ export function buildRoutesFile(
     servesDerivedRoute(ctx, "get", `${API_BASE_PATH}/${routeSegmentFor(agg.name)}/{id}/history`)
   ) {
     lines.push(
-      ...emitHistoryRoute(ctx.payloads, agg, historyFind, ctx.structuralErrorStatuses).map(
-        (l) => `  ${l}`,
-      ),
+      ...emitHistoryRoute(
+        ctx.payloads,
+        agg,
+        historyFind,
+        ctx.structuralErrorStatuses,
+        recordsRow(agg, ctx),
+      ).map((l) => `  ${l}`),
     );
     lines.push("");
   }

@@ -20,7 +20,7 @@ import { tsImportSlot } from "../_imports/ts.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { stampImportLine, stampInsertCall } from "./emit/audit-stamp.js";
-import { drizzleEventStreamMethod, eventStreamMasked } from "./event-stream-read.js";
+import { drizzleEventStreamMethod, eventStreamMasked, recordsEvents } from "./event-stream-read.js";
 import { eventLogRunMethods } from "./in-memory-run.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
 import { ownHandle } from "./own-handle.js";
@@ -318,7 +318,9 @@ export function buildEventSourcedRepositoryFile(
     "",
     ...findMethods.flatMap((m) => [m, ""]),
     ...runMethods.flatMap((m) => [m, ""]),
-    ...(readsStream ? [...drizzleEventStreamMethod(agg.name, table, streamMasked), ""] : []),
+    ...(readsStream
+      ? [...drizzleEventStreamMethod(agg.name, table, streamMasked, recordsEvents(agg, ctx)), ""]
+      : []),
     toWireMethod(agg, ctx),
     "",
     // `mask unless` response redaction — the routes call

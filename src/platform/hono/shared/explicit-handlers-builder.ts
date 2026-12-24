@@ -7,7 +7,10 @@ import {
   renderCacheHit,
   renderCacheStore,
 } from "../../../generator/typescript/emit/by-id-cache.js";
-import { EVENT_STREAM_METHOD } from "../../../generator/typescript/event-stream-read.js";
+import {
+  EVENT_STREAM_METHOD,
+  recordsEvents,
+} from "../../../generator/typescript/event-stream-read.js";
 import {
   aggregateModule,
   authModule,
@@ -22,7 +25,13 @@ import {
   routesModule,
 } from "../../../generator/typescript/layout.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
-import { recordedAnswer } from "../../../generator/typescript/read-record.js";
+import {
+  type ReadsOn,
+  recordedAnswer,
+  recordsRow,
+  servedArg,
+  servedRowLines,
+} from "../../../generator/typescript/read-record.js";
 import { redactWire } from "../../../generator/typescript/repository-wire-builder.js";
 import { DB, T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../generator/typescript/wire-policy-ts.js";
@@ -98,6 +107,7 @@ import { handlerAnnouncer } from "./handler-history.js";
 import { answeredSend, readsLocal, rowReads, sentLocal } from "./handler-reads.js";
 import {
   failureArms,
+  type HatchWrapperEnv,
   hatchCtxName,
   hatchDeclaredErrors,
   hatchRequestName,
@@ -513,10 +523,7 @@ function returnEntity(
  *  `toWireMasked`.  A union's aggregate variant is
  *  the tagged record the body built: only the response record's fields go out,
  *  redacted by the same mask plan. */
-function externProjection(
-  h: Handler,
-  ctx: EnrichedBoundedContextIR,
-): ((v: string) => string[]) | undefined {
+function externProjection(h: Handler, ctx: EnrichedBoundedContextIR): HatchWrapperEnv["project"] {
   const rt = h.returnType;
   if (!rt) return undefined;
   if (rt.kind === "union") {
@@ -524,11 +531,12 @@ function externProjection(
       rt.variants.some((t) => t.kind === "entity" && t.name === a.name),
     );
     if (arms.length === 0) return undefined;
-    return (v) =>
+    const lines = (v: string, on: ReadsOn): string[] =>
       arms.flatMap((agg) => {
         const plan = responseMaskPlan(ctx.payloads, agg, agg.parts);
         const keys = responseWireFor(ctx.payloads, agg).map((f) => `${f.name}: __arm.${f.name}`);
         const id = keys.some((k) => k.startsWith("id:")) ? [] : ["id: __arm.id"];
+        const served = recordsRow(agg, ctx) ? servedRowLines(agg, ctx, "__row") : [];
         return [
           `    if (${v}.type === ${JSON.stringify(agg.name)}) {`,
           `      const __arm = ${v} as Record<string, unknown>;`,
@@ -539,34 +547,58 @@ function externProjection(
                 ...redactWire(plan, "__wire", "      ", { n: 0 }),
               ]
             : []),
+          ...(served.length > 0
+            ? [
+                `      const __row = __arm as unknown as ${refType(tsNamed(aggregateModule(agg.name), agg.name))};`,
+                `      ${recordedAnswer(["{", ...served.map((l) => `      ${l}`), "      }"].join("\n"), h.name, on)};`,
+              ]
+            : []),
           `      ${v} = { type: ${JSON.stringify(agg.name)}, ...__wire };`,
           `    }`,
         ];
       });
+    return { lines, records: arms.some((a) => recordsRow(a, ctx)) };
   }
   const paged = pagedReturn(rt);
   const found = paged
     ? ctx.aggregates.find((a) => paged.arg.kind === "entity" && a.name === paged.arg.name)
     : ctx.aggregates.find((a) => a.name === returnEntity(h, ctx)?.agg);
   if (!found) return undefined;
-  const repo = `__out${found.name}`;
-  const method = aggregateWireMasked(found) ? "toWireMasked" : "toWire";
-  const wire = (x: string): string =>
-    `${repo}.${method}(${x} as Parameters<typeof ${repo}.${method}>[0]${
-      method === "toWireMasked" ? `, ${T.requireCurrentUser}()` : ""
-    })`;
   const collection = !paged && returnEntity(h, ctx)!.isCollection;
-  return (v) => [
-    `    const ${repo} = new ${found.name}Repository(db, events);`,
-    ...(paged
+  const masked = aggregateWireMasked(found);
+  const caller = masked ? `, ${T.requireCurrentUser}()` : "";
+  /** `v` as the response body, each row through `wire`. */
+  const body = (v: string, wire: (x: string) => string): string[] =>
+    paged
       ? [
           `    const __page = ${v} as { items: unknown[] };`,
           `    ${v} = { ...__page, items: __page.items.map((__e) => ${wire("__e")}) };`,
         ]
       : collection
         ? [`    ${v} = (${v} as unknown[]).map((__e) => ${wire("__e")});`]
-        : [`    ${v} = ${v} == null ? ${v} : ${wire(v)};`]),
-  ];
+        : [`    ${v} = ${v} == null ? ${v} : ${wire(v)};`];
+  if (recordsRow(found, ctx)) {
+    const row = refType(tsNamed(aggregateModule(found.name), found.name));
+    const wire = (x: string): string =>
+      `${aggregateWireRef(found.name)}(${x} as ${row}${caller}${servedArg})`;
+    return {
+      lines: (v, on) => [
+        `    ${recordedAnswer(["{", ...body(v, wire).map((l) => `  ${l}`), "    }"].join("\n"), h.name, on)};`,
+      ],
+      records: true,
+    };
+  }
+  const repo = `__out${found.name}`;
+  const method = masked ? "toWireMasked" : "toWire";
+  const wire = (x: string): string =>
+    `${repo}.${method}(${x} as Parameters<typeof ${repo}.${method}>[0]${caller})`;
+  return {
+    lines: (v) => [
+      `    const ${repo} = new ${found.name}Repository(db, events);`,
+      ...body(v, wire),
+    ],
+    records: false,
+  };
 }
 
 /** The part or aggregate entities a response-side type names, each with the
@@ -729,9 +761,10 @@ function emitPagedRunHandler(
     const repoVar = DOMAIN_NAMES.ts.stem(stream.repoName);
     const id = renderExprWithParams(stream.id, paramExprs, "this");
     out.push(`    const ${repoVar} = new ${stream.aggName}Repository(db, events);`);
-    out.push(
-      `    const result = await ${repoVar}.${EVENT_STREAM_METHOD}(${id}, ${wireVar}.page, ${wireVar}.pageSize);`,
-    );
+    const streamed = ctx.aggregates.find((a) => a.name === stream.aggName);
+    const served = streamed && recordsEvents(streamed, ctx) ? servedArg : "";
+    const page = `await ${repoVar}.${EVENT_STREAM_METHOD}(${id}, ${wireVar}.page, ${wireVar}.pageSize${served})`;
+    out.push(`    const result = ${recordedAnswer(page, h.name, "request")};`);
     out.push(`    if (!result) ${tsNotFoundThrow(stream.aggName, id)}`);
     out.push(`    return __c.json(result${pagedCast}, 200);`);
     out.push(`  },`);

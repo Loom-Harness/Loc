@@ -24,7 +24,13 @@ import {
   aggregateWireName,
 } from "./aggregate-wire-names.js";
 import { aggregateModule, NODE_MODULES } from "./layout.js";
-import { recordsRow, servedParam, servedRowLines } from "./read-record.js";
+import {
+  recordsPart,
+  recordsRow,
+  servedParam,
+  servedPartLines,
+  servedRowLines,
+} from "./read-record.js";
 import { wireProjectionEntity } from "./repository-wire-builder.js";
 import { TT } from "./ts-symbols.js";
 
@@ -70,7 +76,8 @@ export function buildAggregateWireFile(
       });
       return [
         "",
-        `export function ${aggregateWireName(p.name)}(${part}: ${domain(p.name)}${inner ? principal : ""}) {`,
+        `export function ${aggregateWireName(p.name)}(${part}: ${domain(p.name)}${inner ? principal : ""}${recordsPart(p, agg, ctx) ? servedParam() : ""}) {`,
+        ...servedPartLines(p, agg, ctx, inner, part),
         `  return ${kit("wire")}(${project});`,
         "}",
       ];

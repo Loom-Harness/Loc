@@ -50,6 +50,13 @@ export const messages = {
     `Projection ${p.projection} answers ${p.field} in '${p.members}', in a row that sums up many, so no disclosure can name a row or a person for it. Leave the field out of the \`select\` and the \`group by\`, or read the rows themselves.`,
   "loom.disclosure-unnamed#copy": (p: { unit: unknown; field: unknown }) =>
     `${p.unit} answers ${p.field} as a value of its own, and a disclosure is recorded for a row. Answer the row that holds it, which redacts it and records it.`,
+  "loom.disclosure-unnamed#part": (p: {
+    handler: unknown;
+    part: unknown;
+    root: unknown;
+    lacks: unknown;
+  }) =>
+    `${p.handler} answers ${p.part} by itself, and reads of ${p.root} are recorded: from the part alone the record cannot name ${p.lacks}. Answer the ${p.root}.`,
   "loom.observe-persistence-unsupported": (p: { aggregate: unknown; deployable: unknown }) =>
     `${p.aggregate}: an \`observe\` member is rendered on the drizzle save only, and deployable '${p.deployable}' uses \`persistence: mikroorm\`.`,
 };

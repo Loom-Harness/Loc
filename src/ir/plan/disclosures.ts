@@ -26,6 +26,7 @@ import { type FlowScope, labelOf } from "../enrich/mask-flow.js";
 import type {
   AggregateIR,
   BoundedContextIR,
+  EntityPartIR,
   ExprIR,
   FieldIR,
   ProjectionIR,
@@ -209,7 +210,14 @@ function carryMember(
 }
 
 /** What the response rows of `agg` carry, its contained parts' included. */
-function carriedByRow(agg: AggregateIR, ctx: BoundedContextIR): Carried {
+const carriedByRow = (agg: AggregateIR, ctx: BoundedContextIR): Carried =>
+  carriedByEntity(agg, agg, ctx);
+
+function carriedByEntity(
+  root: AggregateIR | EntityPartIR,
+  agg: AggregateIR,
+  ctx: BoundedContextIR,
+): Carried {
   const out: Carried = new Map();
   const visit = (
     ent: AggregateIR | AggregateIR["parts"][number],
@@ -228,7 +236,7 @@ function carriedByRow(agg: AggregateIR, ctx: BoundedContextIR): Carried {
       else carryMember(out, ent, row.name, as, ctx);
     }
   };
-  visit(agg, "", new Set());
+  visit(root, "", new Set());
   return out;
 }
 
@@ -646,6 +654,19 @@ export function concretes(agg: AggregateIR, ctx: BoundedContextIR): AggregateIR[
     .flatMap((a) => concretes(a, ctx));
 }
 
+/** What the stored events of `agg`'s stream can disclose. */
+const streamDisclosures = (agg: AggregateIR, ctx: BoundedContextIR): DisclosedField[] =>
+  (agg.appliers ?? []).flatMap((a) => {
+    const event = ctx.events.find((e) => e.name === a.event);
+    return (event?.fields ?? []).filter(isTagged).map((f) => ({
+      owner: a.event,
+      field: f.name,
+      tags: f.sensitivity ?? [],
+      members: [f.name],
+      subject: dataSubject(f, { fields: event!.fields, self: agg.name }),
+    }));
+  });
+
 /** The shapes the rows at `point` are served as. */
 function servedAt(point: MaskPoint, contexts: readonly BoundedContextIR[]): ServedDisclosures[] {
   const ctx = contexts.find((c) => c.name === point.context);
@@ -685,16 +706,7 @@ function servedAt(point: MaskPoint, contexts: readonly BoundedContextIR[]): Serv
     }
     case "eventStream": {
       const agg = ctx.aggregates.find((a) => a.name === point.aggregate);
-      const fields = (agg?.appliers ?? []).flatMap((a) => {
-        const event = ctx.events.find((e) => e.name === a.event);
-        return (event?.fields ?? []).filter(isTagged).map((f) => ({
-          owner: a.event,
-          field: f.name,
-          tags: f.sensitivity ?? [],
-          members: [f.name],
-          subject: dataSubject(f, { fields: event!.fields, self: point.aggregate }),
-        }));
-      });
+      const fields = agg ? streamDisclosures(agg, ctx) : [];
       return [{ context: ctx.name, shape: { kind: "aggregate", name: point.aggregate }, fields }];
     }
     case "projectionRows": {
@@ -733,17 +745,79 @@ export interface RecordedRow {
 export const recordedRow = (agg: AggregateIR, ctx: BoundedContextIR): RecordedRow | undefined =>
   recorded({ kind: "aggregate", name: agg.name }, carriedByRow(agg, ctx), ctx);
 
+/** What a contained part of `agg` can disclose when a body answers it by itself:
+ *  `row`, recorded as the aggregate's row it belongs to.  Undefined when nobody
+ *  records the aggregate's rows.
+ *
+ *  `unnamed` says what a record could not name from the part alone: the
+ *  aggregate's row, for a part inside another part, or whom a field is about,
+ *  where that is a reference of the aggregate (`loom.disclosure-unnamed`). */
+export function recordedPart(
+  part: EntityPartIR,
+  agg: AggregateIR,
+  ctx: BoundedContextIR,
+): { readonly row: RecordedRow; readonly unnamed?: "row" | DisclosedField } | undefined {
+  const row = recorded({ kind: "aggregate", name: agg.name }, carriedByEntity(part, agg, ctx), ctx);
+  if (!row) return undefined;
+  if (!agg.contains.some((c) => c.partName === part.name)) return { row, unnamed: "row" };
+  const unnamed = row.fields.find((f) => {
+    const s = f.subject;
+    return (
+      f.members.some((m) => m.includes(".")) ||
+      s === undefined ||
+      (s.kind === "field" && !part.fields.some((x) => x.name === s.field))
+    );
+  });
+  return { row, ...(unnamed ? { unnamed } : {}) };
+}
+
+/** Each contained part a handler of `ctx` answers by itself. */
+export function partAnswers(
+  ctx: BoundedContextIR,
+): { readonly handler: string; readonly part: EntityPartIR; readonly root: AggregateIR }[] {
+  return [...ctx.queryHandlers, ...ctx.commandHandlers].flatMap((h) => {
+    const named = new Set<string>();
+    const visit = (t: TypeIR): void => {
+      if (t.kind === "optional") visit(t.inner);
+      else if (t.kind === "array") visit(t.element);
+      else if (t.kind === "genericInstance") visit(t.arg);
+      else if (t.kind === "union") t.variants.forEach(visit);
+      else if (t.kind === "entity") named.add(t.name);
+    };
+    if (h.returnType && !h.extern) visit(h.returnType);
+    return ctx.aggregates.flatMap((root) =>
+      root.parts
+        .filter(
+          (p) =>
+            named.has(p.name) || named.has(declaredResponseFor(ctx.payloads, p)?.name ?? p.name),
+        )
+        .map((part) => ({ handler: h.name, part, root })),
+    );
+  });
+}
+
 /** The same of a folded projection's row or a workflow's instance. */
 export const recordedState = (shape: StateShape, ctx: BoundedContextIR): RecordedRow | undefined =>
   recorded(shape, carriedByState(shape, ctx), ctx);
 
-function recorded(
+/** The same of `agg`'s stored events, each `owner` an event: they are recorded
+ *  as the row whose stream they are. */
+export const recordedStream = (agg: AggregateIR, ctx: BoundedContextIR): RecordedRow | undefined =>
+  recordedFields({ kind: "aggregate", name: agg.name }, streamDisclosures(agg, ctx), ctx);
+
+const recorded = (
   shape: ServedShape,
   carried: Carried,
   ctx: BoundedContextIR,
+): RecordedRow | undefined => recordedFields(shape, disclosed(carried, [ctx]), ctx);
+
+function recordedFields(
+  shape: ServedShape,
+  all: readonly DisclosedField[],
+  ctx: BoundedContextIR,
 ): RecordedRow | undefined {
   const onDisclose = readObserversAt(ctx, shape, "disclose");
-  const fields = disclosed(carried, [ctx]).filter((f) =>
+  const fields = all.filter((f) =>
     onDisclose.some((o) => !o.tags || o.tags.some((t) => f.tags.includes(t))),
   );
   return fields.length > 0 || readObserversAt(ctx, shape, "read").length > 0

@@ -20,6 +20,7 @@ import { contextModules, NODE_MODULES } from "../../../generator/typescript/layo
 import {
   type ReadsOn,
   recordedAnswer,
+  recordsPart,
   recordsRow,
   servedArg,
 } from "../../../generator/typescript/read-record.js";
@@ -74,7 +75,7 @@ function answerEnv(ctx: EnrichedBoundedContextIR): AnswerEnv {
       if (kind === "part") {
         const home = partHome(name, ctx);
         if (home)
-          return `${partWireRef(home.agg.name, name)}(${expr}${home.masked ? `, ${MASK_USER}` : ""})`;
+          return `${partWireRef(home.agg.name, name)}(${expr}${home.masked ? `, ${MASK_USER}` : ""}${home.recorded ? servedArg : ""})`;
       }
       if (kind === "projection") {
         const p = (ctx.projections ?? []).find((x) => x.name === name);
@@ -104,11 +105,17 @@ export function answersRaw(h: Handler): boolean {
   return instance || (t?.kind === "primitive" && t.name === "AuditEntry");
 }
 
-/** The aggregate that contains the part `name`, and whether the part is masked. */
+/** The aggregate that contains the part `name`, and whether the part is masked
+ *  and recorded. */
 function partHome(name: string, ctx: EnrichedBoundedContextIR) {
   for (const agg of ctx.aggregates) {
     const part = agg.parts.find((p) => p.name === name);
-    if (part) return { agg, masked: partMaskPlan(agg, part, ctx) !== undefined };
+    if (part)
+      return {
+        agg,
+        masked: partMaskPlan(agg, part, ctx) !== undefined,
+        recorded: recordsPart(part, agg, ctx),
+      };
   }
   return undefined;
 }
