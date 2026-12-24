@@ -1,0 +1,6 @@
+{
+  "title": "lists and datetimes at a driver's edges: element whitespace, `NULL`, money wider than a double, years below 0100",
+  "doc": "language",
+  "backends": ["node"],
+  "note": "found on the node drivers (drizzle's timestamp reader, MikroORM's array literal); the frozen backends are not run"
+}
