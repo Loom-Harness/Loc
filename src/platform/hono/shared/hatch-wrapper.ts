@@ -165,12 +165,12 @@ export function renderHatchWrapper(
     if (env.hasReturn) out.push(`    return __result;`);
   } else if (declaredErrors.length > 0) {
     if (!env.successAnswer) {
-      out.push(`    return httpCtx.json(__result as unknown, 200);`);
+      out.push(`    return __c.json(__result as unknown, 200);`);
     } else out.push(...env.successAnswer("__result"));
-  } else if (!env.hasReturn) out.push(`    return httpCtx.body(null, ${env.success.status});`);
+  } else if (!env.hasReturn) out.push(`    return __c.body(null, ${env.success.status});`);
   else if (env.success.idObject)
-    out.push(`    return httpCtx.json({ id: __result as string }, ${env.success.status});`);
-  else out.push(`    return httpCtx.json(__result as unknown, ${env.success.status});`);
+    out.push(`    return __c.json({ id: __result as string }, ${env.success.status});`);
+  else out.push(`    return __c.json(__result as unknown, ${env.success.status});`);
   return out;
 }
 

@@ -294,7 +294,7 @@ export const angularTarget: WalkerTarget = {
       const isAll = detected.operation === "all";
       return {
         varName: isAll ? `all${wf}Instances` : `${lowerFirstName(detected.aggregateName)}Instance`,
-        hookName: isAll ? `useAll${wf}Instances` : `use${wf}InstanceById`,
+        hookName: isAll ? `use${wf}InstanceList` : `use${wf}InstanceById`,
         importFrom: "../api/workflows",
         argsRendered: detected.args.map(renderArg),
       };

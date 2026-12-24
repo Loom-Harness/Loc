@@ -81,25 +81,32 @@ const recorderName = (ctx: string): string => `record${upperFirst(ctx)}Reads`;
 export const servedParam = (): string => `, ${SERVED}: ${kitType("ServedRows")}`;
 
 /** The statement that names the row `root`, serialized as `body`. */
-export function servedRowLines(agg: AggregateIR, ctx: BoundedContextIR): string[] {
+export function servedRowLines(
+  agg: AggregateIR,
+  ctx: BoundedContextIR,
+  /** The serializer's parameter. */
+  root: string,
+): string[] {
   const row = recordedRow(agg, ctx);
   if (!row) return [];
   const tenant = auditRowTenant(agg);
   const plan = responseMaskPlan(ctx.payloads, agg, agg.parts);
-  const disclosed = row.fields.flatMap((f) => f.members.map((m) => disclosure(f, m, agg, plan)));
+  const disclosed = row.fields.flatMap((f) =>
+    f.members.map((m) => disclosure(f, m, agg, plan, root)),
+  );
   const fields = responseWireFor(ctx.payloads, agg).map(({ name }) =>
     unlessHidden(name, plan, JSON.stringify(name)),
   );
   return [
     `  ${SERVED}.add(${ref(tsNamed(contextModules(ctx.name).readRecorder, recorderName(ctx.name)))}, {`,
     `    shape: ${JSON.stringify(agg.name)},`,
-    `    id: root.id as string,`,
+    `    id: ${root}.id as string,`,
     `    fields: [${fields.join(", ")}],`,
     `    disclosed: [${disclosed.length > 0 ? `\n${disclosed.map((d) => `      ${d},\n`).join("")}    ` : ""}],`,
     ...(tenant === undefined
       ? []
       : [
-          `    tenant: ${tenant.kind === "self" ? "root.id as string" : `root.${N.prop(tenant.field)}`},`,
+          `    tenant: ${tenant.kind === "self" ? `${root}.id as string` : `${root}.${N.prop(tenant.field)}`},`,
         ]),
     "  });",
   ];
@@ -119,6 +126,7 @@ function disclosure(
   member: string,
   agg: AggregateIR,
   plan: WireMaskPlan | undefined,
+  root: string,
 ): string {
   const steps = member.split(".");
   const leaf = steps.pop()!;
@@ -130,7 +138,7 @@ function disclosure(
   ): string => {
     const [step, ...more] = rest;
     if (step === undefined) {
-      const of = subject(f, row, holder, agg);
+      const of = subject(f, row, holder, agg, root);
       const item = `${kit("disclosed")}(${JSON.stringify(f.field)}, ${JSON.stringify(f.tags)}, ${of})`;
       return unlessHidden(leaf, masks, item);
     }
@@ -143,7 +151,7 @@ function disclosure(
     const each = `p${steps.length - rest.length}`;
     return `...${at}.flatMap((${each}) => [${spell(each, part, below, more)}])`;
   };
-  return spell("root", agg, plan, steps);
+  return spell(root, agg, plan, steps);
 }
 
 /** `["Patient", id]`: the row the value is about.  A reference that names nobody
@@ -153,12 +161,13 @@ function subject(
   row: string,
   holder: AggregateIR | EntityPartIR,
   agg: AggregateIR,
+  root: string,
 ): string {
-  const self = `[${JSON.stringify(agg.name)}, root.id as string]`;
+  const self = `[${JSON.stringify(agg.name)}, ${root}.id as string]`;
   if (f.subject?.kind !== "field") return self;
   const { field, type } = f.subject;
   const own = holder.fields.find((x) => x.name === field);
-  const at = `${own ? row : "root"}.${N.prop(field)}`;
+  const at = `${own ? row : root}.${N.prop(field)}`;
   const optional = (own ?? agg.fields.find((x) => x.name === field))?.optional === true;
   const named = `[${JSON.stringify(type)}, ${at} as string]`;
   return optional ? `${at} == null ? ${self} : ${named}` : named;

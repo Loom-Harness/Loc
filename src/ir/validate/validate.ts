@@ -23,6 +23,7 @@ import {
 import { validateCacheReads, validateCacheTopology } from "./checks/cache-checks.js";
 import { validateStampReadsBeforeFlush } from "./checks/capability-checks.js";
 import { validateServerInitialisedFields } from "./checks/constructibility-checks.js";
+import { validateContractNames } from "./checks/contract-name-checks.js";
 import { validateCreateCallSites } from "./checks/create-call-checks.js";
 import { validateDeclaredCreateParams } from "./checks/create-params-checks.js";
 import { validateCrossTenantWrites } from "./checks/cross-tenant-write-checks.js";
@@ -46,6 +47,7 @@ import { validateLoopGateImplication } from "./checks/loop-gate-implication-chec
 import {
   validateBrokerEventMasks,
   validateExposures,
+  validateHiddenRowFields,
   validateMaskSinks,
   validateMigrationMasks,
   validateProjectionMaskReads,
@@ -351,6 +353,7 @@ export function validateLoomModel(
     perTenancy(sys, diags, validateTenancyFilterBypass);
     validateDotnetNameCollisions(sys, diags);
     validateHostedTypeNames(sys, diags);
+    validateContractNames(sys, diags);
     validateModelTextOwners(sys, diags);
     validateReservedFieldNames(sys, diags);
     perTenancy(sys, diags, validateStampSupport);
@@ -587,6 +590,7 @@ export function validateLoomModel(
     validateSecretFilters(c, systemOfContext.get(c), diags);
     validateProjectionMaskReads(c, systemOfContext.get(c), diags);
     validateStateMasks(c, diags);
+    validateHiddenRowFields(c, diags);
     validateExposures(c, systemOfContext.get(c), diags);
     validateSensitiveFlow(c, diags);
   }

@@ -33,7 +33,7 @@ describe("api-handle-qualified paged criterion read", () => {
     const bare = await generateSystemFiles(SRC("Order.findAllByInStatus"));
     const qualified = await generateSystemFiles(SRC("Sub.Order.findAllByInStatus"));
     const page = (m: Map<string, string>) =>
-      [...m].find(([p]) => p.startsWith("web/") && /pages\/by_status/.test(p))?.[1] ?? "";
+      [...m].find(([p]) => p.startsWith("web/") && /pages\/by-status/.test(p))?.[1] ?? "";
     expect(page(qualified)).toContain("useFindAllByInStatusOrder(");
     expect(page(qualified)).toBe(page(bare));
   });

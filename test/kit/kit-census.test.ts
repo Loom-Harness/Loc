@@ -53,9 +53,16 @@ describe("runtime kit census", () => {
       // The recorded reads ship with a model that observes a read; its
       // verbatim-copy check is in test/generator/typescript/read-record.test.ts.
       if (f === "platform/recording-reads.ts") continue;
+      // The write-only marks ship with a value object that has a `secret` field;
+      // the verbatim-copy check is below.
+      if (f === "platform/write-only.ts") continue;
       // `serve()` ships when the route builders register through it (#7877); the
       // check below pins that nothing ships it.
       if (f === "platform/route.ts") continue;
+      // The row marks and the wait for a queried gate ship with the gates modules
+      // (`src/generator/typescript/gates-builder.ts`); their verbatim-copy check
+      // is below.
+      if (f === "platform/row.ts" || f === "platform/gate.ts") continue;
       expect(out.get(f), `${f} is not emitted by any kit consumer`).toBe(
         readFileSync(join(root, f), "utf8"),
       );
@@ -80,6 +87,28 @@ describe("runtime kit census", () => {
       readFileSync(join(root, "platform/request-transaction.ts"), "utf8"),
     );
     expect(files.has("d/platform/route.ts")).toBe(false);
+    for (const f of ["row", "gate"])
+      expect(files.get(`d/platform/${f}.ts`)).toBe(
+        readFileSync(join(root, `platform/${f}.ts`), "utf8"),
+      );
+  });
+
+  it("the write-only marks ship verbatim, and only where a schema has one", async () => {
+    const model = (access: string) =>
+      generateSystemFiles(`system S {
+  subdomain M { context C has handlers {
+    valueObject Contact { city: string  phone: string ${access} }
+    aggregate A has crud { contact: Contact }
+  } }
+  api A has routes(of: M)
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
+}`);
+    expect((await model("secret")).get("d/platform/write-only.ts")).toBe(
+      readFileSync(join(root, "platform/write-only.ts"), "utf8"),
+    );
+    expect((await model("")).has("d/platform/write-only.ts")).toBe(false);
   });
 
   it("the kit is checked against the versions a generated project installs", () => {

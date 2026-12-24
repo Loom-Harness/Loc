@@ -19,6 +19,10 @@ export const aggregateShownName = (agg: string): string => `${DOMAIN_NAMES.ts.st
 /** A reference to one of the functions above, importing it from its module. */
 export const aggregateWireRef = (agg: string): string =>
   ref(tsNamed(aggregateWireModule(agg), aggregateWireName(agg)));
+/** A reference to the serializer of `part`, which the module of the aggregate
+ *  that contains it declares. */
+export const partWireRef = (agg: string, part: string): string =>
+  ref(tsNamed(aggregateWireModule(agg), aggregateWireName(part)));
 export const aggregateSnapshotRef = (agg: string): string =>
   ref(tsNamed(aggregateWireModule(agg), aggregateSnapshotName(agg)));
 export const aggregateShownRef = (agg: string): string =>

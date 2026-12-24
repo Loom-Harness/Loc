@@ -55,15 +55,15 @@ ${backend}
 const SENDS: Record<string, { file: RegExp; call: RegExp }> = {
   react: {
     file: /src\/api\/doc\.ts$/,
-    call: /api\.post\(`\/docs\/\$\{seg\(id\)\}\/update`, input, ifMatch\(loaded\?\.rowVersion\)\)/,
+    call: /api\.post\(`\/docs\/\$\{pathSegment\(id\)\}\/update`, input, ifMatch\(loaded\?\.rowVersion\)\)/,
   },
   vue: {
     file: /src\/api\/doc\.ts$/,
-    call: /api\.post\(`\/docs\/\$\{seg\(toValue\(id\)\)\}\/update`, input, ifMatch\(loaded\?\.rowVersion\)\)/,
+    call: /api\.post\(`\/docs\/\$\{pathSegment\(toValue\(id\)\)\}\/update`, input, ifMatch\(loaded\?\.rowVersion\)\)/,
   },
   svelte: {
     file: /api\/doc\.ts$/,
-    call: /api\.post\(`\/docs\/\$\{seg\(id\(\)\)\}\/update`, input, ifMatch\(loaded\?\.rowVersion\)\)/,
+    call: /api\.post\(`\/docs\/\$\{pathSegment\(id\(\)\)\}\/update`, input, ifMatch\(loaded\?\.rowVersion\)\)/,
   },
   angular: {
     file: /src\/api\/doc\.ts$/,

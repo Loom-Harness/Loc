@@ -37,7 +37,11 @@ const N = DOMAIN_NAMES.ts;
  *  refuses, so an exit that goes through the door cannot be fed by them. */
 export function toWireMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): string {
   const project = aggregateWireMasked(agg) ? aggregateSnapshotRef(agg.name) : shownRef(agg, ctx);
-  return lines(`  toWire(root: ${agg.name}): unknown {`, `    return ${project}(root);`, `  }`);
+  return lines(
+    `  toWire(aggregate: ${agg.name}): unknown {`,
+    `    return ${project}(aggregate);`,
+    `  }`,
+  );
 }
 
 /** The projection that records nothing: an observed aggregate's serializer needs
@@ -45,12 +49,12 @@ export function toWireMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedConte
 const shownRef = (agg: AggregateIR, ctx: BoundedContextIR): string =>
   recordsRow(agg, ctx) ? aggregateShownRef(agg.name) : aggregateWireRef(agg.name);
 
-/** `toWireMasked(root, currentUser)`: the response serializer of an aggregate
+/** `toWireMasked(aggregate, currentUser)`: the response serializer of an aggregate
  *  with `mask unless` fields.  A null `currentUser` reads every mask as refused. */
 export function toWireMaskedMethod(agg: AggregateIR, ctx: BoundedContextIR): string {
   return lines(
-    `  toWireMasked(root: ${agg.name}, currentUser: ${TT.User} | null): unknown {`,
-    `    return ${shownRef(agg, ctx)}(root, currentUser);`,
+    `  toWireMasked(aggregate: ${agg.name}, currentUser: ${TT.User} | null): unknown {`,
+    `    return ${shownRef(agg, ctx)}(aggregate, currentUser);`,
     `  }`,
   );
 }
@@ -73,7 +77,7 @@ export function redactWire(
     out.push(`${indent}if (!(currentUser !== null && (${pred}))) ${target}.${f.name} = null;`);
   }
   for (const c of plan.nested) {
-    const v = `__m${counter.n++}`;
+    const v = `__entry${counter.n++}`;
     const value = `${target}[${JSON.stringify(c.name)}]`;
     if (c.collection) {
       out.push(`${indent}for (const ${v} of (${value} ?? []) as Record<string, unknown>[]) {`);

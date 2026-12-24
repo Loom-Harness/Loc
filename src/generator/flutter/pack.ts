@@ -407,7 +407,7 @@ function primitiveAnchor(c: Ctx): string {
 function primitiveIdLink(c: Ctx): string {
   const idExpr = String(c.idExpr ?? "''");
   const prefix = String(c.pathPrefix ?? "/");
-  // A referenced record with a `display` is labelled by the `LoomRefLabel`
+  // A referenced record with a `display` is labelled by the `RefLabel`
   // child the target wraps around the id text (its loading / error fallback).
   const label = `${String(c.refOpen ?? "")}Text(${idExpr}.toString())${String(c.refClose ?? "")}`;
   return `TextButton(onPressed: () => Navigator.of(context).pushNamed('${dartStr(prefix)}' + ${idExpr}.toString()), child: ${label})`;

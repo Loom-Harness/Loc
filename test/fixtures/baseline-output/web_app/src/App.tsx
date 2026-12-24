@@ -15,7 +15,7 @@ const CustomerList = React.lazy(() => import("./pages/customers/list"));
 const CustomerNew = React.lazy(() => import("./pages/customers/new"));
 const CustomerDetail = React.lazy(() => import("./pages/customers/detail"));
 const WorkflowsIndex = React.lazy(() => import("./pages/workflows/index"));
-const PlaceOrderWorkflowPage = React.lazy(() => import("./pages/workflows/place_order"));
+const PlaceOrderWorkflowPage = React.lazy(() => import("./pages/workflows/place-order"));
 
 // App-level error boundary catches render-time crashes from any
 // page component.  Without it, an unhandled exception inside

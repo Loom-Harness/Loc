@@ -147,7 +147,7 @@ export const DEAD_LETTER_AGGREGATE: BuiltinAggregate = {
       type: "json",
       optional: false,
       column: "payload",
-      doc: "the event's wire JSON; each event field declared `mask unless` is null for a caller its predicate does not admit",
+      doc: "the event's wire JSON; each event field declared `mask unless` is null for a caller its predicate does not admit, and an `internal` or `secret` one is left out (the stored row keeps it, so `retry` delivers it)",
       // The delivery row's origin snapshot (`DELIVERY_ENVELOPE.originKey`):
       // the relay's, not the event's.
       hiddenKeys: ["__origin"],
@@ -385,6 +385,16 @@ export function runtimeTableStore(
 ): Extract<BuiltinStore, { kind: "outbox" }> | undefined {
   const store = builtinAggregate(name)?.store;
   return store?.kind === "outbox" ? store : undefined;
+}
+
+/** The field of `agg` that holds a stored event's wire (a dead letter's
+ *  `payload`): what it answers is the event's fields, not one value. */
+export function storedEventField(agg: {
+  readonly name: string;
+  readonly builtin?: boolean;
+}): string | undefined {
+  if (!keepsRowsInRuntimeTable(agg)) return undefined;
+  return builtinAggregate(agg.name)?.fields.find((f) => f.type === "json")?.name;
 }
 
 /** Whether `agg` keeps its rows in a runtime table (a built-in over the

@@ -22,7 +22,7 @@ import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { blankTsLiterals } from "../../util/ts-scan.js";
 import { desugarAuthzFilterInApp } from "../_expr/authz-filter-inapp.js";
 import { JS_CODE_POINT_COMPARE } from "../_expr/js-collection-ops.js";
-import { tsImportSlot } from "../_imports/ts.js";
+import { tsImportSlot, tsPrivate } from "../_imports/ts.js";
 import { numericEncode } from "../_numeric/target.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { runBypassesByRetrieval } from "../_persistence/run-bypass.js";
@@ -52,7 +52,7 @@ import {
 } from "./repository-find-predicate.js";
 import { deletesByRowVersion, rowVersionDeleteMethod } from "./repository-guarded-write.js";
 import { collectEnums, collectValueObjects } from "./repository-imports-builder.js";
-import { repoPortImportLine, repoPortName } from "./repository-port-builder.js";
+import { repoPortImportSlot, repoPortRef } from "./repository-port-builder.js";
 import { saveTransaction } from "./repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { inRowTenant } from "./row-tenant.js";
@@ -62,7 +62,7 @@ import {
   savedVersionOnInsert,
   savedVersionOnUpdate,
 } from "./saved-version.js";
-import { T, TT } from "./ts-symbols.js";
+import { DB, T, TT } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -125,8 +125,8 @@ export function buildDocumentRepositoryFile(
   // COLUMN (`<rowVar>.version`), not the stale blob copy (see entityFromDocFn).
   const fromDocOf = (rowVar: string): string =>
     versioned
-      ? `${N.stem(agg.name)}FromDoc(${rowVar}.data as ${agg.name}Doc, ${rowVar}.${ROW_VERSION_FIELD})`
-      : `${N.stem(agg.name)}FromDoc(${rowVar}.data as ${agg.name}Doc)`;
+      ? `${N.stem(agg.name)}FromDoc(${rowVar}.data as ${docType(agg.name)}, ${rowVar}.${ROW_VERSION_FIELD})`
+      : `${N.stem(agg.name)}FromDoc(${rowVar}.data as ${docType(agg.name)})`;
 
   // Declared finds PLUS the query-time projections sourced from this aggregate.
   // A query-time projection route calls `repo.<projName>()` by name, and it does
@@ -153,13 +153,13 @@ export function buildDocumentRepositoryFile(
   ]);
 
   const bodyStr = lines(
-    `export class ${agg.name}Repository implements ${repoPortName(agg.name)} {`,
+    `export class ${agg.name}Repository implements ${repoPortRef(agg.name)} {`,
     // Explicit field declarations + constructor assignments, not
     // parameter properties — see emit/value-objects.ts's renderValueObject.
-    `  private readonly db: Db;`,
+    `  private readonly db: ${DB};`,
     `  private readonly events: ${TT.DomainEventDispatcher};`,
     `  constructor(`,
-    `    db: Db,`,
+    `    db: ${DB},`,
     `    events: ${TT.DomainEventDispatcher},`,
     `  ) {`,
     `    this.db = ${ownHandle(database)};`,
@@ -314,7 +314,7 @@ export function buildDocumentRepositoryFile(
     "// Auto-generated.  Do not edit by hand.",
     aggregateUsesMoneyDeep(agg, valueObjectPool(ctx)) && `import Decimal from "decimal.js";`,
     // Domain-side repository PORT this concrete implements (audit S7).
-    repoPortImportLine(agg.name),
+    repoPortImportSlot(),
     `import type { NodePgDatabase } from "drizzle-orm/node-postgres";`,
     // Derived from the rendered body rather than branched on `versioned` — the
     // `shape: document` reads lower through the same Drizzle predicate builder
@@ -338,7 +338,7 @@ export function buildDocumentRepositoryFile(
     audited && stampImportLine(agg, { update: documentUpdateStamps(agg) }),
     `import { requestLog } from "${obsModule("als")}";`,
     "",
-    `type Db = ${TT.NodePgDatabase}<typeof schema>;`,
+    `type ${DB} = ${TT.NodePgDatabase}<typeof schema>;`,
     "",
     bodyStr,
     "",
@@ -360,7 +360,7 @@ export function documentRunMethods(
 ): string[] {
   const bypasses = runBypassesByRetrieval(ctx, agg.name);
   return aggregateRetrievals(agg, ctx).map((r) =>
-    inMemoryRunMethod(agg, r, {
+    inMemoryRunMethod(agg, ctx, r, {
       loadLines,
       capability: documentCapabilityBody(agg, ctx, "x", bypasses.get(r.name)),
     }),
@@ -631,7 +631,7 @@ function documentFindMethod(
     // everywhere else — caught by the wire golden, not by any assertion.  `id`
     // is the primary key, so this is an index scan, not a sort.
     `    const rows = await this.db.select().from(schema.${tableName}).orderBy(schema.${tableName}.id);`,
-    `    const all = rows.map((r) => ${N.stem(agg.name)}FromDoc(r.data as ${agg.name}Doc${rowVersionGuarded(agg) ? `, r.${ROW_VERSION_FIELD}` : ""}));`,
+    `    const all = rows.map((r) => ${N.stem(agg.name)}FromDoc(r.data as ${docType(agg.name)}${rowVersionGuarded(agg) ? `, r.${ROW_VERSION_FIELD}` : ""}));`,
   ];
   // `find … paged` — the route is built for the paged contract, so the
   // repository has to answer it (F2-CB-C1).  The match set is the same
@@ -696,7 +696,7 @@ export function entityToDocFn(
     );
   }
   return lines(
-    `function ${fnName}(a: ${entity.name}): ${entity.name}Doc {`,
+    `function ${fnName}(a: ${entity.name}): ${docType(entity.name)} {`,
     `  return { ${entries.join(", ")} };`,
     `}`,
   );
@@ -737,12 +737,15 @@ export function entityFromDocFn(
   }
   return lines(
     versionedRoot
-      ? `function ${fnName}(d: ${entity.name}Doc, rowVersion: number): ${entity.name} {`
-      : `function ${fnName}(d: ${entity.name}Doc): ${entity.name} {`,
+      ? `function ${fnName}(d: ${docType(entity.name)}, rowVersion: number): ${entity.name} {`
+      : `function ${fnName}(d: ${docType(entity.name)}): ${entity.name} {`,
     `  return ${entity.name}._rehydrate({ ${entries.join(", ")} });`,
     `}`,
   );
 }
+
+/** The stored document shape of `entity`, a type private to its repository. */
+export const docType = (entity: string): string => tsPrivate(`${entity}Doc`);
 
 export function docTypeAlias(
   entity: AggregateIR | EntityPartIR,
@@ -757,13 +760,13 @@ export function docTypeAlias(
   for (const c of entity.contains) {
     members.push(
       c.collection
-        ? `${c.name}: ${c.partName}Doc[]`
+        ? `${c.name}: ${docType(c.partName)}[]`
         : c.optional
-          ? `${c.name}: ${c.partName}Doc | null`
-          : `${c.name}: ${c.partName}Doc`,
+          ? `${c.name}: ${docType(c.partName)} | null`
+          : `${c.name}: ${docType(c.partName)}`,
     );
   }
-  return `type ${entity.name}Doc = { ${members.join("; ")} };`;
+  return `type ${docType(entity.name)} = { ${members.join("; ")} };`;
 }
 
 function isPart(e: AggregateIR | EntityPartIR): e is EntityPartIR {

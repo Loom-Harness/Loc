@@ -27,6 +27,7 @@ import { ownHandle } from "../own-handle.js";
 import { synthProjectionFinds } from "../projection-finds.js";
 import { renderTsType } from "../render-expr.js";
 import {
+  docType,
   docTypeAlias,
   documentCapabilityBody,
   documentRunMethods,
@@ -39,7 +40,7 @@ import {
   pagedReturnType,
 } from "../repository-document-builder.js";
 import { deletesByRowVersion } from "../repository-guarded-write.js";
-import { repoPortImportLine, repoPortName } from "../repository-port-builder.js";
+import { repoPortImportSlot, repoPortRef } from "../repository-port-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js";
 import { inRowTenant } from "../row-tenant.js";
 import {
@@ -60,7 +61,7 @@ import { mikroSaveTxLines } from "./mikroorm-config.js";
 import { rowClassOf } from "./mikroorm-entities.js";
 import { mikroBlobGetByIdLines } from "./mikroorm-filter.js";
 import { mikroRowVersionDeleteMethod } from "./mikroorm-guarded-write.js";
-import { maskUserImport, usesRawFragment } from "./mikroorm-shared.js";
+import { maskUserImport, rowRef, usesRawFragment } from "./mikroorm-shared.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -83,7 +84,7 @@ export function renderMikroDocumentRepository(
   /** The context's database, on a deployable with several (`ownHandle`). */
   database?: string,
 ): string {
-  const row = rowClassOf(agg.name);
+  const row = rowRef(rowClassOf(agg.name));
   const idVar = `${TT.Ids}.${agg.name}Id`;
   const versioned = rowVersionGuarded(agg);
   const emitsDelete = !!canonicalDestroy(agg);
@@ -91,8 +92,8 @@ export function renderMikroDocumentRepository(
   // (the blob copy lags a write), matching the drizzle document path.
   const fromDocOf = (rowVar: string): string =>
     versioned
-      ? `${N.stem(agg.name)}FromDoc(${rowVar}.data as ${agg.name}Doc, ${rowVar}.${ROW_VERSION_FIELD})`
-      : `${N.stem(agg.name)}FromDoc(${rowVar}.data as ${agg.name}Doc)`;
+      ? `${N.stem(agg.name)}FromDoc(${rowVar}.data as ${docType(agg.name)}, ${rowVar}.${ROW_VERSION_FIELD})`
+      : `${N.stem(agg.name)}FromDoc(${rowVar}.data as ${docType(agg.name)})`;
   // In-app capability predicate over a rehydrated aggregate (soft-delete /
   // tenancy).  On `shape: document` the filter CANNOT be pushed into the query
   // — the row is one opaque jsonb blob — so it is evaluated over the
@@ -250,7 +251,7 @@ export function renderMikroDocumentRepository(
       ];
 
   const body = lines(
-    `export class ${agg.name}Repository implements ${repoPortName(agg.name)} {`,
+    `export class ${agg.name}Repository implements ${repoPortRef(agg.name)} {`,
     `  private readonly em: ${TT.EntityManager};`,
     `  private readonly events: ${TT.DomainEventDispatcher};`,
     `  constructor(`,
@@ -361,10 +362,10 @@ export function renderMikroDocumentRepository(
     lines(
       "// Auto-generated.  Do not edit by hand.",
       usesDecimal && `import Decimal from "decimal.js";`,
-      repoPortImportLine(agg.name),
+      repoPortImportSlot(),
       usesPrincipal && `import { requireCurrentUser } from "${authModule("middleware")}";`,
       usesRaw && `import { raw } from "@mikro-orm/core";`,
-      `import { ${row} } from "${barrel("entities")}";`,
+      tsImportSlot(barrel("entities")),
       maskUserImport(agg, repo),
       `import { ${[agg.name, ...agg.parts.map((p) => p.name)].join(", ")} } from "${aggregateModule(agg.name)}";`,
       voImportLine,

@@ -92,7 +92,6 @@ const NO_READER_DEBT: Readonly<Record<string, string>> = {
   // Not yet dispositioned.
   auditHistory: "#4636",
   execTestsByCodeElement: "#4636",
-  generic: "#4636",
   impliedBy: "#4636",
   loadPlan: "#4636",
   needs: "#4636",

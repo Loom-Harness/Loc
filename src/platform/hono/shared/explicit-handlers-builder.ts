@@ -1,5 +1,5 @@
 import { ref } from "../../../generator/_imports/symbol.js";
-import { refType, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
+import { refType, tsImportSlot, tsNamed, tsPrivate } from "../../../generator/_imports/ts.js";
 import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
 import { aggregateWireRef } from "../../../generator/typescript/aggregate-wire-names.js";
 import { nullishZod } from "../../../generator/typescript/codec-spelling.js";
@@ -23,7 +23,7 @@ import {
 } from "../../../generator/typescript/layout.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import { redactWire } from "../../../generator/typescript/repository-wire-builder.js";
-import { T, TT } from "../../../generator/typescript/ts-symbols.js";
+import { DB, T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../generator/typescript/wire-policy-ts.js";
 import { branchAnswer } from "../../../ir/plan/branch-answer.js";
 import { type CachedHandlerRead, cachedHandlerRead } from "../../../ir/plan/cache.js";
@@ -81,16 +81,17 @@ import {
   answerEmptyLine,
   answered,
   answeredArm,
+  answeredFieldTypes,
   answeredId,
   answeredPage,
   answerLines,
+  answerSchema,
   answersMasked,
   answersRaw,
   MASK_USER,
   REFUSED,
   refusalAnswers,
   refusalType,
-  schemaNamesSecret,
 } from "./handler-answer.js";
 import { handlerAnnouncer } from "./handler-history.js";
 import { answeredSend, readsLocal, rowReads, sentLocal } from "./handler-reads.js";
@@ -111,7 +112,7 @@ import { answersReferencedDelete } from "./referenced-delete.js";
 import { voSchemaFields } from "./wire-schema-decls.js";
 
 /** A route handler body's binding of the request principal. */
-const CURRENT_USER_BIND = `    const currentUser = (httpCtx as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`;
+const CURRENT_USER_BIND = `    const currentUser = (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`;
 
 // ---------------------------------------------------------------------------
 // Explicit application/transport layer → Hono emission
@@ -123,7 +124,7 @@ const CURRENT_USER_BIND = `    const currentUser = (httpCtx as unknown as { get(
 // per-served-api router file:
 //
 //   commandHandler / queryHandler + route <M> <p> → an `app.openapi(createRoute
-//     ({ method, path, ... }), async (httpCtx) => { ... })` route whose body
+//     ({ method, path, ... }), async (__c) => { ... })` route whose body
 //     runs the handler's workflow-statement body directly.
 //
 // PARALLEL emitter (like the .NET one): it reuses the Hono workflow body
@@ -176,6 +177,7 @@ import { renderWorkflowStmtChunks } from "../../../generator/_workflow/stmt-targ
 import { renderOperationReturnType } from "../../../generator/typescript/emit/aggregate.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { dispatchedRecord } from "../../../ir/plan/command-bus.js";
+import { pageMethodName } from "../../../ir/plan/query-method.js";
 import {
   PAGED_DEFAULT_PAGE,
   PAGED_DEFAULT_PAGE_SIZE,
@@ -258,7 +260,7 @@ import {
   honoWorkflowStmtTarget,
   mergeHandlerReadRepoRepos,
   NO_CROSS_ORG,
-  readRepoResolver,
+  readScopeOf,
   renderExprWithParams,
   repoHandles,
   savedRow,
@@ -275,7 +277,7 @@ function maskBind(masked: boolean, host: "route" | "dispatch"): string[] {
   const user =
     host === "dispatch"
       ? "currentUser"
-      : `(httpCtx as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser")`;
+      : `(__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser")`;
   return [`    const ${MASK_USER} = ${user} ?? null;`];
 }
 
@@ -481,15 +483,6 @@ function declaredAnswer(
   return t.kind === "entity" ? recordAnswer(h.returnType, ctx) : undefined;
 }
 
-/** The types whose schemas `recordAnswer` names: its records' field types. */
-function recordAnswerSeeds(t: TypeIR, ctx: EnrichedBoundedContextIR): TypeIR[] {
-  if (t.kind === "array") return recordAnswerSeeds(t.element, ctx);
-  if (t.kind === "optional") return recordAnswerSeeds(t.inner, ctx);
-  if (t.kind !== "entity") return [t];
-  const rec = ctx.payloads.find((p) => p.name === t.name);
-  return (rec?.fields ?? []).flatMap((f) => recordAnswerSeeds(f.type, ctx));
-}
-
 /** The aggregate a handler's return resolves to, and whether it is a collection.
  *  A declared `<Agg>Response` return is the entity it projects (a scaffolded read
  *  declares the response record; its body returns the domain entity), so the
@@ -676,14 +669,14 @@ function emitPagedRunHandler(
   const pagedName = entityPagedReturn(h, ctx)?.name;
   const pagedCast = pagedName ? ` as unknown as z.infer<typeof ${pagedName}>` : "";
   out.push(
-    `      200: { description: "OK", content: { "application/json": { schema: ${pagedName ?? "z.unknown()"} } } },`,
+    `      200: { description: "OK", content: { "application/json": { schema: ${pagedName ? answerSchema(pagedName, stream ? undefined : h.returnType, ctx) : "z.unknown()"} } } },`,
   );
   out.push(...routedProblemResponseLines(route, h, ctx));
   out.push(`    },`);
   out.push(`  }),`);
-  out.push(`  async (httpCtx) => {`);
-  if (pathParams.length > 0) out.push(`    const params = httpCtx.req.valid("param");`);
-  out.push(`    const ${wireVar} = httpCtx.req.valid("query");`);
+  out.push(`  async (__c) => {`);
+  if (pathParams.length > 0) out.push(`    const params = __c.req.valid("param");`);
+  out.push(`    const ${wireVar} = __c.req.valid("query");`);
   const paramExprs = new Map<string, string>();
   const wireRead = (s: { name: string; source: RoutedParamSource }): string =>
     s.source === "path" ? `params.${s.name}` : `${wireVar}.${s.name}`;
@@ -712,7 +705,7 @@ function emitPagedRunHandler(
   const gates = pagedRunGates(h);
   if (pagedRunUsesCurrentUser(h, ctx)) {
     out.push(
-      `    const currentUser = (httpCtx as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`,
+      `    const currentUser = (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`,
     );
   }
   out.push(
@@ -739,7 +732,7 @@ function emitPagedRunHandler(
       `    const result = await ${repoVar}.${EVENT_STREAM_METHOD}(${id}, ${wireVar}.page, ${wireVar}.pageSize);`,
     );
     out.push(`    if (!result) ${tsNotFoundThrow(stream.aggName, id)}`);
-    out.push(`    return httpCtx.json(result${pagedCast}, 200);`);
+    out.push(`    return __c.json(result${pagedCast}, 200);`);
     out.push(`  },`);
     out.push(`);`);
     return out;
@@ -758,13 +751,13 @@ function emitPagedRunHandler(
     `${wireVar}.dir`,
     ...(pagedRunReadTakesCurrentUser(h, ctx) ? ["currentUser"] : []),
   ].join(", ");
-  out.push(`    const result = await ${repoVar}.${pagedRunFindName(run)}(${callArgs});`);
+  out.push(
+    `    const result = await ${repoVar}.${pageMethodName(ctx, run.aggName, pagedRunFindName(run))}(${callArgs});`,
+  );
   const runMasked = !!ctx.aggregates.find((a) => a.name === run.aggName && aggregateWireMasked(a));
   out.push(...maskBind(runMasked, "route"));
   out.push(
-    ...answerLines(answeredPage(run.aggName, "result", ctx, { name: h.name, on: "request" }), 200, {
-      untyped: schemaNamesSecret(h.returnType!, ctx),
-    }),
+    ...answerLines(answeredPage(run.aggName, "result", ctx, { name: h.name, on: "request" }), 200),
   );
   out.push(`  },`);
   out.push(`);`);
@@ -996,17 +989,16 @@ function emitRouteHandler(
   const redirects = success.status >= 300 && success.status < 400;
   const reply =
     plan && replySpecLiteral(plan, redirects ? (hatchHost?.deployable.origins ?? []) : undefined);
-  const untyped = hasReturn && !h.extern && !answersRaw(h) && schemaNamesSecret(h.returnType!, ctx);
   /** The route's exit for a serialized value. */
   const exit = (value: string, trace = false): string[] =>
     reply
-      ? [`    return replyWith(httpCtx, ${value}, ${success.status}, ${reply}) as never;`]
-      : answerLines(value, success.status, { trace, untyped });
+      ? [`    return replyWith(__c, ${value}, ${success.status}, ${reply}) as never;`]
+      : answerLines(value, success.status, trace);
   /** The exit of a value no serializer made, spelled as its schema's type. */
   const rawExit = (value: string, type: string): string =>
     reply
-      ? `    return replyWith(httpCtx, ${value} as never, ${success.status}, ${reply}) as never;`
-      : `    return httpCtx.json(${value} as ${type}, ${success.status});`;
+      ? `    return replyWith(__c, ${value} as never, ${success.status}, ${reply}) as never;`
+      : `    return __c.json(${value} as ${type}, ${success.status});`;
   // The aggregate a DSL-bodied handler answers; undefined for extern or a
   // non-entity return.
   const ret = h.extern ? undefined : returnEntity(h, ctx);
@@ -1020,6 +1012,11 @@ function emitRouteHandler(
       : undefined;
   // A scalar or declared-record answer declares its own wire schema, so the served 200 reads as the reference contract's does.
   const scalar = declaredAnswer(h, ctx);
+  /** The schema that says what the answer holds; a loose one says nothing. */
+  const named = typedResponseName ?? scalar?.schema;
+  /** The 200 schema, as its answer is typed. */
+  const answeredAs = (schema: string): string =>
+    h.extern || !hasReturn || answersRaw(h) ? schema : answerSchema(schema, h.returnType, ctx);
   // A collection answer keeps a loose body but declares the array, so the
   // served document reads as the reference contract's list does.
   const answersList =
@@ -1126,7 +1123,7 @@ function emitRouteHandler(
     out.push(`      ${success.status}: ${replyResponseZod(plan, success.status, ctx)},`);
   } else if (split) {
     out.push(
-      `      ${success.status}: { description: ${JSON.stringify(successPhrase(success.status))}, content: { "application/json": { schema: ${split.successName} } } },`,
+      `      ${success.status}: { description: ${JSON.stringify(successPhrase(success.status))}, content: { "application/json": { schema: ${answeredAs(split.successName)} } } },`,
     );
   } else if (success.body === "id-object") {
     out.push(
@@ -1134,7 +1131,7 @@ function emitRouteHandler(
     );
   } else if (success.body === "value") {
     out.push(
-      `      ${success.status}: { description: "${success.status === 201 ? "Created" : "OK"}", content: { "application/json": { schema: ${typedResponseName ?? scalar?.schema ?? looseBodySchema} } } },`,
+      `      ${success.status}: { description: "${success.status === 201 ? "Created" : "OK"}", content: { "application/json": { schema: ${named ? answeredAs(named) : looseBodySchema} } } },`,
     );
   } else {
     out.push(
@@ -1165,7 +1162,7 @@ function emitRouteHandler(
     out.push(resp[0]!, ...declared, resp[resp.length - 1]!);
   }
   out.push(`  }),`);
-  out.push(`  async (httpCtx) => {`);
+  out.push(`  async (__c) => {`);
   // A port effect is keyed under the request's Idempotency-Key, else this
   // execution (`PORT_EFFECT_KEY_BASES`).  A hand-written body's calls are not
   // known, so a body whose `ctx` carries ports is keyed whenever it runs.
@@ -1173,27 +1170,27 @@ function emitRouteHandler(
     ? (handlerHatch(h, ctx, hatchHost)?.ctx.ports.length ?? 0) > 0
     : bodyPorts(h.statements, [h.returnValue]).some((p) => p.kind === "effect");
   if (keyed)
-    out.push(`    ${T.beginPortKeys}(httpCtx.req.header(${JSON.stringify(EFFECT_KEY_HEADER)}));`);
-  if (pathSlots.length > 0) out.push(`    const params = httpCtx.req.valid("param");`);
-  if (formBody) out.push(`    const __form = httpCtx.req.valid("form");`);
-  if (querySlots.length > 0) out.push(`    const __query = httpCtx.req.valid("query");`);
-  if (headerSlots.length > 0) out.push(`    const __headers = httpCtx.req.valid("header");`);
+    out.push(`    ${T.beginPortKeys}(__c.req.header(${JSON.stringify(EFFECT_KEY_HEADER)}));`);
+  if (pathSlots.length > 0) out.push(`    const params = __c.req.valid("param");`);
+  if (formBody) out.push(`    const __form = __c.req.valid("form");`);
+  if (querySlots.length > 0) out.push(`    const __query = __c.req.valid("query");`);
+  if (headerSlots.length > 0) out.push(`    const __headers = __c.req.valid("header");`);
   if (rawBodySlot)
     out.push(
-      `    const __rawBody = await readRawBody(httpCtx, ${bytesType(rawBodySlot.type)?.max ?? 0});`,
+      `    const __rawBody = await readRawBody(__c, ${bytesType(rawBodySlot.type)?.max ?? 0});`,
     );
   if (bodySlots.length > 0) {
     // A foreign Content-Type SKIPS hono's zod body validator (schemathesis F1).
-    out.push(`    requireJsonContentType(httpCtx);`);
-    out.push(`    const __body = httpCtx.req.valid("json");`);
+    out.push(`    requireJsonContentType(__c);`);
+    out.push(`    const __body = __c.req.valid("json");`);
     if (emitTrace) {
       // Keys only: a dev trace stream must not carry request values.
       out.push(
-        `    ${renderHonoLogCall("wireIn", "keys: Object.keys(__body as Record<string, unknown>)", "httpCtx")}`,
+        `    ${renderHonoLogCall("wireIn", "keys: Object.keys(__body as Record<string, unknown>)", "__c")}`,
       );
     }
   } else if (bodylessCommand) {
-    out.push(`    requireJsonContentType(httpCtx);`);
+    out.push(`    requireJsonContentType(__c);`);
   }
   // Bind each handler param to a local (path/body scalar → one wire-coerced
   // local; record → an object literal of wire-coerced fields), so every param
@@ -1301,7 +1298,7 @@ function emitRouteHandler(
       out.push(`    const __result = await ${call};`);
       out.push(
         success.body === "id-object"
-          ? `    return httpCtx.json({ id: __result as string }, ${success.status});`
+          ? `    return __c.json({ id: __result as string }, ${success.status});`
           : rawExit("__result", scalar?.ts ?? looseCast),
       );
     } else {
@@ -1344,7 +1341,7 @@ function emitRouteHandler(
       dispatchSink.push(dispatchFunction(ctx.name, record.name, only, wrapper, usingMikro));
       const usesUser = wrapper.some((l) => /\bcurrentUser\b/.test(l));
       const userArg = usesUser
-        ? `, (httpCtx as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser")`
+        ? `, (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser")`
         : "";
       const call = `${dispatchName(record.name)}(db, events, ${DOMAIN_NAMES.ts.binding(only.name)}${userArg})`;
       if (declaredErrors.length > 0) {
@@ -1359,7 +1356,7 @@ function emitRouteHandler(
         out.push(`    const __result = await ${call};`);
         out.push(
           success.body === "id-object"
-            ? `    return httpCtx.json({ id: __result as string }, ${success.status});`
+            ? `    return __c.json({ id: __result as string }, ${success.status});`
             : rawExit("__result", scalar?.ts ?? looseCast),
         );
       } else {
@@ -1393,7 +1390,7 @@ function emitRouteHandler(
     h.params[0]!.type.kind === "entity" &&
     dispatchedRecord(ctx, h.name);
   if (routeCc || (cc && !dispatchesRecord)) {
-    const ifMatch = routeCc?.readsIfMatch ? `{ ifMatch: httpCtx.req.header("if-match") }` : "{}";
+    const ifMatch = routeCc?.readsIfMatch ? `{ ifMatch: __c.req.header("if-match") }` : "{}";
     out.push(`    const __cc: ${CONCURRENCY_CARRIER_TS} = ${ifMatch};`);
   }
   const bodyStart = out.length;
@@ -1404,7 +1401,6 @@ function emitRouteHandler(
     ctx,
   );
   const handleOf = repoHandles([h.statements], h.params);
-  const repoVarByAgg = new Map(repos.map((r) => [r.aggName, handleOf(r.repoName)]));
   if (er) {
     const onlyParam = materialised.length === 1 ? materialised[0] : undefined;
     const recordParam = onlyParam?.kind === "record" ? h.params[0]!.type : undefined;
@@ -1431,7 +1427,7 @@ function emitRouteHandler(
       dispatchSink.push(dispatchFunction(ctx.name, recordParam.name, onlyParam, body, usingMikro));
       const usesUser = body.some((l) => /\bcurrentUser\b|__maskUser/.test(l));
       const userArg = usesUser
-        ? `, (httpCtx as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser")`
+        ? `, (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser")`
         : "";
       out.push(
         `    const handlerResult = await ${dispatchName(recordParam.name)}(db, events, ${DOMAIN_NAMES.ts.binding(onlyParam.name)}${userArg}${routeCc ? ", __cc" : ""});`,
@@ -1487,7 +1483,7 @@ function emitRouteHandler(
   }
   // Load → mutate → save body, rendered through the shared Hono workflow stmt
   // target (handlers carry no `this` state, so the default `thisName` is inert).
-  const readRepoArgs = readRepoResolver(ctx, handleOf);
+  const readScope = readScopeOf(ctx, handleOf);
   const announcer = handlerAnnouncer(ctx, h.statements, h.savesAtExit, {
     handle,
     handleOf,
@@ -1540,7 +1536,7 @@ function emitRouteHandler(
       out.push(
         ...concurrencyLines(cc, {
           loaded: DOMAIN_NAMES.ts.binding(cc.loadedVar),
-          id: renderExprWithParams(cc.idArg, paramExprs, "this", readRepoArgs),
+          id: renderExprWithParams(cc.idArg, paramExprs, "this", readScope),
           viaDispatch: !!dispatchesRecord,
           sendsETag: !!routeCc,
           pad: "    ",
@@ -1569,15 +1565,12 @@ function emitRouteHandler(
           cachedId,
           cachedType,
           "    ",
-          "httpCtx",
-          (wire) =>
-            `${ref(tsNamed(NODE_MODULES.wire, "answer"))}(httpCtx, ${wire}, 200)${untyped ? " as never" : ""}`,
+          "__c",
+          (wire) => `${ref(tsNamed(NODE_MODULES.wire, "answer"))}(__c, ${wire}, 200)`,
         )
       : [];
   const store = (value: string, etag: string): string[] =>
-    cached && cachedId
-      ? renderCacheStore(cached.read, cachedId, value, etag, "    ", "httpCtx")
-      : [];
+    cached && cachedId ? renderCacheStore(cached.read, cachedId, value, etag, "    ", "__c") : [];
   // The body's value, serialized: what a transaction hands back, a dispatch
   // entry returns and a route answers.
   let value: string | undefined;
@@ -1586,7 +1579,7 @@ function emitRouteHandler(
     const retExpr =
       v.kind === "ref" && reads.answered(v.name) !== v.name
         ? DOMAIN_NAMES.ts.binding(reads.answered(v.name))
-        : renderExprWithParams(v, paramExprs, "this", readRepoArgs);
+        : renderExprWithParams(v, paramExprs, "this", readScope);
     out.push(
       ...maskBind(
         !raw && sent === undefined && answersMasked(type, ctx),
@@ -1636,7 +1629,7 @@ function emitRouteHandler(
     dispatchSink.push(dispatchFunction(ctx.name, record.name, onlyParam, body, usingMikro));
     const usesUser = body.some((l) => /\bcurrentUser\b/.test(l));
     const userArg = usesUser
-      ? `, (httpCtx as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser")`
+      ? `, (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser")`
       : "";
     const call = `${dispatchName(record.name)}(db, events, ${DOMAIN_NAMES.ts.binding(onlyParam.name)}${userArg}${routeCc ? ", __cc" : ""})`;
     if (value === undefined) {
@@ -1644,7 +1637,7 @@ function emitRouteHandler(
     } else {
       const etag = `versionETag(__cc.${ROW_VERSION_FIELD}!)`;
       head.push(...hit(), `    const __result = await ${call};`);
-      if (routeCc?.sendsETag) head.push(`    httpCtx.header("etag", ${etag});`);
+      if (routeCc?.sendsETag) head.push(`    __c.header("etag", ${etag});`);
       head.push(...store("__result", routeCc?.sendsETag ? etag : "null"), ...exits("__result"));
     }
   } else if (value === undefined) {
@@ -1691,7 +1684,7 @@ function concurrencyLines(
     ];
   }
   if (at.viaDispatch) return [`${at.pad}__cc.${ROW_VERSION_FIELD} = ${version};`];
-  return at.sendsETag ? [`${at.pad}httpCtx.header("etag", versionETag(${version}));`] : [];
+  return at.sendsETag ? [`${at.pad}__c.header("etag", versionETag(${version}));`] : [];
 }
 
 /** What a routed handler's body answers: a read or a write (`BodyEntry`). */
@@ -1812,7 +1805,7 @@ function entryHandlerBody(
   for (const r of all) {
     out.push(`      const ${handleOf(r.repoName)} = new ${r.aggName}Repository(tx, __deferred);`);
   }
-  const readRepoArgs = readRepoResolver(ctx, handleOf);
+  const readScope = readScopeOf(ctx, handleOf);
   const scope = handlerScope(
     h,
     (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR) ? "query" : "command",
@@ -1860,7 +1853,7 @@ function entryHandlerBody(
             ...chunk,
             ...concurrencyLines(cc, {
               loaded: DOMAIN_NAMES.ts.binding(cc.loadedVar),
-              id: renderExprWithParams(cc.idArg, paramExprs, "this", readRepoArgs),
+              id: renderExprWithParams(cc.idArg, paramExprs, "this", readScope),
               viaDispatch: mode === "dispatch",
               sendsETag: false,
               pad: "      ",
@@ -1874,7 +1867,7 @@ function entryHandlerBody(
   out.push(
     ...entryResultLines(
       er,
-      (e) => renderExprWithParams(e, paramExprs, "this", readRepoArgs),
+      (e) => renderExprWithParams(e, paramExprs, "this", readScope),
       "      ",
       (leaf, rendered, pad) => {
         if (leaf.arm.kind === "error") {
@@ -1961,7 +1954,7 @@ function entrySuccessAnswer(
   const cast = `z.infer<typeof ${successName}>`;
   return [
     ...unionArmAnswers(h, ctx, v, cast, status),
-    `    return httpCtx.json(${v} as unknown as ${cast}, ${status});`,
+    `    return __c.json(${v} as unknown as ${cast}, ${status});`,
   ];
 }
 
@@ -1984,7 +1977,7 @@ function unionArmAnswers(
     out.push(`    if (${v}.type === ${JSON.stringify(arm.tag)}) {`);
     out.push(
       `      const __arm = ${v} as typeof ${v} & { ${keys.map((k) => `${k.key}: ${armKeyType(k)}`).join("; ")} };`,
-      `      return httpCtx.json({ ...${v}, ${keys.map((k) => tsMoneyEntry(k, "__arm")).join(", ")} } as unknown${cast === "unknown" ? "" : ` as ${cast}`}, ${status});`,
+      `      return __c.json({ ...${v}, ${keys.map((k) => tsMoneyEntry(k, "__arm")).join(", ")} } as unknown${cast === "unknown" ? "" : ` as ${cast}`}, ${status});`,
     );
     out.push(`    }`);
   }
@@ -2128,7 +2121,7 @@ export function buildExplicitRoutesFile(
       }
     }
     const answer = declaredAnswer(h, ctx);
-    if (answer?.ts === "never") bodySchemaSeeds.push(...recordAnswerSeeds(h.returnType!, ctx));
+    if (answer?.ts === "never") bodySchemaSeeds.push(...answeredFieldTypes(h.returnType!, ctx));
     // An expected-failure result's OpenAPI split: the success arms and each
     // error arm's problem body, declared once per file.
     if (h.returnType?.kind === "union" && entryResult(h)) {
@@ -2523,7 +2516,8 @@ export function buildContextBusFile(
   const db = usingMikro ? TT.EntityManager : `NodePgDatabase<typeof ${TT.schema}>`;
   const user = usesUser ? `, currentUser?: ${userType}` : "";
   const out: string[] = [...imports, ""];
-  out.push(`type Db = ${db};`, "");
+  const results = tsPrivate("BusResults");
+  out.push(`type ${DB} = ${db};`, "");
   out.push(`/** Every request the ${ctx.name} bus accepts, tagged by its record. */`);
   out.push("export type BusRequest =");
   entries.forEach((e, i) => {
@@ -2533,13 +2527,13 @@ export function buildContextBusFile(
   // The result of each record, read off its dispatch function.  `send` answers
   // `BusResults[R["type"]]`, so a caller sees its record's own result type
   // without an overload set (which would declare `send` once per record).
-  out.push("type BusResults = {");
+  out.push(`type ${results} = {`);
   for (const e of entries) {
     out.push(`  ${e.record}: Awaited<ReturnType<typeof ${e.fn}>>;`);
   }
   out.push("};", "");
   out.push(
-    `export async function send<R extends BusRequest>(db: Db, events: DomainEventDispatcher, request: R${user}): Promise<BusResults[R["type"]]> {`,
+    `export async function send<R extends BusRequest>(db: ${DB}, events: DomainEventDispatcher, request: R${user}): Promise<${results}[R["type"]]> {`,
   );
   out.push(`  const bus: BusRequest = request;`);
   out.push(`  const tag = bus.type;`);
@@ -2547,7 +2541,7 @@ export function buildContextBusFile(
   for (const e of entries) {
     out.push(
       `    case "${e.record}":`,
-      `      return (await ${e.fn}(db, events, bus.record${e.usesUser ? ", currentUser" : ""})) as BusResults[R["type"]];`,
+      `      return (await ${e.fn}(db, events, bus.record${e.usesUser ? ", currentUser" : ""})) as ${results}[R["type"]];`,
     );
   }
   out.push(`    default: {`);
