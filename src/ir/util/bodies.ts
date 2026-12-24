@@ -428,6 +428,12 @@ const AGGREGATE: Slots<AggregateIR> = {
     exprBody(e, at, "write-scope", a, "AggregateIR.writeScopeFilter", a.writeScopeFilter),
   tenancyFloor: (a, at, e) =>
     exprBody(e, at, "context-filter", a, "AggregateIR.tenancyFloor", a.tenancyFloor),
+  // The same rule predicates as the composites above, conjoined differently.
+  rowScopeSplit: (a, at, e) => {
+    for (const x of [a.rowScopeSplit?.read?.floor, a.rowScopeSplit?.read?.reach])
+      exprBody(e, at, "context-filter", a, "RowScopeSplit.read", x);
+    exprBody(e, at, "write-scope", a, "RowScopeSplit.write", a.rowScopeSplit?.write);
+  },
   contextStamps: (a, at, e) => each(STAMP, a.contextStamps, at, (st) => `stamp(${st.event})`, e),
   savePreconditions: (a, at, e) =>
     each(SAVE_PRECONDITION, a.savePreconditions, at, (p) => `precondition(${p.event})`, e),
