@@ -140,7 +140,7 @@ Every user-visible literal is wrapped in the generated `t(key, default)` shim (t
 ::: tabs frontend
 == react
 ```tsx
-// src/pages/layout_demo.tsx — Mantine
+// src/pages/layout-demo.tsx — Mantine
 const [editing, setEditing] = useState<boolean>(false);
 const [draftName, setDraftName] = useState<string>("");
 return (
@@ -584,7 +584,7 @@ Flutter follows the same verbatim contract (`LoomMoney.display` in the generated
 
 `IdLink { o.id, of: Product }` renders the short id as a link to the aggregate's detail route (`<RouterLink to={`/products/${row.id}`}><IdValue id={row.id} /></RouterLink>` on React, `shortId(row.id)` in a `router-link` on Vue, `[routerLink]='"/products/" + row.id'` on Angular).
 
-When the linked aggregate ships a `display` (a `derived display` or a plain `display` field) and the id is a **reference** rather than the row's own `id`, the link text is that record's `display` instead of the short id. The label is read by a small per-cell child — `LoomRefLabel` (`src/lib/ref-label.tsx` on React, `LoomRefLabel.vue` / `.svelte`, the `app-ref-label` standalone component on Angular, a `LoomRefLabel` module in `App.fs` on Feliz, `lib/ref_label.dart` on Flutter) — so the hook runs inside the child, never once per row in the page, and the framework's query cache issues **one** `GET /<plural>/{id}` per distinct id. The short id stays as the fallback while loading, on error, and when `display` is empty; the link target is unchanged.
+When the linked aggregate ships a `display` (a `derived display` or a plain `display` field) and the id is a **reference** rather than the row's own `id`, the link text is that record's `display` instead of the short id. The label is read by a small per-cell child — `RefLabel` (`src/lib/ref-label.tsx` on React, `RefLabel.vue` / `.svelte`, the `app-ref-label` standalone component on Angular, a `RefLabel` module in `App.fs` on Feliz, `lib/ref_label.dart` on Flutter) — so the hook runs inside the child, never once per row in the page, and the framework's query cache issues **one** `GET /<plural>/{id}` per distinct id. The short id stays as the fallback while loading, on error, and when `display` is empty; the link target is unchanged.
 
 ```ddd
 aggregate Project has crud { name: string  derived display: string = name }
@@ -594,7 +594,7 @@ ui WebApp has scaffold(subdomains: [Core]) { }
 
 ```tsx
 // web_app/src/pages/tasks/list.tsx (React, mantine)
-<RouterLink to={`/projects/${ row.project }`}><LoomRefLabel path="/projects/" id={ row.project }><IdValue id={ row.project } /></LoomRefLabel></RouterLink>
+<RouterLink to={`/projects/${ row.project }`}><RefLabel path="/projects/" id={ row.project }><IdValue id={ row.project } /></RefLabel></RouterLink>
 ```
 
 `FileLink { a.attachment }` is a native download anchor over a `File` value (`{ url, key, contentType, size }`), null-guarded for `File?`:
@@ -609,8 +609,8 @@ page Doc(id: Attachment id) {
 
 ```tsx
 // react
-{attachmentById.data.attachment ? (
-  <a href={attachmentById.data.attachment.url} download>{attachmentById.data.attachment.key}</a>
+{attachment.data.attachment ? (
+  <a href={attachment.data.attachment.url} download>{attachment.data.attachment.key}</a>
 ) : <span>—</span>}
 ```
 
@@ -626,15 +626,15 @@ Group { Text { p.stock }, ProvenanceInfo { of: p, field: "stock" } }
 ```
 
 ```tsx
-// react — pages/product_detail.tsx
-<Text>{productById.data.stock.value}</Text>
-{productById.data.stock.lineage != null ? (
+// react — pages/product-detail.tsx
+<Text>{product.data.stock.value}</Text>
+{product.data.stock.lineage != null ? (
   <details className="app-provenance">
     <summary aria-label="How this value was computed">?</summary>
     <dl className="app-provenance-tree">
-      <div><dt>Rule</dt><dd><code>{productById.data.stock.lineage.snapshotId}</code></dd></div>
-      <div><dt>Value</dt><dd>{String(productById.data.stock.lineage.computedValue)}</dd></div>
-      {productById.data.stock.lineage.inputs.map((inp) => (
+      <div><dt>Rule</dt><dd><code>{product.data.stock.lineage.snapshotId}</code></dd></div>
+      <div><dt>Value</dt><dd>{String(product.data.stock.lineage.computedValue)}</dd></div>
+      {product.data.stock.lineage.inputs.map((inp) => (
         <div key={inp.path}><dt>{inp.path}</dt><dd>{String(inp.value)}</dd></div>
       ))}
     </dl>
@@ -670,15 +670,15 @@ page ProductHistory {
 const productHistory = useHistoryProduct(id);
 // …
 <ol className="app-timeline" data-testid="product-history">
-  {(productHistory.data ?? []).map((__e) => (
-    <li key={__e.auditId} className="app-timeline-entry">
-      <span className="app-timeline-action">{__e.action}</span>
-      <time dateTime={__e.at}>{new Date(__e.at).toLocaleString()}</time>
-      {__e.actor != null ? <span className="app-timeline-actor">{String(__e.actor)}</span> : null}
-      {__e.changes.length > 0 ? (
+  {(productHistory.data ?? []).map((item) => (
+    <li key={item.auditId} className="app-timeline-entry">
+      <span className="app-timeline-action">{item.action}</span>
+      <time dateTime={item.at}>{new Date(item.at).toLocaleString()}</time>
+      {item.actor != null ? <span className="app-timeline-actor">{String(item.actor)}</span> : null}
+      {item.changes.length > 0 ? (
         <dl className="app-timeline-changes">
-          {__e.changes.map((__c) => (
-            <div key={__c.field}><dt>{__c.field}</dt><dd>{String(__c.before ?? "—")} → {String(__c.after ?? "—")}</dd></div>
+          {item.changes.map((c) => (
+            <div key={c.field}><dt>{c.field}</dt><dd>{String(c.before ?? "—")} → {String(c.after ?? "—")}</dd></div>
           ))}
         </dl>
       ) : null}
@@ -1038,7 +1038,7 @@ page ProductDetail(id: Product id) {
 ```
 
 ```tsx
-// react — pages/product_new.tsx: the workflow's create(…) params are the field set
+// react — pages/product-new.tsx: the workflow's create(…) params are the field set
 const run = useRegisterProductWorkflow();
 <form onSubmit={handleSubmit(async (vals) => {
   await run.mutateAsync(vals);
@@ -1048,7 +1048,7 @@ const run = useRegisterProductWorkflow();
   <TextInput label="Name" {...register("name")} data-testid="register-input-name" error={errors.name?.message} />
   <Button type="submit" loading={ run.isPending } data-testid="register-submit">Run</Button>
 
-// react — pages/product_detail.tsx: DestroyForm is one confirm-then-delete button
+// react — pages/product-detail.tsx: DestroyForm is one confirm-then-delete button
 const deleteProduct = useDeleteProduct();
 <Button onClick={() => { if (window.confirm(t("chrome.deleteConfirm.Product", "Delete this product?"))) void deleteProduct.mutateAsync(id ?? "").then(() => { navigate("/"); }); }}
   loading={deleteProduct.isPending} data-testid="products-destroy">{t("chrome.deleteEntity.Product", "Delete Product")}</Button>
@@ -1101,15 +1101,15 @@ page Products {
 const [pageNum, setPageNum] = useState<number>(1);
 const [sortKey, setSortKey] = useState<string>("");
 const [sortDir, setSortDir] = useState<string>("asc");
-const productAll = useAllProducts({ page: pageNum, pageSize: 20, sort: sortKey, dir: sortDir });
+const products = useProductList({ page: pageNum, pageSize: 20, sort: sortKey, dir: sortDir });
 return (
   <>
-    { productAll.isLoading && (<Stack gap="xs" aria-hidden="true">{ /* 5 × <Skeleton/> */ }</Stack>) }
-    { productAll.isError && (<Alert color="red" variant="light">{t("page.Products.alert.qx0ntz", "Couldn't load products")}</Alert>) }
-    { productAll.data && productAll.data.items.length === 0 && (
+    { products.isLoading && (<Stack gap="xs" aria-hidden="true">{ /* 5 × <Skeleton/> */ }</Stack>) }
+    { products.isError && (<Alert color="red" variant="light">{t("page.Products.alert.qx0ntz", "Couldn't load products")}</Alert>) }
+    { products.data && products.data.items.length === 0 && (
       <Center mih={200}><Text c="dimmed">{t("page.Products.empty.nnvlb2", "No products yet.")}</Text></Center>
     ) }
-    { productAll.data && productAll.data.items.length > 0 && (
+    { products.data && products.data.items.length > 0 && (
       <Paper p="md">
         <><Table striped>
           <Table.Thead><Table.Tr>
@@ -1117,7 +1117,7 @@ return (
             {/* … one sortable header per column */}
           </Table.Tr></Table.Thead>
           <Table.Tbody>
-            { productAll.data.items.map((row) => (
+            { products.data.items.map((row) => (
               <Table.Tr key={ row.id }>
                 <Table.Td><RouterLink to={`/products/${ row.id }`}><IdValue id={ row.id } /></RouterLink></Table.Td>
                 <Table.Td><Text>{row.name}</Text></Table.Td>
@@ -1128,7 +1128,7 @@ return (
             )) }
           </Table.Tbody>
         </Table>
-        <div data-testid="pager"><button type="button" disabled={pageNum <= 1} onClick={() => setPageNum(pageNum - 1)}>{t("chrome.prev", "Prev")}</button><span>{t("chrome.pageOf", "Page {page} of {pages}", { page: pageNum, pages: Math.max(1, productAll.data.totalPages) })}</span><button type="button" disabled={pageNum >= Math.max(1, productAll.data.totalPages)} onClick={() => setPageNum(pageNum + 1)}>{t("chrome.next", "Next")}</button></div></>
+        <div data-testid="pager"><button type="button" disabled={pageNum <= 1} onClick={() => setPageNum(pageNum - 1)}>{t("chrome.prev", "Prev")}</button><span>{t("chrome.pageOf", "Page {page} of {pages}", { page: pageNum, pages: Math.max(1, products.data.totalPages) })}</span><button type="button" disabled={pageNum >= Math.max(1, products.data.totalPages)} onClick={() => setPageNum(pageNum + 1)}>{t("chrome.next", "Next")}</button></div></>
       </Paper>
     ) }
   </>
@@ -1136,19 +1136,19 @@ return (
 ```
 == vue
 ```vue
-const productAll = reactive(useAllProducts(() => ({ page: pageNum.value, pageSize: 20, sort: sortKey.value, dir: sortDir.value })));
+const productList = reactive(useProductList(() => ({ page: pageNum.value, pageSize: 20, sort: sortKey.value, dir: sortDir.value })));
 // …
 <div>
-  <template v-if="productAll.isLoading">…skeleton…</template>
-  <template v-if="productAll.isError"><v-alert color="red" variant="tonal">{{ t("page.Products.alert.qx0ntz", "Couldn't load products") }}</v-alert></template>
-  <template v-if="productAll.data && productAll.data.items.length === 0">
+  <template v-if="productList.isLoading">…skeleton…</template>
+  <template v-if="productList.isError"><v-alert color="red" variant="tonal">{{ t("page.Products.alert.qx0ntz", "Couldn't load products") }}</v-alert></template>
+  <template v-if="productList.data && productList.data.items.length === 0">
     <div class="d-flex align-center justify-center text-medium-emphasis" style="min-height: 200px">{{ t("page.Products.empty.nnvlb2", "No products yet.") }}</div>
   </template>
-  <template v-if="productAll.data && productAll.data.items.length > 0">
+  <template v-if="productList.data && productList.data.items.length > 0">
     <v-card variant="outlined" class="pa-4"><v-table striped="even">
       <thead><tr><th><button type="button" @click="sortKey === 'id' ? (sortDir = sortDir === 'asc' ? 'desc' : 'asc') : (sortKey = 'id', sortDir = 'asc')">{{ t("page.Products.columnHeader.o4495s", "ID") }}…</button></th><!-- … --></tr></thead>
       <tbody>
-        <tr v-for="(row) in productAll.data.items" :key="row.id">
+        <tr v-for="(row) in productList.data.items" :key="row.id">
           <td><router-link :to="`/products/${ row.id }`" :title="row.id">{{ shortId(row.id) }}</router-link></td>
           <td><div>{{ row.name }}</div></td>
           <td><v-chip size="small">{{ row.visibility }}</v-chip></td>
@@ -1162,19 +1162,19 @@ const productAll = reactive(useAllProducts(() => ({ page: pageNum.value, pageSiz
 ```
 == svelte
 ```svelte
-const productAll = useAllProducts(() => ({ page: pageNum, pageSize: 20, sort: sortKey, dir: sortDir }));
+const productList = useProductList(() => ({ page: pageNum, pageSize: 20, sort: sortKey, dir: sortDir }));
 // …
-{#if productAll.isLoading}
+{#if productList.isLoading}
     …skeleton…
-  {:else if productAll.isError}
+  {:else if productList.isError}
     <div role="alert" class="…">{t("page.Products.alert.qx0ntz", "Couldn't load products")}</div>
-  {:else if (productAll.data?.items ?? []).length === 0}
+  {:else if (productList.data?.items ?? []).length === 0}
     <div class="flex min-h-[200px] items-center justify-center"><p class="text-sm text-muted-foreground">{t("page.Products.empty.nnvlb2", "No products yet.")}</p></div>
-  {:else if productAll.data}
+  {:else if productList.data}
     <div class="rounded-lg border bg-card p-4 shadow-sm">
       <div class="w-full overflow-auto"><table class="w-full caption-bottom text-sm">
         <tbody>
-          {#each (productAll.data.items ?? []) as row (row.id)}
+          {#each (productList.data.items ?? []) as row (row.id)}
             <tr class="border-b transition-colors hover:bg-muted/50">
               <td class="p-2 align-middle"><a href={`/products/${ row.id }`} class="text-primary hover:underline"><code title={ row.id }>{formatId(row.id)}</code></a></td>
               <td class="p-2 align-middle"><p class="text-sm leading-relaxed">{row.name}</p></td>
@@ -1191,18 +1191,18 @@ const productAll = useAllProducts(() => ({ page: pageNum, pageSize: 20, sort: so
 ```
 == angular
 ```ts
-readonly productAll = useAllProducts(() => ({ page: this.pageNum(), pageSize: 20, sort: this.sortKey(), dir: this.sortDir() }));
+readonly productList = useProductList(() => ({ page: this.pageNum(), pageSize: 20, sort: this.sortKey(), dir: this.sortDir() }));
 // …
-@if (productAll.isLoading()) { …skeleton… }
-@if (productAll.isError()) { <div class="app-alert app-alert-red" role="alert"><div class="app-alert-message">{{ t("page.Products.alert.qx0ntz", "Couldn't load products") }}</div></div> }
-@if (!productAll.isLoading() && !productAll.isError() && (productAll.data()?.items ?? []).length === 0) {
+@if (productList.isLoading()) { …skeleton… }
+@if (productList.isError()) { <div class="app-alert app-alert-red" role="alert"><div class="app-alert-message">{{ t("page.Products.alert.qx0ntz", "Couldn't load products") }}</div></div> }
+@if (!productList.isLoading() && !productList.isError() && (productList.data()?.items ?? []).length === 0) {
   <div class="app-empty">{{ t("page.Products.empty.nnvlb2", "No products yet.") }}</div>
 }
-@if ((productAll.data()?.items ?? []).length > 0) {
+@if ((productList.data()?.items ?? []).length > 0) {
   <div class="app-paper">
     <table class="app-table app-table-striped">
       <tbody>
-        @for (row of productAll.data()!.items; track row.id) {
+        @for (row of productList.data()!.items; track row.id) {
           <tr><td><a class="app-anchor" [routerLink]='"/products/" + row.id'>{{ shortId(row.id) }}</a></td>
               <td><div>{{ row.name }}</div></td><td><span class="app-badge">{{ row.visibility }}</span></td>
               <td><span>{{ formatMoney(row.price, "USD") }}</span></td><td><span>{{ formatDateTime(row.createdAt) }}</span></td></tr>

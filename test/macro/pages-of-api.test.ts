@@ -95,7 +95,7 @@ describe("pages(of: [Api])", () => {
     const detail = (await generateSystemFiles(gated)).get("fe/src/pages/orders/detail.tsx") ?? "";
     // Wiring: one probe, the trigger's own; the form adds no second one.
     expect(detail.match(/useCanShipOrder\(/g)).toHaveLength(1);
-    expect(detail).toContain("disabled={ (!orderCanShip.data?.allowed) }");
+    expect(detail).toContain("disabled={ (!canShipOrder.data?.allowed) }");
   });
 
   it("writes the result arms of a write that answers T or E", async () => {
@@ -113,7 +113,7 @@ describe("pages(of: [Api])", () => {
     const printed = printStructural(sys.members.find((m): m is Ui => m.$type === "Ui") as Ui);
     // Spelling of the macro's own output.
     expect(printed).toMatch(
-      /OperationForm\(\s*SalesApi\.shipOrder,\s*onResult: r => match r \{\s*Order => toast\("Ship succeeded"\),\s*Rejected => toast\("Ship failed: Rejected"\)\s*\}/,
+      /OperationForm\(\s*SalesApi\.shipOrder,\s*onResult: result => match result \{\s*Order => toast\("Ship succeeded"\),\s*Rejected => toast\("Ship failed: Rejected"\)\s*\}/,
     );
     const codes = validateLoomModel(enrichLoomModel(lowerModel(model))).map((d) => d.code);
     expect(codes).not.toContain("loom.unhandled-result");
@@ -194,7 +194,7 @@ describe("scaffold(...) reads through the api that routes the subdomain", () => 
     const files = await generateSystemFiles(wf);
     const list = files.get("fe/src/pages/workflows/fulfillment/instances.tsx");
     expect(list).toContain('useListFulfillmentInstances } from "../../../api/routes"');
-    const detail = files.get("fe/src/pages/workflows/fulfillment/instance_detail.tsx");
+    const detail = files.get("fe/src/pages/workflows/fulfillment/instance-detail.tsx");
     expect(detail).toContain("useGetFulfillmentInstance");
     expect(files.get("fe/src/api/workflows.ts")).toBeDefined();
   });

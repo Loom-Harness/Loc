@@ -542,7 +542,7 @@ async admitsVault(ids: readonly string[]): Promise<boolean> {
 
 // orders/order.repository.ts
 if (!(await customersReadPort.admitsVault([aggregate.vault].filter((v) => v != null))))
-  throw referenceNotAdmitted();   // 422, as for a missing row
+  throw danglingReferenceError();   // 422, as for a missing row
 ```
 
 A reference to the registry asks the port only whether the tenant exists
@@ -688,9 +688,9 @@ workflow Listing requires currentUser.permissions.contains(permissions.ops) {
 
 ```ts
 requireCurrentUser();
-const __orgs = ["", currentEventOrigin()?.tenant ?? ""].filter((o) => o !== "?");
+const orgs = ["", currentEventOrigin()?.tenant ?? ""].filter((o) => o !== "?");
 const rows = await db.select().from(schema.listings)
-  .where(inArray(schema.listings.tenantId, __orgs));
+  .where(inArray(schema.listings.tenantId, orgs));
 ```
 
 A row stored before the column existed has a tenant that cannot be derived. The
@@ -743,10 +743,10 @@ projection Totals keyed by acct {
 
 ```ts
 // node — host/projections.ts
-const __origin = currentEventOrigin();
-const __tenant = __origin?.tenant;
-if (__tenant == null) return;
-const state = (await loadTotals(db, __key, __tenant)) ?? { acct: __key, tenantId: __tenant };
+const origin = currentEventOrigin();
+const tenant = origin?.tenant;
+if (tenant == null) return;
+const state = (await loadTotals(db, key, tenant)) ?? { acct: key, tenantId: tenant };
 // GET /projections/totals
 const rows = await db.select().from(schema.totalses).where(eq(schema.totalses.tenantId, String(requireCurrentUser().tenantId)));
 ```
@@ -1165,8 +1165,8 @@ context People has handlers {
   //   query SearchOrgs { q: string? }
   //   criterion SearchOrgsMatch(q: string) of Org = this.name.toLower().contains(q.toLower())
   //   queryHandler SearchOrgs(query: SearchOrgs): Org paged {
-  //     let r = Org.all(SearchOrgsMatch(query.q ?? ""))
-  //     return r
+  //     let result = Org.all(SearchOrgsMatch(query.q ?? ""))
+  //     return result
   //   }
 }
 api PeopleApi has routes(of: Core)

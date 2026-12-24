@@ -640,7 +640,7 @@ export function emitQueryView(
     return giveUpNotice(ctx.target, "loom.page-primitive-target-gap", text);
   }
   // Render the query expression; this triggers `detectDataAccess`
-  // so the page-shell registers the matching `useAll<X>()` (or
+  // so the page-shell registers the matching `use<X>List()` (or
   // similar) hook decl + import, and we get the local var name
   // back via emitExpr's hook-detection path.
   const queryExpr = emitExpr(ofArg, ctx);

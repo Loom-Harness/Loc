@@ -1,5 +1,5 @@
 <Form {...form}>
-{{indent}}<form onSubmit={form.handleSubmit(async (vals) => {{{submitBody}}})}{{{testidAttr}}}>
+{{indent}}<form onSubmit={form.handleSubmit(async (values) => {{{submitBody}}})}{{{testidAttr}}}>
 {{innerIndent}}<div className="flex flex-col gap-4">
 {{#each fieldHtmls}}{{../deepIndent}}{{{this}}}
 {{/each}}{{deepIndent}}<FormFailure error={form.formState.errors.root?.submit} testid="{{errorTestid}}" />

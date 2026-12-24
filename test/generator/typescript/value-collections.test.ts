@@ -60,12 +60,12 @@ describe("value-object collection — child-table persistence (Hono)", () => {
     expect(repo).toMatch(
       /from\(schema\.orderCharges\)\.where\(eq\(schema\.orderCharges\.parentId, id\)\)\.orderBy\(schema\.orderCharges\.ordinal\)/,
     );
-    expect(repo).toMatch(/new Cost\(Number\(r\.amount\), r\.currency\)/);
+    expect(repo).toMatch(/new Cost\(Number\(row\.amount\), row\.currency\)/);
     expect(repo).toMatch(
-      /tx\.delete\(schema\.orderCharges\)\.where\(eq\(schema\.orderCharges\.parentId, aggregate\.id\)\)/,
+      /tx\.delete\(schema\.orderCharges\)\.where\(eq\(schema\.orderCharges\.parentId, order\.id\)\)/,
     );
     expect(repo).toMatch(
-      /tx\.insert\(schema\.orderCharges\)\.values\(\{ parentId: aggregate\.id as string, ordinal: i, amount: String\(e\.amount\), currency: e\.currency \}\)/,
+      /tx\.insert\(schema\.orderCharges\)\.values\(\{ parentId: order\.id as string, ordinal: i, amount: String\(e\.amount\), currency: e\.currency \}\)/,
     );
   });
 });

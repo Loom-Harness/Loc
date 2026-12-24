@@ -1,7 +1,7 @@
   <v-dialog v-model="{{openVar}}" max-width="560">
     <v-card :title='{{{titleExpr}}}'>
       <v-card-text>
-        <v-form data-testid="{{ns}}-form" @submit.prevent='{{formVar}}.handleSubmit(async (vals) => { await {{mutVar}}.mutateAsync(vals); {{openVar}} = false; })($event)'>
+        <v-form data-testid="{{ns}}-form" @submit.prevent='{{formVar}}.handleSubmit(async (values) => { await {{mutVar}}.mutateAsync(values); {{openVar}} = false; })($event)'>
           <div class="d-flex flex-column ga-4">
 {{{fieldsHtml}}}
             <v-alert v-if='{{formVar}}.errors["__global"]' role="alert" data-testid="{{ns}}-error" type="error" variant="tonal" :text='{{formVar}}.errors["__global"]' />

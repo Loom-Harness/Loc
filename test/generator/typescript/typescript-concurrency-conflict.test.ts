@@ -53,25 +53,25 @@ describe("hono/drizzle generator — versioned optimistic-concurrency", () => {
 
     // save() accepts the client's expected version (threaded from If-Match).
     expect(repo).toContain(
-      "async save(aggregate: Customer, expectedVersion?: number): Promise<void> {",
+      "async save(customer: Customer, expectedVersion?: number): Promise<void> {",
     );
-    expect(repo).toContain("const expected = expectedVersion ?? aggregate.rowVersion;");
+    expect(repo).toContain("const expected = expectedVersion ?? customer.rowVersion;");
 
     // Fresh row: plain insert seeding version: 1.
     expect(repo).toContain(
-      "await tx.insert(schema.customers).values({ id: aggregate.id as string, email: aggregate.email, name: aggregate.name, rowVersion: 1 });",
+      "await tx.insert(schema.customers).values({ id: customer.id as string, email: customer.email, name: customer.name, rowVersion: 1 });",
     );
 
     // Existing row: UPDATE conditioned on id AND version, bumping to expected + 1.
     expect(repo).toContain("rowVersion: expected + 1");
     expect(repo).toContain(
-      "eq(schema.customers.id, aggregate.id), eq(schema.customers.rowVersion, expected)",
+      "eq(schema.customers.id, customer.id), eq(schema.customers.rowVersion, expected)",
     );
     expect(repo).toContain(".returning({ id: schema.customers.id })");
 
     // 0 rows → the CAS lost the race.
     expect(repo).toContain(
-      'if (updated.length === 0) throw new ConcurrencyError("Customer", aggregate.id as string);',
+      'if (updated.length === 0) throw new ConcurrencyError("Customer", customer.id as string);',
     );
   });
 
@@ -79,14 +79,16 @@ describe("hono/drizzle generator — versioned optimistic-concurrency", () => {
     const files = await generateSystemFiles(withPlurals(nodeSystem("is optimisticallyConcurrent")));
     const routes = fileEndingWith(files, "-api/routes.ts");
     const dispatch = fileEndingWith(files, "/dispatch.ts");
-    expect(routes).toContain('ifMatch: httpCtx.req.header("if-match")');
+    expect(routes).toContain('ifMatch: c.req.header("if-match")');
     // Parsed through the shared `parseIfMatch` (problem-details.ts), not a bare
     // `Number(ifMatch)`: an entity-tag is a QUOTED string, so a client sending
     // back the ETag this API now gives it (`If-Match: "3"`) produced
     // `Number('"3"') === NaN`, matched no row, and answered a spurious 409.
-    expect(dispatch).toContain("const __expected = parseIfMatch(__cc.ifMatch, o.rowVersion);");
     expect(dispatch).toContain(
-      'if (__expected !== o.rowVersion) throw new ConcurrencyError("Customer", cmd.id);',
+      "const expectedVersion = parseIfMatch(concurrency.ifMatch, customer.rowVersion);",
+    );
+    expect(dispatch).toContain(
+      'if (expectedVersion !== customer.rowVersion) throw new ConcurrencyError("Customer", cmd.id);',
     );
     expect(routes + dispatch).not.toContain("Number(ifMatch)");
   });
