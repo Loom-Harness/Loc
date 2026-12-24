@@ -135,9 +135,10 @@ const GUARD = /\n *if \(!\(.*throw new ForbiddenError\(.*/;
 function converted(files: ReadonlyMap<string, string>): Files {
   const on = (act: string, edits: readonly Omit<Edit, "file" | "after">[]): Edit[] =>
     edits.map((e) => ({ file: DISPATCH, after: inBody(act), ...e }));
+  // The entry makes the caller and hands it over; a body may not make one.
   const acting = {
-    from: /\n( *)const deferredEvents = /,
-    to: "\n  const acting = principalScope(currentUser, currentUser.tenantId);\n  const deferredEvents = ",
+    from: "(db: ",
+    to: "(acting: PrincipalScope<User>, nobody: AnonymousScope, db: ",
   };
   const act = (name: string, call: string) => ({
     from: new RegExp(`order\\.${name}\\(.*\\);\\n *await orders\\.save\\(order\\);`),
@@ -148,7 +149,8 @@ function converted(files: ReadonlyMap<string, string>): Files {
       file: DISPATCH,
       from: 'import { Order } from "./order";',
       to:
-        'import { anonymousScope, principalScope } from "../platform/store";\n' +
+        'import type { AnonymousScope, PrincipalScope } from "../platform/store";\n' +
+        'import type { User } from "../platform/auth/user-types";\n' +
         "import { destroyOrder, mayDestroyOrder, mayShipOrder, newOrder, reopenOrder, settleOrder, shipOrder } " +
         'from "./order.gates";',
     },
@@ -169,8 +171,9 @@ function converted(files: ReadonlyMap<string, string>): Files {
       act("reopen", "reopenOrder(acting, tx, order)"),
     ]),
     ...on("Settle", [
+      acting,
       { from: GUARD, to: "" },
-      act("settle", "settleOrder(anonymousScope(), tx, order)"),
+      act("settle", "settleOrder(nobody, tx, order)"),
     ]),
     ...on("Destroy", [
       acting,
@@ -362,8 +365,8 @@ const ROWS: readonly Row[] = [
     edits: [
       body(
         "Settle",
-        "await orders.save(await settleOrder(anonymousScope(), tx, order));",
-        "settleOrder(anonymousScope(), tx, order);\n    await orders.save(order);",
+        "await orders.save(await settleOrder(nobody, tx, order));",
+        "settleOrder(nobody, tx, order);\n    await orders.save(order);",
       ),
     ],
     refusedBy: ["tsc", "census"],
@@ -395,19 +398,15 @@ const ROWS: readonly Row[] = [
   {
     undo: "a caller who is nobody",
     on: "node",
-    edits: [body("Reopen", "reopenOrder(acting,", "reopenOrder(anonymousScope(),")],
+    edits: [body("Reopen", "reopenOrder(acting,", "reopenOrder(nobody,")],
     refusedBy: ["tsc"],
   },
   {
     undo: "a request's body calls itself a reaction, whose creates run no gate",
     on: "node",
     edits: [
-      body(
-        "Create",
-        "principalScope(currentUser, currentUser.tenantId)",
-        'reactionScope(currentUser, currentUser.tenantId, "x")',
-      ),
-      { file: DISPATCH, from: "principalScope }", to: "principalScope, reactionScope }" },
+      body("Create", "newOrder(acting,", 'newOrder(reactionScope(currentUser, null, "x"),'),
+      imports('import { reactionScope } from "../platform/store";'),
     ],
     refusedBy: [],
     open: {
@@ -706,6 +705,8 @@ describe("the undo table", () => {
   it.each(["node", "mikroorm"] as const)("%s: the app is sound before anything is undone", (v) => {
     const app = APPS.get(v)!;
     expect(censusOf(app, app.files)).toEqual([]);
+    for (const p of [DISPATCH, GATES, REPOSITORY, FOLDS, FOLD_STORE])
+      expect(() => assertAllowedImports(p.slice("d/".length), app.files.get(p)!), p).not.toThrow();
   });
 
   it("the converted bodies compile against marked rows alone", () => {
