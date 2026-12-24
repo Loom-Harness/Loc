@@ -120,6 +120,7 @@ function edit(files: ReadonlyMap<string, string>, edits: readonly Edit[]): Files
 }
 
 const DISPATCH = "d/sales/dispatch.ts";
+const ROUTES = "d/desk-api/routes.ts";
 const GATES = "d/sales/order.gates.ts";
 const REPOSITORY = "d/sales/order.repository.ts";
 const WIRE = "d/sales/order.wire.ts";
@@ -210,8 +211,6 @@ export declare class OrderRepository {
   save(row: ChangedOrder, expectedVersion?: number): Promise<void>;
   insert(row: NewOrder): Promise<void>;
   remove(row: RemovedOrder, expectedVersion?: number): Promise<void>;
-  toWire(order: LoadedOrder): unknown;
-  toWireMasked(order: LoadedOrder, viewer: unknown): unknown;
 }
 `;
 
@@ -239,8 +238,16 @@ function censusOf(app: App, files: ReadonlyMap<string, string>): string[] {
   ];
 }
 
+/** The files once a body holds nothing but marked rows, which the serializer then
+ *  takes. */
 const closed = (files: ReadonlyMap<string, string>): Files =>
-  new Map(files).set(REPOSITORY, CLOSED_REPOSITORY);
+  edit(new Map(files).set(REPOSITORY, CLOSED_REPOSITORY), [
+    {
+      file: WIRE,
+      from: 'import type { Order } from "./order";',
+      to: 'import type { LoadedOrder as Order } from "./order.gates";',
+    },
+  ]);
 
 /** Who refuses `undone`, and what each says. */
 function refusers(
@@ -251,7 +258,9 @@ function refusers(
   const types = app.variant === "node" ? closed : (f: ReadonlyMap<string, string>) => f;
   // A caller of a changed signature is refused where it calls.
   // The project's packages are absent, so only what is NEW beside the sound app counts.
-  const checked = [...new Set([...changed, DISPATCH, FOLDS])].filter((p) => p !== REPOSITORY);
+  const checked = [...new Set([...changed, DISPATCH, FOLDS, ROUTES])].filter(
+    (p) => p !== REPOSITORY,
+  );
   const key = checked.join();
   if (!app.soundTo.has(key)) app.soundTo.set(key, errorsIn(types(app.files), checked));
   const sound = new Set(app.soundTo.get(key));
@@ -620,11 +629,29 @@ const ROWS: readonly Row[] = [
         {
           file: DISPATCH,
           after: "dispatchGetOrderByIdQuery",
-          from: "toWireMasked(order, viewer)",
-          to: "toWire(order)",
+          from: "orderWire(order, viewer)",
+          to: "orderWire(order)",
         },
       ],
-      refusedBy: ["census"],
+      refusedBy: ["tsc"],
+    },
+    {
+      undo: "a read answers the audit trail's copy, which no mask covers",
+      on,
+      edits: [
+        {
+          file: DISPATCH,
+          after: "dispatchGetOrderByIdQuery",
+          from: "orderWire(order, viewer)",
+          to: "orderSnapshot(order)",
+        },
+        {
+          file: DISPATCH,
+          from: 'import { orderWire } from "./order.wire";',
+          to: 'import { orderSnapshot, orderWire } from "./order.wire";',
+        },
+      ],
+      refusedBy: ["tsc", "census"],
     },
     {
       undo: "the serializer forgets the mask",
@@ -641,16 +668,11 @@ const ROWS: readonly Row[] = [
         {
           file: DISPATCH,
           after: "dispatchGetOrderByIdQuery",
-          from: "orders.toWireMasked(order, viewer)",
+          from: "orderWire(order, viewer)",
           to: "order",
         },
       ],
-      refusedBy: [],
-      open: {
-        deferred: "a handler answers `unknown`; tsc refuses it once `answer()` is the only exit",
-        blockedBy: "#7877",
-        reviewUntil: "2027-01-23",
-      },
+      refusedBy: ["tsc"],
     },
     {
       undo: "a body marks a value as serialized",

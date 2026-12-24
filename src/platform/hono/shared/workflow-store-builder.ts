@@ -34,7 +34,10 @@ import {
 import { barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
-import { hydrateFieldExpr } from "../../../generator/typescript/repository-find-hydrate.js";
+import {
+  hydrateFieldExpr,
+  storedUnlikeDomain,
+} from "../../../generator/typescript/repository-find-hydrate.js";
 import { projectFieldEntries } from "../../../generator/typescript/repository-save-builder.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { hasStateRow } from "../../../ir/plan/index.js";
@@ -44,12 +47,10 @@ import {
   type WorkflowInstanceRowScope,
   workflowInstanceRowScope,
 } from "../../../ir/plan/route-scope.js";
-import { isFlattenedValueObject } from "../../../ir/plan/value-object-columns.js";
 import type {
   BoundedContextIR,
   EnrichedBoundedContextIR,
   FieldIR,
-  TypeIR,
   WorkflowIR,
 } from "../../../ir/types/loom-ir.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
@@ -314,20 +315,10 @@ function streamStore(
 // A state-based workflow: its instance is a row
 // ---------------------------------------------------------------------------
 
-/** A state field whose stored form is not the form a body computes with: a
- *  `numeric` column is text to both adapters while a `money` is a `Decimal` and a
- *  `decimal` a number, and a value object is its leaf columns. */
-function isCodecState(t: TypeIR, ctx: BoundedContextIR): boolean {
-  if (t.kind === "optional") return isCodecState(t.inner, ctx);
-  const scalar = t.kind === "array" ? t.element : t;
-  if (scalar.kind === "primitive") return scalar.name === "money" || scalar.name === "decimal";
-  return isFlattenedValueObject(t, ctx);
-}
-
 /** The state fields the store converts as it loads and saves a row. */
 export function codecStateFields(wf: WorkflowIR, ctx: BoundedContextIR): FieldIR[] {
   return (wf.stateFields ?? []).filter(
-    (f) => f.name !== wf.correlationField && isCodecState(f.type, ctx),
+    (f) => f.name !== wf.correlationField && storedUnlikeDomain(f.type, ctx),
   );
 }
 
