@@ -399,7 +399,7 @@ The tenant fields only ever come from a capability the model names: a context's
 |---|---|---|
 | linking error (`Could not resolve reference …`) | `tenant: user.<claim>` names a field not on the `user {}` shape, or `tenancy using` names a non-existent aggregate — both bindings are real cross-references (navigation / rename / find-refs work) | error |
 | `loom.tenancy-claim-disagreement` | two deployables name different claims in `tenant: user.<claim>` | error |
-| `loom.tenancy-tenant-missing` | a backend deployable serves tenant data (a `tenantOwned` aggregate or the registry) but declares no `tenant:` | error |
+| `loom.tenancy-tenant-missing` | a backend deployable serves tenant data (a `tenantOwned` aggregate or the registry) but declares no `tenant:`. A deployable that serves no api and no ui needs none where another deployable reads its tenant from a claim: its listeners take the tenant from the event | error |
 | `loom.removed-tenancy-by` | the system-level line `tenancy by user.<claim> of <Registry>` — write the `tenancy using` block and `tenant: user.<claim>` | error |
 | `loom.tenant-owned-without-tenancy` | `is tenantOwned` but no `tenancy using` block | error |
 | `loom.tenancy-registry-marked` | the registry carries `tenantOwned` — written on it, or applied by a `has multitenancy` context; move it to a context of its own | error |
@@ -1002,9 +1002,48 @@ const homeOrg = String(claims.labId ?? "");
 
 The IR keeps the two apart by type: the declared system (`DeclaredSystemIR`) has
 `tenancies` and no `tenancy`, and every reader of a tenant fact takes a view
-(`SystemIR`, built by `src/ir/util/tenancy-view.ts`). A frozen target refuses
-several tenancies (`loom.target-frozen-unsupported`), and so does a `test e2e`
-block (`loom.tenancy-e2e-several-unsupported`).
+(`SystemIR`, built by `src/ir/util/tenancy-view.ts`). Reading `tenancy` off the
+declared system throws, for a caller the types don't reach. A frozen target refuses
+several tenancies (`loom.target-frozen-unsupported`).
+
+**Tests.** A `test e2e` block runs in the tenancy of the deployable it names, so
+`in { tenant: … }` names a seed row of that tenancy's registry. A row of the other
+one is an unknown tenant (`loom.tenancy-test-tenant-unknown`), and a block against a
+deployable of shared contexts takes no tenant line
+(`loom.tenancy-test-tenant-no-tenancy`):
+
+```ddd
+subdomain Clinics {
+  tenancy using Clinic
+  context ClinicDirectory {
+    aggregate Clinic has crud { name: string }
+    seed default raw { Clinic north { id: "00000000-0000-4000-8000-00000000c001", name: "North" } }
+  }
+}
+subdomain Labs {
+  tenancy using Lab
+  context LabDirectory {
+    aggregate Lab has crud { name: string }
+    seed default raw { Lab delta { id: "00000000-0000-4000-8000-00000000ab01", name: "Delta" } }
+  }
+}
+test e2e "a visit" against clinics { in { tenant: north }  let v = api.visits.create({ patient: "Eve" }) }
+test e2e "a sample" against labs { in { tenant: delta }  let s = api.samples.create({ code: "S-9" }) }
+```
+```ts
+// e2e/Health.e2e.test.ts
+it("a visit against clinics", async () => {
+  const base = ENDPOINTS.clinics;
+  __orgHeaders = { "x-tenant-context": "…c001" };
+it("a sample against labs", async () => {
+  const base = ENDPOINTS.labs;
+  __orgHeaders = { "x-tenant-context": "…ab01" };
+```
+
+`advance` and `settle` act on every backend of the system, whichever one a block
+names. `ddd conform` judges one deployable by its own tenancy's rules, and
+`--suite` runs only the blocks against that deployable.
+<!-- gate: `test/ir/several-tenancies.test.ts` -->
 
 ## Founding a tenant — `<Registry>Founded`
 
@@ -1139,6 +1178,7 @@ two decisions, and the time between them is the operator's.
 | --- | --- |
 | Tenant-owned rows and their parts, event streams, the tenant's folds and workflow instances, memberships, partner links and shares the tenant holds | Deleted, in every database of the deployable |
 | The tenant's delivery rows, dead letters included | Deleted |
+| The lineage of its `provenanced` fields ([`provenance.md`](provenance.md#how-long-lineage-is-kept)) | Deleted |
 | Uploaded files those rows hold | Deleted, unless a row that stays holds the file too |
 | Audit entries and access records | Kept: only the [audit retention](boundaries.md#retention-and-offboarding) removes them, by age |
 | The registry row | Kept: it says the tenant is closed |
@@ -1151,14 +1191,15 @@ without `--confirm`):
 {"event":"tenant_purged","tenant_context":"…","database":"d",
  "rows":[{"table":"billing.invoices","rows":12}],"files":3,"files_kept":0,
  "kept":[{"table":"billing.audit_entries","rows":40},{"table":"orgs.orgs","rows":1}],
+ "unattributed":[{"table":"billing.provenance_records","rows":2}],
  "not_covered":["queue 'jobs': messages not yet read","database backups, database logs and application logs"]}
 ```
 
 - `kept` counts, by table, the rows that are left and still name the tenant's id.
+- `unattributed` counts lineage rows, of any tenant, from before they named one.
 - `not_covered` names the places this deployable has that the job does not reach:
   uploads no row holds, queues, brokers, sent mail, a redis cache, request-key
-  answers, provenance records, the databases of other deployables, and backups and
-  logs.
+  answers, the databases of other deployables, and backups and logs.
 - In each database the rows go in one statement, all or none. A row outside the
   tenant that refers to one of its rows makes it fail, and nothing is deleted.
 - A run that stops halfway is finished by running it again. The files go last,
@@ -1404,7 +1445,10 @@ Reach = the union of the levels whose `when` admits the caller, else `local`
   compiled into the query and must go through a share record (below).
 - **`allow [write] on <Registry> when <cond>`** — the **registry rung** — lets
   the callers `<cond>` admits read (with `write`, change) every tenant's
-  registry row, and so switch into any tenant: their arm of the registry's reach
+  registry row, and so switch into any tenant. `<cond>` may also ask for a
+  permission (`currentUser.permissions.contains(support)`), which only a rung
+  takes: a caller has no role in a tenant they are no member of, so a support rule
+  in a system with a `membership` entry asks what their token permits. Their arm of the registry's reach
   stands without its self-scope. `when` is required
   (`loom.cross-tenant-rung-ungated`): the rung names its callers. It only
   widens — every other caller keeps its own tenant's row. It is valid on the
@@ -1431,8 +1475,8 @@ queryHandler EveryOrgCustomers(): Customer[] requires currentUser.permissions.co
 }
 
 policy {
-  allow on Org when currentUser.role == support         // support reads every tenant's row
-  allow write on Org when currentUser.role == support   // …and renames one
+  allow on Org when currentUser.permissions.contains(support)         // support reads every tenant's row
+  allow write on Org when currentUser.permissions.contains(support)   // …and renames one
 }
 ```
 
@@ -1440,7 +1484,7 @@ Generated (node, the registry's read scope):
 
 ```ts
 or(eq(schema.tenants.id, requireCurrentUser().tenantId),
-   (requireCurrentUser().role === "support" ? sql`true` : sql`false`))
+   ((requireCurrentUser().permissions ?? []).includes("ops.support") ? sql`true` : sql`false`))
 ```
 
 The rung is rendered on `platform: node`; the frozen backends refuse it
@@ -1760,7 +1804,10 @@ needs a reason and leaves a record. Which switches can reach another tenant is t
 registry's read scope: the switch admits a tenant the caller can read there, and
 the registry rung (`allow on <Registry> when …`) lets the callers its `when`
 admits read, and so switch into, every tenant. Where the rung exists, the
-registry's context carries the built-in `AccessRecord`, like `DeadLetter`:
+registry's context carries the built-in `AccessRecord`, like `DeadLetter`. It
+sits there even when that context is shared, because the switch gate that writes
+it runs on the deployable hosting the registry; each row still belongs to the
+tenant that was entered, so reads see the operating tenant's rows only:
 nothing is declared, and the author writes only its read gate.
 
 ```ddd

@@ -140,6 +140,7 @@ export function lowerField(p: Property, env?: Env): FieldIR {
     optional: !!p.type?.optional,
     provenanced: !!p.provenanced,
     ...(sensitivity ? { sensitivity } : {}),
+    ...(p.sensitivity?.subject ? { subjectField: p.sensitivity.subject } : {}),
     // `access` lives on the field, not the type — it's a field role
     // (input-shaping, read exposure) rather than a type property.
     // Enrichment fills in the default / inferred-from-type cases.

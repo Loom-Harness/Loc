@@ -33,11 +33,11 @@ const hiddenByDeclaration: Hides = (f) => (f.access === "secret" ? NOBODY : f.ma
  *  reads later: an event's masks count there, where the stream the present
  *  caller reads has them applied already.  A projection's row is redacted only
  *  when it is answered whole, so a column a body takes off it carries its mask
- *  either way.  `hides` follows
- *  another property than the mask. */
+ *  either way.  `hides` follows another property than the mask.  `unwaived`
+ *  reads through `exposed(…)`. */
 export function maskScope(
   ctx: BoundedContextIR,
-  opts: { forOthers?: true; hides?: Hides } = {},
+  opts: { forOthers?: true; hides?: Hides; unwaived?: true } = {},
 ): MaskScope {
   const aggregates = new Map(ctx.aggregates.map((a) => [a.name, a] as const));
   const parts = ctx.aggregates.flatMap((a) => a.parts);
@@ -56,7 +56,9 @@ export function maskScope(
   const errors = new Set(ctx.payloads.filter((p) => p.kind === "error").map((p) => p.name));
   const known = new Map<string, Label>();
 
+  const unwaived = opts.unwaived ? { unwaived: true as const } : {};
   const scope: MaskScope = {
+    ...unwaived,
     fieldOf: (owner, field) => written.get(owner)?.fields.find((f) => f.name === field),
     keepsSecret: (owner, field) => scope.fieldOf(owner, field)?.access === "secret",
     memberLabel(owner, member) {
@@ -74,6 +76,7 @@ export function maskScope(
         : labelOf(holder.derived?.find((d) => d.name === member)?.expr, {
             memberLabel: (o, m) => scope.memberLabel(o ?? holder.name, m),
             functionOf: (o, n) => scope.functionOf(o ?? holder.name, n),
+            ...unwaived,
           });
       known.set(key, label);
       return label;

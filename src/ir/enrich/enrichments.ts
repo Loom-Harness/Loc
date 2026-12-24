@@ -77,7 +77,7 @@ import { nullSafeFilter } from "../util/null-safe-filter.js";
 import { pagedRunFindName, pagedRunReadsList, pagedRunStmt } from "../util/paged-run.js";
 import { responseWireFor } from "../util/response-wire.js";
 import { composeRowScope, rowScope, tenancySlot } from "../util/row-scope.js";
-import { tenancyOfContext, tenancyViews } from "../util/tenancy-view.js";
+import { refuseTenancyRead, tenancyOfContext, tenancyViews } from "../util/tenancy-view.js";
 import {
   buildDenyFilter,
   buildRegistryMemberRead,
@@ -260,7 +260,7 @@ function enrichDeclaredSystem(
     enrichSystem(view, rootValueObjects, rootEnums, rootPayloads);
   if (sys.tenancies.length <= 1) {
     const { tenancy: _tenancy, ...enriched } = enrich(tenancyViews(sys)[0]!);
-    return enriched;
+    return refuseTenancyRead(enriched);
   }
   // A second pass over an enriched system starts from its declared contexts.
   const { tenancyViews: _views, ...declared } = sys as EnrichedDeclaredSystemIR;
@@ -274,7 +274,7 @@ function enrichDeclaredSystem(
       .subdomains.flatMap((s) => s.contexts)
       .filter((c) => c.name === name);
   const deployables = enrichDeployables(sys.deployables);
-  return {
+  return refuseTenancyRead({
     ...declared,
     deployables,
     // A view drops the routes to built-ins no live backend serves.
@@ -291,7 +291,7 @@ function enrichDeclaredSystem(
     resourceInterfaces: Object.assign({}, ...views.map((v) => v.resourceInterfaces)),
     structuralErrorStatuses: foldStructuralStatuses(sys.apis),
     tenancyViews: views,
-  };
+  });
 }
 
 function enrichSystem(

@@ -120,6 +120,7 @@ export async function run() {
       last.tenant_id === A1 && last.actor.homeOrg === B1 && last.actor.id === "sam" && last.correlation_id === "req-sam", last);
     const stored = await lineages();
     check("lineage: one drained write is stored once", stored.length === 1 && stored[0].field === "total" && stored[0].actor_id === "sam", stored);
+    check("lineage: another tenant's caller leaves the row's tenant as the owner", stored[0].tenant_id === A1, stored);
 
     const kept = [(await rows()).length, (await lineages()).length];
     await as("carol", A1, A1, "charge", () => db.transaction(async (tx) => {

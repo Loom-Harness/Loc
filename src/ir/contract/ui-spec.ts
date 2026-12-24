@@ -177,6 +177,7 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
       verb: keep,
       responseType: typeRule,
       bare: keep,
+      startsWorkflow: keep,
       paged: keep,
     }),
     serviceRef: deny("a domain-service call never ships to a frontend"),

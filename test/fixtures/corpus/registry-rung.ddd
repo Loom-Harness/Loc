@@ -2,7 +2,7 @@
 // in code (docs/tenancy.md → "The registry rung").
 //
 // The rung is valid on the `is tenantRegistry` aggregate only: the callers its
-// `when` admits (here the `support` role) read (or write) every tenant's
+// `when` admits (here the `support` role, or for reads the `tenantsRead` permission) read (or write) every tenant's
 // registry row, and so may switch into any tenant; each such switch is recorded.  Every other caller keeps the registry's self-scope: its own
 // tenant's row, here none, since the harness claim is not a tenant id.
 //
@@ -17,7 +17,7 @@ system RegistryRung {
 
   subdomain Ops {
     tenancy using Org
-    permissions { manage }
+    permissions { manage  tenantsRead }
     context Directory has handlers {
       aggregate Org is optimisticallyConcurrent, has crud {
         name: string
@@ -30,7 +30,7 @@ system RegistryRung {
       }
 
       policy {
-        allow on Org when currentUser.role == support
+        allow on Org when currentUser.role == support || currentUser.permissions.contains(tenantsRead)
         allow write on Org when currentUser.role == support
         // A new tenant is founded by an admin; support may rename one.
         write Org requires currentUser.role == admin || currentUser.role == support
@@ -88,6 +88,11 @@ system RegistryRung {
     // the permission: without the role the rung admits nothing.
     as { id: "pat", tenantId: "acme", role: "clerk", permissions: ["ops.manage"] }
     expect(api.orgs.all().total).toBe(0)
+    // The rung also asks for a permission: it opens the reads, not the write.
+    as { id: "tess", tenantId: "acme", role: "clerk", permissions: ["ops.tenantsRead"] }
+    expect(api.orgs.all().total).toBe(2)
+    expect(api.orgs.getById(globex).name).toBe("Globex")
+    expect(api.orgs.update(acme, { name: "Hijack" })).toThrow(403)
 
     // The access records are the agent's to read: support is refused.
     expect(api.directory.accesses()).toThrow(403)
