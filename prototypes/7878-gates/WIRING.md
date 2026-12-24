@@ -6,12 +6,13 @@ Line numbers: `main` b0076219 and later may shift them; the function names are w
 
 **Writes are not gated yet.** W1b and W1c only give rows their types. Until W4 a body
 can still call an operation on the row and save it, so the gated functions are optional.
-Two interim types keep that possible, and each has the slice that closes it:
+Three interim forms remain, and each has the slice that closes it:
 
 | Interim | Why it is there | Closed by |
 |---|---|---|
 | `save(row: Order \| ChangedOrder)` takes the class instance | bodies still save the row they called an operation on | W4 converts the bodies, W8 drops the class from the type |
 | `StoredOrder` is the instance and the read-only row at once | bodies still call `order.ship(…)` | W4 converts the bodies, W8 narrows loads to `LoadedOrder` |
+| A gate's `exists` opens the asked repository with a cast handle: `new SealRepository(db as never, events)` | a repository still takes `db`, not `work` | step 10's repository conversion: the gate passes `work`, and `existsHandle: "db as never"` goes from `gates-builder.ts` |
 
 `insert` still calls `save`. In W4 `insert` only inserts and `save` only updates, where
 zero rows is the 404 or 409. ARCHB6's marker for #8426 (`storedRow`/`isStored`) and its
@@ -90,6 +91,10 @@ stays the same unless the row says otherwise.
 
 Every slice carries: wire goldens unchanged on both adapters, `exists-gate-in-transaction`
 green, `npm run test:leaks` with no new finding, the corpus `tsc` leg, and its numbers on #7878.
+
+A gate's `exists` reads through a find of the asked aggregate's own repository. So it
+sees the rows the caller may read, and with `for write` only those the caller may also
+write (`src/ir/enrich/exists-reads.ts`).
 
 ### What W4 must show
 
