@@ -87,7 +87,7 @@ function recordFields(v: TypeIR, ctx: BoundedContextIR): UnionMemberField[] | nu
         // variants are not re-expanded here (they reference their own schema).
         const payload = ctx.payloads.find((p) => p.name === v.name && !p.variants);
         return payload
-          ? payload.fields.map((f) => ({
+          ? forApiRead(payload.fields).map((f) => ({
               name: f.name,
               type: f.type,
               optional: f.optional ?? false,

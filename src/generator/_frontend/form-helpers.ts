@@ -127,21 +127,26 @@ export function needsController(
 /** Collect every aggregate referenced by an `X id` field anywhere in
  * the field set (recursing into value objects and arrays).  Drives
  * `use<X>List()` hook calls + imports in the form component, plus
- * the option-label resolution (each target's `display`-marked field). */
+ * the option-label resolution (each target's `display`-marked field).
+ *
+ * `pickersOnly` leaves out a target no field reads: a single reference whose
+ * target has no `display` renders as a text input, not a picker. */
 export function idTargetsInFields<A extends PickerTarget>(
   fields: { type: TypeIR }[],
   ctx: AnyTypeScope,
   aggregatesByName: ReadonlyMap<string, A>,
   payloadFields?: PayloadFieldsOf,
+  pickersOnly = true,
 ): A[] {
   const seen = new Set<string>();
   const out: A[] = [];
-  const visit = (t: TypeIR): void => {
+  const visit = (t: TypeIR, inArray = false): void => {
     const inner = unwrapOpt(t);
     if (inner.kind === "id") {
       if (seen.has(inner.targetName)) return;
-      seen.add(inner.targetName);
       const agg = aggregatesByName.get(inner.targetName);
+      if (pickersOnly && !inArray && !agg?.display) return;
+      seen.add(inner.targetName);
       if (agg) out.push(agg);
       return;
     }
@@ -150,7 +155,7 @@ export function idTargetsInFields<A extends PickerTarget>(
       if (fields) for (const f of fields) visit(f.type);
       return;
     }
-    if (inner.kind === "array") visit(inner.element);
+    if (inner.kind === "array") visit(inner.element, true);
   };
   for (const f of fields) visit(f.type);
   return out;

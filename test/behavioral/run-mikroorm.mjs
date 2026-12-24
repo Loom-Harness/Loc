@@ -500,4 +500,5 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("db-migrate"))) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) migrateFailed = 1;
 }
 
-process.exit(loop.finish(wireBad) || migrateFailed || (deadLettersBad ? 1 : 0));
+const failed = loop.finish(wireBad);
+process.exit(failed || deadLettersBad || migrateFailed ? 1 : 0);

@@ -147,7 +147,7 @@ export const DEAD_LETTER_AGGREGATE: BuiltinAggregate = {
       type: "json",
       optional: false,
       column: "payload",
-      doc: "the event's wire JSON; each event field declared `mask unless` is null for a caller its predicate does not admit",
+      doc: "the event's wire JSON; each event field declared `mask unless` is null for a caller its predicate does not admit, and an `internal` or `secret` one is left out (the stored row keeps it, so `retry` delivers it)",
       // The delivery row's origin snapshot (`DELIVERY_ENVELOPE.originKey`):
       // the relay's, not the event's.
       hiddenKeys: ["__origin"],
