@@ -327,9 +327,9 @@ describe("realtime live-event handlers — React (`on <channel>.<Event>`)", () =
     );
     const rh = files.get(key ?? "") ?? "";
     expect(rh).toContain('import { useQueryClient } from "@tanstack/react-query";');
-    expect(rh).toContain("const qc = useQueryClient();");
+    expect(rh).toContain("const queryClient = useQueryClient();");
     expect(rh).toContain('case "OrderPlaced":');
-    expect(rh).toContain('qc.invalidateQueries({ queryKey: ["orders"] });');
+    expect(rh).toContain('queryClient.invalidateQueries({ queryKey: ["orders"] });');
   });
 });
 

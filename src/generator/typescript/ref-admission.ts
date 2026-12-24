@@ -55,7 +55,7 @@ export interface ForeignProbe {
 
 /** The name of the module-level helper a repository with admitted references
  *  declares. */
-const REFUSE = "referenceNotAdmitted";
+const REFUSE = "danglingReferenceError";
 
 /** True when `agg`'s save probes at least one reference. */
 export function hasAdmittedReferences(
@@ -110,7 +110,7 @@ export function refAdmissionLines(
   refs.forEach((r, i) => {
     const target = ctx.aggregates.find((a) => a.name === r.target)!;
     const table = `schema.${repoTableName(target, ctx)}`;
-    const values = `admit${i}`;
+    const values = referencedIdsLocal(r.field, i);
     out.push(
       `      const ${values} = ${valuesExpr(r)};`,
       `      if (${values}.length > 0) {`,
@@ -121,7 +121,7 @@ export function refAdmissionLines(
   });
   probedHere(foreign).forEach(({ ref, target, producer }, i) => {
     const table = `schema.${repoTableName(target, producer)}`;
-    const values = `admitForeign${i}`;
+    const values = referencedIdsLocal(ref.field, i, true);
     const scope = hasTenantRegistry(target) ? undefined : drizzleScopeCall(target, producer);
     const where = scope
       ? `and(inArray(${table}.id, ${values}), ${scope})`
@@ -162,6 +162,14 @@ function foreignGateLines(ref: ForeignReference, target: AggregateIR, pad: strin
   return [`${pad}if (!(${gate})) throw ${REFUSE}();`];
 }
 
+/** The local holding the ids a save probes, after the field that carries them
+ *  (`customerId`, `customerIds` → `customerIds`).  Reserved spelling, numbered
+ *  by probe: two parts may each carry a `productId`. */
+function referencedIdsLocal(field: string, probe: number, foreign = false): string {
+  // `__00`, `__01`: a foreign probe's number is never an own one's.
+  return `__${field.replace(/Ids?$/, "")}Ids__${foreign ? "0" : ""}${probe}`;
+}
+
 /** The reference values the row holds, as a `string[]` with absent ones
  *  dropped. */
 function valuesExpr(r: Omit<ScopedReference, "scope">): string {
@@ -193,7 +201,7 @@ export function mikroRefAdmissionLines(
 ): string[] {
   const out: string[] = [];
   admittedReferences(agg, ctx.aggregates).forEach((r, i) => {
-    const values = `admit${i}`;
+    const values = referencedIdsLocal(r.field, i);
     out.push(
       `    const ${values} = ${valuesExpr(r)};`,
       `    if (${values}.length > 0) {`,
@@ -203,7 +211,7 @@ export function mikroRefAdmissionLines(
     );
   });
   probedHere(foreign).forEach(({ ref, target }, i) => {
-    const values = `admitForeign${i}`;
+    const values = referencedIdsLocal(ref.field, i, true);
     out.push(
       `    const ${values} = ${valuesExpr(ref)};`,
       `    if (${values}.length > 0) {`,

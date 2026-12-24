@@ -29,16 +29,16 @@ let hideTimer: ReturnType<typeof setTimeout> | undefined;
 /** The text of a refusal that carries field errors: a button has no field to
  *  place them on, so the body's own sentence is shown. */
 function bodyMessage(error: unknown): string {
-  const e = (error && typeof error === "object" ? error : {}) as { body?: unknown; error?: unknown };
-  const raw = e.body !== undefined ? e.body : e.error;
-  const pd = (raw && typeof raw === "object" ? raw : {}) as {
+  const failure = (error && typeof error === "object" ? error : {}) as { body?: unknown; error?: unknown };
+  const answer = failure.body !== undefined ? failure.body : failure.error;
+  const problem = (answer && typeof answer === "object" ? answer : {}) as {
     detail?: unknown;
     title?: unknown;
     errors?: { message?: unknown }[];
   };
-  if (typeof pd.detail === "string" && pd.detail) return pd.detail;
-  if (typeof pd.title === "string" && pd.title) return pd.title;
-  const first = Array.isArray(pd.errors) ? pd.errors[0]?.message : undefined;
+  if (typeof problem.detail === "string" && problem.detail) return problem.detail;
+  if (typeof problem.title === "string" && problem.title) return problem.title;
+  const first = Array.isArray(problem.errors) ? problem.errors[0]?.message : undefined;
   return typeof first === "string" ? first : "";
 }
 

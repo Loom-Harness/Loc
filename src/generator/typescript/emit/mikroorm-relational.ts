@@ -11,6 +11,7 @@ import { readOrderFor } from "../../../ir/enrich/read-scope.js";
 import { rowVersionGuarded } from "../../../ir/enrich/version-check.js";
 import { hasSavePreconditions } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
+import { queryMethodName } from "../../../ir/plan/query-method.js";
 import { codePointSortFields } from "../../../ir/plan/sort-order.js";
 import { pagedReturn } from "../../../ir/stdlib/generics.js";
 import type {
@@ -473,8 +474,8 @@ function containRowDeclLines(agg: EnrichedAggregateIR, rowVar: string, indent: s
 /** Diff-sync each containment's child rows on save: delete the rows the owner no
  *  longer holds, upsert the current set (id is the PK), then RECURSE into each
  *  part's own nested containments keyed by that part instance's id.  The
- *  MikroORM analogue of the drizzle `syncContain`: `depth` uniquifies the loop /
- *  `existing` / `currentIds` locals across levels, and a NESTED part's `parentId`
+ *  MikroORM analogue of the drizzle `syncContain`: the locals are named after the
+ *  part and numbered for `spellLocals`, and a NESTED part's `parentId`
  *  is stamped from tree position (the enclosing loop variable's id) rather than
  *  the object's own — a freshly-built nested part has no reliable parentId. */
 
@@ -484,6 +485,7 @@ function containSaveLines(
   emVar: string,
   indent: string,
 ): string[] {
+  let syncs = 0;
   const sync = (
     containments: readonly ContainmentIR[],
     ownerExpr: string,
@@ -495,9 +497,11 @@ function containSaveLines(
       const part = partForContainment(agg, c);
       if (!part) return [];
       const prow = partRow(part.name);
-      const suffix = depth === 0 ? "" : String(depth);
-      const cap = `${N.type(c.name)}${suffix}`;
-      const loopVar = `child${suffix}`;
+      const nth = syncs++;
+      const existing = `__existing${N.type(c.name)}__${nth}`;
+      const currentIds = `__current${part.name}Ids__${nth}`;
+      const loopVar = `__${N.stem(part.name)}__${nth}`;
+      const rowVar = `__${N.stem(part.name)}Row__${nth}`;
       const itemsRef = c.collection
         ? `${ownerExpr}.${N.prop(c.name)}`
         : `(${ownerExpr}.${N.prop(c.name)} ? [${ownerExpr}.${N.prop(c.name)}] : [])`;
@@ -506,10 +510,10 @@ function containSaveLines(
       const parentIdExpr = depth === 0 ? undefined : `${ownerExpr}.id as string`;
       return [
         `${ind}// Full child sync of the '${c.name}' containment.`,
-        `${ind}const existing${cap} = await ${emVar}.find(${prow}, { parentId: ${ownerIdExpr} });`,
-        `${ind}const currentIds${cap} = new globalThis.Set(${itemsRef}.map((e) => e.id as string));`,
-        `${ind}for (const r of existing${cap}) {`,
-        `${ind}  if (!currentIds${cap}.has(r.id)) await ${emVar}.nativeDelete(${prow}, { id: r.id });`,
+        `${ind}const ${existing} = await ${emVar}.find(${prow}, { parentId: ${ownerIdExpr} });`,
+        `${ind}const ${currentIds} = new globalThis.Set(${itemsRef}.map((e) => e.id as string));`,
+        `${ind}for (const ${rowVar} of ${existing}) {`,
+        `${ind}  if (!${currentIds}.has(${rowVar}.id)) await ${emVar}.nativeDelete(${prow}, { id: ${rowVar}.id });`,
         `${ind}}`,
         `${ind}for (const ${loopVar} of ${itemsRef}) {`,
         `${ind}  await ${emVar}.upsert(${prow}, ${partProjection(part, loopVar, ctx, parentIdExpr)});`,
@@ -568,9 +572,8 @@ function containCascadeDeleteLines(
   emVar: string,
   parentIdValue: string,
   indent: string,
-  depth: number,
 ): string[] {
-  return containCascade(agg, agg.contains ?? [], emVar, parentIdValue, indent, depth);
+  return containCascade(agg, agg.contains ?? [], emVar, parentIdValue, indent, { next: 0 });
 }
 
 function containCascade(
@@ -579,19 +582,20 @@ function containCascade(
   emVar: string,
   parentIdValue: string,
   indent: string,
-  depth: number,
+  /** Numbers the id lists of one method for `spellLocals`. */
+  numbers: { next: number },
 ): string[] {
-  return containments.flatMap((c, i) => {
+  return containments.flatMap((c) => {
     const part = partForContainment(agg, c);
     if (!part) return [];
     const prow = partRow(part.name);
     if (part.contains.length === 0) {
       return [`${indent}await ${emVar}.nativeDelete(${prow}, { parentId: ${parentIdValue} });`];
     }
-    const idsVar = `${c.name}DelIds${depth === 0 ? "" : depth}${i === 0 ? "" : `_${i}`}`;
+    const idsVar = `__${N.stem(part.name)}Ids__${numbers.next++}`;
     return [
       `${indent}const ${idsVar} = (await ${emVar}.find(${prow}, { parentId: ${parentIdValue} })).map((r) => r.id);`,
-      ...containCascade(agg, part.contains, emVar, `{ $in: ${idsVar} }`, indent, depth + 1),
+      ...containCascade(agg, part.contains, emVar, `{ $in: ${idsVar} }`, indent, numbers),
       `${indent}await ${emVar}.nativeDelete(${prow}, { parentId: ${parentIdValue} });`,
     ];
   });
@@ -614,6 +618,7 @@ function containCascade(
  *  scalars as real columns, so the query is the same. */
 export function mikroRetrievalMethod(
   agg: EnrichedAggregateIR,
+  ctx: EnrichedBoundedContextIR,
   r: RetrievalIR,
   row: string,
   hydrateTail: (names: { em: string; rows: string; rootIds: string }) => readonly string[],
@@ -624,7 +629,7 @@ export function mikroRetrievalMethod(
   /** The context's aggregates — resolves an `exists` quantifier in `r.where`. */
   pool: readonly EnrichedAggregateIR[] = [],
 ): string {
-  const methodName = `run${N.type(r.name)}`;
+  const methodName = queryMethodName(ctx, r.name);
   const baseParams = r.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`);
   // The method's own names — its call-site `page` and every local the body
   // declares — step aside for a same-named retrieval param.
@@ -962,6 +967,7 @@ export function renderMikroRepository(
     .map((r) =>
       mikroRetrievalMethod(
         agg,
+        ctx,
         r,
         row,
         (n) => assocHydrateBind(agg, ctx, n.em, "", "return", "    ", n),
@@ -976,7 +982,7 @@ export function renderMikroRepository(
       (a) =>
         `    await em.nativeDelete(${rowRef(joinRowClassOf(a))}, { ${joinColumnName(a.ownerFk)}: id as string });`,
     ),
-    ...(hasContains ? containCascadeDeleteLines(agg, "em", "id as string", "    ", 0) : []),
+    ...(hasContains ? containCascadeDeleteLines(agg, "em", "id as string", "    ") : []),
   ];
 
   const deleteMethod = canonicalDestroy(agg)
@@ -1006,7 +1012,7 @@ export function renderMikroRepository(
                 (a) =>
                   `    await em.nativeDelete(${rowRef(joinRowClassOf(a))}, { ${joinColumnName(a.ownerFk)}: id as string });`,
               ),
-              ...containCascadeDeleteLines(agg, "em", "id as string", "    ", 0),
+              ...containCascadeDeleteLines(agg, "em", "id as string", "    "),
               `    await em.nativeDelete(${row}, { id: id as string }, { filters: false });`,
               `  }`,
             )

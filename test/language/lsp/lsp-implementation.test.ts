@@ -188,7 +188,7 @@ describe("DddImplementationProvider (textDocument/implementation)", () => {
       expect(links, "expected locations for the hand-written page position").toBeDefined();
       expect(links!.length).toBeGreaterThan(0);
       for (const link of links!) {
-        expect(link.targetUri.endsWith("web_app/src/pages/back/order_board.tsx")).toBe(true);
+        expect(link.targetUri.endsWith("web_app/src/pages/back/order-board.tsx")).toBe(true);
       }
     }
   });

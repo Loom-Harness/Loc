@@ -97,10 +97,12 @@ describe("conditional requests — ETag out, If-Match in", () => {
     const routes = fileEndingWith(files, "-api/routes.ts");
     const dispatch = fileEndingWith(files, "/dispatch.ts");
     // The read hands the client a tag...
-    expect(routes).toContain('httpCtx.header("etag", versionETag(__cc.rowVersion!));');
+    expect(routes).toContain('c.header("etag", versionETag(concurrency.rowVersion!));');
     // ...and the write parses the header it gets back through the shared
     // helper, NOT `Number(...)` on a quoted string.
-    expect(dispatch).toContain("const __expected = parseIfMatch(__cc.ifMatch, o.rowVersion);");
+    expect(dispatch).toContain(
+      "const expectedVersion = parseIfMatch(concurrency.ifMatch, order.rowVersion);",
+    );
     expect(routes + dispatch).not.toContain("Number(ifMatch)");
     // Both helpers are imported (the import list is patched by usage).
     expect(dispatch).toMatch(
@@ -190,16 +192,18 @@ describe("path parameters are percent-encoded in the generated client", () => {
     // `tsc --noEmit` on every generated frontend (the string tests and the
     // byte-for-byte baseline are both blind to that; `generated-react-build`
     // is what caught it).
-    expect(client).toContain("export const seg = (value: string | number | undefined): string =>");
+    expect(client).toContain(
+      "export const pathSegment = (value: string | number | undefined): string =>",
+    );
     expect(client).toContain("encodeURIComponent(String(value));");
 
     const mod = fileEndingWith(files, "src/api/order.ts");
     // `ifMatch` joins the import when the aggregate has a guarded write
     // (F-023 — `versioned` is applied by default, so this fixture has one).
-    expect(mod).toContain('import { api, ifMatch, seg } from "./client";');
+    expect(mod).toContain('import { api, ifMatch, pathSegment } from "./client";');
     // The by-id read, the destroy and every operation POST.
-    expect(mod).toContain("await api.get(`/orders/${seg(id)}`)");
-    expect(mod).toContain("await api.delete(`/orders/${seg(id)}`)");
+    expect(mod).toContain("await api.get(`/orders/${pathSegment(id)}`)");
+    expect(mod).toContain("await api.delete(`/orders/${pathSegment(id)}`)");
     // No raw interpolation of an id into a path survives anywhere in the module.
     expect(mod).not.toMatch(/`\/orders\/\$\{id\}/);
   });

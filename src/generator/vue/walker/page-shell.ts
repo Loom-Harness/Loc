@@ -10,14 +10,7 @@ import type {
   UiApiParamIR,
 } from "../../../ir/types/loom-ir.js";
 import { typeUsesMoney } from "../../../ir/types/loom-ir.js";
-import {
-  escapeTsIdent,
-  humanize,
-  lowerFirst,
-  plural,
-  snake,
-  upperFirst,
-} from "../../../util/naming.js";
+import { escapeTsIdent, humanize, lowerFirst, snake, upperFirst } from "../../../util/naming.js";
 import { coerceMoneyStateInit, usesDecimalBinding } from "../../_expr/js-intrinsics.js";
 import { forbiddenTexts } from "../../_frontend/auth-ui.js";
 import {
@@ -638,7 +631,7 @@ export function renderVuePage(input: VuePageShellInput): string {
     }
   }
   // Id-target lookup hooks (`X id` form fields render as selects fed
-  // by `useAll<Target>()` — the field templates reference the
+  // by `use<Target>List()` — the field templates reference the
   // `idTargetHookVar` name baked in at walk time), deduped across
   // all form states.
   for (const state of result.formOfs) {
@@ -646,11 +639,11 @@ export function renderVuePage(input: VuePageShellInput): string {
       const hookVar = idTargetHookVar(t);
       if (seenVars.has(hookVar)) continue;
       seenVars.add(hookVar);
-      opFormLines.push(`const ${hookVar} = reactive(use${plural(t.name)}Options());`);
+      opFormLines.push(`const ${hookVar} = reactive(use${t.name}Options());`);
       vueImports.add("reactive");
       const from = `../api/${lowerFirst(t.name)}`;
       const names = apiImports.get(from) ?? new Set<string>();
-      names.add(`use${plural(t.name)}Options`);
+      names.add(`use${t.name}Options`);
       apiImports.set(from, names);
     }
   }
@@ -840,10 +833,8 @@ export function renderVuePage(input: VuePageShellInput): string {
   }
   // The `IdLink` reference-label child — same marker discipline, same reason
   // (`vue/ref-label-runtime.ts`).
-  if (result.tsx.includes("<LoomRefLabel")) {
-    script.push(
-      `import LoomRefLabel from "${adjustDepth("../components/LoomRefLabel.vue", input)}";`,
-    );
+  if (result.tsx.includes("<RefLabel")) {
+    script.push(`import RefLabel from "${adjustDepth("../components/RefLabel.vue", input)}";`);
   }
   // The language picker — same marker discipline (`vue/locale-switcher.ts`).
   if (result.tsx.includes("<LocaleSwitcher")) {
@@ -1530,18 +1521,18 @@ export function renderVueComponentFile(
   if (usesToastEffect(body, actions, externFunctions)) {
     addImportToMap(result.imports, "../lib/toast", "pushToast as toast");
   }
-  // Id-target select hooks (`X id` form fields render as `useAll<Target>()`
+  // Id-target select hooks (`X id` form fields render as `use<Target>List()`
   // selects), deduped across the form states.
   for (const st of result.formOfs) {
     for (const t of st.idTargets) {
       const hookVar = idTargetHookVar(t);
       if (seenVars.has(hookVar)) continue;
       seenVars.add(hookVar);
-      formLines.push(`const ${hookVar} = reactive(use${plural(t.name)}Options());`);
+      formLines.push(`const ${hookVar} = reactive(use${t.name}Options());`);
       vueImports.add("reactive");
       const from = `../api/${lowerFirst(t.name)}`;
       const names = apiImports.get(from) ?? new Set<string>();
-      names.add(`use${plural(t.name)}Options`);
+      names.add(`use${t.name}Options`);
       apiImports.set(from, names);
     }
   }
@@ -1590,8 +1581,8 @@ export function renderVueComponentFile(
     script.push(`import { useLoomForm } from "../lib/form";`);
   }
   // A component is a sibling of the reference-label SFC in `src/components/`.
-  if (result.tsx.includes("<LoomRefLabel")) {
-    script.push(`import LoomRefLabel from "./LoomRefLabel.vue";`);
+  if (result.tsx.includes("<RefLabel")) {
+    script.push(`import RefLabel from "./RefLabel.vue";`);
   }
   if (result.tsx.includes("<LocaleSwitcher")) {
     script.push(`import LocaleSwitcher from "./LocaleSwitcher.vue";`);

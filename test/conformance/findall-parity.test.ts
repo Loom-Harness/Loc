@@ -62,7 +62,7 @@ system S {
 const BACKENDS = ["node", "dotnet", "java", "python", "elixir", "elixir"] as const;
 
 /** Count generated files whose content mentions the `findAllBy<Criterion>`
- *  retrieval, tolerant of each backend's casing (`runFindAllByActiveOrder`,
+ *  retrieval, tolerant of each backend's casing (`findActiveOrder`,
  *  `find_all_by_active_order`, `FindAllByActiveOrderSpec`, …). */
 function filesMentioning(files: Map<string, string>, criterion: string): number {
   // Build a separator-insensitive matcher: findAll<sep>by<sep><criterion>.
