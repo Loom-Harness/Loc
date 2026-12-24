@@ -75,8 +75,10 @@ function aggregatesTouched(h: CommandHandlerIR | QueryHandlerIR): Set<string> {
       case "event-stream-let":
         aggs.add(s.aggName);
         break;
+      // A loop over no rows binds no aggregate: `loom.workflow-foreach-source`
+      // names that mistake.
       case "for-each":
-        aggs.add(s.varAggName);
+        if (s.varAggName !== "Unknown") aggs.add(s.varAggName);
         break;
       // A `match` arm that binds an aggregate variant touches that aggregate.
       case "variant-match":

@@ -29,9 +29,9 @@ every backend (the `T` arm on present, `none` or `else` on absent). A remote
 `api` call to a `T?` find answers `null` on its 404, exactly as a local find.
 An unguarded member read on a `T?` is `loom.nullable-receiver`. A plain `let`
 of a `T?` read, in a workflow, handler or domain-service body, binds the
-`T?`: the binding may be null, and its
-reads go through `?.`, `??` or an `if let x = R.find(…) { … } else { … }`
-branch.
+`T?`: the binding may be null, and its reads go through a null test
+(`x != null ? x.code : "none"`, `if x != null { … }`), `??` or an
+`if let x = R.find(…) { … } else { … }` branch.
 
 The merge-patch update is RS-47. "The generated update" is recognised by shape —
 an `update` operation whose body only assigns each parameter to the

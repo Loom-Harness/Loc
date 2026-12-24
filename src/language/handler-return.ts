@@ -9,7 +9,8 @@
 //     notFound
 //   }
 //
-// as the body's last statement.  The `else` cannot fall through (it ends in
+// as the body's last statement — and one that answers from every branch of a
+// last `if let … else` or `match` (`terminalReturns`).  The `else` cannot fall through (it ends in
 // `notFound` or `fail`), so the shape is a guard: the lookup binds `o` or
 // answers the 404 (the declared error), and the handler then answers `o`.  Lowering reads it exactly that way
 // (`lowerHandlerBody`), and the validator refuses every other placement
@@ -20,15 +21,13 @@
 // block (`isEarlyFail`).  Only a `fail` in one of the positions above is the
 // body's own answer.
 
-import { type AstNode, AstUtils } from "langium";
+import type { AstNode } from "langium";
 import {
   type IfLetStmt,
   isCommandHandler,
   isIfLetStmt,
   isLambda,
-  isLetStmt,
   isMatchStmt,
-  isNameRef,
   isNotFoundStmt,
   isQueryHandler,
   isReturnStmt,
@@ -55,12 +54,12 @@ function entryBodyOf(node: AstNode): readonly Statement[] | undefined {
 
 /** True for a `fail` that ends the body ahead of the body's own answer: any
  *  one that is neither the body's last statement nor the tail of a terminal
- *  `match` arm (`terminalMatchReturns`). */
+ *  `match` arm (`terminalReturns`). */
 export function isEarlyFail(s: Statement): boolean {
   if (!isFail(s)) return false;
   const body = entryBodyOf(s);
   if (!body || body.at(-1) === s) return false;
-  return !terminalMatchReturns(body)?.returns.includes(s);
+  return !terminalReturns(body)?.returns.includes(s);
 }
 
 /** The guard a handler body ends in, when it does: its last statement is an
@@ -101,23 +100,53 @@ export function inMatchArm(node: AstNode): boolean {
   return false;
 }
 
-/** The terminal statement `match` of a body whose result may be an expected
- *  failure (`T or E`), when every arm (and the `else`, when present) ends in
- *  `return <expr>` or `notFound`:
+/** The last statement of a body that answers from its branches: a statement
+ *  `match` whose every arm (and `else`, when present) ends in `return <expr>`
+ *  or `notFound`, or an `if let … else` whose branches each end in `return`,
+ *  `notFound` or `fail`, one of them at least in `return`:
  *
- *    match r {
- *      int left => { emit Paid { … }  return Receipt { left: left } }
- *      Insufficient e => { return PaymentDeclined { available: e.needed } }
- *    }
+ *    if let old = Order.findBy(key: key) { return old.id }
+ *    else { let made = Order.create(key: key)  return made.id }
  *
- *  The body answers once, after the `match`: lowering keeps the arms'
- *  statements in the statement `match` and answers a value `match` over the
- *  same subject whose arms are the arms' returned values.  `returns` are the
- *  arms' trailing returns. */
-export function terminalMatchReturns(
-  body: readonly Statement[],
-): { match: MatchStmt; returns: ReturnStmt[] } | undefined {
+ *  Each `return` reads its own branch's lets, by ordinary scoping.  The body
+ *  answers once, after the statement: lowering keeps the branches' statements
+ *  and answers a value `match` over the same subject whose arms are the
+ *  returned values.  `returns` are the branches' trailing returns. */
+export type TerminalReturns =
+  | { kind: "match"; match: MatchStmt; returns: ReturnStmt[] }
+  | {
+      kind: "if-let";
+      ifLet: IfLetStmt;
+      /** The then-branch's return, absent when the branch ends the body. */
+      hit?: ReturnStmt;
+      /** The `else`'s. */
+      miss?: ReturnStmt;
+      returns: ReturnStmt[];
+    };
+
+export function terminalReturns(body: readonly Statement[]): TerminalReturns | undefined {
   const last = body[body.length - 1];
+  if (isIfLetStmt(last)) {
+    const ends = (b: readonly Statement[]): boolean =>
+      isReturnStmt(b.at(-1)) || isNotFoundStmt(b.at(-1));
+    const answer = (b: readonly Statement[]): ReturnStmt | undefined => {
+      const tail = b.at(-1);
+      return isReturnStmt(tail) && !tail.fail ? tail : undefined;
+    };
+    if (!ends(last.thenBody) || !ends(last.elseBody)) return undefined;
+    const hit = answer(last.thenBody);
+    const miss = answer(last.elseBody);
+    const returns = [hit, miss].filter((r) => r !== undefined);
+    return returns.length > 0
+      ? {
+          kind: "if-let",
+          ifLet: last,
+          ...(hit ? { hit } : {}),
+          ...(miss ? { miss } : {}),
+          returns,
+        }
+      : undefined;
+  }
   if (!isMatchStmt(last) || last.varArms.length === 0) return undefined;
   const branches = [
     ...last.varArms.map((a) => a.body),
@@ -129,21 +158,5 @@ export function terminalMatchReturns(
     if (isReturnStmt(tail)) returns.push(tail);
     else if (!isNotFoundStmt(tail)) return undefined;
   }
-  return returns.length > 0 ? { match: last, returns } : undefined;
-}
-
-/** The arm-local `let` names a terminal-match arm's `return` reads.  The
- *  returned value is answered after the `match`, where only the arm's binding
- *  and the lets declared before the `match` are in scope. */
-export function armLocalLetReads(ret: ReturnStmt, armBody: readonly Statement[]): string[] {
-  const locals = new Set<string>();
-  for (const s of armBody) {
-    if (s === ret) break;
-    for (const n of AstUtils.streamAst(s)) if (isLetStmt(n)) locals.add(n.name);
-  }
-  const read = new Set<string>();
-  for (const n of AstUtils.streamAst(ret.value)) {
-    if (isNameRef(n) && locals.has(n.name)) read.add(n.name);
-  }
-  return [...read];
+  return returns.length > 0 ? { kind: "match", match: last, returns } : undefined;
 }

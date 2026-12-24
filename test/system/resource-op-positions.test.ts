@@ -348,3 +348,30 @@ system AC {
     expect(diags.filter((d) => d.severity === "error")).toEqual([]);
   });
 });
+
+describe("loom.resource-verb-invalid — a verb the resource's kind does not have", () => {
+  const model = (body: string) => `
+system V {
+  subdomain D { context C has handlers {
+    aggregate Item has crud { code: string }
+    ${body}
+  } }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 }
+}`;
+
+  it.each([
+    ["a command handler", "commandHandler H(c: string): int { st.bogus(c)  return 1 }", "C/H"],
+    ["a query handler", "queryHandler H(c: string): int { st.bogus(c)  return 1 }", "C/H"],
+    ["a bound call", "commandHandler H(c: string): int { let z = st.bogus(c)  return 1 }", "C/H"],
+    ["a workflow", "workflow W { create(c: string) { st.bogus(c) } }", "C/W"],
+  ])("is refused once in %s", async (_what, body, source) => {
+    const hits = validateLoomModel(await enriched(model(body))).filter(
+      (d) => d.code === "loom.resource-verb-invalid",
+    );
+    expect(hits.map((d) => d.source?.split("/").slice(0, 2).join("/"))).toEqual([source]);
+    expect(hits[0]!.message).toContain("'bogus' is not a valid verb for a state resource");
+  });
+});

@@ -28,6 +28,8 @@ aggregate B is optimisticallyConcurrent {
 }
 ```
 
+A handler that an `api` routes takes no event: a route would let any caller forge one (`loom.route-param-undecodable`). React to an event in a [workflow](13-workflows.md) instead.
+
 `T[]` is a collection and `T?` an optional value, written in that order: `T[]?` is an optional collection and `int?[]` is a parse error. `Self id` stands for the host aggregate's id inside a `capability` body ([Capabilities](11-capabilities-filters-stamps.md#self-id--self-reference-inside-a-capability)).
 
 ## Every value has a type

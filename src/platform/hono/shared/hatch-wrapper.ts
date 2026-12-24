@@ -101,7 +101,8 @@ export function renderHatchWrapper(
           ctx,
           bodyGatePlan(step.gates, ctx, "request"),
           new Map(env.paramExprs),
-          byIdLoadScope(hatch.role === "query" ? "query-handler" : "command-handler"),
+          byIdLoadScope({ statements: step.gates, savesAtExit: [] }, ctx),
+          "db",
         );
         out.push(...renderWorkflowStmtChunks(step.gates, target, "    ").flat());
         if (env.count) out.push(env.count);
