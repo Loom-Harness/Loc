@@ -50,6 +50,7 @@ import {
   isEnumDecl,
   isLValue,
   isNameRef,
+  isWithStmt,
   type LValue,
   type Model,
   type NameRef,
@@ -255,6 +256,10 @@ export function checkUnknownNameRefs(
       !node.thisRef &&
       node.$container?.$type === "AssignOrCallStmt";
     if (!stmtHead && !isNameRef(node)) continue;
+    // `with currentUser = cause` names a principal, which `stmt-placement.ts`
+    // checks (`loom.with-provider`).
+    const holder = node.$container;
+    if (isWithStmt(holder) && holder.provider === "currentUser" && holder.value === node) continue;
     const name = stmtHead ? (node as LValue).head : (node as NameRef).name;
     if (universe.has(name)) continue;
     if (!inCheckedZone(node)) continue;
