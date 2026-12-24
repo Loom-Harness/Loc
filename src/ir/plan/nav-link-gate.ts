@@ -32,3 +32,22 @@ export function navLinkGates(
   }
   return gates;
 }
+
+/** The gates a menu section's heading renders behind, any one of which shows it:
+ *  the distinct gates of its links when every link is gated.  Undefined when a
+ *  link is always shown, and with it the heading. */
+export function navSectionGates(
+  links: readonly (ExprIR | undefined)[],
+): readonly ExprIR[] | undefined {
+  if (links.length === 0 || links.some((g) => g === undefined)) return undefined;
+  return [...new Set(links as readonly ExprIR[])];
+}
+
+/** The routes of a menu that are current only on their own page: `/`, and one
+ *  with another link of the menu below it (`/workflows` beside
+ *  `/workflows/ship`), which that link marks instead. */
+export function exactNavRoutes(routes: readonly string[]): ReadonlySet<string> {
+  return new Set(
+    routes.filter((r) => r === "/" || routes.some((other) => other.startsWith(`${r}/`))),
+  );
+}

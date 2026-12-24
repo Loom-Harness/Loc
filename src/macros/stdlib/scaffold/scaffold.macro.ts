@@ -1,9 +1,10 @@
 import { AstUtils } from "langium";
-import type { Api } from "../../../language/generated/ast.js";
+import type { Api, UiMember } from "../../../language/generated/ast.js";
 import { type Area, isArea, isPage, isRouteProp } from "../../../language/generated/ast.js";
 import { apiSuggestion } from "../../../language/scaffold-api.js";
 import type { Aggregate, BoundedContext, Subdomain, Ui, Workflow } from "../../api/index.js";
 import { aggregatesIn, defineMacro, originOf, workflowsIn } from "../../api/index.js";
+import { defaultFrame } from "./_frame.js";
 import {
   homePage,
   scaffoldApiOf,
@@ -25,7 +26,7 @@ import {
  * source so you can customise them while leaving the rest of the
  * UI under the macro.
  *
- * The shared singleton pages — Home, WorkflowsIndex —
+ * The shared singletons — Home, WorkflowsIndex and the ui's `frame:` —
  * stay as direct emissions here because they're emitted once per
  * UI regardless of what's being scaffolded.  Override-by-name lets
  * the user replace any of them by writing the page explicitly. */
@@ -58,7 +59,7 @@ export default defineMacro({
     subdomains: { kind: "refList", of: "Subdomain" },
     api: { kind: "refList", of: "Api", default: [] },
   },
-  expand({ target, args, invokeMacro, error }) {
+  expand({ target, args, invokeMacro, error, facts }) {
     const out: unknown[] = [];
     const apis = (args.api as readonly Api[] | undefined) ?? [];
     const apiArg = apis.length > 0 ? { api: apis } : {};
@@ -160,6 +161,10 @@ export default defineMacro({
     const runnable = allWorkflows.filter((w) => !workflowIsEventTriggeredOnly(w));
     if (runnable.length > 0) {
       out.push(workflowsIndexPage(runnable));
+    }
+
+    if (hasAnyWork) {
+      out.push(...defaultFrame(target as Ui, out as UiMember[], { apis, facts }));
     }
 
     return out as never[];
