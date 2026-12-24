@@ -1,7 +1,9 @@
 // The tenancy registry stored `shape: document`.  Its read scope is evaluated
 // in its repository, so the switch gate (`x-tenant-context`) reads the requested
 // tenant through that: support, whom the registry rung lets read every tenant, may
-// enter one, and a clerk may not.
+// enter one, and a clerk may not.  Its tenants can be closed (`softDeletable`) and
+// it declares no event, so the delivery that drops a closed tenant's events is
+// compiled here with none to drop.
 //
 // `Memo` and `Slip` are tenant-owned and stored `shape: embedded`, with and
 // without a row version: their save stamps the tenant and the author, or the
@@ -12,7 +14,7 @@ system TenancyRegistryDocument {
   subdomain Core {
     tenancy using Org
     context Directory has handlers {
-      aggregate Org is optimisticallyConcurrent { name: string  create(name: string) { name := name } }
+      aggregate Org is softDeletable, optimisticallyConcurrent { name: string  create(name: string) { name := name } }
       policy {
         write Org requires currentUser.role == founder
         allow on Org when currentUser.role == support

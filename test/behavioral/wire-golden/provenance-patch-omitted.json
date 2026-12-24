@@ -1,0 +1,198 @@
+{
+  "case": "provenance-patch-omitted",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/quotes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/quotes/{id}/assess",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/quotes/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/quotes/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "note": "b",
+        "price": {
+          "lineage": {
+            "computedValue": 42,
+            "inputs": [
+              {
+                "path": "unit",
+                "value": 6
+              },
+              {
+                "path": "count",
+                "value": 7
+              }
+            ],
+            "snapshotId": "<volatile:key>",
+            "target": {
+              "field": "price",
+              "type": "Quote"
+            }
+          },
+          "value": 42
+        },
+        "rowVersion": 3
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/quotes/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/quotes/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "note": "b",
+        "price": {
+          "lineage": {
+            "computedValue": 9,
+            "inputs": [
+              {
+                "path": "price",
+                "value": 9
+              }
+            ],
+            "snapshotId": "<volatile:key>",
+            "target": {
+              "field": "price",
+              "type": "Quote"
+            }
+          },
+          "value": 9
+        },
+        "rowVersion": 4
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/quotes",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "note": "b",
+            "price": {
+              "lineage": {
+                "computedValue": 9,
+                "inputs": [
+                  {
+                    "path": "price",
+                    "value": 9
+                  }
+                ],
+                "snapshotId": "<volatile:key>",
+                "target": {
+                  "field": "price",
+                  "type": "Quote"
+                }
+              },
+              "value": 9
+            },
+            "rowVersion": 4
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 7,
+      "method": "DELETE",
+      "path": "/api/quotes/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 8,
+      "method": "PATCH",
+      "path": "/api/quotes",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/quotes",
+        "instance": "/api/quotes",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/quotes",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/quotes",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/api/quotes/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Quote {id} not found",
+        "instance": "/api/quotes/{id}/update",
+        "params": {
+          "type": "Sales.Quote"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

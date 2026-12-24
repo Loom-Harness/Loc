@@ -23,9 +23,10 @@ import {
 } from "../../../generator/typescript/layout.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
-import { redactWire } from "../../../generator/typescript/repository-wire-builder.js";
+import { redactWire, wireAnswer } from "../../../generator/typescript/repository-wire-builder.js";
 import { DB, T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../generator/typescript/wire-policy-ts.js";
+import { branchAnswer } from "../../../ir/plan/branch-answer.js";
 import { type CachedHandlerRead, cachedHandlerRead } from "../../../ir/plan/cache.js";
 import { crossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
 import { EFFECT_KEY_HEADER } from "../../../ir/plan/effect-key.js";
@@ -33,6 +34,7 @@ import { type EntryKind, requiresSignIn } from "../../../ir/plan/entry-surface.j
 import { type BodyEntry, type BodyGatePlan, bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
 import { type HatchHost, handlerHatch } from "../../../ir/plan/handler-hatch.js";
 import {
+  answersWireValue,
   bodyIsolation,
   bodyPorts,
   byIdLoadScope,
@@ -240,6 +242,7 @@ import {
   PROVENANCE_LINEAGE_DECL,
   QUERY_BOOL,
   requiredParam,
+  SORT_DIR_ZOD,
   serverDefaultCoalesce,
   tsMoneyEntry,
   tsNeedsEncode,
@@ -252,6 +255,7 @@ import {
 import {
   bodySends,
   type CountedEntry,
+  carriedLetLines,
   collectReposForWorkflow,
   countedEntryLines,
   dispatchWorkflowEvents,
@@ -688,7 +692,7 @@ function emitPagedRunHandler(
     ...(run
       ? [
           `sort: ${sortZod(pagedRunSortColumns(h, ctx))}.default(${JSON.stringify(pagedRunSortDefault(h, ctx))})`,
-          `dir: z.string().default("asc")`,
+          `dir: ${SORT_DIR_ZOD}`,
         ]
       : []),
   ];
@@ -744,7 +748,8 @@ function emitPagedRunHandler(
         ctx,
         bodyGatePlan(gates, ctx, "request"),
         paramExprs,
-        byIdLoadScope("query-handler"),
+        byIdLoadScope({ statements: gates, savesAtExit: [] }, ctx),
+        "db",
         "this",
       ),
       "    ",
@@ -1504,7 +1509,6 @@ function emitRouteHandlerBody(
   // indent and is re-indented into the transaction callback below.
   const writeScope = writeScopeContext(h.statements, ctx);
   const role = (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR) ? "query" : "command";
-  const scope = handlerScope(h, role);
   // A command handler runs in one transaction, so its history rows commit with
   // the change they record.
   const isolation = bodyIsolation(handlerScope(h, role), ctx, tenancyHost);
@@ -1552,6 +1556,9 @@ function emitRouteHandlerBody(
     handleOf,
     usingMikro,
   });
+  const answer = branchAnswer(h.statements, h.returnValue);
+  const carried = carriedLetLines(answer, "    ");
+  out.push(...carried.head);
   const chunks = renderWorkflowStmtChunks(
     h.statements,
     announcer.wrap(
@@ -1560,7 +1567,8 @@ function emitRouteHandlerBody(
           ctx,
           entryGatePlan(h, ctx, counted),
           paramExprs,
-          byIdLoadScope(scope.kind),
+          byIdLoadScope(h, ctx),
+          handle,
           "this",
           undefined,
           writeScope,
@@ -1569,10 +1577,11 @@ function emitRouteHandlerBody(
           false,
           undefined,
           undefined,
-          handle,
           hostPrincipal,
           routeCrossOrg,
           handleOf,
+          undefined,
+          answer,
         ),
       ),
     ),
@@ -1596,6 +1605,7 @@ function emitRouteHandlerBody(
     }
   });
   out.push(...announcer.exitSaves(savesOwedAtExit(h.statements, h.savesAtExit), "    "));
+  out.push(...carried.tail);
   if (hasReturn) {
     const retExpr = renderExprWithParams(h.returnValue!, paramExprs, "this", readScope);
     // A domain entity/part return projects to its wire shape via the owning
@@ -1647,7 +1657,7 @@ function emitRouteHandlerBody(
             : typedResponseName
               ? `${wireRespH(retMasked, retRepoVar!, projected)} as z.infer<typeof ${typedResponseName}>`
               : `${wireRespH(retMasked, retRepoVar!, projected)}`
-          : `${castable(encodedScalar(h.returnType, retExpr))} as ${scalar?.ts ?? bodyCast}`;
+          : `${castable((answersWireValue(h) ? undefined : wireAnswer(retExpr, h.returnType, ctx)) ?? encodedScalar(h.returnType, retExpr))} as ${scalar?.ts ?? bodyCast}`;
     if (!inTx) out.push(...dispatchEmits);
     const inlineCache = cached && !dispatchesRecord ? cachedIdExpr(cached) : undefined;
     if (cached && inlineCache && success.body !== "id-object") {
@@ -1798,7 +1808,6 @@ function countedEntry(
     paramExprs,
     door: "request",
     entry,
-    body: entry === "query" ? "query-handler" : "command-handler",
     crossOrg,
     principal,
     inDispatch,
@@ -1867,7 +1876,7 @@ function dispatchFunction(
     `${/\bevents\b/.test(text) ? "events" : "_events"}: ${TT.DomainEventDispatcher}`,
     `${DOMAIN_NAMES.ts.binding(param.name)}: ${record}`,
     ...(usesUser ? [`__currentUser?: import("${authModule("user-types")}").User`] : []),
-    ...(/\b__entry\b/.test(text) ? ["__entry = false"] : []),
+    ...(/\bif \(__entry\)/.test(text) ? ["__entry = false"] : []),
     ...(/\b__cc\b/.test(text) ? [`__cc: ${CONCURRENCY_CARRIER_TS} = {}`] : []),
   ];
   // The caller passes the request's user, absent on an anonymous call.  The
@@ -1964,6 +1973,9 @@ function entryHandlerBody(
     handleOf,
     usingMikro,
   });
+  const answer = branchAnswer(h.statements, h.returnValue);
+  const carried = carriedLetLines(answer, "        ");
+  out.push(...carried.head);
   const body = renderWorkflowStmtChunks(
     h.statements,
     announcer.wrap(
@@ -1972,7 +1984,8 @@ function entryHandlerBody(
           ctx,
           entryGatePlan(h, ctx, counted),
           paramExprs,
-          byIdLoadScope(scope.kind),
+          byIdLoadScope(h, ctx),
+          "tx",
           "this",
           undefined,
           undefined,
@@ -1981,11 +1994,11 @@ function entryHandlerBody(
           false,
           undefined,
           undefined,
-          undefined,
           principal,
           crossOrg,
           handleOf,
           "handlerResult",
+          answer,
         ),
       ),
     ),
@@ -2009,6 +2022,7 @@ function entryHandlerBody(
   );
   out.push(...announcer.queues("        "), ...body);
   out.push(...announcer.exitSaves(savesOwedAtExit(h.statements, h.savesAtExit), "        "));
+  out.push(...carried.tail);
   const errorTest = entryErrorTags(er)
     .map((t) => `handlerResult.type === ${JSON.stringify(t)}`)
     .join(" || ");
@@ -2813,9 +2827,9 @@ function handlerBodyImports(
   }
   // Domain-service namespaces a handler body calls (`Registration.…`), imported
   // from the generated `domain/services.ts`.
-  const servicesReferenced = contexts
-    .flatMap((c) => c.domainServices.map((sv) => sv.name))
-    .filter((n) => new RegExp(`\\b${n}\\.\\w`).test(bodyStr));
+  const servicesReferenced = [
+    ...new Set(contexts.flatMap((c) => c.domainServices.map((sv) => sv.name))),
+  ].filter((n) => new RegExp(`\\b${n}\\.\\w`).test(bodyStr));
   if (servicesReferenced.length > 0) {
     out.services.push(
       `import { ${servicesReferenced.sort().join(", ")} } from "${barrel("services")}";`,

@@ -37,8 +37,8 @@ import {
   isQueryTimeProjection,
   isShorthandProjection,
 } from "../../types/loom-ir.js";
-import { joinReadFieldNames } from "../../util/join-read.js";
 import type { SystemIR } from "../../types/system.js";
+import { joinReadFieldNames } from "../../util/join-read.js";
 import { type GroupKey, groupKeyOf, sameGroupKey } from "../../util/projection-aggregate.js";
 import { typeLabel } from "../../util/type-label.js";
 import { walkExprDeep, walkStmtExprsDeep } from "../../util/walk.js";

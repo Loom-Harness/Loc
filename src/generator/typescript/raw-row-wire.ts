@@ -26,7 +26,7 @@
 // cannot spell the instant a second way.
 
 import { absenceProbe, isFlattenedValueObject } from "../../ir/plan/value-object-columns.js";
-import type { EnrichedBoundedContextIR, TypeIR, WireField } from "../../ir/types/loom-ir.js";
+import type { BoundedContextIR, TypeIR, WireField } from "../../ir/types/loom-ir.js";
 import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import { forApiRead } from "../../ir/util/wire-access.js";
 import { nestedKey } from "../../util/naming.js";
@@ -86,12 +86,7 @@ const decimalWire = (read: string): string =>
  *  rebuilt as the NESTED object its response DTO declares (its leaves live in
  *  separate props — see `ir/plan/value-object-columns.ts`); every other field is the prop itself,
  *  through the instant helper when it carries a `datetime`. */
-function rawWireValue(
-  rowExpr: string,
-  name: string,
-  t: TypeIR,
-  ctx: EnrichedBoundedContextIR,
-): string {
+function rawWireValue(rowExpr: string, name: string, t: TypeIR, ctx: BoundedContextIR): string {
   if (isFlattenedValueObject(t, ctx)) return voWireExpr(rowExpr, name, t, ctx);
   if (isInstantWireType(t)) return `${RAW_INSTANT}(${rowExpr}.${name})`;
   return isDecimalWireType(t) ? decimalWire(`${rowExpr}.${name}`) : `${rowExpr}.${name}`;
@@ -109,12 +104,7 @@ function rawWireValue(
  *  unconditionally — its leaves reading null is the partial-read-model story
  *  every scalar column shares (a fold writes only the fields its event carries),
  *  not something to special-case for a value object. */
-function voWireExpr(
-  rowExpr: string,
-  prop: string,
-  t: TypeIR,
-  ctx: EnrichedBoundedContextIR,
-): string {
+function voWireExpr(rowExpr: string, prop: string, t: TypeIR, ctx: BoundedContextIR): string {
   const optional = t.kind === "optional";
   const inner = optional ? t.inner : t;
   if (inner.kind !== "valueobject") return `${rowExpr}.${prop}`;
@@ -139,7 +129,7 @@ const optionalOf = (t: TypeIR): TypeIR => ({ kind: "optional", inner: t });
  *  per-field projection `rawRowWireObject` builds. */
 export function needsWireProjection(
   shape: readonly WireField[] | undefined,
-  ctx: EnrichedBoundedContextIR,
+  ctx: BoundedContextIR,
 ): boolean {
   return (shape ?? []).some((f) => f.source !== "id" && isFlattenedValueObject(f.type, ctx));
 }
@@ -151,7 +141,7 @@ export function needsWireProjection(
 export function rawRowWireObject(
   rowExpr: string,
   shape: readonly WireField[],
-  ctx: EnrichedBoundedContextIR,
+  ctx: BoundedContextIR,
 ): string {
   const entries = shape.map((f) =>
     f.source === "id"

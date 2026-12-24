@@ -178,7 +178,7 @@ describe("a join chained off a masked key", () => {
     `);
     const src = files.get([...files.keys()].find((k) => k.endsWith("host/query-projections.ts"))!)!;
     expect(src).toContain(
-      "const __j1 = __j0 === undefined || !__j0_region_seen ? undefined : regionByC.get(__j0.region as string);",
+      "const region = customer === undefined || !seesCustomerRegion ? undefined : regionByC.get(customer.region as string);",
     );
   });
 });

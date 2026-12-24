@@ -21,12 +21,12 @@ import pg from "pg";
 import { hatchesBeside, localesBeside } from "./case-source.mjs";
 // The pure registers live in a dependency-free module so the fast suite can
 // read them without test/behavioral/node_modules (see registers.mjs).
-import { ADAPTER_ONLY_CASES, BEHAVIOURAL_SKIP, BEHAVIOURAL_XFAIL, declaresE2e, hasBehaviouralBlock, mountsFileRoutes } from "./registers.mjs";
+import { ADAPTER_ONLY_CASES, BEHAVIOURAL_SKIP, BEHAVIOURAL_XFAIL, declaresE2e, fileProbesOf, hasBehaviouralBlock } from "./registers.mjs";
 
 /** The platform clause as source text: Elixir renders its ui, so it names its design. */
 const platformSource = (p) => (p === "elixir" ? "elixir design: coreComponents" : p);
 
-export { BEHAVIOURAL_SKIP, declaresE2e, hasBehaviouralBlock, mountsFileRoutes };
+export { BEHAVIOURAL_SKIP, declaresE2e, fileProbesOf, hasBehaviouralBlock };
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, "..", "..");

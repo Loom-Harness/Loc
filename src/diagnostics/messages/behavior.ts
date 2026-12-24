@@ -287,8 +287,8 @@ export const messages = {
     `Match it, or use it.`,
   "loom.handler-return-not-last#match-arm": (p: { label: unknown }) =>
     `${p.label}: 'return' sits inside a 'match' arm.  A handler answers once, after its body has ` +
-    `run, so an arm may end in 'return' only when the 'match' is the body's last statement, every ` +
-    `arm ends in 'return', 'fail' or 'notFound', and the result declares an expected failure ('T or E').  ` +
+    `run, so an arm may end in 'return' only when the 'match' is the body's last statement and every ` +
+    `arm ends in 'return', 'fail' or 'notFound'.  ` +
     `Otherwise compute the answer with the value form — 'let r = match x { A a => …, ` +
     `B b => … }' — and end the body with 'return r'.`,
   "loom.can-receiver": (p: { name: unknown; op: unknown }) =>
@@ -303,11 +303,7 @@ export const messages = {
     `'can …${p.op}(…)' leaves out '${p.param}', which a gate of '${p.aggregate}.${p.op}' reads.  ` +
     `Pass the arguments in order up to '${p.param}': a permission query may leave out only ` +
     `trailing parameters no gate reads.`,
-  "loom.handler-return-not-last#arm-local-let": (p: { label: unknown; name: unknown }) =>
-    `${p.label}: the 'return' of a 'match' arm reads '${p.name}', a 'let' declared inside the arm.  ` +
-    `The handler answers once, after the 'match', where only the arm's binding and the lets ` +
-    `declared before the 'match' are in scope.  Compute the value in the 'return' itself, or ` +
-    `declare the 'let' before the 'match'.`,
+
   "loom.fail-not-error": (p: { actual: unknown }) =>
     `'fail' answers a declared error, and this value is '${p.actual}'.  Answer a success with ` +
     `'return', or declare the record as an 'error'.`,
@@ -342,10 +338,10 @@ export const messages = {
     `'commandHandler H(…): T { … return <expr> }' — so the route and the command bus ` +
     `publish what it answers, or drop the 'return' to answer 204 No Content.`,
   "loom.handler-return-not-last": (p: { label: unknown }) =>
-    `${p.label}: 'return' must be the last top-level statement of the body, or the whole ` +
-    `then-branch of a final 'if let … { return x } else { … notFound }' (or 'fail'). A handler answers ` +
-    `once, after its body has run, so a 'return' anywhere else would not stop the statements ` +
-    `after it.`,
+    `${p.label}: 'return' must be the last top-level statement of the body, or the last ` +
+    `statement of every branch of a final 'if let … else' or 'match' (a branch may end in 'notFound' or ` +
+    `'fail' instead). A handler answers once, after its body has run, so a 'return' anywhere else would ` +
+    `not stop the statements after it.`,
   "loom.function-return-type-mismatch": (p: {
     branch?: unknown;
     name: unknown;

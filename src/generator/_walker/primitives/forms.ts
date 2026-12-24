@@ -608,7 +608,14 @@ function prepareFormFields(
 ): PreparedForm {
   const aggregatesByNameMut = new Map(ctx.aggregatesByName);
   const payloadFields = ctx.model.formSpecEnv(home).payloadFields;
-  const idTargets = idTargetsInFields(fieldsForHelpers, home, aggregatesByNameMut, payloadFields);
+  // React declares an option query only for a field that reads it.
+  const idTargets = idTargetsInFields(
+    fieldsForHelpers,
+    home,
+    aggregatesByNameMut,
+    payloadFields,
+    ctx.target.framework === "react",
+  );
   const useController = needsController(fieldsForHelpers, home, aggregatesByNameMut, payloadFields);
   // A `this.<field>` op-param default seeds as `<seedRecordVar>.<field>` only
   // when the caller passes a record var in scope at the seed site (op forms on

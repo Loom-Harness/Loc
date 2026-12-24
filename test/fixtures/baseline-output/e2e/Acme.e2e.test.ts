@@ -283,15 +283,6 @@ async function get(url: string): Promise<WireBody> {
   }
 }
 
-async function getQuery(url: string, params: Record<string, unknown>): Promise<WireBody> {
-  const search = new URLSearchParams();
-  for (const [k, v] of Object.entries(params ?? {})) {
-    if (v != null) search.set(k, String(v));
-  }
-  const full = search.toString().length > 0 ? `${url}?${search}` : url;
-  return get(full);
-}
-
 describe("Acme e2e", () => {
   it("create a product, look it up by id against api", async () => {
     const base = ENDPOINTS.api;

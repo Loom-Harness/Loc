@@ -41,7 +41,9 @@ import type {
   ExprIR,
   FieldIR,
   FindIR,
+  FunctionIR,
   GenericCtorName,
+  InvariantIR,
   LoadPlanIR,
   LoomInterface,
   LoomModel,
@@ -95,6 +97,7 @@ import {
   walkWorkflowStmtExprsDeep,
   walkWorkflowStmtsDeep,
 } from "../util/walk.js";
+import { forApiRead } from "../util/wire-access.js";
 import { applyBaseReadGates } from "./base-read-gates.js";
 import {
   liveHostedContexts,
@@ -970,6 +973,47 @@ export function enrichContext(
     const inherited = baseFields.filter((f) => !ownNames.has(f.name));
     return inherited.length > 0 ? [...inherited, ...a.fields] : a.fields;
   };
+  // A base's `derived` getters are members of every concrete below it: they
+  // ride its wire after the containments and may be read by its own bodies.
+  // Same order and shadowing as the fields; `apiReadFields` (macros) builds the
+  // scaffolded response record by the same rule.
+  const mergedDerivedFor = (a: AggregateIR, seen: Set<string>): DerivedIR[] => {
+    if (!a.extendsAggregate || seen.has(a.name)) return a.derived;
+    seen.add(a.name);
+    const base = byName.get(a.extendsAggregate);
+    if (!base) return a.derived;
+    const ownNames = new Set([...a.fields, ...a.derived, ...a.contains].map((m) => m.name));
+    const inherited = mergedDerivedFor(base, seen).filter((d) => !ownNames.has(d.name));
+    return inherited.length > 0 ? [...inherited, ...a.derived] : a.derived;
+  };
+  // `a`'s ancestors, root-most first.
+  const ancestorsOf = (a: AggregateIR): AggregateIR[] => {
+    const chain: AggregateIR[] = [];
+    const seen = new Set<string>([a.name]);
+    for (let next = a.extendsAggregate; next && !seen.has(next); ) {
+      seen.add(next);
+      const base = byName.get(next);
+      if (!base) break;
+      chain.unshift(base);
+      next = base.extendsAggregate;
+    }
+    return chain;
+  };
+  // A base's functions are members of every concrete below it, so its getters,
+  // its rules and the concrete's own bodies can call them.  A nearer function
+  // of the name wins.
+  const inheritedFunctionsFor = (a: AggregateIR): FunctionIR[] => {
+    const byFn = new Map(ancestorsOf(a).flatMap((b) => b.functions.map((f) => [f.name, f])));
+    for (const f of a.functions) byFn.delete(f.name);
+    return [...byFn.values()];
+  };
+  // A base's rules bind every concrete below it.  None shadows another: a rule
+  // is keyed by the aggregate that declares it, so two of one name both hold.
+  // A model enriched before already holds them: the same rule counts once.
+  const inheritedInvariantsFor = (a: AggregateIR): InvariantIR[] => {
+    const own = new Set(a.invariants);
+    return [...new Set(ancestorsOf(a).flatMap((b) => b.invariants))].filter((i) => !own.has(i));
+  };
   // A concrete's writes are bound by every `unique (…)` key an ancestor
   // declares, so the keys land on the concrete too.  Root-most keys first.
   //   * TPC (`ownTable`): the concrete is a standalone table — without the copy
@@ -997,6 +1041,9 @@ export function enrichContext(
     if (!a.extendsAggregate) return a;
     const merged = mergedFieldsFor(a, new Set<string>());
     const fieldsChanged = merged !== a.fields;
+    const derived = mergedDerivedFor(a, new Set<string>());
+    const functions = inheritedFunctionsFor(a);
+    const invariants = inheritedInvariantsFor(a);
     const own = a.uniqueKeys ?? [];
     const ownKeys = new Set(own.map((uk) => uk.columns.join(",")));
     const inherited =
@@ -1005,10 +1052,19 @@ export function enrichContext(
             (uk) => !ownKeys.has(uk.columns.join(",")),
           )
         : [];
-    if (!fieldsChanged && inherited.length === 0) return a;
+    if (
+      !fieldsChanged &&
+      derived === a.derived &&
+      [inherited, functions, invariants].every((m) => m.length === 0)
+    ) {
+      return a;
+    }
     return {
       ...a,
       fields: merged,
+      derived,
+      functions: [...functions, ...a.functions],
+      invariants: [...invariants, ...a.invariants],
       ...(inherited.length > 0 ? { uniqueKeys: [...inherited, ...own] } : {}),
     };
   });
@@ -1510,7 +1566,8 @@ function enrichWorkflowInstanceShape(wf: WorkflowIR): WorkflowIR {
 }
 
 /** Derive a projection's canonical wire shape (projection.md) — the correlation
- *  field as the id token, then the remaining state fields as properties.
+ *  field as the id token, then the remaining state fields a read discloses
+ *  (`forApiRead`) as properties.
  *  Structurally identical to a workflow instance's `instanceWireShape`, so the
  *  read endpoint + query-time projection read reuse the same DTO machinery.
  *
@@ -1564,7 +1621,7 @@ function enrichProjection(
       access: "token",
     });
   }
-  for (const f of fields) {
+  for (const f of forApiRead(fields)) {
     if (f.name === corr) continue;
     wireShape.push({
       name: f.name,
@@ -1596,7 +1653,8 @@ function selectDerivedFields(proj: ProjectionIR): readonly FieldIR[] {
   })) as readonly FieldIR[];
 }
 
-/** The wire shape of a persisted workflow instance: the correlation field as
+/** The wire shape of a persisted workflow instance, without the state no read
+ *  discloses (`forApiRead`): the correlation field as
  *  the `id`-shaped `token` row (mirroring an aggregate's synthetic `id`),
  *  then the remaining `stateFields` as `property` rows in declaration order.
  *  Order is the contract, exactly like an aggregate's read rows.  The
@@ -1617,7 +1675,7 @@ function workflowInstanceWire(wf: WorkflowIR): WireField[] {
       access: "token",
     });
   }
-  for (const f of fields) {
+  for (const f of forApiRead(fields)) {
     if (f.name === corr) continue;
     out.push({
       name: f.name,
@@ -1933,9 +1991,8 @@ function enrichAggregate(
   const parts = agg.parts.map(enrichPart);
   const fields = promoteStampTargets(agg.fields.map(resolveFieldAccess), agg.contextStamps);
   // Synthesize a `derived inspect: string = <structural>` when the user
-  // didn't declare one.  Always-present after enrichment so backends
-  // can emit a `ToString()` / `Inspect` / `util.inspect.custom` hook
-  // unconditionally.
+  // didn't declare one, for the backends' `ToString()` / `Inspect` /
+  // `util.inspect.custom` hooks.
   //
   // The VO lookup gives synth visibility into nested fields so a
   // `price: Money` field can expand to `price: <Money(amount: ...,
@@ -1944,7 +2001,14 @@ function enrichAggregate(
   const voLookup = new Map(contextVOs.map((v) => [v.name, v] as const));
   const userInspect = agg.derived.find((d) => d.name === "inspect");
   const inspectDerived = userInspect ?? synthesizeInspect(agg, voLookup);
-  const derived = userInspect ? agg.derived : [...agg.derived, inspectDerived];
+  // A member of the author's own called `inspect` keeps the name: the class
+  // then has no synthesized getter, and no debug hook reads one.
+  const inspectTaken =
+    userInspect !== undefined ||
+    [agg.fields, agg.contains, agg.functions, agg.operations].some((ms) =>
+      ms.some((m) => m.name === "inspect"),
+    );
+  const derived = inspectTaken ? agg.derived : [...agg.derived, inspectDerived];
   // Resolve `derived`/`fields` on the post-synthesis, post-access-resolution
   // agg so enrichment is idempotent (second enrichment finds the synthesized
   // inspect already in `derived` and doesn't double-add, and

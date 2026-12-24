@@ -78,6 +78,18 @@ export function mergePatchFields(op: OperationIR): readonly MergePatchField[] | 
   }));
 }
 
+/** The provenanced members of a merge-patch update.  A patch that leaves one
+ *  out does not write it: the field keeps its value AND its lineage, so an
+ *  update records lineage only for the members its body carries. */
+export function provenancedPatchFields(op: OperationIR): readonly string[] {
+  const fields = mergePatchFields(op);
+  if (!fields) return [];
+  const captured = new Set(
+    op.statements.flatMap((s) => (s.kind === "assign" && s.prov ? [s.target.segments[0]] : [])),
+  );
+  return fields.map((f) => f.name).filter((n) => captured.has(n));
+}
+
 /** The request members a wire rule reads, in first-read order — the keys a
  *  merge-patch body must carry for the rule to be judged at the schema stage.
  *  A patch that leaves any of them out defers the rule to the domain floor,

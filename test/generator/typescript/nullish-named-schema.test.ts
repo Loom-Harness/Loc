@@ -7,6 +7,7 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { describe, expect, it } from "vitest";
 import { nullishZod } from "../../../src/generator/typescript/codec-spelling.js";
+import { zodForResponseInner } from "../../../src/platform/hono/shared/routes-builder.js";
 import { wireSchemaRef } from "../../../src/platform/hono/shared/wire-schema-decls.js";
 
 describe("nullishZod", () => {
@@ -21,31 +22,46 @@ describe("nullishZod", () => {
     expect(nullishZod(array)).toBe(`${array}.nullish()`);
   });
 
-  it("keeps a contained part's shared response component non-null in the served document", () => {
-    const MemoResponse = z.object({ text: z.string() }).openapi("MemoResponse");
-    const optional = new Function("z", "MemoResponse", `return ${nullishZod("MemoResponse")}`)(
-      z,
-      MemoResponse,
-    );
-    const OrderResponse = z.object({ note: optional }).openapi("OrderResponse");
+  /** The components the spec generator serves for a record with one `property`
+   *  whose schema is spelled `spelling` over the registered schema `name`. */
+  const served = (name: string, property: string, spelling: string) => {
+    const shared = z.object({ text: z.string() }).openapi(name);
+    const value = new Function("z", name, `return ${spelling}`)(z, shared);
+    const Holder = z.object({ [property]: value }).openapi("Holder");
     const app = new OpenAPIHono();
     app.openapi(
       createRoute({
         method: "get",
         path: "/o",
         responses: {
-          200: { description: "OK", content: { "application/json": { schema: OrderResponse } } },
+          200: { description: "OK", content: { "application/json": { schema: Holder } } },
         },
       }),
-      (c) => c.json({ note: null }, 200),
+      (c) => c.json({ [property]: null }, 200),
     );
     const info = { title: "t", version: "1" };
-    const schemas = app.getOpenAPI31Document({ openapi: "3.1.0", info }).components?.schemas;
+    return app.getOpenAPI31Document({ openapi: "3.1.0", info }).components?.schemas;
+  };
+
+  it("keeps a contained part's shared response component non-null in the served document", () => {
+    const schemas = served("MemoResponse", "note", nullishZod("MemoResponse"));
     expect(schemas?.MemoResponse).toMatchObject({ type: "object" });
-    expect(schemas?.OrderResponse).toMatchObject({
+    expect(schemas?.Holder).toMatchObject({
       properties: {
         note: { oneOf: [{ $ref: "#/components/schemas/MemoResponse" }, { type: "null" }] },
       },
     });
+  });
+
+  it("keeps the shared lineage component non-null, and the property required", () => {
+    const field = zodForResponseInner({
+      kind: "genericInstance",
+      ctor: "provenanced",
+      arg: { kind: "primitive", name: "int" },
+    });
+    const spelling = /lineage: (.*?\.nullable\(\))/.exec(field)?.[1];
+    const schemas = served("ProvenanceLineage", "lineage", spelling ?? "missing");
+    expect(schemas?.ProvenanceLineage).toMatchObject({ type: "object" });
+    expect(schemas?.Holder).toMatchObject({ required: ["lineage"] });
   });
 });

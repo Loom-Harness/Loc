@@ -356,6 +356,10 @@ export function renderE2EFile(
   }
   lines.push(helpers.trim());
   lines.push("");
+  for (const src of requestHelpersFor(body)) {
+    lines.push(tenantContexts ? throughOrgFetch(src) : src);
+    lines.push("");
+  }
   if (moves || delivers) {
     const hooked = sys.deployables.filter(carriesTestHooks).map((d) => serviceSlug(d.name));
     lines.push(hookHelper(hooked));
@@ -377,6 +381,18 @@ export function renderE2EFile(
  *  `tenant: path` deployable reads off the URL. */
 function throughOrgFetch(src: string): string {
   return src.replaceAll("await fetch(url", "await __orgFetch(url");
+}
+
+/** The request helpers `body` calls, plus the ones those call. */
+function requestHelpersFor(body: string): string[] {
+  const picked: string[] = [];
+  let callers = body;
+  for (const h of [...E2E_REQUEST_HELPERS].reverse()) {
+    if (!callers.includes(`${h.name}(`)) continue;
+    picked.unshift(h.src);
+    callers += h.src;
+  }
+  return picked;
 }
 
 function collectContextsFor(
@@ -2424,8 +2440,15 @@ async function __resetState(base: string): Promise<void> {
       .join("\\n"),
   );
 }
+`;
 
-async function __post(url: string, body: unknown): Promise<__WireBody> {
+/** The request helpers most test calls go through.  A suite carries the ones its
+ *  tests call, so an emitted helper is never dead code.  In dependency order from
+ *  the end: `__getQuery` calls `__get`. */
+const E2E_REQUEST_HELPERS: ReadonlyArray<{ name: string; src: string }> = [
+  {
+    name: "__post",
+    src: `async function __post(url: string, body: unknown): Promise<__WireBody> {
   const response = await fetch(url, {
     method: "POST",
     headers: { "content-type": "application/json", ...__authHeaders() },
@@ -2441,9 +2464,11 @@ async function __post(url: string, body: unknown): Promise<__WireBody> {
   } catch {
     throw new Error(\`POST \${url} → \${response.status}: expected JSON, got \${JSON.stringify(text.slice(0, 200))}\`);
   }
-}
-
-async function __get(url: string): Promise<__WireBody> {
+}`,
+  },
+  {
+    name: "__get",
+    src: `async function __get(url: string): Promise<__WireBody> {
   const response = await fetch(url, { headers: __authHeaders() });
   const text = await response.text();
   if (!response.ok) throw new Error(\`GET \${url} → \${response.status} \${response.statusText}\${text ? ": " + text : ""}\`);
@@ -2452,14 +2477,17 @@ async function __get(url: string): Promise<__WireBody> {
   } catch {
     throw new Error(\`GET \${url} → \${response.status}: expected JSON, got \${JSON.stringify(text.slice(0, 200))}\`);
   }
-}
-
-async function __getQuery(url: string, params: Record<string, unknown>): Promise<__WireBody> {
+}`,
+  },
+  {
+    name: "__getQuery",
+    src: `async function __getQuery(url: string, params: Record<string, unknown>): Promise<__WireBody> {
   const search = new URLSearchParams();
   for (const [k, v] of Object.entries(params ?? {})) {
     if (v != null) search.set(k, String(v));
   }
   const full = search.toString().length > 0 ? \`\${url}?\${search}\` : url;
   return __get(full);
-}
-`;
+}`,
+  },
+];

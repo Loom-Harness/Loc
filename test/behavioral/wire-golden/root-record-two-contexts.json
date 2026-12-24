@@ -1,0 +1,158 @@
+{
+  "case": "root-record-two-contexts",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/workflows/add_lead",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/workflows/add_vendor",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/leads",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "email": "a@x.test",
+            "id": "<volatile:key>",
+            "n": 1,
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/vendors",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "email": "b@x.test",
+            "id": "<volatile:key>",
+            "n": 1,
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/count-lead",
+      "status": 200,
+      "body": 12
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/api/count-vendor",
+      "status": 200,
+      "body": 0
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/leads",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/leads/{id}",
+      "status": 200,
+      "body": {
+        "email": "c@x.test",
+        "id": "<volatile:key>",
+        "n": 2,
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/vendors",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/vendors/{id}",
+      "status": 200,
+      "body": {
+        "email": "d@x.test",
+        "id": "<volatile:key>",
+        "n": 3,
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 10,
+      "method": "PATCH",
+      "path": "/api/leads",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/leads",
+        "instance": "/api/leads",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/leads",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/leads",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

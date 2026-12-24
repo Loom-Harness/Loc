@@ -11,7 +11,7 @@ import {
   type DeliveryColumn,
 } from "../../../ir/plan/delivery.js";
 import { eventLogTable, hasDurableEvents, hasStateRow } from "../../../ir/plan/index.js";
-import { type EventPayloadMask, eventPayloadMasks } from "../../../ir/plan/mask-points.js";
+import { eventPayloadMasks } from "../../../ir/plan/mask-points.js";
 import { INSTANCE_UNKNOWN_TENANT, workflowInstanceRowScope } from "../../../ir/plan/route-scope.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { tableReadsByTenant } from "../../../ir/plan/tenant-index.js";
@@ -21,6 +21,7 @@ import type {
   AssociationIR,
   BoundedContextIR,
   EnrichedBoundedContextIR,
+  EventIR,
   FieldIR,
   ManualIndexIR,
   ProjectionIR,
@@ -198,7 +199,7 @@ export function renderSchema(
         emitBuiltinTable(
           agg,
           runtimeStore,
-          eventPayloadMasks(ctx),
+          ctx.events,
           opts.systemTables,
           systemFactory(opts.systemTables, registerSchema),
         ),
@@ -706,7 +707,7 @@ ${DELIVERY_COLUMNS.map((c) => `  ${camelizeSnake(c.name)}: ${drizzleDeliveryColu
 function emitBuiltinTable(
   agg: AggregateIR,
   b: Extract<BuiltinStore, { kind: "outbox" }>,
-  masks: readonly EventPayloadMask[],
+  events: readonly EventIR[],
   systemTables: SystemTables,
   factory: string,
 ): string {
@@ -729,7 +730,7 @@ function emitBuiltinTable(
     ...tenant,
     ...descriptor.fields.map((f) =>
       f.hiddenKeys
-        ? `  ${f.name}: ${storedEventJson(f.hiddenKeys, masks, f.column)}${f.optional ? "" : ".notNull()"},`
+        ? `  ${f.name}: ${storedEventJson(f.hiddenKeys, events, f.column)}${f.optional ? "" : ".notNull()"},`
         : `  ${f.name}: ${column(kinds[f.type as keyof typeof kinds], f.column, !f.optional)},`,
     ),
     `});`,
@@ -738,12 +739,8 @@ function emitBuiltinTable(
 
 /** A read-only `jsonb` column holding a stored event's wire, as a caller reads
  *  it (`storedEventReader`). */
-function storedEventJson(
-  keys: readonly string[],
-  masks: readonly EventPayloadMask[],
-  col: string,
-): string {
-  return `customType<{ data: unknown; driverData: unknown }>({ dataType: () => "jsonb", fromDriver: ${storedEventReader(keys, masks)} })(${JSON.stringify(col)})`;
+function storedEventJson(keys: readonly string[], events: readonly EventIR[], col: string): string {
+  return `customType<{ data: unknown; driverData: unknown }>({ dataType: () => "jsonb", fromDriver: ${storedEventReader(keys, events)} })(${JSON.stringify(col)})`;
 }
 
 /** A delivery column of the outbox as a drizzle column builder — on PGlite

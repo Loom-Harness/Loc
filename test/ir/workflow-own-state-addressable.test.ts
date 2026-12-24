@@ -130,6 +130,21 @@ describe("workflow command-create correlation addressability (F58 / M-T6.62)", (
       ).not.toContain(CODE);
     });
 
+    it("holds an event-sourced start to the same rule when it emits an event it folds", async () => {
+      const es = (create: string) => `    workflow W persistedAs: eventLog {
+      orderId: Order id
+      at: datetime
+      ${create}
+      apply(s: OrderShipped) { at := s.at }
+    }`;
+      const unkeyed = es("create(o: Order id) { emit OrderShipped { orderId: o, at: now() } }");
+      expect(await messageFor(unkeyed)).toContain("belongs to no stream");
+      const keyed = es(
+        "create(orderId: Order id) { emit OrderShipped { orderId: orderId, at: now() } }",
+      );
+      expect(await codes(keyed)).not.toContain(CODE);
+    });
+
     it("stays silent on an EVENT-triggered facade — `by` addresses it", async () => {
       expect(
         await codes(`    workflow W {
