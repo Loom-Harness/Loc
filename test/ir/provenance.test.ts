@@ -379,7 +379,7 @@ describe("provenanced — TypeScript emission", () => {
     // sibling — over the shared nullable lineage schema.
     expect(routes).toContain("const ProvenanceLineage = z.object({");
     expect(routes).toContain(
-      'total: z.object({ value: z.number().int().openapi({ format: "int32" }), lineage: ProvenanceLineage.nullable() }),',
+      'total: z.object({ value: z.number().int().openapi({ format: "int32" }), lineage: z.lazy(() => ProvenanceLineage).nullable() }),',
     );
     expect(routes).not.toMatch(/total_?[pP]rovenance: ProvenanceLineage/);
     // The serializer folds the domain's split pair (value property + co-located

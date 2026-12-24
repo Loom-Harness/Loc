@@ -6,8 +6,9 @@
 // expected-failure result (`T or E`), the status each `error` arm answers at
 // (its `httpStatus` override, else its stdlib default), and the
 // still-referenced refusal when the body sends to a handler that deletes a
-// row (`referenced-delete.ts`), and 502 when the body calls a port or sends a
-// mail (`upstream-answer.ts`).  The runtime answers
+// row (`referenced-delete.ts`), 502 when the body calls a port or sends a mail
+// (`upstream-answer.ts`), and the taken-key refusal when it writes a row under a
+// `unique (…)` key (`unique-conflict.ts`).  The runtime answers
 // those same statuses, so a backend that resolved the set any other way would
 // publish an OpenAPI document its own server contradicts.
 
@@ -22,6 +23,7 @@ import { UPSTREAM_FAILED } from "./ports.js";
 import { RATE_LIMITED_STATUS } from "./rate-limit.js";
 import { referencedDeleteAnswer, workflowReachesDelete } from "./referenced-delete.js";
 import { type RoutedHandler, sentHandler } from "./route-handler.js";
+import { bodyCanRepeatKey, uniqueConflictStatus } from "./unique-conflict.js";
 import { bodyCallsUpstream } from "./upstream-answer.js";
 import { sendsIn } from "./workflow-sends.js";
 
@@ -81,12 +83,18 @@ export function workflowRouteErrorStatuses(
   const upstream =
     ctx.readsBeforeWrites && bodyCallsUpstream(wf.statements) ? [UPSTREAM_FAILED.status] : [];
   const limited = wf.creates.some((c) => c.rateLimit) ? [RATE_LIMITED_STATUS] : [];
+  const taken = wf.creates.some(
+    (c) => c.triggerKind === "command" && bodyCanRepeatKey(c.statements, contexts),
+  )
+    ? [uniqueConflictStatus(ctx.structuralErrorStatuses)]
+    : [];
   return [
     ...new Set([
       ...base,
       ...referenced,
       ...upstream,
       ...limited,
+      ...taken,
       ...workflowEntryErrorStatuses(wf, ctx),
     ]),
   ].sort((a, b) => a - b);

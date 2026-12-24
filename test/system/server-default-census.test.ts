@@ -53,6 +53,7 @@ const PREDICATE_READERS = [
   "src/generator/_frontend/client-prefill.ts",
   "src/generator/_frontend/server-default.ts",
   "src/generator/typescript/emit/aggregate.ts",
+  "src/ir/plan/projection-fold.ts",
   "src/platform/mock/aggregate-routes.ts",
 ];
 

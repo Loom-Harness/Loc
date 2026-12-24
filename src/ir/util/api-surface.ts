@@ -51,6 +51,11 @@ import {
 import { emitsRestDestroy } from "../enrich/wire-projection.js";
 import { RATE_LIMITED_STATUS } from "../plan/rate-limit.js";
 import { savePreconditionsOf } from "../plan/save-preconditions.js";
+import {
+  createCanRepeatKey,
+  operationCanRepeatKey,
+  uniqueConflictStatus,
+} from "../plan/unique-conflict.js";
 import { pagedReturn } from "../stdlib/generics.js";
 import {
   type AggregateIR,
@@ -449,6 +454,9 @@ function operationErrorStatuses(
   if (readsIfMatch(operationVersionCheck(agg, op))) {
     out.add(resolveErrorStatus("ConcurrencyConflict", statuses?.structuralErrorStatuses));
   }
+  if (operationCanRepeatKey(agg, op.name)) {
+    out.add(uniqueConflictStatus(statuses?.structuralErrorStatuses));
+  }
   // A save-time precondition's `else` error: the guarded UPDATE that matched
   // no row answers it with the status the context resolves for that name.
   for (const p of savePreconditionsOf(agg, "update")) {
@@ -576,7 +584,18 @@ export function deriveAggregateOperations(
       // A `requires` in the canonical `create` declares 403 — the gate is
       // rendered by every backend (route / command handler / service /
       // context), so the derivation must publish what they answer.
-      errorStatuses("create", lifecycleGates(canonicalCreate(agg)).length > 0, resolveStatus),
+      [
+        ...new Set([
+          ...errorStatuses(
+            "create",
+            lifecycleGates(canonicalCreate(agg)).length > 0,
+            resolveStatus,
+          ),
+          ...(createCanRepeatKey(agg)
+            ? [uniqueConflictStatus(statuses?.structuralErrorStatuses)]
+            : []),
+        ]),
+      ].sort((a, b) => a - b),
     );
   }
 

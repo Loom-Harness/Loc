@@ -29,12 +29,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   },
   {
     issue: "#7864",
-    what: "an enum a relayed event carries is revived by a name nothing imports",
-    error: /host\/workflows\.ts:\d+ TS2304 Cannot find name 'Colour'/,
-    cells: ["type/foldedProjection.enum.{opt,list}", "type/foldedProjection.voNest.opt"],
-  },
-  {
-    issue: "#7864",
     what: "a `money[]` or `decimal[]` state column takes strings and is given numbers",
     error: /TS2322 Type '(?:Decimal|number)\[\]' is not assignable to type 'string\[\]'/,
     cells: ["type/foldedProjection.{money,decimal}.list"],
