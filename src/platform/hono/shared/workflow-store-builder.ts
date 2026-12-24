@@ -85,6 +85,12 @@ export function openWorkflowRun(wf: WorkflowIR, db: string, caller: string): str
 export const workflowStateType = (wf: WorkflowIR): string =>
   refType(tsNamed(NODE_MODULES.workflowStore, stateTypeName(wf)));
 
+/** The type of an instance as the store answers it to a reader. */
+export const storedInstanceType = (wf: WorkflowIR): string =>
+  wf.eventSourced
+    ? workflowStateType(wf)
+    : refType(tsNamed(NODE_MODULES.workflowStore, `${N.type(wf.name)}Stored`));
+
 export interface WorkflowStoreArgs {
   readonly usingMikro: boolean;
   /** The context a workflow's stream belongs to, when `ctx` merges several. */

@@ -5,8 +5,8 @@
 // inside a transaction or as a `dispatch<Record>` entry unchanged; the route
 // alone hands the value to `answer()`.
 //
-// Three results do not go through here: a workflow's instance rows, an audit
-// trail and an event stream (`answersRaw`).
+// Two results do not go through here: an audit trail and an event stream
+// (`answersRaw`).
 
 import { ref } from "../../../generator/_imports/symbol.js";
 import { tsNamed } from "../../../generator/_imports/ts.js";
@@ -90,17 +90,13 @@ function answerEnv(ctx: EnrichedBoundedContextIR, home = ctx.name): AnswerEnv {
   };
 }
 
-/** Whether a handler's result leaves outside `answered`: the rows of a workflow
- *  instance read, or an audit trail's entries. */
+/** Whether a handler's result leaves outside `answered`: an audit trail's
+ *  entries. */
 export function answersRaw(h: Handler): boolean {
-  const instance = h.statements.some(
-    (st) =>
-      st.kind === "instance-let" && h.returnValue?.kind === "ref" && h.returnValue.name === st.name,
-  );
   let t = h.returnType;
   while (t?.kind === "array" || t?.kind === "optional")
     t = t.kind === "array" ? t.element : t.inner;
-  return instance || (t?.kind === "primitive" && t.name === "AuditEntry");
+  return t?.kind === "primitive" && t.name === "AuditEntry";
 }
 
 /** The aggregate that contains the part `name`, and whether the part is masked. */

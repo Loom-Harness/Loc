@@ -136,7 +136,10 @@ import {
   nameRepositoryInstances,
   nameRouteInstances,
 } from "../../../generator/typescript/instance-names.js";
-import { renderStateWire } from "../../../generator/typescript/instance-wire.js";
+import {
+  renderInstanceWire,
+  renderStateWire,
+} from "../../../generator/typescript/instance-wire.js";
 import {
   apiFiles,
   apiModules,
@@ -357,7 +360,12 @@ import { buildProjectionStoreFile } from "./projection-store-builder.js";
 import { renderRateLimitStore } from "./rate-limit-builder.js";
 import { buildRealtimeFile } from "./realtime-builder.js";
 import { anyTimerUsesCron, renderTimerScheduler, renderTimerStore } from "./scheduler-builder.js";
-import { buildWorkflowsFile, type SentRecord, startUsesUser } from "./workflow-builder.js";
+import {
+  buildWorkflowsFile,
+  type SentRecord,
+  servedInstanceReads,
+  startUsesUser,
+} from "./workflow-builder.js";
 import { resultRevival, structuralResultTs } from "./workflow-send-builder.js";
 import { buildWorkflowStoreFile, workflowStateType } from "./workflow-store-builder.js";
 
@@ -1827,14 +1835,19 @@ export function generateTypeScriptForContexts(
       system.sys && tenantMemberOf(system.sys, system.deployable),
     );
     out.set(NODE_FILES.workflows, workflowsContent);
-    // A create that returns its own workflow answers its state through this.
-    const instanceWires = merged.workflows
-      .filter((wf) => answersOwnInstance(wf))
-      .map((wf) => renderStateWire(wf, workflowStateType(wf), merged));
-    if (instanceWires.length > 0)
+    // What a workflow's own routes answer: its stored instances, and the state a
+    // create that returns its own workflow leaves.
+    const wires = merged.workflows.flatMap((wf) => {
+      const reads = servedInstanceReads(wf, merged);
+      return [
+        ...(reads.list || reads.byId ? [renderInstanceWire(wf, merged)] : []),
+        ...(answersOwnInstance(wf) ? [renderStateWire(wf, workflowStateType(wf), merged)] : []),
+      ];
+    });
+    if (wires.length > 0)
       out.set(
         NODE_FILES.workflowWires,
-        `// Auto-generated.  Do not edit by hand.\n${instanceWires.join("\n\n")}\n`,
+        `// Auto-generated.  Do not edit by hand.\n${wires.join("\n\n")}\n`,
       );
     // The relay's schedule ships as kit source (`kit/node/platform/outbox`).
     if (workflowsContent.includes("export function startOutboxRelay(")) {

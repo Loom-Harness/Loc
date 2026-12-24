@@ -64,9 +64,11 @@ describe("a field no read answers", () => {
     ],
     ["a record's field", "response Slip { t: string secret }", "loom.mask-row-field Work/Slip.t"],
     [
-      "a state field read off an instance",
-      `${WATCH} queryHandler Q(note: Note id): int { let w = Watch.instance(note)  return w.weight }`,
-      "loom.mask-row-field Work/Q",
+      "a `secret` state field answered off an instance",
+      `workflow Watch { noteId: Note id  heard: string secret
+        create(r: Rung) by r.note { heard := r.tone } }
+      queryHandler Q(note: Note id): string { let w = Watch.instance(note)  return w.heard }`,
+      "loom.mask-flow Work/Q",
     ],
   ])("cannot be %s", async (_, context, at) => {
     const hits = await refused(context);
@@ -81,8 +83,8 @@ describe("a field no read answers", () => {
       "projection P keyed by note { note: Note id  n: int internal  on(r: Rung) { n := r.volume } }",
     ],
     [
-      "another state field, read off an instance",
-      `${WATCH} queryHandler Q(note: Note id): int { let w = Watch.instance(note)  return w.seen }`,
+      "an `internal` state field, read off an instance",
+      `${WATCH} queryHandler Q(note: Note id): int { let w = Watch.instance(note)  return w.weight }`,
     ],
   ])("may be %s", async (_, context) => {
     expect(await refused(context)).toEqual([]);
