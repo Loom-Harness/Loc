@@ -1709,8 +1709,8 @@ function assertAuthEnv(): void {
   const missing = REQUIRED_AUTH_ENV.filter(([, vars]) => !vars.some((v) => process.env[v]));
   // The callback address falls back to localhost, which is right only on a
   // developer's machine.
-  const { NODE_ENV, OIDC_REDIRECT_URI } = process.env;
-  if (OIDC_REDIRECT_URI === "" || (OIDC_REDIRECT_URI === undefined && NODE_ENV === "production")) {
+  const redirectUri = process.env.OIDC_REDIRECT_URI;
+  if (redirectUri === "" || (redirectUri === undefined && process.env.NODE_ENV === "production")) {
     missing.push(["redirectUri", ["OIDC_REDIRECT_URI"]]);
   }
   for (const [setting, vars] of missing) {
