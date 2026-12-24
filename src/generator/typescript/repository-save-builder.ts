@@ -54,6 +54,8 @@ import { crossOrgSaveCheck, dispatchSavedEvent, inRowTenant } from "./row-tenant
 import { expectedParam } from "./save-precondition-repo.js";
 import {
   applySavedVersion,
+  rowGone,
+  rowSaved,
   savedVersionDecl,
   savedVersionOnInsert,
   savedVersionOnUpdate,
@@ -302,7 +304,7 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
     return [
       `      const expected = expectedVersion ?? aggregate.${ROW_VERSION_FIELD};`,
       `      const existingRow = await tx.select({ id: schema.${tableName}.id }).from(schema.${tableName}).where(eq(schema.${tableName}.id, aggregate.id));`,
-      `      if (existingRow.length === 0) {`,
+      `      if (existingRow.length === 0 && !${T.isStored}(aggregate)) {`,
       `        await tx.insert(schema.${tableName}).values(${insertValues});`,
       savedVersionOnInsert("        "),
       `      } else {`,
@@ -318,19 +320,16 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
 
   const insertValues = audited ? stampInsertCall(agg, "rootRow") : "rootRow";
   const updateSet = audited ? stampUpdateCall(agg, "rootRow") : "rootRow";
+  const byId = `eq(schema.${tableName}.id, aggregate.id)`;
+  const updatedRow = kindPred ? `and(${byId}, ${kindPred})` : byId;
   return [
     `      const rootRow = ${rootProjection(agg, "aggregate", ctx)};`,
-    // NOTE: this unversioned arm is UNREACHABLE today and deliberately carries
-    // no `kind` guard.  `applyDefaultVersioning` (macros/expander.ts) tags every
-    // aggregate `versioned` except `persistedAs: eventLog`, and an eventLog
-    // aggregate routes to `buildEventSourcedRepositoryFile` instead of here — so
-    // `rowVersionGuarded` is true for everything that reaches this function.
-    // Were default versioning ever narrowed, this line would need the same
-    // guard the branch above carries (`setWhere: eq(schema.<t>.kind, "<C>")`,
-    // which drizzle's `onConflictDoUpdate` accepts) or the TPH corruption
-    // returns; it is left unwritten rather than shipped untested, because
-    // nothing today can exercise it.
-    `      await tx.insert(schema.${tableName}).values(${insertValues}).onConflictDoUpdate({ target: schema.${tableName}.id, set: ${updateSet} });`,
+    `      if (${T.isStored}(aggregate)) {`,
+    `        const updated = await tx.update(schema.${tableName}).set(${updateSet}).where(${updatedRow}).returning({ id: schema.${tableName}.id });`,
+    rowGone("        ", "updated.length === 0", agg.name),
+    `      } else {`,
+    `        await tx.insert(schema.${tableName}).values(${insertValues}).onConflictDoUpdate({ target: schema.${tableName}.id, set: ${updateSet} });`,
+    `      }`,
     ...containBlocks,
     ...assocBlocks,
     ...valueCollectionBlocks,
@@ -419,6 +418,7 @@ export function saveMethod(
         ]
       : [`    await this.db.transaction(async (tx) => {`, ...body, ...recordLine, `    });`],
     versioned && applySavedVersion("    "),
+    rowSaved("    "),
     `    ${renderHonoStoreLogCall("repositorySave", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
     "",
     `    for (const event of dispatchAfterCommit) {`,
