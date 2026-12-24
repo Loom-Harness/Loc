@@ -1204,6 +1204,12 @@ policy {
   mutation (update-style ops, `destroy`, applier dispatch) 404s.
 <!-- gate: `test/fixtures/corpus/policy-deny.ddd` -->
 
+**A body that only reads a row loads it under the read scope.** `let b = Badge.get(id)`
+in a workflow or handler answers every row the caller may read, as `GET` does. It
+takes the write scope only when that body changes, deletes or saves the row. A
+workflow's loads are therefore always reads: the handler of a command it sends
+loads the row for itself.
+
 **Every mutation re-checks the write scope, whatever loaded the row.** A workflow
 command or `commandHandler` can hold a row no write-scope load produced — one
 `<Agg>.all(<criterion>)` returned, a `find`, a loop variable. Before such a body

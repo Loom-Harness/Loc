@@ -52,7 +52,7 @@ describe("Hono/Drizzle event-sourced creation (persistedAs: eventLog + create)",
     // and runs the body via _init.
     expect(domain).toContain("static create(input: { owner: string }): Account {");
     expect(domain).toMatch(
-      /const inst = new Account\(\{ id: Ids\.newAccountId\(\) \} as unknown as .+\);/,
+      /const inst = new Account\(\{ id: Ids\.newAccountId\(\), owner: "", balance: 0 \} as unknown as .+\);/,
     );
     expect(domain).toContain("inst._init(input.owner);");
     expect(domain).toContain("return inst;");
@@ -72,7 +72,7 @@ describe("Hono/Drizzle event-sourced creation (persistedAs: eventLog + create)",
     // ONCE after `_init` emits-and-folds the creation event.  Order:
     //   new shell (trust) -> _init (emit+fold) -> _assertInvariants -> return
     expect(domain).toMatch(
-      /const inst = new Account\(\{ id: Ids\.newAccountId\(\) \} as unknown as .+, true\);\s*inst\._init\(input\.owner\);\s*inst\._assertInvariants\(\);\s*return inst;/,
+      /const inst = new Account\(\{ id: Ids\.newAccountId\(\), owner: "", balance: 0 \} as unknown as .+, true\);\s*inst\._init\(input\.owner\);\s*inst\._assertInvariants\(\);\s*return inst;/,
     );
     // Sanity: the invariant IS enforced (just after the fold, not before).
     expect(domain).toContain("_assertInvariants(): void {");

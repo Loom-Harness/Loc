@@ -1,4 +1,5 @@
 d: requires on DELETE /api/drafts/{id} :: a gate is outside what the generator evaluates: currentUser.role == "agent" && label != "keep"
+d: requires on POST /api/discard :: a gate is outside what the generator evaluates: currentUser.role == "agent" && label != "keep"
 d: requires on POST /api/workflows/drop_draft :: a gate is outside what the generator evaluates: currentUser.role == "agent" && label != "keep"
 d: requires on POST /api/workflows/poke_vault :: the gate runs once the body has found its row, and the probe does not know which rows POST /api/workflows/poke_vault looks for
 d: requires on POST /api/workflows/purge_ledger :: the gate runs once the body has found its row, and the probe does not know which rows POST /api/workflows/purge_ledger looks for

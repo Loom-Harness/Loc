@@ -1,0 +1,17 @@
+{
+  "title": "a durable event's enum value and enum list reach a fold, with no workflow consuming the event",
+  "doc": "channels",
+  "backends": "ALL",
+  "behavioural": {
+    "xfail": {
+      "elixir": {
+        "issue": "#8265",
+        "expect": "fail",
+        "tests": {
+          "a durable event brings its enum value and enum list to the fold": "projections/placements/\\S+ → 404"
+        },
+        "reason": "frozen target: a durable event with an enum field never reaches its fold"
+      }
+    }
+  }
+}
