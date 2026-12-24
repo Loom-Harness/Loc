@@ -125,6 +125,9 @@ export const CHROME_MESSAGES: Record<string, string> = {
   // The accessible reason on a `when`-gated operation trigger while its
   // `GET /{id}/can_<op>` probe answers `{ allowed: false }`.
   [chromeKey("opNotAllowed")]: "Not available in the current state",
+  // The same, for a pack that asks for wording which holds whatever refused:
+  // the probe answers one boolean for the state gate and the caller together.
+  [chromeKey("opUnavailable")]: "You cannot do this now",
   // The default accessible name of a `Toolbar` that names none.
   [chromeKey("toolbarActions")]: "Actions",
   // The body of a page that declares none, on the targets that draw a
@@ -503,6 +506,11 @@ export function operationToastName(sentences: readonly string[] | undefined, op:
     : sentenceChromeName("operationSucceeded", op);
 }
 
+/** The chrome name of the reason on a disabled `when`-gated trigger. */
+export function opGateReasonName(sentences: readonly string[] | undefined): string {
+  return sentences?.includes("opUnavailable") ? "opUnavailable" : "opNotAllowed";
+}
+
 /** A form call that supplies its own `onSubmit:` handler renders no default
  *  success toast, so it reads no `created` / `completed` sentence. */
 function hasCustomSubmit(call: ExprIR & { kind: "call" }): boolean {
@@ -544,6 +552,10 @@ export function sentenceChromeNamesForUi(ui: UiIR, scope?: FormSentenceScope): s
         const opRef = e.args.find((_, i) => !(e.argNames ?? [])[i]);
         if (opRef?.kind === "member" && wants("actionSucceeded"))
           names.add(sentenceChromeName("actionSucceeded", opRef.member));
+        const gated = [...aggregates.values()].some((a) =>
+          a.operations.some((o) => opRef?.kind === "member" && o.name === opRef.member && o.gated),
+        );
+        if (gated && wants("opUnavailable")) names.add("opUnavailable");
       } else if (e.name === "OperationForm") {
         const opArg = (e.argNames ?? []).indexOf("op");
         const named = opArg >= 0 ? e.args[opArg] : undefined;
@@ -554,6 +566,17 @@ export function sentenceChromeNamesForUi(ui: UiIR, scope?: FormSentenceScope): s
             : positional?.kind === "member"
               ? positional.member
               : "";
+        // `OperationForm { <Api>.<verb><Agg> }` names the operation through the api.
+        const apiOp =
+          positional?.kind === "call" && positional.callKind === "page-api-op"
+            ? positional.pageApiOp
+            : undefined;
+        if (
+          apiOp &&
+          wants("opUnavailable") &&
+          aggregates.get(apiOp.aggregate)?.operations.some((o) => o.name === apiOp.verb && o.gated)
+        )
+          names.add("opUnavailable");
         if (opName === "") return;
         if (wants("operationSucceeded"))
           names.add(sentenceChromeName("operationSucceeded", opName));
@@ -561,7 +584,9 @@ export function sentenceChromeNamesForUi(ui: UiIR, scope?: FormSentenceScope): s
         const owner = ofName(e, "of");
         for (const agg of owner ? [aggregates.get(owner)] : aggregates.values()) {
           for (const op of agg?.operations ?? []) {
-            if (op.name === opName) collectFormLeaves(op.params, vos, leaves);
+            if (op.name !== opName) continue;
+            collectFormLeaves(op.params, vos, leaves);
+            if (op.gated && wants("opUnavailable")) names.add("opUnavailable");
           }
         }
       } else if (e.name === "Table" || e.name === "DataGrid") {
