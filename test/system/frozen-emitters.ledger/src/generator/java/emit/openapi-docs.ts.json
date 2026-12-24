@@ -1,6 +1,6 @@
 {
   "kind": "flow-through",
-  "why": "reads a field's mask through the plan (wireMask / wireMaskable / seenWhen); same object, same output",
+  "why": "reads a field's mask through ir/util/mask-of (wireMask / wireMaskable / seenWhen); same object, same output",
   "reviewUntil": "2027-01-23",
-  "hash": "dc77c6faad9740d2cd081e37fe347d588c1efa5a321ce95c83cadf891a3c017c"
+  "hash": "d1d85d4d9cab5dda44c8a69418f2e04def1d46cca4e7b0316b05b2f3547265e8"
 }
