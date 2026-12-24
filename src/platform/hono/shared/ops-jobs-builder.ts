@@ -128,7 +128,7 @@ export function renderPurgeStore(jobs: OpsJobs): string {
     `// from every table or from none, and answers how many rows went from each.`,
     ...(tenant?.files ? [`import { createHash } from "node:crypto";`] : []),
     ``,
-    `export interface TableRows {`,
+    `interface TableRows {`,
     `  table: string;`,
     `  rows: number;`,
     `}`,
