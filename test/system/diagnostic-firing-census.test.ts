@@ -1193,14 +1193,14 @@ capability crud { note: string }
 system S { subdomain M { context C has handlers {
   aggregate Order has crud { code: string }
 } } }`,
+  // An OPTIONAL reference collection: the schema has no optional form of a
+  // join-table set, and JPA crashed demanding an association for it.
   // A channel with no `retention:` — the knob has no default.
   "loom.channel-retention-missing": `
 system S { subdomain M { context C {
   event E { order: string }
   channel Ch { carries: E  delivery: broadcast }
 } } }`,
-  // An OPTIONAL reference collection: the schema has no optional form of a
-  // join-table set, and JPA crashed demanding an association for it.
   "loom.collection-field-unpersisted": `
 system OptRefColl {
   subdomain S { context C {

@@ -376,7 +376,7 @@ operation tell(partner: Org id) requires currentUser.role == manager {
 - A timer's tick is listened to keylessly.
 - Broker topology names and the event `source` carry the system's own name.
 - A storage or timer knob that does nothing is refused with an error until it is wired.
-- The four channel compile errors: a listener whose event reaches it on no listed channel; two listed channels carrying an event the deployable listens to; raising an event on a carrying channel the deployable does not list; a listed channel the deployable neither reads nor publishes. One event may travel on several channels.
+- The four channel compile errors: a listener whose event reaches it on no listed channel; two listed channels carrying an event the deployable listens to (except a durable channel beside a `broadcast` + `ephemeral` one: the durable one feeds server listeners, the other browsers); raising an event on a carrying channel the deployable does not list; a listed channel the deployable neither reads nor publishes. One event may travel on several channels.
 
 ## 6. Reads
 

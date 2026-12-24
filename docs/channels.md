@@ -601,6 +601,27 @@ structural half.
 
 `loom.channel-consumer-unwired` also fires when the system declares no `channelSource` at all: a deployable that consumes a channel's events while the owning context runs on another deployable would never receive them (events only travel in-process).
 
+## Listing errors
+
+What a deployable lists in `channels:` has to match what it raises and listens
+to. Each mismatch is a compile error:
+
+```ddd
+deployable billing { platform: node, contexts: [Billing], channels: [ordersBus, auditBus] }
+```
+
+| Mistake | Diagnostic |
+|---|---|
+| a listened event reaches the deployable on no listed channel | `loom.channel-consumer-unwired` |
+| two listed channels carry a listened event, so it would arrive twice | `loom.channel-duplicate-carrier` |
+| the deployable raises an event on a broker-bound channel it does not list | `loom.channel-producer-unlisted` |
+| a listed channel the deployable neither publishes to (hosts its context), listens to, nor relays to a ui | `loom.deployable-channel-unrelated` |
+
+One pair is allowed: a durable channel (`retention: log` or `work`) beside a
+`delivery: broadcast` + `retention: ephemeral` one carrying the same event.  The
+durable one feeds the server listeners and the broadcast one feeds browsers. A channel no
+`channelSource` binds travels in-process only, so nothing has to list it.
+
 ## Event origin — the reactor's tenant across the outbox and the broker
 
 A reactor runs as the **system principal of its triggering event's tenant**
