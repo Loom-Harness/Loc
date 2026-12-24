@@ -44,5 +44,5 @@ export function dispatchSavedEvent(
  *  save rolls back with 403. */
 export function crossOrgSaveCheck(indent: string, handle: string): string {
   const allowed = ref(tsNamed(authModule("middleware"), "crossOrgRaiseAllowed"));
-  return `${indent}for (const event of pendingEvents) if (!(await ${allowed}(event, ${handle}))) throw new ${T.ForbiddenError}(\`Forbidden: \${(event as { type: string }).type} crosses to a tenant that is not a partner of the sending org\`);`;
+  return `${indent}for (const event of pendingEvents) if (!(await ${allowed}(event, ${handle}))) throw new ${T.ForbiddenError}(\`Forbidden: \${(event as { type: string }).type} crosses to a tenant that is not a partner of the sending tenant\`);`;
 }

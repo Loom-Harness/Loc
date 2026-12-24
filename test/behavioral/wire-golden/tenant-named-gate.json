@@ -9,7 +9,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the requested organization context is outside the caller's organization scope",
+        "detail": "the requested tenant context is outside the caller's tenant scope",
         "instance": "/api/notes",
         "status": 403,
         "title": "Forbidden",
@@ -23,7 +23,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the requested organization context is outside the caller's organization scope",
+        "detail": "the requested tenant context is outside the caller's tenant scope",
         "instance": "/api/notes/{id}",
         "status": 403,
         "title": "Forbidden",
@@ -37,7 +37,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the requested organization context is outside the caller's organization scope",
+        "detail": "the requested tenant context is outside the caller's tenant scope",
         "instance": "/api/notes/{id}/history",
         "status": 403,
         "title": "Forbidden",
@@ -51,7 +51,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the requested organization context is outside the caller's organization scope",
+        "detail": "the requested tenant context is outside the caller's tenant scope",
         "instance": "/api/orgs",
         "status": 403,
         "title": "Forbidden",
@@ -65,7 +65,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the requested organization context is outside the caller's organization scope",
+        "detail": "the requested tenant context is outside the caller's tenant scope",
         "instance": "/api/orgs/{id}",
         "status": 403,
         "title": "Forbidden",
@@ -79,7 +79,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the requested organization context is outside the caller's organization scope",
+        "detail": "the requested tenant context is outside the caller's tenant scope",
         "instance": "/api/notes",
         "status": 403,
         "title": "Forbidden",
@@ -93,7 +93,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the requested organization context is outside the caller's organization scope",
+        "detail": "the requested tenant context is outside the caller's tenant scope",
         "instance": "/api/notes",
         "status": 403,
         "title": "Forbidden",
@@ -107,7 +107,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the requested organization context is outside the caller's organization scope",
+        "detail": "the requested tenant context is outside the caller's tenant scope",
         "instance": "/api/notes/{id}/update",
         "status": 403,
         "title": "Forbidden",
@@ -121,7 +121,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the requested organization context is outside the caller's organization scope",
+        "detail": "the requested tenant context is outside the caller's tenant scope",
         "instance": "/api/notes/{id}",
         "status": 403,
         "title": "Forbidden",
@@ -135,7 +135,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the requested organization context is outside the caller's organization scope",
+        "detail": "the requested tenant context is outside the caller's tenant scope",
         "instance": "/api/orgs/{id}/update",
         "status": 403,
         "title": "Forbidden",
@@ -149,7 +149,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the requested organization context is outside the caller's organization scope",
+        "detail": "the requested tenant context is outside the caller's tenant scope",
         "instance": "/api/orgs",
         "status": 403,
         "title": "Forbidden",
@@ -163,7 +163,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the requested organization context is outside the caller's organization scope",
+        "detail": "the requested tenant context is outside the caller's tenant scope",
         "instance": "/api/orgs/{id}",
         "status": 403,
         "title": "Forbidden",
@@ -423,7 +423,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the requested organization context is outside the caller's organization scope",
+        "detail": "the requested tenant context is outside the caller's tenant scope",
         "instance": "/api/notes",
         "status": 403,
         "title": "Forbidden",
@@ -448,7 +448,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the requested organization context is outside the caller's organization scope",
+        "detail": "the requested tenant context is outside the caller's tenant scope",
         "instance": "/api/notes/{id}/update",
         "status": 403,
         "title": "Forbidden",

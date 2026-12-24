@@ -104,7 +104,7 @@ export function missingClaimMessage(stamp: RequiredClaimStamp): string {
   // answer names the operating tenant and the tenancy claim, never "operatingTenant".
   if (stamp.claim === PRINCIPAL_OPERATING_TENANT) {
     return (
-      `Forbidden: this request has no operating organization, ` +
+      `Forbidden: this request has no operating tenant, ` +
       `which this system stamps into ${stamp.field} on every write. ` +
       `Obtain a token that carries the tenancy claim.`
     );
