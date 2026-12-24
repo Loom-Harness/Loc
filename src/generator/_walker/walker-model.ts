@@ -82,6 +82,8 @@ export interface WalkerAggregate {
   /** The delete's action gates, when the browser can decide them
    *  (`clientActionGates`). */
   readonly destroyGates?: readonly ExprIR[];
+  /** The same for its canonical create. */
+  readonly createGates?: readonly ExprIR[];
 }
 
 /** An operation param a form renders: a declared default seeds its value. */
@@ -443,6 +445,9 @@ function contractAggregateOf(contract: FrontendContract, a: ContractAggregate): 
     destroyable: ops.some((o) => o.kind === "destroy"),
     ...((gates) => (gates ? { destroyGates: gates } : {}))(
       ops.find((o) => o.kind === "destroy")?.clientGates,
+    ),
+    ...((gates) => (gates ? { createGates: gates } : {}))(
+      ops.find((o) => o.kind === "create")?.clientGates,
     ),
   };
 }

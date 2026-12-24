@@ -147,7 +147,7 @@ export const SEEDS: readonly Seed[] = [
     fixture: "auth-oidc",
     backend: "node",
     file: /auth\/handshake\.ts$/,
-    from: '|| state !== getCookie(c, "oidc_state") ',
+    from: "|| state !== getCookie(c, `oidc_state.${state}`)",
     to: "",
     defect: "the callback no longer binds `state` to the login's cookie (login CSRF)",
   },

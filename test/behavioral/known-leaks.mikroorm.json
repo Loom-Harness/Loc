@@ -74,6 +74,10 @@
   ],
   "refused": [
     {
+      "model": "effect-key-sends",
+      "code": "loom.datasource-several-databases-unsupported"
+    },
+    {
       "model": "provenance-inputs",
       "code": "loom.mask-flow"
     },

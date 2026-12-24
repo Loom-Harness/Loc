@@ -114,7 +114,6 @@ export function emitButton(
   ctx: WalkContext,
   depth: number,
 ): string {
-  void depth;
   // `onClick:` lambda named arg wires the button to
   // a multi-statement event handler.  Takes priority over `to:` if
   // both are written.
@@ -212,7 +211,7 @@ export function emitButton(
   if (!resolvedIconSvg && icon) {
     resolvedIconSvg = lookupBuiltinIcon(icon);
   }
-  return renderPrimitive(ctx, "primitive-button", {
+  const button = renderPrimitive(ctx, "primitive-button", {
     label: localizedText(call, ctx, "button", '"Button"'),
     toAttr: navigateTo ? navAttrFragment(navigateTo, ctx, "to") : "",
     hasText: positionalArgs(call).length > 0,
@@ -239,6 +238,20 @@ export function emitButton(
     testidAttr: testidAttr(call, ctx),
     styleAttr: styleAttr(call, ctx),
   });
+  const gate = createLinkGate(call, ctx);
+  return gate === null ? button : ctx.target.renderConditionalChild(gate, button, "null", depth);
+}
+
+/** The client gate of a list page's "New <agg>" link: a caller the create's
+ *  `requires` refuses is not offered the form.  The link is known by the testid
+ *  the scaffold gives it, so an unfolded page keeps the behaviour. */
+function createLinkGate(call: ExprIR & { kind: "call" }, ctx: WalkContext): string | null {
+  const testid = stringNamed(call, "testid");
+  if (!testid) return null;
+  const agg = [...ctx.aggregatesByName.values()].find(
+    (a) => testid === `${routeSegmentFor(a.name)}-list-create`,
+  );
+  return agg ? opRequiresClientGate({ clientGates: agg.createGates }, ctx) : null;
 }
 
 /** `Action(<instance>.<operation>, then?: <effect>)` — a button bound

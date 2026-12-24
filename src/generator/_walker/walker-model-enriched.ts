@@ -20,7 +20,7 @@ import type {
   OperationIR,
   PayloadIR,
 } from "../../ir/types/loom-ir.js";
-import { canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
+import { canonicalCreate, canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
 import { contractResponsesFor } from "../../ir/util/declared-response.js";
 import { modelTextContextOf } from "../../ir/util/model-text-owner.js";
 import {
@@ -103,14 +103,16 @@ function walkerAggregateOf(agg: AggregateIR, payloads?: readonly PayloadIR[]): W
     operations: agg.operations.map((op) => walkerOperationOf(op, agg)),
     display: !!agg.displayDerived,
     destroyable: canonicalDestroy(agg) !== null,
-    ...destroyGatesOf(agg),
+    ...lifecycleGatesOf(agg),
   };
 }
 
-function destroyGatesOf(agg: AggregateIR): { destroyGates?: ReturnType<typeof clientActionGates> } {
+function lifecycleGatesOf(agg: AggregateIR): Pick<WalkerAggregate, "createGates" | "destroyGates"> {
+  const create = canonicalCreate(agg);
   const destroy = canonicalDestroy(agg);
-  const gates = destroy ? clientActionGates(destroy) : undefined;
-  return gates ? { destroyGates: gates } : {};
+  const createGates = create ? clientActionGates(create) : undefined;
+  const destroyGates = destroy ? clientActionGates(destroy) : undefined;
+  return { ...(createGates ? { createGates } : {}), ...(destroyGates ? { destroyGates } : {}) };
 }
 
 function buildModel(opts: {

@@ -31,6 +31,12 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "MiddlewareHandler",
     "RequestLogger",
     "SERVICE_NAME",
+    // The session cookie (`platform/auth/session-cookie.ts`) binds no model name.
+    "CookieOptions",
+    // The identity provider calls (`platform/auth/provider.ts`) bind no model
+    // name; the error is imported under an alias beside a domain type of its name.
+    "ProviderUnavailable",
+    "RequestInit",
     // Sign-out reads it off `globalThis`, so a model type cannot shadow it.
     "AbortSignal",
     // The database registry (`platform/databases.ts`) binds no model name; a
@@ -77,7 +83,6 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "AnyPgColumn",
     "Array",
     "ArrayBuffer",
-    "ArrayBufferLike",
     "AsyncGenerator",
     "AsyncIterator",
     "AsyncLocalStorage",
@@ -128,7 +133,9 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "DisallowedError",
     "Document",
     // obs/query-error.ts patches drizzle's error class; that unit binds no model name.
+    "ArrayType",
     "DrizzleQueryError",
+    "PgTimestamp",
     "Element",
     "EntityManager",
     "Error",

@@ -7,8 +7,8 @@
 // with the claim; a server failure (5xx) releases it, so a retry runs again.
 // A repeated key replays the stored answer for the same request, answers 422
 // for a different one, 403 to another caller, and 409 while the first is still
-// running.  A claim
-// whose request never answered (its process died) is taken over once it
+// running.  The running request renews its claim, so however long it takes a
+// repeat waits; a claim nobody renews (its process died) is taken over once it
 // expires.
 //
 // Two modules: the store (`platform/idempotency.store.ts`) holds every statement
@@ -19,7 +19,7 @@
 import { ref } from "../../../generator/_imports/symbol.js";
 import { jsGlobal, refType, tsNamed } from "../../../generator/_imports/ts.js";
 import { NODE_MODULES } from "../../../generator/typescript/layout.js";
-import { TT } from "../../../generator/typescript/ts-symbols.js";
+import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import {
   EFFECT_KEY_HEADER,
   IDEMPOTENCY_CLAIM_MS,
@@ -27,6 +27,8 @@ import {
   IDEMPOTENCY_KEY_TTL_HOURS,
   IDEMPOTENCY_MISMATCH_STATUS,
   IDEMPOTENCY_OTHER_CALLER_STATUS,
+  IDEMPOTENCY_PURGE_MS,
+  IDEMPOTENCY_RENEW_MS,
   idempotentMethod,
 } from "../../../ir/plan/effect-key.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
@@ -81,7 +83,7 @@ export function renderIdempotencyStore(
     `      return taken.length > 0;`,
     `    },`,
     `    /** Take \`key\` for this request, or take over a claim whose request died.`,
-    `     *  Answers the claim's token, its lock time, or nothing. */`,
+    `     *  Answers the claim's token, the time it was taken, or nothing. */`,
     `    async claim(scope: string, key: string, requestHash: string): Promise<string | undefined> {`,
     `      const claimed = ${rows([
       `insert into ${t} (scope, key, request_hash, locked_until) values (`,
@@ -90,9 +92,13 @@ export function renderIdempotencyStore(
       { p: "key" },
       `, `,
       { p: "requestHash" },
-      `, now() + interval '${IDEMPOTENCY_CLAIM_MS} milliseconds') on conflict (scope, key) do update set locked_until = excluded.locked_until where ${t}.status is null and ${t}.locked_until < now() and ${t}.request_hash = excluded.request_hash returning locked_until::text as token`,
+      `, now() + interval '${IDEMPOTENCY_CLAIM_MS} milliseconds') on conflict (scope, key) do update set locked_until = excluded.locked_until, created_at = excluded.created_at where ${t}.status is null and ${t}.locked_until < now() and ${t}.request_hash = excluded.request_hash returning created_at::text as token`,
     ])};`,
     `      return (claimed[0] as { token: string } | undefined)?.token;`,
+    `    },`,
+    `    /** Hold the claim for as long as its request runs. */`,
+    `    async renew(scope: string, key: string, token: string): Promise<void> {`,
+    `      ${run([`update ${t} set locked_until = now() + interval '${IDEMPOTENCY_CLAIM_MS} milliseconds'`, ...own, ` and status is null and created_at = `, { p: "token" }, `::timestamptz`])};`,
     `    },`,
     `    async find(scope: string, key: string): Promise<Row | undefined> {`,
     `      const found = ${rows([`select request_hash, status, content_type, body from ${t}`, ...own])};`,
@@ -100,12 +106,12 @@ export function renderIdempotencyStore(
     `    },`,
     `    /** Give up a claim that has no answer, so a retry runs again. */`,
     `    async release(scope: string, key: string, token: string): Promise<void> {`,
-    `      ${run([`delete from ${t}`, ...own, ` and status is null and locked_until = `, { p: "token" }, `::timestamptz`])};`,
+    `      ${run([`delete from ${t}`, ...own, ` and status is null and created_at = `, { p: "token" }, `::timestamptz`])};`,
     `    },`,
     `    /** Store the answer, unless the claim was taken over: then nothing changes`,
     `     *  and this answers false. */`,
     `    async answer(scope: string, key: string, token: string, status: number, contentType: string | null, body: string | null): Promise<boolean> {`,
-    `      const answered = ${rows([`update ${t} set status = `, { p: "status" }, `, content_type = `, { p: "contentType" }, `, body = `, { p: "body" }, `, locked_until = null`, ...own, ` and status is null and locked_until = `, { p: "token" }, `::timestamptz returning key`])};`,
+    `      const answered = ${rows([`update ${t} set status = `, { p: "status" }, `, content_type = `, { p: "contentType" }, `, body = `, { p: "body" }, `, locked_until = null`, ...own, ` and status is null and created_at = `, { p: "token" }, `::timestamptz returning key`])};`,
     `      return answered.length > 0;`,
     `    },`,
     `  };`,
@@ -145,27 +151,26 @@ export function renderIdempotencyModule(persistence: "drizzle" | "mikroorm"): st
     ``,
     `const MUTATING = new ${jsGlobal("Set")}(${JSON.stringify(methods)});`,
     ``,
-    `function digest(text: string): string {`,
-    `  return createHash("sha256").update(text).digest("hex");`,
-    `}`,
-    ``,
     `function problem(c: Context, status: number, detail: string): Response {`,
     `  return new Response(frameworkProblemBody(status, detail, c.req.path), { status, headers: { "content-type": "application/problem+json" } });`,
     `}`,
     ``,
     `export function idempotencyKeys(db: ${dbType}, request: ${refType(tsNamed(NODE_MODULES.requestTransaction, "RequestTransaction"))}) {`,
     `  const keys = ${ref(tsNamed(NODE_MODULES.idempotencyStore, "openRequestKeys"))}(db, ${store("systemScope")}("request keys"));`,
+    `  let purgeAt = 0;`,
     `  return createMiddleware(async (c, next) => {`,
     `    const key = c.req.header(${JSON.stringify(EFFECT_KEY_HEADER)});`,
     `    if (!key || !MUTATING.has(c.req.method)) return next();`,
-    `    const principal = (c as unknown as { get(k: "currentUser"): unknown }).get("currentUser") ?? null;`,
-    `    const scope = digest(JSON.stringify(principal));`,
+    `    const scope = ${T.callerDigest}(c);`,
     `    const url = new URL(c.req.url);`,
     `    const requestHash = createHash("sha256")`,
     `      .update(c.req.method + " " + url.pathname + url.search + "\\n")`,
     `      .update(Buffer.from(await c.req.raw.clone().arrayBuffer()))`,
     `      .digest("hex");`,
-    `    await keys.expire();`,
+    `    if (Date.now() >= purgeAt) {`,
+    `      purgeAt = Date.now() + ${IDEMPOTENCY_PURGE_MS};`,
+    `      await keys.expire();`,
+    `    }`,
     `    if (await keys.heldByAnother(scope, key))`,
     `      return problem(c, ${IDEMPOTENCY_OTHER_CALLER_STATUS}, "the ${EFFECT_KEY_HEADER} belongs to another caller");`,
     `    const token = await keys.claim(scope, key, requestHash);`,
@@ -184,6 +189,11 @@ export function renderIdempotencyModule(persistence: "drizzle" | "mikroorm"): st
     `    // The level the route declares: the request's transaction runs at it, as the`,
     `    // handler's own would have.`,
     `    const level = ${ref(tsNamed(NODE_MODULES.requestTransaction, "declaredIsolation"))}(matchedRoutes(c).map((r) => findTargetHandler(r.handler)));`,
+    `    // A renewal that fails is retried by the next one.  A request whose snapshot`,
+    `    // is fixed does not renew: the row it answers on would have changed under it.`,
+    `    const renewal = level === "repeatable read" || level === "serializable"`,
+    `      ? undefined`,
+    `      : setInterval(() => void keys.renew(scope, key, token).catch(() => undefined), ${IDEMPOTENCY_RENEW_MS});`,
     `    try {`,
     `      await db.${tx}(async (tx) => {`,
     `        let ran = false;`,
@@ -213,6 +223,8 @@ export function renderIdempotencyModule(persistence: "drizzle" | "mikroorm"): st
     `      if (err !== undo) throw err;`,
     `      if (takenOver) c.res = problem(c, ${IDEMPOTENCY_IN_FLIGHT_STATUS}, "a request with this ${EFFECT_KEY_HEADER} is still running");`,
     `      return;`,
+    `    } finally {`,
+    `      clearInterval(renewal);`,
     `    }`,
     `    // Events raised by the request go out once it has committed.`,
     `    await flush();`,

@@ -52,6 +52,7 @@ import type {
 import { aggregateArg, allContexts } from "../types/loom-ir.js";
 import type { OriginRef } from "../types/origin.js";
 import type { DeclaredSystemIR } from "../types/system.js";
+import { uiContextsByPrecedence } from "../util/ui-contexts.js";
 import {
   walkExprChildren,
   walkExprDeep,
@@ -855,6 +856,12 @@ function verifyValueObject(
   }
   for (const d of vo.derived) verifyBody(base(d.name, []), [], [d.expr], out);
   verifyBody(base("invariants", []), [], invariantExprs(vo.invariants), out);
+  verifyBody(
+    base("field defaults", []),
+    [],
+    vo.fields.map((f) => f.default),
+    out,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -1127,9 +1134,15 @@ function verifyUiBodies(
   if (ctxs.length === 0 || sys.uis.length === 0) return;
   // A ui spans every context of its system; the model-wide maps resolve its
   // receivers' types.
-  const index = indexContext(model, ctxs[0]!, modelWide);
+  const base = indexContext(model, ctxs[0]!, modelWide);
   const ui = uiFacet(model, sys);
   for (const u of sys.uis) {
+    const aggregates = uiContextsByPrecedence(sys, u.name).flatMap((c) => c.aggregates);
+    const index: ContextIndex = {
+      ...base,
+      aggregates: new Map(aggregates.map((a) => [a.name, a])),
+      parts: new Map(aggregates.flatMap((a) => a.parts.map((p) => [p.name, p] as const))),
+    };
     const functions = names(u.functions);
     const hosts: (PageIR | ComponentIR | StoreIR)[] = [...u.pages, ...u.components, ...u.stores];
     for (const h of hosts) {
