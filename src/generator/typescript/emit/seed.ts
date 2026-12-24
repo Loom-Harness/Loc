@@ -34,6 +34,7 @@ import { RUNTIME_ENV } from "../../../util/runtime-wire-names.js";
 import { jsGlobal } from "../../_imports/ts.js";
 import {
   asMoneySeedLiteral,
+  type Dataset,
   type Entry,
   groupByDataset,
   seederAggregates,
@@ -52,6 +53,7 @@ export function emitTypescriptSeeds(
   /** The database a context keeps its state in, on a deployable with several:
    *  `runSeeds(db, database)` runs that database's datasets only. */
   databaseOf: (context: string) => string | undefined = () => undefined,
+  order: DatasetOrder = declaredOrder,
 ): void {
   emitSeeds(
     ctx,
@@ -65,6 +67,7 @@ export function emitTypescriptSeeds(
     schemaFor,
     tables,
     databaseOf,
+    order,
   );
 }
 
@@ -82,6 +85,7 @@ export function emitMikroSeeds(
   out: Map<string, string>,
   tables: SystemTables,
   databaseOf: (context: string) => string | undefined = () => undefined,
+  order: DatasetOrder = declaredOrder,
 ): void {
   emitSeeds(
     ctx,
@@ -94,6 +98,7 @@ export function emitMikroSeeds(
     () => undefined,
     tables,
     databaseOf,
+    order,
   );
 }
 
@@ -106,6 +111,10 @@ export function emitMikroSeeds(
  *  first boot with `relation "widgets" does not exist` (python/java qualified
  *  theirs from the start; this brought node and .NET into line). */
 export type SchemaFor = (aggName: string) => string | undefined;
+
+/** The order the datasets run in (`seedOrder`, `src/ir/plan/seed-order.ts`). */
+export type DatasetOrder = (datasets: readonly Dataset[]) => Dataset[];
+const declaredOrder: DatasetOrder = (datasets) => [...datasets];
 
 interface SeedBackend {
   /** Emit the raw-INSERT statement for a `raw` seed row (already SQL). */
@@ -128,9 +137,10 @@ function emitSeeds(
   backend: SeedBackend,
   schemaFor: SchemaFor,
   tables: SystemTables,
-  databaseOf: (context: string) => string | undefined = () => undefined,
+  databaseOf: (context: string) => string | undefined,
+  order: DatasetOrder,
 ): void {
-  const datasets = groupByDataset(ctx);
+  const datasets = order(groupByDataset(ctx));
   if (datasets.length === 0) return;
 
   // The shared seeder model (M-T6.52) — which aggregates are seedable, and
