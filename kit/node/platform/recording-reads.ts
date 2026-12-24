@@ -4,6 +4,8 @@
 // answer.  So a route that answers an observed row without recording it does
 // not compile, and one whose record fails does not answer.
 
+import type { Wire } from "./wire";
+
 /** A tagged field whose mask let the caller read it, with whose data it is.
  *  An empty one counts: that there is nothing is a fact about the person. */
 export interface Disclosed {
@@ -50,6 +52,12 @@ class Served {
     rows.set(key, seen ? merged(seen, row) : row);
   }
 
+  /** Name every row of `other` too. */
+  addAll(other: Served): void {
+    for (const [recorder, rows] of other.rows)
+      for (const row of rows.values()) this.add(recorder, row);
+  }
+
   async record(at: ReadsAt, name: string): Promise<void> {
     for (const [recorder, rows] of this.rows) await recorder(at, name, [...rows.values()]);
   }
@@ -78,6 +86,41 @@ export async function recordingReads<T>(
   const answer = await read(served);
   await served.record(at, name);
   return answer;
+}
+
+/** `T` without the mark that lets it be answered. */
+type Unwired<T> = T extends Wire<infer U>
+  ? U
+  : T extends readonly (infer E)[]
+    ? Unwired<E>[]
+    : T;
+
+/** Rows a reader serialized before its caller knows whether it answers them. */
+export class HeldRows<T> {
+  private readonly value: T;
+  private readonly served: ServedRows;
+
+  constructor(value: T, served: ServedRows) {
+    this.value = value;
+    this.served = served;
+  }
+
+  /** The rows for an answer, which names them. */
+  answer(into: ServedRows): T {
+    into.addAll(this.served);
+    return this.value;
+  }
+
+  /** The rows for a body that computes on them and hands none of them on. */
+  unanswered(): Unwired<T> {
+    return this.value as Unwired<T>;
+  }
+}
+
+/** What `read` serializes, held with the rows it names. */
+export function heldRows<T>(read: (served: ServedRows) => T): HeldRows<T> {
+  const served = new Served();
+  return new HeldRows(read(served), served);
 }
 
 /** The disclosed values of `row`, one group per data subject; with `tags`, only

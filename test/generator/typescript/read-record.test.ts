@@ -54,7 +54,7 @@ describe("read audit on node", () => {
     expect(files.get(KIT)).toBe(readFileSync("kit/node/platform/recording-reads.ts", "utf8"));
     const plain = await generate(model("", "is changeAudited"));
     expect([plain.has(KIT), plain.has(RECORDER)]).toEqual([false, false]);
-    expect([...plain.values()].join("\n")).not.toMatch(/__served|runRead|appendAll/);
+    expect([...plain.values()].join("\n")).not.toMatch(/ServedRows|recordingReads|runRead|appendAll/);
   });
 
   it("every call of an observed serializer sits in a recorded read", () => {
@@ -65,7 +65,7 @@ describe("read audit on node", () => {
         if (!/\b(visit|patient)Wire\(/.test(line)) continue;
         calls++;
         expect(line, path).toMatch(
-          /recordingReads\(\{ db, events \}, "\w+", async \(__served\) => /,
+          /recordingReads\(\{ db, events \}, "\w+", async \(served\) => /,
         );
       }
     }
@@ -75,18 +75,18 @@ describe("read audit on node", () => {
 
   it("the mask decides what was disclosed, never the value", () => {
     const wire = files.get("d/wards/visit.wire.ts")!;
-    const record = wire.slice(wire.indexOf("__served.add("), wire.indexOf("return body;"));
+    const record = wire.slice(wire.indexOf("served.add("), wire.indexOf("return answered;"));
     expect(record).toContain('currentUser.role === "medic") ? [disclosed("notes"');
-    expect(record).not.toMatch(/\bbody\b|\.notes\b/);
+    expect(record).not.toMatch(/\banswered\b|\.notes\b/);
   });
 
   it("the trail's own rows are served as they were", () => {
-    expect(files.get("d/wards/auditEntry.wire.ts")).not.toContain("__served");
+    expect(files.get("d/wards/auditEntry.wire.ts")).not.toContain("served");
   });
 
   it("audit entries alone go out as one INSERT, with no transaction around it", () => {
     const recorder = files.get(RECORDER)!;
-    expect(recorder).toContain("(db, events).appendAll(__appended)");
+    expect(recorder).toContain("(db, events).appendAll(appended)");
     expect(recorder).not.toContain("transaction");
   });
 

@@ -59,6 +59,7 @@ import {
 } from "./layout.js";
 import { ownHandle } from "./own-handle.js";
 import { synthProjectionFinds } from "./projection-finds.js";
+import { recordedAnswer, recordsRow, servedArg, servedParam } from "./read-record.js";
 import { renderTsExpr } from "./render-expr.js";
 import { hydrateRootExpr } from "./repository-find-hydrate.js";
 import {
@@ -320,15 +321,20 @@ export function buildBaseWireFile(
   base: EnrichedAggregateIR,
   read: PolymorphicRead,
   masked: ReadonlySet<string>,
+  ctx: EnrichedBoundedContextIR,
 ): string {
-  const param = masked.size > 0 ? `, currentUser: ${TT.User} | null` : "";
+  const recorded = new Set(
+    ctx.aggregates.filter((a) => !a.isAbstract && recordsRow(a, ctx)).map((a) => a.name),
+  );
+  const records = read.variants.some((v) => recorded.has(v.aggregate));
+  const param = `${masked.size > 0 ? `, currentUser: ${TT.User} | null` : ""}${records ? servedParam() : ""}`;
   const arm = ref(tsNamed(NODE_MODULES.wire, "wireArm"));
   const instance = instanceLocal(base);
   return lines(
     "// Auto-generated.  Do not edit by hand.",
     `export function ${aggregateWireName(base.name)}(${instance}: ${refType(tsNamed(aggregateModule(base.name), base.name))}${param}) {`,
     ...read.variants.map((v) => {
-      const wire = `${aggregateWireRef(v.aggregate)}(${instance}${masked.has(v.aggregate) ? ", currentUser" : ""})`;
+      const wire = `${aggregateWireRef(v.aggregate)}(${instance}${masked.has(v.aggregate) ? ", currentUser" : ""}${recorded.has(v.aggregate) ? servedArg : ""})`;
       return `  if (${instance} instanceof ${ref(tsNamed(aggregateModule(v.aggregate), v.aggregate))}) return ${arm}(${JSON.stringify(v.tag)}, ${wire});`;
     }),
     `  throw new Error("unknown ${base.name} subtype");`,
@@ -560,7 +566,10 @@ export function buildBaseRoutesFile(
           `        ${forbidden}: { description: ${JSON.stringify(reasonPhrase(forbidden))}, content: { "application/problem+json": { schema: ${T.ProblemDetails} } } },`,
         ]
       : [];
-  const wireArgs = masked.size > 0 ? ", currentUser" : "";
+  const recorded = recordsRow(base, ctx);
+  const wireArgs = `${masked.size > 0 ? ", currentUser" : ""}${recorded ? servedArg : ""}`;
+  const readName = (kind: "find" | "getById"): string => `${B}.${kind}`;
+  const list = `${kit("wirePage")}(result, (r) => ${aggregateWireRef(B)}(r${wireArgs}))`;
   const members = read.variants.map(
     (v) =>
       `${SCHEMA_NAMES.response(v.aggregate)}.extend({ type: z.literal(${JSON.stringify(v.tag)}) })`,
@@ -573,7 +582,7 @@ export function buildBaseRoutesFile(
     `export const ${SCHEMA_NAMES.response(B)} = z.discriminatedUnion("type", [${members.join(", ")}]).openapi("${SCHEMA_NAMES.response(B)}");`,
     `export const ${SCHEMA_NAMES.paged(base.name)} = z.object({ items: z.array(${SCHEMA_NAMES.response(B)}), page: z.number().int(), pageSize: z.number().int(), total: z.number().int(), totalPages: z.number().int() }).openapi("${SCHEMA_NAMES.paged(base.name)}");`,
     "",
-    `export function ${N.stem(B)}Routes(repo: ${B}Repository): ${T.OpenAPIHono} {`,
+    `export function ${N.stem(B)}Routes(repo: ${B}Repository${recorded ? `, db: ${TT.NodePgDatabase}<typeof ${TT.schema}>, events: ${TT.DomainEventDispatcher}` : ""}): ${T.OpenAPIHono} {`,
     `  const app = newApp();`,
     "",
     `  app.openapi(`,
@@ -593,12 +602,12 @@ export function buildBaseRoutesFile(
     ...handlerHead,
     `      const params = c.req.valid("query");`,
     `      const result = await repo.findPage(params.page, params.pageSize);`,
-    `      return ${kit("answer")}(c, ${kit("wirePage")}(result, (r) => ${aggregateWireRef(B)}(r${wireArgs})), 200);`,
+    `      return ${kit("answer")}(c, ${recordedAnswer(list, readName("find"), "request")}, 200);`,
     `    },`,
     `  );`,
     "",
     ...(read.layout === "sharedTable"
-      ? byIdRouteLines(B, handlerHead, forbiddenResponse("getById"), wireArgs)
+      ? byIdRouteLines(B, handlerHead, forbiddenResponse("getById"), wireArgs, readName("getById"))
       : []),
     `  return app;`,
     `}`,
@@ -657,6 +666,7 @@ function byIdRouteLines(
   handlerHead: readonly string[],
   forbiddenResponse: readonly string[],
   wireArgs: string,
+  read: string,
 ): string[] {
   return [
     `  app.openapi(`,
@@ -678,7 +688,7 @@ function byIdRouteLines(
     `      const { id } = c.req.valid("param");`,
     `      const found = await repo.findById(${T.Ids}.${B}Id(id));`,
     `      if (!found) ${tsNotFoundThrow(B, "id")}`,
-    `      return ${kit("answer")}(c, ${aggregateWireRef(B)}(found${wireArgs}), 200);`,
+    `      return ${kit("answer")}(c, ${recordedAnswer(`${aggregateWireRef(B)}(found${wireArgs})`, read, "request")}, 200);`,
     `    },`,
     `  );`,
     "",
@@ -686,6 +696,6 @@ function byIdRouteLines(
 }
 
 /** The `createApp` mount line for a routed polymorphic read. */
-export function baseRoutesMount(base: EnrichedAggregateIR): string {
-  return `  app.route("${API_BASE_PATH}/${routeSegmentFor(base.name)}", ${N.stem(base.name)}Routes(new ${base.name}Repository(db, events)));`;
+export function baseRoutesMount(base: EnrichedAggregateIR, records: boolean): string {
+  return `  app.route("${API_BASE_PATH}/${routeSegmentFor(base.name)}", ${N.stem(base.name)}Routes(new ${base.name}Repository(db, events)${records ? ", db, events" : ""}));`;
 }

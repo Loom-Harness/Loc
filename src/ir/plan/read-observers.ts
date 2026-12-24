@@ -37,10 +37,10 @@ export type DeclaringContext = Pick<BoundedContextIR, "name" | "readObservers" |
 };
 
 function refuseMerged(ctx: DeclaringContext): void {
-  const merged = ctx.mergedFrom as readonly string[] | undefined;
+  const merged = ctx.mergedFrom as readonly { name: string }[] | undefined;
   if (merged)
     throw new Error(
-      `read observers: asked of a merge of ${merged.join(", ")}; ask the context that declares the shape`,
+      `read observers: asked of a merge of ${merged.map((c) => c.name).join(", ")}; ask the context that declares the shape`,
     );
 }
 

@@ -71,6 +71,16 @@ import {
   renderRawInstantHelper,
 } from "../../../generator/typescript/raw-row-wire.js";
 import {
+  answerHeld,
+  heldRead,
+  heldType,
+  readHeld,
+  recordedAnswer,
+  servedArg,
+  servedParam,
+  servedStateLines,
+} from "../../../generator/typescript/read-record.js";
+import {
   renderTsExpr,
   renderTsType,
   type TsRenderContext,
@@ -197,6 +207,7 @@ import {
   entryErrorTags,
 } from "../../../ir/util/entry-result.js";
 import { readsRepository } from "../../../ir/util/in-app-exists.js";
+import { declarerIn } from "../../../ir/util/merge-contexts.js";
 import { provenancedPatchFields } from "../../../ir/util/merge-patch.js";
 import {
   bodyCreatesNeedCurrentUser,
@@ -253,9 +264,13 @@ import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { commandMiddlewareLines, commandNameIn, pgIsolationLevel } from "./command-entry.js";
 import { writesCanTripDanglingReference } from "./dangling-reference.js";
 import { nodeHasDomainFloorAnswer } from "./domain-floor.js";
+import { heldLocal, recordsInstances } from "./handler-reads.js";
 import { reviveTs } from "./json-revive.js";
 import { projectionRowReaderName, projectionRowsReaderName } from "./projection-builder.js";
-import { queryProjectionReaderName } from "./projection-query-routes-builder.js";
+import {
+  holdsProjectionRows,
+  queryProjectionReaderName,
+} from "./projection-query-routes-builder.js";
 import { bodyZod, recordFieldSeeds, recordSchemaDecl } from "./record-body.js";
 import { referencedDeleteArmLines } from "./referenced-delete.js";
 import {
@@ -811,9 +826,12 @@ export function buildWorkflowsFile(
     const routes = instanceRoutes(wf);
     if (!routes.list && !routes.byId) continue;
     body.push(
-      ...emitInstanceRoutes(wf, workflowInstanceRouteStatuses(wf, ctx), routes).map(
-        (l) => `  ${l}`,
-      ),
+      ...emitInstanceRoutes(
+        wf,
+        workflowInstanceRouteStatuses(wf, ctx),
+        routes,
+        recordsInstances(wf, ctx),
+      ).map((l) => `  ${l}`),
     );
     body.push("");
   }
@@ -2174,6 +2192,23 @@ function instanceRowWire(wf: WorkflowIR, ctx: EnrichedBoundedContextIR, row: str
   );
 }
 
+/** The lines binding `name` to the read `call`.  A held one is unwrapped for
+ *  the body; the answer takes the held rows (`answerHeld`). */
+function boundRead(
+  name: string,
+  call: string,
+  held: boolean,
+  indent: string,
+  absent?: (v: string) => string,
+): string[] {
+  const local = DOMAIN_NAMES.ts.binding(held ? heldLocal(name) : name);
+  return [
+    `${indent}const ${local} = ${call};`,
+    ...(absent ? [`${indent}${absent(local)}`] : []),
+    ...(held ? [`${indent}const ${DOMAIN_NAMES.ts.binding(name)} = ${readHeld(local)};`] : []),
+  ];
+}
+
 function emitInstanceReaders(
   wf: WorkflowIR,
   ctx: EnrichedBoundedContextIR,
@@ -2218,6 +2253,31 @@ function emitInstanceReaders(
     : usingMikro
       ? `  const rows = await db.find(${rowClass}, {${scope ? ` ${scope.field}: { $in: __orgs } ` : ""}});`
       : `  const rows = await db.select().from(${table})${scope ? `.where(${TS.inArray}(${table}.${scope.field}, __orgs))` : ""};`;
+  const recorded = recordsInstances(wf, ctx);
+  const listType = `z.infer<typeof ${SCHEMA_NAMES.instanceListResponse(wf.name)}>`;
+  const oneType = `z.infer<typeof ${SCHEMA_NAMES.instanceResponse(wf.name)}>`;
+  /** `value`, held with the rows `serve` names where they are recorded. */
+  const handed = (value: string, serve: string): string =>
+    recorded ? heldRead(`{ ${serve} return ${value}; }`) : value;
+  const serveRow = `serve${DOMAIN_NAMES.ts.type(wf.name)}`;
+  const served = recorded
+    ? [
+        "/** Names an instance to the answer it goes into. */",
+        `function ${serveRow}(r: { ${corr}: string${scope && !wf.eventSourced ? `; ${scope.field}: string` : ""} }${servedParam()}): void {`,
+        ...servedStateLines({ kind: "workflow", name: wf.name }, declarerIn(ctx, "workflows", wf), {
+          row: "r",
+          key: corr,
+          // An event-sourced instance is folded from its stream, which holds
+          // the tenant; the entry then takes the reader's.
+          tenant: wf.eventSourced ? undefined : scope?.field,
+          fields: (wf.instanceWireShape ?? []).map((f) => f.name),
+          passes: () => undefined,
+          nullable: () => true,
+        }),
+        "}",
+        "",
+      ]
+    : [];
   const rowsExpr = wireRow("r") === "r" ? "rows" : `rows.map((r) => (${wireRow("r")}))`;
   // A key can name the caller's own instance and a tenant-less one; their own
   // is read.
@@ -2252,18 +2312,19 @@ function emitInstanceReaders(
           `  if (!row) return null;`,
         ];
   return [
-    `export async function ${instancesReaderName(wf)}(${param}: ${db}): Promise<z.infer<typeof ${SCHEMA_NAMES.instanceListResponse(wf.name)}>> {`,
+    ...served,
+    `export async function ${instancesReaderName(wf)}(${param}: ${db}): Promise<${recorded ? heldType(listType) : listType}> {`,
     ...swap,
     ...orgLines,
     list,
-    `  return ${rowsExpr} as unknown as z.infer<typeof ${SCHEMA_NAMES.instanceListResponse(wf.name)}>;`,
+    `  return ${handed(`${rowsExpr} as unknown as ${listType}`, `for (const r of rows) ${serveRow}(r${servedArg});`)};`,
     `}`,
     ``,
-    `export async function ${instanceReaderName(wf)}(${param}: ${db}, id: string): Promise<z.infer<typeof ${SCHEMA_NAMES.instanceResponse(wf.name)}> | null> {`,
+    `export async function ${instanceReaderName(wf)}(${param}: ${db}, id: string): Promise<${recorded ? heldType(oneType) : oneType} | null> {`,
     ...swap,
     ...orgLines,
     ...one,
-    `  return ${wireRow("row")} as unknown as z.infer<typeof ${SCHEMA_NAMES.instanceResponse(wf.name)}>;`,
+    `  return ${handed(`${wireRow("row")} as unknown as ${oneType}`, `${serveRow}(row${servedArg});`)};`,
     `}`,
   ];
 }
@@ -2288,6 +2349,7 @@ function emitInstanceRoutes(
   statuses: { readonly list: readonly number[]; readonly byId: readonly number[] },
   /** Which of the two reads the deployable serves (`servesDerivedRoute`). */
   routes: { readonly list: boolean; readonly byId: boolean },
+  recorded: boolean,
 ): string[] {
   const T = DOMAIN_NAMES.ts.type(wf.name);
   // The instance-READ gate (`workflow X requires <expr>`).  Both routes below
@@ -2331,7 +2393,10 @@ function emitInstanceRoutes(
   out.push(`  }),`);
   out.push(`  async (__c) => {`);
   out.push(...gateLines("    "));
-  out.push(`    return __c.json(await ${instancesReaderName(wf)}(db), 200);`);
+  const list = `await ${instancesReaderName(wf)}(db)`;
+  out.push(
+    `    return __c.json(${recorded ? recordedAnswer(answerHeld(`(${list})`), wf.name, "request") : list}, 200);`,
+  );
   out.push(`  },`);
   out.push(`);`);
   if (routes.list) all.push(...out);
@@ -2362,7 +2427,9 @@ function emitInstanceRoutes(
   // RS-27: an instance read is addressed by id, so its 404 carries the same
   // sentence the aggregate getById route does.
   out.push(`    if (!row) ${tsNotFoundThrow(T, "id")}`);
-  out.push(`    return __c.json(row, 200);`);
+  out.push(
+    `    return __c.json(${recorded ? recordedAnswer(answerHeld("row"), wf.name, "request") : "row"}, 200);`,
+  );
   out.push(`  },`);
   out.push(`);`);
   if (routes.byId) all.push(...out);
@@ -4895,21 +4962,24 @@ export function honoWorkflowStmtTarget(
     // `http/workflows.ts` — the bodies the instance routes call.  The read gate
     // is a leading `requires` (`applyHandlerInstanceReadGates`).
     instanceLet: (st, indent) => {
-      const name = DOMAIN_NAMES.ts.binding(st.name);
+      const held = recordsInstances({ name: st.workflowName }, ctx as EnrichedBoundedContextIR);
       if (st.read.op === "all") {
         const reader = ref(
           tsNamed(NODE_MODULES.workflows, instancesReaderName({ name: st.workflowName })),
         );
-        return [`${indent}const ${name} = await ${reader}(db);`];
+        return boundRead(st.name, `await ${reader}(db)`, held, indent);
       }
       const reader = ref(
         tsNamed(NODE_MODULES.workflows, instanceReaderName({ name: st.workflowName })),
       );
       const key = renderArg(st.read.key);
-      return [
-        `${indent}const ${name} = await ${reader}(db, ${key});`,
-        `${indent}if (!${name}) ${tsNotFoundThrow(DOMAIN_NAMES.ts.type(st.workflowName), key)}`,
-      ];
+      return boundRead(
+        st.name,
+        `await ${reader}(db, ${key})`,
+        held,
+        indent,
+        (v) => `if (!${v}) ${tsNotFoundThrow(DOMAIN_NAMES.ts.type(st.workflowName), key)}`,
+      );
     },
     // A folded projection's rows through the readers its read routes call
     // (`http/projections.ts`).  The read gate is a leading `requires`.
@@ -4930,9 +5000,12 @@ export function honoWorkflowStmtTarget(
           (a, i) => `${queryTime.params[i]!.name}: ${renderArg(a)}`,
         );
         const args = entries.length > 0 ? [`{ ${entries.join(", ")} }`] : [];
-        return [
-          `${indent}const ${name} = await ${reader}(${["db", "events", ...args, principal ? "currentUser" : "undefined"].join(", ")});`,
-        ];
+        return boundRead(
+          st.name,
+          `await ${reader}(${["db", "events", ...args, principal ? "currentUser" : "undefined"].join(", ")})`,
+          holdsProjectionRows(queryTime, ctx as EnrichedBoundedContextIR),
+          indent,
+        );
       }
       if (st.read.op === "all") {
         const reader = ref(tsNamed(NODE_MODULES.projections, projectionRowsReaderName(p)));

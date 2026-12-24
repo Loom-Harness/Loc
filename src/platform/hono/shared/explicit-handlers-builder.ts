@@ -22,6 +22,7 @@ import {
   routesModule,
 } from "../../../generator/typescript/layout.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
+import { recordedAnswer } from "../../../generator/typescript/read-record.js";
 import { redactWire } from "../../../generator/typescript/repository-wire-builder.js";
 import { DB, T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../generator/typescript/wire-policy-ts.js";
@@ -1576,10 +1577,9 @@ function emitRouteHandler(
   let value: string | undefined;
   if (type) {
     const v = h.returnValue!;
-    const retExpr =
-      v.kind === "ref" && reads.answered(v.name) !== v.name
-        ? DOMAIN_NAMES.ts.binding(reads.answered(v.name))
-        : renderExprWithParams(v, paramExprs, "this", readScope);
+    const retExpr = reads.answered(v, (e) =>
+      renderExprWithParams(e, paramExprs, "this", readScope),
+    );
     out.push(
       ...maskBind(
         !raw && sent === undefined && answersMasked(type, ctx),
@@ -1596,7 +1596,8 @@ function emitRouteHandler(
       );
     }
     if (sent !== undefined) value = sentLocal(DOMAIN_NAMES.ts.binding(sent));
-    else if (raw || idObject) value = retExpr;
+    else if (idObject) value = retExpr;
+    else if (raw) value = recordedAnswer(retExpr, h.name, inTx ? "transaction" : "request");
     else {
       const read = { name: h.name, on: inTx ? "transaction" : "request" } as const;
       const spelled = absentIs404
@@ -1818,7 +1819,7 @@ function entryHandlerBody(
   const answer = branchAnswer(h.statements, h.returnValue);
   const carried = carriedLetLines(answer, ctx.payloads, "      ");
   out.push(...carried.head);
-  const { target } = rowReads(
+  const reads = rowReads(
     announcer.wrap(
       answersReferencedDelete(
         honoWorkflowStmtTarget(
@@ -1846,20 +1847,24 @@ function entryHandlerBody(
     h,
     ctx,
   );
-  const body = renderWorkflowStmtChunks(h.statements, target, "      ", h.savesAtExit).flatMap(
-    (chunk, i) =>
-      cc && i === cc.loadIndex
-        ? [
-            ...chunk,
-            ...concurrencyLines(cc, {
-              loaded: DOMAIN_NAMES.ts.binding(cc.loadedVar),
-              id: renderExprWithParams(cc.idArg, paramExprs, "this", readScope),
-              viaDispatch: mode === "dispatch",
-              sendsETag: false,
-              pad: "      ",
-            }),
-          ]
-        : chunk,
+  const body = renderWorkflowStmtChunks(
+    h.statements,
+    reads.target,
+    "      ",
+    h.savesAtExit,
+  ).flatMap((chunk, i) =>
+    cc && i === cc.loadIndex
+      ? [
+          ...chunk,
+          ...concurrencyLines(cc, {
+            loaded: DOMAIN_NAMES.ts.binding(cc.loadedVar),
+            id: renderExprWithParams(cc.idArg, paramExprs, "this", readScope),
+            viaDispatch: mode === "dispatch",
+            sendsETag: false,
+            pad: "      ",
+          }),
+        ]
+      : chunk,
   );
   out.push(...announcer.queues("      "), ...body);
   out.push(...announcer.exitSaves(savesOwedAtExit(h.statements, h.savesAtExit), "      "));
@@ -1867,7 +1872,7 @@ function entryHandlerBody(
   out.push(
     ...entryResultLines(
       er,
-      (e) => renderExprWithParams(e, paramExprs, "this", readScope),
+      (e) => reads.answered(e, (x) => renderExprWithParams(x, paramExprs, "this", readScope)),
       "      ",
       (leaf, rendered, pad) => {
         if (leaf.arm.kind === "error") {

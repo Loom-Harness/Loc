@@ -20,7 +20,16 @@
 // empty field that passed its mask tells the reader there is nothing.
 
 import { auditRowTenant } from "../../ir/plan/audit-snapshot.js";
-import { type DisclosedField, recordedRow } from "../../ir/plan/disclosures.js";
+import {
+  concretes,
+  type DisclosedField,
+  type GatheredRecord,
+  type GatheredRow,
+  memberKey,
+  recordedRow,
+  recordedState,
+  type StateShape,
+} from "../../ir/plan/disclosures.js";
 import {
   hasReadObservers,
   type ReadObserverReach,
@@ -34,7 +43,11 @@ import type {
   ExprIR,
   ReadObserverIR,
 } from "../../ir/types/loom-ir.js";
-import { exprUsesCurrentUser, stmtUsesCurrentUser } from "../../ir/types/loom-ir.js";
+import {
+  exprUsesCurrentUser,
+  isMaterializedProjection,
+  stmtUsesCurrentUser,
+} from "../../ir/types/loom-ir.js";
 import {
   responseMaskPlan,
   responseWireFor,
@@ -55,6 +68,7 @@ import {
   obsModule,
   repositoryModule,
 } from "./layout.js";
+import { ownHandle } from "./own-handle.js";
 import { domainTypeRef, renderModuleExpr } from "./render-module-expr.js";
 import { OBSERVER_APPENDED, renderTsStatements } from "./render-stmt.js";
 import { maskPasses } from "./repository-wire-builder.js";
@@ -67,9 +81,13 @@ const kitType = (name: string): string => refType(tsNamed(NODE_MODULES.recording
 /** The serializer's parameter, and what an exit binds for it. */
 const SERVED = "__served";
 
-/** Whether the serializer of `agg` takes the rows its answer holds. */
+/** Whether the serializer of `agg` takes the rows its answer holds.  That of an
+ *  abstract base hands its row to the concrete's. */
 export const recordsRow = (agg: AggregateIR, ctx: BoundedContextIR): boolean =>
-  hasReadObservers(ctx) && recordedRow(agg, ctx) !== undefined;
+  hasReadObservers(ctx) &&
+  (agg.isAbstract
+    ? concretes(agg, ctx).some((c) => recordsRow(c, ctx))
+    : recordedRow(agg, ctx) !== undefined);
 
 const recorderName = (ctx: string): string => `record${upperFirst(ctx)}Reads`;
 
@@ -97,26 +115,107 @@ export function servedRowLines(
   const fields = responseWireFor(ctx.payloads, agg).map(({ name }) =>
     unlessHidden(name, plan, JSON.stringify(name)),
   );
+  return addRow(ctx, {
+    shape: JSON.stringify(agg.name),
+    id: `${root}.id as string`,
+    fields,
+    disclosed,
+    tenant:
+      tenant &&
+      (tenant.kind === "self" ? `${root}.id as string` : `${root}.${N.prop(tenant.field)}`),
+  });
+}
+
+/** The parts of one `ServedRow`, as expressions. */
+interface RowParts {
+  /** The name of what the row is served as. */
+  readonly shape: string;
+  readonly id: string;
+  readonly fields: readonly string[];
+  readonly disclosed: readonly string[];
+  readonly tenant?: string | undefined;
+}
+
+/** The statement naming a row the observers of `ctx` see. */
+function addRow(ctx: BoundedContextIR, r: RowParts): string[] {
   return [
     `  ${SERVED}.add(${ref(tsNamed(contextModules(ctx.name).readRecorder, recorderName(ctx.name)))}, {`,
-    `    shape: ${JSON.stringify(agg.name)},`,
-    `    id: ${root}.id as string,`,
-    `    fields: [${fields.join(", ")}],`,
-    `    disclosed: [${disclosed.length > 0 ? `\n${disclosed.map((d) => `      ${d},\n`).join("")}    ` : ""}],`,
-    ...(tenant === undefined
-      ? []
-      : [
-          `    tenant: ${tenant.kind === "self" ? `${root}.id as string` : `${root}.${N.prop(tenant.field)}`},`,
-        ]),
+    `    shape: ${r.shape},`,
+    `    id: ${r.id},`,
+    `    fields: [${r.fields.join(", ")}],`,
+    `    disclosed: [${r.disclosed.length > 0 ? `\n${r.disclosed.map((d) => `      ${d},\n`).join("")}    ` : ""}],`,
+    ...(r.tenant === undefined ? [] : [`    tenant: ${r.tenant},`]),
     "  });",
   ];
 }
+
+const disclosedItem = (f: DisclosedField, of: string): string =>
+  `${kit("disclosed")}(${JSON.stringify(f.field)}, ${JSON.stringify(f.tags)}, ${of})`;
 
 /** The list element `item`, present where the mask on `name` lets the caller
  *  read it. */
 function unlessHidden(name: string, plan: WireMaskPlan | undefined, item: string): string {
   const mask = plan?.fields.find((f) => f.name === name);
-  return mask ? `...(${maskPasses(mask.pred)} ? [${item}] : [])` : item;
+  return mask ? where(maskPasses(mask.pred), item) : item;
+}
+
+/** The list element `item`, present where `test` holds. */
+const where = (test: string | undefined, item: string): string =>
+  test === undefined ? item : `...(${test} ? [${item}] : [])`;
+
+// ---------------------------------------------------------------------------
+// A row of kept state: a folded projection's, a workflow's instance
+// ---------------------------------------------------------------------------
+
+/** Whether the rows of `shape` are recorded.  `ctx` declares it. */
+export const recordsState = (shape: StateShape, ctx: BoundedContextIR): boolean =>
+  hasReadObservers(ctx) && recordedState(shape, ctx) !== undefined;
+
+/** Whether any folded projection of `ctx` answers recorded rows. */
+export const recordsFoldedRows = (ctx: BoundedContextIR): boolean =>
+  ctx.projections.some(
+    (p) => isMaterializedProjection(p) && recordsState({ kind: "projection", name: p.name }, ctx),
+  );
+
+/** How the serializer of a kept row reads it. */
+export interface StateRowAccess {
+  /** The serializer's parameter. */
+  readonly row: string;
+  /** The members holding its key and, for a row of a tenant, the tenant. */
+  readonly key: string;
+  readonly tenant?: string | undefined;
+  /** The fields it serves. */
+  readonly fields: readonly string[];
+  /** What lets the caller read `field`, or undefined when everyone may. */
+  readonly passes: (field: string) => string | undefined;
+  /** Whether the stored `field` can be empty. */
+  readonly nullable: (field: string) => boolean;
+}
+
+/** The statement that names one row of `shape`. */
+export function servedStateLines(
+  shape: StateShape,
+  ctx: BoundedContextIR,
+  at: StateRowAccess,
+): string[] {
+  const row = recordedState(shape, ctx);
+  if (!row) return [];
+  const self = `[${JSON.stringify(shape.name)}, ${at.row}.${at.key}]`;
+  const of = (f: DisclosedField): string => {
+    if (f.subject?.kind !== "field") return self;
+    const id = `${at.row}.${f.subject.field}`;
+    const named = `[${JSON.stringify(f.subject.type)}, ${id}]`;
+    return at.nullable(f.subject.field) ? `${id} == null ? ${self} : ${named}` : named;
+  };
+  return addRow(ctx, {
+    shape: JSON.stringify(shape.name),
+    id: `${at.row}.${at.key}`,
+    fields: at.fields.map((f) => where(at.passes(f), JSON.stringify(f))),
+    disclosed: row.fields.flatMap((f) =>
+      f.members.map((m) => where(at.passes(m), disclosedItem(f, of(f)))),
+    ),
+    tenant: at.tenant && `${at.row}.${at.tenant}`,
+  });
 }
 
 /** What the served member `member` of `root` discloses of `f`, as elements of a
@@ -139,8 +238,7 @@ function disclosure(
     const [step, ...more] = rest;
     if (step === undefined) {
       const of = subject(f, row, holder, agg, root);
-      const item = `${kit("disclosed")}(${JSON.stringify(f.field)}, ${JSON.stringify(f.tags)}, ${of})`;
-      return unlessHidden(leaf, masks, item);
+      return unlessHidden(leaf, masks, disclosedItem(f, of));
     }
     const c = holder.contains.find((x) => x.name === step);
     const part = agg.parts.find((p) => p.name === c?.partName);
@@ -174,6 +272,160 @@ function subject(
 }
 
 // ---------------------------------------------------------------------------
+// A row gathered from several: a query-time projection's
+// ---------------------------------------------------------------------------
+
+/** How the serializer of a gathered row reads one of the rows it is made of. */
+export interface GatheredAccess {
+  /** The serializer's parameter. */
+  readonly row: string;
+  /** The parameter saying whether the caller sees a masked member
+   *  (`memberKey`), or undefined when everyone does. */
+  readonly sees: (member: string) => string | undefined;
+  /** The expression naming the concrete a row of an abstract base is, where the
+   *  row is not an instance of it. */
+  readonly concrete?: string;
+}
+
+/** The statements that name one row of the query-time projection `name` of
+ *  `host`, and each row it is made of that its own context records. */
+export function servedGatheredLines(
+  name: string,
+  host: BoundedContextIR,
+  record: GatheredRecord,
+  at: (alias: string | undefined) => GatheredAccess,
+): string[] {
+  const from = record.sources.find((s) => s.alias === undefined);
+  if (!from) throw new Error(`internal: projection '${name}' records a row of no source`);
+  const id = (s: GatheredRow): string => `${at(s.alias).row}.${N.prop(s.key)} as string`;
+  const tenant = (s: GatheredRow): string | undefined =>
+    s.tenant && `${at(s.alias).row}.${N.prop(s.tenant)}`;
+  const shape = (s: GatheredRow): string => shapeOf(s, at(s.alias));
+  const items = (s: GatheredRow, present: readonly string[]): string[] =>
+    s.fields.flatMap((f) =>
+      f.members.map((m) => {
+        const sees = at(s.alias).sees(m);
+        const tests = [...present, ...(sees ? [sees] : [])];
+        return where(
+          tests.length > 0 ? tests.join(" && ") : undefined,
+          disclosedItem(f, gatheredSubject(f, s, at(s.alias).row, shape(s), id(s))),
+        );
+      }),
+    );
+  const own = !record.row
+    ? []
+    : addRow(host, {
+        shape: JSON.stringify(name),
+        id: id(from),
+        fields: record.columns.map((c) => {
+          const sees = c.reads.flatMap((r) => at(r.alias).sees(memberKey(r.member)) ?? []);
+          return where(
+            sees.length > 0 ? [...new Set(sees)].join(" && ") : undefined,
+            JSON.stringify(c.name),
+          );
+        }),
+        disclosed: record.sources.flatMap((s) =>
+          items(s, s.alias === undefined ? [] : [`${at(s.alias).row} !== undefined`]),
+        ),
+        tenant: tenant(from),
+      });
+  return [
+    ...own,
+    ...record.sources
+      .filter((s) => s.recorded)
+      .flatMap((s) => {
+        const lines = addRow(s.context, {
+          shape: shape(s),
+          id: id(s),
+          fields: s.members.map((m) =>
+            where(at(s.alias).sees(memberKey(m)), JSON.stringify(m.name)),
+          ),
+          disclosed: items(s, []),
+          tenant: tenant(s),
+        });
+        if (s.alias === undefined) return lines;
+        return [`  if (${at(s.alias).row} !== undefined) {`, ...lines.map((l) => `  ${l}`), "  }"];
+      }),
+  ];
+}
+
+/** The name a gathered row is served as: for one of an abstract base, that of
+ *  the concrete it is. */
+function shapeOf(s: GatheredRow, at: GatheredAccess): string {
+  const base = s.context.aggregates.find((a) => a.name === s.shape.name);
+  if (s.shape.kind !== "aggregate" || !base?.isAbstract) return JSON.stringify(s.shape.name);
+  return at.concrete ?? concreteName(base, s.context, at.row);
+}
+
+/** The expression naming the concrete of `base` that `row` is an instance of. */
+export function concreteName(base: AggregateIR, ctx: BoundedContextIR, row: string): string {
+  const [last, ...others] = concretes(base, ctx).reverse();
+  if (!last) return JSON.stringify(base.name);
+  return others.reduce(
+    (rest, c) =>
+      `${row} instanceof ${ref(tsNamed(aggregateModule(c.name), c.name))} ? ${JSON.stringify(c.name)} : ${rest}`,
+    JSON.stringify(last.name),
+  );
+}
+
+function gatheredSubject(
+  f: DisclosedField,
+  s: GatheredRow,
+  row: string,
+  shape: string,
+  id: string,
+): string {
+  const self = `[${shape}, ${id}]`;
+  if (f.subject?.kind !== "field") return self;
+  const at = `${row}.${N.prop(f.subject.field)}`;
+  const named = `[${JSON.stringify(f.subject.type)}, ${at} as string]`;
+  return s.nullable(f.subject.field) ? `${at} == null ? ${self} : ${named}` : named;
+}
+
+/** The statement that names `row`, a row of `source` served with `fields` as one
+ *  of the shape `shape`.  None of the fields is tagged: a projection that
+ *  selects nothing serves no masked field (`loom.mask-flow`), and a tagged one
+ *  is masked. */
+export function servedSourceRowLines(
+  /** An expression. */
+  shape: string,
+  ctx: BoundedContextIR,
+  source: AggregateIR,
+  row: string,
+  fields: readonly string[],
+): string[] {
+  const tenant = auditRowTenant(source);
+  return addRow(ctx, {
+    shape,
+    id: `${row}.id as string`,
+    fields: fields.map((f) => JSON.stringify(f)),
+    disclosed: [],
+    tenant:
+      tenant && (tenant.kind === "self" ? `${row}.id as string` : `${row}.${N.prop(tenant.field)}`),
+  });
+}
+
+/** The serializer's parameter as a name and a type. */
+export const servedRowArg = (): { name: string; type: string; value: string } => ({
+  name: SERVED,
+  type: kitType("ServedRows"),
+  value: SERVED,
+});
+
+/** `read`, a serialized value whose serializers name the rows it holds, kept
+ *  until the caller says whether it answers them. */
+export const heldRead = (read: string): string => `${kit("heldRows")}((${SERVED}) => ${read})`;
+
+/** The held rows `held`, answered. */
+export const answerHeld = (held: string): string => `${held}.answer(${SERVED})`;
+
+/** The held rows `held`, for a body that hands none of them on. */
+export const readHeld = (held: string): string => `${held}.unanswered()`;
+
+/** The type of the held rows of a serialized `t`. */
+export const heldType = (t: string): string => `${kitType("HeldRows")}<${t}>`;
+
+// ---------------------------------------------------------------------------
 // The exit's half
 // ---------------------------------------------------------------------------
 
@@ -183,7 +435,7 @@ export const servedArg = `, ${SERVED}`;
 /** `answer`, a value whose serializers name the rows it holds, recorded before
  *  it is handed on.  An answer that names none stays as it is. */
 export function recordedAnswer(answer: string, name: string, at: ReadsOn): string {
-  if (!answer.includes(servedArg)) return answer;
+  if (!new RegExp(`\\b${SERVED}\\b`).test(answer)) return answer;
   const handle = at === "transaction" ? "{ db: tx, events: __deferred }" : "{ db, events }";
   return `await ${kit("recordingReads")}(${handle}, ${JSON.stringify(name)}, async (${SERVED}) => ${answer})`;
 }
@@ -201,7 +453,13 @@ const RAISED = "raised";
 /** `<context>/read-recorder.ts`: what the read observers of `ctx` write for the
  *  rows of one answer, or null when it has none.  `auth`: the deployable signs
  *  callers in, so a read can have no person behind it. */
-export function renderReadRecorder(ctx: BoundedContextIR, auth: boolean): string | null {
+export function renderReadRecorder(
+  ctx: BoundedContextIR,
+  auth: boolean,
+  /** The context's database, on a deployable with several: a read of another
+   *  database can serve this context's rows, and their entries belong here. */
+  database?: string,
+): string | null {
   if (!hasReadObservers(ctx)) return null;
   const reach = readObserverReach(ctx);
   const observers = reach.map((r) => r.observer);
@@ -236,7 +494,7 @@ export function renderReadRecorder(ctx: BoundedContextIR, auth: boolean): string
           `    if (!${command("readByPerson")}()) return;`,
         ]
       : []),
-    `    const db = at.db as ${usesSchema};`,
+    `    const db = ${ownHandle(database, `at.db as ${usesSchema}`)};`,
     `    const events = at.events as ${TT.DomainEventDispatcher};`,
     ...(usesUser ? [`    const currentUser = ${T.requireCurrentUser}();`] : []),
     ...(targets.length > 0 ? [`    const ${OBSERVER_APPENDED}: (${rowType})[] = [];`] : []),

@@ -51,7 +51,7 @@ import { responseWireFor } from "../../../ir/util/response-wire.js";
 import { isWriteOnly } from "../../../ir/util/wire-access.js";
 import { errorVariantResponse } from "../../../ir/util/wire-policy.js";
 import { blankTsLiterals } from "../../../util/ts-scan.js";
-import { projectionWireName } from "./projection-builder.js";
+import { projectionWireName, recordsProjection } from "./projection-builder.js";
 
 type Handler = CommandHandlerIR | QueryHandlerIR;
 
@@ -81,7 +81,7 @@ function answerEnv(ctx: EnrichedBoundedContextIR): AnswerEnv {
         // A query-time projection's reader answers serialized rows.
         return p && isQueryTimeProjection(p)
           ? expr
-          : `${ref(tsNamed(NODE_MODULES.projections, projectionWireName({ name })))}(${expr})`;
+          : `${ref(tsNamed(NODE_MODULES.projections, projectionWireName({ name })))}(${expr}${recordsProjection({ name }, ctx) ? servedArg : ""})`;
       }
       throw new Error(`internal: a handler cannot answer ${kind} '${name}'`);
     },
