@@ -17,6 +17,7 @@ import { renderSchema } from "../../../../generator/typescript/emit/schema.js";
 import { systemTablesOf } from "../../../../ir/plan/system-tables.js";
 import type { EnrichedBoundedContextIR } from "../../../../ir/types/loom-ir.js";
 import { mergeContexts } from "../../../../ir/util/merge-contexts.js";
+import { RUNTIME_ENV } from "../../../../util/runtime-wire-names.js";
 import type { BackendPins } from "../emit.js";
 
 /** Find the matching repository declaration across the deployable's
@@ -56,7 +57,7 @@ const POOL_MAX = 10;
 
 /** The `pg` pool over the connection string in `env`. */
 export const drizzlePool = (env: string): string =>
-  `new pg.Pool({ connectionString: process.env.${env}, max: Number(process.env.DATABASE_POOL_MAX ?? ${POOL_MAX}), connectionTimeoutMillis: Number(process.env.DATABASE_POOL_TIMEOUT_MS ?? ${POOL_TIMEOUT_MS}) })`;
+  `new pg.Pool({ connectionString: process.env.${env}, max: Number(process.env.${RUNTIME_ENV.dbPoolMax} ?? ${POOL_MAX}), connectionTimeoutMillis: Number(process.env.${RUNTIME_ENV.dbPoolTimeoutMs} ?? ${POOL_TIMEOUT_MS}) })`;
 
 /** The server-entry connection block (DATABASE_URL guard → pg pool →
  *  pool-error logging → drizzle db).  Consumed by the server-entry renderer
