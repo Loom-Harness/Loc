@@ -111,6 +111,10 @@ write (`src/ir/enrich/exists-reads.ts`).
 
 ### W6: decided on #7878 (comment 8042589297)
 
+**Release condition (owner, 24 December): W6 is on `main` before the next release is cut.**
+A1's result half lands on the next architecture train, and no release may come between the
+two. W4, W5 and W7 come before W6, so the release waits for them as well.
+
 - W6 comes after W7 and takes over W8's narrowing of the repositories (`save` takes only
   `ChangedOrder`, reads answer `LoadedOrder`, `delete` goes). Otherwise hand-written files
   break at W6 and again at W8.
