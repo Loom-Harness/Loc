@@ -6,13 +6,7 @@
 // names).  The stance lint is not asserted here.
 
 import { describe, expect, it } from "vitest";
-import type {
-  Aggregate,
-  BoundedContext,
-  Deployable,
-  Subdomain,
-  System,
-} from "../../../src/language/generated/ast.js";
+import type { Deployable, System } from "../../../src/language/generated/ast.js";
 import { isAggregate, isDeployable, isSubdomain } from "../../../src/language/generated/ast.js";
 import { printStructural } from "../../../src/language/print/index.js";
 import { parseString } from "../../_helpers/parse.js";
@@ -21,23 +15,6 @@ function systemOf(model: import("../../../src/language/generated/ast.js").Model)
   const sys = model.members.find((m) => m.$type === "System") as System | undefined;
   if (!sys) throw new Error("no system in model");
   return sys;
-}
-
-function aggByName(sys: System, name: string): Aggregate {
-  for (const m of sys.members) {
-    const contexts: BoundedContext[] =
-      m.$type === "Subdomain"
-        ? (m as Subdomain).contexts
-        : m.$type === "BoundedContext"
-          ? [m as BoundedContext]
-          : [];
-    for (const ctx of contexts) {
-      for (const cm of ctx.members) {
-        if (isAggregate(cm) && cm.name === name) return cm;
-      }
-    }
-  }
-  throw new Error(`aggregate ${name} not found`);
 }
 
 describe("tenancy using — the subdomain block and the deployable claim", () => {

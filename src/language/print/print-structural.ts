@@ -35,7 +35,6 @@ import type {
   Parameter,
   PermissionsBlock,
   Property,
-  Repository,
   Requirement,
   RolesBlock,
   Solution,

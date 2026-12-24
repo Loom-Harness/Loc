@@ -12,7 +12,7 @@
 import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { declaredLayoutOf, declaredShapeOf } from "../binding-layout.js";
-import type { Aggregate, IdType, Model, Repository } from "../generated/ast.js";
+import type { Aggregate, IdType, Model } from "../generated/ast.js";
 import {
   isAggregate,
   isContainment,
