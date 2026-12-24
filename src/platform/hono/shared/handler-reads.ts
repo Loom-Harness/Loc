@@ -7,7 +7,7 @@
 // that reads a field of it binds the row in domain form, read back from the
 // serialized row, so a field masked for the caller stays masked.
 //
-//   const r__row = await readSalesRow(db, q.product);
+//   const __rRow = await readSalesRow(db, q.product);
 //   const r = { total: new Decimal(…), … };
 
 import { ref } from "../../../generator/_imports/symbol.js";
@@ -53,10 +53,10 @@ export function answeredSend(
 }
 
 /** The local holding a sent record's answer as its dispatch serialized it. */
-export const sentLocal = (name: string): string => `${name}__sent`;
+export const sentLocal = (name: string): string => `__${name}Sent`;
 
 /** The local holding the stored row (or rows) of the read bound to `name`. */
-const rowLocal = (name: string): string => `${name}__row`;
+const rowLocal = (name: string): string => `__${name}Row`;
 
 /** `target` with the body's projection and instance rows bound in domain form,
  *  and `answered`: what a body that answers such a read whole hands out. */

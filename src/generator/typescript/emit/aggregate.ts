@@ -296,7 +296,7 @@ export function renderAggregate(
 function invariantHelperName(e: EntityShape): string {
   const taken = new Set<string>([
     ...e.fields.map((f) => `_${f.name}`),
-    ...e.fields.filter((f) => f.provenanced).map((f) => `_${f.name}_provenance`),
+    ...e.fields.filter((f) => f.provenanced).map((f) => `_${tsProvSibling(f.name)}`),
     ...e.contains.map((c) => `_${c.name}`),
   ]);
   let name = "_assertInvariants";
@@ -486,7 +486,7 @@ function renderEntity(
   // every field, then every containment.  Used in three places: the
   // private ctor signature, the static `_create` signature, and (for
   // the root) the static `create` factory body.
-  // Provenanced fields carry a co-located `_<field>_provenance` backing
+  // Provenanced fields carry a co-located `_<field>Provenance` backing
   // field (current lineage, persisted on the row) threaded through the
   // ctor state so repository hydration can restore it.  `_provTraces`
   // (the append-only history buffer drained by the route handler) is
@@ -507,7 +507,7 @@ function renderEntity(
     `id: ${TT.Ids}.${e.name}Id`,
     parentIdField(isNested),
     ...e.fields.map((f) => `${f.name}: ${renderTsType(f.type)}`),
-    ...provFields.map((f) => `${f.name}_provenance: ProvLineage | null`),
+    ...provFields.map((f) => `${tsProvSibling(f.name)}: ProvLineage | null`),
     ...e.contains.map((c) => `${c.name}: ${containsType(c)}`),
   ].filter((s): s is string => s != null);
   const stateLiteral = `{ ${stateFields.join("; ")} }`;
@@ -539,7 +539,7 @@ function renderEntity(
           ...e.fields.map(
             (f) => `${f.name}${f.type.kind === "optional" ? "?" : ""}: ${renderTsType(f.type)}`,
           ),
-          ...provFields.map((f) => `${f.name}_provenance: ProvLineage | null`),
+          ...provFields.map((f) => `${tsProvSibling(f.name)}: ProvLineage | null`),
           ...e.contains.map((c) => `${c.name}?: ${containsType(c)}`),
         ]
           .filter((s): s is string => s != null)
@@ -570,7 +570,7 @@ function renderEntity(
     fieldDecls.push(`  ${fieldVis} _${f.name}: ${renderTsType(f.type)};`);
   }
   for (const f of provFields) {
-    fieldDecls.push(`  ${fieldVis} _${f.name}_provenance: ProvLineage | null;`);
+    fieldDecls.push(`  ${fieldVis} _${tsProvSibling(f.name)}: ProvLineage | null;`);
   }
   for (const c of e.contains) {
     fieldDecls.push(`  ${fieldVis} _${c.name}: ${containsType(c)};`);
@@ -595,7 +595,7 @@ function renderEntity(
     ctorAssignments.push(`    this._${f.name} = state.${f.name};`);
   }
   for (const f of provFields) {
-    ctorAssignments.push(`    this._${f.name}_provenance = state.${f.name}_provenance;`);
+    ctorAssignments.push(`    this._${tsProvSibling(f.name)} = state.${tsProvSibling(f.name)};`);
   }
   for (const c of e.contains) {
     ctorAssignments.push(`    this._${c.name} = state.${c.name};`);
@@ -610,7 +610,7 @@ function renderEntity(
   // invariant_evaluated lines for ctor runs are distinguishable from
   // in-operation evaluations.
   ctorAssignments.push(
-    "    if (!trustStore) {",
+    "    if (!skipInvariants) {",
     emitTrace ? `      this.${assertName}("<init>");` : `      this.${assertName}();`,
     "    }",
   );
@@ -629,7 +629,7 @@ function renderEntity(
   }
   for (const f of provFields) {
     getters.push(
-      `  get ${f.name}_provenance(): ProvLineage | null { return this._${f.name}_provenance; }`,
+      `  get ${tsProvSibling(f.name)}(): ProvLineage | null { return this._${tsProvSibling(f.name)}; }`,
     );
   }
   for (const c of e.contains) {
@@ -904,7 +904,7 @@ function renderEntity(
         : `if (!(${renderTsExpr(inv.expr)}))`;
       return `    ${check} throw new ${T.DomainError}(${exprSrc});`;
     }
-    const ok = `__inv_${i}_ok`;
+    const ok = `__holds_${i}`;
     const traceLine = `requestLog().trace({ event: "invariant_evaluated", aggregate: "${e.name}", op: __op, expr: ${JSON.stringify(inv.source)}, passed: ${ok} });`;
     if (inv.guard) {
       return [
@@ -1048,7 +1048,7 @@ function renderEntity(
   const newSelfCallee = isExternRoot ? "new this" : `new ${e.name}`;
   const factoryHead = (name: string, param: string, ret: string): string =>
     isExternRoot
-      ? `  static ${name}<T extends ${className}>(this: new (state: ${stateLiteral}, trustStore?: boolean) => T, ${param}): T {`
+      ? `  static ${name}<T extends ${className}>(this: new (state: ${stateLiteral}, skipInvariants?: boolean) => T, ${param}): T {`
       : `  static ${name}(${param}): ${ret} {`;
   // Event-sourced create factory (appliers A2.2): an event-sourced
   // aggregate is constructed from its creation event, not by writing state.
@@ -1058,7 +1058,7 @@ function renderEntity(
   // creation event for the repository to append.  Input is the create
   // action's params (the command shape), not the field set.
   //
-  // The shell is built with `trustStore = true` so the constructor does NOT
+  // The shell is built with `skipInvariants = true` so the constructor does NOT
   // assert invariants against the still-empty, pre-fold state (that check
   // races the fold and 400s a valid create — e.g. `invariant balance >= 0`
   // before `apply(Opened)` sets `balance := 0`).  Invariants are asserted
@@ -1170,7 +1170,7 @@ function renderEntity(
           `    ${bindInstance ? "const inst = " : "return "}${newSelfCallee}({`,
           `      id: ${T.Ids}.new${e.name}Id(),`,
           ...e.fields.map((f) => `      ${f.name}: ${fieldInit(f)},`),
-          ...provFields.map((f) => `      ${f.name}_provenance: null,`),
+          ...provFields.map((f) => `      ${tsProvSibling(f.name)}: null,`),
           ...e.contains.map((c) => `      ${c.name}: ${c.collection ? "[]" : "null"},`),
           "    });",
           ...keepImported,
@@ -1213,7 +1213,7 @@ function renderEntity(
   // transaction and inserts one `provenance_records` row per lineage.
   const provDrain = hasOwnProvWrite
     ? [
-        "  drainProv(): ProvLineage[] {",
+        "  drainLineage(): ProvLineage[] {",
         "    const out = this._provTraces;",
         "    this._provTraces = [];",
         "    return out;",
@@ -1225,9 +1225,9 @@ function renderEntity(
   const pullEvents = e.isRoot
     ? [
         "  pullEvents(): Events.DomainEvent[] {",
-        "    const out = this._events;",
+        "    const pendingEvents = this._events;",
         "    this._events = [];",
-        "    return out;",
+        "    return pendingEvents;",
         "  }",
         "",
       ]
@@ -1369,7 +1369,7 @@ function renderEntity(
           "  }",
           "",
           isExternRoot
-            ? `  static _fromEvents<T extends ${className}>(this: new (state: ${stateLiteral}, trustStore?: boolean) => T, id: ${TT.Ids}.${e.name}Id, events: Events.DomainEvent[]): T {`
+            ? `  static _fromEvents<T extends ${className}>(this: new (state: ${stateLiteral}, skipInvariants?: boolean) => T, id: ${TT.Ids}.${e.name}Id, events: Events.DomainEvent[]): T {`
             : `  static _fromEvents(id: ${TT.Ids}.${e.name}Id, events: Events.DomainEvent[]): ${e.name} {`,
           isExternRoot
             ? `    const inst = new this(${emptyShell("id")}, true);`
@@ -1392,7 +1392,7 @@ function renderEntity(
   return lines(
     `export ${isExternRoot ? "abstract " : ""}class ${className} {`,
     ...fieldDecls,
-    `  ${ctorVis} constructor(state: ${stateLiteral}, trustStore = false) {`,
+    `  ${ctorVis} constructor(state: ${stateLiteral}, skipInvariants = false) {`,
     ...ctorAssignments,
     "  }",
     "",

@@ -37,8 +37,8 @@ const SEARCH_FIELD = "q";
  *    criterion SearchOrgsMatch(q: string) of Org =
  *      this.name.toLower().contains(q.toLower()) || …
  *    queryHandler SearchOrgs(query: SearchOrgs): Org paged {
- *      let r = Org.all(SearchOrgsMatch(query.q ?? ""))
- *      return r
+ *      let result = Org.all(SearchOrgsMatch(query.q ?? ""))
+ *      return result
  *    }
  *
  *  `q` matches, ignoring case, a substring of any of the registry's own
@@ -85,7 +85,7 @@ export function writeRegistrySearch(agg: Aggregate): void {
     name,
     [param("query", namedType(name))],
     namedType(agg.name, { paged: true }),
-    [letStmt("r", read), returnStmt(nameRef("r"))],
+    [letStmt("result", read), returnStmt(nameRef("result"))],
   );
   for (const node of [record, criterion, handler]) {
     Object.assign(node, {

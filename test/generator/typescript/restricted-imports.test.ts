@@ -1,0 +1,133 @@
+// The one table of who may import what (`restricted-imports.ts`): every rule
+// refuses and admits, a restricted name has no other spelling, and no module
+// hands one on.
+import fs from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { RESTRICTED_IMPORTS } from "../../../src/generator/typescript/restricted-imports.js";
+import { TsOutputMap } from "../../../src/generator/typescript/ts-output.js";
+import { generateSystemFiles } from "../../_helpers/index.js";
+
+const write = (file: string, text: string) => () => new TsOutputMap("t").set(file, `${text}\n`);
+const corpus = (name: string): string =>
+  fs
+    .readFileSync(path.resolve(__dirname, `../../fixtures/corpus/${name}.ddd`), "utf8")
+    .replaceAll("__PLATFORM__", "node");
+
+describe("the table", () => {
+  // What each rule guards, and a module of every kind it admits.
+  const cases: Readonly<Record<string, { line: string; admits: readonly string[] }>> = {
+    "only a serializer module": {
+      line: 'import { wire } from "../platform/wire";',
+      admits: ["sales/order.wire.ts", "sales/record-wires.ts"],
+    },
+    "only a store module (`*.store.ts`, `*.repository.ts`) opens": {
+      line: 'import { sqlOf } from "../platform/store";',
+      admits: ["sales/totals.store.ts", "sales/order.repository.ts"],
+    },
+    "only the request-key middleware": {
+      line: 'import { answerReplay } from "../platform/wire";',
+      admits: ["host/idempotency.ts"],
+    },
+    "only a gates module": {
+      line: 'import { gatedAsync } from "../platform/gate";',
+      admits: ["sales/order.gates.ts"],
+    },
+    "only a store module (`*.store.ts`, `*.repository.ts`) names": {
+      line: 'import { orders } from "../sales/schema";',
+      admits: [
+        "sales/order.repository.ts",
+        "sales/read-scopes.ts",
+        "host/index.ts",
+        "sales/order.test.ts",
+        "host/workflows.ts",
+      ],
+    },
+  };
+  const caseOf = (why: string) => Object.entries(cases).find(([start]) => why.startsWith(start));
+
+  it.each(RESTRICTED_IMPORTS.map((r) => [r.why, r] as const))("%s", (why, rule) => {
+    const [, { line, admits }] = caseOf(why) ?? ["", { line: "", admits: [] }];
+    expect(line, "a rule without a case here").not.toBe("");
+    expect(write("sales/bus.ts", line)).toThrow(why);
+    for (const file of admits) expect(write(file, line), file).not.toThrow();
+    expect(admits.length).toBeGreaterThanOrEqual(rule.only.length > 1 ? rule.only.length : 1);
+  });
+});
+
+describe("a restricted name", () => {
+  it.each([
+    ['import { wire } from "../platform/wire.js";'],
+    ['import { wire } from "../platform/wire.ts";'],
+    ["import { wire } from '../platform/wire';"],
+    ['import {\n  wire,\n} from "../platform/wire";'],
+    ['import { wire as w } from "../platform/wire";'],
+    ['import * as kit from "../platform/wire";'],
+    ['import { wire } from "./../platform/./wire";'],
+    ['const { wire } = await import("../platform/wire");'],
+    ["const { wire } = await import(`../platform/wire`);"],
+    ['const { wire } = require("../platform/wire");'],
+    ['import kit = require("../platform/wire");'],
+    ['export { wire } from "../platform/wire";'],
+    ['export * from "../platform/wire";'],
+  ])("arrives by no other spelling: %s", (line) => {
+    expect(write("sales/bus.ts", line)).toThrow(/only a serializer module/);
+  });
+
+  it("arrives by no path the scan cannot read", () => {
+    expect(write("sales/bus.ts", "const m = await import(path);")).toThrow(/path is computed/);
+    expect(write("sales/bus.ts", "const m = require(path);")).toThrow(/path is computed/);
+  });
+
+  it.each([
+    ["  public import(code: string): void {}"],
+    ["  public require(): void {}"],
+    ["order.import(code);"],
+    ["export function require(n: number) {}\nexport function twice(n: number) { require(n); }"],
+  ])("does not stop a model that names an operation so: %s", (text) => {
+    expect(write("sales/order.ts", text)).not.toThrow();
+  });
+
+  it("has no alias in the generated project: no tsconfig path, no package of its own", async () => {
+    const files = await generateSystemFiles(corpus("multitenancy"));
+    const json = (name: string) =>
+      [...files].filter(([p]) => p.endsWith(`/${name}`)).map(([, t]) => JSON.parse(t));
+    const configs = json("tsconfig.json").filter((c) => c.compilerOptions?.erasableSyntaxOnly);
+    expect(configs.length).toBeGreaterThan(0);
+    for (const { compilerOptions: o, extends: base } of configs)
+      expect([o.paths, o.baseUrl, o.rootDirs, base]).toEqual([
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+      ]);
+    for (const p of json("package.json"))
+      expect([p.imports, p.exports, p.workspaces]).toEqual([undefined, undefined, undefined]);
+  });
+
+  it.each([
+    ["re-exports it", 'export { wire } from "../platform/wire";'],
+    ["re-exports everything", 'export * from "../platform/wire";'],
+    ["re-exports the namespace", 'export * as kit from "../platform/wire";'],
+    ["exports what it imported", 'import { wire } from "../platform/wire";\nexport { wire };'],
+    ["exports it renamed", 'import { wire as w } from "../platform/wire";\nexport { w as mark };'],
+    ["exports the namespace", 'import * as kit from "../platform/wire";\nexport { kit };'],
+    ["exports it as default", 'import { wire } from "../platform/wire";\nexport default wire;'],
+    ["exports an alias", 'import { wire } from "../platform/wire";\nexport const mark = wire;'],
+  ])("is not handed on by a module that may import it: %s", (_what, text) => {
+    expect(write("sales/order.wire.ts", text)).toThrow(/hands '.*' from 'platform\/wire' on/);
+  });
+
+  it("may be used, and its results exported, by a module that may import it", () => {
+    const text =
+      'import { wire } from "../platform/wire";\nexport const row = wire({ a: 1 });\nexport { type Wire } from "../platform/wire";';
+    expect(write("sales/order.wire.ts", text)).not.toThrow();
+  });
+
+  it("is a table: handed on by the barrels of the tables only", () => {
+    const line = 'export * from "../sales/schema";';
+    expect(write("host/schema.ts", line)).not.toThrow();
+    for (const file of ["sales/order.repository.ts", "host/index.ts", "host/workflows.ts"])
+      expect(write(file, line), file).toThrow(/hands '\*' from 'sales\/schema' on/);
+  });
+});

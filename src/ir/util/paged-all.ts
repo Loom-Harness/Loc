@@ -5,7 +5,7 @@
 // disagreement is invisible:
 //
 //   - the client emitter    (`_frontend/api-module.ts`)  — which schema
-//     `useAll<Agg>` parses (`<Agg>Paged` vs `<Agg>ListResponse`);
+//     `use<Agg>List` parses (`<Agg>Paged` vs `<Agg>ListResponse`);
 //   - the page walker       (`_walker/paged-query.ts`)   — whether a
 //     `QueryView`'s arms read `.items` or the array itself;
 //   - the form field VM     (`_walker/form-fields-vm.ts`) — what an `X id`

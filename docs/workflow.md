@@ -92,7 +92,7 @@ workflow Finish {
 ```ts
 // node — host/workflows.ts
 await db.transaction(async (tx) => {
-  await dispatchCloseOrderCommand(tx, __deferred, { id: id });
+  await dispatchCloseOrderCommand(tx, deferredEvents, { id: id });
 });
 ```
 
@@ -258,7 +258,7 @@ commandHandler EscalateOpen(customer: string) {
 
 ```ts
 // node (Hono)
-const t = (await tickets.runFindAllByOpenFor(customer, { limit: 1 }))[0] ?? null;
+const t = (await tickets.findOpenFor(customer, { limit: 1 }))[0] ?? null;
 if (t !== null) {
   t.escalate();
   await tickets.save(t);
@@ -354,7 +354,7 @@ per-backend-cased name.  The Hono/TS backend:
 // generated api/http/workflows.ts
 function fulfillOrderSlaDays(priority: number): number { return priority > 5 ? 1 : 5; }
 // … inside the create handler:
-await dispatchScheduleShipmentOrderCommand(tx, __deferred, { id: orderId, days: fulfillOrderSlaDays(priority) });
+await dispatchScheduleShipmentOrderCommand(tx, deferredEvents, { id: orderId, days: fulfillOrderSlaDays(priority) });
 ```
 
 and the Python/FastAPI backend:
@@ -429,9 +429,9 @@ async (httpCtx) => {
   …
   let workflowResult!: number;
   await db.transaction(async (tx) => {
-    const accounts = new AccountRepository(tx, __deferred);
-    await dispatchWithdrawAccountCommand(tx, __deferred, { id: fromAccount, amount: amount });
-    await dispatchDepositAccountCommand(tx, __deferred, { id: toAccount, amount: amount });
+    const accounts = new AccountRepository(tx, deferredEvents);
+    await dispatchWithdrawAccountCommand(tx, deferredEvents, { id: fromAccount, amount: amount });
+    await dispatchDepositAccountCommand(tx, deferredEvents, { id: toAccount, amount: amount });
     const source = await accounts.getById(fromAccount);
     workflowResult = source.balance;
   });
@@ -510,7 +510,7 @@ workflow Pay transactional {
 
 ```ts
 // node — one transaction; the error leaves it by throwing the rollback marker
-if (workflowResult.type === "PaymentDeclined") throw __rollback;
+if (workflowResult.type === "PaymentDeclined") throw rollback;
 …
 if (workflowResult.type === "PaymentDeclined") {
   return httpCtx.json({ ...workflowResult, type: "/errors/payment-declined", title: "Payment Declined", status: 409, … }, 409, { "content-type": "application/problem+json" });
@@ -690,13 +690,13 @@ workflow Settle {
 // node — host/workflows.ts
 if (n === 0) {
   workflowResult = { type: "Refused", ...(({ reason: "nothing to settle" }) as Record<string, unknown>) };
-  throw __rollback;
+  throw rollback;
 }
 await db.transaction(async (tx) => {
-  const after = (await dispatchCredit(tx, __deferred, { acct: target, n: n })) as unknown as number;
+  const after = (await dispatchCredit(tx, deferredEvents, { acct: target, n: n })) as unknown as number;
   if (after > 100) {
     workflowResult = { type: "Refused", ...(({ reason: "over the limit" }) as Record<string, unknown>) };
-    throw __rollback;
+    throw rollback;
   }
   workflowResult = { type: "int", value: after };
 });
@@ -720,7 +720,7 @@ commandHandler Reserve(cmd: Reserve): int isolation(serializable) { … }
 
 ```ts
 // node — ledger/dispatch.ts
-const __response = await db.transaction(async (tx) => { … }, { isolationLevel: "serializable" });
+const result = await db.transaction(async (tx) => { … }, { isolationLevel: "serializable" });
 ```
 
 A sent handler runs in the block's open transaction, whose level is already
@@ -744,8 +744,8 @@ workflow TouchThenCheck {
 ```ts
 // node — host/workflows.ts
 await db.transaction(async (tx) => {
-  const orders = new OrderRepository(tx, __deferred);
-  await dispatchTouchOrderCommand(tx, __deferred, { id: o });
+  const orders = new OrderRepository(tx, deferredEvents);
+  await dispatchTouchOrderCommand(tx, deferredEvents, { id: o });
   const touched = await orders.getById(o);
   if (!(touched.qty < 10)) throw new DomainError(…);
 });

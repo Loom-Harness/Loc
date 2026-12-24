@@ -66,11 +66,48 @@ const STORED_FIELD = {
   action: refused("loom.action-out-of-position"),
 } as const satisfies TypeCells;
 
+const PROP_FLOOR = "loom.frontend-prop-type-unsupported";
+
+/** A type a frontend spells in a component's props or an extern function's
+ *  signature: every wire value, and an entity or record as its DTO. */
+const CLIENT_TYPE = {
+  ...STORED_FIELD,
+  record: render,
+  model: render,
+  bytes: refused(PROP_FLOOR),
+  AuditEntry: refused(PROP_FLOOR),
+  duration: refused(PROP_FLOOR),
+  union: refused(PROP_FLOOR),
+  genericInstance: refused(PROP_FLOOR),
+  none: refused(PROP_FLOOR),
+  slot: refused(PROP_FLOOR),
+  action: refused(PROP_FLOOR),
+} as const satisfies TypeCells;
+
+/** A `state` field of a page or a store.  A payload record or a union is not a
+ *  name the ui can see. */
+const UI_STATE = {
+  ...CLIENT_TYPE,
+  record: refused("loom.linking-error"),
+  duration: refused("loom.linking-error"),
+  union: refused("loom.linking-error"),
+  genericInstance: refused("loom.generic-position"),
+  bytes: refused("loom.bytes-position"),
+  AuditEntry: refused("loom.audit-entry-position"),
+  none: refused("loom.parse-error"),
+  slot: refused("loom.slot-out-of-position"),
+  action: refused("loom.action-out-of-position"),
+} as const satisfies TypeCells;
+
 export const TYPE_POSITIONS = {
+  clientType: CLIENT_TYPE,
+  uiState: UI_STATE,
   /** A stored field read back from its column. */
   columnRead: STORED_FIELD,
   /** The TypeScript type of a stored field inside a JSON document. */
   documentField: STORED_FIELD,
+  /** A value compared with a column of this type, in a query filter. */
+  filterOperand: STORED_FIELD,
 } as const satisfies Readonly<Record<string, TypeCells>>;
 
 export type TypePosition = keyof typeof TYPE_POSITIONS;

@@ -55,7 +55,7 @@ describe("collection state mutation — append / remove (DEBT-10)", () => {
       'setTags([...tags, "x"]);',
     );
     expect(await page("react", `tags: string[]`, `tags -= "x"`)).toContain(
-      'setTags(tags.filter((__v) => __v !== "x"));',
+      'setTags(tags.filter((value) => value !== "x"));',
     );
   });
 

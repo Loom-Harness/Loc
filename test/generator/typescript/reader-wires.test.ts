@@ -1,8 +1,8 @@
 // The serializers of what a reader hands out besides an aggregate: a workflow's
 // instance row, an audit trail's entry, a stored event.  Run: each rendered
 // module is compiled under strict `tsc` beside the files the generator emits,
-// then imported and called.  Nothing emits the modules, so no corpus fixture
-// reaches them.
+// then imported and called.  Only the stored event's module is emitted
+// (`event-stream` in the corpus); no fixture reaches the other two.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { finalizeTsModule } from "../../../src/generator/_imports/ts.js";
 import { renderHistoryWire } from "../../../src/generator/typescript/emit/audit-history.js";
@@ -186,16 +186,16 @@ const ROW = {
   phase: "Open",
   at,
   seenAt: null,
-  to_street: "Main",
-  to_since: at,
-  to_geo_lat: "2.5",
-  to_geo_label: null,
-  to_fee: "1.0000",
-  via_street: null,
-  via_since: null,
-  via_geo_lat: null,
-  via_geo_label: null,
-  via_fee: null,
+  toStreet: "Main",
+  toSince: at,
+  toGeoLat: "2.5",
+  toGeoLabel: null,
+  toFee: "1.0000",
+  viaStreet: null,
+  viaSince: null,
+  viaGeoLat: null,
+  viaGeoLabel: null,
+  viaFee: null,
   count: 2,
   open: true,
   note: null,
@@ -210,11 +210,11 @@ describe("reader serializers", () => {
   it("a stored instance answers its declared shape and no column beside it", async () => {
     expect(await sent("track", { ...ROW, rowVersion: 7 })).toEqual(WIRE);
     const via = {
-      via_street: "Side",
-      via_since: at,
-      via_geo_lat: null,
-      via_geo_label: null,
-      via_fee: "0.0000",
+      viaStreet: "Side",
+      viaSince: at,
+      viaGeoLat: null,
+      viaGeoLabel: null,
+      viaFee: "0.0000",
     };
     expect(
       await sent("track", { ...ROW, ...via, paid: "0.0000", tip: "0", seenAt: at, note: "" }),

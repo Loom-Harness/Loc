@@ -80,7 +80,7 @@ const CASES: { backend: string; path: string; expect: string[]; never: string[] 
     expect: [
       "const readItems = await items.getBySku(sku);",
       "const readItems2 = await items.findById(itemId);",
-      "const readItems = await items.runFindAllByBig(n);",
+      "const readItems = await items.findBig(n);",
       "readItems.length",
       "readItems.sku",
     ],
@@ -150,7 +150,7 @@ describe("a repository read in expression position runs as a hoisted let (all fi
 
   it("node: a read in a requires gate and a precondition runs ahead of its statement", () => {
     const src = file("api/a/routes.ts");
-    expect(src).toContain("const readItems = await items.runFindAllByBig(0);");
+    expect(src).toContain("const readItems = await items.findBig(0);");
     expect(src).toContain("readItems.length >= 0");
     expect(src).toContain("if (!(readItems2.qty >= 0))");
   });

@@ -51,7 +51,7 @@ export function buildRealtimeHandlers(ui: UiIR, pack: LoadedPack, reconnects: bo
     ...importLines,
     "",
     "export function RealtimeHandlers(): null {",
-    ...(needsQc ? ["  const qc = useQueryClient();"] : []),
+    ...(needsQc ? ["  const queryClient = useQueryClient();"] : []),
     ...(setup ? [`  ${setup}`] : []),
     // The toast closure (chakra v2's hook-returned `toast`) is reference-
     // stable per provider; subscribing once on mount is the contract.
@@ -63,7 +63,7 @@ export function buildRealtimeHandlers(ui: UiIR, pack: LoadedPack, reconnects: bo
     "      }",
     // A reopened stream missed what was sent while it was down: every query
     // on screen refetches once.
-    ...(reconnects ? ["    }, () => {", "      void qc.invalidateQueries();"] : []),
+    ...(reconnects ? ["    }, () => {", "      void queryClient.invalidateQueries();"] : []),
     "    });",
     "  }, []);",
     "  return null;",

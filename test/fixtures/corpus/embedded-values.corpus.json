@@ -1,0 +1,45 @@
+{
+  "title": "a value-object list on a `shape: embedded` aggregate rides on the root row",
+  "doc": "language",
+  "backends": [
+    "node",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8099",
+        "expect": "error",
+        "match": "OwnedCollectionOrdinalGenerator",
+        "reason": "the emitted EF project does not compile (frozen-target debt of #8099)"
+      },
+      "java": {
+        "issue": "#8099",
+        "expect": "fail",
+        "tests": {
+          "a value-object list round-trips on an embedded aggregate": "POST .*/api/orders → 500"
+        },
+        "reason": "a frozen backend maps the list to a child table the embedded shape does not have (frozen-target debt of #8099)"
+      },
+      "python": {
+        "issue": "#8099",
+        "expect": "fail",
+        "tests": {
+          "a value-object list round-trips on an embedded aggregate": "POST .*/api/orders → 500"
+        },
+        "reason": "a frozen backend fails the insert (frozen-target debt of #8099)"
+      },
+      "elixir": {
+        "issue": "#8099",
+        "expect": "fail",
+        "tests": {
+          "a value-object list round-trips on an embedded aggregate": "POST .*/api/orders → 500"
+        },
+        "reason": "a frozen backend maps the list to a child table the embedded shape does not have (frozen-target debt of #8099)"
+      }
+    }
+  },
+  "note": "dotnet leaves the manifest row because the EF adapter does not compile it; the Dapper adapter passes and boots it as an adapter-only case."
+}

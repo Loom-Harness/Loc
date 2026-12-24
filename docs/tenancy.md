@@ -542,7 +542,7 @@ async admitsVault(ids: readonly string[]): Promise<boolean> {
 
 // orders/order.repository.ts
 if (!(await customersReadPort.admitsVault([aggregate.vault].filter((v) => v != null))))
-  throw referenceNotAdmitted();   // 422, as for a missing row
+  throw danglingReferenceError();   // 422, as for a missing row
 ```
 
 A reference to the registry asks the port only whether the tenant exists
@@ -688,9 +688,9 @@ workflow Listing requires currentUser.permissions.contains(permissions.ops) {
 
 ```ts
 requireCurrentUser();
-const __orgs = ["", currentEventOrigin()?.tenant ?? ""].filter((o) => o !== "?");
+const orgs = ["", currentEventOrigin()?.tenant ?? ""].filter((o) => o !== "?");
 const rows = await db.select().from(schema.listings)
-  .where(inArray(schema.listings.tenantId, __orgs));
+  .where(inArray(schema.listings.tenantId, orgs));
 ```
 
 A row stored before the column existed has a tenant that cannot be derived. The
@@ -743,10 +743,10 @@ projection Totals keyed by acct {
 
 ```ts
 // node — host/projections.ts
-const __origin = currentEventOrigin();
-const __tenant = __origin?.tenant;
-if (__tenant == null) return;
-const state = (await loadTotals(db, __key, __tenant)) ?? { acct: __key, tenantId: __tenant };
+const origin = currentEventOrigin();
+const tenant = origin?.tenant;
+if (tenant == null) return;
+const state = (await loadTotals(db, key, tenant)) ?? { acct: key, tenantId: tenant };
 // GET /projections/totals
 const rows = await db.select().from(schema.totalses).where(eq(schema.totalses.tenantId, String(requireCurrentUser().tenantId)));
 ```
@@ -1089,6 +1089,60 @@ if (!routes.some((r) => ORGLESS_ENTRY_ROUTES.has(routeKey(r.method, r.path))) &&
 }
 ```
 
+### Purging a closed tenant
+
+Closing keeps the tenant's data. Removing it for good is an operator job in the
+deployable's image, not a route:
+
+```bash
+# counts what would go, and deletes nothing
+docker compose run --rm api node dist/purge-tenant.js <tenant id>
+# deletes it
+docker compose run --rm api node dist/purge-tenant.js <tenant id> --confirm
+```
+
+```sql
+-- platform/purge.store.ts (generated), the statement it runs, shortened: one per database
+WITH d0 AS (DELETE FROM "billing"."invoices" WHERE lower("tenant_id"::text) = lower($1::text) RETURNING 1),
+d1 AS (DELETE FROM "billing"."line" WHERE "invoice_id" IN (SELECT "id" FROM "billing"."invoices" WHERE …) RETURNING 1)
+SELECT …
+```
+
+It refuses a tenant that is not closed, and runs as the role that owns the tables
+(`MIGRATOR_DATABASE_URL`). There is no waiting period: closing and purging are
+two decisions, and the time between them is the operator's.
+
+| Data | What the purge does |
+| --- | --- |
+| Tenant-owned rows and their parts, event streams, the tenant's folds and workflow instances, memberships, partner links and shares the tenant holds | Deleted, in every database of the deployable |
+| The tenant's delivery rows, dead letters included | Deleted |
+| Uploaded files those rows hold | Deleted, unless a row that stays holds the file too |
+| Audit entries and access records | Kept: only the [audit retention](boundaries.md#retention-and-offboarding) removes them, by age |
+| The registry row | Kept: it says the tenant is closed |
+| Another tenant's rows and shared data, also where they name the tenant (a partner link or a share that points to it) | Kept, and counted in the output |
+
+The job logs one `tenant_purged` line per database (`tenant_purge_planned`
+without `--confirm`):
+
+```json
+{"event":"tenant_purged","tenant_context":"…","database":"d",
+ "rows":[{"table":"billing.invoices","rows":12}],"files":3,"files_kept":0,
+ "kept":[{"table":"billing.audit_entries","rows":40},{"table":"orgs.orgs","rows":1}],
+ "not_covered":["queue 'jobs': messages not yet read","database backups, database logs and application logs"]}
+```
+
+- `kept` counts, by table, the rows that are left and still name the tenant's id.
+- `not_covered` names the places this deployable has that the job does not reach:
+  uploads no row holds, queues, brokers, sent mail, a redis cache, request-key
+  answers, provenance records, the databases of other deployables, and backups and
+  logs.
+- In each database the rows go in one statement, all or none. A row outside the
+  tenant that refers to one of its rows makes it fail, and nothing is deleted.
+- A run that stops halfway is finished by running it again. The files go last,
+  before the commit, so until then the rows still name every one of them.
+- A request that was already running when the tenant was closed may still write a
+  row. Running the job a second time shows whether anything is left.
+
 ## Searching the registry — `Search<Registries>`
 
 Where the tenancy binds a membership, the block also writes the registry's
@@ -1111,8 +1165,8 @@ context People has handlers {
   //   query SearchOrgs { q: string? }
   //   criterion SearchOrgsMatch(q: string) of Org = this.name.toLower().contains(q.toLower())
   //   queryHandler SearchOrgs(query: SearchOrgs): Org paged {
-  //     let r = Org.all(SearchOrgsMatch(query.q ?? ""))
-  //     return r
+  //     let result = Org.all(SearchOrgsMatch(query.q ?? ""))
+  //     return result
   //   }
 }
 api PeopleApi has routes(of: Core)
@@ -1565,7 +1619,7 @@ await runInOrg(o.tenantId, { site: "Billing:1584" }, async (currentUser) => {
 
 ### The `with` statement
 
-`with currentTenant = <tenant id> { … }` runs its body in the named tenant in any workflow or handler body, a request frame included, and wraps the emits of an aggregate operation (see "Events between partner tenants"). The caller stays the caller, the frame keeps its `causedBy`, an event the block raises in another tenant reaches it without the user, and inside the block filters, stamps, gates, masks and sends read the named tenant. Each entry writes a `tenant-override` log line; replacing a tenant the frame already has warns (`loom.with-tenant-override`) unless the block only raises events across tenants, entering one from a tenant-less body (a timer tick, a reaction to a shared event) does not. Reference: [`language-reference/17-auth.md`](language-reference/17-auth.md#the-with-statement).
+`with currentTenant = <tenant id> { … }` runs its body in the named tenant in any workflow or handler body, a request frame included, and wraps the emits of an aggregate operation (see "Events between partner tenants"). The caller stays the caller. A block a reaction enters runs as the system and keeps `causedBy` only when that person worked in the tenant entered; otherwise it is null there, as after a delivery between two tenants. An event the block raises in another tenant reaches it without the user, and inside the block filters, stamps, gates, masks and sends read the named tenant. Each entry writes a `tenant-override` log line; replacing a tenant the frame already has warns (`loom.with-tenant-override`) unless the block only raises events across tenants, entering one from a tenant-less body (a timer tick, a reaction to a shared event) does not. Reference: [`language-reference/17-auth.md`](language-reference/17-auth.md#the-with-statement).
 
 ## `currentTenant` — the operating scope and its switch gate
 
@@ -1799,6 +1853,10 @@ Each actor resolves to one of four kinds, tried in this order:
   { "action": "update", "actor": { "id": "erin", "kind": "unknown", "name": null, … } }
 ]
 ```
+
+Inside `with currentTenant = x { … }` and `with currentUser = cause { … }` the
+actor's home tenant stays the one their token names, so an actor who enters
+another tenant that way is a pseudonym there too.
 
 A pseudonym entry replaces the stored copy: the actor's name, email, raw id and
 home tenant never enter the tenant's response. Its `id` is the first 24 hex digits

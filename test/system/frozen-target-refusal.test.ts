@@ -169,7 +169,7 @@ system S {
   const diagsFor = async (platform: string): Promise<LoomDiagnostic[]> => {
     const loom = enrichLoomModel(lowerModel(await parseValid(NESTED(platform))));
     const diags: LoomDiagnostic[] = [];
-    for (const sys of loom.systems) {
+    for (const sys of systemsOf(loom)) {
       validateFrozenTargets(sys, diags, ["result:nestedMatch@return"]);
     }
     return diags;
