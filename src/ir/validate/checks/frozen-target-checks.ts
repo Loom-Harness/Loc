@@ -22,6 +22,7 @@ import {
 } from "../../../platform/target-facts.js";
 import { parseBuiltinDesignRef } from "../../../util/builtin-formats.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
+import { upperFirst } from "../../../util/naming.js";
 import {
   FRAME_PRIMITIVES,
   POST_FREEZE_CONSTRUCTS,
@@ -65,7 +66,9 @@ import {
   isScaffoldedQueryRead,
   readsQueryProjection,
 } from "../../plan/query-projection-reads.js";
+import { declaredReadObservers } from "../../plan/read-observers.js";
 import { scopedReferences } from "../../plan/ref-scope.js";
+import { mergePatchArgs, requestSlotOf } from "../../plan/request-slot.js";
 import { resolveRoute, routeContext, routedStart, sentBody } from "../../plan/route-handler.js";
 import { rowRuledEvents } from "../../plan/row-ruled-events.js";
 import { servedRows } from "../../plan/served-rows.js";
@@ -75,6 +78,7 @@ import { movingTests } from "../../plan/test-clock.js";
 import { deliveryTests } from "../../plan/test-delivery.js";
 import { sendsIn } from "../../plan/workflow-sends.js";
 import { workflowStartFor } from "../../plan/workflow-start.js";
+import { pagedReturn } from "../../stdlib/generics.js";
 import type {
   BoundedContextIR,
   DeclaredSystemIR,
@@ -92,6 +96,7 @@ import { contextDatabase, databasesOf } from "../../util/databases.js";
 import { answersPerArm, type EntryResult, entryResult } from "../../util/entry-result.js";
 import { chainsJoins } from "../../util/join-read.js";
 import { forEachContextExpr, forEachUiExpr } from "../../util/model-exprs.js";
+import { pagedRowRead } from "../../util/paged-run.js";
 import { hasParamTerm } from "../../util/param-term.js";
 import { uiSignOutHosts } from "../../util/sign-out-effect.js";
 import { isPrincipalRoleRead } from "../../util/system-principal.js";
@@ -259,6 +264,32 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
               origin: undefined,
             },
           ];
+    },
+  },
+  "arg:createFormThen@ui": {
+    label: "`CreateForm`'s `then:`",
+    ui: (ui) => {
+      const uses: ConstructUse[] = [];
+      forEachUiExpr(ui, ({ expr, source }) => {
+        if (expr.kind === "call" && expr.name === "CreateForm" && expr.argNames?.includes("then"))
+          uses.push({ what: source, source, origin: expr.origin });
+      });
+      return uses;
+    },
+  },
+  "arm:forbidden@QueryView": {
+    label: "a `forbidden:` arm on `QueryView`",
+    ui: (ui) => {
+      const uses: ConstructUse[] = [];
+      forEachUiExpr(ui, ({ expr, source }) => {
+        if (
+          expr.kind === "call" &&
+          expr.name === "QueryView" &&
+          expr.argNames?.includes("forbidden")
+        )
+          uses.push({ what: source, source, origin: expr.origin });
+      });
+      return uses;
     },
   },
   "audit:nestedCall@commandHandler": {
@@ -520,6 +551,23 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       return [...uses.values()];
     },
   },
+  "gate:rateLimited@entry": {
+    label: "a `rateLimited` clause",
+    backend: (ctx) =>
+      [
+        ...ctx.commandHandlers,
+        ...(ctx.queryHandlers ?? []),
+        ...ctx.workflows.flatMap((w) => w.creates.map((c) => ({ ...c, name: w.name }))),
+        ...ctx.aggregates.flatMap((a) =>
+          a.operations.map((op) => ({ ...op, name: `${a.name}.${op.name}` })),
+        ),
+      ]
+        .filter((h) => h.rateLimit)
+        .map((h) => ({
+          what: `'${ctx.name}.${h.name}' (its \`rateLimited\` clause)`,
+          source: `${ctx.name}/${h.name.replace(".", "/")}`,
+        })),
+  },
   "gate:read@resource": {
     label: "a read gate on a resource (`policy { read <resource> requires … }`)",
     backend: (ctx, sys) => {
@@ -671,6 +719,17 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         origin: a.origin,
       })),
   },
+  "member:observeRead@context": {
+    label: "an `observe onRead | onDisclose` member (`is readAudited`, `is disclosureAudited`)",
+    backend: (ctx) =>
+      declaredReadObservers(ctx)
+        .slice(0, 1)
+        .map(({ observer, aggregate }) => ({
+          what: aggregate ? `aggregate '${aggregate.name}'` : `context '${ctx.name}'`,
+          source: aggregate ? `${ctx.name}/${aggregate.name}` : ctx.name,
+          origin: observer.origin ?? aggregate?.origin ?? ctx.origin,
+        })),
+  },
   "name:keyword@member": {
     label: "a member named by a keyword or contract verb (`operation find()`, `enum E { type }`)",
     backend: (ctx) => keywordNamedMembers(ctx),
@@ -800,6 +859,16 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       });
       return uses;
     },
+  },
+  "read:pagedHistory@queryHandler": {
+    label: "a paged history read (a queryHandler returning `AuditEntry paged`)",
+    backend: (ctx) =>
+      (ctx.queryHandlers ?? [])
+        .filter((h) => pagedReturn(h.returnType) && pagedRowRead(h)?.kind === "history-let")
+        .map((h) => ({
+          what: `queryHandler '${ctx.name}.${h.name}'`,
+          source: `${ctx.name}/handler/${h.name}`,
+        })),
   },
   "read:producerPolicy@projection": {
     label: "another context's read gate or a joined aggregate's masks",
@@ -1143,6 +1212,53 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         }
       });
       return [...uses.values()];
+    },
+  },
+  "stmt:patch@operationBody": {
+    label:
+      "`n.patch(cmd)`, an `update` that does more than gate and `patch(…)`, or an `update(cmd)` with a command other than the operation's own request",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      eachContextBody(ctx, {}, (b) => {
+        if (b.kind === "command-handler" && b.form === "workflow") {
+          const name = `${ctx.name}.${b.decl.name}`;
+          const source = `${ctx.name}/${b.decl.name}`;
+          for (const top of b.stmts) {
+            walkWorkflowStmtsDeep(top, (st) => {
+              if (st.kind !== "op-call") return;
+              const patched = mergePatchArgs(ctx, st);
+              if (!patched) return;
+              // The frozen request schemas know presence only for the request
+              // a scaffold writes, with every parameter in it.
+              const record = ctx.payloads.find((p) => p.name === patched[0]?.record);
+              const slot = record ? requestSlotOf(ctx, record) : undefined;
+              const own = slot?.kind === "operation" && slot.operation?.name === st.op;
+              if (own && !patched.some((a) => a.unsent)) return;
+              // A private patch operation is the author's `n.patch(cmd)`.
+              const call = record && st.op === `patch${upperFirst(record.name)}` ? "patch" : st.op;
+              uses.push({ what: `'${name}' \`${st.target}.${call}(…)\``, source });
+            });
+          }
+        }
+        if (b.kind === "operation" && b.form === "stmts" && b.decl.patch && b.aggregate) {
+          const onlyPatches = b.stmts.every(
+            (s) =>
+              s.kind === "requires" ||
+              (s.kind === "assign" &&
+                s.value.kind === "ref" &&
+                s.value.refKind === "param" &&
+                s.target.segments.length === 1 &&
+                s.target.segments[0] === s.value.name),
+          );
+          if (onlyPatches) return;
+          uses.push({
+            what: `'${ctx.name}.${b.aggregate.name}.update'`,
+            source: `${ctx.name}/${b.aggregate.name}`,
+            origin: b.aggregate.origin,
+          });
+        }
+      });
+      return uses;
     },
   },
   "stmt:settle@e2e": {

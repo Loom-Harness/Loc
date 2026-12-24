@@ -84,7 +84,7 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     edits: [
       {
         file: "billing/dispatch.ts",
-        find: 'await tickets.getById(cmd.id);\n    if (!((!currentUser.isSystem) && (currentUser.role === "agent")))',
+        find: 'await tickets.getById(cmd.id);\n    if (!(((!currentUser.isSystem) && (currentUser.role === "agent")) as boolean))',
         replace: "await tickets.getById(cmd.id);\n    if (false)",
       },
     ],

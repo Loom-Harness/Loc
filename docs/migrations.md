@@ -90,7 +90,9 @@ pairs a renamed table with its new self, so every later step — a dropped
 indexes/columns (which unblocks table drops) → drop tables in **reverse-topological (child-first)** order
 so a parent is never dropped while a child still references it → create tables in
 **topological (parent-first)** order (Kahn's sort with an alphabetical tiebreak) so
-an inline `REFERENCES` never points at a not-yet-created table → add columns (their
+an inline `REFERENCES` never points at a not-yet-created table (when two aggregates
+refer to each other, node adds the key that points forward as an `ALTER TABLE` once
+every table exists) → add columns (their
 FK targets now exist) → alter columns → add indexes. `CHECK` constraints bracket
 the column work — dropped first (a Postgres constraint keeps its columns alive,
 so it must go before they can be dropped or renamed) and added last (every column
@@ -193,7 +195,7 @@ A default on the field, or making it optional, clears it too.
   rename, so no FK is re-emitted. Guarded on baseline existence, so it is a no-op
   once baked in. Derived FK-index names embed the renamed table/column, so the
   diff renames them **in place** via a `renameIndex` step (`ALTER INDEX … RENAME
-  TO`; Ecto `execute/1`) — the same index (columns/uniqueness/predicate/opclasses
+  TO`; Ecto `execute/1`) — the same index (columns/uniqueness/predicate/access method
   match after mapping through the generation's column renames), just a new name,
   zero drop/create (M-T2.1 a). Renaming an aggregate that is the **target** of a
   *sibling* aggregate's reference collection (`Other.xs: Old id[]`) also renames
@@ -1040,7 +1042,7 @@ false`), so a live row may reuse a soft-deleted row's key. The index name
 (`<table>_<cols>_uq`) depends only on the table and the columns, so flipping the
 capability keeps the name and changes only the predicate. The index diff
 compares the whole index (columns after renames, uniqueness, predicate,
-opclasses), not only the name: a same-named index whose shape changed is
+access method), not only the name: a same-named index whose shape changed is
 **rebuilt**, as a `DROP INDEX` + `CREATE … INDEX`, because Postgres cannot alter
 an index predicate. The drop rides the leading index-drop bucket and the create
 the trailing index-add bucket, so a predicate that names `is_deleted` is created
@@ -1706,6 +1708,32 @@ entity's table — the manual companion to the auto-derived FK covering indexes
 above. The advisory `loom.index-suggestion` lint (D-INDEX-SUGGEST) points at
 filtered columns that lack one; it never emits an index on its own. See
 [`resources.md`](resources.md).
+
+**File indexes.** On a live host that serves uploaded files, each JSON column
+holding a `File` gets a derived GIN index, `<table>_<column>_file_idx`. It serves
+one question: which rows hold a key
+([`resources.md`](resources.md#who-reads-an-uploaded-file)).
+
+```ddd
+aggregate Doc is optimisticallyConcurrent, has crud { title: string  body: File? }
+```
+```sql
+CREATE INDEX "docs_body_file_idx" ON "work"."docs" USING gin ("body" jsonb_path_ops);
+```
+
+| Stored as | Index |
+|---|---|
+| a `File` column, a part, a list of value objects | one per column |
+| `shape: document` | one on `data` |
+| `shape: embedded` | one per `File` field and per containment column |
+| `persistedAs: eventLog` | one on the context log's `data`, partial on the events that record a file |
+| a table with a `File[]` field | none on that table: the list is a `jsonb[]`, which no index can search, so the table is read whole |
+
+A frozen host gets none, because its download is answered from the key alone and
+asks no row. A database recorded before the index gains it as one
+`CREATE INDEX CONCURRENTLY`, which `ddd diff` classifies as compatible. As with
+every schema change, `generate system` refuses until `ddd migrate add` records it.
+<!-- gate: `test/system/file-index.test.ts` -->
 
 **Schema qualification.** Each table is stamped with its owning context's Postgres
 schema (`snake(context.name)` by default, or the dataSource `schema:` override).

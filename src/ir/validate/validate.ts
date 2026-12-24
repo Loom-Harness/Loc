@@ -39,7 +39,11 @@ import { validateFrozenTargets } from "./checks/frozen-target-checks.js";
 import { validateGatewayParts } from "./checks/gateway-checks.js";
 import { validateOneHandlerPerRecord } from "./checks/handler-bus-checks.js";
 import { validateHandlerUnionAnswer } from "./checks/handler-union-answer-checks.js";
-import { validateHistoryReads, validateTrailReadable } from "./checks/history-read-checks.js";
+import {
+  validateHistoryReads,
+  validateTrailReadable,
+  validateUnpagedHistoryReads,
+} from "./checks/history-read-checks.js";
 import { validateHostedTypeNames } from "./checks/hosted-type-name-checks.js";
 import { validateIfStatementPlacement } from "./checks/if-stmt-checks.js";
 import { validateIndexSuggestions } from "./checks/index-suggestion-checks.js";
@@ -70,6 +74,7 @@ import { validatePersistedCollectionPositions } from "./checks/persisted-collect
 import { validatePortBindings, validatePortContext } from "./checks/port-checks.js";
 import { validateProjections } from "./checks/projection-checks.js";
 import { validateProjectionForeignSources } from "./checks/projection-foreign-source-checks.js";
+import { validateProjectionReadGates } from "./checks/projection-read-gate-checks.js";
 import {
   validatePolicyReadGates,
   validateProjectionGates,
@@ -79,10 +84,16 @@ import {
   validateSeedFieldNames,
   validateWorkflowInstanceReadGates,
 } from "./checks/query-checks.js";
+import { validateRateLimitReach } from "./checks/rate-limit-checks.js";
 import {
   validateReactorGates,
   validateTimerTenantReads,
 } from "./checks/reactor-principal-checks.js";
+import {
+  validateDisclosures,
+  validateReadObservers,
+  validateSubjectFields,
+} from "./checks/read-observe-checks.js";
 import { validateMemberRepositoryAccess } from "./checks/repo-access-checks.js";
 import { validateReservedFieldNames } from "./checks/reserved-field-name-checks.js";
 import { validateReservedSurfaces } from "./checks/reserved-surfaces.js";
@@ -318,6 +329,7 @@ export function validateLoomModel(
     validateUnservedApis(sys, diags);
     validateServedApiContexts(sys, diags);
     validateServedRouteDuplicates(sys, diags);
+    validateRateLimitReach(sys, diags);
     // A custom `design:` pack is loaded and checked here, when the host can
     // read it — the loader would otherwise be the first to find its defects.
     validateCustomDesignPacks(sys, options.designPacks, diags);
@@ -379,6 +391,7 @@ export function validateLoomModel(
     perTenancy(sys, diags, validateFrozenTargets);
     perTenancy(sys, diags, validateBrokerEventMasks);
     perTenancy(sys, diags, validateAnonymousRoutes);
+    perTenancy(sys, diags, validateDisclosures);
     validateLiveViewHoisting(sys, diags);
     validateFrontendPropTypes(sys, diags);
     validateFlutterActionBodies(sys, diags);
@@ -399,12 +412,14 @@ export function validateLoomModel(
     validateFlutterPrimitiveSupport(sys, diags);
     validateRelayTargetNotSubscribed(sys, diags);
     validatePagedQueryHandlerShape(sys, diags);
+    validateUnpagedHistoryReads(sys, diags);
     validateAbstractProjectionSources(sys, diags);
     validateBaseReads(sys, diags);
     perTenancy(sys, diags, validateColumnlessProjectionSources);
     perTenancy(sys, diags, validateDocumentAggregationFilters);
     validateCrossContextRepositoryProjections(sys, diags);
     validateProjectionForeignSources(sys, diags);
+    validateProjectionReadGates(sys, diags);
     validateDefaultDeny(sys, diags);
     validateAuth(sys, diags);
     validatePermissions(sys, diags);
@@ -568,6 +583,8 @@ export function validateLoomModel(
     validateSavePreconditions(c, loom, diags);
     validateAppendOnlyWrites(c, diags);
     validateObservers(c, loom, systemOfContext.get(c), diags);
+    validateReadObservers(c, loom, systemOfContext.get(c), diags);
+    validateSubjectFields(c, diags);
     validatePersistedCollectionPositions(c, diags, systemOfContext.get(c));
     validateInheritanceStorage(
       c,

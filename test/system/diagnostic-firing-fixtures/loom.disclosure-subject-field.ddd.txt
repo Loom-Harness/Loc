@@ -1,0 +1,16 @@
+system S {
+  roles { medic }
+  user { id: string  role: string }
+  subdomain Sub { sensitivity { phi }  context C has handlers {
+    policy { read AuditEntry requires currentUser.role == medic }
+    aggregate Note has crud {
+      kind: string
+      text: string sensitive(phi) of kind mask unless currentUser.role == medic
+    }
+  } }
+  api A has routes(of: Sub)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 auth: required }
+}
+language Domain { term Note { plural: Notes } term Visit { plural: Visits } }

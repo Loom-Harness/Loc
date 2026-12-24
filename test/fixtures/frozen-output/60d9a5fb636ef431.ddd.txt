@@ -40,8 +40,8 @@ system ScaffoldHandlersOrE {
   }
   api ShopApi has routes(of: Shop) {
     httpStatus Unsettled -> 409
-    route POST "/settle/{id}" send Sales.SettleOrderCommand
-    route POST "/close/{id}" send Sales.CloseOrderCommand
+    route POST "/orders/{id}/settle" send Sales.SettleOrderCommand
+    route POST "/orders/{id}/close" send Sales.CloseOrderCommand
   }
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }

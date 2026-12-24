@@ -7,6 +7,7 @@
 // system can carry the shape.
 
 import { describe, expect, it } from "vitest";
+import { spellMarkers } from "../../../src/generator/_imports/symbol.js";
 import {
   historyRowClass,
   historyRowOf,
@@ -43,6 +44,8 @@ describe("node history lookup — keyed by context and aggregate", () => {
     expect(historyTableOf("audit", "Billing", "Order", "schema")).toBe(
       "schema.auditRecordsOf.Billing.Order",
     );
-    expect(historyRowOf("provenance", "Sales", "Order")).toBe("provenanceRecordRowOf.Sales.Order");
+    expect(spellMarkers(historyRowOf("provenance", "Sales", "Order"))).toBe(
+      "provenanceRecordRowOf.Sales.Order",
+    );
   });
 });

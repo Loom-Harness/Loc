@@ -11,8 +11,16 @@
 // function calling `wire` is what a serializer is; exporting `wire` itself, under
 // any name, is refused.
 
-import { isGatesFile, isSerializerFile, isStoreFile, NODE_FILES, NODE_MODULES } from "./layout.js";
-import { UNCONVERTED } from "./store-imports.js";
+import {
+  authFile,
+  authModule,
+  isGatesFile,
+  isSerializerFile,
+  isStoreFile,
+  NODE_FILES,
+  NODE_MODULES,
+} from "./layout.js";
+import { MAKES_ITS_CALLER, UNCONVERTED } from "./store-imports.js";
 
 /** Modules that are not stores and keep the tables for good. */
 const WIRING: ReadonlySet<string> = new Set([
@@ -20,8 +28,22 @@ const WIRING: ReadonlySet<string> = new Set([
   NODE_FILES.hostIndex,
   NODE_FILES.seedCli,
   NODE_FILES.mikroConfig,
+  // It creates the tables, and compares the database with them.
+  NODE_FILES.migrate,
   // First-boot rows, written before anyone can call.
   NODE_FILES.seed,
+]);
+
+/** Modules that start work, so they say who it is for. */
+const ENTRIES: ReadonlySet<string> = new Set([
+  NODE_FILES.hostApp,
+  NODE_FILES.hostBoot,
+  NODE_FILES.idempotency,
+  NODE_FILES.inboxPurge,
+  NODE_FILES.projections,
+  NODE_FILES.purgeAudit,
+  NODE_FILES.purgeTenant,
+  NODE_FILES.scheduler,
 ]);
 
 const base = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
@@ -40,10 +62,16 @@ const KINDS = {
   wiring: (path) => WIRING.has(path),
   /** The request-key middleware, which replays a stored answer. */
   idempotency: (path) => path === NODE_FILES.idempotency,
+  /** Starts work: a request, a tick, a delivered event. */
+  entry: (path) => ENTRIES.has(path),
+  /** Says who a request, a reaction or a `with` block runs as. */
+  callers: (path) => path === authFile("callers"),
   /** The generated project's own tests. */
   test: (path) => path.endsWith(".test.ts"),
   /** Still waits for its store. */
   unconverted: (path) => UNCONVERTED.some((u) => u.file.test(path)),
+  /** Still says itself who it runs for. */
+  makesItsCaller: (path) => MAKES_ITS_CALLER.some((m) => m.file.test(path)),
 } as const satisfies Record<string, (path: string) => boolean>;
 
 type ModuleKind = keyof typeof KINDS;
@@ -65,6 +93,7 @@ const kit =
   (file: keyof typeof NODE_MODULES) =>
   (module: string): boolean =>
     `~/${module}` === NODE_MODULES[file];
+const callersModule = (module: string): boolean => `~/${module}` === authModule("callers");
 
 export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
   {
@@ -95,6 +124,40 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     why: "only a gates module (`*.gates.ts`) acts on an aggregate's row",
   },
   {
+    // A body that made its own caller could pass for a reaction, whose creates run no
+    // gate, or for another tenant's user.
+    from: kit("store"),
+    names: ["principalScope", "reactionScope", "anonymousScope"],
+    only: ["callers", "test", "makesItsCaller"],
+    why: "only `platform/auth/callers.ts` says which user a body runs for",
+  },
+  {
+    // Neither runs for a user, so no gate applies to what they open.
+    from: kit("store"),
+    names: ["tenantScope", "systemScope"],
+    only: ["entry", "test"],
+    why: "only a module that starts work opens a store for a tenant or for the system",
+  },
+  {
+    from: callersModule,
+    names: ["requestCaller", "reactionTo"],
+    only: ["entry", "test"],
+    why: "only a module that starts work names its caller",
+  },
+  {
+    from: kit("work"),
+    names: ["withWork"],
+    only: ["entry", "test"],
+    why: "only a module that starts work opens a `work`",
+  },
+  {
+    // The whole `work` behind the narrow one hand-written code holds.
+    from: kit("work"),
+    names: ["own"],
+    only: ["store", "gates"],
+    why: "only a store or a gates module takes the whole `work` back",
+  },
+  {
     // The tables themselves, and the barrels that join each context's.  A type
     // import types the database handle in modules that only pass it on.
     from: (module) => /(^|\/)(schema|entities)$/.test(module),
@@ -117,9 +180,10 @@ const REACHES = new RegExp(
   "gm",
 );
 /** `import(path)`, `require(path)`: a module nobody can check.  A model may call
- *  an operation `import` or `require`, so a declaration (typed parameters) is
- *  not one, nor is a call of a function the module declares itself. */
-const COMPUTED = /(?<![.\w])(?<!function )(import|require)\s*\(\s*(?!["'`)]|\w+\??\s*:)/g;
+ *  an operation `import` or `require`, so a declaration (typed parameters, or a
+ *  body after them) is not one, nor is a call of a function the module declares itself. */
+const COMPUTED =
+  /(?<![.\w])(?<!function )(import|require)\s*\(\s*(?!["'`)]|\w+\??\s*:|[^()]*\)\s*\{)/g;
 const computesAnImport = (text: string): boolean =>
   [...text.matchAll(COMPUTED)].some(([, verb]) => !new RegExp(`\\bfunction ${verb}\\b`).test(text));
 

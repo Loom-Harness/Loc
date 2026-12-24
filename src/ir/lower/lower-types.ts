@@ -81,6 +81,21 @@ export const USER_SHAPE_NAME = "__User__";
  *  runtime defines (`src/util/observe-ambient.ts`). */
 export const COMMAND_TYPE: TypeIR = { kind: "entity", name: "Command", declKind: "synthetic" };
 
+/** The type of `served` in a read observer's body, a shape the generated
+ *  runtime defines like `Command`. */
+export const SERVED_TYPE: TypeIR = { kind: "entity", name: "Served", declKind: "synthetic" };
+
+/** What a local name in an `Env` is. */
+export type LocalKind =
+  | "param"
+  | "let"
+  | "lambda"
+  | "match-binding"
+  | "row"
+  | "persisted"
+  | "command"
+  | "served";
+
 export interface Env {
   /** The enclosing bounded context.  Undefined for `test e2e` blocks
    * that live at the system level, outside any context. */
@@ -112,7 +127,7 @@ export interface Env {
   locals: Map<
     string,
     {
-      kind: "param" | "let" | "lambda" | "match-binding" | "row" | "persisted" | "command";
+      kind: LocalKind;
       type: TypeIR;
       /** True when this local holds a repository union-find result — an
        *  absence-shaped runtime value (bare aggregate-or-absent, never the
@@ -267,7 +282,7 @@ export interface ResultGuard {
 export function withLocal(
   env: Env,
   name: string,
-  kind: "param" | "let" | "lambda" | "match-binding" | "row" | "persisted" | "command",
+  kind: LocalKind,
   type: TypeIR,
   opts?: { absenceUnion?: boolean; resultGuard?: ResultGuard },
 ): Env {
@@ -332,6 +347,7 @@ export interface ScopeCandidate {
     | "row"
     | "persisted"
     | "command"
+    | "served"
     | "property"
     | "derived"
     | "helper-fn"

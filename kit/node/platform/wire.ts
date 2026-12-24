@@ -187,3 +187,12 @@ export function answerReplay(stored: {
     headers: stored.content_type ? { "content-type": stored.content_type } : {},
   });
 }
+
+/** Push one serialized value onto a server-sent event stream. */
+export function sseEvent(
+  stream: { writeSSE(message: { data: string; event: string }): Promise<void> },
+  event: string,
+  data: Wire<object>,
+): Promise<void> {
+  return stream.writeSSE({ data: JSON.stringify(data), event });
+}

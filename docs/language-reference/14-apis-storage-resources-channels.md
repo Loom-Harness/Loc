@@ -360,6 +360,14 @@ api B has routes(of: Sales)
 deployable ordersSvc { platform: node  contexts: [Ordering]  serves: [A, B]  … }  // loom.serves-route-duplicate
 ```
 
+The served document names an operation by the handler its route reaches, so two routes of one deployable at different paths cannot reach the same handler: that is refused with **`loom.route-operation-duplicate`**. A workflow start is exempt. Give the second route its own handler, or keep one of the two:
+
+```ddd
+api OrdersApi has routes(of: Sales) {
+  route POST "/settle/{id}" send Sales.SettleOrderCommand   // loom.route-operation-duplicate
+}
+```
+
 An `api` that **no** backend deployable lists in `serves:` is dead — nothing mounts its routes or pins its contract — and raises the warning **`loom.api-unserved`** naming the api and the backends that could serve it. It stays quiet for a system with no deployables at all (a domain-only model), and for an api a `resource { kind: api, use: … }` binds, which already fails with `loom.resource-api-unserved`.
 
 ### Request dedupe (`Idempotency-Key`)
@@ -599,8 +607,8 @@ The `File` primitive is [chapter 4](04-type-system.md#file--a-stored-object-refe
 
 ```ts
 // orders_svc/host/app.ts
-app.post("/files", async (c) => { /* multipart → ordersFiles$putBytes(key, bytes, contentType) */ });
-app.get("/files/:key", async (c) => { /* → ordersFiles$getBytes(key) */ });
+app.post("/api/files", async (c) => { /* multipart → ordersFiles$putBytes(key, bytes, contentType) */ });
+app.get("/api/files/:key", async (c) => { /* → ordersFiles$getBytes(key) */ });
 
 // orders_svc/resources/localDisk.ts — the `type: localDisk` client
 export const ordersFilesDir = process.env.ORDERS_FILES_URL_DIR ?? path.join(process.cwd(), "data", "ordersFiles");

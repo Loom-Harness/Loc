@@ -1714,7 +1714,7 @@ language Domain { term User { plural: Users } }
       expect(userClass).toMatch(/\/\^\[\^@\]\+@\.\+\$\/\.test\(this\._email\)/);
     });
 
-    it("emits cross-field invariants as `.refine()` with field-path attribution", async () => {
+    it("emits a cross-field invariant as a form-level `.refine()`", async () => {
       // Use an in-memory model with a synthetic cross-field invariant
       // since sales.ddd's only cross-field rule is non-translatable.
       const src = `
@@ -1731,9 +1731,10 @@ language Domain { term Reservation { plural: Reservations } }
 `;
       const files = await generateBackendFromSource(src, "node");
       const routes = nodeFile(files, "http/reservation.routes.ts")!;
-      // `fromTime < toTime` is cross-field — falls through to .refine.
+      // `fromTime < toTime` is cross-field — falls through to .refine, and a rule
+      // over two fields names neither (no `path`).
       expect(routes).toMatch(
-        /CreateReservationRequest = z\.object\(\{[\s\S]*?\}\)\.openapi\("CreateReservationRequest"\)\.refine\(\(data: any\) => data\.fromTime < data\.toTime, \{ path: \["fromTime"\], message: "Business rule violated", params: \{ code: "problem\.domain-floor" \} \}\)/,
+        /CreateReservationRequest = z\.object\(\{[\s\S]*?\}\)\.openapi\("CreateReservationRequest"\)\.refine\(\(data: any\) => data\.fromTime < data\.toTime, \{ message: "Business rule violated", params: \{ code: "problem\.domain-floor" \} \}\)/,
       );
     });
   });

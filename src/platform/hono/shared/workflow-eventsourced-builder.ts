@@ -155,20 +155,11 @@ function renderApplierStmt(s: StmtIR, indent: string): string {
  *    load<T>Events(db, key): Events[]      — read + deserialise the stream
  *    append<T>Events(db, key, events)      — gap-free append of the own-events
  *    <T>_FOLDED_EVENTS                     — the event types this workflow folds
- *  Reads the `<wf>_events` Drizzle table the schema emitter produces.
- *
- *  `opts.readOnly` emits only the READ-side helpers (state type, apply, fold,
- *  loadAll) — the subset a workflow-sourced read model needs.  The write-side
- *  (`load<T>Events`, `append<T>Events`, `<T>_FOLDED_EVENTS`) is omitted so the
- *  read-model file stays free of dead declarations under Biome's noUnusedVariables;
- *  the dispatcher (which appends own-events) leaves it unset to get the full
- *  set.  loadAll only reaches `rowToEvent`, so a read-only consumer can pass
- *  `{ readOnly: true }` to `emitWorkflowStreamSerializers` too. */
+ *  Reads the `<wf>_events` Drizzle table the schema emitter produces. */
 export function emitWorkflowFoldHelpers(
   wf: WorkflowIR,
   ctx: EnrichedBoundedContextIR,
   opts: {
-    readOnly?: boolean;
     resolveStreamContext?: (name: string) => string | undefined;
     /** `persistence: mikroorm` — read/append the `<ctx>_events` stream through
      *  the EntityManager instead of Drizzle.  Without this branch the helpers
@@ -244,44 +235,40 @@ export function emitWorkflowFoldHelpers(
   out.push(`  return state;`);
   out.push(`}`);
 
-  // load<T>Events — read + deserialise the per-correlation stream in order.  A
-  // read-only consumer never loads a single correlation stream, so skip
-  // it to keep the read-model file free of dead declarations.
-  if (!opts.readOnly) {
-    out.push(`async function load${T}Events(`);
-    out.push(`  db: ${dbT},`);
-    out.push(`  key: string,`);
-    // A scoped stream is one (tenant, key) pair's.
-    if (rowScope) out.push(`  tenant: string,`);
-    out.push(`): Promise<Events.DomainEvent[]> {`);
-    if (mikro) {
-      out.push(`  const rows = await db.find(`);
-      out.push(`    ${eventRow},`);
-      out.push(
-        `    { streamType: "${streamType}", streamId: ${streamId}${rowScope ? `, ${rowScope.field}: tenant` : ""} },`,
-      );
-      out.push(`    { orderBy: { version: "asc" } },`);
-      out.push(`  );`);
-    } else {
-      out.push(`  const rows = await db`);
-      out.push(`    .select()`);
-      out.push(`    .from(${table})`);
-      const scoped = rowScope ? `, eq(${table}.${rowScope.field}, tenant)` : "";
-      out.push(
-        `    .where(and(eq(${table}.streamType, "${streamType}"), eq(${table}.streamId, ${streamId})${scoped}))`,
-      );
-      out.push(`    .orderBy(${table}.version);`);
-    }
-    out.push(`  return rows.map((r) => rowToEvent({ type: r.type, data: r.data }));`);
-    out.push(`}`);
+  // load<T>Events — read + deserialise the per-correlation stream in order.
+  out.push(`async function load${T}Events(`);
+  out.push(`  db: ${dbT},`);
+  out.push(`  key: string,`);
+  // A scoped stream is one (tenant, key) pair's.
+  if (rowScope) out.push(`  tenant: string,`);
+  out.push(`): Promise<Events.DomainEvent[]> {`);
+  if (mikro) {
+    out.push(`  const rows = await db.find(`);
+    out.push(`    ${eventRow},`);
+    out.push(
+      `    { streamType: "${streamType}", streamId: ${streamId}${rowScope ? `, ${rowScope.field}: tenant` : ""} },`,
+    );
+    out.push(`    { orderBy: { version: "asc" } },`);
+    out.push(`  );`);
+  } else {
+    out.push(`  const rows = await db`);
+    out.push(`    .select()`);
+    out.push(`    .from(${table})`);
+    const scoped = rowScope ? `, eq(${table}.${rowScope.field}, tenant)` : "";
+    out.push(
+      `    .where(and(eq(${table}.streamType, "${streamType}"), eq(${table}.streamId, ${streamId})${scoped}))`,
+    );
+    out.push(`    .orderBy(${table}.version);`);
   }
+  out.push(`  return rows.map((r) => rowToEvent({ type: r.type, data: r.data }));`);
+  out.push(`}`);
 
   // A stream written before the column existed keeps its bare key and no tenant.
   // No load reads it; a reaction that finds nothing asks whether one is there.
   const reacts =
     (wf.subscriptions?.length ?? 0) > 0 ||
     (wf.creates ?? []).some((c) => c.triggerKind === "event");
-  if (!opts.readOnly && rowScope && reacts) {
+  if (rowScope && reacts) {
     out.push(`async function hasUnscoped${T}Stream(db: ${dbT}, key: string): Promise<boolean> {`);
     if (mikro) {
       out.push(
@@ -335,11 +322,6 @@ export function emitWorkflowFoldHelpers(
   const streamKey = rowScope ? `id.slice(id.indexOf(${separator}) + 1)` : "id";
   out.push(`  return [...byStream.entries()].map(([id, evs]) => fold${T}(${streamKey}, evs));`);
   out.push(`}`);
-
-  if (opts.readOnly) {
-    // A read-only consumer never appends own-events or inspects the folded-event set.
-    return out;
-  }
 
   // append<T>Events — gap-free append of the workflow's own (folded) events.
   out.push(`async function append${T}Events(`);
@@ -396,19 +378,12 @@ export function emitWorkflowFoldHelpers(
  *  context folds — `eventToData` (domain → JSON row) + `rowToEvent` (row →
  *  tagged domain event).  Emitted once; reuses the aggregate event store's
  *  emitters over the union of folded event types. */
-export function emitWorkflowStreamSerializers(
-  ctx: EnrichedBoundedContextIR,
-  opts: { readOnly?: boolean } = {},
-): string[] {
+export function emitWorkflowStreamSerializers(ctx: EnrichedBoundedContextIR): string[] {
   const folded = new Set<string>();
   for (const wf of eventSourcedWorkflows(ctx.workflows))
     for (const n of foldedEventNames(wf)) folded.add(n);
   if (folded.size === 0) return [];
   const events: EventIR[] = ctx.events.filter((e) => folded.has(e.name));
-  // A read-only consumer only group-folds the stream → only `rowToEvent`
-  // is reached; omit `eventToData` (write-side) so the read-model file carries no
-  // dead declaration.
-  if (opts.readOnly) return [rowToEventFn(events, ctx)];
   return [eventToDataFn(events, ctx), "", rowToEventFn(events, ctx)];
 }
 
