@@ -223,7 +223,7 @@ const migration = (block: string): [string, string] => [
 
 describe.skipIf(!ENABLED)("migration-chain gate — a model's changes over stored rows", () => {
   it("records or refuses each change, keeps the rows, and matches a fresh database", async () => {
-    await runMigrationChainGate(
+    const held = await runMigrationChainGate(
       readFixtureFile("chain.ddd"),
       `
       INSERT INTO shop.shoppers (id, first, last, tier) VALUES ('${ID(1)}', 'Ann', 'Lee', 'gold, {a}');
@@ -348,5 +348,6 @@ describe.skipIf(!ENABLED)("migration-chain gate — a model's changes over store
         },
       ],
     );
+    expect(held).toBe(11);
   }, 240_000);
 });

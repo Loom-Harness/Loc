@@ -280,7 +280,9 @@ function journalEntries(folder: string): Map<number, { tag: string; entry?: stri
   const journal = JSON.parse(readFileSync(join(folder, "meta", "_journal.json"), "utf8")) as {
     entries: { tag: string; when: number; entry?: string }[];
   };
-  return new Map(journal.entries.map((e) => [e.when, e]));
+  return new Map<number, { tag: string; entry?: string }>(
+    journal.entries.map((e) => [e.when, e]),
+  );
 }
 
 // The journal is applied by position, so an entry that was replaced after this

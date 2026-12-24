@@ -63,11 +63,12 @@ function apply(server: PgServer, db: string, files: readonly string[]): void {
   }
 }
 
+/** Runs the steps in order; answers how many reached the database and held. */
 export async function runMigrationChainGate(
   source: string,
   rows: string,
   steps: readonly ChainStep[],
-): Promise<void> {
+): Promise<number> {
   const server = await startPgServer();
   try {
     let text = source;
@@ -105,6 +106,7 @@ export async function runMigrationChainGate(
     apply(server, "chain", filesOf(chain, 0));
     psql(server, "chain", rows);
 
+    let held = 0;
     for (const step of steps) {
       const rendered = chainMigrations(chain).length;
       const recorded = chain.entries.length;
@@ -123,7 +125,9 @@ export async function runMigrationChainGate(
         expect(psql(server, "chain", query), `${step.name}: ${query}`).toBe(answer);
       }
       if (step.insert) psql(server, "chain", step.insert);
+      held += 1;
     }
+    return held;
   } finally {
     server.stop();
   }
