@@ -21,6 +21,7 @@ import {
   bodyIsolation,
   channelPlan,
   deployableNeedsInbox,
+  foldsDedupe,
   type MembershipRolePlan,
   membershipAdmitsSwitch,
   membershipRole,
@@ -302,9 +303,11 @@ import {
 } from "./explicit-handlers-builder.js";
 import { buildFilesStore } from "./files-store-builder.js";
 import { renderIdempotencyModule, renderIdempotencyStore } from "./idempotency-builder.js";
+import { renderInboxPurge, renderInboxStore } from "./inbox-builder.js";
 import { emitObservabilityFiles } from "./observability-builder.js";
-import { buildInboxPurgeFile, buildProjectionsFile } from "./projection-builder.js";
+import { buildProjectionsFile } from "./projection-builder.js";
 import { buildQueryProjectionsFile } from "./projection-query-routes-builder.js";
+import { buildProjectionStoreFile } from "./projection-store-builder.js";
 import { buildRealtimeFile } from "./realtime-builder.js";
 import { anyTimerUsesCron, renderTimerScheduler, renderTimerStore } from "./scheduler-builder.js";
 import { buildWorkflowsFile, type SentRecord, startUsesUser } from "./workflow-builder.js";
@@ -1733,17 +1736,28 @@ export function generateTypeScriptForContexts(
       }
     }
   }
+  // A store module, and the vocabulary it is opened with once per project.
+  const writeStore = (path: string, text: string): void => {
+    out.set(path, text);
+    if (!out.has(NODE_FILES.store)) out.set(NODE_FILES.store, kitFile("node", NODE_FILES.store));
+  };
   if (merged.projections.some(isMaterializedProjection)) {
+    writeStore(
+      NODE_FILES.projectionStore,
+      buildProjectionStoreFile(merged, {
+        usingMikro,
+        tables: systemTables,
+        dedupe: foldsDedupe(merged, chPlan.receivesDurable),
+        databaseOf: (p) => databaseOfContext(owningContextOf((c) => c.projections, p.name)),
+      }),
+    );
     out.set(
       NODE_FILES.projections,
       buildProjectionsFile(
         merged,
-        systemTables,
-        usingMikro,
         chPlan.receivesDurable,
         system.sys,
         delivery,
-        (p) => databaseOfContext(owningContextOf((c) => c.projections, p.name)),
         chPlan.runsBrokerConsumer,
         !!system.sys &&
           tenantContextPlan(
@@ -1755,7 +1769,10 @@ export function generateTypeScriptForContexts(
     );
   }
   // The consumer inbox's retention purge, wherever the deployable carries it.
-  if (inboxPurge) out.set(NODE_FILES.inboxPurge, buildInboxPurgeFile(usingMikro, systemTables));
+  if (inboxPurge) {
+    out.set(NODE_FILES.inboxPurge, renderInboxPurge());
+    writeStore(NODE_FILES.inboxStore, renderInboxStore(usingMikro, systemTables));
+  }
   // Query-time projections (read-path-architecture.md rev.13) — the always-
   // current read model of the query-time projection read.  Emitted to a distinct
   // file (`http/query-projections.ts`, mounted under `/projections`) since the
@@ -1978,11 +1995,6 @@ export function generateTypeScriptForContexts(
         sourcemap.fragment(finalPath, content, spellMarkers(frag.fragmentText), frag.subRegions);
       }
     }
-  };
-  // A store module, and the vocabulary it is opened with once per project.
-  const writeStore = (path: string, text: string): void => {
-    out.set(path, text);
-    if (!out.has(NODE_FILES.store)) out.set(NODE_FILES.store, kitFile("node", NODE_FILES.store));
   };
   // The callee's key store, beside the app shell that mounts it.
   if (keepsKeys) {
