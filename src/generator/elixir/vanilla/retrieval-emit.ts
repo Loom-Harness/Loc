@@ -41,7 +41,7 @@ import { exprUsesCurrentUser } from "../../../ir/types/loom-ir.js";
 import { walkExprDeep } from "../../../ir/util/walk.js";
 import { upperFirst } from "../../../util/naming.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
-import { queryModuleName } from "../context-reads.js";
+import { queryModuleName } from "../find-facade-name.js";
 import { areaNamespace, contextAreaFile } from "../layout.js";
 import { type RenderCtx, renderExpr } from "../render-expr.js";
 import {

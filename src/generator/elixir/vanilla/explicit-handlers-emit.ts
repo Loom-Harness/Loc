@@ -96,8 +96,8 @@ import {
 import type { PipelineStep } from "../../_workflow/stmt-target.js";
 import type { ApiRoute } from "../api-emit.js";
 import { contextAliasOf } from "../context-alias.js";
-import { contextFindFn } from "../context-reads.js";
 import { projectionRowModule } from "../dispatch-emit.js";
+import { contextFindFn } from "../find-facade-name.js";
 import {
   apiFile,
   apiModule,

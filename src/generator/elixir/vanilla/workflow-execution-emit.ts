@@ -139,8 +139,8 @@ import {
 } from "../../_workflow/stmt-target.js";
 import type { ApiRoute } from "../api-emit.js";
 import { contextAliasOf } from "../context-alias.js";
-import { contextFindFn, contextQueryFn } from "../context-reads.js";
 import { contextHasDispatcher } from "../dispatch-emit.js";
+import { contextFindFn, contextQueryFn } from "../find-facade-name.js";
 import {
   apiFile,
   apiModule,

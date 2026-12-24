@@ -18,7 +18,7 @@ import { isEntityHistoryRead } from "../_walker/history-read.js";
 import { queryShape } from "../_walker/paged-query.js";
 import type { QueryViewRead } from "../_walker/target.js";
 import { walkerModelOf } from "../_walker/walker-model-enriched.js";
-import { contextFindFn } from "./context-reads.js";
+import { contextFindFn } from "./find-facade-name.js";
 import { registerBinding, renderExpr, type WalkContext } from "./heex-walker-core.js";
 
 /** Resolve the aggregate PascalCase name out of a `QueryView`

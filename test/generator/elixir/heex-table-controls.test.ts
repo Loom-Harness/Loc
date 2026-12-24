@@ -161,8 +161,8 @@ describe("HEEx table controls — the markup", () => {
     const live = await liveView(SCAFFOLD_SRC, "product_list_live.ex");
     // The paged envelope keys are the shared camelCase WIRE names, not snake
     // Elixir idiom — `@items.total_pages` would raise KeyError at render time.
-    expect(live).toContain("<.pager page={@page_num} total_pages={@items.totalPages} />");
-    expect(live).not.toContain("total_pages={@items.total_pages}");
+    expect(live).toContain("<.pager page={@page_num} total_pages={@product_page.totalPages} />");
+    expect(live).not.toContain("total_pages={@product_page.total_pages}");
   });
 });
 
@@ -189,8 +189,8 @@ describe("HEEx table controls — the handlers", () => {
     // back to 1, not raise (`String.to_integer/1` would) and not drive a
     // negative OFFSET.
     expect(live).toContain("case Integer.parse(to_string(page)) do");
-    expect(live).toContain("{n, _} when n > 0 -> n");
-    expect(live).toContain("assign(socket, :page_num, page_num)");
+    expect(live).toContain("{number, _} when number > 0 -> number");
+    expect(live).toContain("assign(socket, :page_num, page)");
     const pageClause = live.slice(live.indexOf('"__page"'));
     expect(pageClause).toContain("list_products(socket.assigns.page_num");
   });

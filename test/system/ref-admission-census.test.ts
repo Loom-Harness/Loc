@@ -82,7 +82,7 @@ const PROBE: Record<Backend, { file: (agg: string) => RegExp; probe: string }> =
   },
   vanilla: {
     file: (a) => new RegExp(`/${snake(a)}_repository\\.ex$`),
-    probe: "__admit_references()",
+    probe: "admit_references()",
   },
 };
 

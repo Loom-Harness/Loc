@@ -54,7 +54,7 @@ import {
   renderExprWith,
   type UnaryExpr,
 } from "../_expr/target.js";
-import { contextFindFn, contextQueryFn } from "./context-reads.js";
+import { contextFindFn, contextQueryFn } from "./find-facade-name.js";
 import { exPgInstantType } from "./vanilla/codec-spelling-ex.js";
 import { appModuleOf, guardErrorModule } from "./vanilla/denial.js";
 import { skipFiltersOption } from "./vanilla/read-scope-emit.js";

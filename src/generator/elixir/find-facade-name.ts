@@ -15,7 +15,7 @@
 
 import { pageMethodName, queryMethodName } from "../../ir/plan/query-method.js";
 import type { BoundedContextIR, RetrievalIR } from "../../ir/types/loom-ir.js";
-import { plural, snake, upperFirst } from "../../util/naming.js";
+import { plural } from "../../util/naming.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 
 const N = DOMAIN_NAMES.elixir;
@@ -35,27 +35,36 @@ const longFindFn = (find: string, aggregate: string): string =>
 const longQueryFn = (retrieval: string, aggregate: string): string =>
   `run_${N.stem(retrieval)}_${N.stem(aggregate)}`;
 
+/** `method`'s phrase with the collection in it: as it stands when it names the
+ *  collection, `ActiveOrder` → `ActiveOrders` when it opens with one row's name,
+ *  and behind the collection otherwise (`ByOwner` → `WalletsByOwner`). */
+function namingCollection(method: string, aggregate: string): string {
+  const one = N.type(aggregate);
+  const collection = N.type(plural(aggregate));
+  if (holds(method, collection) || holds(method, `${one}s`)) return method;
+  const opening = new RegExp(`^((?:(?!By|For|From|In|Of|On|With)[A-Z][a-z0-9]*)*?)${one}(?![a-z])`);
+  return opening.test(method)
+    ? method.replace(opening, (_, before: string) => `${before}${collection}`)
+    : `${collection}${method}`;
+}
+
 /** `WalletsByOwner` — the query, naming its collection. */
 function queryPhrase(ctx: BoundedContextIR, retrieval: string, aggregate: string): string {
-  const method = upperFirst(queryMethodName(ctx, retrieval)).replace(
+  const method = N.type(queryMethodName(ctx, retrieval)).replace(
     /^(?:FindAll|Find|Run)(?=[A-Z])/,
     "",
   );
-  const collection = upperFirst(plural(aggregate));
-  return holds(method, collection) ? method : `${collection}${method}`;
+  return namingCollection(method, aggregate);
 }
 
 /** The name a find would like on the context. */
 function findWish(ctx: BoundedContextIR, find: string, aggregate: string): string {
   const method = pageMethodName(ctx, aggregate, find);
   const page = /^page([A-Z]\w*)$/.exec(method);
-  if (page) {
-    const collection = upperFirst(plural(aggregate));
-    return snake(holds(page[1]!, collection) ? method : `page${collection}${page[1]}`);
-  }
+  if (page) return N.stem(`page${namingCollection(page[1]!, aggregate)}`);
   // `findByCode` reads one row: `find_order_by_code`.
   const by = /^((?:find|get)(?:Writable)?)(By[A-Z]\w*)$/.exec(method);
-  if (by) return snake(`${by[1]}${upperFirst(aggregate)}${by[2]}`);
+  if (by) return N.stem(`${by[1]}${N.type(aggregate)}${by[2]}`);
   return longFindFn(find, aggregate);
 }
 
@@ -70,7 +79,7 @@ const key = (aggregate: string, read: string): string => `${aggregate}.${read}`;
 function otherFunctions(ctx: BoundedContextIR): Set<string> {
   const names = new Set<string>();
   for (const agg of ctx.aggregates) {
-    const a = snake(agg.name);
+    const a = N.stem(agg.name);
     for (const verb of ["get", "create", "update", "delete", "destroy", "change"])
       names.add(`${verb}_${a}`);
     for (const n of [
@@ -82,12 +91,12 @@ function otherFunctions(ctx: BoundedContextIR): Set<string> {
     ])
       names.add(n);
     for (const op of [...agg.operations, ...(agg.creates ?? []), ...(agg.destroys ?? [])])
-      for (const n of [`${snake(op.name)}_${a}`, `can_${snake(op.name)}_${a}`])
+      for (const n of [`${N.stem(op.name)}_${a}`, `can_${N.stem(op.name)}_${a}`])
         names.add(n).add(`${n}_gate`);
-    for (const fn of agg.functions) names.add(snake(fn.name));
+    for (const fn of agg.functions) names.add(N.stem(fn.name));
   }
   for (const service of ctx.domainServices ?? [])
-    for (const op of service.operations) names.add(snake(op.name));
+    for (const op of service.operations) names.add(N.stem(op.name));
   return names;
 }
 
@@ -104,7 +113,7 @@ function readNames(ctx: BoundedContextIR): ReadNames {
       ? [
           {
             key: key(r.targetType.name, r.name),
-            wish: `find_${snake(queryPhrase(ctx, r.name, r.targetType.name))}`,
+            wish: `find_${N.stem(queryPhrase(ctx, r.name, r.targetType.name))}`,
             long: longQueryFn(r.name, r.targetType.name),
           },
         ]
@@ -154,9 +163,9 @@ export function queryModuleName(ctx: BoundedContextIR, r: RetrievalIR): string {
   const others = (ctx.retrievals ?? []).filter((o) => o !== r && o.name !== r.name);
   const clash = others.some(
     (o) =>
-      snake(o.name) === snake(phrase) ||
+      N.stem(o.name) === N.stem(phrase) ||
       (o.targetType.kind === "entity" &&
-        snake(queryPhrase(ctx, o.name, o.targetType.name)) === snake(phrase)),
+        N.stem(queryPhrase(ctx, o.name, o.targetType.name)) === N.stem(phrase)),
   );
   return clash ? declared : phrase;
 }

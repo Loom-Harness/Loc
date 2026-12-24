@@ -133,6 +133,6 @@ describe("elixir — the as-loaded workflow row is bound to a name mix may read"
         expect(reads, `${k}: \`${name}\` is read after being set`).toBe(1);
       }
     }
-    expect(bySuffix(files, "workflows/escalation.ex")).toContain("state = loom_state");
+    expect(bySuffix(files, "workflows/escalation.ex")).toContain("state = loaded");
   });
 });

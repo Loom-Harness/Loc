@@ -128,13 +128,13 @@ const CASES: { backend: string; path: string; expect: string[]; never: string[] 
   {
     backend: "elixir",
     path: "ae/lib/ae/shop/handlers/count_big.ex",
-    expect: ["{:ok, read_items} <- Context.run_find_all_by_big_item(n)", "Enum.count(read_items)"],
+    expect: ["{:ok, read_items} <- Shop.find_items_big(n)", "Enum.count(read_items)"],
     never: ["Enum.all?(items"],
   },
   {
     backend: "elixir",
     path: "ae/lib/ae/shop/handlers/sku_of.ex",
-    expect: ["{:ok, read_items} <- (case Context.get_item(item_id)", "{:ok, read_items.sku}"],
+    expect: ["{:ok, read_items} <- (case Shop.get_item(item_id)", "{:ok, read_items.sku}"],
     never: ["items.get_by_id"],
   },
 ];

@@ -48,15 +48,15 @@ import { camelId, opOperation, opUpdate, ELIXIR_RUNTIME as RT } from "../../_sym
 import type { SourceMapRecorder } from "../../_trace/sourcemap.js";
 import { declarationSubRegion, statementSubRegions } from "../../_trace/sourcemap.js";
 import { type ElixirChannelsCfg, opEmitsDurableEvent } from "../channels-emit.js";
+import { contextHasDispatcher } from "../dispatch-emit.js";
+import { opBodyStmtsDeep, opUsesCurrentUser, stmtUsesParam } from "../domain/predicates.js";
+import { renderReadingServiceContextFns } from "../domain-service-emit.js";
 import {
   contextFindFn,
   contextQueryFn,
   queryModuleName,
   repositoryReadFn,
-} from "../context-reads.js";
-import { contextHasDispatcher } from "../dispatch-emit.js";
-import { opBodyStmtsDeep, opUsesCurrentUser, stmtUsesParam } from "../domain/predicates.js";
-import { renderReadingServiceContextFns } from "../domain-service-emit.js";
+} from "../find-facade-name.js";
 import { areaNamespace, contextModuleFile, platformModule } from "../layout.js";
 import { createIsGuarded, destroyIsGuarded, unguardedName } from "../lifecycle-seam.js";
 import { type RenderCtx, renderExpr } from "../render-expr.js";

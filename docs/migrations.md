@@ -2021,7 +2021,7 @@ of which stored values were computed rather than entered.
 [RS-38](conformance-semantics.md) (wave C5 moment 5b, ledger `F2-W-06`) moved
 the Phoenix backend's declared `datetime` columns from `:utc_datetime` — Ecto's
 `timestamp(0)`, SECOND precision — to `timestamptz`, the microsecond column the
-other four backends already used, read through the `Loom.Datetime` Ecto type
+other four backends already used, read through the `<App>.Datetime` Ecto type
 (milliseconds on the wire). The MigrationsIR did not change: the column is still
 a `datetime`, and phase ⑨ derives **no** migration step for it. What changed is
 how the elixir migration emitter *renders* that column type, so:

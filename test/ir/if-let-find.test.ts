@@ -137,7 +137,7 @@ describe("if let — Repo.find(<Criterion>) option handling", () => {
     ["dotnet", "RunFindAllByActiveOrderAsync", "is not null"],
     ["java", "runFindAllByActiveOrder", "!= null"],
     ["python", "run_find_all_by_active_order", "is not None"],
-    ["elixir", "run_find_all_by_active_order", " if "],
+    ["elixir", "find_active_orders", " if "],
   ])("emits the criterion query + branch on %s", async (platform, method, branch) => {
     const files = await generateSystemFiles(SYSP(BODY, platform));
     const all = [...files.values()].join("\n");

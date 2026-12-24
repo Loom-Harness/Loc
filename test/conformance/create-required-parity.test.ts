@@ -113,9 +113,9 @@ describe("create-input required set — cross-backend parity", () => {
     // still LAND a value, or the `null: false` column turns the 422 into an
     // insert failure.  The enum default and the bare bool are the two shapes
     // the Ecto schema `default:` cannot carry.
-    expect(cs).toContain("|> __default(:lvl, :low)");
-    expect(cs).toContain("|> __default(:flag, false)");
-    expect(cs).toContain("|> __default(:onoff, true)");
+    expect(cs).toContain("|> put_default(:lvl, :low)");
+    expect(cs).toContain("|> put_default(:flag, false)");
+    expect(cs).toContain("|> put_default(:onoff, true)");
   });
 
   it("java — the annotated Create request required-set matches", async () => {

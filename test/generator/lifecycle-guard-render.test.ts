@@ -187,9 +187,9 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
       region: { file: "lib/d/warehouse.ex", from: "def delete_shipment(", to: "\n  end" },
       gate:
         "with :ok <- ensure(not is_nil(current_user) and " +
-        '(Enum.member?(current_user.permissions, "ops.manage") and record.quantity == 0), ' +
+        '(Enum.member?(current_user.permissions, "ops.manage") and shipment.quantity == 0), ' +
         '{:forbidden, "Forbidden: currentUser.permissions.contains(permissions.manage) && quantity == 0"}) do',
-      before: ["delete_shipment_unguarded(record)"],
+      before: ["delete_shipment_unguarded(shipment)"],
     },
     ungatedCreate: { file: "lib/d/warehouse.ex", from: "create_crate(", to: "\n  defdelegate" },
     principalOnlyDestroy: {
@@ -198,7 +198,7 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
         "with :ok <- ensure(not is_nil(current_user) and " +
         '(Enum.member?(current_user.permissions, "ops.manage")), ' +
         '{:forbidden, "Forbidden: currentUser.permissions.contains(permissions.manage)"}) do',
-      before: ["delete_crate_unguarded(record)"],
+      before: ["delete_crate_unguarded(crate)"],
     },
     extra: (files) => {
       const ctx = read(files, "lib/d/warehouse.ex");
@@ -212,20 +212,20 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
       expect(ctx).not.toMatch(/defdelegate create_shipment\(/);
       expect(ctx).not.toMatch(/defdelegate delete_shipment\(/);
       expect(ctx).toContain("def create_shipment(attrs, current_user \\\\ nil) do");
-      expect(ctx).toContain("def delete_shipment(record, current_user \\\\ nil) do");
+      expect(ctx).toContain("def delete_shipment(shipment, current_user \\\\ nil) do");
       // The DestroyForm seam (`destroy_<agg>!/2`) gates too, and raises on
       // denial — a bang function's contract, and the same fail-closed answer its
       // existing missing-row path gives.
       const bang = region(ctx, "def destroy_shipment!(", "\n  end");
       expect(bang).toContain("{:error, {:forbidden, detail}} -> raise detail");
       expect(indexOfOrThrow(bang, "ensure(")).toBeLessThan(
-        indexOfOrThrow(bang, "D.Repo.delete!(record)"),
+        indexOfOrThrow(bang, "D.Repo.delete!(shipment)"),
       );
       // The CONTROLLER's job is now to thread the principal and answer the typed
       // denial — not to hold the gate.
       const controller = read(files, "/shipment_controller.ex");
       expect(controller).toContain("Warehouse.create_shipment(params, current_user)");
-      expect(controller).toContain("Warehouse.delete_shipment(record, current_user)");
+      expect(controller).toContain("Warehouse.delete_shipment(shipment, current_user)");
       expect(controller).toContain("{:error, {:forbidden, detail}} ->");
       // An UNGATED create keeps its delegate byte-for-byte — the control that
       // catches "make every write a guarded function".
@@ -245,7 +245,7 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
         "defdelegate create_shipment_unguarded(attrs), to: D.Warehouse.ShipmentRepository, as: :insert",
       );
       expect(ctx).toContain(
-        "defdelegate delete_shipment_unguarded(record), to: D.Warehouse.ShipmentRepository, as: :delete",
+        "defdelegate delete_shipment_unguarded(shipment), to: D.Warehouse.ShipmentRepository, as: :delete",
       );
       // The guarded function delegates THROUGH the unguarded one, so there is
       // exactly one write path and the gate cannot be skipped by editing one.

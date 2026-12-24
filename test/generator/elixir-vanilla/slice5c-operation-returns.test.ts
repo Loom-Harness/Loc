@@ -58,9 +58,9 @@ describe("vanilla — T2.c operation-return emit", () => {
   it("context fn returns a tagged result; error variant carries its fields", async () => {
     const ctx = get(await files(), "lib/api/orders.ex");
     expect(ctx).toContain(
-      "def reserve_order(%Api.Orders.Order{} = record, params) when is_map(params) do",
+      "def reserve_order(%Api.Orders.Order{} = order, params) when is_map(params) do",
     );
-    expect(ctx).toContain('{:error, "NotFound", %{resource: record.code}}');
+    expect(ctx).toContain('{:error, "NotFound", %{resource: order.code}}');
     // typed result spec
     expect(ctx).toContain("{:ok, term()} | {:error, binary(), map()}");
   });

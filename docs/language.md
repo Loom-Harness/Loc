@@ -559,7 +559,7 @@ def is_at(self, pier: str, position: int) -> bool:
 
 Java renders `Objects.equals(this.berth, new Berth(pier, position))`, .NET
 `this.Berth == new Berth(pier, position)` (record equality), Elixir
-`Loom.ValueObject.equal?(record.berth, %{pier: pier, position: position})` — value
+`<App>.ValueObject.equal?(ship.berth, %{pier: pier, position: position})` — value
 equality across the shapes an Elixir value object takes (a column value, a
 constructor map, a collection-element struct; decimals by value, not scale).
 
@@ -775,8 +775,8 @@ e.hits = 0;
 
 ```elixir
 # Elixir — Ticket changeset, ahead of validate_required
-|> __default(:opened_at, Loom.Datetime.normalize(DateTime.utc_now()))
-|> __default(:hits, 0)
+|> put_default(:opened_at, App.Datetime.normalize(DateTime.utc_now()))
+|> put_default(:hits, 0)
 ```
 
 The other types have no honest seed: `money` has no currency, an enum has no

@@ -202,8 +202,8 @@ export function stampInsertTicket<T extends Record<string, unknown>>(row: T, agg
 ```elixir
 # elixir — lib/api/ticketing/ticket_repository.ex: the changeset with its changes applied
 |> then(fn cs ->
-  record = Ecto.Changeset.apply_changes(cs)
-  Ecto.Changeset.put_change(cs, :due_at, Loom.Datetime.normalize(DateTime.add(DateTime.utc_now(), ((Api.Ticketing.sla_hours(record)) * 3600000), :millisecond)))
+  ticket = Ecto.Changeset.apply_changes(cs)
+  Ecto.Changeset.put_change(cs, :due_at, Api.Datetime.normalize(DateTime.add(DateTime.utc_now(), ((Api.Ticketing.sla_hours(ticket)) * 3600000), :millisecond)))
 end)
 ```
 

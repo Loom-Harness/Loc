@@ -262,12 +262,12 @@ describe("realtime SSE wire — vanilla Phoenix (delivery: broadcast)", () => {
       "realtime_controller.ex",
     );
     // RS-12 fixed money scale (a JSON string) / RS-24 plain decimal (a number).
-    expect(ctrl).toContain(`"total" => __money_round(event.total)`);
-    expect(ctrl).toContain(`"rate" => __decimal_num(event.rate)`);
+    expect(ctrl).toContain(`"total" => round_money(event.total)`);
+    expect(ctrl).toContain(`"rate" => decimal_to_number(event.rate)`);
     expect(ctrl).toContain(
-      "defp __money_round(%Decimal{} = dec), do: Decimal.round(dec, 4, :half_even)",
+      "defp round_money(%Decimal{} = dec), do: Decimal.round(dec, 4, :half_even)",
     );
-    expect(ctrl).toContain("defp __decimal_num(%Decimal{} = dec), do: Decimal.to_float(dec)");
+    expect(ctrl).toContain("defp decimal_to_number(%Decimal{} = dec), do: Decimal.to_float(dec)");
   });
 
   it("emits nothing for a queue-only channel (byte-identical, no route, no pipeline)", async () => {

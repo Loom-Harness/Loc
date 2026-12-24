@@ -873,13 +873,13 @@ const salesByVisibility = useSalesByVisibility();
 ```
 
 ```heex
-<%!-- phoenix — rows are already a server assign; LoomChart draws inline SVG, no JS --%>
+<%!-- phoenix — rows are already a server assign; Chart draws inline SVG, no JS --%>
 defp load_sales_by_visibility(socket) do
   Lv.Shop.QueryProjections.SalesByVisibility.run(current_user)
   |> Enum.map(fn row -> %{visibility: row.visibility, product_count: row.productCount, revenue: row.revenue} end)
 end
 …
-<LvWeb.Components.LoomChart.chart kind="bar" rows={@sales_by_visibility} x={:visibility} y={:revenue} label="Bar chart of SalesByVisibility: revenue by visibility" />
+<LvWeb.Components.Chart.chart kind="bar" rows={@sales_by_visibility} x={:visibility} y={:revenue} label="Bar chart of SalesByVisibility: revenue by visibility" />
 ```
 
 ```fsharp

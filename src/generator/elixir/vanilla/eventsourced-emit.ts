@@ -68,9 +68,9 @@ import { domainFloorPointer } from "../../_i18n/domain-floor.js";
 import { floorRuleText } from "../../_i18n/rule-text.js";
 import { ELIXIR_RUNTIME as RT } from "../../_symbols/plan.js";
 import { type ElixirChannelsCfg, elixirDispatchCall } from "../channels-emit.js";
-import { contextFindFn, repositoryReadFn } from "../context-reads.js";
 import { contextHasDispatcher } from "../dispatch-emit.js";
 import { opUsesCurrentUser } from "../domain/predicates.js";
+import { contextFindFn, repositoryReadFn } from "../find-facade-name.js";
 import { apiModule, areaNamespace, contextFile, webPlatformModule } from "../layout.js";
 import {
   elixirPagedSort,

@@ -198,7 +198,7 @@ const FUNCTION_WORDS: Readonly<Record<string, string>> = {
   vo_errors: "value_object_errors",
   vo_value: "normalize_value",
   wf_leaf: "cast_leaf",
-  wf_param: "cast_param",
+  wf_param: "cast_workflow_param",
 };
 
 /** Functions and macros a generated module may have in scope without defining
@@ -301,6 +301,8 @@ function subjectOf(
   end: number,
   types: ReadonlySet<string>,
 ): string | undefined {
+  // A context's `Dispatch` and `Bus` take a command's record, not an aggregate.
+  if (/\/(?:dispatch|bus)\.ex$/.test(path)) return undefined;
   const text = src.slice(unit.from, end);
   const known = (name: string | undefined): string | undefined =>
     name !== undefined && types.has(name) ? name : undefined;
@@ -324,7 +326,7 @@ function subjectOf(
     ),
   );
   if (calls.size === 1) return [...calls][0];
-  const fn = unit.defines?.replace(/[?!]$/, "") ?? "";
+  const fn = unit.defines?.replace(/(?:_unguarded)?[?!]?$/, "") ?? "";
   // `serialize_order_line(record)` takes the part, not the file's aggregate.
   if (/^_*serialize_\w/.test(fn)) return tail(fn.replace(/^_+/, "")) ?? RECORD;
   // `def top_up_wallet!(record)`.
@@ -386,7 +388,7 @@ export function spellElixirNames(
     if (holders.every((n) => isFree(word, n))) shared.set(name, word);
   }
 
-  const out = new Map<string, string>();
+  const changed = new Map<string, string>();
   scanned.forEach(({ path, src, tokens }, file) => {
     const functions = new Map(shared);
     const used = new Set(definers[file]!.public.flatMap((n) => shared.get(n) ?? []));
@@ -444,7 +446,7 @@ export function spellElixirNames(
       text += src.slice(at, e.at) + e.text;
       at = e.at + e.length;
     }
-    out.set(path, text + src.slice(at));
+    changed.set(path, text + src.slice(at));
   });
-  return out;
+  return changed;
 }

@@ -285,7 +285,7 @@ describe("a value-object leaf is emitted as the column the schema wrote", () => 
     // — the assertion is "not the bare outermost name", per backend.
     ["dotnet", /[Pp]rice\.[Aa]mount/],
     ["java", /price\.amount/],
-    ["elixir", /sum\(record\.price_amount\)/],
+    ["elixir", /sum\(order\.price_amount\)/],
   ] as const)(
     "%s",
     async (platform, expected) => {
