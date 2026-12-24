@@ -99,13 +99,16 @@ function methodBody(file: string, name: string): string {
   return file.slice(start, file.indexOf("\n  }\n", start) + 4);
 }
 
-/** Every `run…` name the routes call on `<handle>.` in the emitted http layer. */
+/** Every criterion read (`find<Criterion>`) the routes call on `<handle>.` in the
+ *  emitted http layer; the plain list and by-id reads take no criterion. */
 function calledRuns(files: Map<string, string>, handle: string): string[] {
   const http = [...files.entries()]
     .filter(([k]) => /\/(shelf-api|host)\/.*\.ts$/.test(k))
     .map(([, v]) => v)
     .join("\n");
-  return [...http.matchAll(new RegExp(`\\b${handle}\\.(find\\w+)\\(`, "g"))].map((m) => m[1]!);
+  return [...http.matchAll(new RegExp(`\\b${handle}\\.(find\\w+)\\(`, "g"))]
+    .map((m) => m[1]!)
+    .filter((name) => name !== "findAll" && name !== "findById");
 }
 
 const AGGS = [
