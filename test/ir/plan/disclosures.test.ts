@@ -22,9 +22,12 @@ system Clinic {
     sensitivity { pii, phi }
     context Wards has handlers {
       valueObject Address { street: string sensitive(pii)  town: string }
+      valueObject Allergy { drug: string sensitive(phi)  note: string sensitive(phi) internal }
+      valueObject Chart { allergy: Allergy sensitive(pii)  next: Chart? }
       aggregate Patient has crud {
         name: string sensitive(pii) ${M}
         home: Address ${M}
+        chart: Chart ${M}
         derived greeting: string = "Dear " + name
         derived initial: string = exposed(name)
         operation admit() { emit Admitted { patient: id, reason: "x" } }
@@ -129,6 +132,9 @@ describe("what an entry discloses", () => {
     const patient = [
       "Patient: Patient.name[name,greeting,initial]=row",
       "Patient: Address.street[home]=row",
+      "Patient: Chart.allergy[chart]=row",
+      // Under a tag of its own, so a tagged holder does not stand for it.
+      "Patient: Allergy.drug[chart]=row",
     ];
     expect(at("/patients/{id}")).toEqual(patient);
     expect(at("/patients")).toEqual(patient);

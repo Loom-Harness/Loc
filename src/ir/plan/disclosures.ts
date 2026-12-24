@@ -41,6 +41,7 @@ import { labelledAnswers } from "./mask-answers.js";
 import type { MaskPoint } from "./mask-points.js";
 import { type MaskScope, maskScope } from "./mask-scope.js";
 import type { ServedShape } from "./read-observers.js";
+import { sensitivePaths } from "./sensitive-paths.js";
 
 /** Whose data a tagged field is: the row that holds it, or the row its `X id`
  *  field names. */
@@ -163,19 +164,18 @@ function carry(
   out.set(key, seen);
 }
 
-/** The tagged fields inside a value object of type `t`, as `<VO>.<field>`. */
-function insideValue(t: TypeIR, ctx: BoundedContextIR, seen = new Set<string>()): string[] {
-  if (t.kind === "optional") return insideValue(t.inner, ctx, seen);
-  if (t.kind === "array") return insideValue(t.element, ctx, seen);
-  if (t.kind !== "valueobject" || seen.has(t.name)) return [];
-  seen.add(t.name);
-  const vo = ctx.valueObjects.find((v) => v.name === t.name);
-  return (vo?.fields ?? []).flatMap((f) => [
-    ...(isTagged(f) && f.access !== "internal" && f.access !== "secret"
-      ? [`${t.name}.${f.name}`]
-      : []),
-    ...insideValue(f.type, ctx, seen),
-  ]);
+/** The tagged fields inside the value object `f` holds, as `<VO>.<field>`.
+ *  `sensitivePaths` ends at a tagged field, which covers all it holds; an
+ *  observer picks by tag, so what a tagged field holds under another tag is
+ *  looked for too. */
+function insideValue(f: FieldIR, ctx: BoundedContextIR, seen = new Set<string>()): string[] {
+  return sensitivePaths({ fields: [{ ...f, sensitivity: undefined }] }, ctx).flatMap((p) => {
+    const key = `${p.owner?.name}.${p.field.name}`;
+    const hidden = p.readers.slice(1).some((r) => r.access === "internal" || r.access === "secret");
+    if (hidden || seen.has(key)) return [];
+    seen.add(key);
+    return [key, ...insideValue(p.field, ctx, seen)];
+  });
 }
 
 /** One served member of `owner`: what it carries itself, and what a value
@@ -189,7 +189,7 @@ function carryMember(
 ): void {
   for (const key of tagScope(ctx).memberLabel(owner.name, member).keys()) carry(out, key, as, {});
   const field = owner.fields.find((f) => f.name === member);
-  if (field) for (const key of insideValue(field.type, ctx)) carry(out, key, as, { via: field });
+  if (field) for (const key of insideValue(field, ctx)) carry(out, key, as, { via: field });
 }
 
 /** What the response rows of `agg` carry, its contained parts' included. */

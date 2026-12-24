@@ -57,7 +57,7 @@ describe("the snapshot plan", () => {
     const loom = await enriched("node", USES);
     const ctx = loom.systems[0]!.subdomains[0]!.contexts[0]!;
     const patient = ctx.aggregates.find((a) => a.name === "Patient")!;
-    const members = snapshotMembers(ctx.payloads, patient);
+    const members = snapshotMembers(ctx, patient);
     expect(members.map((m) => [m.name, m.sensitive])).toEqual([
       ["name", false],
       ["diagnosis", true],

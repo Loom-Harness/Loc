@@ -8,11 +8,15 @@
 // (redacted at the response boundary for every caller the predicate does not
 // admit), or `internal` / `secret` (never served).  A tagged field with none of
 // the three would be sent in cleartext to every caller allowed to read its
-// aggregate, so the model is refused.
+// aggregate, so the model is refused.  The rule holds at every depth
+// (`sensitivePaths`): any field on the path to the tagged one may declare the
+// protection.  A value object's own field takes no mask
+// (`loom.mask-value-object-field`), so there the message points at its holder.
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { declaredReadObservers } from "../../plan/read-observers.js";
+import { sensitivePathName, sensitivePaths } from "../../plan/sensitive-paths.js";
 import type {
   EnrichedBoundedContextIR,
   EnrichedLoomModel,
@@ -46,24 +50,35 @@ export function validateSensitiveServed(loom: EnrichedLoomModel, diags: LoomDiag
 
   for (const { prefix, ctx } of scoped) {
     for (const agg of ctx.aggregates) {
-      for (const f of agg.fields) {
-        const tags = f.sensitivity;
-        if (!tags || tags.length === 0) continue;
-        // Never served on a read.
-        if (f.access && NOT_DISCLOSED_ON_READ.has(f.access)) continue;
-        // Redacted at the response boundary for every caller the mask does not
-        // admit (authorization.md 5).
-        if (f.maskUnless) continue;
+      for (const p of sensitivePaths(agg, ctx)) {
+        // Never served on a read, or redacted at the response boundary for every
+        // caller the mask does not admit (authorization.md 5): the tagged field
+        // itself, or one that holds it.
+        const protectedBy = (f: FieldIR): boolean =>
+          (f.access !== undefined && NOT_DISCLOSED_ON_READ.has(f.access)) ||
+          f.maskUnless !== undefined;
+        if (p.readers.some(protectedBy)) continue;
+        const tags = p.field.sensitivity!.join(", ");
+        const path = sensitivePathName(p);
         diags.push({
           severity: "error",
           code: "loom.sensitive-served-unmasked",
-          message: diagMessage("loom.sensitive-served-unmasked", {
-            field: f.name,
-            aggregate: agg.name,
-            tags: tags.join(", "),
-          }),
-          source: `${prefix}${ctx.name}/${agg.name}.${f.name}`,
-          origin: f.origin,
+          message:
+            p.owner?.kind === "valueobject"
+              ? diagMessage("loom.sensitive-served-unmasked#value-object", {
+                  field: path,
+                  aggregate: agg.name,
+                  holder: p.owner.holder,
+                  valueObject: p.owner.name,
+                  tags,
+                })
+              : diagMessage("loom.sensitive-served-unmasked", {
+                  field: path,
+                  aggregate: agg.name,
+                  tags,
+                }),
+          source: `${prefix}${ctx.name}/${agg.name}.${path}`,
+          origin: p.field.origin,
         });
       }
     }
