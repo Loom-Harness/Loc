@@ -31,7 +31,7 @@ import {
   TENANT_OWNED_TENANT_ID_FIELD,
 } from "../ir/util/tenant-stance.js";
 import { walkExprChildren, walkExprDeep, walkWorkflowStmtsDeep } from "../ir/util/walk.js";
-import { AUDIT_ENTRY_AGGREGATE } from "../util/builtin-type-names.js";
+import { ACCESS_RECORD, AUDIT_ENTRY_AGGREGATE } from "../util/builtin-type-names.js";
 import { snake, workflowStateTableName } from "../util/naming.js";
 import { routeSegmentFor, tableNameFor } from "../util/storage-names.js";
 
@@ -165,6 +165,9 @@ export interface SweepFacts {
     readonly table: string;
     readonly roles: Readonly<Record<string, readonly string[]>>;
   };
+  /** The table of the built-in `AccessRecord`: one row per entry into a tenant
+   *  by a caller of another one, stored in the tenant he entered. */
+  readonly accessRecords?: string;
   readonly tables: readonly TableFacts[];
   /** The rows a predicate asks about across a read gate. */
   readonly asks: readonly AskedRow[];
@@ -271,6 +274,7 @@ export function sweepFacts(
       predicates.push(...requiresOf(h.statements));
     }
   }
+  const entries = pool.find((a) => a.builtin && a.name === ACCESS_RECORD);
   return {
     deployable: deployable.name,
     signIn: deployable.auth?.required === true,
@@ -289,6 +293,7 @@ export function sweepFacts(
           },
         }
       : {}),
+    ...(entries ? { accessRecords: tableOf(entries, pool) } : {}),
     tables,
     asks: contexts.flatMap((c) => asksOf(c, contexts)),
     predicates,
