@@ -601,6 +601,32 @@ describe("e2e calls — an argument the request never carries", () => {
     expect(await codesFor("let r = api.widgets.getById()")).toEqual(["loom.e2e-call-arity"]);
   });
 
+  it("refuses a page object of no row", async () => {
+    const ui = async (call: string) => {
+      const { model, errors } = await parseString(`
+        system S {
+          subdomain D { context C has handlers {
+            aggregate Bin has crud { n: int  operation bump() { n := n + 1 } }
+          } }
+          api A has routes(of: D)
+          ui W has scaffold(subdomains: [D], api: [A]) { }
+          storage pg { type: postgres }
+          resource st { for: C, kind: state, use: pg }
+          deployable d { platform: node, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+          deployable w { platform: web, design: shadcn, targets: d, ui: W, port: 4001 }
+          test e2e "t" against w { let b = ui.bins.create({ n: 1 })  ${call} }
+        }
+        language Domain { term Bin { plural: Bins } }`);
+      expect(errors).toEqual([]);
+      return validateLoomModel(toLoomModel(model))
+        .filter((d) => d.severity === "error")
+        .map((d) => d.code);
+    };
+    expect(await ui("let r = ui.bins.getById(b)  ui.bins.bump(b)")).toEqual([]);
+    expect(await ui("let r = ui.bins.getById()")).toEqual(["loom.e2e-call-arity"]);
+    expect(await ui("ui.bins.bump()")).toEqual(["loom.e2e-call-arity"]);
+  });
+
   it("NON-VACUITY: the declared shapes are clean", async () => {
     expect(
       await codesFor(`${MADE}  let r = api.widgets.getById(w)  let l = api.widgets.all()`),

@@ -100,6 +100,8 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/names.ts
   // ----------------------------------------------------------------------
+  "loom.unknown-name#not-callable": (p: { name: unknown; what: unknown }) =>
+    `'${p.name}' names ${p.what}, not a function. Write it without the parentheses, or call a function.`,
   "loom.duplicate-declaration": (p: { ctx: unknown; kind: unknown; name: unknown }) =>
     `context '${p.ctx}' declares ${p.kind} '${p.name}' twice, and a use of the name finds only one. Rename or remove one.`,
   "loom.duplicate-operation": (p: { name: unknown; owner: unknown }) =>

@@ -100,8 +100,8 @@ import {
   checkPermissionImplies,
   checkPolicyFns,
   checkPortOperationKinds,
-  checkPredicateSlotArgs,
   checkPrimitiveConversions,
+  checkPrimitiveTargets,
   checkProjectSingletons,
   checkPublished,
   checkQueueStatsName,
@@ -156,6 +156,7 @@ import {
   checkValueMenus,
   checkValueObject,
   checkValueObjectCycles,
+  checkValueSites,
   checkWorkflowExplicitSave,
 } from "./validators/index.js";
 import { withModelContentsCache } from "./validators/model-contents.js";
@@ -331,13 +332,12 @@ export class DddValidator {
     // field but whose value type mismatches (`Order.create(qty: "abc")` where
     // `qty: int`) — the factory analogue of construction-field-type.
     guard("factory-create-field-types", model, () => checkFactoryCreateFieldTypes(model, accept));
+    // Every value flowing into a declared slot: record entries, `send` fields,
+    // call arguments.
     guard("value-object-cycles", model, () => checkValueObjectCycles(model, accept));
+    guard("primitive-targets", model, () => checkPrimitiveTargets(model, accept));
     guard("stamp-fields", model, () => checkStampFields(model, accept));
-    // Per-argument TYPE checks at the predicate-bearing
-    // expression slots the statement/expression walk never reaches: find
-    // `where`/`requires`, retrieval `where`, criterion / policy-fn bodies, and
-    // operation `requires`/`when` gates.  (Predicate arity is already model-wide.)
-    guard("predicate-slot-args", model, () => checkPredicateSlotArgs(model, accept));
+    guard("value-sites", model, () => checkValueSites(model, accept));
     // A save-time precondition is a predicate on every aggregate it reaches.
     guard("save-preconditions", model, () => checkSavePreconditions(model, accept));
     // Store-action calls (`Cart.add(42)`) in page/component/store action bodies —

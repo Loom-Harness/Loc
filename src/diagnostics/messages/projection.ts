@@ -321,6 +321,14 @@ export const messages = {
     `projection '${p.name}' is keyed by '${p.correlationField}', ` +
     `which is not id-shaped.  A projection's routing key must be an 'id' field ` +
     `(the row's primary key), e.g. '${p.correlationField}: <Aggregate> id'.`,
+  "loom.projection-select-type": (p: {
+    projection: unknown;
+    field: unknown;
+    declared: unknown;
+    actual: unknown;
+    branch?: unknown;
+  }) =>
+    `projection '${p.projection}' declares '${p.field}: ${p.declared}', but its select answers '${p.actual}'.${misfitBranch(p.branch)}`,
   "loom.projection-duplicate-on": (p: { name: unknown; param: unknown; event: unknown }) =>
     `projection '${p.name}' declares more than one 'on(${p.param}: ${p.event})' handler. ` +
     `Fold each event type in a single handler.`,

@@ -64,6 +64,7 @@ export { checkPayloads } from "./payload.js";
 export { checkPermissionImplies } from "./permissions.js";
 export { checkPolicyFns } from "./policy-fn.js";
 export { checkPortOperationKinds } from "./port.js";
+export { checkPrimitiveTargets } from "./primitive-target.js";
 export { checkForeignInternal, checkPublished } from "./published.js";
 export { checkQueueStatsName } from "./queue-stats.js";
 export { checkRateLimits } from "./rate-limit.js";
@@ -84,10 +85,8 @@ export {
   checkAssignOrCall,
   checkCallStmt,
   checkComponentPropTypes,
-  checkConstructionArgTypes,
   checkEmit,
   checkOperation,
-  checkPredicateSlotArgs,
   checkStatement,
   checkStoreActionCallArgs,
   checkTestBodyCallArgs,
@@ -153,4 +152,5 @@ export { checkUnions } from "./unions.js";
 export { checkUseHandles } from "./use-handle.js";
 export { checkValueMenus } from "./value-menus.js";
 export { checkValueObjectCycles } from "./value-object-cycle.js";
+export { checkValueSites } from "./value-sites.js";
 export { checkWorkflowExplicitSave } from "./workflow-explicit-save.js";

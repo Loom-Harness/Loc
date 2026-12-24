@@ -173,7 +173,7 @@ describe("call statements — every position against every head", () => {
     ["commandHandler", 'let x = Item.create(name: "a")'],
     ["workflowCreate", 'send CreateItemCommand { name: "a" }'],
     ["workflowIf", "let o = Item.get(k) send UpdateItemCommand { id: k, name: o.name }"],
-    ["contextTest", "let x = Item.get(k)"],
+    ["contextTest", 'let x = Item.get("00000000-0000-0000-0000-000000000001")'],
     ["unitTest", 'let x = Item.create(name: "a")'],
   ] as const)("the fix the message recommends validates: %s `%s`", async (pos, s) => {
     expect(await errors(model(pos, s))).toEqual([]);

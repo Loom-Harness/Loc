@@ -58,6 +58,14 @@ export const messages = {
     `'${p.name}' has no create-input field '${p.name2}'.` +
     didYouMean(p.suggestion) +
     (p.size ? ` Create inputs: ${p.createInput}.` : ""),
+  "loom.create-field-type#type": (p: {
+    name: unknown;
+    name2: unknown;
+    expected: unknown;
+    actual: unknown;
+    branch?: unknown;
+  }) =>
+    `'${p.name}.create' field '${p.name2}' expects '${p.expected}' but got '${p.actual}'.${misfitBranch(p.branch)}`,
   "loom.create-field-type": (p: {
     name: unknown;
     name2: unknown;

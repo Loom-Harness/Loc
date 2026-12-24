@@ -1,0 +1,4 @@
+system S { subdomain D {
+  context Pricing { domainService Rates { operation twice(n: int): int { return n * 2 } } }
+  context Sales { queryHandler Quote(n: int): int { return Rates.twice(n) } }
+} }

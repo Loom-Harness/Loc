@@ -45,6 +45,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.when-references-op-param":
     "06-behavior-and-statements.md#when-also-auto-exposes-get-idcan_op",
   "loom.for-placement": "06-behavior-and-statements.md#for--if-let--workflow-bodies-only",
+  "loom.if-not-bool": "06-behavior-and-statements.md#if--the-boolean-branch",
   "loom.if-let-placement": "06-behavior-and-statements.md#for--if-let--workflow-bodies-only",
   "loom.unmapped-error-status":
     "09-payloads-and-unions.md#error--httpstatus--exception-less-problemdetails",

@@ -47,6 +47,7 @@ import {
   isPolicyDecl,
   isProperty,
   isRetrieval,
+  isStateBlock,
   isSystem,
   isValueObject,
 } from "./generated/ast.js";
@@ -452,6 +453,12 @@ export function absentRecordMember(recvType: Ty, name: string): string | undefin
         ? undefined
         : typeToString(t);
     case "record": {
+      if (t.shape.of === "store") {
+        const has = t.shape.ref.decls.some((d) =>
+          isStateBlock(d) ? d.fields.some((f) => f.name === name) : d.name === name,
+        );
+        return has ? undefined : t.shape.ref.name;
+      }
       const r = declaredRecord(t);
       switch (r?.of) {
         case "aggregate":

@@ -89,6 +89,7 @@ import {
   validateReactorGates,
   validateTimerTenantReads,
 } from "./checks/reactor-principal-checks.js";
+import { validateRemoteCallArgs } from "./checks/remote-call-args-checks.js";
 import { validateMemberRepositoryAccess } from "./checks/repo-access-checks.js";
 import { validateReservedFieldNames } from "./checks/reserved-field-name-checks.js";
 import { validateReservedSurfaces } from "./checks/reserved-surfaces.js";
@@ -506,6 +507,7 @@ function validateLoomModelIn(
     validateRawSeedColumns(c, diags);
     validateSeedFieldNames(c, diags);
     validateSeedRequiredFields(c, diags);
+    validateRemoteCallArgs(c, diags);
     validatePagedParamNames(c, diags);
     validateUnknownRepositoryReads(c, diags);
     validateHistoryReads(c, diags);

@@ -110,7 +110,7 @@ const POSITIVE_CASES: Record<string, Case> = {
   "ProjectionOnIR.statements": {
     body: `projection Board keyed by orderRef {
       orderRef: Order id
-      blob: string
+      blob: json?
       on(e: OrderPlaced) { blob := salesFiles.get("x") }
     }`,
   },

@@ -178,7 +178,11 @@ function checkCall(
       code: "loom.repo-find-retrieval",
     });
   }
-  if (verb === "all" && positional && !queryRefOf(positional)) {
+  // A handler's unknown `Name(…)` is `loom.workflow-run-unknown-retrieval`'s.
+  const query = queryRefOf(positional);
+  const unknownQuery =
+    query && kind === "value" && AstUtils.getContainerOfType(s, isDomainService) !== undefined;
+  if (verb === "all" && positional && (!query || unknownQuery)) {
     accept("error", diagMessage("loom.repo-all-arg", { receiver }), {
       node: s,
       code: "loom.repo-all-arg",

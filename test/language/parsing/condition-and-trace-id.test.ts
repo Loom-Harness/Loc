@@ -9,7 +9,7 @@ import { parseErrorsOf, parseString } from "../../_helpers/parse.js";
 
 const body = (statement: string) => `context C {
   valueObject P { n: int }
-  aggregate O { qty: int  spare: int?  note: string?  alt: string  b: bool  p: P
+  aggregate O { qty: int  spare: int?  note: string?  alt: string  flag: bool?  b: bool  p: P
     operation go(a: int, x: int) { ${statement} } } }`;
 
 async function errorsOf(source: string): Promise<string[]> {
@@ -56,9 +56,9 @@ describe("a trace id, in each place the grammar takes one", () => {
 
 describe("`??` in an `if` condition", () => {
   it("binds as it does in any expression", async () => {
-    const inIf = await chain('if note ?? alt == "x" { qty := 1 }');
-    expect(inIf).toEqual(await chain('let y = note ?? alt == "x"'));
-    expect(inIf).toEqual({ ops: ["??"], operands: ["note", 'alt == "x"'] });
+    const inIf = await chain('if flag ?? alt == "x" { qty := 1 }');
+    expect(inIf).toEqual(await chain('let y = flag ?? alt == "x"'));
+    expect(inIf).toEqual({ ops: ["??"], operands: ["flag", 'alt == "x"'] });
   });
 
   it("chains, and leaves the body to the `if`", async () => {

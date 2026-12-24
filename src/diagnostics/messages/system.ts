@@ -453,6 +453,10 @@ export const messages = {
     `resource '${p.name}' (sourceType '${p.sourceType}') does not offer ` +
     `${p.missing} required by context ` +
     `'${p.contextName}' for kind '${p.kind}'.`,
+  "loom.resource-api-args": (p: { name: unknown; takes: unknown; got: unknown }) =>
+    `'${p.name}' takes ${p.takes || "no argument"}, and the call passes ${p.got} argument(s).`,
+  "loom.resource-api-args#optional": (p: { name: unknown }) =>
+    `'${p.name}' names its row by its first argument, and the value passed may be absent. Test it first: 'if x != null { … }', or make it required.`,
   "loom.resource-api-unserved": (p: { name: unknown; apiName: unknown }) =>
     `resource '${p.name}' binds api '${p.apiName}', but no backend deployable serves it, ` +
     `so its address cannot be derived.  Add 'serves: ${p.apiName}' to the deployable that hosts it.`,

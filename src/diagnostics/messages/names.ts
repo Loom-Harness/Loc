@@ -56,6 +56,8 @@ export const messages = {
     `ui '${p.ui}' listens to both '${p.first}.${p.name}' and '${p.context}.${p.name}'. ` +
     `A live event arrives under the bare name '${p.name}', so each handler would run for both. ` +
     `Rename one of the two events.`,
+  "loom.foreign-service-call": (p: { name: unknown; home: unknown; here: unknown }) =>
+    `'${p.name}' is a domain service of context '${p.home}', and a service is called in its own context only. Declare the calculation in '${p.here}', or as a \`function\` at the root of the file, which every context calls.`,
   "loom.foreign-internal-declaration": (p: {
     here: unknown;
     name: unknown;

@@ -601,13 +601,11 @@ export class Elaborator {
         // it by the validator (`loom.let-type-mismatch`).
         // A `let` bound to a `send` has no expression: its type is the sent
         // record's handler result (`sendAnswer`).
+        const answer = n.send && this.sendResultTy(n.send, block);
+        if (n.send && answer) this.types.set(n.send, answer);
         const t = n.type
           ? this.resolveType(n.type, block)
-          : n.expr
-            ? (this.types.get(n.expr) ?? Ty.unknown("no-rule"))
-            : n.send
-              ? this.sendResultTy(n.send, block)
-              : Ty.unknown("no-rule");
+          : ((n.expr ? this.types.get(n.expr) : answer) ?? Ty.unknown("no-rule"));
         block.bind(n.name, t, n, "let");
       }
     }
@@ -1775,6 +1773,25 @@ export class Elaborator {
     this.synthAgainst(state, scope, Ty.record({ of: "fields", name, fields }));
   }
 
+  /** Does the operation `opId` of an api act on one row, named by its first
+   *  argument (`getOrderById(id)`, `destroyOrder(id)`, `shipOrder(id, …)`)? */
+  apiRowOperation(api: Api, opId: string): boolean {
+    return this.apiContexts(api).some((ctx) =>
+      ctx.members.some(
+        (agg) =>
+          isAggregate(agg) &&
+          !agg.isAbstract &&
+          (opId === camelId(opGetById(agg.name)) ||
+            opId === camelId(opDestroy(agg.name)) ||
+            ownerChain(agg).some((o) =>
+              (o.members as AstNode[]).some(
+                (m) => isOperation(m) && opId === camelId(opOperation(agg.name, m.name)),
+              ),
+            )),
+      ),
+    );
+  }
+
   /** The declaration whose params argument `index` of the api operation
    *  `opId` sends: an aggregate's canonical `create` (argument 0), a public
    *  operation (argument 1, after the id). */
@@ -2908,7 +2925,7 @@ function sameType(a: Ty, b: Ty): boolean {
 /** Binary arithmetic / concatenation — the language layer's closed rules
  *  (money and temporal algebras, numeric widening, `/` widens to decimal,
  *  implicit stringification). Anything else is `ill-typed-operands`. */
-function arithmetic(a: Ty, b: Ty, op: string): Ty {
+export function arithmetic(a: Ty, b: Ty, op: string): Ty {
   if (a.kind === "unknown") return a;
   if (b.kind === "unknown") return b;
   const mop = moneyOp(moneyOperand(a), op, moneyOperand(b));
@@ -3010,6 +3027,7 @@ function simplePathKey(e: AstNode | undefined): string | undefined {
   if (!e) return undefined;
   if (isParenExpr(e)) return simplePathKey(e.inner);
   if (isThisRef(e)) return "this";
+  if (isIdRef(e)) return "id";
   if (isNameRef(e)) return e.name;
   if (isPostfixChain(e)) {
     const head = simplePathKey(e.head);

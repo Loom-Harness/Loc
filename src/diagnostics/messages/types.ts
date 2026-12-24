@@ -340,6 +340,15 @@ export const messages = {
   // --- the M-T9.56 drain of `types.ts` ------------------------------------
   "loom.operator-non-bool-operands": (p: { op: unknown; left: unknown; right: unknown }) =>
     `Operator '${p.op}' requires boolean operands; got '${p.left}' and '${p.right}'.`,
+  "loom.operator-operand-mismatch#never-absent":
+    "The left of '??' is a literal, which is never absent, so the right is never used. Write the literal alone.",
+  "loom.operator-operand-mismatch#coalesce": (p: { left: unknown; right: unknown }) =>
+    `The two sides of '??' have no common type: '${p.left}' and '${p.right}'.`,
+  "loom.operator-operand-mismatch#unary": (p: {
+    op: unknown;
+    actual: unknown;
+    expected: unknown;
+  }) => `'${p.op}' takes ${p.expected}, got '${p.actual}'.`,
   "loom.operator-operand-mismatch": (p: {
     op: unknown;
     left: unknown;
@@ -512,6 +521,10 @@ export const messages = {
 
   // src/language/validators/types.ts — comparison operands
   // ----------------------------------------------------------------------
+  "loom.compare-type-mismatch#null-order": (p: { op: unknown }) =>
+    `'null' has no order, so '${p.op}' never holds. Test for a value with '!= null', for none with '== null'.`,
+  "loom.compare-type-mismatch#no-order": (p: { op: unknown; type: unknown }) =>
+    `Two '${p.type}' values have no order, so '${p.op}' cannot compare them. Compare with '==' or '!=', or compare a field of theirs.`,
   "loom.compare-type-mismatch": (p: { op: unknown; lt: unknown; rt: unknown }) =>
     `Operator '${p.op}' cannot compare '${p.lt}' with '${p.rt}'. ` +
     `Operands must be the same type, both numeric (int / long / decimal), both money, ` +

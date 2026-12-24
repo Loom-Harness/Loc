@@ -22,6 +22,26 @@ export const segments = [
 export const messages = {
   "loom.ui-listener-row-ruled-field": (p: { ui: unknown; event: unknown; field: unknown }) =>
     `ui '${p.ui}' reads '${p.field}' of '${p.event}', whose source not every signed-in user may read (a row rule, or a read gate on an event no tenant owns), so the browser receives a notice with no payload. Show text that reads no field, or \`refetch(<Aggregate>)\` and read the row through the page.`,
+  "loom.ui-slot-type": (p: {
+    primitive: unknown;
+    slot: unknown;
+    kind: unknown;
+    actual: unknown;
+    branch?: unknown;
+  }) =>
+    `\`${p.primitive}\` reads a ${p.kind} from \`${p.slot}:\`, got '${p.actual}'.${misfitBranch(p.branch)}`,
+  "loom.ui-slot-type#text": (p: { primitive: unknown; actual: unknown; branch?: unknown }) =>
+    `\`${p.primitive}\` shows text, and '${p.actual}' has none.${misfitBranch(p.branch)} Name a field of it, or list its rows with \`For\` or \`Table\`.`,
+  "loom.component-missing-arg": (p: { label: unknown; missing: unknown }) =>
+    `${p.label} is used without ${p.missing}, which it requires. Pass it, or give the parameter a default.`,
+  "loom.ui-target-unknown": (p: {
+    primitive: unknown;
+    slot: unknown;
+    kind: unknown;
+    name: unknown;
+    suggestion?: unknown;
+  }) =>
+    `\`${p.primitive} { ${p.slot}: ${p.name} }\` names no declared ${p.kind}, so the page would show nothing in its place.${didYouMean(p.suggestion)}`,
   "loom.ui-listener-internal-event": (p: { event: unknown }) =>
     `a ui is outside every context, so it listens only to published events: declare '${p.event}' as \`published event\`.`,
   "loom.ui-listener-not-read-model": (p: { name: unknown }) =>

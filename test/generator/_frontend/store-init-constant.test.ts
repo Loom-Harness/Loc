@@ -41,7 +41,7 @@ const CONSTANTS = `
         mode: Theme = Theme.dark
         retries: int = true ? 3 : 1
         code: string = string(42)
-        budget: money = 10.00 + 5.00
+        budget: money = money("10.00") + money("5.00")
         label: string = "ready"`;
 
 async function storeSource(framework: string): Promise<string> {

@@ -59,7 +59,7 @@ const resources = {
       workflow Make { create(orderId: Orders.Order id) {
         let o = orders.getOrderById(orderId)
         send CreateShipmentCommand { orderCode: o.code }
-        jobs.publish(o.code)
+        jobs.enqueue(o.code)
         files.put(o.code, o.code) } }
       queryHandler JobStats(): QueueStats { let st = jobs.stats()  return st }
       workflow React { k: Orders.Order id  create(e: Orders.Placed) by e.order { } }
