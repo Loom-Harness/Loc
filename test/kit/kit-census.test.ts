@@ -50,6 +50,9 @@ describe("runtime kit census", () => {
       // The request transaction ships with a project that keeps request keys or
       // declares a route's level; its verbatim-copy check is below.
       if (f === "platform/request-transaction.ts") continue;
+      // The writes that survive a rollback ship with a deployable that records its
+      // entries into another tenant; the verbatim-copy check is below.
+      if (f === "platform/settled-writes.ts") continue;
       // The write-only marks ship with a value object that has a `secret` field;
       // the verbatim-copy check is below.
       if (f === "platform/write-only.ts") continue;
@@ -91,6 +94,22 @@ describe("runtime kit census", () => {
       expect(files.get(`d/platform/${f}.ts`)).toBe(
         readFileSync(join(root, `platform/${f}.ts`), "utf8"),
       );
+  });
+
+  it("the settled writes ship verbatim, and only where an override is recorded", async () => {
+    const shipped = async (fixture: string) => {
+      const source = readFileSync(join(__dirname, `../fixtures/corpus/${fixture}.ddd`), "utf8");
+      const out = await generateSystemFiles(source.replaceAll("__PLATFORM__", "node"));
+      return out.get("d/platform/settled-writes.ts");
+    };
+    // The finalizer writes the project-root imports relative to the file.
+    expect(await shipped("tenant-with")).toBe(
+      readFileSync(join(root, "platform/settled-writes.ts"), "utf8").replaceAll(
+        "~/platform/",
+        "./",
+      ),
+    );
+    expect(await shipped("change-audited")).toBeUndefined();
   });
 
   it("the write-only marks ship verbatim, and only where a schema has one", async () => {

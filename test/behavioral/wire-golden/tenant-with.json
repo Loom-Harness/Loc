@@ -401,13 +401,27 @@
     },
     {
       "seq": 21,
+      "method": "GET",
+      "path": "/api/trail",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/trail",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 22,
       "method": "POST",
       "path": "/api/remind-org",
       "status": 200,
       "body": 1
     },
     {
-      "seq": 22,
+      "seq": 23,
       "method": "POST",
       "path": "/api/remind-org",
       "status": 422,
@@ -421,7 +435,7 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 24,
       "method": "GET",
       "path": "/api/trail",
       "status": 200,
@@ -477,7 +491,7 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 25,
       "method": "GET",
       "path": "/api/reminders",
       "status": 200,
@@ -497,7 +511,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 26,
       "method": "GET",
       "path": "/api/trail",
       "status": 200,
@@ -534,38 +548,12 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 27,
       "method": "POST",
       "path": "/api/invoices",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 27,
-      "method": "GET",
-      "path": "/api/reminders",
-      "status": 200,
-      "body": {
-        "items": [
-          {
-            "id": "<volatile:key>",
-            "invoice": "I-1",
-            "note": "opened",
-            "rowVersion": 1
-          },
-          {
-            "id": "<volatile:key>",
-            "invoice": "I-1",
-            "note": "queued",
-            "rowVersion": 1
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 2,
-        "totalPages": 1
       }
     },
     {
@@ -603,6 +591,32 @@
         "items": [
           {
             "id": "<volatile:key>",
+            "invoice": "I-1",
+            "note": "opened",
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "invoice": "I-1",
+            "note": "queued",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 30,
+      "method": "GET",
+      "path": "/api/reminders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
             "invoice": "G-1",
             "note": "opened",
             "rowVersion": 1
@@ -633,21 +647,21 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 31,
       "method": "POST",
       "path": "/api/post",
       "status": 200,
       "body": 1
     },
     {
-      "seq": 31,
+      "seq": 32,
       "method": "POST",
       "path": "/api/post-as-janitor",
       "status": 200,
       "body": 1
     },
     {
-      "seq": 32,
+      "seq": 33,
       "method": "GET",
       "path": "/api/heards",
       "status": 200,
@@ -660,7 +674,7 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 34,
       "method": "GET",
       "path": "/api/heards?dir=asc&sort=text",
       "status": 200,
@@ -716,14 +730,14 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 35,
       "method": "POST",
       "path": "/api/post",
       "status": 200,
       "body": 1
     },
     {
-      "seq": 35,
+      "seq": 36,
       "method": "GET",
       "path": "/api/heards?dir=asc&sort=text",
       "status": 200,
@@ -800,7 +814,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 37,
       "method": "PATCH",
       "path": "/api/invoices",
       "status": 405,
@@ -814,7 +828,7 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 38,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -828,7 +842,7 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 39,
       "method": "POST",
       "path": "/api/invoices",
       "status": 400,
@@ -842,7 +856,7 @@
       }
     },
     {
-      "seq": 39,
+      "seq": 40,
       "method": "GET",
       "path": "/api/workflows/remind/instances/{id}",
       "status": 404,
@@ -856,7 +870,7 @@
       }
     },
     {
-      "seq": 40,
+      "seq": 41,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -864,23 +878,6 @@
         "id": "<volatile:key>",
         "role": "admin",
         "tenantId": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 41,
-      "method": "POST",
-      "path": "/api/plans/{id}/reprice",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Plan {id} not found",
-        "instance": "/api/plans/{id}/reprice",
-        "params": {
-          "type": "Pricing.Plan"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
       }
     },
     {
@@ -902,6 +899,23 @@
     },
     {
       "seq": 43,
+      "method": "POST",
+      "path": "/api/plans/{id}/reprice",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Plan {id} not found",
+        "instance": "/api/plans/{id}/reprice",
+        "params": {
+          "type": "Pricing.Plan"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 44,
       "method": "POST",
       "path": "/api/plans/{id}/reprice",
       "status": 404,

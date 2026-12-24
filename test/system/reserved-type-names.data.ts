@@ -43,6 +43,9 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     // The answer door (`platform/wire.ts`) binds no model name.
     "JSONParsed",
     "TypedResponse",
+    // The opaque handle a kit file of the store takes (`platform/settled-writes.ts`)
+    // binds no model name.
+    "Db",
     // The row marks (`platform/row.ts`) bind no model name; a gates module imports
     // it under an alias beside a domain type of the same name.
     "Caller",
