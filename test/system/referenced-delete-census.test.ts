@@ -75,7 +75,8 @@ describe("referenced-delete census", () => {
         ? src
             .slice(0, m.index)
             .split(/(?=\n {2}const )/)
-            .findLast((d) => new RegExp(`^\\n {2}const (?:\\{[^}]*)?\\b${local}\\b[^=]*=`).test(d))
+            .filter((d) => new RegExp(`^\\n {2}const (?:\\{[^}]*)?\\b${local}\\b[^=]*=`).test(d))
+            .at(-1)
         : target;
       return !/\banswersReferencedDelete\(/.test(declared ?? "");
     });
