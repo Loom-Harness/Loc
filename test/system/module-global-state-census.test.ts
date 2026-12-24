@@ -307,6 +307,20 @@ const PINNED: Record<string, Pin> = {
       "Parsed library declarations by path, one compiler target for every caller; a " +
       "source file is never changed after it is parsed.",
   },
+  "test/_helpers/node-calls.ts:PARSED": {
+    discipline: "build-once-cache",
+    reason:
+      "Parsed generated files by path, used only where the text is the same; a source " +
+      "file is never changed after it is parsed, and one compiler target serves every caller.",
+  },
+  "test/_helpers/node-gate-sites.ts:APPS": {
+    discipline: "keyed-cache",
+    reason: "WeakMap keyed by the emission's file map; a changed tree is a new map.",
+  },
+  "test/_helpers/node-gate-sites.ts:GUARDS": {
+    discipline: "keyed-cache",
+    reason: "WeakMap keyed by a body of one resolved app; dies with that app.",
+  },
   "test/_helpers/parse.ts:_chain": {
     discipline: "ordering-chain",
     reason:
