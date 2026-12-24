@@ -111,8 +111,8 @@ function findCallOf(
   // A built-in read calls the repository method its verb is emitted as
   // (`get` → `getById`); a declared find keeps its own name.
   // The whole-collection read (`all()`) is the repository's list method, which
-  // pages when the list read is paged: ask for one page large enough to hold
-  // every row a test writes, and read its items.
+  // pages when the list read is paged: ask for one page with no effective size
+  // limit, and read its items.
   const paged =
     op === "select-many" && custom !== undefined && pagedReturn(custom.returnType) !== null;
   return {
@@ -172,7 +172,7 @@ function renderStmt(
       const find = findCallOf(s.expr, ctx);
       if (find) {
         const args = find.paged
-          ? `1, 1000, "id", "asc"`
+          ? `1, Number.MAX_SAFE_INTEGER, "id", "asc"`
           : coerceTestArgs(
               testRepoReadParams(find.member, find.aggName, ctx),
               find.args,

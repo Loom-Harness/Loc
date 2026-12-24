@@ -3061,6 +3061,20 @@
   ],
   "unique": [],
   "unless": [],
+  "updated": [
+    "callArg",
+    "enumValue",
+    "fieldName",
+    "fieldNameAfterField",
+    "functionName",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "operationName",
+    "paramName",
+    "stateField"
+  ],
   "urlStyle": [
     "callArg",
     "enumValue",
