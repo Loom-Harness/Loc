@@ -45,9 +45,11 @@ import {
   NO_RECORD_SCHEMAS,
   preconditionsAsInvariants,
   provenancedZod,
+  schemaRef,
   zodForRequest,
   zodForResponse,
 } from "../../../src/generator/_frontend/zod-schemas.js";
+import { spellMarkers } from "../../../src/generator/_imports/symbol.js";
 import {
   PROVENANCE_LINEAGE_FIELD,
   PROVENANCE_VALUE_FIELD,
@@ -177,10 +179,11 @@ describe("zodForRequest / zodForResponse — where the two wire sides diverge", 
   it("enum / value object: the same `<Name>Schema` reference on both sides", () => {
     const en: TypeIR = { kind: "enum", name: "Status" };
     const v: TypeIR = { kind: "valueobject", name: "Address" };
-    expect(zodForRequest(en, NO_RECORD_SCHEMAS)).toBe("StatusSchema");
-    expect(zodForResponse(en, false)).toBe("StatusSchema");
-    expect(zodForRequest(v, NO_RECORD_SCHEMAS)).toBe("AddressSchema");
-    expect(zodForResponse(v, false)).toBe("AddressSchema");
+    expect(zodForRequest(en, NO_RECORD_SCHEMAS)).toBe(schemaRef("Status"));
+    expect(zodForResponse(en, false)).toBe(schemaRef("Status"));
+    expect(zodForRequest(v, NO_RECORD_SCHEMAS)).toBe(schemaRef("Address"));
+    expect(zodForResponse(v, false)).toBe(schemaRef("Address"));
+    expect(spellMarkers(schemaRef("Address"))).toBe("AddressSchema");
   });
 
   it("wrappers peel identically on both sides — optional → `.nullish()`, array → `z.array(...)`", () => {
@@ -364,7 +367,7 @@ describe("emitValueObjectSchema", () => {
       field("zip", opt(prim("string"))),
       field("country", { kind: "enum", name: "Country" }),
     ]);
-    expect(emitValueObjectSchema(address)).toEqual([
+    expect(emitValueObjectSchema(address).map(spellMarkers)).toEqual([
       "export const AddressSchema = z.object({",
       "  line1: z.string(),",
       // An optional text-like field reads an empty form input as absent.

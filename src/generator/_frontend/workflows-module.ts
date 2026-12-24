@@ -14,6 +14,7 @@ import {
 import { type FrontendRequestNames, requestNamesForContexts } from "../../ir/util/request-names.js";
 import { lowerFirst, snake, upperFirst } from "../../util/naming.js";
 import { UUID_WIRE_REGEX_LITERAL } from "../../util/uuid-wire.js";
+import { declareLocals } from "../_imports/ts.js";
 import { SCHEMA_NAMES } from "../_symbols/plan.js";
 import { contractHomes } from "../_walker/walker-model.js";
 import {
@@ -31,6 +32,7 @@ import {
   emitEnumSchema,
   emitValueObjectSchema,
   formTextZod,
+  schemaRef,
 } from "./zod-schemas.js";
 
 // ---------------------------------------------------------------------------
@@ -232,10 +234,9 @@ export function buildWorkflowsApiModule(
     }
   }
 
-  return withFormTextImports(
-    narrowSegImport(lines.join("\n")),
-    "../lib/form-text",
-    "../lib/schemas",
+  return declareLocals(
+    withFormTextImports(narrowSegImport(lines.join("\n")), "../lib/form-text", "../lib/schemas"),
+    "src/api/workflows.ts",
   );
 }
 
@@ -409,10 +410,11 @@ export { buildWorkflowPageObject } from "./workflow-page-object.js";
 // helpers
 // ---------------------------------------------------------------------------
 
-/** The `<Name>Schema` of a payload record the module declares, if `t` is one. */
+/** A reference to the schema of a payload record the module declares, if `t` is
+ *  one. */
 function recordSchemaName(t: TypeIR, isRecord: (name: string) => boolean): string | undefined {
   const name = payloadTypeName(t);
-  return name !== undefined && isRecord(name) ? `${name}Schema` : undefined;
+  return name !== undefined && isRecord(name) ? schemaRef(name) : undefined;
 }
 
 function zodForRequest(t: TypeIR, isRecord: (name: string) => boolean): string {
@@ -455,9 +457,8 @@ function zodForRequest(t: TypeIR, isRecord: (name: string) => boolean): string {
       // picked holds the submit (`formBlankBlocks`).
       return typeBlankBlocks(t) ? `z.string().regex(${UUID_WIRE_REGEX_LITERAL})` : "z.string()";
     case "enum":
-      return `${t.name}Schema`;
     case "valueobject":
-      return `${t.name}Schema`;
+      return schemaRef(t.name);
     case "entity":
       return recordSchemaName(t, isRecord) ?? "z.unknown()";
     case "array":

@@ -1,0 +1,25 @@
+{
+  "title": "A query argument compared with a `decimal` or `money` field compares as a number",
+  "doc": "criterion",
+  "backends": "ALL",
+  "behavioural": {
+    "xfail": {
+      "java": {
+        "issue": "#8205",
+        "expect": "fail",
+        "tests": {
+          "a decimal or money argument compares as a number against d": "Required parameter 'x' is not present"
+        },
+        "reason": "a frozen backend requires an optional queryHandler parameter on the query string"
+      },
+      "python": {
+        "issue": "#8205",
+        "expect": "fail",
+        "tests": {
+          "a decimal or money argument compares as a number against d": "x is required"
+        },
+        "reason": "a frozen backend requires an optional queryHandler parameter on the query string"
+      }
+    }
+  }
+}

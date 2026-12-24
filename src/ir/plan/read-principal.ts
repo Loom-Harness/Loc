@@ -1,4 +1,5 @@
-// Which repository reads take the principal, and which routes must bind it.
+// Which paged runs' reads take the principal, and which routes must bind it.
+// Any other read takes its arguments from `read-signature.ts`.
 // A read method takes a trailing `currentUser` exactly when its `where` reads
 // it (`findUsesCurrentUser`); a caller passes the argument on the same answer.
 // What else the caller does with the principal (a gate, an argument, a
@@ -8,7 +9,6 @@ import {
   type BoundedContextIR,
   exprUsesCurrentUser,
   findUsesCurrentUser,
-  type ProjectionIR,
   type QueryHandlerIR,
 } from "../types/loom-ir.js";
 import {
@@ -18,12 +18,6 @@ import {
   pagedRunGates,
   pagedRunStmt,
 } from "../util/paged-run.js";
-
-/** True when a query-time projection's source read takes the principal: its
- *  `where` reads it.  A `select` that reads it renders beside the read. */
-export function projectionReadTakesCurrentUser(p: ProjectionIR): boolean {
-  return exprUsesCurrentUser(p.query?.filter);
-}
 
 /** True when the repository method a paged run calls takes the principal: the
  *  `where` of its criterion or retrieval reads it. */

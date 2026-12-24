@@ -8,6 +8,7 @@ import {
   workflowFormStateAliases,
 } from "../_frontend/workflows-module.js";
 import { zodForRequest, zodForResponse } from "../_frontend/zod-schemas.js";
+import { declareLocals } from "../_imports/ts.js";
 import { SCHEMA_NAMES } from "../_symbols/plan.js";
 
 // ---------------------------------------------------------------------------
@@ -102,7 +103,10 @@ export function buildWorkflowsApiModule(
     }
   }
 
-  return withFormTextImports(narrowSegImport(lines.join("\n")), "../form-text", "../schemas");
+  return declareLocals(
+    withFormTextImports(narrowSegImport(lines.join("\n")), "../form-text", "../schemas"),
+    "src/lib/api/workflows.ts",
+  );
 }
 
 /** Read-only instance query hooks for an observable workflow

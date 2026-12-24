@@ -67,6 +67,8 @@ export const NODE_FILES = {
   problemDetails: "platform/problem-details.ts",
   wire: "platform/wire.ts",
   store: "platform/store.ts",
+  row: "platform/row.ts",
+  gate: "platform/gate.ts",
   idempotencyStore: "platform/idempotency.store.ts",
   rateLimitStore: "platform/rate-limit.store.ts",
   orgStore: "platform/orgs.store.ts",
@@ -131,6 +133,12 @@ export function isStoreFile(path: string): boolean {
   return path.endsWith(STORE_SUFFIX) || path.endsWith(REPOSITORY_SUFFIX);
 }
 
+/** A gates module: the only kind that acts on an aggregate's row. */
+const GATES_SUFFIX = ".gates.ts";
+export function isGatesFile(path: string): boolean {
+  return path.endsWith(GATES_SUFFIX);
+}
+
 /** The files one context owns. */
 export const contextFiles = (context: string) => {
   const dir = unitFolder(context);
@@ -143,6 +151,7 @@ export const contextFiles = (context: string) => {
     domainTest: (subject: string) => agg(subject, ".test.ts"),
     repository: (a: string) => agg(a, REPOSITORY_SUFFIX),
     aggregateWire: (a: string) => agg(a, SERIALIZER_SUFFIX),
+    aggregateGates: (a: string) => agg(a, GATES_SUFFIX),
     recordWires: `${dir}/${RECORD_WIRES}`,
     handlerImpl: (slug: string) => `${dir}/${slug}-handler-impl.ts`,
     /** The generated types of the handler's hand-written body. */
@@ -233,6 +242,7 @@ export type HonoArtifactCategory =
   | "domain-test"
   | "drizzle-repository"
   | "aggregate-wire"
+  | "aggregate-gates"
   | "http-routes";
 
 /** An artifact placed per aggregate: its context, and for its routes the api
@@ -259,6 +269,8 @@ function pathForCategory(a: HonoArtifact): string {
       return ctx.repository(a.aggregateName);
     case "aggregate-wire":
       return ctx.aggregateWire(a.aggregateName);
+    case "aggregate-gates":
+      return ctx.aggregateGates(a.aggregateName);
     case "http-routes":
       if (!a.api)
         throw new Error(`context layout: routes of '${a.aggregateName}' have no api unit`);
@@ -311,6 +323,13 @@ export type ModelBarrel =
 
 /** The virtual module of a model barrel. */
 export const barrel = (b: ModelBarrel): string => `~@${b}`;
+/** Whether a virtual module's exports are named by the model: its value objects
+ *  and enums, its domain services, an aggregate's class.  The other barrels
+ *  also export names the runtime owns (`DomainEventDispatcher`). */
+export const isModelModule = (module: string): boolean =>
+  module === barrel("value-objects") ||
+  module === barrel("services") ||
+  /^~@aggregate(-base|-extern)?\//.test(module);
 /** The virtual module of aggregate (or part) `name`'s class. */
 export const aggregateModule = (name: string): string => `~@aggregate/${name}`;
 /** The virtual module of extern aggregate `name`'s generated base. */

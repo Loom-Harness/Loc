@@ -39,6 +39,8 @@ import {
   valueObjectPool,
 } from "../../ir/util/reachable-types.js";
 import { UUID_WIRE_REGEX_LITERAL } from "../../util/uuid-wire.js";
+import { ref } from "../_imports/symbol.js";
+import { tsLocal } from "../_imports/ts.js";
 import { PROVENANCED_REQUEST_ERROR, provenancedEntries } from "../_payload/provenanced-wire.js";
 import {
   chainSingleFieldNative,
@@ -51,6 +53,11 @@ import { payloadTypeName, typeBlankBlocks, typeFormText } from "./form-spec.js";
 // ---------------------------------------------------------------------------
 // Schema emission helpers
 // ---------------------------------------------------------------------------
+
+/** A reference to the schema of an enum, value object or payload record.  The
+ *  module that names it declares it: its builder passes the text through
+ *  `declareLocals`, which throws on a schema nothing declares. */
+export const schemaRef = (type: string): string => ref(tsLocal(`${type}Schema`, type));
 
 export function emitEnumSchema(e: {
   readonly name: string;
@@ -286,10 +293,11 @@ function parsedTextKind(t: TypeIR): FormTextKind | undefined {
   return wireTypeInfo(t, "request").isCollection ? undefined : typeFormText(t);
 }
 
-/** The `<Name>Schema` of a payload record the module declares, if `t` is one. */
+/** A reference to the schema of a payload record the module declares, if `t` is
+ *  one. */
 function payloadSchemaName(t: TypeIR, isRecord: (name: string) => boolean): string | undefined {
   const name = payloadTypeName(t);
-  return name !== undefined && isRecord(name) ? `${name}Schema` : undefined;
+  return name !== undefined && isRecord(name) ? schemaRef(name) : undefined;
 }
 
 /** For a module that declares no payload record's `<Name>Schema`: every
@@ -339,7 +347,7 @@ export function zodForRequest(t: TypeIR, isRecord: (name: string) => boolean): s
       return typeBlankBlocks(t) ? `z.string().regex(${UUID_WIRE_REGEX_LITERAL})` : "z.string()";
     case "enum":
     case "valueObject":
-      return `${info.base}Schema`;
+      return schemaRef(info.base);
     case "entity":
       return payloadSchemaName(t, isRecord) ?? "z.unknown()";
     case "provenanced":
@@ -396,7 +404,7 @@ export function zodForResponseInner(t: TypeIR): string {
       return "z.string()";
     case "enum":
     case "valueObject":
-      return `${info.base}Schema`;
+      return schemaRef(info.base);
     case "entity":
       return `${info.base}Response`;
     case "provenanced":
