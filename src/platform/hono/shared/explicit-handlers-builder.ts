@@ -1503,7 +1503,7 @@ function emitRouteHandlerBody(
       : projRet
         ? projRet.many
           ? `${retExpr}.map(${projWire}) as ${bodyCast}`
-          : `${projWire}(${retExpr}) as unknown`
+          : `${projRet.optional ? `((row) => (row == null ? null : ${projWire}(row)))` : projWire}(${retExpr}) as unknown`
         : ret
           ? ret.isCollection
             ? `${projected}.map((__e) => ${wireRespH(retMasked, retRepoVar!, "__e")})`
@@ -2766,12 +2766,15 @@ export function emitExternHandlerImpls(
   if (records !== undefined) out.set(contextFiles(ctx.name).recordTypes, records);
 }
 
-/** The projection a handler's declared return names (`P` or `P[]`), if any. */
-function projectionReturn(h: Handler): { name: string; many: boolean } | undefined {
-  const rt = h.returnType;
+/** The projection a handler's declared return names (`P`, `P?` or `P[]`), if any. */
+function projectionReturn(
+  h: Handler,
+): { name: string; many: boolean; optional: boolean } | undefined {
+  const optional = h.returnType?.kind === "optional";
+  const rt = h.returnType?.kind === "optional" ? h.returnType.inner : h.returnType;
   const el = rt?.kind === "array" ? rt.element : rt;
   if (el?.kind !== "entity" || el.declKind !== "projection") return undefined;
-  return { name: el.name, many: rt?.kind === "array" };
+  return { name: el.name, many: rt?.kind === "array", optional };
 }
 
 /** `v` spelled on the wire when the handler answers a scalar `money` or
