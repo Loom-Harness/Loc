@@ -123,7 +123,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     error: /^(?:host\/app|host\/boot|host\/workflows)\.ts:\d+ TS\d+ /,
     cells: [
       "landing/event.NoopDomainEventDispatcher",
-      "landing/workflow.{DELIVERY_TARGETS,DURABLE_EVENT_TYPES,DeliveryTarget,EventOrigin,FRAME_DESTINATION,InProcessDispatchOptions,OutboxClaim,PARK_UNDESTINED,PICK_DELIVERY,ReferencedInUseError}",
+      "landing/workflow.{DELIVERY_TARGETS,DURABLE_EVENT_TYPES,EventOrigin,FRAME_DESTINATION,InProcessDispatchOptions,PARK_UNDESTINED,PICK_DELIVERY,ReferencedInUseError}",
     ],
   },
 

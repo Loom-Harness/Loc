@@ -70,12 +70,10 @@ import { type CacheHost, type Handler, handlerEntryKey } from "./shared.js";
 function pagedRunFind(
   run: ReturnType<typeof requirePagedRunStmt>,
   ctx: EnrichedBoundedContextIR,
-): FindIR {
-  const find = ctx.repositories
+): FindIR | undefined {
+  return ctx.repositories
     .find((r) => r.aggregateName === run.aggName)
     ?.finds.find((f) => f.name === pagedRunFindName(run));
-  if (!find) throw new Error(`internal: no paged read '${pagedRunFindName(run)}'`);
-  return find;
 }
 
 /** Emit the `app.openapi(...)` block for a paged-run queryHandler (`queryHandler
@@ -255,7 +253,7 @@ function emitPagedRunHandler(
     out.push(`);`);
     return out;
   }
-  if (!run || !call) throw new Error(`internal: paged queryHandler '${h.name}' has no run`);
+  if (!run || !call) throw new Error(`internal: paged queryHandler '${h.name}' has no read`);
   const repoVar = tsRepoHandle(run.repoName);
   out.push(`    const ${repoVar} = ${openRepository(repositoryRef(run.aggName), "db", "events")};`);
   out.push(
