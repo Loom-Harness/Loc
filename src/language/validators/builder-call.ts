@@ -49,7 +49,6 @@ import {
   containmentType,
   envForNode,
   resolveTypeRef,
-  T,
   type Ty,
   typeOf,
   typeToString,

@@ -46,7 +46,6 @@ import {
   makeEnv,
   paramType,
   resolveTypeRef,
-  T,
   type Ty,
 } from "../type-system.js";
 
