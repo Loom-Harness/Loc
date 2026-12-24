@@ -4,7 +4,7 @@
   "backends": [
     "node"
   ],
-  "note": "the frozen backends drop the rules with the floor (#6373)",
+  "note": "The frozen backends apply `ignoring tenantOwned` over an event stream wrongly, each in the way its expected failure records (#6373).",
   "behavioural": {
     "xfail": {
       "mikroorm": {
@@ -12,6 +12,46 @@
         "expect": "error",
         "match": "loom\\.target-unsupported",
         "reason": "MikroORM refuses a tenant-owned event stream: its event store applies no tenant filter"
+      },
+      "dotnet": {
+        "issue": "#6373",
+        "expect": "fail",
+        "tests": {
+          "a caller no rule admits reads no stream, in their tenant or beyond it": "expected 2 to be 0"
+        },
+        "reason": "frozen backend: `ignoring tenantOwned` over an event stream drops the row rules with the tenant floor, so a caller no rule admits reads every tenant's rows"
+      },
+      "dapper": {
+        "issue": "#6373",
+        "expect": "fail",
+        "tests": {
+          "a caller no rule admits reads no stream, in their tenant or beyond it": "expected 2 to be 0"
+        },
+        "reason": "frozen backend: `ignoring tenantOwned` over an event stream drops the row rules with the tenant floor, so a caller no rule admits reads every tenant's rows"
+      },
+      "java": {
+        "issue": "#6373",
+        "expect": "fail",
+        "tests": {
+          "a caller no rule admits reads no stream, in their tenant or beyond it": "expected 2 to be 0"
+        },
+        "reason": "frozen backend: `ignoring tenantOwned` over an event stream drops the row rules with the tenant floor, so a caller no rule admits reads every tenant's rows"
+      },
+      "python": {
+        "issue": "#6373",
+        "expect": "fail",
+        "tests": {
+          "a caller no rule admits reads no stream, in their tenant or beyond it": "expected 1 to be 2"
+        },
+        "reason": "frozen backend: `ignoring tenantOwned` does not lift the tenant floor of an event stream, so a caller the rules admit reads their own tenant's rows alone"
+      },
+      "elixir": {
+        "issue": "#6373",
+        "expect": "fail",
+        "tests": {
+          "a caller no rule admits reads no stream, in their tenant or beyond it": "expected 1 to be 2"
+        },
+        "reason": "frozen backend: `ignoring tenantOwned` does not lift the tenant floor of an event stream, so a caller the rules admit reads their own tenant's rows alone"
       }
     }
   },

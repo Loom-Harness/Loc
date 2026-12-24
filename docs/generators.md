@@ -967,7 +967,7 @@ file) reads and writes aggregates through `<App>.Platform.RepoRecords`, never th
 field: a raw `Repo.all` returns structs whose value objects are unset, and a raw
 `Repo.insert` or `Repo.update` of a changed value object writes none of its
 columns. This is a review rule — no test sees user code; the generated code
-itself is held to it by `test/system/elixir-records-seam-census.test.ts`.
+itself is held to it by `test/system/frozen-emitter-census.test.ts`.
 
 ### Per-page detail
 
