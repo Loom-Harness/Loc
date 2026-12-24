@@ -58,6 +58,7 @@ import { runMembershipDefaultDenyChecks } from "./membership-default-deny.mjs";
 import { runNestedSensitiveChecks } from "./nested-sensitive.mjs";
 import { runConsumedFoldChecks } from "./consumed-fold.mjs";
 import { runDeliveryChecks } from "./delivery-relay.mjs";
+import { runEventlogDestroyChecks } from "./eventlog-destroy.mjs";
 import { runMixedDurabilityChecks } from "./mixed-durability.mjs";
 import { runSaveOutboxChecks } from "./save-outbox-atomic.mjs";
 import { runReactorEmitChecks } from "./reactor-emits.mjs";
@@ -682,6 +683,17 @@ if (runsCheck("consumed-fold")) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
+// `destroy` removes an event-sourced row's stream (eventlog-destroy.mjs).
+if (runsCheck("eventlog-destroy")) {
+  process.stdout.write("\n▶ eventlog-destroy\n");
+  const checks = await runEventlogDestroyChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
 if (runsCheck("delivery-relay")) {
   process.stdout.write("\n▶ delivery-relay\n");
   const checks = await runDeliveryChecks();
@@ -689,7 +701,7 @@ if (runsCheck("delivery-relay")) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
   }
-  deliveryFailed = checks.length === 0 || checks.some((c) => !c.ok) ? 1 : 0;
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
 // A publish ahead of the broker connection waits for it (redis-publish-ready.mjs).

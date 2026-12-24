@@ -1,0 +1,26 @@
+// Runtime fixture for eventlog-destroy.mjs: `destroy` on an event-sourced
+// aggregate removes its stream.
+system EventLogDestroy {
+  subdomain Bookkeeping {
+    context Books has handlers {
+      aggregate Account persistedAs: eventLog {
+        balance: int
+        create open() { emit Opened { account: id } }
+        operation deposit(amount: int) { emit Deposited { account: id, amount: amount } }
+        apply(o: Opened) { balance := 0 }
+        apply(d: Deposited) { balance := balance + d.amount }
+        destroy { }
+      }
+      event Opened { account: Account id }
+      event Deposited { account: Account id, amount: int }
+    }
+  }
+  api BooksApi has routes(of: Bookkeeping)
+  storage pg { type: postgres }
+  resource booksLog { for: Books, kind: eventLog, use: pg }
+  deployable d { platform: node contexts: [Books] dataSources: [booksLog] serves: BooksApi port: 4000 }
+}
+
+language Domain {
+  term Account { plural: Accounts }
+}
