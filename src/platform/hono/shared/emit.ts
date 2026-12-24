@@ -200,6 +200,7 @@ import { auditEntryActorTenant } from "../../../ir/plan/audit-entry-actors.js";
 import { hostedClosableRegistry } from "../../../ir/plan/closed-org.js";
 import { codeLayout, isKernelDecl } from "../../../ir/plan/code-layout.js";
 import { busEntries, handlerFor, sentRecord } from "../../../ir/plan/command-bus.js";
+import { callsOtherSystems } from "../../../ir/plan/database-unavailable.js";
 import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js";
 import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history-actor.js";
 import { linkOnlyRoutes } from "../../../ir/plan/link-tenant.js";
@@ -315,7 +316,7 @@ import { RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
 import { serviceSlug } from "../../../util/service-slug.js";
 import { UUID_WIRE_REGEX_LITERAL } from "../../../util/uuid-wire.js";
 import { emitApiClientModule } from "./adapters/api-client.js";
-import { DRIZZLE_CONNECTION_SETUP } from "./adapters/drizzle-persistence.js";
+import { DRIZZLE_CONNECTION_SETUP, drizzlePool } from "./adapters/drizzle-persistence.js";
 import { layeredStyleAdapter } from "./adapters/layered-style.js";
 import { emitPortsRuntime, portKitSource } from "./adapters/ports-runtime.js";
 import { resourceAdapterFor } from "./adapters/resource-clients.js";
@@ -2510,7 +2511,18 @@ export function generateTypeScriptForContexts(
   }
   // The OTel `service.name` resource attribute default — the deployable's
   // name (compose/k8s override it via OTEL_SERVICE_NAME per service).
-  emitObservabilityFiles(out, system.deployable.name, system.deployable.persistence === "mikroorm");
+  emitObservabilityFiles(
+    out,
+    system.deployable.name,
+    system.deployable.persistence === "mikroorm",
+    channelBindings.length > 0 ||
+      callsOtherSystems(contexts, {
+        resourceKinds: system.sys.dataSources
+          .filter((r) => system.deployable.dataSourceNames.includes(r.name))
+          .map((r) => r.kind),
+        apiClients: apiResourceBindings(system.deployable, system.sys).length > 0,
+      }),
+  );
   // Persist-time audit-stamp helper (node-persist-time-auditing): emitted once
   // per project when any served aggregate carries lifecycle stamps, so the
   // backend `save()` can stamp the audit columns from the ambient request
@@ -3373,7 +3385,7 @@ function renderHonoBootMigrate(
     '    if (typeof code === "string" && BOOT_DB_RETRYABLE.has(code)) {',
     "      return `${code}: ${cause.message}`;",
     "    }",
-    "    if (/Connection terminated/i.test(cause.message)) return cause.message;",
+    "    if (/Connection terminated|timeout exceeded when trying to connect/i.test(cause.message)) return cause.message;",
     "  }",
     "  return undefined;",
     "}",
@@ -4048,7 +4060,7 @@ function renderProjectIndexTs(cfg: ProjectEntryConfig): string {
         `if (!process.env.${env}) {`,
         `  throw new Error("${env} is required: the connection of database '${dbase.name}'.");`,
         "}",
-        `const pool${i + 1} = new pg.Pool({ connectionString: process.env.${env} });`,
+        `const pool${i + 1} = ${drizzlePool(env)};`,
         `pool${i + 1}.on("error", (err) => {`,
         "  baseLogger.warn({",
         '    event: "db_disconnected",',
@@ -4083,7 +4095,8 @@ import pg from "pg";
 import { serve } from "@hono/node-server";
 import * as schema from "${NODE_MODULES.hostSchema}";
 import { bootApp } from "${NODE_MODULES.hostBoot}";
-${migImport}import { baseLogger } from "${obsModule("log")}";
+${migImport}import { watchDatabase } from "${obsModule("database")}";
+import { baseLogger } from "${obsModule("log")}";
 import { shutdownTracing } from "${obsModule("tracing")}";`;
   const connectionBlock = usingMikro
     ? `// Persistence connection — owned by the mikroorm PersistenceAdapter\n// (MikroORM.init → EntityManager as \`db\`).\n${mikroConnectionSetup().join("\n")}`

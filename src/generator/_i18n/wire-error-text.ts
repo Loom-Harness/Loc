@@ -16,6 +16,7 @@
 // holes are the data `params` the reason carries (`fieldParams` / `wireParams`).
 // ---------------------------------------------------------------------------
 
+import { DATABASE_UNAVAILABLE } from "../../ir/plan/database-unavailable.js";
 import {
   type FieldRejectionReason,
   fieldCode,
@@ -83,9 +84,14 @@ export const WIRE_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   ),
 };
 
+/** The codes only the live targets know, on top of {@link WIRE_ERROR_MESSAGES}. */
+export const LIVE_WIRE_ERROR_MESSAGES: Readonly<Record<string, string>> = {
+  [DATABASE_UNAVAILABLE.code]: DATABASE_UNAVAILABLE.detail,
+};
+
 /** The source-language text of a wire error code (`problem.*` / `field.*`). */
 export function wireErrorMessage(code: string): string {
-  const text = WIRE_ERROR_MESSAGES[code];
+  const text = WIRE_ERROR_MESSAGES[code] ?? LIVE_WIRE_ERROR_MESSAGES[code];
   if (text === undefined) throw new Error(`wire-error-text: unknown wire error code "${code}"`);
   return sourceText(code, text);
 }

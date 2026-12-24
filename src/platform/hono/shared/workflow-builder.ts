@@ -45,6 +45,7 @@ import {
   renderWorkflowStmtChunks,
 } from "../../../generator/_workflow/stmt-target.js";
 import { tsTodayCalendarDate } from "../../../generator/typescript/codec-spelling.js";
+import { databaseUnavailableArmLines } from "../../../generator/typescript/database-unavailable-arm.js";
 import type { OpFragment } from "../../../generator/typescript/emit/aggregate.js";
 import {
   historyNeedsPrincipal,
@@ -842,6 +843,7 @@ export function buildWorkflowsFile(
   }
 
   body.push(`  app.onError((err, c) => {`);
+  body.push(...databaseUnavailableArmLines());
   body.push(`    const traceId = c.get("requestId") ?? "";`);
   // The TERMINAL half of the workflow narrative.  A command route logs
   // `workflow_started` at entry, and every success path logs

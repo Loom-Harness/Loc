@@ -295,6 +295,7 @@ export function generateReactFromContract(
     implicitModelText: tsxTarget.modelTextImplicitSites === true,
     sessionView: authUi,
     crashPanel: pack.manifest.crashPanel === true,
+    liveProblems: true,
     menuPageNames: navPageNameFallbacks(ui, pageCtx),
   };
   const emitCtx = {

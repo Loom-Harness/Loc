@@ -17,6 +17,7 @@ import { renderSchema } from "../../../../generator/typescript/emit/schema.js";
 import { systemTablesOf } from "../../../../ir/plan/system-tables.js";
 import type { EnrichedBoundedContextIR } from "../../../../ir/types/loom-ir.js";
 import { mergeContexts } from "../../../../ir/util/merge-contexts.js";
+import { RUNTIME_ENV } from "../../../../util/runtime-wire-names.js";
 import type { BackendPins } from "../emit.js";
 
 /** Find the matching repository declaration across the deployable's
@@ -46,6 +47,19 @@ const persistenceDeps = (pins: BackendPins): Lines => [
   `"pg": "${pins.dependencies.pg}",`,
 ];
 
+/** How long a caller waits for a free pool connection, unless
+ *  `DATABASE_POOL_TIMEOUT_MS` says otherwise.  Without a limit `pg` waits for
+ *  good: one locked table takes every connection, and then every route and the
+ *  readiness check hang with it. */
+const POOL_TIMEOUT_MS = 5000;
+/** The connections one process holds, unless `DATABASE_POOL_MAX` says otherwise. */
+const POOL_MAX = 10;
+
+/** The `pg` pool over the connection string in `env`, watched
+ *  (`platform/obs/database.ts`). */
+export const drizzlePool = (env: string): string =>
+  `watchDatabase(new pg.Pool({ connectionString: process.env.${env}, max: Number(process.env.${RUNTIME_ENV.dbPoolMax} ?? ${POOL_MAX}), connectionTimeoutMillis: Number(process.env.${RUNTIME_ENV.dbPoolTimeoutMs} ?? ${POOL_TIMEOUT_MS}) }))`;
+
 /** The server-entry connection block (DATABASE_URL guard → pg pool →
  *  pool-error logging → drizzle db).  Consumed by the server-entry renderer
  *  (`emit.ts`), so the persistence adapter owns the connection code rather
@@ -58,7 +72,8 @@ export const DRIZZLE_CONNECTION_SETUP: Lines = [
   `  );`,
   `}`,
   ``,
-  `const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });`,
+  `// A caller that gets no connection in time fails instead of waiting for good.`,
+  `const pool = ${drizzlePool("DATABASE_URL")};`,
   `// Surface pool-level connection errors on the structured stream — a`,
   `// dropped backend connection (DB restart, network blip) emits 'error'`,
   `// on the pool, not per-query.  Without this hook the failure surfaces`,
