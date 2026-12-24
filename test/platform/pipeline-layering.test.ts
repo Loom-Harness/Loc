@@ -247,7 +247,7 @@ describe("pipeline layering — value imports point one way", () => {
     expect(inside, "the scan reaches the importers inside ir/").toBeGreaterThan(3);
     expect(
       out,
-      "read a mask through the plan (`src/ir/plan/mask-of.ts`), not through ir/types/lowered",
+      "read a mask through `src/ir/util/mask-of.ts`, not through ir/types/lowered",
     ).toEqual([]);
   });
 
