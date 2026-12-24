@@ -15,7 +15,6 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { withChangeAuditAsAudited } from "../../src/ir/plan/frozen-change-audit.js";
-import { wireMask } from "../../src/ir/plan/mask-of.js";
 import { snapshotMembers } from "../../src/ir/plan/snapshot.js";
 import type { EnrichedBoundedContextIR, RepositoryIR } from "../../src/ir/types/loom-ir.js";
 import {
@@ -23,6 +22,7 @@ import {
   historyDiffFields,
   maskedHistoryFields,
 } from "../../src/ir/util/audit-history.js";
+import { wireMask } from "../../src/ir/util/mask-of.js";
 import { DEFAULT_DENY_GATE } from "../../src/ir/util/read-gates.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { reEnrich } from "../_helpers/ir.js";

@@ -74,11 +74,11 @@ import type {
   SystemIR,
   ValueObjectIR,
 } from "../types/loom-ir.js";
+import { fieldMask } from "../util/mask-of.js";
 import { aggregateIsEventSourced } from "../util/resolve-datasource.js";
 import { responseWireFor } from "../util/response-wire.js";
 import { walkExprDeep } from "../util/walk.js";
 import { recordedRow } from "./disclosures.js";
-import { fieldMask } from "./mask-of.js";
 
 /** The response header a cached by-id read sets: `hit` when the answer came
  *  from the cache, `miss` when it was read from the database and stored.  The

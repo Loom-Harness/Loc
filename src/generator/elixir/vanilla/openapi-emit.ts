@@ -7,7 +7,6 @@ import {
   routedPolymorphicRead,
   workflowRouteErrorStatuses,
 } from "../../../ir/plan/index.js";
-import { wireMaskable } from "../../../ir/plan/mask-of.js";
 import { routeContext, routeHandler } from "../../../ir/plan/route-handler.js";
 import { answersIdOf, routeSuccess } from "../../../ir/plan/route-success.js";
 import { PAGED_MAX_PAGE, PAGED_MAX_PAGE_SIZE, pagedReturn } from "../../../ir/stdlib/generics.js";
@@ -48,6 +47,7 @@ import { commandBodyOptional } from "../../../ir/util/command-body.js";
 import { entryResult } from "../../../ir/util/entry-result.js";
 import { foreignValueTypeSeeds, foreignValueTypes } from "../../../ir/util/foreign-event-types.js";
 import { normalizeHandlerReturn, requestRecordFor } from "../../../ir/util/handler-contracts.js";
+import { wireMaskable } from "../../../ir/util/mask-of.js";
 import { isMergePatchUpdate } from "../../../ir/util/merge-patch.js";
 import { isPermissionQueryOp } from "../../../ir/util/op-gates.js";
 import { errorStatuses, type OpErrorKind, PROBLEM_JSON } from "../../../ir/util/openapi-errors.js";

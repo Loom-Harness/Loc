@@ -15,7 +15,6 @@ import {
   operationLadder,
   probeUndecided,
 } from "../../ir/plan/gate-ladder.js";
-import { wireMaskable } from "../../ir/plan/mask-of.js";
 import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
 import { answersIdOf } from "../../ir/plan/route-success.js";
 import { rowScopeWriteGuard } from "../../ir/plan/row-scope.js";
@@ -60,6 +59,7 @@ import {
 } from "../../ir/util/canonical-lifecycle.js";
 import { partsChildrenFirst } from "../../ir/util/containment-parent.js";
 import { disallowedDetail } from "../../ir/util/denial-detail.js";
+import { wireMaskable } from "../../ir/util/mask-of.js";
 import { isMergePatchUpdate, mergePatchFields } from "../../ir/util/merge-patch.js";
 import {
   lifecycleGatesReadRow,

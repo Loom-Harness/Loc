@@ -43,7 +43,6 @@
 import { maskedReadPredicates } from "../../src/ir/enrich/mask-members.js";
 import { polymorphicReadFor } from "../../src/ir/enrich/read-scope.js";
 import { routedGates } from "../../src/ir/plan/gate-ladder.js";
-import { wireMask } from "../../src/ir/plan/mask-of.js";
 import { pageMethodName, queryMethodName } from "../../src/ir/plan/query-method.js";
 import { resolveRoute } from "../../src/ir/plan/route-handler.js";
 import { pagedReturn } from "../../src/ir/stdlib/generics.js";
@@ -59,6 +58,7 @@ import {
 import { canonicalCreate, canonicalDestroy } from "../../src/ir/util/canonical-lifecycle.js";
 import { requestRecordFor } from "../../src/ir/util/handler-contracts.js";
 import { tableOwnerName } from "../../src/ir/util/inheritance.js";
+import { wireMask } from "../../src/ir/util/mask-of.js";
 import { lifecycleGates } from "../../src/ir/util/op-gates.js";
 import { principalTerm } from "../../src/ir/util/principal-term.js";
 import { projectionSourceContext } from "../../src/ir/util/projection-source.js";

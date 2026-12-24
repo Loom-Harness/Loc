@@ -10,7 +10,7 @@
 import type { BoundedContextIR } from "../types/context.js";
 import type { LoomModel } from "../types/model.js";
 import { allAggregates, allContexts, operationIsGuarded } from "../types/queries.js";
-import { fieldMask } from "./mask-of.js";
+import { fieldMask } from "../util/mask-of.js";
 
 /** The kind of model rule a conformance probe tests. */
 export type ProbeRuleKind =

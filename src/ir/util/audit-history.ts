@@ -54,8 +54,8 @@ export {
   AUDIT_HISTORY_FIND,
 } from "../../util/audit-names.js";
 
-import { type MaskedWireField, maskedWireFields, wireMaskable } from "../plan/mask-of.js";
 import { loweredWireField } from "../types/lowered.js";
+import { type MaskedWireField, maskedWireFields, wireMaskable } from "./mask-of.js";
 
 /** The fixed history wire shapes, which read no mask: re-exported from the
  *  leaf a frontend imports (`audit-wire.ts`). */

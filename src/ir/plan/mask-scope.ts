@@ -3,7 +3,7 @@
 
 import { type BodyScope, entityNameOf, type Label, labelOf, NOBODY } from "../enrich/mask-flow.js";
 import type { BoundedContextIR, DerivedIR, ExprIR, FieldIR, FunctionIR } from "../types/loom-ir.js";
-import { fieldMask } from "./mask-of.js";
+import { fieldMask } from "../util/mask-of.js";
 
 /** A record whose fields a body can read or write. */
 interface Holder {

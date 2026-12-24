@@ -222,13 +222,17 @@ type Reaches<T, Seen> = [T] extends [Seen]
     ? false
     : T extends BodyLeaf
       ? true
-      : T extends readonly (infer E)[]
-        ? Reaches<E, Seen>
-        : T extends object
-          ? true extends { [K in keyof T]-?: Reaches<NonNullable<T[K]>, Seen | T> }[keyof T]
-            ? true
-            : false
-          : false;
+      : // A wire row's mask is off the type its holders name
+        // (`types/lowered.ts`), and a holder of rows still leads to it.
+        T extends WireField
+        ? Reaches<NonNullable<LoweredWireField["maskUnless"]>, Seen>
+        : T extends readonly (infer E)[]
+          ? Reaches<E, Seen>
+          : T extends object
+            ? true extends { [K in keyof T]-?: Reaches<NonNullable<T[K]>, Seen | T> }[keyof T]
+              ? true
+              : false
+            : false;
 
 /** The properties of `T` that hold or lead to a body. */
 export type BodyKeys<T> = {
@@ -504,12 +508,7 @@ const ON: Slots<OnIR> = {
     }),
 };
 
-/** A holder of wire fields, as its bodies are walked: the rows carry their
- *  masks, so the property that holds them is one that leads to a body. */
-type WorkflowBodies = WorkflowIR & { instanceWireShape?: LoweredWireField[] };
-type ProjectionBodies = ProjectionIR & { wireShape?: LoweredWireField[] };
-
-const WORKFLOW: Slots<WorkflowBodies> = {
+const WORKFLOW: Slots<WorkflowIR> = {
   params: (w, at, e) => params(w.params, at, e),
   statements: (w, at, e) =>
     body(
@@ -573,7 +572,7 @@ const PROJECTION_ON: Slots<ProjectionOnIR> = {
     }),
 };
 
-const PROJECTION: Slots<ProjectionBodies> = {
+const PROJECTION: Slots<ProjectionIR> = {
   params: (p, at, e) => params(p.params, at, e),
   stateFields: (p, at, e) => fields(p.stateFields, at, e),
   wireShape: (p, at, e) => each(WIRE_FIELD, p.wireShape?.map(loweredWireField), at, byName, e),

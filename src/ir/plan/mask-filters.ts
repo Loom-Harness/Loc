@@ -25,6 +25,7 @@ import type {
   TypeIR,
 } from "../types/loom-ir.js";
 import { eachContextBody } from "../util/bodies.js";
+import { fieldMask } from "../util/mask-of.js";
 import {
   walkExprDeep,
   walkStmtExprsDeep,
@@ -32,7 +33,6 @@ import {
   walkWorkflowStmtsDeep,
 } from "../util/walk.js";
 import { forApiRead } from "../util/wire-access.js";
-import { fieldMask } from "./mask-of.js";
 import { type MaskScope, maskScope } from "./mask-scope.js";
 
 /** One read whose answer tells what it compared a `secret` with. */

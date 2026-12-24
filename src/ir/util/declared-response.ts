@@ -9,7 +9,7 @@
 
 import { maskedReadPredicates } from "../enrich/mask-members.js";
 import type { AggregateIR, EntityPartIR, PayloadIR, TypeIR } from "../types/loom-ir.js";
-import { loweredField } from "../types/lowered.js";
+import { fieldMask } from "./mask-of.js";
 
 /** The declared `<Agg>Response` (or `<Part>Response`) record a response
  *  emitter reads for `agg`, or `undefined` when it must read the derived wire
@@ -97,8 +97,8 @@ function contractResponse(
   const fields: ContractResponseField[] = rec.fields.map((f) => ({
     name: f.name,
     type: f.type,
-    optional: f.optional || loweredField(f).maskUnless !== undefined,
-    ...(loweredField(f).maskUnless !== undefined ? { maskable: true as const } : {}),
+    optional: f.optional || fieldMask(f) !== undefined,
+    ...(fieldMask(f) !== undefined ? { maskable: true as const } : {}),
     ...(f.provenanced ? { provenanced: true as const } : {}),
     ...(derived.has(f.name) ? { derived: true as const } : {}),
   }));

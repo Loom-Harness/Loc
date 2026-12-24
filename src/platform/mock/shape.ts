@@ -10,7 +10,6 @@
 // that description from the IR, once, at emit time.
 // ---------------------------------------------------------------------------
 
-import { wireMaskable } from "../../ir/plan/mask-of.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -20,6 +19,7 @@ import type {
   WireField,
 } from "../../ir/types/loom-ir.js";
 import { peelCollection, peelNullable, wireTypeInfo } from "../../ir/types/wire-types.js";
+import { wireMaskable } from "../../ir/util/mask-of.js";
 import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import { responseWireFor } from "../../ir/util/response-wire.js";
 

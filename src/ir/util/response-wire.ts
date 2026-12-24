@@ -33,6 +33,7 @@ import type {
 } from "../types/loom-ir.js";
 import { loweredField, loweredWireField } from "../types/lowered.js";
 import { declaredResponseFor } from "./declared-response.js";
+import { fieldMask, wireMask } from "./mask-of.js";
 import { forApiRead } from "./wire-access.js";
 
 /** The API-read wire rows of `ent`, read from its declared response record.
@@ -58,7 +59,7 @@ export function responseWireFor(
   ];
   for (const f of record.fields) {
     const containment = ent.contains.find((c) => c.name === f.name);
-    const seenWhen = loweredField(f).maskUnless;
+    const seenWhen = fieldMask(f);
     const mask = seenWhen ? { maskUnless: seenWhen } : {};
     if (containment) {
       const part: TypeIR = { kind: "entity", name: containment.partName, declKind: "part" };
@@ -124,7 +125,7 @@ export function responseMaskPlan(
   const fields = rows
     .filter((r) => r.source !== "containment")
     .flatMap((r) => {
-      const pred = loweredWireField(r).maskUnless;
+      const pred = wireMask(r);
       return pred ? [{ name: r.name, pred }] : [];
     });
   const nested: WireMaskPlan["nested"] = [];

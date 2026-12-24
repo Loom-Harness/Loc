@@ -23,7 +23,6 @@
 //     carry (a domain field reached through a UI expression).
 
 import { shippedFields } from "../../src/ir/contract/allowlist.js";
-import { fieldMask } from "../../src/ir/plan/mask-of.js";
 import { workflowRequestParams } from "../../src/ir/plan/workflow-request.js";
 import type {
   EnrichedLoomModel,
@@ -33,6 +32,7 @@ import type {
 } from "../../src/ir/types/loom-ir.js";
 import { declaredResponseFor } from "../../src/ir/util/declared-response.js";
 import { exposedContexts } from "../../src/ir/util/exposed-contexts.js";
+import { fieldMask } from "../../src/ir/util/mask-of.js";
 
 interface Surface {
   /** Response record → field → masked. */

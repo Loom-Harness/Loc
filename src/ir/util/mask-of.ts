@@ -1,6 +1,8 @@
 // What a declaration's `mask unless` says, for a reader outside `src/ir/`:
 // `FieldIR` and `WireField` do not carry the predicate
-// (`src/ir/types/lowered.ts`).
+// (`src/ir/types/lowered.ts`).  It reads the declaration and decides nothing,
+// so it is in `util/`: the attack sweep reads it and stays independent of the
+// plan it checks.
 //
 // The type stops the direct read; it does not stop a call.  `fieldMask`,
 // `wireMask` and `maskedWireFields` hand the predicate to whoever imports this

@@ -88,7 +88,6 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { handlerReadAggregates } from "../../src/ir/enrich/policy-read-gates.js";
 import { withoutBaseReadRoutes } from "../../src/ir/plan/base-reads.js";
-import { fieldMask } from "../../src/ir/plan/mask-of.js";
 import { contextOperations } from "../../src/ir/plan/repo-polymorphic.js";
 import { routeContext, routeHandler } from "../../src/ir/plan/route-handler.js";
 import {
@@ -104,6 +103,7 @@ import {
 } from "../../src/ir/types/loom-ir.js";
 import { aggregateSegment } from "../../src/ir/util/api-surface.js";
 import { canonicalCreate, canonicalDestroy } from "../../src/ir/util/canonical-lifecycle.js";
+import { fieldMask } from "../../src/ir/util/mask-of.js";
 import { lifecycleGates, operationGates } from "../../src/ir/util/op-gates.js";
 import { isAlwaysDenyGate } from "../../src/ir/util/read-gates.js";
 import { platformFor } from "../../src/platform/registry.js";

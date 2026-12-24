@@ -40,7 +40,6 @@ import {
 import { maskedMembersRead } from "../../enrich/mask-members.js";
 import { isTenantScopedStream, streamTenancyFor } from "../../enrich/stream-tenancy.js";
 import { cacheStoragesOf } from "../../plan/cache.js";
-import { fieldMask } from "../../plan/mask-of.js";
 import { maskedStores } from "../../plan/mask-stores.js";
 import { admittedReferences, foreignReferences } from "../../plan/ref-scope.js";
 import { savePreconditionsOf } from "../../plan/save-preconditions.js";
@@ -65,6 +64,7 @@ import { bodyUsesChart } from "../../util/chart.js";
 import { dataGridHosts } from "../../util/data-grid.js";
 import { entityHistoryReadHosts } from "../../util/entity-history-read.js";
 import { aggregatesWithTuple } from "../../util/feature-atoms.js";
+import { fieldMask } from "../../util/mask-of.js";
 import { bodyUsesMoneyLocaleFormat } from "../../util/money-locale-format.js";
 import { findValueObjectInScope } from "../../util/reachable-types.js";
 import {

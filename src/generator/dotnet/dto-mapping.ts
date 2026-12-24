@@ -1,4 +1,3 @@
-import { wireMask, wireMaskable } from "../../ir/plan/mask-of.js";
 import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
 import type {
   AggregateIR,
@@ -16,6 +15,7 @@ import {
   type WirePrimitive,
   wireTypeInfo,
 } from "../../ir/types/wire-types.js";
+import { wireMask, wireMaskable } from "../../ir/util/mask-of.js";
 import {
   collectReachableTypes,
   findValueObjectInScope,

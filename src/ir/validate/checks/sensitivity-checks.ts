@@ -15,7 +15,6 @@
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { fieldMask } from "../../plan/mask-of.js";
 import { declaredReadObservers } from "../../plan/read-observers.js";
 import {
   type SensitivePath,
@@ -29,6 +28,7 @@ import type {
   FieldIR,
   TypeIR,
 } from "../../types/loom-ir.js";
+import { fieldMask } from "../../util/mask-of.js";
 import { isNeverRead } from "../../util/wire-access.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 

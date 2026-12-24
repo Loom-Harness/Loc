@@ -8,8 +8,8 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor } from "../../../platform/metadata.js";
 import { carriesFieldMask, partDerivedNestedMaskReads } from "../../enrich/mask-members.js";
-import { fieldMask } from "../../plan/mask-of.js";
 import type { BoundedContextIR, EnrichedLoomModel, SystemIR } from "../../types/loom-ir.js";
+import { fieldMask } from "../../util/mask-of.js";
 import { layoutOrigin } from "../../util/resolve-datasource.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { firstNonGateRef, GATE_ALLOWED_REFS } from "./query-checks.js";

@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
-import { fieldMask } from "../../src/ir/plan/mask-of.js";
+import { fieldMask } from "../../src/ir/util/mask-of.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseValid } from "../_helpers/parse.js";
 

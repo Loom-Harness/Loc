@@ -40,7 +40,7 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
-import { loweredField } from "../types/lowered.js";
+import { fieldMask } from "../util/mask-of.js";
 import { TENANT_OWNED_CAPABILITY } from "../util/tenant-stance.js";
 import {
   walkExprChildren,
@@ -210,7 +210,7 @@ function maskWrites(agg: AggregateIR, op: OperationIR): MaskWrite[] {
   const out: MaskWrite[] = [];
   for (const { owner, field } of writtenByCaller(agg, op)) {
     const declared = entities.get(owner)?.fields.find((f) => f.name === field);
-    const mask = declared && loweredField(declared).maskUnless;
+    const mask = declared && fieldMask(declared);
     const key = owner === agg.name ? field : partMemberKey(owner, field);
     if (mask && !out.some((w) => w.key === key)) out.push({ key, owner, field, mask });
   }

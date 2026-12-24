@@ -28,7 +28,6 @@ import { entityNameOf } from "../../enrich/mask-flow.js";
 import { conjoins } from "../../enrich/mask-gates.js";
 import { maskedAnswers, servedSecretDerived } from "../../plan/mask-answers.js";
 import { secretFilters } from "../../plan/mask-filters.js";
-import { fieldMask } from "../../plan/mask-of.js";
 import {
   brokerAccepted,
   brokerMasks,
@@ -45,6 +44,7 @@ import { projectionMaskReads } from "../../plan/projection-mask-reads.js";
 import type { BoundedContextIR, FieldIR, LoomModel, SystemIR } from "../../types/loom-ir.js";
 import { isQueryTimeProjection } from "../../types/projection.js";
 import { canonicalCreate } from "../../util/canonical-lifecycle.js";
+import { fieldMask } from "../../util/mask-of.js";
 import { forEachContextExpr } from "../../util/model-exprs.js";
 import { lifecycleGates } from "../../util/op-gates.js";
 import { isNeverRead } from "../../util/wire-access.js";

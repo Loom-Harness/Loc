@@ -17,13 +17,13 @@ import { copiedDisclosures, entryDisclosures } from "../../src/ir/plan/disclosur
 import { entrySurface } from "../../src/ir/plan/entry-surface.js";
 import { gatheredRead, joinedMembers, maskCovers } from "../../src/ir/plan/gathered-read.js";
 import { maskedAnswers } from "../../src/ir/plan/mask-answers.js";
-import { fieldMask } from "../../src/ir/plan/mask-of.js";
 import {
   allContexts,
   type BoundedContextIR,
   type EnrichedLoomModel,
   type FieldIR,
 } from "../../src/ir/types/loom-ir.js";
+import { fieldMask } from "../../src/ir/util/mask-of.js";
 import { responseMaskPlan, type WireMaskPlan } from "../../src/ir/util/response-wire.js";
 import { deployableView } from "../../src/ir/util/tenancy-view.js";
 import { expectReach } from "../_helpers/census-reach.js";

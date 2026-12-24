@@ -13,7 +13,7 @@ import type {
   FunctionIR,
   TypeIR,
 } from "../types/loom-ir.js";
-import { loweredField } from "../types/lowered.js";
+import { fieldMask } from "../util/mask-of.js";
 import {
   exprKey,
   type FlowScope,
@@ -54,7 +54,7 @@ export function conjoinPredicates(preds: readonly ExprIR[]): ExprIR | undefined 
 /** What hides a field, absent when every reader of its row may read it. */
 type Hides = (f: FieldIR) => ExprIR | undefined;
 
-const masked: Hides = (f) => loweredField(f).maskUnless;
+const masked: Hides = fieldMask;
 
 /** A `secret` is served to nobody. */
 export const secretToAll: Hides = (f) => (f.access === "secret" ? NOBODY : undefined);
@@ -70,10 +70,7 @@ export function carriesFieldMask(agg: {
   fields: readonly FieldIR[];
   parts?: readonly EntityPartIR[];
 }): boolean {
-  return (
-    agg.fields.some((f) => loweredField(f).maskUnless) ||
-    (agg.parts ?? []).some((p) => p.fields.some((f) => loweredField(f).maskUnless))
-  );
+  return agg.fields.some(fieldMask) || (agg.parts ?? []).some((p) => p.fields.some(fieldMask));
 }
 
 /** Every masked member of every contained part of `agg`, keyed
@@ -215,7 +212,7 @@ export function partContentMask(
 export function fieldRedactedInInspect(f: FieldIR): boolean {
   return (
     (!!f.sensitivity && f.sensitivity.length > 0) ||
-    loweredField(f).maskUnless !== undefined ||
+    fieldMask(f) !== undefined ||
     f.access === "secret"
   );
 }

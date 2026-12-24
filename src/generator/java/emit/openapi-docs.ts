@@ -1,7 +1,7 @@
 import { routeStatusResolver, workflowRouteErrorStatuses } from "../../../ir/plan/index.js";
-import { wireMaskable } from "../../../ir/plan/mask-of.js";
 import type { EnrichedBoundedContextIR, WireField, WorkflowIR } from "../../../ir/types/loom-ir.js";
 import { workflowEmitsCommandRoute } from "../../../ir/types/loom-ir.js";
+import { wireMaskable } from "../../../ir/util/mask-of.js";
 import { errorStatuses, PROBLEM_JSON, PROBLEM_SCHEMA } from "../../../ir/util/openapi-errors.js";
 import { reasonPhrase } from "../../../ir/util/wire-policy.js";
 import {

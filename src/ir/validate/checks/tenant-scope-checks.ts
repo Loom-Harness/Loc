@@ -19,7 +19,6 @@
 //                                   `published`, or that carries a masked field
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { fieldMask } from "../../plan/mask-of.js";
 import {
   isCrossTenantEvent,
   sendIsTenantFree,
@@ -27,6 +26,7 @@ import {
   tenantlessBodies,
 } from "../../plan/tenant-scope.js";
 import type { BoundedContextIR, StmtIR, SystemIR, WorkflowStmtIR } from "../../types/loom-ir.js";
+import { fieldMask } from "../../util/mask-of.js";
 import {
   classifyTenantStance,
   eventOrg,

@@ -46,9 +46,9 @@ import type {
   ExprIR,
   SystemIR,
 } from "../types/loom-ir.js";
+import { fieldMask } from "../util/mask-of.js";
 import { type AccessRecordPlan, accessRecord } from "./access-record.js";
 import { auditRowTenant } from "./audit-snapshot.js";
-import { fieldMask } from "./mask-of.js";
 import { type MembershipRolePlan, membershipRole } from "./membership-role.js";
 import { type ServicePrincipalPlan, servicePrincipals } from "./service-principals.js";
 import type { ScopeTenant } from "./tenant-scope.js";

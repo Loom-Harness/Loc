@@ -43,7 +43,6 @@ import { anonymousRoutes, entrySurface, requiresSignIn } from "../ir/plan/entry-
 import { sharedContexts } from "../ir/plan/event-org.js";
 import { eventStreamUnionAggregate } from "../ir/plan/event-stream.js";
 import { linkOnlyRoutes } from "../ir/plan/link-tenant.js";
-import { wireMaskable } from "../ir/plan/mask-of.js";
 import { projectionQueryParams } from "../ir/plan/projection-params.js";
 import {
   historyRouteStatuses,
@@ -102,6 +101,7 @@ import {
 } from "../ir/util/foreign-event-types.js";
 import { routedAbsenceAnswers404 } from "../ir/util/handler-contracts.js";
 import { joinReadFieldNames } from "../ir/util/join-read.js";
+import { wireMaskable } from "../ir/util/mask-of.js";
 import { mergeContexts } from "../ir/util/merge-contexts.js";
 import { isMergePatchUpdate } from "../ir/util/merge-patch.js";
 import { pagedRowRead, pagedRunSortColumns, pagedRunSortDefault } from "../ir/util/paged-run.js";

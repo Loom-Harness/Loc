@@ -15,7 +15,6 @@
 // stays in each backend (which owns its primitive mapping), so this module
 // only resolves *which* fields each variant contributes.
 
-import { declaresMask, wireMaskable } from "../../ir/plan/mask-of.js";
 import { unionInstanceName, variantTag } from "../../ir/stdlib/unions.js";
 import {
   type BoundedContextIR,
@@ -26,6 +25,7 @@ import {
 import { peelCollection, peelNullable, wireTypeInfo } from "../../ir/types/wire-types.js";
 import { scalarCodecOf } from "../../ir/util/codec.js";
 import { COMPONENT_NAMES } from "../../ir/util/component-names.js";
+import { declaresMask, wireMaskable } from "../../ir/util/mask-of.js";
 import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import { responseWireFor, valueObjectWire } from "../../ir/util/response-wire.js";
 import { forApiRead } from "../../ir/util/wire-access.js";

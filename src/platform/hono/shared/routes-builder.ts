@@ -55,7 +55,6 @@ import {
   servesDerivedRoute,
 } from "../../../ir/plan/index.js";
 import { inputOnlyCreateParams } from "../../../ir/plan/input-only-create.js";
-import { wireMaskable } from "../../../ir/plan/mask-of.js";
 import { observerAppendTargets } from "../../../ir/plan/observers.js";
 import { historyRouteStatuses } from "../../../ir/plan/read-route-status.js";
 import { serverDefaultedFields } from "../../../ir/plan/server-default.js";
@@ -94,6 +93,7 @@ import { emitsRestCreate } from "../../../ir/util/canonical-lifecycle.js";
 import { partsChildrenFirst } from "../../../ir/util/containment-parent.js";
 import { existsReadAggregates } from "../../../ir/util/in-app-exists.js";
 import type { ClassifyContext, SingleFieldPattern } from "../../../ir/util/invariant-classify.js";
+import { wireMaskable } from "../../../ir/util/mask-of.js";
 import { isMergePatchUpdate, ruleMembers } from "../../../ir/util/merge-patch.js";
 import { opHasProvSite } from "../../../ir/util/prov-id.js";
 import {

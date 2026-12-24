@@ -45,10 +45,10 @@ import type {
   TypeIR,
   ValueObjectIR,
 } from "../types/loom-ir.js";
+import { fieldMask, type MaskedWireField, maskedWireFields } from "../util/mask-of.js";
 import { responseWireFor } from "../util/response-wire.js";
 import { ruleParamRefs } from "../util/rule-params.js";
 import { forApiRead, isNeverRead } from "../util/wire-access.js";
-import { fieldMask, type MaskedWireField, maskedWireFields } from "./mask-of.js";
 
 export type MaskPoint = MaskPlace & {
   /** The query-time projection the rows are read through: what its `select`

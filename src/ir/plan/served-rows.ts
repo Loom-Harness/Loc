@@ -24,12 +24,12 @@ import type {
 import { isMaterializedProjection } from "../types/projection.js";
 import { consumedEventNames } from "../util/channel-consumption.js";
 import { realtimeEventTypes } from "../util/channels.js";
+import { fieldMask } from "../util/mask-of.js";
 import { findValueObjectInScope } from "../util/reachable-types.js";
 import { emitsInstanceRoutes } from "../util/workflow-instances.js";
 import { ephemeralOnlyEvents } from "./channel-plan.js";
 import { eventStreamReadAggregates } from "./event-stream.js";
 import { gatheredRead, joinedMembers, maskCovers, producerReadContract } from "./gathered-read.js";
-import { fieldMask } from "./mask-of.js";
 
 /** One served row, with the fields its owner declares.  A field the read
  *  leaves out (`internal`, `secret`) is among them: a rule judges it by its

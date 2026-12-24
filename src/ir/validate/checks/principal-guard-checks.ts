@@ -10,7 +10,6 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { platformFamily } from "../../../language/validators/data/platform-rules.js";
 import { platformBackendOwnedBy } from "../../../util/target-capabilities.js";
 import { isTenancyStampAssignment } from "../../enrich/stream-tenancy.js";
-import { fieldMask } from "../../plan/mask-of.js";
 import type {
   BoundedContextIR,
   DeclaredSystemIR,
@@ -18,6 +17,7 @@ import type {
   ExprIR,
   SystemIR,
 } from "../../types/loom-ir.js";
+import { fieldMask } from "../../util/mask-of.js";
 import { isDocumentShaped, resolveDataSourceConfig } from "../../util/resolve-datasource.js";
 import { stampValueReadsAggregate } from "../../util/stamp-self-read.js";
 import { walkExprDeep } from "../../util/walk.js";

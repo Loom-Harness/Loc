@@ -1,7 +1,6 @@
 import { createInputFields, isRequiredCreateInput } from "../../../ir/enrich/wire-projection.js";
 import { createRequestRequiredNames } from "../../../ir/plan/create-request-required.js";
 import { answersIdOf, observableWorkflows } from "../../../ir/plan/index.js";
-import { fieldMask, wireMask } from "../../../ir/plan/mask-of.js";
 import { provenancedCarrier } from "../../../ir/stdlib/generics.js";
 import type {
   EnrichedAggregateIR,
@@ -15,6 +14,7 @@ import type {
 } from "../../../ir/types/loom-ir.js";
 import { emitsRestCreate } from "../../../ir/util/canonical-lifecycle.js";
 import { declaredResponseFor } from "../../../ir/util/declared-response.js";
+import { fieldMask, wireMask } from "../../../ir/util/mask-of.js";
 import { type MergePatchField, mergePatchFields } from "../../../ir/util/merge-patch.js";
 import { isPermissionQueryOp } from "../../../ir/util/op-gates.js";
 import { valueObjectFieldLookup } from "../../../ir/util/reachable-types.js";

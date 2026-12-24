@@ -8,7 +8,6 @@
 // exactly what the sweep looks for.  So this module may not import
 // `src/ir/plan/` (`test/conformance/sweep.test.ts` holds it to that).
 
-import { fieldMask } from "../ir/plan/mask-of.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -25,6 +24,7 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../ir/types/loom-ir.js";
+import { fieldMask } from "../ir/util/mask-of.js";
 import {
   classifyTenantStance,
   eventOrg,

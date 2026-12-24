@@ -75,7 +75,7 @@ const READERS: Readonly<Record<string, ReaderRole>> = {
   "src/ir/plan/cache.ts": "declaration",
   "src/ir/plan/history-actor.ts": "flow",
   "src/ir/plan/mask-filters.ts": "flow",
-  "src/ir/plan/mask-of.ts": "carries",
+  "src/ir/util/mask-of.ts": "carries",
   "src/ir/plan/mask-points.ts": "flow",
   "src/ir/plan/mask-scope.ts": "flow",
   "src/ir/plan/mask-stores.ts": "flow",
@@ -226,12 +226,12 @@ describe("mask-point census: the plan decides where masks apply", () => {
     ).toEqual([]);
   });
 
-  it("readers: no live emitter or platform names the field", () => {
+  it("readers: no live file outside src/ir/ names the field", () => {
     // The type refuses `field.maskUnless`; an emitter that declares the member
     // on a type of its own could still destructure it, so the bare name is
     // refused too.
-    const files = ["src/generator", "src/platform"].flatMap(liveSourceFiles);
-    expectReach("live emitters and platforms", files.length, 100);
+    const files = SCANNED.filter((d) => d !== "src/ir").flatMap(liveSourceFiles);
+    expectReach("live files outside src/ir/", files.length, 100);
     expect(
       files.filter((f) => /\bmaskUnless\b/.test(code(f))),
       "take the predicate from the plan (`seenWhen`) or ask `declaresMask` / `wireMaskable`",
