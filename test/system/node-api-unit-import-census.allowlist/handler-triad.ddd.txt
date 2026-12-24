@@ -1,0 +1,3 @@
+handler-triad.ddd d/a/order.routes.ts repository sales/order.repository
+handler-triad.ddd d/a/routes.ts host-schema host/schema
+handler-triad.ddd d/a/routes.ts repository sales/order.repository
