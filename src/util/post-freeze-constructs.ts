@@ -132,6 +132,9 @@ export type PostFreezeConstruct =
    *  the subquery and the in-app gate read that context's rows inside its read
    *  scope (`src/ir/validate/checks/exists-checks.ts`). */
   | "expr:existsCrossContext@query"
+  /** A query `where` with a leaf the parameters alone decide (`type == null`,
+   *  `isParamTerm`, `src/ir/util/param-term.ts`): evaluated per call. */
+  | "expr:paramTerm@query"
   /** The registry rung (`allow [write] on <Registry> when …`): the callers
    *  its `when` admits reach every tenant's registry row, an arm of the row scope
    *  that stands without the tenant floor (`src/ir/util/row-scope.ts`). */
@@ -190,6 +193,8 @@ export type PostFreezeConstruct =
    *  `create`: the send starts that workflow (`workflowStartFor`,
    *  `src/ir/plan/workflow-start.ts`). */
   | "send:workflowStart@workflow"
+  /** A `send` of a query from a command or query handler. */
+  | "send:query@handler"
   /** A `route … send <Ctx>.<Record>` whose record a workflow `create`
    *  catches, at a path other than that workflow's own command route: the
    *  route starts the workflow (`routedStart`, `src/ir/plan/route-handler.ts`). */
@@ -257,6 +262,10 @@ export type PostFreezeConstruct =
   /** `mask unless` on a folded projection's column: the projection's rows are
    *  redacted where they leave (`projectionRowMasks`,
    *  `src/ir/plan/mask-points.ts`). */
+  /** A payload-family record flowing into another one with the same fields
+   *  (`structuralCrossings`, `src/ir/plan/structural-crossings.ts`): a frozen
+   *  backend's host types keep the two records apart. */
+  | "type:structuralRecord@body"
   | "mask:projectionRow@projection";
 
 /** Every post-freeze construct, in a stable order. */
@@ -287,6 +296,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "call:createAction@eventLog",
   "call:guardedOp@body",
   "expr:existsCrossContext@query",
+  "expr:paramTerm@query",
   "policy:registryRung@context",
   "read:membershipRole@principal",
   "read:roleGrants@principal",
@@ -302,6 +312,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "type:bytes@record",
   "ref:unchecked@aggregate",
   "send:workflowStart@workflow",
+  "send:query@handler",
   "route:workflowStart@api",
   "expr:snapshot@body",
   "member:observe@aggregate",
@@ -317,6 +328,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "realtime:rowRuledNotice@channel",
   "default:storedEvent@replay",
   "mask:projectionRow@projection",
+  "type:structuralRecord@body",
   "stmt:advance@e2e",
   "stmt:settle@e2e",
 ];

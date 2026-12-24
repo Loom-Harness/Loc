@@ -820,6 +820,9 @@ operation-returns.ddd d/a/routes.ts repository shop/order.repository
 operator-grouping.ddd d/ops-api/routes.ts host-schema host/schema
 operator-grouping.ddd d/ops-api/routes.ts repository ops/thing.repository
 operator-grouping.ddd d/ops-api/thing.routes.ts repository ops/thing.repository
+optional-filter.ddd d/shop-api/item.routes.ts repository orders/item.repository
+optional-filter.ddd d/shop-api/routes.ts host-schema host/schema
+optional-filter.ddd d/shop-api/routes.ts repository orders/item.repository
 optional-let.ddd d/a/customer.routes.ts repository sales/customer.repository
 optional-let.ddd d/a/order.routes.ts repository sales/order.repository
 optional-let.ddd d/a/product.routes.ts repository sales/product.repository
@@ -1058,6 +1061,11 @@ provenance.ddd d/ordering-api/routes.ts repository ordering/order.repository
 python-reserved-words.ddd d/sales-api/routes.ts host-schema host/schema
 python-reserved-words.ddd d/sales-api/routes.ts repository things/thing.repository
 python-reserved-words.ddd d/sales-api/thing.routes.ts repository things/thing.repository
+query-send.ddd d/shop-api/order.routes.ts repository sales/order.repository
+query-send.ddd d/shop-api/product.routes.ts repository catalog/product.repository
+query-send.ddd d/shop-api/routes.ts host-schema host/schema
+query-send.ddd d/shop-api/routes.ts repository catalog/product.repository
+query-send.ddd d/shop-api/routes.ts repository sales/order.repository
 reactor-failure-order.ddd d/desk-api/routes.ts host-schema host/schema
 reactor-failure-order.ddd d/desk-api/routes.ts repository desk/survey.repository
 reactor-failure-order.ddd d/desk-api/routes.ts repository desk/ticket.repository
@@ -1325,6 +1333,9 @@ stateless-reactor.ddd d/sales-api/routes.ts host-schema host/schema
 stateless-reactor.ddd d/sales-api/routes.ts repository sales/order.repository
 stateless-reactor.ddd d/sales-api/routes.ts repository sales/shipment.repository
 stateless-reactor.ddd d/sales-api/shipment.routes.ts repository sales/shipment.repository
+structural-records.ddd d/shop-api/order.routes.ts repository sales/order.repository
+structural-records.ddd d/shop-api/routes.ts host-schema host/schema
+structural-records.ddd d/shop-api/routes.ts repository sales/order.repository
 substring-filter.ddd d/notes-api/note.routes.ts repository notes/note.repository
 substring-filter.ddd d/notes-api/routes.ts host-schema host/schema
 substring-filter.ddd d/notes-api/routes.ts repository notes/note.repository
