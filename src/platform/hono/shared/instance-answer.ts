@@ -7,6 +7,8 @@
 // `handlers` splice has none, and one written by hand may name fewer fields than the
 // routes publish.  There the workflow has a serializer of its own
 // (`host/workflows.wire.ts`).
+//
+// So a workflow's instance may have two shapes, and never two serializers of one shape.
 
 import { ref } from "../../../generator/_imports/symbol.js";
 import { tsNamed } from "../../../generator/_imports/ts.js";
