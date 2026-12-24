@@ -1100,6 +1100,10 @@ export function replyWith(
 
 /** The ceiling every request body stands under (`src/ir/plan/body-limit.ts`). */
 const LIMIT_BODY_TS = `
+/** A size as a person reads it: whole or tenths of a megabyte, else bytes. */
+const sizeOf = (bytes: number): string =>
+  bytes < 104858 ? \`\${bytes} bytes\` : \`\${Number((bytes / 1048576).toFixed(1))} MB\`;
+
 /** Refuses a body over \`maxFor(path)\` bytes with ${RAW_BODY_TOO_LARGE}: by its Content-Length, or by
  *  counting where it has none, and then no more than the maximum is held.
  *  It stands before every reader of the body, the ones ahead of sign-in included. */
@@ -1109,7 +1113,7 @@ export function limitBody(maxFor: (path: string) => number): MiddlewareHandler {
     if (raw.body === null) return next();
     const max = maxFor(c.req.path);
     const tooLarge = (): HTTPException =>
-      new HTTPException(${RAW_BODY_TOO_LARGE}, { message: \`The request body is larger than \${max} bytes.\` });
+      new HTTPException(${RAW_BODY_TOO_LARGE}, { message: \`The request body is larger than \${sizeOf(max)}.\` });
     const length = raw.headers.get("Content-Length");
     if (length !== null) {
       if (Number(length) > max) throw tooLarge();

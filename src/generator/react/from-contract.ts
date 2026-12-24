@@ -433,7 +433,7 @@ export function generateReactFromContract(
   out.set("src/api/config.ts", kitFile("react", "src/api/config.ts"));
   out.set(
     "src/api/config.params.ts",
-    `export const DEFAULT_API_BASE = ${JSON.stringify(apiBaseUrl)};\n`,
+    `export const DEFAULT_API_BASE = ${JSON.stringify(apiBaseUrl)};\nexport const DEFAULT_MAX_UPLOAD_BYTES: number | undefined = ${host.maxUploadBytes};\n`,
   );
   if (authUi) {
     out.set("src/auth/session.ts", AUTH_SESSION_TS);

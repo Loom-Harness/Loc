@@ -43,6 +43,26 @@ export async function uploadTimeProbe(browser, origin) {
   const prefill = await page.getByTestId("shows-op-update-input-startsAt").inputValue();
   if (prefill !== TYPED) why.push(`update form holds ${prefill}, not ${TYPED}`);
 
+  // A file over the limit is refused on the field, and never sent.
+  let sent = 0;
+  await page.route("**/api/files", (route) => {
+    sent++;
+    return route.continue();
+  });
+  await page.goto(`${origin}/shows/new`);
+  await page.getByTestId("shows-new-input-poster").evaluate((input) => {
+    const files = new DataTransfer();
+    files.items.add(new File([new Uint8Array(25 * 1024 * 1024 + 1)], "big.bin"));
+    input.files = files.files;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await page
+    .getByText("This file is larger than 25 MB")
+    .waitFor({ timeout: 10_000 })
+    .catch(() => why.push("a file over the limit shows no message"));
+  if (sent > 0) why.push("a file over the limit was sent");
+  await page.unroute("**/api/files");
+
   // A refused upload is said on the field.
   await page.goto(`${origin}/shows/new`);
   await page.route("**/api/files", (route) =>

@@ -1509,12 +1509,16 @@ counted, and no more than the limit is kept.
 | Variable | Default | Applies to |
 | -------- | ------- | ---------- |
 | `MAX_BODY_BYTES` | `1048576` (1 MB) | every request body except an upload |
-| `MAX_UPLOAD_BYTES` | `26214400` (25 MB) | `POST /files` |
+| `MAX_UPLOAD_BYTES` | `26214400` (25 MB) | file uploads |
 
 Declared [`bytes(max: N)`](language-reference/04-type-system.md#byte-strings--bytesmax-n)
 fields come on top of `MAX_BODY_BYTES`, at their base64 size, so a model that
 allows a 5 MB attachment needs no setting. A proxy in front with a smaller limit
 still refuses first.
+
+A React app refuses a file over 25 MB before it sends it, and says so on the
+field. If you change `MAX_UPLOAD_BYTES`, build the web image with the same number
+in `VITE_MAX_UPLOAD_BYTES`.
 
 ### Proxy CAs (sandboxed builds)
 

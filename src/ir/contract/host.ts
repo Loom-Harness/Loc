@@ -10,6 +10,8 @@
 // re-derives.
 
 import { noticeType } from "../../util/read-model-notice.js";
+import { isLivePlatform } from "../enrich/builtin-hosting.js";
+import { MAX_UPLOAD_BYTES } from "../plan/body-limit.js";
 import { announcedReadModels } from "../plan/read-model-notices.js";
 import type { DeployableIR, SystemIR, ThemeIR } from "../types/loom-ir.js";
 import { sourceLocaleOf } from "../types/loom-ir.js";
@@ -39,6 +41,8 @@ export interface FrontendHost {
   sourceLocale: string;
   /** The `targets:` backend, when the deployable names one that resolves. */
   target?: { name: string; port: number };
+  /** The largest file the backend accepts by default, when it limits uploads. */
+  maxUploadBytes?: number;
   /** The apis the client reads through, in declaration order: its target's
    *  `serves`, or its own when the bundle is embedded in the backend. */
   serves: string[];
@@ -81,6 +85,9 @@ export function buildFrontendHost(sys: SystemIR, deployable: DeployableIR): Fron
     ...(sys.theme !== undefined ? { theme: sys.theme } : {}),
     sourceLocale: sourceLocaleOf(sys),
     ...(target ? { target: { name: target.name, port: target.port } } : {}),
+    ...(isLivePlatform((target ?? deployable).platform)
+      ? { maxUploadBytes: MAX_UPLOAD_BYTES }
+      : {}),
     serves: [...(target ?? deployable).serves],
     contexts: contexts.map((c) => c.name),
     ...(sys.auth !== undefined ? { auth: true as const } : {}),
