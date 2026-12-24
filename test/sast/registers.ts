@@ -96,7 +96,7 @@ export const SEEDS: readonly Seed[] = [
     rule: "loom-aggregation-without-tenant-floor-py",
     fixture: LEAK_SHAPES_ID,
     backend: "python",
-    file: /query_projections_routes\.py$/,
+    file: /query_projection_routes\.py$/,
     from: "select(func.count()).select_from(OrderRow))",
     to: 'select(func.count()).select_from(OrderRow).execution_options(ignoring=frozenset({"tenantOwned"})))',
     defect: "audit A1 (python arm): the aggregation read leaves the read-scope hook's tenant floor",

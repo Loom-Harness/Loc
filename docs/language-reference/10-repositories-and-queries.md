@@ -593,7 +593,7 @@ public List<Order> findBigActive(BigDecimal min, Integer offset, Integer limit) 
 ```
 == python
 ```python
-async def run_big_active(self, min: Decimal, offset: int | None = None, limit: int | None = None) -> list[Order]:
+async def big_active(self, min: Decimal, offset: int | None = None, limit: int | None = None) -> list[Order]:
     query = select(OrderRow).where(and_((OrderRow.total >= min), not_(OrderRow.is_deleted))).order_by(OrderRow.total.desc(), OrderRow.ref.asc())
     if offset is not None:
         query = query.offset(offset)
@@ -750,7 +750,7 @@ async findBigIgnoringSoftDeletable(page?: { offset?: number; limit?: number }): 
 
 ```python
 # python — the same read
-async def run_find_all_by_big_ignoring_soft_deletable(self, offset: int | None = None, limit: int | None = None) -> list[Order]:
+async def find_big_ignoring_soft_deletable(self, offset: int | None = None, limit: int | None = None) -> list[Order]:
     query = select(OrderRow).where((OrderRow.total > 10)).execution_options(ignoring=frozenset({"softDeletable"}))
 ```
 
@@ -877,10 +877,10 @@ public List<OrderWithCustomerRow> orderWithCustomer() {
 ```
 == python
 ```python
-# app/host/query_projections_routes.py
+# app/host/query_projection_routes.py
 rows = await repo.order_with_customer()
-customer_by_id = {str(a.id): a for a in await customer_repo.find_many_by_ids([r.customer_id for r in rows])}
-return [{"orderId": r.id, "ref": r.ref, "customerName": customer_by_id[str(r.customer_id)].name} for r in rows]
+customer_by_id = {str(customer.id): customer for customer in await customer_repo.find_many_by_ids([order.customer_id for order in rows])}
+return [{"orderId": order.id, "ref": order.ref, "customerName": customer_by_id[str(order.customer_id)].name} for order in rows]
 ```
 == elixir
 ```elixir
@@ -1075,7 +1075,7 @@ const TopRankedQuery = z.object({
 ```
 == python
 ```python
-# app/host/query_projections_routes.py
+# app/host/query_projection_routes.py
 async def top_ranked_projection(max_rank: Annotated[Int32Param, Query(alias="maxRank")], session: SessionDep) -> dict[str, object]:
     row = (await session.execute(select(func.count()).select_from(MatchResultRow).where((MatchResultRow.rank <= max_rank)))).one()
 ```
@@ -1205,7 +1205,7 @@ export async function foldOrderConfirmedIntoOrderBoard(db, e: Events.OrderConfir
 ```
 == python
 ```python
-# app/host/projections_routes.py — the fold + GET /projections/order_board[/{key}]
+# app/host/projection_routes.py — the fold + GET /projections/order_board[/{key}]
 ```
 == elixir
 ```elixir

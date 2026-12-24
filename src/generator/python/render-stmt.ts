@@ -5,6 +5,7 @@ import { pyRef } from "../_imports/python.js";
 import { collectLeaves, indentNested, provTempNames, wrapProvCapture } from "../_stmt/leaves.js";
 import { renderStmtChunksWith, renderStmtsWith, type StmtTarget } from "../_stmt/target.js";
 import { pyLineageValue } from "./codec-spelling.js";
+import { localNamed } from "./instance-names.js";
 import { PYM, vEvent } from "./layout.js";
 import { PY } from "./py-symbols.js";
 
@@ -17,7 +18,12 @@ const PROV = {
 } as const;
 
 import { floorRuleText } from "../_i18n/rule-text.js";
-import { renderPyExpr, renderPyNegatedGuard, renderPyType } from "./render-expr.js";
+import {
+  type PyRenderContext,
+  renderPyExpr,
+  renderPyNegatedGuard,
+  renderPyType,
+} from "./render-expr.js";
 import { pyRuleParams } from "./wire-policy-py.js";
 
 // ---------------------------------------------------------------------------
@@ -60,6 +66,9 @@ export interface PyStmtCtx {
   /** True when rendering an aggregate OPERATION body: a named
    *  `precondition` then raises its wire code and pointer too (M-T1.11 (c)). */
   domainFloorCodes?: boolean;
+  /** The method a criterion or retrieval read runs; set for a `reading`
+   *  domain-service body. */
+  queryMethod?: PyRenderContext["queryMethod"];
 }
 
 const METHOD_BODY_INDENT = "        ";
@@ -144,10 +153,12 @@ function traceLine(i: string, event: string, kwargs: string): string {
  *  through the shared spine. */
 function pyStmtTarget(i: string, ctx: PyStmtCtx): StmtTarget {
   const sub = `${i}    `;
+  const rctx: PyRenderContext = { thisName: "self", queryMethod: ctx.queryMethod };
+  const expr = (e: ExprIR): string => renderPyExpr(e, rctx);
   return {
     backendName: "Python",
     // PRESERVED INCONSISTENCY (audit C1): python numbers its statement temps
-    // PER KIND (`__pre_N_ok` counts only preconditions, `__prov_N` only
+    // PER KIND (`__holds_N` counts only preconditions, `__prov_N` only
     // provenanced writes), while node / .NET / java number them by the
     // statement's POSITION in the body.  Both are correct — nothing depends on
     // the numbering beyond uniqueness within a body — but they are
@@ -160,16 +171,16 @@ function pyStmtTarget(i: string, ctx: PyStmtCtx): StmtTarget {
       // and pointer THROUGH the raise.
       const code = ctx.domainFloorCodes ? domainFloorCode(s.message) : undefined;
       const text = JSON.stringify(floorRuleText(s));
-      const params = code ? pyRuleParams({ expr: s.expr }, renderPyExpr) : undefined;
+      const params = code ? pyRuleParams({ expr: s.expr }, expr) : undefined;
       const thrown = code
         ? `raise ${PY.DomainError}(${text}, "precondition", ${JSON.stringify(code)}, ${JSON.stringify(domainFloorPointer(s))}${params ? `, ${params}` : ""})`
         : `raise ${PY.DomainError}(${text}, "precondition")`;
       if (!ctx.trace) {
-        return [`${i}if ${renderPyNegatedGuard(s.expr)}:`, `${sub}${thrown}`].join("\n");
+        return [`${i}if ${renderPyNegatedGuard(s.expr, rctx)}:`, `${sub}${thrown}`].join("\n");
       }
-      const ok = `__pre_${ix.pre}_ok`;
+      const ok = `__holds_${ix.pre}`;
       return [
-        `${i}${ok} = (${renderPyExpr(s.expr)})`,
+        `${i}${ok} = (${expr(s.expr)})`,
         traceLine(
           i,
           "precondition_evaluated",
@@ -184,17 +195,17 @@ function pyStmtTarget(i: string, ctx: PyStmtCtx): StmtTarget {
       // Authorization gate — surfaces as 403 via the route-level
       // ForbiddenError handler (S16).
       [
-        `${i}if ${renderPyNegatedGuard(s.expr)}:`,
+        `${i}if ${renderPyNegatedGuard(s.expr, rctx)}:`,
         `${sub}raise ${PY.ForbiddenError}(${JSON.stringify(`Forbidden: ${s.source}`)})`,
       ].join("\n"),
 
     let: (s) =>
       // `let`-names may collide with a Python keyword; escape the snake-cased
       // form consistently with the `refKind: "let"` use sites.
-      `${i}${escapePythonIdent(snake(s.name))} = ${renderPyExpr(s.expr)}`,
+      `${i}${escapePythonIdent(snake(s.name))} = ${expr(s.expr)}`,
 
     assign: (s, ix) => {
-      let base = `${i}${renderPath(s.target)} = ${renderPyExpr(s.value)}`;
+      let base = `${i}${renderPath(s.target)} = ${expr(s.value)}`;
       // `value_computed` trace after a single-segment field assign (nested
       // paths are skipped, matching the Hono / .NET `withValueComputed`).
       // NOTE the wrap ORDER: python (like .NET / java) puts `value_computed`
@@ -222,7 +233,7 @@ function pyStmtTarget(i: string, ctx: PyStmtCtx): StmtTarget {
     },
 
     add: (s, ix) => {
-      const base = `${i}${renderPath(s.target)}.append(${renderPyExpr(s.value)})`;
+      const base = `${i}${renderPath(s.target)}.append(${expr(s.value)})`;
       return withProv(base, s.prov, s.target, s.value, !!ctx.emitProvenance, i, ix.prov);
     },
 
@@ -230,21 +241,19 @@ function pyStmtTarget(i: string, ctx: PyStmtCtx): StmtTarget {
       const path = renderPath(s.target);
       // `xs -= v` removes every element equal to `v`, in place.
       return [
-        `${i}__rm = ${renderPyExpr(s.value)}`,
-        `${i}${path}[:] = [__e for __e in ${path} if __e != __rm]`,
+        `${i}__removed = ${expr(s.value)}`,
+        `${i}${path}[:] = [__item for __item in ${path} if __item != __removed]`,
       ].join("\n");
     },
 
     emit: (s) => {
-      const kwargs = s.fields
-        .map((f) => `${pythonIdent(f.name)}=${renderPyExpr(f.value)}`)
-        .join(", ");
+      const kwargs = s.fields.map((f) => `${pythonIdent(f.name)}=${expr(f.value)}`).join(", ");
       const ev = `${pyRef(vEvent(s.eventName), s.eventName)}(${kwargs})`;
       if (ctx.eventSourced) {
         // One temporary per EVENT TYPE: `if` branches that emit different
         // events would otherwise rebind one name to two types, which
         // `mypy --strict` refuses.
-        const v = `__ev_${snake(s.eventName)}`;
+        const v = localNamed(snake(s.eventName));
         return [`${i}${v} = ${ev}`, `${i}self._events.append(${v})`, `${i}self._apply(${v})`].join(
           "\n",
         );
@@ -253,7 +262,7 @@ function pyStmtTarget(i: string, ctx: PyStmtCtx): StmtTarget {
     },
 
     call: (s) => {
-      const args = s.args.map((a) => renderPyExpr(a)).join(", ");
+      const args = s.args.map((a) => expr(a)).join(", ");
       // A `function` is always a private method (`def _is_draft`); an operation
       // is a public method (`def reserve`) unless declared `private`.  So only
       // prefix `_` for a function or an actually-private operation.
@@ -261,7 +270,7 @@ function pyStmtTarget(i: string, ctx: PyStmtCtx): StmtTarget {
       return `${i}self.${prefix}${snake(s.name)}(${args})`;
     },
 
-    expression: (s) => `${i}${renderPyExpr(s.expr)}`,
+    expression: (s) => `${i}${expr(s.expr)}`,
 
     // `if <cond>:` / `else:` — Python's indentation is STRUCTURAL, so the
     // branch bodies (rendered by the spine at this table's own `i`) are shifted
@@ -269,7 +278,7 @@ function pyStmtTarget(i: string, ctx: PyStmtCtx): StmtTarget {
     // { }`, and an empty suite is a syntax error.
     if: (s, _ix, thenSrc, elseSrc) => {
       const body = (src: string): string => (src === "" ? `${sub}pass` : indentNested(src, "    "));
-      const head = [`${i}if ${renderPyExpr(s.cond)}:`, body(thenSrc)].join("\n");
+      const head = [`${i}if ${expr(s.cond)}:`, body(thenSrc)].join("\n");
       if (elseSrc === undefined) return head;
       return [head, `${i}else:`, body(elseSrc)].join("\n");
     },
@@ -279,7 +288,7 @@ function pyStmtTarget(i: string, ctx: PyStmtCtx): StmtTarget {
     // scalar variant binds its `"value"`, cast to the variant's type).  A binding is declared only when the
     // arm reads it (ruff F841), and an arm with nothing to run gets a `pass`.
     variantMatch: (s, _ix, m) => {
-      const subject = renderPyExpr(s.subject);
+      const subject = expr(s.subject);
       const suite = (decl: string | undefined, src: string): string => {
         const lines = [
           ...(decl ? [`${sub}${decl}`] : []),
@@ -318,7 +327,7 @@ function pyStmtTarget(i: string, ctx: PyStmtCtx): StmtTarget {
     presenceMatch: (s, _ix, present, absent) => {
       const body = (src: string | undefined): string =>
         !src ? `${sub}pass` : indentNested(src, "    ");
-      const head = [`${i}if ${renderPyExpr(s.subject)} is not None:`, body(present)].join("\n");
+      const head = [`${i}if ${expr(s.subject)} is not None:`, body(present)].join("\n");
       if (absent === undefined) return head;
       return [head, `${i}else:`, body(absent)].join("\n");
     },
@@ -326,7 +335,7 @@ function pyStmtTarget(i: string, ctx: PyStmtCtx): StmtTarget {
     return: (s) => {
       // Tagged union returns get their proper variant classes in S12;
       // until then the dict form carries the same wire keys.
-      const v = renderPyExpr(s.value);
+      const v = expr(s.value);
       if (!s.variantTag) return `${i}return ${v}`;
       const tag = JSON.stringify(s.variantTag);
       // `return this` in the aggregate's own arm carries the tag and the id:

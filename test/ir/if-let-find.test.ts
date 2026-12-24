@@ -136,7 +136,7 @@ describe("if let — Repo.find(<Criterion>) option handling", () => {
   it.each([
     ["dotnet", "FindActiveOrderAsync", "is not null"],
     ["java", "findActiveOrder", "!= null"],
-    ["python", "run_find_all_by_active_order", "is not None"],
+    ["python", "find_active_order", "is not None"],
     ["elixir", "run_find_all_by_active_order", " if "],
   ])("emits the criterion query + branch on %s", async (platform, method, branch) => {
     const files = await generateSystemFiles(SYSP(BODY, platform));

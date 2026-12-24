@@ -140,8 +140,8 @@ describe("an aggregate `function` is callable from the code that calls it", () =
       expect(domain).not.toContain("def _is_open(");
 
       const routes = await emitted(WHEN_GATE("python"), "app/http/doc_routes.py");
-      expect(routes).toContain("found.is_open()");
-      expect(routes).not.toContain("found._is_open()");
+      expect(routes).toContain("doc.is_open()");
+      expect(routes).not.toContain("doc._is_open()");
     });
 
     it("elixir: a struct-guarded context function, called bare", async () => {
@@ -185,7 +185,7 @@ describe("an aggregate `function` is callable from the code that calls it", () =
       expect(domain).toContain("def has_skill(self, s: str) -> bool:");
       expect(domain).not.toContain("def _has_skill(");
 
-      const wf = await emitted(CROSS_AGGREGATE("python"), "app/http/workflows_routes.py");
+      const wf = await emitted(CROSS_AGGREGATE("python"), "app/http/workflow_routes.py");
       expect(wf).toContain('t.has_skill("physio")');
       expect(wf).not.toContain('t._has_skill("physio")');
     });

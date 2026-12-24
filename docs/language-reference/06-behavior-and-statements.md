@@ -772,11 +772,11 @@ def _apply_opened(self, e: Opened) -> None:
 def _apply_deposited(self, e: Deposited) -> None:
     self._balance = self._balance + e.amount
 
-def _apply(self, ev: DomainEvent) -> None:
-    if isinstance(ev, Opened):
-        self._apply_opened(ev)
-    elif isinstance(ev, Deposited):
-        self._apply_deposited(ev)
+def _apply(self, event: DomainEvent) -> None:
+    if isinstance(event, Opened):
+        self._apply_opened(event)
+    elif isinstance(event, Deposited):
+        self._apply_deposited(event)
 ```
 == elixir
 ```elixir

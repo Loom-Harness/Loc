@@ -34,6 +34,7 @@ import {
   lowerToSqlAlchemy,
 } from "./find-predicate.js";
 import { pyGuardedSaveTail } from "./guarded-save-py.js";
+import { instanceVar, localNamed } from "./instance-names.js";
 import { PY_NUMERIC, pyDocumentDecimalDecode } from "./numeric-codec.js";
 import { rowClassName } from "./py-columns.js";
 import { PY, pyIdType, pyVoOrEnum } from "./py-symbols.js";
@@ -87,6 +88,7 @@ export function buildPyDocumentRepositoryFile(
   const row = schemaRow(rowClassName(agg.name));
   const parts: EnrichedEntityPartIR[] = agg.parts;
   const versioned = aggregateIsVersioned(agg);
+  const self = instanceVar(agg);
   // `delete(id)` is emitted under the same reachable-`destroy` gate the
   // relational builder + routes-builder use — the destroy route calls
   // `repo.delete(id)` regardless of saving shape.  No cascade rows: contained
@@ -95,14 +97,12 @@ export function buildPyDocumentRepositoryFile(
   // Capability `filter` on a document aggregate (DEBT-02 tail): the jsonb blob
   // isn't per-field queryable, so the predicate is evaluated IN-APP over the
   // rehydrated instance, mirroring node's `documentCapabilityBody` `.filter`.
-  // `capRec`/`capX` differ only in the bound variable name (`rec` for the
-  // single-row `find_by_id`, `x` for the list comprehensions).  Null when the
+  // Null when the
   // aggregate has no capability filter — every read stays byte-identical to the
   // pre-DEBT-02 document repository.  A principal-referencing predicate renders
   // `current_user.<claim>`, with `current_user = require_current_user()` bound
   // once before the read (the ambient accessor — no read-method parameter).
-  const capRec = documentCapabilityBody(agg, "rec");
-  const capX = documentCapabilityBody(agg, "x");
+  const cap = documentCapabilityBody(agg, self);
   const usesPrincipal = aggUsesPrincipalContextFilter(agg);
   const principalBind = usesPrincipal ? [`        current_user = ${R.require_current_user}()`] : [];
   // A DECLARED `find all(): X[] where <pred>` (and/or its `ignoring` stance)
@@ -114,12 +114,12 @@ export function buildPyDocumentRepositoryFile(
   const allFind = allFindOf(repo);
   const allBypass = hasIgnoring(allFind);
   const allCap = allBypass
-    ? documentCapabilityBody(agg, "x", {
+    ? documentCapabilityBody(agg, self, {
         bypassAll: allFind?.bypassAll,
         bypassCaps: allFind?.bypassCaps,
       })
-    : capX;
-  const allCond = allFind?.filter ? renderPyExpr(allFind.filter, { thisName: "x" }) : null;
+    : cap;
+  const allCond = allFind?.filter ? renderPyExpr(allFind.filter, { thisName: self }) : null;
   const allShaped = allBypass || allCond != null;
   const allUsesPrincipal =
     (allShaped ? !!allCap?.usesPrincipal : usesPrincipal) || exprUsesCurrentUser(allFind?.filter);
@@ -142,22 +142,22 @@ export function buildPyDocumentRepositoryFile(
     `        row = await self._session.get(${row}, id)`,
     "        if row is None:",
     "            return None",
-    ...(capRec
+    ...(cap
       ? [
           ...principalBind,
-          `        rec = ${fromDocCall("row")}`,
-          `        if not (${capRec.expr}):`,
+          `        ${self} = ${fromDocCall("row")}`,
+          `        if not (${cap.expr}):`,
           "            return None",
-          "        return rec",
+          `        return ${self}`,
         ]
       : [`        return ${fromDocCall("row")}`]),
     "",
     `    async def get_by_id(self, id: ${pyIdType(agg.name)}) -> ${aggRef(agg)}:`,
-    "        found = await self.find_by_id(id)",
-    `        ${PY.log}("debug", "aggregate_loaded", aggregate=${JSON.stringify(agg.name)}, id=str(id), found=found is not None)`,
-    "        if found is None:",
+    `        ${instanceVar(agg)} = await self.find_by_id(id)`,
+    `        ${PY.log}("debug", "aggregate_loaded", aggregate=${JSON.stringify(agg.name)}, id=str(id), found=${instanceVar(agg)} is not None)`,
+    `        if ${instanceVar(agg)} is None:`,
     `            ${pyNotFoundRaise(R.AggregateNotFoundError, agg.name, "id")}`,
-    "        return found",
+    `        return ${instanceVar(agg)}`,
     // Command load (authorization): the whole aggregate lives in
     // one jsonb blob, so the write-scope guard is checked IN-APP over the loaded
     // instance — the same place this shape already evaluates its capability
@@ -167,43 +167,40 @@ export function buildPyDocumentRepositoryFile(
     `    async def all(self) -> list[${aggRef(agg)}]:`,
     `        rows = (await self._session.execute(${R.select}(${row}).order_by(${row}.id))).scalars().all()`,
     ...(!allShaped
-      ? capX
+      ? cap
         ? [
             ...principalBind,
-            `        return [x for x in (${fromDocCall("r")} for r in rows) if (${capX.expr})]`,
+            `        return [${self} for ${self} in (${fromDocCall("__row")} for __row in rows) if (${cap.expr})]`,
           ]
-        : [`        return [${fromDocCall("r")} for r in rows]`]
+        : [`        return [${fromDocCall("__row")} for __row in rows]`]
       : allConds.length > 0
         ? [
             ...(allUsesPrincipal ? [`        current_user = ${R.require_current_user}()`] : []),
-            `        return [x for x in (${fromDocCall("r")} for r in rows) if ${allConds.map((c) => `(${c})`).join(" and ")}]`,
+            `        return [${self} for ${self} in (${fromDocCall("__row")} for __row in rows) if ${allConds.map((c) => `(${c})`).join(" and ")}]`,
           ]
-        : [`        return [${fromDocCall("r")} for r in rows]`]),
+        : [`        return [${fromDocCall("__row")} for __row in rows]`]),
     "",
     `    async def find_many_by_ids(self, ids: list[${pyIdType(agg.name)}]) -> list[${aggRef(agg)}]:`,
     `        rows = (await self._session.execute(${R.select}(${row}).where(${row}.id.in_(list(ids))))).scalars().all()`,
-    ...(capX
+    ...(cap
       ? [
           ...principalBind,
-          `        return [x for x in (${fromDocCall("r")} for r in rows) if (${capX.expr})]`,
+          `        return [${self} for ${self} in (${fromDocCall("__row")} for __row in rows) if (${cap.expr})]`,
         ]
-      : [`        return [${fromDocCall("r")} for r in rows]`]),
-    ...emittableFinds(repo).flatMap((f) => [
-      "",
-      findMethod(agg, f, ctx, capX != null || allShaped),
-    ]),
+      : [`        return [${fromDocCall("__row")} for __row in rows]`]),
+    ...emittableFinds(repo).flatMap((f) => ["", findMethod(agg, f, ctx, cap != null || allShaped)]),
     // Query-time projections sourced from this aggregate synthesise the same
     // parameterless `repo.<snake(projName)>()` read the RELATIONAL builder emits
     // (`queryProjectionViews` → `viewFindMethod`).  The projection route calls it
     // by name whatever the saving shape, so a document-shaped source without
-    // these emitted `app/host/query_projections_routes.py` against a repository
+    // these emitted `app/host/query_projection_routes.py` against a repository
     // method that does not exist — an AttributeError on the first request, with
     // nothing said at generate time.  Rendered through the document `findMethod`
     // so the read stays hydrate-then-filter-in-app, with the projection's own
     // `where` as the find filter and its `ignoring` clause as the bypass.
     ...queryProjectionViews(agg, ctx).flatMap((v) => [
       "",
-      findMethod(agg, projectionViewFind(agg, v), ctx, capX != null || allShaped),
+      findMethod(agg, projectionViewFind(agg, v), ctx, cap != null || allShaped),
     ]),
     // Criterion reads (`Repo.all(C(…))` / `Repo.find(C(…))`) call
     // `run_<retrieval>` whatever the saving shape.  The blob is not queryable
@@ -212,12 +209,12 @@ export function buildPyDocumentRepositoryFile(
     // what a widened read's own retrieval (`… ignoring …`) drops.
     ...aggregateRetrievals(agg, ctx).flatMap((r) => [
       "",
-      pyInMemoryRunMethod(agg, r, {
+      pyInMemoryRunMethod(agg, r, ctx, {
         loadLines: [
-          `        rows = (await self._session.execute(${R.select}(${row}).order_by(${row}.id))).scalars().all()`,
-          `        items = [${fromDocCall("r")} for r in rows]`,
+          `        __rows = (await self._session.execute(${R.select}(${row}).order_by(${row}.id))).scalars().all()`,
+          `        __items = [${fromDocCall("__row")} for __row in __rows]`,
         ],
-        capability: documentCapabilityBody(agg, "x", {
+        capability: documentCapabilityBody(agg, self, {
           bypassAll: r.bypassAll,
           bypassCaps: r.bypassCaps,
         }),
@@ -225,9 +222,9 @@ export function buildPyDocumentRepositoryFile(
     ]),
     "",
     versioned
-      ? `    async def save(self, aggregate: ${aggRef(agg)}, expected_version: int | None = None) -> None:`
-      : `    async def save(self, aggregate: ${aggRef(agg)}) -> None:`,
-    `        data = _${N.stem(agg.name)}_to_doc(aggregate)`,
+      ? `    async def save(self, ${self}: ${aggRef(agg)}, expected_version: int | None = None) -> None:`
+      : `    async def save(self, ${self}: ${aggRef(agg)}) -> None:`,
+    `        data = _${N.stem(agg.name)}_to_doc(${self})`,
     // Optimistic-concurrency guard (default-on `versioned`), byte-for-byte the
     // relational/embedded guarded upsert over the `(id, data, version)` row: a
     // fresh INSERT seeds the row at the aggregate's own version (the shared 0
@@ -239,37 +236,37 @@ export function buildPyDocumentRepositoryFile(
     // is the write-time expectation when no `If-Match` was sent.
     ...(versioned
       ? [
-          `        _expected = aggregate.${ROW_VERSION_COLUMN} if expected_version is None else expected_version`,
-          "        _guarded = await self._session.execute(",
+          `        __expected = ${self}.${ROW_VERSION_COLUMN} if expected_version is None else expected_version`,
+          "        __guarded = await self._session.execute(",
           `            ${R.insert}(${row})`,
-          `            .values(id=aggregate.id, data=data, ${ROW_VERSION_COLUMN}=aggregate.${ROW_VERSION_COLUMN})`,
+          `            .values(id=${self}.id, data=data, ${ROW_VERSION_COLUMN}=${self}.${ROW_VERSION_COLUMN})`,
           "            .on_conflict_do_update(",
           '                index_elements=["id"],',
           `                set_={"data": data, "${ROW_VERSION_COLUMN}": ${row}.${ROW_VERSION_COLUMN} + 1},`,
-          `                where=${row}.${ROW_VERSION_COLUMN} == _expected,`,
+          `                where=${row}.${ROW_VERSION_COLUMN} == __expected,`,
           "            )",
           ...pyGuardedSaveTail(
             row,
-            "aggregate",
-            pyConflictRaise(R.ConcurrencyError, agg.name, "aggregate.id"),
+            self,
+            pyConflictRaise(R.ConcurrencyError, agg.name, `${self}.id`),
           ),
         ]
       : [
-          `        existing = await self._session.get(${row}, aggregate.id)`,
+          `        existing = await self._session.get(${row}, ${self}.id)`,
           "        if existing is None:",
-          `            self._session.add(${row}(id=aggregate.id, data=data, ${ROW_VERSION_COLUMN}=1))`,
+          `            self._session.add(${row}(id=${self}.id, data=data, ${ROW_VERSION_COLUMN}=1))`,
           "        else:",
           "            existing.data = data",
           `            existing.${ROW_VERSION_COLUMN} += 1`,
         ]),
     "        await self._session.flush()",
-    `        ${PY.log}("debug", "repository_save", aggregate=${JSON.stringify(agg.name)}, id=str(aggregate.id))`,
+    `        ${PY.log}("debug", "repository_save", aggregate=${JSON.stringify(agg.name)}, id=str(${self}.id))`,
     ...(ctx.events.length > 0
       ? [
-          "        for event in aggregate.pull_events():",
+          `        for event in ${self}.pull_events():`,
           ...(eventsCarryRowTenant(agg)
             ? [
-                `            with ${PY.row_tenant_frame}(aggregate.tenant_id):`,
+                `            with ${PY.row_tenant_frame}(${self}.tenant_id):`,
                 "                await self._events.dispatch(event)",
               ]
             : ["            await self._events.dispatch(event)"]),
@@ -359,16 +356,15 @@ function findMethod(
 ): string {
   // Document finds evaluate in-memory over the rehydrated aggregates —
   // the JSONB blob isn't queryable per-field the way a relational table
-  // is.  `where` predicates re-render against a domain instance (`x`),
+  // is.  `where` predicates re-render against a domain instance,
   // reusing the SQLAlchemy lowering's structural walk only for shape.
   void lowerToSqlAlchemy;
+  const self = instanceVar(agg);
   const params = find.params.map((p) => `${N.binding(p.name)}: ${renderPyType(p.type)}`);
   const usesUser = findUsesCurrentUser(find);
   if (usesUser) params.push(`current_user: ${R.User}`);
   const sig = ["self", ...params].join(", ");
-  const pred = find.filter
-    ? `lambda x: ${renderPyExpr(find.filter, { thisName: "x" })}`
-    : undefined;
+  const pred = find.filter ? renderPyExpr(find.filter, { thisName: self }) : undefined;
   const isList = find.returnType.kind === "array";
   const isOptional = find.returnType.kind === "optional";
   const isPaged = !!pagedReturn(find.returnType);
@@ -381,12 +377,12 @@ function findMethod(
   // must apply the capability predicate too — but it reads a RAW load (not the
   // already-filtered `all()`) so an `ignoring` clause on the find can drop the
   // named capability conjunct.  Both the (bypass-adjusted) capability predicate
-  // and the find's own `where` are AND-ed inline over `x`.  Without a capability
+  // and the find's own `where` are AND-ed inline.  Without a capability
   // filter the find stays byte-identical: it reuses `self.all()` and the
-  // `(lambda)(x)` form.
+  // inline predicate.
   let out: string[];
   if (aggHasCapFilter) {
-    const cap = documentCapabilityBody(agg, "x", {
+    const cap = documentCapabilityBody(agg, self, {
       bypassAll: find.bypassAll,
       bypassCaps: find.bypassCaps,
     });
@@ -394,55 +390,63 @@ function findMethod(
     // predicate references it AND the find doesn't already take `current_user`
     // as a `where` param (mirrors node's `&& !usesUser`).
     const bindPrincipal = cap?.usesPrincipal && !usesUser;
-    const findCond = find.filter ? renderPyExpr(find.filter, { thisName: "x" }) : undefined;
+    const findCond = find.filter ? renderPyExpr(find.filter, { thisName: self }) : undefined;
     const conds = [cap?.expr, findCond].filter((c): c is string => c != null).map((c) => `(${c})`);
-    const filtered = conds.length > 0 ? `[x for x in items if ${conds.join(" and ")}]` : "items";
+    const filtered =
+      conds.length > 0 ? `[${self} for ${self} in __items if ${conds.join(" and ")}]` : "__items";
     const loadLines = [
       // ORDER BY id — see the node/java note: an unordered select over the
       // document table answers in Postgres heap order, which moves a row when
       // `update` rewrites its tuple.  `id` is the primary key.
-      `        rows = (await self._session.execute(${R.select}(${schemaRow(rowClassName(agg.name))}).order_by(${schemaRow(rowClassName(agg.name))}.id))).scalars().all()`,
+      `        __rows = (await self._session.execute(${R.select}(${schemaRow(rowClassName(agg.name))}).order_by(${schemaRow(rowClassName(agg.name))}.id))).scalars().all()`,
       ...(bindPrincipal ? [`        current_user = ${R.require_current_user}()`] : []),
       aggregateIsVersioned(agg)
-        ? `        items = [_${N.stem(agg.name)}_from_doc(r.data, r.${ROW_VERSION_COLUMN}) for r in rows]`
-        : `        items = [_${N.stem(agg.name)}_from_doc(r.data) for r in rows]`,
+        ? `        __items = [_${N.stem(agg.name)}_from_doc(__row.data, __row.${ROW_VERSION_COLUMN}) for __row in __rows]`
+        : `        __items = [_${N.stem(agg.name)}_from_doc(__row.data) for __row in __rows]`,
     ];
     if (isPaged) {
       return pyInMemoryPagedFind(agg, find, { sig: pagedSig, loadLines, filteredExpr: filtered });
     }
     out = [`    async def ${N.op(find.name)}(${sig}) -> ${ret}:`, ...loadLines];
     if (isList) {
-      out.push(`        result = ${filtered}`);
-      out.push(findExecutedLine(agg, find.name, "len(result)"));
-      out.push("        return result");
+      out.push(`        __result = ${filtered}`);
+      out.push(findExecutedLine(agg, find.name, "len(__result)"));
+      out.push("        return __result");
     } else {
-      out.push(`        matches = ${filtered}`);
-      out.push(findExecutedLine(agg, find.name, "len(matches)"));
+      out.push(`        __matches = ${filtered}`);
+      out.push(findExecutedLine(agg, find.name, "len(__matches)"));
       out.push(
-        isOptional ? "        return matches[0] if matches else None" : "        return matches[0]",
+        isOptional
+          ? "        return __matches[0] if __matches else None"
+          : "        return __matches[0]",
       );
     }
     return out.join("\n");
   }
 
-  const filtered = pred ? `[x for x in items if (${pred})(x)]` : "items";
+  const filtered = pred ? `[${self} for ${self} in __items if ${pred}]` : "__items";
   if (isPaged) {
     return pyInMemoryPagedFind(agg, find, {
       sig: pagedSig,
-      loadLines: ["        items = await self.all()"],
+      loadLines: ["        __items = await self.all()"],
       filteredExpr: filtered,
     });
   }
-  out = [`    async def ${N.op(find.name)}(${sig}) -> ${ret}:`, "        items = await self.all()"];
+  out = [
+    `    async def ${N.op(find.name)}(${sig}) -> ${ret}:`,
+    "        __items = await self.all()",
+  ];
   if (isList) {
-    out.push(`        result = ${filtered}`);
-    out.push(findExecutedLine(agg, find.name, "len(result)"));
-    out.push("        return result");
+    out.push(`        __result = ${filtered}`);
+    out.push(findExecutedLine(agg, find.name, "len(__result)"));
+    out.push("        return __result");
   } else {
-    out.push(`        matches = ${filtered}`);
-    out.push(findExecutedLine(agg, find.name, "len(matches)"));
+    out.push(`        __matches = ${filtered}`);
+    out.push(findExecutedLine(agg, find.name, "len(__matches)"));
     out.push(
-      isOptional ? "        return matches[0] if matches else None" : "        return matches[0]",
+      isOptional
+        ? "        return __matches[0] if __matches else None"
+        : "        return __matches[0]",
     );
   }
   return out.join("\n");
@@ -460,24 +464,26 @@ export function entityToDoc(
   ctx: EnrichedBoundedContextIR,
 ): string {
   const isRoot = entity === root;
-  const entries: string[] = ['"id": str(a.id)'];
-  if (!isRoot) entries.push('"parent_id": str(a.parent_id)');
+  const self = instanceVar(entity);
+  const entries: string[] = [`"id": str(${self}.id)`];
+  if (!isRoot) entries.push(`"parent_id": str(${self}.parent_id)`);
   for (const f of entity.fields) {
-    entries.push(`"${snake(f.name)}": ${serialize(f.type, `a.${N.prop(f.name)}`, ctx)}`);
+    entries.push(`"${snake(f.name)}": ${serialize(f.type, `${self}.${N.prop(f.name)}`, ctx)}`);
   }
   for (const c of entity.contains) {
+    const part = localNamed(N.stem(c.partName));
     const toDoc = `_${N.stem(c.partName)}_to_doc`;
-    const acc = `a.${N.prop(c.name)}`;
+    const acc = `${self}.${N.prop(c.name)}`;
     entries.push(
       containsType(c)
-        ? `"${snake(c.name)}": [${toDoc}(e) for e in ${acc}]`
+        ? `"${snake(c.name)}": [${toDoc}(${part}) for ${part} in ${acc}]`
         : c.optional
           ? `"${snake(c.name)}": (None if ${acc} is None else ${toDoc}(${acc}))`
           : `"${snake(c.name)}": ${toDoc}(${acc})`,
     );
   }
   return lines(
-    `def _${N.stem(entity.name)}_to_doc(a: ${partRef(root, entity.name)}) -> dict[str, object]:`,
+    `def _${N.stem(entity.name)}_to_doc(${self}: ${partRef(root, entity.name)}) -> dict[str, object]:`,
     `    return {${entries.join(", ")}}`,
   );
 }
@@ -496,21 +502,21 @@ export function entityFromDoc(
   // (the same single-source-of-truth the relational path gets for free from its
   // column read).  Parts carry no version.
   const rootVersioned = isRoot && aggregateIsVersioned(entity as EnrichedAggregateIR);
-  const entries: string[] = [`id=${pyIdType(entity.name)}(${PY.cast}(str, d["id"]))`];
-  if (!isRoot) entries.push(`parent_id=${pyIdType(root.name)}(${PY.cast}(str, d["parent_id"]))`);
+  const entries: string[] = [`id=${pyIdType(entity.name)}(${PY.cast}(str, doc["id"]))`];
+  if (!isRoot) entries.push(`parent_id=${pyIdType(root.name)}(${PY.cast}(str, doc["parent_id"]))`);
   for (const f of entity.fields) {
     if (rootVersioned && f.name === ROW_VERSION_FIELD) {
       entries.push(`${ROW_VERSION_COLUMN}=${ROW_VERSION_COLUMN}`);
       continue;
     }
-    entries.push(`${N.binding(f.name)}=${deserialize(f.type, `d["${snake(f.name)}"]`, ctx)}`);
+    entries.push(`${N.binding(f.name)}=${deserialize(f.type, `doc["${snake(f.name)}"]`, ctx)}`);
   }
   for (const c of entity.contains) {
     const fromDoc = `_${N.stem(c.partName)}_from_doc`;
-    const acc = `d["${snake(c.name)}"]`;
+    const acc = `doc["${snake(c.name)}"]`;
     entries.push(
       containsType(c)
-        ? `${N.binding(c.name)}=[${fromDoc}(x) for x in ${PY.cast}(list[object], ${acc})]`
+        ? `${N.binding(c.name)}=[${fromDoc}(__item) for __item in ${PY.cast}(list[object], ${acc})]`
         : c.optional
           ? `${N.binding(c.name)}=(None if ${acc} is None else ${fromDoc}(${acc}))`
           : `${N.binding(c.name)}=${fromDoc}(${acc})`,
@@ -521,7 +527,7 @@ export function entityFromDoc(
     rootVersioned
       ? `def _${N.stem(entity.name)}_from_doc(raw: object, ${ROW_VERSION_COLUMN}: int) -> ${partRef(root, entity.name)}:`
       : `def _${N.stem(entity.name)}_from_doc(raw: object) -> ${partRef(root, entity.name)}:`,
-    `    d = ${PY.cast}(dict[str, object], raw)`,
+    `    doc = ${PY.cast}(dict[str, object], raw)`,
     `    return ${partRef(root, entity.name)}._rehydrate(${entries.join(", ")})`,
   );
 }
@@ -546,8 +552,8 @@ function serialize(t: TypeIR, acc: string, ctx: EnrichedBoundedContextIR): strin
     return `{${fields}}`;
   }
   if (t.kind === "array") {
-    if (t.element.kind === "id") return `[str(x) for x in ${acc}]`;
-    return `[${serialize(t.element, "x", ctx)} for x in ${acc}]`;
+    if (t.element.kind === "id") return `[str(__item) for __item in ${acc}]`;
+    return `[${serialize(t.element, "__item", ctx)} for __item in ${acc}]`;
   }
   return acc;
 }
@@ -577,8 +583,8 @@ function deserialize(t: TypeIR, acc: string, ctx: EnrichedBoundedContextIR): str
   if (t.kind === "array") {
     const list = `${PY.cast}(list[object], ${acc})`;
     if (t.element.kind === "id")
-      return `[${pyIdType(t.element.targetName)}(${PY.cast}(str, x)) for x in ${list}]`;
-    return `[${deserialize(t.element, "x", ctx)} for x in ${list}]`;
+      return `[${pyIdType(t.element.targetName)}(${PY.cast}(str, __item)) for __item in ${list}]`;
+    return `[${deserialize(t.element, "__item", ctx)} for __item in ${list}]`;
   }
   return acc;
 }

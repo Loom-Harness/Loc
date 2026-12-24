@@ -130,7 +130,7 @@ describe("Provenanced<T> — the value+lineage carrier is one shape on all five 
     // wire annotation carries that alias in both directions (F11), inside the
     // provenance carrier as anywhere else.
     expect(out).toContain("total: Provenanced[Int32]");
-    expect(out).toContain(`"total": {"${VALUE}": root.total, "${LINEAGE}": (`);
+    expect(out).toContain(`"total": {"${VALUE}": order.total, "${LINEAGE}": (`);
   });
 
   it("elixir (vanilla Phoenix) — the carrier map in the controller serializer", async () => {

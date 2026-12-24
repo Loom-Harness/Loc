@@ -372,10 +372,10 @@ async def _dispatch(self, row: PartyRow) -> Party:
 
 # TPC — asset_repository.py: delegate + concatenate
 async def all(self) -> list[Asset]:
-    out: list[Asset] = []
-    out.extend(await MachineRepository(self._session, self._events).all())
-    out.extend(await VehicleRepository(self._session, self._events).all())
-    return out
+    assets: list[Asset] = []
+    assets.extend(await MachineRepository(self._session, self._events).all())
+    assets.extend(await VehicleRepository(self._session, self._events).all())
+    return assets
 ```
 == elixir
 ```elixir

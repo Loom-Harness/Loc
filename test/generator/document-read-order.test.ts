@@ -143,7 +143,7 @@ describe("document query-projection source read ordering", () => {
       "python",
       "db/repositories/thing_repository.py",
       "async def thing_titles(self) -> list[Thing]:",
-      "http/query_projections_routes.py",
+      "http/query_projection_routes.py",
       "await repo.thing_titles()",
     ],
     [

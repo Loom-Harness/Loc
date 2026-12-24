@@ -46,6 +46,7 @@ import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { constructionSeededFields } from "../../construction-default.js";
 import { provColumn, provenancedFieldsOf } from "../emit/provenance.js";
 import { externHookCall, externHookModuleName } from "../extern-builder.js";
+import { instanceVar } from "../instance-names.js";
 import { authModule, eventImportLines, vExternPackage } from "../layout.js";
 import { PY, pyIdType, pyNewId } from "../py-symbols.js";
 import { renderPyExpr, renderPyNegatedGuard, renderPyType } from "../render-expr.js";
@@ -333,6 +334,7 @@ function renderEntity(
   // persists it; `to_wire` surfaces it on the wire DTO.
   const provFields = emitProvenance && e.isRoot ? provFieldsOf(e) : [];
   const self = `"${e.name}"`;
+  const instance = instanceVar(e);
   // Under --trace, `_assert_invariants` takes an `__op` label threaded by
   // each caller (the ctor passes "<init>", the extern wrapper "extern") so
   // the `invariant_evaluated` line carries the originating operation.
@@ -371,14 +373,14 @@ function renderEntity(
     ),
   ].filter((s): s is string => s != null);
 
-  // `_trust_store` opts repository rehydration out of the invariant run
+  // `_skip_invariants` opts repository rehydration out of the invariant run
   // (S6: invariants guard TRANSITIONS — reconstituted state was valid when
   // stored, and re-asserting on load makes every pre-existing row
   // unreadable the moment an invariant tightens, including the fix-it
   // update path).  Domain construction (`create`, in-op part builds via
   // `_create`) keeps the default and asserts.
   const ctor = [
-    `    def __init__(self, *, ${stateParams.join(", ")}, _trust_store: bool = False) -> None:`,
+    `    def __init__(self, *, ${stateParams.join(", ")}, _skip_invariants: bool = False) -> None:`,
     `        self._id = id`,
     e.isRoot
       ? null
@@ -401,7 +403,7 @@ function renderEntity(
     // Co-located provenance lineage, set on each provenanced write and
     // restored on hydrate; None until first written.
     ...provFields.map((f) => `        self._${provColumn(f.name)}: ProvLineage | None = None`),
-    "        if not _trust_store:",
+    "        if not _skip_invariants:",
     `    ${assertCall("<init>")}`,
   ].filter((s): s is string => s != null);
 
@@ -563,9 +565,9 @@ function renderEntity(
     ? [
         "",
         "    def pull_events(self) -> list[DomainEvent]:",
-        "        out = self._events",
+        "        events = self._events",
         "        self._events = []",
-        "        return out",
+        "        return events",
         // Extern hooks (docs/extern.md) mutate the aggregate directly and raise
         // events through this event API; invariants are re-asserted by the op
         // method itself (`self._assert_invariants()`), so no public assert seam
@@ -573,8 +575,8 @@ function renderEntity(
         ...(hasExtern
           ? [
               "",
-              "    def raise_event(self, ev: DomainEvent) -> None:",
-              "        self._events.append(ev)",
+              "    def raise_event(self, event: DomainEvent) -> None:",
+              "        self._events.append(event)",
             ]
           : []),
       ]
@@ -640,7 +642,7 @@ function renderEntity(
     // Under --trace, evaluate into a temp, emit `invariant_evaluated`
     // (op label = the threaded `__op`), then check — matching Hono/.NET.
     if (emitTrace) {
-      const ok = `__inv_${idx}_ok`;
+      const ok = `__holds_${idx}`;
       const traceArgs = `aggregate=${JSON.stringify(e.name)}, op=__op, expr=${JSON.stringify(inv.source)}, passed=${ok}`;
       const evalCheck = (pad: string): string[] => [
         `${pad}${ok} = (${renderPyExpr(inv.expr)})`,
@@ -734,7 +736,7 @@ function renderEntity(
     "    # `create`/`_create`, which assert.",
     "    @classmethod",
     `    def _rehydrate(cls, *, ${stateParams.join(", ")}) -> ${self}:`,
-    `        return cls(${stateArgs.join(", ")}, _trust_store=True)`,
+    `        return cls(${stateArgs.join(", ")}, _skip_invariants=True)`,
   ];
 
   // Event-sourcing (appliers A2): per-event fold methods, the
@@ -744,9 +746,9 @@ function renderEntity(
   const esBlocks: string[] = [];
   if (e.isRoot && e.eventSourced) {
     const shellSeeds = [
-      `        inst = cls.__new__(cls)`,
-      ...e.fields.map((f) => `        inst._${snake(f.name)} = ${shellSeed(f)}`),
-      "        inst._events = []",
+      `        ${instance} = cls.__new__(cls)`,
+      ...e.fields.map((f) => `        ${instance}._${snake(f.name)} = ${shellSeed(f)}`),
+      `        ${instance}._events = []`,
     ];
     for (const ap of e.appliers ?? []) {
       esBlocks.push(
@@ -757,23 +759,23 @@ function renderEntity(
     }
     esBlocks.push(
       "",
-      "    def _apply(self, ev: DomainEvent) -> None:",
+      "    def _apply(self, event: DomainEvent) -> None:",
       ...(e.appliers ?? []).flatMap((ap, i) => [
-        `        ${i === 0 ? "if" : "elif"} isinstance(ev, ${ap.event}):`,
-        `            self._apply_${snake(ap.event)}(ev)`,
+        `        ${i === 0 ? "if" : "elif"} isinstance(event, ${ap.event}):`,
+        `            self._apply_${snake(ap.event)}(event)`,
       ]),
       "",
       "    @classmethod",
       `    def _from_events(cls, id: ${pyIdType(e.name)}, events: list[DomainEvent]) -> ${self}:`,
-      `        inst = cls.__new__(cls)`,
-      `        inst._id = id`,
-      ...e.fields.map((f) => `        inst._${snake(f.name)} = ${shellSeed(f)}`),
-      "        inst._events = []",
-      "        for ev in events:",
-      "            inst._apply(ev)",
+      `        ${instance} = cls.__new__(cls)`,
+      `        ${instance}._id = id`,
+      ...e.fields.map((f) => `        ${instance}._${snake(f.name)} = ${shellSeed(f)}`),
+      `        ${instance}._events = []`,
+      "        for event in events:",
+      `            ${instance}._apply(event)`,
       // A stream is gap-free from 1, so the folded count IS its head version.
-      "        inst._stream_version = len(events)",
-      "        return inst",
+      `        ${instance}._stream_version = len(events)`,
+      `        return ${instance}`,
       // The stream's tenant is metadata of its stored events, not folded
       // state: the repository adopts it after the fold (and after stamping a
       // new stream) so the instance answers like a `tenantOwned` row.
@@ -795,13 +797,13 @@ function renderEntity(
         "",
         "    @classmethod",
         `    def create(cls${params.length > 0 ? `, *, ${params.join(", ")}` : ""}) -> ${self}:`,
-        `        inst = cls.__new__(cls)`,
-        `        inst._id = ${pyNewId(e.name)}()`,
-        ...e.fields.map((f) => `        inst._${snake(f.name)} = ${shellSeed(f)}`),
-        "        inst._events = []",
-        "        inst._stream_version = 0",
-        `        inst._init(${e.esCreate.params.map((p) => DOMAIN_NAMES.python.binding(p.name)).join(", ")})`,
-        "        return inst",
+        `        ${instance} = cls.__new__(cls)`,
+        `        ${instance}._id = ${pyNewId(e.name)}()`,
+        ...e.fields.map((f) => `        ${instance}._${snake(f.name)} = ${shellSeed(f)}`),
+        `        ${instance}._events = []`,
+        `        ${instance}._stream_version = 0`,
+        `        ${instance}._init(${e.esCreate.params.map((p) => DOMAIN_NAMES.python.binding(p.name)).join(", ")})`,
+        `        return ${instance}`,
         "",
         `    def _init(self${params.length > 0 ? `, ${params.join(", ")}` : ""}) -> None:`,
         renderPyStatements(e.esCreate.statements, undefined, { eventSourced: true }) ||
@@ -887,7 +889,7 @@ function renderEntity(
       "",
       "    @classmethod",
       `    def create(cls${factoryParams.length > 0 ? `, *, ${factoryParams.join(", ")}` : ""}) -> ${self}:`,
-      `        ${createBody.length > 0 ? "inst = " : "return "}cls(`,
+      `        ${createBody.length > 0 ? `${instance} = ` : "return "}cls(`,
       `            id=${pyNewId(e.name)}(),`,
       ...e.fields.map((f) => `            ${DOMAIN_NAMES.python.binding(f.name)}=${fieldInit(f)},`),
       ...e.contains.map(
@@ -897,8 +899,8 @@ function renderEntity(
       "        )",
       ...(createBody.length > 0
         ? [
-            `        inst.${bodyName}(${createParams.map((p) => DOMAIN_NAMES.python.binding(p.name)).join(", ")})`,
-            "        return inst",
+            `        ${instance}.${bodyName}(${createParams.map((p) => DOMAIN_NAMES.python.binding(p.name)).join(", ")})`,
+            `        return ${instance}`,
             "",
             `    def ${bodyName}(self${createParams
               .map((p) => `, ${DOMAIN_NAMES.python.binding(p.name)}: ${renderPyType(p.type)}`)

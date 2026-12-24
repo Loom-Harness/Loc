@@ -343,17 +343,17 @@ describe("projection comprehension — Hono emission", () => {
   it("emits the Python twin — synthesised find + join map + alias select", async () => {
     const files = await generateSystemFiles(SYS("python"));
     const qp = [...files.entries()].find(([p]) =>
-      p.endsWith("host/query_projections_routes.py"),
+      p.endsWith("host/query_projection_routes.py"),
     )?.[1];
     expect(qp, "python query-projections file emitted").toBeDefined();
     expect(qp).toContain('@router.get("/orders_view"');
     expect(qp).toContain("rows = await repo.orders_view()");
     expect(qp).toContain(
-      "customer_by_id = {str(a.id): a for a in await customer_repo.find_many_by_ids([r.customer_id for r in rows])}",
+      "customer_by_id = {str(customer.id): customer for customer in await customer_repo.find_many_by_ids([order.customer_id for order in rows])}",
     );
     // LEFT-JOIN shape (wave 1, G2667-D3): a guarded walrus lookup, None when absent.
     expect(qp).toContain(
-      '"customerName": (__j0.name if (__j0 := customer_by_id.get(str(r.customer_id))) is not None else None),',
+      '"customerName": (joined.name if (joined := customer_by_id.get(str(order.customer_id))) is not None else None),',
     );
     const repo = [...files.entries()].find(([, t]) =>
       t.includes("async def orders_view(self)"),

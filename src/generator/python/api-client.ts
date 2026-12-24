@@ -276,7 +276,7 @@ export function emitPythonApiClients(
           `async def ${base}_${snake(op.id)}(${params.join(", ")}) -> ${ret}:`,
           `    async with httpx.AsyncClient(base_url=_${base}_base_url) as client:`,
         );
-        const call: string[] = [`        res = await client.request(`];
+        const call: string[] = [`        __response = await client.request(`];
         call.push(`            "${op.method.toUpperCase()}",`);
         call.push(`            ${pathExpr(op)},`);
         const query = op.params.filter((p) => p.location === "query");
@@ -299,26 +299,28 @@ export function emitPythonApiClients(
         if (absentAgg) {
           // Absence is a VALUE the caller matches on, not a failure.  Every
           // other non-2xx is still a real error.
-          body.push(`        if res.status_code == 404:`, `            return None`);
+          body.push(`        if __response.status_code == 404:`, `            return None`);
         }
         body.push(
-          `        if res.status_code >= 400:`,
-          `            raise RemoteCallError(${JSON.stringify(b.resource.name)}, ${JSON.stringify(op.id)}, res.status_code)`,
+          `        if __response.status_code >= 400:`,
+          `            raise RemoteCallError(${JSON.stringify(b.resource.name)}, ${JSON.stringify(op.id)}, __response.status_code)`,
         );
         if (createName) {
-          body.push(`        return ${createName}.model_validate(res.json())`);
+          body.push(`        return ${createName}.model_validate(__response.json())`);
         } else if (pagedName) {
-          body.push(`        return ${pagedName}.model_validate(res.json())`);
+          body.push(`        return ${pagedName}.model_validate(__response.json())`);
         } else if (modelName && coll) {
           // A bare-array find has no envelope to name, so each row validates
           // individually — mypy --strict needs the comprehension typed, which
           // the declared `list[...]` return already provides.
-          body.push(`        return [${modelName}.model_validate(row) for row in res.json()]`);
+          body.push(
+            `        return [${modelName}.model_validate(row) for row in __response.json()]`,
+          );
         } else if (adapter) {
-          body.push(`        return ${adapter}.validate_python(res.json())`);
+          body.push(`        return ${adapter}.validate_python(__response.json())`);
         } else if (modelName) {
           // Validate at the boundary — the pydantic twin of zod's `.parse`.
-          body.push(`        return ${modelName}.model_validate(res.json())`);
+          body.push(`        return ${modelName}.model_validate(__response.json())`);
         } else {
           body.push(`        return None`);
         }
@@ -398,9 +400,9 @@ function callerCredentialCapture(): string[] {
     `        dev_claims = inbound.get("${RUNTIME_HEADERS.devClaims}")`,
     `        if dev_claims:`,
     `            captured["${RUNTIME_HEADERS.devClaims}"] = dev_claims`,
-    `        tenant_context = inbound.get("${CURRENT_TENANT_HEADER}")`,
-    `        if tenant_context:`,
-    `            captured["${CURRENT_TENANT_HEADER}"] = tenant_context`,
+    `        current_tenant = inbound.get("${CURRENT_TENANT_HEADER}")`,
+    `        if current_tenant:`,
+    `            captured["${CURRENT_TENANT_HEADER}"] = current_tenant`,
     `        token = _caller_credential.set(captured)`,
     `        try:`,
     `            await self.app(scope, receive, send)`,

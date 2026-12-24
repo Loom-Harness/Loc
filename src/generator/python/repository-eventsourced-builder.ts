@@ -22,6 +22,7 @@ import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { pyCalendarDateWire } from "./codec-spelling.js";
 import { PY_CALENDAR_DATE } from "./emit/calendar-date.js";
 import { lowerRestrictionToSqlAlchemy } from "./find-predicate.js";
+import { instanceVar } from "./instance-names.js";
 import { authModule, vEvent } from "./layout.js";
 import { PY_NUMERIC, pyEventSourcedDecimalDecode } from "./numeric-codec.js";
 import { contextEventRowClassName } from "./py-columns.js";
@@ -75,6 +76,7 @@ export function buildPyEventSourcedRepositoryFile(
   // read filters on it and every append stamps it — two aggregates sharing one
   // table must each fold only their own events.
   const row = schemaRow(contextEventRowClassName(ctx.name));
+  const self = instanceVar(agg);
   const events = (agg.appliers ?? [])
     .map((ap) => ctx.events.find((ev) => ev.name === ap.event))
     .filter((ev): ev is EventIR => ev != null);
@@ -86,11 +88,11 @@ export function buildPyEventSourcedRepositoryFile(
   const tenancy = streamTenancyFor(agg, ctx.aggregates);
   const scoped = (tenancy?.restrictions.length ?? 0) > 0;
   const adopt = (r: string): string =>
-    `inst._adopt_stream_tenant(${(tenancy?.metadata ?? []).map((m) => `${r}.${m.column}`).join(", ")})`;
+    `${self}._adopt_stream_tenant(${(tenancy?.metadata ?? []).map((m) => `${r}.${m.column}`).join(", ")})`;
   const loadAll = (bypass?: IgnoringClause): string => `self._load_all(${ignoringSet(bypass)})`;
 
   const allFilter = allFindOf(repo)?.filter;
-  const allCond = allFilter ? renderPyExpr(allFilter, { thisName: "a" }) : null;
+  const allCond = allFilter ? renderPyExpr(allFilter, { thisName: self }) : null;
   const allUsesPrincipal = exprUsesCurrentUser(allFilter);
 
   const body = lines(
@@ -111,18 +113,18 @@ export function buildPyEventSourcedRepositoryFile(
     "            return None",
     ...(tenancy
       ? [
-          `        inst = ${agg.name}._from_events(id, [self._row_to_event(row) for row in rows])`,
+          `        ${self} = ${agg.name}._from_events(id, [self._row_to_event(row) for row in rows])`,
           `        ${adopt("rows[0]")}`,
-          "        return inst",
+          `        return ${self}`,
         ]
       : [`        return ${agg.name}._from_events(id, [self._row_to_event(row) for row in rows])`]),
     "",
     `    async def get_by_id(self, id: ${pyIdType(agg.name)}) -> ${aggRef(agg)}:`,
-    "        found = await self.find_by_id(id)",
-    `        ${PY.log}("debug", "aggregate_loaded", aggregate=${JSON.stringify(agg.name)}, id=str(id), found=found is not None)`,
-    "        if found is None:",
+    `        ${instanceVar(agg)} = await self.find_by_id(id)`,
+    `        ${PY.log}("debug", "aggregate_loaded", aggregate=${JSON.stringify(agg.name)}, id=str(id), found=${instanceVar(agg)} is not None)`,
+    `        if ${instanceVar(agg)} is None:`,
     `            ${pyNotFoundRaise(R.AggregateNotFoundError, agg.name, "id")}`,
-    "        return found",
+    `        return ${instanceVar(agg)}`,
     // Command load (authorization): an event stream has no
     // queryable state columns, so the write-scope guard is checked IN-APP over
     // the FOLDED aggregate.
@@ -138,7 +140,7 @@ export function buildPyEventSourcedRepositoryFile(
       : [
           `    async def all(self) -> list[${aggRef(agg)}]:`,
           ...(allUsesPrincipal ? [`        current_user = ${R.require_current_user}()`] : []),
-          `        return [a for a in await self._all_unfiltered() if ${allCond}]`,
+          `        return [${self} for ${self} in await self._all_unfiltered() if ${allCond}]`,
           "",
         ]),
     ...(tenancy
@@ -157,17 +159,17 @@ export function buildPyEventSourcedRepositoryFile(
                 .order_by(${row}.stream_id, ${row}.version)`,
           "            )",
           "        ).scalars().all()",
-          `        by_stream: dict[str, list[${R.DomainEvent}]] = {}`,
-          `        first_row: dict[str, ${row}] = {}`,
-          "        for row_ in rows:",
-          "            by_stream.setdefault(str(row_.stream_id), []).append(self._row_to_event(row_))",
-          "            first_row.setdefault(str(row_.stream_id), row_)",
-          `        out: list[${aggRef(agg)}] = []`,
-          "        for sid, evs in by_stream.items():",
-          `            inst = ${agg.name}._from_events(${pyIdType(agg.name)}(sid), evs)`,
-          `            ${adopt("first_row[sid]")}`,
-          "            out.append(inst)",
-          "        return out",
+          `        __streams: dict[str, list[${R.DomainEvent}]] = {}`,
+          `        __first_rows: dict[str, ${row}] = {}`,
+          "        for __row in rows:",
+          "            __streams.setdefault(str(__row.stream_id), []).append(self._row_to_event(__row))",
+          "            __first_rows.setdefault(str(__row.stream_id), __row)",
+          `        __folded: list[${aggRef(agg)}] = []`,
+          "        for __stream_id, __stream_events in __streams.items():",
+          `            ${self} = ${agg.name}._from_events(${pyIdType(agg.name)}(__stream_id), __stream_events)`,
+          `            ${adopt("__first_rows[__stream_id]")}`,
+          `            __folded.append(${self})`,
+          "        return __folded",
         ]
       : [
           `    async def ${allCond == null ? "all" : "_all_unfiltered"}(self) -> list[${aggRef(agg)}]:`,
@@ -178,11 +180,11 @@ export function buildPyEventSourcedRepositoryFile(
                 .order_by(${row}.stream_id, ${row}.version)`,
           "            )",
           "        ).scalars().all()",
-          `        by_stream: dict[str, list[${R.DomainEvent}]] = {}`,
-          "        for row_ in rows:",
-          "            by_stream.setdefault(str(row_.stream_id), []).append(self._row_to_event(row_))",
+          `        __streams: dict[str, list[${R.DomainEvent}]] = {}`,
+          "        for __row in rows:",
+          "            __streams.setdefault(str(__row.stream_id), []).append(self._row_to_event(__row))",
           "        return [",
-          `            ${agg.name}._from_events(${pyIdType(agg.name)}(sid), evs) for sid, evs in by_stream.items()`,
+          `            ${agg.name}._from_events(${pyIdType(agg.name)}(__stream_id), __stream_events) for __stream_id, __stream_events in __streams.items()`,
           "        ]",
         ]),
     ...emittableFinds(repo).flatMap((f) => [
@@ -198,15 +200,15 @@ export function buildPyEventSourcedRepositoryFile(
     // in-app — over the same unfiltered fold the declared finds read.
     ...aggregateRetrievals(agg, ctx).flatMap((r) => [
       "",
-      pyInMemoryRunMethod(agg, r, {
+      pyInMemoryRunMethod(agg, r, ctx, {
         loadLines: [
-          `        items = await ${allCond == null ? "self.all()" : "self._all_unfiltered()"}`,
+          `        __items = await ${allCond == null ? "self.all()" : "self._all_unfiltered()"}`,
         ],
       }),
     ]),
     "",
     // `expected_version` (pairwise F8): the routes emit
-    // `repo.save(found, expected_version=_expected)` for EVERY `versioned`
+    // `repo.save(found, expected_version=__expected)` for EVERY `versioned`
     // aggregate (`versionedSave`, routes-builder.ts) regardless of saving shape,
     // and this signature did not accept it — mypy `call-arg`.
     //
@@ -219,15 +221,15 @@ export function buildPyEventSourcedRepositoryFile(
     // echo) is compared against it, and a stream some other append has moved
     // past rejects the first re-used version on the (stream_id, version) PK.
     aggregateIsVersioned(agg)
-      ? `    async def save(self, aggregate: ${aggRef(agg)}, expected_version: int | None = None) -> None:`
-      : `    async def save(self, aggregate: ${aggRef(agg)}) -> None:`,
-    "        pending = aggregate.pull_events()",
+      ? `    async def save(self, ${self}: ${aggRef(agg)}, expected_version: int | None = None) -> None:`
+      : `    async def save(self, ${self}: ${aggRef(agg)}) -> None:`,
+    `        pending = ${self}.pull_events()`,
     "        if pending:",
     // Expected-version append (M-T6.98): continue from the version THIS handle
     // was folded to, not from a `max(version)` re-read here — a re-read lets a
     // handle loaded before another append commit a decision taken on its
     // stale fold.
-    "            version = aggregate._stream_version",
+    `            version = ${self}._stream_version`,
     // A new stream is stamped with the principal's tenant (the capability's
     // `onCreate` stamp, which refuses a principal with no tenant claim);
     // every later append carries the loaded stream's tenant forward — never
@@ -235,16 +237,16 @@ export function buildPyEventSourcedRepositoryFile(
     ...(tenancy
       ? [
           "            if version == 0:",
-          `                aggregate._stamp_on_create(${R.require_current_user}())`,
+          `                ${self}._stamp_on_create(${R.require_current_user}())`,
         ]
       : []),
     ...(aggregateIsVersioned(agg)
       ? [
           "            if expected_version is not None and version != expected_version:",
-          `                ${pyConflictRaise(R.ConcurrencyError, agg.name, "aggregate.id")}`,
+          `                ${pyConflictRaise(R.ConcurrencyError, agg.name, `${self}.id`)}`,
         ]
       : []),
-    "            for ev in pending:",
+    "            for event in pending:",
     "                version += 1",
     // The (stream_id, version) PK IS the event stream's optimistic-concurrency
     // control: a stale handle's append re-inserts a version that exists and
@@ -255,29 +257,29 @@ export function buildPyEventSourcedRepositoryFile(
     "                    await self._session.execute(",
     `                        ${R.insert}(${row}).values(`,
     `                            stream_type="${agg.name}",`,
-    "                            stream_id=aggregate.id,",
+    `                            stream_id=${self}.id,`,
     "                            version=version,",
-    "                            type=type(ev).type,",
-    "                            data=self._event_to_data(ev),",
+    "                            type=type(event).type,",
+    "                            data=self._event_to_data(event),",
     `                            occurred_at=${PY.datetime}.now(${PY.UTC}),`,
     ...(tenancy?.metadata ?? []).map(
-      (m) => `                            ${m.column}=aggregate.${m.column},`,
+      (m) => `                            ${m.column}=${self}.${m.column},`,
     ),
     "                        )",
     "                    )",
     `                except ${R.IntegrityError} as err:`,
     '                    if getattr(getattr(err, "orig", None), "sqlstate", None) == "23505":',
-    `                        ${pyConflictRaise(R.ConcurrencyError, agg.name, "aggregate.id")} from err`,
+    `                        ${pyConflictRaise(R.ConcurrencyError, agg.name, `${self}.id`)} from err`,
     "                    raise",
     ...(tenancy
       ? [
-          "                with self._origin_frame(aggregate):",
-          "                    await self._events.dispatch(ev)",
+          `                with self._origin_frame(${self}):`,
+          "                    await self._events.dispatch(event)",
         ]
-      : ["                await self._events.dispatch(ev)"]),
-    "            aggregate._stream_version = version",
+      : ["                await self._events.dispatch(event)"]),
+    `            ${self}._stream_version = version`,
     "        await self._session.flush()",
-    `        ${PY.log}("debug", "repository_save", aggregate=${JSON.stringify(agg.name)}, id=str(aggregate.id))`,
+    `        ${PY.log}("debug", "repository_save", aggregate=${JSON.stringify(agg.name)}, id=str(${self}.id))`,
     "",
     ...(tenancy ? [originFrameMethod(agg), ""] : []),
     rowToEvent(agg, events, row, ctx),
@@ -334,7 +336,7 @@ function streamScopeFn(
     `def _stream_scope(ignoring: ${COLLECTION}[str] = frozenset()) -> list[${crit}]:`,
     `    """${agg.name}'s stream scope: its tenancy restrictions over the stream's tenant metadata."""`,
     `    user = ${authUser("current_user")}()`,
-    `    out: list[${crit}] = []`,
+    `    criteria: list[${crit}] = []`,
     ...restrictions.flatMap((r) => {
       const lowered =
         lowerRestrictionToSqlAlchemy(r.predicate!, agg, ctx, row, "user") ??
@@ -347,10 +349,10 @@ function streamScopeFn(
       const indent = guard ? "        " : "    ";
       return [
         ...(guard ? [guard] : []),
-        `${indent}out.append(${sa("false")}() if user is None else ${lowered.expr})`,
+        `${indent}criteria.append(${sa("false")}() if user is None else ${lowered.expr})`,
       ];
     }),
-    "    return out",
+    "    return criteria",
   );
 }
 
@@ -360,14 +362,15 @@ function streamScopeFn(
  *  tenant is not the stream's the dispatch runs in the stream tenant's frame.
  *  The common case — same tenant — keeps the request's own. */
 function originFrameMethod(agg: EnrichedAggregateIR): string {
+  const self = instanceVar(agg);
   return lines(
-    `    def _origin_frame(self, aggregate: ${aggRef(agg)}) -> ${pyRef("contextlib", "AbstractContextManager")}[None]:`,
+    `    def _origin_frame(self, ${self}: ${aggRef(agg)}) -> ${pyRef("contextlib", "AbstractContextManager")}[None]:`,
     `        origin = ${authUser("current_event_origin")}()`,
-    '        if origin is not None and origin.get("tenant") == aggregate.tenant_id:',
+    `        if origin is not None and origin.get("tenant") == ${self}.tenant_id:`,
     `            return ${pyRef("contextlib", "nullcontext")}()`,
     `        return ${authUser("event_origin_frame")}(`,
     "            {",
-    '                "tenant": aggregate.tenant_id,',
+    `                "tenant": ${self}.tenant_id,`,
     '                "causedBy": None if origin is None else origin.get("causedBy"),',
     "            }",
     "        )",
@@ -388,31 +391,32 @@ function _idNamesOf(events: EventIR[]): string[] {
 /** In-memory find over the folded aggregates — eventLog has no state
  *  columns to query. */
 function inMemoryFind(agg: EnrichedAggregateIR, find: FindIR, load = "self.all()"): string {
+  const self = instanceVar(agg);
   const params = find.params.map((p) => `${N.binding(p.name)}: ${pyParam(p.type)}`);
   const sig = ["self", ...params].join(", ");
-  const pred = find.filter ? renderPyExpr(find.filter, { thisName: "a" }) : "True";
+  const pred = find.filter ? renderPyExpr(find.filter, { thisName: self }) : "True";
   // `find … paged` over an event-log carrier — the four wire controls join the
   // signature and the body pages in memory (`pyInMemoryPagedFind`, F2-CB-C1).
   if (pagedReturn(find.returnType)) {
     return pyInMemoryPagedFind(agg, find, {
       sig: ["self", ...params, ...PY_PAGED_FIND_PARAMS].join(", "),
-      loadLines: [`        items = await ${load}`],
-      filteredExpr: `[a for a in items if ${pred}]`,
+      loadLines: [`        __items = await ${load}`],
+      filteredExpr: `[${self} for ${self} in __items if ${pred}]`,
     });
   }
   if (find.returnType.kind === "array") {
     return lines(
       `    async def ${N.op(find.name)}(${sig}) -> list[${aggRef(agg)}]:`,
-      `        result = [a for a in await ${load} if ${pred}]`,
-      findExecutedLine(agg, find.name, "len(result)"),
-      "        return result",
+      `        __result = [${self} for ${self} in await ${load} if ${pred}]`,
+      findExecutedLine(agg, find.name, "len(__result)"),
+      "        return __result",
     );
   }
   return lines(
     `    async def ${N.op(find.name)}(${sig}) -> ${aggRef(agg)} | None:`,
-    `        matches = [a for a in await ${load} if ${pred}]`,
-    findExecutedLine(agg, find.name, "len(matches)"),
-    "        return matches[0] if matches else None",
+    `        __matches = [${self} for ${self} in await ${load} if ${pred}]`,
+    findExecutedLine(agg, find.name, "len(__matches)"),
+    "        return __matches[0] if __matches else None",
   );
 }
 
@@ -505,7 +509,7 @@ function decodeValue(access: string, t: TypeIR, ctx: EnrichedBoundedContextIR): 
     }
     case "array": {
       const list = `${PY.cast}(list[object], ${access})`;
-      const comp = `[${decodeValue("__e", inner.element, ctx)} for __e in ${list}]`;
+      const comp = `[${decodeValue("__item", inner.element, ctx)} for __item in ${list}]`;
       return t.kind === "optional" ? `(None if ${access} is None else ${comp})` : comp;
     }
     default:
@@ -516,13 +520,13 @@ function decodeValue(access: string, t: TypeIR, ctx: EnrichedBoundedContextIR): 
 /** Event dataclass → the JSONB payload (DSL-keyed, JSON-safe values). */
 function eventToData(events: EventIR[], ctx: EnrichedBoundedContextIR): string {
   const arms = events.flatMap((ev, i) => [
-    `        ${i === 0 ? "if" : "elif"} isinstance(ev, ${eventRef(ev.name)}):`,
-    `            return {${ev.fields.map((f) => `"${f.name}": ${toData(`ev.${N.prop(f.name)}`, f.type, ctx)}`).join(", ")}}`,
+    `        ${i === 0 ? "if" : "elif"} isinstance(event, ${eventRef(ev.name)}):`,
+    `            return {${ev.fields.map((f) => `"${f.name}": ${toData(`event.${N.prop(f.name)}`, f.type, ctx)}`).join(", ")}}`,
   ]);
   return lines(
-    `    def _event_to_data(self, ev: ${R.DomainEvent}) -> dict[str, object]:`,
+    `    def _event_to_data(self, event: ${R.DomainEvent}) -> dict[str, object]:`,
     ...(arms.length > 0 ? arms : []),
-    `        raise ValueError(f"unknown event: {type(ev).__name__}")`,
+    `        raise ValueError(f"unknown event: {type(event).__name__}")`,
   );
 }
 
@@ -550,8 +554,8 @@ export function toData(expr: string, t: TypeIR, ctx: EnrichedBoundedContextIR): 
     return nullable(`{${fields.join(", ")}}`);
   }
   if (inner.kind === "array") {
-    const el = toData("__e", inner.element, ctx);
-    return el === "__e" ? expr : nullable(`[${el} for __e in ${expr}]`);
+    const el = toData("__item", inner.element, ctx);
+    return el === "__item" ? expr : nullable(`[${el} for __item in ${expr}]`);
   }
   return expr;
 }
@@ -564,10 +568,11 @@ export function toData(expr: string, t: TypeIR, ctx: EnrichedBoundedContextIR): 
 function toWireStub(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): string {
   // The wire shape of an eventLog aggregate: id + properties + derived
   // (no containments — eventLog v1 gates parts off at the validator).
-  const pairs: string[] = [`"id": root.id`];
+  const self = instanceVar(agg);
+  const pairs: string[] = [`"id": ${self}.id`];
   for (const wf of responseWireFor(ctx.payloads, agg)) {
     if (wf.source === "id" || wf.source === "containment") continue;
-    const access = `root.${N.prop(wf.name)}`;
+    const access = `${self}.${N.prop(wf.name)}`;
     const inner = wf.type.kind === "optional" ? wf.type.inner : wf.type;
     if (inner.kind === "primitive" && inner.name === "datetime") {
       pairs.push(`"${wf.name}": ${R.iso}(${access})`);
@@ -595,7 +600,7 @@ function toWireStub(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): st
     pairs.push(`"${wf.name}": ${access}`);
   }
   return lines(
-    `    def to_wire(self, root: ${aggRef(agg)}) -> dict[str, object]:`,
+    `    def to_wire(self, ${self}: ${aggRef(agg)}) -> dict[str, object]:`,
     "        return {",
     pairs.map((p) => `            ${p},`),
     "        }",

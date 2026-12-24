@@ -100,7 +100,7 @@ describe("python — the generated modules are ruff-clean on the two shapes that
 
   it("workflow-primitive-params: only the params the body reads are bound, and UTC is not imported", async () => {
     const files = await generateCorpusCase("workflow-primitive-params", "python");
-    const routes = bySuffix(files, "app/http/workflows_routes.py");
+    const routes = bySuffix(files, "app/http/workflow_routes.py");
     for (const read of ["holder", "qty", "flag", "tier"]) {
       expect(routes).toContain(`${read} = body.${read}`);
     }

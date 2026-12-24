@@ -107,7 +107,7 @@ describe.each<Layout>(["sharedTable", "ownTable"])("inherited softDeletable — 
     const host = layout === "sharedTable" ? "VehicleRow" : "TruckRow";
     const scope = file(files, "app/db/read_scope.py");
     expect(scope).toContain(
-      `out.append(with_loader_criteria(${host}, lambda cls: not_(cls.is_deleted), include_aliases=True))`,
+      `criteria.append(with_loader_criteria(${host}, lambda cls: not_(cls.is_deleted), include_aliases=True))`,
     );
     expect(scope).toContain('if not _bypassed("softDeletable", ignoring):');
     const repo = file(files, "db/repositories/truck_repository.py");
