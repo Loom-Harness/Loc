@@ -123,6 +123,7 @@ import {
   checkSelfType,
   checkSlotMemberAccess,
   checkSlotTypePosition,
+  checkStampFields,
   checkStatementPlacement,
   checkStorageType,
   checkStoreActionCallArgs,
@@ -331,6 +332,7 @@ export class DddValidator {
     // `qty: int`) — the factory analogue of construction-field-type.
     guard("factory-create-field-types", model, () => checkFactoryCreateFieldTypes(model, accept));
     guard("value-object-cycles", model, () => checkValueObjectCycles(model, accept));
+    guard("stamp-fields", model, () => checkStampFields(model, accept));
     // Per-argument TYPE checks at the predicate-bearing
     // expression slots the statement/expression walk never reaches: find
     // `where`/`requires`, retrieval `where`, criterion / policy-fn bodies, and

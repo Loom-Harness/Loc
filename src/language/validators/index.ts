@@ -79,6 +79,7 @@ export { checkReservedTypeNames } from "./reserved-type-names.js";
 export { checkRoles } from "./roles.js";
 export { checkSavePreconditions } from "./save-precondition.js";
 export { checkSeeds } from "./seed.js";
+export { checkStampFields } from "./stamp-fields.js";
 export {
   checkAssignOrCall,
   checkCallStmt,

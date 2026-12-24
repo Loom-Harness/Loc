@@ -410,6 +410,14 @@ export const messages = {
     `and Python's pydantic does not treat a dunder annotation as a field at all (the FastAPI ` +
     `project drops it from every request). Rename the ${p.what} field — e.g. ` +
     `'${String(p.name).replace(/^_+|_+$/g, "")}Info'.`,
+  "loom.stamp-field-missing": (p: {
+    ctx: unknown;
+    events: unknown;
+    field: unknown;
+    agg: unknown;
+  }) =>
+    `context '${p.ctx}': \`stamp ${p.events}\` writes '${p.field}' on every aggregate of the context, and '${p.agg}' declares no such field. ` +
+    `Declare '${p.field}' on '${p.agg}', or move the field and the stamp into a \`capability\` and apply it with \`is <Capability>\` where it belongs.`,
   "loom.stamp-principal-without-auth": (p: {
     dep: unknown;
     family: unknown;

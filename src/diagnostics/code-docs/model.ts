@@ -5,6 +5,8 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.stamp-field-missing":
+    "11-capabilities-filters-stamps.md#stamp-oncreateonupdate-----lifecycle-assignments",
   "loom.unconstructible-server-field":
     "03-domain-modeling.md#a-server-owned-field-must-have-a-value",
 
