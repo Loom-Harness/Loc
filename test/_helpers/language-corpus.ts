@@ -60,7 +60,7 @@ export const BOOTED_FIXTURES: readonly string[] = [
   "test/fixtures/corpus/route-redirect.ddd", // `reply { url: header … }`, `origins:`
   "test/fixtures/corpus/route-reply.ddd", // `raw body`, `attachment`
   "test/fixtures/corpus/route-sources.ddd", // `query` / `path` / `form` / `part` bindings, `bytes`
-  "test/fixtures/corpus/surface-words.ddd", // PUT, PATCH, `urlStyle: literal`, `token`, `Self id`
+  "test/behavioral/surface-words.ddd", // PUT, PATCH, `urlStyle: literal`, `token`, `Self id`
   "test/fixtures/corpus/tenant-source.ddd", // `tenant: header`, `in { tenant }`, `membership using`
   "test/fixtures/corpus/tenant-source-path.ddd", // `tenant: path`
   "test/fixtures/corpus/test-assertions.ddd", // `toThrow(invariant)`

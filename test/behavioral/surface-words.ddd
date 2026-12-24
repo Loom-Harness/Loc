@@ -32,7 +32,7 @@ system SurfaceWords {
   }
   storage pg { type: postgres }
   resource st { for: Work, kind: state, use: pg }
-  deployable d { platform: __PLATFORM__, contexts: [Work], dataSources: [st], serves: WorkApi, port: 4000 }
+  deployable d { platform: node, contexts: [Work], dataSources: [st], serves: WorkApi, port: 4000 }
 
   test e2e "a folder points at its parent, and PUT and PATCH change one thing each" against d {
     let top = api.folders.create({ name: "top" })

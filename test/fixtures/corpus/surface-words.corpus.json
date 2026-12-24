@@ -1,7 +1,0 @@
-{
-  "//": "node only: a construct set kept for the frozen language corpus (test/language-corpus/README.md).",
-  "title": "PUT and PATCH routes, `urlStyle: literal`, a hand-written `token` field, a capability's `Self id`, and a plural that is a keyword",
-  "doc": "language",
-  "backends": ["node"],
-  "note": "The words of the language no other booted fixture writes; the frozen corpus of `version 1` holds this model."
-}
