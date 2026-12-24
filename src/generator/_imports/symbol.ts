@@ -179,3 +179,9 @@ export function assertNoMarkers(path: string, content: string): void {
     );
   }
 }
+
+/** Whether `text` reads the parameter or local `name` as plain text: a member
+ *  of that name is no read of it, and neither is a marker's module. */
+export function readsLocalName(text: string, name: string): boolean {
+  return new RegExp(`(?<![\\w$.])${name}(?![\\w$])`).test(mapMarkers(text, () => " "));
+}
