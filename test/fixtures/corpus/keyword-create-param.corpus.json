@@ -2,7 +2,10 @@
   "title": "a create body reads parameters named by host-language keywords",
   "doc": "language",
   "backends": [
-    "node"
-  ],
-  "note": "node only: a keyword as a member name is checked on the live backend alone"
+    "node",
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
 }
