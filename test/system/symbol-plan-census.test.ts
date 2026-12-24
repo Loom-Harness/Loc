@@ -56,12 +56,35 @@ interface CasingWaiver {
   readonly standing: string;
 }
 
+/** Modules of a split emitter that spell no domain name of their own: they
+ *  take names already rendered.  One that starts to read the plan leaves this
+ *  list. */
+const SPELLS_NO_NAME: ReadonlySet<string> = new Set([
+  "src/platform/hono/shared/workflow-builder.ts",
+  "src/platform/hono/shared/workflow/counted.ts",
+  "src/platform/hono/shared/workflow/exits.ts",
+  "src/platform/hono/shared/workflow/outbox.ts",
+  "src/platform/hono/shared/workflow/reactors.ts",
+  "src/platform/hono/shared/workflow/request.ts",
+  "src/platform/hono/shared/workflow/state.ts",
+]);
+
 /** The workflow and command / query handler emitters, per backend, with the
  *  casing calls each one keeps. */
 const USE_SITE_EMITTERS: Readonly<Record<string, readonly CasingWaiver[]>> = {
-  "src/platform/hono/shared/workflow-builder.ts": [
+  "src/platform/hono/shared/workflow-builder.ts": [],
+  "src/platform/hono/shared/workflow/counted.ts": [],
+  "src/platform/hono/shared/workflow/exits.ts": [],
+  "src/platform/hono/shared/workflow/instances.ts": [
     { call: "snake(wf.name)", count: 1, standing: "route segment of the workflow's endpoints" },
   ],
+  "src/platform/hono/shared/workflow/outbox.ts": [],
+  "src/platform/hono/shared/workflow/reactors.ts": [],
+  "src/platform/hono/shared/workflow/request.ts": [],
+  "src/platform/hono/shared/workflow/route.ts": [],
+  "src/platform/hono/shared/workflow/shared.ts": [],
+  "src/platform/hono/shared/workflow/state.ts": [],
+  "src/platform/hono/shared/workflow/statements.ts": [],
   "src/platform/hono/shared/workflow-eventsourced-builder.ts": [],
   "src/platform/hono/shared/explicit-handlers-builder.ts": [],
   "src/platform/hono/shared/explicit-handlers/dispatch.ts": [],
@@ -202,7 +225,9 @@ describe("symbol-plan census: the use-site emitters spell names through the plan
         `${rel} cases a name itself — read DOMAIN_NAMES.<target>.{op,prop,type,stem}, or waive ` +
           `the call in USE_SITE_EMITTERS when the name is not a code symbol`,
       ).toEqual(Object.fromEntries(waivers.map((w) => [w.call, w.count])));
-      expect(PLAN_READ.test(stripComments(src)), `${rel} never reads the symbol plan`).toBe(true);
+      expect(PLAN_READ.test(stripComments(src)), `${rel} reads the symbol plan`).toBe(
+        !SPELLS_NO_NAME.has(rel),
+      );
     });
   }
 

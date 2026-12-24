@@ -91,7 +91,10 @@ const RENDERERS: Readonly<
     blockedBy: "#6280",
   },
   workflowInstance: {
-    readers: ["src/platform/hono/shared/workflow-builder.ts"],
+    readers: [
+      "src/platform/hono/shared/workflow/instances.ts",
+      "src/platform/hono/shared/workflow/state.ts",
+    ],
     call: /\bworkflowInstanceRowScope\s*\(/,
   },
   projectionRows: {

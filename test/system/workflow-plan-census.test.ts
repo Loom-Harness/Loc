@@ -403,13 +403,13 @@ const ITERATION_METHODS = new Set([
 /** Each backend's workflow command-route document: it declares
  *  `workflowRouteErrorStatuses`. */
 const ROUTE_STATUS_READERS: Readonly<Record<string, string>> = {
-  "src/platform/hono/shared/workflow-builder.ts": "workflowRouteErrorStatuses",
+  "src/platform/hono/shared/workflow/route.ts": "workflowRouteErrorStatuses",
 };
 
 /** Each LIVE backend's workflow command envelope: it renders the body's one
  *  write point.  Keyed by the platform whose `TARGET_FACTS` row must be live. */
 const WRITE_POINT_READERS: Readonly<Record<string, { platform: Platform; file: string }>> = {
-  node: { platform: "node", file: "src/platform/hono/shared/workflow-builder.ts" },
+  node: { platform: "node", file: "src/platform/hono/shared/workflow/route.ts" },
 };
 
 /** The source roots of the live backends: none of their files may call a fact
