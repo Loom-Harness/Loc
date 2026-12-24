@@ -722,6 +722,12 @@ its transaction is open, and costs what the call takes:
 - the next block of the same instance waits the call out, on a connection of its
   own, before it starts.
 
+Measured on node and Postgres with a call that takes 9.5 seconds: the second of two
+requests for one instance answers after 19.0 seconds; with ten instances in flight
+all ten connections are held, and a plain read waited 8.5 seconds for one.  Without
+the turn both requests answered after 9.5 seconds, and one of their two payments was
+lost: each had computed its new state from the row it read before the call.
+
 `loom.effect-in-transaction` marks the call; it is a hint, and the model is legal.
 Where the call can be slow, make it in a workflow without state, which holds no
 transaction while it runs, and let the workflow with state continue from the
