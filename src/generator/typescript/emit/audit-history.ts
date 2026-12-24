@@ -21,6 +21,7 @@
 
 import { CHANGE_KIND } from "../../../ir/plan/change-audit.js";
 import type { CopySource, PrincipalCopyEntry } from "../../../ir/plan/principal-copy.js";
+import { genericInstanceName } from "../../../ir/stdlib/generics.js";
 import type { AggregateIR, EnrichedAggregateIR, PayloadIR } from "../../../ir/types/loom-ir.js";
 import {
   historyDiffFields,
@@ -83,7 +84,7 @@ export function renderPrincipalCopyModule(copy: readonly PrincipalCopyEntry[]): 
 /** The per-project `audit/history.ts` module: wire types, Zod response schemas
  *  and the pure helpers.  Emitted once whenever the deployable serves any
  *  history read. */
-export function renderAuditHistoryModule(): string {
+export function renderAuditHistoryModule(paged: boolean): string {
   return lines(
     "// Auto-generated.  Do not edit by hand.",
     "//",
@@ -145,6 +146,21 @@ export function renderAuditHistoryModule(): string {
     "  })",
     '  .openapi("AuditEntry");',
     "",
+    ...(paged
+      ? [
+          "/** One page of an entity's history. */",
+          `export const ${HISTORY_PAGE_SCHEMA} = z`,
+          "  .object({",
+          "    items: z.array(AuditEntryResponse),",
+          "    page: z.number().int(),",
+          "    pageSize: z.number().int(),",
+          "    total: z.number().int(),",
+          "    totalPages: z.number().int(),",
+          "  })",
+          `  .openapi("${HISTORY_PAGE_SCHEMA}");`,
+          "",
+        ]
+      : []),
     "/** Read one key out of a snapshot.  A missing key and an explicit null are",
     " *  the same thing here — a `create` row has no `before` object at all, and",
     " *  its fields must read as null rather than crash. */",
@@ -247,6 +263,12 @@ function historyMapper(
   body.push(`  return ${form.result(entry)};`, "}");
   return lines(...body);
 }
+
+/** The page of a history read, as the contract names it (`pagedReturn`). */
+export const HISTORY_PAGE_SCHEMA = genericInstanceName("paged", {
+  kind: "primitive",
+  name: "AuditEntry",
+});
 
 /** One page of a history read: the offset and size as the reader spells them. */
 export interface HistoryPageSpelling {

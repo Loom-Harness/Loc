@@ -4,6 +4,7 @@ import { numericEncode } from "../../../generator/_numeric/target.js";
 import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
 import { tsInstantWire } from "../../../generator/typescript/codec-spelling.js";
 import {
+  HISTORY_PAGE_SCHEMA,
   historyNeedsPrincipal,
   historyPageReaderName,
   historyReaderArgs,
@@ -525,8 +526,8 @@ function responseEntityOwners(
 
 /** The `<Agg> paged` return of a paged handler whose carrier is an aggregate or
  *  part entity: the one shape whose `<Carrier>Paged` schema the api file can
- *  name (its items are the entity's `<Entity>Response`).  A payload-record
- *  carrier (an event stream, an audit history) keeps the loose 200 body. */
+ *  name (its items are the entity's `<Entity>Response`).  An event stream
+ *  keeps the loose 200 body, and a history page names the audit module's. */
 function entityPagedReturn(
   h: Handler,
   ctx: EnrichedBoundedContextIR,
@@ -601,9 +602,13 @@ function emitPagedRunHandler(
   out.push(`    request: { ${reqParts.join(", ")} },`);
   out.push(`    responses: {`);
   const pagedName = entityPagedReturn(h, ctx)?.name;
+  const historyPage =
+    stream?.kind === "history-let"
+      ? ref(tsNamed(NODE_MODULES.entityHistory, HISTORY_PAGE_SCHEMA))
+      : undefined;
   const pagedCast = pagedName ? ` as unknown as z.infer<typeof ${pagedName}>` : "";
   out.push(
-    `      200: { description: "OK", content: { "application/json": { schema: ${pagedName ?? "z.unknown()"} } } },`,
+    `      200: { description: "OK", content: { "application/json": { schema: ${historyPage ?? pagedName ?? "z.unknown()"} } } },`,
   );
   out.push(...routedProblemResponseLines(route, h, ctx));
   out.push(`    },`);
