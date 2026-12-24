@@ -13,7 +13,7 @@
 
 import { ref } from "../../../generator/_imports/symbol.js";
 import { refType, tsNamed } from "../../../generator/_imports/ts.js";
-import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
+import { DOMAIN_NAMES, tsTableConst } from "../../../generator/_symbols/plan.js";
 import { mikroProjectionRowClass } from "../../../generator/typescript/emit/mikroorm.js";
 import { barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
@@ -32,7 +32,6 @@ import { isFlattenedValueObject } from "../../../ir/plan/value-object-columns.js
 import type { EnrichedBoundedContextIR, ExprIR, ProjectionIR } from "../../../ir/types/loom-ir.js";
 import { isMaterializedProjection } from "../../../ir/types/loom-ir.js";
 import { lines } from "../../../util/code-builder.js";
-import { plural } from "../../../util/naming.js";
 import { PRINCIPAL_OPERATING_TENANT } from "../../../util/principal.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -137,7 +136,7 @@ function renderStore(
   { usingMikro, tables, dedupe, databaseOf, noticed }: ProjectionStoreArgs,
 ): string[] {
   const type = N.type(p.name);
-  const table = `${TS.schema}.${N.stem(plural(p.name))}`;
+  const table = `${TS.schema}.${tsTableConst(p.name)}`;
   const rowClass = ref(tsNamed(barrel("entities"), mikroProjectionRowClass(p)));
   const corr = p.correlationField;
   const tenancy = foldTenancyFor(p);
@@ -213,7 +212,12 @@ function renderStore(
   ];
 }
 
-/** `foldInto<P>`: load or start the row for `key`, apply the fold, save it. */
+/** `foldInto<P>`: load or start the row for `key`, apply the fold, save it, in one
+ *  transaction that holds the row.  Folds of one key run at once — two events of
+ *  one aggregate, delivered by different routes or to different replicas — and each
+ *  computes from the row it read, so without the lock the later write drops the
+ *  earlier event.  A key with no row yet has nothing to lock: the seed goes in
+ *  first, and whichever fold inserted it, both then wait on the same row. */
 function renderFold(a: {
   p: ProjectionIR;
   type: string;
@@ -232,25 +236,34 @@ function renderFold(a: {
   const omitted = [corr, ...(tenantCol ? [tenantCol] : [])].map((c) => JSON.stringify(c));
   const state = tenantCol ? `Omit<${type}State, ${JSON.stringify(tenantCol)}>` : `${type}State`;
   const keyed = `${corr}: key${tenantCol ? `, ${tenantCol}: within.tenant` : ""}`;
-  const body = (h: string): string[] => {
-    if (usingMikro) {
-      return [
-        `const state = ((await ${h}.findOne(${rowClass}, { ${keyed} })) ?? Object.assign(new ${rowClass}(), { ...seed, ${keyed} })) as ${type}State;`,
+  const body = usingMikro
+    ? [
+        `const locked = () => tx.findOne(${rowClass}, { ${keyed} }, { lockMode: ${TS.LockMode}.PESSIMISTIC_WRITE });`,
+        "let row = await locked();",
+        "if (!row) {",
+        `  await tx.upsert(${rowClass}, { ...seed, ${keyed} }, { onConflictAction: "ignore" });`,
+        "  row = await locked();",
+        "}",
+        `const state = row as ${type}State;`,
         "apply(state);",
-        `await ${h}.upsert(${rowClass}, state);`,
+        `await tx.upsert(${rowClass}, state);`,
+      ]
+    : [
+        `const own = ${
+          tenantCol
+            ? `${TS.and}(${TS.eq}(${table}.${corr}, key), ${TS.eq}(${table}.${tenantCol}, within.tenant))`
+            : `${TS.eq}(${table}.${corr}, key)`
+        };`,
+        `const locked = () => tx.select().from(${table}).where(own).for("update");`,
+        "let [row] = await locked();",
+        "if (!row) {",
+        `  await tx.insert(${table}).values({ ...seed, ${keyed} } as ${type}State).onConflictDoNothing();`,
+        "  [row] = await locked();",
+        "}",
+        `const state = row as ${type}State;`,
+        "apply(state);",
+        `await tx.update(${table}).set(state).where(own);`,
       ];
-    }
-    const where = tenantCol
-      ? `${TS.and}(${TS.eq}(${table}.${corr}, key), ${TS.eq}(${table}.${tenantCol}, within.tenant))`
-      : `${TS.eq}(${table}.${corr}, key)`;
-    const target = tenantCol ? `[${table}.${tenantCol}, ${table}.${corr}]` : `${table}.${corr}`;
-    return [
-      `const rows = await ${h}.select().from(${table}).where(${where}).limit(1);`,
-      `const state = (rows[0] ?? { ...seed, ${keyed} }) as ${type}State;`,
-      "apply(state);",
-      `await ${h}.insert(${table}).values(state).onConflictDoUpdate({ target: ${target}, set: state });`,
-    ];
-  };
   const skipped = a.answers ? " false" : "";
   const claimed = usingMikro
     ? [
@@ -271,9 +284,13 @@ function renderFold(a: {
   const own = usingMikro ? `${a.handle}.fork()` : a.handle;
   return [
     `/** Fold one event into the ${a.p.name} row of \`key\`${tenantCol ? " in `within`'s tenant" : ""}: load it or start`,
-    ` *  it from \`seed\`, apply the event, save.${a.dedupe ? "  The inbox claim commits with the row, so a" : ""}`,
+    " *  it from `seed`, apply the event, save.  The row stays locked from the read to",
+    " *  the commit, so folds of one key that run at once each see the last one's.",
     ...(a.dedupe
-      ? [" *  redelivered event changes nothing and a failed save releases the claim."]
+      ? [
+          " *  The inbox claim commits with the row, so a redelivered event changes nothing",
+          " *  and a failed save releases the claim.",
+        ]
       : []),
     ...(a.answers ? [" *  Answers whether it saved the row."] : []),
     " */",
@@ -285,19 +302,11 @@ function renderFold(a: {
     `  seed: ${usingMikro ? `Partial<${type}State>` : `Omit<${type}State, ${omitted.join(" | ")}>`},`,
     `  apply: (state: ${state}) => void,`,
     `): Promise<${a.answers ? "boolean" : "void"}> {`,
-    ...(a.dedupe
-      ? [
-          `  ${a.answers ? "return " : ""}await ${own}.${usingMikro ? "transactional" : "transaction"}(async (tx) => {`,
-          ...claimed,
-          ...body("tx").map((l) => `    ${l}`),
-          ...(a.answers ? ["    return true;"] : []),
-          "  });",
-        ]
-      : [
-          `  const conn = ${own};`,
-          ...body("conn").map((l) => `  ${l}`),
-          ...(a.answers ? ["  return true;"] : []),
-        ]),
+    `  ${a.answers ? "return " : ""}await ${own}.${usingMikro ? "transactional" : "transaction"}(async (tx) => {`,
+    ...(a.dedupe ? claimed : []),
+    ...body.map((l) => `    ${l}`),
+    ...(a.answers ? ["    return true;"] : []),
+    "  });",
     "}",
     "",
   ];

@@ -85,6 +85,7 @@ import {
   SECURE_TRANSPORT_ENV,
   SECURE_TRANSPORT_OFF_VALUES,
 } from "../../../util/security-headers.js";
+import { type CallersPlan, renderCallers } from "./auth-callers.js";
 
 // ---------------------------------------------------------------------------
 // Hono-side auth scaffolding emitted per deployable when `auth: required`.
@@ -128,6 +129,9 @@ export function emitAuthFiles(
   /** `METHOD /path` of the caller's own memberships feed, which binds pending
    *  invites whether or not the caller is a member (`membershipFeedRoutes`). */
   membershipFeed: readonly string[] = [],
+  /** Also write `platform/auth/callers.ts`, for a project whose entries hand their
+   *  body a `work`. */
+  callers = false,
 ): void {
   if (!sys.user) return;
   const membership = membershipRole(sys) !== undefined;
@@ -168,8 +172,10 @@ export function emitAuthFiles(
       closable ? orgless : undefined,
       tenantSource?.kind === "path" ? [] : linkPaths,
       membershipFeed,
+      callers,
     ),
   );
+  if (callers) out.set(authFile("callers"), renderCallers(callersPlan(sys, plan, closable)));
   out.set(
     authFile("openapi-security"),
     renderOpenApiSecurity(
@@ -670,6 +676,8 @@ function renderMiddleware(
   closedOrgless: readonly string[] | undefined,
   linkPaths: readonly string[],
   membershipFeed: readonly string[],
+  /** `callers.ts` shares the role tables and helpers. */
+  shared = false,
 ): string {
   const tenantContext = plan.gate;
   const host = admission !== undefined;
@@ -849,7 +857,7 @@ function accessReasonRefused(c: Context) {
     400,
     {
       title: "Bad Request",
-      detail: "switching to an organization outside your own requires a reason of 1 to ${ACCESS_REASON_MAX_LENGTH} characters in the ${ACCESS_REASON_HEADER} header",
+      detail: "switching to a tenant outside your own requires a reason of 1 to ${ACCESS_REASON_MAX_LENGTH} characters in the ${ACCESS_REASON_HEADER} header",
       code: ${JSON.stringify(wireCode("malformed-body"))},
     },
   );
@@ -916,7 +924,7 @@ function tenantContextForbidden(c: Context, requested: string, homeOrg: string) 
     403,
     {
       title: "Forbidden",
-      detail: "the requested organization context is outside the caller's organization scope",
+      detail: "the requested tenant context is outside the caller's tenant scope",
       code: ${JSON.stringify(wireCode("forbidden"))},
     },
   );
@@ -1045,7 +1053,7 @@ function membershipForbidden(c: Context) {
     403,
     {
       title: "Forbidden",
-      detail: "the caller has no active membership in the operating organization",
+      detail: "the caller has no active membership in the operating tenant",
       code: ${JSON.stringify(wireCode("forbidden"))},
     },
   );
@@ -1074,7 +1082,7 @@ export function routeKey(method: string, path: string): string {
 }
 
 ${tenantContextSeam}${closedOrgless === undefined ? "" : renderClosedOrgSeam(closedOrgless)}
-${grants ? renderRoleGrantsSeam(grants) : ""}
+${grants ? renderRoleGrantsSeam(grants, shared) : ""}
 /** Hono middleware that decodes the request's JWT into a User, attaches it
  *  to the ambient RequestContext (the one source of truth, readable by
  *  non-HTTP code via \`requireCurrentUser()\`), and also stashes it on the
@@ -1195,7 +1203,7 @@ export async function actAsUser(claims: UserClaims): Promise<void> {
       : ""
   }
 }
-${renderSystemPrincipal(user, tenantClaim, plan, grants, principals, crossOrg, closedOrgless !== undefined)}`;
+${renderSystemPrincipal(user, tenantClaim, plan, grants, principals, crossOrg, closedOrgless !== undefined, shared)}`;
 }
 
 /** The closed-tenant section of the middleware module: the read `createApp` binds,
@@ -1230,7 +1238,7 @@ function orgClosedForbidden(c: Context, org: string) {
     403,
     {
       title: "Forbidden",
-      detail: "the organization is closed",
+      detail: "the tenant is closed",
       code: ${JSON.stringify(wireCode("forbidden"))},
     },
   );
@@ -1240,7 +1248,8 @@ function orgClosedForbidden(c: Context, org: string) {
 
 /** The role-grants module section (`effectivePermissions`): the catalogue's
  *  grants table and the helpers that compose a frame's permissions from it. */
-function renderRoleGrantsSeam(plan: EffectivePermissionsPlan): string {
+function renderRoleGrantsSeam(plan: EffectivePermissionsPlan, shared: boolean): string {
+  const fn = shared ? "export function" : "function";
   const field = plan.field;
   const table = `/** The grants of each role of the \`roles { … }\` catalogue. */
 const ROLE_GRANTS: Readonly<Record<string, readonly string[]>> = ${JSON.stringify(roleGrantsTable(plan))};
@@ -1250,7 +1259,7 @@ const ROLE_GRANTS: Readonly<Record<string, readonly string[]>> = ${JSON.stringif
 /** Without a membership aggregate the token's \`role\` is the caller's role:
  *  its catalogue grants join the token's permissions.  A role outside the
  *  catalogue grants nothing. */
-function addTokenRoleGrants(user: User): void {
+${fn} addTokenRoleGrants(user: User): void {
   const role = (user as { role?: unknown }).role;
   const extra = typeof role === "string" && Object.hasOwn(ROLE_GRANTS, role) ? ROLE_GRANTS[role] : [];
   if (extra.length > 0) user.${field} = [...new ${jsGlobal("Set")}([...(user.${field} ?? []), ...extra])];
@@ -1267,7 +1276,7 @@ const TOKEN_PERMISSIONS: unique symbol = Symbol("tokenPermissions");
  *  no membership there (an exempt tenant-less route, a registry-rung entry, a
  *  \`with currentTenant\` frame in a tenant they do not belong to) keeps the
  *  token's.  A role outside the catalogue grants nothing. */
-function applyRolePermissions(user: User, role: string | null): void {
+${fn} applyRolePermissions(user: User, role: string | null): void {
   const own = user as unknown as { [TOKEN_PERMISSIONS]?: string[] };
   if (own[TOKEN_PERMISSIONS] === undefined) own[TOKEN_PERMISSIONS] = [...(user.${field} ?? [])];
   const token = own[TOKEN_PERMISSIONS];
@@ -1295,6 +1304,7 @@ function renderSystemPrincipal(
   principals: PrincipalsSeam,
   crossOrg: boolean,
   closable: boolean,
+  shared: boolean,
 ): string {
   const tenantContext = plan.gate;
   const idField = actorIdField(user);
@@ -1308,11 +1318,7 @@ function renderSystemPrincipal(
   const tenantSlots = [...(tenantContext ? ['    operatingTenant: origin?.tenant ?? "",'] : [])];
   // The event's tenant is the OPERATING tenant of the raising request: a reactor
   // runs in the tenant the triggering write happened in, switched or not.
-  const tenantOf = tenantContext
-    ? `user.operatingTenant === "" ? null : user.operatingTenant`
-    : tenantClaim
-      ? `user.${tenantClaim} == null || String(user.${tenantClaim}) === "" ? null : String(user.${tenantClaim})`
-      : "null";
+  const tenantOf = tenantOfUser(tenantClaim, tenantContext);
   const causedByOf = idField
     ? `user.isSystem ? (user.causedBy ?? null) : String(user.${idField})`
     : "user.causedBy ?? null";
@@ -1476,7 +1482,7 @@ function renderSystemPrincipal(
       ? [
           "  if (await orgIsClosed(target, handle)) {",
           `    ${renderHonoStoreLogCall("orgClosedDenied", "tenant_context: target, status: 403", T.requestLog)}`,
-          `    throw new ${T.ForbiddenError}("Forbidden: the organization is closed");`,
+          `    throw new ${T.ForbiddenError}("Forbidden: the tenant is closed");`,
           "  }",
         ]
       : []),
@@ -1525,7 +1531,13 @@ function renderSystemPrincipal(
       ? "  return requestContextStore.run({ ...ctx, currentUser: next, actorId: next.isSystem ? (next.causedBy ?? null) : ctx.actorId }, () => fn(next));"
       : "  return requestContextStore.run({ ...ctx, currentUser: next }, () => fn(next));",
     "}",
-    ...renderRunAsPrincipal(user, grants, principals, plan.registry ? { tenantClaim } : undefined),
+    ...renderRunAsPrincipal(
+      user,
+      grants,
+      principals,
+      plan.registry ? { tenantClaim } : undefined,
+      shared,
+    ),
     ...(crossOrg ? renderCrossOrgEmit(closable) : []),
     "",
     "/** Run `fn` with the event origin of a tenant-owned ROW: the outbox capture,",
@@ -1542,6 +1554,40 @@ function renderSystemPrincipal(
     "  return runAsEventOrigin(deliveredInto(origin, origin?.tenant ?? null, String(tenant)), fn);",
     "}",
   );
+}
+
+/** The tenant the principal `user` works in, as an expression over it; null when it
+ *  has none. */
+function tenantOfUser(tenantClaim: string | undefined, operating: boolean): string {
+  if (operating) return `user.operatingTenant === "" ? null : user.operatingTenant`;
+  return tenantClaim
+    ? `user.${tenantClaim} == null || String(user.${tenantClaim}) === "" ? null : String(user.${tenantClaim})`
+    : "null";
+}
+
+function callersPlan(sys: SystemIR, plan: TenantContextPlan, closable: boolean): CallersPlan {
+  const user = sys.user!;
+  const claim = sys.tenancy?.claimField;
+  const member = claim === undefined ? undefined : snakeToCamel(claim);
+  const id = actorIdField(user);
+  const named = (name: string) => user.fields.some((f) => f.name === name);
+  return {
+    tenantOf: tenantOfUser(claim, plan.gate),
+    tenantMembers: [
+      ...(member ? [{ name: member, cast: ` as unknown as UserClaims["${member}"]` }] : []),
+      ...(plan.gate ? [{ name: "operatingTenant", cast: "" }] : []),
+    ],
+    idField: id === null ? null : snakeToCamel(id),
+    membership: membershipRole(sys) !== undefined,
+    grants: effectivePermissions(sys)?.source,
+    closable,
+    crossTenant: systemHasCrossOrgEmits(sys),
+    principals: usesWithUser(sys) || servicePrincipals(sys).length > 0,
+    keepsHome: copiesHomeOrg(principalCopy(sys)),
+    entersTenants: copiesOperatingTenant(principalCopy(sys)),
+    registry: plan.registry !== undefined,
+    causeMembers: ([PRINCIPAL_ROLE, "permissions"] as const).filter(named),
+  };
 }
 
 const copyFn = (name: string): string => ref(tsNamed(authModule("principal-copy"), name));
@@ -2276,6 +2322,7 @@ function renderRunAsPrincipal(
   /** Present when this deployable hosts the registry: a cause with no live
    *  membership is re-checked against its read rules. */
   registry: { tenantClaim: string | undefined } | undefined,
+  shared: boolean,
 ): string[] {
   if (!principals.used && principals.list.length === 0) return [];
   const idField = actorIdField(user);
@@ -2306,7 +2353,7 @@ function renderRunAsPrincipal(
     "",
     "/** The declared service principals by id: each one's name and the catalogue",
     " *  role it holds in every tenant (implied, no membership row). */",
-    `const SERVICE_PRINCIPALS: Readonly<Record<string, { name: string; role: string }>> = ${JSON.stringify(table)};`,
+    `${shared ? "export " : ""}const SERVICE_PRINCIPALS: Readonly<Record<string, { name: string; role: string }>> = ${JSON.stringify(table)};`,
     "",
     "/** `with currentUser = Janitor | cause { … }`: run `fn` as another",
     " *  principal.  A service principal acts with its role's grants in the frame's",

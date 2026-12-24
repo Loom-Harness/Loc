@@ -49,7 +49,7 @@ describe("the tenancy block writes the founding", () => {
   it("declares the published event and adds `owner` to the registry's create", async () => {
     const { org, events } = await printed(model({}));
     expect(events).toEqual([
-      "published event OrgFounded {\n  tenant: Org id,\n  owner: string? sensitive(pii)\n}",
+      "published event OrgFounded {\n  tenant: Org id,\n  owner: string? sensitive(pii) of this\n}",
     ]);
     expect(org).toContain("create(name: string, owner: string?) {");
     expect(org).toContain("emit OrgFounded { tenant: id, owner: owner }");

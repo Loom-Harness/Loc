@@ -25,6 +25,7 @@
 // and which a broker carries is `channel-plan.ts`.
 // `test/system/delivery-plan-census.test.ts` refuses a re-derived copy.
 
+import { runtimeTableStore } from "../../util/builtin-aggregates.js";
 import type {
   BoundedContextIR,
   EventSubscriptionIR,
@@ -369,4 +370,12 @@ export function brokerStartPosition(
   return b.transport === "kafka" && (b.retention === "work" || b.delivery === "queue")
     ? "earliest"
     : "latest";
+}
+
+/** Whether a criterion read of `agg` claims the rows it returns, skipping those
+ *  another transaction holds: a read over a runtime table (dead letters) is made
+ *  to act on its rows, and two concurrent bulk retries must not count one twice.
+ *  Each adapter renders the claim in its own spelling. */
+export function claimsReadRows(agg: { name: string; builtin?: true }): boolean {
+  return !!agg.builtin && runtimeTableStore(agg.name) !== undefined;
 }

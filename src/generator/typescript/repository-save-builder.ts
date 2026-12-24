@@ -28,13 +28,13 @@ import {
 } from "../../ir/util/value-collections.js";
 import { builtinDescriptor, runtimeTableStore } from "../../util/builtin-aggregates.js";
 import { lines } from "../../util/code-builder.js";
-import { nestedKey, plural } from "../../util/naming.js";
+import { nestedKey } from "../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { PERSISTED_NAME } from "../../util/save-precondition.js";
 import { jsGlobal } from "../_imports/ts.js";
 import { numericEncode } from "../_numeric/target.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
-import { DOMAIN_NAMES, TS_RUNTIME } from "../_symbols/plan.js";
+import { DOMAIN_NAMES, TS_RUNTIME, tsTableConst } from "../_symbols/plan.js";
 import { aggregateIsAudited, stampInsertCall, stampUpdateCall } from "./emit/audit-stamp.js";
 import { observerStep } from "./emit/observe.js";
 import { camelizeSnake } from "./emit/schema.js";
@@ -122,7 +122,7 @@ function valueCollectionSyncLines(
 function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: boolean): string[] {
   // Under TPH the upsert targets the shared base table; non-TPH aggregates
   // resolve to their own table (byte-identical output).
-  const tableName = N.stem(plural(tableOwnerName(agg, ctx.aggregates)));
+  const tableName = tsTableConst(tableOwnerName(agg, ctx.aggregates));
   // Diff-sync one containment level and RECURSE into each part's own nested
   // containments.  `ownerExpr`/`ownerIdExpr` are the domain object holding this
   // collection and its id — child rows are reconciled against the DB rows whose
@@ -140,7 +140,7 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
   ): string[] => {
     const part = agg.parts.find((p) => p.name === c.partName);
     if (!part) return [];
-    const childTable = N.stem(plural(part.name));
+    const childTable = tsTableConst(part.name);
     const cap = N.type(c.name);
     // Two containments may hold the same part, so the names are numbered here
     // and settled by `spellLocals`.

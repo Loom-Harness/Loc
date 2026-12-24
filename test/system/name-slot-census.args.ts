@@ -135,13 +135,6 @@ export const ARG_ROWS: Readonly<Record<string, ArgRow>> = {
       "zzzNotAParam",
     ),
   },
-  softDeleteByDefault: {
-    resolves: "loom.macro-arg-unknown",
-    fixture: fx(
-      `system S { subdomain D { context C has handlers, softDeleteByDefault(zzzNotAParam: 1) { aggregate T is optimisticallyConcurrent, has crud { name: string } } }  }`,
-      "zzzNotAParam",
-    ),
-  },
   partnership: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
@@ -188,6 +181,20 @@ export const ARG_ROWS: Readonly<Record<string, ArgRow>> = {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
       `system S { subdomain D { context C { aggregate T is changeAudited(zzzNotAParam: 1), optimisticallyConcurrent has crud { name: string } response TResponse { name: string } } }  }`,
+      "zzzNotAParam",
+    ),
+  },
+  disclosureAudited: {
+    resolves: "loom.macro-arg-unknown",
+    fixture: fx(
+      `system S { subdomain D { context C { aggregate T is disclosureAudited(zzzNotAParam: 1), optimisticallyConcurrent has crud { name: string } response TResponse { name: string } } }  }`,
+      "zzzNotAParam",
+    ),
+  },
+  readAudited: {
+    resolves: "loom.macro-arg-unknown",
+    fixture: fx(
+      `system S { subdomain D { context C { aggregate T is readAudited(zzzNotAParam: 1), optimisticallyConcurrent has crud { name: string } response TResponse { name: string } } }  }`,
       "zzzNotAParam",
     ),
   },

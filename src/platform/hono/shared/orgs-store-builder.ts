@@ -20,15 +20,17 @@ import {
   accessRecordTableSql,
 } from "../../../generator/_persistence/access-record-sql.js";
 import { registryTableSql } from "../../../generator/_persistence/registry-table.js";
+import { tsTableConst } from "../../../generator/_symbols/plan.js";
 import { rowClassOf } from "../../../generator/typescript/emit/mikroorm-entities.js";
 import { barrel, repositoryModule } from "../../../generator/typescript/layout.js";
+import { openRepository } from "../../../generator/typescript/open-repository.js";
 import { drizzleScopeFnName } from "../../../generator/typescript/repository-find-predicate.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import type { ClosableRegistry } from "../../../ir/plan/closed-org.js";
 import type { OrgAdmission } from "../../../ir/plan/org-admission.js";
 import type { SystemIR } from "../../../ir/types/loom-ir.js";
 import { lines } from "../../../util/code-builder.js";
-import { lowerFirst, plural, snake } from "../../../util/naming.js";
+import { snake } from "../../../util/naming.js";
 
 export interface OrgsStoreOptions {
   readonly sys: SystemIR;
@@ -118,13 +120,13 @@ function orgReadable(plan: OrgAdmission, usingMikro: boolean): string[] {
       const repository = ref(
         tsNamed(repositoryModule(registry.name), `${registry.name}Repository`),
       );
-      return `(await new ${repository}(${conn}, ${T.NoopDomainEventDispatcher}).findById(${T.Ids}.${registry.name}Id(org))) !== null`;
+      return `(await ${openRepository(repository, conn, T.NoopDomainEventDispatcher)}.findById(${T.Ids}.${registry.name}Id(org))) !== null`;
     }
     if (usingMikro) {
       const row = ref(tsNamed(barrel("entities"), rowClassOf(registry.name)));
       return `(await ${conn}.fork().findOne(${row}, { id: org })) !== null`;
     }
-    const table = `${T.schema}.${lowerFirst(plural(registry.name))}`;
+    const table = `${T.schema}.${tsTableConst(registry.name)}`;
     const scope = ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName(registry)));
     return `(await ${conn}.select({ id: ${table}.id }).from(${table}).where(${T.and}(${T.eq}(${table}.id, org), ${scope}())).limit(1)).length > 0`;
   };

@@ -39,6 +39,7 @@ import type {
   PageIR,
   ParamIR,
   ProjectionIR,
+  ReadObserverIR,
   StmtIR,
   StoreIR,
   TestIR,
@@ -227,6 +228,8 @@ interface BodyScope {
   /** Set for an `observe` body, the one body `command` and
    *  `currentUser.copy` name. */
   observer?: boolean;
+  /** Set for a read observer's body, the one body `served` names. */
+  served?: boolean;
 }
 
 /** What a ui (or test) body may name beyond its own bindings.  The page walker
@@ -422,6 +425,9 @@ function verifyRef(
       return;
     case "persisted":
       if (!scope.persisted) miss("stored row (outside a save-time precondition)");
+      return;
+    case "served":
+      if (!scope.served) miss("served row (outside an `observe onRead | onDisclose` body)");
       return;
     case "command":
     case "principal-copy":
@@ -622,6 +628,7 @@ export function verifyLoweredModel(model: LoomModel): LoweringViolation[] {
   for (const ctx of allContexts(model)) {
     const index = indexContext(model, ctx, modelWide);
     for (const agg of ctx.aggregates) verifyAggregate(agg, index, out);
+    verifyReadObservers(ctx.readObservers, ctx.name, index, out);
     for (const vo of ctx.valueObjects) verifyValueObject(vo, index, `${ctx.name}.${vo.name}`, out);
     for (const wf of ctx.workflows) verifyWorkflow(wf, index, out);
     for (const repo of ctx.repositories) {
@@ -760,7 +767,34 @@ function verifyAggregate(agg: AggregateIR, index: ContextIndex, out: LoweringVio
       [o.guard],
       out,
     );
+  verifyReadObservers(agg.readObservers, `${index.ctx.name}.${agg.name}`, index, out);
   for (const part of agg.parts) verifyPart(part, index, out);
+}
+
+/** A read observer has no host row: it names `served`, `command` and the
+ *  caller, and no member of anything. */
+function verifyReadObservers(
+  observers: readonly ReadObserverIR[] | undefined,
+  where: string,
+  index: ContextIndex,
+  out: LoweringViolation[],
+): void {
+  for (const o of observers ?? [])
+    verifyBody(
+      {
+        where: `${where}.observe on ${o.events.join(",")}`,
+        index,
+        params: new Set(),
+        functions: new Set(),
+        operations: new Set(),
+        ...(o.origin ? { origin: o.origin } : {}),
+        observer: true,
+        served: true,
+      },
+      o.body,
+      [o.guard],
+      out,
+    );
 }
 
 function verifyPart(part: EntityPartIR, index: ContextIndex, out: LoweringViolation[]): void {
@@ -1243,7 +1277,9 @@ function verifyProjection(p: ProjectionIR, index: ContextIndex, out: LoweringVio
       index,
       self: sourceSelf,
       params: names(p.params),
-      functions: new Set(),
+      // A call through the `from` alias (`p.initials()`) is a self-call on the
+      // source row, so it names one of the source aggregate's functions.
+      functions: sourceFunctions(q, index),
       operations: new Set(),
       origin: p.origin,
     },
@@ -1261,6 +1297,19 @@ function verifyProjection(p: ProjectionIR, index: ContextIndex, out: LoweringVio
     ],
     out,
     [...(q.sourceAlias ? [q.sourceAlias] : []), ...q.joins.map((j) => j.alias)],
+  );
+}
+
+/** The functions of the aggregate a projection query selects from, inherited
+ *  ones included; a workflow or projection source has none a row can call. */
+function sourceFunctions(
+  q: NonNullable<ProjectionIR["query"]>,
+  index: ContextIndex,
+): ReadonlySet<string> {
+  if (!q.source || q.sourceKind !== "aggregate") return new Set();
+  const agg = index.aggregates.get(q.source) ?? index.modelWide.aggregates.get(q.source);
+  return new Set(
+    agg ? aggregateChain(agg, index).flatMap((a) => a.functions.map((f) => f.name)) : [],
   );
 }
 
