@@ -33,7 +33,7 @@ system StoredNumberRange {
         pay: money
         create(rate: decimal, pay: money) { rate := rate  pay := pay }
         operation split(by: decimal) { rate := rate / by }
-        operation share(by: decimal) { pay := pay / by }
+        operation divide(by: decimal) { pay := pay / by }
       }
       event Opened { meter: Meter id, rate: decimal }
       event Turned { meter: Meter id, rate: decimal }
@@ -112,9 +112,9 @@ system StoredNumberRange {
   test e2e "a document and an event log refuse it too" against d {
     let s = api.sheets.create({ rate: 6, pay: money("10") })
     expect(api.sheets.split(s, { by: 0 })).toThrow(422)
-    expect(api.sheets.share(s, { by: 0 })).toThrow(422)
+    expect(api.sheets.divide(s, { by: 0 })).toThrow(422)
     api.sheets.split(s, { by: 2 })
-    api.sheets.share(s, { by: 4 })
+    api.sheets.divide(s, { by: 4 })
     let sheet = api.sheets.getById(s)
     expect(sheet.rate).toBe(3)
     expect(sheet.pay).toBe("2.5000")
