@@ -29,6 +29,7 @@ system RowRulesWithoutTenant {
       }
       aggregate Refund is optimisticallyConcurrent has crud {
         order: Order id
+        memo: Memo id?
         operation file() { emit Filed { refund: id, order: order } }
       }
       aggregate Memo is attributed, optimisticallyConcurrent has crud { body: string }
@@ -139,9 +140,12 @@ system RowRulesWithoutTenant {
   test e2e "a reference resolves among the rows its writer may read" against d {
     as { id: "ann", role: "buyer" }
     let a = api.orders.create({ note: "ann", open: true })
-    let r = api.refunds.create({ order: a.id })
+    let m = api.memos.create({ body: "ann" })
+    let r = api.refunds.create({ order: a.id, memo: m.id })
     as { id: "bob", role: "buyer" }
     expect(api.refunds.create({ order: a.id })).toThrow(422)
+    let b = api.orders.create({ note: "bob", open: false })
+    expect(api.refunds.create({ order: b.id, memo: m.id })).toThrow(422)
     expect(api.sales.knownRefunds().length).toBe(0)
     as { id: "ann", role: "buyer" }
     expect(api.sales.knownRefunds().length).toBe(1)

@@ -475,7 +475,7 @@
     {
       "seq": 33,
       "method": "POST",
-      "path": "/api/refunds",
+      "path": "/api/memos",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
@@ -483,6 +483,15 @@
     },
     {
       "seq": 34,
+      "method": "POST",
+      "path": "/api/refunds",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 35,
       "method": "POST",
       "path": "/api/refunds",
       "status": 422,
@@ -499,27 +508,7 @@
       }
     },
     {
-      "seq": 35,
-      "method": "GET",
-      "path": "/api/refunds/known",
-      "status": 200,
-      "body": []
-    },
-    {
       "seq": 36,
-      "method": "GET",
-      "path": "/api/refunds/known",
-      "status": 200,
-      "body": [
-        {
-          "id": "<volatile:key>",
-          "order": "<uuid>",
-          "rowVersion": 1
-        }
-      ]
-    },
-    {
-      "seq": 37,
       "method": "POST",
       "path": "/api/orders",
       "status": 201,
@@ -528,7 +517,54 @@
       }
     },
     {
+      "seq": 37,
+      "method": "POST",
+      "path": "/api/refunds",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/refunds",
+        "params": {
+          "type": "Sales.Refund"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
       "seq": 38,
+      "method": "GET",
+      "path": "/api/refunds/known",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 39,
+      "method": "GET",
+      "path": "/api/refunds/known",
+      "status": 200,
+      "body": [
+        {
+          "id": "<volatile:key>",
+          "memo": "<uuid>",
+          "order": "<uuid>",
+          "rowVersion": 1
+        }
+      ]
+    },
+    {
+      "seq": 40,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 41,
       "method": "POST",
       "path": "/api/refunds",
       "status": 201,
@@ -537,14 +573,14 @@
       }
     },
     {
-      "seq": 39,
+      "seq": 42,
       "method": "POST",
       "path": "/api/refunds/{id}/file",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 40,
+      "seq": 43,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 200,
@@ -558,7 +594,7 @@
       }
     },
     {
-      "seq": 41,
+      "seq": 44,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -572,7 +608,7 @@
       }
     },
     {
-      "seq": 42,
+      "seq": 45,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -586,7 +622,7 @@
       }
     },
     {
-      "seq": 43,
+      "seq": 46,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,
@@ -600,7 +636,7 @@
       }
     },
     {
-      "seq": 44,
+      "seq": 47,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -610,7 +646,7 @@
       }
     },
     {
-      "seq": 45,
+      "seq": 48,
       "method": "POST",
       "path": "/api/orders/{id}/settle",
       "status": 404,
@@ -627,7 +663,7 @@
       }
     },
     {
-      "seq": 46,
+      "seq": 49,
       "method": "POST",
       "path": "/api/orders/{id}/settle",
       "status": 404,
@@ -644,7 +680,7 @@
       }
     },
     {
-      "seq": 47,
+      "seq": 50,
       "method": "POST",
       "path": "/api/orders/{id}/settle",
       "status": 404,

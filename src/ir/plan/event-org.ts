@@ -2,8 +2,8 @@
 // bodies"; docs/target-language.md §8 Tenancy).
 //
 // Under a tenancy, an event is a TENANT event: it carries a tenant, the
-// tenant of the row it is raised on, else the raiser's.  An event declared
-// `crossTenant` carries none.  Without tenancy no event carries a tenant.  This
+// tenant of the row it is raised on, else the raiser's.  A shared
+// event (one no tenancy word reaches) carries none.  Without tenancy no event carries a tenant.  This
 // one fact (`eventOrg`, beside the aggregate stances in
 // `src/ir/util/tenant-stance.ts`, where the enrich-time fold verdict can read
 // it) decides it for every reader: the fold's tenant column, the realtime room
@@ -12,8 +12,7 @@
 // envelope, which always carries the raiser's origin;
 // `test/system/event-tenant-census.test.ts` keeps the decision here.
 //
-// Tenant-less DATA is the other half: a `crossTenant` aggregate and a
-// `crossTenant` event are shared by every tenant, so a reference from them into
+// Tenant-less DATA is the other half: a shared aggregate and a shared event are shared by every tenant, so a reference from them into
 // tenant data (`X id` of a `tenantOwned` aggregate) would show one tenant's row
 // id to every tenant.  The registry is not tenant data in that sense: each tenant is
 // a registry row, and shared data may name one.
@@ -27,8 +26,8 @@ import type {
 } from "../types/loom-ir.js";
 import { classifyTenantStance, eventOrg } from "../util/tenant-stance.js";
 
-/** True when `agg` holds tenant-less (shared) data under `sys`: it is declared
- *  `crossTenant`.  The registry, a `tenantOwned` aggregate and an aggregate
+/** True when `agg` holds tenant-less (shared) data under `sys`: no
+ *  tenancy word reaches it.  The registry, a `tenantOwned` aggregate and an aggregate
  *  of a system without tenancy are not. */
 export function aggregateIsOrgless(
   sys: Pick<SystemIR, "tenancy">,
@@ -53,7 +52,7 @@ export function orglessEventNames(sys: SystemIR): ReadonlySet<string> {
 }
 
 /** The contexts that hold only tenant-less data under `sys`, by name: every
- *  aggregate is `crossTenant` or the registry, and every event is tenant-less.
+ *  aggregate is shared or the registry, and every event is tenant-less.
  *  Empty without tenancy (there is no tenant to share across). */
 export function sharedContexts(sys: Pick<SystemIR, "tenancy" | "subdomains">): string[] {
   if (!sys.tenancy) return [];
