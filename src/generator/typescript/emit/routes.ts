@@ -1,3 +1,4 @@
+import { MAX_BODY_BYTES, MAX_UPLOAD_BYTES } from "../../../ir/plan/body-limit.js";
 import { isChangeAudited } from "../../../ir/plan/change-audit.js";
 import type { PartnerLinkPlan } from "../../../ir/plan/cross-org-emit.js";
 import { INFO_PATH, SCRAPE_PATHS } from "../../../ir/plan/entry-surface.js";
@@ -485,6 +486,8 @@ export function renderHttpIndex(
      *  idempotency key answers once (`keepsIdempotencyStore`).  Absent →
      *  byte-identical output. */
     idempotencyKeys?: boolean;
+    /** Bytes a declared `bytes` field may add to a request's body. */
+    bytesAllowance?: number;
     /** The deployable caches by-id reads (`cache/by-id-cache.ts`): imported
      *  here, before any repository is written through, so every write evicts. */
     byIdCache?: boolean;
@@ -836,7 +839,7 @@ export function renderHttpIndex(
       'import { secureHeaders } from "hono/secure-headers";',
       'import { TrieRouter } from "hono/router/trie-router";',
       'import type { ContentfulStatusCode } from "hono/utils/http-status";',
-      `import { emptyBodyAsEmptyObject, frameworkProblemBody, problemParams } from "${NODE_MODULES.problemDetails}";`,
+      `import { emptyBodyAsEmptyObject, frameworkProblemBody, limitBody, problemParams } from "${NODE_MODULES.problemDetails}";`,
       tsImportSlot("drizzle-orm"),
       `import { requestIdMiddleware } from "${obsModule("request-id")}";`,
       // `recordDomainFault` joins `registry` here for the root DOMAIN ladder
@@ -917,6 +920,14 @@ export function renderHttpIndex(
       "      credentials: true,",
       "    }),",
       "  );",
+      `  // No request body over ${RUNTIME_ENV.maxBodyBytes} is read${fileUpload ? `, nor an upload over ${RUNTIME_ENV.maxUploadBytes}` : ""}.`,
+      `  const maxBody = Number(process.env.${RUNTIME_ENV.maxBodyBytes} ?? ${MAX_BODY_BYTES})${options.bytesAllowance ? ` + ${options.bytesAllowance}` : ""};`,
+      ...(fileUpload
+        ? [
+            `  const maxUpload = Number(process.env.${RUNTIME_ENV.maxUploadBytes} ?? ${MAX_UPLOAD_BYTES});`,
+            '  app.use("*", limitBody((path) => (path === "/files" ? maxUpload : maxBody)));',
+          ]
+        : ['  app.use("*", limitBody(() => maxBody));']),
       "  // An empty request body reads as `{}` on every route (RS-39) — so a",
       "  // parameterless command answers a body-less POST the way it answers `{}`.",
       '  app.use("*", emptyBodyAsEmptyObject);',
