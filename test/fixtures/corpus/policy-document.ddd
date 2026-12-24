@@ -57,15 +57,15 @@ system PolicyDocument {
 
   subdomain Core {
     tenancy using Org
-    context Main has handlers {
+    context Main has handlers, multitenancy {
       // The tenant floor on a document-shaped aggregate.
-      aggregate Thing is tenantOwned, optimisticallyConcurrent has crud {
+      aggregate Thing is optimisticallyConcurrent has crud {
         label: string
         amount: int = 0
       }
       // The deny carve-out on a document-shaped aggregate — invisible to
       // every caller, mutations 404.
-      aggregate Note is tenantOwned, optimisticallyConcurrent has crud {
+      aggregate Note is optimisticallyConcurrent has crud {
         body: string
       }
 

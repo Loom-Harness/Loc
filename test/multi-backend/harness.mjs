@@ -73,7 +73,7 @@ function writeOverride(out) {
 /** Behind an HTTPS proxy, Gradle in the build stage needs the proxy as JVM
  *  properties (it ignores HTTPS_PROXY), and LOOM_E2E_GRADLE_INIT=<init script>
  *  resolves Maven Central through a mirror (a proxy that rate-limits
- *  repo.maven.apache.tenant answers 429) — the same adaptation the lifecycle leg
+ *  repo.maven.apache.org answers 429) — the same adaptation the lifecycle leg
  *  makes.  Inert without a proxy, so a plain runner builds the Dockerfile as
  *  emitted.  Returns the extra `docker build` arguments. */
 function adaptGradleForProxy(dir) {

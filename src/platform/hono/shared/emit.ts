@@ -26,6 +26,7 @@ import {
   membershipAdmitsSwitch,
   membershipRole,
   membershipRoleExemptRoutes,
+  orglessEntryRoutes,
   polymorphicReadMasked,
   QUERY_PARAM_MISMATCH_MESSAGES,
   raisesDurableEvents,
@@ -189,6 +190,7 @@ import { polymorphicReadFor } from "../../../ir/enrich/read-scope.js";
 import { eventsKeepOriginFrame } from "../../../ir/enrich/stream-tenancy.js";
 import { anyRouteReadsIfMatch } from "../../../ir/enrich/version-check.js";
 import { auditEntryActorTenant } from "../../../ir/plan/audit-entry-actors.js";
+import { hostedClosableRegistry } from "../../../ir/plan/closed-org.js";
 import { codeLayout, isKernelDecl } from "../../../ir/plan/code-layout.js";
 import { busEntries, handlerFor, sentRecord } from "../../../ir/plan/command-bus.js";
 import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js";
@@ -304,6 +306,11 @@ import { layeredStyleAdapter } from "./adapters/layered-style.js";
 import { emitPortsRuntime } from "./adapters/ports-runtime.js";
 import { resourceAdapterFor } from "./adapters/resource-clients.js";
 import { actorIdField, emitAuthFiles } from "./auth-emit.js";
+import {
+  bindClosedOrgsLine,
+  renderClosedOrgDelivery,
+  renderClosedOrgStore,
+} from "./closed-org-builder.js";
 import { asModule, renderContextBarrels, withReexports } from "./context-barrels.js";
 import { renderDatabasesModule } from "./databases-builder.js";
 import { raisesNotImplemented } from "./error-ladder.js";
@@ -1925,6 +1932,11 @@ export function generateTypeScriptForContexts(
   const routesApi = (ctxName: string): string => routesApiOf(layout, ctxName);
   // A deployable another deployable calls keeps the idempotency-key store.
   const keepsKeys = !!system && keepsIdempotencyStore(system.deployable, system.sys);
+  // A tenant of this deployable's registry can be closed.
+  const closable =
+    authRequired && system
+      ? hostedClosableRegistry(system.sys, system.deployable.contextNames)
+      : undefined;
   out.set(
     NODE_FILES.hostApp,
     renderHttpIndex(merged, {
@@ -1973,6 +1985,11 @@ export function generateTypeScriptForContexts(
         authRequired && system && systemHasCrossOrgEmits(system.sys)
           ? hostedPartnerLink(system.sys, system.deployable.contextNames)
           : undefined,
+      ...(closable && system
+        ? {
+            bindClosedOrgs: bindClosedOrgsLine(databaseOfContext(closable.context.name)),
+          }
+        : {}),
     }),
   );
   // Realtime SSE wire (channels.md Part I): any `delivery: broadcast`
@@ -2037,6 +2054,13 @@ export function generateTypeScriptForContexts(
       NODE_FILES.idempotencyStore,
       renderIdempotencyStore(usingMikro ? "mikroorm" : "drizzle", systemTables),
     );
+  }
+  if (closable && system) {
+    writeStore(
+      NODE_FILES.orgStore,
+      renderClosedOrgStore(system.sys, closable, usingMikro ? "mikroorm" : "drizzle"),
+    );
+    out.set(NODE_FILES.closedOrgDelivery, renderClosedOrgDelivery(system.sys));
   }
   const place = (
     ctxName: string,
@@ -2419,6 +2443,7 @@ export function generateTypeScriptForContexts(
       anonymousRoutes(surface),
       membershipRoleExemptRoutes(surface, system.sys),
       tenantSourceOf(system.sys, system.deployable),
+      orglessEntryRoutes(surface, system.sys),
       linkOnlyRoutes(system.sys.apis, contexts, system.sys.subdomains).map((r) => r.path),
     );
   }
@@ -2771,6 +2796,7 @@ export function generateTypeScriptForContexts(
     accessRecordTable: authRequired
       ? hostedAccessRecordTable(system.sys, system.deployable)
       : undefined,
+    dropsClosedOrgs: closable !== undefined,
     ...(databases ? { databases } : {}),
   };
   if (databases) out.set(NODE_FILES.databases, renderDatabasesModule(databases, usingMikro));
@@ -3336,6 +3362,9 @@ interface ProjectEntryConfig {
   /** The quoted, schema-qualified access-record table, when the switch gate
    *  records a switch away from the home tenant: boot binds the write. */
   readonly accessRecordTable?: string;
+  /** A tenant can be closed (`hostedClosableRegistry`): every delivery path runs
+   *  behind `dropClosedOrgs`. */
+  readonly dropsClosedOrgs: boolean;
   /** Every database, first one first, when the deployable keeps state in
    *  more than one (`databasesOf`): one connection and one migration run
    *  each, registered in `platform/databases.ts`. */
@@ -3636,6 +3665,11 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     const folded = folding(base, "db", options);
     return hasRealtime ? `${T.realtimeTee}(${folded})` : folded;
   };
+  // Every path an event is delivered on drops a closed tenant's events.
+  const guarded = (dispatcher: string, handle?: string): string =>
+    cfg.dropsClosedOrgs
+      ? `${T.dropClosedOrgs}(${dispatcher}${handle === undefined ? "" : `, ${handle}`})`
+      : dispatcher;
   const raisedDecl = raises
     ? `// What a reactor raises goes out the way a command's events do.
 const raisedOn = (handle: typeof db) => (self: ${TT.DomainEventDispatcher}) =>
@@ -3655,10 +3689,10 @@ const raisedOn = (handle: typeof db) => (self: ${TT.DomainEventDispatcher}) =>
           : `// In-process event dispatcher — shared with the timer scheduler
 // (scheduling.md): tick events dispatch through the same routing sagas use.
 `
-      }${raisedDecl}${readsInProcessEvents ? `const inProcessEvents = ${sharedExpr()};\n` : ""}${
+      }${raisedDecl}${readsInProcessEvents ? `const inProcessEvents = ${guarded(sharedExpr())};\n` : ""}${
         consumerTwin
           ? `// The broker consumer's instance: a failing fold fails the delivery.
-const consumedEvents = ${sharedExpr(", { propagateFailures: true }")};
+const consumedEvents = ${guarded(sharedExpr(", { propagateFailures: true }"))};
 `
           : ""
       }${
@@ -3670,11 +3704,11 @@ const consumedEvents = ${sharedExpr(", { propagateFailures: true }")};
                 ? "The\n// instance above keeps throwing: the relay / consumers / scheduler retry on it."
                 : "The\n// relay's own chain keeps throwing, so the relay retries on it."
             }
-const requestEvents = ${
+const requestEvents = ${guarded(
               hasRealtime
                 ? `${T.realtimeTee}(${folding(inProcessOpts("db", "isolateReactorFailures: true"))})`
-                : folding(inProcessOpts("db", "isolateReactorFailures: true"))
-            };
+                : folding(inProcessOpts("db", "isolateReactorFailures: true")),
+            )};
 `
           : ""
       }${
@@ -3726,8 +3760,10 @@ ${
 // local chain.
 const stopOutboxRelay = ${T.startOutboxRelay}(db, ${
           usingMikro
-            ? `${T.channelPublishTee}(channelTransports, inProcessEvents, { fromRelay: true })`
-            : `(handle) => ${T.channelPublishTee}(channelTransports, ${inProcessChain("handle")}, { fromRelay: true })`
+            ? guarded(
+                `${T.channelPublishTee}(channelTransports, inProcessEvents, { fromRelay: true })`,
+              )
+            : `(handle) => ${guarded(`${T.channelPublishTee}(channelTransports, ${inProcessChain("handle")}, { fromRelay: true })`, "handle")}`
         });
 `
       : cfg.databases
@@ -3739,15 +3775,17 @@ const relayStops = ${T.DATABASES}.map(({ name }) =>
     usingMikro
       ? // The mikroorm relay dispatches after its pass commits, on the
         // database's own connection.
-        `${T.startOutboxRelay}(${T.databaseHandle}(name), ${inProcessChain(`${T.databaseHandle}(name)`)})`
-      : `${T.startOutboxRelay}(${T.databaseHandle}(name), (handle) => ${inProcessChain(`${T.ownedBy}(name, handle)`)})`
+        `${T.startOutboxRelay}(${T.databaseHandle}(name), ${guarded(inProcessChain(`${T.databaseHandle}(name)`))})`
+      : `${T.startOutboxRelay}(${T.databaseHandle}(name), (handle) => ${guarded(inProcessChain(`${T.ownedBy}(name, handle)`), "handle")})`
   },
 );
 const stopOutboxRelay = (): void => {
   for (const stopRelay of relayStops) stopRelay();
 };\n`
         : `const stopOutboxRelay = ${T.startOutboxRelay}(db, ${
-            usingMikro ? "inProcessEvents" : `(handle) => ${inProcessChain("handle")}`
+            usingMikro
+              ? "inProcessEvents"
+              : `(handle) => ${guarded(inProcessChain("handle"), "handle")}`
           });\n`
     : ""
 }${
