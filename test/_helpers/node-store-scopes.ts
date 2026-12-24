@@ -8,6 +8,7 @@
 // not a query that ignores its scope, nor a store that stopped asking for one.
 
 import ts from "typescript";
+import { INSTANCE_UNKNOWN_TENANT } from "../../src/ir/plan/route-scope.js";
 import { type Body, calledName, isFunction, type NodeCalls } from "./node-calls.js";
 
 const isStore = (file: string): boolean => /\.(?:store|repository)\.ts$/.test(file);
@@ -16,6 +17,12 @@ const isStore = (file: string): boolean => /\.(?:store|repository)\.ts$/.test(fi
 const NARROWS = new Set(["PrincipalScope", "ReactionScope", "TenantScope", "Caller", "Actor"]);
 const typeName = (p: ts.ParameterDeclaration): string =>
   p.type && ts.isTypeReferenceNode(p.type) ? p.type.typeName.getText() : "";
+/** A parameter typed as a scope, or as a choice between scopes that all narrow. */
+const isScope = (p: ts.ParameterDeclaration): boolean =>
+  p.type !== undefined &&
+  (ts.isUnionTypeNode(p.type) ? [...p.type.types] : [p.type]).every(
+    (t) => ts.isTypeReferenceNode(t) && NARROWS.has(t.typeName.getText()),
+  );
 
 /** A query of the store: where it is, and the table or entity it names. */
 interface Query {
@@ -87,6 +94,66 @@ function chainOf(call: ts.Node): ts.Node {
   return n;
 }
 
+/** Whether a condition of the chain, or a term of its `and(…)`, is one `holds`. */
+function conditionedBy(chain: ts.Node, holds: (e: ts.CallExpression) => boolean): boolean {
+  const met = (e: ts.Node): boolean =>
+    ts.isCallExpression(e) &&
+    (holds(e) || (e.expression.getText() === "and" && e.arguments.some(met)));
+  for (let n = chain; ts.isCallExpression(n) || ts.isPropertyAccessExpression(n); n = n.expression)
+    if (ts.isCallExpression(n) && calledName(n)?.getText() === "where" && n.arguments.some(met))
+      return true;
+  return false;
+}
+
+/** A row scope of `read-scopes.ts`, the one a repository reads under. */
+const behindReadScope = (chain: ts.Node, calls: NodeCalls): boolean =>
+  conditionedBy(chain, (e) =>
+    calls
+      .declarationsOf(e.expression)
+      .some((d) => d.getSourceFile().fileName.endsWith("/read-scopes.ts")),
+  );
+
+/** Only the workflow instances from before instances had a tenant: they carry a
+ *  marker no caller's tenant equals. */
+const readsUnownedInstances = (chain: ts.Node): boolean =>
+  conditionedBy(chain, (e) => {
+    const [column, value] = e.arguments;
+    return (
+      e.expression.getText() === "eq" &&
+      /\.tenantId$/.test(column?.getText() ?? "") &&
+      !!value &&
+      ts.isStringLiteral(value) &&
+      value.text === INSTANCE_UNKNOWN_TENANT
+    );
+  });
+
+/** Whether a query keeps to a row its method was handed: it reads by that row's id,
+ *  or writes what the row says.  The parameter is of an aggregate's class, and only
+ *  a repository read or a create answers one, so the row was admitted already. */
+function keepsToHeldRow(q: Query, calls: NodeCalls): boolean {
+  let method: ts.Node | undefined = q.at.parent;
+  while (method && !ts.isFunctionLike(method)) method = method.parent;
+  if (!method) return false;
+  const held = new Set<ts.Node>(
+    method.parameters.filter(
+      (p) =>
+        p.type !== undefined &&
+        ts.isTypeReferenceNode(p.type) &&
+        calls.declarationsOf(p.type.typeName).some(ts.isClassDeclaration),
+    ),
+  );
+  if (held.size === 0) return false;
+  const chain = chainOf(q.at);
+  if (calledName(q.at)?.getText() === "insert") return uses(chain, held, calls);
+  const isId = (n: ts.Node): boolean =>
+    (ts.isPropertyAccessExpression(n) && n.name.text === "id" && uses(n.expression, held, calls)) ||
+    (ts.forEachChild(n, (c) => isId(c) || undefined) ?? false);
+  return conditionedBy(
+    chain,
+    (e) => e.expression.getText() === "eq" && e.arguments[1] !== undefined && isId(e.arguments[1]),
+  );
+}
+
 /** Whether an argument is a value with its type cast away. */
 function castAway(node: ts.Node): boolean {
   if (ts.isAsExpression(node) && /^(?:any|never|unknown)$/.test(node.type.getText())) return true;
@@ -110,17 +177,23 @@ export function storeScopes(calls: NodeCalls): StoreScopes {
     if (!isStore(body.file) || !ts.isFunctionDeclaration(body.node)) continue;
     const at = `${body.file}#${body.label}`;
     const queries = queriesOf(body, calls);
-    const index = body.node.parameters.findIndex((p) => NARROWS.has(typeName(p)));
+    const index = body.node.parameters.findIndex(isScope);
     if (index < 0) {
       const says = body.node.parameters.some((p) => typeName(p) === "SystemScope");
-      if (queries.length > 0 && !says && opensHandle(body.node))
+      // A query behind the table's read scope is narrowed as a repository's is, and
+      // one about a row the caller holds as that row was.
+      const open = queries.filter(
+        (q) => !behindReadScope(chainOf(q.at), calls) && !keepsToHeldRow(q, calls),
+      );
+      if (open.length > 0 && !says && opensHandle(body.node))
         findings.add(`${at}: queries tenant rows and takes no scope`);
       continue;
     }
     scoped.set(body, index);
     const from = derivedFrom(body.node.parameters[index]!, body, calls);
     for (const q of queries) {
-      if (!uses(chainOf(q.at), from, calls))
+      const chain = chainOf(q.at);
+      if (!uses(chain, from, calls) && !readsUnownedInstances(chain))
         findings.add(`${at}: a query of ${q.table.getText()} does not use the scope`);
     }
   }

@@ -1756,6 +1756,16 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "The paged route is emitted only for a handler `routedPagedRun` names, which is either a row read — an event stream or an audit trail (rendered above the throw) — or a paged run; no .ddd input reaches it.",
   },
+  "src/platform/hono/shared/handler-answer.ts#answeredArm": {
+    invariant: "a leaf's tag is one lowering read off the handler's own declared union",
+  },
+  "src/platform/hono/shared/handler-answer.ts#auditEntry": {
+    invariant: "`answersRaw` keeps an audit trail away from the serializers",
+  },
+  "src/platform/hono/shared/handler-answer.ts#owned": {
+    invariant:
+      "a handler's result names an aggregate, a part of one or a projection; a workflow's rows go out through `answersRaw`",
+  },
   "src/platform/hono/shared/projection-query-routes-builder.ts#buildQueryProjectionsFile": {
     invariant:
       "A projection row `where` Drizzle cannot lower. Every shape the target-neutral predicate oracle admits renders here: test/system/predicate-position-census.test.ts measures each position × adapter × shape and fails on a crash.",

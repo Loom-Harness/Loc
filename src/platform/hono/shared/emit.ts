@@ -62,7 +62,7 @@ import { nodeHasDomainFloorMessages } from "./domain-floor.js";
 import type { EmitCtx, StyleAdapter } from "../../../generator/_adapters/index.js";
 import { DEV_AUTH_DISABLED_LOG, DEV_AUTH_ENV } from "../../../generator/_auth/dev-claims.js";
 import { ref, spellMarkers } from "../../../generator/_imports/symbol.js";
-import { jsGlobal, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
+import { jsGlobal, refType, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { kitFile } from "../../../generator/_kit/kit.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { BOOT_DB_RETRY } from "../../../generator/_obs/boot-db-retry.js";
@@ -163,6 +163,7 @@ import {
   renderReadScopesFile,
   wantsReadScope,
 } from "../../../generator/typescript/read-scopes-builder.js";
+import { renderRecordWires } from "../../../generator/typescript/record-wire.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { buildRepositoryFile } from "../../../generator/typescript/repository-builder.js";
 import { buildDocumentRepositoryFile } from "../../../generator/typescript/repository-document-builder.js";
@@ -330,6 +331,7 @@ import {
   emitExternHandlerImpls,
 } from "./explicit-handlers-builder.js";
 import { buildFilesStore } from "./files-store-builder.js";
+import { answeredParts, handlerAnswers } from "./handler-answer.js";
 import { renderIdempotencyModule, renderIdempotencyStore } from "./idempotency-builder.js";
 import { renderInboxPurge, renderInboxStore } from "./inbox-builder.js";
 import { renderMembershipsStore } from "./memberships-store-builder.js";
@@ -352,7 +354,7 @@ import { buildRealtimeFile } from "./realtime-builder.js";
 import { anyTimerUsesCron, renderTimerScheduler, renderTimerStore } from "./scheduler-builder.js";
 import { renderUploadCleanup, renderUploadStore } from "./uploads-store-builder.js";
 import { buildWorkflowsFile, type SentRecord, startUsesUser } from "./workflow-builder.js";
-import { structuralResultTs } from "./workflow-send-builder.js";
+import { resultRevival, structuralResultTs } from "./workflow-send-builder.js";
 import { buildWorkflowStoreFile } from "./workflow-store-builder.js";
 
 /** The member of the principal naming the tenant it works in: the operating
@@ -1072,7 +1074,7 @@ function redirectAllowed(c: Context, target: string, origins: string[]): boolean
 
 export function replyWith(
   c: Context,
-  value: Record<string, unknown>,
+  answer: ${refType(tsNamed(NODE_MODULES.wire, "Wire"))}<object>,
   status: number,
   spec: {
     raw?: { field: string; mediaType: string; bytes: boolean };
@@ -1082,6 +1084,7 @@ export function replyWith(
     redirect?: { origins: string[] };
   },
 ): Response {
+  const value = answer as unknown as Record<string, unknown>;
   const headers: Record<string, string> = {};
   const rest: Record<string, unknown> = { ...value };
   for (const [field, header] of spec.headers) {
@@ -1428,10 +1431,17 @@ export function generateTypeScriptForContexts(
   });
   for (const { c, file } of servicesOf) out.set(contextFiles(c.name).services, file);
   if (servicesOf.length > 0) {
-    out.set(
-      NODE_FILES.hostServices,
-      `// Auto-generated.\n${servicesOf.map(({ c }) => `export * from "${contextModules(c.name).services}";`).join("\n")}\n`,
+    // The built-in parse service is declared in each context that parses; an
+    // explicit export picks the first copy, where two `export *` would clash.
+    const shared = new Map<string, string[]>();
+    for (const { c } of servicesOf)
+      for (const s of c.domainServices ?? [])
+        shared.set(s.name, [...(shared.get(s.name) ?? []), contextModules(c.name).services]);
+    const picks = [...shared].flatMap(([name, [first, ...rest]]) =>
+      rest.length > 0 ? [`export { ${name} } from "${first}";`] : [],
     );
+    const stars = servicesOf.map(({ c }) => `export * from "${contextModules(c.name).services}";`);
+    out.set(NODE_FILES.hostServices, `// Auto-generated.\n${[...stars, ...picks].join("\n")}\n`);
   }
   // `ConcurrencyError` only when some aggregate in this deployable declares
   // `versioned` OR is event-sourced — mirrors the emitProvenance / emitAudit
@@ -1705,6 +1715,7 @@ export function generateTypeScriptForContexts(
       ...databaseOfRecord(ctx.name),
       ...(payload?.kind === "query" ? { query: true } : {}),
       ...(returnType ? { resultTs: structuralResultTs(returnType, ctx.payloads) } : {}),
+      ...resultRevival(returnType, contexts),
     });
   };
   // A handler sends queries, so a dispatch entry's body names other entries,
@@ -1758,7 +1769,10 @@ export function generateTypeScriptForContexts(
       ...(facadeCreate(start.body)?.rateLimit ? { counted: true } : {}),
       ...databaseOfRecord(start.context),
       ...(answer.kind === "result"
-        ? { resultTs: structuralResultTs(answer.type, ctx.payloads) }
+        ? {
+            resultTs: structuralResultTs(answer.type, ctx.payloads),
+            ...resultRevival(answer.type, contexts),
+          }
         : answer.kind === "instance-id"
           ? { resultTs: renderTsType(answer.type) }
           : {}),
@@ -2140,7 +2154,7 @@ export function generateTypeScriptForContexts(
   }
   // The callee's key store, beside the app shell that mounts it.
   if (keepsKeys) {
-    out.set(NODE_FILES.idempotency, renderIdempotencyModule());
+    out.set(NODE_FILES.idempotency, renderIdempotencyModule(usingMikro ? "mikroorm" : "drizzle"));
     writeStore(
       NODE_FILES.idempotencyStore,
       renderIdempotencyStore(usingMikro ? "mikroorm" : "drizzle", systemTables),
@@ -2262,6 +2276,13 @@ export function generateTypeScriptForContexts(
     // Scaffold-once impl modules for any extern commandHandler / queryHandler.
     // No-op (byte-identical) for a context with none.
     emitExternHandlerImpls(ctx, out, hatchHost);
+    // The serializers of the records the context's handlers answer.
+    const recordWires = renderRecordWires(handlerAnswers(ctx), ctx);
+    if (recordWires)
+      out.set(
+        contextFiles(ctx.name).recordWires,
+        `// Auto-generated.  Do not edit by hand.\n${recordWires}`,
+      );
     for (const agg of ctx.aggregates) {
       // A TPH abstract base owns the shared table (emitted in db/schema.ts)
       // but is never instantiated — no domain module, repository, routes, or
@@ -2336,7 +2357,7 @@ export function generateTypeScriptForContexts(
         ctx.name,
         "aggregate-wire",
         agg.name,
-        buildAggregateWireFile(agg, ctx),
+        buildAggregateWireFile(agg, ctx, answeredParts(ctx)),
         agg.origin,
         construct,
       );
@@ -2835,6 +2856,19 @@ export function generateTypeScriptForContexts(
   // The send-fault switch, only for a model whose tests fail a send.
   if (system && usesSendFaults(system.sys)) {
     out.set(NODE_FILES.testFaults, kitFile("node", NODE_FILES.testFaults));
+  }
+
+  // The request transaction ships as kit source wherever something imports it:
+  // the key middleware, and a route that declares its isolation level.
+  const requestModule = `/${NODE_FILES.requestTransaction.replace(/\.ts$/, "")}"`;
+  if ([...out.values()].some((text) => text.includes(requestModule))) {
+    out.set(NODE_FILES.requestTransaction, kitFile("node", NODE_FILES.requestTransaction));
+  }
+
+  // The write-only marks ship where a schema has such a member.
+  const writeOnlyModule = `/${NODE_FILES.writeOnly.replace(/\.ts$/, "")}"`;
+  if ([...out.values()].some((text) => text.includes(writeOnlyModule))) {
+    out.set(NODE_FILES.writeOnly, kitFile("node", NODE_FILES.writeOnly));
   }
 
   // The test clock ships as kit source, only for a model whose tests move time.

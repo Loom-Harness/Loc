@@ -402,7 +402,8 @@ export function renderHttpIndex(
     /** The served OpenAPI document's `info.title`. */
     apiTitle: string;
     /** The deployable keeps state in several databases (`platform/databases.ts`):
-     *  the test reset clears each one. */
+     *  the test reset clears each one, and `createApp` registers the handle it
+     *  wraps. */
     severalDatabases?: boolean;
     /** The model's tests move time (`advance`): the test-clock hook is
      *  registered beside the reset, under the same opt-in. */
@@ -846,6 +847,20 @@ export function renderHttpIndex(
       // can still pass an explicit dispatcher (e.g. a broker publisher).
       `  events: ${TT.DomainEventDispatcher} = ${defaultEventsExpr},`,
       `): ${T.OpenAPIHono} {`,
+      ...(options.idempotencyKeys
+        ? [
+            // The routes follow the request's transaction through both; the key
+            // middleware takes the connection itself.
+            `  const request = ${ref(tsNamed(NODE_MODULES.requestTransaction, "requestTransaction"))}();`,
+            "  const connection = db;",
+            // A wrapped handle is a new object, so it is registered as the
+            // primary database's, or other contexts would run on it.
+            options.severalDatabases
+              ? `  db = ${T.ownedBy}(${T.DATABASES}[0].name, request.db(db));`
+              : "  db = request.db(db);",
+            "  events = request.events(events);",
+          ]
+        : []),
       ...(options.byIdCache
         ? [`  ${ref(tsNamed(NODE_MODULES.byIdCache, "installByIdCacheEviction"))}();`]
         : []),
@@ -905,7 +920,7 @@ export function renderHttpIndex(
       partnerMount,
       options.bindClosedOrgs ?? null,
       options.idempotencyKeys
-        ? `  app.use("*", ${ref(tsNamed(NODE_MODULES.idempotency, "idempotencyKeys"))}(db));`
+        ? `  app.use("*", ${ref(tsNamed(NODE_MODULES.idempotency, "idempotencyKeys"))}(connection, request));`
         : null,
       authRoutesMount,
       "  // Liveness probe — cheap, no I/O.  K8s livenessProbe / docker-compose",

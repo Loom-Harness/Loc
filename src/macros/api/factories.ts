@@ -1298,7 +1298,13 @@ export function apiReadFields(agg: Aggregate): readonly Property[] {
   const hasVersion = members.some((m) => isProperty(m) && m.name === ROW_VERSION_FIELD);
   const trailing =
     declaresRowVersion(agg) && !hasVersion ? [field(ROW_VERSION_FIELD, primType("int"))] : [];
-  return apiReadFieldsOf(members, trailing, entityPartNames(agg), inheritedProperties(agg));
+  return apiReadFieldsOf(
+    members,
+    trailing,
+    entityPartNames(agg),
+    inheritedProperties(agg),
+    inheritedDerived(agg),
+  );
 }
 
 /** Whether the aggregate, or the context around it, applies
@@ -1357,32 +1363,64 @@ export function containmentOf(
   return undefined;
 }
 
-/** The value properties `agg` inherits through its FULL `extends` chain,
- * root-most ancestor first, minus any name a nearer declaration redeclares —
- * the same merge `enrichments.ts`'s `mergedFieldsFor` applies to the IR, over
- * the same scope (a base resolved within the aggregate's own context). */
-function inheritedProperties(agg: Aggregate): Property[] {
+/** `agg`'s ancestors through its FULL `extends` chain, nearest first, resolved
+ * within the aggregate's own context (the scope `enrichments.ts` merges over). */
+function ancestorsOf(agg: Aggregate): Aggregate[] {
   const siblings = ((agg.$container as { members?: unknown[] } | undefined)?.members ?? []).filter(
     isAggregate,
   );
-  const ownProps = (a: Aggregate): Property[] => {
+  const out: Aggregate[] = [];
+  const seen = new Set([agg.name]);
+  let name = agg.superType?.$refText;
+  while (name && !seen.has(name)) {
+    seen.add(name);
+    const base = siblings.find((s) => s.name === name);
+    if (!base) break;
+    out.push(base);
+    name = base.superType?.$refText;
+  }
+  return out;
+}
+
+/** The members `pick` takes from each ancestor, root-most ancestor first, minus
+ * any name a nearer declaration (`agg` included) takes, as `shadows` counts it. */
+function inheritedOf<M extends Property | DerivedProp>(
+  agg: Aggregate,
+  pick: (a: Aggregate) => M[],
+  shadows: (a: Aggregate) => string[],
+): M[] {
+  const taken = new Set(shadows(agg));
+  const out: M[] = [];
+  for (const base of ancestorsOf(agg)) {
+    out.unshift(...pick(base).filter((m) => !taken.has(String(m.name))));
+    for (const n of shadows(base)) taken.add(n);
+  }
+  return out;
+}
+
+/** The value properties `agg` inherits, shadowed by a nearer property — the
+ * field merge `enrichments.ts` applies to the IR. */
+function inheritedProperties(agg: Aggregate): Property[] {
+  const own = (a: Aggregate): Property[] => {
     const parts = entityPartNames(a);
     return (a.members ?? []).filter(
       (m): m is Property => isProperty(m) && !isInferredContainmentByName(m, parts),
     );
   };
-  const merged = (a: Aggregate, seen: Set<string>): Property[] => {
-    const own = ownProps(a);
-    const baseName = a.superType?.$refText;
-    if (!baseName || seen.has(a.name)) return own;
-    seen.add(a.name);
-    const base = siblings.find((s) => s.name === baseName);
-    if (!base) return own;
-    const ownNames = new Set(own.map((p) => p.name));
-    return [...merged(base, seen).filter((p) => !ownNames.has(p.name)), ...own];
-  };
-  const own = new Set(ownProps(agg).map((p) => p.name));
-  return merged(agg, new Set()).filter((p) => !own.has(p.name));
+  return inheritedOf(agg, own, (a) => own(a).map((p) => String(p.name)));
+}
+
+/** The `derived` getters `agg` inherits, shadowed by any nearer data member of
+ * the name — the getter merge `enrichments.ts` applies to the IR. */
+export function inheritedDerived(agg: Aggregate): DerivedProp[] {
+  return inheritedOf(
+    agg,
+    (a) => (a.members ?? []).filter(isDerivedProp),
+    (a) =>
+      (a.members ?? []).flatMap((m) =>
+        isProperty(m) || isContainment(m) || isDerivedProp(m) ? [String(m.name)] : [],
+      ),
+  );
 }
 
 /** The shared read-projection field walk for an aggregate OR an entity part
@@ -1401,6 +1439,8 @@ export function apiReadFieldsOf(
   // Fields inherited through `extends`, already merged and shadow-filtered;
   // they lead the property slice exactly as in the enriched field list.
   inherited: readonly Property[] = [],
+  // Getters inherited the same way; they lead the derived slice.
+  derivedFromBase: readonly DerivedProp[] = [],
 ): Property[] {
   const out: Property[] = [];
   // (a) inherited then declared value properties, minus internal / secret.
@@ -1432,7 +1472,7 @@ export function apiReadFieldsOf(
     );
   }
   // (c) derived getters minus `inspect` (the debug-string hook kept off the wire).
-  for (const m of members) {
+  for (const m of [...derivedFromBase, ...members]) {
     if (!isDerivedProp(m)) continue;
     if (m.name === "inspect") continue;
     out.push(field(m.name, cloneTypeRef(m.type)));
