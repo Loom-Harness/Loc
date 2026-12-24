@@ -112,6 +112,9 @@ export interface TsRenderContext {
    *  (`src/generator/_symbols/plan.ts`) — a domain-service operation's sibling
    *  calls.  `undefined` keeps the name as written. */
   freeCall?: (name: string) => string | undefined;
+  /** The read-repo handles a bare sibling call takes ahead of its arguments, as
+   *  `readRepoArgs` answers for a call through a service's name. */
+  freeCallPorts?: (name: string) => string[];
   /** Text a `this` field READ renders as, where the receiver holds a stored
    *  column rather than the domain value (a projection fold's read-model row,
    *  whose money and decimal columns are strings). */
@@ -656,8 +659,11 @@ function renderCall(
     case "store-action":
     // A `<Store>.<action>()` call (Stage 5) — frontend-only; never reaches a
     // backend domain expression.  Plain-call fall-through keeps the switch total.
-    case "free":
-      return `${ctx.freeCall?.(e.name) ?? e.name}(${argList})`;
+    case "free": {
+      const ports = ctx.freeCallPorts?.(e.name) ?? [];
+      const call = `${ctx.freeCall?.(e.name) ?? e.name}(${[...ports, ...args].join(", ")})`;
+      return ports.length > 0 ? `(await ${call})` : call;
+    }
   }
 }
 

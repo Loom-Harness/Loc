@@ -1,0 +1,51 @@
+{
+  "title": "a provenanced field a merge patch leaves out keeps its value and its lineage",
+  "doc": "workflow",
+  "backends": [
+    "node"
+  ],
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8231",
+        "expect": "fail",
+        "tests": {
+          "a patch that omits a provenanced field leaves its lineage": "expected 0 to be 1"
+        },
+        "reason": "frozen target: an update records lineage for a field its patch omits"
+      },
+      "dapper": {
+        "issue": "#8231",
+        "expect": "fail",
+        "tests": {
+          "a patch that omits a provenanced field leaves its lineage": "expected 0 to be 1"
+        },
+        "reason": "frozen target: an update records lineage for a field its patch omits"
+      },
+      "java": {
+        "issue": "#8231",
+        "expect": "fail",
+        "tests": {
+          "a patch that omits a provenanced field leaves its lineage": "expected 0 to be 1"
+        },
+        "reason": "frozen target: an update records lineage for a field its patch omits"
+      },
+      "python": {
+        "issue": "#8231",
+        "expect": "fail",
+        "tests": {
+          "a patch that omits a provenanced field leaves its lineage": "expected 0 to be 1"
+        },
+        "reason": "frozen target: an update records lineage for a field its patch omits"
+      },
+      "elixir": {
+        "issue": "#8231",
+        "expect": "fail",
+        "tests": {
+          "a patch that omits a provenanced field leaves its lineage": "expected 0 to be 1"
+        },
+        "reason": "frozen target: an update records lineage for a field its patch omits"
+      }
+    }
+  }
+}

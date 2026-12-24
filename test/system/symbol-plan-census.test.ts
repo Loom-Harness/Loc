@@ -151,12 +151,12 @@ const USE_SITE_EMITTERS: Readonly<Record<string, readonly CasingWaiver[]>> = {
     { call: "snake(p.name)", count: 2, standing: "route segment of the projection's endpoint" },
     {
       call: "snake(k.field)",
-      count: 3,
+      count: 2,
       standing: "SQL alias of a grouped key column, read back off the raw result row",
     },
     {
       call: "snake(sel.field)",
-      count: 6,
+      count: 4,
       standing: "SQL alias of an aggregate column, read back off the raw result row",
     },
     { call: "snake(key.column)", count: 1, standing: "SQL column of a group-by key" },

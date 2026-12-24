@@ -1,0 +1,226 @@
+{
+  "case": "route-declared-answers",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/publish",
+      "status": 201,
+      "body": {
+        "rank": 3,
+        "title": "a",
+        "tone": "Calm",
+        "type": "Published"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/publish",
+      "status": 201,
+      "body": {
+        "rank": 9,
+        "title": "b",
+        "tone": "Loud",
+        "type": "Published"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/quote?offset=5",
+      "status": 200,
+      "body": {
+        "note": "none",
+        "open": true,
+        "prices": [
+          {
+            "amount": "1.5000",
+            "code": "EUR"
+          }
+        ],
+        "tones": [
+          "Loud"
+        ],
+        "total": 25
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/quote?limit=1&open=false",
+      "status": 200,
+      "body": {
+        "note": "none",
+        "open": false,
+        "prices": [
+          {
+            "amount": "1.5000",
+            "code": "EUR"
+          }
+        ],
+        "tones": [
+          "Loud"
+        ],
+        "total": 1
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/articles",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/api/articles",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/articles/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "rank": 1,
+        "rowVersion": 1,
+        "title": "low"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/articles/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "rank": 5,
+        "rowVersion": 1,
+        "title": "high"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/ranked",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "rank": 5,
+            "rowVersion": 1,
+            "title": "high"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/ranked?least=1",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "rank": 1,
+            "rowVersion": 1,
+            "title": "low"
+          },
+          {
+            "id": "<volatile:key>",
+            "rank": 5,
+            "rowVersion": 1,
+            "title": "high"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/articles",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "rank": 1,
+            "rowVersion": 1,
+            "title": "low"
+          },
+          {
+            "id": "<volatile:key>",
+            "rank": 5,
+            "rowVersion": 1,
+            "title": "high"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 11,
+      "method": "PATCH",
+      "path": "/api/publish",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/publish",
+        "instance": "/api/publish",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/publish",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/publish",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

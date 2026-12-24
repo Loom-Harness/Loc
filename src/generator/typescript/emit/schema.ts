@@ -10,6 +10,7 @@ import { eventLogTable, hasDurableEvents, hasStateRow } from "../../../ir/plan/i
 import { eventPayloadMasks } from "../../../ir/plan/mask-points.js";
 import { INSTANCE_UNKNOWN_TENANT, workflowInstanceRowScope } from "../../../ir/plan/route-scope.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
+import { tableReadsByTenant } from "../../../ir/plan/tenant-index.js";
 import { uniqueKeyFields } from "../../../ir/plan/unique-key.js";
 import type {
   AggregateIR,
@@ -39,6 +40,7 @@ import { enumPool, findValueObjectInScope } from "../../../ir/util/reachable-typ
 import { isRefCollectionType } from "../../../ir/util/ref-collection.js";
 import type { ResolvedDataSource } from "../../../ir/util/resolve-datasource.js";
 import { effectiveSavingShape } from "../../../ir/util/resolve-datasource.js";
+import { TENANT_OWNED_TENANT_ID_FIELD } from "../../../ir/util/tenant-stance.js";
 import {
   isValueCollectionType,
   type ValueCollectionIR,
@@ -773,7 +775,7 @@ function partFkColumns(fields: readonly FieldIR[]): Set<string> {
 }
 
 /** The index entries the migration creates beyond the FK covering ones: the
- *  binding's manual `resource index:` entries for this table's entity.  Names follow
+ *  tenant read index and the binding's manual `resource index:` entries for this table's entity.  Names follow
  *  the migration (`<table>_<cols>_idx`) and an entry whose name the table
  *  already declares is skipped, as there. */
 function extraIndexEntries(args: {
@@ -781,11 +783,14 @@ function extraIndexEntries(args: {
   tableName: string;
   declared: Set<string>;
   manual: readonly ManualIndexIR[] | undefined;
+  /** The aggregate whose table this is, when its reads compare the tenant
+   *  column (`tableReadsByTenant`): it carries the tenant read index. */
+  tenantReadsOf?: AggregateIR;
   /** Whether a manual index's column names a column of this table: a
    *  relational reference collection lives in a join table, not a column. */
   isColumn: (name: string) => boolean;
 }): string[] {
-  const { entity, tableName, declared, manual, isColumn } = args;
+  const { entity, tableName, declared, manual, tenantReadsOf, isColumn } = args;
   const out: string[] = [];
   const push = (cols: readonly string[], keys: readonly string[]): void => {
     const name = `${tableName}_${cols.join("_")}_idx`;
@@ -794,6 +799,13 @@ function extraIndexEntries(args: {
     const key = `${lowerFirst(entity)}${keys.map((k) => pascalize(k)).join("")}Idx`;
     out.push(`    ${key}: index("${name}").on(${keys.map((k) => `table.${k}`).join(", ")}),`);
   };
+  // A unique `(tenant_id)` admits one row per tenant, so a page needs no
+  // ordered index.
+  const oneRowPerTenant = tenantReadsOf?.uniqueKeys?.some(
+    (uk) => uniqueKeyFields(tenantReadsOf, uk).join() === TENANT_OWNED_TENANT_ID_FIELD,
+  );
+  if (tenantReadsOf && !oneRowPerTenant)
+    push(["tenant_id", "id"], [TENANT_OWNED_TENANT_ID_FIELD, "id"]);
   for (const m of manual ?? []) {
     if (m.entity !== entity || !m.columns.every(isColumn)) continue;
     push(
@@ -857,6 +869,7 @@ function emitEmbeddedTable(
       tableName,
       declared: new Set([...indexedColumns].map((c) => `${tableName}_${snake(c)}_idx`)),
       manual: options.manual,
+      tenantReadsOf: tableReadsByTenant(agg, ctx.aggregates) ? agg : undefined,
       isColumn: (c) => c === "id" || agg.fields.some((f) => f.name === c),
     }),
   );
@@ -1008,12 +1021,22 @@ function emitTphTable(
       lines.push(...drizzleColumnLines({ ...f, optional: true }, ctx).map((s) => `  ${s}`));
     }
   }
-  const uniqueEntries = uniqueIndexEntries(base, tableName);
-  if (uniqueEntries.length === 0) {
+  const entries = uniqueIndexEntries(base, tableName);
+  entries.push(
+    ...extraIndexEntries({
+      entity: base.name,
+      tableName,
+      declared: new Set(),
+      manual: undefined,
+      tenantReadsOf: tableReadsByTenant(base, ctx.aggregates) ? base : undefined,
+      isColumn: (c) => c === "id" || seen.has(c),
+    }),
+  );
+  if (entries.length === 0) {
     lines.push(`});`);
   } else {
     lines.push(`}, (table) => ({`);
-    lines.push(...uniqueEntries);
+    lines.push(...entries);
     lines.push(`}));`);
   }
   return lines.join("\n");
@@ -1139,6 +1162,10 @@ function emitTable(
       tableName,
       declared,
       manual: options.manual,
+      tenantReadsOf:
+        options.uniqueOf && tableReadsByTenant(options.uniqueOf, ctx.aggregates)
+          ? options.uniqueOf
+          : undefined,
       isColumn: (c) =>
         c === "id" || fields.some((f) => f.name === c && !isRefCollectionType(f.type)),
     }),

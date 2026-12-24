@@ -162,7 +162,8 @@ export function partValueCollectionMap(part: EntityPartIR, f: FieldIR): string {
   return `${vc ? vc.tableConst : f.name}ByPart`;
 }
 
-function hydrateFieldExpr(
+/** A stored field's domain value, read off its row's columns. */
+export function hydrateFieldExpr(
   f: FieldIR,
   rowVar: string,
   ctx: BoundedContextIR,

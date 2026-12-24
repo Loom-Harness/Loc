@@ -48,7 +48,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // whole level), a row rule's `crossTenant` mark (absent = a share), an event's
   // `crossTenant` mark (absent = a tenant event), a channel's key, a
   // union payload's variants, a monomorphized payload's carrier, a domain
-  // service op's return, a retrieval's criterion, the `declaredPublished`
+  // service op's return and its `origin` (absent on a synthesised op), a retrieval's criterion, the `declaredPublished`
   // mark on an event, enum, value object and record (absent = internal to its
   // context), the shared `Bypassing`
   // stance, `readsDefaultDenied`, `readsBeforeWrites` (absent on a frozen
@@ -59,7 +59,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // enum, value object and payload (absent on a context's own declaration), and
   // `joinsTenancy` with its registry (absent on a context that writes no
   // `has multitenancy`, or names none).
-  "context.ts": 33,
+  "context.ts": 34,
 
   // Kept: a binding's per-kind knobs (absent = not declared, which the
   // capability check tells apart from a declared knob), a frontend's target /
@@ -107,7 +107,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // Kept: an operation `emit`'s `inOrg`, absent on every emit outside a
   // `with currentTenant = …` block (the event is raised in the
   // operation's own tenant).
-  "stmt.ts": 10,
+  // A returned match arm's `arms`: present only where the arm's value is itself
+  // a `match`.
+  "stmt.ts": 11,
 
   // Kept: the declared-or-absent system blocks (`user`, `auth`,
   // `theme`, the service principals — absent keeps a system that declares
@@ -144,8 +146,10 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `QueryHandlerIR.origin`: present only on a handler a macro wrote;
   // `CommandHandlerIR.isolation`: present only on `isolation(<level>)`;
   // `WorkflowIR.instanceTenancy`: present only on a workflow whose instance
-  // rows carry a tenant.
-  "workflow.ts": 13,
+  // rows carry a tenant; `branchAnswer` (a create, a command and a query handler):
+  // present only on a body that answers from the branches of its last statement
+  // in a form the frozen targets refuse.
+  "workflow.ts": 16,
 
   // `projection-let`'s `args` (only a parameterised query-time projection) and
   // `single` (only `P.get()`).
