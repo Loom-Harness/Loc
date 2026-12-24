@@ -9,7 +9,8 @@ import {
   nodeDevClaimFields,
 } from "../../../generator/_auth/dev-claims.js";
 import { devStubIdExpr } from "../../../generator/_auth/dev-stub-id.js";
-import { jsGlobal } from "../../../generator/_imports/ts.js";
+import { ref } from "../../../generator/_imports/symbol.js";
+import { jsGlobal, tsNamed } from "../../../generator/_imports/ts.js";
 import { kitFile } from "../../../generator/_kit/kit.js";
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { renderPrincipalCopyModule } from "../../../generator/typescript/emit/audit-history.js";
@@ -35,7 +36,11 @@ import {
   type OrgAdmissionRule,
   orgAdmission,
 } from "../../../ir/plan/org-admission.js";
-import { principalCopy } from "../../../ir/plan/principal-copy.js";
+import {
+  copiesHomeOrg,
+  copiesOperatingTenant,
+  principalCopy,
+} from "../../../ir/plan/principal-copy.js";
 import {
   type ServicePrincipalPlan,
   servicePrincipals,
@@ -150,7 +155,12 @@ export function emitAuthFiles(
       admission,
       effectivePermissions(sys),
       membershipRole(sys)?.bind,
-      { list: servicePrincipals(sys), used: usesWithUser(sys) },
+      {
+        list: servicePrincipals(sys),
+        used: usesWithUser(sys),
+        keepsHome: copiesHomeOrg(principalCopy(sys)),
+        entersTenants: copiesOperatingTenant(principalCopy(sys)),
+      },
       systemHasCrossOrgEmits(sys),
       closable ? orgless : undefined,
       tenantSource?.kind === "path" ? [] : linkPaths,
@@ -1317,11 +1327,27 @@ function renderSystemPrincipal(
     "  sentFrom?: string | null;",
     "}",
     "",
-    "/** The ambient frame's event origin — null outside any principal (a timer",
-    " *  tick, boot).  A system principal propagates its own origin, so an event",
+    "/** The tenant each `with currentTenant = …` frame was entered from, by the",
+    " *  frame's principal: what the frame raises crosses from there. */",
+    "const sendingOrg = new WeakMap<object, string | null>();",
+    "",
+    "/** The origin of what the ambient frame raises, as its delivery may carry it —",
+    " *  null outside any principal (a timer tick, boot).  A frame that entered",
+    " *  another tenant raises there on behalf of the one it came from, so the user",
+    " *  stays behind (`deliveredInto`), however the event is raised: by an `emit` or",
+    " *  by a save.  A system principal propagates its own origin, so an event",
     " *  a reactor raises keeps the first user as `causedBy` (none after a",
     " *  delivery between orgs) and the tenant a delivery was sent from. */",
     "export function currentEventOrigin(): EventOrigin | null {",
+    "  const origin = frameOrigin();",
+    "  if (origin === null || origin.tenant === null) return origin;",
+    "  const from = sendingOrg.get(requestContext()?.currentUser as object) ?? null;",
+    "  return deliveredInto(origin, from, origin.tenant);",
+    "}",
+    "",
+    "/** Who the ambient frame runs for, the user included: what `causedBy`, a",
+    " *  `with currentUser = cause` block and an audit line read.  Never put on an event. */",
+    "function frameOrigin(): EventOrigin | null {",
     "  const user = (requestContext()?.currentUser ?? null) as User | null;",
     "  if (user === null) return null;",
     "  return {",
@@ -1411,8 +1437,8 @@ function renderSystemPrincipal(
     "",
     "/** `with currentTenant = x { … }`: run `fn` in a frame whose",
     " *  operating tenant is `x`.  The caller stays the caller — nothing becomes the",
-    " *  system principal and the frame keeps its `causedBy`; a system principal",
-    " *  (a reactor, a timer tick) stays one, now in `x`.  An event the frame",
+    " *  system principal; a system principal (a reactor, a timer tick) stays one, now",
+    " *  in `x`, and keeps its cause only when they worked in `x`.  An event the frame",
     " *  raises in `x` on behalf of another tenant reaches `x` without the user",
     " *  (`raiseInFrame`).  Inside the frame filters,",
     " *  stamps, gates, masks and emits read `x`, and `currentUser.role` is the",
@@ -1443,13 +1469,20 @@ function renderSystemPrincipal(
       : []),
     "  const ctx = requestContext();",
     "  const user = (ctx?.currentUser ?? null) as User | null;",
-    "  const before = currentEventOrigin();",
+    "  const before = frameOrigin();",
     "  const causedBy = before?.causedBy ?? null;",
     "  let next: User;",
     "  if (user === null || user.isSystem) {",
-    "    next = systemPrincipalFor({ tenant: target, causedBy, cause: before?.cause ?? null });",
+    principals.entersTenants
+      ? `    next = systemPrincipalFor({ tenant: target, ...${copyFn("enteringCause")}(before, before?.tenant ?? null, target) });`
+      : "    next = systemPrincipalFor({ tenant: target, causedBy, cause: before?.cause ?? null });",
     "  } else {",
     `    next = { ...user${tenantClaim ? `, ${snakeToCamel(tenantClaim)}: target as unknown as UserClaims["${snakeToCamel(tenantClaim)}"]` : ""}${tenantContext ? ", operatingTenant: target" : ""} };`,
+    ...(principals.keepsHome
+      ? [
+          `    ${copyFn("keepHomeOrg")}(next, ${copyFn("homeOrgOf")}(user as unknown as Record<string, unknown>));`,
+        ]
+      : []),
     ...(idField
       ? [
           principals.list.length > 0
@@ -1473,9 +1506,11 @@ function renderSystemPrincipal(
     '    { event: "tenant-override", provider: "currentTenant", value: target, site: entry.site, fromOrgless: before?.tenant == null, causedBy },',
     '    "tenant override",',
     "  );",
-    ...(crossOrg ? ["  sendingOrg.set(next, before?.tenant ?? null);"] : []),
+    "  sendingOrg.set(next, before?.tenant ?? null);",
     "  if (ctx === undefined || ctx === null) return runAsEventOrigin({ tenant: target, causedBy }, () => fn(next));",
-    "  return requestContextStore.run({ ...ctx, currentUser: next }, () => fn(next));",
+    principals.entersTenants
+      ? "  return requestContextStore.run({ ...ctx, currentUser: next, actorId: next.isSystem ? (next.causedBy ?? null) : ctx.actorId }, () => fn(next));"
+      : "  return requestContextStore.run({ ...ctx, currentUser: next }, () => fn(next));",
     "}",
     ...renderRunAsPrincipal(user, grants, principals, plan.registry ? { tenantClaim } : undefined),
     ...(crossOrg ? renderCrossOrgEmit(closable) : []),
@@ -1495,6 +1530,8 @@ function renderSystemPrincipal(
     "}",
   );
 }
+
+const copyFn = (name: string): string => ref(tsNamed(authModule("principal-copy"), name));
 
 /** The EMPTY value of one claim on the system principal: the zero of its
  *  type, never a value a gate would read as a grant. */
@@ -1883,7 +1920,7 @@ ${meRoute}
   // `offline_access` asks the IdP for a refresh token; add it (idempotently)
   // so the /refresh rotation below has something to rotate.  Confidential and
   // public clients both benefit — refresh rotation is the "session depth"
-  // this handshake was missing (M-T3.5).
+  // this handshake was missing.
   const scopeList = scopes.split(/\s+/).filter(Boolean);
   if (!scopeList.includes("offline_access")) scopeList.push("offline_access");
   const finalScopes = scopeList.join(" ");
@@ -2206,6 +2243,12 @@ function snakeToCamel(name: string): string {
 /** The service principals the middleware module carries, and whether a body
  *  runs a `with currentUser = …` frame. */
 interface PrincipalsSeam {
+  /** The caller's copy names their home tenant, so a frame that works in
+   *  another one keeps it (`copiesHomeOrg`). */
+  readonly keepsHome: boolean;
+  /** The system has tenants, so a frame that enters one decides whether its
+   *  cause goes with it (`CAUSE_WORKED_IN`). */
+  readonly entersTenants: boolean;
   readonly list: readonly ServicePrincipalPlan[];
   readonly used: boolean;
 }
@@ -2267,14 +2310,22 @@ function renderRunAsPrincipal(
     "  handle?: unknown,",
     "): Promise<T> {",
     "  const ctx = requestContext();",
-    "  const origin = currentEventOrigin();",
+    "  const origin = frameOrigin();",
     "  const next: User = { ...systemPrincipalFor(origin), isSystem: false };",
+    "  // The block stays in the frame's tenant, so what it raises crosses as the frame's does.",
+    "  if (ctx?.currentUser != null) sendingOrg.set(next, sendingOrg.get(ctx.currentUser as object) ?? null);",
     "  let id: string | null = null;",
     "  let role: string | null = null;",
     ...(recheck ? ["  let ruleEntry: Record<string, unknown> | null = null;"] : []),
     '  if (principal === "cause") {',
     "    id = origin?.causedBy ?? null;",
     "    if (id !== null && origin?.tenant != null && orgRoleLookup !== null) role = await orgRoleLookup(id, origin.tenant, handle);",
+    ...(principals.keepsHome
+      ? [
+          "    // The frame works in the event's tenant; the person's own is on their copy.",
+          `    if (origin?.cause != null) ${copyFn("keepHomeOrg")}(next, origin.cause.homeOrg);`,
+        ]
+      : []),
     ...(recheck
       ? [
           "    if (id !== null && origin?.tenant != null && orgRoleLookup !== null && role === null) ruleEntry = await causeAdmittedByRule(origin, handle);",
@@ -2381,10 +2432,6 @@ function renderCauseRecheck(
 function renderCrossOrgEmit(closable: boolean): string[] {
   return [
     "",
-    "/** The org each `with currentTenant = …` frame was entered from,",
-    " *  by the frame's principal: the tenant a cross-org emit sends from. */",
-    "const sendingOrg = new WeakMap<object, string | null>();",
-    "",
     "/** The partner read, bound to the database by `createApp`: true when the",
     " *  operating tenant holds a partner row naming `from`, read through `handle`",
     " *  (the emitting body's transaction) when one is given. */",
@@ -2414,7 +2461,7 @@ function renderCrossOrgEmit(closable: boolean): string[] {
     " *  (`causedBy`), whom the delivery into `to` leaves behind. */",
     "function auditCrossOrgEmit(eventType: string, from: string, to: string): void {",
     "  (requestContext()?.log ?? baseLogger).info(",
-    '    { event: "cross_org_emit", event_type: eventType, from, to, causedBy: currentEventOrigin()?.causedBy ?? null },',
+    '    { event: "cross_org_emit", event_type: eventType, from, to, causedBy: frameOrigin()?.causedBy ?? null },',
     '    "cross-org emit",',
     "  );",
     "}",
@@ -2461,10 +2508,7 @@ function renderCrossOrgEmit(closable: boolean): string[] {
     " *  the frame was entered from: between two orgs it carries only the system",
     " *  and the sending org (`deliveredInto`). */",
     "export function raiseInFrame<E extends object>(event: E): E {",
-    "  const origin = currentEventOrigin();",
-    "  const user = requestContext()?.currentUser;",
-    "  const from = user == null ? null : (sendingOrg.get(user as object) ?? null);",
-    "  raisedIn.set(event, origin?.tenant == null ? origin : deliveredInto(origin, from, origin.tenant));",
+    "  raisedIn.set(event, currentEventOrigin());",
     "  return event;",
     "}",
     "",

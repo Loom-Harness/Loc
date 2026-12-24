@@ -18,6 +18,7 @@ import { leavesLineage } from "../../../ir/plan/handler-audit.js";
 import type { ObservedOperation } from "../../../ir/plan/handler-observation.js";
 import type { SaveEntry } from "../../../ir/plan/workflow-saves.js";
 import type { BoundedContextIR, WorkflowStmtIR } from "../../../ir/types/loom-ir.js";
+import { lowerFirst } from "../../../util/naming.js";
 
 /** Where the rows go and how a repository projects an aggregate. */
 export interface HistoryScope {
@@ -177,29 +178,30 @@ function provenanceFlushLines(
   scope: HistoryScope,
   context: string,
 ): string[] {
-  const v = DOMAIN_NAMES.ts.binding(save.name);
+  const record = DOMAIN_NAMES.ts.binding(save.name);
+  const lineage = `__${lowerFirst(save.aggName)}Lineage__${n}`;
   return [
-    `${indent}const __prov${n} = ${v}.drainProv();`,
-    `${indent}const __provCtx${n} = ${T.requestContext}();`,
-    `${indent}for (const t of __prov${n}) {`,
+    `${indent}const ${lineage} = ${record}.drainLineage();`,
+    `${indent}for (const __entry of ${lineage}) {`,
+    `${indent}  const __reqCtx = ${T.requestContext}();`,
     scope.usingMikro
       ? `${indent}  await ${scope.handle}.insert(${T.provenanceRecordRowOf}.${context}.${save.aggName}, {`
       : `${indent}  await ${scope.handle}.insert(${historyTableOf("provenance", context, save.aggName, `${T.schema}`)}).values({`,
     `${indent}    traceId: ${T.randomUUID}(),`,
-    `${indent}    snapshotId: t.snapshotId,`,
-    `${indent}    targetType: t.target.type,`,
-    `${indent}    field: t.target.field,`,
-    `${indent}    inputs: t.inputs,`,
-    `${indent}    computedValue: t.computedValue,`,
+    `${indent}    snapshotId: __entry.snapshotId,`,
+    `${indent}    targetType: __entry.target.type,`,
+    `${indent}    field: __entry.target.field,`,
+    `${indent}    inputs: __entry.inputs,`,
+    `${indent}    computedValue: __entry.computedValue,`,
     `${indent}    at: new Date(),`,
-    `${indent}    correlationId: __provCtx${n}?.correlationId ?? null,`,
-    `${indent}    scopeId: __provCtx${n}?.scopeId ?? null,`,
-    `${indent}    actorId: __provCtx${n}?.actorId ?? null,`,
-    `${indent}    parentId: __provCtx${n}?.parentId ?? null,`,
+    `${indent}    correlationId: __reqCtx?.correlationId ?? null,`,
+    `${indent}    scopeId: __reqCtx?.scopeId ?? null,`,
+    `${indent}    actorId: __reqCtx?.actorId ?? null,`,
+    `${indent}    parentId: __reqCtx?.parentId ?? null,`,
     `${indent}  });`,
     `${indent}}`,
-    `${indent}if (__prov${n}.length > 0) {`,
-    `${indent}  ${renderHonoStoreLogCall("provenanceRecorded", `aggregate: ${JSON.stringify(save.aggName)}, count: __prov${n}.length`, T.requestLog)}`,
+    `${indent}if (${lineage}.length > 0) {`,
+    `${indent}  ${renderHonoStoreLogCall("provenanceRecorded", `aggregate: ${JSON.stringify(save.aggName)}, count: ${lineage}.length`, T.requestLog)}`,
     `${indent}}`,
   ];
 }

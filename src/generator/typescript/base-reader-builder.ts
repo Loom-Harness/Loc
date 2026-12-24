@@ -47,6 +47,7 @@ import { jsGlobal, tsImportSlot } from "../_imports/ts.js";
 import { camelId, DOMAIN_NAMES, opGetById, opList, SCHEMA_NAMES } from "../_symbols/plan.js";
 import { drizzleImportLine, stripStringLiterals } from "./drizzle-imports.js";
 import { rowClassOf } from "./emit/mikroorm-entities.js";
+import { instanceLocal } from "./instance-names.js";
 import {
   aggregateModule,
   authModule,
@@ -305,7 +306,7 @@ export function buildBaseReaderFile(
   );
 }
 
-/** `toWire(root)` — the row's tagged wire body: `{ type: "<Concrete>", …the
+/** `toWire(<base>)` — the row's tagged wire body: `{ type: "<Concrete>", …the
  *  concrete's own wire fields }`, the tagged-union shape (docs/payloads.md).
  *  A concrete in `masked` serializes through its own `toWireMasked` under the
  *  caller's principal, so the base read redacts exactly what that concrete's
@@ -316,14 +317,15 @@ function toWireLines(
   masked: ReadonlySet<string>,
 ): string[] {
   const param = masked.size > 0 ? `, currentUser: ${TT.User} | null = null` : "";
+  const instance = instanceLocal(base);
   return [
-    `  toWire(root: ${base.name}${param}): unknown {`,
+    `  toWire(${instance}: ${base.name}${param}): unknown {`,
     ...read.variants.map((v) => {
       const repo = `this.${repoField(v.aggregate)}`;
       const wire = masked.has(v.aggregate)
-        ? `${repo}.toWireMasked(root, currentUser)`
-        : `${repo}.toWire(root)`;
-      return `    if (root instanceof ${v.aggregate}) return { type: ${JSON.stringify(v.tag)}, ...(${wire} as object) };`;
+        ? `${repo}.toWireMasked(${instance}, currentUser)`
+        : `${repo}.toWire(${instance})`;
+      return `    if (${instance} instanceof ${v.aggregate}) return { type: ${JSON.stringify(v.tag)}, ...(${wire} as object) };`;
     }),
     `    throw new Error("unknown ${base.name} subtype");`,
     `  }`,

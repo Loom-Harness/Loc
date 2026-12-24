@@ -102,9 +102,9 @@ describe("hono/drizzle generator — event-sourced concurrency rider", () => {
       '((err as { code?: string }).code ?? (err as { cause?: { code?: string } }).cause?.code) === "23505"',
     );
     // Expected-version append (M-T6.98).
-    expect(repo).toContain("let version = aggregate._streamVersion;");
-    expect(repo).toContain("aggregate._streamVersion = version;");
-    expect(repo).toContain('throw new ConcurrencyError("Account", aggregate.id as string);');
+    expect(repo).toContain("let version = account._streamVersion;");
+    expect(repo).toContain("account._streamVersion = version;");
+    expect(repo).toContain('throw new ConcurrencyError("Account", account.id as string);');
     // ConcurrencyError is imported from the domain errors module.
     expect(repo).toContain(
       'import {\n  AggregateNotFoundError,\n  ConcurrencyError,\n} from "../kernel/errors";',

@@ -1,7 +1,7 @@
 // Who may enter a tenant a request names (`src/ir/plan/org-admission.ts`).  The
-// corpus cases `tenant-named-gate`, `tenant-membership`, `registry-rung` and
-// `support-cause` run the gate; this pins the one decision that opens every tenant
-// when it is wrong: where the registry's tenancy filter may be dropped.
+// corpus cases `tenant-source`, `tenant-named-gate`, `tenant-membership`,
+// `registry-rung` and `support-cause` run the gate; this pins which admissions a
+// deployable has.
 
 import { describe, expect, it } from "vitest";
 import { admitsNobody, orgAdmission } from "../../../src/ir/plan/org-admission.js";
@@ -63,15 +63,17 @@ describe("tenant admission", () => {
   it("reads the registry whole when the caller has a home tenant", async () => {
     const plan = await admission({ tenant: "user.tenantId", member: true });
     expect(plan?.by).toEqual(["registryRow", "activeMembership"]);
-    expect(plan?.ignoresTenancyFilter).toBe(false);
   });
 
-  it("drops the registry's tenancy filter for a named tenant only behind a membership check", async () => {
-    const named = 'header "x-tenant"';
-    expect((await admission({ tenant: named, member: true }))?.ignoresTenancyFilter).toBe(true);
-    const open = await admission({ tenant: named, member: false });
-    expect(open?.ignoresTenancyFilter).toBe(false);
-    expect(open?.by).toEqual(["registryRow"]);
+  it("admits a member to a tenant the request names by header or path", async () => {
+    for (const named of ['header "x-tenant"', 'path "org"']) {
+      const plan = await admission({ tenant: named, member: true });
+      expect(plan?.by, named).toEqual(["registryRow", "activeMembership"]);
+      expect(plan?.membership?.aggregate.name, named).toBe("Member");
+      const open = await admission({ tenant: named, member: false });
+      expect(open?.by, named).toEqual(["registryRow"]);
+      expect(open?.membership, named).toBeUndefined();
+    }
   });
 
   it("admits the home tenant only where the registry is not hosted", async () => {

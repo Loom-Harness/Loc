@@ -141,6 +141,6 @@ describe("hono provenance_records — the SQL migration and the Drizzle schema a
     // table `synthDDL` reads.
     expect(initial).toMatch(/CREATE TABLE "s"\."orders" \([^;]*"total_provenance" JSONB NULL/);
     const schema = nodeFile(files, "api/db/schema.ts")!;
-    expect(schema).toMatch(/total_provenance: jsonb\("total_provenance"\)\.\$type<[^>]*>\(\),/);
+    expect(schema).toMatch(/totalProvenance: jsonb\("total_provenance"\)\.\$type<[^>]*>\(\),/);
   });
 });
