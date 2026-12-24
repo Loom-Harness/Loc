@@ -98,6 +98,7 @@ import { validateResponseRecords } from "./checks/response-record-checks.js";
 import { validateRootTypeNames } from "./checks/root-type-name-checks.js";
 import { validateRowRuledEvents } from "./checks/row-ruled-event-checks.js";
 import { validateSavePreconditions } from "./checks/save-precondition-checks.js";
+import { validateSeedRequiredFields } from "./checks/seed-required-checks.js";
 import { validateSensitiveFlow } from "./checks/sensitive-flow-checks.js";
 import {
   validateSensitiveCommandResults,
@@ -504,6 +505,7 @@ function validateLoomModelIn(
     validateRetrievals(c, diags);
     validateRawSeedColumns(c, diags);
     validateSeedFieldNames(c, diags);
+    validateSeedRequiredFields(c, diags);
     validatePagedParamNames(c, diags);
     validateUnknownRepositoryReads(c, diags);
     validateHistoryReads(c, diags);

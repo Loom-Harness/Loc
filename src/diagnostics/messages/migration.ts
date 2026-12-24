@@ -333,6 +333,8 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/query-checks.ts
   // ----------------------------------------------------------------------
+  "loom.seed-missing-field": (p: { aggregate: unknown; field: unknown }) =>
+    `seed '${p.aggregate}': the row names no '${p.field}', which '${p.aggregate}' requires. Add it, or give the field a default.`,
   "loom.seed-unknown-field": (p: { aggregate: unknown; name: unknown; suggestion?: unknown }) =>
     `seed '${p.aggregate}.${p.name}': '${p.aggregate}' has no field '${p.name}', so the seeder would drop it.` +
     didYouMean(p.suggestion),
