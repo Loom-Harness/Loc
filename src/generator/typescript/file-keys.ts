@@ -10,6 +10,13 @@ import { T } from "./ts-symbols.js";
 export const memberNames = (paths: readonly FilePath[]): string[][] =>
   paths.map((p) => p.map((s) => s.name));
 
+/** `digest`: how a key names its tenant and its uploader, in the file store that
+ *  mints keys and in the purge that finds a tenant's files by them. */
+export const FILE_KEY_DIGEST_TS: readonly string[] = [
+  "const digest = (uuid: string, id: string): string =>",
+  '  createHash("sha256").update(`${uuid}\\0${id}`).digest("hex").slice(0, 32);',
+];
+
 /** The first statement of the `save` of an aggregate holding a `File`: a key the
  *  stored row does not hold must be one the writer may read.  It runs before
  *  anything is written or any event is pulled. */

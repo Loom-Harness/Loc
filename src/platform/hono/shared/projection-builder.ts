@@ -386,10 +386,17 @@ function voLeafValues(
     // reads with a plain `.`.
     const read = `${tmp}${l.path.map((seg) => (l.viaOptional ? `?.${seg}` : `.${seg}`)).join("")}`;
     const stored = toColumn(l.type, read);
-    // The null guard is only needed when the column conversion would run on
-    // an absent value — `toColumn`'s money arm is `(v).toString()`, which
-    // throws.  A leaf stored as-is needs no guard.
-    const value = l.nullable && stored !== read ? `${read} == null ? null : ${stored}` : stored;
+    // An absent value is stored as `null`, never `undefined`: both ORMs leave an
+    // `undefined` column out of the upsert, so the row would keep the old one.
+    // The conversion runs on a present value only (`(v).toString()` throws).
+    const value =
+      stored !== read
+        ? l.nullable
+          ? `${read} == null ? null : ${stored}`
+          : stored
+        : l.viaOptional
+          ? `${read} ?? null`
+          : stored;
     return { prop: l.prop, value };
   });
 }

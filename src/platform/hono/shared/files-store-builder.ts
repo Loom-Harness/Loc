@@ -25,7 +25,7 @@
 
 import { ref } from "../../../generator/_imports/symbol.js";
 import { tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
-import { memberNames } from "../../../generator/typescript/file-keys.js";
+import { FILE_KEY_DIGEST_TS, memberNames } from "../../../generator/typescript/file-keys.js";
 import {
   barrel,
   NODE_MODULES,
@@ -55,13 +55,6 @@ import { tableOwnerName } from "../../../ir/util/inheritance.js";
 import { byIdRouteFind, isAlwaysDenyGate } from "../../../ir/util/read-gates.js";
 import { resolveDataSourceConfig } from "../../../ir/util/resolve-datasource.js";
 import { lines } from "../../../util/code-builder.js";
-
-/** `digest`: how a key names its tenant and its uploader.  The tenant purge
- *  (`ops-jobs-builder.ts`) tells a tenant's files by it. */
-export const FILE_KEY_DIGEST_TS: readonly string[] = [
-  "const digest = (uuid: string, id: string): string =>",
-  '  createHash("sha256").update(`${uuid}\\0${id}`).digest("hex").slice(0, 32);',
-];
 
 export interface FilesStoreOptions {
   contexts: readonly EnrichedBoundedContextIR[];
@@ -194,7 +187,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
     );
     const union = selects.join(" union ");
     const query = o.usingMikro
-      ? `(await ${conn}(${handle}).getConnection().execute(${JSON.stringify(union)}, [${[...union.matchAll(/\?::text/g)].map(() => "key").join(", ")}])) as { id: string }[]`
+      ? `(await ${conn}(${handle}).execute(${JSON.stringify(union)}, [${[...union.matchAll(/\?::text/g)].map(() => "key").join(", ")}])) as { id: string }[]`
       : `(await ${conn}(${handle}).execute(${T.sql}\`${union}\`)).rows as { id: string }[]`;
     const idType = `${T.Ids}.${agg.name}Id`;
     return [

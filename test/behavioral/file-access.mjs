@@ -7,6 +7,7 @@
 //   not-held     a key written into a text field holds nothing
 //   attach       every storage shape refuses a key the writer may not read,
 //                and stores nothing
+//   transaction  the lookup sees the rows its own transaction saved
 //   kept         a row keeps the key it holds through an update by someone else
 //   index        the lookup's own queries read an index in every table that can
 //                have one, and no file index goes unread
@@ -135,6 +136,14 @@ async function fileAccessChecks({ call, query, persistence, lookups }) {
       check("attach: a " + shape + " row takes no key from another tenant, another uploader or nobody",
         answers.every((s) => s >= 400 && s < 500) && before === after, { answers });
     }
+
+    const twice = async (user) => (await send(user, "POST", "/api/workflows/hold_twice", { f: await upload(ann) })).status;
+    const cleared = await twice(ann);
+    const embs = async () => (await query("select count(*)::int as n from work.embs")).rows[0].n;
+    const before = await embs();
+    const uncleared = await twice(annStaff);
+    check("transaction: a row saved in it holds its key before it commits",
+      cleared < 300 && uncleared >= 400 && uncleared < 500 && (await embs()) === before, { cleared, uncleared });
 
     const kept = await upload(bo);
     const row = await create(bo, "/api/rels", { title: "k", many: [], atts: [], main: kept });

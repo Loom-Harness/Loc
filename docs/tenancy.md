@@ -1620,7 +1620,7 @@ await runInOrg(o.tenantId, { site: "Billing:1584" }, async (currentUser) => {
 
 ### The `with` statement
 
-`with currentTenant = <tenant id> { … }` runs its body in the named tenant in any workflow or handler body, a request frame included, and wraps the emits of an aggregate operation (see "Events between partner tenants"). The caller stays the caller, the frame keeps its `causedBy`, an event the block raises in another tenant reaches it without the user, and inside the block filters, stamps, gates, masks and sends read the named tenant. Each entry writes a `tenant-override` log line; replacing a tenant the frame already has warns (`loom.with-tenant-override`) unless the block only raises events across tenants, entering one from a tenant-less body (a timer tick, a reaction to a shared event) does not. Reference: [`language-reference/17-auth.md`](language-reference/17-auth.md#the-with-statement).
+`with currentTenant = <tenant id> { … }` runs its body in the named tenant in any workflow or handler body, a request frame included, and wraps the emits of an aggregate operation (see "Events between partner tenants"). The caller stays the caller. A block a reaction enters runs as the system and keeps `causedBy` only when that person worked in the tenant entered; otherwise it is null there, as after a delivery between two tenants. An event the block raises in another tenant reaches it without the user, and inside the block filters, stamps, gates, masks and sends read the named tenant. Each entry writes a `tenant-override` log line; replacing a tenant the frame already has warns (`loom.with-tenant-override`) unless the block only raises events across tenants, entering one from a tenant-less body (a timer tick, a reaction to a shared event) does not. Reference: [`language-reference/17-auth.md`](language-reference/17-auth.md#the-with-statement).
 
 ## `currentTenant` — the operating scope and its switch gate
 
@@ -1854,6 +1854,10 @@ Each actor resolves to one of four kinds, tried in this order:
   { "action": "update", "actor": { "id": "erin", "kind": "unknown", "name": null, … } }
 ]
 ```
+
+Inside `with currentTenant = x { … }` and `with currentUser = cause { … }` the
+actor's home tenant stays the one their token names, so an actor who enters
+another tenant that way is a pseudonym there too.
 
 A pseudonym entry replaces the stored copy: the actor's name, email, raw id and
 home tenant never enter the tenant's response. Its `id` is the first 24 hex digits
