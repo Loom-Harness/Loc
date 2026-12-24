@@ -1022,7 +1022,7 @@ subdomain's catalogue declares `pii`), and an input-only `owner` parameter on
 the registry's canonical create, which raises the event. The registry's context
 holds no tenant data, so the event carries no tenant. `owner` is the founder's
 e-mail: the create request takes it, the event carries it, and the registry row
-does not store it. A tenant created with no owner, such as a seeded one, raises
+does not store it. A blank `owner` is refused (422 on `owner`) and founds nothing; any other value is invited as written, an admin's later invites needing the shape of an e-mail address. A tenant created with no owner, such as a seeded one, raises
 the event with none. `unfold` shows the event and the parameter. A declared
 event of that name, or a create that already takes `owner`, is the author's and
 is kept.

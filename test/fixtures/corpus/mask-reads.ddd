@@ -50,6 +50,24 @@ system MaskReads {
         let rows = Payments.all()
         return rows
       }
+      // Not masked: a `select` that chooses between two value objects answers the
+      // chosen one in its wire form, whichever branch it came from.
+      valueObject Spot { row: int  seat: int }
+      aggregate Ticket has crud { code: string  first: Spot  second: Spot }
+      projection Chosen {
+        spot: Spot
+        from Ticket as t
+        select spot = t.code == "a" ? t.first : t.second
+      }
+      criterion Named(name: string) of Employee = this.name == name
+      queryHandler SomeEmployees(name: string, all: bool): Employee[] {
+        let found = Employee.all(Named(name))
+        return all ? found : found.take(1)
+      }
+      queryHandler AnyPayment(): Payments? {
+        let rows = Payments.all()
+        return rows.firstOrNull
+      }
       queryHandler OnePayment(employee: Employee id): Payments {
         let row = Payments.get(employee)
         return row
@@ -58,6 +76,8 @@ system MaskReads {
   }
   api PeopleApi has routes(of: People) {
     route GET "/all-payments" -> Staff.AllPayments
+    route GET "/some-employees" -> Staff.SomeEmployees
+    route GET "/any-payment" -> Staff.AnyPayment
     route GET "/one-payment/{employee}" -> Staff.OnePayment
   }
   storage primary { type: postgres }
@@ -69,6 +89,17 @@ system MaskReads {
     serves: PeopleApi
     port: 4000
     auth: required
+  }
+
+  test e2e "a chosen value object goes out in its wire form" against d {
+    as { id: "h", role: "hr" }
+    let t = api.tickets.create({ code: "a", first: { row: 1, seat: 2 }, second: { row: 3, seat: 4 } })
+    expect(api.chosen.list().first().spot.row).toBe(1)
+    api.tickets.update(t, { code: "b" })
+    expect(api.chosen.list().first().spot.seat).toBe(4)
+    expect(api.tickets.getById(t).code).toBe("b")
+    expect(api.tickets.all().total).toBe(1)
+    api.tickets.destroy(t)
   }
 
   test e2e "a refused caller reads neither a masked value nor what was computed from it" against d {
@@ -84,6 +115,8 @@ system MaskReads {
     expect(mine.cost.lineage.inputs.where(i => i.path == "salary").first().value).toBe("92000.0000")
     expect(api.payments.byKey(e).total).toBe(40)
     expect(api.payments.list().first().total).toBe(40)
+    expect(api.staff.anyPayment().total).toBe(40)
+    expect(api.staff.someEmployees("Ada", true).first().salary).not.toBeNull()
     expect(api.staff.allPayments().first().total).toBe(40)
     expect(api.staff.onePayment(e).total).toBe(40)
 
@@ -102,6 +135,12 @@ system MaskReads {
     expect(api.payments.byKey(e).total).toBeNull()
     expect(api.payments.byKey(e).count).toBe(1)
     expect(api.payments.list().first().total).toBeNull()
+    expect(api.staff.anyPayment().total).toBeNull()
+    // Whichever branch answers, the rows go out as the aggregate's response.
+    expect(api.staff.someEmployees("Ada", true).first().salary).toBeNull()
+    expect(api.staff.someEmployees("Ada", true).first().name).toBe("Ada")
+    expect(api.staff.someEmployees("Ada", false).first().salary).toBeNull()
+    expect(api.staff.anyPayment().count).toBe(1)
     expect(api.staff.allPayments().first().total).toBeNull()
     expect(api.staff.onePayment(e).total).toBeNull()
 
@@ -112,6 +151,7 @@ system MaskReads {
 }
 
 language Domain {
+  term Ticket { plural: Tickets }
   term Employee { plural: Employees }
   term Payments { plural: Paymentses }
 }

@@ -1517,6 +1517,21 @@ The standalone React web image with the `shadcn` pack does the same: `vite
 preview` runs as uid 1000 and sends the four headers, plus HSTS under
 `SECURE_TRANSPORT`.  The other frontend images do not.
 
+A `platform: node` backend refuses a request body that is too large with **413**
+(`problem.content-too-large`), before it holds the body in memory and before
+sign-in. A body that states its length is refused by that; one sent in chunks is
+counted, and no more than the limit is kept.
+
+| Variable | Default | Applies to |
+| -------- | ------- | ---------- |
+| `MAX_BODY_BYTES` | `1048576` (1 MB) | every request body except an upload |
+| `MAX_UPLOAD_BYTES` | `26214400` (25 MB) | `POST /files` |
+
+Declared [`bytes(max: N)`](language-reference/04-type-system.md#byte-strings--bytesmax-n)
+fields come on top of `MAX_BODY_BYTES`, at their base64 size, so a model that
+allows a 5 MB attachment needs no setting. A proxy in front with a smaller limit
+still refuses first.
+
 ### Proxy CAs (sandboxed builds)
 
 Each generated deployable contains an empty `certs/` directory (with a
