@@ -98,9 +98,11 @@ describe("typed capability expansion (typed-capabilities.md Phase 2)", () => {
     `);
     const a = findAgg(viaCapability, "Order");
     const b = findAgg(handWritten, "Order");
-    expect(JSON.stringify(stripOrigin(a.contextStamps))).toEqual(
-      JSON.stringify(stripOrigin(b.contextStamps)),
-    );
+    // Only the capability spelling records which capability stamps a column
+    // (what `ignoring` resolves against); the assignments themselves agree.
+    const assigned = (s: typeof a.contextStamps) =>
+      JSON.stringify(stripOrigin(s), (key, value) => (key === "capability" ? undefined : value));
+    expect(assigned(a.contextStamps)).toEqual(assigned(b.contextStamps));
     expect(responseRows(viaCapability, a).map((f) => f.name)).toEqual(
       responseRows(handWritten, b).map((f) => f.name),
     );

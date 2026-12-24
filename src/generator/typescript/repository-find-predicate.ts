@@ -37,6 +37,7 @@ import { exprUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { nullComparison, orientComparison } from "../../ir/util/comparison-operands.js";
 import { idColumnVsOperatingTenant, idColumnVsTenantColumn } from "../../ir/util/current-tenant.js";
 import { tableOwnerName } from "../../ir/util/inheritance.js";
+import { isParamTerm } from "../../ir/util/param-term.js";
 import { principalTerm } from "../../ir/util/principal-term.js";
 import { refCollectionFieldName } from "../../ir/util/ref-collection.js";
 import { durationCtorOperand } from "../../ir/util/temporal.js";
@@ -51,8 +52,9 @@ import { ref } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
 import { DOMAIN_NAMES, tsTableConst } from "../_symbols/plan.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
+import { columnTypeOf, filterOperand, mayBeNull } from "./filter-operand.js";
 import { barrel } from "./layout.js";
-import { TS_INTRINSIC_RENDERERS } from "./render-expr.js";
+import { renderTsExpr, TS_INTRINSIC_RENDERERS } from "./render-expr.js";
 import { associationsOf } from "./repository-associations-builder.js";
 import { TT } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
@@ -198,6 +200,17 @@ function quantified(
   return undefined;
 }
 
+/** A parameter-only leaf as a JS condition.  A null test is loose (\`== null\`),
+ *  so an absent argument and a null one read alike. */
+export function renderParamTerm(e: ExprIR): string {
+  const inner = e.kind === "paren" ? e.inner : e;
+  if (inner.kind === "binary" && (inner.op === "==" || inner.op === "!=")) {
+    const nullTest = nullComparison(inner.op, inner.left, inner.right);
+    if (nullTest) return `${renderTsExpr(nullTest.operand)} ${nullTest.negated ? "!=" : "=="} null`;
+  }
+  return renderTsExpr(e);
+}
+
 export function lowerToDrizzle(
   expr: ExprIR,
   tableName: string,
@@ -270,6 +283,12 @@ export function lowerToDrizzle(
           `: and(isNull(${idCol}), isNotNull(${idCol})))`
         );
       }
+    }
+    // A leaf the parameters alone decide (`type == null`) is decided in JS and
+    // enters the query as a constant.
+    if (isParamTerm(e)) {
+      ops.add("sql");
+      return `(${renderParamTerm(e)} ? sql\`true\` : sql\`false\`)`;
     }
     if (e.kind === "exists") return lowerExists(e);
     if (e.kind === "binary") {
@@ -409,9 +428,9 @@ export function lowerToDrizzle(
         // capability-filter accessor), so the non-null branch asserts what the
         // ternary just tested.
         const narrowed = valueExpr.includes("(") ? `${valueExpr}!` : valueExpr;
-        return `(${valueExpr} == null ? ${onNull} : ${orientedFn}(${colExpr}, ${numericBinding(oriented.value, narrowed, colExpr)}))`;
+        return `(${valueExpr} == null ? ${onNull} : ${orientedFn}(${colExpr}, ${boundValue(oriented.value, narrowed, oriented.column, colExpr, true)}))`;
       }
-      return `${orientedFn}(${colExpr}, ${numericBinding(oriented.value, valueExpr, colExpr)})`;
+      return `${orientedFn}(${colExpr}, ${boundValue(oriented.value, valueExpr, oriented.column, colExpr)})`;
     }
     if (e.kind === "unary" && e.op === "!") {
       // A bare boolean column under `!` — `!this.isDeleted` — has no
@@ -635,26 +654,27 @@ export function lowerToDrizzle(
     return false;
   }
 
-  /** A value bound against a column, in the column's JS type.  Drizzle types
-   *  a `numeric()` column — every money and decimal field — as `string`, while
-   *  the runtime value is a `Decimal` (money) or a `number` (decimal), so a
-   *  money / decimal param, `let` or claim binds as its string form (a money
-   *  literal already renders quoted).  Binding it bare fails the generated
-   *  project's `tsc` (TS2769).  Against an `sql` fragment (a column under an
-   *  intrinsic, `round(price, 2)`) drizzle takes any value, so it binds as
-   *  rendered — as does anything else. */
-  function numericBinding(e: ExprIR, rendered: string, column: string): string {
-    if (column.startsWith("sql`")) return rendered;
-    if (e.kind === "paren") return numericBinding(e.inner, rendered, column);
+  /** A value bound against a column, in the column's JS type
+   *  (`filter-operand.ts`).  A literal is already spelled for its column, a
+   *  `money` one quoted and a `decimal` one quoted here.  Against an `sql`
+   *  fragment (a column under an intrinsic, `round(price, 2)`) drizzle takes
+   *  any value, so it binds as rendered. */
+  function boundValue(
+    e: ExprIR,
+    rendered: string,
+    column: ExprIR,
+    colExpr: string,
+    /** The caller has already taken the null case (`isNull(col)`). */
+    present = false,
+  ): string {
+    if (colExpr.startsWith("sql`")) return rendered;
+    if (e.kind === "paren") return boundValue(e.inner, rendered, column, colExpr, present);
     if (e.kind === "literal") {
       return e.lit === "decimal" && rendered === e.value ? JSON.stringify(e.value) : rendered;
     }
-    const t = e.kind === "ref" ? e.type : e.kind === "member" ? e.memberType : undefined;
-    const scalar = t?.kind === "optional" ? t.inner : t;
-    const numeric =
-      scalar?.kind === "primitive" && (scalar.name === "money" || scalar.name === "decimal");
-    if (!numeric || renderColumnRef(e) !== null) return rendered;
-    return `String(${rendered})`;
+    const type = columnTypeOf(column);
+    if (!type || renderColumnRef(e) !== null) return rendered;
+    return filterOperand(type, rendered, !present && mayBeNull(e));
   }
 
   function renderValue(e: ExprIR): string | null {

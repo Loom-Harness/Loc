@@ -1,4 +1,5 @@
 d: concurrency on DELETE /api/shipments/{id} :: no values found that keep Shipment's invariants
+d: concurrency on GET /api/audit_entries/{id} :: no create operation for AuditEntry, so the gate cannot seed one
 d: concurrency on GET /api/shipments/{id} :: no values found that keep Shipment's invariants
 d: concurrency on POST /api/shipments/{id}/hold :: no values found that keep Shipment's invariants
 d: concurrency on POST /api/shipments/{id}/restock :: no values found that keep Shipment's invariants

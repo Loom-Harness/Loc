@@ -556,7 +556,7 @@ export function buildQueryProjectionsFile(
   );
   lines.push(
     // RS-28 — sanitized; the inner exception reaches the log, not the wire.
-    `    if (err instanceof ${T.ExternHandlerError}) { console.error(err); return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: trace_id }); }`,
+    `    if (err instanceof ${T.ExternHandlerError}) { console.error(err instanceof Error ? err.stack : String(err)); return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: trace_id }); }`,
   );
   lines.push(
     // FRAMEWORK fault, not a domain one — hono raises `HTTPException` for the
@@ -565,7 +565,7 @@ export function buildQueryProjectionsFile(
     // generic 500 below, reporting a CLIENT fault as a server fault.
     `    if (err instanceof ${T.HTTPException}) { ${renderHonoLogCall("clientError", "error: err.message, status: err.status")} return c.body(frameworkProblemBody(err.status, err.message, c.req.path), err.status, { "content-type": "application/problem+json", "x-request-id": trace_id }); }`,
   );
-  lines.push(`    console.error(err);`);
+  lines.push(`    console.error(err instanceof Error ? err.stack : String(err));`);
   lines.push(
     `    return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: trace_id });`,
   );

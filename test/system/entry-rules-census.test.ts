@@ -50,12 +50,13 @@ const GRAMMAR_WAIVERS: Record<string, string> = {
 const RULE_READERS = ["src/system/openapi-rules.ts", "src/system/briefs.ts"];
 
 /** What a rule reader may import from the IR: the rules, the entries they are
- *  about, and the IR's types.  Any other IR import is a fact read underneath
+ *  about, the view of the system they are read in, and the IR's types.  Any other IR import is a fact read underneath
  *  the plan. */
 const READER_IMPORTS = new Set([
   "../ir/plan/entry-rules.js",
   "../ir/plan/entry-surface.js",
   "../ir/types/loom-ir.js",
+  "../ir/util/tenancy-view.js",
 ]);
 
 describe("entry-rules census", () => {
@@ -72,9 +73,9 @@ describe("entry-rules census", () => {
     expect(spelled).toEqual(Object.keys(GRAMMAR_WAIVERS).sort());
   });
 
-  it("decides the by-id ETag in the plan: node reads getByIdSendsETag", () => {
-    const routes = readFileSync(join(ROOT, "src/platform/hono/shared/routes-builder.ts"), "utf8");
-    expect(routes).toContain("getByIdSendsETag(agg)");
+  it("decides the by-id ETag in the plan: a handler's read asks getByIdSendsETag", () => {
+    const routes = readFileSync(join(ROOT, "src/ir/plan/route-concurrency.ts"), "utf8");
+    expect(routes).toContain("getByIdSendsETag(aggregate)");
     expect(routes).not.toMatch(/sendsETag\s*=\s*readsIfMatch/);
   });
 

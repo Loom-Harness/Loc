@@ -15,6 +15,7 @@
 // `queryHandler` mints) are not reads of their own — the handler's route and
 // its own `requires` are the exposure — so they are left alone.
 
+import { AUDIT_ENTRY_AGGREGATE } from "../../util/builtin-type-names.js";
 import { findVerb } from "../../util/resource-verbs.js";
 import type {
   AggregateIR,
@@ -140,9 +141,13 @@ export function handlerReadAggregates(
       switch (n.kind) {
         case "repo-let":
         case "repo-run":
-        case "history-let":
         case "event-stream-let":
           note(n.aggName);
+          break;
+        // A row's trail is `AuditEntry` rows, so it is a read of both.
+        case "history-let":
+          note(n.aggName);
+          note(AUDIT_ENTRY_AGGREGATE);
           break;
         case "if-let":
           if (n.op !== "bound") note(n.aggName);
@@ -199,6 +204,20 @@ export function bodyReadResources(
   for (const st of statements) walkWorkflowStmtExprsDeep(st, visit);
   for (const e of exprs) walkExprDeep(e, visit);
   return out;
+}
+
+/** The gate of `policy { read AuditEntry requires … }`, as a row's history takes
+ *  it: its entries are the rows that line guards.  With no such line the store
+ *  refuses every read (a built-in's default), and so does the history.  A context
+ *  only frozen backends host carries no store: the line gates its history all the
+ *  same, and without one nothing is added. */
+export function auditTrailGate(
+  aggregates: readonly Pick<AggregateIR, "name" | "builtin">[],
+  gates: PolicyReadGateIR[] | undefined,
+): ExprIR | undefined {
+  return withBuiltinReadDenials(gates, aggregates).find(
+    (g) => g.aggregate === AUDIT_ENTRY_AGGREGATE,
+  )?.gate;
 }
 
 const withoutOrigin = (k: string, v: unknown): unknown => (k === "origin" ? undefined : v);

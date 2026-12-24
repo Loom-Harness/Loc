@@ -90,6 +90,7 @@ import {
   instanceLadder,
   ladderPredicates,
 } from "../../../ir/plan/gate-ladder.js";
+import { importedStampFields } from "../../../ir/plan/imported-stamps.js";
 import {
   type ByIdLoadScope,
   bodyIsolation,
@@ -264,6 +265,7 @@ import {
   deliveryPickSql,
   frameDestination,
   type ListenerOrderKey,
+  parkedCountSql,
   parkUndestinedSql,
   workflowOrderKey,
 } from "../../../ir/plan/delivery.js";
@@ -290,7 +292,7 @@ function hasSend(statements: readonly WorkflowStmtIR[]): boolean {
 }
 
 /** True when a body sends a record whose dispatch takes the caller's user. */
-function sendsNeedUser(
+export function sendsNeedUser(
   statements: readonly WorkflowStmtIR[],
   records: ReadonlyMap<string, SentRecord>,
 ): boolean {
@@ -299,7 +301,7 @@ function sendsNeedUser(
 
 /** The send rendering of one body: the scope its sends run on, or `undefined`
  *  when it sends nothing. */
-function bodySends(
+export function bodySends(
   statements: readonly WorkflowStmtIR[],
   scope: SendScope,
   records: ReadonlyMap<string, SentRecord>,
@@ -2907,7 +2909,21 @@ function emitDeliveryRelay(
   out.push(`        if (halted) throw halted;`);
   out.push(`        if (!more) break;`);
   out.push(`      }`);
-  out.push(...relayPassTail());
+  // While the relay runs, its parked rows are counted on each scrape.
+  const tail = relayPassTail();
+  tail.pop();
+  out.push(
+    ...tail,
+    `  const untrackParked = ${T.trackParkedDeliveries}(async () => {`,
+    `    const parked = await db.execute(sql.raw(${JSON.stringify(parkedCountSql(tables))}));`,
+    `    return parked.rows as unknown as { listener: string; count: number }[];`,
+    `  });`,
+    `  const stop = ${T.startRelayLoop}(drain, intervalMs);`,
+    `  return () => {`,
+    `    untrackParked();`,
+    `    stop();`,
+    `  };`,
+  );
   out.push(`}`);
   return out;
 }
@@ -4295,14 +4311,22 @@ export function honoWorkflowStmtTarget(
     },
     factoryLet: (st, indent) => {
       const rendered = new Map(st.fields.map((f) => [f.name, renderArg(f.value)] as const));
-      const fields = st.fields.map((f) => `${f.name}: ${rendered.get(f.name)}`).join(", ");
+      // `ignoring X`: the values X would have stamped ride beside the create
+      // input, under `_imported`.
+      const createAgg = ctx.aggregates.find((a) => a.name === st.aggName);
+      const imported = new Set(createAgg ? importedStampFields(createAgg, st) : []);
+      const pair = (f: { name: string }) => `${f.name}: ${rendered.get(f.name)}`;
+      const supplied = st.fields.filter((f) => imported.has(f.name)).map(pair);
+      const fields = [
+        ...st.fields.filter((f) => !imported.has(f.name)).map(pair),
+        ...(supplied.length > 0 ? [`_imported: { ${supplied.join(", ")} }`] : []),
+      ].join(", ");
       // At the request door the create runs the canonical create's gates
       // before the factory, as `POST /api/<aggs>` does: a gate parameter is the
       // create-input field of the same name this call passes.
       const repo = ownCopyRepos.get(st.aggName);
       // A create whose body reads `currentUser` takes the in-scope principal
       // as its trailing argument, as an operation call does.
-      const createAgg = ctx.aggregates.find((a) => a.name === st.aggName);
       const userArg = createAgg && createBodyUsesCurrentUser(createAgg) ? ", currentUser" : "";
       return [
         ...callGateLines(st, indent, "this", (name) => rendered.get(name)),
