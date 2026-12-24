@@ -22,7 +22,7 @@
 // `run-mikroorm.mjs` runs it after the corpus, so the MikroORM leg gates it.
 
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -67,7 +67,7 @@ async function freshDatabase(url, name) {
 /** Generate `source` for `persistence`, boot its deployable on an empty
  *  database (and an empty one for each variable in `extra`) and run `body`
  *  with a client for it. */
-async function booted(databaseUrl, persistence, source, { dir, name, extra = [] }, body) {
+async function booted(databaseUrl, persistence, source, { dir, name, extra = [], pool }, body) {
   const results = [];
   const check = (label, ok, detail) => results.push({ name: `${persistence}: ${label}`, ok: !!ok, detail });
   const genDir = mkdtempSync(join(tmpdir(), `loom-${name}-`));
@@ -81,6 +81,7 @@ async function booted(databaseUrl, persistence, source, { dir, name, extra = [] 
     const out = join(genDir, "out");
     execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", out], { stdio: "pipe" });
     const deployable = join(out, dir);
+    if (pool) limitPool(deployable, persistence, pool);
     execFileSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: deployable, stdio: "pipe" });
     const url = await freshDatabase(databaseUrl, `${name}_${persistence}`);
     const env = { ...process.env, DATABASE_URL: url };
@@ -112,6 +113,21 @@ async function booted(databaseUrl, persistence, source, { dir, name, extra = [] 
     rmSync(genDir, { recursive: true, force: true });
   }
   return results;
+}
+
+/** Cap the generated deployable's connection pool at `max`. */
+function limitPool(deployable, persistence, max) {
+  const [file, find, put] =
+    persistence === "mikroorm"
+      ? ["mikro-orm.config.ts", "clientUrl: process.env.DATABASE_URL,", `clientUrl: process.env.DATABASE_URL,\n  pool: { min: 0, max: ${max} },`]
+      : ["index.ts", "connectionString: process.env.DATABASE_URL }", `connectionString: process.env.DATABASE_URL, max: ${max} }`];
+  const found = readdirSync(deployable, { recursive: true })
+    .map(String)
+    .filter((path) => !path.includes("node_modules") && path.endsWith(file))
+    .map((path) => join(deployable, path))
+    .filter((path) => readFileSync(path, "utf8").includes(find));
+  if (found.length !== 1) throw new Error(`expected one pool in ${file}, found ${found.length}`);
+  writeFileSync(found[0], readFileSync(found[0], "utf8").replace(find, put));
 }
 
 const idOf = (res) => JSON.parse(res.body).id;
@@ -229,7 +245,7 @@ language Domain { term Seat { plural: Seats } term Tick { plural: Ticks } }
 /** Keyed requests to a `rateLimited` entry: more of them at once than the pool
  *  has connections, then one that fails. */
 const checkCounted = (databaseUrl, persistence) =>
-  booted(databaseUrl, persistence, COUNTED, { dir: "d", name: "keyed_count" }, async ({ url, post, check, log }) => {
+  booted(databaseUrl, persistence, COUNTED, { dir: "d", name: "keyed_count", pool: 2 }, async ({ url, post, check, log }) => {
     const seats = [];
     for (let i = 0; i < 15; i++) seats.push(idOf(await post("/seats", { uses: 0 })));
     await query(url, `create table desks.seen(n int);
