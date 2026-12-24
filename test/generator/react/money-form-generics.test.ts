@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { forReferencePair } from "../../_helpers/api-reads.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { withPlurals } from "../../_helpers/plurals.js";
 
@@ -64,7 +65,7 @@ system MoneyForm {
 `;
 
 async function build(totalType: string, design?: string): Promise<Map<string, string>> {
-  return generateSystemFiles(withPlurals(system(totalType, design)));
+  return generateSystemFiles(forReferencePair(withPlurals(system(totalType, design))));
 }
 
 describe("money forms use RHF's three-generic useForm", () => {

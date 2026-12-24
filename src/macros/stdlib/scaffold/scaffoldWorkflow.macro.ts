@@ -28,20 +28,18 @@ export default defineMacro({
     const pages: Page[] = [];
     // An event-triggered-only workflow runs via the in-process dispatch
     // handlers, not an HTTP command — it has no form to submit.
-    if (!workflowIsEventTriggeredOnly(wf)) pages.push(pageForWorkflow(wf));
+    const form = !workflowIsEventTriggeredOnly(wf);
+    const observable = workflowIsObservable(wf);
+    if (!form && !observable) return pages;
+    const api = scaffoldApiOf(
+      target as Ui,
+      (args.api as readonly Api[] | undefined) ?? [],
+      wf.$container as BoundedContext,
+    );
+    if (form) pages.push(pageForWorkflow(wf, api));
     // A correlation-bearing workflow also gets read-only instance pages
     // (workflow-instance-visibility.md) — additive, independent of the form.
-    if (workflowIsObservable(wf))
-      pages.push(
-        ...pagesForWorkflowInstances(
-          wf,
-          scaffoldApiOf(
-            target as Ui,
-            (args.api as readonly Api[] | undefined) ?? [],
-            wf.$container as BoundedContext,
-          ),
-        ),
-      );
+    if (observable) pages.push(...pagesForWorkflowInstances(wf, api));
     return pages;
   },
 });
