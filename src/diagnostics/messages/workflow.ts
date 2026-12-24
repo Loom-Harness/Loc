@@ -417,7 +417,7 @@ export const messages = {
   }) =>
     `${p.owner}: retrieval '${p.retrievalName}' is over '${p.target}', but '${p.repoName}' is a repository for '${p.aggName}'.`,
   "loom.workflow-foreach-source": (p: { owner: unknown; var: unknown }) =>
-    `${p.owner}: 'for ${p.var} in ...' must iterate a 'let xs = Repo.all(...)' result (the only aggregate array in v1).`,
+    `${p.owner}: 'for ${p.var} in ...' iterates rows only: a 'let xs = Repo.all(...)' result. To work through other values, read the rows they select ('Repo.all(<criterion>(values))'), or write the handler by hand ('extern').`,
   "loom.workflow-foreach-unknown-binding#workflow-in-for-references": (p: {
     owner: unknown;
     var: unknown;

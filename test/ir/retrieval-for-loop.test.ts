@@ -105,7 +105,7 @@ describe("workflow for-loop — validation negatives", () => {
 language Domain { term Customer { plural: Customers } }
 `);
     const diags = validateLoomModel(loom).filter((d) => d.source.includes("bad"));
-    expect(diags.some((d) => /must iterate a 'let .* = Repo\.all/.test(d.message))).toBe(true);
+    expect(diags.some((d) => d.code === "loom.workflow-foreach-source")).toBe(true);
   });
 
   it("rejects `Repo.all` of a retrieval whose target ≠ the repository aggregate", async () => {
