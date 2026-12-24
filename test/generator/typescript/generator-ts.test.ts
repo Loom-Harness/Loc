@@ -669,7 +669,7 @@ language Domain { term Order { plural: Orders } }
     const repo = nodeFile(files, "db/repositories/order-repository.ts")!;
     expect(repo).toMatch(/toWire\(order: Order\): unknown/);
     expect(repo).toMatch(
-      /async all\(page: number, pageSize: number, sort: string, dir: string\): Promise<\{ items: Order\[\]; page: number; pageSize: number; total: number; totalPages: number \}>/,
+      /async all\(page: number, pageSize: number, sort: string, dir: string\): Promise<\{ items: StoredOrder\[\]; page: number; pageSize: number; total: number; totalPages: number \}>/,
     );
   });
 
@@ -728,7 +728,7 @@ language Domain { term Order { plural: Orders } term Address { plural: Addresses
     // builds a per-parent map keyed by parentId; hydrate looks up
     // the singular row with `?? null`.
     expect(repo).toMatch(
-      /async all\(page: number, pageSize: number, sort: string, dir: string\): Promise<\{ items: Order\[\]; page: number; pageSize: number; total: number; totalPages: number \}>/,
+      /async all\(page: number, pageSize: number, sort: string, dir: string\): Promise<\{ items: StoredOrder\[\]; page: number; pageSize: number; total: number; totalPages: number \}>/,
     );
     expect(repo).toMatch(
       /const addressRows = await this\.db\.select\(\)\.from\(schema\.addresses\)\.where\(inArray\(schema\.addresses\.parentId, orderIds\)\)/,

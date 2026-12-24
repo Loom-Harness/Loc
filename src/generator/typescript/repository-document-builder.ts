@@ -4,6 +4,7 @@ import { type ReadRestriction, rowScopeWriteGuard } from "../../ir/plan/row-scop
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type {
   AggregateIR,
+  BoundedContextIR,
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
   EntityPartIR,
@@ -38,6 +39,7 @@ import {
 import { storedValueObject } from "./emit/value-objects.js";
 import { inMemoryRunMethod, type RunLocals } from "./in-memory-run.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
+import { markedWrites, markLoaded, saveOpening, storedRowType } from "./marked-rows.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
 import { ownHandle } from "./own-handle.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "./paged-locals.js";
@@ -169,7 +171,7 @@ export function buildDocumentRepositoryFile(
     `    this.events = events;`,
     `  }`,
     "",
-    `  async findById(id: ${idVar}): Promise<${agg.name} | null> {`,
+    `  async findById(id: ${idVar}): Promise<${storedRowType(agg, ctx)} | null> {`,
     `    const rows = await this.db.select().from(schema.${tableName}).where(eq(schema.${tableName}.id, id));`,
     `    const row = rows[0];`,
     `    ${renderHonoStoreLogCall("aggregateLoaded", `aggregate: "${agg.name}", id: id as string, found: !!row`)}`,
@@ -186,9 +188,9 @@ export function buildDocumentRepositoryFile(
       : [`    return ${fromDocOf("row")};`]),
     `  }`,
     "",
-    ...blobGetByIdLines(agg, idVar),
+    ...blobGetByIdLines(agg, ctx, idVar),
     "",
-    `  async findManyByIds(ids: ${idVar}[]): Promise<${agg.name}[]> {`,
+    `  async findManyByIds(ids: ${idVar}[]): Promise<${storedRowType(agg, ctx)}[]> {`,
     `    if (ids.length === 0) return [];`,
     ...(principalBind && capX ? [principalBind] : []),
     `    const rows = await this.db.select().from(schema.${tableName}).where(inArray(schema.${tableName}.id, ids)).orderBy(${drizzleOrderBy(tableName)});`,
@@ -196,7 +198,7 @@ export function buildDocumentRepositoryFile(
     `  }`,
     "",
     // The unbounded list read: every row, capability-filtered like the by-id reads.
-    `  async findAll(): Promise<${agg.name}[]> {`,
+    `  async findAll(): Promise<${storedRowType(agg, ctx)}[]> {`,
     ...(principalBind && capX ? [principalBind] : []),
     `    const rows = await this.db.select().from(schema.${tableName}).orderBy(${drizzleOrderBy(tableName)});`,
     `    return rows.map((r) => ${fromDocOf("r")})${capX ? `.filter((x) => ${capX})` : ""};`,
@@ -206,9 +208,7 @@ export function buildDocumentRepositoryFile(
     // route's `If-Match`, falling back to the loaded version) and a 0-row
     // update is a lost race → `ConcurrencyError` (409).  Non-versioned keeps
     // the unconditional write.  Mirrors repository-save-builder.ts.
-    versioned
-      ? `  async save(aggregate: ${agg.name}, expectedVersion?: number): Promise<void> {`
-      : `  async save(aggregate: ${agg.name}): Promise<void> {`,
+    saveOpening(agg, ctx, versioned ? ", expectedVersion?: number" : ""),
     ...attach,
     `    const data = ${N.stem(agg.name)}ToDoc(aggregate);`,
     ...(versioned
@@ -273,6 +273,8 @@ export function buildDocumentRepositoryFile(
             "",
           ]
       : []),
+    markedWrites(agg, ctx),
+    "",
     ...findMethods.flatMap((m) => [m, ""]),
     ...runMethods.flatMap((m) => [m, ""]),
     toWireMethod(agg, ctx),
@@ -454,14 +456,18 @@ export function writeScopeDeniesAll(agg: EnrichedAggregateIR): boolean {
  *  `getById`, so that is where a narrowed write scope is enforced: a row the
  *  caller may READ but not WRITE reads as missing (404).  Byte-identical to the
  *  plain `findById` + not-found throw when nothing narrows. */
-export function blobGetByIdLines(agg: EnrichedAggregateIR, idVar: string): readonly string[] {
+export function blobGetByIdLines(
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
+  idVar: string,
+): readonly string[] {
   const notFound = tsNotFoundThrow(agg.name, "id");
   // `deny write` → the in-app form is the constant `false`, so no row is ever
   // writable: answer not-found without loading (and without emitting the
   // `if (!(false))` a constant-condition lint would flag).
   if (writeScopeDeniesAll(agg)) {
     return [
-      `  async getById(id: ${idVar}): Promise<${agg.name}> {`,
+      `  async getById(id: ${idVar}): Promise<${storedRowType(agg, ctx)}> {`,
       `    // policy { deny write on ${agg.name} } — no row is in write scope.`,
       `    ${notFound}`,
       `  }`,
@@ -473,7 +479,7 @@ export function blobGetByIdLines(agg: EnrichedAggregateIR, idVar: string): reado
       ? [`    const currentUser = requireCurrentUser();`]
       : [];
   return [
-    `  async getById(id: ${idVar}): Promise<${agg.name}> {`,
+    `  async getById(id: ${idVar}): Promise<${storedRowType(agg, ctx)}> {`,
     ...bind,
     `    const found = await this.findById(id);`,
     `    if (!found) ${notFound}`,
@@ -494,8 +500,8 @@ export const PAGED_TAIL_PARAMS = [
 
 /** The wrapper type a paged find returns — identical on every saving shape,
  *  because the ROUTE contract (`<Agg>Paged`) does not vary with persistence. */
-export function pagedReturnType(aggName: string): string {
-  return `{ items: ${aggName}[]; page: number; pageSize: number; total: number; totalPages: number }`;
+export function pagedReturnType(row: string): string {
+  return `{ items: ${row}[]; page: number; pageSize: number; total: number; totalPages: number }`;
 }
 
 /** IN-MEMORY paging tail for a BLOB shape (`shape: document`, event-sourced
@@ -603,7 +609,8 @@ function documentFindMethod(
   const pred = findPredicate(agg, find, ctx);
   const isArray = find.returnType.kind === "array";
   const isOptional = find.returnType.kind === "optional";
-  const ret = isArray ? `${agg.name}[]` : isOptional ? `${agg.name} | null` : agg.name;
+  const stored = storedRowType(agg, ctx);
+  const ret = isArray ? `${stored}[]` : isOptional ? `${stored} | null` : stored;
   // Capability filter narrows `all` to the visible set BEFORE the find's own
   // predicate runs, so a find never returns a capability-hidden (soft-deleted)
   // record — UNLESS this find carries its own `ignoring` clause, in which case
@@ -652,7 +659,7 @@ function documentFindMethod(
     );
     const L = inMemoryPagedLocals(find.params);
     return lines(
-      `  async ${find.name}(${pagedAll}): Promise<${pagedReturnType(agg.name)}> {`,
+      `  async ${find.name}(${pagedAll}): Promise<${pagedReturnType(storedRowType(agg, ctx))}> {`,
       ...loadLines,
       `    const ${L.matched} = ${pred ? `${allExpr}.filter(${pred})` : allExpr};`,
       ...inMemoryPagedTailLines(agg, L, find),
@@ -743,13 +750,11 @@ export function entityFromDocFn(
           : `${c.name}: ${fromDoc}FromDoc(d.${c.name})`,
     );
   }
+  const instance = `${entity.name}._rehydrate({ ${entries.join(", ")} })`;
+  const root = isRoot ? (entity as EnrichedAggregateIR) : undefined;
   return lines(
-    versionedRoot
-      ? `function ${fnName}(d: ${docType(entity.name)}, rowVersion: number): ${entity.name} {`
-      : `function ${fnName}(d: ${docType(entity.name)}): ${entity.name} {`,
-    isRoot
-      ? `  return ${T.storedRow}(${entity.name}._rehydrate({ ${entries.join(", ")} }));`
-      : `  return ${entity.name}._rehydrate({ ${entries.join(", ")} });`,
+    `function ${fnName}(d: ${docType(entity.name)}${versionedRoot ? ", rowVersion: number" : ""}): ${root ? storedRowType(root, ctx) : entity.name} {`,
+    `  return ${root ? markLoaded(root, ctx, `${T.storedRow}(${instance})`) : instance};`,
     `}`,
   );
 }

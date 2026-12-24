@@ -28,6 +28,7 @@ import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
+import { markedWrites, saveOpening, storedRowType } from "../marked-rows.js";
 import { ownHandle } from "../own-handle.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "../paged-locals.js";
 import { synthProjectionFinds } from "../projection-finds.js";
@@ -294,7 +295,7 @@ export function renderMikroEmbeddedRepository(
         findParamBindings(f.params),
       );
       return lines(
-        `  async ${name}(${pagedParams}): Promise<{ items: ${agg.name}[]; page: number; pageSize: number; total: number; totalPages: number }> {`,
+        `  async ${name}(${pagedParams}): Promise<{ items: ${storedRowType(agg, ctx)}[]; page: number; pageSize: number; total: number; totalPages: number }> {`,
         `    const em = this.em.fork({ keepTransactionContext: true });`,
         // `globalThis.Set`: a model type named `Set` is imported into this module.
         `    const ${L.sortable} = new globalThis.Set<string>([${sortable}]);`,
@@ -314,7 +315,7 @@ export function renderMikroEmbeddedRepository(
     }
     if (isList) {
       return lines(
-        `  async ${name}(${params}): Promise<${agg.name}[]> {`,
+        `  async ${name}(${params}): Promise<${storedRowType(agg, ctx)}[]> {`,
         `    const em = this.em.fork({ keepTransactionContext: true });`,
         `    const rows = await em.find(${row}, ${readArgs(filter, ignoring ? `{ ${ignoring} }` : null)});`,
         dbg(f.name, "rows.length"),
@@ -329,7 +330,7 @@ export function renderMikroEmbeddedRepository(
     // drizzle path does; only a `T?` read answers null.
     const optional = f.returnType.kind === "optional" || f.returnType.kind === "union";
     return lines(
-      `  async ${name}(${params}): Promise<${optional ? `${agg.name} | null` : agg.name}> {`,
+      `  async ${name}(${params}): Promise<${optional ? `${storedRowType(agg, ctx)} | null` : storedRowType(agg, ctx)}> {`,
       `    const em = this.em.fork({ keepTransactionContext: true });`,
       `    const row = await em.findOne(${row}, ${readArgs(filter, mikroFindOneOptions(f, ignoring))});`,
       optional
@@ -385,7 +386,7 @@ export function renderMikroEmbeddedRepository(
     `    this.events = events;`,
     `  }`,
     "",
-    `  async findById(id: ${idVar}): Promise<${agg.name} | null> {`,
+    `  async findById(id: ${idVar}): Promise<${storedRowType(agg, ctx)} | null> {`,
     `    const em = this.em.fork({ keepTransactionContext: true });`,
     `    const row = await em.findOne(${row}, { id: id as string });`,
     `    if (row === null) {`,
@@ -398,9 +399,9 @@ export function renderMikroEmbeddedRepository(
     `    return loaded;`,
     `  }`,
     "",
-    ...mikroGetByIdLines(agg, idVar, row, ctx.aggregates),
+    ...mikroGetByIdLines(agg, ctx, idVar, row),
     "",
-    `  async findManyByIds(ids: ${idVar}[]): Promise<${agg.name}[]> {`,
+    `  async findManyByIds(ids: ${idVar}[]): Promise<${storedRowType(agg, ctx)}[]> {`,
     `    if (ids.length === 0) return [];`,
     `    const em = this.em.fork({ keepTransactionContext: true });`,
     `    const rows = await em.find(${row}, { id: { $in: ids as string[] } });`,
@@ -412,7 +413,7 @@ export function renderMikroEmbeddedRepository(
     "",
     // The unbounded list read an explicit list handler calls: every row, under
     // the entity's read filters.
-    `  async findAll(): Promise<${agg.name}[]> {`,
+    `  async findAll(): Promise<${storedRowType(agg, ctx)}[]> {`,
     `    const em = this.em.fork({ keepTransactionContext: true });`,
     `    const rows = await em.find(${row}, {}, { orderBy: { id: "ASC" } });`,
     `    return rows.map((row) => {`,
@@ -421,11 +422,11 @@ export function renderMikroEmbeddedRepository(
     `    });`,
     `  }`,
     "",
-    guarded
-      ? `  async save(aggregate: ${agg.name}${expectedParam(agg)}): Promise<void> {`
-      : versioned
-        ? `  async save(aggregate: ${agg.name}, expectedVersion?: number): Promise<void> {`
-        : `  async save(aggregate: ${agg.name}): Promise<void> {`,
+    saveOpening(
+      agg,
+      ctx,
+      guarded ? expectedParam(agg) : versioned ? ", expectedVersion?: number" : "",
+    ),
     ...attach,
     versioned && savedVersionDecl("    "),
     ...mikroSaveTxLines(
@@ -454,6 +455,8 @@ export function renderMikroEmbeddedRepository(
     `  }`,
     deleteMethod ? "" : null,
     deleteMethod || null,
+    "",
+    markedWrites(agg, ctx),
     ...findMethods.flatMap((m) => ["", m]),
     ...runMethods.flatMap((m) => ["", m]),
     "",

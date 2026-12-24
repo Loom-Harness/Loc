@@ -55,6 +55,26 @@ describe("a marked row", () => {
     store.remove(fresh);
   });
 
+  it("may have a field named like a mark", () => {
+    class Parcel {
+      loaded = false;
+      changed = 1;
+      fresh = "f";
+      removed: Date | null = null;
+    }
+    type ParcelRow = ReadOnlyRow<Parcel>;
+    // A mark that were a plain field would make each of these `never`.
+    const parcel = new Parcel() as Parcel & Loaded<ParcelRow>;
+    const loadedField: boolean = parcel.loaded;
+    const changedField: number = (parcel as unknown as Changed<ParcelRow>).changed;
+    const freshField: string = (parcel as unknown as New<ParcelRow>).fresh;
+    const removedField: Date | null = (parcel as unknown as Removed<ParcelRow>).removed;
+    expect([loadedField, changedField, freshField, removedField]).toEqual([false, 1, "f", null]);
+    // @ts-expect-error the fields do not stand in for the mark
+    const unmarked: Loaded<ParcelRow> = new Parcel();
+    expect(unmarked.loaded).toBe(false);
+  });
+
   it("is not made by hand or by copying", () => {
     // @ts-expect-error a domain object carries no mark
     store.save(new Order());

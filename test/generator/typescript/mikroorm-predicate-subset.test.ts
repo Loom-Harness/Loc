@@ -162,7 +162,7 @@ describe("a principal-referencing criterion read agrees with its caller", () => 
   it("the repository method reads the principal through the ambient accessor", async () => {
     const src = await file(PRINCIPAL, "c/doc.repository.ts");
     expect(src).toContain(
-      "async findMine(page?: { offset?: number; limit?: number }): Promise<Doc[]>",
+      "async findMine(page?: { offset?: number; limit?: number }): Promise<StoredDoc[]>",
     );
     expect(src).toContain("em.find(DocRow, { owner: requireCurrentUser().tenantId }");
     // The accessor import goes with it — omitting it is TS2304 in the

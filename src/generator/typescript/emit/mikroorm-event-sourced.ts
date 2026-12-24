@@ -22,6 +22,7 @@ import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { eventStreamMasked, mikroEventStreamMethod } from "../event-stream-read.js";
 import { eventLogRunMethods } from "../in-memory-run.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
+import { markedWrites, markLoaded, saveOpening, storedRowType } from "../marked-rows.js";
 import { ownHandle } from "../own-handle.js";
 import { synthProjectionFinds } from "../projection-finds.js";
 import { renderTsType } from "../render-expr.js";
@@ -113,7 +114,8 @@ export function renderMikroEventSourcedRepository(
       const { bind, all } = streamFindRows(agg, ctx, find);
       const isArray = find.returnType.kind === "array";
       const isOptional = find.returnType.kind === "optional";
-      const ret = isArray ? `${agg.name}[]` : isOptional ? `${agg.name} | null` : agg.name;
+      const stored = storedRowType(agg, ctx);
+      const ret = isArray ? `${stored}[]` : isOptional ? `${stored} | null` : stored;
       const selector = isArray
         ? pred
           ? `${all}.filter(${pred})`
@@ -130,7 +132,7 @@ export function renderMikroEventSourcedRepository(
         ).join(", ");
         const L = inMemoryPagedLocals(find.params);
         return lines(
-          `  async ${find.name}(${pagedAll}): Promise<${pagedReturnType(agg.name)}> {`,
+          `  async ${find.name}(${pagedAll}): Promise<${pagedReturnType(storedRowType(agg, ctx))}> {`,
           ...bind,
           "    const all = await this._loadAll();",
           `    const ${L.matched} = ${pred ? `${all}.filter(${pred})` : all};`,
@@ -176,7 +178,7 @@ export function renderMikroEventSourcedRepository(
     "    this.events = events;",
     "  }",
     "",
-    `  async findById(id: ${TT.Ids}.${agg.name}Id): Promise<${agg.name} | null> {`,
+    `  async findById(id: ${TT.Ids}.${agg.name}Id): Promise<${storedRowType(agg, ctx)} | null> {`,
     ...bindCaller(rowFilter),
     "    const em = this.em.fork({ keepTransactionContext: true });",
     `    const rows = await em.find(${eventRow}, { streamType: "${streamType}", streamId: id as string }, { orderBy: { version: "ASC" } });`,
@@ -184,15 +186,15 @@ export function renderMikroEventSourcedRepository(
     `    ${rowFilter ? "const inst =" : "return"} ${agg.name}._fromEvents(`,
     "      id,",
     "      rows.map((r) => rowToEvent({ type: r.type, data: r.data })),",
-    "    );",
+    `    ${markLoaded(agg, ctx, ")")};`,
     ...(rowFilter ? [`    return ${rowFilter} ? inst : null;`] : []),
     "  }",
     "",
-    ...mikroBlobGetByIdLines(agg, `${TT.Ids}.${agg.name}Id`),
+    ...mikroBlobGetByIdLines(agg, ctx, `${TT.Ids}.${agg.name}Id`),
     "",
-    `  async findManyByIds(ids: ${TT.Ids}.${agg.name}Id[]): Promise<${agg.name}[]> {`,
+    `  async findManyByIds(ids: ${TT.Ids}.${agg.name}Id[]): Promise<${storedRowType(agg, ctx)}[]> {`,
     "    if (ids.length === 0) return [];",
-    `    const out: ${agg.name}[] = [];`,
+    `    const out: ${storedRowType(agg, ctx)}[] = [];`,
     "    for (const id of ids) {",
     "      const found = await this.findById(id);",
     "      if (found) out.push(found);",
@@ -201,12 +203,12 @@ export function renderMikroEventSourcedRepository(
     "  }",
     "",
     // The unbounded list read: every stream of this aggregate, folded.
-    `  async findAll(): Promise<${agg.name}[]> {`,
+    `  async findAll(): Promise<${storedRowType(agg, ctx)}[]> {`,
     ...bindCaller(listFilter),
     `    return ${listFilter ? `(await this._loadAll()).filter((x) => ${listFilter})` : "this._loadAll()"};`,
     "  }",
     "",
-    `  async save(aggregate: ${agg.name}): Promise<void> {`,
+    saveOpening(agg, ctx),
     ...attach,
     "    const em = this.em.fork({ keepTransactionContext: true });",
     "    const pending = aggregate.pullEvents();",
@@ -264,7 +266,7 @@ export function renderMikroEventSourcedRepository(
     "    }",
     "  }",
     "",
-    `  private async _loadAll(): Promise<${agg.name}[]> {`,
+    `  private async _loadAll(): Promise<${storedRowType(agg, ctx)}[]> {`,
     "    const em = this.em.fork({ keepTransactionContext: true });",
     `    const rows = await em.find(${eventRow}, { streamType: "${streamType}" }, { orderBy: { streamId: "ASC", version: "ASC" } });`,
     "    const byStream = new Map<string, Events.DomainEvent[]>();",
@@ -273,8 +275,10 @@ export function renderMikroEventSourcedRepository(
     "      list.push(rowToEvent({ type: r.type, data: r.data }));",
     "      byStream.set(r.streamId, list);",
     "    }",
-    `    return [...byStream.entries()].map(([id, evs]) => ${agg.name}._fromEvents(${T.Ids}.${agg.name}Id(id), evs));`,
+    `    return [...byStream.entries()].map(([id, evs]) => ${markLoaded(agg, ctx, `${agg.name}._fromEvents(${T.Ids}.${agg.name}Id(id), evs)`)});`,
     "  }",
+    "",
+    markedWrites(agg, ctx),
     ...findMethods.flatMap((m) => ["", m]),
     ...eventLogRunMethods(agg, ctx).flatMap((m) => ["", m]),
     ...(readsStream ? ["", ...mikroEventStreamMethod(agg.name, eventRow, streamMasked)] : []),
