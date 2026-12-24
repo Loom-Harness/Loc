@@ -1472,6 +1472,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "The orchestrator seals every merged module before writing; a leftover part is an emitter-side ordering bug, not reachable from valid IR.",
   },
+  "src/generator/python/py-output.ts#spellingOf": {
+    invariant:
+      "The generator asks only for a module it has just set: the fragment recorder runs after the seal over the modules it placed, and the dispatch and workflow recorders sit inside the branch that sets their file. (src/generator/python/index.ts)",
+  },
   "src/generator/python/query-projections-builder.ts#keyCol": {
     guardedBy: [
       "loom.projection-groupby-key-not-columnar",
@@ -1484,6 +1488,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "The only transform is startOfDay → 'datetime.startOfDay', which SQLALCHEMY_INTRINSIC_SQL defines. (src/ir/util/projection-aggregate.ts:126-137; src/generator/python/find-predicate.ts:121)",
   },
 
+  "src/generator/python/render-expr.ts#renderCall": {
+    invariant:
+      "A `repo-read` call is lowered only for a domain-service body (`matchRepoRead` runs only where the lowering environment carries the service's repositories), and the one renderer of those bodies sets `queryMethod`. (src/ir/lower/lower-domain-service.ts, src/generator/python/emit/domain-service.ts)",
+  },
   "src/generator/python/workflow-eventsourced-emit.ts#corrIdClass": {
     invariant:
       "esWorkflowFoldBlock is only emitted when wf.correlationField is set, and that field is always the unique id-typed state field (unlike Java, verified with g5-es-wf-nocorr-python.ddd which generates cleanly). (src/generator/python/dispatch-builder.ts:271-275; src/ir/lower/lower-workflow.ts:151-152)",

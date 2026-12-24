@@ -866,7 +866,7 @@ function precondParams(st: { expr: ExprIR; message?: unknown }, rctx: PyRenderCo
 
 export function pyWorkflowStmtTarget(
   rctx: PyRenderContext,
-  ctx: EnrichedBoundedContextIR | undefined,
+  ctx: EnrichedBoundedContextIR,
   usedLets: ReadonlySet<string> | undefined,
   saveLines: PySaveLines,
   /** The body's write-scope requirement — present on a command body (a
@@ -879,10 +879,8 @@ export function pyWorkflowStmtTarget(
   /** The awaited criterion retrieval run capped at one row — the
    *  single-result read behind `Repo.find(<Criterion>)` in a `let` and an
    *  `if let`. */
-  const queryMethod = (retrieval: string): string => {
-    if (!ctx) throw new Error(`retrieval '${retrieval}' rendered outside a context`);
-    return DOMAIN_NAMES.python.op(queryMethodName(ctx, retrieval));
-  };
+  const queryMethod = (retrieval: string): string =>
+    DOMAIN_NAMES.python.op(queryMethodName(ctx, retrieval));
   const runFirstRow = (repoName: string, retrievalName: string, args: readonly ExprIR[]): string =>
     `await ${DOMAIN_NAMES.python.binding(repoName)}.${queryMethod(retrievalName)}(${[...args.map((a) => renderPyExpr(a, rctx)), "limit=1"].join(", ")})`;
   return {
@@ -928,7 +926,7 @@ export function pyWorkflowStmtTarget(
     projectionLet: (st, i) => {
       const v = DOMAIN_NAMES.python.binding(st.name);
       const p = { name: st.projectionName };
-      const scoped = (ctx?.projections ?? []).some(
+      const scoped = (ctx.projections ?? []).some(
         (x) => x.name === st.projectionName && foldTenancyFor(x) !== undefined,
       );
       const user = scoped ? ", current_user" : "";
