@@ -73,7 +73,7 @@
       "status": 400,
       "body": {
         "code": "problem.malformed-body",
-        "detail": "switching to an organization outside your own requires a reason of 1 to 200 characters in the x-access-reason header",
+        "detail": "switching to a tenant outside your own requires a reason of 1 to 200 characters in the x-access-reason header",
         "instance": "/api/orders",
         "status": 400,
         "title": "Bad Request",
@@ -87,7 +87,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the requested organization context is outside the caller's organization scope",
+        "detail": "the requested tenant context is outside the caller's tenant scope",
         "instance": "/api/orders",
         "status": 403,
         "title": "Forbidden",
@@ -101,7 +101,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the requested organization context is outside the caller's organization scope",
+        "detail": "the requested tenant context is outside the caller's tenant scope",
         "instance": "/api/orgs",
         "status": 403,
         "title": "Forbidden",
@@ -248,7 +248,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the caller has no active membership in the operating organization",
+        "detail": "the caller has no active membership in the operating tenant",
         "instance": "/api/orders",
         "status": 403,
         "title": "Forbidden",
@@ -276,7 +276,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the caller has no active membership in the operating organization",
+        "detail": "the caller has no active membership in the operating tenant",
         "instance": "/api/orgs/{id}/update",
         "status": 403,
         "title": "Forbidden",
