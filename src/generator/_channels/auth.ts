@@ -47,6 +47,11 @@ export function devPassword(storageName: string, user = ""): string {
   return user === "" ? `dev-${slug(storageName)}` : `dev-${slug(storageName)}-${user}`;
 }
 
+/** Gives the password one broker storage grants `user`.  Compose uses
+ *  {@link devPassword}; the chart passes a template expression, since a dev
+ *  password is public and must not reach a cluster. */
+export type BrokerPassword = (storageName: string, user?: string) => string;
+
 /** The per-deployable broker username — the deployable's service slug (the
  *  same name its compose service and database already use). */
 export function brokerUser(deployableName: string): string {
@@ -84,12 +89,17 @@ export function rabbitPasswordHash(password: string): string {
  *  name scope is what keeps one service out of another's queues. */
 /** The credentialed broker URL one deployable's binding rides in compose —
  *  see the module header for the per-transport scheme. */
-export function brokerUrl(binding: BrokerBinding, deployableName: string, svc: string): string {
+export function brokerUrl(
+  binding: BrokerBinding,
+  deployableName: string,
+  svc: string,
+  password: BrokerPassword = devPassword,
+): string {
   const user = brokerUser(deployableName);
-  const pass = devPassword(binding.storageName, user);
+  const pass = password(binding.storageName, user);
   switch (binding.transport) {
     case "redis":
-      return `redis://:${devPassword(binding.storageName)}@${svc}:6379`;
+      return `redis://:${password(binding.storageName)}@${svc}:6379`;
     case "rabbitmq":
       return `amqp://${user}:${pass}@${svc}:5672/${binding.topology.vhost}`;
     case "kafka":
@@ -143,7 +153,11 @@ export const RABBIT_DEFINITIONS_MOUNT = {
  *  scoped to each deployable's compiler-known resources (§7 — the
  *  derivable ACL).  Loaded at boot via `load_definitions`, which also
  *  suppresses the image's default open `guest` account. */
-export function renderRabbitDefinitions(sys: DeclaredSystemIR, storageName: string): string {
+export function renderRabbitDefinitions(
+  sys: DeclaredSystemIR,
+  storageName: string,
+  password?: BrokerPassword,
+): string {
   const grants = brokerGrants(sys, storageName);
   const topo = topologyOfSystem(sys);
   const { exchanges, queues, bindings } = rabbitTopology(sys, storageName);
@@ -152,8 +166,13 @@ export function renderRabbitDefinitions(sys: DeclaredSystemIR, storageName: stri
       vhosts: [{ name: topo.vhost }],
       users: grants.map((g) => ({
         name: g.user,
-        password_hash: rabbitPasswordHash(g.password),
-        hashing_algorithm: "rabbit_password_hashing_sha256",
+        // The broker hashes a plain password itself when it imports the file.
+        ...(password
+          ? { password: password(storageName, g.user) }
+          : {
+              password_hash: rabbitPasswordHash(g.password),
+              hashing_algorithm: "rabbit_password_hashing_sha256",
+            }),
         tags: [],
       })),
       permissions: grants.map((g) => ({
@@ -303,9 +322,13 @@ function rabbitTopology(
 
 /** The Kafka SASL/PLAIN JAAS line for the client listener — one
  *  `user_<name>="<pass>"` entry per granted deployable. */
-export function kafkaJaasConfig(sys: DeclaredSystemIR, storageName: string): string {
+export function kafkaJaasConfig(
+  sys: DeclaredSystemIR,
+  storageName: string,
+  password: BrokerPassword = devPassword,
+): string {
   const users = brokerGrants(sys, storageName)
-    .map((g) => ` user_${g.user}="${g.password}"`)
+    .map((g) => ` user_${g.user}="${password(storageName, g.user)}"`)
     .join("");
   return `org.apache.kafka.common.security.plain.PlainLoginModule required${users};`;
 }

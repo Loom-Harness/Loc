@@ -71,6 +71,23 @@ const BOOL: TypeIR = { kind: "primitive", name: "bool" };
 const USER_SHAPE: TypeIR = { kind: "entity", name: "__User__", declKind: "principal" };
 const TRUE: ExprIR = { kind: "literal", lit: "bool", value: "true" };
 const FALSE: ExprIR = { kind: "literal", lit: "bool", value: "false" };
+/** `currentUser.isSystem == true`: a principal term, so every query renderer
+ *  decides it once per request. */
+const SYSTEM_PRINCIPAL: ExprIR = {
+  kind: "binary",
+  op: "==",
+  left: {
+    kind: "member",
+    receiver: { kind: "ref", name: "currentUser", refKind: "current-user", type: USER_SHAPE },
+    member: PRINCIPAL_IS_SYSTEM,
+    receiverType: USER_SHAPE,
+    memberType: BOOL,
+  },
+  right: TRUE,
+  leftType: BOOL,
+  rightType: BOOL,
+  resultType: BOOL,
+};
 
 export type RowAccess = "read" | "write";
 
@@ -263,6 +280,23 @@ export function rowScopeParts(
     floor: anyOf([floor, ...rungs, ...scope.shares]),
     ...(reach !== undefined ? { reach: anyOf([reach, ...scope.shares]) } : {}),
   };
+}
+
+/** `scope` as a live backend applies it: its floor and its reach, each a
+ *  conjunct, with the system principal in the reach (its reach is everything;
+ *  its tenant lives only in the floor).  Undefined when no level rule narrows
+ *  the reach: the composite then is the floor and the rows the law admits
+ *  outside it, which `ignoring tenantOwned` drops whole. */
+export function splitRowScope(scope: RowScope): { floor: ExprIR; reach: ExprIR } | undefined {
+  const parts = rowScopeParts(scope);
+  if (parts?.reach === undefined) return undefined;
+  return { floor: parts.floor, reach: anyOf([SYSTEM_PRINCIPAL, parts.reach]) };
+}
+
+/** Both halves of a split scope as one predicate: a write's guard, which no
+ *  `ignoring` touches. */
+export function joinRowScope(split: { floor: ExprIR; reach: ExprIR }): ExprIR {
+  return allOf([split.floor, split.reach]);
 }
 
 /** The caller's reach on its own (no floor), or undefined when some arm
