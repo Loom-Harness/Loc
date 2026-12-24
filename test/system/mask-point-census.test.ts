@@ -64,7 +64,7 @@ type ReaderRole =
 /** How many files render a predicate they read off a field.  A renderer should
  *  be handed the predicate by the plan's mask point, so this may only shrink:
  *  lower it with each file that stops. */
-const MAX_RENDERERS = 6;
+const MAX_RENDERERS = 5;
 
 const READERS: Readonly<Record<string, ReaderRole>> = {
   "src/conformance/probes.ts": "probes",
@@ -267,7 +267,7 @@ describe("mask-point census: the plan decides where masks apply", () => {
   });
 
   it("stored events: every live emitter that reads one says what for", () => {
-    const files = ["src/generator/typescript", "src/platform/hono"].flatMap(sourceFiles);
+    const files = ["src/generator/typescript", "src/platform/hono"].flatMap(liveSourceFiles);
     expectReach("live emitters", files.length, 100);
     const readers = files.filter((f) => READS_STORED_EVENT.test(code(f)));
     expect(
