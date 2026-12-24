@@ -15,7 +15,6 @@ import type {
   Component,
   Create,
   Destroy,
-  EmitStmt,
   Expression,
   FunctionDecl,
   LValue,
@@ -28,10 +27,8 @@ import {
   isActionDecl,
   isAssignOrCallStmt,
   isCallSuffix,
-  isCommandHandler,
   isComponent,
   isDerivedProp,
-  isEmitStmt,
   isForStmt,
   isFunctionDecl,
   isIfLetStmt,
@@ -49,11 +46,9 @@ import {
   isTestBlock,
   isThisRef,
   isUi,
-  isWorkflow,
 } from "../generated/ast.js";
 import { isPatchStmt } from "../patch-stmt.js";
 import {
-  aggregateChainProperty,
   type Env,
   envForNode,
   findFunction,
@@ -63,7 +58,6 @@ import {
   lookupRootMember,
   makeEnv,
   paramType,
-  resolveTypeRef,
   stepInto,
   stepIntoNode,
   T,
@@ -76,8 +70,9 @@ import { typingFor } from "../typing/shared.js";
 import { isWalkerPrimitive } from "../walker-stdlib.js";
 import { canPromoteLiteralTo, checkRuleNaming, envForAggregate, pathString } from "./_shared.js";
 import { misfit, notBool } from "./branch-values.js";
-import { recordFieldTypes, resolveRecordDecl } from "./builder-call.js";
+import { resolveRecordDecl } from "./builder-call.js";
 import { modelContents } from "./model-contents.js";
+import { checkPatch, checkRowPatch } from "./patch-calls.js";
 import { type ArgAdmit, admitTestLiteral, checkCallArgs } from "./value-sites.js";
 
 /** An aggregate action whose body reuses operation-body statement
@@ -302,10 +297,6 @@ export function checkStatement(
     const next = new Map<string, { type: Ty; origin: AstNode }>();
     next.set(stmt.name, { type: t, origin: stmt });
     return makeEnv(env, next);
-  }
-  if (isEmitStmt(stmt)) {
-    checkEmit(stmt, env, accept);
-    return env;
   }
   if (isAssignOrCallStmt(stmt)) {
     checkAssignOrCall(stmt, agg, op, env, accept);
@@ -677,45 +668,6 @@ function checkLocalMemberCallStmt(lv: LValue, accept: ValidationAcceptor, admit?
 
 const PATCH_METHOD = "patch";
 
-/** `n.patch(cmd)`: in a `commandHandler`, one command, each of whose fields
- *  but the row's id names a field an update may write. */
-function checkRowPatch(row: Ty, lv: LValue, env: Env, accept: ValidationAcceptor): void {
-  if (row.kind !== "record" || row.shape.of !== "aggregate") return;
-  const agg = row.shape.ref;
-  const refuse = (reason: string): void =>
-    accept("error", diagMessage("loom.operation-patch#call", { label: "'patch'", reason }), {
-      node: lv,
-      code: "loom.operation-patch",
-    });
-  const [only] = lv.args;
-  const actual = only && !only.name && lv.args.length === 1 ? typeOf(only.value, env) : undefined;
-  const record =
-    actual?.kind === "record" && actual.shape.of === "payload" ? actual.shape.ref : undefined;
-  if (record?.kind !== "command" || !AstUtils.getContainerOfType(lv, isCommandHandler)) {
-    refuse("it takes one 'command', in a 'commandHandler'");
-    return;
-  }
-  for (const [name, type] of recordFieldTypes(record)) {
-    if (name === "id" || (type.kind === "id" && type.name === agg.name)) continue;
-    const field = aggregateChainProperty(agg, name);
-    if (!field) {
-      refuse(`field '${name}' of '${record.name}' names no field of '${agg.name}'`);
-      continue;
-    }
-    if (field.access && UNPATCHABLE.has(field.access)) {
-      refuse(`'${name}' is ${field.access}, which no update writes`);
-    }
-    if (field.provenanced) refuse(`'${name}' is provenanced; write it through an operation`);
-    const expected = resolveTypeRef(field.type);
-    const value = type.kind === "optional" ? type.inner : type;
-    if (expected.kind !== "unknown" && value.kind !== "unknown" && !isAssignable(value, expected)) {
-      refuse(
-        `field '${name}' of '${record.name}' is ${typeToString(type)}, '${agg.name}.${name}' is ${typeToString(expected)}`,
-      );
-    }
-  }
-}
-
 /** Operation/function-call ARGUMENTS inside a unit /
  *  integration `test` body (`let r = Claim.create(…)` then `r.bump("x")` on
  *  `bump(k: int)`).  A `test` body is not an aggregate operation, so neither
@@ -783,120 +735,6 @@ export function checkWorkflowBodyCallStmts(member: AstNode, accept: ValidationAc
     if (!lv.call || lv.tail.length < 1) continue;
     checkLocalMemberCallStmt(lv, accept);
   }
-}
-
-export function checkEmit(stmt: EmitStmt, env: Env, accept: ValidationAcceptor): void {
-  const ev = stmt.event?.ref;
-  if (!ev) return;
-  const declared = new Map(ev.fields.map((f) => [f.name, resolveTypeRef(f.type)] as const));
-  const seen = new Set<string>();
-  for (const f of stmt.fields) {
-    seen.add(f.name);
-    const expected = declared.get(f.name);
-    if (!expected) {
-      accept(
-        "error",
-        diagMessage("loom.emit-unknown-field", {
-          evName: ev.name,
-          f: f.name,
-          suggestion: nearestName(f.name, declared.keys()),
-        }),
-        {
-          node: f,
-          property: "name",
-          code: "loom.emit-unknown-field",
-        },
-      );
-      continue;
-    }
-    // Suppress on `unknown` like the sibling gates (`checkAssignOrCall`,
-    // `checkDerived`, …): an unresolvable value (e.g. a typo'd bare name)
-    // is reported once at its source by `checkUnknownNameRefs` /
-    // `checkUnknownMemberAccess`.  Without this guard `checkEmit` was the
-    // only typo catch in emit args, and it produced a second, misleading
-    // "expects X but got unknown" error (finding 1 / A2.2).
-    // Admit literal promotion (`amount: 5` into a `money` field) exactly as
-    // `checkPropertyDefault` / `checkDerived` / `:=` do — otherwise emit args
-    // reject the same ergonomic numeric-literal forms defaults accept (C1).
-    const bad = misfit(
-      f.value,
-      env,
-      (t, e) => isAssignable(t, expected) || canPromoteLiteralTo(e, expected),
-    );
-    if (bad) {
-      accept(
-        "error",
-        diagMessage("loom.emit-field-type", {
-          name: f.name,
-          expected: typeToString(expected),
-          actual: typeToString(bad.type),
-          branch: bad.branch,
-        }),
-        { node: f, property: "value", code: "loom.emit-field-type" },
-      );
-    }
-  }
-  // A workflow body's omission is reported once, by
-  // `loom.workflow-emit-missing-field`.
-  const inWorkflow = AstUtils.getContainerOfType(stmt, isWorkflow) !== undefined;
-  for (const [name, type] of declared) {
-    // An optional field left out is filled with `null` at lowering; a required
-    // one has no value to construct the event with.
-    if (!seen.has(name) && type.kind !== "optional" && !inWorkflow) {
-      accept("error", diagMessage("loom.emit-field-missing", { name }), {
-        node: stmt,
-        property: "event",
-        code: "loom.emit-field-missing",
-      });
-    }
-  }
-}
-
-/** The field access modifiers a request never writes on update. */
-const UNPATCHABLE = new Set(["immutable", "managed", "token", "internal"]);
-
-/** `patch(a, b)`: the body statement of `operation update`, naming every
- *  parameter once, each the same-named writable field.  A parameter left out
- *  of it would be required while the rest are optional, and a second
- *  operation name would leave the frozen backends' update seam behind. */
-function checkPatch(
-  stmt: AssignOrCallStmt,
-  agg: Aggregate,
-  op: ActionLike,
-  accept: ValidationAcceptor,
-): void {
-  const refuse = (reason: string, node: AstNode = stmt): void =>
-    accept("error", diagMessage("loom.operation-patch", { reason }), {
-      node,
-      code: "loom.operation-patch",
-    });
-  if (!isOperation(op) || op.name !== "update" || op.private || op.extern || op.returnType) {
-    refuse("it belongs to a public 'operation update(…)' that returns nothing");
-    return;
-  }
-  if (stmt.$container !== op) refuse("it stands at the top level of the body");
-  if (op.body.filter(isPatchStmt).indexOf(stmt) > 0) refuse("one body has one 'patch'");
-  const params = new Map(op.params.map((p) => [p.name, p] as const));
-  const named = new Set<string>();
-  for (const arg of stmt.target.args) {
-    const value = arg.value;
-    if (arg.name || !isNameRef(value) || !params.has(value.name)) {
-      refuse("each argument is the bare name of a parameter", arg);
-      continue;
-    }
-    const name = value.name;
-    if (named.has(name)) refuse(`'${name}' is named twice`, arg);
-    named.add(name);
-    const field = aggregateChainProperty(agg, name);
-    if (!field) {
-      refuse(`'${agg.name}' has no field '${name}'`, arg);
-    } else if (field.access && UNPATCHABLE.has(field.access)) {
-      refuse(`'${name}' is ${field.access}, which no update writes`, arg);
-    }
-    if (params.get(name)?.default) refuse(`parameter '${name}' has a default`, arg);
-  }
-  const unnamed = op.params.filter((p) => !named.has(p.name)).map((p) => p.name);
-  if (unnamed.length > 0) refuse(`it must name every parameter; missing: ${unnamed.join(", ")}`);
 }
 
 export function checkCallStmt(

@@ -90,7 +90,6 @@ export {
   checkAssignOrCall,
   checkCallStmt,
   checkComponentPropTypes,
-  checkEmit,
   checkOperation,
   checkStatement,
   checkStoreActionCallArgs,

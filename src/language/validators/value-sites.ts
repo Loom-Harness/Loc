@@ -16,6 +16,7 @@
 import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import type { DataSourceKind } from "../../ir/types/loom-ir.js";
+import { nearestName } from "../../util/edit-distance.js";
 import { repositoryName } from "../../util/naming.js";
 import { repositoryVerb } from "../../util/repository-contract.js";
 import { findVerb } from "../../util/resource-verbs.js";
@@ -29,6 +30,7 @@ import {
   type BuilderEntry,
   type CallArg,
   type DomainService,
+  type EmitStmt,
   type Expression,
   type IfStmt,
   isActionDecl,
@@ -41,11 +43,11 @@ import {
   isBuilderEntry,
   isCallSuffix,
   isCapability,
-  isCommandHandler,
   isComponent,
   isContainment,
   isDerivedProp,
   isDomainService,
+  isEmitStmt,
   isFunctionDecl,
   isIfStmt,
   isLetStmt,
@@ -66,6 +68,7 @@ import {
   isTestBlock,
   isTestE2E,
   isUi,
+  isWorkflow,
   type LValue,
   type MemberSuffix,
   type Model,
@@ -102,6 +105,7 @@ import { canPromoteLiteralTo } from "./_shared.js";
 import { type Misfit, misfit } from "./branch-values.js";
 import { recordFieldTypes, resolveRecordDecl } from "./builder-call.js";
 import { modelContents } from "./model-contents.js";
+import { checkPatchCall } from "./patch-calls.js";
 import { isCurrentTenantRead, isRegistryIdTy, isRowTenantId } from "./types.js";
 
 export function checkValueSites(model: Model, accept: ValidationAcceptor): void {
@@ -123,6 +127,7 @@ function siteCheck(node: AstNode): SiteCheck | undefined {
   if (isBuilderCall(node))
     return (env, accept, admit) => checkConstruction(node, env, accept, admit);
   if (isPostfixChain(node)) return (env, accept, admit) => checkCallChain(node, env, accept, admit);
+  if (isEmitStmt(node)) return (env, accept) => checkEmit(node, env, accept);
   if (isSendRhs(node)) return (env, accept) => checkSendFields(node, env, accept);
   if (isStateField(node)) return (env, accept, admit) => checkStateInit(node, env, accept, admit);
   if (isIfStmt(node)) return (env, accept) => checkCondition(node, env, accept);
@@ -369,6 +374,73 @@ function notCallable(
   const decl = ctx && contextMembers(ctx).find((m) => "name" in m && m.name === name);
   if (decl) return isAggregate(decl) ? "an aggregate" : undefined;
   return typingFor(at).index.enumsDeclaringValue(name, at).length > 0 ? "an enum value" : undefined;
+}
+
+function checkEmit(stmt: EmitStmt, env: Env, accept: ValidationAcceptor): void {
+  const ev = stmt.event?.ref;
+  if (!ev) return;
+  const declared = new Map(ev.fields.map((f) => [f.name, resolveTypeRef(f.type)] as const));
+  const seen = new Set<string>();
+  for (const f of stmt.fields) {
+    seen.add(f.name);
+    const expected = declared.get(f.name);
+    if (!expected) {
+      accept(
+        "error",
+        diagMessage("loom.emit-unknown-field", {
+          evName: ev.name,
+          f: f.name,
+          suggestion: nearestName(f.name, declared.keys()),
+        }),
+        {
+          node: f,
+          property: "name",
+          code: "loom.emit-unknown-field",
+        },
+      );
+      continue;
+    }
+    // Suppress on `unknown` like the sibling gates (`checkAssignOrCall`,
+    // `checkDerived`, …): an unresolvable value (e.g. a typo'd bare name)
+    // is reported once at its source by `checkUnknownNameRefs` /
+    // `checkUnknownMemberAccess`.  Without this guard `checkEmit` was the
+    // only typo catch in emit args, and it produced a second, misleading
+    // "expects X but got unknown" error (finding 1 / A2.2).
+    // Admit literal promotion (`amount: 5` into a `money` field) exactly as
+    // `checkPropertyDefault` / `checkDerived` / `:=` do — otherwise emit args
+    // reject the same ergonomic numeric-literal forms defaults accept (C1).
+    const bad = misfit(
+      f.value,
+      env,
+      (t, e) => isAssignable(t, expected) || canPromoteLiteralTo(e, expected),
+    );
+    if (bad) {
+      accept(
+        "error",
+        diagMessage("loom.emit-field-type", {
+          name: f.name,
+          expected: typeToString(expected),
+          actual: typeToString(bad.type),
+          branch: bad.branch,
+        }),
+        { node: f, property: "value", code: "loom.emit-field-type" },
+      );
+    }
+  }
+  // A workflow body's omission is reported once, by
+  // `loom.workflow-emit-missing-field`.
+  const inWorkflow = AstUtils.getContainerOfType(stmt, isWorkflow) !== undefined;
+  for (const [name, type] of declared) {
+    // An optional field left out is filled with `null` at lowering; a required
+    // one has no value to construct the event with.
+    if (!seen.has(name) && type.kind !== "optional" && !inWorkflow) {
+      accept("error", diagMessage("loom.emit-field-missing", { name }), {
+        node: stmt,
+        property: "event",
+        code: "loom.emit-field-missing",
+      });
+    }
+  }
 }
 
 /** `send <Record> { field: value }` — each value fits the record's field.  The
@@ -867,105 +939,6 @@ function reportCount(
   );
 }
 
-/** The two spellings only a `patch(…)` operation takes, and the one it
- *  refuses.  True when the call was judged here.
- *
- *  - `n.update(cmd)` in a `commandHandler`: the record's fields go to the
- *    same-named parameters, and which of them the request carried goes with
- *    them.  Every field but the row's id names a parameter.
- *  - `n.update(title: "x")`: a parameter left out keeps its value.
- *  - refused: an optional record field passed on its own.  It reads `null`
- *    both when the request omitted it and when it sent `null`. */
-function checkPatchCall(
-  params: Parameter[],
-  callArgs: readonly CallArg[],
-  env: Env,
-  label: string,
-  node: AstNode,
-  accept: ValidationAcceptor,
-  admit?: ArgAdmit,
-): boolean {
-  const refuse = (reason: string, at: AstNode): void =>
-    accept("error", diagMessage("loom.operation-patch#call", { label, reason }), {
-      node: at,
-      code: "loom.operation-patch",
-    });
-  const [only] = callArgs;
-  if (callArgs.length === 1 && only && !only.name) {
-    const actual = typeOf(only.value, env);
-    const record =
-      actual.kind === "record" && actual.shape.of === "payload" ? actual.shape.ref : undefined;
-    const first = params[0] ? paramType(params[0]) : undefined;
-    // A record that is itself the sole parameter's value is an ordinary argument.
-    const isThatParam =
-      params.length === 1 &&
-      first !== undefined &&
-      !misfit(only.value, env, (type) => isAssignable(type, first));
-    if (record && !isThatParam) {
-      if (record.kind !== "command" || !AstUtils.getContainerOfType(node, isCommandHandler)) {
-        refuse("only a 'command' is passed whole, and only from a 'commandHandler'", only);
-        return true;
-      }
-      const rowId = AstUtils.getContainerOfType(params[0]!, isAggregate)?.name;
-      for (const [name, type] of recordFieldTypes(record)) {
-        const param = params.find((p) => p.name === name);
-        if (!param) {
-          if (name !== "id" && !(type.kind === "id" && type.name === rowId)) {
-            refuse(`field '${name}' of '${record.name}' names no parameter`, only);
-          }
-          continue;
-        }
-        const expected = paramType(param);
-        const value = type.kind === "optional" ? type.inner : type;
-        if (
-          expected.kind !== "unknown" &&
-          value.kind !== "unknown" &&
-          !isAssignable(value, expected)
-        ) {
-          refuse(
-            `field '${name}' of '${record.name}' is ${typeToString(type)}, parameter '${name}' is ${typeToString(expected)}`,
-            only,
-          );
-        }
-      }
-      return true;
-    }
-  }
-  for (const arg of callArgs) {
-    const field = optionalRecordField(arg.value, env);
-    if (field) {
-      refuse(
-        `'${field}' is null both when the request left it out and when it sent null; pass the record itself`,
-        arg,
-      );
-    }
-  }
-  if (callArgs.length >= params.length || !callArgs.every((a) => a.name)) return false;
-  const seen = new Set<string>();
-  for (const arg of callArgs) {
-    const param = params.find((p) => p.name === arg.name);
-    if (!param || seen.has(param.name)) {
-      refuse(`'${arg.name}' ${param ? "is passed twice" : "names no parameter"}`, arg);
-      continue;
-    }
-    seen.add(param.name);
-    checkArgTypesPositional([param], [arg.value], env, label, accept, admit);
-  }
-  return true;
-}
-
-/** `cmd.note` where `note` is an optional field of a request record. */
-function optionalRecordField(value: Expression, env: Env): string | undefined {
-  if (!isPostfixChain(value) || value.suffixes.length !== 1 || !isNameRef(value.head))
-    return undefined;
-  const [suffix] = value.suffixes;
-  if (!suffix || !isMemberSuffix(suffix) || suffix.call) return undefined;
-  const base = typeOf(value.head, env);
-  if (base.kind !== "record" || base.shape.of !== "payload") return undefined;
-  const type = recordFieldTypes(base.shape.ref).get(suffix.member);
-  return type?.kind === "optional" ? `${value.head.name}.${suffix.member}` : undefined;
-}
-
 export function checkCallArgs(
   params: Parameter[],
   callArgs: readonly CallArg[],
@@ -975,9 +948,12 @@ export function checkCallArgs(
   accept: ValidationAcceptor,
   admit?: ArgAdmit,
 ): void {
+  // A call without a receiver runs inside the aggregate, which has no request.
   const onRow = !(isAssignOrCallStmt(node) && node.target.tail.length === 0);
-  if (isPatchOperation(params[0]?.$container) && onRow) {
-    if (checkPatchCall(params, callArgs, env, label, node, accept, admit)) return;
+  if (onRow && isPatchOperation(params[0]?.$container)) {
+    const checkArg = (param: Parameter, value: Expression): void =>
+      checkArgTypesPositional([param], [value], env, label, accept, admit);
+    if (checkPatchCall(params, callArgs, env, label, node, accept, checkArg)) return;
   }
   if (callArgs.length !== params.length) {
     reportCount(label, params.length, callArgs.length, node, accept);

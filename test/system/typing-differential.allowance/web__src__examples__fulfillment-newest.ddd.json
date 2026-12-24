@@ -1,4 +1,0 @@
-{
-  "web/src/examples/fulfillment-newest.ddd :: nobody-knows": {"n": 19, "why": "a cross-file name the one-file differential cannot resolve, read by both the aggregate and the handlers `api X with routes(of: S)` scaffolds (`cmd.<field>` of an imported type)"},
-  "web/src/examples/fulfillment-newest.ddd :: unknown{unresolved-type}": {"n": 12, "why": "a cross-file name the one-file differential cannot resolve, read by both the aggregate and the handlers `api X with routes(of: S)` scaffolds (`cmd.<field>` of an imported type)"}
-}

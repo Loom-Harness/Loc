@@ -31,7 +31,7 @@ system MoneyState {
     page Home {
       route: "/"
       state { total: money }
-      body: Stack { Heading { "Total" }, Text { total } }
+      body: Stack { Heading { "Total" }, Money { total } }
     }
   }
   deployable api {

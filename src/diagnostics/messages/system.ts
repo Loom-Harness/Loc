@@ -38,9 +38,7 @@ export const messages = {
     `\`use ${p.name} = …\` names a call on an api operation, \`<Api>.<operation>(args)\`, ` +
     `as in \`use order = SalesApi.getOrderById(id: id)\`; its parts read as ` +
     `\`${p.name}.data\`, \`${p.name}.isLoading\` and \`${p.name}.error\`.`,
-  // ----------------------------------------------------------------------
   // src/ir/validate/checks/page-call-checks.ts — a page's call on an api
-  // ----------------------------------------------------------------------
   "loom.api-call-unknown-operation": (p: { site: unknown; api: unknown; operation: unknown }) =>
     `${p.site} calls \`${p.api}.${p.operation}(…)\`, and api '${p.api}' routes no operation named ` +
     `'${p.operation}'.  A page names an operation by its operationId (\`shipOrder\`, \`getOrderById\`, ` +
@@ -80,6 +78,15 @@ export const messages = {
   }) =>
     `${p.site}: \`${p.api}.${p.operation}(…)\` takes the id of ${p.expected} as '${p.arg}', ` +
     `and is given a \`${p.got} id\`.`,
+  "loom.api-call-argument#wrong-type": (p: {
+    site: unknown;
+    api: unknown;
+    operation: unknown;
+    arg: unknown;
+    expected: unknown;
+    got: unknown;
+  }) =>
+    `${p.site}: \`${p.api}.${p.operation}(…)\` takes '${p.expected}' as '${p.arg}', and is given '${p.got}'.`,
   "loom.api-call-argument#missing": (p: {
     site: unknown;
     api: unknown;
@@ -164,9 +171,7 @@ export const messages = {
     `'auth: required', but '${p.name}' authenticates no one, so it has no caller credential ` +
     `to forward and every call would answer 401.  Add 'auth: required' to '${p.name}', or drop ` +
     `it on '${p.server}'.  A service credential for such callers is tracked in #4804.`,
-  // ----------------------------------------------------------------------
   // src/language/validators/datasource.ts
-  // ----------------------------------------------------------------------
   // --- the M-T9.56 drain of `datasource.ts` -------------------------------
   // Three codes for nine sites, because there are three RULES: the kind must
   // suit the storage, a knob must suit the kind, and a knob must suit the
