@@ -69,6 +69,7 @@ import {
   type Ui,
 } from "../language/generated/ast.js";
 import { lowerLanguage } from "../language/language-terms.js";
+import { originOf } from "../language/macro-origin.js";
 import {
   boundAggregate,
   type DeclaredTenancy,
@@ -1062,6 +1063,7 @@ function expandOneCall(
           userIdType: inv.userIdType,
           userFields: inv.userFields,
           servedLive: (context: string) => servedLive(inv, context),
+          roles: [...inv.Role.keys()],
         }),
       }),
     );
@@ -1502,6 +1504,14 @@ function mergeScopedMembers(
   const nameOf = (m: unknown): unknown =>
     (m as { $type?: unknown }).$type === "TestBlock" ? undefined : (m as { name?: unknown }).name;
   const isAreaNode = (m: unknown): boolean => (m as { $type?: unknown }).$type === "Area";
+  // The canonical (unnamed) `create` / `destroy` has no name to collide on,
+  // yet there is one per aggregate: an AUTHORED one replaces a synthesised one.
+  // Two synthesised ones both stay, so the validator refuses the pair — dropping
+  // either silently could swap a gated member for an ungated one.
+  const canonicalKind = (m: unknown): unknown => {
+    const { $type, name } = m as { $type?: unknown; name?: unknown };
+    return ($type === "Create" || $type === "Destroy") && name === undefined ? $type : undefined;
+  };
 
   for (const m of incoming) {
     const name = nameOf(m);
@@ -1518,6 +1528,11 @@ function mergeScopedMembers(
     } else if (typeof name === "string" && list.some((x) => nameOf(x) === name)) {
       // suppressed by an existing same-named member at this scope (an explicit
       // override-by-name, or a prior synthesised member) — drop it.
+    } else if (
+      canonicalKind(m) !== undefined &&
+      list.some((x) => canonicalKind(x) === canonicalKind(m) && !originOf(x as AstNode))
+    ) {
+      // replaced by the authored canonical member — drop it.
     } else {
       append(m);
     }
