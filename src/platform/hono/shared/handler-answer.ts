@@ -5,8 +5,7 @@
 // inside a transaction or as a `dispatch<Record>` entry unchanged; the route
 // alone hands the value to `answer()`.
 //
-// Two results do not go through here: an audit trail and an event stream
-// (`answersRaw`).
+// An event stream is no handler result: its own route answers it.
 
 import { ref } from "../../../generator/_imports/symbol.js";
 import { tsNamed } from "../../../generator/_imports/ts.js";
@@ -84,19 +83,9 @@ function answerEnv(ctx: EnrichedBoundedContextIR, home = ctx.name): AnswerEnv {
         return `${ref(tsNamed(NODE_MODULES.workflowWires, instanceWireName({ name })))}(${expr})`;
       throw new Error(`internal: a handler cannot answer ${kind} '${name}'`);
     },
-    auditEntry: () => {
-      throw new Error("internal: an audit trail is answered by its own reader");
-    },
+    // The history reader's entries are serialized (`history-query.ts`).
+    auditEntry: (expr) => expr,
   };
-}
-
-/** Whether a handler's result leaves outside `answered`: an audit trail's
- *  entries. */
-export function answersRaw(h: Handler): boolean {
-  let t = h.returnType;
-  while (t?.kind === "array" || t?.kind === "optional")
-    t = t.kind === "array" ? t.element : t.inner;
-  return t?.kind === "primitive" && t.name === "AuditEntry";
 }
 
 /** The aggregate that contains the part `name`, and whether the part is masked. */
@@ -331,7 +320,7 @@ export function refusalAnswers(er: EntryResult, ctx: BoundedContextIR, v: string
  *  context's record serializers have to cover. */
 export function handlerAnswers(ctx: EnrichedBoundedContextIR): TypeIR[] {
   return [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])].flatMap((h) =>
-    h.extern || !h.returnValue || !h.returnType || answersRaw(h) ? [] : [h.returnType],
+    h.extern || !h.returnValue || !h.returnType ? [] : [h.returnType],
   );
 }
 

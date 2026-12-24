@@ -12,6 +12,7 @@ import {
   writeGuard,
 } from "../save-precondition-repo.js";
 import { mikroPrecondition, storedColumn } from "../save-precondition-sql.js";
+import { rowGone } from "../saved-version.js";
 import { T } from "../ts-symbols.js";
 
 /** The insert-or-guarded-update of a root row, as save-body lines on `em`.
@@ -35,8 +36,11 @@ export function mikroPreconditionGuardedWrite(
     // so they bypass the read scope: an aggregate the caller loaded `ignoring` a
     // filter must still be savable, and a soft-deleted row must still be found
     // as existing (else the save would INSERT a duplicate key).
-    `    const existing = await em.findOne(${opts.tableRow}, { id: aggregate.id as string }, { filters: false });`,
+    // Locked, so a row that is there stays until the guarded update: finding
+    // nothing then means the precondition failed, not that the row went.
+    `    const existing = await em.findOne(${opts.tableRow}, { id: aggregate.id as string }, { filters: false, lockMode: ${T.LockMode}.PESSIMISTIC_WRITE });`,
     `    if (existing === null) {`,
+    rowGone("      ", `${T.isStored}(aggregate)`, agg.name),
     `      await em.insert(${opts.row}, ${opts.insertValues});`,
     `    } else {`,
     `      const affected = await em.nativeUpdate(${opts.row}, ${where}, ${opts.updateSet}, { filters: false });`,

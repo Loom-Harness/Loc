@@ -103,7 +103,7 @@ function openerLines(
   const insert = (pad: string, members: readonly string[]) => [
     usingMikro
       ? `${pad}await conn.insert(${T.provenanceRecordRowOf}.${ctx.name}.${agg.name}, {`
-      : `${pad}await conn.insert(${historyTableOf("provenance", ctx.name, agg.name, T.schema)}).values({`,
+      : `${pad}await conn.insert(${historyTableOf(ctx.name, agg.name, T.schema)}).values({`,
     ...members.map((m) => `${pad}  ${m}`),
     `${pad}});`,
   ];
@@ -127,7 +127,7 @@ function openerLines(
           "    },",
         ]
       : []),
-    ...(does.trail ? trailLines(ctx, agg, row, usingMikro, actors) : []),
+    ...(does.trail ? trailLines(ctx, agg, row, actors) : []),
     "  };",
     "}",
   ];
@@ -137,7 +137,6 @@ function trailLines(
   ctx: BoundedContextIR,
   agg: EnrichedAggregateIR,
   row: string,
-  usingMikro: boolean,
   actors: HistoryActorHosts | undefined,
 ): string[] {
   const tenant = resolvesHistoryActors(actors, ctx, agg) ? historyActorTenant(agg) : undefined;
@@ -146,12 +145,11 @@ function trailLines(
     db: "conn",
     eq: T.eq,
     id: "String(row.id)",
-    rows: "",
     schema: T.schema,
   };
   const rowType = `${history("AuditHistoryRow")}[]`;
   const select = (page?: HistoryPageSpelling): string[] => {
-    const [first, ...rest] = historyRowsExpr(ctx.name, agg, usingMikro, spelling, page);
+    const [first, ...rest] = historyRowsExpr(agg, spelling, page);
     return [`      const rows: ${rowType} = ${first}`, ...rest.map((l) => `      ${l}`)];
   };
   const resolved = tenant
@@ -177,7 +175,7 @@ function trailLines(
           ...notes,
           "     */",
           `    async trailPage(row: ${row}, page: number, pageSize: number): Promise<{ rows: ${rowType}; total: number }> {`,
-          `      const total = ${historyCountExpr(ctx.name, agg, usingMikro, spelling)};`,
+          `      const total = ${historyCountExpr(agg, spelling)};`,
           ...select({ limit: "pageSize", offset: "(page - 1) * pageSize" }),
           `      return { rows: ${resolved ? `await ${resolved}` : "rows"}, total };`,
           "    },",

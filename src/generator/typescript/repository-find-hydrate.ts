@@ -58,7 +58,7 @@ export function hydrateRootExpr(
   for (const c of agg.contains) {
     fields.push(`${c.name}`);
   }
-  return `${agg.name}._rehydrate({ ${fields.join(", ")} })`;
+  return `${T.storedRow}(${agg.name}._rehydrate({ ${fields.join(", ")} }))`;
 }
 
 /** Construct one value object from a child-collection row.  Each VO field
@@ -103,7 +103,7 @@ export function hydrateConcreteFromSharedRow(
   for (const c of agg.contains) {
     fields.push(`${c.name}: ${c.collection ? "[]" : "null"}`);
   }
-  return `${agg.name}._rehydrate({ ${fields.join(", ")} })`;
+  return `${T.storedRow}(${agg.name}._rehydrate({ ${fields.join(", ")} }))`;
 }
 
 function provHydrateEntries(fields: FieldIR[], rowVar: string): string[] {
@@ -367,5 +367,5 @@ export function hydrateRootForFindAllExpr(
       fields.push(`${c.name}: ${c.name}ByParent.get(${rowVar}.id) ?? null`);
     }
   }
-  return `${agg.name}._rehydrate({ ${fields.join(", ")} })`;
+  return `${T.storedRow}(${agg.name}._rehydrate({ ${fields.join(", ")} }))`;
 }

@@ -3,16 +3,12 @@ import { refType, tsImportSlot, tsNamed, tsPrivate } from "../../../generator/_i
 import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
 import { aggregateWireRef } from "../../../generator/typescript/aggregate-wire-names.js";
 import { nullishZod } from "../../../generator/typescript/codec-spelling.js";
-import {
-  HISTORY_PAGE_SCHEMA,
-  historyNeedsPrincipal,
-  historyPageReaderName,
-  historyReaderArgs,
-} from "../../../generator/typescript/emit/audit-history.js";
+import { HISTORY_PAGE_SCHEMA } from "../../../generator/typescript/emit/audit-history.js";
 import {
   renderCacheHit,
   renderCacheStore,
 } from "../../../generator/typescript/emit/by-id-cache.js";
+import { historyPageReaderRef } from "../../../generator/typescript/emit/history-query.js";
 import { EVENT_STREAM_METHOD } from "../../../generator/typescript/event-stream-read.js";
 import {
   aggregateModule,
@@ -95,7 +91,6 @@ import {
   answerLines,
   answerSchema,
   answersMasked,
-  answersRaw,
   MASK_USER,
   REFUSED,
   refusalAnswers,
@@ -741,24 +736,16 @@ function emitPagedRunHandler(
     ...(h.rateLimit ? [takeLine(h.rateLimit, ctx, paramExprs, "    ")] : []),
   );
   if (stream?.kind === "history-let") {
-    // The page reader beside the aggregate's history route: the row resolves
+    // The aggregate's history read, a page at a time: the row resolves
     // through the entity read (absent or out of scope → `null` → the getById
-    // 404), and masks and actors are applied as the whole trail's are.
+    // 404), and actors are resolved as the whole trail's are.
     const agg = ctx.aggregates.find((a) => a.name === stream.aggName);
     if (!agg) throw new Error(`internal: history read over unknown aggregate '${stream.aggName}'`);
-    const repoVar = DOMAIN_NAMES.ts.stem(stream.repoName);
     const id = renderExprWithParams(stream.id, paramExprs, "this");
-    const reader = ref(tsNamed(routesModule(agg.name), historyPageReaderName(agg)));
-    out.push(`    const ${repoVar} = ${openRepository(`${agg.name}Repository`, "db", "events")};`);
-    if (historyNeedsPrincipal(ctx.payloads, agg)) {
-      out.push(
-        `    const __historyUser = (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser") ?? null;`,
-      );
-    }
     out.push(
-      `    const result = await ${reader}(${historyReaderArgs(ctx.payloads, agg, "db", repoVar, id, "__historyUser")}, ${wireVar}.page, ${wireVar}.pageSize);`,
+      `    const result = await ${historyPageReaderRef(agg)}(db, ${id}, ${wireVar}.page, ${wireVar}.pageSize);`,
       `    if (!result) ${tsNotFoundThrow(agg.name, id)}`,
-      `    return __c.json(result, 200);`,
+      ...answerLines("result", 200),
       `  },`,
       `);`,
     );
@@ -1061,7 +1048,7 @@ function emitRouteHandler(
   const named = typedResponseName ?? scalar?.schema;
   /** The 200 schema, as its answer is typed. */
   const answeredAs = (schema: string): string =>
-    h.extern || !hasReturn || answersRaw(h) ? schema : answerSchema(schema, h.returnType, ctx);
+    h.extern || !hasReturn ? schema : answerSchema(schema, h.returnType, ctx);
   // A collection answer keeps a loose body but declares the array, so the
   // served document reads as the reference contract's list does.
   const answersList =
@@ -1608,16 +1595,12 @@ function emitRouteHandler(
   out.push(...announcer.exitSaves(savesOwedAtExit(h.statements, h.savesAtExit), "    "));
   out.push(...carried.tail);
   const idObject = success.body === "id-object";
-  const raw = answersRaw(h);
   const type = hasReturn ? h.returnType : undefined;
   const cachedId = cached && !idObject ? cachedIdExpr(cached) : undefined;
   const cachedType = ret && `ReturnType<typeof ${aggregateWireRef(ret.agg)}>`;
   const logsAnswer = emitTrace && answersObject(h, success.body);
   /** The lines that answer the serialized value held in `value`. */
-  const exits = (value: string): string[] =>
-    raw
-      ? [rawExit(value, scalar?.ts ?? looseCast)]
-      : exit(idObject ? answeredId(value) : value, logsAnswer);
+  const exits = (value: string): string[] => exit(idObject ? answeredId(value) : value, logsAnswer);
   /** A cached read's lines: a hit answers ahead of the body. */
   const hit = (): string[] =>
     cached && cachedId && cachedType
@@ -1643,7 +1626,7 @@ function emitRouteHandler(
         : renderExprWithParams(v, paramExprs, "this", readScope);
     out.push(
       ...maskBind(
-        !raw && sent === undefined && answersMasked(type, ctx),
+        sent === undefined && answersMasked(type, ctx),
         dispatchesRecord ? "dispatch" : "route",
       ),
     );
@@ -1657,7 +1640,7 @@ function emitRouteHandler(
       );
     }
     if (sent !== undefined) value = sentLocal(DOMAIN_NAMES.ts.binding(sent));
-    else if (raw || idObject) value = retExpr;
+    else if (idObject) value = retExpr;
     else {
       const spelled = absentIs404
         ? answered(peelNullable(type), "__found", ctx)

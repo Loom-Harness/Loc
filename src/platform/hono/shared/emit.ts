@@ -85,7 +85,10 @@ import {
   tsMoneyIntegerDigits,
 } from "../../../generator/typescript/codec-spelling.js";
 import { addTsExtensionsForNodeDebug } from "../../../generator/typescript/debug-imports.js";
-import { renderAuditHistoryModule } from "../../../generator/typescript/emit/audit-history.js";
+import {
+  renderAuditHistoryModule,
+  renderHistoryWire,
+} from "../../../generator/typescript/emit/audit-history.js";
 import {
   aggregateIsAudited,
   renderAuditStampHelper,
@@ -93,6 +96,7 @@ import {
 import { renderChannelsModule } from "../../../generator/typescript/emit/channels.js";
 import { renderDomainServices } from "../../../generator/typescript/emit/domain-service.js";
 import { renderHistoryActorsModule } from "../../../generator/typescript/emit/history-actors.js";
+import { renderHistoryQuery } from "../../../generator/typescript/emit/history-query.js";
 import { renderHistoryStore } from "../../../generator/typescript/emit/history-store.js";
 import { emitTypescriptMigrations } from "../../../generator/typescript/emit/migrations.js";
 import {
@@ -1351,7 +1355,7 @@ export function generateTypeScriptForContexts(
   const emitProvenance = contextsHaveProvenancedField(contexts);
   // The aggregates whose provenance rows this deployable writes, each against
   // its context's schema — the tables the schema module declares.
-  const provenanceTargets = historyTargets(contexts, system.sys, "provenance");
+  const provenanceTargets = historyTargets(contexts, system.sys);
 
   // Multi-context Hono deployables (e.g. acme's catalogWeb spanning
   // Catalog + CustomerMgmt) need the shared domain files to UNION
@@ -2379,6 +2383,12 @@ export function generateTypeScriptForContexts(
         agg.origin,
         construct,
       );
+      if (repo?.historyFind) {
+        const put = (category: "history-wire" | "history-query", text: string): void =>
+          place(ctx.name, category, agg.name, text, agg.origin, construct);
+        put("history-wire", renderHistoryWire(ctx.payloads, agg));
+        put("history-query", renderHistoryQuery(ctx, agg, usingMikro, databaseOfContext(ctx.name)));
+      }
       const eventStreamWire = buildEventStreamWireFile(agg, ctx);
       if (eventStreamWire)
         place(ctx.name, "event-stream-wire", agg.name, eventStreamWire, agg.origin, construct);
