@@ -54,6 +54,11 @@ import {
 import { localDeclarations } from "./local-decl.js";
 import { namedTypePosition, positionAdmits } from "./type-positions.js";
 
+/** An index manager that counts the changes to the symbols it holds. */
+export interface VersionedIndex {
+  readonly contentVersion: number;
+}
+
 /**
  * Custom scope provider that enforces aggregate-local visibility for
  * entity parts: a `Containment.partType` reference can only resolve to a
@@ -66,6 +71,7 @@ export class DddScopeProvider extends DefaultScopeProvider {
   private readonly documents: LangiumDocuments;
   private readonly locator: AstNodeLocator;
   private readonly projectScopes: WorkspaceCache<string, Scope>;
+  private indexVersion = -1;
 
   constructor(services: LangiumCoreServices) {
     super(services);
@@ -78,8 +84,19 @@ export class DddScopeProvider extends DefaultScopeProvider {
    *  document's, then its import closure's, then every other file's.  A
    *  workspace can hold a second declaration of a name (a copy of the model,
    *  another project), and linking into it leaves one project holding two
-   *  declarations of one name. */
+   *  declarations of one name.
+   *
+   *  A cached scope lives only as long as the index it was read from: an
+   *  update removes a document's symbols and re-indexes it a build phase
+   *  later, so a scope asked for in between is cached without them, and
+   *  nothing else clears the cache before something links against it. */
   protected override getGlobalScope(referenceType: string, context: ReferenceInfo): Scope {
+    const version = (this.indexManager as Partial<VersionedIndex>).contentVersion ?? 0;
+    if (version !== this.indexVersion) {
+      this.globalScopeCache.clear();
+      this.projectScopes.clear();
+      this.indexVersion = version;
+    }
     const root = AstUtils.findRootNode(context.container) as Model;
     const own = root.$document?.uri.toString();
     if (own === undefined) return super.getGlobalScope(referenceType, context);
