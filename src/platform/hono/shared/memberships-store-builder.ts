@@ -43,7 +43,7 @@ export function renderMembershipsStore(o: MembershipsStoreOptions): string {
   const sql = activeMembershipSql(o.sys, plan);
   const text = (param: string): string => sql.replace(/\{(user|org)\}/g, param);
   const isActive = usingMikro
-    ? `(await conn.fork().getConnection().execute(${JSON.stringify(text("?"))}, [user, org])) as unknown[]`
+    ? `(await conn.execute(${JSON.stringify(text("?"))}, [user, org])) as unknown[]`
     : `(await conn.execute(${T.sql}\`${text("${$1}")}\`)).rows as unknown[]`;
   const bind = usingMikro
     ? // The entity's tenant filter would narrow the update to the frame's org.

@@ -187,7 +187,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
     );
     const union = selects.join(" union ");
     const query = o.usingMikro
-      ? `(await ${conn}(${handle}).getConnection().execute(${JSON.stringify(union)}, [${[...union.matchAll(/\?::text/g)].map(() => "key").join(", ")}])) as { id: string }[]`
+      ? `(await ${conn}(${handle}).execute(${JSON.stringify(union)}, [${[...union.matchAll(/\?::text/g)].map(() => "key").join(", ")}])) as { id: string }[]`
       : `(await ${conn}(${handle}).execute(${T.sql}\`${union}\`)).rows as { id: string }[]`;
     const idType = `${T.Ids}.${agg.name}Id`;
     return [

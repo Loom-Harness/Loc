@@ -72,7 +72,7 @@ function isClosed(sys: SystemIR, plan: ClosableRegistry, usingMikro: boolean): s
   const text = (org: string): string =>
     `select 1 from ${registryTableSql(sys)} where "id" = ${org} and ${closed} limit 1`;
   const rows = usingMikro
-    ? `(await conn.getConnection().execute(${JSON.stringify(text("?"))}, [org], "all", conn.getTransactionContext())) as unknown[]`
+    ? `(await conn.execute(${JSON.stringify(text("?"))}, [org])) as unknown[]`
     : `(await conn.execute(${T.sql}\`${text("${org}")}\`)).rows as unknown[]`;
   return [
     "    /** The tenant's registry row is soft-deleted.  A tenant with no row is not closed. */",
@@ -93,17 +93,14 @@ function recordEntry(sys: SystemIR, usingMikro: boolean): string[] {
   const text = (t: string, param: string): string => t.replace(/\{(org|actor|reason)\}/g, param);
   const run = (t: string, mode: string): string =>
     usingMikro
-      ? `connection.execute(${JSON.stringify(text(t, "?"))}, [${accessRecordParams(t).join(", ")}], "${mode}", em.getTransactionContext())`
+      ? `em.execute(${JSON.stringify(text(t, "?"))}, [${accessRecordParams(t).join(", ")}], "${mode}")`
       : `tx.execute(${T.sql}\`${text(t, "${$1}")}\`)`;
   return [
     "    /** Record that `actor` entered `org`, giving `reason`: one row per day, counted. */",
     "    async recordEntry(actor: string, org: string, reason: string): Promise<void> {",
-    ...(usingMikro
-      ? [
-          "      await conn.fork().transactional(async (em) => {",
-          "        const connection = em.getConnection();",
-        ]
-      : ["      await conn.transaction(async (tx) => {"]),
+    usingMikro
+      ? "      await conn.fork().transactional(async (em) => {"
+      : "      await conn.transaction(async (tx) => {",
     `        await ${run(st.lock, "run")};`,
     `        const updated = (await ${run(st.update, "all")})${usingMikro ? "" : ".rows"} as unknown[];`,
     `        if (updated.length === 0) await ${run(st.insert, "run")};`,
