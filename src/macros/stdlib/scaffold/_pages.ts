@@ -11,6 +11,7 @@ import { declaredShapeOf } from "../../../language/binding-layout.js";
 import { headerCalls } from "../../../language/decl-header.js";
 import {
   type Api,
+  type Deployable,
   isDeployable,
   isProjection,
   isProperty,
@@ -65,16 +66,21 @@ function firstApiHandle(ui: Ui): string | undefined {
   return undefined;
 }
 
-/** Whether the ui is rendered by the reference pair (React on the shadcn pack) in every deployable
- *  that hosts it: page calls on an api render there only, so a scaffold on any other target keeps
- *  its aggregate-shaped reads. */
-function uiReadsThroughApis(ui: Ui): boolean {
-  const hosts = AstUtils.streamAllContents(AstUtils.findRootNode(ui))
+/** Every deployable that hosts the ui, found by name: macros run before linking. */
+export function uiHosts(ui: Ui): Deployable[] {
+  return AstUtils.streamAllContents(AstUtils.findRootNode(ui))
     .filter(isDeployable)
     .filter((d) =>
       [d.uiCompose?.ref, d.uiSugar?.ref, ...d.hosts].some((r) => r?.$refText === ui.name),
     )
     .toArray();
+}
+
+/** Whether the ui is rendered by the reference pair (React on the shadcn pack) in every deployable
+ *  that hosts it: page calls on an api render there only, so a scaffold on any other target keeps
+ *  its aggregate-shaped reads. */
+export function uiReadsThroughApis(ui: Ui): boolean {
+  const hosts = uiHosts(ui);
   return (
     hosts.length > 0 &&
     hosts.every((d) =>
