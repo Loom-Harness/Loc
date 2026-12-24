@@ -2012,7 +2012,8 @@ export function generateTypeScriptForContexts(
   };
   // The callee's key store, beside the app shell that mounts it.
   if (keepsKeys) {
-    out.set(NODE_FILES.idempotency, renderIdempotencyModule());
+    out.set(NODE_FILES.idempotency, renderIdempotencyModule(usingMikro ? "mikroorm" : "drizzle"));
+    out.set(NODE_FILES.requestTransaction, kitFile("node", NODE_FILES.requestTransaction));
     writeStore(
       NODE_FILES.idempotencyStore,
       renderIdempotencyStore(usingMikro ? "mikroorm" : "drizzle", systemTables),
