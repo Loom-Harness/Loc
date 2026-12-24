@@ -966,7 +966,15 @@ function emitRouteHandlerBody(
   // python (`operation_id=`) and java (method name) publish for the same route,
   // which the 5-way OpenAPI parity gate compares exactly.
   out.push(`    operationId: "${camelId(opHandler(h.name))}",`);
-  out.push(...commandMiddlewareLines(ctx, handlerEntryKey(h, ctx), "    "));
+  const routeRole = (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR) ? "query" : "command";
+  out.push(
+    ...commandMiddlewareLines(
+      ctx,
+      handlerEntryKey(h, ctx),
+      "    ",
+      bodyIsolation(handlerScope(h, routeRole), ctx, tenancyHost).level,
+    ),
+  );
   const reqParts: string[] = [];
   if (pathSlots.length > 0) {
     reqParts.push(

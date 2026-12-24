@@ -41,6 +41,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { AUTHZ_LADDERS, declaresE2e, DEV_CLAIMS, featureCases, mountsFileRoutes, otherTenantCredentials, resetDatabase, awaitOutboxDrained, sharedSystemCases, unauthorizedCredentials } from "./cases.mjs";
 import { copyHatches, writeCaseSource } from "./case-source.mjs";
+import { reportKeyedIsolation } from "./keyed-isolation.mjs";
 import { optInTestReset, stopServer, waitForPort, waitForPortFree } from "./proc.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
 import { makeCaseLoop } from "./case-loop.mjs";
@@ -476,4 +477,7 @@ await oidc?.stop();
 
 const wireBad = await wire.finish();
 
-process.exit(loop.finish(wireBad));
+// Two keyed requests at once, on both adapters, against this leg's Postgres.
+const keyedBad = only.length === 0 ? await reportKeyedIsolation(DATABASE_URL) : 0;
+
+process.exit(loop.finish(wireBad) || (keyedBad > 0 ? 1 : 0));
