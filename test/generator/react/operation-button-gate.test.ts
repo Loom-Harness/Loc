@@ -235,7 +235,9 @@ language D { term Order { plural: Orders } }
       "context Sales has handlers {\n      policy Managers(): bool = currentUser.role == manager",
     );
     expect(await detail(src)).toMatch(
-      /currentUser\.role === "manager"\)?\s*\?[\s\S]*orders-destroy/,
+      // The gate that wraps the Delete button itself: Update carries the same
+      // condition earlier on the page.
+      /currentUser\.role === "manager"\)?\s*\?\s*\(\s*<Button[^\n]*data-testid="orders-destroy"/,
     );
   });
 });

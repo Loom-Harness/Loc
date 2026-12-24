@@ -57,6 +57,7 @@ import {
   type ApiOperationParamIR,
   deriveContextOperations,
 } from "../util/api-surface.js";
+import { canonicalDestroy } from "../util/canonical-lifecycle.js";
 import {
   type ContractResponse,
   type ContractResponseField,
@@ -990,13 +991,18 @@ function operationFacts(
   agg: AggregateIR | undefined,
   serverOnlyRole: boolean,
 ): OperationFacts {
+  // The destroy route carries no operation: its gates are the canonical
+  // `destroy`'s.
+  if (op.kind === "destroy") {
+    const destroy = agg && canonicalDestroy(agg);
+    const gates = destroy ? clientActionGates(destroy, serverOnlyRole) : undefined;
+    return gates ? { clientGates: gates } : {};
+  }
   const domain = op.operation;
   if (!domain) return {};
   const optional = [...maskedPatchParams(domain)];
   const clientGates =
-    op.kind === "operation" || op.kind === "destroy"
-      ? clientActionGates(domain, serverOnlyRole)
-      : undefined;
+    op.kind === "operation" ? clientActionGates(domain, serverOnlyRole) : undefined;
   const paramDefaults =
     op.kind === "operation"
       ? domain.params.flatMap((p) => (p.default ? [{ name: p.name, value: p.default }] : []))
