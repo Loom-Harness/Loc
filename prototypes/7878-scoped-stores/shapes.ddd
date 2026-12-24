@@ -1,0 +1,69 @@
+// The storage shapes desk.ddd leaves out, tenant-owned: a document aggregate, an
+// event-sourced one, a folded projection and a query-time projection.
+system Shapes {
+  user { id: string  tenantId: string  role: string }
+  subdomain Core {
+    tenancy using Org
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent { name: string }
+    }
+    context Shop has handlers, multitenancy {
+      aggregate Cart is optimisticallyConcurrent, attributed, has crud {
+        title: string
+        total: int
+      }
+      aggregate Item has crud { sku: string  price: int }
+      projection ItemTotals {
+        items: int
+        total: int
+        from Item as i
+        select items = count(), total = sum(i.price)
+      }
+      projection CartTitles {
+        title: string
+        from Cart as c
+        select title = c.title
+      }
+    }
+    context Books has handlers, multitenancy {
+      event Opened is tenantOwned { ledger: Ledger id, owner: string }
+      event Paid is tenantOwned { ledger: Ledger id, amount: int }
+      aggregate Ledger persistedAs: eventLog {
+        owner: string
+        paid: int
+        create(owner: string) { emit Opened { ledger: id, owner: owner } }
+        operation pay(amount: int) { emit Paid { ledger: id, amount: amount } }
+        apply(e: Opened) { owner := e.owner  paid := 0 }
+        apply(e: Paid) { paid := paid + e.amount }
+      }
+      projection Balance keyed by ledger {
+        ledger: Ledger id
+        amount: int
+        on(e: Paid) { amount := e.amount }
+      }
+    }
+  }
+  api CoreApi has routes(of: Core)
+  storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource shopState { for: Shop, kind: state, use: primary, shape: { Cart: document } }
+  resource booksLog { for: Books, kind: eventLog, use: primary }
+  deployable d {
+    platform: node
+    contexts: [Directory, Shop, Books]
+    dataSources: [directoryState, shopState, booksLog]
+    serves: CoreApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+}
+language Domain {
+  term Org { plural: Orgs }
+  term Cart { plural: Carts }
+  term Ledger { plural: Ledgers }
+  term Item { plural: Items }
+  term ItemTotals { plural: ItemTotals }
+  term CartTitles { plural: CartTitles }
+  term Balance { plural: Balances }
+}

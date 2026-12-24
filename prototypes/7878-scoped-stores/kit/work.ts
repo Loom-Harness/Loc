@@ -12,7 +12,10 @@
 // for another caller.  Both are named `work`, so the outer one is out of reach.
 //
 // A `work` ends with the function it was handed to.  A store used after that
-// throws instead of writing on a connection some other request now holds.
+// throws instead of writing on a connection some other request now holds, for the
+// caller it was opened with.  This is the one guarantee here that is not a type:
+// a type cannot see a forgotten `await` or a callback that runs later.  Nothing
+// switches the check off.
 import type { Db } from "./store";
 
 /** An event, and where it was raised (the auth module's `EventOrigin`). */

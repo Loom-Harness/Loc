@@ -1,11 +1,12 @@
-// Turns the app `ddd generate system` writes for desk.ddd into one where every
+// Turns the app `ddd generate system` writes for desk.ddd (whole) or shapes.ddd
+// (repositories and projections, with the flag) into one where every
 // repository is opened with a `work` and nothing reads an ambient caller.
 //   node convert.mjs <generated deployable dir> <out dir> [--repositories-only]
 // With the flag it stops after the first conversion step: the repositories take
 // a `work`, and every caller hands them the ambient one (kit/ambient-work.ts).
 // Every rewrite must hit; a miss is an error, so the output is never half done.
 // It stands in for the emitters, which this branch does not touch.
-import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -61,8 +62,10 @@ export function openAmbientWork<Caller>(db: Db, caller: () => Caller, delivery: 
     ["  readonly caller: Caller;\n  readonly #db", "  readonly #caller: Caller;\n  get caller(): Caller {\n    return this.#caller;\n  }\n  readonly #db"],
     ["    this.caller = caller;", "    this.#caller = caller;"],
   );
+  if (!readFileSync(join(to, "platform/auth/middleware.ts"), "utf8").includes("const SERVICE_PRINCIPALS")) {
+    edit("platform/auth/callers.ts", [/\/\*\* `with currentUser = Janitor[\s\S]*?\n\}\n/, ""], ["SERVICE_PRINCIPALS, ", ""]);
+  } else edit("platform/auth/middleware.ts", ["const SERVICE_PRINCIPALS", "export const SERVICE_PRINCIPALS"]);
   edit("platform/auth/callers.ts", ["({ event, origin: raisedIn })", "({ event, origin: raisedIn, rowTenant })"], ["    correlationId: randomUUID(),\n", "    correlationId: randomUUID(),\n    currentUser: null,\n"]);
-  edit("platform/auth/middleware.ts", ["const SERVICE_PRINCIPALS", "export const SERVICE_PRINCIPALS"]);
 } else {
 // The middleware keeps sign-in and the value functions; everything that read or
 // opened an ambient caller goes.
@@ -103,12 +106,55 @@ edit(
   "platform/audit-stamp.ts",
   imports('import { actorOf, type SignedIn, stampedTenant } from "./auth/callers";'),
   [/import \{ requestContext \}[^\n]*\n|import type \{ User \}[^\n]*\n|import \{ ForbiddenError \}[^\n]*\n/g, ""],
-  [/(export function stampInsert\w+<[^(]*)\(row: T\): T \{[\s\S]*?\n\}/g,
-    "$1(row: T, caller: SignedIn): T {\n  const actorId = actorOf(caller) ?? NOBODY;\n  return { ...row, tenantId: stampedTenant(caller), createdBy: actorId, updatedBy: actorId };\n}"],
+  [/(export function stampInsert\w+<[^(]*)\(row: T\): T \{([\s\S]*?)\n\}/g, (_, head, body) =>
+    `${head}(row: T, caller: SignedIn): T {\n${body.includes("createdBy") ? "  const actorId = actorOf(caller) ?? NOBODY;\n" : ""}  return { ...row${body.includes("tenantId:") ? ", tenantId: stampedTenant(caller)" : ""}${body.includes("createdBy") ? ", createdBy: actorId, updatedBy: actorId" : ""} };\n}`],
   [/(export function stampUpdate\w+<[^(]*)\(row: T\)(: Partial<T> \{\n)[\s\S]*?(  const \{ tenantId)/g,
-    "$1(row: T, caller: SignedIn)$2  const actorId = actorOf(caller) ?? NOBODY;\n$3"],
+    "$1(row: T, caller: SignedIn)$2  const actorId = actorOf(caller) ?? NOBODY;\n$3", true],
   [/$/, '\nconst NOBODY = "00000000-0000-0000-0000-000000000000";\n'],
 );
+
+/** The projection stores open with a `work` like every other store: a read with
+ *  the caller's, a fold with one tenant's. */
+function projections() {
+  if (!existsSync(join(to, "host/projections.store.ts"))) return;
+  const orm = mikro ? "EntityManager" : HANDLE;
+  const tenant = readFileSync(join(to, "host/projections.store.ts"), "utf8").includes("within: TenantScope");
+  edit(
+    "host/projections.store.ts",
+    imports('import type { SignedIn } from "../platform/auth/callers";', 'import type { Work } from "../platform/work";'),
+    [/^import type \{ User \}[^\n]*\n/m, "", true],
+    [/import \{\n  type Db,[\s\S]*?\} from "\.\.\/platform\/store";/, `import { sqlOf, type ${tenant ? "TenantScope" : "SystemScope"} } from "../platform/store";`],
+    [/export function open(\w+)\(db: Db(?:, within: PrincipalScope<User>)?\) \{\n[^\n]*\n/g, "export function open$1(work: Work<SignedIn>) {\n"],
+    [/within\.tenant \?\? ""/g, 'work.caller.tenant ?? ""', true],
+    [/return \((await conn[^\n]*)\) as (\w+\[\]);/g, (_, q, t) => `return work.run(async (db) => (${q.replace("conn", `sqlOf<${orm}>(db)`)}) as ${t});`],
+    [/const rows = (await conn[^\n]*);/g, (_, q) => `const rows = await work.run(async (db) => ${q.replace("conn", `sqlOf<${orm}>(db)`)});`, mikro],
+    [/return \(\((await conn[^\n]*)\) \?\? undefined\) as ([^;]*);/g, (_, q, t) => `return work.run(async (db) => ((${q.replace("conn", `sqlOf<${orm}>(db)`)}) ?? undefined) as ${t});`, !mikro],
+    [/  db: Db,\n  within: TenantScope,\n|  db: Db,\n/, `  work: Work<${tenant ? "TenantScope" : "SystemScope"}>,\n`],
+    [/within\.tenant/g, "work.caller.tenant", true],
+    ...(mikro
+      ? [[/  const conn = sqlOf<EntityManager>\(db\)\.fork\(\);\n([\s\S]*?)\n\}/, "  await work.transaction((work) => work.run(async (db) => {\n  const conn = sqlOf<EntityManager>(db).fork({ keepTransactionContext: true });\n$1\n  }));\n}"],
+         ["conn.fork()", "conn.fork({ keepTransactionContext: true })", true], ["(db).fork()", "(db).fork({ keepTransactionContext: true })", true]]
+      : [[/  await sqlOf<[^\n]*\(db\)\.transaction\(async \(tx\) => \{\n([\s\S]*?)\n  \}\);\n\}/, `  await work.transaction((work) => work.run(async (db) => {\n    const tx = sqlOf<${orm}>(db);\n$1\n  }));\n}`]]),
+  );
+  // The callers are not converted, so they open the ambient work.
+  edit(
+    "host/projections.ts",
+    imports('import { ambientWork } from "../platform/auth/ambient-work";', 'import { withWork } from "../platform/work";', 'import { NoopDomainEventDispatcher } from "./events";', ...(tenant ? [] : ['import { systemScope } from "../platform/store";'])),
+    [/open(\w+)\(db(?:, principalScope\([^\n]*?\)\))?\)\./g, "open$1(ambientWork(db, NoopDomainEventDispatcher))."],
+    [/  const user = requireCurrentUser\(\);\n/g, "", true],
+    [/  await (foldInto\w+)\(db, (tenantScope\([^)]*\), )?([\s\S]*?\n  \})\);\n/g, (_, f, scope, rest) => `  await withWork(db, ${scope ? scope.slice(0, -2) : `systemScope("${f}")`}, QUIET, (work) => ${f}(work, ${rest}));\n`],
+    [/$/, "\n/** A fold raises nothing. */\nconst QUIET = { record: async () => [], deliver: async () => {} };\n"],
+  );
+  edit(
+    "host/query-projections.ts",
+    imports('import { ambientWork } from "../platform/auth/ambient-work";', 'import { sqlOf } from "../platform/store";', ...(mikro ? ['import { scopedRows } from "./entities";'] : [])),
+    [/new (\w+)Repository\((\w+), (\w+)\)/g, "new $1Repository(ambientWork($2, $3))", true],
+    [/(\n  _events: DomainEventDispatcher,[\s\S]*?\{\n)([\s\S]*?)\n\}/, (_, head, body) => `${head}  const work = ambientWork(db, _events);\n  return work.run(async (handle) => {\n${body
+      .replace("await db.select", `await sqlOf<${orm}>(handle).select`)
+      .replace("db.createQueryBuilder", "scopedRows(handle, work.caller).createQueryBuilder")
+      .replace(/Scope\(\)/, "Scope(work.caller)")}\n  });\n}`],
+  );
+}
 
 /** The registry read of the tenant switch, given the caller's home principal. */
 function rewriteBoot() {
@@ -121,9 +167,29 @@ function rewriteBoot() {
 }
 
 // ── repositories ────────────────────────────────────────────────────────────
-const contexts = { directory: ["org"], sales: ["order", "note", "deadLetter"] };
+const contexts = {};
+for (const dir of readdirSync(to, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== "node_modules")) {
+  const found = readdirSync(join(to, dir.name)).filter((f) => f.endsWith(".repository.ts")).map((f) => f.replace(".repository.ts", ""));
+  if (found.length) contexts[dir.name] = found;
+}
+/** An event-sourced save: append and raise in one transaction of the work. */
+function eventSourcedSave(text) {
+  return text.replace(/  async save\(aggregate: \w+\): Promise<void> \{\n[\s\S]*?_streamVersion[\s\S]*?\n  \}\n/, (save) => {
+    const raise = `await work.raise(raisedBy(work.caller, pending${save.includes("aggregate.tenantId") ? ", aggregate.tenantId" : ""}));`;
+    return save
+      .replace("    let dispatchAfterCommit = pending;\n    const origin = currentEventOrigin();\n", "")
+      .replace(/stamp(Insert\w+)\((\{[^}]*\})\)/, "stamp$1($2, this.work.caller)")
+      .replace(/await this\.db\.transaction\(async \(tx\) => \{\n( *)await tx(\.insert[^\n]*)\n[^\n]*\n/, (_, i, insert) => `await this.work.transaction(async (work) => {\n${i}await work.run((db) => sqlOf<Db>(db)${insert.replace(";", "")});\n${i}${raise}\n`)
+      // MikroORM: the rows are built first and written on the transaction's handle.
+      .replace("    const em = this.em.fork({ keepTransactionContext: true });\n", "    const rows: BooksEventRow[] = [];\n")
+      .replace("em.persist(r);", "rows.push(r);")
+      .replace("await em.flush();", `await this.work.transaction(async (work) => {\n          await work.run((db) => scopedRows(db, work.caller).persist(rows).flush());\n          ${raise}\n        });`)
+      .replace(/    const dispatchAll = [\s\S]*?\n    \} else \{[\s\S]*?\n    \}\n/, "")
+      .replace(/    for \(const event of pending\) \{\n      requestLog[\s\S]*?\n    \}\n/, "");
+  });
+}
 for (const [ctx, aggs] of Object.entries(contexts)) {
-  if (!mikro)
+  if (!mikro && existsSync(join(to, `${ctx}/read-scopes.ts`)))
     edit(
       `${ctx}/read-scopes.ts`,
       imports('import type { SignedIn } from "../platform/auth/callers";'),
@@ -149,9 +215,14 @@ for (const [ctx, aggs] of Object.entries(contexts)) {
       [/import \{ runInRowTenant \}[^\n]*\n/, "", true],
       [/$/, `\n/** ${A}'s rows, as \`work\`'s caller may see and write them. */\nexport function open${A}s(work: Work<SignedIn>): ${A}Repository {\n  return new ${A}Repository(work);\n}\n`],
       ...(mikro ? [] : [[/Scope\(\{/g, "Scope(this.work.caller, {", true], [/(\w+Scope)\(\)/g, "$1(this.work.caller)", true]]),
-      [/(stamp(?:Insert|Update)\w+)\((\{[^}]*\}|rootRow)\)/g, "$1($2, this.work.caller)", true],
+      [/(stamp(?:Insert|Update)\w+)\((\{[^}]*\}|rootRow|data)\)/g, "$1($2, this.work.caller)", true],
     );
-    let text = readFileSync(join(to, path), "utf8");
+    let text = eventSourcedSave(readFileSync(join(to, path), "utf8"))
+      .replace(/const currentUser = requireCurrentUser\(\);/g, "const currentUser = this.work.caller.user;")
+      .replace(/import \{ requireCurrentUser \}[^\n]*\n|import \{\n(?:  (?:requireCurrentUser|runInRowTenant|currentEventOrigin),\n)+\} from "\.\.\/platform\/auth\/middleware";\n/g, "");
+    // A MikroORM document save hands its events on after its transaction, so a
+    // durable one is not recorded with the row.  Give it the common shape first.
+    if (mikro) text = text.replace(/  async save\((aggregate: \w+, expectedVersion\?: number)\): Promise<void> \{\n    let savedVersion([\s\S]*?)\n    \}\);\n([\s\S]*?)\n    for \(const event of aggregate\.pullEvents\(\)\) \{[\s\S]*?\n    \}/, (_, args, inner, tail) => `  async save(${args}): Promise<void> {\n    const pendingEvents = aggregate.pullEvents();\n    let dispatchAfterCommit = pendingEvents;\n    let savedVersion${inner}\n      dispatchAfterCommit = (await runInRowTenant(aggregate.tenantId, async () => this.events.recordDurable?.(pendingEvents, em))) ?? pendingEvents;\n    });\n${tail}`);
     // `save` opens its transaction on the work, and raises inside it.
     text = text.replace(
       /  async save\(([\s\S]*?)\): Promise<void> \{\n([\s\S]*?)\n  \}\n/,
@@ -171,15 +242,15 @@ for (const [ctx, aggs] of Object.entries(contexts)) {
     );
     // Every other method runs its statements through `work.run`.
     text = text.replace(
-      /  async (\w+)\(([\s\S]*?)\): Promise<([\s\S]*?)> \{\n([\s\S]*?)\n  \}\n/g,
-      (all, name, args, ret, body) => {
+      /  (private )?async (\w+)\(([\s\S]*?)\): Promise<([\s\S]*?)> \{\n([\s\S]*?)\n  \}\n/g,
+      (all, hidden, name, args, ret, body) => {
         if (!/this\.(db|em)\b/.test(body)) return all;
         const handle = mikro ? "" : "      const conn = sqlOf<Db>(db);\n";
         const inner = body
           .replaceAll("this.db", "conn")
           .replaceAll("this.em.fork({ keepTransactionContext: true })", "scopedRows(db, this.work.caller)")
           .replaceAll("this.em.fork()", "scopedRows(db, this.work.caller)");
-        return `  ${name}(${args}): Promise<${ret}> {\n    return this.work.run(async (db) => {\n${handle}${inner}\n    });\n  }\n`;
+        return `  ${hidden ?? ""}${name}(${args}): Promise<${ret}> {\n    return this.work.run(async (db) => {\n${handle}${inner}\n    });\n  }\n`;
       },
     );
     if (/this\.(db|em|events)\b/.test(text)) throw new Error(`${path}: a statement still uses the old handle`);
@@ -211,8 +282,9 @@ export function scopedRows(db: Db, caller: SignedIn): EntityManager {
 // The first step ends here: each place that opened a repository hands it the
 // ambient work.
 if (bridge) {
-  for (const path of ["directory/dispatch.ts", "sales/dispatch.ts", "core-api/routes.ts", "host/app.ts", "host/seed.ts", "host/workflows.ts"])
-    edit(
+  projections();
+  for (const path of [...Object.keys(contexts).map((c) => `${c}/dispatch.ts`), "core-api/routes.ts", "host/app.ts", "host/seed.ts", "host/workflows.ts"])
+    if (existsSync(join(to, path)) && /new \w+Repository\(\w+, \w+\)/.test(readFileSync(join(to, path), "utf8"))) edit(
       path,
       imports('import { ambientWork } from "../platform/auth/ambient-work";'),
       [/new (\w+)Repository\((\w+), (\w+)\)/g, "new $1Repository(ambientWork($2, $3))"],

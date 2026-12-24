@@ -27,6 +27,7 @@ This folder is the evidence.
 | `defects.mjs` | plants one defect at a time and lists which results notice it |
 | `mistakes/refused.ts`, `tsc.mjs` | the mistakes `tsc` refuses, and proof that the marks are what refuses them |
 | `mistakes/kept.ts` | the option not taken: a type against keeping a repository |
+| `shapes.ddd`, `boot-shapes.mjs`, `run-shapes.sh` | the same for a document aggregate, an event-sourced one, a fold and two query-time projections (repositories converted, callers on the bridge) |
 | `cost.mjs` | response times, today and converted, in turns |
 | `results/` | what the runs answered |
 
@@ -36,13 +37,15 @@ root first):
 ```bash
 ./run.sh postgres://postgres@localhost:5432 /tmp/step10             # about a minute
 ./run.sh postgres://postgres@localhost:5432 /tmp/step10 --defects --cost
+./run-shapes.sh postgres://postgres@localhost:5432 /tmp/step10      # after run.sh
 ```
 
 ## Not shown
 
-- One model. No membership, partnership or closed tenants; no document, embedded or
-  event-sourced repositories; no projections, read ports, files, broker channels or
-  second database.
+- Two small models. No membership, partnership or closed tenants; no embedded
+  repositories, read ports, files, broker channels or second database.
+- In the MikroORM half of `shapes.ddd` the event-sourced context has no tenant: that
+  adapter refuses a tenant-owned event stream (`loom.target-unsupported`).
 - `convert.mjs` drops the partner check of an emit into another tenant. In this model
   the only such emit is the timer's, which is never checked.
 - The key middleware here has neither the claim fence nor the per-route isolation level
