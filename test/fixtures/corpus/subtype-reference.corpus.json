@@ -1,0 +1,8 @@
+{
+  "title": "a reference to a subtype refuses the id of a sibling subtype on the shared table",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "note": "node only: the frozen backends admit what the foreign key admits"
+}

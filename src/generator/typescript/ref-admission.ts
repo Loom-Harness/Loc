@@ -24,6 +24,7 @@ import {
   admittedReferences,
   type ForeignReference,
   type ScopedReference,
+  subtypeReferences,
 } from "../../ir/plan/ref-scope.js";
 import type {
   AggregateIR,
@@ -64,13 +65,25 @@ export interface ForeignProbe {
  *  declares. */
 const REFUSE = "danglingReferenceError";
 
+/** A same-context reference the save probes.  `kindOnly`: the target is global,
+ *  so only its subtype is asked, not the scope its reads carry. */
+interface OwnProbe {
+  ref: ScopedReference;
+  kindOnly: boolean;
+}
+
+const ownProbes = (agg: AggregateIR, ctx: BoundedContextIR): OwnProbe[] => [
+  ...admittedReferences(agg, ctx.aggregates).map((ref) => ({ ref, kindOnly: false })),
+  ...subtypeReferences(agg, ctx.aggregates).map((ref) => ({ ref, kindOnly: true })),
+];
+
 /** True when `agg`'s save probes at least one reference. */
 export function hasAdmittedReferences(
   agg: AggregateIR,
   ctx: BoundedContextIR,
   foreign: readonly ForeignProbe[] = [],
 ): boolean {
-  return admittedReferences(agg, ctx.aggregates).length > 0 || foreign.length > 0;
+  return ownProbes(agg, ctx).length > 0 || foreign.length > 0;
 }
 
 /** The aggregates whose tables the save's admission probes read, once each. */
@@ -79,7 +92,7 @@ export function admittedTargets(
   ctx: BoundedContextIR,
   foreign: readonly ForeignProbe[] = [],
 ): AggregateIR[] {
-  const names = new Set(admittedReferences(agg, ctx.aggregates).map((r) => r.target));
+  const names = new Set(ownProbes(agg, ctx).map((p) => p.ref.target));
   const own = ctx.aggregates.filter((a) => names.has(a.name));
   const others = [...new Map(probedHere(foreign).map((f) => [f.target.name, f.target])).values()];
   return [...own, ...others].filter((t) => !throughRepository(t));
@@ -112,9 +125,8 @@ export function refAdmissionLines(
   ctx: EnrichedBoundedContextIR,
   foreign: readonly ForeignProbe[] = [],
 ): string[] {
-  const refs = admittedReferences(agg, ctx.aggregates);
   const out: string[] = [];
-  refs.forEach((r, i) => {
+  ownProbes(agg, ctx).forEach(({ ref: r, kindOnly }, i) => {
     const target = ctx.aggregates.find((a) => a.name === r.target)!;
     const values = referencedIdsLocal(r.field, i);
     if (throughRepository(target)) {
@@ -125,7 +137,7 @@ export function refAdmissionLines(
     out.push(
       `      const ${values} = ${valuesExpr(r)};`,
       `      if (${values}.length > 0) {`,
-      `        const found = await tx.select({ id: ${table}.id }).from(${table}).where(and(inArray(${table}.id, ${values}), ${drizzleScopeFnName(target)}()));`,
+      `        const found = await tx.select({ id: ${table}.id }).from(${table}).where(and(inArray(${table}.id, ${values}), ${drizzleScopeFnName(target)}(${kindOnly ? "{ write: true }" : ""})));`,
       `        if (new ${jsGlobal("Set")}(found.map((row) => row.id as string)).size !== new ${jsGlobal("Set")}(${values}).size) throw ${REFUSE}();`,
       `      }`,
     );
@@ -242,7 +254,7 @@ export function mikroRefAdmissionLines(
   foreign: readonly ForeignProbe[] = [],
 ): string[] {
   const out: string[] = [];
-  admittedReferences(agg, ctx.aggregates).forEach((r, i) => {
+  ownProbes(agg, ctx).forEach(({ ref: r, kindOnly }, i) => {
     const values = referencedIdsLocal(r.field, i);
     const own = ctx.aggregates.find((a) => a.name === r.target)!;
     if (throughRepository(own)) {
@@ -252,7 +264,7 @@ export function mikroRefAdmissionLines(
     out.push(
       `    const ${values} = ${valuesExpr(r)};`,
       `    if (${values}.length > 0) {`,
-      `      const found = await em.count(${rowRef(rowClassOf(r.target))}, { id: { $in: [...new ${jsGlobal("Set")}(${values})] } });`,
+      `      const found = await em.count(${rowRef(rowClassOf(r.target))}, { id: { $in: [...new ${jsGlobal("Set")}(${values})] } }${kindOnly ? ", { filters: false }" : ""});`,
       `      if (found !== new ${jsGlobal("Set")}(${values}).size) throw ${REFUSE}();`,
       `    }`,
     );

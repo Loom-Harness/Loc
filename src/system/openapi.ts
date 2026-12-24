@@ -213,6 +213,15 @@ function nullable(s: Schema): Schema {
   return { anyOf: [s, { type: "null" }] };
 }
 
+/** `s` or null, where a caller may be answered null.  A frozen backend's
+ *  reference leaves a component reference as it is. */
+function nullableAnswer(s: Schema, live: boolean): Schema {
+  if (live && typeof s.$ref === "string") return { anyOf: [s, { type: "null" }] };
+  // A value set admits null only by listing it.
+  if (live && Array.isArray(s.enum)) return { ...nullable(s), enum: [...s.enum, null] };
+  return nullable(s);
+}
+
 /** The JSON Schema of a wire type, in one direction. */
 function schemaFor(t: TypeIR, dir: Direction, used: Used): Schema {
   if (t.kind === "union") return unionSchema(unionMembers(t.variants, used.ctx), used);
@@ -224,7 +233,7 @@ function schemaFor(t: TypeIR, dir: Direction, used: Used): Schema {
   const info = wireTypeInfo(t, dir === "response" ? "response" : "request");
   if (info.isNullable) {
     const s = schemaFor(peelNullable(t), dir, used);
-    return used.live && typeof s.$ref === "string" ? { anyOf: [s, { type: "null" }] } : nullable(s);
+    return nullableAnswer(s, used.live);
   }
   if (info.isCollection) return { type: "array", items: schemaFor(peelCollection(t), dir, used) };
   switch (info.refKind) {
@@ -341,7 +350,7 @@ function unionSchema(members: readonly UnionMember[], used: Used): Schema {
       } else if (m.shape === "record") {
         for (const f of m.fields) {
           const s: Schema = f.isId ? { type: "string" } : schemaFor(f.type, "response", used);
-          properties[f.name] = f.masked ? nullable(s) : s;
+          properties[f.name] = f.masked ? nullableAnswer(s, used.live) : s;
           if (!f.optional && !f.masked && f.type.kind !== "optional") required.push(f.name);
         }
       }
@@ -1148,7 +1157,8 @@ function queryRowSchema(p: ProjectionIR, doc: Document): Schema {
           : schemaFor(f.type, "response", doc.used);
     const absent = joined.has(f.name);
     const optional = f.optional || f.type.kind === "optional";
-    properties[f.name] = absent || (doc.used.live && optional) ? nullable(s) : s;
+    properties[f.name] =
+      absent || (doc.used.live && optional) ? nullableAnswer(s, doc.used.live) : s;
     if (!absent && (f.source === "id" || !optional)) required.push(f.name);
   }
   return { type: "object", properties, required };
@@ -1193,7 +1203,7 @@ function entityResponses(ctx: EnrichedBoundedContextIR, doc: Document): void {
       // An optional contained part is a row the record marks optional rather
       // than an optional type: the server answers `null` for an unset one.
       const unset = r.optional && doc.used.live && typeof s.$ref === "string";
-      properties[r.name] = unset ? { anyOf: [s, { type: "null" }] } : masked ? nullable(s) : s;
+      properties[r.name] = unset || masked ? nullableAnswer(s, doc.used.live) : s;
       if (!r.optional && !masked && r.type.kind !== "optional") required.push(r.name);
     }
     publish(doc, SCHEMA_NAMES.response(name), { type: "object", properties, required });

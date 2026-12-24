@@ -1221,7 +1221,9 @@ function renderEntity(
             ? [
                 "",
                 `  private ${createBodyName}(${[
-                  ...e.createParams.map((p) => `${p.name}: ${renderTsType(p.type)}`),
+                  ...e.createParams.map(
+                    (p) => `${DOMAIN_NAMES.ts.binding(p.name)}: ${renderTsType(p.type)}`,
+                  ),
                   ...(e.createUsesUser ? [`currentUser: ${TT.User}`] : []),
                 ].join(", ")}): void {`,
                 renderTsStatements(e.createBody, emitProvenance, {

@@ -1151,7 +1151,8 @@ export class Elaborator {
           const part = m.partType?.ref;
           if (!part) return Ty.unknown("unresolved-type");
           const t = Ty.record({ of: "part", ref: part });
-          return m.collection ? Ty.array(t) : t;
+          if (m.collection) return Ty.array(t);
+          return m.optional ? Ty.opt(t) : t;
         }
         if (isDerivedProp(m)) return this.resolveType(m.type, scope);
       }
@@ -2591,7 +2592,8 @@ export class Elaborator {
           const part = m.partType?.ref;
           if (!part) return Ty.unknown("unresolved-type");
           const t = Ty.record({ of: "part", ref: part });
-          return m.collection ? Ty.array(t) : t;
+          if (m.collection) return Ty.array(t);
+          return m.optional ? Ty.opt(t) : t;
         }
         if (isDerivedProp(m)) return this.resolveType(m.type, scope);
         if (isFunctionDecl(m)) {

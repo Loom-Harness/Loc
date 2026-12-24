@@ -3105,9 +3105,12 @@ function dataMemberRef(m: AstNode, name: string, isVo: boolean): ExprIR | undefi
   }
   if (isContainment(m) && m.name === name) {
     const partName = m.partType?.ref?.name ?? "Unknown";
+    const part: TypeIR = { kind: "entity", name: partName, declKind: "part" };
     const t: TypeIR = m.collection
-      ? { kind: "array", element: { kind: "entity", name: partName, declKind: "part" } }
-      : { kind: "entity", name: partName, declKind: "part" };
+      ? { kind: "array", element: part }
+      : m.optional
+        ? { kind: "optional", inner: part }
+        : part;
     return { kind: "ref", name, refKind: "this-prop", type: t };
   }
   if (isDerivedProp(m) && m.name === name) {

@@ -1,0 +1,391 @@
+{
+  "case": "subtype-reference",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/vans",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/presses",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/lines",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/lines/{id}",
+      "status": 200,
+      "body": {
+        "any": "<uuid>",
+        "id": "<volatile:key>",
+        "main": "<uuid>",
+        "name": "ok",
+        "stops": [],
+        "vans": [
+          "<uuid>"
+        ]
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/lines",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/lines",
+        "params": {
+          "type": "Site.Line"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/api/lines",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/lines",
+        "params": {
+          "type": "Site.Line"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/lines/{id}/stop",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/lines/{id}/stop",
+        "params": {
+          "type": "Site.Line"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/lines/{id}/stop",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/lines/{id}",
+      "status": 200,
+      "body": {
+        "any": "<uuid>",
+        "id": "<volatile:key>",
+        "main": "<uuid>",
+        "name": "ok",
+        "stops": [
+          {
+            "id": "<volatile:key>",
+            "van": "<uuid>"
+          }
+        ],
+        "vans": [
+          "<uuid>"
+        ]
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/lines",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "any": "<uuid>",
+            "id": "<volatile:key>",
+            "main": "<uuid>",
+            "name": "ok",
+            "stops": [
+              {
+                "id": "<volatile:key>",
+                "van": "<uuid>"
+              }
+            ],
+            "vans": [
+              "<uuid>"
+            ]
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/lines/{id}/update",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/lines/{id}/update",
+        "params": {
+          "type": "Site.Line"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/lines/{id}",
+      "status": 200,
+      "body": {
+        "any": "<uuid>",
+        "id": "<volatile:key>",
+        "main": "<uuid>",
+        "name": "ok",
+        "stops": [
+          {
+            "id": "<volatile:key>",
+            "van": "<uuid>"
+          }
+        ],
+        "vans": [
+          "<uuid>"
+        ]
+      }
+    },
+    {
+      "seq": 12,
+      "method": "DELETE",
+      "path": "/api/lines/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/vans/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/presses/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/vans/{id}",
+      "status": 200,
+      "body": {
+        "code": "V",
+        "id": "<volatile:key>",
+        "seats": 3
+      }
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/presses/{id}",
+      "status": 200,
+      "body": {
+        "code": "P",
+        "force": 6,
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/vans",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "code": "V",
+            "id": "<volatile:key>",
+            "seats": 3
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/presses",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "code": "P",
+            "force": 6,
+            "id": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/asset/{id}",
+      "status": 200,
+      "body": {
+        "code": "V",
+        "id": "<volatile:key>",
+        "seats": 3,
+        "type": "Van"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/asset",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "code": "V",
+            "id": "<volatile:key>",
+            "seats": 3,
+            "type": "Van"
+          },
+          {
+            "code": "P",
+            "force": 6,
+            "id": "<volatile:key>",
+            "type": "Press"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 21,
+      "method": "DELETE",
+      "path": "/api/vans/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 22,
+      "method": "DELETE",
+      "path": "/api/presses/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 23,
+      "method": "PATCH",
+      "path": "/api/vans",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/vans",
+        "instance": "/api/vans",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 25,
+      "method": "POST",
+      "path": "/api/vans",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/vans",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 26,
+      "method": "POST",
+      "path": "/api/lines/{id}/stop",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "van is required",
+            "pointer": "/van"
+          }
+        ],
+        "instance": "/api/lines/{id}/stop",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    }
+  ]
+}
