@@ -25,7 +25,7 @@ import {
   wireStatus,
   wireTitle,
 } from "../../../ir/util/wire-policy.js";
-import { API_BASE_PATH, AUTH_BASE_PATH } from "../../../util/api-base.js";
+import { API_BASE_PATH, AUTH_BASE_PATH, FILES_PATH } from "../../../util/api-base.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { RUNTIME_ENV } from "../../../util/runtime-wire-names.js";
@@ -409,6 +409,9 @@ export function renderHttpIndex(
      *  opt-in.  \`outbox\` is false on a deployable with no durable delivery. */
     testDelivery?: { settle: boolean; faults: boolean; outbox: boolean };
     authRequired?: boolean;
+    /** The browser signs in with a cookie (`auth { oidc }`), so a request that
+     *  carries it is checked for its origin. */
+    cookieSession?: boolean;
     /** The deployable's `tenant: path` source: the first path segment of a
      *  request that is a tenant id names the tenant and is stripped before routing. */
     tenantPath?: boolean;
@@ -465,7 +468,7 @@ export function renderHttpIndex(
 ): string {
   const authRequired = !!options.authRequired;
   const explicitRouters = options.explicitRouters ?? [];
-  // File upload/download — global `POST /files` + `GET /files/:key`
+  // File upload/download (M-T1.2) — global `POST /api/files` + `GET /api/files/:key`
   // over the deployable's bound objectStore adapter.  Absent → no import, no
   // routes (byte-identical).
   const fileUpload = options.fileUpload;
@@ -655,7 +658,7 @@ export function renderHttpIndex(
     ? [
         `  // File upload — multipart POST, stores raw bytes in the '${fileUpload.resource}' object store,`,
         `  // returns a FileRef { url, key, contentType, size } to persist on a File field.`,
-        `  app.post("/files", async (c) => {`,
+        `  app.post("${FILES_PATH}", async (c) => {`,
         `    const body = await c.req.parseBody();`,
         `    const file = body["file"];`,
         `    if (!(file instanceof File)) {`,
@@ -668,7 +671,7 @@ export function renderHttpIndex(
         `    return c.json(await ${files!.upload}(bytes, contentType), 201);`,
         `  });`,
         `  // File download — only to a caller entitled to the row that holds it.`,
-        `  app.get("/files/:key", async (c) => {`,
+        `  app.get("${FILES_PATH}/:key", async (c) => {`,
         `    const key = c.req.param("key");`,
         `    const obj = await ${files!.download}(db, events, key);`,
         // M-T6.39 — an absent object raises the app's ONE 404 producer instead of
@@ -876,6 +879,12 @@ export function renderHttpIndex(
       "      credentials: true,",
       "    }),",
       "  );",
+      ...(authRequired && options.cookieSession
+        ? [
+            "  // A page of another origin may not use the caller's session cookie.",
+            `  app.use("*", ${T.cookieOriginGuard}());`,
+          ]
+        : []),
       "  // An empty request body reads as `{}` on every route — so a",
       "  // parameterless command answers a body-less POST the way it answers `{}`.",
       '  app.use("*", emptyBodyAsEmptyObject);',

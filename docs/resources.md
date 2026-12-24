@@ -424,8 +424,8 @@ read its row, and on a provider host spelled in an emitter.
 
 ## Who reads an uploaded file
 
-A node deployable with a `File` field serves `POST /files` and
-`GET /files/{key}`. Both go through `host/files.store.ts`, the only module that
+A node deployable with a `File` field serves `POST /api/files` and
+`GET /api/files/{key}`. Both go through `host/files.store.ts`, the only module that
 touches those objects. The key is not a secret.
 
 | Ask | Answered when |
@@ -449,6 +449,11 @@ large table, use a contained part with one `File` each.
 The save is where a new key is checked, before anything is written. A field keeps
 the keys it already stores, whoever saves the row; a key moved to another field is
 a new one there.
+
+A client names a file by its `key` alone. The save writes the file's address, type
+and size from the upload, or from the row that already holds it, and ignores
+what the client sends for them. An answer derives the address from the key, so a
+row stored with another address still answers the right one.
 
 Every refused download is the same 404 as an unknown key. The server mints the
 key as `<tenant digest>~<uploader digest>~<uuid>`, so whoever can read a row
