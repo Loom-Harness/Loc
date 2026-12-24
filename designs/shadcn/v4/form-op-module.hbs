@@ -19,7 +19,7 @@ function {{opPascal}}OpModal({ mut{{#if recordVar}}, record{{/if}}{{#if gated}},
           <form
             onSubmit={form.handleSubmit(async (vals) => {
               try {
-                {{#if onResultSuccessJs}}const result = {{/if}}await mut.mutateAsync(vals);
+                {{#if onResultReadsResponse}}const result = {{/if}}await mut.mutateAsync(vals);
                 {{#if onResultSuccessJs}}{{{onResultSuccessJs}}}{{else}}sonnerToast.success({{{successMessage}}});
                 setOpen(false);{{/if}}
               } catch (e) {

@@ -82,7 +82,7 @@ import type {
   UiIR,
 } from "../../types/loom-ir.js";
 import type { OriginRef } from "../../types/origin.js";
-import { eachContextBody, entryName } from "../../util/bodies.js";
+import { allUiBodies, eachContextBody, entryName } from "../../util/bodies.js";
 import { bytesType } from "../../util/bytes-type.js";
 import { realtimeEventTypes } from "../../util/channels.js";
 import { registryContextName } from "../../util/current-tenant.js";
@@ -93,7 +93,7 @@ import { hasParamTerm } from "../../util/param-term.js";
 import { uiSignOutHosts } from "../../util/sign-out-effect.js";
 import { isPrincipalRoleRead } from "../../util/system-principal.js";
 import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
-import { walkExprDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
+import { walkExprDeep, walkStmtsDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
 import { forApiRead } from "../../util/wire-access.js";
 import { commandCreateEntryResult } from "../../util/workflow-command-route.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -614,6 +614,23 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           source: `${ctx.name}/projection/${p.name}`,
           origin: p.origin,
         })),
+  },
+  "match:okArm@ui": {
+    label: "an `Ok => …` arm on an operation that returns nothing",
+    ui: (ui) => {
+      const uses: ConstructUse[] = [];
+      allUiBodies(ui, (b) => {
+        if (b.form !== "stmts") return;
+        for (const top of b.stmts) {
+          walkStmtsDeep(top, (s) => {
+            if (s.kind === "variant-match" && s.arms.some((a) => a.ok)) {
+              uses.push({ what: `\`${entryName(b)}\``, source: ui.name, origin: undefined });
+            }
+          });
+        }
+      });
+      return uses;
+    },
   },
   "member:hiddenField@valueObject": {
     label: "an `internal` or `secret` value object field",

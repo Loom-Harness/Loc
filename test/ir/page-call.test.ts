@@ -409,7 +409,7 @@ system S {
       state { note: string = "" }
       action ship(id: Order id) {
         match await SalesApi.shipOrder(id: id, carrier: "dhl") {
-          Order o => { note := "ok" }
+          Ok => { note := "ok" }
           else => { note := "no" }
         }
       }

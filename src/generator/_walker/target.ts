@@ -658,6 +658,9 @@ export interface VariantMatchSpec {
   /** Pre-rendered `else`-arm body statements (the `match … { … else => … }`
    *  fallthrough), or undefined when the source had no `else`. */
   elseBody?: readonly string[];
+  /** The operation answers nothing: the `Ok` arm's statements, run when the
+   *  write succeeds, and `elseBody` when it is refused.  No result is read. */
+  okBody?: readonly string[];
 }
 
 /** The binding a target makes for one data access a body performs, produced by

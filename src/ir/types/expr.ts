@@ -502,6 +502,9 @@ export interface VariantArmBinding {
    *  (the generators have no context to re-derive it).  Absent on an arm
    *  lowering could not classify (a non-union subject). */
   isError?: boolean;
+  /** The `Ok => …` arm: success of an operation that answers nothing.  It names
+   *  no type (`varType` is `none`) and binds no value. */
+  ok?: true;
 }
 
 /** The fields the two call arms (`method-call`, `call`) share. */

@@ -80,8 +80,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // page's api call carries `paged` only on a list read that answers one page and
   // `responseType` only on an explicit route, `answersId` only on a `create` call,
   // and `tenantLink` only on a link to a link-only route in a ui with a tenant
-  // switcher.
-  "expr.ts": 43,
+  // switcher.  A variant arm carries `ok` only when it is the `Ok` arm of an
+  // operation that answers nothing.
+  "expr.ts": 44,
 
   // Kept: `AssociationIR.unchecked` is absent on a checked collection; the join table
   // reads it to leave the target column without a foreign key.  `UniqueKeyIR.ignoring`

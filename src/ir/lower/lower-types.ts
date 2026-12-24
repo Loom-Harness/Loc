@@ -871,3 +871,17 @@ export function markUnchecked(t: TypeIR): TypeIR {
       return t;
   }
 }
+
+/** `Ok` written as a match arm's variant, with no declared type of that name:
+ *  the success arm of an operation that answers nothing. */
+export function isOkArm(t: TypeAtom): boolean {
+  const base = t.base;
+  return (
+    !t.array &&
+    !t.optional &&
+    !t.ctors?.length &&
+    isNamedType(base) &&
+    base.target?.$refText === "Ok" &&
+    !base.target.ref
+  );
+}

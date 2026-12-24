@@ -99,6 +99,9 @@ const SORTED = [
    *  redacted where they leave (`projectionRowMasks`,
    *  `src/ir/plan/mask-points.ts`). */
   "mask:projectionRow@projection",
+  /** An `Ok => …` match arm in a page: the success arm of an operation that
+   *  answers nothing (`awaitsNothing`, `src/ir/plan/awaited-result.ts`). */
+  "match:okArm@ui",
   /** An `internal` / `secret` field on a value object: the live serializers
    *  leave it off every wire (`forApiRead` over the value object's fields). */
   "member:hiddenField@valueObject",
