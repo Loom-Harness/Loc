@@ -95,6 +95,7 @@ const TS_SYM = {
   reactionScope: tsNamed(NODE_MODULES.store, "reactionScope"),
   TenantScope: tsNamed(NODE_MODULES.store, "TenantScope"),
   tenantScope: tsNamed(NODE_MODULES.store, "tenantScope"),
+  admitFiles: tsNamed(NODE_MODULES.filesStore, "admitFiles"),
   openTimers: tsNamed(NODE_MODULES.timerStore, "openTimers"),
   startTimerScheduler: tsNamed(NODE_MODULES.scheduler, "startTimerScheduler"),
   channelPublishTee: tsNamed(NODE_MODULES.channels, "channelPublishTee"),

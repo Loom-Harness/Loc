@@ -8,8 +8,6 @@
 export const UNCONVERTED: readonly { readonly file: RegExp; readonly rows: string }[] = [
   { file: /^host\/query-projections\.ts$/, rows: "a query-time projection's sources" },
   { file: /^host\/workflows\.ts$/, rows: "workflow instances and the outbox" },
-  { file: /^host\/boot\.ts$/, rows: "the tenant registry" },
-  { file: /^host\/app\.ts$/, rows: "memberships" },
   { file: /(^|\/)([\w-]+\.)?routes\.ts$/, rows: "audit and provenance history" },
 ];
 

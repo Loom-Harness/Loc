@@ -82,6 +82,8 @@ export function buildRepositoryFile(
   /** An operation of `agg` raises events in another tenant
    *  (`aggregateCrossOrgEmits`): the save checks them and keeps their tenant. */
   crossOrg = false,
+  /** What the save checks before anything else (`attachCheckLines`). */
+  attach: readonly string[] = [],
   /** The tenant column whose view decides the rows' actors, for the audit store
    *  (`auditEntryActorTenant`). */
   actorTenant?: string,
@@ -183,7 +185,7 @@ export function buildRepositoryFile(
   // expressions.  Same hydration path as the array-return finds; filter is a
   // single `inArray`.
   const findManyByIdsM = findManyByIdsMethod(agg, ctx, filterPred, actorTenant);
-  const saveM = saveMethod(agg, ctx, emitTrace, foreign, crossOrg, membership);
+  const saveM = saveMethod(agg, ctx, emitTrace, foreign, crossOrg, attach, membership);
   // Hard delete — emitted only when the aggregate has a canonical `destroy`
   // (declared or via `crud`), so plain aggregates' repos are unchanged.
   const deleteM = canonicalDestroy(agg) ? deleteMethod(agg, ctx) : null;

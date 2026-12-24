@@ -1399,7 +1399,8 @@ export function countedEntryLines(
       .map((g) => target.hoistedGateLine(g, pad)),
   ];
   const own = repos.map(
-    (r) => `${pad}const ${handleOf(r.repoName)} = new ${r.aggName}Repository(db, events);`,
+    (r) =>
+      `${pad}const ${handleOf(r.repoName)} = ${openRepository(`${r.aggName}Repository`, "db", "events")};`,
   );
   return {
     gates: gates.length,

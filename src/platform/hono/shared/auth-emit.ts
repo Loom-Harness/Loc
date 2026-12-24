@@ -23,7 +23,6 @@ import {
 } from "../../../generator/typescript/layout.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
-import { accessRecord } from "../../../ir/plan/access-record.js";
 import { hostedClosableRegistry } from "../../../ir/plan/closed-org.js";
 import { systemHasCrossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
 import {
@@ -31,11 +30,12 @@ import {
   effectivePermissions,
   roleGrantsTable,
 } from "../../../ir/plan/effective-permissions.js";
+import { type MembershipBindPlan, membershipRole } from "../../../ir/plan/membership-role.js";
 import {
-  type MembershipBindPlan,
-  membershipAdmitsSwitch,
-  membershipRole,
-} from "../../../ir/plan/membership-role.js";
+  type OrgAdmission,
+  type OrgAdmissionRule,
+  orgAdmission,
+} from "../../../ir/plan/org-admission.js";
 import {
   copiesHomeOrg,
   copiesOperatingTenant,
@@ -146,9 +146,8 @@ export function emitAuthFiles(
   out.set(authFile("user-types"), renderUserTypes(sys.user, plan, membership));
   out.set(authFile("verifier"), renderVerifier());
   out.set(authFile("principal-copy"), renderPrincipalCopyModule(principalCopy(sys) ?? []));
-  // A switch to a tenant other than the home tenant records itself where the registry
-  // is hosted (the access record lives in the registry's context).
-  const recordsAccess = plan.registry !== undefined && accessRecord(sys) !== undefined;
+  // What admits a tenant other than the caller's own, and whether it is recorded.
+  const admission = orgAdmission(sys, hostedContextNames, tenantSource);
   const closable = hostedClosableRegistry(sys, hostedContextNames) !== undefined;
   out.set(
     authFile("middleware"),
@@ -160,8 +159,7 @@ export function emitAuthFiles(
       anonymous,
       membership,
       membershipExempt,
-      recordsAccess,
-      membershipAdmitsSwitch(sys, hostedContextNames) !== undefined,
+      admission,
       effectivePermissions(sys),
       membershipRole(sys)?.bind,
       {
@@ -667,8 +665,7 @@ function renderMiddleware(
   anonymous: readonly string[],
   membership: boolean,
   membershipExempt: readonly string[],
-  recordsAccess: boolean,
-  admitsMember: boolean,
+  admission: OrgAdmission | undefined,
   grants: EffectivePermissionsPlan | undefined,
   bindPlan: MembershipBindPlan | undefined,
   principals: PrincipalsSeam,
@@ -682,7 +679,9 @@ function renderMiddleware(
   shared = false,
 ): string {
   const tenantContext = plan.gate;
-  const host = !!plan.registry;
+  const host = admission !== undefined;
+  const recordsAccess = admission?.recorded ?? false;
+  const admitsMember = admission?.by.includes("activeMembership") ?? false;
   // A closed tenant is refused once the operating tenant is known and before the entry
   // is recorded or the principal attached.
   const refuseClosed = (org: string): string[] =>
@@ -875,6 +874,23 @@ export function registerOrgRegistry(registry: OrgRegistry): void {
 }
 `
     : "";
+  const admittedBy = (rule: OrgAdmissionRule): string[] => {
+    switch (rule) {
+      case "registryRow":
+        return ["if (await orgRegistry.canRead(requested)) return requested;"];
+      case "activeMembership":
+        return [
+          "if (await orgRegistry.isMember(userId, requested)) return requested;",
+          "// An invite this request's verified e-mail claims is bound first, so the",
+          "// switch admits the caller into the tenant that just invited them.",
+          "if ((await bindPendingInvites(principal)) && (await orgRegistry.isMember(userId, requested))) return requested;",
+        ];
+      default: {
+        const _exhaustive: never = rule;
+        return _exhaustive;
+      }
+    }
+  };
   const tenantContextSeam = tenantContext
     ? `${registrySeam}
 /** The request's operating tenant (\`currentTenant\`): the caller's
@@ -891,17 +907,13 @@ async function tenantContextFor(homeOrg: string, requested: string | undefined${
   ${named ? "" : 'if (homeOrg === "") return null;'}
   if (requested === homeOrg) return requested;
   ${
-    !host
+    !admission
       ? "return null;"
-      : admitsMember
-        ? `if (orgRegistry === null) return null;
-  if (await orgRegistry.canRead(requested)) return requested;
-  if (await orgRegistry.isMember(userId, requested)) return requested;
-  // An invite this request's verified e-mail claims is bound first, so the
-  // switch admits the caller into the tenant that just invited them.
-  if (!(await bindPendingInvites(principal))) return null;
-  return (await orgRegistry.isMember(userId, requested)) ? requested : null;`
-        : "return orgRegistry !== null && (await orgRegistry.canRead(requested)) ? requested : null;"
+      : [
+          "if (orgRegistry === null) return null;",
+          ...admission.by.flatMap(admittedBy),
+          "return null;",
+        ].join("\n  ")
   }
 }
 
@@ -1217,7 +1229,7 @@ function renderClosedOrgSeam(orgless: readonly string[]): string {
  *  reaches them. */
 const ORGLESS_ENTRY_ROUTES: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify(orgless)});
 
-/** The closed-tenant read (\`platform/tenants.store.ts\`), bound to the database
+/** The closed-tenant read (\`platform/orgs.store.ts\`), bound to the database
  *  by \`createApp\`. */
 let closedOrgs: ((org: string, handle?: unknown) => Promise<boolean>) | null = null;
 export function bindClosedOrgs(f: (org: string, handle?: unknown) => Promise<boolean>): void {
@@ -2472,7 +2484,7 @@ function renderCauseRecheck(
   ];
 }
 
-/** The cross-tenant emit runtime (`src/ir/plan/cross-tenant-emit.ts`): the tenant each
+/** The cross-tenant emit runtime (`src/ir/plan/cross-org-emit.ts`): the tenant each
  *  `with` frame was entered from, the partner check an emit inside it runs,
  *  and the origin its event is raised with. */
 function renderCrossOrgEmit(closable: boolean): string[] {

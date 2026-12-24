@@ -45,6 +45,11 @@
       "app": "projection-abstract-base/d",
       "finding": "tenancy read Shop GET /api/projections/units_ever",
       "why": "the projection reads `ignoring *`"
+    },
+    {
+      "app": "tenant-source-rung/d",
+      "finding": "tenancy read Member GET /api/access_records",
+      "why": "an access record names who entered the tenant, here a member of the other one (docs/tenancy.md)"
     }
   ],
   "refused": [

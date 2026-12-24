@@ -28,6 +28,8 @@ const WIRING: ReadonlySet<string> = new Set([
   NODE_FILES.hostIndex,
   NODE_FILES.seedCli,
   NODE_FILES.mikroConfig,
+  // It creates the tables, and compares the database with them.
+  NODE_FILES.migrate,
   // First-boot rows, written before anyone can call.
   NODE_FILES.seed,
 ]);

@@ -54,7 +54,7 @@ export function renderHistoryActorsModule(
     ? [
         `async function run(db: ${Db}, text: string, params: unknown[]): Promise<Row[]> {`,
         "  const { text: flat, values } = expand(text, params);",
-        `  return (await ${conn}.getConnection().execute(flat, values)) as Row[];`,
+        `  return (await ${conn}.execute(flat, values)) as Row[];`,
         "}",
       ]
     : [

@@ -23,6 +23,7 @@ import { ref } from "../../../generator/_imports/symbol.js";
 import { jsGlobal, refType, tsNamed } from "../../../generator/_imports/ts.js";
 import { LogEvents } from "../../../generator/_obs/log-events.js";
 import { tsInstantWire } from "../../../generator/typescript/codec-spelling.js";
+import { FILE_KEY_DIGEST_TS } from "../../../generator/typescript/file-keys.js";
 import { NODE_FILES, NODE_MODULES, resourceModule } from "../../../generator/typescript/layout.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import type {
@@ -35,7 +36,6 @@ import type {
 import { type DatabaseBinding, databaseEnvs } from "../../../ir/util/databases.js";
 import { lines } from "../../../util/code-builder.js";
 import { RUNTIME_ENV } from "../../../util/runtime-wire-names.js";
-import { FILE_KEY_DIGEST_TS } from "./files-store-builder.js";
 
 const quoted = (id: string): string => `"${id.replace(/"/g, '""')}"`;
 const tableSql = (t: TableName): string =>

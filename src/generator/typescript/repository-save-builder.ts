@@ -345,6 +345,8 @@ export function saveMethod(
   /** An operation of `agg` raises events in another tenant
    *  (`aggregateCrossOrgEmits`): the save checks them and keeps their tenant. */
   crossOrg = false,
+  /** What the save checks before anything else (`attachCheckLines`). */
+  attach: readonly string[] = [],
   /** `agg` is the system's membership table: a new pending row is checked
    *  against the tenant's rows for its address. */
   membership?: MembershipRolePlan,
@@ -396,6 +398,7 @@ export function saveMethod(
   body.push(...observe.inTx);
   return lines(
     saveSig,
+    ...attach,
     ...drainLines,
     ...observe.before,
     versioned && savedVersionDecl("    "),
