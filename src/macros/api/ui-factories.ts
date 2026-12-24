@@ -14,7 +14,9 @@ import type {
   BoolLit,
   CallArg,
   CallSuffix,
+  Component,
   Expression,
+  FrameClause,
   IntLit,
   Lambda,
   ListLit,
@@ -47,6 +49,8 @@ import {
   mkBoolLit,
   mkCallArg,
   mkCallSuffix,
+  mkComponent,
+  mkFrameClause,
   mkIntLit,
   mkLambda,
   mkListLit,
@@ -483,4 +487,59 @@ export function area(name: string, members: Array<Page | Area>): Area & UiMember
     _setContainer(m, a, "members", i);
   });
   return a as Area & UiMember;
+}
+
+/** A ui `component <name>() { action … { … }  body: … }` without parameters. */
+export function component(opts: {
+  name: string;
+  actions?: { name: string; stmts: Statement[] }[];
+  body: Expression;
+}): Component & UiMember {
+  const origin = _currentOrigin();
+  const decls = (opts.actions ?? []).map((a) => {
+    const node: ActionDecl = _tag(
+      mkActionDecl({
+        $type: "ActionDecl",
+        name: a.name,
+        params: [],
+        gates: [],
+        limits: [],
+        stmts: a.stmts,
+        audited: false,
+        extern: false,
+        private: false,
+      }),
+      origin,
+    );
+    a.stmts.forEach((st, i) => {
+      _setContainer(st, node, "stmts", i);
+    });
+    return node;
+  });
+  const c: Component = _tag(
+    mkComponent({
+      $type: "Component",
+      name: opts.name,
+      params: [],
+      extern: false,
+      decls,
+      body: opts.body,
+    }),
+    origin,
+  );
+  decls.forEach((d, i) => {
+    _setContainer(d, c, "decls", i);
+  });
+  _setContainer(opts.body, c, "body");
+  return c as Component & UiMember;
+}
+
+/** The ui's `frame: <markup>`. */
+export function frameClause(value: Expression): FrameClause & UiMember {
+  const f: FrameClause = _tag(
+    mkFrameClause({ $type: "FrameClause", extern: false, value }),
+    _currentOrigin(),
+  );
+  _setContainer(value, f, "value");
+  return f as FrameClause & UiMember;
 }
