@@ -1,6 +1,6 @@
 {
-  "kind": "refusal",
-  "why": "layout declarations, a page's layout: and a ui's explicit menu { } are refused by the language (loom.removed-layout, loom.removed-menu), so the frozen emitters' named-layout, route-group, nested-router and explicit-menu rendering is deleted; the default shell is unchanged",
-  "reviewUntil": "2027-01-16",
-  "hash": "703d819bf95e762e9810c276f83042cc366a9cf43f05d61837c318d531417750"
+  "kind": "flow-through",
+  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does.",
+  "reviewUntil": "2027-01-23",
+  "hash": "8713b5866d9d0f33df84e7fab2425e9f98093f980333fb1d8ec531f36a8a1199"
 }

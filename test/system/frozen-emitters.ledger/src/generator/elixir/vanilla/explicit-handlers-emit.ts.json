@@ -1,6 +1,6 @@
 {
-  "kind": "refusal",
-  "why": "workflow steps (step, undo, final) are refused as loom.workflow-steps-later-version and a command create that sends a command must be transactional, so the frozen emitters drop the step runner, undo stack and per-send commit and render a send only inside the body's transaction",
-  "reviewUntil": "2027-01-14",
-  "hash": "aa2d516188190bb5be3198725e62b2141c3c8211ce7fc01209d749d712686207"
+  "kind": "flow-through",
+  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does.",
+  "reviewUntil": "2027-01-23",
+  "hash": "d8b6bc0713e0dd9388c065685ebb638b0bb89baa97ee60690c224b1badd53ee4"
 }

@@ -1,6 +1,6 @@
 {
   "kind": "flow-through",
-  "why": "#7712: the synthesised repository is named by the shared repositoryName (plural, else <Agg>Repository); output is unchanged for declared plurals (frozen-output lock). Supersedes the ReadRepo rename entry for these two files.",
-  "reviewUntil": "2027-01-21",
-  "hash": "2d19a5aef1adf54a63bc00e2b18ae85d543941c141b9c9e4e6121c5371a76e99"
+  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does.",
+  "reviewUntil": "2027-01-23",
+  "hash": "d1028d137d343b99061b544a0aa50255d88bf28c95a919886f30f442186e6e47"
 }

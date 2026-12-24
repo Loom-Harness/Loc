@@ -1,6 +1,6 @@
 {
   "kind": "flow-through",
-  "why": "Generated names read as words (#7747): the shared API client, form runtime and pack templates name their locals, hooks and search schemas once for every frontend, so the frozen ones follow; names only, no new rendering",
+  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does.",
   "reviewUntil": "2027-01-23",
-  "hash": "568c2551e5e134bb69a683805836ddc43a4c2b78dc18459fa57138349ed18fd0"
+  "hash": "4cf3f382c8bae3f9b76b5d316e0804c65db33b075fe078e7ab10bc0946b97016"
 }
