@@ -380,7 +380,7 @@ function valueObjectInvariantErrorTs(domainFloorCodes: boolean): string {
  *  a named rule, its identity-key code. */
 export class ValueObjectInvariantError extends DomainError {
   readonly valueObject: string;
-  constructor(valueObject: string, message: string, code?: string, params?: Record<string, unknown>) {
+  constructor(valueObject: string, message: string, code?: string, params?: ${refType(tsNamed(NODE_MODULES.problemParamsType, "ProblemParams"))}) {
     super(message, "invariant", code, "", params);
     this.name = "ValueObjectInvariantError";
     this.valueObject = valueObject;
@@ -394,8 +394,8 @@ export class ValueObjectInvariantError extends DomainError {
 export class ValueObjectInvariantError extends DomainError {
   readonly valueObject: string;
   readonly code: string | undefined;
-  readonly params: Record<string, unknown> | undefined;
-  constructor(valueObject: string, message: string, code?: string, params?: Record<string, unknown>) {
+  readonly params: ${refType(tsNamed(NODE_MODULES.problemParamsType, "ProblemParams"))} | undefined;
+  constructor(valueObject: string, message: string, code?: string, params?: ${refType(tsNamed(NODE_MODULES.problemParamsType, "ProblemParams"))}) {
     super(message, "invariant");
     this.name = "ValueObjectInvariantError";
     this.valueObject = valueObject;
@@ -433,11 +433,11 @@ function domainErrorTs(domainFloorCodes: boolean): string {
   readonly pointer: string | undefined;
   /** The values of the identifiers the rule reads — the wire \`params\` a
    *  client fills the rule's message placeholders from. */
-  readonly params: Record<string, unknown> | undefined;
+  readonly params: ${refType(tsNamed(NODE_MODULES.problemParamsType, "ProblemParams"))} | undefined;
   /** The refusal's wire class code: the domain floor, or the
    *  arithmetic-overflow class a checked integer result raises. */
   readonly problemCode: string;
-  constructor(message: string, kind?: DomainErrorKind, code?: string, pointer?: string, params?: Record<string, unknown>, problemCode: string = ${JSON.stringify(wireCode("domain-floor"))}) {
+  constructor(message: string, kind?: DomainErrorKind, code?: string, pointer?: string, params?: ${refType(tsNamed(NODE_MODULES.problemParamsType, "ProblemParams"))}, problemCode: string = ${JSON.stringify(wireCode("domain-floor"))}) {
     super(message);
     this.name = "DomainError";
     this.kind = kind;
@@ -966,7 +966,7 @@ const TYPED_CODES: ReadonlySet<string> = new ${jsGlobal("Set")}([${typedCodes.jo
 /** A refusal body's \`params\` member: the values given, else — for a refusal
  *  that concerns one aggregate — the identity key of the aggregate the request
  *  path addresses; absent when there is neither. */
-export function problemParams(code: string, path: string, params?: Record<string, unknown>): { params?: Record<string, unknown> } {
+export function problemParams(code: string, path: string, params?: ${refType(tsNamed(NODE_MODULES.problemParamsType, "ProblemParams"))}): { params?: ${refType(tsNamed(NODE_MODULES.problemParamsType, "ProblemParams"))} } {
   if (params) return { params };
   if (!TYPED_CODES.has(code)) return {};
   const segments = path.split("/").filter((s) => s !== "");
@@ -1471,6 +1471,7 @@ export function generateTypeScriptForContexts(
   // carriage rides on a named aggregate rule the same way.
   const emitVoInvariant = hasValueObjectInvariants(merged);
   const emitDomainFloorCodes = nodeHasDomainFloorMessages(merged);
+  out.set(NODE_FILES.problemParamsType, kitFile("node", NODE_FILES.problemParamsType));
   out.set(
     NODE_FILES.errors,
     errorsTs(

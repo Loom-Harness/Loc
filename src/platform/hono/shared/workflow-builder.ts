@@ -860,7 +860,7 @@ export function buildWorkflowsFile(
   const wfProblemUnion = [...wfStatuses].sort((a, b) => a - b).join(" | ");
   // RFC 7807 responder — application/problem+json + x-request-id header.
   body.push(
-    `    const problem = (status: ${wfProblemUnion}, title: string, detail: string, code: string, params?: Record<string, unknown>) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...problemParams(code, c.req.path, params) }), status, { "content-type": "application/problem+json", "x-request-id": traceId });`,
+    `    const problem = (status: ${wfProblemUnion}, title: string, detail: string, code: string, params?: Parameters<typeof problemParams>[2]) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...problemParams(code, c.req.path, params) }), status, { "content-type": "application/problem+json", "x-request-id": traceId });`,
   );
   body.push(
     // Ruling D4 (#20): the gate's source text goes to the `forbidden` log line;
@@ -4388,7 +4388,7 @@ export function honoWorkflowStmtTarget(
     saveBefore: (entries, indent) => blockSaves(indent, entries),
     precondition: (st, indent) => {
       // A named precondition also hands up the values it read (the wire `params`).
-      const params = st.message ? tsRuleParams(st, renderArg) : undefined;
+      const params = st.message ? tsRuleParams(st, renderArg, undefined, ctx) : undefined;
       return [
         `${indent}if (!(${renderArg(st.expr)})) throw new ${T.DomainError}(${workflowPreconditionThrowArgs(st, JSON.stringify("precondition"), nodeRulePointer)}${params ? `, ${params}` : ""});`,
       ];

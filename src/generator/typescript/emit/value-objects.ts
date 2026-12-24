@@ -42,7 +42,7 @@ export function renderEnumsAndValueObjects(ctx: BoundedContextIR, home: DomainTy
       tsImportSlot(NODE_MODULES.errors, { order: ["DomainError", "ValueObjectInvariantError"] }),
       "",
       ...ctx.enums.flatMap(renderEnum),
-      ...ctx.valueObjects.flatMap((v) => renderValueObject(v, home)),
+      ...ctx.valueObjects.flatMap((v) => renderValueObject(v, ctx, home)),
     ) + "\n"
   );
 }
@@ -59,7 +59,11 @@ function renderEnum(e: EnumIR): string[] {
   ];
 }
 
-function renderValueObject(v: ValueObjectIR, home: DomainTypeHome): string[] {
+function renderValueObject(
+  v: ValueObjectIR,
+  ctx: BoundedContextIR,
+  home: DomainTypeHome,
+): string[] {
   const exprCtx: TsRenderContext = { thisName: "this", ...domainTypesFrom(home) };
   const expr = (e: ExprIR): string => renderTsExpr(e, exprCtx);
   const type = (t: TypeIR): string => renderModuleType(t, home);
@@ -94,7 +98,7 @@ function renderValueObject(v: ValueObjectIR, home: DomainTypeHome): string[] {
     // The rule carries the same `code` the wire rung does (its identity key, or
     // the generic key of an unnamed rule), and a named one the values it read,
     // so the errors[] entry a body-side breach answers can be localised too.
-    const params = inv.message ? tsRuleParams(inv, expr, v) : undefined;
+    const params = inv.message ? tsRuleParams(inv, expr, v, ctx) : undefined;
     const tail = `, ${JSON.stringify(ruleCode(inv))}${params ? `, ${params}` : ""}`;
     return `    ${check} throw new ${T.ValueObjectInvariantError}(${JSON.stringify(v.name)}, ${JSON.stringify(text)}${tail});`;
   });

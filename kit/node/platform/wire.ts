@@ -11,6 +11,7 @@ import type {
 } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { JSONParsed } from "hono/utils/types";
+import type { ProblemParams } from "../kernel/problem-params";
 
 // Each mark is a PRIVATE class member, not a symbol key: object spread keeps a
 // symbol key, so `{ ...row, salary: raw }` would still pass as serialized.
@@ -109,16 +110,6 @@ export function wireId(id: string): Wire<{ id: string }> {
 export function noValue(member: string): never {
   throw new Error(`cannot answer '${member}': it is required, and the stored row holds no value`);
 }
-
-/** What a problem body may carry: scalars, and plain records and lists of them.
- *  A class instance (an aggregate, a `Decimal`, a `Date`) is none of these. */
-export type ProblemValue =
-  | Scalar
-  | undefined
-  | readonly ProblemValue[]
-  | { readonly [key: string]: ProblemValue };
-
-export type ProblemParams = { readonly [name: string]: ProblemValue };
 
 export interface Problem<F extends ProblemParams = ProblemParams> {
   /** The problem type; `about:blank` when the refusal declares none. */

@@ -140,7 +140,7 @@ export function errorLadderLines(scope: ErrorLadderScope): string[] {
   lines.push(`  app.onError((err, c) => {`);
   lines.push(`    const traceId = c.get("requestId") ?? "";`);
   lines.push(
-    `    const problem = (status: ${union}, title: string, detail: string, code: string, params?: Record<string, unknown>) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...${T.problemParams}(code, c.req.path, params) }), status, { "content-type": "application/problem+json", "x-request-id": traceId });`,
+    `    const problem = (status: ${union}, title: string, detail: string, code: string, params?: Parameters<typeof ${T.problemParams}>[2]) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...${T.problemParams}(code, c.req.path, params) }), status, { "content-type": "application/problem+json", "x-request-id": traceId });`,
   );
   lines.push(`    if (err instanceof ${T.ForbiddenError}) {`);
   lines.push(
