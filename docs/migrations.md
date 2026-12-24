@@ -1481,8 +1481,9 @@ the target's primary key, with no tenant column: ids are globally unique and
 admission confines a tenant-scoped reference to the caller's tenant. The chain
 orders a referenced table before its referrers; a reference that carries no key
 (different database, `unchecked`, a frozen target) is an id-only column.
-Toggling a field between checked and `unchecked`, or moving a context to another
-database, is recorded as `addForeignKey` / `dropForeignKey`:
+Toggling a field between checked and `unchecked`, naming another aggregate, or
+moving a context to another database is recorded as `addForeignKey` /
+`dropForeignKey`. A reference within one context is recorded the same way:
 
 ```sql
 ALTER TABLE "sales"."orders" ADD CONSTRAINT "orders_product_id_fkey" FOREIGN KEY ("product_id") REFERENCES "catalog"."products" ON DELETE RESTRICT NOT VALID;
@@ -1491,7 +1492,9 @@ ALTER TABLE "sales"."orders" VALIDATE CONSTRAINT "orders_product_id_fkey";
 
 `addForeignKey` renders `NOT VALID` then `VALIDATE` (no long ACCESS EXCLUSIVE
 scan) and is destructive: rows that dangle fail the validate, so it needs
-`--allow-destructive`. `dropForeignKey` is compatible for data. Ecto refuses both ops.
+`--allow-destructive`. `dropForeignKey` is compatible for data; it finds the key
+by its column, because a constraint keeps its old name when the table or column
+is renamed. Ecto refuses both ops.
 
 **Value objects → flattened columns.** A `price: Money` field destructures into
 `price_amount`, `price_currency` (recursively for nested VOs), each tagged with a

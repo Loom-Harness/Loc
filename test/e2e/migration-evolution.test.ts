@@ -147,7 +147,7 @@ describe.skipIf(!ENABLED)(
 );
 
 describe.skipIf(!ENABLED)(
-  "FK toggle gate — a cross-context reference moves between checked and `unchecked`",
+  "FK toggle gate — a reference, within a context and across two, moves between checked and `unchecked`",
   () => {
     it("drops the key keeping rows, refuses re-adding it over a dangling id, applies once clean", async () => {
       await runFkToggleGate();

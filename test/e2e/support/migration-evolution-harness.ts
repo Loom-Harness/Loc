@@ -1304,7 +1304,7 @@ export async function runFkToggleGate(): Promise<void> {
     psql(
       pg,
       "fktoggle",
-      `SELECT count(*) FROM pg_constraint WHERE conname = 'orders_product_fkey'`,
+      `SELECT count(*) FROM pg_constraint WHERE conname IN ('orders_product_fkey', 'orders_depot_fkey')`,
     );
   const record = (name: string, src: string, flags = ""): string => {
     const dddPath = path.join(tree, "app.ddd");
@@ -1343,14 +1343,15 @@ export async function runFkToggleGate(): Promise<void> {
     resetDatabase(pg, "fktoggle");
     let applied = sqlFiles();
     apply(pg, applied, migDir);
-    expect(fkCount(pg)).toBe("1");
+    expect(fkCount(pg)).toBe("2");
     const lamp = "11111111-1111-4111-8111-111111111111";
     psql(
       pg,
       "fktoggle",
       `INSERT INTO "catalog"."products" ("id", "name", "row_version") VALUES ('${lamp}', 'Lamp', 1); ` +
-        `INSERT INTO "ordering"."orders" ("id", "item", "product", "row_version") ` +
-        `VALUES ('22222222-2222-4222-8222-222222222222', 'o1', '${lamp}', 1)`,
+        `INSERT INTO "ordering"."depots" ("id", "name", "row_version") VALUES ('${lamp}', 'Hull', 1); ` +
+        `INSERT INTO "ordering"."orders" ("id", "item", "product", "depot", "row_version") ` +
+        `VALUES ('22222222-2222-4222-8222-222222222222', 'o1', '${lamp}', '${lamp}', 1)`,
     );
 
     // checked -> unchecked: the key goes, the row stays.
@@ -1366,8 +1367,9 @@ export async function runFkToggleGate(): Promise<void> {
     psql(
       pg,
       "fktoggle",
-      `INSERT INTO "ordering"."orders" ("id", "item", "product", "row_version") ` +
-        `VALUES ('33333333-3333-4333-8333-333333333333', 'o2', '99999999-9999-4999-8999-999999999999', 1)`,
+      `INSERT INTO "ordering"."orders" ("id", "item", "product", "depot", "row_version") VALUES ` +
+        `('33333333-3333-4333-8333-333333333333', 'o2', '99999999-9999-4999-8999-999999999999', '${lamp}', 1), ` +
+        `('44444444-4444-4444-8444-444444444444', 'o3', '${lamp}', '99999999-9999-4999-8999-999999999999', 1)`,
     );
 
     // unchecked -> checked: adding the key is destructive over data, so the
@@ -1379,8 +1381,11 @@ export async function runFkToggleGate(): Promise<void> {
     if (next.length === 0) throw new Error("expected an addForeignKey migration");
     expect(() => apply(pg, next, migDir)).toThrow();
     psql(pg, "fktoggle", `DELETE FROM "ordering"."orders" WHERE "item" = 'o2'`);
+    // The same-context key alone still refuses the row it dangles from.
+    expect(() => apply(pg, next, migDir)).toThrow();
+    psql(pg, "fktoggle", `DELETE FROM "ordering"."orders" WHERE "item" = 'o3'`);
     apply(pg, next, migDir);
-    expect(fkCount(pg)).toBe("1");
+    expect(fkCount(pg)).toBe("2");
     expect(psql(pg, "fktoggle", `SELECT count(*) FROM "ordering"."orders"`)).toBe("1");
   } finally {
     server?.stop();

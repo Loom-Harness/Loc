@@ -449,16 +449,16 @@ export type MigrationStep =
   // Optional ⇒ a step replayed from a pre-`kind` baseline reads as
   // `voNullConsistent`, which is what every check in such a baseline is.
   | { op: "dropCheck"; table: string; schema?: string; name: string; kind?: CheckKind }
-  // Add a foreign key to a column of a table that already exists — a
-  // cross-context `X id` (`FKShape.refSchema`) the database now guards.  The
-  // constraint is named `<table>_<column>_fkey`, exactly what an inline FK
-  // gets by default, so `dropForeignKey` finds it either way.  Rendered
+  // Add a foreign key to a column that already exists: an `X id` the database
+  // now guards, or one that names another aggregate.  The constraint is named
+  // `<table>_<column>_fkey`, what an inline FK gets by default.  Rendered
   // `NOT VALID` then `VALIDATE CONSTRAINT`: the first holds only a brief lock
   // and enforces every later write, the second scans the stored rows under a
   // lock that lets writes continue and fails the migration naming a row that
   // already dangles.  Gated as destructive: a referenced row may be missing.
   | { op: "addForeignKey"; table: string; schema?: string; fk: FKShape }
-  // Drop the foreign key of `column` (loosens; never gated).
+  // Drop the foreign key of `column` (loosens; never gated), found by its
+  // column rather than its name.
   | { op: "dropForeignKey"; table: string; schema?: string; column: string }
   // Raw one-shot DML: a `sql "…"` step from a `migration` block,
   // emitted verbatim.  NOT naturally inert — the builder records the step's

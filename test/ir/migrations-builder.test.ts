@@ -2614,6 +2614,28 @@ system Shop {
     expect(drops.at(-1)).toBe("carts__pre_reshape");
   });
 
+  it("a surviving table's key into the reshaped table is re-added once, NOT VALID", async () => {
+    // The stored orders name carts the data move has not copied yet, so a key
+    // that is validated in the same generation fails on them.
+    const baseline = schemaOfBound(
+      (await buildLoomModel(withPlurals(WITH_CHILDREN("relational", ORDER)))).systems[0]!
+        .subdomains[0]!,
+    );
+    const sys = (await buildLoomModel(withPlurals(WITH_CHILDREN("document", ORDER)))).systems[0]!;
+    const out = contextDeltas(sys, chainStore(sys, { Sales: baseline }), {
+      allowDestructive: true,
+    })[0]!;
+    expect(out.steps.filter((s) => s.op === "addForeignKey" || s.op === "dropForeignKey")).toEqual(
+      [],
+    );
+    const sql = out.steps.flatMap((s) => (s.op === "sqlExec" ? [s.sql] : []));
+    expect(sql).toEqual([
+      'ALTER TABLE "orders"."orders" DROP CONSTRAINT IF EXISTS "orders_cart_fkey";',
+      'ALTER TABLE "orders"."orders" ADD CONSTRAINT "orders_cart_fkey" FOREIGN KEY ("cart") ' +
+        'REFERENCES "orders"."carts" ON DELETE RESTRICT NOT VALID;',
+    ]);
+  });
+
   it("another aggregate dropped in the same generation is not swept into the backup", async () => {
     // `Order.cart: Cart id` is a `restrict` FK — a reference, not ownership —
     // so removing Order while Cart reshapes stays an ordinary dropTable.
