@@ -117,6 +117,7 @@ async function load(): Promise<Middleware> {
     "hono/utils/handler": { findTargetHandler: () => undefined },
     "../platform/request-transaction": { declaredIsolation: () => level },
     "../platform/problem-details": { frameworkProblemBody: (s: number, d: string) => `${s} ${d}` },
+    "../platform/effect-keys": { callerDigest: () => "caller" },
     "../platform/idempotency.store": { openRequestKeys: () => store },
     "../platform/store": { systemScope: () => ({}) },
   };
@@ -201,7 +202,7 @@ describe("the emitted request-key middleware", () => {
 
   it("gives the key of a dead process to a retry once the claim runs out", async () => {
     await store.claim("", "k", "");
-    // The scope of a caller without a principal, and this request's hash.
+    // The caller's scope and this request's hash.
     const probe = send(m, () => answerIn(0), "probe");
     await vi.advanceTimersByTimeAsync(0);
     await probe;
