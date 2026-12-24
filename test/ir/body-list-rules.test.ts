@@ -101,23 +101,23 @@ language Domain {
   term Order { plural: Orders } term Shipment { plural: Shipments } term Keep { plural: Keeps }
 }`;
 
-const made = "orders.createOrder({ code: c }).code";
+const made = "orders.createOrder({ code: c }).id";
 
 describe("an outside effect in a returned value is the body's own", () => {
   it.each([
     [
       "a query handler",
-      `queryHandler Peek(c: string): string { return ${made} }`,
+      `queryHandler Peek(c: string): Order id { return ${made} }`,
       "effect-in-query",
     ],
     [
       "a command handler",
-      `commandHandler Run(c: string): string { return ${made} }`,
+      `commandHandler Run(c: string): Order id { return ${made} }`,
       "effect-in-transaction",
     ],
     [
       "a transactional create",
-      `workflow Keep transactional { create(c: string): string { return ${made} } }`,
+      `workflow Keep transactional { create(c: string): Order id { return ${made} } }`,
       "effect-in-transaction",
     ],
   ])("%s", async (_, member, rule) => {
