@@ -1155,7 +1155,7 @@ commandHandler ImportOrders(cmd: Import)
 ```ts
 // node
 if (!(currentUser.role === "manager")) throw new ForbiddenError(…);
-if (__entry) await openRateLimits(db, …).take("Sales.ImportOrders", String(currentUser.id), 5, 3600000);
+if (__entry) await openRateLimits(db).take("Sales.ImportOrders", String(currentUser.id), 5, 3600000);
 const __response = await db.transaction(async (tx) => { … });
 ```
 
@@ -1181,7 +1181,7 @@ aggregate Report rateLimited(20, per: minutes(1), by: currentUser.id) has crud {
 ```ts
 // node, dispatchExportReportCommand
 if (!(currentUser.role === "agent")) throw new ForbiddenError(…);
-if (__entry) await openRateLimits(db, …).take("Ops.Report.export", String(currentUser.id), 5, 3600000);
+if (__entry) await openRateLimits(db).take("Ops.Report.export", String(currentUser.id), 5, 3600000);
 const __response = await db.transaction(async (tx) => { … o.export(); … });
 ```
 

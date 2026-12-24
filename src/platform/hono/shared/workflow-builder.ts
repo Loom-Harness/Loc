@@ -1423,9 +1423,8 @@ export function takeLine(
   inDispatch = false,
 ): string {
   const open = ref(tsNamed(NODE_MODULES.rateLimitStore, "openRateLimits"));
-  const scope = ref(tsNamed(NODE_MODULES.store, "systemScope"));
   const key = renderExprWithParams(limit.key, paramExprs, "this", readScopeOf(ctx));
-  return `${pad}${inDispatch ? "if (__entry) " : ""}await ${open}(db, ${scope}("rate limits")).take(${JSON.stringify(limit.bucket)}, String(${key}), ${limit.max}, ${limit.windowMs});`;
+  return `${pad}${inDispatch ? "if (__entry) " : ""}await ${open}(db).take(${JSON.stringify(limit.bucket)}, String(${key}), ${limit.max}, ${limit.windowMs});`;
 }
 
 function emitWorkflowRoute(

@@ -8,7 +8,6 @@
 export const UNCONVERTED: readonly { readonly file: RegExp; readonly rows: string }[] = [
   { file: /^host\/query-projections\.ts$/, rows: "a query-time projection's sources" },
   { file: /^host\/workflows\.ts$/, rows: "workflow instances and the outbox" },
-  { file: /(^|\/)([\w-]+\.)?routes\.ts$/, rows: "audit and provenance history" },
 ];
 
 /** Modules that make the user's caller themselves, each until its entry hands it a
