@@ -1,0 +1,36 @@
+{
+  "title": "a save re-checks only the references it changes, also where the target's repository answers the check",
+  "doc": "tenancy",
+  "backends": [
+    "node"
+  ],
+  "note": "the frozen backends take no new rendering",
+  "authzGate": {
+    "//": "The isolation rungs are cross-tenant / cross-role statements in the e2e body (another tenant's order, a clerk refused the gated account), not refusal arms.",
+    "create POST /api/accts": "sharedTenancyIdentity",
+    "create POST /api/locs": "sharedTenancyIdentity",
+    "create POST /api/orders": "sharedTenancyIdentity",
+    "explicitHandler GET /api/accts": "sharedTenancyIdentity",
+    "explicitHandler GET /api/accts/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/locs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/locs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orders": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orders/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orders/{id}/annotate": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orders/{id}/rebill": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orders/{id}/relocate": "sharedTenancyIdentity",
+    "find GET /api/accts": "sharedTenancyIdentity",
+    "find GET /api/locs": "sharedTenancyIdentity",
+    "find GET /api/orders": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "getById GET /api/accts/{id}": "sharedTenancyIdentity",
+    "getById GET /api/locs/{id}": "sharedTenancyIdentity",
+    "getById GET /api/orders/{id}": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "operation POST /api/orders/{id}/annotate": "sharedTenancyIdentity",
+    "operation POST /api/orders/{id}/rebill": "sharedTenancyIdentity",
+    "operation POST /api/orders/{id}/relocate": "sharedTenancyIdentity"
+  }
+}
