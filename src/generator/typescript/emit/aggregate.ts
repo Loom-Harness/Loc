@@ -49,6 +49,7 @@ import { isServerSourcedDefault } from "../../_frontend/server-default.js";
 import { HOOK_CONTRACT_NOTE } from "../../_hatch-note.js";
 import { domainFloorCode, domainFloorPointer } from "../../_i18n/domain-floor.js";
 import { floorRuleText } from "../../_i18n/rule-text.js";
+import { spellMarkers } from "../../_imports/symbol.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { provenancedEntries } from "../../_payload/provenanced-wire.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
@@ -772,9 +773,9 @@ function renderEntity(
       // — only computed on this recording path (`opFragments`
       // present); the flag-off run above never re-renders the RHS
       // expressions through the marks-carrying entry.
-      // Marks and regions are offsets, so they are taken from the text with its
-      // domain types spelled, not from the references.
-      const spelled = renderTsStatementChunks(opBody, emitProvenance, bodyCtx);
+      // Marks and regions are offsets, so they are taken from the text as it is
+      // emitted, not from its references.
+      const spelled = chunks.map(spellMarkers);
       const exprMarks = opBody.map((s, i) => statementExprMarks(s, spelled[i]!));
       opFragments.push({
         fragmentText: body,

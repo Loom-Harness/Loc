@@ -10,7 +10,7 @@ import { AUDIT_ENTRY_AGGREGATE } from "../../util/builtin-type-names.js";
 import { escapeTsIdent } from "../../util/naming.js";
 import { domainFloorCode, domainFloorPointer } from "../_i18n/domain-floor.js";
 import { floorRuleText } from "../_i18n/rule-text.js";
-import { ref } from "../_imports/symbol.js";
+import { ref, spellMarkers } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
 import { collectLeaves, indentNested, provTempNames, wrapProvCapture } from "../_stmt/leaves.js";
 import { type LiveStmtTarget, renderStmtChunksWith, renderStmtsWith } from "../_stmt/target.js";
@@ -192,17 +192,20 @@ function markableExprsOf(s: StmtIR): ExprIR[] {
  *  suppress marks from the rest of the list; the results are simply
  *  concatenated. ONLY meant to be called from the aggregate op-body loop
  *  when a `SourceMapRecorder` is actually threaded in — a flag-off run
- *  never calls this and pays zero extra allocation. */
+ *  never calls this and pays zero extra allocation.  `chunk` is spelled
+ *  (`spellMarkers`): the marks are columns of the emitted text. */
 export function statementExprMarks(s: StmtIR, chunk: string): ChunkMark[] {
   const exprs = markableExprsOf(s);
   const out: ChunkMark[] = [];
   for (const expr of exprs) {
-    const { text, marks } = renderTsExprWithMarks(expr);
+    const { text: marked, marks } = renderTsExprWithMarks(expr);
+    const text = spellMarkers(marked);
+    const at = (offset: number): number => spellMarkers(marked.slice(0, offset)).length;
     if (text.length === 0 || marks.length === 0) continue;
     const first = chunk.indexOf(text);
     if (first === -1 || chunk.indexOf(text, first + 1) !== -1) continue;
     for (const m of marks) {
-      out.push({ start: first + m.start, end: first + m.end, origin: m.origin });
+      out.push({ start: first + at(m.start), end: first + at(m.end), origin: m.origin });
     }
   }
   return out;
