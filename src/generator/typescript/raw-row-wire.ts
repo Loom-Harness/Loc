@@ -15,7 +15,7 @@ const RAW_INSTANT = ref(tsLocal(RAW_INSTANT_FN));
  *  column is nullable whether or not the field was declared `T?` — a fold writes
  *  only the fields its event carries, so a row is partial until every
  *  contributing event has landed. */
-export function isInstantWireType(t: TypeIR): boolean {
+function isInstantWireType(t: TypeIR): boolean {
   if (t.kind === "optional") return isInstantWireType(t.inner);
   if (t.kind === "array") return isInstantWireType(t.element);
   return t.kind === "primitive" && t.name === "datetime";
