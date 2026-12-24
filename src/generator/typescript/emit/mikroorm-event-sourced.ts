@@ -37,6 +37,7 @@ import {
 } from "../repository-document-builder.js";
 import { repoPortImportSlot, repoPortRef } from "../repository-port-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js";
+import { bindCaller, streamFindRows, streamRowFilter } from "../stream-row-filter.js";
 import { refsTsSymbol, T, TT } from "../ts-symbols.js";
 import { eventRowClassOf } from "./mikroorm-entities.js";
 import { mikroBlobGetByIdLines } from "./mikroorm-filter.js";
@@ -77,6 +78,10 @@ export function renderMikroEventSourcedRepository(
     .map((ap) => ctx.events.find((e) => e.name === ap.event))
     .filter((e): e is EventIR => e != null);
 
+  // The restrictions that read the row's state, decided on the fold.
+  const rowFilter = streamRowFilter(agg, ctx, "inst");
+  const listFilter = streamRowFilter(agg, ctx, "x");
+
   const eventToDataArms = streamEvents.flatMap((e) => {
     const entries = e.fields.map(
       (f) => `${f.name}: ${serializeField(f.type, `ev.${f.name}`, ctx)}`,
@@ -105,16 +110,17 @@ export function renderMikroEventSourcedRepository(
         ", ",
       );
       const pred = findPredicate(agg, find, ctx);
+      const { bind, all } = streamFindRows(agg, ctx, find);
       const isArray = find.returnType.kind === "array";
       const isOptional = find.returnType.kind === "optional";
       const ret = isArray ? `${agg.name}[]` : isOptional ? `${agg.name} | null` : agg.name;
       const selector = isArray
         ? pred
-          ? `all.filter(${pred})`
-          : "all"
+          ? `${all}.filter(${pred})`
+          : all
         : isOptional
-          ? `all.find(${pred ?? "() => true"}) ?? null`
-          : `all.find(${pred ?? "() => true"})!`;
+          ? `${all}.find(${pred ?? "() => true"}) ?? null`
+          : `${all}.find(${pred ?? "() => true"})!`;
       // `find … paged` over a stream — same in-memory page as the document blob
       // above and as the drizzle event-sourced repository (F2-CB-C1).
       if (pagedReturn(find.returnType)) {
@@ -125,14 +131,16 @@ export function renderMikroEventSourcedRepository(
         const L = inMemoryPagedLocals(find.params);
         return lines(
           `  async ${find.name}(${pagedAll}): Promise<${pagedReturnType(agg.name)}> {`,
+          ...bind,
           "    const all = await this._loadAll();",
-          `    const ${L.matched} = ${pred ? `all.filter(${pred})` : "all"};`,
+          `    const ${L.matched} = ${pred ? `${all}.filter(${pred})` : all};`,
           ...inMemoryPagedTailLines(agg, L, find),
           "  }",
         );
       }
       return lines(
         `  async ${find.name}(${params}): Promise<${ret}> {`,
+        ...bind,
         "    const all = await this._loadAll();",
         `    return ${selector};`,
         "  }",
@@ -169,13 +177,15 @@ export function renderMikroEventSourcedRepository(
     "  }",
     "",
     `  async findById(id: ${TT.Ids}.${agg.name}Id): Promise<${agg.name} | null> {`,
+    ...bindCaller(rowFilter),
     "    const em = this.em.fork({ keepTransactionContext: true });",
     `    const rows = await em.find(${eventRow}, { streamType: "${streamType}", streamId: id as string }, { orderBy: { version: "ASC" } });`,
     "    if (rows.length === 0) return null;",
-    `    return ${agg.name}._fromEvents(`,
+    `    ${rowFilter ? "const inst =" : "return"} ${agg.name}._fromEvents(`,
     "      id,",
     "      rows.map((r) => rowToEvent({ type: r.type, data: r.data })),",
     "    );",
+    ...(rowFilter ? [`    return ${rowFilter} ? inst : null;`] : []),
     "  }",
     "",
     ...mikroBlobGetByIdLines(agg, `${TT.Ids}.${agg.name}Id`),
@@ -192,7 +202,8 @@ export function renderMikroEventSourcedRepository(
     "",
     // The unbounded list read: every stream of this aggregate, folded.
     `  async findAll(): Promise<${agg.name}[]> {`,
-    "    return this._loadAll();",
+    ...bindCaller(listFilter),
+    `    return ${listFilter ? `(await this._loadAll()).filter((x) => ${listFilter})` : "this._loadAll()"};`,
     "  }",
     "",
     `  async save(aggregate: ${agg.name}): Promise<void> {`,
