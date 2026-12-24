@@ -135,7 +135,7 @@ describe("document query-projection source read ordering", () => {
     [
       "node { persistence: mikroorm }",
       "c/thing.repository.ts",
-      "async thingTitles(): Promise<Thing[]> {",
+      "async thingTitles(): Promise<StoredThing[]> {",
       "host/query-projections.ts",
       "await repo.thingTitles();",
     ],

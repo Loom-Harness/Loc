@@ -262,7 +262,7 @@ describe("outbox write atomicity — event-sourced append", () => {
   it("node (MikroORM) appends and records the durable events in one transaction", async () => {
     const files = await generateSystemFiles(ES_DURABLE("node { persistence: mikroorm }"));
     const repo = fileEndingWith(files, "accounts/account.repository.ts");
-    const save = from(repo, "async save(account: Account");
+    const save = from(repo, "async save(row: Account");
     const txOpen = save.indexOf("await em.transactional(async (tx) => {");
     const record = save.indexOf("this.events.recordDurable?.(pending, tx)");
     const dispatch = save.indexOf("for (const event of dispatchAfterCommit) {");

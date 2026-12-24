@@ -9,7 +9,12 @@
 import { existsScopePredicates } from "../../../ir/enrich/read-scope.js";
 import { aggregateTableName } from "../../../ir/enrich/storage-names.js";
 import { rowScopeWriteGuard } from "../../../ir/plan/row-scope.js";
-import type { AssociationIR, EnrichedAggregateIR, ExprIR } from "../../../ir/types/loom-ir.js";
+import type {
+  AssociationIR,
+  EnrichedAggregateIR,
+  EnrichedBoundedContextIR,
+  ExprIR,
+} from "../../../ir/types/loom-ir.js";
 import { orientComparison } from "../../../ir/util/comparison-operands.js";
 import {
   idColumnVsOperatingTenant,
@@ -29,6 +34,7 @@ import { spellMarkers } from "../../_imports/symbol.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { isReservedIdent } from "../../sql-reserved.js";
 import { columnTypeOf, filterOperand, isTextOperandColumn, mayBeNull } from "../filter-operand.js";
+import { storedRow } from "../marked-rows.js";
 import { TS_INTRINSIC_RENDERERS } from "../render-expr.js";
 import { documentWriteScopeBody, writeScopeDeniesAll } from "../repository-document-builder.js";
 import { GUID_CLAIM_RE_LITERAL, renderParamTerm } from "../repository-find-predicate.js";
@@ -1031,12 +1037,11 @@ function mikroWriteScopeFilter(
 
 export function mikroGetByIdLines(
   agg: EnrichedAggregateIR,
+  ctx: EnrichedBoundedContextIR,
   idVar: string,
   rowClass: string,
-  /** The context's aggregates — resolves an `exists` in the write scope. */
-  aggs: readonly EnrichedAggregateIR[] = [],
 ): readonly string[] {
-  const writeFilter = mikroWriteScopeFilter(agg, aggs);
+  const writeFilter = mikroWriteScopeFilter(agg, ctx.aggregates);
   const guard = writeFilter
     ? [
         `    const em = this.em.fork({ keepTransactionContext: true });`,
@@ -1045,7 +1050,7 @@ export function mikroGetByIdLines(
       ]
     : [];
   return [
-    `  async getById(id: ${idVar}): Promise<${agg.name}> {`,
+    `  async getById(id: ${idVar}): Promise<${storedRow(agg, ctx)}> {`,
     ...guard,
     `    const found = await this.findById(id);`,
     `    if (!found) ${tsNotFoundThrow(agg.name, "id")}`,
@@ -1059,14 +1064,18 @@ export function mikroGetByIdLines(
  *  IN-APP over the loaded aggregate — the same place those shapes already
  *  evaluate their capability read filters. */
 
-export function mikroBlobGetByIdLines(agg: EnrichedAggregateIR, idVar: string): readonly string[] {
+export function mikroBlobGetByIdLines(
+  agg: EnrichedAggregateIR,
+  ctx: EnrichedBoundedContextIR,
+  idVar: string,
+): readonly string[] {
   const notFound = tsNotFoundThrow(agg.name, "id");
   // `deny write` → the in-app form is the constant `false`, so no row is ever
   // writable: answer not-found without loading (and without emitting the
   // `if (!(false))` a constant-condition lint would flag).
   if (writeScopeDeniesAll(agg)) {
     return [
-      `  async getById(id: ${idVar}): Promise<${agg.name}> {`,
+      `  async getById(id: ${idVar}): Promise<${storedRow(agg, ctx)}> {`,
       `    // policy { deny write on ${agg.name} } — no row is in write scope.`,
       `    ${notFound}`,
       `  }`,
@@ -1078,7 +1087,7 @@ export function mikroBlobGetByIdLines(agg: EnrichedAggregateIR, idVar: string): 
       ? [`    const currentUser = requireCurrentUser();`]
       : [];
   return [
-    `  async getById(id: ${idVar}): Promise<${agg.name}> {`,
+    `  async getById(id: ${idVar}): Promise<${storedRow(agg, ctx)}> {`,
     ...bind,
     `    const found = await this.findById(id);`,
     `    if (!found) ${notFound}`,

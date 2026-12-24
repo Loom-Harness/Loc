@@ -495,8 +495,8 @@ export const PAGED_TAIL_PARAMS = [
 
 /** The wrapper type a paged find returns — identical on every saving shape,
  *  because the ROUTE contract (`<Agg>Paged`) does not vary with persistence. */
-export function pagedReturnType(aggName: string): string {
-  return `{ items: ${aggName}[]; page: number; pageSize: number; total: number; totalPages: number }`;
+export function pagedReturnType(row: string): string {
+  return `{ items: ${row}[]; page: number; pageSize: number; total: number; totalPages: number }`;
 }
 
 /** IN-MEMORY paging tail for a BLOB shape (`shape: document`, event-sourced
@@ -654,7 +654,7 @@ function documentFindMethod(
     );
     const L = inMemoryPagedLocals(find.params);
     return lines(
-      `  async ${find.name}(${pagedAll}): Promise<${pagedReturnType(agg.name)}> {`,
+      `  async ${find.name}(${pagedAll}): Promise<${pagedReturnType(storedRow(agg, ctx))}> {`,
       ...loadLines,
       `    const ${L.matched} = ${pred ? `${allExpr}.filter(${pred})` : allExpr};`,
       ...inMemoryPagedTailLines(agg, L, find),

@@ -102,7 +102,7 @@ describe("node — query-time projection over a `shape: document` source", () =>
 
   it("the MIKROORM document repository declares it too", async () => {
     const repo = await file(MIKROORM, "c/article.repository.ts");
-    expect(repo).toContain("async articleTitles(): Promise<Article[]> {");
+    expect(repo).toContain("async articleTitles(): Promise<StoredArticle[]> {");
     expect(repo).toContain(
       "const result = all.filter((x) => (!x.isDeleted)).filter((x) => x.viewCount > 10);",
     );
