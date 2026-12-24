@@ -91,6 +91,10 @@ export const messages = {
     `'${p.unit}' filters rows by the \`secret\` field '${p.via}', so its answer tells a caller whether ` +
     `a guess is right. That is harmless for the hash of a long random token, and gives away a short ` +
     `code. Where it is harmless, accept it with \`exposed(…)\` around the predicate.`,
+  "loom.mask-flow#stored-event": (p: { unit: unknown; via: unknown }) =>
+    `'${p.unit}' filters or sorts dead letters by their \`payload\`. The database compares the event as ` +
+    `stored, with '${p.via}', which not everyone who may list dead letters may read, so the answer ` +
+    `tells its value. Use another field, such as \`type\` or \`deadAt\`.`,
   "loom.mask-flow#secret-key": (p: { unit: unknown; via: unknown }) =>
     `'${p.unit}' looks a row up by the \`secret\` field '${p.via}', so its answer tells a caller ` +
     `whether a guess is right. That is harmless for the hash of a long random token, and gives away ` +
@@ -98,10 +102,6 @@ export const messages = {
   "loom.mask-flow#secret-order": (p: { unit: unknown; via: unknown }) =>
     `'${p.unit}' sorts rows by the \`secret\` field '${p.via}', and the order tells its values. Sort by ` +
     `another field.`,
-  "loom.mask-flow#stored-event": (p: { unit: unknown; via: unknown }) =>
-    `'${p.unit}' filters or sorts dead letters by their \`payload\`. The database compares the event as ` +
-    `stored, with '${p.via}', which not everyone who may list dead letters may read, so the answer ` +
-    `tells its value. Use another field, such as \`type\` or \`deadAt\`.`,
   "loom.mask-exposed#masked": (p: { vias: unknown }) =>
     `\`exposed(…)\` lets a value computed from '${p.vias}' leave here for readers who may not read that.`,
   "loom.mask-exposed#asked":
