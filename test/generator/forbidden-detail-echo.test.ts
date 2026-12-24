@@ -76,9 +76,9 @@ const ARMS: Record<string, { real: string[]; dev: string[]; log: string }> = {
     log: 'event: "forbidden", aggregate: "Ticket", message: err.message, status: 403',
   },
   dotnet: {
-    real: ['Problem(context, 403, "Forbidden", "Forbidden", trace_id, "problem.forbidden");'],
-    dev: ['Problem(context, 403, "Forbidden", "Forbidden", trace_id, "problem.forbidden");'],
-    log: '"forbidden", fe.Message, 403',
+    real: ['Problem(context, 403, "Forbidden", "Forbidden", traceId, "problem.forbidden");'],
+    dev: ['Problem(context, 403, "Forbidden", "Forbidden", traceId, "problem.forbidden");'],
+    log: '"forbidden", forbidden.Message, 403',
   },
   java: {
     real: ['problem(403, "Forbidden", "Forbidden", "problem.forbidden", request), 403'],

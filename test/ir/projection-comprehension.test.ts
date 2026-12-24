@@ -423,10 +423,10 @@ describe("projection comprehension — Hono emission", () => {
     const handler = dotnetFile(files, "Application/Projections/OrdersViewQpHandler.cs");
     expect(handler, "dotnet query-projection handler emitted").toBeDefined();
     // Source rows via the synthesised repo find (mergeViewsAsFinds).
-    expect(handler).toContain("var domain = await _repo.OrdersView(cancellationToken);");
+    expect(handler).toContain("var rows = await _orders.OrdersViewAsync(cancellationToken);");
     // `join Customer as c on o.customerId` → a bulk-load-by-id Dictionary…
     expect(handler).toContain(
-      "var customerById = (await _customerRepo.FindManyByIdsAsync(domain.Select(d => d.CustomerId).ToList(), cancellationToken)).ToDictionary(__a => __a.Id);",
+      "var customerById = (await _customers.FindManyByIdsAsync(rows.Select(d => d.CustomerId).ToList(), cancellationToken)).ToDictionary(item => item.Id);",
     );
     // …and `select customerName = c.name` reads through the loaded dictionary,
     // via the TOTAL lookup (G2667-D3): a join target the joined aggregate's own
@@ -435,11 +435,11 @@ describe("projection comprehension — Hono emission", () => {
     expect(handler).toContain(
       // … and the absent branch is wire `null`, the present one cast to the
       // row's nullable member type (RS-34 — `default!` read `0` for a value type).
-      "(customerById.TryGetValue(d.CustomerId, out var __j0) ? (string?)(__j0.Name) : null)",
+      "(customerById.TryGetValue(d.CustomerId, out var joined) ? (string?)(joined.Name) : null)",
     );
     // The synthesised find lands on the Order repository impl with the inlined `where`.
     const repo = dotnetFile(files, "Repositories/OrderRepository.cs");
-    expect(repo).toContain("public async Task<List<Order>> OrdersView(");
+    expect(repo).toContain("public async Task<List<Order>> OrdersViewAsync(");
     expect(repo).toContain("x.Status == OrderStatus.Confirmed");
     // Route under /projections; no phantom folded <Proj>Row EF DbSet.
     const ctrlCs = dotnetFile(files, "Api/OrdersQueryProjectionsController.cs");

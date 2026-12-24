@@ -150,7 +150,7 @@ const SITES: Record<string, Site> = {
   "dotnet `getBy`": {
     platform: "dotnet",
     file: "Infrastructure/Repositories/OrderRepository.cs",
-    anchor: "public async Task<Order> GetByCode(",
+    anchor: "public async Task<Order> GetByCodeAsync(",
     end: "public async",
     raises: ['?? throw new AggregateNotFoundException("not_found");'],
     forbidden: [SPACE_SPELLING],

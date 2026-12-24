@@ -147,7 +147,7 @@ describe("S8 — the synthetic name is readable on every backend's public surfac
        for o in xs { }`;
   const CASES: [string, RegExp][] = [
     ["node", /findActiveOrderByCodeDesc/],
-    ["dotnet", /FindAllByActiveOrderByCodeDescSpec/],
+    ["dotnet", /ActiveOrderByCodeDescSpec/],
     ["java", /runFindAllByActiveOrderByCodeDesc/],
     ["python", /run_find_all_by_active_order_by_code_desc/],
     ["elixir", /run_find_all_by_active_order_by_code_desc_order/],

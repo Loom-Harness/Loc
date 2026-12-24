@@ -35,14 +35,19 @@ import {
 
 const N = DOMAIN_NAMES.csharp;
 
-/** The C# class name for a retrieval's Ardalis specification. */
-export function specClassName(retrievalName: string): string {
-  return `${N.type(retrievalName)}Spec`;
+/** The C# class name for the Ardalis specification of the retrieval over
+ *  `aggName` whose repository method is `method`: `FindOpenByOwner` →
+ *  `WalletsOpenByOwnerSpec`. */
+export function specClassName(method: string, aggName: string): string {
+  const collection = N.type(plural(aggName));
+  const what = /^Find([A-Z]\w*)$/.exec(method)?.[1];
+  if (what === undefined) return `${N.type(method)}Spec`;
+  return `${what.startsWith(collection) ? what : `${collection}${what}`}Spec`;
 }
 
 /** The shared `IQueryable<T>.ApplyPaging(page)` extension — applies the
  *  call-site `(offset, limit)` page to a spec-filtered query, keeping the
- *  `Skip`/`Take` out of every `Run<Name>Async`.  Returns `IQueryable<T>` so
+ *  `Skip`/`Take` out of every `<Query>Async`.  Returns `IQueryable<T>` so
  *  materialisation (`.ToListAsync`) stays explicit at the call site (and so
  *  the name can't be confused with the project's `Paged<T>` result wrapper).
  *  Emitted once per project when any retrieval exists. */
@@ -78,7 +83,7 @@ export function emitRetrievalSpecs(
 ): void {
   for (const r of retrievals) {
     out.set(
-      `${ROLE_ROOT.Domain}/${plural(agg.name)}/${specClassName(r.name)}.cs`,
+      `${ROLE_ROOT.Domain}/${plural(agg.name)}/${specClassName(r.name, agg.name)}.cs`,
       renderSpec(r, agg, ctx, ns),
     );
   }
@@ -89,7 +94,7 @@ export function emitRetrievalSpecs(
  *  column: EF `Ignore`s it and stores it in the join entity, so the only
  *  translatable form is the `_db.<JoinDbSet>.Any(...)` subquery — which needs
  *  the DbContext.  A Domain-layer specification has none, so such a `where` is
- *  applied by the EF repository's `Run<Name>Async` instead
+ *  applied by the EF repository's `<Query>Async` instead
  *  ({@link retrievalWhereInRepository}); the spec keeps only the sort. */
 export function retrievalWhereInRepository(r: RetrievalIR, agg: EnrichedAggregateIR): boolean {
   // An `exists` quantifier is the same case: its subquery reads another entity
@@ -172,9 +177,9 @@ function renderSpec(
     // no extra using is needed to reference it.
     `namespace ${ns}.${ROLE_ROOT.Domain}.${plural(agg.name)};`,
     "",
-    `public sealed class ${specClassName(r.name)} : Specification<${agg.name}>`,
+    `public sealed class ${specClassName(r.name, agg.name)} : Specification<${agg.name}>`,
     "{",
-    `    public ${specClassName(r.name)}(${ctorParams})`,
+    `    public ${specClassName(r.name, agg.name)}(${ctorParams})`,
     "    {",
     `        Query.Where(${wherePredicate})${orderByChain(r, agg)};`,
     "    }",
@@ -193,9 +198,9 @@ function renderSortOnlySpec(r: RetrievalIR, agg: EnrichedAggregateIR, ns: string
     "",
     "/// <summary>The sort of the retrieval; its filter reads a join table, so the",
     "/// repository applies it against the DbContext.</summary>",
-    `public sealed class ${specClassName(r.name)} : Specification<${agg.name}>`,
+    `public sealed class ${specClassName(r.name, agg.name)} : Specification<${agg.name}>`,
     "{",
-    `    public ${specClassName(r.name)}()`,
+    `    public ${specClassName(r.name, agg.name)}()`,
     "    {",
     `        Query${orderByChain(r, agg)};`,
     "    }",

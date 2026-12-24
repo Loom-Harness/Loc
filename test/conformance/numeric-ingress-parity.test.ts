@@ -178,9 +178,9 @@ const BAD_MONEY_STRING: Record<Platform, Seam[]> = {
     // Without the filter arm the typed exception is still a 500.
     {
       why: "WireFormatException arm in the exception filter",
-      shape: /context\.Exception is WireFormatException wfe/,
+      shape: /context\.Exception is WireFormatException wireFormat/,
     },
-    { why: "pointer reaches the body", shape: /\["pointer"\] = wfe\.FieldPointer/ },
+    { why: "pointer reaches the body", shape: /\["pointer"\] = wireFormat\.FieldPointer/ },
   ],
   java: [
     {
@@ -397,7 +397,7 @@ const MONEY_OUT_OF_RANGE: Record<Platform, Seam[]> = {
   dotnet: [
     {
       why: "post-parse magnitude guard",
-      shape: /System\.Math\.Abs\(__wp_request_Price\) < 1000000000000000m/,
+      shape: /System\.Math\.Abs\(price\) < 1000000000000000m/,
       file: /Controller\.cs$/,
     },
     {
@@ -587,7 +587,7 @@ describe("M-T6.48 — malformed numeric input answers a typed 4xx (all five back
     const ENVELOPE: Record<Platform, RegExp> = {
       // zod issues surface through the router's own ZodError arm.
       node: /Invalid decimal/,
-      dotnet: /context\.Exception is WireFormatException wfe/,
+      dotnet: /context\.Exception is WireFormatException wireFormat/,
       java: /@ExceptionHandler\(WireFormatException\.class\)/,
       python: /PydanticCustomError/,
       elixir: /Ecto\.Changeset\.add_error/,

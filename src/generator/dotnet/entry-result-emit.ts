@@ -28,6 +28,7 @@ import { errorVariantResponse } from "../../ir/util/wire-policy.js";
 import { lines } from "../../util/code-builder.js";
 import { RFC7807_MEMBERS, type UnionMember, unionMembers } from "../_payload/union-wire.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
+import { reservedLocal } from "./cs-names.js";
 import { dtoParam, projectEntityArgs, projectToResponse, wireType } from "./dto-mapping.js";
 import { ROLE_ROOT } from "./layout.js";
 import { renderUnionRecordFamily, splitUnionSuccessTags } from "./union-records.js";
@@ -195,12 +196,12 @@ export function entryResultCsLines(
     const label = !arm.binding
       ? `case ${carrier}:`
       : isScalarVariant(arm.varType)
-        ? `case ${carrier} __${arm.binding}Carrier:`
+        ? `case ${carrier} ${reservedLocal("carrier", arm.binding)}:`
         : `case ${carrier} ${DOMAIN_NAMES.csharp.binding(arm.binding)}:`;
     out.push(`${indent}    ${label}`, `${indent}    {`);
     if (arm.binding && isScalarVariant(arm.varType)) {
       out.push(
-        `${inner}var ${DOMAIN_NAMES.csharp.binding(arm.binding)} = __${arm.binding}Carrier.Value;`,
+        `${inner}var ${DOMAIN_NAMES.csharp.binding(arm.binding)} = ${reservedLocal("carrier", arm.binding)}.Value;`,
       );
     }
     out.push(assign(leaf, inner), `${inner}break;`, `${indent}    }`);

@@ -72,7 +72,7 @@ public sealed class Registration
 
     public async Task<bool> IsHolderFreeAsync(string holder, CancellationToken cancellationToken = default)
     {
-        return ((await _accounts.RunFindAllByAccountsByHolderAsync(holder, cancellationToken: cancellationToken)) switch { [var __first, ..] => __first, _ => null }) == null;
+        return ((await _accounts.FindByHolderAsync(holder, cancellationToken: cancellationToken)) switch { [var first, ..] => first, _ => null }) == null;
     }
 }
 ```

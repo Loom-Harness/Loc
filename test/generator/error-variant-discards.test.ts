@@ -97,7 +97,7 @@ describe("an error variant discards the operation's writes", () => {
     expectBefore(
       handler,
       "if (result is global::Api.C.Domain.Accounts.AccountOrInsufficientCredit_InsufficientCredit) return result;",
-      "await _repo.SaveAsync(aggregate",
+      "await _accounts.SaveAsync(account",
     );
   });
 

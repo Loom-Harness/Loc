@@ -93,7 +93,7 @@ describe("multi-context event-log naming (.NET, two event-sourced contexts)", ()
     // `ownerOf`, not the merged `ctx.name` (Alpha).  A regression re-types the
     // event store to `AlphaEventRecord` and mis-routes the stream.
     const counterState = get("Application/Workflows/CounterState.cs");
-    expect(counterState).toContain("RowToEvent(BetaEventRecord __r)");
+    expect(counterState).toContain("RowToEvent(BetaEventRecord row)");
     expect(counterState).not.toContain("AlphaEventRecord");
     // The dispatch handler injects the event store typed on the OWNING record.
     // Scan every emitted file so the assertion is path-independent.

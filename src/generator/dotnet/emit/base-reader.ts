@@ -14,9 +14,11 @@ import { plural } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { renderCsGate } from "../cqrs/queries.js";
+import { reservedLocal } from "../cs-names.js";
 import { CS_NAME } from "../cs-symbols.js";
 import { csIdValueClrType, projectEntityExpr } from "../dto-mapping.js";
 import { efSetName } from "../ef-read-source.js";
+import { csFindMethodName } from "../find-method-name.js";
 import { ROLE_ROOT } from "../layout.js";
 import { collectCsExprUsings } from "../render-expr.js";
 import { csProducesProblem } from "../wire-policy-cs.js";
@@ -160,8 +162,8 @@ function renderTpcBaseReaderImpl(
   ns: string,
 ): string {
   const B = base.name;
-  const field = (c: EnrichedAggregateIR): string => `_${N.stem(c.name)}Repo`;
-  const ctorParam = (c: EnrichedAggregateIR): string => `${N.stem(c.name)}Repo`;
+  const field = (c: EnrichedAggregateIR): string => `_${N.stem(plural(c.name))}`;
+  const ctorParam = (c: EnrichedAggregateIR): string => `${N.stem(plural(c.name))}`;
   const concretes = variants.map((v) => v.agg);
   const concreteUsings = [
     ...new Set(concretes.map((c) => `using ${ns}.${ROLE_ROOT.Domain}.${plural(c.name)};`)),
@@ -196,7 +198,7 @@ function renderTpcBaseReaderImpl(
       `        var result = new List<(IComparable Key, ${B} Row)>();`,
       ...concretes.map(
         (c) =>
-          `        result.AddRange((await ${field(c)}.All(cancellationToken)).Select(x => ((IComparable)x.Id.Value, (${B})x)));`,
+          `        result.AddRange((await ${field(c)}.${csFindMethodName("all")}(cancellationToken)).Select(x => ((IComparable)x.Id.Value, (${B})x)));`,
       ),
       "        return result.OrderBy(r => r.Key).Select(r => r.Row).ToList();",
       "    }",
@@ -253,13 +255,14 @@ export function renderBaseController(
     ops.find((o) => o.kind === kind)?.errorStatuses.includes(forbiddenStatus)
       ? [csProducesProblem("forbidden", ctx.structuralErrorStatuses)]
       : [];
+  const readers = DOMAIN_NAMES.csharp.stem(plural(B));
   const ctorParams = [
-    `I${B}Repository repo`,
+    `I${B}Repository ${readers}`,
     "IOptions<JsonOptions> json",
     ...(gateUsesUser ? ["ICurrentUserAccessor currentUser"] : []),
   ].join(", ");
   const ctorBody = [
-    "_repo = repo;",
+    `_${readers} = ${readers};`,
     "_json = json.Value.JsonSerializerOptions;",
     ...(gateUsesUser ? ["_currentUser = currentUser;"] : []),
   ].join(" ");
@@ -270,8 +273,8 @@ export function renderBaseController(
   // Most-derived arm first is moot (every concrete is a leaf), but a C#
   // `switch` over type patterns must still name each concrete once.
   const arms = variants.map(
-    (v, i) =>
-      `        ${v.agg.name} __c${i} => Tagged(${JSON.stringify(v.tag)}, ${projectEntityExpr(`__c${i}`, v.agg, ctx)}),`,
+    (v) =>
+      `        ${v.agg.name} ${reservedLocal(N.stem(v.agg.name), v.agg.name)} => Tagged(${JSON.stringify(v.tag)}, ${projectEntityExpr(reservedLocal(N.stem(v.agg.name), v.agg.name), v.agg, ctx)}),`,
   );
   const responseUsings = [
     ...new Set(
@@ -305,7 +308,7 @@ export function renderBaseController(
       `[Route("${route}")]`,
       `public sealed class ${C}Controller : ControllerBase`,
       "{",
-      `    private readonly I${B}Repository _repo;`,
+      `    private readonly I${B}Repository _${readers};`,
       "    private readonly JsonSerializerOptions _json;",
       ...(gateUsesUser ? ["    private readonly ICurrentUserAccessor _currentUser;"] : []),
       `    public ${C}Controller(${ctorParams}) { ${ctorBody} }`,
@@ -317,7 +320,7 @@ export function renderBaseController(
       `    public async Task<ActionResult<Paged<JsonObject>>> All${B}(${pageParam}, ${pageSizeParam})`,
       "    {",
       ...gateLines,
-      "        var result = await _repo.FindPageAsync(page, pageSize, HttpContext.RequestAborted);",
+      `        var result = await _${readers}.FindPageAsync(page, pageSize, HttpContext.RequestAborted);`,
       "        return Ok(new Paged<JsonObject>(result.Items.Select(ToWire).ToList(), result.Page, result.PageSize, result.Total, result.TotalPages));",
       "    }",
       ...(read.layout === "sharedTable"
@@ -331,7 +334,7 @@ export function renderBaseController(
             `    public async Task<ActionResult<JsonObject>> Get${B}ById([FromRoute] ${idClr} id)`,
             "    {",
             ...gateLines,
-            `        var found = await _repo.GetByIdAsync(new ${B}Id(id), HttpContext.RequestAborted);`,
+            `        var found = await _${readers}.GetByIdAsync(new ${B}Id(id), HttpContext.RequestAborted);`,
             `        if (found is null) ${dotnetNotFoundThrow(ns, B, "id")}`,
             "        return Ok(ToWire(found));",
             "    }",

@@ -86,18 +86,18 @@ describe("dotnet (EF Core): tenant-scoped fold", async () => {
   const reads = file(files, "Infrastructure/Persistence/MainProjectionReads.cs");
 
   it("the fold reads the event origin, keys and stamps the row", () => {
-    expect(handler).toContain("var __origin = global::Api.Kernel.User.CurrentEventOrigin();");
-    expect(handler).toContain("FindAsync(x => x.TenantId == __tenant && x.Acct == __key");
+    expect(handler).toContain("var origin = global::Api.Kernel.User.CurrentEventOrigin();");
+    expect(handler).toContain("FindAsync(x => x.TenantId == tenant && x.Acct == key");
     expect(handler).toContain(
-      "state = new TotalsRow { Acct = __key, TenantId = __tenant, Paid = 0, Deposited = 0 };",
+      "state = new TotalsRow { Acct = key, TenantId = tenant, Paid = 0, Deposited = 0 };",
     );
   });
 
   it("every read applies the floor against the principal", () => {
     const list = between(reads, "ListTotalsRowsAsync(", "GetTotalsRowAsync(");
-    expect(list).toContain(".Where(r => r.TenantId == __scope0)");
+    expect(list).toContain(".Where(r => r.TenantId == scope)");
     expect(between(reads, "GetTotalsRowAsync(", "BookingsWire(")).toContain(
-      "r.Acct == __key && r.TenantId == __scope0",
+      "r.Acct == key2 && r.TenantId == scope",
     );
     expect(between(reads, "ListBookingsRowsAsync(", "GetBookingsRowAsync(")).not.toContain(
       "__scope0",

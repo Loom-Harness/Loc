@@ -72,7 +72,10 @@ const PROBE: Record<Backend, { file: (agg: string) => RegExp; probe: string }> =
     file: (a) => new RegExp(`/${lowerFirst(a)}\\.repository\\.ts$`),
     probe: "throw danglingReferenceError()",
   },
-  dotnet: { file: (a) => new RegExp(`/${a}Repository\\.cs$`), probe: "__admit0Found" },
+  dotnet: {
+    file: (a) => new RegExp(`/${a}Repository\\.cs$`),
+    probe: "knownCount != admitted.Count",
+  },
   java: {
     file: (a) => new RegExp(`/${a}RepositoryImpl\\.java$`),
     probe: "_admitReferences(aggregate)",

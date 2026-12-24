@@ -113,16 +113,13 @@ const CASES: { backend: string; path: string; expect: string[]; never: string[] 
   {
     backend: "dotnet",
     path: "ad/Application/Items/Queries/CountBigHandler.cs",
-    expect: [
-      "var readItems = await _items.RunFindAllByBigAsync(command.N",
-      "return readItems.Count;",
-    ],
+    expect: ["var readItems = await _items.FindBigAsync(query.N", "return readItems.Count;"],
     never: ["(Items).All("],
   },
   {
     backend: "dotnet",
     path: "ad/Application/Items/Queries/GetItemBySkuHandler.cs",
-    expect: ["var readItems = await _items.GetBySku(command.Sku", "return readItems;"],
+    expect: ["var readItems = await _items.GetBySkuAsync(query.Sku", "return readItems;"],
     never: ["Items.GetBy("],
   },
   {

@@ -94,7 +94,7 @@ describe("dotnet ignoring filter-bypass emission", () => {
     expect(repo).not.toContain("string[]? ignoreFilters");
     // Adapter-side: `bypass.All` → IgnoreQueryFilters(); a named capability is
     // translated to its EF filter name via the generated (cap → filter) map.
-    expect(repo).toContain("if (bypass.All) __q = __q.IgnoreQueryFilters();");
+    expect(repo).toContain("if (bypass.All) query = query.IgnoreQueryFilters();");
     expect(repo).toContain(
       'new (string Capability, string Filter)[] { ("softDeletable", "IsDeletedFilter") }',
     );

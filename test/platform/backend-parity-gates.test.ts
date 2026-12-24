@@ -545,11 +545,11 @@ const FEATURES: readonly Feature[] = [
     ddd: documentFilterDdd,
     // All five evaluate the predicate over the REHYDRATED instance: node/python
     // filter the mapped list, java appends inside the loop, .NET hoists it into
-    // `_CapabilityVisible`, elixir filters the `%<Agg>.Data{}` embed the row
+    // `CapabilityVisible`, elixir filters the `%<Agg>.Data{}` embed the row
     // rehydrates to.
     marker: {
       node: ".filter((x) => (!x.archived))",
-      dotnet: "_CapabilityVisible(Order x) => (!x.Archived)",
+      dotnet: "CapabilityVisible(Order x) => (!x.Archived)",
       java: "if ((!x.archived())) out.add(x);",
       python: "if ((not x.archived))",
       elixir: "if not record.archived, do: {:ok, row}, else: {:error, :not_found}",
@@ -651,7 +651,7 @@ const FEATURES: readonly Feature[] = [
     // state-based saga never emits.
     marker: {
       node: "async function appendFulfilEvents(",
-      dotnet: "private void _ApplyPaid(Paid pa)",
+      dotnet: "private void ApplyPaid(Paid pa)",
       java: "private void _applyPaid(Paid pa) {",
       python: "_load_fulfil_events",
       elixir: "defmodule D.C.Workflows.FulfilFold do",
@@ -665,7 +665,7 @@ const FEATURES: readonly Feature[] = [
     // principal-guarded redaction itself.
     marker: {
       node: "toWireMasked(employee: Employee, currentUser: User | null): unknown {",
-      dotnet: 'is { } __maskUser0 && (__maskUser0.Role == "admin")',
+      dotnet: 'is { } viewer && (viewer.Role == "admin")',
       java: "public static EmployeeResponse fromMasked(Employee value) {",
       python: "def to_wire_masked(self, root: Employee) -> dict[str, object]:",
       elixir:
@@ -756,7 +756,7 @@ const FEATURES: readonly Feature[] = [
     marker: {
       node: "async all(page: number, pageSize: number, sort: string, dir: string): Promise<{ items: Order[]; page: number; pageSize: number; total: number; totalPages: number }>",
       dotnet:
-        "public async Task<Paged<Order>> All(int page, int pageSize, string sort, string dir, CancellationToken cancellationToken = default)",
+        "public async Task<Paged<Order>> AllAsync(int page, int pageSize, string sort, string dir, CancellationToken cancellationToken = default)",
       java: "Paged<Order> findAllPaged(int page, int pageSize, String sort, String dir);",
       python:
         "async def all(self, page: int, page_size: int, sort: str, dir: str) -> PagedResult[Order]:",

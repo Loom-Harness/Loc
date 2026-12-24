@@ -134,7 +134,7 @@ describe("if let — Repo.find(<Criterion>) option handling", () => {
   // compile is gated by the per-backend LOOM_*_BUILD CI suites.)
   const BODY = `if let o = Order.find(ActiveOrder) { o.cancel() } else { emit OrderMissing { code: c.region } }`;
   it.each([
-    ["dotnet", "RunFindAllByActiveOrderAsync", "is not null"],
+    ["dotnet", "FindActiveOrderAsync", "is not null"],
     ["java", "runFindAllByActiveOrder", "!= null"],
     ["python", "run_find_all_by_active_order", "is not None"],
     ["elixir", "run_find_all_by_active_order", " if "],

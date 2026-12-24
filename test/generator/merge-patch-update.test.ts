@@ -144,9 +144,7 @@ describe("merge-patch update — .NET", () => {
       'if (_present.Contains("title") && _title is null) yield return new ValidationResult("The Title field is required."',
     );
     const handler = fileEndingWith(files, "Commands/UpdateHandler.cs");
-    expect(handler).toContain(
-      '(command.PatchedKeys.Contains("note") ? command.Note : aggregate.Note)',
-    );
+    expect(handler).toContain('(command.PatchedKeys.Contains("note") ? command.Note : memo.Note)');
     const validator = fileEndingWith(files, "Commands/UpdateCommandValidator.cs");
     expect(validator).toContain(
       '!x.PatchedKeys.Contains("minPages") || !x.PatchedKeys.Contains("pages") || (x.MinPages <= x.Pages)',

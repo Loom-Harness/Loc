@@ -144,9 +144,9 @@ const EXPECTED: Record<string, Expectation> = {
     oneHandler: "d/Application/Handlers/CheckHolderHandler.cs",
     twoHandler: "d/Application/Handlers/CheckBothHandler.cs",
     pureHandler: "d/Application/Handlers/QuoteFeeHandler.cs",
-    oneCall: "await _registration.IsHolderFreeAsync(command.Holder, cancellationToken)",
-    twoCall: "await _audit.BothFreeAsync(command.Holder, command.Code, cancellationToken)",
-    pureCall: "FeeQuote.ForAmount(command.Amount)",
+    oneCall: "await _registration.IsHolderFreeAsync(query.Holder, cancellationToken)",
+    twoCall: "await _audit.BothFreeAsync(query.Holder, query.Code, cancellationToken)",
+    pureCall: "FeeQuote.ForAmount(query.Amount)",
     reach: [
       "using D.C.Domain.Services;",
       "private readonly Registration _registration;",

@@ -32,6 +32,9 @@ import { collectCsExprUsings, renderCsExpr, renderCsType } from "./render-expr.j
  *  is possible from the user's DSL surface. */
 const CANDIDATE = "candidate";
 
+/** The field a criterion stores its parameter `name` in. */
+const criterionField = (name: string): string => `_${name}`;
+
 export function emitCriteria(ctx: BoundedContextIR, ns: string, out: Map<string, string>): void {
   const eligible = ctx.criteria.filter((c) => candidateName(c, ctx) !== undefined);
   if (eligible.length === 0) return;
@@ -137,10 +140,14 @@ function renderCriterion(c: CriterionIR, candidate: string, ns: string): string 
     .map((p) => `${renderCsType(p.type)} ${escapeCsharpIdent(p.name)}`)
     .join(", ");
   // Candidate fields render against `__candidate` (this-prop → `__candidate.Prop`);
-  // parameters render as bare names, which resolve to the fields below.  The
+  // parameters render as the fields below.  The
   // same rendered body serves both faces — `IsSatisfiedBy(c) => body` and the
   // `c => body` lambda of `ToExpression()`.
-  const body = renderCsExpr(c.body, { thisName: CANDIDATE, efQuery: true });
+  const body = renderCsExpr(c.body, {
+    thisName: CANDIDATE,
+    efQuery: true,
+    paramExpr: criterionField,
+  });
   // The *query* face is emitted only for criteria in the queryable subset —
   // `ToExpression()` is meant for EF `IQueryable`/`Where`, so a body that
   // can't translate to SQL gets the evaluate face only.
@@ -175,14 +182,11 @@ function renderCriterion(c: CriterionIR, candidate: string, ns: string): string 
     `public sealed class ${className} : Criterion<${candidate}>`,
     "{",
     ...usedParams.map(
-      (p) => `    private readonly ${renderCsType(p.type)} ${escapeCsharpIdent(p.name)};`,
+      (p) => `    private readonly ${renderCsType(p.type)} ${criterionField(p.name)};`,
     ),
     c.params.length > 0 ? `    public ${className}(${ctorParams})` : null,
     c.params.length > 0 ? "    {" : null,
-    ...usedParams.map((p) => {
-      const ident = escapeCsharpIdent(p.name);
-      return `        this.${ident} = ${ident};`;
-    }),
+    ...usedParams.map((p) => `        ${criterionField(p.name)} = ${escapeCsharpIdent(p.name)};`),
     c.params.length > 0 ? "    }" : null,
     c.params.length > 0 ? "" : null,
     `    public override bool IsSatisfiedBy(${candidate} ${CANDIDATE}) => ${body};`,

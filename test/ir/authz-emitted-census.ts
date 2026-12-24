@@ -120,7 +120,7 @@ export interface BypassFact {
 
 export interface ReadFact {
   readonly name: string;
-  /** The node repository method that runs it (`findByOwner`). */
+  /** The repository method that runs it (`findByOwner`; .NET adds `Async`). */
   readonly nodeMethod?: string;
   readonly bypass: BypassFact;
   /** The read's OWN principal predicate — a find / retrieval `where` or a
@@ -489,12 +489,12 @@ const JAVA_QUERY_METHOD =
   /^[ \t]*@Query\([\s\S]*?\)\s*\n(?:\s*@\w+(?:\([^)]*\))?\s*\n)*\s*[\w<>[\]?,. ]+?\s+(\w+)\s*\(/m;
 
 /** .NET helpers a read window can delegate its predicate to: the document
- *  read's `_CapabilityVisible` and a retrieval's Ardalis `…Spec` class. */
+ *  read's `CapabilityVisible` and a retrieval's Ardalis `…Spec` class. */
 const CS_HELPERS: readonly Helper[] = [
   {
-    ref: /\b(_CapabilityVisible|\w+Spec)\b/,
+    ref: /\b(CapabilityVisible|\w+Spec)\b/,
     def: (n) =>
-      n === "_CapabilityVisible"
+      n === "CapabilityVisible"
         ? new RegExp(`\\b${esc(n)}\\([^)]*\\)\\s*=>[^;]*;`)
         : new RegExp(`class\\s+${esc(n)}\\b[\\s\\S]*?\\n\\}`),
   },
@@ -511,11 +511,11 @@ const TS_CRITERION_HELPERS: readonly Helper[] = [
 ];
 
 /** The EF `Run…` criterion read lifts query filters only when its CALLER
- *  passes a bypass (`if (bypass.All) __q = __q.IgnoreQueryFilters(…);`, and the
- *  per-capability `__ignore` branch).  That guarded lift is a lift for a
+ *  passes a bypass (`if (bypass.All) query = query.IgnoreQueryFilters(…);`, and
+ *  the per-capability `ignore` branch).  That guarded lift is a lift for a
  *  bypass-all site and none for any other. */
 const EF_GUARDED_LIFT =
-  /if \(bypass\.All\) __q = __q\.IgnoreQueryFilters\([^)]*\);|if \(__ignore\.Length > 0\) __q = __q\.IgnoreQueryFilters\(__ignore\);/g;
+  /if \(bypass\.All\) query = query\.IgnoreQueryFilters\([^)]*\);|if \(ignore\.Length > 0\) query = query\.IgnoreQueryFilters\(ignore\);/g;
 
 export const LOCATORS: Record<VariantId, Locator> = {
   // ── Hono + Drizzle ────────────────────────────────────────────────────────
@@ -570,21 +570,22 @@ export const LOCATORS: Record<VariantId, Locator> = {
   // one iff the model declares it for the entity AND the site does not lift it
   // (`IgnoreQueryFilters()` with no list lifts EVERY filter — F2-ADP-1 — and a
   // named list lifts the ones it names).  A document aggregate filters in-app
-  // through `_CapabilityVisible`, inlined into the window as a helper.
+  // through `CapabilityVisible`, inlined into the window as a helper.
   dotnet: {
     files: (p) => p.endsWith(".cs") && !/(^|\/)(Tests?|Migrations)\//.test(p),
     openers: [CS_METHOD()],
     // A TPH concrete is read from its root set — `_db.Vehicles.OfType<Car>()`
-    // (also off the `__db` fork) — so the `OfType` argument names the storage.
+    // (also off the `tracker` fork) — so the `OfType` argument names the storage.
     reads: [
-      /\b_?_db\.\w+\.OfType<(\w+)>\(\)/,
+      /\b(?:_db|tracker)\.\w+\.OfType<(\w+)>\(\)/,
       /\b_db\.(\w+)\b(?!\.(?:Add|Remove|Update|Attach|Entry)\(|\.OfType<)/,
     ],
     helpers: CS_HELPERS,
+    nodeMethods: true,
     classify: csClassify,
     carries: (f, site, agg, files) => {
       // In-app (document) rendering.
-      if (/_CapabilityVisible/.test(site.window)) {
+      if (/CapabilityVisible/.test(site.window)) {
         return f.kind === "deny"
           ? INAPP_FALSE.test(site.window)
           : carriesClaims(site.window, f, CS_PRINCIPAL);
@@ -622,8 +623,9 @@ export const LOCATORS: Record<VariantId, Locator> = {
     reads: [/"[^"\n]*?(?<!(?:AND|OR|NOT) \(?EXISTS \(SELECT 1 )\bFROM\s+(?:"?\w+"?\.)?"?(\w+)"?/i],
     prepare: (_files, text) => inlineDapperScope(text, { runtime: true }),
     helpers: CS_HELPERS,
-    // A criterion read assembles its conjuncts into `__caps` AHEAD of the
-    // `FROM` literal (`__caps.Add("1 = 0")`), so the window opens at the method.
+    nodeMethods: true,
+    // A criterion read assembles its conjuncts into a local AHEAD of the
+    // `FROM` literal (`parts.Add("1 = 0")`), so the window opens at the method.
     preamble: true,
     classify: csClassify,
     carries: (f, site) => {
@@ -638,7 +640,7 @@ export const LOCATORS: Record<VariantId, Locator> = {
           f,
           (c) => new RegExp(`"[^"\\n]*@__cu_${esc(c)}(?:__\\w+)?\\b[^"\\n]*"`),
         ) ||
-        (/_CapabilityVisible/.test(site.window) && carriesClaims(site.window, f, CS_PRINCIPAL)) ||
+        (/CapabilityVisible/.test(site.window) && carriesClaims(site.window, f, CS_PRINCIPAL)) ||
         // A criterion read over a document blob filters in-app with the
         // restriction inlined (so a call-site bypass can drop it per
         // capability): the claim must sit inside the `.Where(x => …)` lambda
@@ -1058,7 +1060,7 @@ function efFilterName(
         body = guard[2] ?? "";
       }
       if (f.kind === "deny" && /^\s*false\s*$/.test(body)) return m[1];
-      if (f.kind !== "deny" && /_currentUser|__SelfScope|CurrentUser/.test(body)) return m[1];
+      if (f.kind !== "deny" && /_currentUser|SelfScope|CurrentUser/.test(body)) return m[1];
     }
   }
   return undefined;
@@ -1314,7 +1316,10 @@ export function classifySite(variant: VariantId, site: ReadSite, agg: AggFacts):
   const fileLabel = norm(site.fileLabel);
   const byName = (r: ReadFact): boolean => {
     const n = norm(r.name);
-    if (loc.nodeMethods && r.nodeMethod !== undefined && label === norm(r.nodeMethod)) return true;
+    if (loc.nodeMethods && r.nodeMethod !== undefined) {
+      const method = norm(r.nodeMethod);
+      if (label === method || label === `${method}async`) return true;
+    }
     if (r.name === "all" && ["findall", "findallpaged", "list", "listall"].includes(label))
       return true;
     return (

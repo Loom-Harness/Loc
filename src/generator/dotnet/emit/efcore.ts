@@ -355,7 +355,7 @@ function renderSessionDbContext(
           const member = `__SelfScopeId_${a.name}_${i}`;
           if (guidMatch) {
             principalFilterMembers.push(
-              `    private ${a.name}Id? ${member} => Guid.TryParse(${guidMatch[1]}, out var __g) ? new ${a.name}Id(__g) : (${a.name}Id?)null;`,
+              `    private ${a.name}Id? ${member} => Guid.TryParse(${guidMatch[1]}, out var __parsed) ? new ${a.name}Id(__parsed) : (${a.name}Id?)null;`,
             );
             body = body.replace(guidCtor, member);
           } else if (directMatch) {
@@ -835,7 +835,7 @@ function embeddedRefCollectionLines(a: AssociationIR): string[] {
     `                v => System.Text.Json.JsonSerializer.Serialize(v${CS.Linq}.Select(__e => __e.Value).ToList(), (System.Text.Json.JsonSerializerOptions?)null),`,
     `                v => System.Text.Json.JsonSerializer.Deserialize<${listOfInner}>(v, (System.Text.Json.JsonSerializerOptions?)null)!.Select(__v => new ${idClass}(__v)).ToList(),`,
     `                new Microsoft.EntityFrameworkCore.ChangeTracking.ValueComparer<${listOfId}>(`,
-    `                    (__a, __b) => __a!.SequenceEqual(__b!),`,
+    `                    (__left, __right) => __left!.SequenceEqual(__right!),`,
     `                    v => v.Aggregate(0, (__acc, __e) => System.HashCode.Combine(__acc, __e.GetHashCode())),`,
     `                    v => v.ToList()));`,
   ];

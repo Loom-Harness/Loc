@@ -840,7 +840,7 @@ if (context.Exception is Npgsql.PostgresException { SqlState: "23505" }
     || (context.Exception is Microsoft.EntityFrameworkCore.DbUpdateException due
         && due.InnerException is Npgsql.PostgresException { SqlState: "23505" }))
 {
-    context.Result = Problem(context, 409, "Conflict", "A resource with these values already exists.", trace_id);
+    context.Result = Problem(context, 409, "Conflict", "A resource with these values already exists.", traceId);
     context.ExceptionHandled = true;
     return;
 }
