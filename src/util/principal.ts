@@ -51,6 +51,20 @@ export function macroCreateNarrows(macroName: string | undefined): boolean {
 export const INVITE_EMAIL_CLAIM = "email";
 export const INVITE_VERIFIED_CLAIM = "emailVerified";
 
+/** The shape an invited address must have: a local part, `@` and a domain.  A
+ *  typo check, not an address grammar. */
+export const INVITE_EMAIL_SHAPE = "^[^@\\s]+@[^@\\s]+$";
+
+/** Not blank. */
+export const NOT_BLANK_SHAPE = "\\S";
+
+/** Whether a tenant's founder is held to `INVITE_EMAIL_SHAPE` too.  Off, the
+ *  registry's `owner` is refused only when blank and the founding invite takes
+ *  it as written: an identity provider may put a user name in the e-mail claim
+ *  the invite binds on.  On, the registry create refuses an `owner` that is no
+ *  address, and no write skips the rule. */
+export const FOUNDER_MUST_BE_ADDRESS: boolean = false;
+
 /** Days a pending membership stays bindable when the `membership using` entry
  *  writes no `inviteTtl:`. */
 export const INVITE_TTL_DAYS = 14;

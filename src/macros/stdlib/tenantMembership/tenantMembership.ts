@@ -30,7 +30,8 @@
 // invite with F, `changeRole` to or from F, and `revoke`/`erase` of a holder
 // also need F (the membership role in the operating tenant) or the system
 // principal.
-// The invite refuses a value that is no e-mail address, and the invite and
+// The invite refuses a blank value and, except for the system principal's
+// founding write, one that is no e-mail address; the invite and
 // `changeRole` refuse a role outside the `roles { }` catalogue, each naming the
 // field.
 // The bind refuses an invite issued before the person's latest `revoke` or
@@ -86,11 +87,14 @@ import {
 } from "../../../language/generated/ast.js";
 import { repositoryName } from "../../../util/naming.js";
 import {
+  FOUNDER_MUST_BE_ADDRESS,
   INVITE_EMAIL_CLAIM,
+  INVITE_EMAIL_SHAPE,
   INVITE_TTL_DAYS,
   INVITE_VERIFIED_CLAIM,
   MEMBERSHIP_FEED_HANDLER,
   membershipEraseWorkflow,
+  NOT_BLANK_SHAPE,
 } from "../../../util/principal.js";
 import type { AggregateMember, ContextMember, Expression, TypeRef } from "../../api/index.js";
 import {
@@ -161,9 +165,6 @@ function names(host: string) {
     inviteFounder: `${host}InviteFounder`,
   };
 }
-
-/** A local part, `@` and a domain: a typo check, not an address grammar. */
-const EMAIL_SHAPE = "^[^@\\s]+@[^@\\s]+$";
 
 /** A fresh copy of the `user { id: … }` type per use (an AST node has one container). */
 const userType = (t: TypeRef | undefined, optional = false): TypeRef => {
@@ -332,6 +333,13 @@ export default defineMacro({
       roles.length === 0 ? [] : [preconditionStmt(matches("role", `^(${roles.join("|")})$`), name)];
     const matches = (name: string, pattern: string): Expression =>
       memberAccess(nameRef(name), "matches", { call: true, args: [stringLit(pattern)] });
+    const addressRule = (): Expression => {
+      const absent = binaryExpr(nameRef("email"), "==", nullLit());
+      const exempt = FOUNDER_MUST_BE_ADDRESS
+        ? absent
+        : binaryExpr(absent, "||", memberAccess(nameRef("currentUser"), "isSystem"));
+      return binaryExpr(exempt, "||", matches("email", INVITE_EMAIL_SHAPE));
+    };
     const heldRole = (): Expression => memberAccess(thisRef(), "role");
     const live = (): Expression =>
       binaryExpr(
@@ -370,10 +378,13 @@ export default defineMacro({
             binaryExpr(
               binaryExpr(nameRef("email"), "!=", nullLit()),
               "&&",
-              matches("email", EMAIL_SHAPE),
+              matches("email", NOT_BLANK_SHAPE),
             ),
-            "emailMustBeAnAddress",
+            "emailMustBeGiven",
           ),
+          // The founding listener runs as the system principal and passes the
+          // founder's `owner` as the registry took it.
+          preconditionStmt(addressRule(), "emailMustBeAnAddress"),
           ...declaredRole("roleMustBeDeclared"),
           assignStmt("email", nameRef("email")),
           assignStmt("role", nameRef("role")),
