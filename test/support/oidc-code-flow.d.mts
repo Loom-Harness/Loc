@@ -17,6 +17,7 @@ export function probeCodeFlow(args: {
   authBase?: string;
   principal?: string;
   checkMe?: (me: unknown) => string | null;
+  sessionDepth?: boolean;
 }): Promise<CodeFlowResult[]>;
 
 export function httpRequest(base: string): BackendRequest;

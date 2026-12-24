@@ -149,3 +149,13 @@ export function answerProblem<S extends ContentfulStatusCode>(
   };
   return sender(c).json(body, status, { ...headers, "content-type": "application/problem+json" });
 }
+
+/** Send the caller to another address. */
+export function answerRedirect(c: AnswerContext, location: string) {
+  return sender(c).redirect(location);
+}
+
+/** Refuse a sign-in step: the OAuth `{ error }` body, not a problem. */
+export function answerAuthError<S extends 400 | 401>(c: AnswerContext, error: string, status: S) {
+  return sender(c).json({ error }, status);
+}
