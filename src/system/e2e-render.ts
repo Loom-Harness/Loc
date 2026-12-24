@@ -274,7 +274,13 @@ export function renderE2EFile(
     // render time.  Frontend deployables are always excluded —
     // there's no API to call.
     const referenced = collectReferencedAggregateSlugs(t.statements);
-    const replay = compatibleBackends(referenced, sys.deployables, modulesByName, declared);
+    // Another tenancy's backend has neither the tenants nor the claims the block
+    // names, so a block about shared data stays in its target's tenancy too.
+    const tenancy = deployableView(sys, declared).tenancy?.registryName;
+    const peers = sys.deployables.filter(
+      (d) => deployableView(sys, d).tenancy?.registryName === tenancy,
+    );
+    const replay = compatibleBackends(referenced, peers, modulesByName, declared);
     // A block that uses a test hook replays only where the hooks are served.
     const hooked = advancesTime(t.statements) || actsOnDelivery(t.statements);
     const compatible = hooked ? replay.filter(carriesTestHooks) : replay;

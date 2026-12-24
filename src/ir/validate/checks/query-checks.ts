@@ -157,10 +157,14 @@ export function validateQueryableWheres(ctx: BoundedContextIR, diags: LoomDiagno
   // judged rule by rule (`policy-scope-checks.ts`).
   for (const agg of ctx.aggregates) {
     const filters = (agg as EnrichedAggregateIR).contextFilters ?? [];
+    const rung = (ctx.policyReadLevels ?? []).some(
+      (l) => l.aggregate === agg.name && l.level === "crossTenant",
+    );
     for (const [i, predicate] of filters.entries()) {
       if (agg.contextFilterOrigins?.[i] === TENANT_OWNED_CAPABILITY) continue;
       const offending = firstNonQueryablePredicate(predicate, {
         admitPrincipalTerms: true,
+        admitPrincipalMembership: rung,
       });
       if (offending) {
         diags.push({

@@ -895,7 +895,7 @@ const QUERY_PRIMITIVE: Record<WirePrimitive, string> = {
 };
 
 /** The `dir` parameter of a paged read. */
-export const SORT_DIR_ZOD = `z.enum(${JSON.stringify(PAGED_DIRECTIONS).replace(",", ", ")}).default("asc")`;
+export const SORT_DIR_ZOD = `z.enum([${PAGED_DIRECTIONS.map((d) => JSON.stringify(d)).join(", ")}]).default("asc")`;
 
 export const BODY_PRIMITIVE: Record<WirePrimitive, string> = {
   int: `z.number().int()${INT32}`,
