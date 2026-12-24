@@ -30,6 +30,10 @@ export function ambientWork(db: Db, events: DomainEventDispatcher): Work<SignedI
       return rest;
     },
     deliver: (one) => runInRowTenant(one.rowTenant, () => events.dispatch(one.event as DomainEvent)),
+    // The old dispatcher decides itself which listener's failure to log.
+    failed(_raised, error) {
+      throw error;
+    },
   };
   return openAmbientWork(db, ambientCaller, delivery);
 }

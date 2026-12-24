@@ -1,10 +1,12 @@
+registry, drizzle: compiles, answers as today
+registry, mikroorm: compiles, answers as today
 tsc: drizzle compiles
 tsc: mikroorm compiles
 drizzle: answers as today
 mikroorm: answers as today
 caught  MikroORM filters get no caller
-caught  a stream read without its scope
 caught  a document list without its filter
+caught  a stream read without its scope
 caught  a MikroORM projection on the bare handle
 caught  a SQL projection without its scope
 caught  a fold in the wrong tenant

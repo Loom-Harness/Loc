@@ -1,10 +1,23 @@
 #!/usr/bin/env bash
+# The tenant switch with its access record (the corpus fixture access-record.ddd) and
 # shapes.ddd on both adapters: today against converted repositories and projection
 # stores, then six planted defects.  Uses the node_modules run.sh installed.
 #   ./run-shapes.sh <pg url without database> <work dir of run.sh>
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd); pg=$1; work=$2
 boot() { node "$here/boot-shapes.mjs" "$1" "$pg/shapes_$2" "$3"; }
+for orm in drizzle mikroorm; do (
+  dir="$work/registry-$orm"; rm -rf "$dir"; mkdir -p "$dir"; platform=node; port=4901
+  if [ $orm = mikroorm ]; then platform='node { persistence: mikroorm }'; port=4903; fi
+  sed "s/__PLATFORM__/$platform/" "$root/test/fixtures/corpus/access-record.ddd" > "$dir/a.ddd"
+  cd "$dir"; for c in "migrate add init a.ddd" "generate system a.ddd -o out"; do node "$root/bin/cli.js" $c > cli.log 2>&1 || { cat cli.log; exit 1; }; done
+  node "$here/convert.mjs" out/d converted --repositories-only; node "$here/convert-registry.mjs" converted
+  for v in out/d converted; do ln -sfn "$(readlink -f "$work/$orm/out/d/node_modules")" $v/node_modules; done
+  (cd converted && node_modules/.bin/tsc --noEmit --preserveSymlinks)
+  node "$here/boot-registry.mjs" "$dir/out/d" "$pg/registry_${orm}_a" $port > today.json & a=$!
+  node "$here/boot-registry.mjs" "$dir/converted" "$pg/registry_${orm}_b" $((port + 1)) > converted.json; wait $a
+  cmp today.json converted.json && echo "registry, $orm: compiles, answers as today"
+) & done; wait
 port=4700; pids=()
 for orm in drizzle mikroorm; do
   dir="$work/shapes-$orm"; rm -rf "$dir"; mkdir -p "$dir"

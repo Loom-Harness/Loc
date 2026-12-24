@@ -19,6 +19,9 @@ for orm in drizzle mikroorm; do
   for v in converted repositories-only; do ln -sfn "$dir/out/d/node_modules" "$dir/$v/node_modules"; done
   for v in out/d converted repositories-only; do cp "$here/hand/import-order-handler-impl.ts" "$dir/$v/sales/"; done
 done
+# The kit file by itself, against a fake handle.
+cp "$here/kit/work.test.ts" "$work/drizzle/converted/platform/"
+(cd "$work/drizzle/converted/platform" && node --import tsx --test --test-timeout=5000 work.test.ts | grep -E "^(not )?ok|^# (pass|fail)")
 pids=()
 for orm in drizzle mikroorm; do for v in converted repositories-only; do
   (cd "$work/$orm/$v"; node_modules/.bin/tsc --noEmit --preserveSymlinks && echo "tsc: $orm $v compiles") & pids+=($!)

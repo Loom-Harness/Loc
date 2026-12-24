@@ -28,6 +28,9 @@ This folder is the evidence.
 | `mistakes/refused.ts`, `tsc.mjs` | the mistakes `tsc` refuses, and proof that the marks are what refuses them |
 | `mistakes/kept.ts` | the option not taken: a type against keeping a repository |
 | `shapes.ddd`, `boot-shapes.mjs`, `run-shapes.sh` | the same for a document aggregate, an event-sourced one, a fold and two query-time projections (repositories converted, callers on the bridge) |
+| `convert-registry.mjs`, `boot-registry.mjs` | the tenant switch by hand: the registry read by a caller not admitted yet, and the access record that survives a rollback |
+| `kit/work.test.ts` | the kit file against a fake handle: errors, forgotten calls, savepoints, listeners, a second database |
+| `harness.mjs` | boots an app for the scenario scripts |
 | `cost.mjs` | response times, today and converted, in turns |
 | `results/` | what the runs answered |
 
@@ -42,8 +45,9 @@ root first):
 
 ## Not shown
 
-- Two small models. No membership, partnership or closed tenants; no embedded
-  repositories, read ports, files, broker channels or second database.
+- Three small models. No membership, partnership or closed tenants; no embedded
+  repositories, read ports, files or broker channels.
+- A second database is covered by the kit test only, not by a booted app.
 - In the MikroORM half of `shapes.ddd` the event-sourced context has no tenant: that
   adapter refuses a tenant-owned event stream (`loom.target-unsupported`).
 - `convert.mjs` drops the partner check of an emit into another tenant. In this model

@@ -1,52 +1,9 @@
 // Boots one generated app on a real Postgres, sends it the same requests as the
 // other apps get, and prints what it answered and what it stored as JSON.
 //   node boot.mjs <app dir> <database url> <port>
-import { spawn } from "node:child_process";
-import { createRequire } from "node:module";
-import { join } from "node:path";
+import { as, boot, sleep } from "./harness.mjs";
 
-const [dir, url, port] = process.argv.slice(2);
-const pg = createRequire(join(dir, "package.json"))("pg");
-const admin = new pg.Client({ connectionString: url.replace(/[^/]*$/, "postgres") });
-await admin.connect();
-const name = url.split("/").pop();
-await admin.query(`drop database if exists "${name}" with (force)`);
-await admin.query(`create database "${name}"`);
-await admin.end();
-
-let log = "";
-process.on("exit", () => app?.kill("SIGKILL"));
-process.on("SIGTERM", () => process.exit(1));
-var app = spawn(process.execPath, ["--import", "tsx", "host/index.ts"], {
-  cwd: dir,
-  env: { ...process.env, DATABASE_URL: url, PORT: port, DEV_AUTH: "1", LOG_LEVEL: "info" },
-});
-app.stdout.on("data", (d) => (log += d));
-app.stderr.on("data", (d) => (log += d));
-const base = `http://localhost:${port}/api`;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-for (let i = 0; ; i++) {
-  const up = await fetch(`http://localhost:${port}/ready`).then((r) => r.ok, () => false);
-  if (up) break;
-  if (i > 100) throw new Error(`no start: ${log.slice(-2000)}`);
-  await sleep(100);
-}
-const db = new pg.Client({ connectionString: url });
-await db.connect();
-
-const as = (id, tenantId, role = "clerk") =>
-  Buffer.from(JSON.stringify({ id, tenantId, role })).toString("base64");
-const call = async (who, method, path, body, headers = {}) => {
-  const res = await fetch(base + path, {
-    method,
-    headers: { "x-dev-claims": who, ...(body ? { "content-type": "application/json" } : {}), ...headers },
-    body: body && JSON.stringify(body),
-  });
-  const text = await res.text();
-  let json;
-  try { json = JSON.parse(text); } catch { json = text; }
-  return { status: res.status, json };
-};
+const { db, call, state, finish } = await boot(...process.argv.slice(2));
 const one = async (sql, ...args) => (await db.query(sql, args)).rows;
 const notes = async (like) =>
   (await one(`select text, tenant_id, created_by from sales.notes where text like $1 order by text, tenant_id`, like))
@@ -168,9 +125,6 @@ out.eventLost = {
 // The timer: its listener reads the registry as the system, in no tenant.
 for (let i = 0; i < 60 && (await notes("night%")).length < 2; i++) await sleep(100);
 out.timer = [...new Set((await one(`select n.text from sales.notes n join directory.orgs o on o.id::text = n.tenant_id where n.text = 'night ' || o.name`)).map((r) => r.text))].sort();
-out.timerErrors = [...new Set([...log.matchAll(/"event":"(?:timer_emit_failed|reactor_failed|outbox_relay_error)"[^}]*"error":"([^"]*)"/g)].map((m) => m[1]))];
+out.timerErrors = [...new Set([...state.log.matchAll(/"event":"(?:timer_emit_failed|reactor_failed|outbox_relay_error)"[^}]*"error":"([^"]*)"/g)].map((m) => m[1]))];
 
-if (process.env.KEEP_LOG) (await import("node:fs")).writeFileSync(process.env.KEEP_LOG, log);
-console.log(JSON.stringify(out, null, 2));
-app.kill("SIGTERM");
-await db.end();
+await finish(out);

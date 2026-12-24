@@ -39,11 +39,11 @@ work.caller.tenant = "globex";
 
 // A work made by hand, or copied with another caller.
 // @ts-expect-error
-openOrders({ caller: work.caller, run: work.run, transaction: work.transaction, raise: work.raise, as: work.as });
+openOrders({ caller: work.caller, run: work.run, transaction: work.transaction, raise: work.raise, as: work.as, on: work.on, apart: work.apart });
 // @ts-expect-error
 openOrders({ ...work });
 // @ts-expect-error
-export const made = new Work(db, work.caller, delivery);
+export const made = new Work(db, db, work.caller, delivery);
 
 // A query beside the stores.
 // @ts-expect-error
@@ -55,3 +55,15 @@ export const handle: NodePgDatabase = db;
 // @ts-expect-error
 import { requireCurrentUser } from "../platform/auth/middleware";
 export { requireCurrentUser };
+
+// What a hand-written body may not do with the work it is handed.
+declare const ctx: import("./import-order-handler-contract").ImportOrderCtx;
+void openOrders(ctx.work).all(1, 20, "id", "asc"); // passing it on is fine
+// @ts-expect-error
+void ctx.work.transaction(async () => {});
+// @ts-expect-error
+void ctx.work.as(work.caller);
+// @ts-expect-error
+void ctx.work.apart(systemScope("mine"));
+// @ts-expect-error
+void ctx.work.run(async (handle) => handle);

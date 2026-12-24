@@ -11,12 +11,12 @@ const [app, expected, pg, first, only] = process.argv.slice(2);
 const mikro = existsSync(join(app, "mikro-orm.config.ts"));
 const defects = {
   // On MikroORM the ended transaction refuses by itself.
-  ...(!mikro && { "a store outlives its work": [["platform/work.ts", "if (within.ended)", "if (false)"]] }),
-  "a call left running is not waited for": [["platform/work.ts", "          await noCallLeft(inner);\n", ""]],
+  ...(!mikro && { "a store outlives its work": [["platform/work.ts", "if (u.ended)", "if (false)"]] }),
+  "a call left running is not waited for": [["platform/work.ts", "  while (within.calls.size > 0) await Promise.allSettled(within.calls);\n  within.ended = true;\n  return left;", "  within.ended = true;\n  return false;"]],
   // MikroORM finds the open transaction itself, in its own async context.
-  ...(!mikro && { "a transaction hands on the outer handle": [["platform/work.ts", "new Work(tx, this.caller", "new Work(this.#db, this.caller"]] }),
+  ...(!mikro && { "a transaction hands on the outer handle": [["platform/work.ts", "new Work(this.#connections, tx, this.caller", "new Work(this.#connections, this.#db, this.caller"]] }),
   "events go out before the commit is known": [["platform/work.ts", "if (this.#unit.level !== undefined) this.#unit.raised.push(...rest);\n    else", ""], ["host/workflows.ts", 'new Set(["NightFell", "NightIn", "OrderPlaced"])', "new Set([])", true], ["host/workflows.ts", 'new Set(["OrderPlaced"])', "new Set([])", true]],
-  "events are recorded outside the transaction": [["platform/work.ts", "const rest = await this.run((db) => this.#delivery.record(raised, db));", "const rest = raised;"], ["platform/work.ts", "of inner.raised) await", "of await this.run((db) => this.#delivery.record(inner.raised, db))) await"]],
+  "events are recorded outside the transaction": [["platform/work.ts", "const rest = await this.run((db) => this.#delivery.record(raised, db));", "const rest = raised;"], ["platform/work.ts", "await this.#deliver(inner.raised)", "await this.#deliver(await this.run((db) => this.#delivery.record(inner.raised, db)))"]],
   "a tenant block uses the outer work": [["host/workflows.ts", /async \(work\) => \{\n(\s*const currentUser = work\.caller\.user;\n\s*void currentUser;\n\s*await dispatchCreateNote)/g, "async (_work) => {\n$1"]],
   "a principal block uses the outer work": [["sales/dispatch.ts", /(asPrincipal\([^\n]*)async \(work\)/, "$1async (_work)"]],
   "reads take no scope": [mikro ? ["host/entities.ts", /cond: \(\{ caller \}: Within\) => \(\{ tenantId: [^}]*\}\)/g, "cond: (_: Within) => ({})"] : ["sales/read-scopes.ts", /eq\(schema\.orders\.tenantId, [^)]*\)\)/, "undefined"]],

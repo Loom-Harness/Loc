@@ -16,7 +16,7 @@
 // caller it was opened with.  This is the one guarantee here that is not a type:
 // a type cannot see a forgotten `await` or a callback that runs later.  Nothing
 // switches the check off.
-import type { Db } from "./store";
+import type { Db, SystemScope } from "./store";
 
 /** An event, and where it was raised (the auth module's `EventOrigin`). */
 export interface Raised {
@@ -28,38 +28,70 @@ export interface Raised {
 export interface Delivery {
   /** Write, on `db`, the ones that must commit with their cause; answers the rest. */
   record(raised: readonly Raised[], db: Db): Promise<readonly Raised[]>;
-  /** Hand on one that waited for the commit. */
+  /** Hand one to its listeners. */
   deliver(raised: Raised): Promise<void>;
+  /** `deliver` threw for an event whose cause has committed.  The work is stored, so
+   *  its caller is not told: this logs, and the events after it still go out.  Only
+   *  the relay's throws on, because it runs the whole delivery again. */
+  failed(raised: Raised, error: unknown): void;
 }
+
+/** The connection of each database, by name.  An app with one passes it alone. */
+export type Connections = Db | ReadonlyMap<string, Db>;
 
 /** What the stores opened within one entry, or one transaction, share. */
 interface Unit {
-  ended: boolean;
+  /** The database it is on; undefined in an app with one, and in an entry with
+   *  several until a store or a body says which (`on`). */
+  readonly database: string | undefined;
   /** Undefined outside a transaction; its isolation level, or null for the default. */
   readonly level: string | null | undefined;
-  /** A transaction of its own is running, so its handle is not the one to use. */
+  /** The unit this one runs beside: on another database, or apart. */
+  readonly beside: Unit | undefined;
+  readonly others: Map<string, Unit>;
+  ended: boolean;
+  /** A transaction opened from here is running, so this handle is not the one to use. */
   busy: boolean;
   readonly calls: Set<Promise<unknown>>;
   readonly raised: Raised[];
 }
 
-const unit = (level: string | null | undefined): Unit => ({
-  ended: false,
+const unit = (database: string | undefined, level?: string | null, beside?: Unit): Unit => ({
+  database,
   level,
+  beside,
+  others: new Map(),
+  ended: false,
   busy: false,
   calls: new Set(),
   raised: [],
 });
 
-class Work<out Caller> {
+/** A `work` as hand-written code holds it: something to pass to the generated
+ *  functions and stores.  It opens no transaction, names no other caller and writes
+ *  nothing apart: the handler's own transaction is not its business. */
+class Handed<out Caller> {
+  /** Makes the type nominal: an object with a `caller` is not one. */
+  readonly #handed = true;
   readonly caller: Caller;
-  readonly #db: Db;
+
+  constructor(caller: Caller) {
+    this.caller = caller;
+    void this.#handed;
+  }
+}
+
+class Work<out Caller> extends Handed<Caller> {
+  readonly #connections: Connections;
+  /** The open transaction, or the connection of `#unit`'s database. */
+  readonly #db: Db | undefined;
   readonly #unit: Unit;
   readonly #delivery: Delivery;
 
-  constructor(db: Db, caller: Caller, delivery: Delivery, within: Unit) {
+  constructor(connections: Connections, db: Db | undefined, caller: Caller, delivery: Delivery, within: Unit) {
+    super(caller);
+    this.#connections = connections;
     this.#db = db;
-    this.caller = caller;
     this.#delivery = delivery;
     this.#unit = within;
   }
@@ -68,14 +100,16 @@ class Work<out Caller> {
    *  to everyone else. */
   run<T>(body: (db: Db) => Promise<T>): Promise<T> {
     const within = this.#unit;
-    if (within.ended)
-      return Promise.reject(new Error("a store was used after the work it was opened for ended"));
+    for (let u: Unit | undefined = within; u; u = u.beside)
+      if (u.ended) return Promise.reject(new Error("a store was used after the work it was opened for ended"));
     if (within.busy)
-      return Promise.reject(
-        new Error("a transaction is open: use the `work` it hands its body, not the outer one"),
-      );
-    const call: Promise<T> = body(this.#db).finally(() => within.calls.delete(call));
-    within.calls.add(call);
+      return Promise.reject(new Error("a transaction is open: use the `work` it hands its body, not the outer one"));
+    if (this.#db === undefined)
+      return Promise.reject(new Error("this app has several databases: say which database with `work.on(…)`"));
+    const units: Unit[] = [];
+    for (let u: Unit | undefined = within; u; u = u.beside) units.push(u);
+    const call: Promise<T> = body(this.#db).finally(() => units.forEach((u) => u.calls.delete(call)));
+    for (const u of units) u.calls.add(call);
     return call;
   }
 
@@ -87,23 +121,27 @@ class Work<out Caller> {
     const nested = outer.level !== undefined;
     if (nested && level !== undefined && level !== outer.level)
       throw new Error(`a transaction at ${level} cannot open inside one at ${outer.level ?? "the default level"}`);
-    const inner = unit(nested ? outer.level : (level ?? null));
+    const inner = unit(outer.database, nested ? outer.level : (level ?? null), outer.beside);
     const value = await this.run((db) => {
-      if (!nested) outer.busy = true;
+      outer.busy = true;
       return begin(db, nested ? undefined : level, async (tx) => {
+        let answer: T;
         try {
-          return await body(new Work(tx, this.caller, this.#delivery, inner));
-        } finally {
-          inner.ended = true;
-          await noCallLeft(inner);
+          answer = await body(new Work(this.#connections, tx, this.caller, this.#delivery, inner));
+        } catch (err) {
+          // The body's own error is the answer, whatever is still running.
+          await settle(inner);
+          throw err;
         }
+        if (await settle(inner))
+          throw new Error("a store call was not awaited, so its transaction was rolled back");
+        return answer;
       }).finally(() => {
         outer.busy = false;
-        inner.ended = true;
       });
     });
     if (nested) outer.raised.push(...inner.raised);
-    else for (const raised of inner.raised) await this.#delivery.deliver(raised);
+    else await this.#deliver(inner.raised);
     return value;
   }
 
@@ -112,41 +150,88 @@ class Work<out Caller> {
     if (raised.length === 0) return;
     const rest = await this.run((db) => this.#delivery.record(raised, db));
     if (this.#unit.level !== undefined) this.#unit.raised.push(...rest);
-    else for (const one of rest) await this.#delivery.deliver(one);
+    else await this.#deliver(rest);
+  }
+
+  async #deliver(raised: readonly Raised[]): Promise<void> {
+    for (const one of raised)
+      try {
+        await this.#delivery.deliver(one);
+      } catch (error) {
+        this.#delivery.failed(one, error);
+      }
   }
 
   /** The same work for another caller.  Making a caller is what is restricted:
    *  only the entry modules and the auth module may import the makers. */
   as<Other>(caller: Other): Work<Other> {
-    return new Work(this.#db, caller, this.#delivery, this.#unit);
+    return new Work(this.#connections, this.#db, caller, this.#delivery, this.#unit);
+  }
+
+  /** The same work on database `name`: a store, and a body of a context, says
+   *  where it lives.  On the database of the open transaction that is the
+   *  transaction itself.  On another one it is that database's connection, and what
+   *  is written there **commits by itself**: a transaction never spans two
+   *  databases, and a later rollback here does not undo it. */
+  on(name: string): Work<Caller> {
+    const within = this.#unit;
+    if (within.database === name) return this;
+    const db = this.#connections instanceof Map ? this.#connections.get(name) : undefined;
+    if (db === undefined) throw new Error(`no database '${name}'`);
+    let there = within.others.get(name);
+    if (there === undefined) within.others.set(name, (there = unit(name, undefined, within)));
+    return new Work(this.#connections, db, this.caller, this.#delivery, there);
+  }
+
+  /** Work outside the open transaction, for a platform row that must stay when the
+   *  request is rolled back.  It is the one way around all-or-nothing, so it takes a
+   *  system caller, whose reason names the use.  It needs a second connection while
+   *  the transaction holds the first. */
+  apart(caller: SystemScope): Work<SystemScope> {
+    const { database } = this.#unit;
+    const db =
+      this.#connections instanceof Map
+        ? database === undefined
+          ? undefined
+          : this.#connections.get(database)
+        : (this.#connections as Db);
+    return new Work(this.#connections, db, caller, this.#delivery, unit(database, undefined, this.#unit));
   }
 }
 
-// The type only: a `work` is made by an entry (`withWork`) or by a `work`.
-export type { Work };
+// The types only: a `work` is made by an entry (`withWork`) or by a `work`.
+export type { Handed as HandedWork, Work };
+
+/** The whole `work` behind one that was handed on.  Only a store or a gated function
+ *  may import it, like `sqlOf`. */
+export function own<Caller>(work: Handed<Caller>): Work<Caller> {
+  return work as Work<Caller>;
+}
 
 /** Open the work of one entry, for as long as `body` runs. */
 export async function withWork<Caller, T>(
-  db: Db,
+  connections: Connections,
   caller: Caller,
   delivery: Delivery,
   body: (work: Work<Caller>) => Promise<T>,
 ): Promise<T> {
   const within = unit(undefined);
+  const db = connections instanceof Map ? undefined : (connections as Db);
   try {
-    return await body(new Work(db, caller, delivery, within));
+    return await body(new Work(connections, db, caller, delivery, within));
   } finally {
     within.ended = true;
   }
 }
 
-/** A call the body did not wait for would run on after the commit or the
- *  rollback, on a connection that is back in the pool.  Let it settle inside the
- *  transaction, then refuse. */
-async function noCallLeft(within: Unit): Promise<void> {
-  if (within.calls.size === 0) return;
-  await Promise.allSettled(within.calls);
-  throw new Error("a store call was not awaited, so its transaction was rolled back");
+/** Let every running call finish inside the transaction, where it still can, then
+ *  end the unit.  Left running it would go on after the commit or the rollback, on a
+ *  connection that is back in the pool.  True when there was one. */
+async function settle(within: Unit): Promise<boolean> {
+  const left = within.calls.size > 0;
+  while (within.calls.size > 0) await Promise.allSettled(within.calls);
+  within.ended = true;
+  return left;
 }
 
 type Begin = (body: (tx: Db) => Promise<unknown>, options?: object) => Promise<unknown>;

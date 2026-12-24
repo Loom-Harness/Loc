@@ -11,8 +11,8 @@ const app = process.argv[2];
 const variants = {
   "as written": [],
   "caller marks removed": [["platform/store.ts", "  private readonly minted: true;", ""]],
-  "work's private state removed": [["platform/work.ts", "readonly #db: Db;", "readonly #db?: Db;"], ["sales/order.repository.ts", "work: Work<SignedIn>): OrderRepository", "work: Pick<Work<SignedIn>, keyof Work<SignedIn>>): OrderRepository"], ["sales/order.repository.ts", "new OrderRepository(work);", "new OrderRepository(work as Work<SignedIn>);"]],
-  "stores take any caller": [["sales/order.repository.ts", "work: Work<SignedIn>): OrderRepository", "work: Work<unknown>): OrderRepository"], ["sales/order.repository.ts", "new OrderRepository(work);", "new OrderRepository(work as Work<SignedIn>);"]],
+  "a work is taken by its shape": [["sales/order.repository.ts", "work: HandedWork<SignedIn>): OrderRepository", "work: Pick<HandedWork<SignedIn>, 'caller'>): OrderRepository"], ["sales/order.repository.ts", "new OrderRepository(own(work));", "new OrderRepository(work as Work<SignedIn>);"]],
+  "stores take any caller": [["sales/order.repository.ts", "work: HandedWork<SignedIn>): OrderRepository", "work: HandedWork<unknown>): OrderRepository"], ["sales/order.repository.ts", "new OrderRepository(own(work));", "new OrderRepository(work as Work<SignedIn>);"]],
 };
 const run = (name, edits) =>
   new Promise((resolve) => {

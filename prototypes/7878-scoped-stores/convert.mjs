@@ -56,10 +56,10 @@ export function openAmbientWork<Caller>(db: Db, caller: () => Caller, delivery: 
     override get caller(): Caller {
       return caller();
     }
-  })(db, undefined as Caller, delivery, unit(undefined));
+  })(db, db, undefined as Caller, delivery, unit(undefined));
 }
 `],
-    ["  readonly caller: Caller;\n  readonly #db", "  readonly #caller: Caller;\n  get caller(): Caller {\n    return this.#caller;\n  }\n  readonly #db"],
+    ["  readonly caller: Caller;\n\n", "  readonly #caller: Caller;\n  get caller(): Caller {\n    return this.#caller;\n  }\n\n"],
     ["    this.caller = caller;", "    this.#caller = caller;"],
   );
   if (!readFileSync(join(to, "platform/auth/middleware.ts"), "utf8").includes("const SERVICE_PRINCIPALS")) {
@@ -143,7 +143,7 @@ function projections() {
     [/open(\w+)\(db(?:, principalScope\([^\n]*?\)\))?\)\./g, "open$1(ambientWork(db, NoopDomainEventDispatcher))."],
     [/  const user = requireCurrentUser\(\);\n/g, "", true],
     [/  await (foldInto\w+)\(db, (tenantScope\([^)]*\), )?([\s\S]*?\n  \})\);\n/g, (_, f, scope, rest) => `  await withWork(db, ${scope ? scope.slice(0, -2) : `systemScope("${f}")`}, QUIET, (work) => ${f}(work, ${rest}));\n`],
-    [/$/, "\n/** A fold raises nothing. */\nconst QUIET = { record: async () => [], deliver: async () => {} };\n"],
+    [/$/, "\n/** A fold raises nothing. */\nconst QUIET = { record: async () => [], deliver: async () => {}, failed: () => {} };\n"],
   );
   edit(
     "host/query-projections.ts",
@@ -206,19 +206,20 @@ for (const [ctx, aggs] of Object.entries(contexts)) {
       imports(
         `import { ${mikro ? "" : "type "}SignedIn${mikro ? "" : ""}, raisedBy } from "../platform/auth/callers";`.replace("{ SignedIn", "{ type SignedIn"),
         'import { sqlOf } from "../platform/store";',
-        'import type { Work } from "../platform/work";',
+        'import { type HandedWork, own, type Work } from "../platform/work";',
         ...(mikro ? ['import { scopedRows } from "../host/entities";'] : []),
       ),
       // The constructor takes the work and nothing else.
       [/  private readonly (?:db|em): \w+;\n  private readonly events[\s\S]*?\n  \}\n/, "  private readonly work: Work<SignedIn>;\n  constructor(work: Work<SignedIn>) {\n    this.work = work;\n  }\n"],
       [/import type \{ DomainEventDispatcher \}[^\n]*\n/, ""],
       [/import \{ runInRowTenant \}[^\n]*\n/, "", true],
-      [/$/, `\n/** ${A}'s rows, as \`work\`'s caller may see and write them. */\nexport function open${A}s(work: Work<SignedIn>): ${A}Repository {\n  return new ${A}Repository(work);\n}\n`],
+      [/$/, `\n/** ${A}'s rows, as \`work\`'s caller may see and write them. */\nexport function open${A}s(work: HandedWork<SignedIn>): ${A}Repository {\n  return new ${A}Repository(own(work));\n}\n`],
       ...(mikro ? [] : [[/Scope\(\{/g, "Scope(this.work.caller, {", true], [/(\w+Scope)\(\)/g, "$1(this.work.caller)", true]]),
       [/(stamp(?:Insert|Update)\w+)\((\{[^}]*\}|rootRow|data)\)/g, "$1($2, this.work.caller)", true],
     );
     let text = eventSourcedSave(readFileSync(join(to, path), "utf8"))
       .replace(/const currentUser = requireCurrentUser\(\);/g, "const currentUser = this.work.caller.user;")
+      .replace(/requireCurrentUser\(\)/g, "this.work.caller.user")
       .replace(/import \{ requireCurrentUser \}[^\n]*\n|import \{\n(?:  (?:requireCurrentUser|runInRowTenant|currentEventOrigin),\n)+\} from "\.\.\/platform\/auth\/middleware";\n/g, "");
     // A MikroORM document save hands its events on after its transaction, so a
     // durable one is not recorded with the row.  Give it the common shape first.
@@ -283,7 +284,8 @@ export function scopedRows(db: Db, caller: SignedIn): EntityManager {
 // ambient work.
 if (bridge) {
   projections();
-  for (const path of [...Object.keys(contexts).map((c) => `${c}/dispatch.ts`), "core-api/routes.ts", "host/app.ts", "host/seed.ts", "host/workflows.ts"])
+  const routes = readdirSync(to).filter((d) => existsSync(join(to, d, "routes.ts"))).map((d) => `${d}/routes.ts`);
+  for (const path of [...Object.keys(contexts).map((c) => `${c}/dispatch.ts`), ...routes, "host/app.ts", "host/seed.ts", "host/workflows.ts"])
     if (existsSync(join(to, path)) && /new \w+Repository\(\w+, \w+\)/.test(readFileSync(join(to, path), "utf8"))) edit(
       path,
       imports('import { ambientWork } from "../platform/auth/ambient-work";'),
@@ -375,8 +377,8 @@ for (const f of ["org", "order", "note", "deadLetter"])
 
 edit(
   "sales/import-order-handler-contract.ts",
-  imports('import type { SignedIn } from "../platform/auth/callers";', 'import type { Work } from "../platform/work";'),
-  ["  currentUser?: User;", "  /** Whose rows, and which transaction: what `inTenant` and the gate functions take. */\n  work: Work<SignedIn>;\n  currentUser?: User;"],
+  imports('import type { SignedIn } from "../platform/auth/callers";', 'import type { HandedWork } from "../platform/work";'),
+  ["  currentUser?: User;", "  /** Whose rows, and which transaction: pass it to the generated functions. */\n  work: HandedWork<SignedIn>;\n  currentUser?: User;"],
 );
 
 // ── host/workflows.ts: bodies, the dispatcher, the outbox ───────────────────
@@ -450,6 +452,11 @@ ${mikro
       return raised.filter((r) => !DURABLE_EVENT_TYPES.has(r.event.type));
     },
     deliver: (raised) => realtimeTee(raised, () => react(db, raised, delivery, isolate)),
+    failed({ event }, error) {
+      // The relay runs the whole delivery again; a request's listeners log.
+      if (!isolate) throw error;
+      requestLog().error({ event: "event_delivery_failed", event_type: event.type, error: error instanceof Error ? error.message : String(error) });
+    },
   };
   return delivery;
 }
@@ -552,7 +559,7 @@ edit(
   [/import \{ NoopDomainEventDispatcher \}[^\n]*\n/, ""],
   ["import { OrgRepository }", "import { openOrgs }"],
   [/  const orgRepo = [^\n]*\n((?:  await orgRepo[^\n]*\n)+)/, (_, rows) =>
-    `  // The system, in no tenant.  What a seed creates raises nothing.\n  const quiet = { record: async () => [], deliver: async () => {} };\n  await withWork(db, reactionTo(null, "seed Directory/default"), quiet, async (work) => {\n${rows.replaceAll("orgRepo", "openOrgs(work)").replace(/^/gm, "  ").trimEnd()}\n  });\n`],
+    `  // The system, in no tenant.  What a seed creates raises nothing.\n  const quiet = { record: async () => [], deliver: async () => {}, failed: () => {} };\n  await withWork(db, reactionTo(null, "seed Directory/default"), quiet, async (work) => {\n${rows.replaceAll("orgRepo", "openOrgs(work)").replace(/^/gm, "  ").trimEnd()}\n  });\n`],
 );
 edit(
   "host/scheduler.ts",
