@@ -46,6 +46,7 @@ import { validateLoopGateImplication } from "./checks/loop-gate-implication-chec
 import {
   validateBrokerEventMasks,
   validateExposures,
+  validateHiddenRowFields,
   validateMaskSinks,
   validateMigrationMasks,
   validateProjectionMaskReads,
@@ -578,6 +579,7 @@ export function validateLoomModel(
     validateSecretFilters(c, systemOfContext.get(c), diags);
     validateProjectionMaskReads(c, systemOfContext.get(c), diags);
     validateStateMasks(c, diags);
+    validateHiddenRowFields(c, diags);
     validateExposures(c, systemOfContext.get(c), diags);
     validateSensitiveFlow(c, diags);
   }

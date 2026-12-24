@@ -16,6 +16,7 @@
 
 import { eventPayloadMasks } from "../../ir/plan/mask-points.js";
 import type { EnrichedBoundedContextIR, EventIR } from "../../ir/types/loom-ir.js";
+import { forApiRead } from "../../ir/util/wire-access.js";
 import { lines } from "../../util/code-builder.js";
 import { EVENT_STREAM_META_FIELDS } from "../../util/event-stream.js";
 import { ref } from "../_imports/symbol.js";
@@ -96,7 +97,7 @@ function elementFunction(
   ).join(", ");
   const masked = eventStreamMasked(events);
   const arms = events.flatMap((e) => {
-    const fields = e.fields.map((f) => {
+    const fields = forApiRead(e.fields).map((f) => {
       const value = wireProjectionValue(`ev.${f.name}`, f.type, ctx, f.optional);
       if (!f.maskUnless) return `${f.name}: ${value}`;
       const pred = renderTsExpr(f.maskUnless, { thisName: "this", principalExpr: "currentUser" });

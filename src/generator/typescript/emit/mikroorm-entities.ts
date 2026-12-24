@@ -17,7 +17,6 @@ import {
 } from "../../../ir/enrich/storage-names.js";
 import { DELIVERY_COLUMNS } from "../../../ir/plan/delivery.js";
 import { eventLogTable, eventSourcedWorkflows, hasStateRow } from "../../../ir/plan/index.js";
-import { eventPayloadMasks } from "../../../ir/plan/mask-points.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { uniqueKeyFields } from "../../../ir/plan/unique-key.js";
 import { absenceProbe, voLeaves } from "../../../ir/plan/value-object-columns.js";
@@ -835,6 +834,7 @@ function outboxRowEntity(tables: SystemTables): { block: string; schemaName: str
       TIMESTAMPTZ("dispatchedAt", { nullable: true }),
       INT("attempts"),
       TIMESTAMPTZ("deadAt", { nullable: true }),
+      TEXT("lastError", { nullable: true }),
     ],
     tables.schema,
   );
@@ -855,7 +855,6 @@ function builtinRowEntity(
   tables: SystemTables,
 ): { block: string; schemaName: string } {
   const descriptor = builtinDescriptor(agg.name);
-  const masks = eventPayloadMasks({ events });
   const scalars: Record<Exclude<BuiltinField["type"], "enum">, CodecPrimitive> = {
     string: "string",
     int: "int",
@@ -871,7 +870,7 @@ function builtinRowEntity(
       nullable: f.optional,
       primary: false,
       fieldName: f.column,
-      ...(f.hiddenKeys ? { readAs: storedEventReader(f.hiddenKeys, masks) } : {}),
+      ...(f.hiddenKeys ? { readAs: storedEventReader(f.hiddenKeys, events) } : {}),
     };
   });
   const mapped = new Set(descriptor.fields.map((f) => f.column));

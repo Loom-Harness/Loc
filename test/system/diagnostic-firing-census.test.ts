@@ -3045,6 +3045,18 @@ system S {
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required }
 }`,
+  // The key a projection is read by.
+  "loom.mask-row-field": `
+system S {
+  subdomain M { context C has handlers {
+    event Used { p: P id  n: int }
+    aggregate P has crud { name: string }
+    projection Uses keyed by p { p: P id secret  n: int  on(e: Used) { n := e.n } }
+  } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 }
+}`,
   "loom.mask-unless-not-bool": orderTypes("masked: string  mask unless total"),
   "loom.match-duplicate-variant": unionMatch(
     `Order o => { message := o.code }, Order p => { message := p.code }, NotFound => { message := "" }`,
