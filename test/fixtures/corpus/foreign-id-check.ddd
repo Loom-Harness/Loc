@@ -21,30 +21,32 @@ system ForeignIdCheck {
       aggregate Org is optimisticallyConcurrent { name: string }
     }
 
-    context Customers has handlers {
-      aggregate Customer is tenantOwned, optimisticallyConcurrent {
-        name: string
-        create(name: string) { name := name }
-      }
-      aggregate Vault is tenantOwned, optimisticallyConcurrent {
-        code: string
-        create(code: string) { code := code }
-      }
+    context Regions has handlers {
       aggregate Region is optimisticallyConcurrent {
         name: string
         create(name: string) { name := name }
+      }
+    }
+    context Customers has handlers, multitenancy {
+      aggregate Customer is optimisticallyConcurrent {
+        name: string
+        create(name: string) { name := name }
+      }
+      aggregate Vault is optimisticallyConcurrent {
+        code: string
+        create(code: string) { code := code }
       }
       policy {
         read Vault requires currentUser.role == manager
       }
     }
 
-    context Orders has handlers {
-      aggregate Order is tenantOwned, optimisticallyConcurrent has crud {
+    context Orders has handlers, multitenancy {
+      aggregate Order is optimisticallyConcurrent has crud {
         item: string
         customer: Customers.Customer id
         vault: Customers.Vault id?
-        regions: Customers.Region id[]
+        regions: Regions.Region id[]
       }
     }
   }
@@ -53,12 +55,13 @@ system ForeignIdCheck {
 
   storage pg { type: postgres }
   resource accountsState { for: Accounts, kind: state, use: pg }
+  resource regionsState { for: Regions, kind: state, use: pg }
   resource customersState { for: Customers, kind: state, use: pg }
   resource ordersState { for: Orders, kind: state, use: pg }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Accounts, Customers, Orders]
-    dataSources: [accountsState, customersState, ordersState]
+    contexts: [Accounts, Regions, Customers, Orders]
+    dataSources: [accountsState, regionsState, customersState, ordersState]
     serves: SalesApi
     port: 4000
     auth: required

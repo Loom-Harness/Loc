@@ -218,6 +218,7 @@ import {
   OUTBOX_RETENTION_ENV,
 } from "../../../util/channels.js";
 import { plural, repositoryName, snake, workflowFnCamel } from "../../../util/naming.js";
+import { noticeType } from "../../../util/read-model-notice.js";
 import {
   REPOSITORY_CONTRACT,
   type RepoOp,
@@ -501,6 +502,9 @@ export function buildWorkflowsFile(
   /** The database a workflow's code runs on, on a deployable keeping state in
    *  several (`ownHandle`); absent with one. */
   databaseOf: (wf: WorkflowIR) => string | undefined = () => undefined,
+  /** Workflows whose completion notice a ui listens to (\`workflowNotices\`):
+   *  each handler that saves an instance announces its key. */
+  noticed: ReadonlySet<string> = new Set(),
 ): string {
   if (ctx.workflows.length === 0)
     return buildProducerOutboxFile(ctx, tables, usingMikro, carriesOrigin, delivery, durable);
@@ -741,6 +745,7 @@ export function buildWorkflowsFile(
         },
         databaseOf(start.body),
         sys,
+        noticed.has(start.body.name),
       ),
       "",
     );
@@ -769,6 +774,7 @@ export function buildWorkflowsFile(
       undefined,
       databaseOf(wf),
       sys,
+      noticed.has(wf.name),
     ).map((l) => `  ${l}`);
     const database = databaseOf(wf);
     // On a deployable with several databases the route runs on its workflow's
@@ -966,6 +972,7 @@ export function buildWorkflowsFile(
         delivery,
         durable,
         databaseOf,
+        noticed,
       ),
     );
   } else if (durable.size > 0) {
@@ -1083,6 +1090,7 @@ export function buildWorkflowsFile(
         : `import type { DomainEventDispatcher } from "${barrel("events")}";`,
     );
   if (usesEvents) imports.push(`import type * as Events from "${barrel("events")}";`);
+  imports.push(tsImportSlot(NODE_MODULES.realtime));
   // An event-sourced workflow's folded state may carry a money field, whose
   // typed default (`new Decimal(0)`) and arithmetic need decimal.js.
   if (refsTsSymbol(bodyStr, "Decimal")) imports.push(`import Decimal from "decimal.js";`);
@@ -1375,6 +1383,8 @@ function emitWorkflowRoute(
   database?: string,
   /** The system's tenancy, which decides the body's cross-tenant emits. */
   tenancy?: Pick<SystemIR, "tenancy">,
+  /** A ui listens to this workflow's completion notice. */
+  announced = false,
 ): string[] {
   // The body's emits that raise their event across tenants (`crossOrgEmits`).
   const routeCrossOrg = tenancy ? crossOrgEmits(tenancy, wf.statements) : NO_CROSS_ORG;
@@ -1844,6 +1854,11 @@ function emitWorkflowRoute(
   // error short-circuit before reaching here, so the line fires only when the
   // body ran to its terminal 204.
   out.push(`    ${renderHonoStoreLogCall("workflowCompleted", `workflow: "${wf.name}"`)}`);
+  if (announced && corrParam) {
+    const announce = announceInstance(wf, "events", corrParam.name, instanceTenantExpr());
+    // A failed start wrote no instance.
+    out.push(er ? `    if (!(${entryErrorTest(er)})) ${announce.trim()}` : `  ${announce}`);
+  }
   if (dispatch) {
     // What the start answers (`startAnswer`): the create's result, else the
     // started instance's id, else nothing.
@@ -1868,6 +1883,13 @@ function emitWorkflowRoute(
   out.push(`  },`);
   out.push(`);`);
   return out;
+}
+
+/** Announce an instance's key through the dispatcher, which holds it until the
+ *  write commits (`workflowNotice`, `http/realtime.ts`). */
+function announceInstance(wf: WorkflowIR, events: string, key: string, tenant: string): string {
+  const org = workflowInstanceRowScope(wf) ? `, ${tenant}` : "";
+  return `  await ${events}.dispatch(${ref(tsNamed(NODE_MODULES.realtime, "workflowNotice"))}(${JSON.stringify(noticeType(wf.name))}, String(${key})${org}));`;
 }
 
 /** The TS test that the answered `workflowResult` is an `error` variant. */
@@ -2321,6 +2343,7 @@ function emitSubscriptionHandlers(
   durable: ReadonlySet<string> = durableEventTypes(ctx),
   /** The database a workflow's reactors run on, on a deployable with several. */
   databaseOf: (wf: WorkflowIR) => string | undefined = () => undefined,
+  noticed: ReadonlySet<string> = new Set(),
 ): string[] {
   const subs = ctx.eventSubscriptions;
   const out: string[] = [];
@@ -2386,6 +2409,7 @@ function emitSubscriptionHandlers(
             (agg) => resolveStreamContext?.(agg) ?? ctx.name,
             databaseOf(wf),
             sys,
+            noticed.has(wf.name),
           )
         : emitHandlerFn(
             fn,
@@ -2408,6 +2432,7 @@ function emitSubscriptionHandlers(
             (agg) => resolveStreamContext?.(agg) ?? ctx.name,
             databaseOf(wf),
             sys,
+            noticed.has(wf.name),
           )),
     );
     out.push("");
@@ -3395,6 +3420,8 @@ function emitHandlerFn(
   database?: string,
   /** The system's tenancy, which decides the body's cross-tenant emits. */
   tenancy?: Pick<SystemIR, "tenancy">,
+  /** A ui listens to this workflow's completion notice. */
+  announced = false,
 ): string[] {
   // The body's emits that raise their event across tenants (`crossOrgEmits`).
   const bodyCrossOrg = tenancy ? crossOrgEmits(tenancy, statements) : NO_CROSS_ORG;
@@ -3559,6 +3586,7 @@ function emitHandlerFn(
   );
   if (wrapsFrame) out.push(`  });`);
   if (persisted) out.push(`  await ${stateHelper("save", wf)}(db, state);`);
+  if (persisted && announced) out.push(announceInstance(wf, "events", "__key", "__tenant"));
   // A reactor runs inside its consumer-claim transaction: a durable emit's
   // outbox row commits with the reactor's writes, the rest dispatch after.
   if (hasEmit)
@@ -3618,6 +3646,8 @@ function emitEventSourcedHandlerFn(
   database?: string,
   /** The system's tenancy, which decides the body's cross-tenant emits. */
   tenancy?: Pick<SystemIR, "tenancy">,
+  /** A ui listens to this workflow's completion notice. */
+  announced = false,
 ): string[] {
   // The body's emits that raise their event across tenants (`crossOrgEmits`).
   const bodyCrossOrg = tenancy ? crossOrgEmits(tenancy, statements) : NO_CROSS_ORG;
@@ -3772,6 +3802,7 @@ function emitEventSourcedHandlerFn(
   out.push(
     `  await ${helpers.append}(db, __key as string, workflowEvents.filter((e) => ${helpers.foldedSet}.has(e.type))${tenantArg});`,
   );
+  if (announced) out.push(announceInstance(wf, "events", "__key", "__tenant"));
   out.push(
     `  workflowEvents.splice(0, workflowEvents.length, ...((await events.recordDurable?.(workflowEvents, db)) ?? workflowEvents));`,
   );

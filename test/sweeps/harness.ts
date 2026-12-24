@@ -19,6 +19,7 @@ import {
   NEUTRAL_NAME,
   NEUTRAL_TYPE,
   nameModel,
+  slotTakes,
 } from "./names.js";
 import { type Project, type ProjectKind, TypeChecker } from "./typecheck.js";
 
@@ -261,7 +262,9 @@ export async function sweepNames(
   return sweepSlots(
     Object.entries(NAME_SLOTS).map(([slot, { unit }]) => ({
       prefix: `name/${slot}.`,
-      names: isTypeSlot(slot) ? harvested.types : harvested.values,
+      names: (isTypeSlot(slot) ? harvested.types : harvested.values).filter((n) =>
+        slotTakes(slot, n),
+      ),
       model: (names) => nameModel(slot, names),
       ownUnit: (n) => unit !== undefined && n.toLowerCase().includes(`${unit}0`.toLowerCase()),
     })),

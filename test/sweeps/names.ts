@@ -96,6 +96,12 @@ export const NAME_SLOTS: Readonly<Record<string, Slot>> = {
       route: `route GET "/l${i}" -> C.L${i}`,
     }),
   },
+  joinAlias: {
+    shared: "aggregate H has crud { name: string } aggregate J has crud { one: H id two: H id }",
+    one: (n, i) => ({
+      body: `projection P${i} { one: string two: string from J as q8 join H as q9 on q8.one join H as ${n} on q8.two select one = q9.name, two = ${n}.name }`,
+    }),
+  },
   operationParam: {
     unit: "K",
     shared: "",
@@ -279,6 +285,11 @@ export function loweredNames(files: ReadonlyMap<string, string>): string[] {
     .filter(usable)
     .sort();
 }
+
+/** Whether the grammar takes `name` in `slot`: a join's alias is a plain
+ *  identifier, where no keyword of any rule parses. */
+export const slotTakes = (slot: string, name: string): boolean =>
+  slot !== "joinAlias" || !isGrammarKeyword(name);
 
 export function nameModel(slot: string, names: readonly string[]): string {
   const { shared, one } = NAME_SLOTS[slot]!;

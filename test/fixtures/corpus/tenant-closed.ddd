@@ -16,7 +16,7 @@ system TenantClosed {
 
   subdomain Core {
     tenancy using Org
-    context Billing has handlers {
+    context Directory has handlers {
       aggregate Org is softDeletable, optimisticallyConcurrent has crud(updateOnly: true) {
         name: string
         create(name: string) { name := name }
@@ -30,10 +30,6 @@ system TenantClosed {
         }
       }
       event OrgClosing is tenantOwned { org: Org id }
-
-      aggregate Invoice is tenantOwned, optimisticallyConcurrent has crud {
-        number: string
-      }
       aggregate Notice is optimisticallyConcurrent, has crud {
         org: string
       }
@@ -43,14 +39,6 @@ system TenantClosed {
         create(e: OrgClosing) by e.org {
           send CreateNoticeCommand { org: currentUser.tenantId }
         }
-      }
-
-      command BillOrg { org: string, number: string }
-      commandHandler BillOrgHandler(cmd: BillOrg): int {
-        with currentTenant = cmd.org {
-          let invoice = Invoice.create(number: cmd.number)
-        }
-        return 1
       }
 
       seed default raw {
@@ -64,16 +52,30 @@ system TenantClosed {
         write Org requires currentUser.role == admin
       }
     }
+    context Billing has handlers, multitenancy {
+      aggregate Invoice is optimisticallyConcurrent has crud {
+        number: string
+      }
+
+      command BillOrg { org: string, number: string }
+      commandHandler BillOrgHandler(cmd: BillOrg): int {
+        with currentTenant = cmd.org {
+          let invoice = Invoice.create(number: cmd.number)
+        }
+        return 1
+      }
+    }
   }
   api CoreApi has routes(of: Core) {
     route POST "/bill-org" send Billing.BillOrg
   }
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
   resource billingState { for: Billing, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Billing]
-    dataSources: [billingState]
+    contexts: [Directory, Billing]
+    dataSources: [directoryState, billingState]
     serves: CoreApi
     port: 4000
     auth: required

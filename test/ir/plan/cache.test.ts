@@ -121,12 +121,12 @@ describe("cached handler reads", () => {
     )
       .replace("__PLATFORM__", "node")
       .replace(
-        "    context Catalog has handlers {",
-        `    context Catalog has handlers {${HANDLERS}`,
+        "    context Catalog has handlers, multitenancy {",
+        `    context Catalog has handlers, multitenancy {${HANDLERS}`,
       );
     const loom = await buildLoomModel(src);
     const sys = theSystem(loom);
-    const ctx = sys.subdomains[0]!.contexts[0]!;
+    const ctx = sys.subdomains[0]!.contexts.find((c) => c.name === "Catalog")!;
     return new Map(
       ctx.queryHandlers.map((h) => [h.name, cachedHandlerRead(sys, ctx, h, sys.deployables[0])]),
     );

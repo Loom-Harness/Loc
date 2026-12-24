@@ -192,6 +192,19 @@ describe("the scan's binding forms", () => {
     );
     expect([...boundNames(src)]).toContain("ScopeUse");
   });
+
+  it("a type's own parameters are bound, and a name beside them is not", () => {
+    const src = [
+      "export type Pick<Row, Keys extends keyof Row = never> = { [K in Keys]: Row[K] };",
+      "type Out<F> = F extends (...a: never[]) => infer Answer ? Answer : Missing;",
+      "function act<Row$ extends (x: string) => void, Next>(row: Row$): Next {}",
+    ].join("\n");
+    const files = new Map([
+      ["api/platform/x.ts", src],
+      ["api/host/y.ts", ""],
+    ]);
+    expect(unboundIdentifiers(files)).toEqual([{ path: "api/platform/x.ts", name: "Missing" }]);
+  });
 });
 
 describe("the shipped example corpus is clean under the same scan", () => {
