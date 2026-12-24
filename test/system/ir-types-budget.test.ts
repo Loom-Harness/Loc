@@ -39,8 +39,10 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // record unqualified.
   // A stamp assignment's `capability` is absent on one an aggregate's own
   // `stamp` block writes.  An aggregate's `activeUniqueKey` is absent on every
-  // aggregate but the system's membership table.
-  "aggregate.ts": 23,
+  // aggregate but the system's membership table.  An aggregate's
+  // `rowScopeSplit` is absent where no level rule narrows its rows, and each of
+  // its two halves where none narrows that access.
+  "aggregate.ts": 26,
 
   // Kept: the read clauses a find may lack (`requires`, `filter`,
   // `criterionRef`, `defaultSort`) and its four synthesis flags, the history
