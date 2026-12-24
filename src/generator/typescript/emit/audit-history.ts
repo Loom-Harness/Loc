@@ -20,11 +20,7 @@
 // ---------------------------------------------------------------------------
 
 import { CHANGE_KIND } from "../../../ir/plan/change-audit.js";
-import {
-  type CopySource,
-  copiesHomeOrg,
-  type PrincipalCopyEntry,
-} from "../../../ir/plan/principal-copy.js";
+import type { CopySource, PrincipalCopyEntry } from "../../../ir/plan/principal-copy.js";
 import type { AggregateIR, EnrichedAggregateIR, PayloadIR } from "../../../ir/types/loom-ir.js";
 import {
   historyDiffFields,
@@ -53,6 +49,8 @@ export function renderPrincipalCopyModule(copy: readonly PrincipalCopyEntry[]): 
     switch (s.kind) {
       case "member":
         return `user.${s.member} ?? null`;
+      case "home":
+        return "homeOrgOf(user)";
       case "systemId":
         return JSON.stringify(s.value);
       case "flag":
@@ -65,39 +63,27 @@ export function renderPrincipalCopyModule(copy: readonly PrincipalCopyEntry[]): 
       }
     }
   };
-  // The home tenant is the caller's own claim, which a frame entered with
-  // `with currentTenant` or as an event's cause no longer carries.
-  const kept = copiesHomeOrg(copy);
-  const homeClaim = copy
-    .filter((e) => e.field === "homeOrg")
-    .map((e) => value(e.request))
-    .join("");
   const fields = (arm: "request" | "system", pad: string) =>
-    copy.map((e) =>
-      kept && arm === "request" && e.field === "homeOrg"
-        ? `${pad}homeOrg: homeOrgOf(user),`
-        : `${pad}${e.field}: ${value(e[arm])},`,
-    );
+    copy.map((e) => `${pad}${e.field}: ${value(e[arm])},`);
+  const homes = copy.flatMap((e) => (e.request.kind === "home" ? [e.request.member] : []));
   return lines(
     "// Auto-generated.  Do not edit by hand.",
-    ...(kept
-      ? [
-          "/** The home tenant of each principal whose tenant claim names the tenant it",
-          " *  works in, not the one its token belongs to. */",
-          "const homes = new WeakMap<object, unknown>();",
-          "",
-          "/** Give the principal of a new frame the home tenant of the person behind it. */",
-          "export function keepHomeOrg(principal: object, home: unknown): void {",
-          "  homes.set(principal, home ?? null);",
-          "}",
-          "",
-          "/** The tenant `user`'s token belongs to. */",
-          "export function homeOrgOf(user: Record<string, unknown>): unknown {",
-          `  return homes.has(user) ? homes.get(user) : ${homeClaim};`,
-          "}",
-          "",
-        ]
-      : []),
+    ...homes.flatMap((member) => [
+      "/** The home tenant of each principal whose tenant claim names the tenant it",
+      " *  works in, not the one its token belongs to. */",
+      "const homes = new WeakMap<object, unknown>();",
+      "",
+      "/** Give the principal of a new frame the home tenant of the person behind it. */",
+      "export function keepHomeOrg(principal: object, home: unknown): void {",
+      "  homes.set(principal, home ?? null);",
+      "}",
+      "",
+      "/** The tenant `user`'s token belongs to. */",
+      "export function homeOrgOf(user: Record<string, unknown>): unknown {",
+      `  return homes.has(user) ? homes.get(user) : (user.${member} ?? null);`,
+      "}",
+      "",
+    ]),
     "/** The copy of a principal every record keeps: a fixed shape, no other",
     " *  claim, and no claim declared `sensitive`. */",
     "export function principalCopy(user: Record<string, unknown>): Record<string, unknown> {",
