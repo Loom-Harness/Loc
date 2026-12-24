@@ -1,0 +1,6 @@
+{
+  "kind": "byte-identical",
+  "why": "Rename the internal ReadPort identifiers to ReadRepo so they do not collide with the new port construct; frozen output is unchanged (frozen-output-lock). These contents also carry the steps-refusal declaration of the same files, which this one supersedes for them.",
+  "reviewUntil": "2027-01-19",
+  "hash": "e7e9ff2bac6ddb9911596f12e601d40d540b03e5f573f0399b3890081de2ac8b"
+}

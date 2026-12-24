@@ -23,18 +23,20 @@ system PolicyReadBeforeWrite {
 
   subdomain Core {
     tenancy using Org
-    context Direct has handlers {
+    context Directory has handlers {
       aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Item is tenantOwned, optimisticallyConcurrent has crud {
+      policy { write Org requires currentUser.role == agent }
+    }
+    context Direct has handlers, multitenancy {
+      aggregate Item is optimisticallyConcurrent has crud {
         name: string
         hits: int
         operation bump() requires currentUser.role == agent || currentUser.role == clerk {
           hits := hits + 1
         }
       }
-      policy { write Org requires currentUser.role == agent }
       policy {
         read Item requires currentUser.role == agent
         allow local on Item as i where i.name != "hidden"
@@ -43,8 +45,8 @@ system PolicyReadBeforeWrite {
   }
 
   subdomain Handled {
-    context Scaffolded has handlers {
-      aggregate Task is tenantOwned, optimisticallyConcurrent has crud {
+    context Scaffolded has handlers, multitenancy {
+      aggregate Task is optimisticallyConcurrent has crud {
         name: string
         hits: int
         operation bump() requires currentUser.role == agent || currentUser.role == clerk {
@@ -61,12 +63,13 @@ system PolicyReadBeforeWrite {
   api DirectApi has routes(of: Core)
   api HandledApi has routes(of: Handled)
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
   resource directState { for: Direct, kind: state, use: primary }
   resource handledState { for: Scaffolded, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Direct, Scaffolded]
-    dataSources: [directState, handledState]
+    contexts: [Directory, Direct, Scaffolded]
+    dataSources: [directoryState, directState, handledState]
     serves: [DirectApi, HandledApi]
     port: 4000
     auth: required

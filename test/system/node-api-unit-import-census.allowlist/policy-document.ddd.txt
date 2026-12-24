@@ -1,0 +1,7 @@
+policy-document.ddd d/main-api/note.routes.ts repository main/note.repository
+policy-document.ddd d/main-api/org.routes.ts repository registry/org.repository
+policy-document.ddd d/main-api/routes.ts host-schema host/schema
+policy-document.ddd d/main-api/routes.ts repository main/note.repository
+policy-document.ddd d/main-api/routes.ts repository main/thing.repository
+policy-document.ddd d/main-api/routes.ts repository registry/org.repository
+policy-document.ddd d/main-api/thing.routes.ts repository main/thing.repository

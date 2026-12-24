@@ -18,7 +18,6 @@ Design record: [`proposals/multi-tenancy-design-note.md`](https://github.com/Loo
 [D-TENANCY-FLAT](decisions/D-TENANCY-FLAT.md).
 
 > **Target (coming).** The rest of this page describes the compiler as it is. The destination, with its status column, is [`target-language.md`](target-language.md) section 8:
-> - A system may declare several tenancies; a context names the one it joins (`has multitenancy(Lab)`, the registry's name), and a deployable serves one tenancy.
 > - One word, tenant: the operating tenant is `currentTenant` (`with currentTenant = x { … }`), the switch header `x-tenant-context`, the caller field `operatingTenant`, and a test names its tenant with `in { tenant: … }`.
 > - The sharing macro is `has sharing` / `has sharing(partners: Partner)`.
 
@@ -943,9 +942,69 @@ subdomain Accounts {
 }
 ```
 
-Structural verification: a system has one `tenancy using` block, so one
-registry (`loom.tenancy-registry-duplicate`); a marker written by hand is
-refused (`loom.tenant-registry-authored`).
+Structural verification: a marker written by hand is refused
+(`loom.tenant-registry-authored`).
+
+## Several tenancies
+
+A system may declare several tenancies, one per subdomain, each with a registry
+of its own name (`loom.tenancy-registry-duplicate`). A context joins one by its
+registry: `has multitenancy(Lab)`. The name may be left off only while the system
+has one tenancy (`loom.tenancy-join-missing`).
+
+```ddd
+subdomain Clinics {
+  tenancy using Clinic
+  context ClinicDirectory { aggregate Clinic has crud { name: string } }
+  context Visits has multitenancy(Clinic) { aggregate Visit { patient: string } }
+}
+subdomain Labs {
+  tenancy using Lab
+  context LabDirectory { aggregate Lab has crud { name: string } }
+  context Samples has multitenancy(Lab) { aggregate Sample { code: string } }
+}
+subdomain Reference {                              // no tenancy: shared by both
+  context Geo { aggregate Country { code: string } }
+}
+deployable clinics { … contexts: [ClinicDirectory, Visits]  tenant: user.clinicId }
+deployable labs    { … contexts: [LabDirectory, Samples]    tenant: user.labId }
+```
+
+**Which tenancy a context belongs to.** The one it joins, else the one its own
+subdomain declares, else none. A context that belongs to none is shared.
+
+**What may not cross.** Each rule names both tenancies and the way out:
+
+| Rule | Code |
+| --- | --- |
+| Contexts of two tenancies never refer to each other, and a shared context doesn't refer into a tenancy, not even to its registry. Move the declaration to a subdomain without a tenancy, or exchange it through an event or an api call of a shared context | `loom.tenancy-crossing` |
+| A shared context doesn't read or set `currentTenant`: the id could name a row of either registry | `loom.tenancy-shared-tenant-context` |
+| `is tenantOwned` needs a context that belongs to a tenancy | `loom.tenancy-owned-unjoined` |
+| A tenancy's registry, membership and partnership live in that tenancy | `loom.tenancy-binding-elsewhere` |
+| One deployable, gateway, ui or api serves one tenancy | `loom.tenancy-deployable-several` |
+| A deployable that hosts only shared contexts serves no tenancy and takes no `tenant:` | `loom.tenancy-source-no-tenancy` |
+
+An event published by a shared context may be listened to from every tenancy. Two
+tenancies that read their tenant from one claim warn (`loom.tenancy-claim-shared`):
+a token of one names a tenant that the other's registry doesn't hold. Where the
+other tenancy binds a membership the request is refused with 403; without one it
+reads and writes as a tenant of its own, which holds no rows at first.
+
+**Generated output.** Each deployable is generated from the system as its
+tenancy sees it, so its project is the one a model with only that tenancy gives:
+
+```ts
+// clinics/platform/auth/middleware.ts
+const homeOrg = String(claims.clinicId ?? "");
+// labs/platform/auth/middleware.ts
+const homeOrg = String(claims.labId ?? "");
+```
+
+The IR keeps the two apart by type: the declared system (`DeclaredSystemIR`) has
+`tenancies` and no `tenancy`, and every reader of a tenant fact takes a view
+(`SystemIR`, built by `src/ir/util/tenancy-view.ts`). A frozen target refuses
+several tenancies (`loom.target-frozen-unsupported`), and so does a `test e2e`
+block (`loom.tenancy-e2e-several-unsupported`).
 
 ## Founding a tenant — `<Registry>Founded`
 
@@ -991,6 +1050,67 @@ export const CreateOrgRequest = z.object({ name: z.string()…, owner: z.string(
 A create parameter that names no field is input only whenever the create's body
 reads it ([`06-behavior-and-statements.md`](language-reference/06-behavior-and-statements.md));
 the frozen targets refuse it (`loom.target-frozen-unsupported`).
+
+## Closing a tenant
+
+A registry that is `softDeletable` can be closed: soft-deleting a tenant's registry
+row closes the tenant. It is the capability's `isDeleted` flag and its filter that
+count, so a registry declaring the same two by hand can be closed too. Without
+them a tenant has no closed state, and nothing is checked.
+
+```ddd
+subdomain Core {
+  tenancy using Organization
+  context Accounts {
+    aggregate Organization is softDeletable, optimisticallyConcurrent has crud(updateOnly: true), softDelete {
+      name: string
+      create(name: string) { name := name }
+    }
+  }
+}
+```
+
+- **Entry.** Every entry into a closed tenant answers 403 from the next request on,
+  whichever way the tenant is named: the token claim, `x-tenant-context` (by a member or
+  through the registry rung), a header or path source, the live stream, or a
+  `with currentTenant = x` block. The request is refused before its
+  handler runs and leaves no access record; `org_closed_denied` is logged. An event
+  raised in a closed tenant from another one is refused too, as it is when the two
+  tenants are not partners.
+- **Routes that enter no tenant** stay open to a caller whose own tenant is closed: the
+  session probe `GET /api/auth/me`, founding a tenant, and the caller's own
+  memberships. That caller may still switch into another tenant that admits them.
+- **Delivery.** An event raised in the tenant and not yet delivered is dropped: no
+  listener, fold, live stream or channel gets it. The outbox row is settled, not
+  retried or parked, `delivery_dropped` is logged and `deliveries_dropped_total`
+  counts it. This includes a tenant event raised by the closing operation itself. To
+  react to a closing, raise a shared event (one that is not `tenantOwned`): it
+  carries no tenant and is delivered.
+- **Reopening.** The registry's own read scope hides a closed row, so no generated
+  route reaches it, `restore` included. An operator reopens the tenant in the
+  database, by clearing `is_deleted`; it admits its callers again at once.
+- **A hard delete does not close a tenant.** `has crud` emits a `DELETE` that removes
+  the registry row, and a tenant with no row is not closed. Declare the registry
+  `has crud(updateOnly: true)`.
+- **Where.** The deployable that hosts the registry answers whether a tenant is
+  closed. A deployable that serves tenant data without hosting a `softDeletable`
+  registry is refused (`loom.tenancy-registry-remote-unsupported`): it could not see
+  the closing. Closing renders on `platform: node` and is refused on frozen targets
+  (`loom.target-frozen-unsupported`).
+
+```ts
+// platform/tenants.store.ts (generated): the one read of the fact
+async isClosed(tenant: string): Promise<boolean> {
+  if (!ORG_ID.test(tenant)) return false;
+  const found = (await conn.execute(sql`select 1 from "accounts"."tenants" where "id" = ${tenant} and "is_deleted" limit 1`)).rows as unknown[];
+  return found.length > 0;
+}
+
+// platform/auth/middleware.ts: asked once the request's tenant is known
+if (!routes.some((r) => ORGLESS_ENTRY_ROUTES.has(routeKey(r.method, r.path))) && (await orgIsClosed(operatingTenant))) {
+  return orgClosedForbidden(c, operatingTenant);
+}
+```
 
 ## Searching the registry — `Search<Registries>`
 

@@ -1,4 +1,4 @@
-// The `frontends` family of the diagnostic-message catalog: frontend deployables and the per-framework refusals (Flutter, Feliz, HEEx, the SPA hosts), and a ui's frames.
+// The `frontends` family of the diagnostic-message catalog: frontend deployables and the per-framework refusals (Flutter, Feliz, HEEx, the SPA hosts).
 //
 // A code lives in the family that owns its first segment (`loom.<segment>-…`),
 // listed in `segments` below; `../messages.ts` merges every family into
@@ -9,7 +9,7 @@
 import { type MessageEntry, spaDeployableMissingUi } from "./_shared.js";
 
 /** The code first-segments this family owns. */
-export const segments = ["frontend", "flutter", "feliz", "heex", "web", "frame"] as const;
+export const segments = ["frontend", "flutter", "feliz", "heex", "web"] as const;
 
 export const messages = {
   // ----------------------------------------------------------------------
@@ -229,39 +229,4 @@ export const messages = {
     `mean a project that fails to compile, or worse, one that compiles and answers wrong.  ` +
     `Compute this one server-side instead — a repository \`find\`, an aggregate ` +
     `\`derived\`, or a \`projection\` read model — and bind the result in the page.`,
-
-  // The `frame:` / `subframe:` clauses.
-  "loom.frame-duplicate": (p: { scope: unknown; clause?: unknown }) =>
-    p.clause === "subframe"
-      ? `${p.scope} declares more than one \`subframe:\`.  An area has one sub-frame; a sub-frame in a nested area stacks inside it.`
-      : `${p.scope} declares more than one \`frame:\`.  A scope has one frame; an area's \`frame:\` replaces the inherited one.`,
-  "loom.frame-local-state": (p: { component: unknown; region: unknown }) =>
-    `The frame's \`${p.region}\` region renders component '${p.component}', which holds local \`state\`. ` +
-    "A frame stays mounted across navigation, so that state would outlive every page; keep it in a `store`.",
-  "loom.frame-value": () =>
-    'A `frame:` is `Frame { banner: …, nav: …, … }`, `extern from "<path>"` for a hand-written frame, or `none` to render the pages below it without a frame.',
-  "loom.frame-misplaced": (p: { primitive?: unknown }) =>
-    p.primitive === "Subframe"
-      ? "`Subframe` is the value of a `subframe:` clause on an area, and appears nowhere else: " +
-        "the sub-frame outlives navigation inside its area, so a page or component cannot render one."
-      : "`Frame` is the value of a `frame:` clause on a ui or an area, and appears nowhere else: " +
-        "the frame outlives navigation, so a page or component cannot render one.",
-  "loom.frame-subframe-ui": (p: { ui: unknown }) =>
-    `ui '${p.ui}' declares a \`subframe:\`, which belongs to an area: the ui's own wrapper is its \`frame:\`.`,
-  "loom.frame-subframe-value": () =>
-    "A `subframe:` is `Subframe { side: …, top: …, loading: … }`; there is no `subframe: none`, " +
-    "since an area's `frame:` already replaces everything inherited.",
-  "loom.frame-subframe-with-frame": (p: { area: unknown }) =>
-    `area '${p.area}' declares both \`frame:\` and \`subframe:\`.  An area has one shell clause: ` +
-    "a `frame:` replaces the inherited frame, a `subframe:` adds to it.",
-  "loom.frame-subframe-region": (p: { region: unknown }) =>
-    `\`Subframe\` has no \`${p.region}:\` region: an area adds no route prefix, so no unknown address belongs to it, ` +
-    "and the crash panel around the routed page is always generated.  Its regions are `side`, `top` and `loading`.",
-  "loom.frame-banner-field": (p: { field: unknown }) =>
-    p.field === ""
-      ? "`banner:` is `{ start: …, center: …, end: … }`, each region optional."
-      : `\`banner:\` has no region '${p.field}'; its regions are \`start\`, \`center\` and \`end\`.`,
-  "loom.frame-not-found-area": (p: { area: unknown }) =>
-    `The frame of area '${p.area}' declares \`notFound:\`, but an area adds no route prefix, so no unknown address ` +
-    "belongs to it.  Put `notFound:` on the ui's frame.",
 } satisfies Record<string, MessageEntry>;

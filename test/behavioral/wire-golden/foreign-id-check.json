@@ -446,6 +446,7 @@
       "body": {
         "id": "<volatile:key>",
         "note": "seen",
+        "rowVersion": 5,
         "safe": "<uuid>",
         "slips": [
           {

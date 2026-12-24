@@ -27,6 +27,7 @@ import { buildFrontendContract } from "../../../src/ir/contract/frontend-contrac
 import type { ExprIR } from "../../../src/ir/types/loom-ir.js";
 import { DURATION_UNIT_MS } from "../../../src/util/temporal.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 const sys = (pages: string) => `
 system P {
@@ -47,7 +48,7 @@ system P {
 /** Generate `src/App.fs` for a feliz-hosted ui with these pages. */
 async function app(pages: string): Promise<string> {
   const model = await buildLoomModel(sys(pages));
-  const s = model.systems[0]!;
+  const s = theSystem(model);
   const web = s.deployables.find((d) => d.name === "web")!;
   return generateFelizForContexts(s.subdomains[0]!.contexts, s, web, {
     frontendContract: buildFrontendContract(model, s),
