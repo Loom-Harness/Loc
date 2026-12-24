@@ -33,14 +33,12 @@ function tsFiles(dir: string): string[] {
 }
 
 /** Files allowed to spell `homeTenant`, each with why. */
-const HOME_ORG_SPELLERS: Record<string, string> = {
+const HOME_TENANT_SPELLERS: Record<string, string> = {
   "ir/plan/principal-copy.ts": "the fact itself",
   "platform/hono/shared/auth-emit.ts":
     "the switch gate's local for the caller's home org (no copy is built there)",
   "platform/hono/shared/auth-callers.ts":
     "a cause's home org, read off the stored copy to ask the registry again (no copy is built there)",
-  "generator/java/emit/auth.ts": "the frozen switch gate's local for the home org",
-  "generator/dotnet/auth-emit.ts": "the frozen switch gate's local for the home org",
   "generator/typescript/emit/history-actors.ts":
     "the history read's lookup of a stored copy's home org (no copy is built there)",
 };
@@ -82,7 +80,7 @@ describe("principalCopy census", () => {
     const spellers = files
       .filter((f) => /\bhomeTenant\b/.test(fs.readFileSync(f, "utf8")))
       .map((f) => path.relative(SRC_DIR, f).split(path.sep).join("/"));
-    expect(spellers.sort()).toEqual(Object.keys(HOME_ORG_SPELLERS).sort());
+    expect(spellers.sort()).toEqual(Object.keys(HOME_TENANT_SPELLERS).sort());
   });
 
   it("renders the plan's copy on node, and the actor and the origin read it", async () => {
