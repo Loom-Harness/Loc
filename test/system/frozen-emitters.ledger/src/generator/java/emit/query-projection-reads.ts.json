@@ -1,0 +1,6 @@
+{
+  "kind": "byte-identical",
+  "why": "import path only: joinReadFieldNames moved to src/ir/util/join-read.ts",
+  "reviewUntil": "2027-01-21",
+  "hash": "1c628c7dfcb078c1ebc7f29b90c7aedbd2e82916a25ff46f0db0ccb4fda5d5db"
+}

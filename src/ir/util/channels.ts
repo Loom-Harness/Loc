@@ -29,6 +29,13 @@ export function backendListenersDurable(
   return (factsFor(platform)?.durableListeners ?? false) && persistence !== "mikroorm";
 }
 
+/** Whether a backend's replicas must apply a broker event once between them
+ *  even when the broker hands each of them a copy.  A frozen backend does not
+ *  claim such a delivery. */
+export function backendClaimsReplicatedDeliveries(platform: Platform | undefined): boolean {
+  return factsFor(platform)?.frozen === false;
+}
+
 /** Event types carried by a channel that asks for durability
  *  (`retention: log | work`).  These route through the transactional
  *  outbox (`_outbox` + relay) instead of the inline in-process

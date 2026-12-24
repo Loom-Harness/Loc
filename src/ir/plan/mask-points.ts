@@ -47,6 +47,7 @@ import type {
 } from "../types/loom-ir.js";
 import { responseWireFor } from "../util/response-wire.js";
 import { ruleParamRefs } from "../util/rule-params.js";
+import { type SensitiveScope, sensitivePaths } from "./sensitive-paths.js";
 
 export type MaskPoint =
   | {
@@ -203,18 +204,19 @@ export function eventPayloadMasks(ctx: { events: readonly EventIR[] }): EventPay
 }
 
 /** The fields of each carried event a browser push omits: a `mask unless`
- *  field or a `sensitive(...)` one.  A push has no caller to evaluate a mask
- *  for, so the frame leaves the field out and the ui refetches through the
- *  authorized read.  Events with no such field are absent. */
+ *  field, or one that is or holds a `sensitive(...)` value.  A push has no caller
+ *  to evaluate a mask for, so the frame leaves the field out and the ui refetches
+ *  through the authorized read.  Events with no such field are absent. */
 export function realtimeFrameOmittedFields(
-  ctx: { events: readonly EventIR[] },
+  ctx: SensitiveScope & { events: readonly EventIR[] },
   carried: ReadonlySet<string>,
 ): Record<string, string[]> {
   const out: Record<string, string[]> = {};
   for (const ev of ctx.events) {
     if (!carried.has(ev.name)) continue;
+    const tagged = new Set(sensitivePaths(ev, ctx).map((p) => p.path[0]));
     const names = ev.fields
-      .filter((f) => f.maskUnless !== undefined || (f.sensitivity?.length ?? 0) > 0)
+      .filter((f) => f.maskUnless !== undefined || tagged.has(f.name))
       .map((f) => f.name);
     if (names.length > 0) out[ev.name] = names;
   }

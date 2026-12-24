@@ -22,7 +22,7 @@ system S {
         ssn: string sensitive(pii) internal = "the-ssn"
         pay: string mask unless currentUser.role == hr
         key: Key
-        phone: Phone
+        phone: Phone mask unless currentUser.role == hr
         invariant differs: hash != name
         operation renew(v: string) { ssn := v }
       }
@@ -89,7 +89,7 @@ describe("what the generated node server prints of a hidden field", () => {
   it("`inspect` shows none, and each other field", async () => {
     const { acct } = await row();
     const text = `${acct}`;
-    for (const shown of ["Ada", "main", "020"]) expect(text).toContain(shown);
+    for (const shown of ["Ada", "main"]) expect(text).toContain(shown);
     for (const hidden of HIDDEN) expect(text).not.toContain(hidden);
   });
 
