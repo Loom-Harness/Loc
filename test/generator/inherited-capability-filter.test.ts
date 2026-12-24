@@ -79,7 +79,7 @@ describe.each<Layout>(["sharedTable", "ownTable"])("inherited softDeletable — 
   it("node (drizzle)", async () => {
     const files = await gen("node", layout);
     const repo = inlineDrizzleScope(files, file(files, "fleet/truck.repository.ts"));
-    expect(lineWith(repo, "rootRows", `inArray(schema.${table}.id, ids)`)).toContain(
+    expect(lineWith(repo, "truckRows", `inArray(schema.${table}.id, ids)`)).toContain(
       `not(eq(schema.${table}.isDeleted, true))`,
     );
     expect(lineWith(repo, `schema.${table}.plate, plate`)).not.toContain("isDeleted");

@@ -94,8 +94,8 @@ import { svelteTarget } from "./svelte-target.js";
 /** The `IdLink` reference-label child's import, keyed off the tag the template
  *  carries (the `LoomChart` discipline) — `svelte/ref-label-runtime.ts`. */
 function refLabelImport(markup: string): string {
-  return markup.includes("<LoomRefLabel")
-    ? `  import LoomRefLabel from "$lib/components/LoomRefLabel.svelte";\n`
+  return markup.includes("<RefLabel")
+    ? `  import RefLabel from "$lib/components/RefLabel.svelte";\n`
     : "";
 }
 
@@ -188,7 +188,7 @@ type FormWiring = {
  *
  *  Every form on a Svelte page shares one page-level `<script>` (Svelte
  *  allows exactly one component per file), so the `const <hookVar> =
- *  useAll<X>()` lines the three `*-decls` pack templates emit all land in
+ *  use<X>List()` lines the three `*-decls` pack templates emit all land in
  *  the SAME lexical scope.  Two forms that reference the same target —
  *  two operations on one aggregate each taking a `Location id`, say —
  *  would otherwise redeclare it: `Identifier '__locations' has already
@@ -215,7 +215,7 @@ function undeclaredIdTargets(
 }
 
 /** Fold every form state on the page into one wiring block, sharing the
- *  `declaredPickers` set across them so each `useAll<X>()` is declared once. */
+ *  `declaredPickers` set across them so each `use<X>List()` is declared once. */
 function renderFormOfsWiring(formOfs: readonly FormOfState[], pack: LoadedPack): FormWiring {
   const declaredPickers = new Set<string>();
   return formOfs.reduce<FormWiring>(

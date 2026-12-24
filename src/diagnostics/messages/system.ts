@@ -18,6 +18,7 @@ export const segments = [
   "api",
   "subdomain",
   "config",
+  "contract",
   "resource",
   "queue",
   "datasource",
@@ -339,6 +340,13 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/duplicates.ts
   // ----------------------------------------------------------------------
+  // ----------------------------------------------------------------------
+  // src/ir/validate/checks/contract-name-checks.ts
+  // ----------------------------------------------------------------------
+  "loom.contract-name-taken": (p: { kind: unknown; name: unknown; what: unknown }) =>
+    `${p.kind} '${p.name}' takes the name the API contract gives ${p.what}. ` +
+    `Clients see both under one name, so one would replace the other. Rename the ${p.kind}.`,
+
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/api-checks.ts
   // ----------------------------------------------------------------------

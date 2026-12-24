@@ -86,9 +86,7 @@ describe("node/Drizzle ignoring filter-bypass emission", () => {
   it("a non-bypassing read keeps the full capability conjunction", async () => {
     const r = await repo();
     // The read AND-s the aggregate's scope helper …
-    expect(whereClause(r, "runFindAllByOrdersNormal")).toBe(
-      "and(ordersNormalCriterion(), orderScope())",
-    );
+    expect(whereClause(r, "findNormal")).toBe("and(ordersNormalCriterion(), orderScope())");
     // … which carries the capability conjunct, droppable by `ignoring softDeletable` / `*`.
     expect(scopeFn(cache!, "orderScope")).toContain(
       'drops(use, "softDeletable") ? undefined : eq(schema.orders.isDeleted, false)',
@@ -99,9 +97,7 @@ describe("node/Drizzle ignoring filter-bypass emission", () => {
   // stance, which leaves the bypassed conjunct out; the shared retrieval keeps it.
   it("`all(C) ignoring <Cap>` in a handler drops the bypassed conjunct from the list read", async () => {
     const r = await repo();
-    expect(whereClause(r, "runFindAllByOrdersAnyIgnoringSoftDeletable")).toBe(
-      "ordersAnyCriterion()",
-    );
+    expect(whereClause(r, "findAnyIgnoringSoftDeletable")).toBe("ordersAnyCriterion()");
   });
 
   it("CRUD reads (findById / findManyByIds) keep the capability filter", async () => {

@@ -42,7 +42,7 @@ import {
 import { renderSeedRowInsert } from "../../sql-pg.js";
 import { aggregateModule, barrel, NODE_FILES, NODE_MODULES, repositoryModule } from "../layout.js";
 import { renderTsExpr } from "../render-expr.js";
-import { refsTsSymbol, T, TT } from "../ts-symbols.js";
+import { DB, refsTsSymbol, T, TT } from "../ts-symbols.js";
 
 export function emitTypescriptSeeds(
   ctx: EnrichedBoundedContextIR,
@@ -222,7 +222,7 @@ function renderDatasetFn(
       : `  await ${repoVar(e.row.aggregate)}.save(${e.row.aggregate}.create(${renderInput(e.row, typesByAgg.get(e.row.aggregate))}${principalAggs.has(e.row.aggregate) ? `, ${T.systemPrincipalFor}(null)` : ""}));`,
   );
   return lines(
-    `async function seed${upperFirst(ident)}(db: Db, requested: Set<string>): Promise<void> {`,
+    `async function seed${upperFirst(ident)}(db: ${DB}, requested: Set<string>): Promise<void> {`,
     `  if (!datasetEnabled(${JSON.stringify(dataset)}, requested)) return;`,
     `  if (await alreadySeeded(db, ${JSON.stringify(marker)})) return;`,
     ...repoDecls,
@@ -297,29 +297,29 @@ function renderSeedFile(
     lines(
       header,
       "",
-      `type Db = ${TT.NodePgDatabase}<typeof schema>;`,
+      `type ${DB} = ${TT.NodePgDatabase}<typeof schema>;`,
       "",
       `// \`default\` always runs; other datasets opt in via ${RUNTIME_ENV.seed} (comma-separated).`,
       "function datasetEnabled(dataset: string, requested: Set<string>): boolean {",
       `  return dataset === "default" || requested.has(dataset);`,
       "}",
       "",
-      "async function alreadySeeded(db: Db, dataset: string): Promise<boolean> {",
+      `async function alreadySeeded(db: ${DB}, dataset: string): Promise<boolean> {`,
       "  const r = await db.execute(",
       `    sql\`SELECT 1 FROM ${tables.ref("seed")} WHERE "dataset" = \${dataset} OR "dataset" = split_part(\${dataset}, '/', 2)\`,`,
       "  );",
       "  return r.rows.length > 0;",
       "}",
       "",
-      "async function markSeeded(db: Db, dataset: string): Promise<void> {",
+      `async function markSeeded(db: ${DB}, dataset: string): Promise<void> {`,
       `  await db.execute(sql\`INSERT INTO ${tables.ref("seed")} ("dataset") VALUES (\${dataset})\`);`,
       "}",
       "",
       "/** First-boot seed data (database-seeding.md).  Ship-once per dataset via",
       ` *  the ${tables.ref("seed")} marker; re-runs are no-ops. */`,
       callLines.some((l) => l.includes("database ==="))
-        ? "export async function runSeeds(db: Db, database: string): Promise<void> {"
-        : "export async function runSeeds(db: Db): Promise<void> {",
+        ? `export async function runSeeds(db: ${DB}, database: string): Promise<void> {`
+        : `export async function runSeeds(db: ${DB}): Promise<void> {`,
       "  await db.execute(",
       ...(createSchema === undefined
         ? []
@@ -444,27 +444,27 @@ function renderMikroSeedFile(
     lines(
       header,
       "",
-      `type Db = ${TT.EntityManager};`,
+      `type ${DB} = ${TT.EntityManager};`,
       "",
       `// \`default\` always runs; other datasets opt in via ${RUNTIME_ENV.seed} (comma-separated).`,
       "function datasetEnabled(dataset: string, requested: Set<string>): boolean {",
       `  return dataset === "default" || requested.has(dataset);`,
       "}",
       "",
-      "async function alreadySeeded(db: Db, dataset: string): Promise<boolean> {",
+      `async function alreadySeeded(db: ${DB}, dataset: string): Promise<boolean> {`,
       `  const r = (await db.getConnection().execute('SELECT 1 FROM ${tables.ref("seed")} WHERE "dataset" = ? OR "dataset" = split_part(?, \\'/\\', 2)', [dataset, dataset])) as unknown[];`,
       "  return r.length > 0;",
       "}",
       "",
-      "async function markSeeded(db: Db, dataset: string): Promise<void> {",
+      `async function markSeeded(db: ${DB}, dataset: string): Promise<void> {`,
       `  await db.getConnection().execute('INSERT INTO ${tables.ref("seed")} ("dataset") VALUES (?)', [dataset]);`,
       "}",
       "",
       "/** First-boot seed data (database-seeding.md).  Ship-once per dataset via",
       ` *  the ${tables.ref("seed")} marker; re-runs are no-ops. */`,
       callLines.some((l) => l.includes("database ==="))
-        ? "export async function runSeeds(db: Db, database: string): Promise<void> {"
-        : "export async function runSeeds(db: Db): Promise<void> {",
+        ? `export async function runSeeds(db: ${DB}, database: string): Promise<void> {`
+        : `export async function runSeeds(db: ${DB}): Promise<void> {`,
       "  await db.getConnection().execute(",
       ...(createSchema === undefined
         ? []
