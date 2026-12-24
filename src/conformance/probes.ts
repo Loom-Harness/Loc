@@ -307,6 +307,9 @@ export const MASK_POINT_PROBES = {
   eventStream: {
     none: "deferred: a stored event's masked field, on the stream read; tracked on #6380",
   },
+  deadLetter: {
+    none: "deferred: a parked delivery needs a failing listener; tracked on #6380",
+  },
   projectionSource: { none: "deferred: a projection over another aggregate; tracked on #6380" },
   projectionJoin: { none: "deferred: a projection over another aggregate; tracked on #6380" },
   projectionRows: { none: "deferred: folded rows need settle (#6379)" },

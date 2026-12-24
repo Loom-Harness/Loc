@@ -52,6 +52,7 @@ import { runFoldConcurrencyChecksOnPostgres } from "./fold-concurrency.mjs";
 import { runMikroInstanceFreshnessChecks } from "./instance-freshness-mikroorm.mjs";
 import { reportChecks } from "./mikro-app.mjs";
 import { runWorkflowStoreChecksOnMikroorm } from "./workflow-stores.mjs";
+import { runSaveAfterDeleteChecksOnPostgres } from "./save-after-delete.mjs";
 import { makeCaseLoop } from "./case-loop.mjs";
 import { makeWireGate, recorderPreamble } from "./wire-differential.mjs";
 import { startMockIssuer } from "./oidc-mock.mjs";
@@ -560,6 +561,14 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("workflow-stores"))) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) storesFailed = 1;
 }
 
+// A deleted row stays deleted when a save races the delete (save-after-delete.mjs),
+// on both adapters: the race needs the real Postgres this leg has.
+let deletesBad = false;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("save-after-delete"))) {
+  process.stdout.write("\n▶ save-after-delete  [drizzle and mikroorm]\n");
+  deletesBad = !reportChecks(await runSaveAfterDeleteChecksOnPostgres({ databaseUrl: DATABASE_URL }));
+}
+
 const wireBad = await wire.finish();
 
 // Two keyed requests at once, on both adapters, against this leg's Postgres.
@@ -605,7 +614,7 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("db-migrate"))) {
 
 const failed = loop.finish(wireBad);
 process.exit(
-  failed || deadLettersBad || foldsBad || freshnessBad || filesFailed || storesFailed || jobsFailed || uploadsFailed || migrateFailed || keyedBad > 0
+  failed || deadLettersBad || foldsBad || deletesBad || freshnessBad || filesFailed || storesFailed || jobsFailed || uploadsFailed || migrateFailed || keyedBad > 0
     ? 1
     : 0,
 );

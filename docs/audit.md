@@ -97,7 +97,8 @@ GET /<aggregates>/{id}/history?page=1&pageSize=20  →  AuditEntry paged
 
 The answer is one page of the trail, oldest entry first:
 `{ items, page, pageSize, total, totalPages }`. `total` counts the whole trail,
-and a page past the end has no items. Entries of the same instant are ordered by
+and a page past the end has no items. The count and the entries are read one after the
+other, so `total` can be one command behind or ahead while the row is being changed. Entries of the same instant are ordered by
 their id, so none falls between two pages. The route is the one
 [`has handlers`](scaffold-macros.md#the-history-and-projection-reads) writes. It
 answers a page where every backend that hosts the context is node and every ui

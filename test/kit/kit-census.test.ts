@@ -43,7 +43,7 @@ describe("runtime kit census", () => {
       // Likewise the send-fault switch (test/ir/test-delivery.test.ts).
       if (f === "platform/test-faults.ts") continue;
       // The answer door ships with every project; its verbatim-copy check is below.
-      if (f === "platform/wire.ts") continue;
+      if (f === "platform/wire.ts" || f === "platform/probes.wire.ts") continue;
       // The store vocabulary ships with a project that has a store; its
       // verbatim-copy check is below.
       if (f === "platform/store.ts") continue;
@@ -81,6 +81,9 @@ describe("runtime kit census", () => {
 }`);
     expect(files.get("d/platform/wire.ts")).toBe(
       readFileSync(join(root, "platform/wire.ts"), "utf8"),
+    );
+    expect(files.get("d/platform/probes.wire.ts")).toBe(
+      readFileSync(join(root, "platform/probes.wire.ts"), "utf8"),
     );
     expect(files.get("d/platform/store.ts")).toBe(
       readFileSync(join(root, "platform/store.ts"), "utf8"),

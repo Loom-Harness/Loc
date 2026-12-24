@@ -89,7 +89,7 @@ function testHookGuard(): string[] {
     `      const given = Buffer.from(c.req.header(${JSON.stringify(TEST_RESET_HEADER)}) ?? "");`,
     "      const expected = Buffer.from(testResetToken);",
     "      if (given.length !== expected.length || !timingSafeEqual(given, expected)) {",
-    '        return c.json({ status: "forbidden", detail: "missing or wrong reset token" }, 403);',
+    `        return ${ref(tsNamed(NODE_MODULES.wire, "answerProbeRefusal"))}(c, { status: "forbidden", detail: "missing or wrong reset token" }, 403);`,
     "      }",
   ];
 }
@@ -136,7 +136,7 @@ function renderTestSettleRoute(
             "        pending += counted[0]?.n ?? 0;",
           ]),
           "        if (pending === 0) break;",
-          "        if (performance.now() > deadline) return c.json({ settled: false, parked: [] });",
+          `        if (performance.now() > deadline) return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "settledWire"))}(false, []), 200);`,
           "        await new Promise((resolve) => setTimeout(resolve, 25));",
           "      }",
           ...(severalDatabases
@@ -154,7 +154,7 @@ function renderTestSettleRoute(
           ...(severalDatabases ? ["      }"] : []),
         ]
       : []),
-    "      return c.json({ settled: true, parked: body.forget === true ? [] : parked });",
+    `      return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "settledWire"))}(true, body.forget === true ? [] : parked), 200);`,
     "    });",
   ];
 }
@@ -167,7 +167,7 @@ function renderTestFailSendRoute(): string[] {
     "      const body = (await c.req.json()) as { records?: string[]; clear?: unknown };",
     `      if (body.clear === true) ${T.clearSendFaults}();`,
     `      ${T.failSends}(body.records ?? []);`,
-    '      return c.json({ status: "ok" });',
+    `      return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "statusWire"))}("ok"), 200);`,
     "    });",
   ];
 }
@@ -195,7 +195,7 @@ function renderTestClockRoute(
     `      const given = Buffer.from(c.req.header(${JSON.stringify(TEST_RESET_HEADER)}) ?? "");`,
     "      const expected = Buffer.from(testResetToken);",
     "      if (given.length !== expected.length || !timingSafeEqual(given, expected)) {",
-    '        return c.json({ status: "forbidden", detail: "missing or wrong reset token" }, 403);',
+    `        return ${ref(tsNamed(NODE_MODULES.wire, "answerProbeRefusal"))}(c, { status: "forbidden", detail: "missing or wrong reset token" }, 403);`,
     "      }",
     "      const body = (await c.req.json()) as { ms?: unknown; reset?: unknown };",
     "      if (body.reset === true) {",
@@ -207,13 +207,13 @@ function renderTestClockRoute(
           "        }",
         ]
       : [`        ${T.resetTestClock}();`]),
-    '        return c.json({ status: "reset" });',
+    `        return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "statusWire"))}("reset"), 200);`,
     "      }",
     '      if (typeof body.ms !== "number" || !Number.isSafeInteger(body.ms) || body.ms < 0) {',
-    `        return c.json({ status: "bad-request", detail: "ms must be a whole number of milliseconds" }, ${wireStatus("malformed-body")});`,
+    `        return ${ref(tsNamed(NODE_MODULES.wire, "answerProbeRefusal"))}(c, { status: "bad-request", detail: "ms must be a whole number of milliseconds" }, ${wireStatus("malformed-body")});`,
     "      }",
     `      await ${T.advanceTestClock}(body.ms);`,
-    '      return c.json({ status: "advanced" });',
+    `      return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "statusWire"))}("advanced"), 200);`,
     "    });",
   ];
 }
@@ -308,7 +308,7 @@ function renderTestResetRoute(
     `      const given = Buffer.from(c.req.header(${JSON.stringify(TEST_RESET_HEADER)}) ?? "");`,
     "      const expected = Buffer.from(testResetToken);",
     "      if (given.length !== expected.length || !timingSafeEqual(given, expected)) {",
-    '        return c.json({ status: "forbidden", detail: "missing or wrong reset token" }, 403);',
+    `        return ${ref(tsNamed(NODE_MODULES.wire, "answerProbeRefusal"))}(c, { status: "forbidden", detail: "missing or wrong reset token" }, 403);`,
     "      }",
     // The truncate and the re-seed are DDL-adjacent work the runtime role does
     // not hold privileges for; under drizzle they run as the migrator.
@@ -361,7 +361,7 @@ function renderTestResetRoute(
             "      }",
           ]
         : ["      return targets;", noMigrator ? "      })();" : "      });"]),
-    '      return c.json({ status: "reset", tables: targets.length });',
+    `      return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "resetWire"))}(targets.length), 200);`,
     "    });",
     ...(testClock ? renderTestClockRoute(usingMikro, testClock.timerTables, noMigrator) : []),
     ...(testDelivery?.settle
@@ -803,7 +803,7 @@ export function renderHttpIndex(
       'import { secureHeaders } from "hono/secure-headers";',
       'import { TrieRouter } from "hono/router/trie-router";',
       'import type { ContentfulStatusCode } from "hono/utils/http-status";',
-      `import { emptyBodyAsEmptyObject, frameworkProblemBody, limitBody, problemParams } from "${NODE_MODULES.problemDetails}";`,
+      `import { emptyBodyAsEmptyObject, frameworkProblemFields, limitBody, problemParams } from "${NODE_MODULES.problemDetails}";`,
       tsImportSlot("drizzle-orm"),
       `import { requestIdMiddleware } from "${obsModule("request-id")}";`,
       // `recordDomainFault` joins `registry` here for the root DOMAIN ladder
@@ -931,7 +931,7 @@ export function renderHttpIndex(
       "  // when diagnosing why a load balancer considers the pod down.",
       '  app.get("/health", (c) => {',
       `    ${renderHonoLogCall("healthOk", `checks: ["liveness"]`)}`,
-      '    return c.json({ status: "ok" });',
+      `    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "statusWire"))}("ok"), 200);`,
       "  });",
       "  // Readiness probe — pings the DB.  K8s readinessProbe uses this to",
       '  // decide "should I send traffic to this pod?".  On failure, emits',
@@ -960,19 +960,19 @@ export function renderHttpIndex(
             `        const gaps = await ${T.schemaGaps}(dbs);`,
             "        if (gaps.length > 0) {",
             `          ${renderHonoLogCall("dbError", 'error: `database does not match the model: ${gaps.join("; ")}. Record the change with \\`ddd migrate add\\` and redeploy.`')}`,
-            '          return c.json({ status: "not_ready", error: "database does not match the model; see the server log" }, 503);',
+            `          return ${ref(tsNamed(NODE_MODULES.wire, "answerProbeRefusal"))}(c, { status: "not_ready", error: "database does not match the model; see the server log" }, 503);`,
             "        }",
             "        schemaMatches = true;",
             "      }",
           ]
         : []),
       `      ${renderHonoLogCall("healthOk", `checks: ["readiness", "db"]`)}`,
-      '      return c.json({ status: "ready" });',
+      `      return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "statusWire"))}("ready"), 200);`,
       "    } catch (err) {",
       "      const message = err instanceof Error ? err.message : String(err);",
       `      ${renderHonoLogCall("dbError", "error: message")}`,
       `      ${renderHonoLogCall("healthDegraded", `checks: ["db"]`)}`,
-      '      return c.json({ status: "not_ready", error: message }, 503);',
+      `      return ${ref(tsNamed(NODE_MODULES.wire, "answerProbeRefusal"))}(c, { status: "not_ready", error: message }, 503);`,
       "    }",
       "  });",
       // The operations surfaces answer only the scrape token: a Prometheus
@@ -998,7 +998,7 @@ export function renderHttpIndex(
       "  // scrapes it on the deployable's port.",
       '  app.get("/metrics", async (c) => {',
       "    const body = await registry.metrics();",
-      '    return c.text(body, 200, { "Content-Type": registry.contentType });',
+      `    return ${ref(tsNamed(NODE_MODULES.wire, "answerText"))}(c, body, registry.contentType);`,
       "  });",
       // What is running, behind the scrape token: `build` is the hash of the
       // generated project the image was built from (the Dockerfile writes it
@@ -1054,7 +1054,7 @@ export function renderHttpIndex(
       '      if (kind === "contexts" && name) schema.contexts[name] = tag;',
       "      else schema.deployable = tag;",
       "    }",
-      `    return c.json({ build, schema, toolchain: ${JSON.stringify(TOOLCHAIN_VERSION)} });`,
+      `    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "versionWire"))}(build, schema, ${JSON.stringify(TOOLCHAIN_VERSION)}), 200);`,
       "  });",
       ...testResetRoute,
       ...staticSubpathGuard(contextStaticSubpathRoutes([ctx])),
@@ -1100,10 +1100,7 @@ export function renderHttpIndex(
       "    extraHeaders: Record<string, string> = {},",
       "  ) => {",
       `    ${renderHonoBaseLogCall("clientError", "error: detail, status")}`,
-      "    return c.body(frameworkProblemBody(status, detail, c.req.path), status, {",
-      '      "content-type": "application/problem+json",',
-      "      ...extraHeaders,",
-      "    });",
+      `    return ${ref(tsNamed(NODE_MODULES.wire, "answerProblem"))}(c, status, frameworkProblemFields(status, detail), extraHeaders);`,
       "  };",
       // `app.notFound` fires for BOTH a path that does not exist and a path
       // that exists under a different verb — hono keys its router on
@@ -1168,10 +1165,10 @@ export function renderHttpIndex(
             // The middleware authenticates every operation the document
             // lists, so the served document states it (auth/openapi-security.ts).
             '  app.get("/openapi.json", (c) =>',
-            `    c.json(${T.withOpenApiSecurity}(app.getOpenAPI31Document({`,
+            `    ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "openApiWire"))}(${T.withOpenApiSecurity}(app.getOpenAPI31Document({`,
             '      openapi: "3.1.0",',
             `      info: { title: ${JSON.stringify(options.apiTitle)}, version: "1.0.0" },`,
-            "    }))),",
+            "    }))), 200),",
             "  );",
           ]
         : [
@@ -1277,11 +1274,7 @@ function staticSubpathGuard(statics: Record<string, string[]>): string[] {
     "      ? staticSubpathMethods[c.req.path]",
     "      : undefined;",
     "    if (allow && !allow.includes(c.req.method)) {",
-    "      return c.body(",
-    `        frameworkProblemBody(${wireStatus("method-not-allowed")}, \`method \${c.req.method} is not supported for \${c.req.path}\`, c.req.path),`,
-    `        ${wireStatus("method-not-allowed")},`,
-    '        { "content-type": "application/problem+json", allow: allow.join(", ") },',
-    "      );",
+    `      return ${ref(tsNamed(NODE_MODULES.wire, "answerProblem"))}(c, ${wireStatus("method-not-allowed")}, frameworkProblemFields(${wireStatus("method-not-allowed")}, \`method \${c.req.method} is not supported for \${c.req.path}\`), { allow: allow.join(", ") });`,
     "    }",
     "    await next();",
     "  });",

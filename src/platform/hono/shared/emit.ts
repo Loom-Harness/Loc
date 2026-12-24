@@ -85,7 +85,10 @@ import {
   tsMoneyIntegerDigits,
 } from "../../../generator/typescript/codec-spelling.js";
 import { addTsExtensionsForNodeDebug } from "../../../generator/typescript/debug-imports.js";
-import { renderAuditHistoryModule } from "../../../generator/typescript/emit/audit-history.js";
+import {
+  renderAuditHistoryModule,
+  renderHistoryWire,
+} from "../../../generator/typescript/emit/audit-history.js";
 import {
   aggregateIsAudited,
   renderAuditStampHelper,
@@ -93,6 +96,7 @@ import {
 import { renderChannelsModule } from "../../../generator/typescript/emit/channels.js";
 import { renderDomainServices } from "../../../generator/typescript/emit/domain-service.js";
 import { renderHistoryActorsModule } from "../../../generator/typescript/emit/history-actors.js";
+import { renderHistoryQuery } from "../../../generator/typescript/emit/history-query.js";
 import { renderHistoryStore } from "../../../generator/typescript/emit/history-store.js";
 import { emitTypescriptMigrations } from "../../../generator/typescript/emit/migrations.js";
 import {
@@ -349,7 +353,7 @@ import { renderPartnersStore } from "./partners-store-builder.js";
 import { buildProjectionsFile } from "./projection-builder.js";
 import { buildQueryProjectionsFile } from "./projection-query-routes-builder.js";
 import { buildProjectionStoreFile } from "./projection-store-builder.js";
-import { renderRateLimitStore } from "./rate-limit-builder.js";
+import { renderCountCall, renderRateLimitStore } from "./rate-limit-builder.js";
 import { buildRealtimeFile } from "./realtime-builder.js";
 import { anyTimerUsesCron, renderTimerScheduler, renderTimerStore } from "./scheduler-builder.js";
 import { renderUploadCleanup, renderUploadStore } from "./uploads-store-builder.js";
@@ -940,12 +944,18 @@ ${REASON_PHRASE_STATUSES.map((st) => `  ${st}: ${JSON.stringify(frameworkReasonP
  *  fault as a server fault.  Both are a second error contract on a wire that
  *  already committed to \`application/problem+json\`.  Shared by host/app.ts's
  *  root handlers and every router's \`HTTPException\` arm so they can't drift. */
-export function frameworkProblemBody(status: number, detail: string, instance: string): string {
+export function frameworkProblemFields(status: number, detail: string): { title: string; detail: string; code: string } {
   const title = REASON_PHRASES[status] ?? "Error";
   // A 415 reads the same whether hono's own media-type gate or
   // \`requireJsonContentType\` raised it.
-  const sentence = status === ${wireStatus("unsupported-media-type")} ? ${JSON.stringify(wireFixedDetail("unsupported-media-type"))} : detail;
-  return JSON.stringify({ type: "about:blank", title, status, detail: sentence, instance, code: frameworkCode(status, detail) });
+  const said = status === ${wireStatus("unsupported-media-type")} ? ${JSON.stringify(wireFixedDetail("unsupported-media-type"))} : detail;
+  return { title, detail: said, code: frameworkCode(status, detail) };
+}
+
+/** The same refusal as a body, for a middleware that has no route to answer on. */
+export function frameworkProblemBody(status: number, detail: string, instance: string): string {
+  const { title, detail: said, code } = frameworkProblemFields(status, detail);
+  return JSON.stringify({ type: "about:blank", title, status, detail: said, instance, code });
 }
 
 /** The aggregate each \`/api/<segment>\` route serves: a refusal answered for one
@@ -1336,7 +1346,7 @@ export function generateTypeScriptForContexts(
   const emitProvenance = contextsHaveProvenancedField(contexts);
   // The aggregates whose provenance rows this deployable writes, each against
   // its context's schema — the tables the schema module declares.
-  const provenanceTargets = historyTargets(contexts, system.sys, "provenance");
+  const provenanceTargets = historyTargets(contexts, system.sys);
 
   // Multi-context Hono deployables (e.g. acme's catalogWeb spanning
   // Catalog + CustomerMgmt) need the shared domain files to UNION
@@ -1493,6 +1503,7 @@ export function generateTypeScriptForContexts(
     ),
   );
   out.set(NODE_FILES.wire, kitFile("node", NODE_FILES.wire));
+  out.set(NODE_FILES.probeWires, kitFile("node", NODE_FILES.probeWires));
   if (emitProvenance) out.set(NODE_FILES.provenance, PROVENANCE_TS);
   // Per-aggregate dataSource lookup — feeds `pgSchema(...)` /
   // `<schema>.table(...)` / `tablePrefix` routing in `renderSchema`.
@@ -2148,6 +2159,7 @@ export function generateTypeScriptForContexts(
   };
   // The `rateLimited` counter, on the deployable that counts.
   if (system && keepsRateLimits(system.deployable, system.sys)) {
+    out.set(NODE_FILES.rateLimit, renderCountCall());
     out.set(
       NODE_FILES.rateLimitStore,
       renderRateLimitStore(usingMikro ? "mikroorm" : "drizzle", systemTables, databases?.[0]?.name),
@@ -2363,6 +2375,12 @@ export function generateTypeScriptForContexts(
         agg.origin,
         construct,
       );
+      if (repo?.historyFind) {
+        const put = (category: "history-wire" | "history-query", text: string): void =>
+          place(ctx.name, category, agg.name, text, agg.origin, construct);
+        put("history-wire", renderHistoryWire(ctx.payloads, agg));
+        put("history-query", renderHistoryQuery(ctx, agg, usingMikro, databaseOfContext(ctx.name)));
+      }
       const eventStreamWire = buildEventStreamWireFile(agg, ctx);
       if (eventStreamWire)
         place(ctx.name, "event-stream-wire", agg.name, eventStreamWire, agg.origin, construct);

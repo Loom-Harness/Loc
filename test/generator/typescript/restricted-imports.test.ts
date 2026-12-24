@@ -25,6 +25,22 @@ describe("the table", () => {
       line: 'import { sqlOf } from "../platform/store";',
       admits: ["sales/totals.store.ts", "sales/order.repository.ts"],
     },
+    "only a sign-in module (`platform/auth/`) redirects": {
+      line: 'import { answerRedirect } from "../platform/wire";',
+      admits: ["platform/auth/handshake.ts"],
+    },
+    "only a sign-in module (`platform/auth/`) answers": {
+      line: 'import { answerAuthError } from "../platform/wire";',
+      admits: ["platform/auth/handshake.ts"],
+    },
+    "only the host app refuses a probe": {
+      line: 'import { answerProbeRefusal } from "../platform/wire";',
+      admits: ["host/app.ts"],
+    },
+    "only the host app (`host/app.ts`, the metrics exposition) answers text": {
+      line: 'import { answerText } from "../platform/wire";',
+      admits: ["host/app.ts"],
+    },
     "only a gates module": {
       line: 'import { gatedAsync } from "../platform/gate";',
       admits: ["sales/order.gates.ts"],
@@ -49,6 +65,10 @@ describe("the table", () => {
       line: 'import { own } from "../platform/work";',
       admits: ["sales/order.repository.ts", "sales/order.gates.ts"],
     },
+    "only a store module (`*.store.ts`, `*.repository.ts`) says": {
+      line: 'import { storedRow } from "../platform/row";',
+      admits: ["sales/totals.store.ts", "sales/order.repository.ts"],
+    },
     "only a store module (`*.store.ts`, `*.repository.ts`) names": {
       line: 'import { orders } from "../sales/schema";',
       admits: [
@@ -68,6 +88,25 @@ describe("the table", () => {
     expect(write("sales/bus.ts", line)).toThrow(why);
     for (const file of admits) expect(write(file, line), file).not.toThrow();
     expect(admits.length).toBeGreaterThanOrEqual(rule.only.length > 1 ? rule.only.length : 1);
+  });
+});
+
+describe("a door that takes any string", () => {
+  // A context's api unit and its hand-written handlers reach the caller with
+  // rows; neither may hand a string past the serializers.
+  it.each([
+    "answerText",
+    "answerAuthError",
+    "answerRedirect",
+    "answerProbeRefusal",
+  ])("%s is not importable by a context's api unit or handler module", (name) => {
+    const line = `import { ${name} } from "../platform/wire";`;
+    for (const file of [
+      "sales-api/order.routes.ts",
+      "sales-api/routes.ts",
+      "sales/place-order-handler-impl.ts",
+    ])
+      expect(write(file, line), file).toThrow(/^internal: .* imports/);
   });
 });
 
