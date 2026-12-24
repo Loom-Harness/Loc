@@ -596,7 +596,7 @@ out.append(with_loader_criteria(TicketRow, (TicketRow.tenant_id == user.tenant_i
 | Situation | Diagnostic |
 | --- | --- |
 | Target names no aggregate in this context | `loom.policy-unknown-aggregate` / `loom.policy-deny-unknown-aggregate` |
-| Target is not `is tenantOwned` (a level refines the tenant floor) | `loom.policy-target-not-tenant-owned` |
+| A level on the tenant registry, whose rows are tenants (it takes the registry rung), or a share on an aggregate with no tenant | `loom.policy-target-not-tenant-owned` |
 | Two rules select a level for the same aggregate / access / `when` | `loom.policy-duplicate-target` / `loom.policy-deny-duplicate` |
 | A `deny` that shadows an `allow` for the same aggregate (the allow is dead) | `loom.policy-deny-shadows-allow` |
 
@@ -608,6 +608,7 @@ Visibility composes per aggregate and per access as `Base ∧ ((Reach ∧ Floor)
 
 - `allow <level> on X [as x] [when <cond>] [where <predicate>]` gives the callers `<cond>` admits that level, narrowed to the rows `<predicate>` admits. `<cond>` reads the caller only (`currentUser` claims compared with `==` / `!=`, combined with `&&` / `||` / `!`). A caller reaches the union of the levels whose `when` admits it; with no level rule the reach is `local`, and once level rules exist a caller no `when` admits reaches nothing.
 - `own` is `local` AND `createdBy == currentUser.id`; the aggregate needs `is attributed`.
+- On an aggregate with **no tenant** the floor is every row: `local` is every row and `own` every row the caller created ([example](../auth.md#rules-without-a-tenant)). Node only; a frozen backend refuses the rule (`loom.target-frozen-unsupported`). In a system with a tenancy such an aggregate is shared data, so a rule on it reads the token's `permissions` or the caller's id, not `currentUser.role` (`loom.tenancy-tenantless-gate`).
 - `allow [read|write] on X as x where <predicate>` is a **share**: it shows the rows the predicate admits whatever the caller's reach. Each alternative goes through a share record — an `exists S as s where …` tied to the row's own tenant (`s.tenantId == x.tenantId`), naming the caller (a column of `s` compared with `currentUser` or `currentTenant`), with `S` `tenantOwned` and no rule widening who may write it. A rule on `S` itself that names the caller lets a grantee read its grants. When a share grants write, every `create` of `S` requires `exists X for write as x where x.id == …`.
 - `allow [write] on <Registry> when <cond>` is the **registry rung**: the callers `<cond>` admits read (with `write`, change) every tenant's registry row, and so may switch into any tenant — their arm of the registry's reach stands without its self-scope. `when` is required. The rung only widens (every other caller keeps its own tenant's row). It is valid on the `is tenantRegistry` aggregate only; across tenants, a rule widens access through a share record or this rung and nothing else. A handler that must read every tenant's rows says so in code: `X.all(C) ignoring tenantOwned`, behind a permission.
 - `x` is the row; a predicate is compiled into the query, so it uses field comparisons, `exists <Aggregate> as s where …` and policy functions — which take the row's aggregate or an `X id` and are inlined.

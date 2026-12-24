@@ -43,8 +43,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `stamp` block writes.  An aggregate's `activeUniqueKey` is absent on every
   // aggregate but the system's membership table.  An aggregate's
   // `rowScopeSplit` is absent where no level rule narrows its rows, and each of
-  // its two halves where none narrows that access.
-  "aggregate.ts": 30,
+  // its two halves where none narrows that access.  Its `reachSlot` is absent
+  // where the reach has a tenant floor to sit on, or no rule narrows a read.
+  "aggregate.ts": 31,
 
   // Kept: the read clauses a find may lack (`requires`, `filter`,
   // `criterionRef`, `defaultSort`) and its four synthesis flags, the history

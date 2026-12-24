@@ -1,0 +1,88 @@
+// Level rules on an event stream with no tenant (`row-rules-without-tenant`, on
+// an event-sourced aggregate), beside a `filter` and a `deny`.  The log has no
+// column for the state they read, so each is decided on the folded aggregate.
+//
+// The deployable platform is substituted per leg.
+system RowRulesWithoutTenantStream {
+  roles { buyer  admin }
+  user { id: string  role: string }
+
+  subdomain Shop {
+    context Journal has handlers {
+      event Posted { entry: Entry id  text: string  hidden: bool }
+      event Amended { entry: Entry id  text: string }
+      aggregate Entry persistedAs: eventLog {
+        text: string
+        hidden: bool
+        filter this.text != "withdrawn"
+        create(text: string, hidden: bool) { emit Posted { entry: id, text: text, hidden: hidden } }
+        operation amend(text: string) { emit Amended { entry: id, text: text } }
+        apply(e: Posted) { text := e.text  hidden := e.hidden }
+        apply(e: Amended) { text := e.text }
+      }
+      event Sealed { secret: Secret id  text: string }
+      aggregate Secret persistedAs: eventLog {
+        text: string
+        create(text: string) { emit Sealed { secret: id, text: text } }
+        apply(e: Sealed) { text := e.text }
+      }
+      criterion AnyEntry of Entry = this.text != ""
+      queryHandler EntriesUnfiltered(): Entry[] {
+        let xs = Entry.all(AnyEntry()) ignoring *
+        return xs
+      }
+      policy {
+        deny on Secret
+        allow local on Entry when currentUser.role == admin
+        allow local on Entry as e when currentUser.role == buyer where !e.hidden
+        allow write local on Entry when currentUser.role == admin
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop) {
+    route GET "/entries/unfiltered" -> Journal.EntriesUnfiltered
+  }
+  storage primary { type: postgres }
+  resource journalLog { for: Journal, kind: eventLog, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Journal]
+    dataSources: [journalLog]
+    serves: ShopApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a buyer reads the streams the rule admits, and amends none" against d {
+    as { id: "ada", role: "admin" }
+    let open = api.entries.create({ text: "open", hidden: false })
+    let shut = api.entries.create({ text: "shut", hidden: true })
+    api.entries.amend(shut, { text: "still shut" })
+    expect(api.entries.all().length).toBe(2)
+    as { id: "bob", role: "buyer" }
+    expect(api.entries.all().length).toBe(1)
+    expect(api.journal.entriesUnfiltered().length).toBe(1)
+    expect(api.entries.getById(open).text).toBe("open")
+    expect(api.entries.getById(shut)).toThrow(404)
+    expect(api.entries.amend(open, { text: "mine" })).toThrow(404)
+    as { id: "eve", role: "stranger" }
+    expect(api.entries.all().length).toBe(0)
+  }
+
+  test e2e "a `filter` and a `deny` hide a stream from every caller" against d {
+    as { id: "ada", role: "admin" }
+    let e = api.entries.create({ text: "listed", hidden: false })
+    expect(api.entries.getById(e).text).toBe("listed")
+    api.entries.amend(e, { text: "withdrawn" })
+    expect(api.entries.getById(e)).toThrow(404)
+    expect(api.entries.amend(e, { text: "back" })).toThrow(404)
+    let s = api.secrets.create({ text: "sealed" })
+    expect(api.secrets.all().length).toBe(0)
+    expect(api.secrets.getById(s)).toThrow(404)
+  }
+}
+
+language Domain {
+  term Entry { plural: Entries }
+  term Secret { plural: Secrets }
+}
