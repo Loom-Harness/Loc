@@ -121,6 +121,7 @@ system ReadAuditTenant {
     let o = api.orders.create({ title: "Shelf" })
     api.orders.pack(o)
     as { id: "cleo", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    expect(api.orders.pack(o)).toThrow(404)
     expect(api.shipment.instance(o)).toThrow(404)
     expect(api.shipment.instances().count).toBe(0)
     as { id: "gus", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "auditor" }
