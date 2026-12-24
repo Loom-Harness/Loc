@@ -24,7 +24,12 @@
 //   operation changeRole(role), revoke() — the same gate (`remove` is the
 //     repository's read name)
 //   operation leave()   — the member's own act (`requires user == currentUser.id`)
-//   operation erase()   — blanks name and email, status erased
+//   operation erase()   — blanks name and email, status erased; the invite's
+//     gate, which the system principal of the erase-everywhere fan-out passes
+// With `founderRole: F`, `manage` alone never gives F or takes it away: the
+// invite with F, `changeRole` to or from F, and `revoke`/`erase` of a holder
+// also need F (the membership role in the operating tenant) or the system
+// principal.
 // `name` and `email` are `sensitive(pii)` and read-masked `unless R()`; with no
 // `profileReaders` nobody reads them (`mask unless false`).
 //
@@ -42,7 +47,8 @@
 //   criterion ActiveHOfUser(u) of H = user == u && status == HStatus.active
 //   projection My<Registry> { tenant, name, role } and
 //   queryHandler MyMemberships(): My<Registry>[] — the caller's own active memberships in
-//     every tenant (`ignoring tenantOwned`: the tenant switcher's feed); `routes`
+//     every tenant (`ignoring tenantOwned`: the tenant switcher's feed), both
+//     gated to a signed-in caller; `routes`
 //     mounts it tenant-less, `route GET "/me/memberships" -> Ctx.MyMemberships`
 //   workflow HFounding — with `founderRole: F`, on <Registry>Founded: unless
 //     the tenant names no owner, `send HInviteFounder` inside `with
@@ -52,6 +58,11 @@
 //     user across tenants (`ignoring tenantOwned`) and sends `HEraseOne` for each
 //     inside `with currentTenant = m.tenantId { … }`, the row's own
 //     tenant; its handler loads the row and runs `erase()`
+//
+// Every member it writes carries its gate, so the entry compiles under
+// `enforcement: denyByDefault`.  The two workflows' instance reads are closed
+// (`requires false`): an instance is started by a tenant-less event, so it has
+// no tenant and no reader.
 //
 // The permission `P` and the policy `R` are the author's and are not emitted.
 // Every member is an ordinary declaration: a same-named authored one wins
@@ -102,11 +113,13 @@ import {
   memberAccess,
   namedType,
   nameRef,
+  not,
   nowExpr,
   nullLit,
   objectLit,
   operation,
   param,
+  paren,
   preconditionStmt,
   primType,
   queryHandler,
@@ -117,6 +130,7 @@ import {
   selfId,
   sendStmt,
   stringLit,
+  thisRef,
   withStmt,
   workflowCreate,
   workflowDecl,
@@ -277,6 +291,29 @@ export default defineMacro({
           args: [nameRef(manage)],
         }),
       );
+    // The caller's own memberships are read by any signed-in caller, a member of
+    // the operating tenant or not.  Never `requires true`, which would answer an
+    // anonymous request.
+    const signedIn = (): Expression => not(memberAccess(nameRef("currentUser"), "isSystem"));
+    // With `founderRole: F`, only a holder of F in the operating tenant, or the
+    // system principal, gives F or takes it away: `manage` alone never does.
+    const founderRole = (ctx.args.founderRole as { name?: string } | undefined)?.name;
+    const roleIsFree = (role: Expression): Expression =>
+      binaryExpr(role, "!=", nameRef(founderRole!));
+    const holdsFounder = (): Expression =>
+      binaryExpr(
+        memberAccess(nameRef("currentUser"), "isSystem"),
+        "||",
+        binaryExpr(memberAccess(nameRef("currentUser"), "role"), "==", nameRef(founderRole!)),
+      );
+    /** `manage`, and, under `founderRole:`, the founder ceiling over every role
+     *  in `touched` (the roles the call gives or takes away). */
+    const mayTouch = (...touched: (() => Expression)[]): Expression => {
+      if (!founderRole) return manages();
+      const free = touched.map((r) => roleIsFree(r())).reduce((a, b) => binaryExpr(a, "&&", b));
+      return binaryExpr(manages(), "&&", paren(binaryExpr(holdsFounder(), "||", paren(free))));
+    };
+    const heldRole = (): Expression => memberAccess(thisRef(), "role");
     const live = (): Expression =>
       binaryExpr(
         binaryExpr(nameRef("status"), "==", status("active")),
@@ -306,7 +343,7 @@ export default defineMacro({
       create(
         [param("email", primType("string", { optional: true })), param("role", primType("string"))],
         [
-          requiresStmt(manages()),
+          requiresStmt(mayTouch(() => nameRef("role"))),
           preconditionStmt(binaryExpr(nameRef("email"), "!=", nullLit())),
           assignStmt("email", nameRef("email")),
           assignStmt("role", nameRef("role")),
@@ -321,13 +358,17 @@ export default defineMacro({
       operation(
         "changeRole",
         [param("role", primType("string"))],
-        [requiresStmt(manages()), preconditionStmt(live()), assignStmt("role", nameRef("role"))],
+        [
+          requiresStmt(mayTouch(heldRole, () => nameRef("role"))),
+          preconditionStmt(live()),
+          assignStmt("role", nameRef("role")),
+        ],
       ) as AggregateMember,
       operation(
         "revoke",
         [],
         [
-          requiresStmt(manages()),
+          requiresStmt(mayTouch(heldRole)),
           preconditionStmt(live()),
           assignStmt("status", status("revoked")),
         ],
@@ -347,6 +388,7 @@ export default defineMacro({
         "erase",
         [],
         [
+          requiresStmt(mayTouch(heldRole)),
           assignStmt("name", stringLit("")),
           assignStmt("email", nullLit()),
           assignStmt("status", status("erased")),
@@ -429,8 +471,10 @@ export default defineMacro({
           { field: "name", expr: memberAccess(nameRef("o"), registryLabelField(host, registry)) },
           { field: "role", expr: memberAccess(nameRef("m"), "role") },
         ],
+        signedIn(),
       ),
       queryHandler(n.feed, [], namedType(feedRow, { array: true }), [
+        requiresStmt(signedIn()),
         letStmt("result", memberAccess(nameRef(feedRow), "all", { call: true, args: [] })),
         returnStmt(nameRef("result")),
       ]),
@@ -449,41 +493,46 @@ export default defineMacro({
           callStmt(["m", "erase"]),
         ],
       ),
-      workflowDecl(n.workflow, [
-        field("erasure", idRef(n.erasure)),
-        workflowCreate(
-          [param("e", namedType(n.erased))],
-          [
-            letStmt(
-              "rows",
-              ignoring(
-                memberAccess(nameRef(n.repository), "all", {
-                  call: true,
-                  args: [callExpr(n.criterion, [{ value: memberAccess(nameRef("e"), "user") }])],
-                  namedArgs: [
-                    {
-                      name: "page",
-                      value: objectLit([
-                        { name: "offset", value: intLit(0) },
-                        { name: "limit", value: intLit(FAN_OUT_LIMIT) },
-                      ]),
-                    },
-                  ],
-                }),
-                "tenantOwned",
+      workflowDecl(
+        n.workflow,
+        [
+          field("erasure", idRef(n.erasure)),
+          workflowCreate(
+            [param("e", namedType(n.erased))],
+            [
+              letStmt(
+                "rows",
+                ignoring(
+                  memberAccess(nameRef(n.repository), "all", {
+                    call: true,
+                    args: [callExpr(n.criterion, [{ value: memberAccess(nameRef("e"), "user") }])],
+                    namedArgs: [
+                      {
+                        name: "page",
+                        value: objectLit([
+                          { name: "offset", value: intLit(0) },
+                          { name: "limit", value: intLit(FAN_OUT_LIMIT) },
+                        ]),
+                      },
+                    ],
+                  }),
+                  "tenantOwned",
+                ),
               ),
-            ),
-            forStmt("m", nameRef("rows"), [
-              withStmt("currentTenant", memberAccess(nameRef("m"), "tenantId"), [
-                sendStmt(n.eraseOne, [{ name: "member", value: memberAccess(nameRef("m"), "id") }]),
+              forStmt("m", nameRef("rows"), [
+                withStmt("currentTenant", memberAccess(nameRef("m"), "tenantId"), [
+                  sendStmt(n.eraseOne, [
+                    { name: "member", value: memberAccess(nameRef("m"), "id") },
+                  ]),
+                ]),
               ]),
-            ]),
-          ],
-          { correlation: memberAccess(nameRef("e"), "erasure") },
-        ),
-      ]),
+            ],
+            { correlation: memberAccess(nameRef("e"), "erasure") },
+          ),
+        ],
+        boolLit(false),
+      ),
     ];
-    const founderRole = (ctx.args.founderRole as { name?: string } | undefined)?.name;
     if (founderRole) {
       const event = `${ctx.facts.tenancyRegistry}Founded`;
       const founded = (member: string): Expression => memberAccess(nameRef("e"), member);
@@ -509,23 +558,27 @@ export default defineMacro({
             ),
           ],
         ),
-        workflowDecl(n.founding, [
-          field("tenant", idRef(ctx.facts.tenancyRegistry)),
-          workflowCreate(
-            [param("e", namedType(event))],
-            [
-              ifStmt(binaryExpr(founded("owner"), "!=", nullLit()), [
-                withStmt("currentTenant", founded("tenant"), [
-                  sendStmt(n.inviteFounder, [
-                    { name: "email", value: founded("owner") },
-                    { name: "role", value: nameRef(founderRole) },
+        workflowDecl(
+          n.founding,
+          [
+            field("tenant", idRef(ctx.facts.tenancyRegistry)),
+            workflowCreate(
+              [param("e", namedType(event))],
+              [
+                ifStmt(binaryExpr(founded("owner"), "!=", nullLit()), [
+                  withStmt("currentTenant", founded("tenant"), [
+                    sendStmt(n.inviteFounder, [
+                      { name: "email", value: founded("owner") },
+                      { name: "role", value: nameRef(founderRole) },
+                    ]),
                   ]),
                 ]),
-              ]),
-            ],
-            { correlation: founded("tenant") },
-          ),
-        ]),
+              ],
+              { correlation: founded("tenant") },
+            ),
+          ],
+          boolLit(false),
+        ),
       );
     }
     return [...members, ...siblings.map((s) => ctx.sibling!(s))];

@@ -14,15 +14,20 @@ d: requires on DELETE /api/orgs/{id} :: no member of any role satisfies currentU
 d: requires on GET /api/audit/trail :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: requires on GET /api/audit_entries :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: requires on GET /api/audit_entries/{id} :: no create operation for AuditEntry, so the gate cannot seed one
+d: requires on GET /api/me/memberships :: no claim values satisfy not !currentUser.isSystem
 d: requires on GET /api/member_erasures :: a gate is outside what the generator evaluates: user == currentUser.id
 d: requires on GET /api/member_erasures/{id} :: a gate is outside what the generator evaluates: user == currentUser.id
 d: requires on GET /api/members/{id}/history :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
-d: requires on GET /api/members/{id}/history :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
+d: requires on GET /api/orgs/search :: no member of any role satisfies not !currentUser.isSystem
+d: requires on GET /api/projections/my_org :: no member of any role satisfies not !currentUser.isSystem
+d: requires on GET /api/workflows/member_erase_everywhere/instances :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
+d: requires on GET /api/workflows/member_erase_everywhere/instances/{id} :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: requires on POST /api/doc_shares :: a gate is outside what the generator evaluates: <exists> ; currentUser.role == "admin"
 d: requires on POST /api/doc_shares/{id}/revoke :: a gate is outside what the generator evaluates: <exists> ; currentUser.role == "admin"
 d: requires on POST /api/member_erasures :: a gate is outside what the generator evaluates: user == currentUser.id
 d: requires on POST /api/members :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: requires on POST /api/members/{id}/change_role :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
+d: requires on POST /api/members/{id}/erase :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: requires on POST /api/members/{id}/leave :: a gate is outside what the generator evaluates: user == currentUser.id
 d: requires on POST /api/members/{id}/rename :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: requires on POST /api/members/{id}/revoke :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member

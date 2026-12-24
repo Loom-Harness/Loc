@@ -8,6 +8,7 @@
 import { TENANT_MEMBERSHIP_CAPABILITY } from "../../util/principal.js";
 import type { AggregateIR, BoundedContextIR, SystemIR } from "../types/loom-ir.js";
 import { macroNameOf } from "../types/origin.js";
+import { TENANT_OWNED_TENANT_ID_FIELD } from "./tenant-stance.js";
 
 /** The membership aggregate of `sys` and its context, or `undefined` when the
  *  tenancy binds none. */
@@ -32,3 +33,12 @@ export function membershipAggregateOf(
 export function writtenByMembershipEntry(agg: Pick<AggregateIR, "origin">): boolean {
   return macroNameOf(agg.origin) === TENANT_MEMBERSHIP_CAPABILITY;
 }
+
+/** The predicate of the one-active-membership index, over its columns. */
+export const MEMBERSHIP_ACTIVE_PREDICATE = "status = 'active'";
+
+/** The one-active-membership index (`AggregateIR.activeUniqueKey`). */
+export const MEMBERSHIP_ACTIVE_KEY = {
+  fields: [TENANT_OWNED_TENANT_ID_FIELD, "user"],
+  where: MEMBERSHIP_ACTIVE_PREDICATE,
+} as const;

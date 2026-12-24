@@ -120,6 +120,9 @@ export function emitAuthFiles(
   /** Wire paths of the link-only routes, which read the tenant from the query
    *  (`linkOnlyRoutes`, `src/ir/plan/link-tenant.ts`). */
   linkPaths: readonly string[] = [],
+  /** `METHOD /path` of the caller's own memberships feed, which binds pending
+   *  invites whether or not the caller is a member (`membershipFeedRoutes`). */
+  membershipFeed: readonly string[] = [],
 ): void {
   if (!sys.user) return;
   const membership = membershipRole(sys) !== undefined;
@@ -156,6 +159,7 @@ export function emitAuthFiles(
       systemHasCrossOrgEmits(sys),
       closable ? orgless : undefined,
       tenantSource?.kind === "path" ? [] : linkPaths,
+      membershipFeed,
     ),
   );
   out.set(
@@ -657,6 +661,7 @@ function renderMiddleware(
    *  routes that enter no tenant. */
   closedOrgless: readonly string[] | undefined,
   linkPaths: readonly string[],
+  membershipFeed: readonly string[],
 ): string {
   const tenantContext = plan.gate;
   const host = !!plan.registry;
@@ -954,6 +959,10 @@ function malformedDevClaims(c: Context, detail: string) {
  *  session probe \`/api/auth/me\`. */
 export const MEMBERSHIP_ROLE_EXEMPT_ROUTES: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify(membershipExempt)});
 
+/** The caller's own memberships feed: it binds their pending invites in every
+ *  tenant, whether or not they are a member of the operating one. */
+export const MEMBERSHIP_FEED_ROUTES: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify(membershipFeed)});
+
 /** The membership read, bound to the database by \`createApp\`: the role of
  *  \`userId\`'s active membership in \`tenant\` (the request's operating tenant), or null. */
 export interface MembershipRoles {
@@ -994,9 +1003,13 @@ export function membershipRoleMiddleware(roles: MembershipRoles) {
     }
     const org = ${membershipOrgExpr};
     let role = user.isSystem === true || org === "" ? null : await roles.roleOf(String(user.${membershipIdField}), org);
-    // The miss path binds the caller's pending invites first: a verified
-    // e-mail claims every invited row addressed to it, in every tenant.
-    if (role === null && user.isSystem !== true && user.${bindEmail} != null && user.${bindVerified} === true) {
+    // The miss path binds the caller's pending invites first, and so does the
+    // own-memberships feed: a verified e-mail claims the invited rows addressed
+    // to it, one per tenant where the caller is not already active.
+    const feed = matchedRoutes(c).some(
+      (r) => r.method !== "ALL" && MEMBERSHIP_FEED_ROUTES.has(routeKey(r.method, r.path)),
+    );
+    if ((role === null || feed) && user.isSystem !== true && user.${bindEmail} != null && user.${bindVerified} === true) {
       await roles.bind(String(user.${membershipIdField}), String(user.${bindEmail}), ${bindName});
       if (org !== "") role = await roles.roleOf(String(user.${membershipIdField}), org);
     }

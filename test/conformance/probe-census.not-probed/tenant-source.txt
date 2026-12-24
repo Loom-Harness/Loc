@@ -23,11 +23,11 @@ d: leak-scan on GET /api/me/memberships :: the deployable names its tenant by he
 d: leak-scan on GET /api/orgs/search :: the deployable names its tenant by header and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
 d: leak-scan on GET /api/projections/my_org :: the deployable names its tenant by header and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
 d: leak-scan on GET /api/projections/note_touches :: the deployable names its tenant by header and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
-d: leak-scan on GET /api/projections/note_touches :: the deployable names its tenant by header and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
-d: leak-scan on GET /api/projections/note_touches/{key} :: the deployable names its tenant by header and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
 d: leak-scan on GET /api/projections/note_touches/{key} :: the deployable names its tenant by header and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
 d: leak-scan on GET /api/workflows/member_erase_everywhere/instances :: the deployable names its tenant by header and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
 d: leak-scan on GET /api/workflows/member_erase_everywhere/instances/{id} :: the deployable names its tenant by header and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
+d: mask on GET /api/member_erasures :: the deployable names its tenant by header and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
+d: mask on GET /api/member_erasures/{id} :: the deployable names its tenant by header and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
 d: mask on GET /api/members :: the deployable names its tenant by header and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
 d: mask on GET /api/members/{id} :: the deployable names its tenant by header and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
 d: mask on GET /api/notes :: the deployable names its tenant by header and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
@@ -64,8 +64,6 @@ d: requires on GET /api/orgs/search :: the deployable names its tenant by header
 d: requires on GET /api/orgs/{id} :: the deployable names its tenant by header and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
 d: requires on GET /api/projections/my_org :: the deployable names its tenant by header and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
 d: requires on GET /api/projections/note_touches :: the deployable names its tenant by header and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
-d: requires on GET /api/projections/note_touches :: the deployable names its tenant by header and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
-d: requires on GET /api/projections/note_touches/{key} :: the deployable names its tenant by header and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
 d: requires on GET /api/projections/note_touches/{key} :: the deployable names its tenant by header and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
 d: requires on GET /api/workflows/member_erase_everywhere/instances :: the deployable names its tenant by header and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
 d: requires on GET /api/workflows/member_erase_everywhere/instances/{id} :: the deployable names its tenant by header and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet

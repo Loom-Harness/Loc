@@ -106,6 +106,7 @@ import {
   tphConcretesOf,
   uniqueKeyIndex,
 } from "../ir/util/inheritance.js";
+import { MEMBERSHIP_ACTIVE_PREDICATE } from "../ir/util/membership-aggregate.js";
 import { enumPool, valueObjectPool } from "../ir/util/reachable-types.js";
 import {
   effectiveSavingShape,
@@ -3778,25 +3779,27 @@ export function buildMigrations(
       if (!options.destructiveRefusals) throw refusal;
       options.destructiveRefusals.push(refusal);
     }
-    const steps: MigrationStep[] = markConcurrentIndexes(
-      [
-        ...newData.filter((d) => d.before).map(toExec),
-        ...structuralSteps,
-        // A projection new to a recorded chain is filled from current rows.
-        ...(baseline === null || unit.kind !== "context"
-          ? []
-          : [
-              ...projectionFillSteps(m, structuralSteps, options, allSystemContexts, schemaOf),
-              ...projectionColumnSteps(m, structuralSteps, options, allSystemContexts, schemaOf),
-            ]),
-        ...reshapeComments,
-        ...memberChanges.map(enumMemberComment),
-        ...[...(leaving?.values() ?? [])].map(
-          (comment): MigrationStep => ({ op: "sqlComment", comment }),
-        ),
-        ...newData.filter((d) => !d.before).map(toExec),
-      ],
-      baseline,
+    const steps: MigrationStep[] = guardActiveMemberships(
+      markConcurrentIndexes(
+        [
+          ...newData.filter((d) => d.before).map(toExec),
+          ...structuralSteps,
+          // A projection new to a recorded chain is filled from current rows.
+          ...(baseline === null || unit.kind !== "context"
+            ? []
+            : [
+                ...projectionFillSteps(m, structuralSteps, options, allSystemContexts, schemaOf),
+                ...projectionColumnSteps(m, structuralSteps, options, allSystemContexts, schemaOf),
+              ]),
+          ...reshapeComments,
+          ...memberChanges.map(enumMemberComment),
+          ...[...(leaving?.values() ?? [])].map(
+            (comment): MigrationStep => ({ op: "sqlComment", comment }),
+          ),
+          ...newData.filter((d) => !d.before).map(toExec),
+        ],
+        baseline,
+      ),
     );
     const storageName = findPrimaryStorageBinding(sys, unit.module, unit.host) ?? "";
     // The version is NOT decided here: it belongs to the migration chain,
@@ -3885,6 +3888,34 @@ function markConcurrentIndexes(
     if (s.op !== "addIndex") return s;
     const key = qkey(s.schema, s.index.table);
     return existing.has(key) && !created.has(key) ? { ...s, concurrently: true } : s;
+  });
+}
+
+/** Ahead of the one-active-membership index (`AggregateIR.activeUniqueKey`) built on a
+ *  table that already holds rows: refuse, naming the duplicated (tenant, user)
+ *  pairs, instead of letting the index build fail on the first of them.  No row
+ *  is changed — which membership a person keeps is the operator's call.  It runs
+ *  in the ordinary migration file, ahead of the concurrent build, so a refusal
+ *  rolls back and the same migration applies once the rows are repaired.  One
+ *  statement on one line, so a statement splitter keeps the block whole. */
+function guardActiveMemberships(steps: readonly MigrationStep[]): MigrationStep[] {
+  return steps.flatMap((s): MigrationStep[] => {
+    if (s.op !== "addIndex" || !s.concurrently) return [s];
+    const where = s.index.predicate ?? "";
+    if (!s.index.unique || !where.endsWith(MEMBERSHIP_ACTIVE_PREDICATE)) return [s];
+    const table = qualifiedName(s.schema, s.index.table)
+      .split(".")
+      .map((part) => `"${part}"`)
+      .join(".");
+    const cols = s.index.columns.map((c) => `"${c}"`).join(", ");
+    const pair = s.index.columns.map(() => "%s").join(", ");
+    const sql =
+      `DO $$ DECLARE pairs text; total bigint; BEGIN ` +
+      `SELECT count(*), string_agg(format('(${pair})', ${cols}), ', ') FILTER (WHERE n <= 20) INTO total, pairs ` +
+      `FROM (SELECT ${cols}, row_number() OVER (ORDER BY ${cols}) AS n FROM ${table} ` +
+      `WHERE ${where} AND "${s.index.columns[1]}" IS NOT NULL GROUP BY ${cols} HAVING count(*) > 1) d; ` +
+      `IF total > 0 THEN RAISE EXCEPTION 'membership: % (tenant, user) pair(s) hold more than one active row, and nothing was changed. Revoke all but one of each, then apply this migration again. Pairs: %', total, pairs; END IF; END $$;`;
+    return [{ op: "sqlExec", sql }, s];
   });
 }
 
@@ -4653,9 +4684,20 @@ function isSoftDeletable(agg: AggregateIR): boolean {
 }
 
 function uniqueIndexesFor(agg: AggregateIR, tableName: string): IndexShape[] {
-  if (!agg.uniqueKeys || agg.uniqueKeys.length === 0) return [];
   const softDeletable = isSoftDeletable(agg);
-  return agg.uniqueKeys.map((uk) => {
+  const member = agg.activeUniqueKey;
+  const active: IndexShape[] = member
+    ? [
+        {
+          name: uniqueIndexName(tableName, member.fields.map(snake)),
+          table: tableName,
+          columns: member.fields.map(snake),
+          unique: true,
+          predicate: softDeletable ? `is_deleted = false AND ${member.where}` : member.where,
+        },
+      ]
+    : [];
+  const declared = (agg.uniqueKeys ?? []).map((uk) => {
     const columns = uniqueKeyFields(agg, uk).map((c) => snake(c));
     return {
       name: uniqueIndexName(tableName, columns),
@@ -4665,6 +4707,7 @@ function uniqueIndexesFor(agg: AggregateIR, tableName: string): IndexShape[] {
       ...(softDeletable ? { predicate: "is_deleted = false" } : {}),
     };
   });
+  return [...declared, ...active];
 }
 
 /** Stamp the aggregate ROOT table with its reshape-detection metadata

@@ -6,6 +6,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor } from "../../../platform/metadata.js";
+import { MACROS_WITH_REQUIRES_PARAM } from "../../../util/macro-gate-params.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { routeContext, routeHandler } from "../../plan/route-handler.js";
 import type { DeclaredSystemIR, WorkflowIR, WorkflowStmtIR } from "../../types/loom-ir.js";
@@ -164,6 +165,21 @@ export function validateDefaultDeny(sys: DeclaredSystemIR, diags: LoomDiagnostic
                 message: diagMessage(
                   "loom.default-deny-ungated#denybydefault-lifecycle-is-reachable",
                   { name: a.name, opName: op.name, label: lifecycleLabel },
+                ),
+                source: `${a.name}/${op.name}`,
+                origin: op.origin,
+              });
+              continue;
+            }
+            // Only some macros take a `requires:` argument; naming one the
+            // macro does not declare sends the author to a parse refusal.
+            if (macroName && !MACROS_WITH_REQUIRES_PARAM.has(macroName)) {
+              diags.push({
+                severity: "error",
+                code: "loom.default-deny-ungated",
+                message: diagMessage(
+                  "loom.default-deny-ungated#denybydefault-is-reachable-macro-no-gate-arg",
+                  { name: a.name, opName: op.name, macroName },
                 ),
                 source: `${a.name}/${op.name}`,
                 origin: op.origin,

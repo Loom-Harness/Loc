@@ -277,6 +277,21 @@ export const R = {
   closedErasureRead:
     "the membership erasure request's reads, refused to every caller with no `read` line: " +
     "asserted across two tenants by the `test e2e` of `tenant-membership`",
+  /** COVERED (by the fixtures).  The `membership using` entry writes
+   *  `requires false` on its two workflows, whose instances have no org: every
+   *  caller is refused, so there is no admitted side.  The 403 is asserted by
+   *  the `test e2e` of `tenant-membership`, `effective-permissions` and
+   *  `registry-founded`. */
+  macroClosedGate:
+    "`requires false`, written by the `membership using` entry on a workflow whose instances " +
+    "have no org: every caller is refused, asserted by the `test e2e` of `tenant-membership`, " +
+    "`effective-permissions` and `registry-founded`",
+  /** UNREACHABLE (harness identity).  `requires !currentUser.isSystem` refuses
+   *  only the system principal, which no HTTP request carries, and the
+   *  anonymous caller, which the dev stub does not have. */
+  signedInGate:
+    "signed-in gate (`!currentUser.isSystem`): no HTTP caller of the dev stub can be refused by " +
+    "it; that the route is not anonymous is asserted by `test/macro/tenant-membership.test.ts`",
   contradictoryGates:
     "the surface's own `requires` and a gate its body meets name different roles, so no principal " +
     "passes it and none can seed a ladder; the fixture's own `test e2e` drives the refused arm",
