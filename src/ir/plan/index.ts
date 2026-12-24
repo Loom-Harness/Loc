@@ -92,6 +92,7 @@ export {
   inboxPurgeSql,
   workflowClaims,
   workflowConsumerKey,
+  workflowStartKey,
   workflowsDedupe,
 } from "./consumer-inbox.js";
 export { hasDurableEvents, raisesDurableEvents } from "./context-events.js";

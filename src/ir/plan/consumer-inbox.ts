@@ -142,6 +142,18 @@ export function workflowConsumerKey(
   );
 }
 
+/** The same spelling for the start of `workflow` a request makes, which no event
+ *  names; `create` is its name where the workflow has another start beside it. */
+export function workflowStartKey(
+  sys: SystemIR | undefined,
+  ctx: BoundedContextIR,
+  workflow: string,
+  create?: string,
+): string {
+  const context = declaringContext(sys, "create", workflow, ctx.name);
+  return `${context}/create/${workflow}${create === undefined ? "" : `.${create}`}`;
+}
+
 /** True when `wf`'s event handlers claim in the inbox: the deployable
  *  delivers durably (`durable` — `ChannelPlan.receivesDurable` or
  *  `contextReceivesDurable`) and the workflow consumes events.  State-based
