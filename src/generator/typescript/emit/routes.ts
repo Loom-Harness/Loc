@@ -67,7 +67,6 @@ import { T, TT } from "../ts-symbols.js";
 import { tsNotFoundThrow, tsSentence } from "../wire-policy-ts.js";
 import { BUILD_HASH_FILE } from "./build-info.js";
 import { MIGRATIONS_DIR } from "./migrations.js";
-import { rowClassOf } from "./mikroorm-entities.js";
 // The per-aggregate routes file is built procedurally in
 // `routes-builder.ts` because the OpenAPI annotations push it past
 // what's pleasant to read in a template.  This file owns just the
