@@ -155,11 +155,23 @@ export function answerRedirect(c: AnswerContext, location: string) {
   return sender(c).redirect(location);
 }
 
-/** Refuse with a plain body of strings, where the caller expects no problem:
- *  the OAuth `{ error }`, a probe's `{ status, error }`. */
-export function answerRefusalBody<S extends 400 | 401 | 403 | 503>(
+/** Refuse a sign-in step: the OAuth error body (RFC 6749 §5.2), not a problem. */
+export function answerAuthError<S extends 400 | 401>(
   c: AnswerContext,
-  body: { readonly [member: string]: string },
+  body: { readonly error: string; readonly error_description?: string },
+  status: S,
+) {
+  return sender(c).json(body, status);
+}
+
+/** Refuse a probe or a test hook: `{ status }` with a sentence, not a problem. */
+export function answerProbeRefusal<S extends 400 | 403 | 503>(
+  c: AnswerContext,
+  body: {
+    readonly status: "forbidden" | "bad-request" | "not_ready";
+    readonly detail?: string;
+    readonly error?: string;
+  },
   status: S,
 ) {
   return sender(c).json(body, status);

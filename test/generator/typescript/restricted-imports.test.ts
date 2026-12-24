@@ -29,9 +29,13 @@ describe("the table", () => {
       line: 'import { answerRedirect } from "../platform/wire";',
       admits: ["platform/auth/handshake.ts"],
     },
-    "only a sign-in module or the host app": {
-      line: 'import { answerRefusalBody } from "../platform/wire";',
-      admits: ["platform/auth/handshake.ts", "host/app.ts"],
+    "only a sign-in module (`platform/auth/`) answers": {
+      line: 'import { answerAuthError } from "../platform/wire";',
+      admits: ["platform/auth/handshake.ts"],
+    },
+    "only the host app refuses a probe": {
+      line: 'import { answerProbeRefusal } from "../platform/wire";',
+      admits: ["host/app.ts"],
     },
     "only the host app answers text": {
       line: 'import { answerText } from "../platform/wire";',

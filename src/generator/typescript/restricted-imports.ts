@@ -88,9 +88,15 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
   },
   {
     from: kit("wire"),
-    names: ["answerRefusalBody"],
-    only: ["auth", "hostApp"],
-    why: "only a sign-in module or the host app refuses with a plain body",
+    names: ["answerAuthError"],
+    only: ["auth"],
+    why: "only a sign-in module (`platform/auth/`) answers the OAuth error body",
+  },
+  {
+    from: kit("wire"),
+    names: ["answerProbeRefusal"],
+    only: ["hostApp"],
+    why: "only the host app refuses a probe or a test hook with a plain body",
   },
   {
     from: kit("wire"),

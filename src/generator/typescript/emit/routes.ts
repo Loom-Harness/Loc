@@ -87,7 +87,7 @@ function testHookGuard(): string[] {
     `      const given = Buffer.from(c.req.header(${JSON.stringify(TEST_RESET_HEADER)}) ?? "");`,
     "      const expected = Buffer.from(testResetToken);",
     "      if (given.length !== expected.length || !timingSafeEqual(given, expected)) {",
-    `        return ${ref(tsNamed(NODE_MODULES.wire, "answerRefusalBody"))}(c, { status: "forbidden", detail: "missing or wrong reset token" }, 403);`,
+    `        return ${ref(tsNamed(NODE_MODULES.wire, "answerProbeRefusal"))}(c, { status: "forbidden", detail: "missing or wrong reset token" }, 403);`,
     "      }",
   ];
 }
@@ -193,7 +193,7 @@ function renderTestClockRoute(
     `      const given = Buffer.from(c.req.header(${JSON.stringify(TEST_RESET_HEADER)}) ?? "");`,
     "      const expected = Buffer.from(testResetToken);",
     "      if (given.length !== expected.length || !timingSafeEqual(given, expected)) {",
-    `        return ${ref(tsNamed(NODE_MODULES.wire, "answerRefusalBody"))}(c, { status: "forbidden", detail: "missing or wrong reset token" }, 403);`,
+    `        return ${ref(tsNamed(NODE_MODULES.wire, "answerProbeRefusal"))}(c, { status: "forbidden", detail: "missing or wrong reset token" }, 403);`,
     "      }",
     "      const body = (await c.req.json()) as { ms?: unknown; reset?: unknown };",
     "      if (body.reset === true) {",
@@ -208,7 +208,7 @@ function renderTestClockRoute(
     `        return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "statusWire"))}("reset"), 200);`,
     "      }",
     '      if (typeof body.ms !== "number" || !Number.isSafeInteger(body.ms) || body.ms < 0) {',
-    `        return ${ref(tsNamed(NODE_MODULES.wire, "answerRefusalBody"))}(c, { status: "bad-request", detail: "ms must be a whole number of milliseconds" }, ${wireStatus("malformed-body")});`,
+    `        return ${ref(tsNamed(NODE_MODULES.wire, "answerProbeRefusal"))}(c, { status: "bad-request", detail: "ms must be a whole number of milliseconds" }, ${wireStatus("malformed-body")});`,
     "      }",
     `      await ${T.advanceTestClock}(body.ms);`,
     `      return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "statusWire"))}("advanced"), 200);`,
@@ -306,7 +306,7 @@ function renderTestResetRoute(
     `      const given = Buffer.from(c.req.header(${JSON.stringify(TEST_RESET_HEADER)}) ?? "");`,
     "      const expected = Buffer.from(testResetToken);",
     "      if (given.length !== expected.length || !timingSafeEqual(given, expected)) {",
-    `        return ${ref(tsNamed(NODE_MODULES.wire, "answerRefusalBody"))}(c, { status: "forbidden", detail: "missing or wrong reset token" }, 403);`,
+    `        return ${ref(tsNamed(NODE_MODULES.wire, "answerProbeRefusal"))}(c, { status: "forbidden", detail: "missing or wrong reset token" }, 403);`,
     "      }",
     // The truncate and the re-seed are DDL-adjacent work the runtime role does
     // not hold privileges for; under drizzle they run as the migrator.
@@ -931,7 +931,7 @@ export function renderHttpIndex(
             `        const gaps = await ${T.schemaGaps}(dbs);`,
             "        if (gaps.length > 0) {",
             `          ${renderHonoLogCall("dbError", 'error: `database does not match the model: ${gaps.join("; ")}. Record the change with \\`ddd migrate add\\` and redeploy.`')}`,
-            `          return ${ref(tsNamed(NODE_MODULES.wire, "answerRefusalBody"))}(c, { status: "not_ready", error: "database does not match the model; see the server log" }, 503);`,
+            `          return ${ref(tsNamed(NODE_MODULES.wire, "answerProbeRefusal"))}(c, { status: "not_ready", error: "database does not match the model; see the server log" }, 503);`,
             "        }",
             "        schemaMatches = true;",
             "      }",
@@ -943,7 +943,7 @@ export function renderHttpIndex(
       "      const message = err instanceof Error ? err.message : String(err);",
       `      ${renderHonoLogCall("dbError", "error: message")}`,
       `      ${renderHonoLogCall("healthDegraded", `checks: ["db"]`)}`,
-      `      return ${ref(tsNamed(NODE_MODULES.wire, "answerRefusalBody"))}(c, { status: "not_ready", error: message }, 503);`,
+      `      return ${ref(tsNamed(NODE_MODULES.wire, "answerProbeRefusal"))}(c, { status: "not_ready", error: message }, 503);`,
       "    }",
       "  });",
       // The operations surfaces answer only the scrape token: a Prometheus
