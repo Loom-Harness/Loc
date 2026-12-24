@@ -874,6 +874,42 @@ and the chain's baseline moves with the model. A baseline recorded before member
 lists were kept has nothing to compare against, so its first generation is not
 checked on those columns.
 
+### Data stored as JSON changes like a column — `loom.migration-stored-json`
+
+A `shape: document` aggregate is one JSONB value, and `shape: embedded` folds its
+parts and value objects into JSONB columns. A chain's snapshot records the shape
+of each such column (`storedJson`), and a change inside one is treated as the
+same change to a relational column is:
+
+| Change | What `migrate add` does |
+|---|---|
+| a new optional field | records it |
+| a new field with a constant default, or a new list | records it, and fills the stored rows |
+| `migration "…" { Receipt.store -> shop }` on a document's own field | records it, and moves the key in the stored rows |
+| a new required field, a removed or renamed field, an optional one made required, a retype, an enum value removed | refuses, and prints the statement to complete |
+
+```ddd
+aggregate Receipt { store: string  till: int = 1  contains lines: Line[] … }   // shape: document
+```
+```sql
+UPDATE shop.receipts SET data = jsonb_build_object('till', '1'::jsonb) || data WHERE data IS NOT NULL;
+```
+
+A `sql` step that names the table is the author's answer: the printed statement,
+completed. A chain whose head predates the recorded shapes has them added by its
+next entry, and `generate system` does not wait for that.
+
+### A shared table's subtypes — `loom.migration-shared-table-rows`
+
+Under `inheritanceUsing: { Base: sharedTable }` every concrete's own column is
+nullable, and its rows are told apart by `kind`, so the table alone does not show
+two changes the snapshot therefore records per concrete:
+
+- a field a concrete newly requires is null in the rows it has: declare
+  `migration "…" { Card.issuer := "bank" }`, or give the field a default;
+- a concrete that is gone leaves rows no reader selects: declare the rename
+  (`Giro -> Transfer`), or delete its rows in a `sql` step.
+
 ### A stored event changes only compatibly — `loom.migration-stored-event`
 
 The events an event-sourced aggregate or an `eventSourced` workflow folds are
@@ -1976,6 +2012,13 @@ That makes `when` load-bearing in a way a filename is not. Three requirements:
 3. **strictly greater**, for a newly appended entry, than for every entry already
    applied — otherwise the watermark hides it forever.
 
+An entry **replaced** after a database applied it (`migrate remove`, `migrate
+rebase`) sits at a position that database has already passed, so it would be
+skipped. The journal and the ledger therefore also hold each entry's identity, a
+hash of its recorded steps (`entry`), and the runner refuses to start when the two
+disagree at an applied position. A ledger row written before the column existed is
+not judged.
+
 `when` is therefore the entry's **position in its chain's order**:
 `when = epochMillis(BASE_VERSION) + ordinal * 2`. The chain only grows at its
 head, with a version above every existing one, so an entry's position never
@@ -2016,13 +2059,6 @@ Postgres:
 
 The v1→v2 delta ([`test/e2e/fixtures/migration-evolution/{base,evolved}.ddd`](../test/e2e/fixtures/migration-evolution))
 is deliberately gate-clean (explicit rename intent + a backfill make it
-An entry **replaced** after a database applied it (`migrate remove`, `migrate
-rebase`) sits at a position that database has already passed, so it would be
-skipped. The journal and the ledger therefore also hold each entry's identity, a
-hash of its recorded steps (`entry`), and the runner refuses to start when the two
-disagree at an applied position. A ledger row written before the column existed is
-not judged.
-
 non-destructive, so no `--allow-destructive`), exercising the three
 data-preserving move classes together: a value-preserving `renameColumn`, a
 NOT-NULL add backfilled with a constant (add-WITH-DEFAULT → `DROP DEFAULT`), and

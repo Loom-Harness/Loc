@@ -311,6 +311,14 @@ export const messages = {
     `migration for module "${p.module}" changes stored events so that the event log no longer reads:\n${p.changes}\n` +
     `Events in the log are never rewritten: a new field must be optional or have a default, and any other change takes a new event name, with the old event still declared and applied. ` +
     `Only when no log can hold the old shape, record it with \`ddd migrate add <name> <file.ddd> --allow-destructive\`.`,
+  "loom.migration-stored-json": (p: { module: unknown; changes: unknown }) =>
+    `migration for module "${p.module}" changes the fields of data stored as JSON, and rows already stored no longer fit:\n${p.changes}\n` +
+    `A migration block with a \`sql\` step naming the table answers it: complete and use the statement above, which is applied once with this migration. ` +
+    `Making a new field optional, or giving it a default, needs no statement. ` +
+    `When no stored row matters, record it with \`ddd migrate add <name> <file.ddd> --allow-destructive\`.`,
+  "loom.migration-shared-table-rows": (p: { module: unknown; changes: unknown }) =>
+    `migration for module "${p.module}" changes a shared table's subtypes, and rows already stored no longer fit:\n${p.changes}\n` +
+    `When no stored row matters, record it with \`ddd migrate add <name> <file.ddd> --allow-destructive\`.`,
   /** A folded projection added to a context whose chain is already recorded:
    *  the events stored before this deployment never reach its fold. */
   "loom.migration-projection-column-start": (p: { name: unknown; fields: unknown }) =>

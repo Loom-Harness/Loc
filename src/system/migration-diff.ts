@@ -14,7 +14,7 @@ import {
 import {
   applyDestructivePolicy,
   buildMigrations,
-  deltaRecords,
+  deltaPending,
   describeMigration,
   diffSchema,
   isReshapeBackup,
@@ -80,7 +80,7 @@ export function pendingMigrations(
     options.allowDestructive === true &&
     options.dropReshapeBackups !== false &&
     heldReshapeBackups(chain).length > 0 &&
-    !held.some(deltaRecords);
+    !held.some(deltaPending);
   return dropAlone ? derivePending(loom, chain, { ...options, warnings: [] }, false) : held;
 }
 
@@ -320,7 +320,7 @@ export function migrationStatus(loom: EnrichedLoomModel, chain: MigrationChain):
       ...(head ? { head: { version: head.version, name: head.name } } : {}),
       // A stored-event shape change writes no step and still has to be
       // recorded, so it counts as one.
-      unrecordedSteps: d.steps.length || (deltaRecords(d) ? 1 : 0),
+      unrecordedSteps: d.steps.length || (deltaPending(d) ? 1 : 0),
       destructive: messages.length > 0,
       ...(messages.length > 0 ? { destructiveMessage: messages.join("\n") } : {}),
     };

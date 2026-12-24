@@ -259,6 +259,9 @@ export interface InheritanceStamp {
   /** Root-base aggregate name — the grouping key that pairs a TPH shared table
    *  with the TPC concrete tables of the SAME hierarchy across a flip. */
   base: string;
+  /** The concretes that share a `sharedTable`, and the columns each requires:
+   *  the shared column is nullable, so the table's own shape shows neither. */
+  concretes?: { name: string; required: string[] }[];
 }
 
 export interface SchemaSnapshot {
@@ -275,6 +278,19 @@ export interface SchemaSnapshot {
   /** The shapes of the events the chain's event log holds
    *  (`src/ir/plan/stored-events.ts`).  Absent when it holds none. */
   storedEvents?: StoredEventShape[];
+  /** What the JSON columns of the chain's tables hold
+   *  (`src/system/stored-json.ts`).  Absent when there are none. */
+  storedJson?: StoredJsonShape[];
+}
+
+/** The shape of one JSON column of an aggregate's table. */
+export interface StoredJsonShape {
+  table: string;
+  schema?: string;
+  column: string;
+  type: StoredTypeShape;
+  /** The column is a Postgres array of JSON values, not one JSON array. */
+  sqlArray?: true;
 }
 
 export interface StoredEventShape {

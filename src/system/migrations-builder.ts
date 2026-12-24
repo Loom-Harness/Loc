@@ -88,6 +88,8 @@ import type {
   MigrationStep,
   MigrationsIR,
   SchemaSnapshot,
+  StoredJsonShape,
+  StoredTypeShape,
   TableShape,
 } from "../ir/types/migrations-ir.js";
 import { directParentOf } from "../ir/util/containment-parent.js";
@@ -148,6 +150,7 @@ import {
   moduleStoresEnum,
 } from "./enum-value-renames.js";
 import type { SnapshotStore } from "./snapshot.js";
+import { storedJsonChanges, storedJsonOf, withRenamedField } from "./stored-json.js";
 
 // ---------------------------------------------------------------------------
 // MigrationsIR builder + diff.
@@ -376,6 +379,7 @@ export function schemaFromModule(
     return out;
   };
 
+  const storedJson: StoredJsonShape[] = [];
   for (const agg of withContext ? pool : []) {
     const produced = withTenantIndex(agg, tablesForOneAggregate(agg), pool);
     const schema = schemaOf(agg, ctxFor(agg));
@@ -387,7 +391,12 @@ export function schemaFromModule(
     // a full-table reshape (relational→document, TPH↔TPC) from ordinary column
     // churn.  Stamped on the root only; parts / joins / saga / event-log carry
     // no stamp.
-    stampReshapeMetadata(agg, produced, pool, shapeOf(agg, ctxFor(agg)));
+    const savingShape = shapeOf(agg, ctxFor(agg));
+    stampReshapeMetadata(agg, produced, pool, savingShape, voLookup);
+    const root = produced.find((t) => t.name === aggregateTableName(agg, pool));
+    if (root && agg.persistedAs !== "eventLog" && savingShape !== "relational") {
+      storedJson.push(...storedJsonOf(agg, ctxFor(agg), root, savingShape));
+    }
     // Manual performance indexes (`resource index: [...]`): place each index
     // on its EXPLICITLY-named entity's table (an aggregate root or a contained
     // part).  A spec whose entity isn't one of this aggregate's tables belongs
@@ -530,7 +539,11 @@ export function schemaFromModule(
   // `diffSchema` reorders the emitted `createTable` steps by FK
   // dependency so the SQL applies cleanly.
   tables.sort((a, b) => a.name.localeCompare(b.name));
-  return { schemaVersion: 1, tables: tables.map((t) => withEnumMembers(t, enumLookup)) };
+  return {
+    schemaVersion: 1,
+    tables: tables.map((t) => withEnumMembers(t, enumLookup)),
+    ...(storedJson.length > 0 ? { storedJson } : {}),
+  };
 }
 
 /** Record on each table the declaration it is named after. */
@@ -2208,6 +2221,26 @@ class MigrationStoredEventError extends MigrationDestructiveError {
   }
 }
 
+/** Raised when rows a column diff does not see stop fitting the model: JSON
+ *  stored by a document or embedded aggregate, or the rows of one concrete in
+ *  a shared table.  Extends {@link MigrationDestructiveError}, whose sink
+ *  collects it for `ddd diff` and `migrate status`. */
+class MigrationStoredRowsError extends MigrationDestructiveError {
+  constructor(
+    module: string,
+    override readonly code: "loom.migration-stored-json" | "loom.migration-shared-table-rows",
+    changes: readonly string[],
+  ) {
+    super(module, []);
+    const lines = changes.join("\n");
+    this.message =
+      code === "loom.migration-stored-json"
+        ? diagMessage("loom.migration-stored-json", { module, changes: lines })
+        : diagMessage("loom.migration-shared-table-rows", { module, changes: lines });
+    this.name = "MigrationStoredRowsError";
+  }
+}
+
 /** Raised under `--allow-destructive` for a NOT NULL column add that no
  *  backfill and no default covers, and for an optional column made required
  *  that no backfill covers. */
@@ -3084,7 +3117,7 @@ export class MigrationShapeChangeError extends Error {
         `old table and every owned child table the new shape drops (parts, value collections, ` +
         `join tables) are renamed to <table>${RESHAPE_BACKUP_SUFFIX} (kept, NOT dropped) and the ` +
         `new shape is created empty, with a TODO recipe to copy the data across (INSERT … ` +
-        `SELECT). The backup's cleanup drop is destructive-gated on the next generation.`,
+        `SELECT). The backup is dropped by a later entry of its own, once the rows are copied.`,
     );
     this.name = "MigrationShapeChangeError";
   }
@@ -3317,6 +3350,10 @@ export interface TableColumnRename {
   schema?: string;
   from: string;
   to: string;
+  /** The field names as the step declares them, which is how JSON keys are
+   *  spelled.  Absent on a rename no step declares. */
+  fromField?: string;
+  toField?: string;
 }
 
 /** One resolved table rename (M-T2.1) — the bare (unqualified) old + new table
@@ -3377,10 +3414,36 @@ export type MigrationDelta = Omit<MigrationsIR, "version">;
  *  compatibility check reads it). */
 export function deltaRecords(d: MigrationDelta): boolean {
   return (
-    d.steps.length > 0 ||
-    JSON.stringify(d.baseline?.storedEvents ?? []) !== JSON.stringify(d.next.storedEvents ?? [])
+    deltaPending(d) || (d.baseline !== null && storedShapes(d.baseline) !== storedShapes(d.next))
   );
 }
+
+/** Whether the chain lacks something `generate` must not render past.  A head
+ *  recorded before the chain kept the shapes of JSON columns and shared tables
+ *  says nothing about them: `migrate add` records them, and until then nothing
+ *  is out of date. */
+export function deltaPending(d: MigrationDelta): boolean {
+  if (d.steps.length > 0) return true;
+  if (JSON.stringify(d.baseline?.storedEvents ?? []) !== JSON.stringify(d.next.storedEvents ?? []))
+    return true;
+  const kept = d.baseline === null ? [] : Object.entries(storedShapesOf(d.baseline));
+  const now = storedShapesOf(d.next);
+  return kept.some(([key, shape]) => shape !== now[key as keyof typeof now]);
+}
+
+/** The shapes a snapshot records beside its columns, spelled for comparison;
+ *  a kind it does not record is absent. */
+function storedShapesOf(s: SchemaSnapshot): { json?: string; concretes?: string } {
+  const shared = s.tables.filter((t) => t.inheritance?.concretes !== undefined);
+  return {
+    ...(s.storedJson ? { json: JSON.stringify(s.storedJson) } : {}),
+    ...(shared.length > 0
+      ? { concretes: JSON.stringify(shared.map((t) => [t.schema, t.name, t.inheritance])) }
+      : {}),
+  };
+}
+
+const storedShapes = (s: SchemaSnapshot): string => JSON.stringify(storedShapesOf(s));
 
 export function buildMigrations(
   authored: EnrichedDeclaredSystemIR,
@@ -3780,6 +3843,8 @@ export function buildMigrations(
       diffSchema(diffBaseline, next, allRenames, [
         ...tableRenamePlan.tableRenames,
         ...reshapeTableRenames,
+        ...listFieldTableRenames(m, options.renameIntents ?? [], schemaOf),
+        ...partRenames.tableRenames,
         ...namingFixTableRenames(m, next),
         ...respelledTableRenames(diffBaseline, next),
       ]),
@@ -3843,8 +3908,6 @@ export function buildMigrations(
     // the generation's structural steps, in declaration order.  A
     // `sql before "…"` step (B-20) is emitted AHEAD of the structural steps
     // instead — the dedupe a new `unique (…)` index needs to run first.  On a
-        ...listFieldTableRenames(m, options.renameIntents ?? [], schemaOf),
-        ...partRenames.tableRenames,
     // module's Initial generation there is nothing to precede (none of its
     // tables exist yet), so `before` keeps the trailing position there — one
     // rule for every backend, including Ecto's per-table initial layout.
@@ -3861,6 +3924,7 @@ export function buildMigrations(
         sql: f.sql,
         before: f.before === true && diffBaseline !== null,
       })),
+      ...swappedFieldFixups(m, options.renameIntents ?? [], baseline, next, schemaOf),
     ].filter((d) => !applied.has(d.key));
     // Enum value renames not yet applied to this module.  On its Initial
     // generation no row exists to remap, so the step is recorded as applied
@@ -3924,7 +3988,6 @@ export function buildMigrations(
     const remapsBySql = sqlForModule.some((st) => !applied.has(`${st.migration}#${st.index}`));
     const memberChanges = uncheckedEnumChanges(baseline, next);
     const uncovered = remapsBySql
-      ...swappedFieldFixups(m, options.renameIntents ?? [], baseline, next, schemaOf),
       ? []
       : [
           ...enumNarrowings(structuralSteps, baseline, next),
@@ -3960,6 +4023,25 @@ export function buildMigrations(
       if (!options.destructiveRefusals) throw refusal;
       options.destructiveRefusals.push(refusal);
     }
+    const pendingSql = sqlForModule
+      .filter((st) => !applied.has(`${st.migration}#${st.index}`))
+      .map((st) => st.sql);
+    const jsonPlan = storedJsonPlan(
+      diffBaseline,
+      next,
+      structuralSteps,
+      resolveRenames(m, options.renameIntents ?? [], schemaOf),
+      enumRenames.map((r) => r.intent),
+      pendingSql,
+    );
+    const sharedPlan = sharedTablePlan(
+      diffBaseline,
+      next,
+      structuralSteps,
+      backfills,
+      (options.tableRenameIntents ?? []).map((ri) => ({ from: ri.from, to: ri.to })),
+      pendingSql,
+    );
     const steps: MigrationStep[] = markConcurrentIndexes(
       [
         ...newData.filter((d) => d.before).map(toExec),
@@ -3971,6 +4053,8 @@ export function buildMigrations(
               ...projectionFillSteps(m, structuralSteps, options, allSystemContexts, schemaOf),
               ...projectionColumnSteps(m, structuralSteps, options, allSystemContexts, schemaOf),
             ]),
+        ...sharedPlan.steps,
+        ...jsonPlan.steps,
         ...reshapeComments,
         ...memberChanges.map(enumMemberComment),
         ...[...(leaving?.values() ?? [])].map(
@@ -4006,6 +4090,17 @@ export function buildMigrations(
       if (!options.destructiveRefusals) throw refusal;
       options.destructiveRefusals.push(refusal);
     }
+    const refuse = (
+      code: "loom.migration-stored-json" | "loom.migration-shared-table-rows",
+      changes: readonly string[],
+    ): void => {
+      if (changes.length === 0 || moduleAllowDestructive) return;
+      const refusal = new MigrationStoredRowsError(m.name, code, changes);
+      if (!options.destructiveRefusals) throw refusal;
+      options.destructiveRefusals.push(refusal);
+    };
+    refuse("loom.migration-stored-json", jsonPlan.refusals);
+    refuse("loom.migration-shared-table-rows", sharedPlan.refusals);
     const stored = recordedStoredEvents(storedWas, storedNow);
     const stamped: SchemaSnapshot = {
       ...next,
@@ -4034,6 +4129,180 @@ export function buildMigrations(
     });
   }
   return out;
+}
+
+/** Finds, in `baseline`, the table `next` holds now: itself, or the one this
+ *  generation's `renameTable` steps turned into it. */
+function tableBefore(
+  baseline: SchemaSnapshot,
+  steps: readonly MigrationStep[],
+  schema: string | undefined,
+  name: string,
+): TableShape | undefined {
+  const rename = steps.find(
+    (s): s is Extract<MigrationStep, { op: "renameTable" }> =>
+      s.op === "renameTable" && s.to === name && s.schema === schema,
+  );
+  const key = rename ? qkey(renamedFromSchema(rename), rename.from) : qkey(schema, name);
+  return baseline.tables.find((t) => qkey(t.schema, t.name) === key);
+}
+
+/** What the shape changes of the JSON columns ask of this generation
+ *  (`stored-json.ts`): the statements that fill the stored values, and the
+ *  changes it cannot make.  A pending `sql` step naming the table is the
+ *  author's answer for it, so nothing is derived for that table. */
+function storedJsonPlan(
+  baseline: SchemaSnapshot | null,
+  next: SchemaSnapshot,
+  structural: readonly MigrationStep[],
+  renames: readonly TableColumnRename[],
+  enumRenames: readonly EnumValueRenameIntentIR[],
+  pendingSql: readonly string[],
+): { steps: MigrationStep[]; refusals: string[] } {
+  const steps: MigrationStep[] = [];
+  const refusals: string[] = [];
+  const update = (s: StoredJsonShape, value: string): string =>
+    `UPDATE ${s.schema ? `${s.schema}.` : ""}${s.table} SET ${s.column} = ${value} WHERE ${s.column} IS NOT NULL`;
+  for (const now of next.storedJson ?? []) {
+    if (!baseline) break;
+    const table = tableBefore(baseline, structural, now.schema, now.table);
+    const column = structural.find(
+      (s): s is Extract<MigrationStep, { op: "renameColumn" }> =>
+        s.op === "renameColumn" &&
+        s.table === now.table &&
+        s.schema === now.schema &&
+        s.to === now.column,
+    )?.from;
+    const was = baseline.storedJson?.find(
+      (b) =>
+        b.table === table?.name && b.schema === table.schema && b.column === (column ?? now.column),
+    );
+    if (!was) continue;
+    let before: StoredJsonShape = {
+      ...renamedEnumValues(was, enumRenames),
+      table: now.table,
+      column: now.column,
+      ...(now.schema !== undefined ? { schema: now.schema } : {}),
+    };
+    const answered = pendingSql.some((sql) => new RegExp(`\\b${now.table}\\b`).test(sql));
+    // A declared rename of a document's own field moves its key.
+    for (const r of renames) {
+      if (r.table !== now.table || r.schema !== now.schema || !r.fromField || !r.toField) continue;
+      const moved = withRenamedField(before, now, r.fromField, r.toField);
+      if (!moved) continue;
+      before = moved.shape;
+      if (!answered) steps.push({ op: "sqlExec", sql: `${update(now, moved.value)};` });
+    }
+    for (const change of storedJsonChanges([before], [now])) {
+      if (answered) continue;
+      if (change.violations.length === 0) {
+        steps.push({ op: "sqlExec", sql: `${update(now, change.value!)};` });
+        continue;
+      }
+      refusals.push(
+        ...change.violations.map((v) => `  - ${qualifiedName(now.schema, now.table)} ${v}`),
+        ...(change.value === undefined
+          ? []
+          : [
+              `    migration "fix-…" { sql "${update(now, change.value).replaceAll('"', '\\"')}" }`,
+            ]),
+      );
+    }
+  }
+  return { steps, refusals };
+}
+
+/** `shape` with the enum values a pending rename replaces spelled as they will
+ *  be: the rename has its own announcement for values inside JSON. */
+function renamedEnumValues(
+  shape: StoredJsonShape,
+  renames: readonly EnumValueRenameIntentIR[],
+): StoredJsonShape {
+  const visit = (t: StoredTypeShape): StoredTypeShape => {
+    if (t.kind === "array") return { kind: "array", element: visit(t.element) };
+    if (t.kind === "record") {
+      return { ...t, fields: t.fields.map((f) => ({ ...f, type: visit(f.type) })) };
+    }
+    if (t.kind !== "enum") return t;
+    const to = new Map(renames.filter((r) => r.enum === t.name).map((r) => [r.from, r.to]));
+    return { ...t, values: t.values.map((v) => to.get(v) ?? v) };
+  };
+  return { ...shape, type: visit(shape.type) };
+}
+
+/** What a shared (`sharedTable`) hierarchy's change asks of its rows, which the
+ *  table's own columns do not show: a concrete that is gone leaves rows no
+ *  reader selects, and a column a concrete newly requires is null in its rows. */
+function sharedTablePlan(
+  baseline: SchemaSnapshot | null,
+  next: SchemaSnapshot,
+  structural: readonly MigrationStep[],
+  backfills: readonly ResolvedBackfill[],
+  renamed: readonly { from: string; to: string }[],
+  pendingSql: readonly string[],
+): { steps: MigrationStep[]; refusals: string[] } {
+  const steps: MigrationStep[] = [];
+  const refusals: string[] = [];
+  for (const t of next.tables) {
+    if (!baseline || t.inheritance?.concretes === undefined) continue;
+    const before = tableBefore(baseline, structural, t.schema, t.name);
+    const were = before?.inheritance?.concretes;
+    if (!before || !were) continue;
+    const at = qualifiedName(t.schema, t.name);
+    const now = t.inheritance.concretes;
+    const nameNow = (name: string): string =>
+      renamed.find((r) => r.from === name && now.some((c) => c.name === r.to))?.to ?? name;
+    const answers = (name: string): boolean =>
+      pendingSql.some((sql) => new RegExp(`\\b${t.name}\\b`).test(sql) && sql.includes(name));
+    for (const c of were) {
+      if (now.some((n) => n.name === nameNow(c.name)) || answers(c.name)) continue;
+      refusals.push(
+        `  - ${c.name}: its rows in ${at} (kind = '${c.name}') would be read by nothing. If it was renamed:`,
+        `    migration "rename-…" { ${c.name} -> <NewName> }`,
+        "    If it is gone, delete its rows:",
+        `    migration "drop-…" { sql "DELETE FROM ${at} WHERE kind = '${c.name}'" }`,
+      );
+    }
+    for (const c of now) {
+      const old = were.find((w) => nameNow(w.name) === c.name);
+      if (!old) continue;
+      const columnBefore = (name: string): string =>
+        structural.find(
+          (s): s is Extract<MigrationStep, { op: "renameColumn" }> =>
+            s.op === "renameColumn" && s.table === t.name && s.schema === t.schema && s.to === name,
+        )?.from ?? name;
+      for (const column of c.required) {
+        if (old.required.includes(columnBefore(column))) continue;
+        const held = before.columns.find((x) => x.name === columnBefore(column));
+        // A column every row had to carry already has its value.
+        if (held && !held.nullable) continue;
+        const own = (s: { table: string; schema?: string; column: string }): boolean =>
+          s.table === t.name && s.schema === t.schema && s.column === column;
+        const backfill = backfills.find(own);
+        if (backfill) {
+          // On a column added now the add itself carries the fill.
+          if (held) {
+            steps.push({
+              op: "backfillColumn",
+              table: t.name,
+              ...(t.schema !== undefined ? { schema: t.schema } : {}),
+              column,
+              valueSql: backfill.valueSql,
+              onlyNull: true,
+              outsideTransaction: true,
+            });
+          }
+          continue;
+        }
+        if (answers(column)) continue;
+        refusals.push(
+          `  - ${c.name}: ${at}.${column} is required now, and null in the rows it has. Say what they hold:`,
+          `    migration "backfill-…" { ${c.name}.<field> := <value> }`,
+        );
+      }
+    }
+  }
+  return { steps, refusals };
 }
 
 /** Build every index added to a table that already exists `CONCURRENTLY`.
@@ -4196,6 +4465,121 @@ function resolveRenames(
       schema: schemaOf(agg, ctx),
       from: snake(ri.from),
       to: snake(ri.to),
+      fromField: ri.from,
+      toField: ri.to,
+    });
+  }
+  return out;
+}
+
+/** The table renames of declared field renames whose field has a table of its
+ *  own: a value-object list's child table and an `X id[]` join table are named
+ *  `<owner>_<field>`. */
+function listFieldTableRenames(
+  module: EnrichedSubdomainIR,
+  intents: readonly RenameIntentIR[],
+  schemaOf: (agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR) => string | undefined,
+): ResolvedTableRename[] {
+  return intents.flatMap((ri) => {
+    const ctx = module.contexts.find((c) => c.name === ri.context);
+    const agg = ctx?.aggregates.find((a) => a.name === ri.aggregate);
+    if (!ctx || !agg) return [];
+    const tables = [
+      ...valueCollectionsFor(agg).map((vc) => ({ field: vc.fieldName, table: vc.childTable })),
+      ...agg.associations.map((a) => ({ field: a.fieldName, table: a.joinTable })),
+    ];
+    const suffix = `_${snake(ri.to)}`;
+    return tables
+      .filter((t) => t.field === ri.to && t.table.endsWith(suffix))
+      .map((t) => ({
+        from: `${t.table.slice(0, -suffix.length)}_${snake(ri.from)}`,
+        to: t.table,
+        schema: schemaOf(agg, ctx),
+      }));
+  });
+}
+
+/** A renamed entity part (`Shopper.Note -> Memo`): its table, the tables of its
+ *  value-object lists, and the owner key every table below it carries. */
+function partRenamePlan(
+  module: EnrichedSubdomainIR,
+  intents: readonly RenameIntentIR[],
+  schemaOf: (agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR) => string | undefined,
+  recorded: TableStepEnv["recorded"],
+): { tableRenames: ResolvedTableRename[]; columnRenames: TableColumnRename[] } {
+  const tableRenames: ResolvedTableRename[] = [];
+  const columnRenames: TableColumnRename[] = [];
+  for (const ri of intents) {
+    const ctx = module.contexts.find((c) => c.name === ri.context);
+    const agg = ctx?.aggregates.find((a) => a.name === ri.aggregate);
+    const part = agg?.parts.find((p) => p.name === ri.to);
+    if (!ctx || !agg || !part || agg.parts.some((p) => p.name === ri.from)) continue;
+    const schema = schemaOf(agg, ctx);
+    const [oldStem, newStem] = [snake(ri.from), snake(ri.to)];
+    tableRenames.push({
+      from: recorded(ri.from, oldSpellings(ri.from)),
+      to: partTableName(part),
+      schema,
+    });
+    const ownerKey = { from: `${oldStem}_id`, to: `${newStem}_id` };
+    for (const vc of valueCollectionsFor(part)) {
+      if (!vc.childTable.startsWith(`${newStem}_`)) continue;
+      tableRenames.push({
+        from: oldStem + vc.childTable.slice(newStem.length),
+        to: vc.childTable,
+        schema,
+      });
+      columnRenames.push({ table: vc.childTable, schema, ...ownerKey });
+    }
+    for (const child of agg.parts) {
+      if (child !== part) columnRenames.push({ table: partTableName(child), schema, ...ownerKey });
+    }
+  }
+  return { tableRenames, columnRenames };
+}
+
+/** Two fields that trade names in one block (`A.x -> y  A.y -> x`): both
+ *  columns exist before and after, so no diff shows it, and the values change
+ *  places instead.  Ledgered — nothing in the schema says it has run. */
+function swappedFieldFixups(
+  module: EnrichedSubdomainIR,
+  intents: readonly RenameIntentIR[],
+  baseline: SchemaSnapshot | null,
+  next: SchemaSnapshot,
+  schemaOf: (agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR) => string | undefined,
+): { key: string; sql: string }[] {
+  const out: { key: string; sql: string }[] = [];
+  for (const [i, a] of intents.entries()) {
+    const back = intents
+      .slice(i + 1)
+      .find(
+        (b) =>
+          b.migration === a.migration &&
+          b.context === a.context &&
+          b.aggregate === a.aggregate &&
+          b.from === a.to &&
+          b.to === a.from,
+      );
+    if (!back) continue;
+    const [r] = resolveRenames(module, [a], schemaOf);
+    if (!r) continue;
+    const column = (s: SchemaSnapshot | null, name: string): ColumnShape | undefined =>
+      s?.tables
+        .find((t) => t.name === r.table && t.schema === r.schema)
+        ?.columns.find((c) => c.name === name);
+    const [x, y] = [column(baseline, r.from), column(baseline, r.to)];
+    const trades =
+      x !== undefined &&
+      y !== undefined &&
+      columnTypeEqual(x.type, y.type) &&
+      x.nullable === y.nullable &&
+      column(next, r.from) !== undefined &&
+      column(next, r.to) !== undefined;
+    if (baseline !== null && !trades) continue;
+    const [from, to] = [quoteIdent(r.from), quoteIdent(r.to)];
+    out.push({
+      key: `${a.migration}#swap:${a.aggregate}.${a.from}<->${a.to}`,
+      sql: `UPDATE ${qualifiedSql(r.schema, r.table)} SET ${from} = ${to}, ${to} = ${from}`,
     });
   }
   return out;
@@ -4465,121 +4849,6 @@ function resolveTableRenames(
       continue;
     }
 
-      fromField: ri.from,
-      toField: ri.to,
-    });
-  }
-  return out;
-}
-
-/** The table renames of declared field renames whose field has a table of its
- *  own: a value-object list's child table and an `X id[]` join table are named
- *  `<owner>_<field>`. */
-function listFieldTableRenames(
-  module: EnrichedSubdomainIR,
-  intents: readonly RenameIntentIR[],
-  schemaOf: (agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR) => string | undefined,
-): ResolvedTableRename[] {
-  return intents.flatMap((ri) => {
-    const ctx = module.contexts.find((c) => c.name === ri.context);
-    const agg = ctx?.aggregates.find((a) => a.name === ri.aggregate);
-    if (!ctx || !agg) return [];
-    const tables = [
-      ...valueCollectionsFor(agg).map((vc) => ({ field: vc.fieldName, table: vc.childTable })),
-      ...agg.associations.map((a) => ({ field: a.fieldName, table: a.joinTable })),
-    ];
-    const suffix = `_${snake(ri.to)}`;
-    return tables
-      .filter((t) => t.field === ri.to && t.table.endsWith(suffix))
-      .map((t) => ({
-        from: `${t.table.slice(0, -suffix.length)}_${snake(ri.from)}`,
-        to: t.table,
-        schema: schemaOf(agg, ctx),
-      }));
-  });
-}
-
-/** A renamed entity part (`Shopper.Note -> Memo`): its table, the tables of its
- *  value-object lists, and the owner key every table below it carries. */
-function partRenamePlan(
-  module: EnrichedSubdomainIR,
-  intents: readonly RenameIntentIR[],
-  schemaOf: (agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR) => string | undefined,
-  recorded: TableStepEnv["recorded"],
-): { tableRenames: ResolvedTableRename[]; columnRenames: TableColumnRename[] } {
-  const tableRenames: ResolvedTableRename[] = [];
-  const columnRenames: TableColumnRename[] = [];
-  for (const ri of intents) {
-    const ctx = module.contexts.find((c) => c.name === ri.context);
-    const agg = ctx?.aggregates.find((a) => a.name === ri.aggregate);
-    const part = agg?.parts.find((p) => p.name === ri.to);
-    if (!ctx || !agg || !part || agg.parts.some((p) => p.name === ri.from)) continue;
-    const schema = schemaOf(agg, ctx);
-    const [oldStem, newStem] = [snake(ri.from), snake(ri.to)];
-    tableRenames.push({
-      from: recorded(ri.from, oldSpellings(ri.from)),
-      to: partTableName(part),
-      schema,
-    });
-    const ownerKey = { from: `${oldStem}_id`, to: `${newStem}_id` };
-    for (const vc of valueCollectionsFor(part)) {
-      if (!vc.childTable.startsWith(`${newStem}_`)) continue;
-      tableRenames.push({
-        from: oldStem + vc.childTable.slice(newStem.length),
-        to: vc.childTable,
-        schema,
-      });
-      columnRenames.push({ table: vc.childTable, schema, ...ownerKey });
-    }
-    for (const child of agg.parts) {
-      if (child !== part) columnRenames.push({ table: partTableName(child), schema, ...ownerKey });
-    }
-  }
-  return { tableRenames, columnRenames };
-}
-
-/** Two fields that trade names in one block (`A.x -> y  A.y -> x`): both
- *  columns exist before and after, so no diff shows it, and the values change
- *  places instead.  Ledgered — nothing in the schema says it has run. */
-function swappedFieldFixups(
-  module: EnrichedSubdomainIR,
-  intents: readonly RenameIntentIR[],
-  baseline: SchemaSnapshot | null,
-  next: SchemaSnapshot,
-  schemaOf: (agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR) => string | undefined,
-): { key: string; sql: string }[] {
-  const out: { key: string; sql: string }[] = [];
-  for (const [i, a] of intents.entries()) {
-    const back = intents
-      .slice(i + 1)
-      .find(
-        (b) =>
-          b.migration === a.migration &&
-          b.context === a.context &&
-          b.aggregate === a.aggregate &&
-          b.from === a.to &&
-          b.to === a.from,
-      );
-    if (!back) continue;
-    const [r] = resolveRenames(module, [a], schemaOf);
-    if (!r) continue;
-    const column = (s: SchemaSnapshot | null, name: string): ColumnShape | undefined =>
-      s?.tables
-        .find((t) => t.name === r.table && t.schema === r.schema)
-        ?.columns.find((c) => c.name === name);
-    const [x, y] = [column(baseline, r.from), column(baseline, r.to)];
-    const trades =
-      x !== undefined &&
-      y !== undefined &&
-      columnTypeEqual(x.type, y.type) &&
-      x.nullable === y.nullable &&
-      column(next, r.from) !== undefined &&
-      column(next, r.to) !== undefined;
-    if (baseline !== null && !trades) continue;
-    const [from, to] = [quoteIdent(r.from), quoteIdent(r.to)];
-    out.push({
-      key: `${a.migration}#swap:${a.aggregate}.${a.from}<->${a.to}`,
-      sql: `UPDATE ${qualifiedSql(r.schema, r.table)} SET ${from} = ${to}, ${to} = ${from}`,
     // Event-sourced (`persistedAs: eventLog`): no owned table — its stream
     // lives in the per-context `<ctx>_events` log.
     if (agg.persistedAs === "eventLog") {
@@ -4976,13 +5245,25 @@ function stampReshapeMetadata(
   produced: readonly TableShape[],
   pool: readonly AggregateIR[],
   shape: SavingShape,
+  voLookup: VoLookup,
 ): void {
   if (agg.persistedAs === "eventLog") return; // stream lives in <ctx>_events
   if (isTphConcrete(agg, pool)) return; // shares the base's table (stamped there)
   const root = produced.find((t) => t.name === aggregateTableName(agg, pool));
   if (!root) return; // no own root table (abstract TPC base owns none)
   if (isTphBase(agg, pool)) {
-    root.inheritance = { strategy: "sharedTable", base: agg.name };
+    root.inheritance = {
+      strategy: "sharedTable",
+      base: agg.name,
+      concretes: tphConcretesOf(agg, pool).map((c) => ({
+        name: c.name,
+        required: ownFieldsOf(c, agg)
+          .filter((f) => !isReferenceCollection(f.type))
+          .flatMap((f) => columnsForField(f, voLookup, agg.name))
+          .filter((m) => !m.column.nullable && m.column.default === undefined)
+          .map((m) => m.column.name),
+      })),
+    };
     return;
   }
   if (isTpcConcrete(agg, pool)) {
