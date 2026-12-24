@@ -1,0 +1,45 @@
+import { describe, expect, it } from "vitest";
+import { validate } from "../../src/api/index.js";
+
+// A form's `<X> id` picker lists X with `GET /<x>`, so a ui renders one only
+// where the target serves that route.
+
+const sys = (routes: string, body: string) => `
+system S {
+  subdomain B { context Flows has handlers {
+    aggregate Flow has crud { name: string  derived display: string = name }
+  } }
+  subdomain A { context Runs has handlers {
+    aggregate Run has crud { flow: Flows.Flow id  name: string  derived display: string = name
+      operation move(to: Flows.Flow id) { flow := to } }
+  } }
+  api RunApi has routes(of: A)
+  api Engine { ${routes} }
+  storage pg { type: postgres }
+  resource st { for: Runs, kind: state, use: pg }
+  resource st2 { for: Flows, kind: state, use: pg }
+  ui Web { page P { route: "/p/:id"  body: ${body} } }
+  deployable d { platform: node contexts: [Runs, Flows] dataSources: [st, st2] serves: [RunApi, Engine] port: 8080 }
+  deployable w { platform: web design: shadcn targets: d ui: Web port: 8081 }
+}`;
+
+const BY_ID = `route GET "/flow/{id}" send Flows.GetFlowByIdQuery`;
+const LIST = `${BY_ID}  route GET "/flow" -> Flows.ListFlow`;
+
+async function refused(routes: string, body: string): Promise<string[]> {
+  const report = await validate(sys(routes, body));
+  return report.diagnostics.filter((d) => d.severity === "error").map((d) => d.code ?? "");
+}
+
+describe("a form picker over an unrouted list", () => {
+  it.each([
+    "CreateForm { of: Run }",
+    "OperationForm { of: Run, op: move }",
+  ])("is refused in %s", async (body) => {
+    expect(await refused(BY_ID, body)).toEqual(["loom.ui-aggregate-unserved"]);
+  });
+
+  it("is admitted where the api routes the list", async () => {
+    expect(await refused(LIST, "CreateForm { of: Run }")).toEqual([]);
+  });
+});
