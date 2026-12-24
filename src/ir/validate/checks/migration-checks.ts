@@ -256,7 +256,7 @@ function sqlExprFamily(e: ExprIR): string | undefined {
 // ---------------------------------------------------------------------------
 
 /** The adapters whose repositories name tables unqualified and unprefixed. */
-const UNQUALIFIED_SQL_ADAPTERS = new Set(["dapper", "mikroorm"]);
+export const UNQUALIFIED_SQL_ADAPTERS = new Set(["dapper", "mikroorm"]);
 
 export function validateTablePrefixSupport(loom: EnrichedLoomModel, diags: LoomDiagnostic[]): void {
   for (const sys of loom.systems) {
