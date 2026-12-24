@@ -48,6 +48,7 @@ import { camelId, DOMAIN_NAMES, opGetById, opList, SCHEMA_NAMES } from "../_symb
 import { aggregateWireName, aggregateWireRef } from "./aggregate-wire-names.js";
 import { drizzleImportLine, stripStringLiterals } from "./drizzle-imports.js";
 import { rowClassOf } from "./emit/mikroorm-entities.js";
+import { instanceLocal } from "./instance-names.js";
 import {
   aggregateModule,
   authModule,
@@ -322,12 +323,13 @@ export function buildBaseWireFile(
 ): string {
   const param = masked.size > 0 ? `, currentUser: ${TT.User} | null` : "";
   const arm = ref(tsNamed(NODE_MODULES.wire, "wireArm"));
+  const instance = instanceLocal(base);
   return lines(
     "// Auto-generated.  Do not edit by hand.",
-    `export function ${aggregateWireName(base.name)}(root: ${refType(tsNamed(aggregateModule(base.name), base.name))}${param}) {`,
+    `export function ${aggregateWireName(base.name)}(${instance}: ${refType(tsNamed(aggregateModule(base.name), base.name))}${param}) {`,
     ...read.variants.map((v) => {
-      const wire = `${aggregateWireRef(v.aggregate)}(root${masked.has(v.aggregate) ? ", currentUser" : ""})`;
-      return `  if (root instanceof ${ref(tsNamed(aggregateModule(v.aggregate), v.aggregate))}) return ${arm}(${JSON.stringify(v.tag)}, ${wire});`;
+      const wire = `${aggregateWireRef(v.aggregate)}(${instance}${masked.has(v.aggregate) ? ", currentUser" : ""})`;
+      return `  if (${instance} instanceof ${ref(tsNamed(aggregateModule(v.aggregate), v.aggregate))}) return ${arm}(${JSON.stringify(v.tag)}, ${wire});`;
     }),
     `  throw new Error("unknown ${base.name} subtype");`,
     "}",

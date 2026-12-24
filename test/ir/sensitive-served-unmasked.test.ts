@@ -191,6 +191,202 @@ describe("the shapes a field may have, and a tagged value behind each", () => {
   });
 });
 
+describe("loom.sensitive-served-unmasked on a projection row and a workflow's state", () => {
+  const rows = async (projection: string, workflow: string) => {
+    const src = sys("        name: string").replace(
+      "      aggregate Person",
+      `      valueObject Home { zip: string  street: string sensitive(pii) }
+      event Moved { person: Person id, to: Home }
+      projection Homes keyed by person { person: Person id  ${projection} on(e: Moved) by e.person { home := e.to } }
+      workflow Move { person: Person id  ${workflow} create(e: Moved) by e.person { home := e.to } }
+      aggregate Person`,
+    );
+    const { model, errors } = await parseString(src);
+    if (errors.length) throw new Error(`unexpected parse errors:\n${errors.join("\n")}`);
+    return hits(validateLoomModel(enrichLoomModel(lowerModel(model))));
+  };
+
+  it("refuses a tagged field and one that holds a tagged value", async () => {
+    const found = await rows(
+      "home: Home?  code: string? sensitive(pii)",
+      "home: Home?  code: string? sensitive(pii)",
+    );
+    expect(found.map((d) => d.source)).toEqual([
+      "Payroll/People/Homes.home.street",
+      "Payroll/People/Homes.code",
+      "Payroll/People/Move.home.street",
+      "Payroll/People/Move.code",
+    ]);
+    // A workflow's reads apply no mask, so its message offers none on the field.
+    expect(found[2]!.message).toContain("Mark 'home' `internal` or `secret`");
+  });
+
+  it.each(["internal", "secret"])("is satisfied by `%s` on both", async (mod) => {
+    expect(await rows(`home: Home? ${mod} `, `home: Home? ${mod} `)).toEqual([]);
+  });
+
+  it("is satisfied by a mask on a projection's field", async () => {
+    const found = await rows(
+      "home: Home? mask unless currentUser.role == hr ",
+      "home: Home? internal ",
+    );
+    expect(found).toEqual([]);
+  });
+});
+
+/** The refused paths of a context's members (a tag is `sensitive(pii)`). */
+const servedIn = async (members: string, system = "") => {
+  const src = sys("        name: string")
+    .replace("      aggregate Person", `${members}\n      aggregate Person`)
+    .replace("  subdomain HR", `${system}  subdomain HR`);
+  const { model, errors } = await parseString(src);
+  if (errors.length) throw new Error(`unexpected parse errors:\n${errors.join("\n")}`);
+  return hits(validateLoomModel(enrichLoomModel(lowerModel(model))));
+};
+const sourcesIn = async (members: string, system?: string) =>
+  (await servedIn(members, system)).map((d) => d.source);
+
+describe("loom.sensitive-served-unmasked on an event", () => {
+  const EVENT = (mod = "") =>
+    `event Moved { person: Person id  street: string ${mod.startsWith("mask") ? `sensitive(pii) ${mod}` : `${mod} sensitive(pii)`} }`;
+  const PUSHED = "channel C { carries: Moved  delivery: broadcast  retention: ephemeral }";
+  const DURABLE = "channel C { carries: Moved  delivery: queue  retention: work }";
+  // Dead letters exist where a live backend hosts the context.
+  const HOST = `
+  storage pg { type: postgres }
+  resource st { for: People, kind: state, use: pg }
+  deployable d { platform: node  contexts: [People]  dataSources: [st]  serves: none  port: 4000 }
+`;
+  const LETTERS = "policy { read DeadLetter requires currentUser.role == hr }";
+  const STREAM = `
+      aggregate Tour persistedAs: eventLog {
+        street: string internal sensitive(pii)
+        create start(street: string) { emit Started { tour: id, street: street } }
+        apply(e: Started) { street := e.street }
+      }
+      event Started { tour: Tour id  street: string sensitive(pii) }`;
+  const READ = `
+      queryHandler steps(id: Tour id): TourEvent paged { let e = Tour.events(id)  return e }`;
+  const MOVED = ["Payroll/People/Moved.street"];
+
+  it("refuses a tagged field of one a browser is pushed", async () => {
+    const found = await servedIn(`${EVENT()}\n${PUSHED}`);
+    expect(found.map((d) => d.source)).toEqual(MOVED);
+    expect(found[0]!.message).toContain("Mark 'street' `internal`: folds, reactions");
+  });
+
+  it("refuses it in a dead letter, once a policy opens them", async () => {
+    expect(await sourcesIn(`${EVENT()}\n${DURABLE}\n${LETTERS}`, HOST)).toEqual(MOVED);
+    expect(await sourcesIn(`${EVENT()}\n${DURABLE}`, HOST)).toEqual([]);
+  });
+
+  it("counts an event a listener takes as delivered durably, and not one a lossy channel carries", async () => {
+    const heard = `projection Seen keyed by person { person: Person id  n: int
+        on(e: Moved) by e.person { n := 1 } }`;
+    const lossy = "channel C { carries: Moved  delivery: queue  retention: ephemeral }";
+    const other = `event Rung { at: int }\n${DURABLE.replace("Moved", "Rung").replace("C {", "D {")}`;
+    expect(await sourcesIn(`${EVENT()}\n${heard}\n${other}\n${LETTERS}`, HOST)).toEqual(MOVED);
+    expect(await sourcesIn(`${EVENT()}\n${heard}\n${other}\n${lossy}\n${LETTERS}`, HOST)).toEqual(
+      [],
+    );
+  });
+
+  it("refuses it in a stream a query answers with", async () => {
+    expect(await sourcesIn(`${STREAM}${READ}`)).toEqual(["Payroll/People/Started.street"]);
+    expect(await sourcesIn(STREAM)).toEqual([]);
+  });
+
+  it("says nothing about an event no caller is shown", async () => {
+    expect(await sourcesIn(EVENT())).toEqual([]);
+    // Other deployables take it off a queue; no browser does.
+    expect(await sourcesIn(`${EVENT()}\n${DURABLE}`)).toEqual([]);
+    // Open dead letters hold only what is delivered durably.
+    const other = `event Rung { at: int }\n${DURABLE.replace("Moved", "Rung")}`;
+    expect(await sourcesIn(`${EVENT()}\n${other}\n${LETTERS}`, HOST)).toEqual([]);
+  });
+
+  it.each([
+    "internal",
+    "secret",
+    "mask unless currentUser.role == hr",
+  ])("is satisfied by `%s`", async (mod) => {
+    expect(await sourcesIn(`${EVENT(mod)}\n${PUSHED}`)).toEqual([]);
+  });
+});
+
+describe("loom.sensitive-served-unmasked on what a body answers", () => {
+  const TAGGED = "nick: string sensitive(pii)";
+  const answers = (returns: string, decls: string) => `
+      ${decls}
+      query Ask { person: Person id }
+      queryHandler ask(q: Ask): ${returns} extern;`;
+
+  it("refuses a tagged field of a record, whatever fills it", async () => {
+    const found = await servedIn(answers("Card", `response Card { name: string  ${TAGGED} }`));
+    expect(found.map((d) => d.source)).toEqual(["Payroll/People/Card.nick"]);
+    expect(found[0]!.message).toContain("Leave the field out");
+  });
+
+  it.each([
+    ["Card[]", `response Card { ${TAGGED} }`, "Card.nick"],
+    ["Card?", `response Card { ${TAGGED} }`, "Card.nick"],
+    [
+      "Both or Late",
+      `error Late { }  response Card { ${TAGGED} }  error Gone { }  payload Both = Card or Gone`,
+      "Card.nick",
+    ],
+    ["Outer", `valueObject Home { ${TAGGED} }  response Outer { home: Home }`, "Outer.home.nick"],
+    ["Home", `valueObject Home { ${TAGGED} }`, "Home.nick"],
+    ["Card or Gone", `response Card { name: string }  error Gone { ${TAGGED} }`, "Gone.nick"],
+  ])("looks into `%s`", async (returns, decls, path) => {
+    expect(await sourcesIn(answers(returns, decls))).toEqual([`Payroll/People/${path}`]);
+  });
+
+  it.each([
+    [
+      "a workflow's create",
+      'error Late { }  workflow W { create(person: Person id): Card or Late { return Card { nick: "x" } } }',
+    ],
+    ["a command", "command Do { person: Person id }\n commandHandler doIt(c: Do): Card extern;"],
+    [
+      "an operation",
+      'aggregate Pay { n: int  operation show(): Home { return Home { nick: "x" } } }',
+    ],
+  ])("looks into the answer of %s", async (_, body) => {
+    const decls = `valueObject Home { ${TAGGED} }\n payload Card { ${TAGGED} }`;
+    const path = body.includes("Home") ? "Home.nick" : "Card.nick";
+    expect(await sourcesIn(`${decls}\n${body}`)).toEqual([`Payroll/People/${path}`]);
+  });
+
+  it("says nothing about a record no body answers with", async () => {
+    expect(await sourcesIn(`response Card { ${TAGGED} }`)).toEqual([]);
+  });
+
+  // A record inside a record would need an arm in `answeredRecords`.
+  it("a record's field holds no other record", async () => {
+    const nested = `response Card { ${TAGGED} }  response Outer { cards: Card[] }`;
+    await expect(servedIn(answers("Outer", nested))).rejects.toThrow(/not as a payload field/);
+  });
+
+  it("refuses a tag an aggregate's own record adds, unless the aggregate masks the field", async () => {
+    const own = (mask: string) =>
+      `aggregate Pay { salary: int ${mask} }\n response PayResponse { salary: int sensitive(pii) }`;
+    expect(await sourcesIn(own(""))).toEqual(["Payroll/People/PayResponse.salary"]);
+    expect(await sourcesIn(own("mask unless currentUser.role == hr"))).toEqual([]);
+  });
+
+  const column = (salary: string) => `
+      aggregate Pay { person: Person id  salary: int ${salary} }
+      projection Rows { name: string  salary: int? sensitive(pii)
+        from Payslip as s join Pay as p on s.pay select name = s.name, salary = p.salary }
+      aggregate Payslip { pay: Pay id  name: string }`;
+
+  it("refuses a query projection's tagged column, unless a join masks what it reads", async () => {
+    expect(await sourcesIn(column(""))).toEqual(["Payroll/People/Rows.salary"]);
+    expect(await sourcesIn(column("mask unless currentUser.role == hr"))).toEqual([]);
+  });
+});
+
 describe("a command result carrying a sensitive field", () => {
   const src = (returns: string) => `
 system S {

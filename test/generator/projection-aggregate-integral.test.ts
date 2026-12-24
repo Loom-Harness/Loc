@@ -73,17 +73,17 @@ describe("an integral aggregate is range-checked, not silently narrowed (all fiv
     // without a word.
     expect(src).not.toContain("rows: Number(row?.rows ?? 0)");
     expect(src).not.toContain("soldSum: Number(row?.soldSum ?? 0)");
-    expect(src).toContain(`rows: __intWire(row?.rows ?? 0, ${INT32_MIN}, ${INT32_MAX}, "rows")`);
+    expect(src).toContain(`rows: intWire(row?.rows ?? 0, ${INT32_MIN}, ${INT32_MAX}, "rows")`);
     expect(src).toContain(
-      `qtySum: __intWire(row?.qtySum ?? 0, ${INT32_MIN}, ${INT32_MAX}, "qtySum")`,
+      `qtySum: intWire(row?.qtySum ?? 0, ${INT32_MIN}, ${INT32_MAX}, "qtySum")`,
     );
     // The `long` field takes the safe-integer ceiling, not the int32 one — the
     // two bounds must not collapse into one.
     expect(src).toContain(
-      `soldSum: __intWire(row?.soldSum ?? 0, ${LONG_SAFE_MIN}, ${LONG_SAFE_MAX}, "soldSum")`,
+      `soldSum: intWire(row?.soldSum ?? 0, ${LONG_SAFE_MIN}, ${LONG_SAFE_MAX}, "soldSum")`,
     );
     // Emitting the call without the definition is a TS2304.
-    expect(src).toContain("function __intWire(value: unknown, min: number, max: number");
+    expect(src).toContain("function intWire(value: unknown, min: number, max: number");
     // The decimal mean is NOT range-checked — the money/decimal arms are a
     // different contract (RS-24), and swallowing them here would ship an
     // integer where the row declares a float.

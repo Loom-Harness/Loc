@@ -131,7 +131,7 @@ describe("mikroorm repositories — reads state only their own where", () => {
     );
     // …while the plain criterion read states no switch at all.
     expect(cars).toMatch(
-      /async runFindAllByByPlate\([^)]*\)[^{]*\{\n[^\n]*\n\s+const rows = await em\.find\(CarRow, \{ plate: p \}, \{ limit: page\?\.limit, offset: page\?\.offset, orderBy: \{ id: "asc" \} \}\);/,
+      /async findByPlate\([^)]*\)[^{]*\{\n[^\n]*\n\s+const rows = await em\.find\(CarRow, \{ plate: p \}, \{ limit: page\?\.limit, offset: page\?\.offset, orderBy: \{ id: "asc" \} \}\);/,
     );
   });
 
@@ -141,7 +141,7 @@ describe("mikroorm repositories — reads state only their own where", () => {
     // A soft-deleted row is still the row: the existence probe must see it, or
     // the save would INSERT a duplicate key.
     expect(drivers).toContain(
-      "em.findOne(DriverRow, { id: aggregate.id as string }, { filters: false })",
+      "em.findOne(DriverRow, { id: driver.id as string }, { filters: false })",
     );
     expect(drivers).toContain("{ filters: false });");
     const trucks = file(f, "/truck.repository.ts");

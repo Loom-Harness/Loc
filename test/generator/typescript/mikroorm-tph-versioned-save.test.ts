@@ -62,7 +62,7 @@ describe("mikroorm TPH versioned save", () => {
     const car = nativeUpdate(await repo(TPH, "car"));
     expect(car, "guarded nativeUpdate emitted").not.toEqual("");
     expect(car).toContain(
-      "em.nativeUpdate(CarRow, { id: aggregate.id as string, rowVersion: expected },",
+      "em.nativeUpdate(CarRow, { id: car.id as string, rowVersion: expected },",
     );
     expect(car, "the UPDATE never writes the discriminator").not.toMatch(/\bkind\b/);
     const truck = nativeUpdate(await repo(TPH, "truck"));
@@ -75,7 +75,7 @@ describe("mikroorm TPH versioned save", () => {
     // The probe asks a primary-key question about the whole table: the root's
     // Row, so a foreign-subtype id is found (and the UPDATE then matches 0 rows).
     expect(probe(src)).toContain(
-      "em.findOne(VehicleRow, { id: aggregate.id as string }, { filters: false })",
+      "em.findOne(VehicleRow, { id: car.id as string }, { filters: false })",
     );
     expect(nativeUpdate(src)).toContain("{ filters: false });");
   });
@@ -83,6 +83,6 @@ describe("mikroorm TPH versioned save", () => {
   it("leaves a non-TPH aggregate's guard untouched", async () => {
     const bike = nativeUpdate(await repo(PLAIN, "bike"));
     expect(bike, "guarded nativeUpdate emitted").not.toEqual("");
-    expect(bike).toContain("{ id: aggregate.id as string, rowVersion: expected },");
+    expect(bike).toContain("{ id: bike.id as string, rowVersion: expected },");
   });
 });

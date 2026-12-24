@@ -79,11 +79,19 @@ export interface GateNames {
 const publicOperations = (agg: EnrichedAggregateIR): readonly OperationIR[] =>
   agg.operations.filter((op) => op.visibility === "public");
 
+/** The model names a gate or a parameter spells plainly. */
+const modelNames = (ctx: EnrichedBoundedContextIR) => ({
+  types: [...valueObjectPool(ctx), ...enumPool(ctx)].map((d) => d.name),
+  services: (ctx.domainServices ?? []).map((s) => s.name),
+});
+
 /** The names of `agg`'s gates module.  A model may declare operations whose
- *  functions would meet (`ship` and `mayShip`); the later one steps aside. */
-export function gateNames(agg: EnrichedAggregateIR): GateNames {
+ *  functions would meet (`ship` and `mayShip`), or a type the module imports
+ *  (an enum `LoadedOrder`); the later one, the module's own, steps aside. */
+export function gateNames(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): GateNames {
   const A = agg.name;
-  const taken = new Set(["writable", "events", A]);
+  const model = modelNames(ctx);
+  const taken = new Set(["writable", "events", A, ...model.types, ...model.services]);
   const take = (name: string): string => {
     let free = name;
     while (taken.has(free)) free += "_";
@@ -156,7 +164,7 @@ const FRAME = [
 
 export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): string {
   const A = agg.name;
-  const names = gateNames(agg);
+  const names = gateNames(agg, ctx);
   const own = N.binding(lowerFirst(A));
   const row = FRAME.includes(own) ? `${own}Row` : own;
   const held = `${names.loaded} | ${names.changed}`;
@@ -375,19 +383,17 @@ function operationMembers(ops: readonly OperationIR[]): string {
   return members.length === 0 ? "never" : members.map((m) => JSON.stringify(m)).join(" | ");
 }
 
-/** The model names a gate or a parameter spells plainly. */
+/** The imports of the model names `text` spells. */
 function modelImports(text: string, ctx: EnrichedBoundedContextIR): string[] {
   const code = text.replace(/"(?:[^"\\]|\\.)*"/g, '""');
+  const model = modelNames(ctx);
   const used = (names: readonly string[]): string[] =>
     [...new Set(names)].filter((n) => new RegExp(`(?<![\\w.])${n}\\b`).test(code)).sort();
   const from = (names: readonly string[], module: string): string[] =>
     names.length > 0 ? [`import { ${names.join(", ")} } from "${module}";`] : [];
   return [
-    ...from(
-      used([...valueObjectPool(ctx), ...enumPool(ctx)].map((d) => d.name)),
-      barrel("value-objects"),
-    ),
-    ...from(used((ctx.domainServices ?? []).map((s) => s.name)), barrel("services")),
+    ...from(used(model.types), barrel("value-objects")),
+    ...from(used(model.services), barrel("services")),
     ...(/(?<![\w.])Decimal\b/.test(code) ? ['import Decimal from "decimal.js";'] : []),
   ];
 }

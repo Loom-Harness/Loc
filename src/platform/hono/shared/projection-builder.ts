@@ -335,7 +335,7 @@ function renderFoldStep(
       const field = step.field;
       const rendered = renderTsExpr(step.value, ctx);
       // A VALUE-OBJECT field is not one column — the row holds one prop per leaf
-      // (`st_atTime` / `st_who`, see `ir/plan/value-object-columns.ts`), so the write fans out over
+      // (`stAtTime` / `stWho`, see `ir/plan/value-object-columns.ts`), so the write fans out over
       // the leaves the same derivation the read route nests back.  The domain
       // value is bound once rather than re-rendered per leaf.
       if (voFields && step.type && isFlattenedValueObject(step.type, voFields)) {
@@ -469,8 +469,8 @@ function emitProjectionTee(
         `try {`,
         `            await ${fn}(db, event as ${TT.Events}.${h.event});`,
         `          } catch (err) {`,
-        `            const event_id = (event as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey} ?? ${TS.randomUUID}();`,
-        `            ${renderHonoStoreLogCall("reactorFailed", `handler: "${fn}", event_type: event.type, event_id, error: err instanceof Error ? err.message : String(err)`).replace(/^requestLog\(\)/, `${TS.requestLog}()`)}`,
+        `            const eventId = (event as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey} ?? ${TS.randomUUID}();`,
+        `            ${renderHonoStoreLogCall("reactorFailed", `handler: "${fn}", event_type: event.type, event_id: eventId, error: err instanceof Error ? err.message : String(err)`).replace(/^requestLog\(\)/, `${TS.requestLog}()`)}`,
         ...(consumed ? [`            __failure ??= { err };`] : []),
         `          }`,
       ].join("\n");
@@ -550,7 +550,7 @@ function gateLines(p: ProjectionIR, pad: string): string[] {
   const out: string[] = [];
   if (exprUsesCurrentUser(gate)) {
     out.push(
-      `${pad}const currentUser = (httpCtx as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`,
+      `${pad}const currentUser = (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`,
     );
   }
   out.push(
@@ -563,11 +563,7 @@ function gateLines(p: ProjectionIR, pad: string): string[] {
 
 /** What a handler body reads a folded projection through (`P.all()` /
  *  `P.get(k)`), and the row's wire object. */
-function emitProjectionReaders(
-  p: ProjectionIR,
-  ctx: EnrichedBoundedContextIR,
-  operatingScope: boolean,
-): string[] {
+function emitProjectionReaders(p: ProjectionIR, operatingScope: boolean): string[] {
   const db = TT.Db;
   const rowType = storedProjectionRow(p);
   // The principal is read once: whoever the frame runs as.
@@ -653,7 +649,7 @@ function emitProjectionRoutes(
   const answer = ref(tsNamed(NODE_MODULES.wire, "answer"));
   const anyGate = projections.some((p) => ladderPredicates(projectionLadder(p)).length > 0);
   const out = [
-    ...projections.flatMap((p) => emitProjectionReaders(p, ctx, operatingScope)),
+    ...projections.flatMap((p) => emitProjectionReaders(p, operatingScope)),
     `export function projectionsRoutes(db: ${TT.Db}): ${TS.OpenAPIHono} {`,
     `  const app = new ${TS.OpenAPIHono}();`,
     "",
@@ -692,11 +688,11 @@ function emitProjectionRoutes(
       );
     }
     out.push(`    }),`);
-    out.push(`    async (httpCtx) => {`);
+    out.push(`    async (__c) => {`);
     out.push(...gateLines(p, "      "));
     out.push(`      const rows = await ${projectionRowsReaderName(p)}(db);`);
     out.push(
-      `      return ${answer}(httpCtx, ${ref(tsNamed(NODE_MODULES.wire, "wireList"))}(rows.map(${projectionWireName(p)})), 200);`,
+      `      return ${answer}(__c, ${ref(tsNamed(NODE_MODULES.wire, "wireList"))}(rows.map(${projectionWireName(p)})), 200);`,
     );
     out.push(`    },`);
     out.push(`  );`);
@@ -717,8 +713,8 @@ function emitProjectionRoutes(
     out.push(...statuses.byKey.map(problemLine));
     out.push(`      },`);
     out.push(`    }),`);
-    out.push(`    async (httpCtx) => {`);
-    out.push(`      const { key } = httpCtx.req.valid("param");`);
+    out.push(`    async (__c) => {`);
+    out.push(`      const { key } = __c.req.valid("param");`);
     // The gate precedes the read: a caller who fails it must not learn whether
     // the key exists.
     out.push(...gateLines(p, "      "));
@@ -726,7 +722,7 @@ function emitProjectionRoutes(
     // RS-27 extends here — a projection row read by its correlation KEY is a
     // by-id read.
     out.push(`      if (!row) ${tsNotFoundThrow(T, "key")}`);
-    out.push(`      return ${answer}(httpCtx, ${projectionWireName(p)}(row), 200);`);
+    out.push(`      return ${answer}(__c, ${projectionWireName(p)}(row), 200);`);
     out.push(`    },`);
     out.push(`  );`);
     if (!servesDerivedRoute(ctx, "get", `${base}/{key}`)) out.splice(byKeyAt);
@@ -740,9 +736,9 @@ function emitProjectionRoutes(
   // this one was serving a 404 as a 500 on node alone (java/python/dotnet/elixir
   // all answer 404), and adding the 403 arm meant adding the handler regardless.
   out.push(`  app.onError((err, c) => {`);
-  out.push(`    const trace_id = c.get("requestId") ?? "";`);
+  out.push(`    const traceId = c.get("requestId") ?? "";`);
   out.push(
-    `    const problem = (status: ${[...new Set(anyGate ? [forbiddenStatus, notFoundStatus, wireStatus("internal")] : [notFoundStatus, wireStatus("internal")])].sort((a, b) => a - b).join(" | ")}, title: string, detail: string, code: string, params?: Record<string, unknown>) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...problemParams(code, c.req.path, params) }), status, { "content-type": "application/problem+json", "x-request-id": trace_id });`,
+    `    const problem = (status: ${[...new Set(anyGate ? [forbiddenStatus, notFoundStatus, wireStatus("internal")] : [notFoundStatus, wireStatus("internal")])].sort((a, b) => a - b).join(" | ")}, title: string, detail: string, code: string, params?: Record<string, unknown>) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...problemParams(code, c.req.path, params) }), status, { "content-type": "application/problem+json", "x-request-id": traceId });`,
   );
   if (anyGate) {
     // Ruling D4 (#20): the gate's source text goes to the `forbidden` log line;
@@ -763,7 +759,7 @@ function emitProjectionRoutes(
   // answered as problem+json, never as hono's text/plain default.
   out.push(`    console.error(err instanceof Error ? err.stack : String(err));`);
   out.push(
-    `    return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: trace_id });`,
+    `    return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: traceId });`,
   );
   out.push(`  });`);
   out.push("");

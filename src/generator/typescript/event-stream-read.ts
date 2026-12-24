@@ -25,6 +25,7 @@ import type {
   EnrichedBoundedContextIR,
   EventIR,
 } from "../../ir/types/loom-ir.js";
+import { forApiRead } from "../../ir/util/wire-access.js";
 import { lines } from "../../util/code-builder.js";
 import { EVENT_STREAM_META_FIELDS } from "../../util/event-stream.js";
 import { ref } from "../_imports/symbol.js";
@@ -93,7 +94,7 @@ export function renderEventStreamWire(
   );
   const caller = masks.size > 0 ? `, currentUser: ${TT.User} | null` : "";
   const arms = events.flatMap((e) => {
-    const fields = e.fields.map((f) => {
+    const fields = forApiRead(e.fields).map((f) => {
       const value = wireProjectionValue(`ev.${f.name}`, f.type, ctx, f.optional);
       const mask = masks.get(e.name)?.get(f.name);
       if (!mask) return `${f.name}: ${value}`;

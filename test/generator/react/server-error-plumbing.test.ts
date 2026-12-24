@@ -55,7 +55,7 @@ describe("react — server-error plumbing matches the API client", () => {
     // not just status + message.
     expect(client).toMatch(/class ApiError[\s\S]*body/);
     // rawFetch must pass the parsed body into the thrown ApiError.
-    expect(client).toMatch(/throw new ApiError\(r\.status, message, body\)/);
+    expect(client).toMatch(/throw new ApiError\(response\.status, message, body\)/);
   });
 
   it("applyServerErrors reads the thrown error's status/body, not a .response envelope", async () => {

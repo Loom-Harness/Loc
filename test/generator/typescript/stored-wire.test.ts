@@ -53,13 +53,13 @@ describe("storedWire over a nullable column", () => {
   });
 
   it("refuses a required value object with an empty required leaf", () => {
-    expect(() => read(box, false, { f_size: null, f_note: null })).toThrow("no f");
-    expect(read(box, true, { f_size: null, f_note: null })).toBeNull();
-    expect(read(box, false, { f_size: "2", f_note: null })).toEqual({ size: 2, note: null });
+    expect(() => read(box, false, { fSize: null, fNote: null })).toThrow("no f");
+    expect(read(box, true, { fSize: null, fNote: null })).toBeNull();
+    expect(read(box, false, { fSize: "2", fNote: null })).toEqual({ size: 2, note: null });
   });
 
   it("leaves a value object's secret and internal fields out", () => {
-    const row = { f_size: "2", f_note: "n", f_pin: "1234", f_cost: 7 };
+    const row = { fSize: "2", fNote: "n", fPin: "1234", fCost: 7 };
     expect(read(box, false, row)).toEqual({ size: 2, note: "n" });
     expect(read(box, true, row)).toEqual({ size: 2, note: "n" });
   });

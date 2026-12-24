@@ -426,7 +426,7 @@ export function buildQueryProjectionsFile(
   }
 
   lines.push(`  app.onError((err, c) => {`);
-  lines.push(`    const trace_id = c.get("requestId") ?? "";`);
+  lines.push(`    const traceId = c.get("requestId") ?? "";`);
   // M-T5.20 — the projection router is hono's FOURTH `app.onError`, and it was
   // the one the first conversion pass missed: the aggregate, workflow and
   // extern-handler routers all resolved while this one still answered the
@@ -452,7 +452,7 @@ export function buildQueryProjectionsFile(
     .sort((a, b) => a - b)
     .join(" | ");
   lines.push(
-    `    const problem = (status: ${projProblemUnion}, title: string, detail: string, code: string, params?: Record<string, unknown>) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...${T.problemParams}(code, c.req.path, params) }), status, { "content-type": "application/problem+json", "x-request-id": trace_id });`,
+    `    const problem = (status: ${projProblemUnion}, title: string, detail: string, code: string, params?: Record<string, unknown>) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...${T.problemParams}(code, c.req.path, params) }), status, { "content-type": "application/problem+json", "x-request-id": traceId });`,
   );
   lines.push(
     // Ruling D4 (#20): the gate's source text goes to the `forbidden` log line;
@@ -467,18 +467,18 @@ export function buildQueryProjectionsFile(
   );
   lines.push(
     // RS-28 — sanitized; the inner exception reaches the log, not the wire.
-    `    if (err instanceof ${T.ExternHandlerError}) { console.error(err instanceof Error ? err.stack : String(err)); return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: trace_id }); }`,
+    `    if (err instanceof ${T.ExternHandlerError}) { console.error(err instanceof Error ? err.stack : String(err)); return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: traceId }); }`,
   );
   lines.push(
     // FRAMEWORK fault, not a domain one — hono raises `HTTPException` for the
     // faults it detects itself (a malformed JSON body is the common one, at
     // 400).  Without this arm it falls past every domain check into the
     // generic 500 below, reporting a CLIENT fault as a server fault.
-    `    if (err instanceof ${T.HTTPException}) { ${renderHonoLogCall("clientError", "error: err.message, status: err.status")} return c.body(${T.frameworkProblemBody}(err.status, err.message, c.req.path), err.status, { "content-type": "application/problem+json", "x-request-id": trace_id }); }`,
+    `    if (err instanceof ${T.HTTPException}) { ${renderHonoLogCall("clientError", "error: err.message, status: err.status")} return c.body(${T.frameworkProblemBody}(err.status, err.message, c.req.path), err.status, { "content-type": "application/problem+json", "x-request-id": traceId }); }`,
   );
   lines.push(`    console.error(err instanceof Error ? err.stack : String(err));`);
   lines.push(
-    `    return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: trace_id });`,
+    `    return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: traceId });`,
   );
   lines.push(`  });`);
   lines.push("");
@@ -707,13 +707,13 @@ function emitQueryProjectionRoute(
     ];
     // The route binds the query string, checks the gate, then calls the reader.
     const gateParams = params.filter((q) => gate !== undefined && namesParam(gate, q.name));
-    out.push(`  async (httpCtx) => {`);
-    if (params.length > 0) out.push(`    const args = httpCtx.req.valid("query");`);
+    out.push(`  async (__c) => {`);
+    if (params.length > 0) out.push(`    const args = __c.req.valid("query");`);
     if (gateParams.length > 0)
       out.push(`    const { ${gateParams.map((q) => q.name).join(", ")} } = args;`);
     if (routeUsesUser) {
       out.push(
-        `    const currentUser = (httpCtx as unknown as { get(k: "currentUser"): ${userType} }).get("currentUser");`,
+        `    const currentUser = (__c as unknown as { get(k: "currentUser"): ${userType} }).get("currentUser");`,
       );
     }
     if (gate) {
@@ -728,7 +728,7 @@ function emitQueryProjectionRoute(
       routeUsesUser ? "currentUser" : "undefined",
     ];
     out.push(
-      `    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(httpCtx, await ${queryProjectionReaderName(p)}(${callArgs.join(", ")}), 200);`,
+      `    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(__c, await ${queryProjectionReaderName(p)}(${callArgs.join(", ")}), 200);`,
     );
     out.push(`  },`);
     out.push(`);`);
@@ -1010,14 +1010,15 @@ function emitQueryProjectionRoute(
     const port = joinPorts.get(join.alias);
     if (port) {
       const read = `${mapVar}Read`;
-      const bindVar = `__j${aliasMap.size}`;
+      const seq = aliasMap.size;
+      const bindVar = `__${N.stem(aux.aggName)}__${seq}`;
       body.push(
         `    const ${read} = await ${readPortRef(port.context)}.${rowsMethod(aux.aggName)}(${idsSource});`,
       );
       const seenArgs: RowArg[] = [];
       const seen = new Map<string, string>();
       for (const m of usedMasks(port.masks, p, join.alias)) {
-        const v = `${bindVar}_${m.name}_seen`;
+        const v = `__sees${aux.aggName}${N.type(m.name)}__${seq}`;
         seenArgs.push({
           name: v,
           type: "boolean",
@@ -1062,7 +1063,8 @@ function emitQueryProjectionRoute(
         ? `    const ${mapVar} = new ${jsGlobal("Map")}(${renderModuleExpr(contract.gate)} ? ${load} : []);`
         : `    const ${mapVar} = new ${jsGlobal("Map")}(${load});`,
     );
-    const bindVar = `__j${aliasMap.size}`;
+    const seq = aliasMap.size;
+    const bindVar = `__${N.stem(aux.aggName)}__${seq}`;
     // The joined producer's masks: whether the caller sees each masked
     // field, decided once per request (a mask predicate reads only the
     // principal).
@@ -1070,7 +1072,7 @@ function emitQueryProjectionRoute(
     for (const m of contract?.masks ?? []) {
       // A `function` is masked only where the projection calls it.
       if (m.call && usedMasks([m], p, join.alias).length === 0) continue;
-      const v = `${bindVar}_${m.name}_seen`;
+      const v = `__sees${aux.aggName}${N.type(m.name)}__${seq}`;
       const pred = renderModuleExpr(m.seenWhen, {
         thisName: "this",
         principalExpr: "currentUser",
@@ -1425,8 +1427,8 @@ function drizzleAggregate(agg: ProjectionAggregateIR, sourceTable: string, col: 
  *  lowered against the source candidate, so `sum(o.qty)` is `this.qty`.
  *
  *  The member name is NOT the schema key in general: drizzle FLATTENS a value
- *  object to one key per leaf (`${f.name}_${voField.name}`, emit/schema.ts), so
- *  `sum(b.amount.amount)` is `schema.bills.amount_amount`.  Emitting the
+ *  object to one key per leaf (`nestedKey`, emit/schema.ts), so
+ *  `sum(b.amount.amount)` is `schema.bills.amountAmount`.  Emitting the
  *  outermost member here was `TS2339: Property 'amount' does not exist` —
  *  generate-clean, `tsc`-red. */
 function aggregateColumn(arg: ExprIR, sourceTable: string, col: ColumnOf): string {

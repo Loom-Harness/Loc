@@ -419,7 +419,7 @@ commandHandler Charge(account: Account id, amt: int): Account or PaymentDeclined
 // node — http/bankApi-routes.ts: the aggregate arm answers its AccountResponse fields, tagged
 handlerResult = { type: "Account", ...(accounts.toWire(await accounts.getById(a.id)) as Record<string, unknown>) };
 …
-if (handlerResult.type === "PaymentDeclined") throw __rollback;
+if (handlerResult.type === "PaymentDeclined") throw rollback;
 ```
 
 See [13-workflows.md, "Expected failures"](language-reference/13-workflows.md#expected-failures)

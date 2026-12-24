@@ -69,7 +69,7 @@ describe("an `emit` in a commandHandler goes to a declared, dispatched sink", ()
     inOrder(routes, [
       "const workflowEvents: Events.DomainEvent[] = [];",
       'workflowEvents.push({ type: "Touched", qty: i.qty });',
-      "return httpCtx.body(null, 204);",
+      "return c.body(null, 204);",
       "for (const ev of workflowEvents) await events.dispatch(ev);",
     ]);
   });

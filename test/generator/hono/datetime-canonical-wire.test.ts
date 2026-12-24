@@ -16,7 +16,7 @@
 // The repository read path was the FIRST half of that fix and this file pinned
 // only that half — which is why the RAW-ROW read routes kept shipping `.000Z`
 // for another wave: a folded projection / workflow instance / raw-table query
-// projection hands a persistence row straight to `httpCtx.json(...)`, so a
+// projection hands a persistence row straight to `c.json(...)`, so a
 // `datetime` column reaches `JSON.stringify` as a JS `Date` and serialises
 // through `Date.prototype.toJSON` — a bare `toISOString()`.  It surfaced as a
 // `behavioral-mikroorm` failure on #3023 (`GET /api/projections/order_board/
@@ -61,9 +61,9 @@ describe("node datetime wire form", () => {
   it("trims the zero fraction on required and optional datetime fields", async () => {
     const files = await generateSystemFiles(SOURCE);
     const repo = [...files].find(([p]) => p.endsWith("/widget.wire.ts"))![1];
-    expect(repo).toContain(`releasedAt: (root.releasedAt as Date)${TRIM}`);
+    expect(repo).toContain(`releasedAt: (widget.releasedAt as Date)${TRIM}`);
     expect(repo).toContain(
-      `retiredAt: (root.retiredAt == null ? null : (root.retiredAt as Date)${TRIM})`,
+      `retiredAt: (widget.retiredAt == null ? null : (widget.retiredAt as Date)${TRIM})`,
     );
     // No bare `.toISOString()` survives on the wire path — that spelling is
     // precisely the `.000Z` divergence.
@@ -90,7 +90,7 @@ describe("node datetime wire form", () => {
 });
 
 // The RAW-ROW read surfaces: no repository `toWire` stands between the
-// persistence row and `httpCtx.json`, so each emitter must canonicalise the
+// persistence row and `c.json`, so each emitter must canonicalise the
 // `datetime` props itself.  One source (`src/generator/typescript/
 // raw-row-wire.ts`) builds the helper from `canonicalIsoExpr`, so the trim
 // literal below is still the only spelling in the tree.
@@ -163,8 +163,8 @@ describe("node datetime wire form — raw persistence rows", () => {
         // the one row through it.
         const routes = files.get("d/a/routes.ts")!;
         const dispatch = files.get("d/c/dispatch.ts")!;
-        expect(routes).toContain("r.map(orderBoardWire)");
-        expect(dispatch).toContain("return orderBoardWire(r) as unknown;");
+        expect(routes).toContain("result.map(orderBoardWire)");
+        expect(dispatch).toContain("return orderBoardWire(result) as unknown;");
         // The pre-fix spelling: the row handed over verbatim.  This is the exact
         // text that shipped `.000Z`.
         for (const src of [proj, routes, dispatch]) {
@@ -181,8 +181,8 @@ describe("node datetime wire form — raw persistence rows", () => {
         const files = await generateSystemFiles(RAW_SOURCE(persistence));
         const wf = files.get("d/host/workflows.ts")!;
         expect(wf).toContain(RAW_HELPER);
-        expect(wf).toContain("rows.map((r) => ({ ...r, startedAt: __wireInstant(r.startedAt) }))");
-        expect(wf).toContain("{ ...row, startedAt: __wireInstant(row.startedAt) }");
+        expect(wf).toContain("rows.map((r) => ({ ...r, startedAt: wireInstant(r.startedAt) }))");
+        expect(wf).toContain("{ ...row, startedAt: wireInstant(row.startedAt) }");
         expect(wf).not.toMatch(/json\(rows as unknown as/);
         expect(wf).not.toMatch(/json\(row as unknown as/);
       });
@@ -244,8 +244,8 @@ system N {
 }`);
     const proj = files.get("d/host/projections.ts")!;
     // Both reads go through the row's serializer.
-    expect(files.get("d/a/routes.ts")!).toContain("r.map(labelsWire)");
-    expect(files.get("d/c/dispatch.ts")!).toContain("return labelsWire(r) as unknown;");
+    expect(files.get("d/a/routes.ts")!).toContain("result.map(labelsWire)");
+    expect(files.get("d/c/dispatch.ts")!).toContain("return labelsWire(result) as unknown;");
     expect(proj).toContain("return labelsRowWire(row);");
     const wire = files.get("d/host/projections.wire.ts")!;
     expect(wire).toContain("orderRef: r.orderRef,");
@@ -292,7 +292,7 @@ system O {
  *  evaluating the expression that encodes it and serialising as Hono's `c.json`
  *  does.  A union return is encoded in the route (the arm guarded on
  *  `handlerResult.type`, else the fallthrough); a scalar one in the handler's
- *  dispatch function (`return (<encode r>) as unknown;`). */
+ *  dispatch function (`return (<encode result>) as unknown;`). */
 function answerOf(files: Map<string, string>, opName: string, result: unknown): unknown {
   const routes = files.get("d/a/routes.ts")!;
   const dispatch = files.get("d/c/dispatch.ts")!;
@@ -300,23 +300,23 @@ function answerOf(files: Map<string, string>, opName: string, result: unknown): 
   // The answer is TypeScript (a narrowing cast reads the arm's encoded
   // positions); strip the types, then run the statements the arm holds.
   const evaluate = (param: string, expr: string, pre = ""): unknown => {
-    const source = `function __answer(${param}: unknown) { ${pre} return (${expr.replace(/ as unknown as z\.infer<typeof \w+>/, "")}); }`;
+    const source = `function answer(${param}: unknown) { ${pre} return (${expr.replace(/ as unknown as z\.infer<typeof \w+>/, "")}); }`;
     const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022 } });
-    return JSON.parse(JSON.stringify(new Function(`${js.outputText}\nreturn __answer;`)()(result)));
+    return JSON.parse(JSON.stringify(new Function(`${js.outputText}\nreturn answer;`)()(result)));
   };
   const fnAt = dispatch.indexOf(`export async function dispatch${Op}OrderCommand(`);
   expect(fnAt, `dispatch${Op}OrderCommand`).toBeGreaterThan(-1);
   const fn = dispatch.slice(fnAt, dispatch.indexOf("\n}\n", fnAt));
   const scalar = /return \((.*)\) as unknown;/.exec(fn);
-  if (scalar) return evaluate("r", scalar[1]!);
+  if (scalar) return evaluate("result", scalar[1]!);
   const start = routes.indexOf(`operationId: "${opName}Order"`);
   expect(start, opName).toBeGreaterThan(-1);
   const handler = routes.slice(start, routes.indexOf("\n  );", start));
-  const bodies = [...handler.matchAll(/return httpCtx\.json\((.*), 200\);/g)].map((m) => m[1]!);
+  const bodies = [...handler.matchAll(/return c\.json\((.*), 200\);/g)].map((m) => m[1]!);
   expect(bodies.length, opName).toBeGreaterThan(0);
   const guarded = [
     ...handler.matchAll(
-      /if \(handlerResult\.type === (".*?")\) \{\n((?:\s*const __arm = .*;\n)?)\s*return httpCtx\.json\((.*), 200\);/g,
+      /if \(handlerResult\.type === (".*?")\) \{\n((?:\s*const variant = .*;\n)?)\s*return c\.json\((.*), 200\);/g,
     ),
   ];
   const tag = (result as { type?: string }).type;

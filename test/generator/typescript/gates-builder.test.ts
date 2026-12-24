@@ -71,7 +71,7 @@ let orderNames: ReturnType<typeof gateNames>;
 beforeAll(async () => {
   const { tree, ctx } = await gated(SOURCE);
   app = tree;
-  orderNames = gateNames(ctx.aggregates.find((a) => a.name === "Order")!);
+  orderNames = gateNames(ctx.aggregates.find((a) => a.name === "Order")!, ctx);
 });
 
 const PRELUDE = `

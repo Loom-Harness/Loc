@@ -7,7 +7,7 @@ function open{{opPascal}}Modal(mut: ReturnType<typeof use{{opPascal}}{{aggregate
 }
 
 function {{opPascal}}Form({ mut,{{#if recordVar}} record,{{/if}} onClose }: { mut: ReturnType<typeof use{{opPascal}}{{aggregateName}}>;{{#if recordVar}} record: {{recordType}};{{/if}} onClose: () => void }) {
-{{#each idTargets}}  const {{this.hookVar}} = use{{this.namePlural}}Options();
+{{#each idTargets}}  const {{this.hookVar}} = use{{this.name}}Options();
 {{/each}}  const {{{destructured}}} = useForm<{{{formGenerics}}}>({
     resolver: zodResolver({{opPascal}}{{aggregateName}}Request),
     defaultValues: {{{defaultValuesTs}}},
@@ -16,9 +16,9 @@ function {{opPascal}}Form({ mut,{{#if recordVar}} record,{{/if}} onClose }: { mu
   return (
     <form
       data-testid="{{slug}}-op-{{opName}}-form"
-      onSubmit={handleSubmit(async (vals) => {
+      onSubmit={handleSubmit(async (values) => {
         try {
-          await mut.mutateAsync(vals);
+          await mut.mutateAsync(values);
           notifications.show({ color: "green", message: {{{successMessage}}} });
           onClose();
         } catch (e) {
