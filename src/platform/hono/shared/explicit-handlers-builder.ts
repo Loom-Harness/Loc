@@ -240,7 +240,6 @@ import { repositoryName, snake } from "../../../util/naming.js";
 import { FIND_ABSENT_DETAIL } from "../../../util/repository-contract.js";
 import {
   emitWireSchema,
-  PROVENANCE_LINEAGE_DECL,
   QUERY_BOOL,
   requiredParam,
   serverDefaultCoalesce,
@@ -252,6 +251,7 @@ import {
   zodForResponse,
   zodForResponseInner,
 } from "./routes-builder.js";
+import { PROVENANCE_LINEAGE_DECL } from "./wire-schema-decls.js";
 import {
   bodySends,
   collectReposForWorkflow,
@@ -2251,7 +2251,7 @@ export function buildExplicitRoutesFile(
   // declared after them (a `const` is unusable before its declaration).  An
   // arm holding a provenanced field names the shared lineage schema.
   if (unionDecls.some((d) => /\bProvenanceLineage\b/.test(d))) {
-    schemaDecls.push(PROVENANCE_LINEAGE_DECL);
+    schemaDecls.push(...PROVENANCE_LINEAGE_DECL.lines);
   }
   schemaDecls.push(...unionDecls, ...pagedDecls);
 
@@ -2335,10 +2335,10 @@ export function buildExplicitRoutesFile(
       ? "UuidString"
       : null,
     "newApp",
-    /\bproblemParams\(/.test(bodyStr) ? "problemParams" : null,
+    /\bproblemParams\(/.test(symbolStr) ? "problemParams" : null,
     /\brequireJsonContentType\(/.test(bodyStr) ? "requireJsonContentType" : null,
     /\bversionETag\(/.test(bodyStr) ? "versionETag" : null,
-    /\bdomainFloorProblem\(/.test(bodyStr) ? "domainFloorProblem" : null,
+    /\bdomainFloorProblem\(/.test(symbolStr) ? "domainFloorProblem" : null,
     /\breadRawBody\(/.test(bodyStr) ? "readRawBody" : null,
     /\breadPart\(/.test(bodyStr) ? "readPart" : null,
     /\breplyWith\(/.test(bodyStr) ? "replyWith" : null,

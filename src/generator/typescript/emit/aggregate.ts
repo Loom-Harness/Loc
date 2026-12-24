@@ -60,6 +60,7 @@ import { constructionSeededFields } from "../../construction-default.js";
 import { authModule, barrel, contextFiles, NODE_MODULES, obsModule } from "../layout.js";
 import { tsProvSibling } from "../prov-names.js";
 import { renderTsExpr, renderTsType } from "../render-expr.js";
+import { domainTypeRef } from "../render-module-expr.js";
 import {
   declarationSubRegion,
   renderTsStatementChunks,
@@ -230,7 +231,9 @@ export function renderAggregate(
   // uses `new <Vo>(` (value-object construction) or `<Name>.<member>` (enum
   // value access). Type-only positions (annotation, `as <Name>`) qualify
   // for `type <Name>` inline. Symbols never referenced are dropped.
-  const isValueUsed = (n: string): boolean => new RegExp(`new\\s+${n}\\(|\\b${n}\\.\\w`).test(body);
+  // An observer's body and a stamp's value write such a use as a reference.
+  const isValueUsed = (n: string): boolean =>
+    new RegExp(`new\\s+${n}\\(|\\b${n}\\.\\w`).test(body) || body.includes(domainTypeRef(n));
   const usedVoOrEnum = [...valueObjectAliases, ...enumAliases].filter((n) =>
     new RegExp(`\\b${n}\\b`).test(body),
   );

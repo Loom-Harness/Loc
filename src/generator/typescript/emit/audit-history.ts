@@ -39,6 +39,7 @@ import { ref } from "../../_imports/symbol.js";
 import { refType, tsNamed } from "../../_imports/ts.js";
 import { NODE_MODULES } from "../layout.js";
 import { canonicalIsoExpr } from "../repository-wire-builder.js";
+import { TT } from "../ts-symbols.js";
 import { historyTableOf } from "./history-tables.js";
 
 /** Name of the per-aggregate row → wire-entry mapper emitted into the route
@@ -224,6 +225,11 @@ export function renderAuditHistoryModule(paged: boolean): string {
   );
 }
 
+/** A reference to a name of the entity-history module; a capitalised one is a
+ *  type. */
+const historyRef = (n: string): string =>
+  (/^[A-Z]/.test(n) ? refType : ref)(tsNamed(NODE_MODULES.entityHistory, n));
+
 /** The per-aggregate `row → AuditEntry` mapper: one change per field that moved. */
 export function renderHistoryEntryMapper(
   payloads: readonly PayloadIR[],
@@ -231,8 +237,8 @@ export function renderHistoryEntryMapper(
 ): string {
   return historyMapper(payloads, agg, {
     head: `function ${historyMapperName(agg)}`,
-    returns: ": AuditEntry",
-    name: (n) => n,
+    returns: `: ${TT.AuditEntry}`,
+    name: historyRef,
     result: (entry) => entry,
   });
 }
@@ -245,11 +251,10 @@ export function renderHistoryWire(
   payloads: readonly PayloadIR[],
   agg: EnrichedAggregateIR,
 ): string {
-  const history = (n: string) => tsNamed(NODE_MODULES.entityHistory, n);
   return historyMapper(payloads, agg, {
     head: `export function ${historyWireName(agg)}`,
     returns: "",
-    name: (n) => (/^[A-Z]/.test(n) ? refType(history(n)) : ref(history(n))),
+    name: historyRef,
     result: (entry) => `${ref(tsNamed(NODE_MODULES.wire, "wire"))}(${entry})`,
   });
 }

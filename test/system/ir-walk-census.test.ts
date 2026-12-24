@@ -794,8 +794,6 @@ const WAIVERS: Record<string, Waiver> = {
   "src/generator/typescript/emit/schema.ts#drizzleColumnLinesForName": TYPE_POSITION,
   "src/generator/typescript/emit/schema.ts#drizzleColumnLinesForName$2": TYPE_POSITION,
   "src/generator/typescript/emit/value-objects.ts#fieldEquals": TYPE_POSITION,
-  "src/generator/typescript/emit/value-objects.ts#visit": TYPE_IMPORT_COLLECTOR,
-  "src/generator/typescript/emit/value-objects.ts#visitTsTypeUsage": TYPE_IMPORT_COLLECTOR,
   "src/generator/typescript/render-expr.ts#renderUnionVariantTs": TYPE_POSITION,
   "src/generator/typescript/repository-document-builder.ts#deserializeField": TYPE_POSITION,
   "src/generator/typescript/repository-document-builder.ts#serializeField": TYPE_POSITION,

@@ -1105,24 +1105,32 @@ const TS_TYPE_TARGET: LiveTypeTarget = {
   // variants (entity / value object) intersect their domain type, scalars
   // wrap a `value`, and `none` is the bare unit.  The wire DTO emitters
   // (Hono routes / React api) produce the matching `z.discriminatedUnion`.
-  union: (t) => `(${t.variants.map(renderUnionVariantTs).join(" | ")})`,
+  union: (t) => renderUnionTs(t),
   none: () => `{ type: "none" }`,
 };
 
-export function renderTsType(t: TypeIR): string {
-  return renderTypeWith(t, TS_TYPE_TARGET);
+/** Writes a value object's, enum's or entity's name in a type position. */
+export type TsNamedType = NonNullable<LiveTypeTarget["named"]>;
+
+export function renderTsType(t: TypeIR, named?: TsNamedType): string {
+  if (!named) return renderTypeWith(t, TS_TYPE_TARGET);
+  return renderTypeWith(t, { ...TS_TYPE_TARGET, named, union: (u) => renderUnionTs(u, named) });
+}
+
+function renderUnionTs(t: Extract<TypeIR, { kind: "union" }>, named?: TsNamedType): string {
+  return `(${t.variants.map((v) => renderUnionVariantTs(v, named)).join(" | ")})`;
 }
 
 /** One TS member of a tagged union: `{ type: "Tag" } & Domain` for a record-ish
  *  variant, `{ type: "Tag"; value: T }` for a scalar, `{ type: "none" }` for
  *  the unit.  Mirrors the `unionMembers` wire shape on the domain side. */
-function renderUnionVariantTs(v: TypeIR): string {
+function renderUnionVariantTs(v: TypeIR, named?: TsNamedType): string {
   const tag = variantTag(v);
   if (v.kind === "none") return `{ type: "none" }`;
   if (v.kind === "entity" || v.kind === "valueobject") {
-    return `({ type: "${tag}" } & ${renderTsType(v)})`;
+    return `({ type: "${tag}" } & ${renderTsType(v, named)})`;
   }
-  return `{ type: "${tag}"; value: ${renderTsType(v)} }`;
+  return `{ type: "${tag}"; value: ${renderTsType(v, named)} }`;
 }
 
 // `asRegexLiteral` moved to `../_expr/regex-literal.ts` (imported above) so the

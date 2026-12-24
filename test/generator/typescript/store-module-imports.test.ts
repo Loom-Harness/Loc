@@ -77,8 +77,8 @@ describe("the modules not converted yet", async () => {
       .replaceAll("__PLATFORM__", "node");
   // Between them these apps need every entry.
   const apps = await Promise.all(
-    ["multitenancy", "tenant-links", "projection-aggregation", "provenance"].map((name) =>
-      generateSystemFiles(corpus(name)),
+    ["multitenancy", "tenant-links", "projection-aggregation", "provenance", "change-audited"].map(
+      (name) => generateSystemFiles(corpus(name)),
     ),
   );
   const naming = apps.flatMap((files) =>

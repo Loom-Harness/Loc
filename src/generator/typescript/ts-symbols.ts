@@ -163,6 +163,7 @@ const TS_SYM = {
   frameworkProblemBody: tsNamed(NODE_MODULES.problemDetails, "frameworkProblemBody"),
   newApp: tsNamed(NODE_MODULES.problemDetails, "newApp"),
   problemParams: tsNamed(NODE_MODULES.problemDetails, "problemParams"),
+  domainFloorProblem: tsNamed(NODE_MODULES.problemDetails, "domainFloorProblem"),
   moneySchema: tsNamed(NODE_MODULES.libSchemas, "moneySchema"),
   Events: tsNamespace(barrel("events"), "Events"),
   raw: tsNamed("@mikro-orm/core", "raw"),
