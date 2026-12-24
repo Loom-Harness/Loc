@@ -17,7 +17,12 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { gatheredRead } from "../../plan/gathered-read.js";
-import type { BoundedContextIR, ExprIR, ProjectionIR, SystemIR } from "../../types/loom-ir.js";
+import type {
+  BoundedContextIR,
+  DeclaredSystemIR,
+  ExprIR,
+  ProjectionIR,
+} from "../../types/loom-ir.js";
 import { projectionSourceContext } from "../../util/projection-source.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -62,7 +67,7 @@ export function skippedReadGate(
 /** `read Booking requires <gate>` → `<gate>`. */
 const gateText = (rule: string): string => rule.replace(/^[\s\S]*?\brequires\s+/, "").trim();
 
-export function validateProjectionReadGates(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateProjectionReadGates(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
   for (const ctx of contexts) {
     for (const p of ctx.projections) {
