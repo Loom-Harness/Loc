@@ -14,15 +14,15 @@ namespace Api.Products.Application.Products.Queries;
 
 public sealed class AllHandler : IQueryHandler<AllQuery, Paged<ProductResponse>>
 {
-    private readonly IProductRepository _repo;
-    public AllHandler(IProductRepository repo)
+    private readonly IProductRepository _products;
+    public AllHandler(IProductRepository products)
     {
-        _repo = repo;
+        _products = products;
     }
 
     public async ValueTask<Paged<ProductResponse>> Handle(AllQuery query, CancellationToken cancellationToken)
     {
-        var domain = await _repo.All(query.Page, query.PageSize, query.Sort, query.Dir, cancellationToken);
-        return new Paged<ProductResponse>(domain.Items.Select(d => new ProductResponse(d.Id.Value, d.Sku, new MoneyResponse(global::System.Math.Round(d.Price.Amount, 4, global::System.MidpointRounding.ToEven).ToString("F4", System.Globalization.CultureInfo.InvariantCulture), d.Price.Currency), d.RowVersion, d.Display)).ToList(), domain.Page, domain.PageSize, domain.Total, domain.TotalPages);
+        var page = await _products.AllAsync(query.Page, query.PageSize, query.Sort, query.Dir, cancellationToken);
+        return new Paged<ProductResponse>(page.Items.Select(d => new ProductResponse(d.Id.Value, d.Sku, new MoneyResponse(global::System.Math.Round(d.Price.Amount, 4, global::System.MidpointRounding.ToEven).ToString("F4", System.Globalization.CultureInfo.InvariantCulture), d.Price.Currency), d.RowVersion, d.Display)).ToList(), page.Page, page.PageSize, page.Total, page.TotalPages);
     }
 }

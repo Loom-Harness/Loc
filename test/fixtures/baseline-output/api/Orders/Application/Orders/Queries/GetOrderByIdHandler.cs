@@ -15,15 +15,15 @@ namespace Api.Orders.Application.Orders.Queries;
 
 public sealed class GetOrderByIdHandler : IQueryHandler<GetOrderByIdQuery, OrderResponse?>
 {
-    private readonly IOrderRepository _repo;
-    public GetOrderByIdHandler(IOrderRepository repo)
+    private readonly IOrderRepository _orders;
+    public GetOrderByIdHandler(IOrderRepository orders)
     {
-        _repo = repo;
+        _orders = orders;
     }
 
     public async ValueTask<OrderResponse?> Handle(GetOrderByIdQuery query, CancellationToken cancellationToken)
     {
-        var found = await _repo.GetByIdAsync(query.Id, cancellationToken);
-        return found is null ? null : new OrderResponse(found.Id.Value, found.CustomerId, found.Status, found.PlacedAt.ToUniversalTime().ToString("yyyy'-'MM'-'dd'T'HH':'mm':'ss'.'fff'Z'", System.Globalization.CultureInfo.InvariantCulture).Replace(".000Z", "Z"), found.RowVersion, found.Lines.Select(__e => new OrderLineResponse(__e.Id.Value, __e.ProductId.Value, __e.Quantity)).ToList());
+        var found = await _orders.GetByIdAsync(query.Id, cancellationToken);
+        return found is null ? null : new OrderResponse(found.Id.Value, found.CustomerId, found.Status, found.PlacedAt.ToUniversalTime().ToString("yyyy'-'MM'-'dd'T'HH':'mm':'ss'.'fff'Z'", System.Globalization.CultureInfo.InvariantCulture).Replace(".000Z", "Z"), found.RowVersion, found.Lines.Select(item => new OrderLineResponse(item.Id.Value, item.ProductId.Value, item.Quantity)).ToList());
     }
 }

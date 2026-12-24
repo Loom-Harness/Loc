@@ -12,16 +12,16 @@ namespace Api.Customers.Application.Customers.Commands;
 
 public sealed class CreateCustomerHandler : ICommandHandler<CreateCustomerCommand, CustomerId>
 {
-    private readonly ICustomerRepository _repo;
-    public CreateCustomerHandler(ICustomerRepository repo)
+    private readonly ICustomerRepository _customers;
+    public CreateCustomerHandler(ICustomerRepository customers)
     {
-        _repo = repo;
+        _customers = customers;
     }
 
     public async ValueTask<CustomerId> Handle(CreateCustomerCommand command, CancellationToken cancellationToken)
     {
-        var aggregate = Customer.Create(username: command.Username, email: command.Email, age: command.Age);
-        await _repo.SaveAsync(aggregate, cancellationToken);
-        return aggregate.Id;
+        var customer = Customer.Create(username: command.Username, email: command.Email, age: command.Age);
+        await _customers.SaveAsync(customer, cancellationToken);
+        return customer.Id;
     }
 }

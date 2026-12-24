@@ -25,7 +25,7 @@ public sealed class SalesApiRoutesController : ControllerBase
     [ProducesResponseType(typeof(ProblemResponse), 422, "application/problem+json")]
     public async Task<IActionResult> ListOrdersByCustomer(string customerId)
     {
-        var __result = await _mediator.Send(new ListOrdersByCustomerQuery(customerId));
-        return Ok(__result.Select(__e => new OrderResponse(__e.Id.Value, __e.CustomerId, __e.Status, __e.PlacedAt.ToUniversalTime().ToString("yyyy'-'MM'-'dd'T'HH':'mm':'ss'.'fff'Z'", System.Globalization.CultureInfo.InvariantCulture).Replace(".000Z", "Z"), __e.RowVersion, __e.Lines.Select(__e => new OrderLineResponse(__e.Id.Value, __e.ProductId.Value, __e.Quantity)).ToList())).ToList());
+        var result = await _mediator.Send(new ListOrdersByCustomerQuery(customerId));
+        return Ok(result.Select(item => new OrderResponse(item.Id.Value, item.CustomerId, item.Status, item.PlacedAt.ToUniversalTime().ToString("yyyy'-'MM'-'dd'T'HH':'mm':'ss'.'fff'Z'", System.Globalization.CultureInfo.InvariantCulture).Replace(".000Z", "Z"), item.RowVersion, item.Lines.Select(item => new OrderLineResponse(item.Id.Value, item.ProductId.Value, item.Quantity)).ToList())).ToList());
     }
 }

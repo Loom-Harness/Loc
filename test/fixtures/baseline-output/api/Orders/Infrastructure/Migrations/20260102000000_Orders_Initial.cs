@@ -16,7 +16,7 @@ namespace Api.Orders.Infrastructure.Migrations
     // (CS0234); global:: sidesteps the ambiguity for every namespace.
     [DbContext(typeof(global::Api.Orders.Infrastructure.Migrations.OrdersContextMigrations))]
     [Migration("20260102000000_Orders_Initial")]
-    public partial class M20260102000000_Orders_Initial : Migration
+    public partial class InitialOrders : Migration
     {
         protected override void Up(MigrationBuilder migrationBuilder)
         {

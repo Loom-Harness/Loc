@@ -12,16 +12,16 @@ namespace Api.Products.Application.Products.Commands;
 
 public sealed class CreateProductHandler : ICommandHandler<CreateProductCommand, ProductId>
 {
-    private readonly IProductRepository _repo;
-    public CreateProductHandler(IProductRepository repo)
+    private readonly IProductRepository _products;
+    public CreateProductHandler(IProductRepository products)
     {
-        _repo = repo;
+        _products = products;
     }
 
     public async ValueTask<ProductId> Handle(CreateProductCommand command, CancellationToken cancellationToken)
     {
-        var aggregate = Product.Create(sku: command.Sku, price: command.Price);
-        await _repo.SaveAsync(aggregate, cancellationToken);
-        return aggregate.Id;
+        var product = Product.Create(sku: command.Sku, price: command.Price);
+        await _products.SaveAsync(product, cancellationToken);
+        return product.Id;
     }
 }

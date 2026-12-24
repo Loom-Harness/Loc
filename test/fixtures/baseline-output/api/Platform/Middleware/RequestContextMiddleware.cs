@@ -62,32 +62,32 @@ public sealed class RequestContextMiddleware
     public async Task InvokeAsync(HttpContext ctx, ILogger<RequestContextMiddleware> log)
     {
         var correlationId =
-            ctx.Request.Headers.TryGetValue("X-Correlation-Id", out var cid) && !string.IsNullOrEmpty(cid)
-                ? cid.ToString()
-                : ctx.Request.Headers.TryGetValue("X-Request-Id", out var rid) && !string.IsNullOrEmpty(rid)
-                    ? rid.ToString()
+            ctx.Request.Headers.TryGetValue("X-Correlation-Id", out var correlationHeader) && !string.IsNullOrEmpty(correlationHeader)
+                ? correlationHeader.ToString()
+                : ctx.Request.Headers.TryGetValue("X-Request-Id", out var requestIdHeader) && !string.IsNullOrEmpty(requestIdHeader)
+                    ? requestIdHeader.ToString()
                     : Guid.NewGuid().ToString();
         var locale =
-            ctx.Request.Headers.TryGetValue("Accept-Language", out var al) && !string.IsNullOrEmpty(al)
-                ? al.ToString()
+            ctx.Request.Headers.TryGetValue("Accept-Language", out var acceptLanguage) && !string.IsNullOrEmpty(acceptLanguage)
+                ? acceptLanguage.ToString()
                 : "en";
         // Echo the correlation id back to the caller.  Set before _next so
         // it lands before the response headers are sent.
         ctx.Response.Headers["X-Correlation-Id"] = correlationId;
         var rootFrame = RequestContext.OpenRoot(correlationId, locale, DateTimeOffset.UtcNow);
-        if (ctx.Request.Headers.TryGetValue("If-Match", out var __ifMatch)
+        if (ctx.Request.Headers.TryGetValue("If-Match", out var ifMatch)
             && !HttpMethods.IsGet(ctx.Request.Method) && !HttpMethods.IsHead(ctx.Request.Method)
             && !HttpMethods.IsOptions(ctx.Request.Method))
         {
-            var __rawIfMatch = __ifMatch.ToString().Trim();
-            if (__rawIfMatch != "*")
+            var rawIfMatch = ifMatch.ToString().Trim();
+            if (rawIfMatch != "*")
             {
-                if (!TryParseIfMatch(__rawIfMatch, out var __expectedVersion))
+                if (!TryParseIfMatch(rawIfMatch, out var expectedVersion))
                 {
-                    await WriteMalformedIfMatchAsync(ctx, __ifMatch.ToString());
+                    await WriteMalformedIfMatchAsync(ctx, ifMatch.ToString());
                     return;
                 }
-                rootFrame.ExpectedVersion = __expectedVersion;
+                rootFrame.ExpectedVersion = expectedVersion;
             }
         }
         // Project the frame onto the request's OTel SERVER span: the

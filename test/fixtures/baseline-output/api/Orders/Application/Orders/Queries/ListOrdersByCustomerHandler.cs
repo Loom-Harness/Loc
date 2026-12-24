@@ -19,9 +19,9 @@ public sealed class ListOrdersByCustomerHandler : IQueryHandler<ListOrdersByCust
         _orders = orders;
     }
 
-    public async ValueTask<List<Order>> Handle(ListOrdersByCustomerQuery command, CancellationToken cancellationToken)
+    public async ValueTask<List<Order>> Handle(ListOrdersByCustomerQuery query, CancellationToken cancellationToken)
     {
-        var r = await _orders.RunFindAllByOrdersByCustomerAsync(command.CustomerId, cancellationToken: cancellationToken);
+        var r = await _orders.FindByCustomerAsync(query.CustomerId, cancellationToken: cancellationToken);
         return r.ToList();
     }
 }

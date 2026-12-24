@@ -33,12 +33,12 @@ public sealed class CustomersController : ControllerBase
     [ProducesResponseType(typeof(ProblemResponse), 422, "application/problem+json")]
     public async Task<ActionResult<CreateCustomerResponse>> CreateCustomer([FromBody] CreateCustomerRequest request)
     {
-        var cmd = new CreateCustomerCommand(
+        var command = new CreateCustomerCommand(
             request.Username,
             request.Email,
             request.Age
         );
-        var id = await _mediator.Send(cmd);
+        var id = await _mediator.Send(command);
         _log.LogInformation("{Event} aggregate={Aggregate} id={Id}", "aggregate_created", "Customer", id.Value);
         HttpMetrics.RecordDomainOperation("Customer", "create");
         return CreatedAtAction(nameof(GetCustomerById), new { id = id.Value }, new CreateCustomerResponse(id.Value));
@@ -84,14 +84,14 @@ public sealed class CustomersController : ControllerBase
     {
         _log.LogInformation("{Event} aggregate={Aggregate} op={Op} id={Id}", "operation_invoked", "Customer", "update", id);
         HttpMetrics.RecordDomainOperation("Customer", "update");
-        var cmd = new UpdateCommand(
+        var command = new UpdateCommand(
             new CustomerId(id),
             (request.Username is null ? default! : request.Username!),
             (request.Email is null ? default! : request.Email!),
             (request.Age is null ? default! : request.Age!.Value),
             request.PatchedKeys()
         );
-        await _mediator.Send(cmd);
+        await _mediator.Send(command);
         return NoContent();
     }
 

@@ -32,8 +32,8 @@ public sealed class OrderRepository : IOrderRepository
 
     public async Task<Order?> GetByIdAsync(OrderId id, CancellationToken cancellationToken = default)
     {
-        var __db = _db.Orders.Local.Any(x => x.Id == id) ? _db.Fork() : _db;
-        var found = await __db.Orders.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+        var tracker = _db.Orders.Local.Any(x => x.Id == id) ? _db.Fork() : _db;
+        var found = await tracker.Orders.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         _log.LogDebug("{Event} aggregate={Aggregate} id={Id} found={Found}", "aggregate_loaded", "Order", id.Value, found != null);
         return found;
     }
@@ -44,42 +44,41 @@ public sealed class OrderRepository : IOrderRepository
         return await _db.Orders.Where(x => ids.Contains(x.Id)).ToListAsync(cancellationToken);
     }
 
-    public Task SaveAsync(Order aggregate, CancellationToken cancellationToken = default)
-        => SaveAsync(aggregate, null, cancellationToken);
+    public Task SaveAsync(Order order, CancellationToken cancellationToken = default)
+        => SaveAsync(order, null, cancellationToken);
 
-    public async Task SaveAsync(Order aggregate, int? expectedVersion, CancellationToken cancellationToken = default)
+    public async Task SaveAsync(Order order, int? expectedVersion, CancellationToken cancellationToken = default)
     {
-        var __db = _db.TrackerOf(aggregate);
-        var entry = __db.Entry(aggregate);
+        var tracker = _db.TrackerOf(order);
+        var entry = tracker.Entry(order);
         if (entry.State == EntityState.Detached)
         {
-            _db.Orders.Add(aggregate);
+            _db.Orders.Add(order);
         }
         if (entry.State != EntityState.Added && entry.State != EntityState.Detached)
         {
-            var __version = entry.Property(x => x.RowVersion);
-            var __expected = expectedVersion;
-            if (__expected.HasValue) __version.OriginalValue = __expected.Value;
-            __version.CurrentValue = __version.OriginalValue + 1;
+            var versionProperty = entry.Property(x => x.RowVersion);
+            if (expectedVersion.HasValue) versionProperty.OriginalValue = expectedVersion.Value;
+            versionProperty.CurrentValue = versionProperty.OriginalValue + 1;
         }
-        var __pending = aggregate.PullEvents();
-        var __deferred = await _events.RecordDurableAsync(__pending, null, cancellationToken);
-        await _db.SaveChangesWithAsync(__db, cancellationToken);
-        _log.LogDebug("{Event} aggregate={Aggregate} id={Id}", "repository_save", "Order", aggregate.Id.Value);
-        foreach (var ev in __deferred)
+        var pendingEvents = order.PullEvents();
+        var deferredEvents = await _events.RecordDurableAsync(pendingEvents, null, cancellationToken);
+        await _db.SaveChangesWithAsync(tracker, cancellationToken);
+        _log.LogDebug("{Event} aggregate={Aggregate} id={Id}", "repository_save", "Order", order.Id.Value);
+        foreach (var ev in deferredEvents)
         {
-            _log.LogInformation("{Event} event_type={EventType} aggregate={Aggregate} id={Id}", "event_dispatched", ev.GetType().Name, "Order", aggregate.Id.Value);
+            _log.LogInformation("{Event} event_type={EventType} aggregate={Aggregate} id={Id}", "event_dispatched", ev.GetType().Name, "Order", order.Id.Value);
             await DomainEventDeferral.DispatchAsync(_events, ev, cancellationToken);
         }
     }
 
-    public async Task DeleteAsync(Order aggregate, CancellationToken cancellationToken = default)
+    public async Task DeleteAsync(Order order, CancellationToken cancellationToken = default)
     {
-        var __db = _db.TrackerOf(aggregate);
-        __db.Orders.Remove(aggregate);
-        await _db.SaveChangesWithAsync(__db, cancellationToken);
+        var tracker = _db.TrackerOf(order);
+        tracker.Orders.Remove(order);
+        await _db.SaveChangesWithAsync(tracker, cancellationToken);
     }
-    public async Task<Paged<Order>> All(int page, int pageSize, string sort, string dir, CancellationToken cancellationToken = default)
+    public async Task<Paged<Order>> AllAsync(int page, int pageSize, string sort, string dir, CancellationToken cancellationToken = default)
     {
         var offset = (page - 1) * pageSize;
         var sortColumn = sort switch { "customerId" => "CustomerId", "status" => "Status", "placedAt" => "PlacedAt", _ => "Id" };
@@ -90,12 +89,12 @@ public sealed class OrderRepository : IOrderRepository
         _log.LogDebug("{Event} aggregate={Aggregate} find={Find} rows={Rows}", "find_executed", "Order", "all", items.Count);
         return new Paged<Order>(items, page, pageSize, total, totalPages);
     }
-    public async Task<IReadOnlyList<Order>> RunFindAllByOrdersByCustomerAsync(string customerId, (int? offset, int? limit)? page = null, FilterBypass bypass = default, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<Order>> FindByCustomerAsync(string customerId, (int? offset, int? limit)? page = null, FilterBypass bypass = default, CancellationToken cancellationToken = default)
     {
-        var __q = _db.Orders.AsQueryable();
-        if (bypass.All) __q = __q.IgnoreQueryFilters();
-        var result = await __q.WithSpecification(new FindAllByOrdersByCustomerSpec(customerId)).ApplyPaging(page).ToListAsync(cancellationToken);
-        _log.LogDebug("{Event} aggregate={Aggregate} find={Find} rows={Rows}", "find_executed", "Order", "RunFindAllByOrdersByCustomer", result.Count);
+        var query = _db.Orders.AsQueryable();
+        if (bypass.All) query = query.IgnoreQueryFilters();
+        var result = await query.WithSpecification(new OrdersByCustomerSpec(customerId)).ApplyPaging(page).ToListAsync(cancellationToken);
+        _log.LogDebug("{Event} aggregate={Aggregate} find={Find} rows={Rows}", "find_executed", "Order", "FindByCustomer", result.Count);
         return result;
     }
 }

@@ -17,9 +17,9 @@ public sealed class OrderTests
     public void Confirming_an_order_with_no_lines_is_rejected()
     {
         var order = Order.Create(customerId: "cust-001", status: OrderStatus.Draft, placedAt: DateTime.UtcNow);
-        var __thrown1 = Assert.ThrowsAny<Exception>(() => { order.Confirm(); });
-        Assert.True(__thrown1 is DisallowedException or DomainException or ForbiddenException,
-            $"expected the domain to reject this call, but it threw: {__thrown1}");
+        var exception = Assert.ThrowsAny<Exception>(() => { order.Confirm(); });
+        Assert.True(exception is DisallowedException or DomainException or ForbiddenException,
+            $"expected the domain to reject this call, but it threw: {exception}");
     }
 
 }

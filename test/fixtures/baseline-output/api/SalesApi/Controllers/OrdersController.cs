@@ -35,14 +35,14 @@ public sealed class OrdersController : ControllerBase
     [ProducesResponseType(typeof(ProblemResponse), 422, "application/problem+json")]
     public async Task<ActionResult<CreateOrderResponse>> CreateOrder([FromBody] CreateOrderRequest request)
     {
-        var cmd = new CreateOrderCommand(
+        var command = new CreateOrderCommand(
             request.CustomerId,
             request.Status,
-            DateTime.TryParse(request.PlacedAt, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var __wp_request_PlacedAt)
-                ? __wp_request_PlacedAt.AddTicks(-(__wp_request_PlacedAt.Ticks % TimeSpan.TicksPerMillisecond))
+            DateTime.TryParse(request.PlacedAt, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var placedAt)
+                ? placedAt.AddTicks(-(placedAt.Ticks % TimeSpan.TicksPerMillisecond))
                 : throw new global::Api.Kernel.WireFormatException("/placedAt", $"Invalid datetime: \"{request.PlacedAt}\"", "field.rule")
         );
-        var id = await _mediator.Send(cmd);
+        var id = await _mediator.Send(command);
         _log.LogInformation("{Event} aggregate={Aggregate} id={Id}", "aggregate_created", "Order", id.Value);
         HttpMetrics.RecordDomainOperation("Order", "create");
         return CreatedAtAction(nameof(GetOrderById), new { id = id.Value }, new CreateOrderResponse(id.Value));
@@ -88,12 +88,12 @@ public sealed class OrdersController : ControllerBase
     {
         _log.LogInformation("{Event} aggregate={Aggregate} op={Op} id={Id}", "operation_invoked", "Order", "addLine", id);
         HttpMetrics.RecordDomainOperation("Order", "addLine");
-        var cmd = new AddLineCommand(
+        var command = new AddLineCommand(
             new OrderId(id),
             new ProductId(request.ProductId),
             request.Qty
         );
-        await _mediator.Send(cmd);
+        await _mediator.Send(command);
         return NoContent();
     }
 
@@ -106,10 +106,10 @@ public sealed class OrdersController : ControllerBase
     {
         _log.LogInformation("{Event} aggregate={Aggregate} op={Op} id={Id}", "operation_invoked", "Order", "confirm", id);
         HttpMetrics.RecordDomainOperation("Order", "confirm");
-        var cmd = new ConfirmCommand(
+        var command = new ConfirmCommand(
             new OrderId(id)
         );
-        await _mediator.Send(cmd);
+        await _mediator.Send(command);
         return NoContent();
     }
 
@@ -124,16 +124,16 @@ public sealed class OrdersController : ControllerBase
     {
         _log.LogInformation("{Event} aggregate={Aggregate} op={Op} id={Id}", "operation_invoked", "Order", "update", id);
         HttpMetrics.RecordDomainOperation("Order", "update");
-        var cmd = new UpdateCommand(
+        var command = new UpdateCommand(
             new OrderId(id),
             (request.CustomerId is null ? default! : request.CustomerId!),
             (request.Status is null ? default! : request.Status!.Value),
-            (request.PlacedAt is null ? default! : DateTime.TryParse(request.PlacedAt!, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var __wp_request_PlacedAt_)
-                ? __wp_request_PlacedAt_.AddTicks(-(__wp_request_PlacedAt_.Ticks % TimeSpan.TicksPerMillisecond))
+            (request.PlacedAt is null ? default! : DateTime.TryParse(request.PlacedAt!, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var placedAt)
+                ? placedAt.AddTicks(-(placedAt.Ticks % TimeSpan.TicksPerMillisecond))
                 : throw new global::Api.Kernel.WireFormatException("/placedAt", $"Invalid datetime: \"{request.PlacedAt!}\"", "field.rule")),
             request.PatchedKeys()
         );
-        await _mediator.Send(cmd);
+        await _mediator.Send(command);
         return NoContent();
     }
 

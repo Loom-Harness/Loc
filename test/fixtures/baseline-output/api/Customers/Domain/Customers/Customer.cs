@@ -57,7 +57,7 @@ public sealed class Customer
         if (!(this.Age >= 18 && this.Age <= 150)) throw new DomainException("Customer must be an adult of realistic age", DomainErrorKind.Invariant, "Customers.Customer.rule.customerMustBeAnAdultOfRealisticAge", "/age", new System.Collections.Generic.Dictionary<string, object?> { ["age"] = this.Age });
     }
 
-    public sealed class __State
+    public sealed class State
     {
         public CustomerId Id { get; init; } = default!;
         public string Username { get; init; } = default!;
@@ -66,26 +66,26 @@ public sealed class Customer
         public int RowVersion { get; init; } = default!;
     }
 
-    public static Customer _Create(__State s)
+    public static Customer Restore(State state)
     {
-        var e = new Customer();
-        e.Id = s.Id;
-        e.Username = s.Username;
-        e.Email = s.Email;
-        e.Age = s.Age;
-        e.RowVersion = s.RowVersion;
-        e.AssertInvariants();
-        return e;
+        var customer = new Customer();
+        customer.Id = state.Id;
+        customer.Username = state.Username;
+        customer.Email = state.Email;
+        customer.Age = state.Age;
+        customer.RowVersion = state.RowVersion;
+        customer.AssertInvariants();
+        return customer;
     }
     public static Customer Create(string username, string email, int age)
     {
-        var e = new Customer();
-        e.Id = new CustomerId(Guid.CreateVersion7());
-        e.Username = username;
-        e.Email = email;
-        e.Age = age;
-        e.RowVersion = 1;
-        e.AssertInvariants();
-        return e;
+        var customer = new Customer();
+        customer.Id = new CustomerId(Guid.CreateVersion7());
+        customer.Username = username;
+        customer.Email = email;
+        customer.Age = age;
+        customer.RowVersion = 1;
+        customer.AssertInvariants();
+        return customer;
     }
 }

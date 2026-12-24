@@ -15,19 +15,19 @@ namespace Api.Orders.Application.Workflows;
 
 public sealed class PlaceOrderHandler : ICommandHandler<PlaceOrderCommand, Unit>
 {
-    private readonly global::Api.Kernel.IUnitOfWork _uow;
+    private readonly global::Api.Kernel.IUnitOfWork _unitOfWork;
     private readonly ILogger<PlaceOrderHandler> _log;
     private readonly ISender _sender;
-    public PlaceOrderHandler(global::Api.Kernel.IUnitOfWork uow, ILogger<PlaceOrderHandler> log, ISender sender)
+    public PlaceOrderHandler(global::Api.Kernel.IUnitOfWork unitOfWork, ILogger<PlaceOrderHandler> log, ISender sender)
     {
-        _uow = uow; _log = log; _sender = sender;
+        _unitOfWork = unitOfWork; _log = log; _sender = sender;
     }
 
     public async ValueTask<Unit> Handle(PlaceOrderCommand command, CancellationToken cancellationToken)
     {
         _log.LogInformation("{Event} workflow={Workflow}", "workflow_started", "placeOrder");
-        using var __deferral = DomainEventDeferral.Begin();
-        await using var tx = await _uow.BeginTransactionAsync(cancellationToken);
+        using var deferral = DomainEventDeferral.Begin();
+        await using var tx = await _unitOfWork.BeginTransactionAsync(cancellationToken);
         try
         {
             if (!(command.Quantity > 0)) throw new DomainException("Quantity must be positive", DomainErrorKind.Precondition, "Orders.placeOrder.rule.quantityMustBePositive", "/quantity", new System.Collections.Generic.Dictionary<string, object?> { ["quantity"] = command.Quantity });
@@ -40,7 +40,7 @@ public sealed class PlaceOrderHandler : ICommandHandler<PlaceOrderCommand, Unit>
             await tx.RollbackAsync(cancellationToken);
             throw;
         }
-        await __deferral.FlushAsync(cancellationToken);
+        await deferral.FlushAsync(cancellationToken);
         _log.LogInformation("{Event} workflow={Workflow}", "workflow_completed", "placeOrder");
         return Unit.Value;
     }

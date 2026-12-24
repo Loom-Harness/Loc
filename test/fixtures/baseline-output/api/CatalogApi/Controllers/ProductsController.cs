@@ -34,17 +34,17 @@ public sealed class ProductsController : ControllerBase
     [ProducesResponseType(typeof(ProblemResponse), 422, "application/problem+json")]
     public async Task<ActionResult<CreateProductResponse>> CreateProduct([FromBody] CreateProductRequest request)
     {
-        var cmd = new CreateProductCommand(
+        var command = new CreateProductCommand(
             request.Sku,
-            new Money(global::Api.Kernel.WireFormatException.IsMoneyGrammar(request.Price.Amount) && decimal.TryParse(request.Price.Amount, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var __wp_request_Price_Amount)
-                ? (System.Math.Abs(__wp_request_Price_Amount) < 1000000000000000m
-                    ? __wp_request_Price_Amount
+            new Money(global::Api.Kernel.WireFormatException.IsMoneyGrammar(request.Price.Amount) && decimal.TryParse(request.Price.Amount, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var priceAmount)
+                ? (System.Math.Abs(priceAmount) < 1000000000000000m
+                    ? priceAmount
                     : throw new global::Api.Kernel.WireFormatException("/price/amount", $"Money out of range: \"{request.Price.Amount}\"", "field.money-range", new System.Collections.Generic.Dictionary<string, object?> { ["value"] = request.Price.Amount }))
                 : throw (global::Api.Kernel.WireFormatException.IsMoneyGrammar(request.Price.Amount)
                     ? new global::Api.Kernel.WireFormatException("/price/amount", $"Money out of range: \"{request.Price.Amount}\"", "field.money-range", new System.Collections.Generic.Dictionary<string, object?> { ["value"] = request.Price.Amount })
                     : new global::Api.Kernel.WireFormatException("/price/amount", $"Invalid decimal: \"{request.Price.Amount}\"", "field.money-grammar", new System.Collections.Generic.Dictionary<string, object?> { ["value"] = request.Price.Amount })), request.Price.Currency)
         );
-        var id = await _mediator.Send(cmd);
+        var id = await _mediator.Send(command);
         _log.LogInformation("{Event} aggregate={Aggregate} id={Id}", "aggregate_created", "Product", id.Value);
         HttpMetrics.RecordDomainOperation("Product", "create");
         return CreatedAtAction(nameof(GetProductById), new { id = id.Value }, new CreateProductResponse(id.Value));
@@ -90,19 +90,19 @@ public sealed class ProductsController : ControllerBase
     {
         _log.LogInformation("{Event} aggregate={Aggregate} op={Op} id={Id}", "operation_invoked", "Product", "update", id);
         HttpMetrics.RecordDomainOperation("Product", "update");
-        var cmd = new UpdateCommand(
+        var command = new UpdateCommand(
             new ProductId(id),
             (request.Sku is null ? default! : request.Sku!),
-            (request.Price is null ? default! : new Money(global::Api.Kernel.WireFormatException.IsMoneyGrammar(request.Price!.Amount) && decimal.TryParse(request.Price!.Amount, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var __wp_request_Price__Amount)
-                ? (System.Math.Abs(__wp_request_Price__Amount) < 1000000000000000m
-                    ? __wp_request_Price__Amount
+            (request.Price is null ? default! : new Money(global::Api.Kernel.WireFormatException.IsMoneyGrammar(request.Price!.Amount) && decimal.TryParse(request.Price!.Amount, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var priceAmount)
+                ? (System.Math.Abs(priceAmount) < 1000000000000000m
+                    ? priceAmount
                     : throw new global::Api.Kernel.WireFormatException("/price/amount", $"Money out of range: \"{request.Price!.Amount}\"", "field.money-range", new System.Collections.Generic.Dictionary<string, object?> { ["value"] = request.Price!.Amount }))
                 : throw (global::Api.Kernel.WireFormatException.IsMoneyGrammar(request.Price!.Amount)
                     ? new global::Api.Kernel.WireFormatException("/price/amount", $"Money out of range: \"{request.Price!.Amount}\"", "field.money-range", new System.Collections.Generic.Dictionary<string, object?> { ["value"] = request.Price!.Amount })
                     : new global::Api.Kernel.WireFormatException("/price/amount", $"Invalid decimal: \"{request.Price!.Amount}\"", "field.money-grammar", new System.Collections.Generic.Dictionary<string, object?> { ["value"] = request.Price!.Amount })), request.Price!.Currency)),
             request.PatchedKeys()
         );
-        await _mediator.Send(cmd);
+        await _mediator.Send(command);
         return NoContent();
     }
 

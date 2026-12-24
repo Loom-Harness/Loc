@@ -27,12 +27,12 @@ public sealed class OrdersWorkflowsController : ControllerBase
     [ProducesResponseType(typeof(ProblemResponse), 422, "application/problem+json")]
     public async Task<IActionResult> PlaceOrderWorkflow([FromBody] PlaceOrderRequest request)
     {
-        var cmd = new PlaceOrderCommand(
+        var command = new PlaceOrderCommand(
             request.CustomerId,
             new ProductId(request.ProductId),
             request.Quantity);
         global::Api.Kernel.RequestContext.Current!.ExpectedVersion = null;
-        await _mediator.Send(cmd);
+        await _mediator.Send(command);
         return NoContent();
     }
 

@@ -33,7 +33,7 @@ public sealed class DomainExceptionFilter : IExceptionFilter
         // the structured log line without scraping headers.  Empty
         // string when no Activity is active (e.g. middleware errors
         // before the pipeline starts).
-        var trace_id = Activity.Current?.TraceId.ToString() ?? "";
+        var traceId = Activity.Current?.TraceId.ToString() ?? "";
         // FluentValidation arm — runs FIRST because validation
         // failures are the most common 4xx cause.  Emits an RFC 7807
         // ProblemDetails with the §3.2 `errors[]` extension carried
@@ -41,7 +41,7 @@ public sealed class DomainExceptionFilter : IExceptionFilter
         // Entity, the standard for input-shape errors).  Shape matches
         // Hono's defaultHook output byte-for-byte so the frontend
         // ACL's `applyServerErrors` works against either backend.
-        if (context.Exception is FluentValidation.ValidationException fv)
+        if (context.Exception is FluentValidation.ValidationException validation)
         {
             var problem = new ProblemDetails
             {
@@ -52,7 +52,7 @@ public sealed class DomainExceptionFilter : IExceptionFilter
                 Instance = context.HttpContext.Request.Path,
                 Extensions = { ["code"] = "problem.field-invalid" },
             };
-            problem.Extensions["errors"] = fv.Errors
+            problem.Extensions["errors"] = validation.Errors
                 .Select(e =>
                 {
                     var err = new Dictionary<string, object>
@@ -78,7 +78,7 @@ public sealed class DomainExceptionFilter : IExceptionFilter
                 .ToArray();
             _log.LogWarning("{Event} message={Message} status={Status}", "domain_error", "Validation failed", 422);
             global::Api.Platform.Observability.HttpMetrics.RecordDomainFault("domain_error");
-            context.HttpContext.Response.Headers["x-request-id"] = trace_id;
+            context.HttpContext.Response.Headers["x-request-id"] = traceId;
             context.Result = new ObjectResult(problem)
             {
                 StatusCode = 422,
@@ -93,9 +93,9 @@ public sealed class DomainExceptionFilter : IExceptionFilter
         // downstream of the parse) nor a domain rule.  Same 422 + errors[]
         // envelope as both, so a price of "12,50" reads identically on .NET
         // and on Hono's zod moneySchema hook.
-        if (context.Exception is WireFormatException wfe)
+        if (context.Exception is WireFormatException wireFormat)
         {
-            var wireProblem = new ProblemDetails
+            var problem = new ProblemDetails
             {
                 Type = "about:blank",
                 Title = "Validation failed",
@@ -107,18 +107,18 @@ public sealed class DomainExceptionFilter : IExceptionFilter
             // Anonymous type rather than Dictionary<,>: this arm is emitted
             // unconditionally, and System.Collections.Generic is only imported
             // when the project has validators.
-            var wireEntry = new System.Collections.Generic.Dictionary<string, object?>
+            var error = new System.Collections.Generic.Dictionary<string, object?>
             {
-                ["pointer"] = wfe.FieldPointer,
-                ["message"] = wfe.Message,
-                ["code"] = wfe.Code,
+                ["pointer"] = wireFormat.FieldPointer,
+                ["message"] = wireFormat.Message,
+                ["code"] = wireFormat.Code,
             };
-            if (wfe.Params is { Count: > 0 }) wireEntry["params"] = wfe.Params;
-            wireProblem.Extensions["errors"] = new[] { wireEntry };
+            if (wireFormat.Params is { Count: > 0 }) error["params"] = wireFormat.Params;
+            problem.Extensions["errors"] = new[] { error };
             _log.LogWarning("{Event} message={Message} status={Status}", "domain_error", "Validation failed", 422);
             global::Api.Platform.Observability.HttpMetrics.RecordDomainFault("domain_error");
-            context.HttpContext.Response.Headers["x-request-id"] = trace_id;
-            context.Result = new ObjectResult(wireProblem)
+            context.HttpContext.Response.Headers["x-request-id"] = traceId;
+            context.Result = new ObjectResult(problem)
             {
                 StatusCode = 422,
                 ContentTypes = { "application/problem+json" },
@@ -126,81 +126,81 @@ public sealed class DomainExceptionFilter : IExceptionFilter
             context.ExceptionHandled = true;
             return;
         }
-        if (context.Exception is ForbiddenException fe)
+        if (context.Exception is ForbiddenException forbidden)
         {
-            _log.LogWarning("{Event} message={Message} status={Status}", "forbidden", fe.Message, 403);
+            _log.LogWarning("{Event} message={Message} status={Status}", "forbidden", forbidden.Message, 403);
             global::Api.Platform.Observability.HttpMetrics.RecordDomainFault("forbidden");
-            context.Result = Problem(context, 403, "Forbidden", "Forbidden", trace_id, "problem.forbidden");
+            context.Result = Problem(context, 403, "Forbidden", "Forbidden", traceId, "problem.forbidden");
             context.ExceptionHandled = true;
             return;
         }
-        if (context.Exception is DisallowedException dx)
+        if (context.Exception is DisallowedException disallowed)
         {
-            _log.LogWarning("{Event} message={Message} status={Status}", "disallowed", dx.Message, 409);
+            _log.LogWarning("{Event} message={Message} status={Status}", "disallowed", disallowed.Message, 409);
             global::Api.Platform.Observability.HttpMetrics.RecordDomainFault("disallowed");
-            context.Result = Problem(context, 409, "Disallowed", dx.Message, trace_id, "problem.state-gate", TypeParams(context));
+            context.Result = Problem(context, 409, "Disallowed", disallowed.Message, traceId, "problem.state-gate", TypeParams(context));
             context.ExceptionHandled = true;
             return;
         }
         if (context.Exception is Npgsql.PostgresException { SqlState: "23503" }
-            || (context.Exception is Microsoft.EntityFrameworkCore.DbUpdateException dre
-                && dre.InnerException is Npgsql.PostgresException { SqlState: "23503" }))
+            || (context.Exception is Microsoft.EntityFrameworkCore.DbUpdateException updateFailure
+                && updateFailure.InnerException is Npgsql.PostgresException { SqlState: "23503" }))
         {
             _log.LogWarning("{Event} message={Message} status={Status}", "domain_error", "The request references a record that does not exist.", 422);
             global::Api.Platform.Observability.HttpMetrics.RecordDomainFault("domain_error");
-            context.Result = Problem(context, 422, "Unprocessable Entity", "The request references a record that does not exist.", trace_id, "problem.dangling-reference", TypeParams(context));
+            context.Result = Problem(context, 422, "Unprocessable Entity", "The request references a record that does not exist.", traceId, "problem.dangling-reference", TypeParams(context));
             context.ExceptionHandled = true;
             return;
         }
         if (context.Exception is Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException)
         {
-            var __conflictDetail = context.Exception.Message;
-            if (context.Exception is Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException { Entries.Count: > 0 } __dbx)
+            var detail = context.Exception.Message;
+            if (context.Exception is Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException { Entries.Count: > 0 } conflict)
             {
-                var __entry = __dbx.Entries[0];
-                var __type = __entry.Metadata.ClrType;
-                var __name = __type.Namespace?.EndsWith(".Infrastructure.Documents") == true && __type.Name.EndsWith("Document") ? __type.Name[..^"Document".Length] : __type.Name;
-                var __key = __entry.Metadata.FindPrimaryKey();
-                var __idVal = __key is { Properties.Count: > 0 } ? __entry.Property(__key.Properties[0].Name).CurrentValue : null;
-                __conflictDetail = $"{__name} {__idVal} was modified by another request";
+                var entry = conflict.Entries[0];
+                var type = entry.Metadata.ClrType;
+                var name = type.Namespace?.EndsWith(".Infrastructure.Documents") == true && type.Name.EndsWith("Document") ? type.Name[..^"Document".Length] : type.Name;
+                var key = entry.Metadata.FindPrimaryKey();
+                var id = key is { Properties.Count: > 0 } ? entry.Property(key.Properties[0].Name).CurrentValue : null;
+                detail = $"{name} {id} was modified by another request";
             }
-            _log.LogWarning("{Event} message={Message} status={Status}", "conflict", __conflictDetail, 409);
+            _log.LogWarning("{Event} message={Message} status={Status}", "conflict", detail, 409);
             global::Api.Platform.Observability.HttpMetrics.RecordDomainFault("conflict");
-            context.Result = Problem(context, 409, "Conflict", __conflictDetail, trace_id, "problem.version-conflict", TypeParams(context));
+            context.Result = Problem(context, 409, "Conflict", detail, traceId, "problem.version-conflict", TypeParams(context));
             context.ExceptionHandled = true;
             return;
         }
-        if (context.Exception is DomainException dfe && dfe.RuleCode != null)
+        if (context.Exception is DomainException ruleViolation && ruleViolation.RuleCode != null)
         {
-            _log.LogWarning("{Event} message={Message} status={Status}", "domain_error", dfe.Message, 422);
+            _log.LogWarning("{Event} message={Message} status={Status}", "domain_error", ruleViolation.Message, 422);
             global::Api.Platform.Observability.HttpMetrics.RecordDomainFault("domain_error");
-            context.HttpContext.Response.Headers["x-request-id"] = trace_id;
-            var dfProblem = new ProblemDetails
+            context.HttpContext.Response.Headers["x-request-id"] = traceId;
+            var problem = new ProblemDetails
             {
                 Type = "about:blank",
                 Title = "Unprocessable Entity",
                 Status = 422,
-                Detail = dfe.Message,
+                Detail = ruleViolation.Message,
                 Instance = context.HttpContext.Request.Path,
             };
             // The rule's catalog code (its identity key, or the generic key of
             // an unnamed one) names both the body and its one errors[] entry;
             // the values the rule read ride as params.
-            var dfProblemCode = dfe.RuleCode ?? "problem.domain-floor";
-            dfProblem.Extensions["code"] = dfProblemCode;
-            var dfProblemEntry = new System.Collections.Generic.Dictionary<string, object?>
+            var code = ruleViolation.RuleCode ?? "problem.domain-floor";
+            problem.Extensions["code"] = code;
+            var error = new System.Collections.Generic.Dictionary<string, object?>
             {
-                ["pointer"] = dfe.RulePointer ?? "",
-                ["message"] = dfe.Message,
-                ["code"] = dfProblemCode,
+                ["pointer"] = ruleViolation.RulePointer ?? "",
+                ["message"] = ruleViolation.Message,
+                ["code"] = code,
             };
-            if (dfe.RuleParams is { Count: > 0 })
+            if (ruleViolation.RuleParams is { Count: > 0 })
             {
-                dfProblem.Extensions["params"] = dfe.RuleParams;
-                dfProblemEntry["params"] = dfe.RuleParams;
+                problem.Extensions["params"] = ruleViolation.RuleParams;
+                error["params"] = ruleViolation.RuleParams;
             }
-            dfProblem.Extensions["errors"] = new object[] { dfProblemEntry };
-            context.Result = new ObjectResult(dfProblem)
+            problem.Extensions["errors"] = new object[] { error };
+            context.Result = new ObjectResult(problem)
             {
                 StatusCode = 422,
                 ContentTypes = { "application/problem+json" },
@@ -211,46 +211,46 @@ public sealed class DomainExceptionFilter : IExceptionFilter
         // A domain-floor rejection (precondition / invariant) is 422 —
         // the request is well-formed, the domain refuses it on semantic
         // grounds.  400 stays for a malformed request.
-        if (context.Exception is DomainException de)
+        if (context.Exception is DomainException domainError)
         {
-            _log.LogWarning("{Event} message={Message} status={Status}", "domain_error", de.Message, 422);
+            _log.LogWarning("{Event} message={Message} status={Status}", "domain_error", domainError.Message, 422);
             global::Api.Platform.Observability.HttpMetrics.RecordDomainFault("domain_error");
-            context.Result = Problem(context, 422, "Unprocessable Entity", de.Message, trace_id, "problem.domain-floor");
+            context.Result = Problem(context, 422, "Unprocessable Entity", domainError.Message, traceId, "problem.domain-floor");
             context.ExceptionHandled = true;
             return;
         }
         // RS-48: a `checked(...)` integer `+ - *` left its int32 / int64 range.
-        if (context.Exception is System.OverflowException ofe)
+        if (context.Exception is System.OverflowException overflow)
         {
-            _log.LogWarning("{Event} message={Message} status={Status}", "domain_error", ofe.Message, 422);
+            _log.LogWarning("{Event} message={Message} status={Status}", "domain_error", overflow.Message, 422);
             global::Api.Platform.Observability.HttpMetrics.RecordDomainFault("domain_error");
-            context.Result = Problem(context, 422, "Unprocessable Entity", "Value out of range", trace_id, "problem.arithmetic-overflow");
+            context.Result = Problem(context, 422, "Unprocessable Entity", "Value out of range", traceId, "problem.arithmetic-overflow");
             context.ExceptionHandled = true;
             return;
         }
-        if (context.Exception is AggregateNotFoundException nf)
+        if (context.Exception is AggregateNotFoundException notFound)
         {
             _log.LogWarning("{Event} status={Status}", "not_found", 404);
             global::Api.Platform.Observability.HttpMetrics.RecordDomainFault("not_found");
-            context.Result = Problem(context, 404, "Not Found", nf.Message, trace_id, "problem.not-found", TypeParams(context));
+            context.Result = Problem(context, 404, "Not Found", notFound.Message, traceId, "problem.not-found", TypeParams(context));
             context.ExceptionHandled = true;
             return;
         }
-        if (context.Exception is ExternHandlerException xh)
+        if (context.Exception is ExternHandlerException externFailure)
         {
             // 500 — the user handler threw, which is an internal
             // failure from the framework's POV, so the body is
             // sanitized to "internal" like every other 500 arm.
             //
-            // Deliberately NOT xh.Message: it interpolates the INNER
+            // Deliberately NOT externFailure.Message: it interpolates the INNER
             // exception the user handler threw — driver text, URLs,
             // connection strings — into a public, potentially
             // unauthenticated response.  Operators lose nothing: aggregate,
             // op and the full inner exception all reach the catalog's
             // extern_handler_threw event below.  Same shape the Hono
             // onError arm emits.
-            _log.LogError(xh, "{Event} aggregate={Aggregate} op={Op} error={Error}", "extern_handler_threw", xh.AggName, xh.OpName, xh.Message);
-            context.Result = Problem(context, 500, "Internal Server Error", "internal", trace_id, "problem.internal", new System.Collections.Generic.Dictionary<string, object?> { ["requestId"] = trace_id });
+            _log.LogError(externFailure, "{Event} aggregate={Aggregate} op={Op} error={Error}", "extern_handler_threw", externFailure.AggName, externFailure.OpName, externFailure.Message);
+            context.Result = Problem(context, 500, "Internal Server Error", "internal", traceId, "problem.internal", new System.Collections.Generic.Dictionary<string, object?> { ["requestId"] = traceId });
             context.ExceptionHandled = true;
             return;
         }
@@ -258,7 +258,7 @@ public sealed class DomainExceptionFilter : IExceptionFilter
         // catalog's internal_error event; return a sanitized payload
         // to the client.  Matching the Hono fallback envelope.
         _log.LogError(context.Exception, "{Event} error={Error} status={Status}", "internal_error", context.Exception.Message, 500);
-        context.Result = Problem(context, 500, "Internal Server Error", "internal", trace_id, "problem.internal", new System.Collections.Generic.Dictionary<string, object?> { ["requestId"] = trace_id });
+        context.Result = Problem(context, 500, "Internal Server Error", "internal", traceId, "problem.internal", new System.Collections.Generic.Dictionary<string, object?> { ["requestId"] = traceId });
         context.ExceptionHandled = true;
     }
 
@@ -322,15 +322,12 @@ public sealed class DomainExceptionFilter : IExceptionFilter
     // `ProblemDetailsDefaults`, which stamps the rfc9110 `type` URI and leaves
     // `instance` null — the exact divergence `Problem(...)` above exists to
     // avoid.
-    // (The logger parameter is spelled `_log` so the catalog log line below is
-    // the SAME rendered call as the filter arms above — one catalog renderer,
-    // one event shape, whether the 404 came through MVC or a minimal API.)
-    public static Microsoft.AspNetCore.Http.IResult NotFoundProblem(Microsoft.AspNetCore.Http.HttpContext http, ILogger<DomainExceptionFilter> _log, string detail)
+    public static Microsoft.AspNetCore.Http.IResult NotFoundProblem(Microsoft.AspNetCore.Http.HttpContext http, ILogger<DomainExceptionFilter> log, string detail)
     {
-        var trace_id = Activity.Current?.TraceId.ToString() ?? "";
-        _log.LogWarning("{Event} status={Status}", "not_found", 404);
+        var traceId = Activity.Current?.TraceId.ToString() ?? "";
+        log.LogWarning("{Event} status={Status}", "not_found", 404);
         global::Api.Platform.Observability.HttpMetrics.RecordDomainFault("not_found");
-        http.Response.Headers["x-request-id"] = trace_id;
+        http.Response.Headers["x-request-id"] = traceId;
         return Microsoft.AspNetCore.Http.Results.Json(new ProblemDetails
         {
             Type = "about:blank",
@@ -347,11 +344,11 @@ public sealed class DomainExceptionFilter : IExceptionFilter
     // the refusal is the same problem body as every other unreadable request
     // rather than the bodiless framework 400 that `UseStatusCodePages` would
     // fill with the bare reason phrase.
-    public static Microsoft.AspNetCore.Http.IResult MissingFilePartProblem(Microsoft.AspNetCore.Http.HttpContext http, ILogger<DomainExceptionFilter> _log)
+    public static Microsoft.AspNetCore.Http.IResult MissingFilePartProblem(Microsoft.AspNetCore.Http.HttpContext http, ILogger<DomainExceptionFilter> log)
     {
-        var trace_id = Activity.Current?.TraceId.ToString() ?? "";
-        _log.LogWarning("{Event} error={Error} status={Status}", "client_error", "Expected a 'file' part in the multipart request body", 400);
-        http.Response.Headers["x-request-id"] = trace_id;
+        var traceId = Activity.Current?.TraceId.ToString() ?? "";
+        log.LogWarning("{Event} error={Error} status={Status}", "client_error", "Expected a 'file' part in the multipart request body", 400);
+        http.Response.Headers["x-request-id"] = traceId;
         return Microsoft.AspNetCore.Http.Results.Json(new ProblemDetails
         {
             Type = "about:blank",

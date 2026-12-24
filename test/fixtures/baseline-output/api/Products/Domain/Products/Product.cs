@@ -51,7 +51,7 @@ public sealed class Product
         if (!(Regex.IsMatch(this.Sku, "^[A-Z0-9][A-Z0-9-]*$") && this.Sku.EnumerateRunes().Count() <= 40)) throw new DomainException("Sku must be up to forty uppercase letters digits or dashes", DomainErrorKind.Invariant, "Products.Product.rule.skuMustBeUpToFortyUppercaseLettersDigitsOrDashes", "", new System.Collections.Generic.Dictionary<string, object?> { ["sku"] = this.Sku });
     }
 
-    public sealed class __State
+    public sealed class State
     {
         public ProductId Id { get; init; } = default!;
         public string Sku { get; init; } = default!;
@@ -59,24 +59,24 @@ public sealed class Product
         public int RowVersion { get; init; } = default!;
     }
 
-    public static Product _Create(__State s)
+    public static Product Restore(State state)
     {
-        var e = new Product();
-        e.Id = s.Id;
-        e.Sku = s.Sku;
-        e.Price = s.Price;
-        e.RowVersion = s.RowVersion;
-        e.AssertInvariants();
-        return e;
+        var product = new Product();
+        product.Id = state.Id;
+        product.Sku = state.Sku;
+        product.Price = state.Price;
+        product.RowVersion = state.RowVersion;
+        product.AssertInvariants();
+        return product;
     }
     public static Product Create(string sku, Money price)
     {
-        var e = new Product();
-        e.Id = new ProductId(Guid.CreateVersion7());
-        e.Sku = sku;
-        e.Price = price;
-        e.RowVersion = 1;
-        e.AssertInvariants();
-        return e;
+        var product = new Product();
+        product.Id = new ProductId(Guid.CreateVersion7());
+        product.Sku = sku;
+        product.Price = price;
+        product.RowVersion = 1;
+        product.AssertInvariants();
+        return product;
     }
 }

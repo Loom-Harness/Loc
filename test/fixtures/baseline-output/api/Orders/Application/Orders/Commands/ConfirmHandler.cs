@@ -13,18 +13,18 @@ namespace Api.Orders.Application.Orders.Commands;
 
 public sealed class ConfirmHandler : ICommandHandler<ConfirmCommand, Unit>
 {
-    private readonly IOrderRepository _repo;
-    public ConfirmHandler(IOrderRepository repo)
+    private readonly IOrderRepository _orders;
+    public ConfirmHandler(IOrderRepository orders)
     {
-        _repo = repo;
+        _orders = orders;
     }
 
     public async ValueTask<Unit> Handle(ConfirmCommand command, CancellationToken cancellationToken)
     {
-        var aggregate = await _repo.GetByIdAsync(command.Id, cancellationToken)
+        var order = await _orders.GetByIdAsync(command.Id, cancellationToken)
             ?? throw new AggregateNotFoundException($"Order {command.Id} not found");
-        aggregate.Confirm();
-        await _repo.SaveAsync(aggregate, RequestContext.Current?.ExpectedVersion, cancellationToken);
+        order.Confirm();
+        await _orders.SaveAsync(order, RequestContext.Current?.ExpectedVersion, cancellationToken);
         return Unit.Value;
     }
 }
