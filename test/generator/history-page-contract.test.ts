@@ -48,7 +48,7 @@ describe("the contract of a paged history", () => {
     const files = await generateSystemFiles(MODEL);
     const routes = files.get("d/a/routes.ts") ?? "";
     const route = routes.slice(routes.indexOf('path: "/orders/{id}/history"'));
-    expect(route.slice(0, route.indexOf("async (httpCtx)"))).toContain(
+    expect(route.slice(0, route.indexOf("async (__c)"))).toContain(
       "schema: AuditEntryHistoryPaged",
     );
   });
