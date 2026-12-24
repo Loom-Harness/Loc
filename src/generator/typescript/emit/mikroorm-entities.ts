@@ -952,6 +952,7 @@ function provenanceRecordEntity(pgSchema: string | undefined): {
       TEXT("scopeId", { nullable: true }),
       TEXT("actorId", { nullable: true }),
       TEXT("parentId", { nullable: true }),
+      TEXT("tenantId", { nullable: true }),
     ],
     pgSchema,
   );

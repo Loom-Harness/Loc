@@ -857,6 +857,9 @@ function provenanceTableShape(ownerModule: string): TableShape {
       { name: "scope_id", type: { kind: "text" }, nullable: true },
       { name: "actor_id", type: { kind: "text" }, nullable: true },
       { name: "parent_id", type: { kind: "text" }, nullable: true },
+      // The tenant that owns the written row, null for a row no tenant owns.  The
+      // frozen backends' writers leave it null (a listed difference).
+      { name: "tenant_id", type: { kind: "text" }, nullable: true },
     ],
     primaryKey: ["trace_id"],
     foreignKeys: [],
