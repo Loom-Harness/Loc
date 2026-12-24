@@ -378,7 +378,7 @@ async function signOutUiProbe(origin) {
   const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
   const why = [];
   try {
-    const page = await browser.newPage();
+    const page = await (await browser.newContext()).newPage();
     const errors = [];
     page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
     why.push(...(await signOutProbe(page, origin)));

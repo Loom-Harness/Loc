@@ -241,9 +241,10 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     body.push(`const writable = (${row}: ${anyRow}): ${A} => ${row} as unknown as ${A};`);
   }
 
-  if (hasCreate(agg)) {
-    const create =
-      canonicalCreate(agg) ?? (agg.persistedAs === "eventLog" ? agg.creates?.[0] : undefined);
+  // An event-sourced aggregate has a factory only through its `create` action.
+  const eventLogged = agg.persistedAs === "eventLog";
+  if (eventLogged ? agg.creates?.[0] !== undefined : hasCreate(agg)) {
+    const create = canonicalCreate(agg) ?? (eventLogged ? agg.creates?.[0] : undefined);
     const gates = ladderGates(createLadder(create), "requires");
     const exprs = exprsOf(gates);
     const passesUser = createBodyUsesCurrentUser(agg);
