@@ -7,13 +7,27 @@
 // `display`, an enum label, an amount, and a dash for the two fields `create`
 // leaves absent.  React with the `shadcn` pack only: every frozen target refuses
 // `InstanceView`.
+//
+// The ui is scaffolded beside that page, so the probe also reads the
+// scaffolded instance page, which is the same `InstanceView`, and the built-in
+// `Money` where a scaffold shows one: a list cell, the detail rows (one of them
+// absent) and a dashboard tile.
 system InstanceViewUi {
   subdomain Sales {
-    context Orders has handlers {
+    context Orders has handlers, dashboard {
       enum ShipStatus { ReadyToGo, Delivered }
-      aggregate Order is optimisticallyConcurrent, has crud {
+      aggregate Order is optimisticallyConcurrent {
         code: string
+        total: Money
+        discount: Money?
         derived display: string = code
+        create(code: string, total: Money) { }
+      }
+      projection OrderTotals {
+        rowCount: int
+        paid: money
+        from Order as o
+        select rowCount = count(), paid = sum(o.total.amount)
       }
       workflow Ship {
         order: Order id
@@ -35,8 +49,7 @@ system InstanceViewUi {
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
 
-  ui Web {
-    page Home { route: "/" title: "Home" body: Text { "home" } }
+  ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) {
     page ShipDetail(id: Order id) {
       route: "/ships/:id"
       title: "Shipment"

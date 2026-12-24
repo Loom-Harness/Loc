@@ -92,12 +92,15 @@ end
 | `create(p1: T1, p2: T2, …)` | implicit command (positional domain params) | `POST /api/workflows/<snake>` |
 | `create(c: SomeCommand)` | explicit command (single payload param) | `POST /api/workflows/<snake>` |
 | `create(e: SomeEvent) by e.field` | event-triggered starter (single event param + `by`) | in-process dispatch only |
+| `create(e: SomeEvent)` without `by` | refused: it would be a public route taking a forged event (`loom.workflow-event-create-without-by`) | — |
+
+An event is a subscription, never a request body: an event-typed parameter is legal only as the sole parameter of a `by` create, and every other shape is an error (`loom.workflow-create-event-param`).
 
 A workflow may declare at most one **unnamed** `create` (`loom.canonical-create-duplicate-workflow`); extra entry points must be named, and no two share a name (`loom.create-name-conflict-workflow`).
 
 There is no workflow `handle name(params) { body }` member: a named command entry is a context-level `commandHandler`, which an `api` `route` addresses as `<Context>.<Name>` ([APIs](14-apis-storage-resources-channels.md#route--the-explicit-transport-binding)). A leftover `handle` is a parse error naming the replacement (see [`workflow.md`](../workflow.md#there-is-no-handle)).
 
-> **Honest gap — only the canonical `create` gets an entry point today.** The unnamed `create` becomes the `POST /api/workflows/<snake>` route on every backend. A **named** command-triggered `create expedite(…)` lowers to IR (`WorkflowIR.creates`) and its repository needs are collected, but no backend emits a route, a command, or any other callable for it (#4094). A named *event*-triggered `create` is dispatcher-routed and does work.
+**Every command `create` has a route.** The unnamed one (else the first) serves `POST /api/workflows/<snake>` (`/<snake>/<name>` when it is named); each further named one serves `POST /api/workflows/<snake>/<name>` with its own request record `<Name><Workflow>Request`, on node; a frozen backend refuses it (`loom.target-frozen-unsupported`). A `test e2e` block calls a workflow by its name, which reaches the first of these only. A named *event*-triggered `create` is dispatcher-routed.
 
 ```ddd
 workflow placeOrder {
@@ -227,8 +230,8 @@ workflow openAccount {
 | The result type is an `X id`, `string`, `int`, `long` or `bool`, the workflow itself (`return this`, its instance state — a correlated workflow only, `loom.workflow-return-this-uncorrelated`), or an expected failure `T or E` (below).  A value object / decimal / money / datetime result needs a wire projection the route doesn't have yet — return it inside a payload | `loom.workflow-return-type-unsupported` |
 | The returned value is assignable to the declared type | `loom.workflow-return-type-mismatch` |
 | A `: T` needs a terminal `return`, and a `return` needs a `: T` | `loom.workflow-return-missing` / `loom.workflow-return-untyped` |
-| `return` is the last top-level statement (not nested in `if` / `for`, not mid-body) — or, for a `T or E` result, the last statement of every arm of a terminal `match` | `loom.workflow-return-not-last` |
-| Only the create the `POST` route serves may declare one — not an event-triggered `create(e: E) by …`, not a named create beside the unnamed one | `loom.workflow-return-no-caller` |
+| `return` is the last top-level statement (not nested in `if` / `for`, not mid-body) — or the last statement of every branch of a final `if let … else` or `match` | `loom.workflow-return-not-last` |
+| Only a command-triggered create may declare one, not an event-triggered `create(e: E) by …` | `loom.workflow-return-no-caller` |
 | An `persistedAs: eventLog` workflow's create may only `emit`, so it declares no result | `loom.workflow-return-event-sourced` |
 
 ::: tabs backend
@@ -333,7 +336,41 @@ The answer is the operation's `or E` translation: a success variant answers **20
 
 **An error answer rolls the whole command back** (D-FAILURE-MODEL).  The block is ONE transaction, with or without `transactional`: the rows its commands saved, the saga row, outbox / audit / provenance rows and the error arm's own sends (the `Note` above) are discarded, and no event is dispatched — neither the workflow's `emit`s nor the aggregates' events.  A success commits, then dispatches.
 
-The body answers once, after the `match`: lowering keeps each arm's statements in the statement `match` and answers a value `match` over the same subject, so an arm's `return` may read the arm's binding and the lets declared before the `match`, not a `let` declared inside the arm (`loom.workflow-return-not-last#arm-local-let`; `loom.handler-return-not-last#arm-local-let` on a handler).  A union with no `error` variant stays a transport shape out of place (`loom.union-position`), and an `on(…)` reactor, an event-triggered or named create, and an `persistedAs: eventLog` workflow keep refusing a result.
+The body answers once, after the `match`: lowering keeps each arm's statements in the statement `match` and answers a value `match` over the same subject.  An arm's `return` reads the arm's binding and its own lets, and may itself answer a `match`.  A create whose union has no `error` variant is refused (`loom.union-position`).  A `commandHandler` or `queryHandler` may have one, but only to pass on a result that already is the union (`let r = t.resolve(kind)  return r`); a variant it builds itself would carry no tag and is refused with the same code.  An `on(…)` reactor, an event-triggered create, and an `persistedAs: eventLog` workflow keep refusing a result.
+
+A plain result answers from its branches too, and so does a final `if let … else`; a branch may end in `notFound` or `fail` instead.  That makes a create idempotent with nothing but `unique`:
+
+```ddd
+aggregate Order is optimisticallyConcurrent {
+  key: string
+  customer: string
+  unique (key)
+  create(key: string, customer: string) { }
+}
+commandHandler Place(cmd: PlaceOrder): Order id {
+  if let existing = Order.findBy(key: cmd.key) {
+    return existing.id
+  } else {
+    let placed = Order.create(key: cmd.key, customer: cmd.customer)
+    return placed.id
+  }
+}
+```
+
+```ts
+// sales/dispatch.ts (node)
+let __from_placed!: Order;
+const existing = await orders.findByKey(cmd.key);
+if (existing === null) {
+  const placed = Order.create({ key: cmd.key, customer: cmd.customer });
+  await orders.save(placed);
+  __from_placed = placed;
+}
+const placed = __from_placed;
+return existing !== null ? existing.id : placed.id;
+```
+
+Two requests that race on one key leave one row: the later insert breaks the `unique` rule and answers 409 (`problem.unique-conflict`), and its retry answers the stored record.  A frozen platform refuses a body that answers this way (`loom.target-frozen-unsupported`).
 
 ::: tabs backend
 == node
@@ -821,6 +858,29 @@ workflow fulfillment {
 
 The reactor lowers to a handler that **loads or allocates** the persisted saga-instance row by correlation key, then runs the body; a missing instance on an `on` reactor drops + logs `event_unrouted`. The per-context in-process dispatcher fans each emitted event to every matching reactor / starter.
 
+A workflow that declares both `create(e: X)` and `on(e: X)` is **start-or-continue**: `create` runs when the event's key has no instance, `on` when it has one, never both.
+
+```ddd
+workflow Restock {
+  itemId: Item id
+  restocks: int
+  create(e: Stocked) by e.item { restocks := 1 }
+  on(e: Stocked) by e.item { restocks := restocks + 1 }
+}
+```
+
+```ts
+// host/workflows.ts (node) — one listener, one transaction
+const __found = await loadRestock(db, __key);
+if (__found) {
+  await restockOnStockedApply(db, events, e);
+  return;
+}
+const state: RestockState = { itemId: __key, restocks: 0 };
+state.restocks = 1;
+await saveRestock(db, state);
+```
+
 ::: tabs backend
 == node
 ```ts
@@ -1047,7 +1107,7 @@ workflow settlement persistedAs: eventLog {
 }
 ```
 
-The fold rehydrates instance state from the stream; the `on` reactor folds the existing stream, runs, and appends the new events (filtered to the folded set) before re-dispatching them.
+The fold rehydrates instance state from the stream; the `on` reactor folds the existing stream, runs, and appends the new events (filtered to the folded set) before re-dispatching them. A command `create` does the same to the stream its key parameter names; one that emits a folded event with no parameter named like the id field is refused (`loom.workflow-create-correlation-unsupplied`).
 
 ::: tabs backend
 == node
@@ -1138,6 +1198,56 @@ The rules the compiler checks (`D-WORKFLOW-STEPS`):
 
 - A send runs now when the deployable hosts the record's context on the sending context's storage. A send never crosses deployables: another deployable is asked through its api (a `resource … kind: api` call inside a reaction, a durable listener) or told through an event it listens to. A send to another deployable is refused (`loom.workflow-send-outbox-unsupported`); a send to another database of the same deployable is not part of the block's transaction: it runs as one transaction in the target's database and commits there by itself, under a generated effect key whose stored result a re-run of the block returns instead of sending again. A `transactional` workflow cannot hold such a send (`loom.workflow-step-cross-storage`), and the `loom.effect-in-transaction` hint marks it.
 - A sent command's `requires` is checked against the workflow's caller, or the system principal in a reaction.
+
+## Rate limits
+
+`rateLimited(n, per: <duration>, by: <key>)` in the header of a `commandHandler`, `queryHandler` or workflow command `create` admits `n` calls per window for one value of `by:`, and answers 429 with `Retry-After` past it. It comes after the `requires` gates. A hand-written (`extern`) handler takes it too: the generated wrapper counts.
+
+```ddd
+commandHandler ImportOrders(cmd: Import)
+    requires currentUser.role == manager
+    rateLimited(5, per: hours(1), by: currentUser.id) {
+  …
+}
+```
+
+```ts
+// node
+if (!(currentUser.role === "manager")) throw new ForbiddenError(…);
+if (__entry) await openRateLimits(db, …).take("Sales.ImportOrders", String(currentUser.id), 5, 3600000);
+const __response = await db.transaction(async (tx) => { … });
+```
+
+- **What is counted.** Each request, once, where it enters: after every `requires` of the header, so a caller they refuse uses no quota, and ahead of the body's transaction, so a call whose body fails still counts. A handler a workflow reaches with `send` is not counted, because the workflow's own `create` is the entry. That is what `__entry` says: only the route sets it.
+- **The window** is `days(n)`, `hours(n)` or `minutes(n)`. Windows are fixed and aligned to the epoch, not sliding, so a caller can use one window's quota at its end and the next one's right after.
+- **The key** is one value that is never absent. An optional `by:` is refused, because every caller without it would share one quota. A declaration takes one clause (`loom.rate-limit-invalid`).
+- **Where it is kept.** The counters are the `__rate_limit` table of the deployable's own database, so a limit holds across its replicas.
+- **Where it may stand.** Anywhere else, and on a `create` an event starts, it is `loom.rate-limit-placement`: an event has no caller to refuse. Node renders it; a frozen backend refuses it (`loom.target-frozen-unsupported`).
+- **A clause nothing reaches.** A limit is counted only where a request enters, so a handler reached only by `send` never counts, and neither does an operation no routed handler calls. The clause then does nothing, and `loom.rate-limit-never-counted` warns.
+
+### On an operation or an aggregate
+
+A limit follows its operation, as a `requires` gate does. Every handler a route reaches counts each limited operation its body calls, whether `has handlers` wrote the handler or you did. It counts once per request, even when the body calls the operation in a loop. On an aggregate header the clause is one bucket shared by the public operations, crud's `update` among them; `create` and `destroy` are not operations and are not counted; to limit one, put the clause on its handler. An operation with its own clause uses that one instead.
+
+```ddd
+aggregate Report rateLimited(20, per: minutes(1), by: currentUser.id) has crud {
+  title: string
+  operation export() requires currentUser.role == agent rateLimited(5, per: hours(1), by: currentUser.id) { … }
+  operation rename(to: string) { title := to }   // counted in the aggregate's bucket
+}
+```
+
+```ts
+// node, dispatchExportReportCommand
+if (!(currentUser.role === "agent")) throw new ForbiddenError(…);
+if (__entry) await openRateLimits(db, …).take("Ops.Report.export", String(currentUser.id), 5, 3600000);
+const __response = await db.transaction(async (tx) => { … o.export(); … });
+```
+
+- **The key** reads only `currentUser`, because the call is counted before the row is loaded. To count by a field of the request, put the clause on the handler.
+- **The gates.** A gate that reads the request alone runs before the count. A gate that reads the row, and `when`, run in the body's transaction, after it, so a caller they refuse has used one call.
+- **Hand-written handlers.** The compiler cannot see what an `extern` body calls: put the clause on the `extern` handler itself.
+<!-- gate: `test/fixtures/corpus/rate-limited.ddd`, `test/ir/rate-limit.test.ts` -->
 
 ## `transactional` & isolation
 

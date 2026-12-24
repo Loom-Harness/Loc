@@ -20,7 +20,7 @@ An aggregate is read through its own name: `Order.get(id)`, `Order.all()`, `Orde
 | `Agg.all(<Criterion>(args), sort: […], page: {…})` | every row a criterion matches, in `sort:` order (paged with `page:` / by a paged `queryHandler`) | `T[]` |
 | `Agg.all(<Retrieval>(args), page: {…})` | every row a retrieval selects, in its declared order | `T[]` |
 | `Agg.all()` | every row — the paged list route and a `test e2e` read; a `let` over it in a body is refused (`loom.workflow-load-array-unsupported`), read the rows with `Agg.all(<Criterion>(args))` | `T[]` |
-| `Agg.remove(x)` | — deletes `x` (a write; it yields nothing) | — |
+| `Agg.remove(x)` | — deletes `x` (a write; it yields nothing), behind the aggregate's `destroy` gate; `x.destroy()` on a loaded row is the same delete | — |
 
 A `T?` read is an `if let` source, and a plain `let` binds it as `T?`. A trailing `ignoring …` widens one call past the capability filters (see [`ignoring`](#ignoring--capability-filter-bypass)). A name no verb spells — `Orders.byCode(c)` — is refused (`loom.workflow-unknown-repository-method` in a workflow, an unresolved member elsewhere).
 
@@ -395,7 +395,7 @@ The rules:
 
 - **Where it can read the database.** `exists` is admitted where a predicate is compiled into a query — a `criterion` read through `Agg.all` / `Agg.find`, a `retrieval` `where`, a row `filter` — and in the gates above. Anywhere else (a `precondition`, an operation body, a private operation's gate, a `derived`, a page, a policy `read … requires` gate, a projection `where`) it is refused with `loom.exists-outside-query`.
 - **The gate belongs to the handler.** An operation whose `requires` or `when` holds an `exists` is gated by its own HTTP handler; the aggregate method has no repository. Calling it from a command handler or a workflow is refused (`loom.exists-outside-query`), because the call would run ungated.
-- **Same database.** The subquery reads the same database as the filtered row, so the quantified aggregate is declared in the same context, or in another context that every deployable hosting the enclosing context also hosts, on the same storage (`loom.exists-cross-context` otherwise). The other context's rows are read inside their own read scope, in a query and in an in-app gate alike: its tenant floor and row rules apply. A frozen target, MikroORM persistence and a context no deployable hosts keep the quantifier inside its own context.
+- **Same database.** The subquery reads the same database as the filtered row, so the quantified aggregate is declared in the same context, or in another context that every deployable hosting the enclosing context also hosts, on the same storage (`loom.exists-cross-context` otherwise). The other context's rows are read inside their own read scope, in a query and in an in-app gate alike: its tenant floor and row rules apply. A frozen target and a context no deployable hosts keep the quantifier inside its own context.
 - **Stored as plain rows.** In a query position, quantifying over the filtered row's own aggregate is refused (`loom.exists-unsupported`). In any position, so is either side being event-sourced, stored with `shape: document` / `embedded`, or part of an inheritance hierarchy.
 - **The row's fields are columns.** `s.<field>` and `s.<vo>.<sub>` read the quantified row's columns. The bare row (`s == x`), an intrinsic over its column (`s.name.trim()`) and date arithmetic over its column are refused by the queryable subset.
 
@@ -493,6 +493,8 @@ if (!(currentUser.role === "agent")) throw new ForbiddenError("Forbidden: list o
 ```
 
 A projection keeps its own header gate (`projection P requires <expr> { … }`).
+
+A read of another aggregate that asks whether a row of this one `exists` takes the gate too: see [What an `exists` tells](../auth.md#what-an-exists-tells).
 
 ## `criterion`
 
@@ -891,7 +893,7 @@ Enum.map(rows, fn record -> %{orderId: record.id, ref: record.ref, customerName:
 ```
 ::: end
 
-A `select` that names nothing resolvable is `loom.projection-select-unresolved`; a `where` outside the queryable subset is `loom.projection-where-not-queryable`.
+A `select` that may be absent cannot fill a required field: declare the field `T?` or give the value a fallback, `nick = e.nick ?? ""` (`loom.projection-select-optional`). A field read through a `join` is published nullable either way. A `select` that names nothing resolvable is `loom.projection-select-unresolved`; a `where` outside the queryable subset is `loom.projection-where-not-queryable`.
 
 ### Shorthand — the `select`-less form
 

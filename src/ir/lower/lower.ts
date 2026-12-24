@@ -78,6 +78,7 @@ import {
   isMigration,
   isNameRef,
   isObjectLit,
+  isObserveDecl,
   isOperation,
   isPayloadDecl,
   isPortDecl,
@@ -207,6 +208,7 @@ import {
   collectContextLevelCapabilities,
   collectFilters,
   collectObservers,
+  collectReadObservers,
   collectSavePreconditions,
   collectStamps,
   EMPTY_CONTEXT_CAPABILITIES,
@@ -237,10 +239,12 @@ import {
   lowerUnique,
   valueProperties,
 } from "./lower-members.js";
+import { addPatchOperations } from "./lower-patch.js";
 import { lowerRoles, subdomainPermissions } from "./lower-permissions.js";
 import { lowerPolicyRules } from "./lower-policy.js";
 import { lowerAdapter, lowerPort } from "./lower-port.js";
 import { lowerProjection } from "./lower-projection.js";
+import { lowerRateLimit } from "./lower-rate-limit.js";
 import { lowerRequirement, lowerSolution, lowerTestCase } from "./lower-requirements.js";
 import { lowerStatement } from "./lower-stmt.js";
 import {
@@ -331,7 +335,7 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
   }
   setAmbientEnumIndex(ambientEnumIndex);
   setComposedRoles(models);
-  setModelTextIndex(buildModelTextIndex(models));
+  setModelTextIndex(buildModelTextIndex(models), models);
   // Project-global index of TOP-LEVEL (ambient) helper `function`s —
   // declared at file root or inside a `system { }`, visible
   // workspace-wide.  Expression-form functions INLINE at every call site
@@ -1674,6 +1678,9 @@ function lowerContext(
     else if (isCommandHandler(m)) commandHandlers.push(lowerCommandHandler(m, env, ctx));
     else if (isQueryHandler(m)) queryHandlers.push(lowerQueryHandler(m, env, ctx));
   }
+  // A handler's `n.patch(cmd)` is an operation of the aggregate it patches.
+  addPatchOperations(aggregates, commandHandlers, payloads);
+  const readObservers = collectReadObservers(ctxCaps.readObserveDecls, env);
   // `policy {}` rules — a pure structural projection (`lower-policy.ts`);
   // composition is enrichment, validation phase ⑦.
   const {
@@ -1717,6 +1724,7 @@ function lowerContext(
     projections,
     retrievals,
     seeds,
+    ...(readObservers.length > 0 ? { readObservers } : {}),
     tests: contextTests,
     origin: originFor(ctx),
     policyReadLevels,
@@ -2011,6 +2019,11 @@ function lowerAggregate(
   // (consumed by every route/OpenAPI/page-object emitter) stays mutate-only.
   const creates = (agg.members.filter(isCreate) as Create[]).map((c) => lowerCreate(c, inner));
   const destroys = (agg.members.filter(isDestroy) as Destroy[]).map((d) => lowerDestroy(d, inner));
+  // `aggregate X rateLimited(…) { … }` — one bucket shared by the public
+  // operations, resolved onto each; an operation's own clause wins.
+  const shared = lowerRateLimit(agg.limits, inner, `${inner.ctx?.name}.${agg.name}`);
+  for (const op of operations)
+    if (op.visibility === "public" && !op.rateLimit) Object.assign(op, shared);
   const appliers = (agg.members.filter(isApply) as Apply[]).map((a) => lowerApply(a, inner));
   const tests = collectSubjectTests(agg.members.filter(isTestBlock), agg, inner);
   // Capability source nodes — read structurally from agg.members,
@@ -2021,6 +2034,7 @@ function lowerAggregate(
   const stamps = collectStamps(agg, inner, contextLevelCaps);
   const savePreconditions = collectSavePreconditions(agg, inner, contextLevelCaps);
   const observers = collectObservers(agg, inner, contextLevelCaps);
+  const readObservers = collectReadObservers(agg.members.filter(isObserveDecl), env);
   const capabilities = collectCapabilities(agg);
   return {
     name: agg.name,
@@ -2041,6 +2055,7 @@ function lowerAggregate(
     contextStamps: stamps,
     savePreconditions,
     ...(observers.length > 0 ? { observers } : {}),
+    ...(readObservers.length > 0 ? { readObservers } : {}),
     capabilities,
     persistedAs: menuValue(agg, "persistedAs") as "state" | "eventLog" | undefined,
     savingShape: layout.shape as import("../types/loom-ir.js").SavingShape | undefined,

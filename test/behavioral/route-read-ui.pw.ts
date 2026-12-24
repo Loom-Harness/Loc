@@ -10,6 +10,10 @@
 
 import { expect, test } from "./fixtures";
 
+// Both tests create a ticket in the one database, and "Home" compares a page
+// against a count read beforehand, so they run one after the other.
+test.describe.configure({ mode: "serial" });
+
 test("the Detail page renders the history its route answers", async ({ page }) => {
   const created = await page.request.post("/api/tickets", { data: { title: "Printer" } });
   expect(created.ok()).toBe(true);
@@ -25,6 +29,19 @@ test("the Detail page renders the history its route answers", async ({ page }) =
   // The page reads the route at its path, once the id is known.
   expect(asked.length).toBeGreaterThan(0);
   expect(asked.every((u) => u.includes(`/tickets/${id}/history`))).toBe(true);
+});
+
+test("an operation on the page refetches the history it reads from a route", async ({ page }) => {
+  const created = await page.request.post("/api/tickets", { data: { title: "Plotter" } });
+  const id = (await created.json()).id as string;
+
+  await page.goto(`/tickets/${id}`);
+  const entries = page.getByTestId("tickets-detail-history-timeline").locator("li");
+  await expect(entries).toHaveCount(1);
+  await page.getByTestId("tickets-op-close").click();
+  await page.getByTestId("tickets-op-close-submit").click();
+  // Without a reload: the write invalidates the route read.
+  await expect(entries).toHaveCount(2);
 });
 
 test("Home renders the KPI row its route answers", async ({ page }) => {

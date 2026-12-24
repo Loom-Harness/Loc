@@ -21,6 +21,7 @@ import type {
   Projection,
   Repository,
   Retrieval,
+  Statement,
   TypeAtom,
   TypeRef,
   ValueObject,
@@ -80,6 +81,21 @@ export const USER_SHAPE_NAME = "__User__";
  *  runtime defines (`src/util/observe-ambient.ts`). */
 export const COMMAND_TYPE: TypeIR = { kind: "entity", name: "Command", declKind: "synthetic" };
 
+/** The type of `served` in a read observer's body, a shape the generated
+ *  runtime defines like `Command`. */
+export const SERVED_TYPE: TypeIR = { kind: "entity", name: "Served", declKind: "synthetic" };
+
+/** What a local name in an `Env` is. */
+export type LocalKind =
+  | "param"
+  | "let"
+  | "lambda"
+  | "match-binding"
+  | "row"
+  | "persisted"
+  | "command"
+  | "served";
+
 export interface Env {
   /** The enclosing bounded context.  Undefined for `test e2e` blocks
    * that live at the system level, outside any context. */
@@ -111,7 +127,7 @@ export interface Env {
   locals: Map<
     string,
     {
-      kind: "param" | "let" | "lambda" | "match-binding" | "row" | "persisted" | "command";
+      kind: LocalKind;
       type: TypeIR;
       /** True when this local holds a repository union-find result — an
        *  absence-shaped runtime value (bare aggregate-or-absent, never the
@@ -243,6 +259,9 @@ export interface Env {
    *  local never repeats a name another block of the same body declares
    *  (C# refuses the shadowing). */
   bodyNames?: Set<string>;
+  /** In a body that answers from the branches of its last statement: the env
+   *  each branch ends in, by its statement list.  Shared by the whole body. */
+  branchEnvs?: Map<readonly Statement[], Env>;
 }
 
 export function newEnv(
@@ -263,7 +282,7 @@ export interface ResultGuard {
 export function withLocal(
   env: Env,
   name: string,
-  kind: "param" | "let" | "lambda" | "match-binding" | "row" | "persisted" | "command",
+  kind: LocalKind,
   type: TypeIR,
   opts?: { absenceUnion?: boolean; resultGuard?: ResultGuard },
 ): Env {
@@ -328,6 +347,7 @@ export interface ScopeCandidate {
     | "row"
     | "persisted"
     | "command"
+    | "served"
     | "property"
     | "derived"
     | "helper-fn"
@@ -795,6 +815,21 @@ export function findFunctionInEnv(env: Env, name: string): FunctionDecl | undefi
     for (const m of o.members) {
       if (isFunctionDecl(m) && m.name === name) return m;
     }
+  }
+  return inheritedFunction(env.aggregate, name);
+}
+
+/** The `function` called `name` that `agg` inherits, nearest ancestor first.
+ *  Enrichment brings every base function down to the concrete. */
+export function inheritedFunction(
+  agg: Aggregate | undefined,
+  name: string,
+): FunctionDecl | undefined {
+  const seen = new Set<Aggregate>();
+  for (let cur = agg?.superType?.ref; cur && !seen.has(cur); cur = cur.superType?.ref) {
+    seen.add(cur);
+    const fn = cur.members.find((m): m is FunctionDecl => isFunctionDecl(m) && m.name === name);
+    if (fn) return fn;
   }
   return undefined;
 }

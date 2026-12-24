@@ -119,6 +119,16 @@ export const LogEvents = {
   // leave a misconfigured `aud` / issuer with no trace in the log at all —
   // `debug`, because an expired token is routine traffic, not an incident.
   authTokenRejected: { event: "auth_token_rejected", level: "debug", fields: ["reason"] },
+  // A sign-in came back from the IdP and could not be finished: an unknown
+  // state, a refusal by the IdP, a failed exchange, or a token no cookie holds.
+  authSignInFailed: { event: "auth_sign_in_failed", level: "warn", fields: ["reason"] },
+  // The IdP gave no answer, a late one or a 5xx; the request was answered 503.
+  // `reason` is the innermost cause (ENOTFOUND, an untrusted certificate, …).
+  identityProviderUnavailable: {
+    event: "identity_provider_unavailable",
+    level: "error",
+    fields: ["host", "path", "reason"],
+  },
   // Sign-out could not revoke the refresh token at the IdP (unreachable, slow or
   // refused).  The browser is signed out; the token lives until it expires.
   authRevokeFailed: { event: "auth_revoke_failed", level: "warn", fields: ["reason"] },
@@ -310,15 +320,34 @@ export const LogEvents = {
   tenantPurgePlanned: {
     event: "tenant_purge_planned",
     level: "info",
-    fields: ["tenant_context", "database", "rows", "files", "files_kept", "kept", "not_covered"],
+    fields: [
+      "tenant_context",
+      "database",
+      "rows",
+      "files",
+      "files_kept",
+      "kept",
+      "unattributed",
+      "not_covered",
+    ],
   },
   /** The tenant purge job deleted a closed tenant's rows from one database and the
    *  files they held.  `rows` counts them by table, `files_kept` the files a row
-   *  outside the purge holds too, `kept` the rows left that still name the tenant, and `not_covered` names what the job does not reach. */
+   *  outside the purge holds too, `kept` the rows left that still name the tenant,
+   *  `unattributed` the lineage rows that name none, and `not_covered` names what the job does not reach. */
   tenantPurged: {
     event: "tenant_purged",
     level: "info",
-    fields: ["tenant_context", "database", "rows", "files", "files_kept", "kept", "not_covered"],
+    fields: [
+      "tenant_context",
+      "database",
+      "rows",
+      "files",
+      "files_kept",
+      "kept",
+      "unattributed",
+      "not_covered",
+    ],
   },
   /** The audit purge job deleted one database's audit entries and access records
    *  older than `cutoff`: `rows` counts them by table. */

@@ -2,6 +2,7 @@ import type { ExprIR } from "./expr.js";
 import type { Messaged, StmtIR } from "./stmt.js";
 import type { SensitivityTags, Sourced, TypeIR } from "./types.js";
 import type { StateFieldIR } from "./ui.js";
+import type { RateLimitIR } from "./workflow.js";
 
 /** A param's default seeds the scaffolded operation / workflow form's input
  *  (a default the target UI can't evaluate falls back to the type-zero seed);
@@ -75,6 +76,10 @@ export interface FieldIR extends Sourced, Defaulted, Masked {
    * redacted synthesized `inspect`; the wire is redacted by `mask unless`
    * (D-SENSITIVE-INSPECT-ONLY). */
   sensitivity?: SensitivityTags;
+  /** `sensitive(…) of <field>`: the `X id` field of the same row that names
+   *  whose data the value is.  Read through `dataSubject`
+   *  (`src/ir/plan/disclosures.ts`), which derives it when it is not written. */
+  subjectField?: string;
   /** Resolved access role.  Populated by `enrichLoomModel`; lowering
    * leaves this undefined when the source declared no modifier so
    * enrichment can apply its precedence (declared > default).
@@ -263,7 +268,14 @@ export interface FunctionIR {
 export type OperationKind = "create" | "mutate" | "destroy";
 
 export interface OperationIR extends Sourced, Returns {
+  /** The `rateLimited(…)` clause of its header, or its aggregate's (then one
+   *  bucket shared by the aggregate's operations).  The key reads the caller
+   *  only. */
+  rateLimit?: RateLimitIR;
   name: string;
+  /** The body says `patch(…)` (`src/language/patch-stmt.ts`): the parameters
+   *  it names are a partial update, any of which a request may leave out. */
+  patch?: true;
   /** Lifecycle kind discriminator.  `"mutate"` for the `operation`
    * keyword.  `agg.operations` only ever holds `"mutate"` actions; `"create"` /
    * `"destroy"` actions live in `agg.creates` / `agg.destroys`. */

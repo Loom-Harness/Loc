@@ -393,13 +393,11 @@ export const messages = {
     name: unknown;
     csName: unknown;
     channelName: unknown;
-    ctxName: unknown;
     carries: unknown;
   }) =>
-    `Deployable '${p.name}' lists channelSource '${p.csName}', but it neither ` +
-    `hosts channel '${p.channelName}'\`s owning context ('${p.ctxName}') nor ` +
-    `consumes any event it carries (${p.carries}). ` +
-    `This wiring routes nothing — remove it, or host a producing/consuming context.`,
+    `Deployable '${p.name}' lists channelSource '${p.csName}', but it neither hosts the ` +
+    `context of channel '${p.channelName}' nor listens to any event it carries (${p.carries}), ` +
+    `and no ui it serves listens to that channel. Remove it from \`channels:\`.`,
   "loom.datasource-binding-missing": (p: {
     name: unknown;
     ctxName: unknown;
@@ -510,13 +508,13 @@ export const messages = {
   // src/ir/validate/checks/workflow-checks.ts
   // ----------------------------------------------------------------------
   "loom.resource-verb-invalid": (p: {
-    name: unknown;
+    location: unknown;
     resourceName: unknown;
     verb: unknown;
     resourceKind: unknown;
-    resourceKind2: unknown;
+    verbs: unknown;
   }) =>
-    `workflow '${p.name}': '${p.resourceName}.${p.verb}(...)' — '${p.verb}' is not a valid verb for a ${p.resourceKind} resource.  Available: ${p.resourceKind2}.`,
+    `${p.location}: '${p.resourceName}.${p.verb}(...)' — '${p.verb}' is not a valid verb for a ${p.resourceKind} resource.  Available: ${p.verbs}.`,
   "loom.resource-verb-invalid#api-bound": (p: {
     location: unknown;
     resourceName: unknown;

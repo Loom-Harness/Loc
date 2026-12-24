@@ -124,6 +124,16 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     mission: "#7261",
   },
   {
+    code: "loom.observe-read-unsupported",
+    kind: "gap",
+    site: "src/ir/validate/checks/read-observe-checks.ts#validateReadObservers",
+    what:
+      "an `observe onRead | onDisclose` member (`is readAudited`, `is disclosureAudited`) a live " +
+      "backend hosts: no generated read runs one, so a model using it is refused rather than " +
+      "served unrecorded",
+    mission: "#7283",
+  },
+  {
     code: "loom.datasource-several-databases-unsupported",
     kind: "gap",
     site: "src/ir/validate/checks/workflow-send-checks.ts#checkDelivery",
@@ -798,18 +808,10 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     site: "src/language/validators/callable-sites.ts#checkDroppedParamDefaults",
     what:
       "a parameter default on a `domainService` operation, `commandHandler`, " +
-      "`queryHandler` or `function` — those lowerers pass `defaults: false`, so the default " +
+      "`queryHandler`, `function` or `projection` — those lowerers pass `defaults: false`, so the default " +
       "would be silently dropped and every generated signature would still require the " +
       "argument.  Lifting it is a capability change on every target, not a fix at one site",
     mission: "#7259",
-    verified: true,
-  },
-  {
-    code: "loom.tenancy-e2e-several-unsupported",
-    kind: "scope",
-    site: "src/ir/validate/checks/several-tenancies-checks.ts#validateSeveralTenancies",
-    what: "a `test e2e` block in a system with several tenancies: the generated suite signs in to one",
-    mission: "#7208",
     verified: true,
   },
   {

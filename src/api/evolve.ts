@@ -344,6 +344,13 @@ function diffSystems(
   for (const mig of evo.deltas) {
     for (const s of mig.steps) {
       if (s.op !== "dropForeignKey") continue;
+      // A key pointed at another table is replaced, not lost.
+      if (
+        mig.steps.some(
+          (a) => a.op === "addForeignKey" && a.table === s.table && a.schema === s.schema,
+        )
+      )
+        continue;
       wireChanges.push({
         entity: `table ${s.schema ? `${s.schema}.` : ""}${s.table}`,
         field: s.column,

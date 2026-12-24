@@ -14,6 +14,7 @@ import {
   type PackFormat,
   packFormatForBuiltin,
 } from "../util/builtin-formats.js";
+import { DEV_SCRAPE_TOKEN, RUNTIME_ENV } from "../util/runtime-wire-names.js";
 import { LANGUAGE_VERSION } from "../util/toolchain-version.js";
 
 export type StarterPlatform = "node" | "dotnet" | "elixir" | "java" | "python";
@@ -434,6 +435,10 @@ auth {
 }
 \`\`\`
 
+\`docker compose up\` then brings a dev Keycloak with a \`demo\`/\`demo\` user, at
+\`http://keycloak.localhost:8081\` on a node backend; if your browser does not
+resolve that name (Safari), add \`127.0.0.1 keycloak.localhost\` to \`/etc/hosts\`.
+
 An \`auth\` block is **deny-by-default** unless it says otherwise: every
 client-reachable command (operations, creates, destroys, workflow starters and
 handlers) and every *declared* read (repository finds, projections) must carry
@@ -475,7 +480,9 @@ authorization layer (\`permissions\`, \`policy\`, \`mask unless\`).
 /** README § for `--template tenant`, which ships signed-in. */
 const TENANT_README_SECTION = `## Sign in
 
-The stack includes a development Keycloak (port 8081).  Sign in at the
+The stack includes a development Keycloak, at \`http://keycloak.localhost:8081\`
+on a node backend; if your browser does not resolve that name (Safari), add
+\`127.0.0.1 keycloak.localhost\` to \`/etc/hosts\`.  Sign in at the
 frontend as one of these (each password is the user name):
 
 | User | Organization | \`manage\` permission |
@@ -506,6 +513,16 @@ needs a \`requires\` gate (the \`policy\` lines in \`main.ddd\`).
 See https://github.com/Loom-Harness/loc/blob/main/docs/tenancy.md and
 https://github.com/Loom-Harness/loc/blob/main/docs/auth.md.
 `;
+
+/** Where the README sends a reader for the whole API.  The node backend
+ *  serves its OpenAPI document to the scrape token alone. */
+function surfaceLine(platform: StarterPlatform, port: number): string {
+  const served =
+    platform === "node"
+      ? `\`curl -H 'Authorization: Bearer ${DEV_SCRAPE_TOKEN}' localhost:${port}/openapi.json\`\n(the \`${RUNTIME_ENV.scrapeToken}\` in docker-compose.yml)`
+      : "`GET /openapi.json`";
+  return `The full surface is in \`contracts/api.openapi.json\` once generated, and\nserved at ${served}.`;
+}
 
 /** The project README — platform-aware run instructions. */
 export function renderReadme(opts: {
@@ -558,7 +575,7 @@ ${frontendLine}
 Every REST route is mounted under \`/api\`, named by the aggregate's
 snake_cased plural — \`curl localhost:${backendPort}/api/<aggregates>\`, e.g. a
 \`Project\` aggregate serves \`GET /api/projects\` and \`GET /api/projects/{id}\`.
-The full surface is always \`GET /openapi.json\`.
+${surfaceLine(opts.platform, backendPort)}
 
 ## Edit the model
 

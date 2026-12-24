@@ -33,7 +33,12 @@ import type { FormFieldVM } from "../../_frontend/view-models.js";
 import { isBuiltinFrozenPack } from "../../_packs/pack-defects.js";
 import { FIELD_ERROR_TEXT, prepareFormFieldVM } from "../form-fields-vm.js";
 import { GIVE_UP_SENTINEL, giveUp } from "../give-up.js";
-import { opDialogChrome, operationToastName, sentenceChromeName } from "../i18n-chrome.js";
+import {
+  opDialogChrome,
+  operationToastName,
+  opGateReasonName,
+  sentenceChromeName,
+} from "../i18n-chrome.js";
 import {
   localizedNamedAttr,
   localizedNamedText,
@@ -932,13 +937,21 @@ function emitFormOfAggregate(
     onSubmitJs,
   });
   const slug = routeSegmentFor(agg.name);
+  // `then:` replaces the default of opening the new record.
+  const thenArg = namedArgValue(call, "then");
+  const redirectStmt =
+    thenArg && onSubmitJs === null
+      ? emitActionThen(thenArg, ctx)
+      : `navigate(\`/${slug}/\${created.id}\`)`;
   return renderFormOfPrimitive(ctx, call, depth, testidNamespace, prepared.fieldHtmls, onSubmitJs, {
-    mutationCall: "const created = await create.mutateAsync(values);",
+    mutationCall: thenArg
+      ? "await create.mutateAsync(values);"
+      : "const created = await create.mutateAsync(values);",
     successMessage:
       onSubmitJs === null
         ? localizedPageChromeValue(ctx, sentenceChromeName("created", agg.name))
         : "",
-    redirectStmt: `navigate(\`/${slug}/\${created.id}\`)`,
+    redirectStmt,
     submitPendingExpr: "create.isPending",
     submitLabel: opModelText(ctx, home, agg.name, "create")?.markup ?? "Create",
   });
@@ -1469,7 +1482,7 @@ export function emitModal(
     gateDisabled: triggerDisabled ?? gate?.disabledExpr,
     gateReason:
       triggerDisabled !== undefined
-        ? localizedPageChromeValue(ctx, "opNotAllowed")
+        ? localizedPageChromeValue(ctx, opGateReasonName(ctx.pack.manifest.sentenceChrome))
         : gate?.reasonExpr,
   });
   // The `when` gate above DISABLES the trigger (the state may change); a

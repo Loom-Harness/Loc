@@ -22,6 +22,7 @@ import {
 } from "../../../platform/target-facts.js";
 import { parseBuiltinDesignRef } from "../../../util/builtin-formats.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
+import { upperFirst } from "../../../util/naming.js";
 import {
   FRAME_PRIMITIVES,
   POST_FREEZE_CONSTRUCTS,
@@ -65,7 +66,9 @@ import {
   isScaffoldedQueryRead,
   readsQueryProjection,
 } from "../../plan/query-projection-reads.js";
+import { declaredReadObservers } from "../../plan/read-observers.js";
 import { scopedReferences } from "../../plan/ref-scope.js";
+import { mergePatchArgs, requestSlotOf } from "../../plan/request-slot.js";
 import { resolveRoute, routeContext, routedStart, sentBody } from "../../plan/route-handler.js";
 import { rowRuledEvents } from "../../plan/row-ruled-events.js";
 import { servedRows } from "../../plan/served-rows.js";
@@ -96,9 +99,9 @@ import { hasParamTerm } from "../../util/param-term.js";
 import { uiSignOutHosts } from "../../util/sign-out-effect.js";
 import { isPrincipalRoleRead } from "../../util/system-principal.js";
 import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
-import { walkExprDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
+import { walkExprDeep, walkStmtsDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
 import { forApiRead, isNeverRead } from "../../util/wire-access.js";
-import { commandCreateEntryResult } from "../../util/workflow-command-route.js";
+import { commandCreateEntryResult, commandStarts } from "../../util/workflow-command-route.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { foreignExists, guardedOpCalls } from "./exists-checks.js";
 import type { ConstructUse } from "./target-capability-checks.js";
@@ -259,6 +262,17 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
               origin: undefined,
             },
           ];
+    },
+  },
+  "arg:createFormThen@ui": {
+    label: "`CreateForm`'s `then:`",
+    ui: (ui) => {
+      const uses: ConstructUse[] = [];
+      forEachUiExpr(ui, ({ expr, source }) => {
+        if (expr.kind === "call" && expr.name === "CreateForm" && expr.argNames?.includes("then"))
+          uses.push({ what: source, source, origin: expr.origin });
+      });
+      return uses;
     },
   },
   "audit:nestedCall@commandHandler": {
@@ -520,6 +534,23 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       return [...uses.values()];
     },
   },
+  "gate:rateLimited@entry": {
+    label: "a `rateLimited` clause",
+    backend: (ctx) =>
+      [
+        ...ctx.commandHandlers,
+        ...(ctx.queryHandlers ?? []),
+        ...ctx.workflows.flatMap((w) => w.creates.map((c) => ({ ...c, name: w.name }))),
+        ...ctx.aggregates.flatMap((a) =>
+          a.operations.map((op) => ({ ...op, name: `${a.name}.${op.name}` })),
+        ),
+      ]
+        .filter((h) => h.rateLimit)
+        .map((h) => ({
+          what: `'${ctx.name}.${h.name}' (its \`rateLimited\` clause)`,
+          source: `${ctx.name}/${h.name.replace(".", "/")}`,
+        })),
+  },
   "gate:read@resource": {
     label: "a read gate on a resource (`policy { read <resource> requires … }`)",
     backend: (ctx, sys) => {
@@ -670,6 +701,17 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         source: `${ctx.name}/${a.name}`,
         origin: a.origin,
       })),
+  },
+  "member:observeRead@context": {
+    label: "an `observe onRead | onDisclose` member (`is readAudited`, `is disclosureAudited`)",
+    backend: (ctx) =>
+      declaredReadObservers(ctx)
+        .slice(0, 1)
+        .map(({ observer, aggregate }) => ({
+          what: aggregate ? `aggregate '${aggregate.name}'` : `context '${ctx.name}'`,
+          source: aggregate ? `${ctx.name}/${aggregate.name}` : ctx.name,
+          origin: observer.origin ?? aggregate?.origin ?? ctx.origin,
+        })),
   },
   "name:keyword@member": {
     label: "a member named by a keyword or contract verb (`operation find()`, `enum E { type }`)",
@@ -921,6 +963,23 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       return uses;
     },
   },
+  "result:branchReturn@entry": {
+    label: "a body that answers from the branches of its last statement",
+    backend: (ctx) => [
+      ...[...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]
+        .filter((h) => h.branchAnswer)
+        .map((h) => ({
+          what: `handler '${ctx.name}.${h.name}'`,
+          source: `${ctx.name}/handler/${h.name}`,
+        })),
+      ...ctx.workflows
+        .filter((wf) => wf.creates.some((c) => c.branchAnswer))
+        .map((wf) => ({
+          what: `workflow '${ctx.name}.${wf.name}'`,
+          source: `${ctx.name}/workflow/${wf.name}`,
+        })),
+    ],
+  },
   "result:declaredError@externHandler": {
     label: "a declared error (`T or E`) on a hand-written (`extern`) handler",
     backend: (ctx) =>
@@ -948,6 +1007,47 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           source: `${ctx.name}/handler/${h.name}`,
         })),
   },
+  "result:nestedMatch@return": {
+    label: "a returned `match` with a `match` or a union-typed value in an arm",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      eachContextBody(ctx, {}, (b) => {
+        if (b.form !== "stmts") return;
+        let nested = false;
+        for (const top of b.stmts) {
+          walkStmtsDeep(top, (s) => {
+            if (s.kind === "return" && s.armVariants?.some((v) => v.arms)) nested = true;
+          });
+        }
+        if (nested) {
+          const kind = b.kind === "domain-service" ? "domain service" : "operation";
+          uses.push({
+            what: `${kind} '${b.source.replaceAll("/", ".")}'`,
+            source: b.source,
+          });
+        }
+      });
+      const entries: [string, string, EntryResult | undefined][] = [
+        ...[...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]
+          .filter((h) => !h.extern)
+          .map((h): [string, string, EntryResult | undefined] => [
+            "handler",
+            h.name,
+            entryResult(h),
+          ]),
+        ...ctx.workflows.map((wf): [string, string, EntryResult | undefined] => [
+          "workflow",
+          wf.name,
+          commandCreateEntryResult(wf),
+        ]),
+      ];
+      for (const [kind, name, er] of entries) {
+        if (!er?.leaves.some((l) => l.nested)) continue;
+        uses.push({ what: `${kind} '${ctx.name}.${name}'`, source: `${ctx.name}/${kind}/${name}` });
+      }
+      return uses;
+    },
+  },
   "result:perArmMatch@entry": {
     label: "an answered `match` whose arms yield different variants of a `T or E` result",
     backend: (ctx) => [
@@ -964,6 +1064,22 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           source: `${ctx.name}/workflow/${wf.name}`,
         })),
     ],
+  },
+  "route:namedStart@workflow": {
+    label: "a named command `create` beside the workflow's own start",
+    backend: (ctx) =>
+      (ctx.workflows ?? []).flatMap((wf) => {
+        const named = commandStarts(wf).flatMap((s) => (s.beside ? [s.beside] : []));
+        return named.length === 0
+          ? []
+          : [
+              {
+                what: `workflow '${wf.name}' (create ${quoted(named)})`,
+                source: `${ctx.name}/${wf.name}`,
+                origin: wf.origin,
+              },
+            ];
+      }),
   },
   "route:workflowStart@api": {
     label: "a `send` route that starts a workflow (a record a workflow `create` catches)",
@@ -1069,6 +1185,53 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         }
       });
       return [...uses.values()];
+    },
+  },
+  "stmt:patch@operationBody": {
+    label:
+      "`n.patch(cmd)`, an `update` that does more than gate and `patch(…)`, or an `update(cmd)` with a command other than the operation's own request",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      eachContextBody(ctx, {}, (b) => {
+        if (b.kind === "command-handler" && b.form === "workflow") {
+          const name = `${ctx.name}.${b.decl.name}`;
+          const source = `${ctx.name}/${b.decl.name}`;
+          for (const top of b.stmts) {
+            walkWorkflowStmtsDeep(top, (st) => {
+              if (st.kind !== "op-call") return;
+              const patched = mergePatchArgs(ctx, st);
+              if (!patched) return;
+              // The frozen request schemas know presence only for the request
+              // a scaffold writes, with every parameter in it.
+              const record = ctx.payloads.find((p) => p.name === patched[0]?.record);
+              const slot = record ? requestSlotOf(ctx, record) : undefined;
+              const own = slot?.kind === "operation" && slot.operation?.name === st.op;
+              if (own && !patched.some((a) => a.unsent)) return;
+              // A private patch operation is the author's `n.patch(cmd)`.
+              const call = record && st.op === `patch${upperFirst(record.name)}` ? "patch" : st.op;
+              uses.push({ what: `'${name}' \`${st.target}.${call}(…)\``, source });
+            });
+          }
+        }
+        if (b.kind === "operation" && b.form === "stmts" && b.decl.patch && b.aggregate) {
+          const onlyPatches = b.stmts.every(
+            (s) =>
+              s.kind === "requires" ||
+              (s.kind === "assign" &&
+                s.value.kind === "ref" &&
+                s.value.refKind === "param" &&
+                s.target.segments.length === 1 &&
+                s.target.segments[0] === s.value.name),
+          );
+          if (onlyPatches) return;
+          uses.push({
+            what: `'${ctx.name}.${b.aggregate.name}.update'`,
+            source: `${ctx.name}/${b.aggregate.name}`,
+            origin: b.aggregate.origin,
+          });
+        }
+      });
+      return uses;
     },
   },
   "stmt:settle@e2e": {

@@ -225,6 +225,10 @@ export const messages = {
   }) =>
     `projection '${p.name}': 'select ${p.field} = …' fills no declared field, so the value is ` +
     `never read and the declared row is left unfilled. Declared fields: ${p.declared}.`,
+  "loom.projection-select-optional": (p: { name: unknown; field: unknown; type: unknown }) =>
+    `projection '${p.name}': 'select ${p.field} = …' may be absent, but '${p.field}: ${p.type}' is ` +
+    `required, so a row without the value would answer null against its own schema. Declare ` +
+    `'${p.field}: ${p.type}?', or give the select a fallback (\`… ?? <value>\`).`,
   "loom.projection-select-unresolved": (p: {
     name: unknown;
     field: unknown;
@@ -395,6 +399,24 @@ export const messages = {
     `A projection fold must be a pure, replayable function of the event — ` +
     `assignments and 'let' only.  To read a repository or emit, use a reactor ` +
     `('on(e: Event)' in a workflow) instead.`,
+
+  // ----------------------------------------------------------------------
+  // src/ir/validate/checks/projection-read-gate-checks.ts
+  // ----------------------------------------------------------------------
+  "loom.projection-skips-read-gate": (p: { name: unknown; aggregate: unknown; gate: unknown }) =>
+    `projection '${p.name}' reads aggregate '${p.aggregate}', which \`policy { read ${p.aggregate} ` +
+    `requires ${p.gate} }\` guards, and declares no \`requires\` of its own, so its route would ` +
+    `serve those rows to callers the policy refuses. Repeat that gate on the projection header ` +
+    `(\`projection ${p.name} requires …\`), or write \`requires true\` to publish it on purpose.`,
+  "loom.projection-skips-read-gate#gated-source": (p: {
+    name: unknown;
+    kind: unknown;
+    source: unknown;
+  }) =>
+    `projection '${p.name}' reads ${p.kind} '${p.source}', whose own \`requires\` guards its rows, ` +
+    `and declares none, so its route would serve those rows to callers '${p.source}' refuses. ` +
+    `Repeat the \`requires\` of '${p.source}' on the header of '${p.name}', or write ` +
+    `\`requires true\` to publish it on purpose.`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/query-checks.ts

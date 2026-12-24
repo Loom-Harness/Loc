@@ -104,7 +104,7 @@ describe("typescript generator — paged reads (P3b)", () => {
     expect(api).toContain("page: z.coerce.number().int().min(1).max(1000000).default(1),");
     expect(api).toContain("pageSize: z.coerce.number().int().min(1).max(500).default(20),");
     expect(api).toContain('sort: z.enum(["id", "code", "region", ""]).default("id"),');
-    expect(api).toContain('dir: z.string().default("asc")');
+    expect(api).toContain('dir: z.enum(["asc", "desc", ""]).default("asc")');
     // Handler passes the controls through and maps page items via toWire.
     expect(api).toContain(
       "const result = await warehouses.all(query.page, query.pageSize, query.sort, query.dir);",

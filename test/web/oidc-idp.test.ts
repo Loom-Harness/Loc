@@ -25,7 +25,7 @@ const EXAMPLE = readFileSync(
   path.resolve(__dirname, "../../web/src/examples/oidc-auth-system.ddd"),
   "utf8",
 );
-const ISSUER = "http://host.docker.internal:8081/realms/desk";
+const ISSUER = "http://keycloak.localhost:8081/realms/desk";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 async function exampleSetup() {
@@ -426,6 +426,18 @@ describe("followNavigation — the sign-in redirect chain", () => {
     expect(
       await followNavigation("/api/auth/login", { ...deps, choosePersona: async () => null }),
     ).toEqual({ kind: "cancelled" });
+  });
+
+  it("walks sign-out through the provider's logout endpoint back to the app", async () => {
+    const end = `${ISSUER}/protocol/openid-connect/logout?client_id=desk-app&post_logout_redirect_uri=${encodeURIComponent("http://localhost:3001/")}`;
+    const out = await followNavigation("/api/auth/logout", {
+      dispatch: async () => res(302, { location: end }),
+      issuers: [ISSUER],
+      apiBase: "/api",
+      choosePersona: async () => expect.unreachable("sign-out shows no login page"),
+      authorize: async () => "",
+    });
+    expect(out).toEqual({ kind: "app", path: "/" });
   });
 
   it("reports a backend error instead of landing on the app", async () => {

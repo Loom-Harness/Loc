@@ -59,10 +59,10 @@ describe("Hono workflow own-state — numeric state crosses the persistence boun
         `type OrderFulfillmentState = Omit<${rowType}, "total" | "rate" | "orderId"> & { total: Decimal; rate: number; orderId: Ids.OrderId };`,
       );
       expect(wf).toContain(
-        "return row ? ({ ...row, total: new Decimal(row.total), rate: Number(row.rate) } as OrderFulfillmentState) : undefined;",
+        'return row ? { ...(row as typeof row & Pick<OrderFulfillmentState, "orderId">), total: new Decimal(row.total), rate: Number(row.rate) } : undefined;',
       );
       expect(wf).toContain(
-        `const row: ${rowType} = { ...state, total: state.total.toFixed(4, Decimal.ROUND_HALF_EVEN), rate: String(state.rate) };`,
+        `return { ...state, total: state.total.toFixed(4, Decimal.ROUND_HALF_EVEN), rate: String(state.rate) };`,
       );
       expect(wf).toContain('total: new Decimal("0"), rate: 0 }');
       const start = wf.slice(wf.indexOf("orderFulfillmentStartOrderPlaced"));

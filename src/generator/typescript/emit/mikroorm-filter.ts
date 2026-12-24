@@ -16,14 +16,14 @@ import {
   idColumnVsTenantColumn,
 } from "../../../ir/util/current-tenant.js";
 import { isParamTerm } from "../../../ir/util/param-term.js";
-import { principalTerm } from "../../../ir/util/principal-term.js";
+import { principalMembership, principalTerm } from "../../../ir/util/principal-term.js";
 import { refCollectionFieldName } from "../../../ir/util/ref-collection.js";
 import { guidFromStringSelfScope } from "../../../ir/util/tenant-stance.js";
 import { intrinsicFor, intrinsicKey, isQueryableBoolIntrinsic } from "../../../util/intrinsics.js";
 import { nestedKey, snake } from "../../../util/naming.js";
 import { MAKE_INTERVAL_ARG, temporalInterval } from "../../_expr/pg-interval.js";
 import { pgRoundHalfEven } from "../../_expr/pg-intrinsics.js";
-import { renderPrincipalTest } from "../../_expr/principal-term.js";
+import { renderPrincipalMembership, renderPrincipalTest } from "../../_expr/principal-term.js";
 import { QueryEmissionRefusal, refuseOutOfVocabulary } from "../../_expr/target.js";
 import { spellMarkers } from "../../_imports/symbol.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
@@ -31,7 +31,11 @@ import { isReservedIdent } from "../../sql-reserved.js";
 import { columnTypeOf, filterOperand, isTextOperandColumn, mayBeNull } from "../filter-operand.js";
 import { TS_INTRINSIC_RENDERERS } from "../render-expr.js";
 import { documentWriteScopeBody, writeScopeDeniesAll } from "../repository-document-builder.js";
-import { GUID_CLAIM_RE_LITERAL, renderParamTerm } from "../repository-find-predicate.js";
+import {
+  GUID_CLAIM_RE_LITERAL,
+  hostedAggregatesWith,
+  renderParamTerm,
+} from "../repository-find-predicate.js";
 import { T } from "../ts-symbols.js";
 import { tsNotFoundThrow } from "../wire-policy-ts.js";
 
@@ -553,6 +557,9 @@ function predicateEntry(
     });
     if (test !== null) return `[${T.raw}(${test} ? "1 = 1" : "1 = 0")]: []`;
   }
+  const held = principalMembership(inner);
+  if (held)
+    return `[raw(${renderPrincipalMembership(held, acc, (v) => filterValue(v, acc))} ? "1 = 1" : "1 = 0")]: []`;
   if (inner.kind === "binary" && (inner.op === "==" || FILTER_OP[inner.op] !== undefined)) {
     return comparisonEntry(inner, acc);
   }
@@ -770,7 +777,12 @@ function rawPredicateEntry(e: ExprIR, acc: string, aggs: readonly EnrichedAggreg
 }
 
 function existsSql(e: Extract<ExprIR, { kind: "exists" }>, sc: ExistsSqlScope): string | null {
-  const inner = sc.aggs.find((a) => a.name === e.aggregate);
+  // The enclosing context's aggregate, else another hosted context's: MikroORM
+  // maps every context's tables into one schema, so the table name is enough.
+  const pool = sc.aggs.some((a) => a.name === e.aggregate)
+    ? sc.aggs
+    : (hostedAggregatesWith(e.aggregate) ?? []);
+  const inner = pool.find((a) => a.name === e.aggregate);
   if (!inner) return null;
   const alias = `loom_${snake(e.binding)}`;
   const rows = new Map(sc.rows);
@@ -787,14 +799,15 @@ function existsSql(e: Extract<ExprIR, { kind: "exists" }>, sc: ExistsSqlScope): 
     outer: alias,
     rows,
     acc: `${T.requireCurrentUser}()`,
+    aggs: pool,
     assocs: inner.associations ?? [],
   };
-  for (const pred of existsScopePredicates(inner.name, sc.aggs, e.ignoring)) {
+  for (const pred of existsScopePredicates(inner.name, pool, e.ignoring, { split: true })) {
     const t = rawPredicateSql(pred, own);
     if (t === null) return null;
     terms.push(t);
   }
-  const table = aggregateTableName(inner, sc.aggs);
+  const table = aggregateTableName(inner, pool);
   return `exists (select 1 from ${table} ${alias} where ${terms.map((t) => `(${t})`).join(" and ")})`;
 }
 
@@ -912,6 +925,11 @@ function rawPredicateSql(e: ExprIR, sc: ExistsSqlScope): string | null {
     case "literal":
       return e.lit === "bool" ? (e.value === "true" ? "1 = 1" : "1 = 0") : null;
     case "method-call": {
+      const held = principalMembership(e);
+      if (held) {
+        const test = renderPrincipalMembership(held, sc.acc, (v) => filterValue(v, sc.acc));
+        return test === null ? null : `\${${test} ? "1 = 1" : "1 = 0"}`;
+      }
       // `this.<refColl>.contains(x)` inside a quantifier's predicate: the join
       // table correlated to the filtered row, `x` a value or a quantified
       // row's column.
@@ -1020,7 +1038,7 @@ function mikroWriteScopeFilter(
   agg: EnrichedAggregateIR,
   aggs: readonly EnrichedAggregateIR[],
 ): string | null {
-  const guard = rowScopeWriteGuard(agg);
+  const guard = rowScopeWriteGuard(agg, { split: true });
   if (!guard) return null;
   return whereToMikroFilter(guard.predicate, AMBIENT_PRINCIPAL, agg.associations, aggs);
 }
@@ -1074,7 +1092,7 @@ export function mikroBlobGetByIdLines(agg: EnrichedAggregateIR, idVar: string): 
   }
   const pred = documentWriteScopeBody(agg, "found");
   const bind =
-    pred && rowScopeWriteGuard(agg)?.usesPrincipal
+    pred && rowScopeWriteGuard(agg, { split: true })?.usesPrincipal
       ? [`    const currentUser = requireCurrentUser();`]
       : [];
   return [

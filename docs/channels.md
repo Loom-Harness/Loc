@@ -51,7 +51,8 @@ system Acme {
   }
   subdomain Fulfilment {
     context Shipping has handlers {
-      aggregate Shipment is optimisticallyConcurrent, has crud { orderRef: Orders.Order id  status: string }
+      // `unchecked`: the order lives in another deployable, so the save stores the id as given
+      aggregate Shipment is optimisticallyConcurrent, has crud { orderRef: Orders.Order id unchecked  status: string }
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {          // starts on the foreign event
@@ -376,6 +377,38 @@ A deployable hosts the durable channels of at most one context: a second one
 brings a second `DeadLetter`, which the generated project cannot hold
 (`loom.hosted-type-name-collision`).
 
+To retry many at once, write a command handler over a filtered, paged read and
+a loop.  The filters are `DeadLetter`'s own fields, and the `precondition`
+requires at least one:
+
+```ddd
+criterion DeadLetterBy(type: string?, destination: string?) of DeadLetter =
+  (type == null || this.type == type) && (destination == null || this.destination == destination)
+command RetryDeadLettersCommand { type: string?  destination: string? }
+response Retried { retried: int  more: bool }
+commandHandler RetryDeadLetters(cmd: RetryDeadLettersCommand): Retried {
+  precondition cmd.type != null || cmd.destination != null
+  let letters = DeadLetter.all(DeadLetterBy(cmd.type, cmd.destination), page: { limit: 500 })
+  for letter in letters { letter.retry() }
+  return Retried { retried: letters.count, more: letters.count == 500 }
+}
+
+// in the api:
+route POST "/dead_letters/retry" send Orders.RetryDeadLettersCommand {
+  type: query "type", destination: query "destination"
+}
+```
+
+`POST /api/dead_letters/retry?type=OrderPlaced` answers
+`{ "retried": 500, "more": true }`; call it again while `more` is true.  The
+caller needs both grants: `read DeadLetter` for the read and `write
+DeadLetter` for each `retry()`.  Only the caller's tenant's rows are read, and a
+row already retried is no longer a dead letter, so a repeat counts none.  The
+read locks the rows it takes and skips rows another transaction holds, so two
+people retrying at once share the rows and neither counts the other's.
+
+A bulk discard is left out on purpose: it cannot be undone.
+
 On the other backends, replay a dead row by clearing its marker and its attempt
 count. The relay picks it up on the next poll:
 
@@ -540,7 +573,12 @@ context Catalog has handlers {
 ui Web { on Catalog.ProductNotice(e) { toast(e.text) } … }
 ```
 
-The producing replica hands the event to the broker only, and every replica, the producer included, consumes it back and writes it to its own browsers once (`channelPlan(...).streamedFromBroker`; node runs the consumer for it even when no server-side reactor listens).  Without such a binding the event reaches only the browsers connected to the replica that raised it, and the validator warns (`loom.ui-event-single-replica`).
+The producing replica hands the event to the broker only, and every replica, the producer included, consumes it back and writes it to its own browsers once (`channelPlan(...).streamedFromBroker`; node runs the consumer for it even when no server-side reactor listens). Over kafka, which hands a record to one member of a consumer group, each replica reads such a broadcast a second time in a group of its own (`<group>.browsers.<id>`) for its browsers, and the listeners' copy is not streamed (`fansOutToReplicas`).
+
+```ts
+// host/channels.ts
+await t.subscribe(b.address, `${b.group}.browsers.${randomUUID()}`, async (envelope) => publishRealtime(event));
+```  Without such a binding the event reaches only the browsers connected to the replica that raised it, and the validator warns (`loom.ui-event-single-replica`).
 
 ## Testing
 
@@ -568,6 +606,27 @@ the wiring validators (`loom.channelsource-unbound`,
 structural half.
 
 `loom.channel-consumer-unwired` also fires when the system declares no `channelSource` at all: a deployable that consumes a channel's events while the owning context runs on another deployable would never receive them (events only travel in-process).
+
+## Listing errors
+
+What a deployable lists in `channels:` has to match what it raises and listens
+to. Each mismatch is a compile error:
+
+```ddd
+deployable billing { platform: node, contexts: [Billing], channels: [ordersBus, auditBus] }
+```
+
+| Mistake | Diagnostic |
+|---|---|
+| a listened event reaches the deployable on no listed channel | `loom.channel-consumer-unwired` |
+| two listed channels carry a listened event, so it would arrive twice | `loom.channel-duplicate-carrier` |
+| the deployable raises an event on a broker-bound channel it does not list | `loom.channel-producer-unlisted` |
+| a listed channel the deployable neither publishes to (hosts its context), listens to, nor relays to a ui | `loom.deployable-channel-unrelated` |
+
+One pair is allowed: a durable channel (`retention: log` or `work`) beside a
+`delivery: broadcast` + `retention: ephemeral` one carrying the same event.  The
+durable one feeds the server listeners and the broadcast one feeds browsers. A channel no
+`channelSource` binds travels in-process only, so nothing has to list it.
 
 ## Event origin — the reactor's tenant across the outbox and the broker
 

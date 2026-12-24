@@ -6,8 +6,10 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
+import { backendProbeSets } from "../../src/conformance/model.js";
 import { DEMO_OTHER_TENANT_ID, DEMO_TENANT_ID } from "../../src/ir/util/demo-tenant.js";
 import { generateSystemFiles, generateSystemFilesFromProject } from "../_helpers/generate.js";
+import { buildLoomModel } from "../_helpers/ir.js";
 import { type Tenancy, twoTenancies } from "../_helpers/two-tenancies.js";
 
 type Options = NonNullable<Parameters<typeof twoTenancies>[1]>;
@@ -72,6 +74,34 @@ describe("a deployable of shared contexts only", () => {
   });
 });
 
+describe("the generated e2e suite", () => {
+  it("replays a block only on backends of its target's tenancy", async () => {
+    // The block calls no api, so nothing else narrows the replay.
+    const src = twoTenancies(["Clinic", "Lab"]).replace(
+      "\n}\nlanguage",
+      '\n  test e2e "x" against labs { settle }\n}\nlanguage',
+    );
+    const files = await generateSystemFiles(src);
+    const names = [...files.get("e2e/Health.e2e.test.ts")!.matchAll(/it\("(x against \w+)"/g)];
+    expect(names.map((m) => m[1])).toEqual(["x against labs"]);
+  });
+});
+
+describe("the conformance gate", () => {
+  it.each([
+    "Clinic",
+    "Lab",
+  ] as const)("%s: judges its deployable as in a one-tenancy system", async (tenancy) => {
+    const probes = async (names: readonly Tenancy[]) =>
+      backendProbeSets((await buildLoomModel(twoTenancies(names))).systems[0]!).find(
+        (p) => p.deployable === OWN[tenancy],
+      )!;
+    const both = await probes(["Clinic", "Lab"]);
+    expect(both.set.probes.length).toBeGreaterThan(5);
+    expect(both.set).toEqual((await probes([tenancy])).set);
+  });
+});
+
 describe("the bundled dev sign-in", () => {
   // Compose-only wiring: no booted tier reads the realm back.
   it("puts each demo user in its tenant in every tenancy", async () => {
@@ -96,9 +126,12 @@ describe("the tenancies declared in files of their own", () => {
   it("generate what one file does", async () => {
     // An event does not resolve from another file, or from another context of a
     // root-level subdomain, whatever the number of tenancies (#3537): the folds
-    // of the shared event and the founding listener stay out.
+    // of the shared event, the channel that brings it and the founding listener
+    // stay out.
     const one = twoTenancies(["Clinic", "Lab"])
       .replace(/projection \w+Countries keyed by country \{[\s\S]*?\n {6}\}/g, "")
+      .replace("    channels: [geoBus]\n", "")
+      .replace("    channels: [geoBus]\n", "")
       .replace(", founderRole: owner", "");
     const cut = (from: string, to: string): string => one.slice(one.indexOf(from), one.indexOf(to));
     const clinics = cut("  subdomain Clinics {", "  subdomain Labs {");

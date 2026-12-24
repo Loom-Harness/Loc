@@ -121,10 +121,13 @@ export const messages = {
     `out. Only the workflow's own bodies read it.`,
   "loom.mask-exposed#masked": (p: { vias: unknown }) =>
     `\`exposed(…)\` lets a value computed from '${p.vias}' leave here for readers who may not read that.`,
+  "loom.mask-exposed#rows": (p: { rows: unknown }) =>
+    `\`exposed(…)\` lets this read tell whether a row of '${p.rows}' exists to callers its read gate refuses.`,
   "loom.mask-exposed#asked":
     "`exposed(…)` accepts that this value is readable in clear in the event stream or on the broker.",
   "loom.mask-exposed-nothing":
     "`exposed(…)` accepts nothing here: the value inside is not computed from a `mask unless` or `secret` field, " +
+    "and asks for no row of an aggregate with a `policy { read … }` gate, " +
     "or this position answers nobody or is redacted already. Remove `exposed`.",
   "loom.mask-value-object-field#event": (p: { event: unknown; field: unknown }) =>
     `event '${p.event}' field '${p.field}' carries a value object with an \`internal\` or ` +

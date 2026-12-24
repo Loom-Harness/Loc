@@ -1193,14 +1193,14 @@ capability crud { note: string }
 system S { subdomain M { context C has handlers {
   aggregate Order has crud { code: string }
 } } }`,
+  // An OPTIONAL reference collection: the schema has no optional form of a
+  // join-table set, and JPA crashed demanding an association for it.
   // A channel with no `retention:` — the knob has no default.
   "loom.channel-retention-missing": `
 system S { subdomain M { context C {
   event E { order: string }
   channel Ch { carries: E  delivery: broadcast }
 } } }`,
-  // An OPTIONAL reference collection: the schema has no optional form of a
-  // join-table set, and JPA crashed demanding an association for it.
   "loom.collection-field-unpersisted": `
 system OptRefColl {
   subdomain S { context C {
@@ -6062,6 +6062,7 @@ system P {
     }`,
   ),
 
+  // A hand-written aggregate-shaped call on the reference pair.
   // --- hand-authored `area` identity (the clause census's `Area` fixture) --
   // All three arrived with the page-identity fix and are the next instance of
   // the pattern the lifecycle trio above records: a code landing on `main` with
@@ -7400,6 +7401,8 @@ const DRIVEN_ELSEWHERE: Record<string, string> = {
   "loom.migration-projection-column-start": "test/system/migration-projection-fill.test.ts",
   "loom.migration-projection-fill": "test/system/migration-projection-fill.test.ts",
   "loom.migration-stored-event": "test/system/migration-stored-events.test.ts",
+  "loom.migration-stored-json": "test/system/stored-json.test.ts",
+  "loom.migration-shared-table-rows": "test/system/stored-json.test.ts",
   // Phase ⑨, same reason: a declared enum value rename announces the JSON
   // places it cannot rewrite only on a generation that runs it, against a
   // BASELINE. The pointed-at file drives it on a document-shaped aggregate and

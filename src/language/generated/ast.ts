@@ -225,6 +225,8 @@ export type DddKeywordNames =
     | "on"
     | "onCreate"
     | "onDelete"
+    | "onDisclose"
+    | "onRead"
     | "onUpdate"
     | "operation"
     | "or"
@@ -254,6 +256,7 @@ export type DddKeywordNames =
     | "python"
     | "query"
     | "queryHandler"
+    | "rateLimited"
     | "raw"
     | "readonly"
     | "reply"
@@ -347,6 +350,7 @@ export interface ActionDecl extends langium.AstNode {
     audited: boolean;
     extern: boolean;
     gates: Array<Expression>;
+    limits: Array<RateLimit>;
     name: Name;
     params: Array<Parameter>;
     private: boolean;
@@ -359,6 +363,7 @@ export const ActionDecl = {
     audited: 'audited',
     extern: 'extern',
     gates: 'gates',
+    limits: 'limits',
     name: 'name',
     params: 'params',
     private: 'private',
@@ -436,6 +441,7 @@ export interface Aggregate extends langium.AstNode {
     isAbstract: boolean;
     legacyInheritanceUsing?: InheritanceLayout;
     legacyShape?: SavingShape;
+    limits: Array<RateLimit>;
     members: Array<AggregateMember>;
     name: string;
     persistedAs?: TruthKind;
@@ -450,6 +456,7 @@ export const Aggregate = {
     isAbstract: 'isAbstract',
     legacyInheritanceUsing: 'legacyInheritanceUsing',
     legacyShape: 'legacyShape',
+    limits: 'limits',
     members: 'members',
     name: 'name',
     persistedAs: 'persistedAs',
@@ -520,6 +527,7 @@ export interface Apply extends langium.AstNode {
     event: langium.Reference<EventDecl>;
     extern: boolean;
     gates: Array<Expression>;
+    limits: Array<RateLimit>;
     param: LooseName;
     private: boolean;
     when?: Expression;
@@ -532,6 +540,7 @@ export const Apply = {
     event: 'event',
     extern: 'extern',
     gates: 'gates',
+    limits: 'limits',
     param: 'param',
     private: 'private',
     when: 'when'
@@ -770,7 +779,7 @@ export function isBuilderEntry(item: unknown): item is BuilderEntry {
 }
 
 export interface CallArg extends langium.AstNode {
-    readonly $container: CallSuffix | LValue | MemberSuffix;
+    readonly $container: CallSuffix | LValue | MemberSuffix | RateLimit;
     readonly $type: 'CallArg';
     name?: CallArgName;
     value: Expression;
@@ -979,6 +988,7 @@ export interface CommandHandler extends langium.AstNode {
     extern: boolean;
     gates: Array<Expression>;
     isolation?: IsolationLevel;
+    limits: Array<RateLimit>;
     name: string;
     params: Array<Parameter>;
     private: boolean;
@@ -993,6 +1003,7 @@ export const CommandHandler = {
     extern: 'extern',
     gates: 'gates',
     isolation: 'isolation',
+    limits: 'limits',
     name: 'name',
     params: 'params',
     private: 'private',
@@ -1126,6 +1137,7 @@ export interface Create extends langium.AstNode {
     body: Array<Statement>;
     extern: boolean;
     gates: Array<Expression>;
+    limits: Array<RateLimit>;
     name?: Name;
     params: Array<Parameter>;
     private: boolean;
@@ -1138,6 +1150,7 @@ export const Create = {
     body: 'body',
     extern: 'extern',
     gates: 'gates',
+    limits: 'limits',
     name: 'name',
     params: 'params',
     private: 'private',
@@ -1306,6 +1319,7 @@ export interface Destroy extends langium.AstNode {
     body: Array<Statement>;
     extern: boolean;
     gates: Array<Expression>;
+    limits: Array<RateLimit>;
     name?: string;
     params: Array<Parameter>;
     private: boolean;
@@ -1318,6 +1332,7 @@ export const Destroy = {
     body: 'body',
     extern: 'extern',
     gates: 'gates',
+    limits: 'limits',
     name: 'name',
     params: 'params',
     private: 'private',
@@ -1353,6 +1368,7 @@ export interface DomainServiceOperation extends langium.AstNode {
     audited: boolean;
     extern: boolean;
     gates: Array<Expression>;
+    limits: Array<RateLimit>;
     name: Name;
     params: Array<Parameter>;
     private: boolean;
@@ -1366,6 +1382,7 @@ export const DomainServiceOperation = {
     audited: 'audited',
     extern: 'extern',
     gates: 'gates',
+    limits: 'limits',
     name: 'name',
     params: 'params',
     private: 'private',
@@ -1645,6 +1662,7 @@ export interface FunctionDecl extends langium.AstNode {
     body?: Expression;
     extern: boolean;
     gates: Array<Expression>;
+    limits: Array<RateLimit>;
     name: Name;
     params: Array<Parameter>;
     private: boolean;
@@ -1659,6 +1677,7 @@ export const FunctionDecl = {
     body: 'body',
     extern: 'extern',
     gates: 'gates',
+    limits: 'limits',
     name: 'name',
     params: 'params',
     private: 'private',
@@ -2746,23 +2765,25 @@ export interface ObserveDecl extends langium.AstNode {
     body: Array<Statement>;
     events: Array<ObserveEvent>;
     guard?: Expression;
+    tags: Array<string>;
 }
 
 export const ObserveDecl = {
     $type: 'ObserveDecl',
     body: 'body',
     events: 'events',
-    guard: 'guard'
+    guard: 'guard',
+    tags: 'tags'
 } as const;
 
 export function isObserveDecl(item: unknown): item is ObserveDecl {
     return reflection.isInstance(item, ObserveDecl.$type);
 }
 
-export type ObserveEvent = 'onCreate' | 'onDelete' | 'onUpdate';
+export type ObserveEvent = 'onCreate' | 'onDelete' | 'onDisclose' | 'onRead' | 'onUpdate';
 
 export function isObserveEvent(item: unknown): item is ObserveEvent {
-    return item === 'onCreate' || item === 'onUpdate' || item === 'onDelete';
+    return item === 'onCreate' || item === 'onUpdate' || item === 'onDelete' || item === 'onRead' || item === 'onDisclose';
 }
 
 export interface OgImageProp extends langium.AstNode {
@@ -2812,6 +2833,7 @@ export interface OnDecl extends langium.AstNode {
     event: langium.Reference<EventDecl>;
     extern: boolean;
     gates: Array<Expression>;
+    limits: Array<RateLimit>;
     param: LooseName;
     private: boolean;
     when?: Expression;
@@ -2825,6 +2847,7 @@ export const OnDecl = {
     event: 'event',
     extern: 'extern',
     gates: 'gates',
+    limits: 'limits',
     param: 'param',
     private: 'private',
     when: 'when'
@@ -2841,6 +2864,7 @@ export interface Operation extends langium.AstNode {
     body: Array<Statement>;
     extern: boolean;
     gates: Array<Expression>;
+    limits: Array<RateLimit>;
     name: Name;
     params: Array<Parameter>;
     private: boolean;
@@ -2854,6 +2878,7 @@ export const Operation = {
     body: 'body',
     extern: 'extern',
     gates: 'gates',
+    limits: 'limits',
     name: 'name',
     params: 'params',
     private: 'private',
@@ -3432,6 +3457,7 @@ export interface QueryHandler extends langium.AstNode {
     body: Array<Statement>;
     extern: boolean;
     gates: Array<Expression>;
+    limits: Array<RateLimit>;
     name: string;
     params: Array<Parameter>;
     private: boolean;
@@ -3445,6 +3471,7 @@ export const QueryHandler = {
     body: 'body',
     extern: 'extern',
     gates: 'gates',
+    limits: 'limits',
     name: 'name',
     params: 'params',
     private: 'private',
@@ -3454,6 +3481,21 @@ export const QueryHandler = {
 
 export function isQueryHandler(item: unknown): item is QueryHandler {
     return reflection.isInstance(item, QueryHandler.$type);
+}
+
+export interface RateLimit extends langium.AstNode {
+    readonly $container: ActionDecl | Aggregate | Apply | CommandHandler | Create | Destroy | DomainServiceOperation | FunctionDecl | OnDecl | Operation | QueryHandler | WorkflowCreateDecl;
+    readonly $type: 'RateLimit';
+    args: Array<CallArg>;
+}
+
+export const RateLimit = {
+    $type: 'RateLimit',
+    args: 'args'
+} as const;
+
+export function isRateLimit(item: unknown): item is RateLimit {
+    return reflection.isInstance(item, RateLimit.$type);
 }
 
 export type ReadLevel = 'local' | 'own';
@@ -3976,11 +4018,13 @@ export function isSensitivityCatalogue(item: unknown): item is SensitivityCatalo
 export interface SensitivityClause extends langium.AstNode {
     readonly $container: Property;
     readonly $type: 'SensitivityClause';
+    subject?: Name;
     tags: Array<string>;
 }
 
 export const SensitivityClause = {
     $type: 'SensitivityClause',
+    subject: 'subject',
     tags: 'tags'
 } as const;
 
@@ -4055,10 +4099,10 @@ export function isSlotType(item: unknown): item is SlotType {
     return reflection.isInstance(item, SlotType.$type);
 }
 
-export type SoftKeywordsExceptSort = 'abstract' | 'action' | 'adapter' | 'adapters' | 'against' | 'aggregate' | 'aggregates' | 'allow' | 'api' | 'app' | 'apps' | 'area' | 'asc' | 'at' | 'attachment' | 'audience' | 'audited' | 'auth' | 'bind' | 'body' | 'by' | 'bytes' | 'can' | 'canonical' | 'capability' | 'carries' | 'channel' | 'channelSource' | 'channels' | 'check' | 'claims' | 'clientId' | 'clientSecret' | 'command' | 'commandHandler' | 'component' | 'config' | 'connection' | 'context' | 'contexts' | 'covers' | 'criterion' | 'cron' | 'crossTenant' | 'dataSources' | 'date' | 'delivery' | 'deny' | 'deployable' | 'desc' | 'description' | 'design' | 'domainService' | 'dotnet' | 'e2e' | 'elixir' | 'enforcement' | 'entitles' | 'enum' | 'env' | 'error' | 'event' | 'eventLog' | 'eventSourced' | 'every' | 'exists' | 'exposed' | 'extends' | 'extern' | 'favicon' | 'feliz' | 'filter' | 'final' | 'flutter' | 'form' | 'frame' | 'framework' | 'gateway' | 'gathers' | 'grants' | 'group' | 'has' | 'header' | 'hosts' | 'httpStatus' | 'i18n' | 'immutable' | 'implements' | 'implies' | 'import' | 'index' | 'inheritanceUsing' | 'instance' | 'internal' | 'is' | 'isolation' | 'isolationLevel' | 'issuer' | 'java' | 'join' | 'key' | 'keyPrefix' | 'keyed' | 'kind' | 'label' | 'language' | 'layout' | 'link' | 'literal' | 'loads' | 'local' | 'main' | 'managed' | 'mask' | 'menu' | 'migration' | 'mock' | 'modules' | 'money' | 'node' | 'none' | 'observe' | 'of' | 'ogImage' | 'oidc' | 'onCreate' | 'onDelete' | 'onUpdate' | 'or' | 'origins' | 'overlap' | 'own' | 'paged' | 'parent' | 'part' | 'path' | 'payload' | 'permissions' | 'persistedAs' | 'persistence' | 'platform' | 'plural' | 'policy' | 'port' | 'projection' | 'provenanced' | 'provider' | 'published' | 'python' | 'query' | 'queryHandler' | 'raw' | 'readonly' | 'reply' | 'repository' | 'requirement' | 'resource' | 'response' | 'retain' | 'retention' | 'retrieval' | 'roles' | 'route' | 'schema' | 'scopes' | 'secret' | 'section' | 'seed' | 'select' | 'send' | 'sensitive' | 'sensitivity' | 'serves' | 'service' | 'sessions' | 'shape' | 'share' | 'slot' | 'solution' | 'source' | 'sql' | 'stamp' | 'state' | 'step' | 'storage' | 'store' | 'subdomain' | 'subframe' | 'system' | 'tablePrefix' | 'targets' | 'tenancy' | 'tenant' | 'term' | 'testCase' | 'theme' | 'timerSource' | 'title' | 'token' | 'transactional' | 'ttl' | 'type' | 'ui' | 'unchecked' | 'undo' | 'updated' | 'urlStyle' | 'use' | 'user' | 'using' | 'valueObject' | 'valueobject' | 'verifies' | 'version' | 'views' | 'web' | 'workflow' | 'workflows' | 'write';
+export type SoftKeywordsExceptSort = 'abstract' | 'action' | 'adapter' | 'adapters' | 'against' | 'aggregate' | 'aggregates' | 'allow' | 'api' | 'app' | 'apps' | 'area' | 'asc' | 'at' | 'attachment' | 'audience' | 'audited' | 'auth' | 'bind' | 'body' | 'by' | 'bytes' | 'can' | 'canonical' | 'capability' | 'carries' | 'channel' | 'channelSource' | 'channels' | 'check' | 'claims' | 'clientId' | 'clientSecret' | 'command' | 'commandHandler' | 'component' | 'config' | 'connection' | 'context' | 'contexts' | 'covers' | 'criterion' | 'cron' | 'crossTenant' | 'dataSources' | 'date' | 'delivery' | 'deny' | 'deployable' | 'desc' | 'description' | 'design' | 'domainService' | 'dotnet' | 'e2e' | 'elixir' | 'enforcement' | 'entitles' | 'enum' | 'env' | 'error' | 'event' | 'eventLog' | 'eventSourced' | 'every' | 'exists' | 'exposed' | 'extends' | 'extern' | 'favicon' | 'feliz' | 'filter' | 'final' | 'flutter' | 'form' | 'frame' | 'framework' | 'gateway' | 'gathers' | 'grants' | 'group' | 'has' | 'header' | 'hosts' | 'httpStatus' | 'i18n' | 'immutable' | 'implements' | 'implies' | 'import' | 'index' | 'inheritanceUsing' | 'instance' | 'internal' | 'is' | 'isolation' | 'isolationLevel' | 'issuer' | 'java' | 'join' | 'key' | 'keyPrefix' | 'keyed' | 'kind' | 'label' | 'language' | 'layout' | 'link' | 'literal' | 'loads' | 'local' | 'main' | 'managed' | 'mask' | 'menu' | 'migration' | 'mock' | 'modules' | 'money' | 'node' | 'none' | 'observe' | 'of' | 'ogImage' | 'oidc' | 'onCreate' | 'onDelete' | 'onDisclose' | 'onRead' | 'onUpdate' | 'or' | 'origins' | 'overlap' | 'own' | 'paged' | 'parent' | 'part' | 'path' | 'payload' | 'permissions' | 'persistedAs' | 'persistence' | 'platform' | 'plural' | 'policy' | 'port' | 'projection' | 'provenanced' | 'provider' | 'published' | 'python' | 'query' | 'queryHandler' | 'rateLimited' | 'raw' | 'readonly' | 'reply' | 'repository' | 'requirement' | 'resource' | 'response' | 'retain' | 'retention' | 'retrieval' | 'roles' | 'route' | 'schema' | 'scopes' | 'secret' | 'section' | 'seed' | 'select' | 'send' | 'sensitive' | 'sensitivity' | 'serves' | 'service' | 'sessions' | 'shape' | 'share' | 'slot' | 'solution' | 'source' | 'sql' | 'stamp' | 'state' | 'step' | 'storage' | 'store' | 'subdomain' | 'subframe' | 'system' | 'tablePrefix' | 'targets' | 'tenancy' | 'tenant' | 'term' | 'testCase' | 'theme' | 'timerSource' | 'title' | 'token' | 'transactional' | 'ttl' | 'type' | 'ui' | 'unchecked' | 'undo' | 'updated' | 'urlStyle' | 'use' | 'user' | 'using' | 'valueObject' | 'valueobject' | 'verifies' | 'version' | 'views' | 'web' | 'workflow' | 'workflows' | 'write';
 
 export function isSoftKeywordsExceptSort(item: unknown): item is SoftKeywordsExceptSort {
-    return item === 'abstract' || item === 'action' || item === 'adapter' || item === 'adapters' || item === 'against' || item === 'aggregates' || item === 'allow' || item === 'app' || item === 'apps' || item === 'at' || item === 'attachment' || item === 'api' || item === 'area' || item === 'asc' || item === 'audience' || item === 'audited' || item === 'auth' || item === 'bind' || item === 'body' || item === 'bytes' || item === 'by' || item === 'can' || item === 'canonical' || item === 'capability' || item === 'carries' || item === 'channel' || item === 'channels' || item === 'channelSource' || item === 'check' || item === 'claims' || item === 'clientId' || item === 'clientSecret' || item === 'command' || item === 'commandHandler' || item === 'component' || item === 'config' || item === 'connection' || item === 'context' || item === 'contexts' || item === 'covers' || item === 'criterion' || item === 'cron' || item === 'crossTenant' || item === 'dataSources' || item === 'date' || item === 'delivery' || item === 'deny' || item === 'deployable' || item === 'desc' || item === 'description' || item === 'design' || item === 'domainService' || item === 'dotnet' || item === 'e2e' || item === 'elixir' || item === 'exposed' || item === 'enforcement' || item === 'entitles' || item === 'env' || item === 'error' || item === 'event' || item === 'eventLog' || item === 'eventSourced' || item === 'every' || item === 'exists' || item === 'extern' || item === 'favicon' || item === 'feliz' || item === 'filter' || item === 'flutter' || item === 'form' || item === 'frame' || item === 'framework' || item === 'gateway' || item === 'gathers' || item === 'grants' || item === 'group' || item === 'has' || item === 'header' || item === 'hosts' || item === 'httpStatus' || item === 'i18n' || item === 'immutable' || item === 'implements' || item === 'implies' || item === 'index' || item === 'inheritanceUsing' || item === 'instance' || item === 'internal' || item === 'is' || item === 'isolation' || item === 'isolationLevel' || item === 'issuer' || item === 'java' || item === 'join' || item === 'key' || item === 'keyed' || item === 'keyPrefix' || item === 'kind' || item === 'label' || item === 'language' || item === 'layout' || item === 'link' || item === 'literal' || item === 'loads' || item === 'local' || item === 'main' || item === 'managed' || item === 'mask' || item === 'menu' || item === 'migration' || item === 'mock' || item === 'modules' || item === 'money' || item === 'node' || item === 'none' || item === 'observe' || item === 'of' || item === 'ogImage' || item === 'oidc' || item === 'onCreate' || item === 'onDelete' || item === 'onUpdate' || item === 'or' || item === 'origins' || item === 'overlap' || item === 'own' || item === 'paged' || item === 'parent' || item === 'part' || item === 'path' || item === 'payload' || item === 'permissions' || item === 'persistedAs' || item === 'persistence' || item === 'platform' || item === 'plural' || item === 'policy' || item === 'port' || item === 'projection' || item === 'provenanced' || item === 'provider' || item === 'published' || item === 'python' || item === 'query' || item === 'queryHandler' || item === 'raw' || item === 'readonly' || item === 'reply' || item === 'requirement' || item === 'resource' || item === 'response' || item === 'retain' || item === 'retention' || item === 'retrieval' || item === 'roles' || item === 'route' || item === 'schema' || item === 'scopes' || item === 'secret' || item === 'section' || item === 'seed' || item === 'select' || item === 'send' || item === 'sensitive' || item === 'sensitivity' || item === 'serves' || item === 'service' || item === 'sessions' || item === 'share' || item === 'shape' || item === 'slot' || item === 'solution' || item === 'source' || item === 'sql' || item === 'stamp' || item === 'state' || item === 'storage' || item === 'store' || item === 'subframe' || item === 'subdomain' || item === 'tablePrefix' || item === 'targets' || item === 'term' || item === 'tenancy' || item === 'tenant' || item === 'testCase' || item === 'theme' || item === 'timerSource' || item === 'title' || item === 'token' || item === 'transactional' || item === 'ttl' || item === 'type' || item === 'updated' || item === 'ui' || item === 'unchecked' || item === 'urlStyle' || item === 'use' || item === 'user' || item === 'using' || item === 'valueobject' || item === 'valueObject' || item === 'verifies' || item === 'views' || item === 'workflow' || item === 'workflows' || item === 'write' || item === 'enum' || item === 'import' || item === 'extends' || item === 'system' || item === 'repository' || item === 'aggregate' || item === 'web' || item === 'step' || item === 'undo' || item === 'final' || item === 'version';
+    return item === 'abstract' || item === 'action' || item === 'adapter' || item === 'adapters' || item === 'against' || item === 'aggregates' || item === 'allow' || item === 'app' || item === 'apps' || item === 'at' || item === 'attachment' || item === 'api' || item === 'area' || item === 'asc' || item === 'audience' || item === 'audited' || item === 'auth' || item === 'bind' || item === 'body' || item === 'bytes' || item === 'by' || item === 'can' || item === 'canonical' || item === 'capability' || item === 'carries' || item === 'channel' || item === 'channels' || item === 'channelSource' || item === 'check' || item === 'claims' || item === 'clientId' || item === 'clientSecret' || item === 'command' || item === 'commandHandler' || item === 'component' || item === 'config' || item === 'connection' || item === 'context' || item === 'contexts' || item === 'covers' || item === 'criterion' || item === 'cron' || item === 'crossTenant' || item === 'dataSources' || item === 'date' || item === 'delivery' || item === 'deny' || item === 'deployable' || item === 'desc' || item === 'description' || item === 'design' || item === 'domainService' || item === 'dotnet' || item === 'e2e' || item === 'elixir' || item === 'exposed' || item === 'enforcement' || item === 'entitles' || item === 'env' || item === 'error' || item === 'event' || item === 'eventLog' || item === 'eventSourced' || item === 'every' || item === 'exists' || item === 'extern' || item === 'favicon' || item === 'feliz' || item === 'filter' || item === 'flutter' || item === 'form' || item === 'frame' || item === 'framework' || item === 'gateway' || item === 'gathers' || item === 'grants' || item === 'group' || item === 'has' || item === 'header' || item === 'hosts' || item === 'httpStatus' || item === 'i18n' || item === 'immutable' || item === 'implements' || item === 'implies' || item === 'index' || item === 'inheritanceUsing' || item === 'instance' || item === 'internal' || item === 'is' || item === 'isolation' || item === 'isolationLevel' || item === 'issuer' || item === 'java' || item === 'join' || item === 'key' || item === 'keyed' || item === 'keyPrefix' || item === 'kind' || item === 'label' || item === 'language' || item === 'layout' || item === 'link' || item === 'literal' || item === 'loads' || item === 'local' || item === 'main' || item === 'managed' || item === 'mask' || item === 'menu' || item === 'migration' || item === 'mock' || item === 'modules' || item === 'money' || item === 'node' || item === 'none' || item === 'observe' || item === 'of' || item === 'ogImage' || item === 'oidc' || item === 'onCreate' || item === 'onDelete' || item === 'onDisclose' || item === 'onRead' || item === 'onUpdate' || item === 'or' || item === 'origins' || item === 'overlap' || item === 'own' || item === 'paged' || item === 'parent' || item === 'part' || item === 'path' || item === 'payload' || item === 'permissions' || item === 'persistedAs' || item === 'persistence' || item === 'platform' || item === 'plural' || item === 'policy' || item === 'port' || item === 'projection' || item === 'provenanced' || item === 'provider' || item === 'published' || item === 'python' || item === 'query' || item === 'queryHandler' || item === 'rateLimited' || item === 'raw' || item === 'readonly' || item === 'reply' || item === 'requirement' || item === 'resource' || item === 'response' || item === 'retain' || item === 'retention' || item === 'retrieval' || item === 'roles' || item === 'route' || item === 'schema' || item === 'scopes' || item === 'secret' || item === 'section' || item === 'seed' || item === 'select' || item === 'send' || item === 'sensitive' || item === 'sensitivity' || item === 'serves' || item === 'service' || item === 'sessions' || item === 'share' || item === 'shape' || item === 'slot' || item === 'solution' || item === 'source' || item === 'sql' || item === 'stamp' || item === 'state' || item === 'storage' || item === 'store' || item === 'subframe' || item === 'subdomain' || item === 'tablePrefix' || item === 'targets' || item === 'term' || item === 'tenancy' || item === 'tenant' || item === 'testCase' || item === 'theme' || item === 'timerSource' || item === 'title' || item === 'token' || item === 'transactional' || item === 'ttl' || item === 'type' || item === 'updated' || item === 'ui' || item === 'unchecked' || item === 'urlStyle' || item === 'use' || item === 'user' || item === 'using' || item === 'valueobject' || item === 'valueObject' || item === 'verifies' || item === 'views' || item === 'workflow' || item === 'workflows' || item === 'write' || item === 'enum' || item === 'import' || item === 'extends' || item === 'system' || item === 'repository' || item === 'aggregate' || item === 'web' || item === 'step' || item === 'undo' || item === 'final' || item === 'version';
 }
 
 export interface Solution extends langium.AstNode {
@@ -5272,6 +5316,7 @@ export interface WorkflowCreateDecl extends langium.AstNode {
     correlation?: Expression;
     extern: boolean;
     gates: Array<Expression>;
+    limits: Array<RateLimit>;
     name?: Name;
     params: Array<Parameter>;
     private: boolean;
@@ -5286,6 +5331,7 @@ export const WorkflowCreateDecl = {
     correlation: 'correlation',
     extern: 'extern',
     gates: 'gates',
+    limits: 'limits',
     name: 'name',
     params: 'params',
     private: 'private',
@@ -5470,6 +5516,7 @@ export type DddAstType = {
     ProjectionSource: ProjectionSource
     Property: Property
     QueryHandler: QueryHandler
+    RateLimit: RateLimit
     ReadModel: ReadModel
     RecordRef: RecordRef
     ReplyBind: ReplyBind
@@ -5591,6 +5638,11 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     defaultValue: [],
                     optional: true
                 },
+                limits: {
+                    name: ActionDecl.limits,
+                    defaultValue: [],
+                    optional: true
+                },
                 name: {
                     name: ActionDecl.name
                 },
@@ -5699,6 +5751,11 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     name: Aggregate.legacyShape,
                     optional: true
                 },
+                limits: {
+                    name: Aggregate.limits,
+                    defaultValue: [],
+                    optional: true
+                },
                 members: {
                     name: Aggregate.members,
                     defaultValue: [],
@@ -5793,6 +5850,11 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 },
                 gates: {
                     name: Apply.gates,
+                    defaultValue: [],
+                    optional: true
+                },
+                limits: {
+                    name: Apply.limits,
                     defaultValue: [],
                     optional: true
                 },
@@ -6185,6 +6247,11 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     name: CommandHandler.isolation,
                     optional: true
                 },
+                limits: {
+                    name: CommandHandler.limits,
+                    defaultValue: [],
+                    optional: true
+                },
                 name: {
                     name: CommandHandler.name
                 },
@@ -6320,6 +6387,11 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 },
                 gates: {
                     name: Create.gates,
+                    defaultValue: [],
+                    optional: true
+                },
+                limits: {
+                    name: Create.limits,
                     defaultValue: [],
                     optional: true
                 },
@@ -6540,6 +6612,11 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     defaultValue: [],
                     optional: true
                 },
+                limits: {
+                    name: Destroy.limits,
+                    defaultValue: [],
+                    optional: true
+                },
                 name: {
                     name: Destroy.name,
                     optional: true
@@ -6595,6 +6672,11 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 },
                 gates: {
                     name: DomainServiceOperation.gates,
+                    defaultValue: [],
+                    optional: true
+                },
+                limits: {
+                    name: DomainServiceOperation.limits,
                     defaultValue: [],
                     optional: true
                 },
@@ -6852,6 +6934,11 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 },
                 gates: {
                     name: FunctionDecl.gates,
+                    defaultValue: [],
+                    optional: true
+                },
+                limits: {
+                    name: FunctionDecl.limits,
                     defaultValue: [],
                     optional: true
                 },
@@ -7692,6 +7779,11 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 guard: {
                     name: ObserveDecl.guard,
                     optional: true
+                },
+                tags: {
+                    name: ObserveDecl.tags,
+                    defaultValue: [],
+                    optional: true
                 }
             },
             superTypes: [AggregateMember.$type, CapabilityMember.$type, ContextMember.$type]
@@ -7763,6 +7855,11 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     defaultValue: [],
                     optional: true
                 },
+                limits: {
+                    name: OnDecl.limits,
+                    defaultValue: [],
+                    optional: true
+                },
                 param: {
                     name: OnDecl.param
                 },
@@ -7798,6 +7895,11 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 },
                 gates: {
                     name: Operation.gates,
+                    defaultValue: [],
+                    optional: true
+                },
+                limits: {
+                    name: Operation.limits,
                     defaultValue: [],
                     optional: true
                 },
@@ -8368,6 +8470,11 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     defaultValue: [],
                     optional: true
                 },
+                limits: {
+                    name: QueryHandler.limits,
+                    defaultValue: [],
+                    optional: true
+                },
                 name: {
                     name: QueryHandler.name
                 },
@@ -8390,6 +8497,17 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 }
             },
             superTypes: [ContextMember.$type, Targetable.$type]
+        },
+        RateLimit: {
+            name: RateLimit.$type,
+            properties: {
+                args: {
+                    name: RateLimit.args,
+                    defaultValue: [],
+                    optional: true
+                }
+            },
+            superTypes: []
         },
         ReadModel: {
             name: ReadModel.$type,
@@ -8858,6 +8976,10 @@ export class DddAstReflection extends langium.AbstractAstReflection {
         SensitivityClause: {
             name: SensitivityClause.$type,
             properties: {
+                subject: {
+                    name: SensitivityClause.subject,
+                    optional: true
+                },
                 tags: {
                     name: SensitivityClause.tags,
                     defaultValue: []
@@ -9942,6 +10064,11 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 },
                 gates: {
                     name: WorkflowCreateDecl.gates,
+                    defaultValue: [],
+                    optional: true
+                },
+                limits: {
+                    name: WorkflowCreateDecl.limits,
                     defaultValue: [],
                     optional: true
                 },

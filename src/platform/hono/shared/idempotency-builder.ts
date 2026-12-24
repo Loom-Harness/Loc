@@ -7,8 +7,8 @@
 // with the claim; a server failure (5xx) releases it, so a retry runs again.
 // A repeated key replays the stored answer for the same request, answers 422
 // for a different one, 403 to another caller, and 409 while the first is still
-// running.  A claim
-// whose request never answered (its process died) is taken over once it
+// running.  The running request renews its claim, so however long it takes a
+// repeat waits; a claim nobody renews (its process died) is taken over once it
 // expires.
 //
 // Two modules: the store (`platform/idempotency.store.ts`) holds every statement
@@ -27,6 +27,8 @@ import {
   IDEMPOTENCY_KEY_TTL_HOURS,
   IDEMPOTENCY_MISMATCH_STATUS,
   IDEMPOTENCY_OTHER_CALLER_STATUS,
+  IDEMPOTENCY_PURGE_MS,
+  IDEMPOTENCY_RENEW_MS,
   idempotentMethod,
 } from "../../../ir/plan/effect-key.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
@@ -93,6 +95,10 @@ export function renderIdempotencyStore(
     ])};`,
     `      return claimed.length > 0;`,
     `    },`,
+    `    /** Hold the claim for as long as its request runs. */`,
+    `    async renew(scope: string, key: string): Promise<void> {`,
+    `      ${run([`update ${t} set locked_until = now() + interval '${IDEMPOTENCY_CLAIM_MS} milliseconds'`, ...own, ` and status is null`])};`,
+    `    },`,
     `    async find(scope: string, key: string): Promise<Row | undefined> {`,
     `      const found = ${rows([`select request_hash, status, content_type, body from ${t}`, ...own])};`,
     `      return found[0] as Row | undefined;`,
@@ -137,6 +143,7 @@ export function renderIdempotencyModule(): string {
     ``,
     `export function idempotencyKeys(db: ${refType(tsNamed(NODE_MODULES.store, "Db"))}) {`,
     `  const keys = ${ref(tsNamed(NODE_MODULES.idempotencyStore, "openRequestKeys"))}(db, ${store("systemScope")}("request keys"));`,
+    `  let purgeAt = 0;`,
     `  return createMiddleware(async (c, next) => {`,
     `    const key = c.req.header(${JSON.stringify(EFFECT_KEY_HEADER)});`,
     `    if (!key || !MUTATING.has(c.req.method)) return next();`,
@@ -147,7 +154,10 @@ export function renderIdempotencyModule(): string {
     `      .update(c.req.method + " " + url.pathname + url.search + "\\n")`,
     `      .update(Buffer.from(await c.req.raw.clone().arrayBuffer()))`,
     `      .digest("hex");`,
-    `    await keys.expire();`,
+    `    if (Date.now() >= purgeAt) {`,
+    `      purgeAt = Date.now() + ${IDEMPOTENCY_PURGE_MS};`,
+    `      await keys.expire();`,
+    `    }`,
     `    if (await keys.heldByAnother(scope, key))`,
     `      return problem(c, ${IDEMPOTENCY_OTHER_CALLER_STATUS}, "the ${EFFECT_KEY_HEADER} belongs to another caller");`,
     `    if (!(await keys.claim(scope, key, requestHash))) {`,
@@ -158,11 +168,15 @@ export function renderIdempotencyModule(): string {
     `        return problem(c, ${IDEMPOTENCY_IN_FLIGHT_STATUS}, "a request with this ${EFFECT_KEY_HEADER} is still running");`,
     `      return new Response(row.body, { status: row.status, headers: row.content_type ? { "content-type": row.content_type } : {} });`,
     `    }`,
+    `    // A renewal that fails is retried by the next one.`,
+    `    const renewal = setInterval(() => void keys.renew(scope, key).catch(() => undefined), ${IDEMPOTENCY_RENEW_MS});`,
     `    try {`,
     `      await next();`,
     `    } catch (err) {`,
     `      await keys.release(scope, key);`,
     `      throw err;`,
+    `    } finally {`,
+    `      clearInterval(renewal);`,
     `    }`,
     `    const res = c.res;`,
     `    if (res.status >= 500) return keys.release(scope, key);`,

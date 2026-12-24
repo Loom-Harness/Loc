@@ -165,7 +165,7 @@ shared IR vocabulary are exempt), and
 - `src/macros/api/` — the `defineMacro(...)` authoring API.
 - `src/macros/stdlib/` — stdlib macros: `scaffold` (+ `scaffoldSubdomain`
   / `scaffoldContext` / `scaffoldAggregate` /
-  `scaffoldWorkflow`), `softDelete` (+ `softDeleteByDefault`), `crud`.
+  `scaffoldWorkflow`), `softDelete` (aggregate and context), `crud`.
   The `timestamped` / `softDeletable` capabilities are prelude mixins
   (`src/macros/prelude.ts`).
 - Wired by `bootMacros(shared)` in `src/language/ddd-module.ts`, which

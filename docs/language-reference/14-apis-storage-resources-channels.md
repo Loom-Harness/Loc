@@ -352,12 +352,22 @@ deployable shipSvc   { platform: node  contexts: [Shipping]  serves: OrdersApi  
 deployable billing   { platform: node  contexts: [Invoicing] serves: OrdersApi  … }  // loom.serves-context-unhosted
 ```
 
+A ui renders a form only where the server it targets serves what the form reads: a `<X> id` field's picker lists X with `GET /<x>`, so a form over an unrouted list is `loom.ui-aggregate-unserved`.
+
 A deployable mounts each method and path once. Two routes it serves with the same method and path (path parameters compare by position) are refused with **`loom.serves-route-duplicate`**, one diagnostic per pair of apis naming every shared route; serving two apis that scaffold the same subdomain is the usual way to get there:
 
 ```ddd
 api A has routes(of: Sales)
 api B has routes(of: Sales)
 deployable ordersSvc { platform: node  contexts: [Ordering]  serves: [A, B]  … }  // loom.serves-route-duplicate
+```
+
+The served document names an operation by the handler its route reaches, so two routes of one deployable at different paths cannot reach the same handler: that is refused with **`loom.route-operation-duplicate`**. A workflow start is exempt. Give the second route its own handler, or keep one of the two:
+
+```ddd
+api OrdersApi has routes(of: Sales) {
+  route POST "/settle/{id}" send Sales.SettleOrderCommand   // loom.route-operation-duplicate
+}
 ```
 
 An `api` that **no** backend deployable lists in `serves:` is dead — nothing mounts its routes or pins its contract — and raises the warning **`loom.api-unserved`** naming the api and the backends that could serve it. It stays quiet for a system with no deployables at all (a domain-only model), and for an api a `resource { kind: api, use: … }` binds, which already fails with `loom.resource-api-unserved`.
@@ -371,9 +381,9 @@ On `platform: node`, every command a deployable with a database serves is dedupe
 | the same request | the first status and body; nothing runs again |
 | a different method, path, query or body | 422 |
 | another caller | 403 |
-| while the first is still running | 409 |
+| while the first is still running, however long that takes | 409 |
 
-A request without the header runs as usual. A 5xx answer releases the key, so a retry runs again. Keys are kept 24 hours. Because the result is stored, a command whose result carries a `sensitive(…)` field is refused (`loom.command-sensitive-result`): return the id and let the caller read the record. A frozen backend keeps the store only where another deployable calls its api.
+A request without the header runs as usual. A 5xx answer releases the key, so a retry runs again. Keys are kept at least 24 hours. A running request renews its hold on the key; if its process dies, a retry takes the key over after 30 seconds. Because the result is stored, a command whose result carries a `sensitive(…)` field is refused (`loom.command-sensitive-result`): return the id and let the caller read the record. A frozen backend keeps the store only where another deployable calls its api.
 
 ## `storage`
 
@@ -597,8 +607,8 @@ The `File` primitive is [chapter 4](04-type-system.md#file--a-stored-object-refe
 
 ```ts
 // orders_svc/host/app.ts
-app.post("/files", async (c) => { /* multipart → ordersFiles$putBytes(key, bytes, contentType) */ });
-app.get("/files/:key", async (c) => { /* → ordersFiles$getBytes(key) */ });
+app.post("/api/files", async (c) => { /* multipart → ordersFiles$putBytes(key, bytes, contentType) */ });
+app.get("/api/files/:key", async (c) => { /* → ordersFiles$getBytes(key) */ });
 
 // orders_svc/resources/localDisk.ts — the `type: localDisk` client
 export const ordersFilesDir = process.env.ORDERS_FILES_URL_DIR ?? path.join(process.cwd(), "data", "ordersFiles");

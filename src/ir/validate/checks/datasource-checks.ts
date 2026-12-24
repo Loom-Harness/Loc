@@ -8,6 +8,7 @@ import {
   platformOwnsBackend,
   platformSavingShapes,
 } from "../../../language/validators/data/platform-rules.js";
+import { factsFor } from "../../../platform/metadata.js";
 import { runtimeTableStore } from "../../../util/builtin-aggregates.js";
 import { lowerFirst, snake } from "../../../util/naming.js";
 import { platformBackendOwnedBy } from "../../../util/target-capabilities.js";
@@ -272,7 +273,15 @@ export function validateFileFieldObjectStorage(
       const ctx = ctxByName.get(ctxName);
       if (!ctx) continue;
       for (const agg of ctx.aggregates) {
-        const fileField = aggregateFileField(agg as AggregateIR);
+        // A frozen backend finds a `File` only on an aggregate or its parts, so
+        // one inside a value object asks nothing of it.
+        const valueObjects = factsFor(dep.platform)?.frozen
+          ? []
+          : [
+              ...ctx.valueObjects,
+              ...sys.subdomains.flatMap((sd) => sd.contexts.flatMap((c) => c.valueObjects)),
+            ];
+        const fileField = aggregateFileField(agg as AggregateIR, valueObjects);
         if (!fileField) continue;
         diags.push({
           severity: "error",

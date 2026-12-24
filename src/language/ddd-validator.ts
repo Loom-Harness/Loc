@@ -91,6 +91,7 @@ import {
   checkMigrations,
   checkModelText,
   checkNullableReceivers,
+  checkObserveJoinPoints,
   checkPageLinks,
   checkPayloads,
   checkPermissionImplies,
@@ -101,6 +102,7 @@ import {
   checkProjectSingletons,
   checkPublished,
   checkQueueStatsName,
+  checkRateLimits,
   checkReadGates,
   checkRecordTypeCalls,
   checkRemovedForms,
@@ -327,6 +329,7 @@ export class DddValidator {
     guard("predicate-slot-args", model, () => checkPredicateSlotArgs(model, accept));
     // A save-time precondition is a predicate on every aggregate it reaches.
     guard("save-preconditions", model, () => checkSavePreconditions(model, accept));
+    guard("observe-join-points", model, () => checkObserveJoinPoints(model, accept));
     // Store-action calls (`Cart.add(42)`) in page/component/store action bodies —
     // never walked by the aggregate statement checker, so arity + arg types went
     // unchecked. Resolve `<store>.<action>` and check both invocation forms.
@@ -582,6 +585,7 @@ export class DddValidator {
     // modifier reports WHY (`CALLABLE_SITES`) instead of failing as an
     // unexplained parse error.  See `validators/callable-sites.ts`.
     guard("callable-sites", model, () => checkCallableSites(model, accept));
+    guard("rate-limit", model, () => checkRateLimits(model, accept));
     this.checkProject(model, accept, guard);
   }
 

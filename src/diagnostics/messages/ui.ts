@@ -20,6 +20,10 @@ export const segments = [
 ] as const;
 
 export const messages = {
+  "loom.ui-call-api-shaped": (p: { spelling: unknown; form: unknown }) =>
+    `\`${p.spelling}\` calls an aggregate, a workflow or a projection by name, which this ui's ` +
+    `target does not render.  A page calls an api: write \`${p.form}\`, with \`SalesApi\` the api ` +
+    `that routes it.`,
   "loom.ui-listener-row-ruled-field": (p: { ui: unknown; event: unknown; field: unknown }) =>
     `ui '${p.ui}' reads '${p.field}' of '${p.event}', whose source not every signed-in user may read (a row rule, or a read gate on an event no tenant owns), so the browser receives a notice with no payload. Show text that reads no field, or \`refetch(<Aggregate>)\` and read the row through the page.`,
   "loom.ui-listener-internal-event": (p: { event: unknown }) =>
@@ -356,6 +360,11 @@ export const messages = {
     `'scaffold(subdomains: …)' or remove the pages reading it; or host those pages in a ` +
     `separate ui on a frontend deployable whose 'targets:' serves '${p.ctx}'. One frontend ` +
     `reading several backends is not supported yet.`,
+  "loom.ui-aggregate-unserved#picker": (p: Record<string, unknown>) =>
+    `ui '${p.uiName}' renders ${p.forms}, whose picker lists ${p.aggregate} with 'GET ${p.path}', ` +
+    `but '${p.targetName}' serves no such route for frontend deployable '${p.dName}': the ` +
+    `request answers 404. Route the list read in an api '${p.targetName}' serves, or serve one ` +
+    `that 'has routes(of: ${p.subdomain})'.`,
   "loom.ui-aggregate-unserved#no-route": (p: {
     uiName: unknown;
     dName: unknown;
@@ -507,10 +516,10 @@ export const messages = {
     `api read that answers one: \`InstanceView { of: SalesApi.getShipInstance(id: id) }\`.  That ` +
     `read is a query handler returning \`Ship.instance(…)\`, routed by the api; \`has handlers\` ` +
     `and \`has routes(of: …)\` write both.  Show any other read with \`QueryView\`.`,
-  "loom.ui-read-api-shaped": (p: { primitive: unknown; spelling: unknown }) =>
-    `\`${p.primitive} { of: ${p.spelling} }\` reads an aggregate or a workflow's instances by name, ` +
-    `which this ui's target does not render.  A page there reads an api: \`SalesApi.listOrders(…)\`, ` +
-    `\`SalesApi.getOrderById(id: id)\`, or the route's handler (\`SalesApi.getOrderHistory(id: id)\`).`,
+  "loom.ui-read-api-shaped": (p: { primitive: unknown; spelling: unknown; form: unknown }) =>
+    `\`${p.primitive} { of: ${p.spelling} }\` reads an aggregate, a workflow's instances or a ` +
+    `projection by name, which this ui's target does not render.  A page there reads an api: ` +
+    `write \`${p.form}\`, with \`SalesApi\` the api that routes it.`,
   "loom.ui-read-unresolved#unbound": (p: {
     primitive: unknown;
     spelling: unknown;

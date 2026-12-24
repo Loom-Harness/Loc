@@ -105,7 +105,7 @@ export function buildEventSourcedRepositoryFile(
   // fact's tenancy restrictions, lowered over the log's metadata columns.
   // Every load is scoped by the generated `<agg>StreamScope` helper
   // (`db/read-scopes.ts`), rendered from the fact's tenancy restrictions.
-  const tenancy = streamTenancyFor(agg, ctx.aggregates);
+  const tenancy = streamTenancyFor(agg, ctx.aggregates, { split: true });
   // `destroy` removes the stream, so an append from a handle folded before the
   // delete would bring back a tail of it.  It locks the version it was folded
   // to (the delete locks every row), and is refused when that row is gone.

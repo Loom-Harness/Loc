@@ -36,10 +36,13 @@ import { hasPermissionQuery } from "../../../language/op-gate-params.js";
 import { aggregateServesHistory } from "../../../util/audit-ast.js";
 import { AUDIT_HISTORY_FIND } from "../../../util/audit-names.js";
 import { CAPABILITIES_TAG } from "../../../util/capability-tag.js";
+import { isMoneyTypeRef } from "../../../util/money-algebra.js";
 import { plural, snake, upperFirst } from "../../../util/naming.js";
 import {
   camelId,
   listCallName,
+  opCreate,
+  opDestroy,
   opGetById,
   opHandler,
   opOperation,
@@ -53,6 +56,8 @@ import {
   callExpr,
   canExpr,
   cloneTypeHead,
+  declaredProperties,
+  inheritedDerived,
   intLit,
   lambda,
   memberAccess,
@@ -90,7 +95,20 @@ function labelOf(type: string, member?: string): Expression {
 }
 /** `scaffoldNewForm` — scaffolds the create page body:
  *  `Stack(Breadcrumbs, Heading "Create <agg>", Card(CreateForm(of:)))`. */
-export function scaffoldNewForm(aggName: string): Expression {
+export function scaffoldNewForm(
+  aggName: string,
+  opts: {
+    /** The api the page writes through: the form names its create operation
+     *  (`CreateForm { SalesApi.createOrder }`). */
+    api?: string;
+    /** The aggregate is the tenant registry: creating one founds a separate
+     *  organization the caller can open only as a member, so the page says so. */
+    registry?: boolean;
+    /** The ui renders `CreateForm`'s `then:`: the registry's create returns to
+     *  the list rather than opening a record the caller may not read. */
+    returnsToList?: boolean;
+  } = {},
+): Expression {
   const slug = routeSegmentFor(aggName);
   const humanAgg = humanize(aggName);
   return callExpr("Stack", [
@@ -101,12 +119,35 @@ export function scaffoldNewForm(aggName: string): Expression {
         { name: "level", value: intLit(2) },
       ]),
     },
+    ...(opts.registry
+      ? [
+          {
+            value: callExpr("Text", [
+              {
+                value: stringLit(
+                  `This creates a separate ${humanAgg.toLowerCase()}. You can open it only as one of its members.`,
+                ),
+              },
+            ]),
+          },
+        ]
+      : []),
     {
       value: callExpr("Card", [
         {
           value: callExpr("CreateForm", [
-            { name: "of", value: nameRefExpr(aggName) },
+            opts.api
+              ? { value: memberAccess(nameRefExpr(opts.api), camelId(opCreate(aggName))) }
+              : { name: "of", value: nameRefExpr(aggName) },
             { name: "testid", value: stringLit(`${slug}-new`) },
+            ...(opts.registry && opts.returnsToList
+              ? [
+                  {
+                    name: "then",
+                    value: callExpr("navigate", [{ value: stringLit(`/${slug}`) }]),
+                  },
+                ]
+              : []),
           ]),
         },
       ]),
@@ -275,7 +316,12 @@ export function scaffoldOperations(
 
 /** `scaffoldWorkflowForm` — scaffolds a workflow's command page body:
  *  `Stack(Breadcrumbs, Heading, Card(WorkflowForm(runs: <Wf>)))`. */
-export function scaffoldWorkflowForm(wfName: string): Expression {
+export function scaffoldWorkflowForm(
+  wfName: string,
+  /** The api the page writes through and the start route's name there
+   *  (`WorkflowForm { SalesApi.startShip }`). */
+  start?: { readonly api: string; readonly call: string },
+): Expression {
   const wfSlug = snake(wfName);
   return callExpr("Stack", [
     {
@@ -302,7 +348,9 @@ export function scaffoldWorkflowForm(wfName: string): Expression {
       value: callExpr("Card", [
         {
           value: callExpr("WorkflowForm", [
-            { name: "runs", value: nameRefExpr(wfName) },
+            start
+              ? { value: memberAccess(nameRefExpr(start.api), start.call) }
+              : { name: "runs", value: nameRefExpr(wfName) },
             { name: "testid", value: stringLit(`workflow-${wfSlug}`) },
           ]),
         },
@@ -532,7 +580,7 @@ export function scaffoldInstanceList(wf: Workflow, api?: string): Expression {
       });
       continue;
     }
-    const kind = columnKindForType(p.type);
+    const kind = columnKindForType(p.type, api !== undefined);
     if (!kind) continue; // skip value-objects / arrays
     cols.push({
       value: callExpr("Column", [
@@ -617,13 +665,14 @@ export function scaffoldInstanceList(wf: Workflow, api?: string): Expression {
 }
 
 /** `scaffoldInstanceDetails` — scaffolds a workflow instance's detail page body:
- *  a `QueryView` (by id) over a `Card` of `KeyValueRow`s, one per instance field
- *  (arrays skipped, value-objects rendered as `Text`). */
+ *  an `InstanceView` over the api's instance read.  A page with no api to read
+ *  through (a frozen ui, which does not render `InstanceView`) spells the view
+ *  out: a `QueryView` (by id) over a `Card` of `KeyValueRow`s, one per instance
+ *  field (arrays skipped, value-objects rendered as `Text`). */
 export function scaffoldInstanceDetails(wf: Workflow, api?: string): Expression {
   const slug = snake(wf.name);
   const humanWf = humanize(wf.name);
   const lowerWf = humanWf.toLowerCase();
-  const queryRoot = (): Expression => memberAccess(nameRefExpr(wf.name), "instances");
 
   const rows: Array<{ name?: string; value: Expression }> = [];
   for (const p of workflowInstanceProperties(wf)) {
@@ -637,6 +686,41 @@ export function scaffoldInstanceDetails(wf: Workflow, api?: string): Expression 
       ]),
     });
   }
+
+  const view = api
+    ? callExpr("InstanceView", [
+        {
+          name: "of",
+          value: memberAccess(
+            nameRefExpr(api),
+            camelId(opHandler(instanceGetHandlerName(wf.name))),
+            { call: true, namedArgs: [{ name: "id", value: nameRefExpr("id") }] },
+          ),
+        },
+      ])
+    : callExpr("QueryView", [
+        {
+          name: "of",
+          value: memberAccess(memberAccess(nameRefExpr(wf.name), "instances"), "byId", {
+            call: true,
+            args: [nameRefExpr("id")],
+          }),
+        },
+        { name: "single", value: boolLit(true) },
+        { name: "loading", value: callExpr("Skeleton", [{ name: "count", value: intLit(3) }]) },
+        {
+          name: "error",
+          value: callExpr("Alert", [{ value: stringLit(`Couldn't load ${lowerWf} instance`) }]),
+        },
+        {
+          name: "empty",
+          value: callExpr("Alert", [
+            { value: stringLit(`No ${lowerWf} instance matches that id.`) },
+            { name: "color", value: stringLit("yellow") },
+          ]),
+        },
+        { name: "data", value: lambda("data", callExpr("Card", rows)) },
+      ]);
 
   return callExpr("Stack", [
     {
@@ -663,33 +747,7 @@ export function scaffoldInstanceDetails(wf: Workflow, api?: string): Expression 
         { name: "level", value: intLit(2) },
       ]),
     },
-    {
-      value: callExpr("QueryView", [
-        {
-          name: "of",
-          value: api
-            ? memberAccess(nameRefExpr(api), camelId(opHandler(instanceGetHandlerName(wf.name))), {
-                call: true,
-                namedArgs: [{ name: "id", value: nameRefExpr("id") }],
-              })
-            : memberAccess(queryRoot(), "byId", { call: true, args: [nameRefExpr("id")] }),
-        },
-        { name: "single", value: boolLit(true) },
-        { name: "loading", value: callExpr("Skeleton", [{ name: "count", value: intLit(3) }]) },
-        {
-          name: "error",
-          value: callExpr("Alert", [{ value: stringLit(`Couldn't load ${lowerWf} instance`) }]),
-        },
-        {
-          name: "empty",
-          value: callExpr("Alert", [
-            { value: stringLit(`No ${lowerWf} instance matches that id.`) },
-            { name: "color", value: stringLit("yellow") },
-          ]),
-        },
-        { name: "data", value: lambda("data", callExpr("Card", rows)) },
-      ]),
-    },
+    { value: view },
   ]);
 }
 
@@ -698,7 +756,10 @@ export function scaffoldInstanceDetails(wf: Workflow, api?: string): Expression 
  *  cards)`.  Pairs
  *  with `scaffoldOperations` on the Detail page; `apiHandle` is the ui's api
  *  param when the aggregate is served over one. */
-export function scaffoldDetails(agg: Aggregate, opts: { apiHandle?: string } = {}): Expression {
+export function scaffoldDetails(
+  agg: Aggregate,
+  opts: { apiHandle?: string; api?: string } = {},
+): Expression {
   return callExpr("Stack", scaffoldDetailsParts(agg, opts));
 }
 
@@ -796,7 +857,7 @@ export function scaffoldDetailsParts(
   const queryRoot = (): Expression =>
     opts.apiHandle ? memberAccess(nameRefExpr(opts.apiHandle), agg.name) : nameRefExpr(agg.name);
 
-  const { card, related } = buildDataCardParts(agg, cellVar);
+  const { card, related } = buildDataCardParts(agg, cellVar, opts.api !== undefined);
   // Operation modals render INSIDE the `data` lambda (below the record card, only
   // once the record loads) so their instance-qualified op forms seed a
   // `this.<field>` param default from the in-scope loaded record (`data`).
@@ -810,7 +871,9 @@ export function scaffoldDetailsParts(
   if (opts.withDelete && hasCanonicalDestroy(agg) && !softDeletes(agg))
     dataExtras.push(
       callExpr("DestroyForm", [
-        { name: "of", value: nameRefExpr(agg.name) },
+        opts.api
+          ? { value: memberAccess(nameRefExpr(opts.api), camelId(opDestroy(agg.name))) }
+          : { name: "of", value: nameRefExpr(agg.name) },
         { name: "testid", value: stringLit(`${slug}-destroy`) },
       ]),
     );
@@ -887,6 +950,7 @@ export function scaffoldDetailsParts(
 function buildDataCardParts(
   agg: Aggregate,
   cellVar: string,
+  viaApi: boolean,
 ): { card: Expression; related: Expression[] } {
   const slug = routeSegmentFor(agg.name);
   const rows: Array<{ name?: string; value: Expression }> = [];
@@ -904,26 +968,32 @@ function buildDataCardParts(
             part,
             cellVar,
             slug,
+            viaApi,
           ),
         );
       }
       continue;
     }
     if (f.type.array) {
-      const shown = collectionDetail(agg.name, f, cellVar, slug);
+      const shown = collectionDetail(agg.name, f, cellVar, slug, viaApi);
       if (shown?.row) rows.push({ value: shown.row });
       if (shown?.card) collectionCards.push(shown.card);
       continue;
     }
     const name = String(f.name);
-    const vo = valueObjectTarget(f.type);
+    const vo = valueObjectTarget(f.type, viaApi);
     if (vo) {
       rows.push(
-        ...valueObjectRows(() => memberAccess(nameRefExpr(cellVar), name), humanize(name), vo),
+        ...valueObjectRows(
+          () => memberAccess(nameRefExpr(cellVar), name),
+          humanize(name),
+          vo,
+          viaApi,
+        ),
       );
       continue;
     }
-    const kind = kindForType(f.type, true)!; // non-array, VO handled above ⇒ always a cell
+    const kind = kindForType(f.type, true, viaApi)!; // non-array, VO handled above ⇒ always a cell
     // A `provenanced` field ships as the `Provenanced<T>` wire carrier
     // (M-T6.12), so the FIGURE is `<record>.<field>.value` — reading
     // `<record>.<field>` would render the whole `{ value, lineage }` object.
@@ -965,7 +1035,7 @@ function buildDataCardParts(
   // any other cell; a value-object / collection derived has no scalar cell
   // and stays off the card, as a value-object property does on the list.
   for (const d of derivedPropsOf(agg)) {
-    const kind = columnKindForType(d.type);
+    const kind = columnKindForType(d.type, viaApi);
     if (!kind) continue;
     const name = String(d.name);
     rows.push({
@@ -982,7 +1052,14 @@ function buildDataCardParts(
     const part = c.partType.ref;
     if (!part) continue;
     related.push(
-      relatedCard(agg.name, { name: c.name, collection: !!c.collection }, part, cellVar, slug),
+      relatedCard(
+        agg.name,
+        { name: c.name, collection: !!c.collection },
+        part,
+        cellVar,
+        slug,
+        viaApi,
+      ),
     );
   }
 
@@ -1002,13 +1079,14 @@ function collectionDetail(
   f: Property,
   cellVar: string,
   slug: string,
+  viaApi: boolean,
 ): { row?: Expression; card?: Expression } | undefined {
   if (f.type.optional) return undefined;
   const name = String(f.name);
   const items = (): Expression => memberAccess(nameRefExpr(cellVar), name);
   const element = { ...f.type, array: false } as TypeRef;
-  const vo = valueObjectTarget(element);
-  const kind = vo ? null : kindForType(element, false);
+  const vo = valueObjectTarget(element, viaApi);
+  const kind = vo ? null : kindForType(element, false, viaApi);
   if (!vo && !kind) return undefined;
   const base = element.base;
   if (base.$type === "PrimitiveType" && base.name === "string") {
@@ -1025,7 +1103,7 @@ function collectionDetail(
     };
   }
   const columns: PartColumn[] = vo
-    ? valueObjectColumns((row) => row(), humanize(name), vo)
+    ? valueObjectColumns((row) => row(), humanize(name), vo, viaApi)
     : [{ label: labelOf(aggName, name), cell: (row) => typedCell(row, kind!) }];
   const table = callExpr("Table", [
     ...columns.map((col) => ({
@@ -1063,6 +1141,7 @@ function relatedCard(
   part: EntityPart,
   cellVar: string,
   slug: string,
+  viaApi: boolean,
 ): Expression {
   const heading = callExpr("Heading", [
     { value: labelOf(aggName, c.name) },
@@ -1070,7 +1149,7 @@ function relatedCard(
   ]);
   const testid = { name: "testid", value: stringLit(`${slug}-detail-${snake(c.name)}`) };
   if (c.collection) {
-    const cols = partColumns(part).map((col) => ({
+    const cols = partColumns(part, viaApi).map((col) => ({
       value: callExpr("Column", [
         { value: col.label },
         {
@@ -1094,7 +1173,7 @@ function relatedCard(
     ]);
   }
   // Single part: one KeyValueRow per displayed field, rooted at `<cell>.<part>`.
-  const singleRows = partColumns(part).map((col) => ({
+  const singleRows = partColumns(part, viaApi).map((col) => ({
     value: callExpr("KeyValueRow", [
       { value: col.label },
       { value: col.cell(() => memberAccess(nameRefExpr(cellVar), c.name)) },
@@ -1111,16 +1190,18 @@ function relatedCard(
  *  labelled "<Field> <Leaf>" and read through the field — the same flattening
  *  the parent's detail card gives a value object (`valueObjectRows`).  A
  *  collection field has no cell. */
-function partColumns(part: EntityPart): PartColumn[] {
+function partColumns(part: EntityPart, viaApi: boolean): PartColumn[] {
   const out: PartColumn[] = [];
   for (const p of propertiesOf(part.members)) {
     const name = String(p.name);
-    const vo = valueObjectTarget(p.type);
+    const vo = valueObjectTarget(p.type, viaApi);
     if (vo) {
-      out.push(...valueObjectColumns((row) => memberAccess(row(), name), humanize(name), vo));
+      out.push(
+        ...valueObjectColumns((row) => memberAccess(row(), name), humanize(name), vo, viaApi),
+      );
       continue;
     }
-    for (const col of columnsFromProperties([p])) {
+    for (const col of columnsFromProperties([p], viaApi)) {
       out.push({
         label: labelOf(part.name, col.name),
         cell: (row) =>
@@ -1147,18 +1228,21 @@ function valueObjectColumns(
   read: (receiver: () => Expression) => Expression,
   labelPrefix: string,
   vo: ValueObject,
+  viaApi: boolean,
 ): PartColumn[] {
   const out: PartColumn[] = [];
-  for (const lf of apiVisibleProperties(vo.members)) {
+  for (const lf of apiVisible(propertiesOf(vo.members))) {
     if (lf.type.array) continue;
     const name = String(lf.name);
     const label = `${labelPrefix} ${humanize(name)}`;
-    const nested = valueObjectTarget(lf.type);
+    const nested = valueObjectTarget(lf.type, viaApi);
     if (nested) {
-      out.push(...valueObjectColumns((row) => memberAccess(read(row), name), label, nested));
+      out.push(
+        ...valueObjectColumns((row) => memberAccess(read(row), name), label, nested, viaApi),
+      );
       continue;
     }
-    const kind = kindForType(lf.type, true)!;
+    const kind = kindForType(lf.type, true, viaApi)!;
     out.push({
       label: stringLit(label),
       cell: (row) => typedCell(() => memberAccess(read(row), name), kind),
@@ -1174,18 +1258,19 @@ function valueObjectRows(
   receiver: () => Expression,
   labelPrefix: string,
   vo: ValueObject,
+  viaApi: boolean,
 ): Array<{ name?: string; value: Expression }> {
   const out: Array<{ name?: string; value: Expression }> = [];
-  for (const lf of apiVisibleProperties(vo.members)) {
+  for (const lf of apiVisible(propertiesOf(vo.members))) {
     if (lf.type.array) continue;
     const name = String(lf.name);
     const label = `${labelPrefix} ${humanize(name)}`;
-    const nested = valueObjectTarget(lf.type);
+    const nested = valueObjectTarget(lf.type, viaApi);
     if (nested) {
-      out.push(...valueObjectRows(() => memberAccess(receiver(), name), label, nested));
+      out.push(...valueObjectRows(() => memberAccess(receiver(), name), label, nested, viaApi));
       continue;
     }
-    const kind = kindForType(lf.type, true)!;
+    const kind = kindForType(lf.type, true, viaApi)!;
     out.push({
       value: callExpr("KeyValueRow", [
         { value: stringLit(label) },
@@ -1196,8 +1281,6 @@ function valueObjectRows(
   return out;
 }
 
-/** The `ValueObject` a field's type points at, or `undefined` when it isn't a
- *  value-object reference. */
 /** The entity part `type` names (a single part or a collection of them). */
 function entityPartTarget(type: TypeRef): EntityPart | undefined {
   const base = type.base;
@@ -1206,8 +1289,10 @@ function entityPartTarget(type: TypeRef): EntityPart | undefined {
   return ref?.$type === "EntityPart" ? ref : undefined;
 }
 
-function valueObjectTarget(type: TypeRef): ValueObject | undefined {
-  if (type.array) return undefined;
+/** The `ValueObject` a field's type points at, or `undefined` when it isn't a
+ *  value-object reference, or is a `Money` shown as one cell (`viaApi`). */
+function valueObjectTarget(type: TypeRef, viaApi = false): ValueObject | undefined {
+  if (type.array || (viaApi && isMoneyTypeRef(type))) return undefined;
   const base = type.base;
   if (base.$type !== "NamedType") return undefined;
   const ref = base.target.ref;
@@ -1229,7 +1314,7 @@ function workflowCorrelation(wf: Workflow): Property | undefined {
 function workflowInstanceProperties(wf: Workflow): Property[] {
   const corr = workflowCorrelation(wf);
   if (!corr) return [];
-  return [corr, ...apiVisibleProperties(wf.members).filter((p) => p.name !== corr.name)];
+  return [corr, ...apiVisible(propertiesOf(wf.members)).filter((p) => p.name !== corr.name)];
 }
 
 /** The display dispatch a list/table column renders through — the
@@ -1242,6 +1327,7 @@ export type ColumnKind =
   | { tag: "bool"; optional?: boolean }
   | { tag: "numeric" } // decimal / int / long — bare text (plain numbers client-side)
   | { tag: "money" } // money — a decimal.js Decimal client-side, needs the Money formatter
+  | { tag: "moneyValue" } // the built-in `Money` value object (amount + currency)
   | { tag: "enum" }
   | { tag: "file" } // File (required or optional) — a `FileLink` download anchor
   //                   (`<a href={ref.url} download>{ref.key}</a>`).  A raw `File`
@@ -1317,6 +1403,10 @@ function typedCell(receiver: () => Expression, kind: ColumnKind): Expression {
       // `MoneyValue` helper formats it (accepts the Decimal structurally);
       // rendering it as a bare React child would be a tsc error + runtime crash.
       return callExpr("Money", [{ value: receiver() }]);
+    case "moneyValue":
+      // `Money(m)` over the built-in value object shows its amount with its own
+      // currency, and a dash for an absent one.
+      return callExpr("Money", [{ value: receiver() }]);
     case "file":
       // A `File` field is the FileRef object `{ url, key, contentType, size }` —
       // rendering it directly is a non-ReactNode tsc error.  `FileLink` renders a
@@ -1356,11 +1446,12 @@ export function scalarColumnsForAggregate(agg: Aggregate): ScaffoldColumn[] {
 }
 
 /** One `ScaffoldColumn` per displayable property — dispatched by type, skipping
- *  value-objects/arrays.  Drives the aggregate-list columns. */
-function columnsFromProperties(props: readonly Property[]): ScaffoldColumn[] {
+ *  value-objects/arrays (the built-in `Money` is one cell where the page reads
+ *  through an api).  Drives the aggregate-list columns. */
+function columnsFromProperties(props: readonly Property[], viaApi = false): ScaffoldColumn[] {
   const out: ScaffoldColumn[] = [];
   for (const p of props) {
-    const kind = columnKindForType(p.type);
+    const kind = columnKindForType(p.type, viaApi);
     if (kind)
       out.push({
         name: String(p.name),
@@ -1376,8 +1467,12 @@ function propertiesOf(members: readonly { $type: string }[]): Property[] {
   return members.filter((m): m is Property => m.$type === "Property");
 }
 
+/** The getters of `agg`, inherited ones first, as its response carries them. */
 function derivedPropsOf(agg: Aggregate): DerivedProp[] {
-  return agg.members.filter((m): m is DerivedProp => m.$type === "DerivedProp");
+  return [
+    ...inheritedDerived(agg),
+    ...agg.members.filter((m): m is DerivedProp => m.$type === "DerivedProp"),
+  ];
 }
 
 /** The most columns a scaffolded LIST shows beside its label column.  The list
@@ -1426,7 +1521,7 @@ export interface ListShape {
  *  - The `timestamped` / `attributed` bookkeeping fields in {@link AUDIT_LIST_HIDDEN} drop.
  *  - At most {@link MAX_LIST_COLUMNS} data columns remain, in declaration
  *    order. */
-export function listShapeForAggregate(agg: Aggregate): ListShape {
+export function listShapeForAggregate(agg: Aggregate, viaApi = false): ListShape {
   const label = listLabelFor(agg);
   const caps = (agg as { [CAPABILITIES_TAG]?: string[] })[CAPABILITIES_TAG] ?? [];
   const stamped = caps.includes("timestamped") || caps.includes("attributed");
@@ -1436,7 +1531,7 @@ export function listShapeForAggregate(agg: Aggregate): ListShape {
       !shown.has(String(p.name)) &&
       !(stamped && p.access === "managed" && AUDIT_LIST_HIDDEN.has(String(p.name))),
   );
-  return { label, columns: columnsFromProperties(props).slice(0, MAX_LIST_COLUMNS) };
+  return { label, columns: columnsFromProperties(props, viaApi).slice(0, MAX_LIST_COLUMNS) };
 }
 
 function isPlainRequiredString(type: TypeRef): boolean {
@@ -1458,7 +1553,7 @@ function listLabelFor(agg: Aggregate): ListLabel | undefined {
   const label: ListLabel = { name: "display", derived: true };
   const reads = [...new Set(labelReads(agg, label))];
   const only =
-    reads.length === 1 ? propertiesOf(agg.members).find((p) => p.name === reads[0]) : undefined;
+    reads.length === 1 ? declaredProperties(agg).find((p) => p.name === reads[0]) : undefined;
   return only
     ? { ...label, sortField: String(only.name), sortFieldServerSortable: serverSortable(only) }
     : label;
@@ -1471,7 +1566,7 @@ function labelReads(agg: Aggregate, label: ListLabel): string[] {
   if (!label.derived) return [];
   const d = derivedPropsOf(agg).find((x) => x.name === label.name);
   if (!d) return [];
-  const props = new Set(propertiesOf(agg.members).map((p) => String(p.name)));
+  const props = new Set(declaredProperties(agg).map((p) => String(p.name)));
   const out: string[] = [];
   for (const node of AstUtils.streamAst(d.expr)) {
     if (node.$type === "NameRef") {
@@ -1492,8 +1587,8 @@ function labelReads(agg: Aggregate, label: ListLabel): string[] {
  *  scaffold` over a `tenantOwned`/`softDeletable` aggregate would otherwise
  *  emit an uncompilable frontend.  Applied at the crud aggregate
  *  list/detail sites. */
-function apiVisibleProperties(members: readonly { $type: string }[]): Property[] {
-  return propertiesOf(members).filter((p) => p.access !== "internal" && p.access !== "secret");
+function apiVisible(props: readonly Property[]): Property[] {
+  return props.filter((p) => p.access !== "internal" && p.access !== "secret");
 }
 
 /** The aggregate-root properties a scaffold LIST column / DETAIL row renders:
@@ -1504,7 +1599,7 @@ function apiVisibleProperties(members: readonly { $type: string }[]): Property[]
  *  column on every list is noise.  It stays on the wire, the DTOs, and the
  *  update forms' precondition plumbing; only the display bodies drop it. */
 function userFacingProperties(agg: Aggregate): Property[] {
-  return apiVisibleProperties(agg.members).filter((p) => !isConcurrencyToken(agg, p));
+  return apiVisible(declaredProperties(agg)).filter((p) => !isConcurrencyToken(agg, p));
 }
 
 /** True iff `p` is the field the `versioned` capability contributes (spliced by
@@ -1527,10 +1622,13 @@ function isConcurrencyToken(agg: Aggregate, p: Property): boolean {
  *  scalar cell (→ null).  `voAsText` decides value-objects: list/table columns
  *  skip them (`false`, → null),
  *  the detail rows render them as plain `Text` (`true`, the
- *  fallback over a `data.<vo>` receiver). */
-function kindForType(type: TypeRef, voAsText: boolean): ColumnKind | null {
+ *  fallback over a `data.<vo>` receiver).  `viaApi` says the page reads through
+ *  an api, so a live ui renders it: there the built-in `Money` is one cell.  A
+ *  frozen ui does not render `Money(m)` over it. */
+function kindForType(type: TypeRef, voAsText: boolean, viaApi = false): ColumnKind | null {
   if (type.array) return null; // arrays have no scalar cell
   const base = type.base;
+  if (viaApi && isMoneyTypeRef(type)) return { tag: "moneyValue" };
   if (base.$type === "IdType") {
     // `User id` naming the PRINCIPAL is not a navigable reference.  An `id`
     // cell/row renders as `IdLink(of: <Agg>)`, whose markup is a link to the
@@ -1596,8 +1694,8 @@ function kindForType(type: TypeRef, voAsText: boolean): ColumnKind | null {
   return voAsText ? { tag: "text" } : null;
 }
 
-function columnKindForType(type: TypeRef): ColumnKind | null {
-  return kindForType(type, false);
+function columnKindForType(type: TypeRef, viaApi = false): ColumnKind | null {
+  return kindForType(type, false, viaApi);
 }
 
 /** The aggregate's `policy { read X requires <expr> }` gate, if its context
@@ -1737,7 +1835,7 @@ export function scaffoldList(
       value: callExpr("Column", [
         { value: labelOf(aggName, c.name) },
         { value: lambda("row", columnAccessor(c.name, c.kind, "row", c.provenanced)) },
-        ...(!serverPaged || c.serverSortable
+        ...((!serverPaged && c.kind.tag !== "moneyValue") || c.serverSortable
           ? [
               { name: "sortable", value: boolLit(true) },
               { name: "field", value: stringLit(c.name) },

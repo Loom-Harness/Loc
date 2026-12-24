@@ -1,0 +1,516 @@
+{
+  "case": "row-rules-ignoring",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "createdBy": "ann",
+            "id": "<volatile:key>",
+            "note": "ann in globex",
+            "rowVersion": 1,
+            "updatedBy": "ann"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/orders/anywhere",
+      "status": 200,
+      "body": [
+        {
+          "createdBy": "ann",
+          "id": "<volatile:key>",
+          "note": "ann in acme",
+          "rowVersion": 1,
+          "updatedBy": "ann"
+        },
+        {
+          "createdBy": "ann",
+          "id": "<volatile:key>",
+          "note": "ann in globex",
+          "rowVersion": 1,
+          "updatedBy": "ann"
+        }
+      ]
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/orders/unfiltered",
+      "status": 200,
+      "body": [
+        {
+          "createdBy": "ann",
+          "id": "<volatile:key>",
+          "note": "ann in acme",
+          "rowVersion": 1,
+          "updatedBy": "ann"
+        },
+        {
+          "createdBy": "ann",
+          "id": "<volatile:key>",
+          "note": "ann in globex",
+          "rowVersion": 1,
+          "updatedBy": "ann"
+        }
+      ]
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/projections/order_count",
+      "status": 200,
+      "body": {
+        "orders": 2
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "createdBy": "ann",
+            "id": "<volatile:key>",
+            "note": "ann in acme",
+            "rowVersion": 1,
+            "updatedBy": "ann"
+          },
+          {
+            "createdBy": "bob",
+            "id": "<volatile:key>",
+            "note": "bob in acme",
+            "rowVersion": 1,
+            "updatedBy": "bob"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/orders/anywhere",
+      "status": 200,
+      "body": [
+        {
+          "createdBy": "ann",
+          "id": "<volatile:key>",
+          "note": "ann in acme",
+          "rowVersion": 1,
+          "updatedBy": "ann"
+        },
+        {
+          "createdBy": "bob",
+          "id": "<volatile:key>",
+          "note": "bob in acme",
+          "rowVersion": 1,
+          "updatedBy": "bob"
+        },
+        {
+          "createdBy": "ann",
+          "id": "<volatile:key>",
+          "note": "ann in globex",
+          "rowVersion": 1,
+          "updatedBy": "ann"
+        }
+      ]
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/projections/order_count",
+      "status": 200,
+      "body": {
+        "orders": 3
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/orders/anywhere",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/orders/unfiltered",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/projections/order_count",
+      "status": 200,
+      "body": {
+        "orders": 0
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}",
+        "params": {
+          "type": "Sales.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "POST",
+      "path": "/api/orders/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}/update",
+        "params": {
+          "type": "Sales.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/memos",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/memos",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/memos/anywhere",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "body": "bob in globex",
+            "createdBy": "bob",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "updatedBy": "bob"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/memos",
+      "status": 200,
+      "body": [
+        {
+          "body": "ann in acme",
+          "createdBy": "ann",
+          "id": "<volatile:key>",
+          "rowVersion": 1,
+          "updatedBy": "ann"
+        }
+      ]
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/memos/anywhere",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "body": "ann in acme",
+            "createdBy": "ann",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "updatedBy": "ann"
+          },
+          {
+            "body": "bob in globex",
+            "createdBy": "bob",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "updatedBy": "bob"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 22,
+      "method": "POST",
+      "path": "/api/refunds",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 23,
+      "method": "POST",
+      "path": "/api/refunds/{id}/file",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 200,
+      "body": {
+        "createdBy": "ann",
+        "id": "<volatile:key>",
+        "note": "open",
+        "rowVersion": 1,
+        "updatedBy": "ann"
+      }
+    },
+    {
+      "seq": 25,
+      "method": "POST",
+      "path": "/api/refunds",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 26,
+      "method": "GET",
+      "path": "/api/refunds/known",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 27,
+      "method": "POST",
+      "path": "/api/refunds/{id}/file",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 28,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 200,
+      "body": {
+        "createdBy": "ann",
+        "id": "<volatile:key>",
+        "note": "settled",
+        "rowVersion": 2,
+        "updatedBy": "bob"
+      }
+    },
+    {
+      "seq": 29,
+      "method": "GET",
+      "path": "/api/refunds/known",
+      "status": 200,
+      "body": [
+        {
+          "id": "<volatile:key>",
+          "order": "<uuid>",
+          "rowVersion": 2
+        }
+      ]
+    },
+    {
+      "seq": 30,
+      "method": "PATCH",
+      "path": "/api/orders",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/orders",
+        "instance": "/api/orders",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 31,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 32,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/orders",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 33,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "admin",
+        "tenantId": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 34,
+      "method": "POST",
+      "path": "/api/refunds/{id}/file",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Refund {id} not found",
+        "instance": "/api/refunds/{id}/file",
+        "params": {
+          "type": "Sales.Refund"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 35,
+      "method": "POST",
+      "path": "/api/refunds/{id}/file",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Refund {id} not found",
+        "instance": "/api/refunds/{id}/file",
+        "params": {
+          "type": "Sales.Refund"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 36,
+      "method": "POST",
+      "path": "/api/refunds/{id}/file",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Refund {id} not found",
+        "instance": "/api/refunds/{id}/file",
+        "params": {
+          "type": "Sales.Refund"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    }
+  ]
+}
