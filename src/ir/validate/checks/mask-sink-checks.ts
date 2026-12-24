@@ -24,6 +24,7 @@
 //     is not an oracle (the caller who cannot read it is refused first).
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { instanceRecordName } from "../../../util/instance-record.js";
 import { conjoins } from "../../enrich/mask-gates.js";
 import { maskedAnswers, servedSecretDerived } from "../../plan/mask-answers.js";
 import { secretFilters } from "../../plan/mask-filters.js";
@@ -400,6 +401,26 @@ export function validateHiddenRowFields(ctx: BoundedContextIR, diags: LoomDiagno
           access: f.access,
         }),
         source: `${ctx.name}/${p.name}.${f.name}`,
+        origin: f.origin,
+      });
+    }
+  }
+  // An instance is answered as the record of this name, which sends what it names.
+  for (const wf of ctx.workflows) {
+    const record = ctx.payloads.find((p) => p.name === instanceRecordName(wf.name));
+    const kept = new Set(hidden(wf.stateFields).map((f) => f.name));
+    // The key is refused where it is declared.
+    if (wf.correlationField) kept.delete(wf.correlationField);
+    for (const f of record?.fields.filter((x) => kept.has(x.name)) ?? []) {
+      diags.push({
+        severity: "error",
+        code: "loom.mask-row-field",
+        message: diagMessage("loom.mask-row-field#instance", {
+          record: record!.name,
+          row: wf.name,
+          field: f.name,
+        }),
+        source: `${ctx.name}/${record!.name}.${f.name}`,
         origin: f.origin,
       });
     }

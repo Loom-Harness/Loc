@@ -82,6 +82,17 @@ system HatchResultValues {
     as { id: "s", role: "staff" }
     expect(api.ledger.payingRow(a).paid).toBe(null)
   }
+
+  test e2e "the aggregate and the projection beside them answer as before" against d {
+    as { id: "h", role: "hr" }
+    let a = api.accounts.create({ owner: "Bob" })
+    api.accounts.update(a, { owner: "Bob B." })
+    expect(api.accounts.getById(a).owner).toBe("Bob B.")
+    expect(api.accounts.all().total).toBeGreaterThanOrEqual(1)
+    expect(api.paying.list().count).toBe(0)
+    expect(api.paying.byKey(a)).toThrow(404)
+    api.accounts.destroy(a)
+  }
 }
 
 language Domain { term Account { plural: Accounts }  term Paying { plural: AllPaying } }

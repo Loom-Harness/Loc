@@ -256,7 +256,6 @@ const wfDbType = (usingMikro: boolean): string =>
   usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof schema>`;
 
 import { spellMarkers } from "../../../generator/_imports/symbol.js";
-import { instanceWireName } from "../../../generator/typescript/instance-wire.js";
 import {
   aggregateModule,
   authModule,
@@ -267,11 +266,6 @@ import {
   resourceModule,
 } from "../../../generator/typescript/layout.js";
 import { recordMembers } from "../../../generator/typescript/record-wire.js";
-import { domainTypeRef } from "../../../generator/typescript/render-module-expr.js";
-import {
-  hydrateFieldExpr,
-  storedUnlikeDomain,
-} from "../../../generator/typescript/repository-find-hydrate.js";
 import {
   DELIVERY_ENVELOPE,
   type DeliveryRow,
@@ -294,6 +288,7 @@ import {
   refusalAnswers,
   refusalType,
 } from "./handler-answer.js";
+import { instanceAnswer, instanceInBody, servedInstanceReads } from "./instance-answer.js";
 import {
   crossesDatabase,
   honoSendLeaf,
@@ -780,9 +775,9 @@ export function buildWorkflowsFile(
     const routes = instanceRoutes(wf);
     if (!routes.list && !routes.byId) continue;
     body.push(
-      ...emitInstanceRoutes(wf, workflowInstanceRouteStatuses(wf, ctx), routes).map(
-        (l) => `  ${l}`,
-      ),
+      ...emitInstanceRoutes(wf, workflowInstanceRouteStatuses(wf, ctx), routes, (row) =>
+        instanceAnswer(row, wf, ctx, resolveStreamContext?.(wf.name) ?? ctx.name),
+      ).map((l) => `  ${l}`),
     );
     body.push("");
   }
@@ -2229,31 +2224,6 @@ function emitInstanceReaders(
   ];
 }
 
-/** The instance `row` as a body holds it, a value of the workflow's `<W>Instance`
- *  record.  The store answers a state row's amounts and value objects in domain
- *  form, and its ids and enums as the columns' text. */
-function instanceInBody(row: string, wf: WorkflowIR, ctx: BoundedContextIR): string {
-  if (wf.eventSourced) return row;
-  const fields = (wf.stateFields ?? []).flatMap((f) => {
-    if (storedUnlikeDomain(f.type, ctx)) return [];
-    const value = hydrateFieldExpr(f, row, ctx, false, domainTypeRef);
-    return value === `${row}.${f.name}` ? [] : [`${f.name}: ${value}`];
-  });
-  return fields.length === 0 ? row : `{ ...${row}, ${fields.join(", ")} }`;
-}
-
-/** Which of `wf`'s two instance reads the deployable serves by themselves: an api
- *  covers the context and no explicit route owns the slot. */
-export function servedInstanceReads(
-  wf: WorkflowIR,
-  ctx: BoundedContextIR,
-): { readonly list: boolean; readonly byId: boolean } {
-  const served = (sub: string): boolean =>
-    !!wf.instanceWireShape &&
-    servesDerivedRoute(ctx, "get", `${API_BASE_PATH}/workflows/${snake(wf.name)}${sub}`);
-  return { list: served("/instances"), byId: served("/instances/{id}") };
-}
-
 /** `read<Wf>Instances` — the instance list reader. */
 export function instancesReaderName(wf: { name: string }): string {
   return `read${DOMAIN_NAMES.ts.type(wf.name)}Instances`;
@@ -2279,6 +2249,8 @@ function emitInstanceRoutes(
   statuses: { readonly list: readonly number[]; readonly byId: readonly number[] },
   /** Which of the two reads the deployable serves (`servesDerivedRoute`). */
   routes: { readonly list: boolean; readonly byId: boolean },
+  /** The serialized form of an instance the reader answered. */
+  wire: (row: string) => string,
 ): string[] {
   const T = DOMAIN_NAMES.ts.type(wf.name);
   // The instance-READ gate (`workflow X requires <expr>`).  Both routes below
@@ -2304,7 +2276,6 @@ function emitInstanceRoutes(
   const problemLine = (status: number): string =>
     `      ${status}: { description: ${JSON.stringify(reasonPhrase(status))}, content: { "application/problem+json": { schema: ${TS.ProblemDetails} } } },`;
   const slug = snake(wf.name);
-  const wire = ref(tsNamed(NODE_MODULES.workflowWires, instanceWireName(wf)));
   const kit = (name: string): string => ref(tsNamed(NODE_MODULES.wire, name));
   const all: string[] = [];
   let out: string[] = [];
@@ -2325,7 +2296,7 @@ function emitInstanceRoutes(
   out.push(`  async (__c) => {`);
   out.push(...gateLines("    "));
   out.push(`    const rows = await ${instancesReaderName(wf)}(db);`);
-  out.push(...answerLines(`${kit("wireList")}(rows.map((__e) => ${wire}(__e)))`, 200));
+  out.push(...answerLines(`${kit("wireList")}(rows.map((__e) => ${wire("__e")}))`, 200));
   out.push(`  },`);
   out.push(`);`);
   if (routes.list) all.push(...out);
@@ -2356,7 +2327,7 @@ function emitInstanceRoutes(
   // RS-27: an instance read is addressed by id, so its 404 carries the same
   // sentence the aggregate getById route does.
   out.push(`    if (!row) ${tsNotFoundThrow(T, "id")}`);
-  out.push(...answerLines(`${wire}(row)`, 200));
+  out.push(...answerLines(wire("row"), 200));
   out.push(`  },`);
   out.push(`);`);
   if (routes.byId) all.push(...out);

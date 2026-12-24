@@ -334,9 +334,10 @@ import {
   emitExternHandlerImpls,
 } from "./explicit-handlers-builder.js";
 import { buildFilesStore } from "./files-store-builder.js";
-import { answeredParts, answersOwnInstance, contextRecordWires } from "./handler-answer.js";
+import { answeredParts, answersInstance, contextRecordWires } from "./handler-answer.js";
 import { renderIdempotencyModule, renderIdempotencyStore } from "./idempotency-builder.js";
 import { renderInboxPurge, renderInboxStore } from "./inbox-builder.js";
+import { instanceRecord } from "./instance-answer.js";
 import { renderMembershipsStore } from "./memberships-store-builder.js";
 import { emitObservabilityFiles } from "./observability-builder.js";
 import {
@@ -355,12 +356,7 @@ import { buildProjectionStoreFile } from "./projection-store-builder.js";
 import { renderCountCall, renderRateLimitStore } from "./rate-limit-builder.js";
 import { buildRealtimeFile } from "./realtime-builder.js";
 import { anyTimerUsesCron, renderTimerScheduler, renderTimerStore } from "./scheduler-builder.js";
-import {
-  buildWorkflowsFile,
-  type SentRecord,
-  servedInstanceReads,
-  startUsesUser,
-} from "./workflow-builder.js";
+import { buildWorkflowsFile, type SentRecord, startUsesUser } from "./workflow-builder.js";
 import { resultRevival, structuralResultTs } from "./workflow-send-builder.js";
 import { buildWorkflowStoreFile, workflowStateType } from "./workflow-store-builder.js";
 
@@ -1837,13 +1833,9 @@ export function generateTypeScriptForContexts(
       system.sys && tenantMemberOf(system.sys, system.deployable),
     );
     out.set(NODE_FILES.workflows, workflowsContent);
-    // What a workflow's own routes answer: its instances, and the state a create
-    // that returns its own workflow leaves.
+    // The instances a workflow's own routes answer, where no record says the same.
     const wires = merged.workflows
-      .filter((wf) => {
-        const reads = servedInstanceReads(wf, merged);
-        return reads.list || reads.byId || answersOwnInstance(wf);
-      })
+      .filter((wf) => answersInstance(wf, merged) && !instanceRecord(wf, merged))
       .map((wf) => renderInstanceWire(wf, merged, workflowStateType(wf)));
     if (wires.length > 0)
       out.set(

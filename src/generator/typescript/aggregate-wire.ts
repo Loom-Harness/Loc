@@ -17,7 +17,7 @@ import { responseMaskPlan } from "../../ir/util/response-wire.js";
 import { lines } from "../../util/code-builder.js";
 import { lowerFirst } from "../../util/naming.js";
 import { ref } from "../_imports/symbol.js";
-import { tsNamed } from "../_imports/ts.js";
+import { refType, tsNamed } from "../_imports/ts.js";
 import { aggregateSnapshotName, aggregateWireName } from "./aggregate-wire-names.js";
 import { readOnlyRow } from "./gates-builder.js";
 import { aggregateModule, NODE_MODULES } from "./layout.js";
@@ -41,13 +41,7 @@ export function buildAggregateWireFile(
 ): string {
   const masked = aggregateWireMasked(agg);
   const plan = masked ? responseMaskPlan(ctx.payloads, agg, agg.parts) : null;
-  // Written by hand, not through `ref`: an aggregate can be called `User`, and the
-  // finalizer aliases a derived import (the principal's type) around a hand one.
-  const classes = new Set<string>();
-  const domain = (name: string): string => {
-    classes.add(name);
-    return name;
-  };
+  const domain = (part: string): string => refType(tsNamed(aggregateModule(agg.name), part));
   const instance = `__${lowerFirst(agg.name)}__0`;
   const project = (withPlan: boolean): string =>
     wireProjectionEntity(agg, instance, ctx, {
@@ -89,11 +83,5 @@ export function buildAggregateWireFile(
     ...partSerializers,
     "",
   );
-  return lines(
-    "// Auto-generated.  Do not edit by hand.",
-    classes.size > 0 &&
-      `import type { ${[...classes].join(", ")} } from "${aggregateModule(agg.name)}";`,
-    "",
-    body,
-  );
+  return lines("// Auto-generated.  Do not edit by hand.", "", body);
 }

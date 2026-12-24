@@ -16,7 +16,6 @@ import {
   aggregateWireRef,
   partWireRef,
 } from "../../../generator/typescript/aggregate-wire-names.js";
-import { instanceWireName } from "../../../generator/typescript/instance-wire.js";
 import { contextModules, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import {
   type AnswerEnv,
@@ -54,6 +53,7 @@ import { errorVariantResponse } from "../../../ir/util/wire-policy.js";
 import { commandCreateResult, commandStarts } from "../../../ir/util/workflow-command-route.js";
 import { lines } from "../../../util/code-builder.js";
 import { blankTsLiterals } from "../../../util/ts-scan.js";
+import { instanceAnswer, instanceRecord, servedInstanceReads } from "./instance-answer.js";
 import { projectionWireName } from "./projection-builder.js";
 
 type Handler = CommandHandlerIR | QueryHandlerIR;
@@ -96,8 +96,8 @@ function answerEnv(
           ? expr
           : `${ref(tsNamed(NODE_MODULES.projections, projectionWireName({ name })))}(${expr})`;
       }
-      if (kind === "workflow")
-        return `${ref(tsNamed(NODE_MODULES.workflowWires, instanceWireName({ name })))}(${expr})`;
+      const wf = kind === "workflow" && ctx.workflows.find((w) => w.name === name);
+      if (wf) return instanceAnswer(expr, wf, ctx, home);
       throw new Error(`internal: a handler cannot answer ${kind} '${name}'`);
     },
     // The history reader's entries are serialized (`history-query.ts`).
@@ -340,7 +340,7 @@ export function refusalAnswers(er: EntryResult, ctx: BoundedContextIR, v: string
 
 /** The result types of `ctx`'s handlers that `answered` serializes: what the
  *  context's record serializers have to cover. */
-export function handlerAnswers(ctx: EnrichedBoundedContextIR): TypeIR[] {
+function handlerAnswers(ctx: EnrichedBoundedContextIR): TypeIR[] {
   return [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])].flatMap((h) =>
     (h.extern || h.returnValue) && h.returnType ? [h.returnType] : [],
   );
@@ -386,13 +386,23 @@ function writtenRowWire(p: ProjectionIR, ctx: EnrichedBoundedContextIR): string 
 const createAnswers = (wf: WorkflowIR): TypeIR[] =>
   commandStarts(wf).flatMap((s) => commandCreateResult(s.wf)?.type ?? []);
 
-/** The result types of `ctx`'s workflow creates. */
-export function workflowAnswers(ctx: EnrichedBoundedContextIR): TypeIR[] {
-  return ctx.workflows.flatMap(createAnswers);
+/** What `ctx`'s workflows answer by their own routes: the results of their creates, and
+ *  the record an instance of one is answered as. */
+function workflowAnswers(ctx: EnrichedBoundedContextIR): TypeIR[] {
+  return ctx.workflows.flatMap((wf) => {
+    const record = answersInstance(wf, ctx) ? instanceRecord(wf, ctx) : undefined;
+    return [...createAnswers(wf), ...(record ? [record] : [])];
+  });
+}
+
+/** Whether a route of `wf`'s own answers an instance of it. */
+export function answersInstance(wf: WorkflowIR, ctx: BoundedContextIR): boolean {
+  const reads = servedInstanceReads(wf, ctx);
+  return reads.list || reads.byId || answersOwnInstance(wf);
 }
 
 /** Whether a create of `wf` answers the workflow itself, alone or as an arm. */
-export function answersOwnInstance(wf: WorkflowIR): boolean {
+function answersOwnInstance(wf: WorkflowIR): boolean {
   return createAnswers(wf)
     .flatMap((t) => (t.kind === "union" ? t.variants : [t]))
     .some((v) => isWorkflowSelfType(wf, v));

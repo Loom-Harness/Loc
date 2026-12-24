@@ -76,6 +76,26 @@ describe("a field no read answers", () => {
     for (const hit of hits) expect(hit.startsWith(at)).toBe(true);
   });
 
+  // `has handlers` declares the record itself, so the author's own stands alone here.
+  it("cannot be named by the record an instance is answered as", async () => {
+    const context = `workflow Watch { noteId: Note id  heard: string secret  loud: int internal
+        create(r: Rung) by r.note { heard := r.tone  loud := 1 } }
+      response WatchInstance { noteId: Note id  heard: string  loud: int }
+      queryHandler Q(note: Note id): WatchInstance { let w = Watch.instance(note)  return w }`;
+    const { model: ast, errors } = await parseString(
+      model(context, "", "", '{ route GET "/q/{note}" -> Work.Q }')
+        .replace("Work has handlers", "Work")
+        .replace(" has crud", "")
+        .replace("has routes(of: Core) ", ""),
+    );
+    expect(errors).toEqual([]);
+    const hits = validateLoomModel(await toLoomModel(ast)).filter((d) => d.severity === "error");
+    expect(hits.map((d) => `${d.code} ${d.source}`)).toEqual([
+      "loom.mask-row-field Work/WatchInstance.heard",
+      "loom.mask-row-field Work/WatchInstance.loud",
+    ]);
+  });
+
   it.each([
     ["the workflow's own state", WATCH],
     [
