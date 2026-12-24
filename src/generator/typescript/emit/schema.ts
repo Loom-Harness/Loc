@@ -7,7 +7,11 @@ import {
 import { isTenantScopedStream, STREAM_TENANT_METADATA } from "../../../ir/enrich/stream-tenancy.js";
 import { DELIVERY_COLUMNS, type DeliveryColumn } from "../../../ir/plan/delivery.js";
 import { eventLogTable, hasDurableEvents, hasStateRow } from "../../../ir/plan/index.js";
-import { type EventPayloadMask, eventPayloadMasks } from "../../../ir/plan/mask-points.js";
+import {
+  type EventPayloadMask,
+  eventHiddenFields,
+  eventPayloadMasks,
+} from "../../../ir/plan/mask-points.js";
 import { INSTANCE_UNKNOWN_TENANT, workflowInstanceRowScope } from "../../../ir/plan/route-scope.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { uniqueKeyFields } from "../../../ir/plan/unique-key.js";
@@ -182,7 +186,7 @@ export function renderSchema(
         emitBuiltinTable(
           agg,
           runtimeStore,
-          eventPayloadMasks(ctx),
+          { masks: eventPayloadMasks(ctx), hidden: eventHiddenFields(ctx) },
           opts.systemTables,
           systemFactory(opts.systemTables, registerSchema),
         ),
@@ -683,6 +687,13 @@ ${DELIVERY_COLUMNS.map((c) => `  ${camelizeSnake(c.name)}: ${drizzleDeliveryColu
 });`;
 }
 
+/** What a stored event's wire leaves out for every reader, and for a caller a
+ *  mask refuses. */
+interface StoredEventRedaction {
+  readonly masks: readonly EventPayloadMask[];
+  readonly hidden: ReturnType<typeof eventHiddenFields>;
+}
+
 /** The drizzle constant of a built-in aggregate: its fields (and, under
  *  tenancy, its `tenantId`) over the columns of the runtime table its rows
  *  live in (`src/util/builtin-aggregates.ts`).  No DDL derives from it — the
@@ -690,7 +701,7 @@ ${DELIVERY_COLUMNS.map((c) => `  ${camelizeSnake(c.name)}: ${drizzleDeliveryColu
 function emitBuiltinTable(
   agg: AggregateIR,
   b: Extract<BuiltinStore, { kind: "outbox" }>,
-  masks: readonly EventPayloadMask[],
+  events: StoredEventRedaction,
   systemTables: SystemTables,
   factory: string,
 ): string {
@@ -713,7 +724,7 @@ function emitBuiltinTable(
     ...tenant,
     ...descriptor.fields.map((f) =>
       f.hiddenKeys
-        ? `  ${f.name}: ${storedEventJson(f.hiddenKeys, masks, f.column)}${f.optional ? "" : ".notNull()"},`
+        ? `  ${f.name}: ${storedEventJson(f.hiddenKeys, events, f.column)}${f.optional ? "" : ".notNull()"},`
         : `  ${f.name}: ${column(kinds[f.type as keyof typeof kinds], f.column, !f.optional)},`,
     ),
     `});`,
@@ -721,15 +732,21 @@ function emitBuiltinTable(
 }
 
 /** A read-only `jsonb` column holding a stored event's wire: it drops `keys`
- *  (the runtime's own) and redacts each `mask unless` field of the event the
- *  object names in its `type`, unless the caller passes the field's predicate
+ *  (the runtime's own) and the fields no read discloses, and redacts each
+ *  `mask unless` field of the event the object names in its `type`, unless the caller passes the field's predicate
  *  (`eventPayloadMasks`).  A read with no caller redacts every masked field. */
 function storedEventJson(
   keys: readonly string[],
-  masks: readonly EventPayloadMask[],
+  { masks, hidden }: StoredEventRedaction,
   col: string,
 ): string {
-  const drop = keys.map((k) => `delete c[${JSON.stringify(k)}];`).join(" ");
+  const del = (k: string): string => `delete c[${JSON.stringify(k)}];`;
+  const drop = [
+    ...keys.map(del),
+    ...hidden.map(
+      (h) => `if (c.type === ${JSON.stringify(h.event)}) { ${h.fields.map(del).join(" ")} }`,
+    ),
+  ].join(" ");
   const arms = masks.map((m) => {
     const lines = m.fields.map((f) => {
       const pred = renderTsExpr(f.pred, { thisName: "this", principalExpr: "currentUser" });

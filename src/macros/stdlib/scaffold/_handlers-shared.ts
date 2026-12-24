@@ -763,12 +763,14 @@ export function instanceRecordName(workflow: string): string {
   return `${upperFirst(workflow)}Instance`;
 }
 
-/** The fields of `<W>Instance`, mirroring the workflow's state fields. */
+/** The fields of `<W>Instance`: the workflow's state fields a read discloses. */
 export function instanceRecordFields(
   workflow: Workflow,
   key: Property,
 ): readonly { readonly name: string; readonly type: TypeRef }[] {
-  const rest = workflow.members.filter(isProperty).filter((p) => p !== key && p.type);
+  const rest = workflow.members
+    .filter(isProperty)
+    .filter((p) => p !== key && p.type && p.access !== "internal" && p.access !== "secret");
   return [key, ...rest].map((p) => ({ name: p.name, type: p.type! }));
 }
 
