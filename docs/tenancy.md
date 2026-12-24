@@ -476,6 +476,29 @@ an operation parameter, a workflow or handler parameter.  When `X` is
 tenant's row is refused **exactly as an id naming no row at all** — same status,
 same problem body — so the refusal reveals nothing about other tenants' rows.
 
+Only a reference the save **changes** is checked. A value the stored aggregate
+already holds in the same field stays, so a row remains editable for a caller
+who cannot (or can no longer) read what it points at. A create checks every
+reference. The frozen backends check every reference on every save.
+
+```ddd
+aggregate AgentRun is tenantOwned {
+  agent: Agent id immutable
+  operation settle(cost: decimal) { … }
+}
+```
+
+```ts
+// node: agentRun.repository.ts, inside save()'s transaction
+const admit0 = [aggregate.agent].filter((v) => v != null).map((v) => v as string);
+if (admit0.length > 0) {
+  const held0 = new Set((await tx.select({ ref: schema.agentRun.agent }).from(schema.agentRun)
+    .where(eq(schema.agentRun.id, aggregate.id as string))).map((row) => row.ref as string));
+  const fresh0 = admit0.filter((v) => !held0.has(v));
+  if (fresh0.length > 0) { /* probe `fresh0` under Agent's read scope */ }
+}
+```
+
 ```ddd
 aggregate Invoice is tenantOwned, optimisticallyConcurrent has crud { number: string }
 aggregate Plan is optimisticallyConcurrent, has crud { code: string }
@@ -1118,6 +1141,7 @@ two decisions, and the time between them is the operator's.
 | --- | --- |
 | Tenant-owned rows and their parts, event streams, the tenant's folds and workflow instances, memberships, partner links and shares the tenant holds | Deleted, in every database of the deployable |
 | The tenant's delivery rows, dead letters included | Deleted |
+| The lineage of its `provenanced` fields ([`provenance.md`](provenance.md#how-long-lineage-is-kept)) | Deleted |
 | Uploaded files those rows hold | Deleted, unless a row that stays holds the file too |
 | Audit entries and access records | Kept: only the [audit retention](boundaries.md#retention-and-offboarding) removes them, by age |
 | The registry row | Kept: it says the tenant is closed |
@@ -1130,14 +1154,15 @@ without `--confirm`):
 {"event":"tenant_purged","tenant_context":"…","database":"d",
  "rows":[{"table":"billing.invoices","rows":12}],"files":3,"files_kept":0,
  "kept":[{"table":"billing.audit_entries","rows":40},{"table":"orgs.orgs","rows":1}],
+ "unattributed":[{"table":"billing.provenance_records","rows":2}],
  "not_covered":["queue 'jobs': messages not yet read","database backups, database logs and application logs"]}
 ```
 
 - `kept` counts, by table, the rows that are left and still name the tenant's id.
+- `unattributed` counts lineage rows, of any tenant, from before they named one.
 - `not_covered` names the places this deployable has that the job does not reach:
   uploads no row holds, queues, brokers, sent mail, a redis cache, request-key
-  answers, provenance records, the databases of other deployables, and backups and
-  logs.
+  answers, the databases of other deployables, and backups and logs.
 - In each database the rows go in one statement, all or none. A row outside the
   tenant that refers to one of its rows makes it fail, and nothing is deleted.
 - A run that stops halfway is finished by running it again. The files go last,
@@ -1166,7 +1191,7 @@ context People has handlers {
   // unfold:
   //   query SearchOrgs { q: string? }
   //   criterion SearchOrgsMatch(q: string) of Org = this.name.toLower().contains(q.toLower())
-  //   queryHandler SearchOrgs(query: SearchOrgs): Org paged {
+  //   queryHandler SearchOrgs(query: SearchOrgs): Org paged requires !currentUser.isSystem {
   //     let result = Org.all(SearchOrgsMatch(query.q ?? ""))
   //     return result
   //   }
@@ -1621,7 +1646,7 @@ await runInOrg(o.tenantId, { site: "Billing:1584" }, async (currentUser) => {
 
 ### The `with` statement
 
-`with currentTenant = <tenant id> { … }` runs its body in the named tenant in any workflow or handler body, a request frame included, and wraps the emits of an aggregate operation (see "Events between partner tenants"). The caller stays the caller, the frame keeps its `causedBy`, an event the block raises in another tenant reaches it without the user, and inside the block filters, stamps, gates, masks and sends read the named tenant. Each entry writes a `tenant-override` log line; replacing a tenant the frame already has warns (`loom.with-tenant-override`) unless the block only raises events across tenants, entering one from a tenant-less body (a timer tick, a reaction to a shared event) does not. Reference: [`language-reference/17-auth.md`](language-reference/17-auth.md#the-with-statement).
+`with currentTenant = <tenant id> { … }` runs its body in the named tenant in any workflow or handler body, a request frame included, and wraps the emits of an aggregate operation (see "Events between partner tenants"). The caller stays the caller. A block a reaction enters runs as the system and keeps `causedBy` only when that person worked in the tenant entered; otherwise it is null there, as after a delivery between two tenants. An event the block raises in another tenant reaches it without the user, and inside the block filters, stamps, gates, masks and sends read the named tenant. Each entry writes a `tenant-override` log line; replacing a tenant the frame already has warns (`loom.with-tenant-override`) unless the block only raises events across tenants, entering one from a tenant-less body (a timer tick, a reaction to a shared event) does not. Reference: [`language-reference/17-auth.md`](language-reference/17-auth.md#the-with-statement).
 
 ## `currentTenant` — the operating scope and its switch gate
 
@@ -1855,6 +1880,10 @@ Each actor resolves to one of four kinds, tried in this order:
   { "action": "update", "actor": { "id": "erin", "kind": "unknown", "name": null, … } }
 ]
 ```
+
+Inside `with currentTenant = x { … }` and `with currentUser = cause { … }` the
+actor's home tenant stays the one their token names, so an actor who enters
+another tenant that way is a pseudonym there too.
 
 A pseudonym entry replaces the stored copy: the actor's name, email, raw id and
 home tenant never enter the tenant's response. Its `id` is the first 24 hex digits

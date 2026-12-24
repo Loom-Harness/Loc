@@ -96,9 +96,12 @@ describe("the tenancies declared in files of their own", () => {
   it("generate what one file does", async () => {
     // An event does not resolve from another file, or from another context of a
     // root-level subdomain, whatever the number of tenancies (#3537): the folds
-    // of the shared event and the founding listener stay out.
+    // of the shared event, the channel that brings it and the founding listener
+    // stay out.
     const one = twoTenancies(["Clinic", "Lab"])
       .replace(/projection \w+Countries keyed by country \{[\s\S]*?\n {6}\}/g, "")
+      .replace("    channels: [geoBus]\n", "")
+      .replace("    channels: [geoBus]\n", "")
       .replace(", founderRole: owner", "");
     const cut = (from: string, to: string): string => one.slice(one.indexOf(from), one.indexOf(to));
     const clinics = cut("  subdomain Clinics {", "  subdomain Labs {");

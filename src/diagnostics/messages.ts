@@ -64,6 +64,7 @@ import * as persistence from "./messages/persistence.js";
 import * as port from "./messages/port.js";
 import * as projection from "./messages/projection.js";
 import * as removed from "./messages/removed.js";
+import * as requirements from "./messages/requirements.js";
 import * as roles from "./messages/roles.js";
 import * as routes from "./messages/routes.js";
 import * as sensitivity from "./messages/sensitivity.js";
@@ -115,6 +116,7 @@ export const MESSAGE_FAMILIES = {
   ui,
   frame,
   page,
+  requirements,
   testing,
 };
 
@@ -154,6 +156,7 @@ export const DIAGNOSTIC_MESSAGES = {
   ...ui.messages,
   ...frame.messages,
   ...page.messages,
+  ...requirements.messages,
   ...testing.messages,
 };
 

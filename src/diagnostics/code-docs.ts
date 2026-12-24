@@ -41,6 +41,7 @@ import { anchors as persistence } from "./code-docs/persistence.js";
 import { anchors as port } from "./code-docs/port.js";
 import { anchors as projection } from "./code-docs/projection.js";
 import { anchors as removed } from "./code-docs/removed.js";
+import { anchors as requirements } from "./code-docs/requirements.js";
 import { anchors as roles } from "./code-docs/roles.js";
 import { anchors as routes } from "./code-docs/routes.js";
 import { anchors as sensitivity } from "./code-docs/sensitivity.js";
@@ -108,6 +109,7 @@ export const CODE_DOCS_FAMILIES = {
   ui,
   frame,
   page,
+  requirements,
   testing,
 };
 
@@ -158,6 +160,7 @@ export const CODE_DOCS_ANCHORS: Readonly<Record<string, string>> = {
   ...ui,
   ...frame,
   ...page,
+  ...requirements,
   ...testing,
 };
 

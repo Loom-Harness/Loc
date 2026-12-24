@@ -81,6 +81,7 @@ import {
   type SendRhs,
   type StateField,
 } from "../generated/ast.js";
+import { isPatchOperation } from "../patch-stmt.js";
 import { classifyRepoArg, queryNamesOf } from "../repo-query-arg.js";
 import {
   type Env,
@@ -104,6 +105,7 @@ import { canPromoteLiteralTo } from "./_shared.js";
 import { type Misfit, misfit } from "./branch-values.js";
 import { recordFieldTypes, resolveRecordDecl } from "./builder-call.js";
 import { modelContents } from "./model-contents.js";
+import { checkPatchCall } from "./patch-calls.js";
 import { isCurrentTenantRead, isRegistryIdTy, isRowTenantId } from "./types.js";
 
 export function checkValueSites(model: Model, accept: ValidationAcceptor): void {
@@ -946,6 +948,13 @@ export function checkCallArgs(
   accept: ValidationAcceptor,
   admit?: ArgAdmit,
 ): void {
+  // A call without a receiver runs inside the aggregate, which has no request.
+  const onRow = !(isAssignOrCallStmt(node) && node.target.tail.length === 0);
+  if (onRow && isPatchOperation(params[0]?.$container)) {
+    const checkArg = (param: Parameter, value: Expression): void =>
+      checkArgTypesPositional([param], [value], env, label, accept, admit);
+    if (checkPatchCall(params, callArgs, env, label, node, accept, checkArg)) return;
+  }
   if (callArgs.length !== params.length) {
     reportCount(label, params.length, callArgs.length, node, accept);
     return;

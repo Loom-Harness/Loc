@@ -47,6 +47,7 @@ import {
   isThisRef,
   isUi,
 } from "../generated/ast.js";
+import { isPatchStmt } from "../patch-stmt.js";
 import {
   type Env,
   envForNode,
@@ -71,6 +72,7 @@ import { canPromoteLiteralTo, checkRuleNaming, envForAggregate, pathString } fro
 import { misfit, notBool } from "./branch-values.js";
 import { resolveRecordDecl } from "./builder-call.js";
 import { modelContents } from "./model-contents.js";
+import { checkPatch, checkRowPatch } from "./patch-calls.js";
 import { type ArgAdmit, admitTestLiteral, checkCallArgs } from "./value-sites.js";
 
 /** An aggregate action whose body reuses operation-body statement
@@ -646,7 +648,12 @@ function checkLocalMemberCallStmt(lv: LValue, accept: ValidationAcceptor, admit?
   const methodName = lv.tail[lv.tail.length - 1]!;
   // A nullable read (`Orders.find(…)`: `Order?`) still names its callee —
   // arity and arg types do not depend on whether the receiver was guarded.
-  const memberNode = stepIntoNode(recv.kind === "optional" ? recv.inner : recv, methodName);
+  const row = recv.kind === "optional" ? recv.inner : recv;
+  const memberNode = stepIntoNode(row, methodName);
+  if (!memberNode && methodName === PATCH_METHOD && lv.tail.length === 1) {
+    checkRowPatch(row, lv, env, accept);
+    return;
+  }
   if (!memberNode || (!isOperation(memberNode) && !isFunctionDecl(memberNode))) return;
   checkCallArgs(
     (memberNode as Operation | FunctionDecl).params,
@@ -658,6 +665,8 @@ function checkLocalMemberCallStmt(lv: LValue, accept: ValidationAcceptor, admit?
     admit,
   );
 }
+
+const PATCH_METHOD = "patch";
 
 /** Operation/function-call ARGUMENTS inside a unit /
  *  integration `test` body (`let r = Claim.create(…)` then `r.bump("x")` on
@@ -736,6 +745,10 @@ export function checkCallStmt(
   accept: ValidationAcceptor,
 ): void {
   const lv = stmt.target;
+  if (isPatchStmt(stmt)) {
+    checkPatch(stmt, agg, op, accept);
+    return;
+  }
   if (lv.tail.length === 0 && lv.call) {
     const name = lv.head;
     const fn = findFunction(agg, name);

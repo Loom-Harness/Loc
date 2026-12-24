@@ -169,6 +169,11 @@ export const messages = {
   "loom.when-not-bool": (p: { branch?: unknown; actual: unknown }) =>
     `'when' must be of type 'bool', got '${p.actual}'.${misfitBranch(p.branch)}`,
   "loom.operation-self-call": (p: { name: unknown }) => `Operation '${p.name}' calls itself.`,
+  "loom.operation-patch": (p: { reason: unknown }) =>
+    `'patch(…)' is not valid here: ${p.reason}. Write it as ` +
+    `'operation update(title: string) { patch(title) }'.`,
+  "loom.operation-patch#call": (p: { label: unknown; reason: unknown }) =>
+    `${p.label}: ${p.reason}.`,
   "loom.bare-statement-invalid":
     "Bare statement must be an assignment, collection mutation, or function/operation call.",
 

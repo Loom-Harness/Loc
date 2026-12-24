@@ -238,6 +238,7 @@ import {
   lowerUnique,
   valueProperties,
 } from "./lower-members.js";
+import { addPatchOperations } from "./lower-patch.js";
 import { lowerRoles, subdomainPermissions } from "./lower-permissions.js";
 import { lowerPolicyRules } from "./lower-policy.js";
 import { lowerAdapter, lowerPort } from "./lower-port.js";
@@ -1680,6 +1681,8 @@ function lowerContext(
     else if (isCommandHandler(m)) commandHandlers.push(lowerCommandHandler(m, env, ctx));
     else if (isQueryHandler(m)) queryHandlers.push(lowerQueryHandler(m, env, ctx));
   }
+  // A handler's `n.patch(cmd)` is an operation of the aggregate it patches.
+  addPatchOperations(aggregates, commandHandlers, payloads);
   // `policy {}` rules — a pure structural projection (`lower-policy.ts`);
   // composition is enrichment, validation phase ⑦.
   const {

@@ -192,6 +192,17 @@ export const messages = {
     `reactor the in-process dispatcher starts: drive the operation that emits its trigger ` +
     `event instead, then read the saga back with 'api.${p.slug}.instances()' / ` +
     `'.instance(key)'.`,
+  "loom.e2e-unrouted-verb#workflow-unserved": (p: {
+    slug: unknown;
+    verb: unknown;
+    workflow: unknown;
+    deployable: unknown;
+    route: unknown;
+  }) =>
+    `e2e: 'api.${p.slug}.${p.verb}(…)' calls '${p.route}', which '${p.deployable}' does not ` +
+    `serve — no api it serves covers workflow '${p.workflow}' with 'has routes(of: …)' or writes ` +
+    `that route. Serve one that does, or call the route the api writes as ` +
+    `'api.<context>.<handler>(…)'.`,
   "loom.e2e-unrouted-verb#workflow-instance": (p: {
     slug: unknown;
     verb: unknown;
