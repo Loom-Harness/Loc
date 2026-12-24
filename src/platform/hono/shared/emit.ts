@@ -1933,6 +1933,7 @@ export function generateTypeScriptForContexts(
         : {}),
       byIdCache: byIdCacheModule !== null,
       authRequired,
+      cookieSession: !!oidcAuth,
       ...(authRequired && tenantSourceOf(system.sys, system.deployable)?.kind === "path"
         ? { tenantPath: true }
         : {}),
