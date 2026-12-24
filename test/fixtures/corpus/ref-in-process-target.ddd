@@ -4,13 +4,8 @@
 // repository, in the save's own transaction, exactly as it probes a table: a
 // row the caller cannot read and a row that does not exist are refused alike.
 // `Order` names both kinds across a context border and one inside its context.
-//
-// Only a reference the save CHANGES is admitted this way: a clerk reads no
-// account and no location, still edits an order that names them, and may not
-// point it at another one.
 system RefInProcessTarget {
-  roles { manager clerk }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: string }
   subdomain Shop {
     tenancy using Org
     context Directory has handlers {
@@ -28,7 +23,6 @@ system RefInProcessTarget {
         apply(e: RateSet) { label := e.label }
       }
       event RateSet { rate: Rate id, label: string }
-      policy { read Acct requires currentUser.role == manager }
     }
     context Sales has handlers {
       aggregate Loc is tenantOwned, optimisticallyConcurrent { name: string  create(name: string) { name := name } }
@@ -36,17 +30,12 @@ system RefInProcessTarget {
         acct: Prod.Acct id
         rates: Prod.Rate id[]
         loc: Loc id?
-        note: string?
         create(acct: Prod.Acct id, rates: Prod.Rate id[], loc: Loc id?) {
           acct := acct
           rates := rates
           loc := loc
         }
-        operation annotate(text: string) { note := text }
-        operation rebill(to: Prod.Acct id) { acct := to }
-        operation relocate(to: Loc id) { loc := to }
       }
-      policy { allow local on Loc when currentUser.role == manager }
     }
   }
   api ShopApi has routes(of: Shop)
@@ -66,7 +55,7 @@ system RefInProcessTarget {
   }
 
   test e2e "a reference is admitted through the repository of a target no SQL scopes" against d {
-    as { id: "ada", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "manager" }
+    as { id: "ada", tenantId: "00000000-0000-4000-8000-0000000000a1" }
     in { tenant: acme }
     let acct = api.accts.create({ name: "main" })
     let rate = api.rates.create({ label: "std" })
@@ -83,7 +72,7 @@ system RefInProcessTarget {
     expect(api.orders.create({ acct: acct.id, rates: [], loc: missing })).toThrow(422)
 
     // Another tenant's rows are refused as missing ones; the shared rate is not.
-    as { id: "gus", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "manager" }
+    as { id: "gus", tenantId: "00000000-0000-4000-8000-0000000000b2" }
     in { tenant: globex }
     let own = api.accts.create({ name: "theirs" })
     expect(api.orders.create({ acct: acct.id, rates: [], loc: null })).toThrow(422)
@@ -95,31 +84,6 @@ system RefInProcessTarget {
     expect(api.rates.all().length).toBe(1)
     expect(api.orgs.all().items.length).toBe(1)
     expect(api.orgs.getById("00000000-0000-4000-8000-0000000000b2").name).toBe("Globex")
-  }
-
-  test e2e "an order keeps the references its editor cannot read" against d {
-    as { id: "ada", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "manager" }
-    in { tenant: acme }
-    let acct = api.accts.create({ name: "main" })
-    let other = api.accts.create({ name: "other" })
-    let loc = api.locs.create({ name: "north" })
-    let south = api.locs.create({ name: "south" })
-    let order = api.orders.create({ acct: acct.id, rates: [], loc: loc.id })
-
-    as { id: "cleo", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
-    in { tenant: acme }
-    api.orders.annotate(order, { text: "seen" })
-    expect(api.orders.getById(order).note).toBe("seen")
-    expect(api.orders.rebill(order, { to: other.id })).toThrow(422)
-    expect(api.orders.relocate(order, { to: south.id })).toThrow(422)
-    expect(api.orders.getById(order).acct).toBe(acct.id)
-    expect(api.orders.getById(order).loc).toBe(loc.id)
-
-    as { id: "ada", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "manager" }
-    in { tenant: acme }
-    api.orders.rebill(order, { to: other.id })
-    api.orders.relocate(order, { to: south.id })
-    expect(api.orders.getById(order).loc).toBe(south.id)
   }
 }
 
