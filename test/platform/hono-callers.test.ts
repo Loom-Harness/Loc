@@ -36,7 +36,7 @@ async function project(fixture: string): Promise<Map<string, string>> {
   const auth = new TsOutputMap("callers");
   // The system as this deployable's tenancy sees it, which is what its emitter gets.
   const seen = systemForEmission(deployableView(sys, deployable), deployable);
-  emitAuthFiles(seen, auth, deployable.contextNames, [], [], undefined, [], [], true);
+  emitAuthFiles(seen, auth, deployable.contextNames, [], [], undefined, [], [], [], true);
   for (const [p, text] of auth) app.set(p, text);
   for (const f of ["store", "work"])
     app.set(`platform/${f}.ts`, readFileSync(`kit/node/platform/${f}.ts`, "utf8"));
@@ -75,6 +75,7 @@ async function load(app: Map<string, string>): Promise<Loaded> {
   return {
     ...(await at("platform/auth/callers.mjs")),
     ...(await at("platform/store.mjs")),
+    requestContext: (await at("platform/obs/als.mjs")).requestContext,
     principalCopy: (await at("platform/auth/principal-copy.mjs")).principalCopy,
     systemPrincipalFor: (await at("platform/auth/middleware.mjs")).systemPrincipalFor,
     /** What generated apps still run: the caller in the ambient frame. */
@@ -331,7 +332,13 @@ describe("the ambient functions and this module agree", async () => {
   const m = await load(await project("service-principal"));
   const { ambient } = m;
   type Block = { in: string } | { as: "cause" | { service: string } };
-  type Seen = { user: unknown; copy: unknown; origin: unknown; elsewhere: unknown };
+  type Seen = {
+    user: unknown;
+    copy: unknown;
+    origin: unknown;
+    elsewhere: unknown;
+    logged: unknown;
+  };
 
   /** The user as a body reads it, without the copy a system user carries along. */
   const seen = (user: Loaded, origin: unknown, elsewhere: unknown): Seen => ({
@@ -339,6 +346,7 @@ describe("the ambient functions and this module agree", async () => {
     copy: m.principalCopy(user),
     origin,
     elsewhere,
+    logged: m.requestContext()?.actorId,
   });
 
   const now = async (blocks: readonly Block[]): Promise<Seen> => {
@@ -394,13 +402,20 @@ describe("the ambient functions and this module agree", async () => {
   it.each(walks)("a request in %s", async (_name, blocks) => {
     const user = await ambient.runAsUser(claims, async () => ambient.requireCurrentUser());
     const work = workOf(m.requestCaller({ get: () => user }));
-    expect(await here(work, blocks)).toEqual(await ambient.runAsUser(claims, () => now(blocks)));
+    expect(await m.logFrame(user.id, () => here(work, blocks))).toEqual(
+      await ambient.runAsUser(claims, () => now(blocks)),
+    );
   });
 
+  // The cause's record says where they worked: in the event's tenant, or in another.
   it.each(walks)("a reaction in %s", async (_name, blocks) => {
-    const work = workOf(m.reactionTo(event, "Paid starts Bill"));
-    expect(await here(work, blocks)).toEqual(
-      await ambient.runAsEventOrigin(event, () => now(blocks)),
-    );
+    for (const operatingTenant of [undefined, "acme", "globex"]) {
+      const from = { ...event, cause: { ...event.cause, operatingTenant } };
+      const work = workOf(m.reactionTo(from, "Paid starts Bill"));
+      // The entry opens the log frame, as `runAsEventOrigin` does.
+      expect(await m.logFrame(from.causedBy, () => here(work, blocks))).toEqual(
+        await ambient.runAsEventOrigin(from, () => now(blocks)),
+      );
+    }
   });
 });

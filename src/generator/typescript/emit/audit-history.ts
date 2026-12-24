@@ -20,7 +20,12 @@
 // ---------------------------------------------------------------------------
 
 import { CHANGE_KIND } from "../../../ir/plan/change-audit.js";
-import type { CopySource, PrincipalCopyEntry } from "../../../ir/plan/principal-copy.js";
+import {
+  CAUSE_WORKED_IN,
+  type CopySource,
+  copiesOperatingTenant,
+  type PrincipalCopyEntry,
+} from "../../../ir/plan/principal-copy.js";
 import type { AggregateIR, EnrichedAggregateIR, PayloadIR } from "../../../ir/types/loom-ir.js";
 import {
   historyDiffFields,
@@ -84,6 +89,24 @@ export function renderPrincipalCopyModule(copy: readonly PrincipalCopyEntry[]): 
       "}",
       "",
     ]),
+    ...(copiesOperatingTenant(copy)
+      ? [
+          "/** The cause a system principal in tenant `from` keeps when it enters `tenant`:",
+          " *  only one who worked there.  Anyone else stays behind, as after a delivery",
+          " *  between two tenants. */",
+          "export function enteringCause(",
+          "  origin: { causedBy: string | null; cause?: Record<string, unknown> | null } | null,",
+          "  from: string | null,",
+          "  tenant: string,",
+          "): { causedBy: string | null; cause: Record<string, unknown> | null } {",
+          "  const cause = origin?.cause ?? null;",
+          `  const workedIn = ${CAUSE_WORKED_IN.map((f) => `cause?.${f}`).join(" ?? ")} ?? null;`,
+          "  if (from !== tenant && workedIn !== tenant) return { causedBy: null, cause: null };",
+          "  return { causedBy: origin?.causedBy ?? null, cause };",
+          "}",
+          "",
+        ]
+      : []),
     "/** The copy of a principal every record keeps: a fixed shape, no other",
     " *  claim, and no claim declared `sensitive`. */",
     "export function principalCopy(user: Record<string, unknown>): Record<string, unknown> {",

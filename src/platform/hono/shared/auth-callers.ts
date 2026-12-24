@@ -39,6 +39,9 @@ export interface CallersPlan {
   /** The caller's copy names their home tenant, so a frame that works in another
    *  one keeps it (`copiesHomeOrg`). */
   readonly keepsHome: boolean;
+  /** The system has tenants, so a system caller that enters one keeps its cause only
+   *  when they worked there (`enteringCause`). */
+  readonly entersTenants: boolean;
   /** This deployable hosts the registry whose read rules admit a caller. */
   readonly registry: boolean;
   /** The members the registry's read rules may ask a cause for, beyond its id
@@ -98,7 +101,7 @@ export function renderCallers(plan: CallersPlan): string {
     `import { anonymousScope, type Caller, type PrincipalScope, principalScope, type ReactionScope, reactionScope } from "${NODE_MODULES.store}";`,
     `import type { Raised, Work } from "${NODE_MODULES.work}";`,
     `import { ${fromMiddleware.join(", ")} } from "${authModule("middleware")}";`,
-    `import { ${plan.keepsHome ? "homeOrgOf, keepHomeOrg, " : ""}principalCopy } from "${authModule("principal-copy")}";`,
+    `import { ${plan.entersTenants ? "enteringCause, " : ""}${plan.keepsHome ? "homeOrgOf, keepHomeOrg, " : ""}principalCopy } from "${authModule("principal-copy")}";`,
     `import type { User${plan.tenantMembers.some((m) => m.cast.includes("UserClaims")) ? ", UserClaims" : ""} } from "${authModule("user-types")}";`,
     "",
     "/** A caller whose tenant-owned rows a store may read or write. */",
@@ -301,8 +304,15 @@ function renderInTenant(plan: CallersPlan): string[] {
     "  const causedBy = actorOf(caller);",
     "  let next: SignedIn;",
     '  if (caller.kind === "anonymous" || caller.user.isSystem) {',
-    '    const cause = caller.kind === "anonymous" ? null : (caller.user.causeCopy ?? null);',
-    "    next = reactionScope(systemPrincipalFor({ tenant: target, causedBy, cause }), target, entry.site, enteredFrom);",
+    ...(plan.entersTenants
+      ? [
+          "    const kept = enteringCause(identityOf(caller), enteredFrom, target);",
+          "    next = reactionScope(systemPrincipalFor({ tenant: target, ...kept }), target, entry.site, enteredFrom);",
+        ]
+      : [
+          '    const cause = caller.kind === "anonymous" ? null : (caller.user.causeCopy ?? null);',
+          "    next = reactionScope(systemPrincipalFor({ tenant: target, causedBy, cause }), target, entry.site, enteredFrom);",
+        ]),
     "  } else {",
     `    const user: User = { ...caller.user${members} };`,
     ...(plan.keepsHome
@@ -326,6 +336,12 @@ function renderInTenant(plan: CallersPlan): string[] {
     '    { event: "tenant-override", provider: "currentTenant", value: target, site: entry.site, fromOrgless: enteredFrom === null, causedBy },',
     '    "tenant override",',
     "  );",
+    ...(plan.entersTenants
+      ? [
+          "  // The log names the cause only where the caller still does.",
+          "  if (next.user.isSystem) return logFrame(next.user.causedBy ?? null, () => body(work.as(next)));",
+        ]
+      : []),
     "  return body(work.as(next));",
     "}",
   ];

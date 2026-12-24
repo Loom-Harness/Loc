@@ -18,6 +18,8 @@
 //     `SweepChanged` changes the account as the caller first.
 //   - `ChangeElsewhere` changes an account, then again in another tenant.
 //   - `OpenElsewhere` creates an account in another tenant (`with currentTenant`).
+//   - `Board.announce` raises a shared event, whose reaction opens an account in the
+//     tenant it names.
 //   - `RelabelAsCause` changes an account as the cause of the running command.
 //
 // Not a corpus `test e2e`: the pseudonym arm needs the `x-tenant-context` and
@@ -91,6 +93,20 @@ system HistoryActors {
         with currentTenant = cmd.tenant { let a = Account.create(label: cmd.label) }
         return 1
       }
+      // Shared data: a board belongs to no tenant, nor does what it announces, so
+      // the reaction enters the tenant the event names.
+      aggregate Board is optimisticallyConcurrent has crud {
+        title: string
+        operation announce(tenant: string, label: string) {
+          emit Announced { tenant: tenant, label: label }
+        }
+      }
+      event Announced { tenant: string  label: string }
+      workflow openAnnounced {
+        on(e: Announced) {
+          with currentTenant = e.tenant { send CreateAccountCommand { label: e.label } }
+        }
+      }
       command RelabelAsCause { account: Account id  label: string }
       commandHandler RelabelAsCauseHandler(cmd: RelabelAsCause): int {
         with currentUser = cause {
@@ -150,6 +166,8 @@ language Domain {
   term Org { plural: Orgs }
   term Member { plural: Members }
   term Account { plural: Accounts }
+  term Board { plural: Boards }
+  term openAnnounced { plural: openAnnounceds }
   term MemberErasure { plural: MemberErasures }
   term MemberEraseEverywhere { plural: MemberEraseEverywheres }
 }
