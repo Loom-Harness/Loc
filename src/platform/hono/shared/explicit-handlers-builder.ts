@@ -40,7 +40,7 @@ import { type CachedHandlerRead, cachedHandlerRead } from "../../../ir/plan/cach
 import { crossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
 import { EFFECT_KEY_HEADER } from "../../../ir/plan/effect-key.js";
 import { type EntryKind, requiresSignIn } from "../../../ir/plan/entry-surface.js";
-import { type BodyEntry, bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
+import { type BodyEntry, type BodyGatePlan, bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
 import { type HatchHost, handlerHatch } from "../../../ir/plan/handler-hatch.js";
 import {
   bodyIsolation,
@@ -53,6 +53,7 @@ import {
   savesOwedAtExit,
 } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
+import { entryLimits, gatesTakenAhead, rateLimitsOf } from "../../../ir/plan/rate-limit.js";
 import {
   pagedRunReadTakesCurrentUser,
   pagedRunUsesCurrentUser,
@@ -208,6 +209,7 @@ import type {
   SystemIR,
   TypeIR,
   ValueObjectIR,
+  WorkflowStmtIR,
 } from "../../../ir/types/loom-ir.js";
 import { peelCollection, peelNullable, wireTypeInfo } from "../../../ir/types/wire-types.js";
 import { type EntryResult, entryErrorTags, entryResult } from "../../../ir/util/entry-result.js";
@@ -263,8 +265,10 @@ import {
 } from "./routes-builder.js";
 import {
   bodySends,
+  type CountedEntry,
   carriedLetLines,
   collectReposForWorkflow,
+  countedEntryLines,
   dispatchWorkflowEvents,
   entryErrorAnswer,
   entryResultLines,
@@ -277,6 +281,7 @@ import {
   savedRow,
   sendsNeedUser,
   taggedRecord,
+  takeLine,
   transactionOpts,
 } from "./workflow-builder.js";
 import type { SentRecord } from "./workflow-send-builder.js";
@@ -754,6 +759,7 @@ function emitPagedRunHandler(
       ),
       "    ",
     ).flat(),
+    ...(h.rateLimit ? [takeLine(h.rateLimit, ctx, paramExprs, "    ")] : []),
   );
   if (stream) {
     // The row resolves through the entity read first (absent or out of scope
@@ -1041,7 +1047,8 @@ function emitRouteHandler(
   const typedResponseName = hasReturn && ret && !ret.isCollection ? ret.respName : undefined;
   // The cached by-id read this route answers (`cachedHandlerRead`).
   const cached =
-    cacheHost && !h.extern
+    // A cached answer would skip the count.
+    cacheHost && !h.extern && entryLimits(h, ctx).length === 0
       ? cachedHandlerRead(cacheHost.sys, ctx, h, cacheHost.deployable)
       : undefined;
   // A scalar or declared-record answer declares its own wire schema, so the served 200 reads as the reference contract's does.
@@ -1322,7 +1329,7 @@ function emitRouteHandler(
       : `{ ${h.params.map((p) => `${p.name}: ${DOMAIN_NAMES.ts.binding(p.name)}`).join(", ")} }`;
     if (start.dispatch.usesUser && !principalAtDoor) out.push(CURRENT_USER_BIND);
     const fn = ref(tsNamed(start.dispatch.module, start.dispatch.fn));
-    const call = `${fn}(db, events, ${record}${start.dispatch.usesUser ? ", currentUser" : ""})`;
+    const call = `${fn}(db, events, ${record}${start.dispatch.usesUser ? ", currentUser" : ""}${start.dispatch.counted ? ", true" : ""})`;
     if (er) {
       out.push(
         `    const handlerResult = (await ${call}) as { type: string } & Record<string, unknown>;`,
@@ -1371,6 +1378,7 @@ function emitRouteHandler(
       errorAnswer: dispatched ? "dispatch" : "route",
       successAnswer: (v) => entrySuccessAnswer(h, ctx, success.status, v),
       project: externProjection(h, ctx),
+      ...(h.rateLimit ? { count: takeLine(h.rateLimit, ctx, paramExprs, "    ", dispatched) } : {}),
     });
     if (dispatched && only?.kind === "record" && record?.kind === "entity") {
       dispatchSink.push(dispatchFunction(ctx.name, record.name, only, wrapper, usingMikro));
@@ -1378,7 +1386,7 @@ function emitRouteHandler(
       const userArg = usesUser
         ? `, (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser")`
         : "";
-      const call = `${dispatchName(record.name)}(db, events, ${DOMAIN_NAMES.ts.binding(only.name)}${userArg})`;
+      const call = `${dispatchName(record.name)}(db, events, ${DOMAIN_NAMES.ts.binding(only.name)}${userArg}${entryArg(h, ctx)})`;
       if (declaredErrors.length > 0) {
         // The entry rolled a declared error back and returned it; the route
         // answers it, as it answers a success.
@@ -1465,7 +1473,7 @@ function emitRouteHandler(
         ? `, (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser")`
         : "";
       out.push(
-        `    const handlerResult = await ${dispatchName(recordParam.name)}(db, events, ${DOMAIN_NAMES.ts.binding(onlyParam.name)}${userArg}${routeCc ? ", __cc" : ""});`,
+        `    const handlerResult = await ${dispatchName(recordParam.name)}(db, events, ${DOMAIN_NAMES.ts.binding(onlyParam.name)}${userArg}${entryArg(h, ctx)}${routeCc ? ", __cc" : ""});`,
         ...refusalAnswers(er, ctx, "handlerResult"),
         ...exit("handlerResult"),
       );
@@ -1503,7 +1511,16 @@ function emitRouteHandler(
   // the change they record.
   const isolation = bodyIsolation(handlerScope(h, role), ctx, tenancyHost);
   const inTx = isolation.holdsTransaction;
+  const counted = countedEntry(
+    h,
+    ctx,
+    paramExprs,
+    routeCrossOrg,
+    hostPrincipal,
+    !!dispatchesRecord,
+  );
   const head = out;
+  head.push(...counted.lines);
   out = [];
   const [handle, dispatcher] = inTx ? ["tx", "__deferred"] : ["db", "events"];
   // An `emit` collects onto `workflowEvents`, dispatched once the body (and,
@@ -1534,7 +1551,7 @@ function emitRouteHandler(
       answersReferencedDelete(
         honoWorkflowStmtTarget(
           ctx,
-          bodyGatePlan(h.statements, ctx, "request", handlerEntry(h, ctx)),
+          entryGatePlan(h, ctx, counted),
           paramExprs,
           byIdLoadScope(h, ctx),
           handle,
@@ -1566,6 +1583,7 @@ function emitRouteHandler(
   const chunks = renderWorkflowStmtChunks(h.statements, reads.target, "    ", h.savesAtExit);
   out.push(...announcer.queues("    "));
   chunks.forEach((chunk, i) => {
+    if (i < counted.gates) return;
     out.push(...chunk);
     if (cc && i === cc.loadIndex) {
       out.push(
@@ -1666,7 +1684,7 @@ function emitRouteHandler(
     const userArg = usesUser
       ? `, (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser")`
       : "";
-    const call = `${dispatchName(record.name)}(db, events, ${DOMAIN_NAMES.ts.binding(onlyParam.name)}${userArg}${routeCc ? ", __cc" : ""})`;
+    const call = `${dispatchName(record.name)}(db, events, ${DOMAIN_NAMES.ts.binding(onlyParam.name)}${userArg}${entryArg(h, ctx)}${routeCc ? ", __cc" : ""})`;
     if (value === undefined) {
       head.push(`    await ${call};`, answerEmptyLine(success.status));
     } else {
@@ -1722,6 +1740,42 @@ function concurrencyLines(
   return at.sendsETag ? [`${at.pad}__c.header("etag", versionETag(${version}));`] : [];
 }
 
+/** Where the body's call gates run: next to its loads, except those a counted
+ *  entry already ran ahead of its transaction. */
+function entryGatePlan(
+  h: Handler,
+  ctx: EnrichedBoundedContextIR,
+  counted: CountedEntry,
+): BodyGatePlan {
+  const plan = bodyGatePlan(h.statements, ctx, "request", handlerEntry(h, ctx));
+  return counted.counts ? gatesTakenAhead(plan) : plan;
+}
+
+/** A counted handler's gates and count, ahead of its body (`countedEntryLines`). */
+function countedEntry(
+  h: Handler,
+  ctx: EnrichedBoundedContextIR,
+  paramExprs: Map<string, string>,
+  crossOrg: ReadonlySet<WorkflowStmtIR>,
+  principal: boolean,
+  inDispatch: boolean,
+): CountedEntry {
+  const entry = handlerEntry(h, ctx);
+  return countedEntryLines({ ...h, limits: entryLimits(h, ctx) }, ctx, {
+    paramExprs,
+    door: "request",
+    entry,
+    crossOrg,
+    principal,
+    inDispatch,
+  });
+}
+
+/** The argument by which a route tells a counted dispatch it is the entry. */
+function entryArg(h: Handler, ctx: EnrichedBoundedContextIR): string {
+  return entryLimits(h, ctx).length > 0 ? ", true" : "";
+}
+
 /** What a routed handler's body answers: a read or a write (`BodyEntry`). */
 function handlerEntry(h: Handler, ctx: EnrichedBoundedContextIR): BodyEntry {
   return (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR) ? "query" : "command";
@@ -1766,6 +1820,7 @@ function dispatchFunction(
     `${/\bevents\b/.test(text) ? "events" : "_events"}: ${TT.DomainEventDispatcher}`,
     `${DOMAIN_NAMES.ts.binding(param.name)}: ${record}`,
     ...(usesUser ? [`__currentUser?: import("${authModule("user-types")}").User`] : []),
+    ...(/\bif \(__entry\)/.test(text) ? ["__entry = false"] : []),
     ...(/\b__cc\b/.test(text) ? [`__cc: ${CONCURRENCY_CARRIER_TS} = {}`] : []),
   ];
   // The caller passes the request's user, absent on an anonymous call.  The
@@ -1831,6 +1886,8 @@ function entryHandlerBody(
   const handleOf = repoHandles([h.statements], h.params);
   const repoVarByAgg = new Map(all.map((r) => [r.aggName, handleOf(r.repoName)]));
   const hasEmit = workflowEmits(h.statements).length > 0;
+  const counted = countedEntry(h, ctx, paramExprs, crossOrg, principal, mode === "dispatch");
+  out.push(...counted.lines);
   out.push(...maskBind(answersMasked(h.returnType, ctx), mode));
   out.push(`    const __rollback = new Error("expected failure");`);
   out.push(`    let ${REFUSED} = undefined as ${refusalType(er, ctx)} | undefined;`);
@@ -1858,7 +1915,7 @@ function entryHandlerBody(
       answersReferencedDelete(
         honoWorkflowStmtTarget(
           ctx,
-          bodyGatePlan(h.statements, ctx, "request", handlerEntry(h, ctx)),
+          entryGatePlan(h, ctx, counted),
           paramExprs,
           byIdLoadScope(h, ctx),
           "tx",
@@ -1886,20 +1943,20 @@ function entryHandlerBody(
     reads.target,
     "      ",
     h.savesAtExit,
-  ).flatMap((chunk, i) =>
-    cc && i === cc.loadIndex
-      ? [
-          ...chunk,
-          ...concurrencyLines(cc, {
-            loaded: DOMAIN_NAMES.ts.binding(cc.loadedVar),
-            id: renderExprWithParams(cc.idArg, paramExprs, "this", readScope),
-            viaDispatch: mode === "dispatch",
-            sendsETag: false,
-            pad: "      ",
-          }),
-        ]
-      : chunk,
-  );
+  ).flatMap((chunk, i) => {
+    if (i < counted.gates) return [];
+    if (!cc || i !== cc.loadIndex) return chunk;
+    return [
+      ...chunk,
+      ...concurrencyLines(cc, {
+        loaded: DOMAIN_NAMES.ts.binding(cc.loadedVar),
+        id: renderExprWithParams(cc.idArg, paramExprs, "this", readScope),
+        viaDispatch: mode === "dispatch",
+        sendsETag: false,
+        pad: "      ",
+      }),
+    ];
+  });
   out.push(...announcer.queues("      "), ...body);
   out.push(...announcer.exitSaves(savesOwedAtExit(h.statements, h.savesAtExit), "      "));
   out.push(...carried.tail);
@@ -2323,6 +2380,7 @@ export function buildExplicitRoutesFile(
         contexts.flatMap((c) => [...(c.commandHandlers ?? []), ...(c.queryHandlers ?? [])]),
       ),
       referencedDelete: handlersDeleteRows(contexts),
+      rateLimited: contexts.some((c) => rateLimitsOf(c).length > 0),
     }),
   );
   body.push("");

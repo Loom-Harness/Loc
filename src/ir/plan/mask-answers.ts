@@ -81,6 +81,7 @@ const ANSWERS: Record<BodyKind, "answers" | { not: string }> = {
   "find-gate": { not: GATE },
   "projection-gate": { not: GATE },
   "workflow-read-gate": { not: GATE },
+  "rate-limit-key": { not: GATE },
   "policy-gate": { not: GATE },
   "policy-condition": { not: GATE },
   "policy-row": { not: GATE },

@@ -9,6 +9,9 @@ const SORTED = [
    *  named anywhere in a context or a page: its reader and its operations'
    *  runtime effects render on the live targets only. */
   "aggregate:builtin@context",
+  /** `CreateForm { of: …, then: … }`: what the page does after a create,
+   *  in place of opening the new record. */
+  "arg:createFormThen@ui",
   /** An audited create or operation inside a loop or a branch of a command
    *  handler that saves the aggregate at its exit: one audit row per call,
    *  written after that save (`queuedAuditSubjects`,
@@ -75,6 +78,9 @@ const SORTED = [
    *  run that gate (`callGates` at the `request` door,
    *  `src/ir/plan/gate-ladder.ts`). */
   "gate:lifecycle@sentHandler",
+  /** A `rateLimited(…)` clause on a handler or command create
+   *  (`src/ir/plan/rate-limit.ts`): the database counter and the 429. */
+  "gate:rateLimited@entry",
   /** `policy { read <resource> requires … }` — a read gate on a resource,
    *  run ahead of a handler that reads it (`bodyReadResources`). */
   "gate:read@resource",

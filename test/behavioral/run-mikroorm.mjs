@@ -46,6 +46,7 @@ import { reportKeyedIsolation } from "./keyed-isolation.mjs";
 import { optInTestReset, stopServer, waitForPort, waitForPortFree } from "./proc.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
 import { reportChecks, runMikroDeadLetterChecks } from "./dead-letters-mikroorm.mjs";
+import { runFoldConcurrencyChecksOnPostgres } from "./fold-concurrency.mjs";
 import { makeCaseLoop } from "./case-loop.mjs";
 import { makeWireGate, recorderPreamble } from "./wire-differential.mjs";
 import { startMockIssuer } from "./oidc-mock.mjs";
@@ -512,6 +513,14 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("dead-letters"))) {
   deadLettersBad = !reportChecks(await runMikroDeadLetterChecks(DATABASE_URL, PORT));
 }
 
+// Folds of one row over two connections are each kept (fold-concurrency.mjs), on
+// both adapters: the row lock needs the real Postgres this leg has.
+let foldsBad = false;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("fold-concurrency"))) {
+  process.stdout.write("\n▶ fold-concurrency  [drizzle and mikroorm]\n");
+  foldsBad = !reportChecks(await runFoldConcurrencyChecksOnPostgres({ databaseUrl: DATABASE_URL }));
+}
+
 const wireBad = await wire.finish();
 
 // Two keyed requests at once, on both adapters, against this leg's Postgres.
@@ -543,4 +552,4 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("db-migrate"))) {
 }
 
 const failed = loop.finish(wireBad);
-process.exit(failed || deadLettersBad || jobsFailed || migrateFailed || keyedBad > 0 ? 1 : 0);
+process.exit(failed || deadLettersBad || foldsBad || jobsFailed || migrateFailed || keyedBad > 0 ? 1 : 0);

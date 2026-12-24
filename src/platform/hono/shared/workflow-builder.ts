@@ -1,5 +1,8 @@
 import { OUTBOX_RELAY } from "../../../generator/_channels/delivery-policy.js";
-import { workflowPreconditionThrowArgs } from "../../../generator/_i18n/domain-floor.js";
+import {
+  nodeRulePointer,
+  workflowPreconditionThrowArgs,
+} from "../../../generator/_i18n/domain-floor.js";
 import { ref } from "../../../generator/_imports/symbol.js";
 import { jsGlobal, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
@@ -108,6 +111,7 @@ import { servesDerivedRoute } from "../../../ir/plan/derived-surface.js";
 import { apiCallSteps, EFFECT_KEY_HEADER } from "../../../ir/plan/effect-key.js";
 import { orglessEventNames } from "../../../ir/plan/event-org.js";
 import {
+  type BodyEntry,
   type BodyGatePlan,
   bodyCallGatesUseCurrentUser,
   bodyGatePlan,
@@ -156,7 +160,9 @@ import {
   workflowWritePoint,
 } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
+import { UPSTREAM_FAILED } from "../../../ir/plan/ports.js";
 import { queryMethodName } from "../../../ir/plan/query-method.js";
+import { gatesAheadOfCount, RATE_LIMITED_STATUS } from "../../../ir/plan/rate-limit.js";
 import { workflowInstanceRouteStatuses } from "../../../ir/plan/read-route-status.js";
 import {
   referencedDeleteAnswer,
@@ -170,6 +176,7 @@ import {
 } from "../../../ir/plan/route-scope.js";
 import { gateForAnyPrincipal } from "../../../ir/plan/row-scope.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
+import { contextsCallUpstream } from "../../../ir/plan/upstream-answer.js";
 import { isFlattenedValueObject } from "../../../ir/plan/value-object-columns.js";
 import { namesBound } from "../../../ir/plan/workflow-names.js";
 import { workflowRequestParams, workflowStartRecord } from "../../../ir/plan/workflow-request.js";
@@ -190,6 +197,7 @@ import {
   type IsolationLevel,
   isQueryTimeProjection,
   type PayloadIR,
+  type RateLimitIR,
   type SystemIR,
   type TypeIR,
   type WorkflowIR,
@@ -247,6 +255,7 @@ import {
   emitsCommandRoute,
   workflowRunPath,
 } from "../../../ir/util/workflow-command-route.js";
+import { facadeCreate } from "../../../ir/util/workflow-own-state.js";
 import { type WriteScopeContext, writeScopeContext } from "../../../ir/util/write-scope-guards.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import {
@@ -267,6 +276,7 @@ import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { commandMiddlewareLines, commandNameIn, pgIsolationLevel } from "./command-entry.js";
 import { writesCanTripDanglingReference } from "./dangling-reference.js";
 import { nodeHasDomainFloorAnswer } from "./domain-floor.js";
+import { rateLimitArmLines } from "./error-ladder.js";
 import { heldLocal, recordsHistory, recordsInstances } from "./handler-reads.js";
 import { reviveTs } from "./json-revive.js";
 import { projectionRowReaderName, projectionRowsReaderName } from "./projection-builder.js";
@@ -427,6 +437,7 @@ export function startUsesUser(
 ): boolean {
   const wf = start.body;
   return (
+    limitReadsUser(wf) ||
     workflowNeedsCurrentUser(wf, ctx) ||
     bodyCallGatesUseCurrentUser(wf.statements, ctx, "start") ||
     bodyCreatesNeedCurrentUser(wf.statements, ctx) ||
@@ -902,6 +913,11 @@ export function buildWorkflowsFile(
   // still-referenced refusal, as the handler's own route does.
   const wfReferenced = workflowsReachDelete([ctx]) ? referencedDeleteAnswer(ctx) : undefined;
   if (wfReferenced) wfStatuses.add(wfReferenced.status);
+  // A port call or a mail that failed.
+  const wfCallsUpstream = contextsCallUpstream([ctx]);
+  if (wfCallsUpstream) wfStatuses.add(UPSTREAM_FAILED.status);
+  const wfRateLimited = ctx.workflows.some((w) => w.creates.some((c) => c.rateLimit));
+  if (wfRateLimited) wfStatuses.add(RATE_LIMITED_STATUS);
   const wfProblemUnion = [...wfStatuses].sort((a, b) => a - b).join(" | ");
   // RFC 7807 responder — application/problem+json + x-request-id header.
   body.push(
@@ -945,12 +961,18 @@ export function buildWorkflowsFile(
     );
   }
   if (wfReferenced) body.push(...referencedDeleteArmLines(wfReferenced));
+  if (wfRateLimited) body.push(...rateLimitArmLines(""));
   if (wfNeedsConcurrency) {
     body.push(
       `    if (err instanceof ${T.ConcurrencyError}) return problem(${wfConcurrencyStatus}, ${JSON.stringify(wireTitle("version-conflict"))}, err.message, ${JSON.stringify(wireCode("version-conflict"))});`,
     );
   }
   body.push(...savePreconditionArmLines([ctx]));
+  if (wfCallsUpstream) {
+    body.push(
+      `    if (err instanceof ${T.UpstreamFailed}) return problem(${UPSTREAM_FAILED.status}, ${JSON.stringify(UPSTREAM_FAILED.title)}, ${JSON.stringify(UPSTREAM_FAILED.detail)}, ${JSON.stringify(UPSTREAM_FAILED.code)});`,
+    );
+  }
   body.push(
     // RS-28 — sanitized; the inner exception reaches the log, not the wire.
     // The aggregate router logs this arm through the catalog
@@ -1386,6 +1408,104 @@ function emitWorkflowFnHelpers(wf: WorkflowIR): string[] {
   return out;
 }
 
+/** Whether the count of the workflow's command create reads the caller. */
+function limitReadsUser(wf: WorkflowIR): boolean {
+  return exprUsesCurrentUser(facadeCreate(wf)?.rateLimit?.key);
+}
+
+export interface CountedEntry {
+  readonly lines: string[];
+  /** How many of the body's leading statements `lines` runs, which the body
+   *  then leaves out. */
+  readonly gates: number;
+  /** Whether `lines` also runs the request-only gates of the operations the
+   *  body calls, which its loads then leave out (`gatesTakenAhead`). */
+  readonly counts: boolean;
+}
+
+/** The header gates of a counted entry and then its count, both ahead of the
+ *  body's transaction: a caller the gates refuse uses no quota, and a body
+ *  that fails keeps its count.  Nothing for an entry with no limit. */
+export function countedEntryLines(
+  h: {
+    readonly statements: WorkflowStmtIR[];
+    readonly params: readonly { name: string }[];
+    readonly limits: readonly RateLimitIR[];
+  },
+  ctx: BoundedContextIR,
+  env: {
+    readonly paramExprs: Map<string, string>;
+    readonly door: "request" | "start";
+    readonly entry?: BodyEntry;
+    readonly crossOrg: ReadonlySet<WorkflowStmtIR>;
+    readonly principal: boolean;
+    readonly inDispatch: boolean;
+  },
+): CountedEntry {
+  if (h.limits.length === 0) return { lines: [], gates: 0, counts: false };
+  const gates = gatesAheadOfCount(h.statements);
+  const handleOf = repoHandles([gates], h.params);
+  const repos = mergeHandlerReadRepoRepos(
+    collectReposForWorkflow({ statements: gates, savesAtExit: [] }),
+    gates,
+    [],
+    ctx,
+  );
+  const pad = repos.length > 0 ? "      " : "    ";
+  const plan = bodyGatePlan(h.statements, ctx, env.door, env.entry);
+  const target = honoWorkflowStmtTarget(
+    ctx,
+    plan,
+    env.paramExprs,
+    byIdLoadScope({ statements: gates, savesAtExit: [] }, ctx),
+    "db",
+    "this",
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    false,
+    undefined,
+    undefined,
+    env.principal,
+    env.crossOrg,
+    handleOf,
+  );
+  const rendered = [
+    ...renderWorkflowStmtChunks(gates, target, pad).flat(),
+    ...h.statements
+      .flatMap((s) => [...plan.beforeLoad(s)])
+      .map((g) => target.hoistedGateLine(g, pad)),
+  ];
+  const own = repos.map(
+    (r) => `${pad}const ${handleOf(r.repoName)} = new ${r.aggName}Repository(db, events);`,
+  );
+  return {
+    gates: gates.length,
+    counts: true,
+    lines: [
+      ...(own.length > 0 ? ["    {", ...own, ...rendered, "    }"] : rendered),
+      ...h.limits.map((l) => takeLine(l, ctx, env.paramExprs, "    ", env.inDispatch)),
+    ],
+  };
+}
+
+/** The count of a `rateLimited` clause.  A `dispatch<Record>` counts only when
+ *  the route calls it (`__entry`): a body that sends the record is itself the
+ *  entry of its request. */
+export function takeLine(
+  limit: RateLimitIR,
+  ctx: BoundedContextIR,
+  paramExprs: Map<string, string>,
+  pad: string,
+  inDispatch = false,
+): string {
+  const open = ref(tsNamed(NODE_MODULES.rateLimitStore, "openRateLimits"));
+  const scope = ref(tsNamed(NODE_MODULES.store, "systemScope"));
+  const key = renderExprWithParams(limit.key, paramExprs, "this", readScopeOf(ctx));
+  return `${pad}${inDispatch ? "if (__entry) " : ""}await ${open}(db, ${scope}("rate limits")).take(${JSON.stringify(limit.bucket)}, String(${key}), ${limit.max}, ${limit.windowMs});`;
+}
+
 function emitWorkflowRoute(
   wf: WorkflowIR,
   ctx: EnrichedBoundedContextIR,
@@ -1426,7 +1546,7 @@ function emitWorkflowRoute(
   const out: string[] = [];
   if (dispatch) {
     out.push(
-      `export async function ${dispatch.fn}(${database === undefined ? "db" : "__given"}: ${wfDbType(usingMikro)}, events: ${TT.DomainEventDispatcher}, __record: ${dispatch.recordTs}${dispatch.usesUser ? `, __currentUser?: import("${authModule("user-types")}").User` : ""}): Promise<unknown> {`,
+      `export async function ${dispatch.fn}(${database === undefined ? "db" : "__given"}: ${wfDbType(usingMikro)}, events: ${TT.DomainEventDispatcher}, __record: ${dispatch.recordTs}${dispatch.usesUser ? `, __currentUser?: import("${authModule("user-types")}").User` : ""}${facadeCreate(wf)?.rateLimit ? ", __entry = false" : ""}): Promise<unknown> {`,
     );
     if (database !== undefined) out.push(`  const db = ${ownHandle(database, "__given")};`);
   }
@@ -1548,7 +1668,9 @@ function emitWorkflowRoute(
   // argument that the op-call renderer threads through (see the `op-call`
   // case), so `currentUser` must be in scope even if the workflow body
   // itself never names it.
+  const limit = facadeCreate(wf)?.rateLimit;
   if (
+    limitReadsUser(wf) ||
     workflowNeedsCurrentUser(wf, ctx) ||
     bodyCallGatesUseCurrentUser(wf.statements, ctx, "start") ||
     bodyCreatesNeedCurrentUser(wf.statements, ctx) ||
@@ -1560,6 +1682,18 @@ function emitWorkflowRoute(
         : principalBinding({ reaction: false }, "    "),
     );
   }
+  const counted = countedEntryLines(
+    { statements: wf.statements, params: wf.params, limits: limit ? [limit] : [] },
+    ctx,
+    {
+      paramExprs,
+      door: "start",
+      crossOrg: routeCrossOrg,
+      principal: true,
+      inDispatch: !!dispatch,
+    },
+  );
+  out.push(...counted.lines);
   // Repos used by this workflow.  Construct on the request `db` for
   // non-transactional; deferred construction inside the tx callback
   // for transactional.  Includes the read-repo repos any `reading`-tier
@@ -1856,8 +1990,8 @@ function emitWorkflowRoute(
   const answer = branchAnswer(wf.statements, result?.value);
   const carried = carriedLetLines(answer, ctx.payloads, bodyInd);
   out.push(...carried.head);
-  const renderBody = (on: "db" | "tx", sends: SendRendering | undefined, pad: string) =>
-    renderWorkflowStmtChunks(
+  const renderBody = (on: "db" | "tx", sends: SendRendering | undefined, pad: string) => {
+    const chunks = renderWorkflowStmtChunks(
       wf.statements,
       honoWorkflowStmtTarget(
         ctx,
@@ -1882,6 +2016,8 @@ function emitWorkflowRoute(
       pad,
       wf.savesAtExit,
     );
+    return chunks.map((chunk, i) => (i < counted.gates ? [] : chunk));
+  };
   // A `from-send` body runs its statements up to `opensAt` on the request's
   // handle and the rest inside the transaction.
   const reads = opensAt === undefined ? [] : renderBody("db", sendsOn(false), bi).slice(0, opensAt);
@@ -1914,8 +2050,11 @@ function emitWorkflowRoute(
   // The transaction opens between the reads and the rest, so each half is its
   // own contiguous text.
   if (!dispatch) {
-    pushFragment(stmtChunks.slice(0, reads.length), wf.statements.slice(0, reads.length));
-    pushFragment(stmtChunks.slice(reads.length), wf.statements.slice(reads.length));
+    // Gates that ran ahead of a count are not part of either.
+    const from = counted.gates;
+    const mid = Math.max(from, reads.length);
+    pushFragment(stmtChunks.slice(from, mid), wf.statements.slice(from, mid));
+    pushFragment(stmtChunks.slice(mid), wf.statements.slice(mid));
   }
   if (endTx) {
     // The write point: one short transaction for everything the body wrote.
@@ -4377,6 +4516,22 @@ export function carriedLetLines(
   };
 }
 
+/** Whether a gate compares a claim to a literal or an enum value, and tests
+ *  nothing for null. */
+function narrowsAClaim(gate: ExprIR): boolean {
+  let compares = false;
+  let testsNull = false;
+  const isNull = (e: ExprIR) => e.kind === "literal" && e.lit === "null";
+  const isValue = (e: ExprIR) =>
+    e.kind === "literal" || (e.kind === "ref" && e.refKind === "enum-value");
+  walkExprDeep(gate, (e) => {
+    if (e.kind !== "binary" || (e.op !== "==" && e.op !== "!=")) return;
+    if (isNull(e.left) || isNull(e.right)) testsNull = true;
+    else if (isValue(e.left) || isValue(e.right)) compares = true;
+  });
+  return compares && !testsNull;
+}
+
 export function honoWorkflowStmtTarget(
   ctx: BoundedContextIR,
   /** Where each call gate of the body runs (`bodyGatePlan`): at the call, or
@@ -4433,7 +4588,11 @@ export function honoWorkflowStmtTarget(
   /** The locals the body's answer reads out of the branches of its last
    *  statement (`branchAnswer`). */
   answer: BranchAnswer = branchAnswer([], undefined),
-): LiveWorkflowStmtTarget {
+): LiveWorkflowStmtTarget & {
+  /** A gate the plan runs next to a load, for a body that runs it ahead of its
+   *  transaction instead (`countedEntryLines`). */
+  readonly hoistedGateLine: (h: HoistedGate, indent: string) => string;
+} {
   const carry = (body: readonly WorkflowStmtIR[] | undefined, pad: string): string[] =>
     (body ? (answer.byBranch.get(body) ?? []) : []).map(
       ({ name }) => `${pad}${carriedVar(name)} = ${DOMAIN_NAMES.ts.binding(name)};`,
@@ -4446,6 +4605,26 @@ export function honoWorkflowStmtTarget(
   // PURE services resolve to `[]` → byte-identical.
   const readScope = readScopeOf(ctx, handleOf);
   const renderArg = (e: ExprIR): string => renderExprWithParams(e, paramExprs, thisName, readScope);
+  // How many gates the body runs: past the throw of one that compares a claim to
+  // a literal, TypeScript narrows the claim, and a later gate comparing it to
+  // another literal does not compile (TS2367).
+  let gateCount = 0;
+  for (const top of gates.statements) {
+    walkWorkflowStmtsDeep(top, (s) => {
+      if (s.kind === "requires") gateCount++;
+      gateCount +=
+        gates.beforeRead(s).length +
+        gates.atCall(s).length +
+        gates.beforeLoad(s).length +
+        gates.afterLoad(s).length;
+    });
+  }
+  // A refusal's predicate, widened to `boolean` where it would narrow a claim
+  // another gate may read.  A null test stays: the body may rely on it.
+  const gatePredicate = (expr: ExprIR, rendered: string, widen = false): string =>
+    expr.kind !== "literal" && (widen || (gateCount > 1 && narrowsAClaim(expr)))
+      ? `(${rendered}) as boolean`
+      : rendered;
   // A gate refuses with 403: `this` is the aggregate the call changes, and a
   // parameter is the argument the call passes for it.  On a merge patch, a
   // mask write gate runs only when the request carries the masked key:
@@ -4469,7 +4648,7 @@ export function honoWorkflowStmtTarget(
       ...(paramExpr ? { paramExpr } : {}),
       existsHandle: handle,
     });
-    const pred = widen && expr.kind !== "literal" ? `(${rendered}) as boolean` : rendered;
+    const pred = gatePredicate(expr, rendered, widen);
     const cond = present === undefined ? `!(${pred})` : `${present} !== undefined && !(${pred})`;
     return `${indent}if (${cond}) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${g.source}`)});`;
   };
@@ -4596,6 +4775,7 @@ export function honoWorkflowStmtTarget(
       : []),
   ];
   return {
+    hoistedGateLine,
     indentUnit: "  ",
     ...(sends ? honoSendLeaf(sends, renderArg) : {}),
     saveBefore: (entries, indent) => blockSaves(indent, entries),
@@ -4603,11 +4783,11 @@ export function honoWorkflowStmtTarget(
       // A named precondition also hands up the values it read (the wire `params`).
       const params = st.message ? tsRuleParams(st, renderArg) : undefined;
       return [
-        `${indent}if (!(${renderArg(st.expr)})) throw new ${T.DomainError}(${workflowPreconditionThrowArgs(st, JSON.stringify("precondition"))}${params ? `, ${params}` : ""});`,
+        `${indent}if (!(${renderArg(st.expr)})) throw new ${T.DomainError}(${workflowPreconditionThrowArgs(st, JSON.stringify("precondition"), nodeRulePointer)}${params ? `, ${params}` : ""});`,
       ];
     },
     requires: (st, indent) => [
-      `${indent}if (!(${renderArg(gateForAnyPrincipal(st.expr))})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${st.source}`)});`,
+      `${indent}if (!(${gatePredicate(st.expr, renderArg(gateForAnyPrincipal(st.expr)))})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${st.source}`)});`,
     ],
     emit: (st, indent) => {
       const fieldList = [
@@ -4621,7 +4801,7 @@ export function honoWorkflowStmtTarget(
       // delivery and dispatch that run after the block has closed.
       const mw = (name: string) => ref(tsNamed(authModule("middleware"), name));
       return [
-        `${indent}if (!(await ${mw("crossOrgAllowed")}(${handle}, ${JSON.stringify(st.eventName)}))) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${st.eventName} crosses to an org that is not a partner of the sending org`)});`,
+        `${indent}if (!(await ${mw("crossOrgAllowed")}(${handle}, ${JSON.stringify(st.eventName)}))) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${st.eventName} crosses to a tenant that is not a partner of the sending tenant`)});`,
         `${indent}workflowEvents.push(${mw("raiseInFrame")}<Events.DomainEvent>({ ${fieldList} }));`,
       ];
     },
