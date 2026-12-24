@@ -17,19 +17,20 @@ import type { Caller } from "./store";
  *  reaction included. */
 export type Actor<User> = Extract<Caller<User>, { readonly user: User }>;
 
-// Private class members, as the scopes' mark is: a copied row keeps none of them.
+// `#` members: a copied row keeps none of them, and none can meet a field of the
+// model, which may well be called `loaded`.
 // No mark implies another, so a store method takes exactly its own kind.
 declare class LoadedMark {
-  private readonly loaded: true;
+  readonly #loaded: true;
 }
 declare class ChangedMark {
-  private readonly changed: true;
+  readonly #changed: true;
 }
 declare class NewMark {
-  private readonly fresh: true;
+  readonly #fresh: true;
 }
 declare class RemovedMark {
-  private readonly removed: true;
+  readonly #removed: true;
 }
 
 /** A row a store loaded. */
