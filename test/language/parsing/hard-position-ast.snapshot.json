@@ -30,7 +30,8 @@
             ],
             "audited": false,
             "crossTenant": false,
-            "isAbstract": false
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "Aggregate",
@@ -56,7 +57,8 @@
             ],
             "audited": false,
             "crossTenant": false,
-            "isAbstract": false
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "PolicyDecl",
@@ -121,7 +123,8 @@
             ],
             "audited": false,
             "crossTenant": false,
-            "isAbstract": false
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "EventDecl",
@@ -221,7 +224,8 @@
             ],
             "audited": false,
             "crossTenant": false,
-            "isAbstract": false
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "PolicyDecl",
@@ -298,7 +302,8 @@
             ],
             "audited": false,
             "crossTenant": false,
-            "isAbstract": false
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "Criterion",
@@ -551,7 +556,8 @@
             ],
             "audited": false,
             "crossTenant": false,
-            "isAbstract": false
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "PolicyDecl",
@@ -744,7 +750,8 @@
             ],
             "audited": false,
             "crossTenant": false,
-            "isAbstract": false
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "Repository",
@@ -806,6 +813,7 @@
             "body": [],
             "extern": false,
             "gates": [],
+            "limits": [],
             "private": false
           }
         ]
@@ -964,7 +972,8 @@
             ],
             "audited": false,
             "crossTenant": false,
-            "isAbstract": false
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "Repository",
@@ -1142,7 +1151,8 @@
                     ],
                     "audited": false,
                     "crossTenant": false,
-                    "isAbstract": false
+                    "isAbstract": false,
+                    "limits": []
                   },
                   {
                     "$type": "Aggregate",
@@ -1193,7 +1203,8 @@
                     ],
                     "audited": false,
                     "crossTenant": false,
-                    "isAbstract": false
+                    "isAbstract": false,
+                    "limits": []
                   },
                   {
                     "$type": "Repository",
@@ -1279,7 +1290,8 @@
             ],
             "audited": false,
             "crossTenant": false,
-            "isAbstract": false
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "Repository",
@@ -1555,13 +1567,15 @@
                 ],
                 "audited": false,
                 "extern": false,
+                "limits": [],
                 "params": [],
                 "private": false
               }
             ],
             "audited": false,
             "crossTenant": false,
-            "isAbstract": false
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "Repository",
@@ -1934,13 +1948,15 @@
                 ],
                 "audited": false,
                 "extern": false,
+                "limits": [],
                 "params": [],
                 "private": false
               }
             ],
             "audited": false,
             "crossTenant": false,
-            "isAbstract": false
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "Repository",
@@ -2313,13 +2329,15 @@
                 ],
                 "audited": false,
                 "extern": false,
+                "limits": [],
                 "params": [],
                 "private": false
               }
             ],
             "audited": false,
             "crossTenant": false,
-            "isAbstract": false
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "Repository",
@@ -2692,13 +2710,15 @@
                 ],
                 "audited": false,
                 "extern": false,
+                "limits": [],
                 "params": [],
                 "private": false
               }
             ],
             "audited": false,
             "crossTenant": false,
-            "isAbstract": false
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "Repository",
@@ -3071,13 +3091,15 @@
                 ],
                 "audited": false,
                 "extern": false,
+                "limits": [],
                 "params": [],
                 "private": false
               }
             ],
             "audited": false,
             "crossTenant": false,
-            "isAbstract": false
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "Repository",
@@ -3450,13 +3472,15 @@
                 ],
                 "audited": false,
                 "extern": false,
+                "limits": [],
                 "params": [],
                 "private": false
               }
             ],
             "audited": false,
             "crossTenant": false,
-            "isAbstract": false
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "Repository",
@@ -3829,13 +3853,15 @@
                 ],
                 "audited": false,
                 "extern": false,
+                "limits": [],
                 "params": [],
                 "private": false
               }
             ],
             "audited": false,
             "crossTenant": false,
-            "isAbstract": false
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "Repository",
@@ -4208,13 +4234,15 @@
                 ],
                 "audited": false,
                 "extern": false,
+                "limits": [],
                 "params": [],
                 "private": false
               }
             ],
             "audited": false,
             "crossTenant": false,
-            "isAbstract": false
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "Repository",
@@ -4415,7 +4443,8 @@
             ],
             "audited": false,
             "crossTenant": false,
-            "isAbstract": false
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "Repository",
@@ -4477,6 +4506,7 @@
             "body": [],
             "extern": false,
             "gates": [],
+            "limits": [],
             "private": false
           }
         ]
@@ -4706,7 +4736,8 @@
             ],
             "audited": false,
             "crossTenant": false,
-            "isAbstract": false
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "Repository",
@@ -4768,6 +4799,7 @@
             "body": [],
             "extern": false,
             "gates": [],
+            "limits": [],
             "private": false
           }
         ]
@@ -4997,7 +5029,8 @@
             ],
             "audited": false,
             "crossTenant": false,
-            "isAbstract": false
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "Repository",
@@ -5059,6 +5092,7 @@
             "body": [],
             "extern": false,
             "gates": [],
+            "limits": [],
             "private": false
           }
         ]
@@ -5288,7 +5322,8 @@
             ],
             "audited": false,
             "crossTenant": false,
-            "isAbstract": false
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "Repository",
@@ -5350,6 +5385,7 @@
             "body": [],
             "extern": false,
             "gates": [],
+            "limits": [],
             "private": false
           }
         ]
@@ -5579,7 +5615,8 @@
             ],
             "audited": false,
             "crossTenant": false,
-            "isAbstract": false
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "Repository",
@@ -5641,6 +5678,7 @@
             "body": [],
             "extern": false,
             "gates": [],
+            "limits": [],
             "private": false
           }
         ]
@@ -5893,7 +5931,8 @@
               }
             ],
             "audited": false,
-            "crossTenant": false
+            "crossTenant": false,
+            "limits": []
           },
           {
             "$type": "Aggregate",
@@ -5922,7 +5961,8 @@
             ],
             "audited": false,
             "crossTenant": false,
-            "isAbstract": false
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "Repository",
@@ -6012,7 +6052,8 @@
               }
             ],
             "audited": false,
-            "crossTenant": false
+            "crossTenant": false,
+            "limits": []
           },
           {
             "$type": "Aggregate",
@@ -6041,7 +6082,8 @@
             ],
             "audited": false,
             "crossTenant": false,
-            "isAbstract": false
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "Repository",
@@ -6131,7 +6173,8 @@
               }
             ],
             "audited": false,
-            "crossTenant": false
+            "crossTenant": false,
+            "limits": []
           },
           {
             "$type": "Aggregate",
@@ -6160,7 +6203,8 @@
             ],
             "audited": false,
             "crossTenant": false,
-            "isAbstract": false
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "Repository",
@@ -6250,7 +6294,8 @@
               }
             ],
             "audited": false,
-            "crossTenant": false
+            "crossTenant": false,
+            "limits": []
           },
           {
             "$type": "Aggregate",
@@ -6279,7 +6324,8 @@
             ],
             "audited": false,
             "crossTenant": false,
-            "isAbstract": false
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "Repository",
@@ -6369,7 +6415,8 @@
               }
             ],
             "audited": false,
-            "crossTenant": false
+            "crossTenant": false,
+            "limits": []
           },
           {
             "$type": "Aggregate",
@@ -6398,7 +6445,8 @@
             ],
             "audited": false,
             "crossTenant": false,
-            "isAbstract": false
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "Repository",
@@ -6488,7 +6536,8 @@
               }
             ],
             "audited": false,
-            "crossTenant": false
+            "crossTenant": false,
+            "limits": []
           },
           {
             "$type": "Aggregate",
@@ -6517,7 +6566,8 @@
             ],
             "audited": false,
             "crossTenant": false,
-            "isAbstract": false
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "Repository",
@@ -6607,7 +6657,8 @@
               }
             ],
             "audited": false,
-            "crossTenant": false
+            "crossTenant": false,
+            "limits": []
           },
           {
             "$type": "Aggregate",
@@ -6636,7 +6687,8 @@
             ],
             "audited": false,
             "crossTenant": false,
-            "isAbstract": false
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "Repository",

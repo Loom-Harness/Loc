@@ -2,6 +2,7 @@ import type { ExprIR } from "./expr.js";
 import type { Messaged, StmtIR } from "./stmt.js";
 import type { SensitivityTags, Sourced, TypeIR } from "./types.js";
 import type { StateFieldIR } from "./ui.js";
+import type { RateLimitIR } from "./workflow.js";
 
 /** A param's default seeds the scaffolded operation / workflow form's input
  *  (a default the target UI can't evaluate falls back to the type-zero seed);
@@ -263,6 +264,10 @@ export interface FunctionIR {
 export type OperationKind = "create" | "mutate" | "destroy";
 
 export interface OperationIR extends Sourced, Returns {
+  /** The `rateLimited(…)` clause of its header, or its aggregate's (then one
+   *  bucket shared by the aggregate's operations).  The key reads the caller
+   *  only. */
+  rateLimit?: RateLimitIR;
   name: string;
   /** Lifecycle kind discriminator.  `"mutate"` for the `operation`
    * keyword.  `agg.operations` only ever holds `"mutate"` actions; `"create"` /
