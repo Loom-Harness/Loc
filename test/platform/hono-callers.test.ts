@@ -237,7 +237,11 @@ describe("another principal", async () => {
         "cause",
       );
     expect((await of("ann")).user).toMatchObject({ id: "ann", isSystem: false });
-    const visiting = { tenant: "acme", causedBy: "sam", cause: { id: "sam", homeTenant: "support" } };
+    const visiting = {
+      tenant: "acme",
+      causedBy: "sam",
+      cause: { id: "sam", homeTenant: "support" },
+    };
     const sam = await run(
       workOf(m.reactionScope(systemPrincipalFor(visiting), "acme", "x")),
       "cause",
