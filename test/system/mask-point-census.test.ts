@@ -200,6 +200,9 @@ type StoredEventReader =
  *  `r.data`), an outbox row's `payload`, or a column of one. */
 const READS_STORED_EVENT = /\browToEvent\(|\brow\.payload\b|\.hiddenKeys\b/;
 
+/** Every live emitter that reads a stored event.  The list may only shrink,
+ *  towards one shared reader that answers a caller, beside the folds and the
+ *  delivery. */
 const STORED_EVENT_READERS: Readonly<Record<string, StoredEventReader>> = {
   "src/generator/typescript/emit/mikroorm-event-sourced.ts": "folds",
   "src/generator/typescript/emit/schema.ts": "answers",
