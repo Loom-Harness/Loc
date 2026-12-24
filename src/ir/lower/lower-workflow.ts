@@ -1057,9 +1057,8 @@ function lowerWorkflowStatementInner(
     // `for <var> in <iterable> { body }` — bind the loop var to the
     // iterable's element aggregate type, lower the body in that extended
     // scope, then compute the per-iteration saves over the body.
-    const over = listsTenants(stmt) ? "tenants" : "rows";
-    const iterable: ExprIR =
-      over === "tenants" ? { kind: "list", elements: [] } : lowerExpr(stmt.iterable, env);
+    const overTenants = listsTenants(stmt);
+    const iterable = overTenants ? undefined : lowerExpr(stmt.iterable, env);
     const iterableType = passType(stmt.iterable, env);
     const elementType = iterableType.kind === "array" ? iterableType.element : undefined;
     const varAggName = elementType?.kind === "entity" ? elementType.name : "Unknown";
@@ -1090,10 +1089,9 @@ function lowerWorkflowStatementInner(
         kind: "for-each",
         var: stmt.var,
         varAggName,
-        over,
-        iterable,
         body,
         savesPerIteration,
+        ...(iterable ? { over: "rows", iterable } : { over: "tenants" }),
       },
       envAfter: env,
     };

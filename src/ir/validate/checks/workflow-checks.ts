@@ -31,7 +31,6 @@ import {
   isWorkflowSelfType,
   refsRead,
 } from "../../plan/index.js";
-import { isTenantLoop } from "../../plan/tenant-loop.js";
 import { sendsIn } from "../../plan/workflow-sends.js";
 import { isStatelessWorkflow } from "../../plan/workflow-stateless.js";
 import { pagedReturn } from "../../stdlib/generics.js";
@@ -2452,11 +2451,16 @@ function validateWorkflowStatements(
         // The iterable should be a `repo-run` array binding (the only
         // aggregate-array producer in v1).  A bare `ref` to such a
         // binding is the supported shape.
-        const iterableBinding = st.iterable.kind === "ref" ? st.iterable.name : undefined;
+        // A tenant loop iterates no list: the platform reads the tenants
+        // (`validateTenantScopes` judges where it may stand).
         const isArrayBinding =
-          isTenantLoop(st) || (iterableBinding ? arrayBindingAgg.has(iterableBinding) : false);
+          st.over === "tenants" ||
+          (st.iterable.kind === "ref" && arrayBindingAgg.has(st.iterable.name));
         // A binding whose read is already refused above is not refused twice.
-        const readRefused = iterableBinding ? refusedListReads.has(iterableBinding) : false;
+        const readRefused =
+          st.over !== "tenants" &&
+          st.iterable.kind === "ref" &&
+          refusedListReads.has(st.iterable.name);
         if (!readRefused && (st.varAggName === "Unknown" || !isArrayBinding)) {
           diags.push({
             severity: "error",

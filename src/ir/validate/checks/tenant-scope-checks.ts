@@ -63,36 +63,41 @@ function checkTenantLoops(
   const registry = sys.tenancy?.registryName ?? "";
   const placed = new Set(tenantless.flatMap((b) => tenantLoopsIn(b.statements)));
   for (const { loop, source } of tenantLoopsOf(ctx)) {
-    const refuse = (code: string, message: string): void => {
-      diags.push({ severity: "error", code, message, source, origin: loop.origin });
-    };
+    const at = { severity: "error", source, origin: loop.origin } as const;
     if (!placed.has(loop))
-      refuse(
-        "loom.tenant-loop-placement",
-        diagMessage("loom.tenant-loop-placement", { owner: source, var: loop.var, registry }),
-      );
+      diags.push({
+        ...at,
+        code: "loom.tenant-loop-placement",
+        message: diagMessage("loom.tenant-loop-placement", {
+          owner: source,
+          var: loop.var,
+          registry,
+        }),
+      });
     const other = tenantLoopOverread(loop);
     if (other !== undefined)
-      refuse(
-        "loom.tenant-loop-field",
-        diagMessage("loom.tenant-loop-field", {
+      diags.push({
+        ...at,
+        code: "loom.tenant-loop-field",
+        message: diagMessage("loom.tenant-loop-field", {
           var: loop.var,
           read: other === "" ? loop.var : `${loop.var}.${other}`,
           registry,
         }),
-      );
+      });
     const home = registryContextName(sys);
     for (const d of sys.deployables) {
       if (!d.contextNames.includes(ctx.name) || !home || d.contextNames.includes(home)) continue;
-      refuse(
-        "loom.tenancy-registry-remote-unsupported",
-        diagMessage("loom.tenancy-registry-remote-unsupported#loop", {
+      diags.push({
+        ...at,
+        code: "loom.tenancy-registry-remote-unsupported",
+        message: diagMessage("loom.tenancy-registry-remote-unsupported#loop", {
           deployable: d.name,
           owner: source,
           registry,
           context: home,
         }),
-      );
+      });
     }
   }
 }

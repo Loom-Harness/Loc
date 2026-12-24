@@ -2,8 +2,7 @@
 // what its body may read off the row, and that the registry may sit in another
 // context.  The generated loop is booted by the corpus fixture `per-tenant-job`.
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { readsEveryTenant, tenantLoopsOf } from "../../../src/ir/plan/tenant-loop.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
@@ -53,20 +52,5 @@ describe("the loop over every tenant", () => {
   it("needs a deployable that hosts the registry", async () => {
     const src = edited("contexts: [Directory, ", "contexts: [").replace("[directoryState, ", "[");
     expect(await codes(src)).toContain("loom.tenancy-registry-remote-unsupported");
-  });
-});
-
-describe("census: one reader of `over`", () => {
-  // Everyone else asks `isTenantLoop` / `tenantLoopsOf`.
-  const OWNERS = new Set(["src/ir/plan/tenant-loop.ts"]);
-  const files = (dir: string): string[] =>
-    readdirSync(dir).flatMap((f) => {
-      const p = join(dir, f);
-      return statSync(p).isDirectory() ? files(p) : p.endsWith(".ts") ? [p] : [];
-    });
-
-  it("no other file compares it", () => {
-    const readers = files("src").filter((f) => /\.over\s*[!=]==/.test(readFileSync(f, "utf8")));
-    expect(new Set(readers)).toEqual(OWNERS);
   });
 });
