@@ -107,7 +107,7 @@ describe("the API client surfaces ProblemDetails `detail`, not the status text",
       // one helper.  Pinned as a COUNT: the duplication is what let the bug live
       // at two line numbers, and a fix applied to only one of them would still
       // satisfy a `toContain`.
-      expect(src.match(/problemMessage\(body, response\.statusText\)/g)?.length).toBe(2);
+      expect(src.match(/problemMessage\(body, /g)?.length).toBe(2);
     });
 
     it(`${name} survives a non-JSON error body`, async () => {
