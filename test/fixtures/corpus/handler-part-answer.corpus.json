@@ -1,0 +1,8 @@
+{
+  "title": "a query handler answering a contained part by itself, one row and a list, encoded and masked for the caller",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "note": "Node only: the frozen backends' emission of a part answered by itself is not checked."
+}

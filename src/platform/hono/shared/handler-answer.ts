@@ -11,7 +11,11 @@
 import { ref } from "../../../generator/_imports/symbol.js";
 import { tsNamed } from "../../../generator/_imports/ts.js";
 import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
-import { aggregateWireRef } from "../../../generator/typescript/aggregate-wire-names.js";
+import { partMaskPlan } from "../../../generator/typescript/aggregate-wire.js";
+import {
+  aggregateWireRef,
+  partWireRef,
+} from "../../../generator/typescript/aggregate-wire-names.js";
 import { contextModules, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import {
   type AnswerEnv,
@@ -60,6 +64,11 @@ function answerEnv(ctx: EnrichedBoundedContextIR): AnswerEnv {
         const masked = agg !== undefined && aggregateWireMasked(agg);
         return `${aggregateWireRef(name)}(${expr}${masked ? `, ${MASK_USER}` : ""})`;
       }
+      if (kind === "part") {
+        const home = partHome(name, ctx);
+        if (home)
+          return `${partWireRef(home.agg.name, name)}(${expr}${home.masked ? `, ${MASK_USER}` : ""})`;
+      }
       if (kind === "projection") {
         const p = (ctx.projections ?? []).find((x) => x.name === name);
         // A query-time projection's reader answers serialized rows.
@@ -86,6 +95,15 @@ export function answersRaw(h: Handler): boolean {
   while (t?.kind === "array" || t?.kind === "optional")
     t = t.kind === "array" ? t.element : t.inner;
   return instance || (t?.kind === "primitive" && t.name === "AuditEntry");
+}
+
+/** The aggregate that contains the part `name`, and whether the part is masked. */
+function partHome(name: string, ctx: EnrichedBoundedContextIR) {
+  for (const agg of ctx.aggregates) {
+    const part = agg.parts.find((p) => p.name === name);
+    if (part) return { agg, masked: partMaskPlan(agg, part, ctx) !== undefined };
+  }
+  return undefined;
 }
 
 const HOLE = "__value";
@@ -142,7 +160,9 @@ export function answersMasked(t: TypeIR | undefined, ctx: EnrichedBoundedContext
   return (
     !!t &&
     !!answerNames(t, ctx).some((n) =>
-      ctx.aggregates.some((a) => a.name === n && aggregateWireMasked(a)),
+      ctx.aggregates.some((a) => a.name === n)
+        ? ctx.aggregates.some((a) => a.name === n && aggregateWireMasked(a))
+        : (partHome(n, ctx)?.masked ?? false),
     )
   );
 }
@@ -166,48 +186,73 @@ function answerNames(t: TypeIR, ctx: EnrichedBoundedContextIR): string[] {
 // The route's exits
 // ---------------------------------------------------------------------------
 
+/** `schema`, the 200 of an answer of type `t`, as a response holds it.  A value
+ *  object's `secret` field is a member of the one component requests and
+ *  responses share: `answers()` leaves it out of the response's type. */
+export function answerSchema(
+  schema: string,
+  t: TypeIR | undefined,
+  ctx: EnrichedBoundedContextIR,
+): string {
+  return t && namesSecret(t, ctx)
+    ? `${ref(tsNamed(NODE_MODULES.writeOnly, "answers"))}(${schema})`
+    : schema;
+}
+
 /** Whether the schema of an answer of type `t` names a value object with a
- *  `secret` field.  One schema component serves requests and responses, with
- *  that field marked `writeOnly`: the schema's type requires it, and no answer
- *  holds it. */
-export function schemaNamesSecret(t: TypeIR, ctx: EnrichedBoundedContextIR): boolean {
+ *  `secret` field. */
+function namesSecret(t: TypeIR, ctx: EnrichedBoundedContextIR): boolean {
   const seeds = answerNames(t, ctx).flatMap((name) => {
-    const agg = ctx.aggregates.find((a) => a.name === name);
+    const agg = ctx.aggregates.find((a) => a.name === name) ?? partHome(name, ctx)?.agg;
     return agg ? [agg, ...agg.parts].flatMap((e) => responseWireFor(ctx.payloads, e)) : [];
   });
   const { valueObjects } = collectReachableTypes(
-    [...seeds.map((f) => f.type), ...recordFields(t, ctx)],
+    [...seeds.map((f) => f.type), ...answeredFieldTypes(t, ctx)],
     ctx.valueObjects,
   );
   return ctx.valueObjects.some((v) => valueObjects.has(v.name) && v.fields.some(isWriteOnly));
 }
 
-/** `t` itself and the field types of the records it is made of. */
-function recordFields(t: TypeIR, ctx: EnrichedBoundedContextIR): TypeIR[] {
-  if (t.kind === "optional") return recordFields(t.inner, ctx);
-  if (t.kind === "array") return recordFields(t.element, ctx);
-  if (t.kind === "union") return t.variants.flatMap((v) => recordFields(v, ctx));
-  if (t.kind !== "entity") return [t];
-  const rec = ctx.payloads.find((p) => p.name === t.name);
-  return rec ? [...rec.fields.map((f) => f.type), ...(rec.variants ?? [])] : [];
+/** The field types of the records an answer of type `t` is made of, and `t`
+ *  itself where it is no record: the types whose schemas its schema names. */
+export function answeredFieldTypes(t: TypeIR, ctx: BoundedContextIR): TypeIR[] {
+  switch (t.kind) {
+    case "optional":
+      return answeredFieldTypes(t.inner, ctx);
+    case "array":
+      return answeredFieldTypes(t.element, ctx);
+    case "union":
+      return t.variants.flatMap((v) => answeredFieldTypes(v, ctx));
+    case "entity": {
+      const rec = ctx.payloads.find((p) => p.name === t.name);
+      return [...(rec?.fields.map((f) => f.type) ?? []), ...(rec?.variants ?? [])].flatMap((f) =>
+        answeredFieldTypes(f, ctx),
+      );
+    }
+    case "primitive":
+    case "id":
+    case "enum":
+    case "valueobject":
+    case "genericInstance":
+    case "none":
+    case "slot":
+    case "action":
+      return [t];
+    default: {
+      const unreachable: never = t;
+      return unreachable;
+    }
+  }
 }
 
 /** `return answer(httpCtx, <value>, <status>);`, preceded under `trace` by the
- *  `wire_out` line naming the answer's keys.  `untyped`: the route's schema has
- *  a member no answer holds (`schemaNamesSecret`), so the response leaves the
- *  comparison with it. */
-export function answerLines(
-  value: string,
-  status: number,
-  how: { readonly trace?: boolean; readonly untyped?: boolean } = {},
-): string[] {
-  const answer = (v: string): string =>
-    `    return ${kit("answer")}(httpCtx, ${v}, ${status})${how.untyped ? " as never" : ""};`;
-  if (!how.trace) return [answer(value)];
+ *  `wire_out` line naming the answer's keys. */
+export function answerLines(value: string, status: number, trace = false): string[] {
+  if (!trace) return [`    return ${kit("answer")}(httpCtx, ${value}, ${status});`];
   return [
     `    const __wire = ${value};`,
     `    ${renderHonoLogCall("wireOut", "keys: Object.keys(__wire)", "httpCtx")}`,
-    answer("__wire"),
+    `    return ${kit("answer")}(httpCtx, __wire, ${status});`,
   ];
 }
 
@@ -283,4 +328,10 @@ export function handlerAnswers(ctx: EnrichedBoundedContextIR): TypeIR[] {
   return [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])].flatMap((h) =>
     h.extern || !h.returnValue || !h.returnType || answersRaw(h) ? [] : [h.returnType],
   );
+}
+
+/** The contained parts `ctx`'s handlers answer by themselves. */
+export function answeredParts(ctx: EnrichedBoundedContextIR): ReadonlySet<string> {
+  const names = handlerAnswers(ctx).flatMap((t) => answerNames(t, ctx));
+  return new Set(names.filter((n) => !ctx.aggregates.some((a) => a.name === n)));
 }

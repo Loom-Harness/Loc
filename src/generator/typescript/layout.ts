@@ -69,6 +69,7 @@ export const NODE_FILES = {
   hostReadScopes: "host/read-scopes.ts",
   problemDetails: "platform/problem-details.ts",
   wire: "platform/wire.ts",
+  writeOnly: "platform/write-only.ts",
   store: "platform/store.ts",
   idempotencyStore: "platform/idempotency.store.ts",
   orgStore: "platform/orgs.store.ts",
