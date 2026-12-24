@@ -18,4 +18,5 @@ export const UNCONVERTED: readonly { readonly file: RegExp; readonly rows: strin
  *  table for it: one that waits for both is on both lists. */
 export const MAKES_ITS_CALLER: readonly { readonly file: RegExp; readonly caller: string }[] = [
   { file: /^host\/projections\.ts$/, caller: "the reader of a folded projection" },
+  { file: /^host\/workflows\.ts$/, caller: "the instances a workflow body or a reader works on" },
 ];
