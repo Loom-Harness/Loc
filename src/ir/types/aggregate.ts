@@ -14,6 +14,14 @@ import type {
 import type { StmtIR } from "./stmt.js";
 import type { Sourced } from "./types.js";
 
+/** See {@link AggregateIR.rowScopeSplit}. */
+export interface RowScopeSplit {
+  /** Absent when no level rule narrows the read. */
+  read?: { floor: ExprIR; reach: ExprIR };
+  /** The whole write scope.  Absent when no level rule narrows the write. */
+  write?: ExprIR;
+}
+
 export interface AggregateIR extends Sourced {
   name: string;
   fields: FieldIR[];
@@ -90,6 +98,13 @@ export interface AggregateIR extends Sourced {
    *  restriction's `contextFilters` slot with the `policy {}` composite, so the
    *  input the composite was built from stays readable. */
   tenancyFloor?: ExprIR;
+  /** The tenancy restriction and the write scope in the form a live backend
+   *  renders (`rowScopeRestrictions` / `rowScopeWriteGuard` with `split`): the
+   *  floor apart from the caller's reach, so `ignoring tenantOwned` drops the
+   *  floor alone, and a reach that admits the system principal.  Set where
+   *  `policy {}` levels give the aggregate a reach; elsewhere the stored filters
+   *  already say all of it. */
+  rowScopeSplit?: RowScopeSplit;
   /** Lifecycle stamping rules contributed by `stamp onCreate { ... }`
    * / `stamp onUpdate { ... }` declarations (hand-written or
    * macro-emitted) on the aggregate, plus any propagated from the

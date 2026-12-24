@@ -316,7 +316,10 @@ subsumes it and the registry self-scope above) is the ONE way to read across
 tenants, and it is a real, supported shape: the platform-admin report that has
 to total every tenant's rows. What it is not is a quiet one — it removes the
 boundary the whole feature exists to provide, and the emitted query then
-carries no tenant predicate at all:
+carries no tenant predicate at all. It drops the tenant and nothing else: the
+`allow … on` rules of the context's `policy`, its `deny` lines and every
+`filter` of the aggregate still apply, so a caller no rule admits still reads
+nothing (see [the policy block](#the-policy--block--levels-row-rules-and-deny)):
 
 ```ddd
 projection PlatformRevenue {          // every tenant's revenue, to any caller
@@ -637,7 +640,7 @@ aggregate Ledger persistedAs: eventLog is tenantOwned {
   (`tenant_id = currentUser.<claim>`). A foreign tenant's
   `GET /api/ledgers/<id>` is a 404, its list never shows the stream, and it
   cannot append to a stream it cannot load. `ignoring tenantOwned` drops the
-  scope for that read only, as on a table (and raises
+  floor for that read only, as on a table (and raises
   `loom.tenancy-filter-bypass`).
 - **Events.** A folded event's tenant is its stream's: the stored-event row
   carries it, and so does the CloudEvents channel envelope (`tenantid`), so a
@@ -1015,7 +1018,7 @@ subdomain's catalogue declares `pii`), and an input-only `owner` parameter on
 the registry's canonical create, which raises the event. The registry's context
 holds no tenant data, so the event carries no tenant. `owner` is the founder's
 e-mail: the create request takes it, the event carries it, and the registry row
-does not store it. A tenant created with no owner, such as a seeded one, raises
+does not store it. A blank `owner` is refused (422 on `owner`) and founds nothing; any other value is invited as written, an admin's later invites needing the shape of an e-mail address. A tenant created with no owner, such as a seeded one, raises
 the event with none. `unfold` shows the event and the parameter. A declared
 event of that name, or a create that already takes `owner`, is the author's and
 is kept.
@@ -1530,8 +1533,15 @@ context Catalog {
 }
 ```
 
-The composite takes the tenant floor's place in the read scope, so
-`ignoring tenantOwned` still drops the whole tenant scope. On node:
+On node the read scope has two parts. The first is the tenant floor, with the
+row rules that open rows of another tenant beside it; `ignoring tenantOwned`
+drops this part. The second is the caller's reach, the `allow … on` rules that
+name levels and roles; no `ignoring` drops it, `ignoring *` included. So a
+`clerk` who reads across tenants gets the notes they created, in every tenant,
+and a caller no rule admits gets none. The system principal (a listener, a
+timer) has no role: its reach is every row, and only the floor bounds it, to
+the tenant of the event it handles. The frozen backends keep both parts in one
+filter, which `ignoring tenantOwned` drops whole.
 
 ```ts
 // <ctx>/read-scopes.ts
@@ -1543,7 +1553,8 @@ export function productScope(use: ScopeUse = {}): SQL | undefined {
 
 export function noteScope(use: ScopeUse = {}): SQL | undefined {
   return and(
-    drops(use, "tenantOwned") ? undefined : or(or(and((requireCurrentUser().role === "manager" ? sql`true` : sql`false`), eq(schema.notes.tenantId, requireCurrentUser().operatingTenant)), and((requireCurrentUser().role === "clerk" ? sql`true` : sql`false`), and(eq(schema.notes.tenantId, requireCurrentUser().operatingTenant), eq(schema.notes.createdBy, requireCurrentUser().id)))), and((requireCurrentUser().role === "reviewer" ? sql`true` : sql`false`), and(eq(schema.notes.tenantId, requireCurrentUser().operatingTenant), ne(schema.notes.body, "draft")))),
+    drops(use, "tenantOwned") ? undefined : eq(schema.notes.tenantId, requireCurrentUser().operatingTenant),
+    or((requireCurrentUser().isSystem === true ? sql`true` : sql`false`), or(or(or((requireCurrentUser().role === "manager" ? sql`true` : sql`false`), (requireCurrentUser().role === "agent" ? sql`true` : sql`false`)), and((requireCurrentUser().role === "clerk" ? sql`true` : sql`false`), eq(schema.notes.createdBy, requireCurrentUser().id))), and((requireCurrentUser().role === "reviewer" ? sql`true` : sql`false`), ne(schema.notes.body, "draft")))),
   );
 }
 ```
