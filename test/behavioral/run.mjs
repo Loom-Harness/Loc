@@ -67,6 +67,7 @@ import { runApiCallStepChecks } from "./api-call-steps.mjs";
 import { runNamedStartChecks } from "./named-starts.mjs";
 import { runWorkflowReactionChecks } from "./workflow-reactions.mjs";
 import { runCrossDatabaseSendChecks } from "./cross-database-sends.mjs";
+import { runListenerOnlyChecks } from "./listener-only.mjs";
 import { runTwoTenancyChecks } from "./two-tenancies.mjs";
 import { runMaskResultChecks } from "./mask-results.mjs";
 import { runRequestDedupeChecks } from "./request-dedupe.mjs";
@@ -881,6 +882,18 @@ if (runsCheck("cross-database-sends")) {
 if (runsCheck("two-tenancies")) {
   process.stdout.write("\n▶ two-tenancies\n");
   const checks = await runTwoTenancyChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The listener-only checks (listener-only.mjs): two apps in one process, one of
+// which takes no request, so no `test e2e` block can reach what it wrote.
+if (runsCheck("listener-only")) {
+  process.stdout.write("\n▶ listener-only\n");
+  const checks = await runListenerOnlyChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
