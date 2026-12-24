@@ -16,8 +16,6 @@
 //                itself (`byIdRouteFind`, `listReadGate`, `rowScope…`,
 //                `readFilterRestrictions`, `responseMaskedFields`,
 //                `aggregateWireMasked`): it takes them off `gatheredRead`.
-//                Readers still on their own lookup are DEFERRED waivers that
-//                expire.
 //
 // Waivers ratchet: a waived file that no longer matches fails until its waiver
 // is deleted, and a deferral fails once its `reviewUntil` passes or is parked
@@ -27,6 +25,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 const ROOT = path.resolve(__dirname, "../..");
 const FACT = "src/ir/plan/gathered-read.ts";
@@ -40,44 +39,8 @@ const POLICY =
  *  `from` / `join` read. */
 const PROJECTION_READERS = [
   "src/platform/hono/shared/projection-query-routes-builder.ts",
-  "src/generator/dotnet/query-projection-emit.ts",
-  "src/generator/python/query-projections-builder.ts",
-  "src/generator/java/emit/query-projection-reads.ts",
-  "src/generator/elixir/vanilla/query-projections-emit.ts",
   "src/ir/util/join-read.ts",
 ];
-
-const MAX_DEFERRAL_DAYS = 180;
-
-type Waiver = { deferred: string; reviewUntil: string };
-
-/** `file` → its waiver for the `policy` rule. */
-const POLICY_WAIVERS: Readonly<Record<string, Waiver>> = {
-  "src/generator/dotnet/query-projection-emit.ts": {
-    deferred:
-      "the aggregation's source scope, with its `ignoring`; moves onto gatheredRead when the producer policy lands on the merge",
-    reviewUntil: "2027-04-30",
-  },
-  "src/generator/java/emit/query-projection-reads.ts": {
-    deferred:
-      "the native query's source scope, with its `ignoring`; moves onto gatheredRead when the producer policy lands on the merge",
-    reviewUntil: "2027-04-30",
-  },
-};
-
-/** The `policy` waiver count may only fall. */
-const POLICY_WAIVER_CEILING = 2;
-
-function sourceFiles(dir: string): string[] {
-  const out: string[] = [];
-  for (const entry of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
-    const rel = `${dir}/${entry.name}`;
-    if (entry.isDirectory()) {
-      if (entry.name !== "generated") out.push(...sourceFiles(rel));
-    } else if (entry.name.endsWith(".ts") && !entry.name.endsWith(".d.ts")) out.push(rel);
-  }
-  return out;
-}
 
 /** The file's text with line and block comments blanked. */
 function code(rel: string): string {
@@ -87,12 +50,12 @@ function code(rel: string): string {
     .replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
 }
 
-const ALL = sourceFiles("src").filter((f) => f !== FACT);
+const ALL = liveSourceFiles("src").filter((f) => f !== FACT);
 const PLAN = ALL.filter((f) => f.startsWith("src/ir/plan/"));
 
 describe("gathered-read census", () => {
   it("reaches the source tree and every projection reader", () => {
-    expectReach("source files", ALL.length, 1500);
+    expectReach("source files", ALL.length, 1360);
     expectReach("plan modules", PLAN.length, 50);
     for (const f of PROJECTION_READERS) expect(fs.existsSync(path.join(ROOT, f)), f).toBe(true);
     expect(fs.readFileSync(path.join(ROOT, FACT), "utf8")).toMatch(HOME);
@@ -107,24 +70,6 @@ describe("gathered-read census", () => {
   });
 
   it("policy: no projection reader computes a read gate, row scope or mask itself", () => {
-    const hits = PROJECTION_READERS.filter((f) => POLICY.test(code(f)));
-    expect(hits.filter((f) => !POLICY_WAIVERS[f])).toEqual([]);
-    expect(
-      Object.keys(POLICY_WAIVERS).filter((f) => !hits.includes(f)),
-      "stale waiver",
-    ).toEqual([]);
-    expect(Object.keys(POLICY_WAIVERS).length).toBeLessThanOrEqual(POLICY_WAIVER_CEILING);
-  });
-
-  it("deferrals expire", () => {
-    const today = new Date();
-    for (const [f, w] of Object.entries(POLICY_WAIVERS)) {
-      const until = new Date(w.reviewUntil);
-      expect(until.getTime(), `${f}: deferral expired`).toBeGreaterThanOrEqual(today.getTime());
-      expect(
-        (until.getTime() - today.getTime()) / 86_400_000,
-        `${f}: parked too far out`,
-      ).toBeLessThanOrEqual(MAX_DEFERRAL_DAYS);
-    }
+    expect(PROJECTION_READERS.filter((f) => POLICY.test(code(f)))).toEqual([]);
   });
 });

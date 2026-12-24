@@ -174,3 +174,47 @@ export function answerProblem<S extends ContentfulStatusCode, F extends ProblemP
     "content-type": "application/problem+json",
   }) as never;
 }
+
+/** Send the caller to another address. */
+export function answerRedirect(c: AnswerContext, location: string) {
+  return sender(c).redirect(location);
+}
+
+/** Refuse a sign-in step: the OAuth error body (RFC 6749 §5.2), not a problem. */
+export function answerAuthError<S extends 400 | 401>(
+  c: AnswerContext,
+  body: { readonly error: string; readonly error_description?: string },
+  status: S,
+) {
+  return sender(c).json(body, status);
+}
+
+/** Refuse a probe or a test hook: `{ status }` with a sentence, not a problem.
+ *  The sentence is `detail` from a test hook and `error` from `/ready`: the wire
+ *  serves both. */
+export function answerProbeRefusal<S extends 400 | 403 | 503>(
+  c: AnswerContext,
+  body: {
+    readonly status: "forbidden" | "bad-request" | "not_ready";
+    readonly detail?: string;
+    readonly error?: string;
+  },
+  status: S,
+) {
+  return sender(c).json(body, status);
+}
+
+/** Answer text in the given media type: the metrics exposition. */
+export function answerText(c: AnswerContext, text: string, contentType: string) {
+  if (/json/i.test(contentType)) throw new Error("JSON is answered through answer()");
+  return sender(c).text(text, 200, { "Content-Type": contentType });
+}
+
+/** Push one serialized value onto a server-sent event stream. */
+export function sseEvent(
+  stream: { writeSSE(message: { data: string; event: string }): Promise<void> },
+  event: string,
+  data: Wire<object>,
+): Promise<void> {
+  return stream.writeSSE({ data: JSON.stringify(data), event });
+}

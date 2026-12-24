@@ -239,17 +239,15 @@ const where = (test: string | undefined, item: string): string =>
 // A row's history: the versions its trail kept
 // ---------------------------------------------------------------------------
 
-const servedHistoryName = (agg: { name: string }): string => `serve${agg.name}History`;
-
-/** `serve<Agg>History`: names the row to the answer that holds `entry`, the
- *  changes read off the kept `row`.  A field counts where the entry shows a
- *  change of it.  The trail is shown as recorded, so no mask is asked, and whom
- *  a value is about is what each version says: the row may have moved to another
- *  person since. */
-export function servedHistoryFunction(agg: AggregateIR, ctx: BoundedContextIR): string[] {
+/** The statements naming the row to the answer that holds one entry of its
+ *  history, the changes read off the kept version pair `row`.  A field counts
+ *  where the entry shows a change of it.  The trail is shown as recorded, so no
+ *  mask is asked, and whom a value is about is what each version says: the row
+ *  may have moved to another person since.  Read in the entry's serializer, over
+ *  its `row`, its `changes` and the row as it is, `current`. */
+export function servedHistoryLines(agg: AggregateIR, ctx: BoundedContextIR): string[] {
   const found = recordsRow(agg, ctx) ? recordedRow(agg, ctx) : undefined;
   if (!found) return [];
-  const type = refType(tsNamed(aggregateModule(agg.name), agg.name));
   const tenant = auditRowTenant(agg);
   const shown = found.fields.flatMap((f) =>
     f.members.map((m) =>
@@ -260,11 +258,9 @@ export function servedHistoryFunction(agg: AggregateIR, ctx: BoundedContextIR): 
     ),
   );
   return [
-    "/** Names the row to the answer that holds one entry of its history. */",
-    `function ${servedHistoryName(agg)}(current: ${type}, row: ${refType(tsNamed(NODE_MODULES.entityHistory, "AuditHistoryRow"))}, entry: ${refType(tsNamed(NODE_MODULES.entityHistory, "AuditEntry"))}${servedParam()}): void {`,
-    "  const changed = entry.changes.map((c) => c.field);",
-    "  for (const version of [row.before, row.after] as (typeof current | null)[]) {",
-    "    if (version == null) continue;",
+    "const changed = changes.map((c) => c.field);",
+    "for (const version of [row.before, row.after] as (typeof current | null)[]) {",
+    "  if (version == null) continue;",
     ...addRow(ctx, {
       shape: JSON.stringify(agg.name),
       id: "current.id as string",
@@ -273,21 +269,10 @@ export function servedHistoryFunction(agg: AggregateIR, ctx: BoundedContextIR): 
       tenant:
         tenant &&
         (tenant.kind === "self" ? "current.id as string" : `current.${N.prop(tenant.field)}`),
-    }).map((l) => `  ${l}`),
-    "  }",
+    }),
     "}",
-    "",
   ];
 }
-
-/** The held `entries`, one per kept row of `rows`, of the history of `current`. */
-export const heldHistory = (
-  agg: AggregateIR,
-  { current, rows, entries }: { current: string; rows: string; entries: string },
-): string =>
-  heldRead(
-    `{ ${rows}.forEach((r, i) => ${servedHistoryName(agg)}(${current}, r, ${entries}[i]!${servedArg})); return ${entries}; }`,
-  );
 
 // ---------------------------------------------------------------------------
 // A stored event: part of the row whose stream it is

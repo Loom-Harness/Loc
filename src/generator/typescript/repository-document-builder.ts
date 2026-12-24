@@ -17,7 +17,6 @@ import { canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
 import { findValueObjectInScope, valueObjectPool } from "../../ir/util/reachable-types.js";
 import { defaultSortOrder, sortableFields } from "../../ir/util/sortable-fields.js";
 import { lines } from "../../util/code-builder.js";
-import { plural } from "../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { blankTsLiterals } from "../../util/ts-scan.js";
 import { desugarAuthzFilterInApp } from "../_expr/authz-filter-inapp.js";
@@ -26,7 +25,7 @@ import { tsImportSlot, tsPrivate } from "../_imports/ts.js";
 import { numericEncode } from "../_numeric/target.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { runBypassesByRetrieval } from "../_persistence/run-bypass.js";
-import { DOMAIN_NAMES } from "../_symbols/plan.js";
+import { DOMAIN_NAMES, tsTableConst } from "../_symbols/plan.js";
 import { type PositionTable, renderAt, renderElementAt } from "../_type/position.js";
 import { drizzleImportLine } from "./drizzle-imports.js";
 import {
@@ -58,6 +57,8 @@ import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { inRowTenant } from "./row-tenant.js";
 import {
   applySavedVersion,
+  rowGone,
+  rowSaved,
   savedVersionDecl,
   savedVersionOnInsert,
   savedVersionOnUpdate,
@@ -92,8 +93,10 @@ export function buildDocumentRepositoryFile(
   _emitTrace = false,
   /** The context's database, on a deployable with several (`ownHandle`). */
   database?: string,
+  /** What the save checks before anything else (`attachCheckLines`). */
+  attach: readonly string[] = [],
 ): string {
-  const tableName = N.stem(plural(agg.name));
+  const tableName = tsTableConst(agg.name);
   const idVar = `${TT.Ids}.${agg.name}Id`;
   // `toWireMasked(root, currentUser: User | null)` NAMES `User`, so the mask
   // is a second reason this file needs the import — exactly as on the
@@ -206,6 +209,7 @@ export function buildDocumentRepositoryFile(
     versioned
       ? `  async save(aggregate: ${agg.name}, expectedVersion?: number): Promise<void> {`
       : `  async save(aggregate: ${agg.name}): Promise<void> {`,
+    ...attach,
     `    const data = ${N.stem(agg.name)}ToDoc(aggregate);`,
     ...(versioned
       ? [
@@ -215,7 +219,7 @@ export function buildDocumentRepositoryFile(
       : []),
     ...saveTransaction(agg, [
       `      const existing = await tx.select({ ${ROW_VERSION_FIELD}: schema.${tableName}.${ROW_VERSION_FIELD} }).from(schema.${tableName}).where(eq(schema.${tableName}.id, aggregate.id));`,
-      `      if (existing.length === 0) {`,
+      `      if (existing.length === 0 && !${T.isStored}(aggregate)) {`,
       // The `onCreate` stamps (`timestamped` / `attributed`, `tenantOwned`'s tenantId, a
       // hand-written `stamp onCreate`) land HERE, on the doc payload, exactly as
       // the relational path lands them on the row (`.values(stampInsert(row))`,
@@ -242,11 +246,13 @@ export function buildDocumentRepositoryFile(
             savedVersionOnUpdate("        "),
           ]
         : [
-            `        await tx.update(schema.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: existing[0]!.${ROW_VERSION_FIELD} + 1 }).where(eq(schema.${tableName}.id, aggregate.id));`,
+            `        const updated = await tx.update(schema.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: (existing[0]?.${ROW_VERSION_FIELD} ?? 0) + 1 }).where(eq(schema.${tableName}.id, aggregate.id)).returning({ id: schema.${tableName}.id });`,
+            rowGone("        ", "updated.length === 0", agg.name),
           ]),
       `      }`,
     ]),
     versioned && applySavedVersion("    "),
+    rowSaved("    "),
     `    ${renderHonoStoreLogCall("repositorySave", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
     `    for (const event of dispatchAfterCommit) {`,
     `      ${renderHonoStoreLogCall("eventDispatched", `event_type: (event as { type: string }).type, aggregate: "${agg.name}", id: aggregate.id as string`)}`,
@@ -425,7 +431,7 @@ export function documentCapabilityBody(
  *  `false` literal, which callers should special-case into an unconditional
  *  not-found rather than emitting `if (!(false))`. */
 export function documentWriteScopeBody(agg: EnrichedAggregateIR, varName: string): string | null {
-  const guard = rowScopeWriteGuard(agg);
+  const guard = rowScopeWriteGuard(agg, { split: true });
   if (!guard) return null;
   return renderTsExpr(desugarAuthzFilterInApp(guard.predicate, agg.name), {
     thisName: varName,
@@ -436,7 +442,7 @@ export function documentWriteScopeBody(agg: EnrichedAggregateIR, varName: string
  *  on X }`) — the in-app form is the constant `false`, so a command load can
  *  answer not-found without loading anything. */
 export function writeScopeDeniesAll(agg: EnrichedAggregateIR): boolean {
-  return rowScopeWriteGuard(agg)?.deniesAll === true;
+  return rowScopeWriteGuard(agg, { split: true })?.deniesAll === true;
 }
 
 /** The `getById` body lines for a BLOB shape (`shape: document`, event-sourced
@@ -461,7 +467,7 @@ export function blobGetByIdLines(agg: EnrichedAggregateIR, idVar: string): reado
   }
   const pred = documentWriteScopeBody(agg, "found");
   const bind =
-    pred && rowScopeWriteGuard(agg)?.usesPrincipal
+    pred && rowScopeWriteGuard(agg, { split: true })?.usesPrincipal
       ? [`    const currentUser = requireCurrentUser();`]
       : [];
   return [
@@ -588,7 +594,7 @@ function documentFindMethod(
   find: FindIR,
   ctx: EnrichedBoundedContextIR,
 ): string {
-  const tableName = N.stem(plural(agg.name));
+  const tableName = tsTableConst(agg.name);
   const usesUser = findUsesCurrentUser(find);
   const baseParams = find.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`);
   const params = (usesUser ? [...baseParams, `currentUser: ${TT.User}`] : baseParams).join(", ");
@@ -739,7 +745,9 @@ export function entityFromDocFn(
     versionedRoot
       ? `function ${fnName}(d: ${docType(entity.name)}, rowVersion: number): ${entity.name} {`
       : `function ${fnName}(d: ${docType(entity.name)}): ${entity.name} {`,
-    `  return ${entity.name}._rehydrate({ ${entries.join(", ")} });`,
+    isRoot
+      ? `  return ${T.storedRow}(${entity.name}._rehydrate({ ${entries.join(", ")} }));`
+      : `  return ${entity.name}._rehydrate({ ${entries.join(", ")} });`,
     `}`,
   );
 }

@@ -33,6 +33,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
 import { fenceProblem } from "../_helpers/live-fences.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const ROOTS = ["src/generator", "src/platform"];
@@ -58,10 +59,6 @@ interface Row {
 
 const MAX_DEFERRAL_DAYS = 120;
 
-const FROZEN: Waiver = {
-  standing:
-    "frozen target (docs/agent-runbook.md → Frozen targets): its emitter changes only by a byte-identical refactor, a flow-through or a refusal, and reads the delivery plan when it returns through the conformance gate",
-};
 const SHARED_POLICY: Waiver = {
   standing:
     "the relay's claim lock in the shared delivery policy every frozen relay reads; the per-key delivery pick is `deliveryPickSql`",
@@ -69,35 +66,16 @@ const SHARED_POLICY: Waiver = {
 /** Today's hand-derived copies: file → rule → row.  Only ever lowered. */
 const LEDGER: Record<string, Record<string, Row>> = {
   "src/generator/_channels/delivery-policy.ts": { pick: { count: 1, waiver: SHARED_POLICY } },
-  "src/generator/dotnet/emit/channels.ts": { "envelope-attr": { count: 3, waiver: FROZEN } },
-  "src/generator/dotnet/projection-emit.ts": { "order-key": { count: 1, waiver: FROZEN } },
-  "src/generator/dotnet/workflow-emit.ts": { "order-key": { count: 2, waiver: FROZEN } },
-  "src/generator/elixir/channels-emit.ts": {
-    pick: { count: 1, waiver: FROZEN },
-    "envelope-attr": { count: 4, waiver: FROZEN },
-  },
-  "src/generator/elixir/dispatch-emit.ts": { "order-key": { count: 2, waiver: FROZEN } },
-  "src/generator/elixir/vanilla/workflow-eventsourced-emit.ts": {
-    "order-key": { count: 1, waiver: FROZEN },
-  },
-  "src/generator/java/emit/channels.ts": { "envelope-attr": { count: 6, waiver: FROZEN } },
-  "src/generator/java/emit/dispatch.ts": { "order-key": { count: 3, waiver: FROZEN } },
-  "src/generator/python/channels-builder.ts": { "envelope-attr": { count: 3, waiver: FROZEN } },
-  "src/generator/python/dispatch-builder.ts": {
-    "order-key": { count: 3, waiver: FROZEN },
-    pick: { count: 2, waiver: FROZEN },
+  "src/generator/typescript/repository-find-builder.ts": {
+    pick: {
+      count: 1,
+      waiver: {
+        standing:
+          "not a relay pick: drizzle's spelling of the claim `claimsReadRows` (the delivery plan) decides for a bulk dead-letter retry",
+      },
+    },
   },
 };
-
-function sources(dir: string): string[] {
-  const out: string[] = [];
-  for (const entry of fs.readdirSync(path.join(repoRoot, dir), { withFileTypes: true })) {
-    const rel = path.join(dir, entry.name);
-    if (entry.isDirectory()) out.push(...sources(rel));
-    else if (entry.name.endsWith(".ts")) out.push(rel);
-  }
-  return out;
-}
 
 /** A source line that is prose: a TypeScript comment, or an emitted comment
  *  line held in a string. */
@@ -107,7 +85,7 @@ function isProse(line: string): boolean {
 }
 
 function census(): { files: number; hits: Record<string, Record<string, number>> } {
-  const files = ROOTS.flatMap(sources);
+  const files = ROOTS.flatMap(liveSourceFiles);
   const hits: Record<string, Record<string, number>> = {};
   for (const file of files) {
     for (const line of fs.readFileSync(path.join(repoRoot, file), "utf8").split("\n")) {
@@ -125,7 +103,7 @@ function census(): { files: number; hits: Record<string, Record<string, number>>
 describe("delivery plan census", () => {
   it("the hand-derived delivery facts only shrink", () => {
     const { files, hits } = census();
-    expectReach("emitter and platform sources", files, 700);
+    expectReach("emitter and platform sources", files, 380);
     const sites = Object.values(hits).flatMap((r) => Object.values(r));
     expectReach(
       "hand-derived delivery facts",

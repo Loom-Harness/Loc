@@ -3,10 +3,12 @@ import { refType, tsImportSlot, tsNamed, tsPrivate } from "../../../generator/_i
 import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
 import { aggregateWireRef } from "../../../generator/typescript/aggregate-wire-names.js";
 import { nullishZod } from "../../../generator/typescript/codec-spelling.js";
+import { HISTORY_PAGE_SCHEMA } from "../../../generator/typescript/emit/audit-history.js";
 import {
   renderCacheHit,
   renderCacheStore,
 } from "../../../generator/typescript/emit/by-id-cache.js";
+import { historyPageReaderRef } from "../../../generator/typescript/emit/history-query.js";
 import {
   EVENT_STREAM_METHOD,
   recordsEvents,
@@ -24,8 +26,10 @@ import {
   resourceModule,
   routesModule,
 } from "../../../generator/typescript/layout.js";
+import { openRepository } from "../../../generator/typescript/open-repository.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import {
+  answerHeld,
   type ReadsOn,
   recordedAnswer,
   recordsRow,
@@ -59,7 +63,7 @@ import {
   pagedRunUsesCurrentUser,
 } from "../../../ir/plan/read-principal.js";
 import { handlersDeleteRows } from "../../../ir/plan/referenced-delete.js";
-import { handlerPatchedFields, routedRequestSlot } from "../../../ir/plan/request-slot.js";
+import { handlerPatchedTypes, routedRequestSlot } from "../../../ir/plan/request-slot.js";
 import {
   handlerConcurrency,
   type RouteConcurrency,
@@ -184,6 +188,7 @@ import {
   DOMAIN_NAMES,
   opHandler,
   SCHEMA_NAMES,
+  tsRepoHandle,
 } from "../../../generator/_symbols/plan.js";
 import { renderWorkflowStmtChunks } from "../../../generator/_workflow/stmt-target.js";
 import { renderOperationReturnType } from "../../../generator/typescript/emit/aggregate.js";
@@ -220,7 +225,7 @@ import {
   routedAbsenceAnswers404,
 } from "../../../ir/util/handler-contracts.js";
 import {
-  eventStreamReadStmt,
+  pagedRowRead,
   pagedRunArgs,
   pagedRunFindName,
   pagedRunGates,
@@ -251,7 +256,6 @@ import { repositoryName, snake } from "../../../util/naming.js";
 import { FIND_ABSENT_DETAIL } from "../../../util/repository-contract.js";
 import {
   emitWireSchema,
-  PROVENANCE_LINEAGE_DECL,
   QUERY_BOOL,
   requiredParam,
   serverDefaultCoalesce,
@@ -263,6 +267,7 @@ import {
   zodForResponse,
   zodForResponseInner,
 } from "./routes-builder.js";
+import { PROVENANCE_LINEAGE_DECL } from "./wire-schema-decls.js";
 import {
   bodySends,
   type CountedEntry,
@@ -599,7 +604,7 @@ function externProjection(h: Handler, ctx: EnrichedBoundedContextIR): HatchWrapp
     `${repo}.${method}(${x} as Parameters<typeof ${repo}.${method}>[0]${caller})`;
   return {
     lines: (v) => [
-      `    const ${repo} = new ${found.name}Repository(db, events);`,
+      `    const ${repo} = ${openRepository(`${found.name}Repository`, "db", "events")};`,
       ...body(v, wire),
     ],
     records: false,
@@ -626,8 +631,8 @@ function responseEntityOwners(
 
 /** The `<Agg> paged` return of a paged handler whose carrier is an aggregate or
  *  part entity: the one shape whose `<Carrier>Paged` schema the api file can
- *  name (its items are the entity's `<Entity>Response`).  A payload-record
- *  carrier (an event stream, an audit history) keeps the loose 200 body. */
+ *  name (its items are the entity's `<Entity>Response`).  An event stream
+ *  keeps the loose 200 body, and a history page names the audit module's. */
 function entityPagedReturn(
   h: Handler,
   ctx: EnrichedBoundedContextIR,
@@ -653,9 +658,9 @@ function emitPagedRunHandler(
   ctx: EnrichedBoundedContextIR,
 ): string[] {
   const method = route.method.toLowerCase();
-  // An event-stream read (`let e = Xs.events(id)`) pages one row's stored
-  // events in version order: the route takes `page` / `pageSize` only.
-  const stream = eventStreamReadStmt(h);
+  // A row read (`let e = X.events(id)`, `let h = X.history(id)`) pages one row's
+  // stored records oldest first: the route takes `page` / `pageSize` only.
+  const stream = pagedRowRead(h);
   // Otherwise the returned value is a `let`-ref bound to a `Repo.run(<Criterion>)`
   // (synthCriterion) statement — the shape enrich synthesized the paged FIND
   // for.  Locate it to recover the repo/aggregate + the paged find method name
@@ -705,9 +710,13 @@ function emitPagedRunHandler(
   out.push(`    request: { ${reqParts.join(", ")} },`);
   out.push(`    responses: {`);
   const pagedName = entityPagedReturn(h, ctx)?.name;
+  const historyPage =
+    stream?.kind === "history-let"
+      ? ref(tsNamed(NODE_MODULES.entityHistory, HISTORY_PAGE_SCHEMA))
+      : undefined;
   const pagedCast = pagedName ? ` as unknown as z.infer<typeof ${pagedName}>` : "";
   out.push(
-    `      200: { description: "OK", content: { "application/json": { schema: ${pagedName ? answerSchema(pagedName, stream ? undefined : h.returnType, ctx) : "z.unknown()"} } } },`,
+    `      200: { description: "OK", content: { "application/json": { schema: ${historyPage ?? (pagedName ? answerSchema(pagedName, stream ? undefined : h.returnType, ctx) : "z.unknown()")} } } },`,
   );
   out.push(...routedProblemResponseLines(route, h, ctx));
   out.push(`    },`);
@@ -761,12 +770,33 @@ function emitPagedRunHandler(
     ).flat(),
     ...(h.rateLimit ? [takeLine(h.rateLimit, ctx, paramExprs, "    ")] : []),
   );
+  if (stream?.kind === "history-let") {
+    // The aggregate's history read, a page at a time: the row resolves
+    // through the entity read (absent or out of scope → `null` → the getById
+    // 404), and actors are resolved as the whole trail's are.
+    const agg = ctx.aggregates.find((a) => a.name === stream.aggName);
+    if (!agg) throw new Error(`internal: history read over unknown aggregate '${stream.aggName}'`);
+    const id = renderExprWithParams(stream.id, paramExprs, "this");
+    out.push(
+      `    const result = await ${historyPageReaderRef(agg)}(db, ${id}, ${wireVar}.page, ${wireVar}.pageSize);`,
+      `    if (!result) ${tsNotFoundThrow(agg.name, id)}`,
+      ...answerLines(
+        recordsRow(agg, ctx) ? recordedAnswer(answerHeld("result"), h.name, "request") : "result",
+        200,
+      ),
+      `  },`,
+      `);`,
+    );
+    return out;
+  }
   if (stream) {
     // The row resolves through the entity read first (absent or out of scope
     // → `null` → the getById 404), then one page of its stored events.
-    const repoVar = DOMAIN_NAMES.ts.stem(stream.repoName);
+    const repoVar = tsRepoHandle(stream.repoName);
     const id = renderExprWithParams(stream.id, paramExprs, "this");
-    out.push(`    const ${repoVar} = new ${stream.aggName}Repository(db, events);`);
+    out.push(
+      `    const ${repoVar} = ${openRepository(`${stream.aggName}Repository`, "db", "events")};`,
+    );
     const streamed = ctx.aggregates.find((a) => a.name === stream.aggName);
     const served = streamed && recordsEvents(streamed, ctx) ? servedArg : "";
     const page = `await ${repoVar}.${EVENT_STREAM_METHOD}(${id}, ${wireVar}.page, ${wireVar}.pageSize${served})`;
@@ -778,8 +808,8 @@ function emitPagedRunHandler(
     return out;
   }
   if (!run) throw new Error(`internal: paged queryHandler '${h.name}' has no run`);
-  const repoVar = DOMAIN_NAMES.ts.stem(run.repoName);
-  out.push(`    const ${repoVar} = new ${run.aggName}Repository(db, events);`);
+  const repoVar = tsRepoHandle(run.repoName);
+  out.push(`    const ${repoVar} = ${openRepository(`${run.aggName}Repository`, "db", "events")};`);
   // Criterion args (handler params passed to the criterion) + the pagination
   // controls → the paged FIND method call.
   const critArgs = pagedRunArgs(run).map((a) => renderExprWithParams(a, paramExprs, "this"));
@@ -983,10 +1013,12 @@ function emitRouteHandler(
     );
     requestImports.set(namedBody, `${routesModule(slot.aggregate.name)}`);
   }
-  const patchedFields = handlerPatchedFields(ctx, h);
+  const patchedTypes = handlerPatchedTypes(ctx, h);
   for (const p of h.params) {
     const rec = requestRecordFor(p.type, ctx);
     if (rec) {
+      const typeOfField = (f: { name: string; type: TypeIR }): TypeIR =>
+        patchedTypes.get(f.name) ?? f.type;
       // The derived request's own schema applies its constant defaults
       // (`.default(…)`), so there the door fills only the server-sourced ones.
       const serverSourced = new Set(serverDefaultedFields(rec.fields).map((f) => f.name));
@@ -997,16 +1029,16 @@ function emitRouteHandler(
       const doorDefaults = new Map(
         rec.fields.flatMap((f) => (f.default && atDoor(f.name) ? [[f.name, f.default]] : [])),
       );
-      for (const f of rec.fields) addSlot(f.name, f.type, doorDefaults.has(f.name));
+      for (const f of rec.fields) addSlot(f.name, typeOfField(f), doorDefaults.has(f.name));
       materialised.push({
         kind: "record",
         name: p.name,
         fields: rec.fields.map((f) => ({
           field: f.name,
-          type: f.type,
+          type: typeOfField(f),
           // A field the handler applies as a merge patch may be absent: the
           // record type says so whichever route (or the bus) builds it.
-          patched: patchedFields.has(f.name),
+          patched: patchedTypes.has(f.name),
           default: doorDefaults.get(f.name),
         })),
         readsPrincipal: serverDefaultsReadPrincipal(rec.fields),
@@ -1138,7 +1170,12 @@ function emitRouteHandler(
     );
   }
   if (bodySlots.length > 0) {
-    const inline = `z.object({ ${bodySlots.map((s) => `${s.name}: ${absentZod(s, bodyZod(s.type, ctx))}`).join(", ")} })`;
+    // A field the handler passes on to a `patch(…)` update may be left out.
+    const slotZod = (s: Slot): string =>
+      patchedTypes.has(s.name) && s.type.kind !== "optional"
+        ? `${bodyZod(s.type, ctx)}.optional()`
+        : absentZod(s, bodyZod(s.type, ctx));
+    const inline = `z.object({ ${bodySlots.map((s) => `${s.name}: ${slotZod(s)}`).join(", ")} })`;
     reqParts.push(`body: { content: { "application/json": { schema: ${namedBody ?? inline} } } }`);
   }
   // A parameterless command that takes over the derived create slot answers
@@ -1465,6 +1502,7 @@ function emitRouteHandler(
         cc,
         hostPrincipal,
         tenancyHost,
+        !!routeCc?.sendsETag,
         records,
       );
       dispatchSink.push(dispatchFunction(ctx.name, recordParam.name, onlyParam, body, usingMikro));
@@ -1475,6 +1513,7 @@ function emitRouteHandler(
       out.push(
         `    const handlerResult = await ${dispatchName(recordParam.name)}(db, events, ${DOMAIN_NAMES.ts.binding(onlyParam.name)}${userArg}${entryArg(h, ctx)}${routeCc ? ", __cc" : ""});`,
         ...refusalAnswers(er, ctx, "handlerResult"),
+        ...(routeCc?.sendsETag ? [ROW_ETAG_LINE] : []),
         ...exit("handlerResult"),
       );
     } else {
@@ -1490,9 +1529,11 @@ function emitRouteHandler(
           cc,
           hostPrincipal,
           tenancyHost,
+          !!routeCc?.sendsETag,
           records,
         ),
         ...refusalAnswers(er, ctx, "handlerResult"),
+        ...(routeCc?.sendsETag ? [ROW_ETAG_LINE] : []),
         ...exit("handlerResult"),
       );
     }
@@ -1530,7 +1571,7 @@ function emitRouteHandler(
   const dispatchEmits = hasEmit ? [dispatchWorkflowEvents("    ", routeCrossOrg.size > 0)] : [];
   for (const r of repos) {
     out.push(
-      `    const ${handleOf(r.repoName)} = new ${r.aggName}Repository(${handle}, ${dispatcher});`,
+      `    const ${handleOf(r.repoName)} = ${openRepository(`${r.aggName}Repository`, handle, dispatcher)};`,
     );
   }
   // Load → mutate → save body, rendered through the shared Hono workflow stmt
@@ -1539,7 +1580,6 @@ function emitRouteHandler(
   const announcer = handlerAnnouncer(ctx, h.statements, h.savesAtExit, {
     handle,
     handleOf,
-    usingMikro,
   });
   const answer = branchAnswer(h.statements, h.returnValue);
   const carried = carriedLetLines(answer, ctx.payloads, "    ");
@@ -1716,6 +1756,9 @@ function emitRouteHandler(
  *  route binds the record and answers the result; a later caller (the
  *  command bus, a workflow `send`) calls the same function. */
 /** The tagged value an expected-failure handler's dispatch answers. */
+/** A route's `ETag` from the version its body carried out in `__cc`. */
+const ROW_ETAG_LINE = `    __c.header("etag", versionETag(__cc.${ROW_VERSION_FIELD}!));`;
+
 /** What a concurrency-aware route shares with its dispatch: the request's
  *  `If-Match` going in, the loaded row's version coming back for the `ETag`. */
 const CONCURRENCY_CARRIER_TS = `{ ifMatch?: string; ${ROW_VERSION_FIELD}?: number }`;
@@ -1873,6 +1916,9 @@ function entryHandlerBody(
   principal = true,
   /** The system's tenancy, which decides the body's cross-tenant emits. */
   sys?: Pick<SystemIR, "tenancy" | "dataSources">,
+  /** The route answers the loaded row's version as its `ETag`.  It is carried
+   *  out of the transaction and set on the success answer alone. */
+  sendsETag = false,
   records: ReadonlyMap<string, SentRecord> = NO_RECORDS,
 ): string[] {
   const crossOrg = sys ? crossOrgEmits(sys, h.statements) : NO_CROSS_ORG;
@@ -1895,7 +1941,9 @@ function entryHandlerBody(
   if (hasEmit) out.push(`    const workflowEvents: Events.DomainEvent[] = [];`);
   out.push(`    const handlerResult = await ${txWrapperCall(usingMikro)}`);
   for (const r of all) {
-    out.push(`      const ${handleOf(r.repoName)} = new ${r.aggName}Repository(tx, __deferred);`);
+    out.push(
+      `      const ${handleOf(r.repoName)} = ${openRepository(`${r.aggName}Repository`, "tx", "__deferred")};`,
+    );
   }
   const readScope = readScopeOf(ctx, handleOf);
   const scope = handlerScope(
@@ -1905,7 +1953,6 @@ function entryHandlerBody(
   const announcer = handlerAnnouncer(ctx, h.statements, h.savesAtExit, {
     handle: "tx",
     handleOf,
-    usingMikro,
   });
   const answer = branchAnswer(h.statements, h.returnValue);
   const carried = carriedLetLines(answer, ctx.payloads, "      ");
@@ -1951,7 +1998,7 @@ function entryHandlerBody(
       ...concurrencyLines(cc, {
         loaded: DOMAIN_NAMES.ts.binding(cc.loadedVar),
         id: renderExprWithParams(cc.idArg, paramExprs, "this", readScope),
-        viaDispatch: mode === "dispatch",
+        viaDispatch: mode === "dispatch" || sendsETag,
         sendsETag: false,
         pad: "      ",
       }),
@@ -2341,7 +2388,7 @@ export function buildExplicitRoutesFile(
   // declared after them (a `const` is unusable before its declaration).  An
   // arm holding a provenanced field names the shared lineage schema.
   if (unionDecls.some((d) => /\bProvenanceLineage\b/.test(d))) {
-    schemaDecls.push(PROVENANCE_LINEAGE_DECL);
+    schemaDecls.push(...PROVENANCE_LINEAGE_DECL.lines);
   }
   schemaDecls.push(...unionDecls, ...pagedDecls);
 
@@ -2426,10 +2473,10 @@ export function buildExplicitRoutesFile(
       ? "UuidString"
       : null,
     "newApp",
-    /\bproblemParams\(/.test(bodyStr) ? "problemParams" : null,
+    /\bproblemParams\(/.test(symbolStr) ? "problemParams" : null,
     /\brequireJsonContentType\(/.test(bodyStr) ? "requireJsonContentType" : null,
     /\bversionETag\(/.test(bodyStr) ? "versionETag" : null,
-    /\bdomainFloorProblem\(/.test(bodyStr) ? "domainFloorProblem" : null,
+    /\bdomainFloorProblem\(/.test(symbolStr) ? "domainFloorProblem" : null,
     /\breadRawBody\(/.test(bodyStr) ? "readRawBody" : null,
     /\breadPart\(/.test(bodyStr) ? "readPart" : null,
     /\breplyWith\(/.test(bodyStr) ? "replyWith" : null,

@@ -12,6 +12,9 @@ const SORTED = [
   /** `CreateForm { of: …, then: … }`: what the page does after a create,
    *  in place of opening the new record. */
   "arg:createFormThen@ui",
+  /** A `QueryView`'s `forbidden:` arm: what the page shows, in place of
+   *  `error:`, when the server refuses the read (403). */
+  "arm:forbidden@QueryView",
   /** An audited create or operation inside a loop or a branch of a command
    *  handler that saves the aggregate at its exit: one audit row per call,
    *  written after that save (`queuedAuditSubjects`,
@@ -162,6 +165,10 @@ const SORTED = [
    *  caller's active membership there, and `currentUser.role` is that
    *  membership's role, not a token claim (`src/ir/plan/membership-role.ts`). */
   "read:membershipRole@principal",
+  /** A queryHandler that returns `AuditEntry paged` over `X.history(id)`: one
+   *  row's audit trail, a page at a time (`pagedRowRead`,
+   *  `src/ir/util/paged-run.ts`). */
+  "read:pagedHistory@queryHandler",
   /** A projection reading another context's aggregate under its read gate,
    *  or joining an aggregate with a `mask unless` field: the read applies the
    *  producer's read contract (`producerReadContract`, `src/ir/plan/gathered-read.ts`). */
@@ -244,6 +251,9 @@ const SORTED = [
    *  that row, and the call supplies the fields
    *  (`src/ir/plan/imported-stamps.ts`). */
   "stmt:ignoring@create",
+  /** An `update` with `patch(…)` whose body does more than gates and the
+   *  patch: the frozen backends' update seam runs the patch alone. */
+  "stmt:patch@operationBody",
   /** `settle`, `expect(settle).toPark()` and `fail send X` in a `test e2e`
    *  body: the delivery hooks the reference renders
    *  (`src/ir/plan/test-delivery.ts`). */

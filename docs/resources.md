@@ -428,8 +428,8 @@ read its row, and on a provider host spelled in an emitter.
 
 ## Who reads an uploaded file
 
-A node deployable with a `File` field serves `POST /files` and
-`GET /files/{key}`. Both go through `host/files.store.ts`, the only module that
+A node deployable with a `File` field serves `POST /api/files` and
+`GET /api/files/{key}`. Both go through `host/files.store.ts`, the only module that
 touches those objects. The key is not a secret.
 
 | Ask | Answered when |
@@ -437,6 +437,27 @@ touches those objects. The key is not a secret.
 | download a key a row holds | the caller can read that row: its read scope and `policy { read … requires }`, with the `File` field visible under `mask unless` |
 | download a key no row holds | the caller uploaded it, in the same tenant |
 | save a row naming a new key | the key is from the caller's tenant, the caller could download it now, and the object exists (else 422) |
+
+A row holds a key when one of the places it declares a `File` stores it: a
+field, a list, a value object, a contained part. A key written into a text field
+holds nothing, so it changes nobody's access. An event-sourced aggregate holds
+every file its events recorded, also one a later event replaced, because its
+history keeps them; such a file does not go back to its uploader. It is still
+answered only while a visible field of the row shows it.
+
+Finding the rows that hold a key reads an index in every table except one with a
+`File[]` field, which is read whole
+([`migrations.md`](migrations.md#how-ir-maps-to-tables)). For many files on a
+large table, use a contained part with one `File` each.
+
+The save is where a new key is checked, before anything is written. A field keeps
+the keys it already stores, whoever saves the row; a key moved to another field is
+a new one there.
+
+A client names a file by its `key` alone. The save writes the file's address, type
+and size from the upload, or from the row that already holds it, and ignores
+what the client sends for them. An answer derives the address from the key, so a
+row stored with another address still answers the right one.
 
 Every refused download is the same 404 as an unknown key. The server mints the
 key as `<tenant digest>~<uploader digest>~<uuid>`, so whoever can read a row

@@ -147,6 +147,14 @@
       "oidcLogin": true
     },
     {
+      "name": "upload-time-ui",
+      "ddd": "test/behavioral/upload-time-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "upload-time"
+    },
+    {
       "name": "frame-ui",
       "ddd": "test/behavioral/frame-ui.ddd",
       "api": false,
@@ -154,6 +162,14 @@
       "ui": true,
       "textProbe": "frame",
       "devStub": true
+    },
+    {
+      "name": "history-ui",
+      "ddd": "test/behavioral/history-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "history"
     },
     {
       "name": "org-switch-ui",

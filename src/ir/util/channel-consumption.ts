@@ -18,6 +18,7 @@
 // ---------------------------------------------------------------------------
 
 import type { BoundedContextIR, DeclaredSystemIR, DeployableIR } from "../types/loom-ir.js";
+import { walkStmtsDeep, workflowEmits } from "./walk.js";
 
 /** Contexts by name across every subdomain — the lookup both callers need. */
 export function contextsByName(sys: DeclaredSystemIR): Map<string, BoundedContextIR> {
@@ -47,4 +48,30 @@ export function consumedEventNames(
       for (const on of proj.handlers) consumed.add(on.event);
   }
   return consumed;
+}
+
+/** The event names a deployable's hosted contexts raise: every `emit` of an
+ *  aggregate's create, operation or destroy, of a workflow body and of a
+ *  command handler. */
+export function raisedEventNames(
+  dep: Pick<DeployableIR, "contextNames">,
+  ctxByName: ReadonlyMap<string, BoundedContextIR>,
+): Set<string> {
+  const raised = new Set<string>();
+  for (const ctxName of dep.contextNames) {
+    const ctx = ctxByName.get(ctxName);
+    if (!ctx) continue;
+    for (const agg of ctx.aggregates)
+      for (const op of [...agg.creates, ...agg.operations, ...agg.destroys])
+        for (const root of op.statements)
+          walkStmtsDeep(root, (s) => {
+            if (s.kind === "emit") raised.add(s.eventName);
+          });
+    const bodies = [
+      ...(ctx.workflows ?? []).flatMap((wf) => [...wf.creates, ...(wf.subscriptions ?? [])]),
+      ...(ctx.commandHandlers ?? []),
+    ];
+    for (const b of bodies) for (const e of workflowEmits(b.statements)) raised.add(e.eventName);
+  }
+  return raised;
 }

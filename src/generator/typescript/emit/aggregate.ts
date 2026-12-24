@@ -61,6 +61,7 @@ import { constructionSeededFields } from "../../construction-default.js";
 import { authModule, barrel, contextFiles, NODE_MODULES, obsModule } from "../layout.js";
 import { tsProvSibling } from "../prov-names.js";
 import { renderTsExpr, renderTsType } from "../render-expr.js";
+import { domainTypeRef } from "../render-module-expr.js";
 import {
   declarationSubRegion,
   renderTsStatementChunks,
@@ -231,7 +232,9 @@ export function renderAggregate(
   // uses `new <Vo>(` (value-object construction) or `<Name>.<member>` (enum
   // value access). Type-only positions (annotation, `as <Name>`) qualify
   // for `type <Name>` inline. Symbols never referenced are dropped.
-  const isValueUsed = (n: string): boolean => new RegExp(`new\\s+${n}\\(|\\b${n}\\.\\w`).test(body);
+  // An observer's body and a stamp's value write such a use as a reference.
+  const isValueUsed = (n: string): boolean =>
+    new RegExp(`new\\s+${n}\\(|\\b${n}\\.\\w`).test(body) || body.includes(domainTypeRef(n));
   const usedVoOrEnum = [...valueObjectAliases, ...enumAliases].filter((n) =>
     new RegExp(`\\b${n}\\b`).test(body),
   );
@@ -642,6 +645,14 @@ function renderEntity(
       `  get ${DOMAIN_NAMES.ts.field(d.name)}(): ${renderTsType(d.type)} { return ${renderTsExpr(d.expr)}; }`,
     );
   }
+  // `JSON.stringify` would send every stored field, masked and `secret` ones
+  // included, so an exit that forgot the serializer fails instead.  A model's own
+  // member of that name keeps it.
+  const named = [...e.fields, ...e.contains, ...e.derived, ...e.operations, ...e.functions];
+  if (!named.some((m) => m.name === "toJSON")) {
+    const refusal = JSON.stringify(`${e.name} is answered through its serializer`);
+    getters.push(`  toJSON(): never { throw new Error(${refusal}); }`);
+  }
   // Host-language debug-string hooks delegate to the `inspect` getter
   // emitted by the loop above.  Two slots: `toString()` for
   // `String(x)` / `${x}` interpolation, and `util.inspect.custom` for
@@ -717,7 +728,9 @@ function renderEntity(
         )});`
       : null;
   for (const op of e.operations) {
-    const visibility = op.visibility === "public" ? "public" : "private";
+    // A private `patch` operation is a handler's `n.patch(cmd)`
+    // (`lower-patch.ts`): called from outside the class, served by no route.
+    const visibility = op.visibility === "public" || op.patch ? "public" : "private";
     const usesUser = operationBodyUsesCurrentUser(op);
     // The authorization gate is the CALLER's job — the handler evaluates it
     // post-load, before this method is entered (op-gates.ts).

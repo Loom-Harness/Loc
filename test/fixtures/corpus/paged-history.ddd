@@ -1,0 +1,97 @@
+// One row's audit trail a page at a time (docs/audit.md): a queryHandler that
+// returns `AuditEntry paged` over `X.history(id)`.
+//
+// What it pins:
+//   - the entries oldest first, `pageSize` of them, with the whole trail's
+//     `total` on every page and an empty page past the end;
+//   - a page holds the entries of ONE row: another row's commands move neither
+//     its items nor its total;
+//   - an absent row answers the by-id 404, and the gates run before the row is
+//     looked up (the ladder's 403 on an absent id);
+//   - `policy { read AuditEntry requires … }` decides who reads a page, of a row
+//     without a read gate of its own too (`Slip`), and a page shows a masked
+//     field (`Slip.pin`) as recorded.
+//
+// The pages themselves (`page=1..4&pageSize=2`) are read by the ladder in the
+// sidecar: a `test e2e` passes a routed handler its declared parameters only.
+system PagedHistory {
+  roles { agent }
+  user { id: string  role: string  permissions: string[] }
+  subdomain Ops {
+    permissions { manage }
+    context Ordering has handlers {
+      aggregate Order is changeAudited {
+        code: string
+        note: string
+        create(code: string, note: string) { code := code  note := note }
+        operation rename(to: string) { code := to }
+        operation annotate(text: string) { note := text }
+      }
+      policy {
+        read AuditEntry requires currentUser.role == agent
+        read Order requires currentUser.role == agent
+      }
+      aggregate Slip is changeAudited {
+        label: string
+        pin: string mask unless currentUser.permissions.contains(permissions.manage)
+        create(label: string, pin: string) { label := label  pin := pin }
+      }
+      queryHandler SlipTrail(id: Slip id): AuditEntry paged {
+        let h = Slip.history(id)
+        return h
+      }
+      queryHandler OrderTrail(id: Order id): AuditEntry paged {
+        let h = Order.history(id)
+        return h
+      }
+    }
+  }
+  api SalesApi has routes(of: Ops) {
+    route GET "/orders/{id}/trail" -> Ordering.OrderTrail
+    route GET "/slips/{id}/trail" -> Ordering.SlipTrail
+  }
+  storage primary { type: postgres }
+  resource state { for: Ordering, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Ordering]
+    dataSources: [state]
+    serves: SalesApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a row's trail is answered as a page, oldest first" against d {
+    let o = api.orders.create({ code: "a", note: "first" })
+    api.orders.rename(o, { to: "b" })
+    api.orders.annotate(o, { text: "second" })
+    api.orders.rename(o, { to: "c" })
+    api.orders.rename(o, { to: "d" })
+    let other = api.orders.create({ code: "z", note: "none" })
+
+    let trail = api.ordering.orderTrail(o)
+    expect(trail.page).toBe(1)
+    expect(trail.total).toBe(5)
+    expect(trail.totalPages).toBe(1)
+    expect(trail.items.length).toBe(5)
+    expect(trail.items.first().action).toBe("create")
+    expect(trail.items.skip(1).first().action).toBe("rename")
+    expect(trail.items.skip(2).first().action).toBe("annotate")
+    expect(trail.items.skip(4).first().changes.first().after).toBe("d")
+
+    expect(api.ordering.orderTrail(other).total).toBe(1)
+    let slip = api.slips.create({ label: "s", pin: "1" })
+    expect(api.ordering.slipTrail(slip).total).toBe(1)
+
+    // The history route `has handlers` writes answers the same page.
+    expect(api.ordering.getOrderHistory({ id: o.id }).total).toBe(5)
+    expect(api.ordering.getSlipHistory({ id: slip.id }).items.first().action).toBe("create")
+    expect(api.ordering.getOrderById({ id: o.id }).code).toBe("d")
+    expect(api.ordering.getSlipById({ id: slip.id }).label).toBe("s")
+    expect(api.ordering.listOrders().total).toBe(2)
+    expect(api.ordering.listSlips().total).toBe(1)
+    expect(api.ordering.orderTrail("00000000-0000-0000-0000-000000000000")).toThrow(404)
+  }
+}
+
+language Domain { term Order { plural: Orders }  term Slip { plural: Slips } }

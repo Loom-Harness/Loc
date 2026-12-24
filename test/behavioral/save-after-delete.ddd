@@ -1,0 +1,41 @@
+// One aggregate per way a repository saves (`save-after-delete.mjs`): a guarded
+// or a plain write, over a table, a table with parts, a reference list, an
+// embedded row and a document.
+system SaveAfterDelete {
+  subdomain Core {
+    context Bank has handlers {
+      aggregate Versioned is optimisticallyConcurrent, has crud { name: string  operation touch() { name := "touched" } }
+      aggregate VersionedBox is optimisticallyConcurrent, has crud { name: string  contains notes: Note[]  entity Note { text: string }  operation touch() { notes += Note { text: "a" } } }
+      aggregate VersionedDocument is optimisticallyConcurrent, has crud { name: string  operation touch() { name := "touched" } }
+      aggregate VersionedEmbedded is optimisticallyConcurrent, has crud { name: string  operation touch() { name := "touched" } }
+      aggregate Plain has crud { name: string  operation touch() { name := "touched" } }
+      aggregate PlainStamped is timestamped has crud { name: string  operation touch() { name := "touched" } }
+      aggregate PlainBox has crud { name: string  contains marks: Mark[]  entity Mark { text: string }  operation touch() { marks += Mark { text: "a" } } }
+      aggregate PlainBare { contains dots: Dot[]  entity Dot { text: string }  create() { }  destroy { }  operation touch() { dots += Dot { text: "a" } } }
+      aggregate PlainList has crud { name: string  others: Plain id[]  operation touch() { name := "touched" } }
+      aggregate PlainDocument has crud { name: string  operation touch() { name := "touched" } }
+      aggregate PlainEmbedded has crud { name: string  operation touch() { name := "touched" } }
+      aggregate Guarded has crud { name: string  precondition onUpdate name != "locked" else Locked  operation touch() { name := "touched" } }
+      error Locked { }
+    }
+  }
+  api BankApi has routes(of: Core)
+  storage primary { type: postgres }
+  resource state { for: Bank, kind: state, use: primary, shape: { VersionedDocument: document, PlainDocument: document, VersionedEmbedded: embedded, PlainEmbedded: embedded } }
+  deployable d { platform: node contexts: [Bank] dataSources: [state] serves: BankApi port: 4000 }
+}
+
+language Domain {
+  term Versioned { plural: Versions }
+  term VersionedBox { plural: VersionedBoxes }
+  term VersionedDocument { plural: VersionedDocuments }
+  term VersionedEmbedded { plural: VersionedEmbeds }
+  term Plain { plural: Plains }
+  term PlainStamped { plural: PlainStamps }
+  term PlainBox { plural: PlainBoxes }
+  term PlainBare { plural: PlainBares }
+  term PlainList { plural: PlainLists }
+  term PlainDocument { plural: PlainDocuments }
+  term PlainEmbedded { plural: PlainEmbeds }
+  term Guarded { plural: Guards }
+}

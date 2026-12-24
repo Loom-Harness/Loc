@@ -154,7 +154,7 @@ async function runOn(persistence) {
       const claims = Buffer.from(JSON.stringify({ id, tenantId: org, email: `${id}@x.test`, staff: false })).toString("base64");
       const form = new FormData();
       form.append("file", new Blob(["scan"], { type: "text/plain" }), "scan.txt");
-      const r = await fetch(`${base}/files`, { method: "POST", headers: { "x-dev-claims": claims }, body: form });
+      const r = await fetch(`${base}/api/files`, { method: "POST", headers: { "x-dev-claims": claims }, body: form });
       if (r.status !== 201) throw new Error(`upload → ${r.status} ${await r.text()}`);
       return r.json();
     };
@@ -173,7 +173,9 @@ async function runOn(persistence) {
       const inner = await ann("POST", "/api/folders", { title: "G", parent: folder.id });
       await ann("POST", `/api/folders/${folder.id}/update`, { title: "F2", parent: inner.id });
       await ann("POST", "/api/drafts", { body: "a document", scan });
-      await ann("POST", "/api/accounts", { label: "one" });
+      const account = await ann("POST", "/api/accounts", { label: "one", total: 0 });
+      await ann("POST", `/api/accounts/${account.id}/charge`, { n: 5 });
+      await ann("POST", `/api/accounts/${account.id}/settle`, {});
       await as("sam", "b0000000-0000-4000-8000-000000000001", true)("GET", "/api/accounts", undefined, {
         "x-tenant-context": org,
         "x-access-reason": "ticket",
@@ -214,6 +216,18 @@ async function runOn(persistence) {
     };
     const count = async (t) => (await client.query(`select count(*)::int as n from ${t}`)).rows[0].n;
 
+    // Lineage: one row from the request's own handler, one from the handler a
+    // workflow sent to.
+    const lineage = async () =>
+      (await client.query("select tenant_id, computed_value as total from people.provenance_records order by 1, 2")).rows.map((r) => `${r.tenant_id} ${r.total}`).sort();
+    for (let i = 0; i < 200 && (await lineage()).length < 4; i++) await sleep(50);
+    check("lineage names the tenant of its row, written by a request or by a workflow",
+      JSON.stringify(await lineage()) === JSON.stringify([`${A1} 12`, `${A1} 5`, `${A2} 12`, `${A2} 5`].sort()), await lineage());
+    // One from before the column existed.
+    await client.query(
+      "insert into people.provenance_records (trace_id, snapshot_id, target_type, field, inputs, computed_value, at) values ('old', 's', 'Account', 'total', '[]', '1', now())",
+    );
+
     // Refused.
     const open = job("purge-tenant", [A1, "--confirm"]);
     check("an open tenant is not purged", open.status === 1 && /is not closed/.test(open.stderr) && (await count("people.accounts")) === 2, open);
@@ -253,7 +267,7 @@ async function runOn(persistence) {
     const line = purge.events.find((e) => e.event === "tenant_purged");
     const purged = byTable(line?.rows);
     const parts = ["people.line", "people.remark", "people.page_tags", "people.shelf_pinned"];
-    const expected = [...(twoRoles ? ["d.__outbox"] : []), "people.accounts", "people.drafts", "people.folders", "people.members", "people.pages", "people.partners", "people.shelves", ...parts];
+    const expected = [...(twoRoles ? ["d.__outbox"] : []), "people.accounts", "people.drafts", "people.folders", "people.members", "people.pages", "people.partners", "people.provenance_records", "people.shelves", ...parts];
     check("run again, it deletes what was planned, table by table",
       purge.status === 0 && expected.every((t) => purged[t] > 0) && same(line.rows, planned?.rows), { purge, planned });
     const after = await dump();
@@ -276,6 +290,8 @@ async function runOn(persistence) {
     check("what still names the tenant is history, shared data, the registry row and the partner's own row, and the job reports it",
       same(Object.keys(left).sort(), [...(twoRoles ? ["people.audit_entries"] : []), "people.access_records", "people.closed_orgses", "people.listings", "people.orgs", "people.partners"].sort()) &&
         left["people.partners"] === 1 && same(byTable(line?.kept), Object.fromEntries(Object.entries(left).sort(([x], [y]) => Object.keys(byTable(line?.kept)).indexOf(x) - Object.keys(byTable(line?.kept)).indexOf(y)))), { left, kept: line?.kept });
+    check("lineage from before it named a tenant stays, and the job counts it",
+      JSON.stringify(await lineage()) === JSON.stringify([`${A2} 12`, `${A2} 5`, "null 1"]) && byTable(line?.unattributed)["people.provenance_records"] === 1, { lineage: await lineage(), line });
     check("the tenant's file is gone; the other tenant's and the shared row's stay",
       !existsSync(stored(scan1)) && existsSync(stored(scan2)) && existsSync(stored(sharedScan)) && line?.files === 1 && line.files_kept === 1, line);
     check("an upload no row holds stays, and the job says so",

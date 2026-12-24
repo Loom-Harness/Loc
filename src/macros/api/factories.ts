@@ -198,7 +198,7 @@ export function primType(
     | "string"
     /** The built-in record a history read answers. */
     | "AuditEntry",
-  opts: { array?: boolean; optional?: boolean } = {},
+  opts: { array?: boolean; optional?: boolean; paged?: boolean } = {},
 ): TypeRef {
   const origin = currentOrigin();
   const prim: PrimitiveType = tag(mkPrimitiveType({ $type: "PrimitiveType", name }), origin);
@@ -206,7 +206,7 @@ export function primType(
     mkTypeRef({
       $type: "TypeRef",
       base: prim,
-      ctors: [],
+      ctors: opts.paged ? ["paged"] : [],
       alternatives: [],
       array: opts.array ?? false,
       optional: opts.optional ?? false,

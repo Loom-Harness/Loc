@@ -311,7 +311,7 @@ system ReadAuditSys {
     expect(part.where(e => e.kind == "disclosure").first().subjectId).toBe(bob.id)
 
     // The history shows the values as recorded, to whoever may read the trail.
-    expect(api.visits.history(v).count).toBe(2)
+    expect(api.visits.history(v).items.count).toBe(2)
     let seen = api.wards.trail(v.id).items.where(e => e.kind == "disclosure" && e.action == "GetVisitHistory")
     expect(seen.count).toBe(2)
     expect(seen.map(e => e.subjectId).distinct.count).toBe(2)

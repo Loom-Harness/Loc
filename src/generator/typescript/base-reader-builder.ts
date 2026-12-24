@@ -57,6 +57,7 @@ import {
   repositoryModule,
   routesModule,
 } from "./layout.js";
+import { openRepository } from "./open-repository.js";
 import { ownHandle } from "./own-handle.js";
 import { synthProjectionFinds } from "./projection-finds.js";
 import { recordedAnswer, recordsRow, servedArg, servedParam } from "./read-record.js";
@@ -230,7 +231,9 @@ export function buildBaseReaderFile(
     ...concretes.map((c) => `  private readonly ${repoField(c.name)}: ${repoCtor(c.name)};`),
     `  constructor(db: ${DB}, events: ${TT.DomainEventDispatcher}) {`,
     `    this.db = ${ownHandle(database)};`,
-    ...concretes.map((c) => `    this.${repoField(c.name)} = new ${repoCtor(c.name)}(db, events);`),
+    ...concretes.map(
+      (c) => `    this.${repoField(c.name)} = ${openRepository(repoCtor(c.name), "db", "events")};`,
+    ),
     `  }`,
     "",
     `  async findById(id: ${TT.Ids}.${base.name}Id): Promise<${base.name} | null> {`,
@@ -368,7 +371,9 @@ export function buildTpcBaseReaderFile(
     `export class ${base.name}Repository {`,
     ...concretes.map((c) => `  private readonly ${repoField(c.name)}: ${repoCtor(c.name)};`),
     `  constructor(db: ${DB}, events: ${TT.DomainEventDispatcher}) {`,
-    ...concretes.map((c) => `    this.${repoField(c.name)} = new ${repoCtor(c.name)}(db, events);`),
+    ...concretes.map(
+      (c) => `    this.${repoField(c.name)} = ${openRepository(repoCtor(c.name), "db", "events")};`,
+    ),
     `  }`,
     "",
     `  async findById(id: ${TT.Ids}.${base.name}Id): Promise<${base.name} | null> {`,
@@ -467,7 +472,9 @@ export function buildMikroBaseReaderFile(
     ...concretes.map((c) => `  private readonly ${repoField(c.name)}: ${repoCtor(c.name)};`),
     `  constructor(em: ${TT.EntityManager}, events: ${TT.DomainEventDispatcher}) {`,
     `    this.em = em;`,
-    ...concretes.map((c) => `    this.${repoField(c.name)} = new ${repoCtor(c.name)}(em, events);`),
+    ...concretes.map(
+      (c) => `    this.${repoField(c.name)} = ${openRepository(repoCtor(c.name), "em", "events")};`,
+    ),
     `  }`,
     "",
     `  async findById(id: ${TT.Ids}.${base.name}Id): Promise<${base.name} | null> {`,
@@ -697,5 +704,5 @@ function byIdRouteLines(
 
 /** The `createApp` mount line for a routed polymorphic read. */
 export function baseRoutesMount(base: EnrichedAggregateIR, records: boolean): string {
-  return `  app.route("${API_BASE_PATH}/${routeSegmentFor(base.name)}", ${N.stem(base.name)}Routes(new ${base.name}Repository(db, events)${records ? ", db, events" : ""}));`;
+  return `  app.route("${API_BASE_PATH}/${routeSegmentFor(base.name)}", ${N.stem(base.name)}Routes(${openRepository(`${base.name}Repository`, "db", "events")}${records ? ", db, events" : ""}));`;
 }

@@ -79,6 +79,8 @@ export function buildEventSourcedRepositoryFile(
   durableOverride?: boolean,
   /** The context's database, on a deployable with several (`ownHandle`). */
   database?: string,
+  /** What the save checks before anything else (`attachCheckLines`). */
+  attach: readonly string[] = [],
 ): string {
   const idVar = `${TT.Ids}.${agg.name}Id`;
   // The single per-context event log (event-log-architecture.md); this
@@ -100,7 +102,7 @@ export function buildEventSourcedRepositoryFile(
   // fact's tenancy restrictions, lowered over the log's metadata columns.
   // Every load is scoped by the generated `<agg>StreamScope` helper
   // (`db/read-scopes.ts`), rendered from the fact's tenancy restrictions.
-  const tenancy = streamTenancyFor(agg, ctx.aggregates);
+  const tenancy = streamTenancyFor(agg, ctx.aggregates, { split: true });
   // With a durable channel in the context, the append and the outbox capture
   // share one transaction.  The capture runs in the STREAM's tenant frame, as
   // the dispatch does, so the outbox envelope carries the stream's tenant.
@@ -188,6 +190,7 @@ export function buildEventSourcedRepositoryFile(
     `  }`,
     "",
     `  async save(aggregate: ${agg.name}): Promise<void> {`,
+    ...attach,
     `    const pending = aggregate.pullEvents();`,
     ...(durable ? [`    let dispatchAfterCommit = pending;`] : []),
     ...(durable && tenancy ? [`    const origin = ${T.currentEventOrigin}();`] : []),

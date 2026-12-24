@@ -38,6 +38,7 @@ import {
   type BoundedContext,
   type Capability,
   type Create as CreateDecl,
+  type Deployable,
   type EventDecl,
   isAggregate,
   isApi,
@@ -78,11 +79,18 @@ import {
   tenancyAt,
   tenancyEntries,
 } from "../language/tenancy-scope.js";
+import { servedByLiveTargets } from "../platform/reads-through-apis.js";
 import { CAPABILITIES_TAG, FILTER_ORIGIN_TAG } from "../util/capability-tag.js";
 import { setDeclaredPlurals, snake } from "../util/naming.js";
 import { observesReads } from "../util/observe-ambient.js";
 import { PLANNED_MACRO_NAMES } from "../util/planned-builtin-names.js";
-import { ACCESS_RECORD_CAPABILITY, CURRENT_TENANT_ACCESSOR } from "../util/principal.js";
+import {
+  ACCESS_RECORD_CAPABILITY,
+  CURRENT_TENANT_ACCESSOR,
+  FOUNDER_MUST_BE_ADDRESS,
+  INVITE_EMAIL_SHAPE,
+  NOT_BLANK_SHAPE,
+} from "../util/principal.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../util/row-version.js";
 import { readArgBool, readArgInt, readArgRef, readArgRefs, readArgString } from "./api/_read.js";
 import type { MacroDefinition, OriginToken, ParamSpec, ParamType, RefKinds } from "./api/define.js";
@@ -94,10 +102,13 @@ import {
   idRef,
   memberAccess,
   nameRef,
+  nullLit,
   param,
+  preconditionStmt,
   primType,
   selfId,
 } from "./api/factories.js";
+import { binaryExpr, stringLit } from "./api/ui-factories.js";
 import { builtinCapabilities } from "./prelude.js";
 import { allMacros, lookupMacro } from "./registry.js";
 import { aggregateRepositories, rewriteAggregateReads } from "./stdlib/aggregate-repositories.js";
@@ -169,6 +180,7 @@ const RETIRED_MACRO_NAMES: Readonly<Record<string, string>> = {
   shareable: "sharing",
   scaffoldDisclosures: "disclosuresHandler",
   scaffoldDisclosuresApi: "disclosuresRoute",
+  softDeleteByDefault: "softDelete",
 };
 
 const _diagnosticsByDoc = new WeakMap<LangiumDocument, ExpansionDiagnostic[]>();
@@ -258,6 +270,9 @@ interface Inventory {
    *  such context gets the scaffold's contract records spliced (see
    *  `spliceImplicitApiContracts`). */
   servedContexts: Set<string>;
+  /** Every deployable, and each ui's own `framework:`, by name. */
+  deployables: Map<string, Deployable>;
+  uiFrameworks: Map<string, string | undefined>;
   /** The hosts this pass has already expanded.  A sibling a macro emits is
    *  expanded when it is spliced, and the first sweep's live AST stream then
    *  reaches it again; expanding it twice would apply its capabilities twice. */
@@ -280,6 +295,8 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
     Api: new Map(),
     Capability: new Map(),
     servedContexts: new Set(),
+    deployables: new Map(),
+    uiFrameworks: new Map(),
     expanded: new WeakSet(),
     tenancies: [],
   };
@@ -302,7 +319,9 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
       else if (node.$type === "RoleDecl") inv.Role.set(named.name, node);
       else if (node.$type === "Api") inv.Api.set(named.name, node);
       else if (isCapability(node)) inv.Capability.set(named.name, node);
+      if (isUi(node)) inv.uiFrameworks.set(named.name, node.framework);
       if (isDeployable(node)) {
+        inv.deployables.set(named.name, node);
         for (const ref of node.contextRefs) inv.servedContexts.add(ref.$refText);
       }
     }
@@ -654,7 +673,9 @@ const FOUNDING_OWNER = "owner";
  *  founds: `published event <Registry>Founded { tenant: <Registry> id, owner:
  *  string? }` beside it, and its canonical create takes the founder's e-mail
  *  as the input-only param `owner` and raises the event with no tenant (the
- *  registry's context holds no tenant data).  The membership's founding
+ *  registry's context holds no tenant data).  The create refuses a blank
+ *  `owner` (`FOUNDER_MUST_BE_ADDRESS`): the listener's invite would refuse it
+ *  after the tenant was already founded, leaving a tenant with no owner.  The membership's founding
  *  listener reads it.  A declared event of that name, or a create that already
  *  takes `owner` (the text `unfold` ejects), is the author's and is kept. */
 function writeFounding(agg: Aggregate): void {
@@ -688,6 +709,23 @@ function writeFounding(agg: Aggregate): void {
     $containerIndex: create.params.length,
   });
   create.params.push(owner);
+  const check = preconditionStmt(
+    binaryExpr(
+      binaryExpr(nameRef(FOUNDING_OWNER), "==", nullLit()),
+      "||",
+      memberAccess(nameRef(FOUNDING_OWNER), "matches", {
+        call: true,
+        args: [stringLit(FOUNDER_MUST_BE_ADDRESS ? INVITE_EMAIL_SHAPE : NOT_BLANK_SHAPE)],
+      }),
+    ),
+    FOUNDER_MUST_BE_ADDRESS ? "ownerMustBeAnAddress" : "ownerMustNotBeBlank",
+  );
+  Object.assign(check, {
+    $container: create,
+    $containerProperty: "body",
+    $containerIndex: create.body.length,
+  });
+  create.body.push(check);
   const raise = emitStmt(event, [
     { name: "tenant", value: selfId() },
     { name: FOUNDING_OWNER, value: nameRef(FOUNDING_OWNER) },
@@ -855,7 +893,7 @@ function expandOneCall(
   // `is` names a capability and `has` a macro; the removed `with` tried both
   // (macro first), so one removed-form error is all a legacy header reports.
   const word = callWord(call);
-  const macro = word === "is" ? undefined : lookupMacro(name);
+  const macro = word === "is" ? undefined : lookupMacro(name, hostKind);
   if (!macro) {
     // A typed capability (typed-capabilities.md).  A macro wins on a name
     // collision; `loom.capability-shadowed-by-macro` refuses the colliding
@@ -967,7 +1005,8 @@ function expandOneCall(
     childName: string,
     opts: { target: object; args?: Record<string, unknown> },
   ): unknown[] => {
-    const child = lookupMacro(childName);
+    // A child macro is invoked on a declaration inside the host.
+    const child = lookupMacro(childName, "aggregate");
     if (!child) {
       recordDiagnostic(doc, {
         severity: "error",
@@ -1056,6 +1095,7 @@ function expandOneCall(
           userIdType: inv.userIdType,
           userFields: inv.userFields,
           roles: [...inv.Role.keys()],
+          servedLive: (context: string) => servedLive(inv, context),
         }),
       }),
     );
@@ -1869,6 +1909,35 @@ export function collectUnresolvedMacroRefs(
   _macroDepsByDoc.set(AstUtils.getDocument(model), { unresolved, providers });
 }
 
+/** `MacroFacts.servedLive` over `model`, for a caller that re-runs a macro
+ *  (`unfold`). */
+export function servedLiveIn(model: Model): (context: string) => boolean {
+  const inv = buildInventory(model);
+  return (context) => servedLive(inv, context);
+}
+
+/** `servedByLiveTargets` over the declared deployables: the ones that list
+ *  `context`, and every ui they mount or that targets one of them. */
+function servedLive(inv: Inventory, context: string): boolean {
+  const all = [...inv.deployables.values()];
+  const hosts = all.filter((d) => d.contextRefs.some((r) => r.$refText === context));
+  const uiNames = (d: Deployable): string[] =>
+    [d.uiCompose?.ref, d.uiSugar?.ref, ...d.hosts].flatMap((r) => (r ? [r.$refText] : []));
+  const readers = all.filter(
+    (d) => hosts.includes(d) || hosts.some((h) => h.name === d.targets?.$refText),
+  );
+  return servedByLiveTargets({
+    backends: hosts.map((d) => d.platform ?? ""),
+    uis: readers.flatMap((d) =>
+      uiNames(d).map((ui) => ({
+        platform: d.platform ?? "",
+        framework: inv.uiFrameworks.get(ui),
+        design: d.design,
+      })),
+    ),
+  });
+}
+
 function resolveRef(inv: Inventory, kinds: RefKinds, name: string): AstNode | undefined {
   for (const kind of typeof kinds === "string" ? [kinds] : kinds) {
     const hit = inv[kind].get(name);
@@ -1884,6 +1953,6 @@ function describeRefKinds(kinds: RefKinds): string {
 }
 
 function listMacroNames(): string {
-  const names = allMacros().map((m) => m.name);
+  const names = [...new Set(allMacros().map((m) => m.name))];
   return names.length ? names.join(", ") : "(none registered)";
 }

@@ -1390,75 +1390,81 @@
       "method": "GET",
       "path": "/api/visits/{id}/history",
       "status": 200,
-      "body": [
-        {
-          "action": "create",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": null,
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "operatingTenant": null,
-            "permissions": null,
-            "role": "medic"
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "<uuid>",
+                "before": null,
+                "field": "patient"
+              },
+              {
+                "after": "a",
+                "before": null,
+                "field": "notes"
+              },
+              {
+                "after": "west",
+                "before": null,
+                "field": "ward"
+              },
+              {
+                "after": [],
+                "before": null,
+                "field": "findings"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
           },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "<uuid>",
-              "before": null,
-              "field": "patient"
+          {
+            "action": "find",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
             },
-            {
-              "after": "a",
-              "before": null,
-              "field": "notes"
-            },
-            {
-              "after": "west",
-              "before": null,
-              "field": "ward"
-            },
-            {
-              "after": [],
-              "before": null,
-              "field": "findings"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "find",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": null,
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "operatingTenant": null,
-            "permissions": null,
-            "role": "medic"
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": [
-                {
-                  "about": "<uuid>",
-                  "id": "<volatile:key>",
-                  "text": "rash"
-                }
-              ],
-              "before": [],
-              "field": "findings"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        }
-      ]
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": [
+                  {
+                    "about": "<uuid>",
+                    "id": "<volatile:key>",
+                    "text": "rash"
+                  }
+                ],
+                "before": [],
+                "field": "findings"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 51,

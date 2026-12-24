@@ -39,7 +39,11 @@ import { validateFrozenTargets } from "./checks/frozen-target-checks.js";
 import { validateGatewayParts } from "./checks/gateway-checks.js";
 import { validateOneHandlerPerRecord } from "./checks/handler-bus-checks.js";
 import { validateHandlerUnionAnswer } from "./checks/handler-union-answer-checks.js";
-import { validateHistoryReads, validateTrailReadable } from "./checks/history-read-checks.js";
+import {
+  validateHistoryReads,
+  validateTrailReadable,
+  validateUnpagedHistoryReads,
+} from "./checks/history-read-checks.js";
 import { validateHostedTypeNames } from "./checks/hosted-type-name-checks.js";
 import { validateIfStatementPlacement } from "./checks/if-stmt-checks.js";
 import { validateIndexSuggestions } from "./checks/index-suggestion-checks.js";
@@ -70,6 +74,7 @@ import { validatePersistedCollectionPositions } from "./checks/persisted-collect
 import { validatePortBindings, validatePortContext } from "./checks/port-checks.js";
 import { validateProjections } from "./checks/projection-checks.js";
 import { validateProjectionForeignSources } from "./checks/projection-foreign-source-checks.js";
+import { validateProjectionReadGates } from "./checks/projection-read-gate-checks.js";
 import {
   validatePolicyReadGates,
   validateProjectionGates,
@@ -407,12 +412,14 @@ export function validateLoomModel(
     validateFlutterPrimitiveSupport(sys, diags);
     validateRelayTargetNotSubscribed(sys, diags);
     validatePagedQueryHandlerShape(sys, diags);
+    validateUnpagedHistoryReads(sys, diags);
     validateAbstractProjectionSources(sys, diags);
     validateBaseReads(sys, diags);
     perTenancy(sys, diags, validateColumnlessProjectionSources);
     perTenancy(sys, diags, validateDocumentAggregationFilters);
     validateCrossContextRepositoryProjections(sys, diags);
     validateProjectionForeignSources(sys, diags);
+    validateProjectionReadGates(sys, diags);
     validateDefaultDeny(sys, diags);
     validateAuth(sys, diags);
     validatePermissions(sys, diags);

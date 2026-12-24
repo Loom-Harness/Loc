@@ -100,8 +100,20 @@ reaction or a handler's own body is not recorded there.
 A `changeAudited` aggregate automatically serves its own change history:
 
 ```
-GET /<aggregates>/{id}/history  →  AuditEntry[]
+GET /<aggregates>/{id}/history?page=1&pageSize=20  →  AuditEntry paged
 ```
+
+The answer is one page of the trail, oldest entry first:
+`{ items, page, pageSize, total, totalPages }`. `total` counts the whole trail,
+and a page past the end has no items. The count and the entries are read one after the
+other, so `total` can be one command behind or ahead while the row is being changed. Entries of the same instant are ordered by
+their id, so none falls between two pages. The route is the one
+[`has handlers`](scaffold-macros.md#the-history-and-projection-reads) writes. It
+answers a page where every backend that hosts the context is node and every ui
+over it is React with the `shadcn` pack; there a handler that returns the whole
+trail as `AuditEntry[]` is refused (`loom.history-read-unpaged`). Anywhere else
+the read answers the whole trail as a plain list, which is a listed known
+difference of the frozen targets.
 
 Nothing is declared for it. Enrichment derives a `history(id)` read for the
 aggregate — the auto-`findAll` analog, in the same pure pass — and
@@ -130,6 +142,8 @@ the reachability probe and the values shown are the same for both.
 
 
 ### The entry shape
+
+The entries of a page (`items`):
 
 ```jsonc
 [
@@ -215,8 +229,9 @@ feature and would need its own authorization story.
 
 ### Rendering it
 
-The `Timeline` page primitive renders an `AuditEntry[]` as an ordered list of
-what changed, when, and by whom:
+The `Timeline` page primitive renders a list of `AuditEntry` (a page's `items`) as an ordered list of
+what changed, when, and by whom. The scaffolded Detail page shows its History section
+this way, 20 entries at a time, and leaves the section out for a caller the read refuses:
 
 ```ddd
 page OrderHistory {

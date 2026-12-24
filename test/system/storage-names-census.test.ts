@@ -25,10 +25,11 @@
 // fixture exercises, such as a new backend's first migration.
 // ---------------------------------------------------------------------------
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 const REPO_ROOT = join(import.meta.dirname, "..", "..");
 const SRC = join(REPO_ROOT, "src");
@@ -41,17 +42,6 @@ const SPELLING_HOMES = new Set([
   "src/util/naming.ts",
 ]);
 
-function collectTs(dir: string, out: string[] = []): string[] {
-  for (const entry of readdirSync(dir)) {
-    const full = join(dir, entry);
-    if (statSync(full).isDirectory()) {
-      if (entry === "generated") continue;
-      collectTs(full, out);
-    } else if (entry.endsWith(".ts") && !entry.endsWith(".d.ts")) out.push(full);
-  }
-  return out;
-}
-
 const rel = (f: string): string => relative(REPO_ROOT, f).replaceAll("\\", "/");
 
 /** Code lines only — a comment may quote the forbidden spelling to explain it. */
@@ -62,7 +52,7 @@ function codeLines(file: string): { line: number; text: string }[] {
     .filter(({ text }) => !/^\s*(\/\/|\*|\/\*)/.test(text));
 }
 
-const ALL_SRC = collectTs(SRC);
+const ALL_SRC = liveSourceFiles(SRC);
 
 /** `snake(plural(`, `plural(snake(`, and the two through a variable whose name
  *  says it already holds the other half (`snake(pluralName)`, `plural(oldStem)`,
@@ -77,8 +67,8 @@ const COMPOSED = [
 describe("storage-names census", () => {
   it("reaches src/ and the emitter roots", () => {
     expectReach("src/ files", ALL_SRC.length, 1050);
-    expectReach("src/generator files", collectTs(join(SRC, "generator")).length, 581);
-    expectReach("src/platform files", collectTs(join(SRC, "platform")).length, 36);
+    expectReach("src/generator files", liveSourceFiles(join(SRC, "generator")).length, 320);
+    expectReach("src/platform files", liveSourceFiles(join(SRC, "platform")).length, 36);
   });
 
   it("no file outside the naming modules composes snake and plural", () => {
@@ -97,7 +87,7 @@ describe("storage-names census", () => {
 
   it("no emitter spells a table from a name — tables come off the node", () => {
     const hits: string[] = [];
-    for (const f of [...collectTs(join(SRC, "generator")), ...collectTs(join(SRC, "platform"))]) {
+    for (const f of ["generator", "platform"].flatMap((d) => liveSourceFiles(join(SRC, d)))) {
       for (const { line, text } of codeLines(f)) {
         if (/\btableNameFor\b/.test(text)) hits.push(`${rel(f)}:${line}: ${text.trim()}`);
       }

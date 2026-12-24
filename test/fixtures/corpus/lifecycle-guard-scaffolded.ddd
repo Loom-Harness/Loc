@@ -152,8 +152,8 @@ system LifecycleGuardScaffolded {
     let crate = api.crates.create({ label: "C-2" })
     api.crates.release(crate, { })
     let trail = api.warehouse.getCrateHistory({ id: crate.id })
-    expect(trail.count).toBe(2)
-    expect(trail.first().action).toBe("create")
+    expect(trail.total).toBe(2)
+    expect(trail.items.first().action).toBe("create")
   }
 
   api WarehouseApi has routes(of: Ops)
