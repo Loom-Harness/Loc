@@ -12,6 +12,7 @@ import { headerCalls } from "../../../language/decl-header.js";
 import {
   type Api,
   type Deployable,
+  isAggregate,
   isDeployable,
   isProjection,
   isProperty,
@@ -465,8 +466,15 @@ export function contextHeading(node: Aggregate | Workflow): string {
   return humanize((node.$container as BoundedContext).name);
 }
 
-function menuSection(node: Aggregate | Workflow): Expression {
-  return stringLit(contextHeading(node));
+/** {@link contextHeading} as an expression.  A context named like one of its
+ *  aggregates' plurals (`Projects` holding `Project`) shows that model fact, so
+ *  the word has one catalog key; any other heading is its own text. */
+export function menuSection(node: Aggregate | Workflow): Expression {
+  const heading = contextHeading(node);
+  const namesake = (node.$container as BoundedContext).members.find(
+    (m): m is Aggregate => isAggregate(m) && humanize(plural(m.name)) === heading,
+  );
+  return namesake ? modelTextExpr("plural", [namesake.name]) : stringLit(heading);
 }
 
 // Naming utilities — `plural`/`snake`/`upperFirst` come from `util/naming` (the
