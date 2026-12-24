@@ -97,7 +97,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `FieldIR.exposed` is set only where the author wrote the opt-out.  A field's
   // `subjectField` is absent unless its `sensitive(…)` is written `of <field>`.
   // `OperationIR.rateLimit`: present only under a `rateLimited(…)` clause.
-  "members.ts": 17,
+  "members.ts": 16,
+  // `Masked.maskUnless`: absent on every field that declares no `mask unless`.
+  "lowered.ts": 1,
 
   // `UnresolvedTypeSite`/`LoweringViolation` carry `origin` through `Sourced`.
   // Kept: the table move's two contexts (qualified form only), an enum rename's
@@ -201,7 +203,8 @@ describe("IR types — per-module line budget", () => {
       .split("\n")
       .filter((l) => l.trim() !== "" && !l.startsWith("//"));
     expect(code.every((l) => /^export \* from "\.\/[\w-]+\.js";$/.test(l))).toBe(true);
-    expect(irTypeModules().length).toBe(code.length);
+    // Every module the barrel names, and `lowered.ts`, which it must not.
+    expect(irTypeModules().length).toBe(code.length + 1);
   });
 
   it("the scanner counts optional members, not optional parameters", () => {
