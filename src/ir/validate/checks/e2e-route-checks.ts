@@ -36,10 +36,12 @@
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { API_BASE_PATH } from "../../../util/api-base.js";
 import { nearestName } from "../../../util/edit-distance.js";
 import { lowerFirst, plural, snake } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { buildCreateInput, isRequiredCreateInput } from "../../enrich/wire-projection.js";
+import { derivedSurfaceOf } from "../../plan/derived-surface.js";
 import { inputOnlyCreateParams } from "../../plan/input-only-create.js";
 import { polymorphicReadOperations } from "../../plan/repo-polymorphic.js";
 import { workflowRequestParams } from "../../plan/workflow-request.js";
@@ -48,6 +50,7 @@ import type {
   AggregateIR,
   ApiIR,
   BoundedContextIR,
+  DeployableIR,
   ExprIR,
   LiteralKind,
   ProjectionIR,
@@ -80,7 +83,7 @@ import {
   resolveRoutedHandler,
 } from "../../util/routed-handler.js";
 import { walkTestStmtExprsDeep } from "../../util/walk.js";
-import { emitsCommandRoute } from "../../util/workflow-command-route.js";
+import { emitsCommandRoute, workflowRunPath } from "../../util/workflow-command-route.js";
 import { emitsInstanceRoutes } from "../../util/workflow-instances.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -141,7 +144,26 @@ export function validateE2ERouteContract(
     // The WORKFLOW accessor's body half — `api.<wf>.run({…})`.  Aggregate
     // first, the same precedence every other arm in this file uses.
     const wf = findWorkflowBySlug(call.slug, contexts);
-    if (wf) checkWorkflowPayload(call, wf, contexts, source, diags);
+    if (!wf) continue;
+    // The suite calls a workflow at its default path, which the server has only
+    // where the target mounts it.
+    if (!servesWorkflowPath(call, wf, target, sys, contexts)) {
+      routed.delete(`${call.slug}.${call.verb}`);
+      diags.push({
+        severity: "error",
+        code: "loom.e2e-unrouted-verb",
+        source,
+        message: diagMessage("loom.e2e-unrouted-verb#workflow-unserved", {
+          slug: call.slug,
+          verb: call.verb,
+          workflow: wf.name,
+          deployable: target.name,
+          route: `${call.verb === "run" ? "POST" : "GET"} ${API_BASE_PATH}${workflowVerbPath(wf, call.verb)}`,
+        }),
+      });
+      continue;
+    }
+    checkWorkflowPayload(call, wf, contexts, source, diags);
   }
   checkResponseFields(test, contexts, routed, source, diags);
   // The `ui.` half is scoped to a ui-kind test, mirroring `test-checks.ts`'s
@@ -268,6 +290,33 @@ function apiVerbVerdict(
     aggregate: agg.name,
     routed: routedVerbs(agg, repo, ops).join(", ") || "(none)",
   };
+}
+
+/** The default path a workflow verb is called at, under the api base. */
+function workflowVerbPath(wf: WorkflowIR, verb: string): string {
+  if (verb === "run") return workflowRunPath(wf);
+  const list = `/workflows/${snake(wf.name)}/instances`;
+  return verb === "instance" ? `${list}/{id}` : list;
+}
+
+/** Whether the server behind `target` answers the default path of `call`: it
+ *  mounts the derived routes of the workflow's context, or a served api writes
+ *  a route there. */
+function servesWorkflowPath(
+  call: MagicCall,
+  wf: WorkflowIR,
+  target: DeployableIR,
+  sys: SystemIR,
+  contexts: BoundedContextIR[],
+): boolean {
+  const server = sys.deployables.find((d) => d.name === target.targetName) ?? target;
+  const owner = contexts.find((c) => c.workflows.some((w) => w.name === wf.name));
+  if (!owner || derivedSurfaceOf(server, sys, owner.name, contexts).mounted) return true;
+  const method = call.verb === "run" ? "POST" : "GET";
+  const path = workflowVerbPath(wf, call.verb);
+  return apisServedBy(server, sys.apis).some((api) =>
+    api.routes.some((r) => r.method.toUpperCase() === method && r.path === path),
+  );
 }
 
 /** The three workflow verbs against the two conditions the backends mount a
