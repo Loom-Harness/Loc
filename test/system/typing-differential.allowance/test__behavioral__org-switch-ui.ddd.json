@@ -1,4 +1,4 @@
 {
   "test/behavioral/org-switch-ui.ddd :: ir-differs": {"n": 13, "why": "UI builder calls (Frame / Text / OrgSwitch, the Stack page body and its Anchor) lower to a component record rec:<Primitive> where the pass types a slot, plus the three bare `null` literals tenantMembership unfolds to; and the `== null` test of the founding rules (the registry create's `owner`, the invite's address rule)"},
-  "test/behavioral/org-switch-ui.ddd :: unknown{no-rule}": {"n": 13, "why": "the fixture's `seed default raw` rows and the `page: { offset, limit }` literal of the tenantMembership erase-everywhere read: the pass has no rule for either", "issue": "#6425"}
+  "test/behavioral/org-switch-ui.ddd :: unknown{no-rule}": {"n": 11, "why": "the fixture's `seed default raw` rows and the `page: { offset, limit }` literal of the tenantMembership erase-everywhere read: the pass has no rule for either", "issue": "#6425"}
 }
