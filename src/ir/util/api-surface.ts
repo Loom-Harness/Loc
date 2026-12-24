@@ -49,6 +49,7 @@ import {
   readsIfMatch,
 } from "../enrich/version-check.js";
 import { emitsRestDestroy } from "../enrich/wire-projection.js";
+import { RATE_LIMITED_STATUS } from "../plan/rate-limit.js";
 import { savePreconditionsOf } from "../plan/save-preconditions.js";
 import { pagedReturn } from "../stdlib/generics.js";
 import {
@@ -442,6 +443,7 @@ function operationErrorStatuses(
       { readsBody: op.params.length > 0 },
     ),
   );
+  if (op.rateLimit) out.add(RATE_LIMITED_STATUS);
   if (op.when) out.add(resolveErrorStatus("Disallowed", statuses?.structuralErrorStatuses));
   // A route that reads `If-Match` answers a stale tag with the conflict.
   if (readsIfMatch(operationVersionCheck(agg, op))) {

@@ -182,12 +182,15 @@ interface ScannedBody {
 }
 
 export function validateUiReadsServed(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
-  // aggregate name → its owning context + subdomain, within this system.
-  const owner = new Map<string, { ctx: string; subdomain: string }>();
+  // aggregate name → every context (and its subdomain) that declares it,
+  // within this system.  Two contexts on separate backends may share a name.
+  const owners = new Map<string, { ctx: string; subdomain: string }[]>();
   const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
   for (const sd of sys.subdomains) {
     for (const c of sd.contexts) {
-      for (const a of c.aggregates) owner.set(a.name, { ctx: c.name, subdomain: sd.name });
+      for (const a of c.aggregates) {
+        owners.set(a.name, [...(owners.get(a.name) ?? []), { ctx: c.name, subdomain: sd.name }]);
+      }
     }
   }
   for (const d of sys.deployables) {
@@ -206,6 +209,10 @@ export function validateUiReadsServed(sys: DeclaredSystemIR, diags: LoomDiagnost
     // An unknown `targets:` is refused elsewhere; nothing to compare against.
     if (!target) continue;
     const served = new Set(d.contextNames);
+    // A form's aggregate is the served context's where another shares its name.
+    const servedFirst = [...contexts].sort(
+      (a, z) => Number(served.has(z.name)) - Number(served.has(a.name)),
+    );
     const uiNames = [...new Set([d.uiName, ...(d.hostedUiNames ?? [])])].filter(
       (n): n is string => !!n,
     );
@@ -222,18 +229,21 @@ export function validateUiReadsServed(sys: DeclaredSystemIR, diags: LoomDiagnost
       // aggregate has a client here and no route on the backend.
       const unrouted = new Map<string, { subdomain: string; aggregates: Set<string> }>();
       const note = (aggName: string, site: string): void => {
-        const o = owner.get(aggName);
-        if (!o) return;
-        if (served.has(o.ctx)) {
-          if (selfHosted || derivedSurfaceOf(target, sys, o.ctx).mounted) return;
-          const u = unrouted.get(o.ctx) ?? {
-            subdomain: o.subdomain,
+        const declared = owners.get(aggName) ?? [];
+        // A served context's declaration is the one the client binds.
+        const bound = declared.find((c) => served.has(c.ctx));
+        if (bound) {
+          if (selfHosted || derivedSurfaceOf(target, sys, bound.ctx).mounted) return;
+          const u = unrouted.get(bound.ctx) ?? {
+            subdomain: bound.subdomain,
             aggregates: new Set<string>(),
           };
           u.aggregates.add(aggName);
-          unrouted.set(o.ctx, u);
+          unrouted.set(bound.ctx, u);
           return;
         }
+        const o = declared.at(-1);
+        if (!o) return;
         const m = misses.get(o.ctx) ?? {
           subdomain: o.subdomain,
           aggregates: new Set<string>(),
@@ -247,12 +257,11 @@ export function validateUiReadsServed(sys: DeclaredSystemIR, diags: LoomDiagnost
       const unlisted = new Map<string, { subdomain: string; forms: Set<string> }>();
       const notePickers = (call: ExprIR): void => {
         if (call.kind !== "call") return;
-        for (const { target: aggName, form } of pickerTargets(call, contexts)) {
-          const o = owner.get(aggName);
+        for (const { target: aggName, form } of pickerTargets(call, servedFirst)) {
           // An unserved context is the reads' complaint; a self-hosted ui
           // calls no route.
-          if (!o || selfHosted || !served.has(o.ctx) || listRouted(target, sys, o.ctx, aggName))
-            continue;
+          const o = owners.get(aggName)?.find((c) => served.has(c.ctx));
+          if (!o || selfHosted || listRouted(target, sys, o.ctx, aggName)) continue;
           const u = unlisted.get(aggName) ?? { subdomain: o.subdomain, forms: new Set<string>() };
           u.forms.add(form);
           unlisted.set(aggName, u);

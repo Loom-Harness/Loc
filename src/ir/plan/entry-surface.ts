@@ -797,6 +797,11 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
 
   for (const ctx of contexts) {
     const context = ctx.name;
+    // A context no served api covers mounts none of its derived workflow,
+    // history and projection routes; a frozen backend mounts them wherever it
+    // hosts the context.  Where an explicit route owns a derived slot the entry
+    // stays: the slot is served, and its masks and row scopes are still owed.
+    const mounted = !live || ctx.derivedSurface !== "unmounted";
     // Aggregate routes: every hosted context mounts its derived operations.
     for (const op of servedOperations(contextOperations(ctx))) {
       const agg = ctx.aggregates.find((a) => a.name === op.aggregate);
@@ -817,7 +822,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
     for (const agg of ctx.aggregates) {
       if (agg.isAbstract) continue;
       const repo = ctx.repositories.find((r) => r.aggregateName === agg.name);
-      if (!repo?.historyFind) continue;
+      if (!repo?.historyFind || !mounted) continue;
       http("history", "get", `${API_BASE_PATH}/${aggregateSegment(agg.name)}/{id}/history`, {
         tenancy: tenancyOn ? classifyTenantStance(agg, sys) : "none",
         gates: repo.historyFind.requires ? [repo.historyFind.requires] : [],
@@ -832,7 +837,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
       const base = `${API_BASE_PATH}/workflows/${snake(wf.name)}`;
       const runPath = `${API_BASE_PATH}${workflowRunPath(wf)}`;
       const owner = { context, workflow: wf.name };
-      if (workflowEmitsCommandRoute(wf)) {
+      if (workflowEmitsCommandRoute(wf) && mounted) {
         http("workflowStart", "post", runPath, {
           tenancy: callerTenant,
           gates: workflowGates(wf.statements, ctx, "start"),
@@ -855,7 +860,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
           ),
         });
       }
-      if (wf.instanceWireShape) {
+      if (wf.instanceWireShape && mounted) {
         const gates = wf.instanceReadGate ? [wf.instanceReadGate] : [];
         const rowScopes = [workflowInstanceTarget(context, wf.name)];
         const checks = instanceLadder(wf);
@@ -879,7 +884,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
       }
     }
 
-    for (const p of ctx.projections ?? []) {
+    for (const p of mounted ? (ctx.projections ?? []) : []) {
       const base = `${API_BASE_PATH}/projections/${snake(p.name)}`;
       const owner = { context, projection: p.name };
       const gates = p.query?.requires ? [p.query.requires] : [];

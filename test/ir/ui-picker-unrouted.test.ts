@@ -51,4 +51,25 @@ describe("a form picker over an unrouted list", () => {
   ])("is admitted in %s where the api routes the list", async (body) => {
     expect(await refused(LIST, body)).toEqual([]);
   });
+
+  it("judges the served context's aggregate where another backend's shares its name", async () => {
+    const model = (routes: string) =>
+      sys(routes, "CreateForm { RunApi.createRun }")
+        .replace(
+          "  api RunApi ",
+          "  subdomain Z { context Others { aggregate Flow { label: string } } }\n  api RunApi ",
+        )
+        .replace(
+          "  deployable w ",
+          `  resource st3 { for: Others, kind: state, use: pg }
+  deployable d2 { platform: node contexts: [Others] dataSources: [st3] port: 8082 }
+  deployable w `,
+        );
+    const errors = async (routes: string) =>
+      (await validate(model(routes))).diagnostics
+        .filter((d) => d.severity === "error")
+        .map((d) => d.code);
+    expect(await errors(BY_ID)).toEqual(["loom.ui-aggregate-unserved"]);
+    expect(await errors(LIST)).toEqual([]);
+  });
 });

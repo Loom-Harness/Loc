@@ -95,9 +95,17 @@ function labelOf(type: string, member?: string): Expression {
  *  `Stack(Breadcrumbs, Heading "Create <agg>", Card(CreateForm(of:)))`. */
 export function scaffoldNewForm(
   aggName: string,
-  /** The api the page writes through: the form names its create operation
-   *  (`CreateForm { SalesApi.createOrder }`). */
-  api?: string,
+  opts: {
+    /** The api the page writes through: the form names its create operation
+     *  (`CreateForm { SalesApi.createOrder }`). */
+    api?: string;
+    /** The aggregate is the tenant registry: creating one founds a separate
+     *  organization the caller can open only as a member, so the page says so. */
+    registry?: boolean;
+    /** The ui renders `CreateForm`'s `then:`: the registry's create returns to
+     *  the list rather than opening a record the caller may not read. */
+    returnsToList?: boolean;
+  } = {},
 ): Expression {
   const slug = routeSegmentFor(aggName);
   const humanAgg = humanize(aggName);
@@ -109,14 +117,35 @@ export function scaffoldNewForm(
         { name: "level", value: intLit(2) },
       ]),
     },
+    ...(opts.registry
+      ? [
+          {
+            value: callExpr("Text", [
+              {
+                value: stringLit(
+                  `This creates a separate ${humanAgg.toLowerCase()}. You can open it only as one of its members.`,
+                ),
+              },
+            ]),
+          },
+        ]
+      : []),
     {
       value: callExpr("Card", [
         {
           value: callExpr("CreateForm", [
-            api
-              ? { value: memberAccess(nameRefExpr(api), camelId(opCreate(aggName))) }
+            opts.api
+              ? { value: memberAccess(nameRefExpr(opts.api), camelId(opCreate(aggName))) }
               : { name: "of", value: nameRefExpr(aggName) },
             { name: "testid", value: stringLit(`${slug}-new`) },
+            ...(opts.registry && opts.returnsToList
+              ? [
+                  {
+                    name: "then",
+                    value: callExpr("navigate", [{ value: stringLit(`/${slug}`) }]),
+                  },
+                ]
+              : []),
           ]),
         },
       ]),
