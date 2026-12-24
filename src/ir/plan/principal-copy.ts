@@ -111,3 +111,12 @@ export function principalCopy(
   };
   return PRINCIPAL_COPY_FIELDS.map((field) => ({ field, ...entries[field] }));
 }
+
+/** Whether the copy names the caller's home tenant from a claim.  A frame that
+ *  works in another tenant (`with currentTenant`, `with currentUser = cause`)
+ *  rewrites that claim, so it has to keep the caller's own for the copy: the
+ *  history of the tenant worked in hides an actor by it
+ *  (`src/ir/plan/history-actor.ts`). */
+export function copiesHomeOrg(copy: readonly PrincipalCopyEntry[] | undefined): boolean {
+  return copy?.some((e) => e.field === "homeOrg" && e.request.kind === "member") ?? false;
+}
