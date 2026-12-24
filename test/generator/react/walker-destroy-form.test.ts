@@ -33,7 +33,7 @@ const sys = (body: string, aggExtras = ""): string => `
 describe("DestroyForm — canonical destroy confirmation", () => {
   it("hoists useDelete<Agg>, confirms, deletes the route id, navigates to the list", async () => {
     const files = await generateSystemFiles(withPlurals(sys(`DestroyForm { of: Order }`)));
-    const page = files.get("web/src/pages/order_admin.tsx")!;
+    const page = files.get("web/src/pages/order-admin.tsx")!;
     expect(page).toContain('import { useDeleteOrder } from "../api/order";');
     // DestroyForm reads the route id, so the shell imports + types useParams.
     expect(page).toContain('import { useParams, useNavigate } from "react-router";');
@@ -60,7 +60,7 @@ describe("DestroyForm — canonical destroy confirmation", () => {
     const files = await generateSystemFiles(
       withPlurals(sys(`Stack { Heading { "Danger zone" }, DestroyForm { of: Order } }`)),
     );
-    const page = files.get("web/src/pages/order_admin.tsx")!;
+    const page = files.get("web/src/pages/order-admin.tsx")!;
     expect(page).toContain('t("chrome.deleteConfirm.Order", "Delete this order?")');
     expect(page).toContain('t("chrome.deleteEntity.Order", "Delete Order")');
   });
@@ -96,7 +96,7 @@ describe("DestroyForm — canonical destroy confirmation", () => {
     `),
       "the give-up branch under test is only reachable from a model loom.destroy-form-of-unresolved rejects",
     );
-    const page = files.get("web/src/pages/note_admin.tsx")!;
+    const page = files.get("web/src/pages/note-admin.tsx")!;
     expect(page).toContain("DestroyForm(of: Note): no canonical destroy");
   });
 });

@@ -83,7 +83,7 @@ const EXPECTED: Record<
     exts: ["dispatch.ts"],
     needles: [
       // the scaffolded getById query handler's dispatch
-      "if (!o) throw new AggregateNotFoundError(`Order ${query.id} not found`);",
+      "if (!order) throw new AggregateNotFoundError(`Order ${query.id} not found`);",
       // the history read — the same sentence
       "if (!h) throw new AggregateNotFoundError(`Order ${query.id} not found`);",
     ],
@@ -178,7 +178,7 @@ describe("RS-27 — a 404-by-id detail is the same sentence on all five backends
     // projection read, and `recordDomainFault("not_found")` all use it — so this
     // pins the two BY-ID sites specifically rather than banning the string.
     expect(src).not.toContain('if (!found) throw new AggregateNotFoundError("not_found");');
-    expect(src).not.toContain('if (!o) throw new AggregateNotFoundError("not_found");');
+    expect(src).not.toContain('if (!order) throw new AggregateNotFoundError("not_found");');
     expect(src).not.toContain('if (!h) throw new AggregateNotFoundError("not_found");');
   });
 

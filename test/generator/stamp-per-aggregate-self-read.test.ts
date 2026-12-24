@@ -104,15 +104,15 @@ describe("node — one stamp helper pair per aggregate", () => {
       'import {\n  stampInsertTicket,\n  stampUpdateTicket,\n} from "../platform/audit-stamp";',
     );
     expect(ticketRepo).toMatch(
-      /\.values\(aggregate\._applyInsertStamps\(stampInsertTicket\(\{[\s\S]*?rowVersion: 1 \}, aggregate\)\)\)/,
+      /\.values\(ticket\._applyInsertStamps\(stampInsertTicket\(\{[\s\S]*?rowVersion: 1 \}, ticket\)\)\)/,
     );
     expect(ticketRepo).toMatch(
-      /\.set\(aggregate\._applyUpdateStamps\(stampUpdateTicket\(\{[\s\S]*?rowVersion: expected \+ 1 \}\)\)\)/,
+      /\.set\(ticket\._applyUpdateStamps\(stampUpdateTicket\(\{[\s\S]*?rowVersion: expected \+ 1 \}\)\)\)/,
     );
 
     const noteRepo = find(files, /\/note\.repository\.ts$/);
     expect(noteRepo).toMatch(
-      /\.values\(aggregate\._applyInsertStamps\(stampInsertNote\(\{[\s\S]*?rowVersion: 1 \}\)\)\)/,
+      /\.values\(note\._applyInsertStamps\(stampInsertNote\(\{[\s\S]*?rowVersion: 1 \}\)\)\)/,
     );
   });
 
@@ -122,10 +122,10 @@ describe("node — one stamp helper pair per aggregate", () => {
     );
     const ticketRepo = find(files, /\/ticket\.repository\.ts$/);
     expect(ticketRepo).toMatch(
-      /em\.insert\(TicketRow, aggregate\._applyInsertStamps\(stampInsertTicket\([\s\S]*?, aggregate\)\)\);/,
+      /em\.insert\(TicketRow, ticket\._applyInsertStamps\(stampInsertTicket\([\s\S]*?, ticket\)\)\);/,
     );
     expect(find(files, /\/note\.repository\.ts$/)).toMatch(
-      /em\.insert\(NoteRow, aggregate\._applyInsertStamps\(stampInsertNote\([\s\S]*?rowVersion: 1 \}\)\)\);/,
+      /em\.insert\(NoteRow, note\._applyInsertStamps\(stampInsertNote\([\s\S]*?rowVersion: 1 \}\)\)\);/,
     );
   });
 });

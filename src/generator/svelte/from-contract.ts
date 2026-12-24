@@ -611,7 +611,7 @@ export function generateSvelteFromContract(
   // The `IdLink` reference-label child — emitted only when a rendered page or
   // component actually wraps a link in it, so its file and its import cannot
   // dangle apart.
-  if ([...out.values()].some((c) => c.includes("<LoomRefLabel"))) {
+  if ([...out.values()].some((c) => c.includes("<RefLabel"))) {
     out.set(SVELTE_REF_LABEL_PATH, SVELTE_REF_LABEL);
   }
   emitShellFiles(pack, out);

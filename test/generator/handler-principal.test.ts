@@ -108,7 +108,7 @@ async function expectPlainUnchanged(platform: string, suffix: string): Promise<v
 
 describe("a routed handler that reads currentUser binds it", () => {
   it("node: the route binds currentUser from the request context", async () => {
-    const bind = 'const currentUser = (httpCtx as unknown as { get(k: "currentUser")';
+    const bind = 'const currentUser = (c as unknown as { get(k: "currentUser")';
     const routes = fileEndingWith(
       await generateSystemFiles(withPlurals(handWritten("node"))),
       "api/routes.ts",
