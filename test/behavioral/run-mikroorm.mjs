@@ -33,9 +33,10 @@
 // npm install + boot), mirroring the other runners' BASE env convention.
 
 import { build } from "esbuild";
+import { runOpsJobChecks } from "./ops-jobs.mjs";
 import pg from "pg";
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -47,6 +48,7 @@ import { reportChecks, runMikroDeadLetterChecks } from "./dead-letters-mikroorm.
 import { makeCaseLoop } from "./case-loop.mjs";
 import { makeWireGate, recorderPreamble } from "./wire-differential.mjs";
 import { startMockIssuer } from "./oidc-mock.mjs";
+import { runDbMigrateChecks } from "./db-migrate.mjs";
 
 /** In-process mock OIDC issuer, started when the corpus has an `auth {}` case. */
 let oidc = null;
@@ -269,6 +271,28 @@ export async function run() {
 `;
 }
 
+/** Dependency set → the `node_modules` installed for it. */
+const installed = new Map();
+const INSTALLS = mkdtempSync(join(tmpdir(), "loom-bhmk-deps-"));
+process.on("exit", () => rmSync(INSTALLS, { recursive: true, force: true }));
+
+/** The project's dependencies, installed once per distinct set: most cases
+ *  generate the same one, and an install takes longer than the case. */
+function installDeps(deplDir) {
+  const { dependencies, devDependencies, optionalDependencies, overrides } = JSON.parse(
+    readFileSync(join(deplDir, "package.json"), "utf8"),
+  );
+  const set = JSON.stringify([dependencies, devDependencies, optionalDependencies, overrides]);
+  if (!installed.has(set)) {
+    const dir = join(INSTALLS, String(installed.size));
+    mkdirSync(dir);
+    copyFileSync(join(deplDir, "package.json"), join(dir, "package.json"));
+    execFileSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: dir, stdio: "pipe" });
+    installed.set(set, join(dir, "node_modules"));
+  }
+  symlinkSync(installed.get(set), join(deplDir, "node_modules"), "dir");
+}
+
 async function runCase(c) {
   const genDir = mkdtempSync(join(tmpdir(), `loom-bhmk-${c.name}-`));
   const workDir = join(WORK, c.name);
@@ -282,7 +306,11 @@ async function runCase(c) {
     const srcPath = join(workDir, "system.ddd");
     writeCaseSource(srcPath, forceMikroorm(c.source), c.locales);
     copyHatches(c.hatches, genDir);
-    execFileSync("node", [join(REPO, "bin/cli.js"), "scaffold", srcPath, "-o", genDir], { stdio: "pipe" });
+    // Only a model with an extern member or a test case has files to scaffold;
+    // `generate` refuses a missing extern file.
+    if (/\b(extern|testCase)\b/.test(c.source)) {
+      execFileSync("node", [join(REPO, "bin/cli.js"), "scaffold", srcPath, "-o", genDir], { stdio: "pipe" });
+    }
     execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", srcPath, "-o", genDir], { stdio: "pipe" });
     fakes = await startSidecars(srcPath, c.source, { genDir, caseName: c.name });
     const deplDir = findNodeDeployable(genDir);
@@ -320,8 +348,7 @@ async function runCase(c) {
 
     if (!EXTERNAL_BASE) {
       // Install the generated project's deps (incl. @mikro-orm/*) then boot it.
-      // npm's on-disk cache makes subsequent per-case installs fast.
-      execFileSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: deplDir, stdio: "pipe" });
+      installDeps(deplDir);
 
       // Clean DB per case (mikroorm schema.update is additive, so a stale table
       // from the previous case would otherwise linger), else the 2nd case sees
@@ -486,5 +513,31 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("dead-letters"))) {
 
 const wireBad = await wire.finish();
 
+// The operator jobs (ops-jobs.mjs), on both adapters: this leg has the Postgres
+// they need, with two roles in it.
+let jobsFailed = 0;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("ops-jobs"))) {
+  process.stdout.write("\n▶ ops-jobs\n");
+  const checks = await runOpsJobChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) jobsFailed = 1;
+}
+
+// `npm run db:migrate` over two databases (db-migrate.mjs), on both adapters:
+// this leg has the Postgres it needs.
+let migrateFailed = 0;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("db-migrate"))) {
+  process.stdout.write("\n▶ db-migrate\n");
+  const checks = await runDbMigrateChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) migrateFailed = 1;
+}
+
 const failed = loop.finish(wireBad);
-process.exit(deadLettersBad ? 1 : failed);
+process.exit(failed || deadLettersBad || jobsFailed || migrateFailed ? 1 : 0);

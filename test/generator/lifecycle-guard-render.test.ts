@@ -89,7 +89,7 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
         to: "\n}\n",
       },
       gate: 'if (!((!currentUser.isSystem) && ((currentUser.permissions).includes("ops.manage")))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage)");',
-      before: ["const o = Shipment.create(", "await shipments.save(o);"],
+      before: ["const shipment = Shipment.create(", "await shipments.save(shipment);"],
     },
     destroy: {
       region: {
@@ -97,9 +97,9 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
         from: "export async function dispatchDestroyShipmentCommand(",
         to: "\n}\n",
       },
-      gate: 'if (!((!currentUser.isSystem) && ((currentUser.permissions).includes("ops.manage") && o.quantity === 0))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage) && quantity == 0");',
-      after: ["const o = await shipments.getById(cmd.id);"],
-      before: ["await shipments.delete(o.id, o.rowVersion);"],
+      gate: 'if (!((!currentUser.isSystem) && ((currentUser.permissions).includes("ops.manage") && shipment.quantity === 0))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage) && quantity == 0");',
+      after: ["const shipment = await shipments.getById(cmd.id);"],
+      before: ["await shipments.delete(shipment.id, shipment.rowVersion);"],
     },
     ungatedCreate: {
       file: "warehouse/dispatch.ts",
@@ -113,7 +113,7 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
         to: "\n}\n",
       },
       gate: 'if (!((!currentUser.isSystem) && ((currentUser.permissions).includes("ops.manage")))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage)");',
-      before: ["await crates.getById(cmd.id);", "await crates.delete(o.id, o.rowVersion);"],
+      before: ["await crates.getById(cmd.id);", "await crates.delete(crate.id, crate.rowVersion);"],
     },
   },
   dotnet: {

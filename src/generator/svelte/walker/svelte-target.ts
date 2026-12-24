@@ -183,21 +183,21 @@ export const svelteTarget: WalkerTarget = {
     return renderSvelteDataGridChild(spec, ctx);
   },
 
-  /** `<LoomRefLabel>` (`$lib/components/LoomRefLabel.svelte`) — the pack's
+  /** `<RefLabel>` (`$lib/components/RefLabel.svelte`) — the pack's
    *  `formatId` markup becomes its `children` snippet, i.e. the fallback.  The
    *  page shell imports the component off this tag (the `LoomChart`
    *  discipline). */
   renderRefLabelWrap(spec) {
     return {
-      open: `<LoomRefLabel path=${JSON.stringify(spec.apiPath)} id={ ${spec.idExpr} }>`,
-      close: "</LoomRefLabel>",
+      open: `<RefLabel path=${JSON.stringify(spec.apiPath)} id={ ${spec.idExpr} }>`,
+      close: "</RefLabel>",
     };
   },
 
   // --- API binding seam ---------------------------------------------------
 
   /** Identical naming to the TSX target — the svelte api modules
-   *  export the same `useAll<Plural>` / `useCreate<Single>`
+   *  export the same `use<Plural>List` / `useCreate<Single>`
    *  factories (svelte-query v6's createQuery returns a
    *  reactive object with the React-Query property surface), so the
    *  page-level wiring is name-compatible.  Only the import root
@@ -209,7 +209,7 @@ export const svelteTarget: WalkerTarget = {
       const isAll = detected.operation === "all";
       return {
         varName: isAll ? `all${wf}Instances` : `${lowerFirstName(detected.aggregateName)}Instance`,
-        hookName: isAll ? `useAll${wf}Instances` : `use${wf}InstanceById`,
+        hookName: isAll ? `use${wf}InstanceList` : `use${wf}InstanceById`,
         importFrom: "$lib/api/workflows",
         argsRendered: detected.args.map(renderArg),
       };

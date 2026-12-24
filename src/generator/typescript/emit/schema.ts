@@ -7,7 +7,7 @@ import {
 import { isTenantScopedStream, STREAM_TENANT_METADATA } from "../../../ir/enrich/stream-tenancy.js";
 import { DELIVERY_COLUMNS, type DeliveryColumn } from "../../../ir/plan/delivery.js";
 import { eventLogTable, hasDurableEvents, hasStateRow } from "../../../ir/plan/index.js";
-import { type EventPayloadMask, eventPayloadMasks } from "../../../ir/plan/mask-points.js";
+import { eventPayloadMasks } from "../../../ir/plan/mask-points.js";
 import { INSTANCE_UNKNOWN_TENANT, workflowInstanceRowScope } from "../../../ir/plan/route-scope.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { uniqueKeyFields } from "../../../ir/plan/unique-key.js";
@@ -16,6 +16,7 @@ import type {
   AssociationIR,
   BoundedContextIR,
   EnrichedBoundedContextIR,
+  EventIR,
   FieldIR,
   ManualIndexIR,
   ProjectionIR,
@@ -50,11 +51,12 @@ import {
   runtimeTableStore,
 } from "../../../util/builtin-aggregates.js";
 import { lines as joinLines } from "../../../util/code-builder.js";
-import { lowerFirst, snake, workflowStateTableName } from "../../../util/naming.js";
+import { lowerFirst, nestedKey, snake, workflowStateTableName } from "../../../util/naming.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { DRIZZLE_BUILDERS, TS_RUNTIME, tsTableConst } from "../../_symbols/plan.js";
 import { drizzleIdColumn, drizzleRuntimeColumn, drizzleScalarColumn } from "../codec-spelling.js";
 import { authModule, NODE_MODULES } from "../layout.js";
+import { tsProvSibling } from "../prov-names.js";
 import {
   HISTORY_TABLES_OF,
   type HistoryTarget,
@@ -179,7 +181,7 @@ export function renderSchema(
         emitBuiltinTable(
           agg,
           runtimeStore,
-          eventPayloadMasks(ctx),
+          ctx.events,
           opts.systemTables,
           systemFactory(opts.systemTables, registerSchema),
         ),
@@ -653,7 +655,7 @@ ${DELIVERY_COLUMNS.map((c) => `  ${camelizeSnake(c.name)}: ${drizzleDeliveryColu
 function emitBuiltinTable(
   agg: AggregateIR,
   b: Extract<BuiltinStore, { kind: "outbox" }>,
-  masks: readonly EventPayloadMask[],
+  events: readonly EventIR[],
   systemTables: SystemTables,
   factory: string,
 ): string {
@@ -676,7 +678,7 @@ function emitBuiltinTable(
     ...tenant,
     ...descriptor.fields.map((f) =>
       f.hiddenKeys
-        ? `  ${f.name}: ${storedEventJson(f.hiddenKeys, masks, f.column)}${f.optional ? "" : ".notNull()"},`
+        ? `  ${f.name}: ${storedEventJson(f.hiddenKeys, events, f.column)}${f.optional ? "" : ".notNull()"},`
         : `  ${f.name}: ${column(kinds[f.type as keyof typeof kinds], f.column, !f.optional)},`,
     ),
     `});`,
@@ -685,12 +687,8 @@ function emitBuiltinTable(
 
 /** A read-only `jsonb` column holding a stored event's wire, as a caller reads
  *  it (`storedEventReader`). */
-function storedEventJson(
-  keys: readonly string[],
-  masks: readonly EventPayloadMask[],
-  col: string,
-): string {
-  return `customType<{ data: unknown; driverData: unknown }>({ dataType: () => "jsonb", fromDriver: ${storedEventReader(keys, masks)} })(${JSON.stringify(col)})`;
+function storedEventJson(keys: readonly string[], events: readonly EventIR[], col: string): string {
+  return `customType<{ data: unknown; driverData: unknown }>({ dataType: () => "jsonb", fromDriver: ${storedEventReader(keys, events)} })(${JSON.stringify(col)})`;
 }
 
 /** A delivery column of the outbox as a drizzle column builder — on PGlite
@@ -1079,7 +1077,7 @@ function emitTable(
   for (const f of fields) {
     if (!f.provenanced) continue;
     lines.push(
-      `  ${f.name}_provenance: jsonb("${snake(f.name)}_provenance").$type<import("${NODE_MODULES.provenance}").ProvLineage>(),`,
+      `  ${tsProvSibling(f.name)}: jsonb("${snake(f.name)}_provenance").$type<import("${NODE_MODULES.provenance}").ProvLineage>(),`,
     );
   }
   // Index callback — Drizzle's pgTable accepts a second arg
@@ -1138,14 +1136,21 @@ function pascalize(s: string): string {
  *  against a migrated one proposes dropping the index. */
 function uniqueIndexEntries(agg: AggregateIR, tableName: string): string[] {
   const softDeletable = agg.capabilities?.includes("softDeletable") ?? false;
-  return (agg.uniqueKeys ?? []).map((uk) => {
-    const fields = uniqueKeyFields(agg, uk);
+  const entry = (fields: readonly string[], predicate: string | undefined): string => {
     const cols = fields.map((c) => snake(c));
     const key = `${lowerFirst(agg.name)}${fields.map(pascalize).join("")}Uq`;
     const on = fields.map((c) => `table.${c}`).join(", ");
-    const where = softDeletable ? ".where(sql`is_deleted = false`)" : "";
+    const where = predicate ? `.where(sql\`${predicate}\`)` : "";
     return `    ${key}: uniqueIndex("${tableName}_${cols.join("_")}_uq").on(${on})${where},`;
-  });
+  };
+  const deleted = softDeletable ? "is_deleted = false" : undefined;
+  const member = agg.activeUniqueKey;
+  return [
+    ...(agg.uniqueKeys ?? []).map((uk) => entry(uniqueKeyFields(agg, uk), deleted)),
+    ...(member
+      ? [entry(member.fields, deleted ? `${deleted} AND ${member.where}` : member.where)]
+      : []),
+  ];
 }
 
 function drizzleColumnLines(f: FieldIR, ctx: BoundedContextIR): string[] {
@@ -1153,7 +1158,7 @@ function drizzleColumnLines(f: FieldIR, ctx: BoundedContextIR): string[] {
   const optional = f.optional || t.kind === "optional";
   const innerType = t.kind === "optional" ? t.inner : t;
   // Value-object fields inline as multiple columns named
-  // `<prefix>_<vo_field>`; this keeps queries on single columns and avoids
+  // `<prefix>_<vo_field>`, keyed `<prefix><VoField>`; this keeps queries on single columns and avoids
   // an additional join for simple flattenable VOs.
   if (innerType.kind === "valueobject") {
     const vo = findValueObjectInScope(ctx, innerType.name);
@@ -1161,7 +1166,12 @@ function drizzleColumnLines(f: FieldIR, ctx: BoundedContextIR): string[] {
       const out: string[] = [];
       for (const voField of vo.fields) {
         out.push(
-          ...drizzleColumnLinesForName(`${f.name}_${voField.name}`, voField.type, optional, ctx),
+          ...drizzleColumnLinesForName(
+            nestedKey(f.name, voField.name),
+            voField.type,
+            optional,
+            ctx,
+          ),
         );
       }
       return out;
@@ -1202,7 +1212,7 @@ function drizzleColumnLinesForName(
       const out: string[] = [];
       for (const voField of vo.fields) {
         out.push(
-          ...drizzleColumnLinesForName(`${fieldName}_${voField.name}`, voField.type, opt, ctx),
+          ...drizzleColumnLinesForName(nestedKey(fieldName, voField.name), voField.type, opt, ctx),
         );
       }
       return out;
@@ -1264,7 +1274,7 @@ export function valueObjectColumnNames(
   const vo = findValueObjectInScope(ctx, voName);
   if (!vo) return [];
   return vo.fields.map((f) => ({
-    columnName: `${ownerFieldName}_${f.name}`,
+    columnName: nestedKey(ownerFieldName, f.name),
     subFieldName: f.name,
     type: f.type,
   }));

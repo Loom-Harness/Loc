@@ -16,6 +16,7 @@
 import { absenceProbe } from "../../ir/plan/value-object-columns.js";
 import type { BoundedContextIR, FieldIR, TypeIR, WorkflowIR } from "../../ir/types/loom-ir.js";
 import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
+import { nestedKey } from "../../util/naming.js";
 import { ref } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
@@ -56,7 +57,7 @@ function storedMembers(
   const inner = leaves(t, ctx);
   if (inner)
     return inner.flatMap((f) =>
-      storedMembers(`${prop}_${f.name}`, f.type, nullable || absent(f), ctx),
+      storedMembers(nestedKey(prop, f.name), f.type, nullable || absent(f), ctx),
     );
   return [nullable ? `${prop}?: ${storedType(t, ctx)} | null` : `${prop}: ${storedType(t, ctx)}`];
 }
@@ -85,7 +86,7 @@ function storedWire(
     ? `{ ${inner
         .map(
           (f) =>
-            `${f.name}: ${storedWire(`${prop}_${f.name}`, f.type, absent(f), optional || inOptional, ctx)}`,
+            `${f.name}: ${storedWire(nestedKey(prop, f.name), f.type, absent(f), optional || inOptional, ctx)}`,
         )
         .join(", ")} }`
     : storedValue(inOptional && !optional ? `${at}!` : at, t, ctx);

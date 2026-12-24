@@ -59,8 +59,8 @@ describe("one name rule", () => {
       ),
     );
     const spec = [...files].find(([path]) => path.startsWith("e2e/") && path.endsWith(".test.ts"));
-    expect(spec?.[1]).toMatch(/__post\(`[^`]*\/history`/);
-    expect(spec?.[1]).toMatch(/__post\(`[^`]*\/all`/);
-    expect(spec?.[1]).toMatch(/__getQuery\(`[^`]*\/docs`/);
+    expect(spec?.[1]).toMatch(/post\(`[^`]*\/history`/);
+    expect(spec?.[1]).toMatch(/post\(`[^`]*\/all`/);
+    expect(spec?.[1]).toMatch(/getQuery\(`[^`]*\/docs`/);
   });
 });

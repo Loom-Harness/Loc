@@ -1,5 +1,6 @@
 import { hasSavePreconditions, observerAppendTargets, observesAt } from "../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
+import type { MembershipRolePlan } from "../../ir/plan/membership-role.js";
 import type {
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
@@ -84,6 +85,8 @@ export function buildRepositoryFile(
   /** The tenant column whose view decides the rows' actors, for the audit store
    *  (`auditEntryActorTenant`). */
   actorTenant?: string,
+  /** `agg` is the system's membership table. */
+  membership?: MembershipRolePlan,
 ): string {
   // The `drizzle-orm` import is derived from the RENDERED BODY at the bottom of
   // this function (`drizzleImportLine`), not from a candidate walk up here.
@@ -180,7 +183,7 @@ export function buildRepositoryFile(
   // expressions.  Same hydration path as the array-return finds; filter is a
   // single `inArray`.
   const findManyByIdsM = findManyByIdsMethod(agg, ctx, filterPred, actorTenant);
-  const saveM = saveMethod(agg, ctx, emitTrace, foreign, crossOrg);
+  const saveM = saveMethod(agg, ctx, emitTrace, foreign, crossOrg, membership);
   // Hard delete — emitted only when the aggregate has a canonical `destroy`
   // (declared or via `crud`), so plain aggregates' repos are unchanged.
   const deleteM = canonicalDestroy(agg) ? deleteMethod(agg, ctx) : null;
