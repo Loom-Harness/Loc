@@ -360,6 +360,11 @@ export const messages = {
     `'scaffold(subdomains: …)' or remove the pages reading it; or host those pages in a ` +
     `separate ui on a frontend deployable whose 'targets:' serves '${p.ctx}'. One frontend ` +
     `reading several backends is not supported yet.`,
+  "loom.ui-aggregate-unserved#picker": (p: Record<string, unknown>) =>
+    `ui '${p.uiName}' renders ${p.forms}, whose picker lists ${p.aggregate} with 'GET ${p.path}', ` +
+    `but '${p.targetName}' serves no such route for frontend deployable '${p.dName}': the ` +
+    `request answers 404. Route the list read in an api '${p.targetName}' serves, or serve one ` +
+    `that 'has routes(of: ${p.subdomain})'.`,
   "loom.ui-aggregate-unserved#no-route": (p: {
     uiName: unknown;
     dName: unknown;
