@@ -131,7 +131,7 @@ describe.each([
 describe("mikroorm relational save — the durable outbox row commits WITH the state", () => {
   it("drains the events before the tx and records the durable ones on its handle", async () => {
     const body = await saveMethod("");
-    const drain = body.indexOf("const pendingEvents = aggregate.pullEvents();");
+    const drain = body.indexOf("const pendingEvents = order.pullEvents();");
     const tx = body.indexOf(".transactional(");
     const record = body.indexOf("this.events.recordDurable?.(pendingEvents, em)");
     const close = body.indexOf("\n    });", tx);

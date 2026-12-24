@@ -1,4 +1,4 @@
-<v-form @submit.prevent='form.handleSubmit(async (vals) => {{{submitBody}}})($event)'{{{testidAttr}}}>
+<v-form @submit.prevent='form.handleSubmit(async (values) => {{{submitBody}}})($event)'{{{testidAttr}}}>
 {{indent}}<div class="d-flex flex-column ga-4">
 {{#each fieldHtmls}}{{../innerIndent}}{{{this}}}
 {{/each}}{{innerIndent}}<v-alert v-if='form.errors["__global"]' role="alert" data-testid="{{errorTestid}}" type="error" variant="tonal" :text='form.errors["__global"]' />

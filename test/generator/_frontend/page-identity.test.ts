@@ -108,7 +108,7 @@ describe("pageEmitPath — lowering's path is authoritative", () => {
       actions: [],
       area: [],
     } as PageIR;
-    expect(pageEmitPath(orphan)).toBe("src/pages/audit_log.tsx");
+    expect(pageEmitPath(orphan)).toBe("src/pages/audit-log.tsx");
     expect(pageEmitPath(orphan, ".vue")).toBe("src/pages/audit_log.vue");
   });
 });

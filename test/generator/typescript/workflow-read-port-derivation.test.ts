@@ -198,7 +198,7 @@ function expectBoundBeforeUse(wf: string, workflowName: string, handle: string, 
     `${workflowName}: '${handle}' is PASSED to the reading service but never CONSTRUCTED — ` +
       `the read port was not derived from this slot. (A plain grep for '${handle}' passes on ` +
       `the broken output; this assertion is what distinguishes a binding from a use.)`,
-  ).toContain(`const ${handle} = new ${repo}(tx, __deferred);`);
+  ).toContain(`const ${handle} = new ${repo}(tx, deferredEvents);`);
   expect(wf, `${workflowName}: '${repo}' is used but never imported`).toContain(
     `import { ${repo} } from `,
   );

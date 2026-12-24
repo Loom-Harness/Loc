@@ -183,7 +183,7 @@ describe("+= / -= in onClick mutations", () => {
       }
     `);
     const content = files.get("web/src/pages/tags.tsx")!;
-    expect(content).toContain('setTags(tags.filter((__v) => __v !== "old"));');
+    expect(content).toContain('setTags(tags.filter((value) => value !== "old"));');
     expect(content).not.toContain('setTags(tags - "old")');
   });
 

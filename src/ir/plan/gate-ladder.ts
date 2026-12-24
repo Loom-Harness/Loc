@@ -239,6 +239,15 @@ export function ladderGates(
   return ladder.flatMap((c) => (c.step === step ? [c.gate] : []));
 }
 
+/** True when a gate at one rung of a ladder reads an operation parameter, so
+ *  whoever checks that rung on its own needs the arguments. */
+export function rungReadsParam(
+  ladder: readonly GateCheck[],
+  step: "requires" | "row-requires",
+): boolean {
+  return ladderGates(ladder, step).some(gateReadsParam);
+}
+
 /** True when a `can_<op>` probe answers `{ allowed: false }` at its
  *  `undecided` rung, whatever the row holds. */
 export function probeUndecided(ladder: readonly CanCheck[]): boolean {

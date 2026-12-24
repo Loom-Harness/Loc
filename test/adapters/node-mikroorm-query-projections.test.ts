@@ -178,15 +178,13 @@ describe("MikroORM query-time projections", () => {
     expect(src).toContain('qb.where({ status: "Confirmed" });');
     // `mapResults: false` — the alias must come back verbatim.
     expect(src).toContain(
-      'await qb.execute<{ orders: unknown; revenue: unknown; avg_lines: unknown }[]>("all", false);',
+      'await qb.execute<{ orders: string | number | null; revenue: string | number | null; avg_lines: string | number | null }[]>("all", false);',
     );
     // One row out, coerced per declared wire type (numeric → string).  money
     // is additionally pinned to the FIXED wire scale (RS-12 / #2549) — the
     // mikro arm shares `coerceAggregate` with the drizzle one, so it gets the
     // same formatting rather than shipping the scale SQL happened to return.
-    expect(src).toContain(
-      'orders: __intWire(row?.orders ?? 0, -2147483648, 2147483647, "orders"),',
-    );
+    expect(src).toContain('orders: intWire(row?.orders ?? 0, -2147483648, 2147483647, "orders"),');
     expect(src).toContain(
       "revenue: new Decimal(row?.revenue ?? 0).toFixed(4, Decimal.ROUND_HALF_EVEN),",
     );

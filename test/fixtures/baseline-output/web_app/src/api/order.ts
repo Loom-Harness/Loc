@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { formNumber } from "../lib/form-text";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { api, ifMatch, seg } from "./client";
+import { api, ifMatch, pathSegment } from "./client";
 
 export const OrderStatusSchema = z.enum(["Draft", "Confirmed", "Shipped", "Cancelled"]);
 
@@ -32,14 +32,14 @@ export const UpdateOrderRequest = z.object({
 }).refine((data: any) => [...data.customerId.trim()].length > 0, { path: ["customerId"], message: "Customer id is required", params: { code: "Orders.Order.rule.customerIdIsRequired", reads: ["customerId"], pointed: true } });
 export type UpdateOrderRequest = z.infer<typeof UpdateOrderRequest>;
 
-export const AllQuery = z.object({
+export const OrderListQuery = z.object({
   page: z.coerce.number().int().min(1).max(1000000).default(1),
   pageSize: z.coerce.number().int().min(1).max(500).default(20),
   sort: z.string().default("id"),
   dir: z.string().default("asc"),
 });
-export type AllQuery = z.infer<typeof AllQuery>;
-export type AllQueryInput = z.input<typeof AllQuery>;
+export type OrderListQuery = z.infer<typeof OrderListQuery>;
+export type OrderListQueryInput = z.input<typeof OrderListQuery>;
 
 export const OrderLineResponse = z.object({
   id: z.string(),
@@ -61,27 +61,27 @@ export type OrderListResponse = z.infer<typeof OrderListResponse>;
 export const OrderPaged = z.object({ items: z.array(OrderResponse), page: z.number().int(), pageSize: z.number().int(), total: z.number().int(), totalPages: z.number().int() });
 export type OrderPaged = z.infer<typeof OrderPaged>;
 
-export function useAllOrders(query: AllQueryInput = {}) {
-  const q = AllQuery.parse(query);
+export function useOrderList(query: OrderListQueryInput = {}) {
+  const params = OrderListQuery.parse(query);
   return useQuery({
-    queryKey: ["orders", "list", q],
+    queryKey: ["orders", "list", params],
     queryFn: async () => {
-      const qs = new URLSearchParams(Object.entries(q).map(([k, v]) => [k, String(v)])).toString();
-      const r = await api.get(`/orders${qs ? "?" + qs : ""}`);
-      return OrderPaged.parse(r);
+      const search = new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)])).toString();
+      const response = await api.get(`/orders${search ? "?" + search : ""}`);
+      return OrderPaged.parse(response);
     },
   });
 }
 
-export function useOrdersOptions() {
+export function useOrderOptions() {
   return useQuery({
     queryKey: ["orders", "options"],
     queryFn: async () => {
       const rows: OrderResponse[] = [];
       for (let page = 1; ; page++) {
-        const r = OrderPaged.parse(await api.get(`/orders?page=${page}&pageSize=500`));
-        rows.push(...r.items);
-        if (page >= r.totalPages) return rows;
+        const batch = OrderPaged.parse(await api.get(`/orders?page=${page}&pageSize=500`));
+        rows.push(...batch.items);
+        if (page >= batch.totalPages) return rows;
       }
     },
   });
@@ -92,69 +92,69 @@ export function useOrderById(id: string | undefined) {
     queryKey: ["orders", id],
     enabled: !!id,
     queryFn: async () => {
-      const r = await api.get(`/orders/${seg(id)}`);
-      return OrderResponse.parse(r);
+      const response = await api.get(`/orders/${pathSegment(id)}`);
+      return OrderResponse.parse(response);
     },
   });
 }
 
 export function useCreateOrder() {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: CreateOrderRequest) => {
-      const r = await api.post(`/orders`, input);
-      return z.object({ id: z.string() }).parse(r);
+      const response = await api.post(`/orders`, input);
+      return z.object({ id: z.string() }).parse(response);
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["orders"] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["orders"] }),
   });
 }
 
 export function useDeleteOrder() {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
-      await api.delete(`/orders/${seg(id)}`);
+      await api.delete(`/orders/${pathSegment(id)}`);
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["orders"] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["orders"] }),
   });
 }
 
 export function useAddLineOrder(id: string) {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: AddLineOrderRequest) => {
-      await api.post(`/orders/${seg(id)}/add_line`, input);
+      await api.post(`/orders/${pathSegment(id)}/add_line`, input);
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["orders", id] });
-      qc.invalidateQueries({ queryKey: ["orders"] });
+      queryClient.invalidateQueries({ queryKey: ["orders", id] });
+      queryClient.invalidateQueries({ queryKey: ["orders"] });
     },
   });
 }
 
 export function useConfirmOrder(id: string) {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: ConfirmOrderRequest) => {
-      await api.post(`/orders/${seg(id)}/confirm`, input);
+      await api.post(`/orders/${pathSegment(id)}/confirm`, input);
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["orders", id] });
-      qc.invalidateQueries({ queryKey: ["orders"] });
+      queryClient.invalidateQueries({ queryKey: ["orders", id] });
+      queryClient.invalidateQueries({ queryKey: ["orders"] });
     },
   });
 }
 
 export function useUpdateOrder(id: string) {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: UpdateOrderRequest) => {
-      const loaded = qc.getQueryData<OrderResponse>(["orders", id]);
-      await api.post(`/orders/${seg(id)}/update`, input, ifMatch(loaded?.rowVersion));
+      const loaded = queryClient.getQueryData<OrderResponse>(["orders", id]);
+      await api.post(`/orders/${pathSegment(id)}/update`, input, ifMatch(loaded?.rowVersion));
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["orders", id] });
-      qc.invalidateQueries({ queryKey: ["orders"] });
+      queryClient.invalidateQueries({ queryKey: ["orders", id] });
+      queryClient.invalidateQueries({ queryKey: ["orders"] });
     },
   });
 }

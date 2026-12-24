@@ -53,7 +53,7 @@ Thirteen macros ship in [`src/macros/stdlib/`](../../src/macros/stdlib/), regist
 |---|---|---|---|
 | `crud` | `aggregate` | `updateOnly: bool = false` | `update(...)` + canonical `create(...)` + `destroy {}` |
 | `softDelete` | `aggregate` | — | `softDelete()` / `restore()` operations |
-| `softDeleteByDefault` | `context` | — | `is softDeletable` + `has softDelete` on every child aggregate |
+| `softDelete` | `context` | — | `is softDeletable` + `has softDelete` on every child aggregate |
 | `dashboard` | `context` | — | one singleton query-time `projection` per aggregate (row count + a sum per numeric/money field, and a per-day series when a date field exists) |
 | `handlers` | `context` | — | the contract records (`command`/`query`/`response`) + a `commandHandler`/`queryHandler` per operation, create, find and get-by-id read, a `can<Op><Agg>` permission query per operation whose gates read no parameter, and an unrouted `List<Aggs>` paged handler per single-table relational aggregate |
 | `pagedHandler` | `context` | `of: Criterion \| Retrieval`, `requires?: Policy` | a paged `queryHandler` over the read-only port (`Agg.all(<read>)`), optionally gated |
@@ -212,14 +212,14 @@ public restore(): void   { this._isDeleted = false; this._deletedAt = null; }
 ```
 ::: end
 
-### `softDeleteByDefault`
+### `softDelete` on a context
 
-`softDeleteByDefault` is the **context-level** convenience: it applies `is softDeletable` to the context (fanning the state + filter to every aggregate) and invokes `softDelete` on each child aggregate. Unfolding it one level shows that fan-out as explicit per-aggregate clauses:
+A macro is looked up by its name and the kind of declaration it is written on. `has softDelete` on a context applies `is softDeletable` to the context (fanning the state + filter to every aggregate) and invokes `softDelete` on each child aggregate. Unfolding it one level shows that fan-out as explicit per-aggregate clauses:
 
 ::: tabs macro
 == written
 ```ddd
-context Billing has softDeleteByDefault {
+context Billing has softDelete {
   aggregate Invoice is optimisticallyConcurrent { number: string }
 }
 ```
@@ -271,14 +271,14 @@ Generating the full system materialises the leaf pages — a Home plus per-aggre
 == react
 ```
 web_app/src/pages/home.tsx
-web_app/src/pages/products/list.tsx     ← useAllProducts(), Table, "New product" button, pager
+web_app/src/pages/products/list.tsx     ← useProductList(), Table, "New product" button, pager
 web_app/src/pages/products/new.tsx
 web_app/src/pages/products/detail.tsx
 ```
 ```tsx
 // pages/products/list.tsx (excerpt) — the List page binds the aggregate's paged findAll hook
 export default function ProductList() {
-  const productAll = useAllProducts({ page: pageNum, pageSize: 10, sort: sortKey, dir: sortDir });
+  const products = useProductList({ page: pageNum, pageSize: 10, sort: sortKey, dir: sortDir });
   return (
     <Stack data-testid="products-list">
       {/* breadcrumbs, title, "New product" → navigate("/products/new") */}
@@ -326,13 +326,13 @@ command RenameProductCommand {
 }
 
 queryHandler GetProductById(query: GetProductByIdQuery): ProductResponse {
-  let o = Product.get(query.id)
-  return o
+  let product = Product.get(query.id)
+  return product
 }
 
 commandHandler RenameProduct(cmd: RenameProductCommand) {
-  let o = Product.get(cmd.id)
-  o.rename(cmd.newName)
+  let product = Product.get(cmd.id)
+  product.rename(cmd.newName)
 }
 ```
 ::: end
@@ -360,8 +360,8 @@ context Sales has handlers {
 == expanded
 ```ddd
 commandHandler CloseOrder(cmd: CloseOrderCommand): Order or Unsettled {
-  let o = Order.get(cmd.id)
-  let r = o.close()
+  let order = Order.get(cmd.id)
+  let r = order.close()
   match r {
     Order v => { return v }
     Unsettled v => { fail v }
@@ -383,7 +383,7 @@ switch (r.type) {
     break;
   }
 }
-if (handlerResult.type === "Unsettled") throw __rollback;   // 409 problem+json, nothing written
+if (handlerResult.type === "Unsettled") throw rollback;   // 409 problem+json, nothing written
 ```
 ::: end
 
@@ -408,8 +408,8 @@ payload CanResult { allowed: bool }
 query CanCloseTicketQuery { id: Ticket id }
 
 queryHandler canCloseTicket(query: CanCloseTicketQuery): CanResult {
-  let o = Ticket.get(query.id)
-  return CanResult { allowed: can o.close() }
+  let ticket = Ticket.get(query.id)
+  return CanResult { allowed: can ticket.close() }
 }
 // on the api, from routes:
 route GET "/tickets/{id}/can_close" send Support.CanCloseTicketQuery
@@ -419,8 +419,8 @@ route GET "/tickets/{id}/can_close" send Support.CanCloseTicketQuery
 ```ts
 // http/deskApi-routes.ts — GET /tickets/{id}/can_close
 const tickets = new TicketRepository(db, events);
-const o = await tickets.getById(id);
-return httpCtx.json(({ allowed: ((!o.closed)) }) as unknown, 200);
+const ticket = await tickets.getById(id);
+return httpCtx.json(({ allowed: ((!ticket.closed)) }) as unknown, 200);
 ```
 ::: end
 
@@ -473,11 +473,11 @@ route GET "/products/projections/cheapest" send Catalog.ListProductByCheapestQue
 // controls; the route's `sort` defaults to "", i.e. the declared order
 request: { query: z.object({ needle: z.string(), page: …, pageSize: …, sort: z.string().default(""), dir: z.string().default("asc") }) },
 …
-const __query = httpCtx.req.valid("query");
-const query = { needle: __query.needle };
+const queryParams = httpCtx.req.valid("query");
+const query = { needle: queryParams.needle };
 if (!(currentUser.role === "staff")) throw new ForbiddenError("Forbidden: Staff()");
 const products = new ProductRepository(db, events);
-const result = await products.pageCheapest(query.needle, __query.page, __query.pageSize, __query.sort, __query.dir);
+const result = await products.pageCheapest(query.needle, queryParams.page, queryParams.pageSize, queryParams.sort, queryParams.dir);
 
 // <context>/product.repository.ts — a whitelisted `sort` wins, else the declared terms + `id`
 const orderBy = Object.hasOwn(sortColumns, sort)
@@ -599,7 +599,7 @@ export default defineMacro({
 });
 ```
 
-The API exposes typed AST factories (`operation`, `param`, `primType`, `boolLit`, `assignStmt`, `nameRef`, `commandHandler`, `route`, `singletonProjection`, `page`, `area`, …) and host-inspection helpers (`writableUpdateFields`, `writableCreateFields`, `aggregatesIn`, `workflowsIn`, `apiReadFields`). A context-, ui-, or api-level macro fans work outward with `invokeMacro(childName, { target })` — the composition pattern `scaffold` and `softDeleteByDefault` use. Inside-out invocation (an aggregate macro reaching up to a context) is refused by the expander's splice-time descendant check (`loom.macro-escapes-host`). The full factory catalogue is [`../macro-api.md`](../macro-api.md).
+The API exposes typed AST factories (`operation`, `param`, `primType`, `boolLit`, `assignStmt`, `nameRef`, `commandHandler`, `route`, `singletonProjection`, `page`, `area`, …) and host-inspection helpers (`writableUpdateFields`, `writableCreateFields`, `aggregatesIn`, `workflowsIn`, `apiReadFields`). A context-, ui-, or api-level macro fans work outward with `invokeMacro(childName, { target })` — the composition pattern `scaffold` and a context `softDelete` use. Inside-out invocation (an aggregate macro reaching up to a context) is refused by the expander's splice-time descendant check (`loom.macro-escapes-host`). The full factory catalogue is [`../macro-api.md`](../macro-api.md).
 
 > **Honest gap — project-local discovery.** The `defineMacro` surface and the registry are built for project-local `.loom/macros/*.ts` modules (the registry doc-comment describes the intended `.ts → .js → load` path), but `bootMacros` only loads the **stdlib** — there is no wired filesystem-discovery loader for `.loom/macros/` in the CLI/LSP boot path today. A new macro must be registered in code (`registerMacro` / the stdlib barrel). Treat custom-macro authoring as the stdlib-extension path, not a drop-in plugin directory, until discovery lands.
 
@@ -607,7 +607,7 @@ The API exposes typed AST factories (`operation`, `param`, `primType`, `boolLit`
 
 `unfold` rewrites a `has X(...)` item into its expanded `.ddd` in place, proving macros are demonstrably sugar. It is reachable as the LSP code action (VS Code "Unfold macro 'X'") and as the transport-neutral toolkit call `unfoldMacro(source, macro, on)` ([`src/api/refactor.ts`](../../src/api/refactor.ts), exposed as the `loom_unfold_macro` agent tool) — it **returns** edits, it does not apply them. There is no dedicated `ddd unfold` CLI subcommand.
 
-It is **one level only**: a composer's `invokeMacro(child, { target })` calls are *not* executed — each becomes a `has <child>(...)` item on its target (the explicit fan-out you saw under `scaffold` and `softDeleteByDefault`), and you drill further by unfolding those children. The macro's directly-returned nodes are printed through the structural printer ([`src/language/print/`](../../src/language/print/)) and inserted before the host's closing `}`, and the host's header is rewritten atomically (the unfolded call removed, any new `has child` or `is capability` items spliced in, the whole header stripped if it ends up empty). The printer's round-trip guarantee means unfolded output re-parses to a working program.
+It is **one level only**: a composer's `invokeMacro(child, { target })` calls are *not* executed — each becomes a `has <child>(...)` item on its target (the explicit fan-out you saw under `scaffold` and a context `softDelete`), and you drill further by unfolding those children. The macro's directly-returned nodes are printed through the structural printer ([`src/language/print/`](../../src/language/print/)) and inserted before the host's closing `}`, and the host's header is rewritten atomically (the unfolded call removed, any new `has child` or `is capability` items spliced in, the whole header stripped if it ends up empty). The printer's round-trip guarantee means unfolded output re-parses to a working program.
 
 A `ui`-target macro also offers **per-page** unfolds — "Unfold page 'Orders / Detail'" ejects one scaffolded page as source and leaves its siblings generated, relying on the same override-by-name merge an explicit `page <Name>` uses. That variant is insert-only: the header is not rewritten.
 

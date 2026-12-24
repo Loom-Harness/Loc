@@ -48,7 +48,7 @@ async function files(design: string): Promise<Map<string, string>> {
 
 describe("react FileUpload — surface (a): in-form File field", () => {
   it("emits a Controller-wrapped file input that uploads + binds the FileRef", async () => {
-    const tsx = (await files("mantine")).get("web/src/pages/new_attachment.tsx")!;
+    const tsx = (await files("mantine")).get("web/src/pages/new-attachment.tsx")!;
     // Wrapped in a Controller bound to the `attachment` field.
     expect(tsx).toContain("<Controller");
     expect(tsx).toContain('name="attachment"');
@@ -63,7 +63,7 @@ describe("react FileUpload — surface (a): in-form File field", () => {
 
   it("uploads to /files across every React pack", async () => {
     for (const design of ["mantine", "shadcn", "mui", "chakra"]) {
-      const tsx = (await files(design)).get("web/src/pages/new_attachment.tsx")!;
+      const tsx = (await files(design)).get("web/src/pages/new-attachment.tsx")!;
       expect(tsx, design).toContain('api.upload("/files", fd)');
     }
   });
