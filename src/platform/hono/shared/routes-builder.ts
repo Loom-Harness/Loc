@@ -2775,14 +2775,10 @@ export function zodFor(t: TypeIR, context: "create-body" | "body" | "query" = "b
   }
   const info = wireTypeInfo(t, "request");
   if (info.isNullable) {
-    // A NULLABLE collection keeps "omitted → null", so the create-body
-    // collection default below must not fire inside it: `legs: Leg[]?` has to
-    // stay able to distinguish "not supplied" from "supplied empty".  Only the
-    // collection default is suppressed — the nullable-bool path is unchanged.
-    const inner = peelNullable(t);
-    const innerContext =
-      context === "create-body" && wireTypeInfo(inner, "request").isCollection ? "body" : context;
-    return nullishZod(zodFor(inner, innerContext));
+    // A NULLABLE type keeps "omitted → null" (D-ABSENCE-MODEL), so neither
+    // create-body default below fires inside it: `legs: Leg[]?` and
+    // `flag: bool?` stay able to say "not supplied".
+    return nullishZod(zodFor(peelNullable(t), context === "create-body" ? "body" : context));
   }
   if (info.isCollection) {
     const arr = `z.array(${zodFor(peelCollection(t), context)})`;
