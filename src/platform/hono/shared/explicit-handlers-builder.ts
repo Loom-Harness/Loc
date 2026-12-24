@@ -668,13 +668,13 @@ function emitPagedRunHandler(
     out.push(`    const ${repoVar} = new ${agg.name}Repository(db, events);`);
     if (historyNeedsPrincipal(ctx.payloads, agg)) {
       out.push(
-        `    const __historyUser = (httpCtx as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser") ?? null;`,
+        `    const __historyUser = (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser") ?? null;`,
       );
     }
     out.push(
       `    const result = await ${reader}(${historyReaderArgs(ctx.payloads, agg, "db", repoVar, id, "__historyUser")}, ${wireVar}.page, ${wireVar}.pageSize);`,
       `    if (!result) ${tsNotFoundThrow(agg.name, id)}`,
-      `    return httpCtx.json(result, 200);`,
+      `    return __c.json(result, 200);`,
       `  },`,
       `);`,
     );
