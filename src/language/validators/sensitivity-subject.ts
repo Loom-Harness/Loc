@@ -6,6 +6,8 @@
 import { AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import {
+  isAggregate,
+  isEntityPart,
   isIdType,
   isProperty,
   isSensitivityClause,
@@ -30,14 +32,24 @@ export function checkSensitivitySubjects(model: Model, accept: ValidationAccepto
   }
 }
 
-/** The `X id` fields of the declaration `field` stands in, which its clause can
- *  name: the field itself, where it is one. */
+/** Roles the runtime writes: the tenant and the editor of a row are seldom whom
+ *  its data is about, so the message does not offer them.  `of createdBy` is
+ *  accepted from an author who means it. */
+const RUNTIME_ROLES: ReadonlySet<string> = new Set(["managed", "token", "internal"]);
+
+/** The references the clause on `field` can name, as an author would: those of
+ *  the declaration it stands in (the field itself, where it is one) and, for a
+ *  contained part, of the aggregate around it. */
 function references(field: Property): string[] {
-  return AstUtils.streamContents(field.$container)
-    .filter(isProperty)
-    .filter((m) => isIdType(m.type?.base))
-    .map((m) => m.name)
-    .toArray();
+  const holder = field.$container;
+  const root = isEntityPart(holder) ? AstUtils.getContainerOfType(holder, isAggregate) : undefined;
+  return [holder, ...(root ? [root] : [])].flatMap((declaration) =>
+    AstUtils.streamContents(declaration)
+      .filter(isProperty)
+      .filter((m) => isIdType(m.type?.base) && !RUNTIME_ROLES.has(m.access ?? ""))
+      .map((m) => m.name)
+      .toArray(),
+  );
 }
 
 /** What to write.  A reference comes first: on a row that names somebody, `of

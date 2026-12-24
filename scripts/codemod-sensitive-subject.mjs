@@ -2,14 +2,14 @@
 // Writes whose data a `sensitive(…)` field is (#7283): `sensitive(pii)` →
 // `sensitive(pii) of this`, where the row can be about nobody else.
 //
-//   node scripts/codemod-sensitive-subject.mjs [--write] [file.ddd …]
+//   node scripts/codemod-sensitive-subject.mjs [--write | --check] [file.ddd …]
 //
 // `of this` is written only where there is one reading: the declaration the
 // field stands in, and the aggregate around it for a contained part, hold no
 // `X id` field.  Every other clause is LISTED, with the references it could
 // name, for a person to decide: a wrong subject puts the wrong person in the
 // audit trail.  A clause that already says `of …` is left alone, so a second run
-// changes nothing.  Dry run by default; with files named, only those are read.
+// changes nothing.  Dry run by default; `--check` exits 1 when a clause is missing; with files named, only those are read.
 //
 // Swept by default: tracked `.ddd` sources and their `.txt` copies, `.ddd` text
 // in string and template literals of `test/**/*.ts` and `web/**/*.ts`, and
@@ -155,3 +155,4 @@ console.log(
   `${total} clause(s) without \`of\`: ${written} in ${edits.size} file(s) ${write ? "now say" : "would say"} \`of this\`, ${listed.length} need a person:`,
 );
 for (const l of listed) console.log(`  ${l}`);
+if (args.includes("--check") && total > 0) process.exitCode = 1;

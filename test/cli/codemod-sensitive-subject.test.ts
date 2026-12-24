@@ -1,7 +1,7 @@
 // `scripts/codemod-sensitive-subject.mjs`: writes `of this` only where there is
 // one reading, lists the rest, and changes nothing on a second run.
 
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -53,5 +53,16 @@ describe("the subject codemod", () => {
     const { text, said } = run(source);
     expect(text).toBe(source);
     expect(said).toContain(`m.ddd:1: ${why}`);
+  });
+
+  it("fails a check while a clause is missing, and writes nothing", () => {
+    const file = join(dir, "check.ddd");
+    const check = () => spawnSync("node", [SCRIPT, "--check", file]).status;
+    const source = "aggregate Patient { name: string sensitive(pii) }";
+    writeFileSync(file, source);
+    expect(check()).toBe(1);
+    expect(readFileSync(file, "utf8")).toBe(source);
+    writeFileSync(file, source.replace("(pii)", "(pii) of this"));
+    expect(check()).toBe(0);
   });
 });

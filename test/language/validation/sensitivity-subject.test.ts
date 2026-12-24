@@ -58,4 +58,25 @@ describe("whose data a sensitive field is", () => {
     const [message] = await missing("event Noted { patient: Patient id sensitive(pii) }");
     expect(message).toContain("`of patient`");
   });
+
+  it("never offers the tenant or the editor of the row, though an author may name them", async () => {
+    const visit = (clause: string) => `aggregate Visit is tenantOwned, attributed has crud {
+      seen: Doctor id managed
+      patient: Patient id
+      note: string sensitive(pii) ${clause} internal
+    }`;
+    const [message] = await missing(visit(""));
+    expect(message).toContain("`of patient`");
+    expect(message).not.toMatch(/tenantId|createdBy|updatedBy|seen/);
+    expect(await missing(visit("of seen"))).toEqual([]);
+  });
+
+  it("offers a contained part the references of its aggregate", async () => {
+    const [message] = await missing(`aggregate Visit has crud {
+      patient: Patient id
+      contains lines: Line[]
+      entity Line { note: string sensitive(pii) internal }
+    }`);
+    expect(message).toContain("`of patient`");
+  });
 });
