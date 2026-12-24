@@ -164,6 +164,10 @@ const RENDERERS: Readonly<Record<MaskPointKind, Readers | LiveRenderers | Waiver
     live: ["src/generator/typescript/event-stream-read.ts"],
     refusedOnFrozen: "read:eventStream@queryHandler",
   },
+  deadLetter: {
+    live: ["src/generator/typescript/emit/schema.ts"],
+    refusedOnFrozen: "aggregate:builtin@context",
+  },
   eventFrame: {
     deferred: "live-event frames relay the event with no mask; phase ⑦ refuses a masked one",
     reviewUntil: "2027-03-31",
@@ -175,6 +179,33 @@ const RENDERERS: Readonly<Record<MaskPointKind, Readers | LiveRenderers | Waiver
  *  the record it serializes. */
 const REDACTS =
   /\bresponseMaskPlan\b|\bmaskUnless\b|\bmaskedHistoryFields\b|\bprojectionRowMasks\b|\beventPayloadMasks\b/;
+
+/** The points that answer a stored event, whose renderers also leave out the
+ *  fields no read discloses. */
+const STORED_EVENT_POINTS: readonly MaskPointKind[] = ["eventStream", "deadLetter"];
+const LEAVES_OUT = /\beventHiddenFields\b|\bforApiRead\b/;
+
+/** What a live emitter reads a stored event for. */
+type StoredEventReader =
+  /** Rebuilds the row or the state its events describe. */
+  | "folds"
+  /** Hands the event to its listener. */
+  | "delivers"
+  /** Answers a caller: a mask point's renderer. */
+  | "answers";
+
+/** Emitted code that reads a stored event: an event log's row (`rowToEvent`,
+ *  `r.data`), an outbox row's `payload`, or a column of one. */
+const READS_STORED_EVENT = /\browToEvent\(|\brow\.payload\b|\.hiddenKeys\b/;
+
+const STORED_EVENT_READERS: Readonly<Record<string, StoredEventReader>> = {
+  "src/generator/typescript/emit/mikroorm-event-sourced.ts": "folds",
+  "src/generator/typescript/emit/schema.ts": "answers",
+  "src/generator/typescript/event-stream-read.ts": "answers",
+  "src/generator/typescript/repository-eventsourced-builder.ts": "folds",
+  "src/platform/hono/shared/workflow-builder.ts": "delivers",
+  "src/platform/hono/shared/workflow-eventsourced-builder.ts": "folds",
+};
 
 /** The backends that take new rendering. */
 const LIVE_BACKENDS = backendPlatformNames().filter((p) => factsFor(p)?.frozen === false);
@@ -254,8 +285,28 @@ describe("mask-point census: the plan decides where masks apply", () => {
       for (const f of "live" in r ? r.live : r.readers) {
         if (!fs.existsSync(path.join(REPO_ROOT, f))) problems.push(`${kind}: ${f} does not exist`);
         else if (!REDACTS.test(code(f))) problems.push(`${kind}: ${f} renders no redaction`);
+        else if (STORED_EVENT_POINTS.includes(kind) && !LEAVES_OUT.test(code(f))) {
+          problems.push(`${kind}: ${f} answers the fields no read discloses`);
+        }
       }
     }
     expect(problems, problems.join("\n")).toEqual([]);
+  });
+
+  it("stored events: every live emitter that reads one says what for", () => {
+    const files = ["src/generator/typescript", "src/platform/hono"].flatMap(sourceFiles);
+    expectReach("live emitters", files.length, 100);
+    const readers = files.filter((f) => READS_STORED_EVENT.test(code(f)));
+    expect(
+      readers,
+      "a reader that answers a caller is a mask point's renderer; list it with its role",
+    ).toEqual(Object.keys(STORED_EVENT_READERS).sort());
+    const answering = STORED_EVENT_POINTS.flatMap((kind) => {
+      const r = RENDERERS[kind];
+      return "live" in r ? r.live : [];
+    });
+    expect(
+      Object.keys(STORED_EVENT_READERS).filter((f) => STORED_EVENT_READERS[f] === "answers"),
+    ).toEqual(answering.sort());
   });
 });

@@ -21,9 +21,9 @@
 //   - `projectionRows` — a folded projection's own rows;
 //   - `workflowInstance` — a workflow's instance rows;
 //   - `eventStream` — an event-sourced row's stored events, read as a page;
-//   - `eventFrame` — an event relayed on the live-events stream;
-//   - a dead letter's `payload` — an event's stored wire, redacted per event
-//     by `eventPayloadMasks`.
+//   - `deadLetter` — a parked delivery's `payload`, the event's stored wire,
+//     redacted per event by `eventPayloadMasks`;
+//   - `eventFrame` — an event relayed on the live-events stream.
 //
 // A value that leaves with no principal (a log line, an exception's text) is
 // the inspect sink, decided per field by `fieldRedactedInInspect`.
@@ -66,7 +66,11 @@ type MaskPlace =
   | { readonly kind: "projectionRows"; readonly context: string; readonly projection: string }
   | { readonly kind: "workflowInstance"; readonly context: string; readonly workflow: string }
   | { readonly kind: "eventStream"; readonly context: string; readonly aggregate: string }
-  | { readonly kind: "eventFrame"; readonly context: string; readonly event: string };
+  | {
+      readonly kind: "eventFrame" | "deadLetter";
+      readonly context: string;
+      readonly event: string;
+    };
 
 export type MaskPointKind = MaskPoint["kind"];
 
