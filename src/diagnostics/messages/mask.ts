@@ -98,6 +98,10 @@ export const messages = {
   "loom.mask-flow#secret-order": (p: { unit: unknown; via: unknown }) =>
     `'${p.unit}' sorts rows by the \`secret\` field '${p.via}', and the order tells its values. Sort by ` +
     `another field.`,
+  "loom.mask-flow#stored-event": (p: { unit: unknown; via: unknown }) =>
+    `'${p.unit}' filters or sorts dead letters by their \`payload\`. The database compares the event as ` +
+    `stored, with '${p.via}', which not everyone who may list dead letters may read, so the answer ` +
+    `tells its value. Use another field, such as \`type\` or \`deadAt\`.`,
   "loom.mask-exposed#masked": (p: { vias: unknown }) =>
     `\`exposed(…)\` lets a value computed from '${p.vias}' leave here for readers who may not read that.`,
   "loom.mask-exposed#asked":
