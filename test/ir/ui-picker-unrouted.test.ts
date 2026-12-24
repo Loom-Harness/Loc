@@ -57,12 +57,12 @@ describe("a form picker over an unrouted list", () => {
       sys(routes, "CreateForm { RunApi.createRun }")
         .replace(
           "  api RunApi ",
-          "  subdomain Z { context Others { aggregate Flow { label: string } } }\n  api RunApi ",
+          "  subdomain Z { context Others has handlers { aggregate Flow has crud { label: string  derived display: string = label } } }\n  api OtherApi has routes(of: Z)\n  api RunApi ",
         )
         .replace(
           "  deployable w ",
           `  resource st3 { for: Others, kind: state, use: pg }
-  deployable d2 { platform: node contexts: [Others] dataSources: [st3] port: 8082 }
+  deployable d2 { platform: node contexts: [Others] dataSources: [st3] serves: OtherApi port: 8082 }
   deployable w `,
         );
     const errors = async (routes: string) =>
