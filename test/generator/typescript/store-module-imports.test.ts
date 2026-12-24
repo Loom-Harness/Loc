@@ -1,3 +1,4 @@
+// Holds D-STORES (docs/decisions/D-STORES.md).
 // The node output map refuses a table, and the handle that queries it, outside a
 // store module.  `UNCONVERTED` names the modules still waiting for their store
 // (#7878); it only shrinks, so an entry no generated app needs fails here.
