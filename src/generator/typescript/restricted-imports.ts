@@ -180,6 +180,13 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     why: "only a store or a gates module takes the whole `work` back",
   },
   {
+    // What a store knows about a row it holds; a body asks the store instead.
+    from: kit("row"),
+    names: ["storedRow", "isStored"],
+    only: ["store"],
+    why: "only a store module (`*.store.ts`, `*.repository.ts`) says whether a row is stored",
+  },
+  {
     // The tables themselves, and the barrels that join each context's.  A type
     // import types the database handle in modules that only pass it on.
     from: (module) => /(^|\/)(schema|entities)$/.test(module),

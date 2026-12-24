@@ -21,8 +21,9 @@
 // A request start that is not `transactional` loads before its transaction opens
 // (`workflowWritePoint`), so its load holds nothing.
 //
-// `all` and `get` answer what is STORED for a state row, and the folded state for
-// a stream; the instance's serializer (`instance-wire.ts`) takes exactly these.
+// Every read (`all`, `get`, `load`) answers the state a body computes with, a
+// `money` as a `Decimal` and a value object as itself, for a state row and a stream
+// alike; the instance's serializer takes exactly this.
 
 import { ref } from "../../../generator/_imports/symbol.js";
 import { refType, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
@@ -343,7 +344,7 @@ function rowStore(
   args: WorkflowStoreArgs,
 ): string[] {
   const { usingMikro } = args;
-  const type = N.type(wf.name);
+  const _type = N.type(wf.name);
   const state = stateTypeName(wf);
   const table = `schema.${tsTableConst(wf.name)}`;
   const rowClass = mikroWorkflowRowClass(wf);
@@ -385,19 +386,29 @@ function rowStore(
   const list = usingMikro
     ? `await conn.find(${rowClass}, {${scope ? ` ${tenant}: { $in: tenants } ` : ""}})`
     : `await conn.select().from(${table})${scope ? `.where(${T.inArray}(${table}.${tenant}, tenants))` : ""}`;
+  // What every read answers for a `row` it found: the state a body computes with.
+  const fromRow = codec.map((f) => `${f.name}: ${hydrateFieldExpr(f, "row", ctx)}`).join(", ");
+  const inState = fromRow === "" ? kept : `{ ...${scope ? "own" : "row"}, ${fromRow} }`;
   const instances = !wf.instanceWireShape
     ? []
     : [
-        `export type ${type}Stored = ${less(usingMikro ? rowClass : `typeof ${table}.$inferSelect`, tenant ? JSON.stringify(tenant) : "")};`,
-        "",
         ...instancesHead(wf, scope, args),
-        `    async all(): Promise<${type}Stored[]> {`,
+        `    async all(): Promise<${state}[]> {`,
         `      const rows = ${list};`,
-        scope
-          ? `      return rows.map(({ ${tenant}: _tenant, ...own }) => own);`
-          : "      return rows;",
+        ...(scope
+          ? [
+              "      return rows.map((row) => {",
+              ...own.map((l) => `        ${l}`),
+              `        return ${inState};`,
+              "      });",
+            ]
+          : [
+              inState === "row"
+                ? "      return rows;"
+                : `      return rows.map((row) => (${inState}));`,
+            ]),
         "    },",
-        `    async get(key: string): Promise<${type}Stored | undefined> {`,
+        `    async get(key: string): Promise<${state} | undefined> {`,
         // A key can name the caller's own instance and a tenant-less one; the
         // empty name sorts last.
         ...(scope && usingMikro
@@ -411,14 +422,13 @@ function rowStore(
             ).map((l) => `      ${l}`)),
         "      if (!row) return undefined;",
         ...own.map((l) => `      ${l}`),
-        `      return ${scope ? "own" : "row"};`,
+        `      return ${inState};`,
         "    },",
         "  };",
         "}",
         "",
       ];
 
-  const fromRow = codec.map((f) => `${f.name}: ${hydrateFieldExpr(f, "row", ctx)}`).join(", ");
   // A value object's own name is no column.
   const objects = codec.map((f) => f.name).filter((n) => !stored.some((e) => e.fieldName === n));
   const toRow = [
@@ -436,7 +446,7 @@ function rowStore(
     ...read(...at("tenant")).map((l) => `      ${l}`),
     "      if (!row) return undefined;",
     ...own.map((l) => `      ${l}`),
-    `      return ${fromRow === "" ? kept : `{ ...${scope ? "own" : "row"}, ${fromRow} }`};`,
+    `      return ${inState};`,
     "    },",
     ...(scope
       ? [
