@@ -434,6 +434,10 @@ auth {
 }
 \`\`\`
 
+\`docker compose up\` then brings a dev Keycloak with a \`demo\`/\`demo\` user, at
+\`http://keycloak.localhost:8081\` on a node backend; if your browser does not
+resolve that name (Safari), add \`127.0.0.1 keycloak.localhost\` to \`/etc/hosts\`.
+
 An \`auth\` block is **deny-by-default** unless it says otherwise: every
 client-reachable command (operations, creates, destroys, workflow starters and
 handlers) and every *declared* read (repository finds, projections) must carry
@@ -475,7 +479,9 @@ authorization layer (\`permissions\`, \`policy\`, \`mask unless\`).
 /** README § for `--template tenant`, which ships signed-in. */
 const TENANT_README_SECTION = `## Sign in
 
-The stack includes a development Keycloak (port 8081).  Sign in at the
+The stack includes a development Keycloak, at \`http://keycloak.localhost:8081\`
+on a node backend; if your browser does not resolve that name (Safari), add
+\`127.0.0.1 keycloak.localhost\` to \`/etc/hosts\`.  Sign in at the
 frontend as one of these (each password is the user name):
 
 | User | Organization | \`manage\` permission |

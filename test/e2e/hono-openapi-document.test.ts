@@ -53,6 +53,28 @@ describe.skipIf(!ENABLED)("node: the served OpenAPI document", () => {
     expect(schemas.FileRef.type).toBe("object");
   }, 600_000);
 
+  it("serves a hand-written route's declared status, answer schema and optional defaults", async () => {
+    const { doc } = await extractHonoOpenApi(
+      readFileSync(
+        new URL("../fixtures/corpus/route-declared-answers.ddd", import.meta.url),
+        "utf8",
+      ).replace("__PLATFORM__", platformSource("node")),
+    );
+    type Op = {
+      parameters: { name: string; required?: boolean }[];
+      responses: Record<string, { content: Record<string, { schema: unknown }> }>;
+    };
+    const publish = doc.paths["/api/publish"].post as unknown as Op;
+    expect(Object.keys(publish.responses)).toContain("201");
+    expect(Object.keys(publish.responses)).not.toContain("200");
+    const quote = doc.paths["/api/quote"].get as unknown as Op;
+    expect(quote.parameters.filter((p) => p.required).map((p) => p.name)).toEqual([]);
+    expect(quote.responses["200"].content["application/json"].schema).toMatchObject({
+      type: "object",
+      required: ["total", "tones", "prices", "open"],
+    });
+  }, 600_000);
+
   it("is constructible with no verifier, no OIDC env, no database", async () => {
     await withHonoProject(OIDC_SYSTEM, (dir) => {
       const { doc } = readServedDocument(dir);
