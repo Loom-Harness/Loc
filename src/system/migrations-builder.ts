@@ -1466,6 +1466,7 @@ function diffTable(
           name: target,
           from: c.type,
           to: nextCol.type,
+          ...wrapsIntoList(c.type, nextCol.type),
         });
       }
       if (c.default !== nextCol.default) {
@@ -1525,6 +1526,7 @@ function diffTable(
         name: c.name,
         from: p.type,
         to: c.type,
+        ...wrapsIntoList(p.type, c.type),
       });
     }
     if (p.default !== c.default) {
@@ -2883,7 +2885,8 @@ export function applyDestructivePolicy(
       // rounds >4-dp rows and errors past 15 integer digits, and pre-#2575
       // columns hold exactly such rows (#2549) — so that one-time catch-up is
       // a deliberate, reviewed `--allow-destructive` step, not a silent one.
-      (s.op === "alterColumnType" && !decimalBoundWidens(s.from, s.to)) ||
+      // Wrapping a scalar into a one-element list cannot fail either.
+      (s.op === "alterColumnType" && !s.wrap && !decimalBoundWidens(s.from, s.to)) ||
       (isBlockingNotNullAdd(s) && !addsFirstDiscriminator(s)) ||
       // A foreign key on stored rows fails the migration at the first one
       // naming a row that does not exist.
@@ -5629,6 +5632,11 @@ function idColumnType(): ColumnType {
 // ---------------------------------------------------------------------------
 // Diff helpers
 // ---------------------------------------------------------------------------
+
+/** The `wrap` stamp of a type change from a scalar to a list of that scalar. */
+function wrapsIntoList(from: ColumnType, to: ColumnType): { wrap?: true } {
+  return to.kind === "array" && columnTypeEqual(from, to.inner) ? { wrap: true } : {};
+}
 
 function columnTypeEqual(a: ColumnType, b: ColumnType): boolean {
   if (a.kind !== b.kind) return false;

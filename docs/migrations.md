@@ -761,6 +761,9 @@ columns: generation 1 adds the new column and fills it from the old
 (`Order.totalCents = total * 100`); generation 2 drops the old column
 (destructive-gated, deliberate). An in-place `alterColumnType` keeps the
 blind `USING col::type` cast — Postgres fails loudly on impossible casts.
+A scalar that becomes a list of the same type (`note: string` →
+`note: string[]`) is not cast but wrapped: each stored value becomes a
+one-element list, NULL stays NULL, and no flag is needed.
 
 **TPH concrete renames.** Renaming a TPH concrete changes no DDL, but its
 rows keep the old `kind` discriminator — the rename cascade emits a ledgered

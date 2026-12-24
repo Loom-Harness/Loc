@@ -5,6 +5,7 @@ import { renderPgStep } from "../../src/generator/sql-pg.js";
 import { systemTablesOf } from "../../src/ir/plan/system-tables.js";
 import type {
   ColumnShape,
+  ColumnType,
   MigrationStep,
   SchemaSnapshot,
   TableShape,
@@ -2650,6 +2651,39 @@ system Shop {
     })[0]!;
     expect(out.steps.some((s) => s.op === "dropTable" && s.name === "orders")).toBe(true);
     expect(out.steps.some((s) => s.op === "renameTable" && s.from === "orders")).toBe(false);
+  });
+});
+
+describe("a scalar that becomes a list of itself", () => {
+  const TEXT = { kind: "text" } as const;
+  const one = (type: ColumnType): SchemaSnapshot => ({
+    schemaVersion: 1,
+    tables: [
+      {
+        name: "carts",
+        ownerModule: "Orders",
+        columns: [{ name: "note", type, nullable: true }],
+        primaryKey: [],
+        foreignKeys: [],
+        indexes: [],
+      },
+    ],
+  });
+  const open = { allowDestructive: false, module: "Orders" };
+
+  it("wraps each value, and needs no acknowledgement", () => {
+    const base = one(TEXT);
+    const steps = diffSchema(base, one({ kind: "array", inner: TEXT }));
+    expect(applyDestructivePolicy(steps, base, open).map(renderPgStep)).toEqual([
+      'ALTER TABLE "carts" ALTER COLUMN "note" TYPE TEXT[] ' +
+        'USING CASE WHEN "note" IS NULL THEN NULL ELSE ARRAY["note"]::TEXT[] END;',
+    ]);
+  });
+
+  it("a list of another type is still a cast, and refused", () => {
+    const base = one(TEXT);
+    const steps = diffSchema(base, one({ kind: "array", inner: { kind: "int" } }));
+    expect(() => applyDestructivePolicy(steps, base, open)).toThrow(MigrationDestructiveError);
   });
 });
 

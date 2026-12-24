@@ -363,6 +363,10 @@ export type MigrationStep =
       name: string;
       from: ColumnType;
       to: ColumnType;
+      /** A scalar became a list of the same type: each stored value becomes a
+       *  one-element list.  Recorded with the step, so an entry recorded
+       *  without it renders unchanged. */
+      wrap?: true;
     }
   // A column's DEFAULT changed (added, removed, or its literal edited) with
   // the column's type/nullability unchanged — without this step a `.ddd`
