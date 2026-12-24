@@ -26,6 +26,7 @@ import type {
   CommandHandlerIR,
   QueryHandlerIR,
 } from "../../../ir/types/loom-ir.js";
+import { aggregatesHaveUniqueKeys } from "../../../ir/util/aggregate-flags.js";
 import { wireCode, wireFixedDetail, wireStatus, wireTitle } from "../../../ir/util/wire-policy.js";
 import { writesCanTripDanglingReference } from "./dangling-reference.js";
 import { nodeHasDomainFloorAnswer } from "./domain-floor.js";
@@ -74,7 +75,7 @@ export function errorLadderLines(scope: ErrorLadderScope): string[] {
     contexts.flatMap((c) => c.aggregates),
     aggregates,
   );
-  const hasUniqueKeys = aggregates.some((a) => (a.uniqueKeys?.length ?? 0) > 0);
+  const hasUniqueKeys = aggregatesHaveUniqueKeys(aggregates);
   const canConflict = aggregates.some((a) => aggregateCanConflict(a));
   const floorAnswer = contexts.some(nodeHasDomainFloorAnswer);
 

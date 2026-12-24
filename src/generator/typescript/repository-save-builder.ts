@@ -8,6 +8,7 @@
 
 import { rowVersionGuarded } from "../../ir/enrich/version-check.js";
 import { hasSavePreconditions, observesAt } from "../../ir/plan/index.js";
+import type { MembershipRolePlan } from "../../ir/plan/membership-role.js";
 import { rowScopeDiscriminator } from "../../ir/plan/row-scope.js";
 import type {
   BoundedContextIR,
@@ -27,17 +28,18 @@ import {
 } from "../../ir/util/value-collections.js";
 import { builtinDescriptor, runtimeTableStore } from "../../util/builtin-aggregates.js";
 import { lines } from "../../util/code-builder.js";
-import { nestedKey, plural } from "../../util/naming.js";
+import { nestedKey } from "../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { PERSISTED_NAME } from "../../util/save-precondition.js";
 import { jsGlobal } from "../_imports/ts.js";
 import { numericEncode } from "../_numeric/target.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
-import { DOMAIN_NAMES, TS_RUNTIME } from "../_symbols/plan.js";
+import { DOMAIN_NAMES, TS_RUNTIME, tsTableConst } from "../_symbols/plan.js";
 import { aggregateIsAudited, stampInsertCall, stampUpdateCall } from "./emit/audit-stamp.js";
 import { observerStep } from "./emit/observe.js";
 import { camelizeSnake } from "./emit/schema.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
+import { inviteGuardLines } from "./invite-guard.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
 import { tsProvSibling } from "./prov-names.js";
 import { type ForeignProbe, refAdmissionLines, refPortLines } from "./ref-admission.js";
@@ -120,7 +122,7 @@ function valueCollectionSyncLines(
 function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: boolean): string[] {
   // Under TPH the upsert targets the shared base table; non-TPH aggregates
   // resolve to their own table (byte-identical output).
-  const tableName = N.stem(plural(tableOwnerName(agg, ctx.aggregates)));
+  const tableName = tsTableConst(tableOwnerName(agg, ctx.aggregates));
   // Diff-sync one containment level and RECURSE into each part's own nested
   // containments.  `ownerExpr`/`ownerIdExpr` are the domain object holding this
   // collection and its id — child rows are reconciled against the DB rows whose
@@ -138,7 +140,7 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
   ): string[] => {
     const part = agg.parts.find((p) => p.name === c.partName);
     if (!part) return [];
-    const childTable = N.stem(plural(part.name));
+    const childTable = tsTableConst(part.name);
     const cap = N.type(c.name);
     // Two containments may hold the same part, so the names are numbered here
     // and settled by `spellLocals`.
@@ -343,6 +345,9 @@ export function saveMethod(
   /** An operation of `agg` raises events in another tenant
    *  (`aggregateCrossOrgEmits`): the save checks them and keeps their tenant. */
   crossOrg = false,
+  /** `agg` is the system's membership table: a new pending row is checked
+   *  against the tenant's rows for its address. */
+  membership?: MembershipRolePlan,
 ): string {
   if (agg.builtin && runtimeTableStore(agg.name)) return builtinSaveMethod(agg, ctx);
   // Inner body of the save transaction at 6-space indent.  Built into a
@@ -350,7 +355,11 @@ export function saveMethod(
   // tx_* logs without duplicating the body.
   // Reference admission (ref-admission.ts) runs first, so a refused reference
   // rolls the transaction back before anything is written.
-  const body = [...refAdmissionLines(agg, ctx, foreign), ...saveTxBody(agg, ctx, emitTrace)];
+  const body = [
+    ...(membership ? inviteGuardLines(membership) : []),
+    ...refAdmissionLines(agg, ctx, foreign),
+    ...saveTxBody(agg, ctx, emitTrace),
+  ];
   // A versioned aggregate's save accepts the client's expected version
   // (threaded from the route's `If-Match` header) as an optional second
   // arg — optional so every other mutate route, which only ever loaded
@@ -390,7 +399,7 @@ export function saveMethod(
     ...drainLines,
     ...observe.before,
     versioned && savedVersionDecl("    "),
-    ...refPortLines(foreign),
+    ...refPortLines(agg, ctx, foreign, "drizzle"),
     emitTrace
       ? [
           `    ${renderHonoStoreLogCall("txBegin", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,

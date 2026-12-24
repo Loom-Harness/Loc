@@ -72,7 +72,7 @@ import { explicitRouteSlot } from "../util/api-surface.js";
 import { aggServesHistory, buildHistoryFind } from "../util/audit-history.js";
 import { declaredResponseFor } from "../util/declared-response.js";
 import { isTpcConcrete, isTphConcrete } from "../util/inheritance.js";
-import { membershipAggregateOf } from "../util/membership-aggregate.js";
+import { MEMBERSHIP_ACTIVE_KEY, membershipAggregateOf } from "../util/membership-aggregate.js";
 import { nullSafeFilter } from "../util/null-safe-filter.js";
 import { pagedRunFindName, pagedRunReadsList, pagedRunStmt } from "../util/paged-run.js";
 import { responseWireFor } from "../util/response-wire.js";
@@ -398,6 +398,7 @@ function enrichSystem(
     // and write scope (`policy-scopes.ts`); deny then ANDs on top, so it wins.
     .map((m) => applyPolicyScopes(m, sys))
     .map((m) => applyRegistryMemberRead(m, sys))
+    .map((m) => applyMembershipActiveKey(m, sys))
     .map((m) => applyPolicyDenies(m))
     // The bundled dev Keycloak's demo tenant gets a first-boot registry row
     // whose id is the demo user's tenancy claim (#26).  See `demo-tenant.ts`.
@@ -706,6 +707,28 @@ function applyRegistrySelfScope(m: EnrichedSubdomainIR, sys: SystemIR): Enriched
         };
       }),
     })),
+  };
+}
+
+/** The membership table's partial unique key: one active membership of a
+ *  person in a tenant. */
+function applyMembershipActiveKey(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdomainIR {
+  const membership = membershipAggregateOf(sys);
+  if (!membership) return m;
+  return {
+    ...m,
+    contexts: m.contexts.map((c) =>
+      c.name !== membership.context.name
+        ? c
+        : {
+            ...c,
+            aggregates: c.aggregates.map((a) =>
+              a.name === membership.aggregate.name
+                ? { ...a, activeUniqueKey: MEMBERSHIP_ACTIVE_KEY }
+                : a,
+            ),
+          },
+    ),
   };
 }
 

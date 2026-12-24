@@ -77,6 +77,7 @@ describe("a restricted name", () => {
 
   it.each([
     ["  public import(code: string): void {}"],
+    ["    async import(_import) {\n    },"],
     ["  public require(): void {}"],
     ["order.import(code);"],
     ["export function require(n: number) {}\nexport function twice(n: number) { require(n); }"],

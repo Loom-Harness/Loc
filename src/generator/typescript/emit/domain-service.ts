@@ -36,7 +36,12 @@ import { readReposForOperation } from "../../../ir/util/domain-service-read-repo
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { refType, tsImportSlot, tsNamed } from "../../_imports/ts.js";
-import { DOMAIN_NAMES, tsServiceOpFn, tsServiceSiblingScope } from "../../_symbols/plan.js";
+import {
+  DOMAIN_NAMES,
+  tsRepoHandle,
+  tsServiceOpFn,
+  tsServiceSiblingScope,
+} from "../../_symbols/plan.js";
 import { aggregateModule, barrel, NODE_MODULES } from "../layout.js";
 import { renderTsType, type TsRenderContext } from "../render-expr.js";
 import { MODULE_TYPES } from "../render-module-expr.js";
@@ -108,7 +113,7 @@ function renderOperation(
   // Promise.
   const typeText = (t: TypeIR): string => serviceType(t, ctx);
   const ports = readReposForOperation(op);
-  const portParams = ports.map((p) => `${lowerFirst(p.repo)}: ${repoPortRef(p.aggregate)}`);
+  const portParams = ports.map((p) => `${tsRepoHandle(p.repo)}: ${repoPortRef(p.aggregate)}`);
   const userParams = op.params.map(
     (p) => `${DOMAIN_NAMES.ts.binding(p.name)}: ${typeText(p.type)}`,
   );
