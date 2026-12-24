@@ -119,9 +119,10 @@ export function validateE2ERouteContract(
   // complaint about an already-refused call is the double-report this packet
   // exists to remove, not to add to.  The same gate covers the RESPONSE half:
   // a call with no route has no response body either.
-  warnFrozenHistoryRead(test, target, contexts, source, diags);
+  const { statements } = test;
+  warnFrozenHistoryRead(statements, target, contexts, source, diags);
   const routed = new Set<string>();
-  for (const call of collectMagicCalls(test.statements, "api")) {
+  for (const call of collectMagicCalls(statements, "api")) {
     if (!checkApiVerb(call, contexts, apis, source, diags)) continue;
     routed.add(`${call.slug}.${call.verb}`);
     // A projection read — the renderer's first arm for `byKey` / `list`.
@@ -150,7 +151,7 @@ export function validateE2ERouteContract(
   // single-`magicId` walk: only there does the body actually lower to page
   // objects, so only there is "drives no page object" the right complaint.
   if (test.kind === "ui") {
-    for (const call of collectMagicCalls(test.statements, "ui")) {
+    for (const call of collectMagicCalls(statements, "ui")) {
       checkUiVerb(call, contexts, source, diags);
     }
   }
@@ -161,14 +162,14 @@ export function validateE2ERouteContract(
  *  trail as a list.  Only a read whose answer the test uses is meant: a
  *  refusal (`toThrow(403)`) has no body to differ in. */
 function warnFrozenHistoryRead(
-  test: TestE2EIR,
+  statements: readonly TestStmtIR[],
   target: SystemIR["deployables"][number],
   contexts: BoundedContextIR[],
   source: string,
   diags: LoomDiagnostic[],
 ): void {
   if (factsFor(target.platform)?.frozen !== true) return;
-  const answered = test.statements.filter((s) => s.kind !== "expect-throws");
+  const answered = statements.filter((s) => s.kind !== "expect-throws");
   for (const call of collectMagicCalls(answered, "api")) {
     if (call.verb !== "history") continue;
     const found = resolveAggregate(call.slug, contexts);
