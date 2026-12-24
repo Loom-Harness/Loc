@@ -156,10 +156,15 @@ describe("the scopes of the workflow, membership, history and partner stores", (
       nodeAppsOf(from).flatMap(droppedScopes).join("\n");
     expect(dropped(files)).toBe("");
     const text = files.get(store)!;
-    const edited = text.replace(", scope ?? undefined))", "))");
-    expect(edited, "the edit finds its place").not.toBe(text);
-    expect(dropped(new Map([...files, [store, edited]]))).toMatch(
-      /IgnoringTenantOwned: entryStreamScope/,
-    );
+    // `all` hands the scope over itself, beside the reader's own default.
+    const handed = text.replace("await this._loadAll()", "await this._loadAll(entryStreamScope())");
+    expect(handed, "the edit finds its place").not.toBe(text);
+    expect(dropped(new Map([...files, [store, handed]]))).toBe("");
+    const edited = handed.replace(", scope ?? undefined))", "))");
+    expect(edited, "the edit finds its place").not.toBe(handed);
+    expect(dropped(new Map([...files, [store, edited]])).split("\n")).toEqual([
+      "journal/entry.repository.ts#_loadAll: entryStreamScope",
+      "journal/entry.repository.ts#findAll: entryStreamScope",
+    ]);
   });
 });

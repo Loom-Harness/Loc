@@ -47,11 +47,7 @@ import {
 } from "../../../generator/_workflow/stmt-target.js";
 import { tsTodayCalendarDate } from "../../../generator/typescript/codec-spelling.js";
 import type { OpFragment } from "../../../generator/typescript/emit/aggregate.js";
-import {
-  historyNeedsPrincipal,
-  historyReaderArgs,
-  historyReaderName,
-} from "../../../generator/typescript/emit/audit-history.js";
+import { historyReaderRef } from "../../../generator/typescript/emit/history-query.js";
 import {
   HISTORY_ROWS_OF,
   historyRowOf,
@@ -63,13 +59,10 @@ import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { openRepository } from "../../../generator/typescript/open-repository.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import {
-  needsWireProjection,
   RAW_INSTANT_FN,
-  rawDecimalFields,
   rawFileFields,
   rawInstantFields,
   rawRowWireExpr,
-  rawRowWireObject,
   renderRawInstantHelper,
 } from "../../../generator/typescript/raw-row-wire.js";
 import {
@@ -286,7 +279,6 @@ import {
   obsModule,
   repositoryModule,
   resourceModule,
-  routesModule,
 } from "../../../generator/typescript/layout.js";
 import {
   DELIVERY_ENVELOPE,
@@ -1108,8 +1100,8 @@ export function buildWorkflowsFile(
     ? [MIKRO_OUTBOX_ROW_CLASS]
     : [];
   // The provenance flush's row entity lookup under MikroORM.
-  const provenanceRowReferenced = new RegExp(`\\b${HISTORY_ROWS_OF.provenance}\\b`).test(bodyStr)
-    ? [HISTORY_ROWS_OF.provenance]
+  const provenanceRowReferenced = new RegExp(`\\b${HISTORY_ROWS_OF}\\b`).test(bodyStr)
+    ? [HISTORY_ROWS_OF]
     : [];
   const entityImports = [...outboxRowReferenced, ...provenanceRowReferenced];
   if (entityImports.length > 0)
@@ -1292,8 +1284,8 @@ function renderProvFlush(
     ls.push(`${indent}for (const __entry of ${save.name}.drainLineage()) {`);
     ls.push(
       usingMikro
-        ? `${indent}  await ${dbHandle}.insert(${historyRowOf("provenance", historyContextOf(save.aggName), save.aggName)}, {`
-        : `${indent}  await ${dbHandle}.insert(${historyTableOf("provenance", historyContextOf(save.aggName), save.aggName, "schema")}).values({`,
+        ? `${indent}  await ${dbHandle}.insert(${historyRowOf(historyContextOf(save.aggName), save.aggName)}, {`
+        : `${indent}  await ${dbHandle}.insert(${historyTableOf(historyContextOf(save.aggName), save.aggName, "schema")}).values({`,
     );
     ls.push(`${indent}    traceId: randomUUID(),`);
     ls.push(`${indent}    snapshotId: __entry.snapshotId,`);
@@ -1683,7 +1675,7 @@ function emitWorkflowRoute(
   const renderValue = (e: ExprIR) =>
     renderExprWithParams(e, paramExprs, wfThis, readScopeOf(ctx, handleOf));
   // `return this` answers the instance the body leaves.
-  const selfRow = instanceRowWire(wf, ctx, "state", "state");
+  const selfRow = instanceRowWire(wf, ctx, "state");
   const resultAssign = (ind: string): string[] =>
     er
       ? [
@@ -2219,31 +2211,18 @@ export function emitInstanceResponseSchemas(wf: WorkflowIR): string[] {
 
 /** An instance as its response: a value object nested, an instant in its wire
  *  spelling (RS-4), a `decimal` as a number, a file with its address, and without
- *  the fields no read answers.  `stored`: `row` is what the store read;
- *  `state`: what a body holds, or a folded stream, whose values are in the domain
- *  form an aggregate's are. */
-function instanceRowWire(
-  wf: WorkflowIR,
-  ctx: EnrichedBoundedContextIR,
-  row: string,
-  form: "stored" | "state",
-): string {
+ *  the fields no read answers.  `row` is what the store answers and a body holds,
+ *  whose values are in the domain form an aggregate's are. */
+function instanceRowWire(wf: WorkflowIR, ctx: EnrichedBoundedContextIR, row: string): string {
   const shape = wf.instanceWireShape;
-  if (form === "state" && shape && codecStateFields(wf, ctx).length > 0) {
+  if (shape && codecStateFields(wf, ctx).length > 0) {
     const entries = shape.map(
       (f) => `${f.name}: ${wireProjectionValue(`${row}.${f.name}`, f.type, ctx, f.optional)}`,
     );
     return `{ ${entries.join(", ")} }`;
   }
-  if (form === "stored" && shape && needsWireProjection(shape, ctx))
-    return rawRowWireObject(row, shape, ctx);
   return withoutMembers(
-    rawRowWireExpr(
-      row,
-      rawInstantFields(shape),
-      rawFileFields(shape),
-      form === "stored" ? rawDecimalFields(shape) : [],
-    ),
+    rawRowWireExpr(row, rawInstantFields(shape), rawFileFields(shape)),
     (wf.stateFields ?? []).filter(isNeverRead).map((f) => f.name),
   );
 }
@@ -2266,8 +2245,7 @@ function emitInstanceReaders(
     "db",
     scoped ? `${TS.principalScope}(user, ${tenantOfUser(wf, "user", tenantMember)})` : "",
   );
-  const wireRow = (row: string): string =>
-    instanceRowWire(wf, ctx, row, wf.eventSourced ? "state" : "stored");
+  const wireRow = (row: string): string => instanceRowWire(wf, ctx, row);
   const rowsExpr = wireRow("r") === "r" ? "rows" : `rows.map((r) => (${wireRow("r")}))`;
   return [
     `export async function ${instancesReaderName(wf)}(db: ${db}): Promise<z.infer<typeof ${SCHEMA_NAMES.instanceListResponse(wf.name)}>> {`,
@@ -4782,9 +4760,8 @@ export function honoWorkflowStmtTarget(
     // `renderArg` produces the backend call (read-repo-aware; `(await …)` for a
     // reading service).
     domainServiceCall: (st, indent) => [`${indent}${renderArg(st.call)};`],
-    // The row's trail through the aggregate's history reader — the function
-    // the derived history route calls, exported from the aggregate's routes
-    // module.  The read gate is a leading `requires` (`applyHandlerReadGates`
+    // The row's trail through the aggregate's history reader, the function the
+    // derived history route calls (`emit/history-query.ts`).  The read gate is a leading `requires` (`applyHandlerReadGates`
     // counts a history read as a read of the row); an absent or out-of-scope
     // row answers the getById 404.  A history read stands only in a
     // `queryHandler` body (`loom.history-read-placement`), which runs inside
@@ -4793,16 +4770,8 @@ export function honoWorkflowStmtTarget(
       const agg = ctx.aggregates.find((a) => a.name === st.aggName);
       if (!agg) throw new Error(`history read over unknown aggregate '${st.aggName}'`);
       const name = DOMAIN_NAMES.ts.binding(st.name);
-      const reader = ref(tsNamed(`${routesModule(agg.name)}`, historyReaderName(agg)));
-      const masked = historyNeedsPrincipal(ctx.payloads, agg);
-      const user = `__${name}User`;
       return [
-        ...(masked
-          ? [
-              `${indent}const ${user} = (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser") ?? null;`,
-            ]
-          : []),
-        `${indent}const ${name} = await ${reader}(${historyReaderArgs(ctx.payloads, agg, "db", handleOf(st.repoName), renderArg(st.id), user)});`,
+        `${indent}const ${name} = await ${historyReaderRef(agg)}(db, ${renderArg(st.id)});`,
         `${indent}if (!${name}) ${tsNotFoundThrow(agg.name, renderArg(st.id))}`,
       ];
     },
@@ -4998,7 +4967,8 @@ export function collectReposForWorkflow(wf: {
   repoName: string;
   aggName: string;
 }[] {
-  return reposNeeded([wf.statements], wf.savesAtExit);
+  // A history is read by its own module, which opens the repository itself.
+  return reposNeeded([wf.statements.filter((s) => s.kind !== "history-let")], wf.savesAtExit);
 }
 
 /** Drizzle-postgres `isolationLevel` enum values are space-cased

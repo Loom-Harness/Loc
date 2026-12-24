@@ -7,6 +7,7 @@
 //   lineage   the drained lineage is stored once, with the ids of its request
 //   atomic    rows written in a transaction that rolls back are gone
 //   trail     a trail holds its own row's entries only, oldest first
+//   page      a page of a trail is ordered by time, then by id
 //   resolved  another tenant's actor leaves the store as an opaque id
 //
 //   node history-store.mjs        (from test/behavioral, after `npm ci`)
@@ -113,6 +114,25 @@ export async function run() {
     const id = "actor_" + createHmac("sha256", ${J(KEY)}).update(A1 + "\\u0000" + "sam").digest("hex").slice(0, 24);
     check("resolved: another tenant's actor is an opaque id, the tenant's own is kept",
       trail[1].actor.id === id && trail[1].actor.role === null && !JSON.stringify(trail).includes(B1) && trail[0].actor.id === "carol", trail.map((r) => r.actor));
+
+    // Six more entries of the second account at one instant, stored in the opposite order of
+    // their ids, read one a page.
+    const twin = (n) => "00000000-0000-4000-8000-00000000000" + n;
+    for (const n of [6, 5, 4, 3, 2, 1])
+      await pg.query(
+        "insert into people.audit_entries select (jsonb_populate_record(e, jsonb_build_object('id', $1::text, 'at', '2030-01-01T00:00:00Z'))).* from people.audit_entries e where target_id = $2 and at < '2030-01-01'",
+        [twin(n), String(two.id)],
+      );
+    const pages = [];
+    for (let n = 1; n <= 8; n++)
+      pages.push(await as("carol", A1, A1, "read", () => openAccountHistory(db).trailPage(two, n, 1)));
+    check("page: entries of one instant are ordered by id, each on one page, none past the end",
+      pages.slice(1).flatMap((p) => p.rows.map((r) => r.auditId)).join() === [1, 2, 3, 4, 5, 6].map(twin).join() &&
+        pages[0].rows.length === 1 && pages.every((p) => p.total === 7),
+      pages.map((p) => [p.total, p.rows.map((r) => r.auditId)]));
+    const whole = await as("carol", A1, A1, "read", () => openAccountHistory(db).trail(two));
+    check("trail: entries of one instant are ordered by id",
+      whole.slice(1).map((r) => r.auditId).join() === [1, 2, 3, 4, 5, 6].map(twin).join(), whole.map((r) => r.auditId));
 
     const shared = await as("sam", B1, B1, "create", () => db.transaction(async (tx) => {
       const t = Tariff.create({ code: "T" });

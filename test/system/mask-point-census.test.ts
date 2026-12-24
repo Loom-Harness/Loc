@@ -64,18 +64,18 @@ type ReaderRole =
 /** How many files render a predicate they read off a field.  A renderer should
  *  be handed the predicate by the plan's mask point, so this may only shrink:
  *  lower it with each file that stops. */
-const MAX_RENDERERS = 5;
+const MAX_RENDERERS = 4;
 
 const READERS: Readonly<Record<string, ReaderRole>> = {
   "src/conformance/probes.ts": "probes",
   "src/conformance/sweep-facts.ts": "probes",
   "src/generator/_payload/union-wire.ts": "renders",
-  "src/generator/typescript/emit/history-actors.ts": "renders",
   "src/ir/enrich/enrichments.ts": "carries",
   "src/ir/enrich/mask-gates.ts": "flow",
   "src/ir/enrich/mask-members.ts": "flow",
   "src/ir/lower/lower-members.ts": "carries",
   "src/ir/plan/cache.ts": "declaration",
+  "src/ir/plan/history-actor.ts": "flow",
   "src/ir/plan/mask-filters.ts": "flow",
   "src/ir/plan/mask-points.ts": "flow",
   "src/ir/plan/mask-scope.ts": "flow",

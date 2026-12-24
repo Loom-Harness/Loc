@@ -162,7 +162,7 @@ describe("ignoring census: the plan decides what a clause drops", () => {
     const READS =
       /\b(rowScopeRestrictions|rowScopeWriteGuard|streamTenancyFor|existsScopePredicates|cachePlanFor)\(((?:[^()]|\([^()]*\))*)\)/g;
     const calls = ["src/generator/typescript", "src/platform/hono"]
-      .flatMap(sourceFiles)
+      .flatMap(liveSourceFiles)
       .flatMap((f) => [...code(f).matchAll(READS)].map((m) => ({ f, call: m[0] })));
     expectReach("node readers of a row scope", calls.length, 10);
     const whole = calls.filter((c) => !/split: true/.test(c.call)).map((c) => `${c.f}: ${c.call}`);
