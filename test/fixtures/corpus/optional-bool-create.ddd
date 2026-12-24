@@ -51,6 +51,8 @@ system Consents {
     expect(api.replies.getById(refused).agreed).toBe(null)
     api.replies.destroy(omitted)
     expect(api.replies.all().total).toBe(2)
+    // What a list page sends before a column is picked.
+    expect(api.replies.all({ sort: "", dir: "" }).total).toBe(2)
     let noted = api.consent.take({ code: "d" })
     expect(api.replies.getById(noted).agreed).toBe(null)
   }
