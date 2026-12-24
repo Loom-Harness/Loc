@@ -4,7 +4,7 @@
   "backends": [
     "node"
   ],
-  "note": "node only: on the frozen backends a field of an event-sourced aggregate is unset until assigned (#7803)",
+  "note": "node only: on the frozen backends a field of an event-sourced aggregate is unset until assigned (#7803); their legs boot it as a tracked expected failure",
   "typing": {
     "ir-differs": {
       "n": 1,
@@ -16,6 +16,46 @@
       "route:GET /api/tallies/{id}/can_add": "gateProbe",
       "route:GET /api/tallies/{id}/can_shut": "gateProbe",
       "route:GET /api/tallies/{id}/events": "eventStream"
+    }
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#7803",
+        "expect": "error",
+        "match": "loom.dotnet-name-collision",
+        "reason": "the operation `inspect` is refused on .NET; behind it, a field of an event-sourced aggregate is unset until assigned"
+      },
+      "dapper": {
+        "issue": "#7803",
+        "expect": "error",
+        "match": "loom.dotnet-name-collision",
+        "reason": "the operation `inspect` is refused on .NET; behind it, a field of an event-sourced aggregate is unset until assigned"
+      },
+      "java": {
+        "issue": "#7803",
+        "expect": "fail",
+        "tests": {
+          "every field has a value before an event assigns it": "GET \\S+/api/tallies/\\S+ → 500",
+          "arithmetic in an applier folds onto the start value": "POST \\S+/add → 409"
+        },
+        "reason": "a field of an event-sourced aggregate is unset until assigned"
+      },
+      "python": {
+        "issue": "#7803",
+        "expect": "fail",
+        "tests": {
+          "every field has a value before an event assigns it": "expected false to be true",
+          "arithmetic in an applier folds onto the start value": "POST \\S+/add → 409"
+        },
+        "reason": "a field of an event-sourced aggregate is unset until assigned"
+      },
+      "elixir": {
+        "issue": "#8510",
+        "expect": "error",
+        "match": "has no action can_add",
+        "reason": "the OpenAPI annotations expect a gate probe the controller of an event-sourced aggregate does not have; behind it, a field of an event-sourced aggregate is unset until assigned (#7803)"
+      }
     }
   }
 }
