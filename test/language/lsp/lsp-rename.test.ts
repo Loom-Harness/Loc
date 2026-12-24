@@ -398,7 +398,7 @@ describe("RenameProvider — macro arguments", () => {
     bindUiApis(`
 system S {
   api SalesApi has routes(of: ${at("routes")}Sales)
-  ui Web has scaffold(subdomains: [${at("list")}Sales], api: [SalesApi]) { api Shop: SalesApi }
+  ui Web has scaffold(subdomains: [${at("list")}Sales], api: [SalesApi]) { }
   subdomain ${at("decl")}Sales {
     context Orders has handlers { aggregate Order has crud { n: int } }
   }

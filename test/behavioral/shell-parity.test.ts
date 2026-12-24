@@ -48,8 +48,7 @@ describe("heexShowcase", () => {
     const src = readFileSync(new URL(`../behavioral/${SHOWCASE}`, import.meta.url), "utf8");
     const heex = heexShowcase(src);
     expect(heex).toContain("platform: elixir");
-    expect(heex).toContain("ui: Shop { C: phoenixApp }");
-    expect(heex).toContain("api C: SalesApi");
+    expect(heex).toContain("ui: Shop { SalesApi: phoenixApp }");
     for (const gone of ["__FRAMEWORK__", "__FRONTEND__", "oidc", "test e2e", "deployable api"]) {
       expect(heex).not.toContain(gone);
     }

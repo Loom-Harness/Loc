@@ -109,7 +109,7 @@ describe("ui expressions lowering reads are typed", () => {
         Text { A.Order.all.error }
       } }`);
     expect(await typeOfText(src, "{ code: c, total: 1 }")).toBe("rec:__Request__");
-    expect(await typeOfText(src, "Api.Order.all.error")).toBe("p:string?");
+    expect(await typeOfText(src, "A.Order.all.error")).toBe("p:string?");
   });
 
   it("a component's lambda prop takes its declared action's parameter; a context names a read", async () => {

@@ -316,7 +316,7 @@ const SPA_DEPLOYABLES = `  deployable api {
     design: mantine
     targets: api
     port: 3001
-    ui: Showcase { Catalog: api }
+    ui: Showcase { CatalogApi: api }
   }`;
 
 /** The SELF-HOSTING tail: one deployable that owns the contexts AND renders
@@ -327,7 +327,7 @@ const SELF_HOSTED_DEPLOYABLE = (platform: string): string => `  deployable web_a
     contexts: [Products]
     dataSources: [productsState]
     serves: CatalogApi
-    ui: Showcase { Catalog: web_app }
+    ui: Showcase { CatalogApi: web_app }
     port: 3001
   }`;
 

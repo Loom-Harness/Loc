@@ -35,6 +35,7 @@
     "TestInEntry",
     "TestTenantContext",
     "ThrowKind",
+    "UiApiParam",
     "UiChannelParam",
     "UseProp"
   ],

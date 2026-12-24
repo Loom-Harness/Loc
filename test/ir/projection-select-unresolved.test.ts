@@ -251,7 +251,7 @@ describe("loom.ui-projection-read-unsupported — the FLAVOUR half (every target
 
   it("ACCEPTS a singleton query-time projection — the shape Phase 1 ships", async () => {
     // Was: `/* unresolved: Sales */ undefined.SalesTotals.isLoading`.
-    expect(await codes(withProjection(SINGLETON, "Sales.SalesTotals"))).not.toContain(
+    expect(await codes(withProjection(SINGLETON, "SalesApi.SalesTotals"))).not.toContain(
       "loom.ui-projection-read-unsupported",
     );
   });
@@ -263,7 +263,7 @@ describe("loom.ui-projection-read-unsupported — the FLAVOUR half (every target
           `projection OrderBoard keyed by order { order: Order id
             from Order as o
             select order = o.id }`,
-          "Sales.OrderBoard",
+          "SalesApi.OrderBoard",
         ),
       ),
     ).toContain("loom.ui-projection-read-unsupported");
@@ -276,7 +276,7 @@ describe("loom.ui-projection-read-unsupported — the FLAVOUR half (every target
           `event OrderPlaced { order: Order id }
            projection OrderBook keyed by order { order: Order id
              on(e: OrderPlaced) { } }`,
-          "Sales.OrderBook",
+          "SalesApi.OrderBook",
         ),
       ),
     ).toContain("loom.ui-projection-read-unsupported");
@@ -285,7 +285,7 @@ describe("loom.ui-projection-read-unsupported — the FLAVOUR half (every target
   it("leaves an aggregate read alone — the same receiver shape, a supported member", async () => {
     // F2 exempts an api-handle root, which is why the projection member slipped
     // through; this pins that the exemption still holds for aggregates.
-    const reported = await codes(withProjection(SINGLETON, "Sales.Order.all"));
+    const reported = await codes(withProjection(SINGLETON, "SalesApi.Order.all"));
     expect(reported).not.toContain("loom.ui-projection-read-unsupported");
     expect(reported).not.toContain("loom.method-call-unresolved-receiver");
   });

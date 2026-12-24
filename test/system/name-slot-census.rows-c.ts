@@ -1,3 +1,4 @@
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { fx, type SlotRow } from "./name-slot-census.rows.js";
 
 /** A fixture whose `at` starts at the slot's `name` and runs on for context: the census wants a
@@ -96,12 +97,12 @@ system S {
 }`;
 
 /** A ui whose members are the defect, hosted on a web deployable. */
-const uiSys = (member: string, binding = "Sales: api"): string => `
+const uiSys = (member: string, binding = ""): string =>
+  bindUiApis(`
 system S {
   subdomain M { context Sales has handlers { aggregate Order has crud { customerId: string } } }
   api SalesApi has routes(of: M)
   ui WebApp {
-    api Sales: SalesApi
     ${member}
     page Home { route: "/" body: Heading { "hi" } }
   }
@@ -109,7 +110,7 @@ system S {
   resource salesState { for: Sales, kind: state, use: loomDb }
   deployable api { platform: node, contexts: [Sales], dataSources: [salesState], serves: SalesApi, port: 3000 }
   deployable web { platform: web design: shadcn, targets: api, ui: WebApp { ${binding} }, port: 3001 }
-}`;
+}`);
 
 /** A system whose only workflow sends `body` from its create. */
 const sendSys = (body: string): string => `
@@ -415,22 +416,6 @@ system S {
   "UiFunction.externPath": {
     free: "module path of the author's implementation file; a missing file is refused at generate time, the string names no declaration",
   },
-  "UiParamBinding.name": {
-    resolves: "loom.ui-binding-unknown-param",
-    fixture: slotFx(
-      `
-system S {
-  subdomain M { context Sales has handlers { aggregate Order is optimisticallyConcurrent, has crud { customerId: string } } }
-  api SalesApi has routes(of: M)
-  ui WebApp { page Home { route: "/" body: Heading { "hi" } } }
-  storage loomDb { type: postgres }
-  resource salesState { for: Sales, kind: state, use: loomDb }
-  deployable api { platform: node, contexts: [Sales], dataSources: [salesState], serves: SalesApi, port: 3000 }
-  deployable web { platform: web design: shadcn, targets: api, ui: WebApp { Nope: api }, port: 3001 }
-}`,
-      "Nope",
-    ),
-  },
   "Unique.columns": {
     resolves: "loom.unique-unknown-field",
     fixture: slotFx(
@@ -509,10 +494,7 @@ system S {
   },
   "Ui.framework": {
     resolves: "loom.value-unknown",
-    fixture: slotFx(
-      uiSys("", "Sales: api").replace("ui WebApp {", "ui WebApp {\n    framework: raect"),
-      "raect",
-    ),
+    fixture: slotFx(uiSys("").replace("ui WebApp {", "ui WebApp {\n    framework: raect"), "raect"),
   },
   "Workflow.isolation": {
     resolves: "loom.value-unknown",

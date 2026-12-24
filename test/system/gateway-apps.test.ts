@@ -130,7 +130,8 @@ describe("gateway apps — `Apps {}` in a React frame", () => {
       .replace(
         "deployable back { platform: web design: mantine",
         "deployable back { platform: web design: shadcn",
-      );
+      )
+      .replace("ui: Back port", "ui: Back { CatalogApi: admin } port");
     const files = await generateSystemFiles(src);
     const app = files.get("back/src/App.tsx") ?? "";
     expect(app).toContain('import { Apps } from "./lib/apps";');

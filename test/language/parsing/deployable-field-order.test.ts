@@ -46,8 +46,9 @@ describe("deployable field order-independence", () => {
           platform: node,
           port: 3000,
           dataSources: [cState],
-          contexts: [C], serves: none
-}
+          contexts: [C],
+          serves: CoreApi
+        }
       }
     `);
 
@@ -83,8 +84,9 @@ describe("deployable field order-independence", () => {
           platform: node,
           contexts: [C],
           dataSources: [cState],
-          port: 3000, serves: none
-}
+          port: 3000,
+          serves: CoreApi
+        }
         deployable web {
           platform: web,
           targets: api,

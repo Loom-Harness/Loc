@@ -158,21 +158,21 @@ describe("member read off an api handle (F2)", () => {
     handleCallSys("go", `action go() { ${call}.mutate({ prefix: "a" }) }`);
 
   it("rejects a workflow read straight off the handle, naming the spelling", async () => {
-    for (const src of [inline("Q.ArchiveMatching"), named("Q.ArchiveMatching")]) {
+    for (const src of [inline("SalesApi.ArchiveMatching"), named("SalesApi.ArchiveMatching")]) {
       const errs = await errorsWithCode(src, code);
       expect(errs).toHaveLength(1);
-      expect(errs[0]).toContain("Q.workflows.ArchiveMatching.mutate(…)");
+      expect(errs[0]).toContain("SalesApi.workflows.ArchiveMatching.mutate(…)");
     }
   });
 
   it("rejects a member that names nothing", async () => {
-    for (const call of ["Q.Ordr", "Q.workflows.Nope"]) {
+    for (const call of ["SalesApi.Ordr", "SalesApi.workflows.Nope"]) {
       expect(await errorsWithCode(inline(call), code)).toHaveLength(1);
     }
   });
 
   it("admits the workflows namespace and an aggregate", async () => {
-    for (const call of ["Q.workflows.ArchiveMatching", "Q.Order.create"]) {
+    for (const call of ["SalesApi.workflows.ArchiveMatching", "SalesApi.Order.create"]) {
       expect(await errorsWithCode(inline(call), code)).toEqual([]);
     }
   });

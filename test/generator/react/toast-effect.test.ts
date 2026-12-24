@@ -129,7 +129,7 @@ describe("React `toast()` effect beside the shadcn operation dialog", () => {
     const { readFileSync } = await import("node:fs");
     const src = readFileSync("web/src/examples/action-showcase.ddd", "utf8")
       .replace("design: mantine", "design: shadcn")
-      .replace("Sales.Order.byId(id)", "SalesApi.getOrderById(id: id)");
+      .replace("SalesApi.Order.byId(id)", "SalesApi.getOrderById(id: id)");
     const files = await generateSystemFiles(forReferencePair(src));
     const tsx = [...files].find(([p]) => p.endsWith("components/OrderActions.tsx"))?.[1] ?? "";
     expect(tsx).toContain('import { toast } from "../lib/toast";');

@@ -13,7 +13,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const grid = (
   design: string,
-): string => `QueryView { of: ${design === "shadcn" ? "SalesApi.listCustomer()" : "Sales.Customer.all"}, data: rows => DataGrid(
+): string => `QueryView { of: ${design === "shadcn" ? "SalesApi.listCustomer()" : "SalesApi.Customer.all"}, data: rows => DataGrid(
   Column("Name", o => o.name, sortable: true, filterable: true),
   Column("Tier", o => o.tier, sortable: true),
   rows: rows, multiSort: true, columnVisibility: true, testid: "customers-grid") }`;

@@ -45,13 +45,13 @@ describe("a page read through an api operation", () => {
   it("renders the list read as the aggregate-shaped read does", async () => {
     const viaApi = await page("/p", "SalesApi.listOrder()");
     expect(viaApi).toBeDefined();
-    expect(viaApi).toBe(await aggregatePage("/p", "Sales.Order.all"));
+    expect(viaApi).toBe(await aggregatePage("/p", "SalesApi.Order.all"));
   });
 
   it("renders the by-id read as the aggregate-shaped read does", async () => {
     const viaApi = await page("/p/:id", "SalesApi.getOrderById(id: id)");
     expect(viaApi).toBeDefined();
-    expect(viaApi).toBe(await aggregatePage("/p/:id", "Sales.Order.byId(id)"));
+    expect(viaApi).toBe(await aggregatePage("/p/:id", "SalesApi.Order.byId(id)"));
   });
 });
 
@@ -100,7 +100,7 @@ describe("a page write through an api operation", () => {
     expect(viaApi).toBeDefined();
     const viaAggregate = (
       await generateSystemFilesUnchecked(
-        WRITE("Sales.Order.placeOrder()"),
+        WRITE("SalesApi.Order.placeOrder()"),
         "the aggregate-shaped call is the comparator for the api call",
       )
     ).get("web/src/pages/order-detail.tsx");

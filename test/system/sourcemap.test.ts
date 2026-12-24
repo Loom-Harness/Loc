@@ -160,7 +160,7 @@ const BACKENDS: readonly Backend[] = ["node", "dotnet", "python", "java", "elixi
 const DEPLOYABLES: Record<Backend, string> = {
   node: [
     "  deployable honoApi  { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 3000 }",
-    "  deployable reactApp { platform: web design: mantine targets: honoApi ui: SalesUi port: 3001 }",
+    "  deployable reactApp { platform: web design: mantine targets: honoApi ui: SalesUi { SalesApi: honoApi } port: 3001 }",
   ].join("\n"),
   dotnet:
     "  deployable dotnetApi { platform: dotnet contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }",
@@ -168,7 +168,7 @@ const DEPLOYABLES: Record<Backend, string> = {
     "  deployable pythonApi { platform: python contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8000 }",
   java: "  deployable javaApi { platform: java contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8081 }",
   elixir:
-    "  deployable phoenixApi { platform: elixir design: coreComponents contexts: [Orders] dataSources: [ordersState] ui: SalesUi serves: SalesApi port: 4000 }",
+    "  deployable phoenixApi { platform: elixir design: coreComponents contexts: [Orders] dataSources: [ordersState] ui: SalesUi { SalesApi: phoenixApi } serves: SalesApi port: 4000 }",
 };
 
 const sourceOn = (platform: Backend): string => `${HEAD}\n${DEPLOYABLES[platform]}\n}\n`;

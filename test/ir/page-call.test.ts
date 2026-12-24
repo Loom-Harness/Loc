@@ -143,7 +143,9 @@ describe("a page's call on an api operation", () => {
   });
 
   it("refuses an api the page's backend does not serve (the planted leak)", async () => {
-    expect(await codes('TasksApi.createTask(name: "x")')).toEqual(["loom.api-call-unserved"]);
+    // Said once, at the binding: the call itself adds nothing to it.
+    const { errors } = await parseString(system('TasksApi.createTask(name: "x")'));
+    expect(errors.join("\n")).toContain("Deployable 'api' does not 'serves: TasksApi'");
   });
 
   it("refuses the call on every frozen frontend", async () => {
@@ -326,7 +328,8 @@ language Domain { term Order { plural: Orders } }
 
 describe("an explicit api route a page links to", () => {
   const model = (body: string, frontend = "react") =>
-    `system S {
+    bindUiApis(
+      `system S {
   subdomain Sales {
     context SalesCtx has handlers {
       aggregate Order is optimisticallyConcurrent, has crud { customerId: string }
@@ -355,12 +358,13 @@ describe("an explicit api route a page links to", () => {
 
 language Domain { term Order { plural: Orders } }
 `
-      .replace("__BODY__", body)
-      .replace("framework: react", `framework: ${frontend}`)
-      .replace(
-        "platform: web, design: shadcn",
-        `platform: web${frontend === "react" ? ", design: shadcn" : designClauseFor(frontend)}`,
-      );
+        .replace("__BODY__", body)
+        .replace("framework: react", `framework: ${frontend}`)
+        .replace(
+          "platform: web, design: shadcn",
+          `platform: web${frontend === "react" ? ", design: shadcn" : designClauseFor(frontend)}`,
+        ),
+    );
   const problems = async (body: string, frontend?: string) =>
     validateLoomModel(await lowered(model(body, frontend)))
       .filter((d) => d.severity === "error")
@@ -450,9 +454,11 @@ language Domain { term Order { plural: Orders } }
 
   it("refuses the call on a frozen frontend", async () => {
     // An action that calls no api, so only the arguments are post-freeze.
-    const src = page('Button { "Ship", onClick: ship("o-1") }', "vue").replace(
-      /match await[\s\S]*?\n {8}\}\n/,
-      'note := "x"\n',
+    const src = bindUiApis(
+      page('Button { "Ship", onClick: ship("o-1") }', "vue").replace(
+        /match await[\s\S]*?\n {8}\}\n/,
+        'note := "x"\n',
+      ),
     );
     const found = validateLoomModel(await lowered(src)).filter(
       (d) => d.code === "loom.target-frozen-unsupported",

@@ -364,7 +364,7 @@ describe("React app — shell switcher", () => {
   });
 
   it("an app with no strings keeps its index.html and emits no locale runtime", async () => {
-    const off = `ui Web { api Ops: DemoApi page Home { route: "/" state { q: string = "" } body: Stack { Text { q } } } }`;
+    const off = `ui Web { page Home { route: "/" state { q: string = "" } body: Stack { Text { q } } } }`;
     const files = await generateSystemFiles(system(off));
     expect(file(files, "index.html")).toContain('<html lang="en">');
     expect(file(files, "src/lib/locale-switcher.tsx")).toBeUndefined();
@@ -421,7 +421,7 @@ describe("LocaleSwitcher primitive", () => {
   });
 
   it("ships the locale runtime even when it is the only i18n-relevant thing on the page", async () => {
-    const only = `ui Web { api Ops: DemoApi page Home { route: "/" body: Stack { LocaleSwitcher {} } } }`;
+    const only = `ui Web { page Home { route: "/" body: Stack { LocaleSwitcher {} } } }`;
     const files = await generateSystemFiles(system(only));
     expect(file(files, "src/i18n.ts")).toBeDefined();
     expect(file(files, "src/lib/locale-switcher.tsx")).toBeDefined();

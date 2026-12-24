@@ -164,7 +164,6 @@ system Acme {
 
   ui SalesAdmin has scaffold(subdomains: [Sales]) {
     framework: react
-    api Sales: SalesApi
     page OrderConsole(customerId: Customer id) { ... }
   }
 
@@ -181,14 +180,12 @@ A `ui` may equally be declared at the **file root**, outside any `system { … }
 pure UI library pulled in by `import`.
 
 The deployable references the ui via `ui: SalesAdmin`, mirroring how it
-already references hosted contexts.  Two binding forms parse:
-
-- **sugar** — `ui: SalesAdmin` (the ui's `api` handles bind to the deployable's
-  `targets`);
-- **compose** — `ui: SalesAdmin { Sales: api, Billing: billingApi }`, binding
-  each `api <name>:` handle to a named backend deployable, so one ui can be fed
-  by several backends.  `hosts: [A, B]` is the inverse spelling (a host naming
-  the uis it serves).
+already references hosted contexts, and binds each api the ui names to the
+backend that serves it: `ui: SalesAdmin { SalesApi: api }`.  The backend is the
+deployable's `targets:`, or the deployable itself when a backend hosts the ui.
+A ui that names no api is mounted with the bare `ui: SalesAdmin`.
+`hosts: [A, B]` is the inverse spelling (a host naming the uis it serves), for
+uis that name no api.
 
 One ui can be served by **many** frontend deployables at once — the same
 `ui SalesAdmin` mounts on react, vue, svelte, angular, feliz and flutter
@@ -207,7 +204,7 @@ deployables, and on `platform: elixir` it renders as Phoenix LiveView
   ui only mounts on `platform: elixir`, and a JS-bundle framework only on a host
   that serves bundles (`loom.ui-framework-unhostable`).
 - Every aggregate a page (or component) of the `ui` reads — bare (`Task.all`,
-  `CreateForm { of: Task }`) or through an api handle (`Notes.Task.all`) — must
+  `CreateForm { of: Task }`) or through an api (`NotesApi.Task.all`) — must
   belong to a context the frontend deployable's `targets:` backend serves
   (`loom.ui-aggregate-unserved`, phase ⑦).  The frontend is generated against
   that ONE backend, so a `scaffold(subdomains: [A, B])` whose target serves only
@@ -225,7 +222,7 @@ page OrderDetail(id: Order id) {
   route: "/orders/:id"
   title: "Order detail"
   body: QueryView {
-    of: Sales.Order.byId(id),
+    of: SalesApi.Order.byId(id),
     single: true,
     loading: Loader {},
     empty: Empty { "Order not found" },
@@ -568,7 +565,7 @@ at the `match await` form that handles the returned union:
 On React with the shadcn pack a page calls an api, never an aggregate, a
 workflow or a projection by name, in a read, an action or any other expression
 (`loom.ui-read-api-shaped`, `loom.ui-call-api-shaped`); each refusal names the
-api form to write. The other frontends spell the call `Sales.Order.confirm()`.
+api form to write. The other frontends spell the call `SalesApi.Order.confirm()`.
 
 ```ddd
 page OrderDetail(id: Order id) {
@@ -946,8 +943,8 @@ The trigger stays disabled until the probe answers `allowed`.
 - `loom.api-call-unmatched`: an action calls a write and drops its result; a write is called as the
   subject of `match await`.
 - `loom.api-use-not-a-call`: a `use` handle names something other than a call on an api operation.
-- `loom.api-call-unserved`: the api is not served by the backend the page's frontend is generated
-  against, so the call has no route to reach.
+- `loom.ui-binding-source-not-serving` / `loom.ui-binding-source-not-target`: the api is not served by
+  the backend the page's frontend is generated against, so the call has no route to reach.
 
 ## 9. Builtin component library — closed
 
@@ -1064,7 +1061,7 @@ page CustomerList {
   state { picked: string[] }
   body: Stack {
     Button { "Delete selected ({picked.length})", onClick: bulkDelete },
-    QueryView { of: Sales.Customer.all, data: rows => DataGrid {
+    QueryView { of: SalesApi.Customer.all, data: rows => DataGrid {
       Column { "Name", o => o.name, sortable: true, filterable: true },
       Column { "Tier", o => o.tier, sortable: true },
       rows: rows, selection: picked, multiSort: true, columnVisibility: true,
@@ -1192,7 +1189,7 @@ label:
 
 ```ddd
 QueryView {
-  of: Sales.Order.all,
+  of: SalesApi.Order.all,
   data: rows => Stack {
     Text { rows.total },                     // 1 284 — across ALL pages
     Table { rows: rows, Column { "ID", o => o.id } }   // this page's rows
@@ -1344,7 +1341,6 @@ declaration or as a `with …` line inside it:
 
 ```ddd
 ui SalesAdmin has scaffold(aggregates: [Customer], workflows: [placeOrder]) {
-  api Sales: SalesApi
   page Home { route: "/"  body: Heading { "Welcome", level: 1 } }
 }
 ```
@@ -1398,7 +1394,6 @@ No `except` clause — list what you want, not what you don't.
 ```ddd
 ui SalesAdmin has scaffold(subdomains: [Catalog]),
                    scaffold(aggregates: [Customer, Product], workflows: [placeOrder]) {
-  api Sales: SalesApi
   page OrderList   { ... }                   // custom
   page OrderDetail(id: Order id) { ... }
 }
@@ -1592,7 +1587,7 @@ deployable webApp {
     platform: web
     design: mantine
     targets:  api
-    ui:       WebApp
+    ui: WebApp
     port:     3001
 }
 ```
@@ -1674,10 +1669,10 @@ SystemMember:
   | TenancyDecl | ThemeBlock | Ui | Api | Storage | Resource | ChannelSource
   | TimerSource | Capability | FunctionDecl;
 
-// 2. Deployable's ui binding — sugar or compose, plus `hosts:`
+// 2. Deployable's ui binding, plus `hosts:`
 UiSugarBinding:   'ui' ':' ref=[Ui:ID] ','?;
-UiComposeBinding: 'ui' ':' ref=[Ui:ID] '{' (bindings+=UiParamBinding (',' …)*)? '}' ','?;
-UiParamBinding:   name=LooseName ':' source=[Deployable:LooseName];
+UiComposeBinding: 'ui' ':' ref=[Ui:ID] '{' (bindings+=UiApiBinding (',' …)*)? '}' ','?;
+UiApiBinding:     api=[Api:ID] ':' source=[Deployable:LooseName];
 
 // 3. Ui block
 Ui:
@@ -1690,7 +1685,7 @@ Framework returns string:
     'react' | 'svelte' | 'vue' | 'angular' | 'feliz' | 'flutter' | 'phoenixLiveView';
 
 UiMember:
-    UiApiParam | UiChannelParam | UiNotification | UiFunction
+    UiNotification | UiFunction
   | Page | Component | Store | Area | FrameClause | SubframeClause;
 
 UiApiParam:     'api' name=ID ':' apiRef=[Api:ID];
@@ -1799,7 +1794,7 @@ semantics.  Per-construct mapping:
 | `navigate(<Page>, {…})` | `push_navigate(socket, to: ~p"/route?…")` with the target page's route + interpolated args. |
 | `CreateForm { of: T }` / `OperationForm` / `WorkflowForm` | `<.simple_form for={@form} phx-submit="save">` over `to_form(changeset)`. |
 | Scaffolded page bodies | the same macro-emitted walker body every other frontend gets, rendered by the shared walker into `render/1`. |
-| `Sales.Customer.create(args)` | a direct context call `<App>.Sales.create_customer!(args)` — no hook hoisting, since LiveView reads in `mount/3` / `handle_event/3`. |
+| `SalesApi.Customer.create(args)` | a direct context call `<App>.Sales.create_customer!(args)` — no hook hoisting, since LiveView reads in `mount/3` / `handle_event/3`. |
 | `QueryView { of: <Agg>.<op>(…) }` | the context-module function that operation names — `list_<agg>s` (`all`), `get_<agg>` (`byId`), `<find>_<agg>` (a declared or synthesized find) — called in `handle_params/3`. Resolved from the OPERATION, never guessed from the read's shape (§9.3). |
 | Page object emission | unchanged — Playwright drives any rendered HTML, including LiveView, via the same testid-keyed page objects. |
 

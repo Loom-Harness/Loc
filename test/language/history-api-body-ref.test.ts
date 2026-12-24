@@ -100,13 +100,13 @@ describe("the derived history(id) read in the phase-④ api-body allowlist", () 
   });
 
   it("accepts the API-HANDLE spelling — the one the scaffold itself emits", async () => {
-    const errors = await errorsFor(SYS("Sales.Product.history(id)", AUDITED));
+    const errors = await errorsFor(SYS("SalesApi.Product.history(id)", AUDITED));
     expect(errors.filter((e) => /history/.test(e))).toEqual([]);
   });
 
   it("generates the same page from both spellings", async () => {
     const bare = await detailPageSource(SYS("Product.history(id)", AUDITED));
-    const viaApi = await detailPageSource(SYS("Sales.Product.history(id)", AUDITED));
+    const viaApi = await detailPageSource(SYS("SalesApi.Product.history(id)", AUDITED));
     expect(viaApi).toBe(bare);
     // …and it really is the history read that was rendered, not two identically
     // empty pages: the derived `useHistory<Agg>` hook has to be bound to the
@@ -119,7 +119,7 @@ describe("the derived history(id) read in the phase-④ api-body allowlist", () 
     // The allowlist must stay DERIVED, not blanket-permissive: a non-audited
     // aggregate synthesizes no `history` find, so the call would compile to a
     // client hook that was never emitted.
-    const errors = await errorsFor(SYS("Sales.Product.history(id)", PLAIN));
+    const errors = await errorsFor(SYS("SalesApi.Product.history(id)", PLAIN));
     expect(
       errors.some((e) => /Operation 'history' is not declared on aggregate 'Product'/.test(e)),
       `expected the non-audited aggregate to still refuse 'history'; got: ${errors.join(" | ")}`,
@@ -129,7 +129,7 @@ describe("the derived history(id) read in the phase-④ api-body allowlist", () 
   it("names history among the available operations when it IS served", async () => {
     // The diagnostic's "Available: …" list is how an author discovers the read,
     // so the allowlist has to carry it, not merely stop rejecting it.
-    const errors = await errorsFor(SYS("Sales.Product.nosuchop(id)", AUDITED));
+    const errors = await errorsFor(SYS("SalesApi.Product.nosuchop(id)", AUDITED));
     const offending = errors.find((e) => /Operation 'nosuchop'/.test(e));
     expect(offending, `no allowlist diagnostic raised; got: ${errors.join(" | ")}`).toBeDefined();
     expect(offending).toContain("history");

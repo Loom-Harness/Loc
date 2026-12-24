@@ -114,7 +114,9 @@ const ALLOWLIST = new Set<string>([
   // can carry it.
   "StepStmt",
   // The removed ui `channel` parameter parses only to be refused
-  // (`loom.removed-ui-channel`).
+  // (`loom.removed-ui-channel`), and so does its `api` one
+  // (`loom.removed-ui-api-param`).
+  "UiApiParam",
   "UiChannelParam",
   // `as tenant o { … }` is the removed spelling of the `with` block: it parses
   // only so the error lands on the keyword, and a model that writes it is

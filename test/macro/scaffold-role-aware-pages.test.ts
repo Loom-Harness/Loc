@@ -66,7 +66,7 @@ const DOMAIN = `
 function spa(framework: Framework): string {
   const web = framework !== "feliz" && framework !== "flutter";
   const domain = web
-    ? DOMAIN.replace("{ api X: A }", `{ framework: ${framework} api X: A }`)
+    ? DOMAIN.replace("api: [A]) { }", `api: [A]) { framework: ${framework} }`)
     : DOMAIN;
   return bindUiApis(`system S {
     roles { agent }

@@ -51,9 +51,9 @@ const TARGETS: Target[] = [
   own("flutter"),
   {
     name: "phoenixLiveView",
-    ui: "ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) { api S: SalesApi }",
+    ui: "ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) { }",
     deployables:
-      "deployable api { platform: elixir design: coreComponents  contexts: [Sales]  dataSources: [st]  serves: SalesApi  ui: Web { S: api }  port: 3000  auth: required }",
+      "deployable api { platform: elixir design: coreComponents  contexts: [Sales]  dataSources: [st]  serves: SalesApi  ui: Web  port: 3000  auth: required }",
     prefix: "api/lib/api_web/live/",
   },
 ];

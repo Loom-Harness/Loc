@@ -18,6 +18,8 @@ const model = (opts: {
   tenancy?: string;
   second?: string;
   extraApi?: string;
+  /** The apis the backend serves; `PeopleApi` unless a case adds one. */
+  serves?: string;
 }) =>
   bindUiApis(`system S {
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
@@ -41,7 +43,7 @@ const model = (opts: {
     page Home { route: "/" body: Stack { ${opts.switcher}${opts.second ? `, ${opts.second}` : ""} } }
   }
   deployable d {
-    platform: node, contexts: [People], dataSources: [state], serves: PeopleApi, port: 4000
+    platform: node, contexts: [People], dataSources: [state], serves: ${opts.serves ?? "PeopleApi"}, port: 4000
     auth: required
     tenant: ${opts.tenant ?? "user.tenantId"}
   }
@@ -103,9 +105,11 @@ describe("OrgSwitch", () => {
     expect(await codes(model({ switcher: good, second: good }))).toEqual([]);
     const extraApi = 'api OtherApi { route GET "/orgs/find" send People.SearchOrgs }';
     const differing = good.replace("PeopleApi.searchOrgs", "OtherApi.searchOrgs");
-    expect(await codes(model({ switcher: good, second: differing, extraApi }))).toContain(
-      "loom.ui-tenant-switch-conflict",
-    );
+    expect(
+      await codes(
+        model({ switcher: good, second: differing, extraApi, serves: "[PeopleApi, OtherApi]" }),
+      ),
+    ).toContain("loom.ui-tenant-switch-conflict");
   });
 
   it("refuses a system with no membership", async () => {

@@ -58,7 +58,7 @@ const read = (of: string) => `
 
 describe("aggregate-shaped calls on the reference pair", () => {
   it("refuses an awaited operation and names the api call", async () => {
-    for (const call of ["Sales.Order.confirm()", "Order.confirm()"]) {
+    for (const call of ["SalesApi.Order.confirm()", "Order.confirm()"]) {
       const found = await shaped(act(call));
       expect(found).toHaveLength(1);
       expect(found[0]).toContain("loom.ui-call-api-shaped");
@@ -67,7 +67,7 @@ describe("aggregate-shaped calls on the reference pair", () => {
   });
 
   it("refuses a projection read and a history read, naming each api form", async () => {
-    const projection = await shaped(read("Sales.OrderTotals"));
+    const projection = await shaped(read("SalesApi.OrderTotals"));
     expect(projection).toHaveLength(1);
     expect(projection[0]).toContain("loom.ui-read-api-shaped");
     expect((await shaped(read("OrderTotals")))[0]).toContain("loom.ui-read-api-shaped");
@@ -83,7 +83,7 @@ describe("aggregate-shaped calls on the reference pair", () => {
   });
 
   it("suggests a projection operation the api routes", async () => {
-    const [found] = await shaped(read("Sales.OrderTotals"));
+    const [found] = await shaped(read("SalesApi.OrderTotals"));
     expect(found).toContain("`SalesApi.getOrderTotals()`");
     const { model } = await parseString(system(read("SalesApi.getOrderTotals()")));
     const errors = validateLoomModel(enrichLoomModel(lowerModel(model))).filter(
@@ -127,7 +127,7 @@ describe("aggregate-shaped calls on the reference pair", () => {
   });
 
   it("leaves a frozen design pack as it was", async () => {
-    expect(await shaped(act("Sales.Order.confirm()"), "mantine")).toEqual([]);
-    expect(await shaped(read("Sales.OrderTotals"), "mantine")).toEqual([]);
+    expect(await shaped(act("SalesApi.Order.confirm()"), "mantine")).toEqual([]);
+    expect(await shaped(read("SalesApi.OrderTotals"), "mantine")).toEqual([]);
   });
 });

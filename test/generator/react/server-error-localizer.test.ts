@@ -16,7 +16,10 @@ import { DATABASE_UNAVAILABLE } from "../../../src/ir/plan/database-unavailable.
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
-const SYSTEM = (pageBody: string) =>
+const SYSTEM = (
+  pageBody: string,
+  scaffold = " has scaffold(subdomains: [Sales], api: [SalesApi])",
+) =>
   bindUiApis(`
   system Shop {
     subdomain Sales {
@@ -29,7 +32,7 @@ const SYSTEM = (pageBody: string) =>
       }
     }
     api SalesApi has routes(of: Sales)
-    ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) {
+    ui Web${scaffold} {
       page Home { route: "/" body: ${pageBody} }
     }
     storage primary { type: postgres }
@@ -200,10 +203,7 @@ describe("React — server errors are localized by code", () => {
 
   it("an app without a catalog shows the English the server sent", async () => {
     // No scaffold and no authored string: nothing turns i18n on.
-    const plain = SYSTEM(`Stack { }`).replace(
-      " has scaffold(subdomains: [Sales], api: [SalesApi])",
-      "",
-    );
+    const plain = SYSTEM(`Stack { }`, "");
     const files = await generateSystemFiles(plain);
     expect([...files.keys()].some((p) => p.endsWith("src/i18n.ts"))).toBe(false);
     const source = fileOf(files, "web/src/lib/apply-server-errors.ts");

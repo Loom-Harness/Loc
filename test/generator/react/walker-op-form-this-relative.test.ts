@@ -104,7 +104,7 @@ describe("this-relative op-form seeding (mantine)", () => {
       LAMBDA_SRC.replace(
         "design: mantine targets: api ui: WebApp { SalesApi: api } port: 3001",
         'design: "shadcn@v4" targets: api ui: WebApp { SalesApi: api } port: 3001',
-      ).replace("Sales.Order.byId(id)", "SalesApi.getOrderById(id: id)"),
+      ).replace("SalesApi.Order.byId(id)", "SalesApi.getOrderById(id: id)"),
     );
     const tsx = files.get("web/src/pages/order-console.tsx");
     expect(tsx, "OrderConsole page generated").toBeDefined();
@@ -117,8 +117,8 @@ describe("this-relative op-form seeding (mantine)", () => {
   it("threads the record on shadcn (self-contained OpModal) too", async () => {
     const files = await generateSystemFiles(
       SRC.replace(
-        "design: mantine targets: api ui: WebApp { SalesApi: api } port: 3001",
-        'design: "shadcn@v4" targets: api ui: WebApp { SalesApi: api } port: 3001',
+        "design: mantine targets: api ui: WebApp port: 3001",
+        'design: "shadcn@v4" targets: api ui: WebApp port: 3001',
       ),
     );
     const tsx = files.get("web/src/components/OrderPanel.tsx");

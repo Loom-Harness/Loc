@@ -137,7 +137,7 @@ system P {
   }`,
       )
       .replace(
-        "deployable web { platform: web design: mantine  targets: api  ui: WebApp  port: 3001 }",
+        "deployable web { platform: web design: mantine  targets: api  ui: WebApp { PApi: api }  port: 3001 }",
         webPlatform === "elixir"
           ? ""
           : `deployable web { platform: ${platformSource(webPlatform)}  targets: api  ui: WebApp  port: 3001 }`,

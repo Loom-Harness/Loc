@@ -230,7 +230,7 @@ const PROBES: readonly Probe[] = [
     id: "find-row-arg",
     host: {
       body: QV(
-        "C.Order.all",
+        "A.Order.all",
         `rows => For { each: rows, r => ${QV("Order.findAllByOrdersByCustomer(r.customerId)", 'xs2 => Text { "y" }')} }`,
       ),
     },

@@ -147,6 +147,7 @@ const UI_WITNESSES: Readonly<Record<RefusableUiConstruct, (framework: string) =>
       contextExtra: `response Snap { note: string }
       error Bad { resource: string }`,
       aggBody: `operation snap(): Snap or Bad { return Snap { note: "a" } }`,
+      body: `Text { SalesApi.Customer.all.isLoading }`,
     }),
 };
 

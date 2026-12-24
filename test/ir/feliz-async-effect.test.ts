@@ -35,7 +35,7 @@ async function variantMatch(src: string, page: string, action: string) {
 
 // A system whose detail page hosts a `match await` we vary per test.  `op` is the
 // op signature+body, `armsAndElse` the match arms.
-const sys = (op: string, armsAndElse: string, subject = "C.Order.reserve()") =>
+const sys = (op: string, armsAndElse: string, subject = "A.Order.reserve()") =>
   bindUiApis(`
 system Demo {
   subdomain S {
@@ -114,7 +114,7 @@ describe("classifyFelizAsyncEffect (M-T6.15 + harder shapes)", () => {
       sys(
         "operation reserve(note: string): Order or OrderMissing { fail OrderMissing { missingRef: note } }",
         '          Order o => { draftName := o.customerId }\n          else    => { draftName := "x" }',
-        'C.Order.reserve("hi")',
+        'A.Order.reserve("hi")',
       ),
       "Detail",
       "reserveNow",

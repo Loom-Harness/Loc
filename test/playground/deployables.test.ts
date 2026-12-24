@@ -73,7 +73,8 @@ describe("analyzeDeployables", () => {
         "scaffold(subdomains: [Sales], api: [SalesApi])",
         "scaffold(subdomains: [Catalog], api: [CatalogApi])",
       )
-      .replace("targets: api", "targets: catalogWeb");
+      .replace("targets: api", "targets: catalogWeb")
+      .replace("{ SalesApi: api }", "{ CatalogApi: catalogWeb }");
     expect(source).toContain("targets: catalogWeb");
     expect(source).toContain("scaffold(subdomains: [Catalog], api: [CatalogApi])");
     const out = analyzeDeployables(await tree(source));

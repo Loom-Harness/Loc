@@ -9,7 +9,7 @@ import { parseString } from "../../_helpers/parse.js";
 // contexts), but a `match await <api>.<Agg>.<op>() { … }` arm must still be
 // able to NAME it.  The scope provider (ddd-scope.ts) widens the arm's type
 // scope to the payload/error decls of the bounded contexts the enclosing ui's
-// `api X: Y` handles bind to — the page can only match errors from contexts it
+// named apis serve — the page can only match errors from contexts it
 // actually talks to.
 // ---------------------------------------------------------------------------
 
@@ -60,7 +60,7 @@ describe("scope: match-await error-variant naming", () => {
   });
 
   it("does NOT leak an error from a context the ui's api handles do not bind", async () => {
-    // `Other` lives in context D, which the page's `api C: CApi` never binds —
+    // `Other` lives in context D, which the api the page names never serves —
     // so naming it in the arm must still fail to resolve (no global leak).
     const { errors } = await parseString(
       bindUiApis(`

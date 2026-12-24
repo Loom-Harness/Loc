@@ -1,13 +1,10 @@
-// `api X has routes(of: Module)` declaration + UI `api X: Y`
-// parameter + walker auto-injection of React Query hooks per
-// body reference of the form `<paramName>.<aggregate>.<op>`.
+// `api X has routes(of: Module)` declaration + walker auto-injection of React
+// Query hooks per body reference of the form `<Api>.<aggregate>.<op>`.
 //
 // Architecture:
 //   1. system-level: `api SalesApi has routes(of: Sales)` declares a contract.
-//   2. ui-scope:     `api Sales: SalesApi` declares a parameter with
-//                    a local handle.
-//   3. body refs:    `SalesApi.Customer.all.data`, `SalesApi.Customer.create.mutate(...)`.
-//   4. walker auto-emits at page top:
+//   2. body refs:    `SalesApi.Customer.all.data`, `SalesApi.Customer.create.mutate(...)`.
+//   3. walker auto-emits at page top:
 //        const customers    = useCustomerList();
 //        const createCustomer = useCreateCustomer();
 //      and rewrites the 3-segment ref to the local var name.
@@ -28,7 +25,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const buildAndGenerate = generateSystemFiles;
 
 describe("api binding + walker hook injection", () => {
-  it("UI `api X: Y` parameter + body ref injects useAllAggregates hook at page top", async () => {
+  it("a body ref through an api injects useAllAggregates hook at page top", async () => {
     const files = await buildAndGenerate(`
       system S {
         subdomain Sales {

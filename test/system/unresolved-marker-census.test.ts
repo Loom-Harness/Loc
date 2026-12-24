@@ -54,7 +54,7 @@ import { designClauseFor, platformSource } from "../fixtures/corpus/backends.js"
  *  agreement. */
 const MARKER = "unresolved:";
 
-/** A dashboard-bearing system with NO `api X: Y` binding on the ui — the
+/** A dashboard-bearing system whose ui names no api — the
  *  condition that used to leave every projection read unbound.  `variant`
  *  picks which documented route to the dashboard row is exercised:
  *

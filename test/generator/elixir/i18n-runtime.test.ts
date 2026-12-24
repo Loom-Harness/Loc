@@ -21,10 +21,12 @@ import { describe, expect, it } from "vitest";
 import { collectUiMessages } from "../../../src/generator/_walker/i18n-extract.js";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { parseString } from "../../_helpers/parse.js";
 
-const SYSTEM = (body: string, extra = "", decls = ""): string => `
+const SYSTEM = (body: string, extra = "", decls = ""): string =>
+  bindUiApis(`
 system Shop {
   subdomain S {
     context Sales has handlers {
@@ -36,7 +38,6 @@ system Shop {
   resource st { for: Sales, kind: state, use: pg }
   ui Web {
     framework: phoenixLiveView
-    api Sales: SalesApi
     ${decls}
     page Home {
       route: "/"
@@ -50,11 +51,11 @@ system Shop {
     contexts: [Sales]
     dataSources: [st]
     serves: SalesApi
-    ui: Web { Sales: app }
+    ui: Web
     port: 4000
   }
 }
-`;
+`);
 
 const fileEndingWith = (files: Map<string, string>, suffix: string): string | undefined =>
   [...files].find(([p]) => p.endsWith(suffix))?.[1];
@@ -385,16 +386,18 @@ describe("Phoenix HEEx i18n — CLDR number and date formatting", () => {
   });
 
   it("localizes the ProvenanceInfo labels through the shared chrome keys", async () => {
-    const src = SYSTEM(`Heading { "Orders" }`)
-      .replace(
-        "aggregate Order has crud { status: string }",
-        "aggregate Order has crud { status: string  total: int provenanced }",
-      )
-      .replace('page Home {\n      route: "/"', 'page Home(id: Order id) {\n      route: "/:id"')
-      .replace(
-        'body: Heading { "Orders" }',
-        'body: QueryView { of: Sales.Order.byId(id), single: true, data: o => Stack { Heading { "Orders" }, ProvenanceInfo(of: o, field: "total") } }',
-      );
+    const src = bindUiApis(
+      SYSTEM(`Heading { "Orders" }`)
+        .replace(
+          "aggregate Order has crud { status: string }",
+          "aggregate Order has crud { status: string  total: int provenanced }",
+        )
+        .replace('page Home {\n      route: "/"', 'page Home(id: Order id) {\n      route: "/:id"')
+        .replace(
+          'body: Heading { "Orders" }',
+          'body: QueryView { of: SalesApi.Order.byId(id), single: true, data: o => Stack { Heading { "Orders" }, ProvenanceInfo(of: o, field: "total") } }',
+        ),
+    );
     const files = await generateSystemFiles(src);
     const po = fileEndingWith(files, "priv/gettext/en/LC_MESSAGES/default.po")!;
     const live = fileEndingWith(files, "live/home_live.ex")!;

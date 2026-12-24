@@ -32,7 +32,7 @@ const system = (
   api SalesApi has routes(of: Sales)
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
-  ui WebApp ${uiWith} { api Sales: SalesApi }
+  ui WebApp ${uiWith} { }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
   deployable web { platform: web design: mantine targets: api ui: WebApp port: 3000 }
 }

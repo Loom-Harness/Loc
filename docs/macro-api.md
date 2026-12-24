@@ -51,7 +51,7 @@ The four host kinds:
 |---|---|---|
 | `"aggregate"` | `Aggregate` | `AggregateMember[]` — properties, operations, invariants, capability declarations. |
 | `"context"` | `BoundedContext` | `ContextMember[]` — aggregates, repositories, workflows, views, capability declarations, value objects, enums. |
-| `"ui"` | `Ui` | `UiMember[]` — pages, components, menu blocks, helper imports, api parameters. |
+| `"ui"` | `Ui` | `UiMember[]` — pages, components, menu blocks, helper imports. |
 | `"api"` | `Api` | `Route[]` — `route <METHOD> <path> -> Context.Handler` / `send Context.Record` bindings, spliced into the api's `routes[]` (`routes`, `pagedRoute`). |
 
 The expander rejects a macro applied at the wrong target with a

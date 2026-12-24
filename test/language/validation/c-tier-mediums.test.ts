@@ -152,32 +152,28 @@ describe("C4 — a file-scope value object is not callable", () => {
 });
 
 describe("C7 — hosts:-mounted uis get api-binding validation", () => {
-  const withHostedUiApiParam = (mount: string) => `
+  const mounted = (mount: string) => `
     system S {
-      subdomain M { context Sales { aggregate A { x: int } } }
-      api SalesApi has routes(of: Sales)
-      ui WebApp { framework: react  api Sales: SalesApi }
+      subdomain M { context Sales has handlers { aggregate A has crud { x: int } } }
+      api SalesApi has routes(of: M)
+      ui WebApp { framework: react  page P { route: "/" body: QueryView { of: SalesApi.listAs(), data: r => Text { "x" } } } }
       storage pg { type: postgres }
       resource s { for: Sales, kind: state, use: pg }
       deployable api { platform: node, contexts: [Sales], dataSources: [s], serves: SalesApi, port: 3000 }
-      deployable web { platform: web design: mantine, targets: api, ${mount}, port: 3001 }
+      deployable web { platform: web design: shadcn, targets: api, ${mount}, port: 3001 }
     }
+    language Domain { term A { plural: As } }
   `;
+  const bindingErrors = async (mount: string) =>
+    (await parse(mounted(mount))).errors.filter((e) => /does not bind/.test(e));
 
-  it("flags a hosts:-mounted ui with unbound api params (no compose form)", async () => {
-    const { errors } = await parse(withHostedUiApiParam("hosts: WebApp"));
-    expect(
-      errors.some((e) => /WebApp/.test(e) && /api parameter/.test(e)),
-      errors.join("\n"),
-    ).toBe(true);
+  it("flags a hosts:-mounted ui that calls an api (it has no binding block)", async () => {
+    const errors = await bindingErrors("hosts: WebApp");
+    expect(errors.join("\n")).toContain("ui: WebApp { SalesApi: api }");
   });
 
-  it("accepts the ui: compose form that binds the param", async () => {
-    const { errors } = await parse(withHostedUiApiParam("ui: WebApp { Sales: api }"));
-    expect(
-      errors.some((e) => /api parameter/.test(e)),
-      errors.join("\n"),
-    ).toBe(false);
+  it("accepts the ui: form that binds the api", async () => {
+    expect(await bindingErrors("ui: WebApp { SalesApi: api }")).toEqual([]);
   });
 });
 

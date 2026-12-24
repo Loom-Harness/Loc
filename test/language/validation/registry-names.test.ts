@@ -31,8 +31,7 @@ system S {
   ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) {}
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
-  deployable api { platform: node contexts: [Orders] dataSources: [st] port: 3000   serves: none
-}
+  deployable api { platform: node contexts: [Orders] dataSources: [st] serves: SalesApi port: 3000 }
   deployable web { platform: web targets: api ui: Web { SalesApi: api } design: ${design} port: 3001 }
 }`;
 

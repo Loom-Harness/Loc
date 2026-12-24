@@ -14,9 +14,8 @@ const NOT_TARGETS: Record<string, string> = {
   LetStmt: "a local binding",
   Parameter: "a callable's parameter",
   AdapterParam: "an adapter's setting, read from its environment variable",
-  UiApiParam: "a ui's handle on an api — a binding, not a declaration",
+  UiApiParam: "a removed form, parsed only to be refused (`loom.removed-ui-api-param`)",
   UiChannelParam: "the removed ui channel parameter, parsed only to be refused",
-  UiParamBinding: "a page argument binding",
   // Syntax that spells a name it does not declare.
   NameRef: "a use of a name",
   CallArg: "a named call argument",

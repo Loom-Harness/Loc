@@ -73,7 +73,7 @@ describe("F2 adversarial matrix", () => {
     ["aggregate-rooted op", page("", "", "Order.create(draft)")],
     [
       "api-param-rooted op",
-      page("api Sales: SalesApi", ", ui: WebApp { SalesApi: api }", "Sales.Order.create(draft)"),
+      page("", ", ui: WebApp { SalesApi: api }", "SalesApi.Order.create(draft)"),
     ],
     ["workflow instances.all then call", page("", "", "placeOrder.instances.all.refetch()")],
     [

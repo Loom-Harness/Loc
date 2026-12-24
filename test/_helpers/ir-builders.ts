@@ -125,7 +125,6 @@ export const deployableIR = (over: Partial<DeployableIR> = {}): DeployableIR => 
   channelSourceNames: [],
   hostedUiNames: [],
   serves: [],
-  uiBindings: [],
   origins: [],
   port: 3000,
   ...over,

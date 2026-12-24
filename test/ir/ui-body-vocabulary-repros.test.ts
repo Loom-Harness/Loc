@@ -73,7 +73,7 @@ system Demo {
 }
 
 const NESTED =
-  'match await C.Order.reserve() { Order o => { match await C.Order.reserve() { Order p => { draftName := p.customerId } else => { draftName := "b" } } } else => { draftName := "u" } }';
+  'match await A.Order.reserve() { Order o => { match await A.Order.reserve() { Order p => { draftName := p.customerId } else => { draftName := "b" } } } else => { draftName := "u" } }';
 
 const CASES: readonly { site: string; src: string; code: string }[] = [
   {

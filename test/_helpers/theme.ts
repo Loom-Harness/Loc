@@ -73,7 +73,7 @@ export function themedFixture(c: ThemeCase, theme: Partial<Record<ThemeToken, st
     src = FIXTURE.replace("    __FRAMEWORK__\n", "")
       .replace(
         "    platform: node\n",
-        `    platform: elixir\n    ui: WebApp { C: api }\n    design: ${c.pack}\n`,
+        `    platform: elixir\n    ui: WebApp { CoverApi: api }\n    design: ${c.pack}\n`,
       )
       .replace(/ {2}deployable webApp \{[\s\S]*?\n {2}\}\n/, "");
   } else {

@@ -306,7 +306,7 @@ export type PageSpec = {
   agg: string | null;
 };
 
-export type UiSpec = { name: string; apiParam: string; section: string; pages: PageSpec[] };
+export type UiSpec = { name: string; section: string; pages: PageSpec[] };
 
 /** The whole decision record. `emitModel` is a pure function of it, and the
  *  shrinker only ever removes from it — so every intermediate model a shrink
@@ -493,14 +493,15 @@ function emitPage(p: PageSpec): string {
 
 function emitUi(ui: UiSpec, backend: string): string {
   const pages = ui.pages.map((p) => emitPage(p)).join("\n");
+  // Every page but the overview calls the api.
+  const binding = ui.pages.some((p) => p.kind !== "overview") ? ` { A: ${backend} }` : "";
   const links = ui.pages.map((p) => `NavLink { ${p.name}(), label: "${p.label}" }`).join(", ");
   return (
     `  ui ${ui.name} {\n` +
-    `    api ${ui.apiParam}: A\n` +
     `    frame: Frame { nav: Nav { label: "${ui.section}", ${links} } }\n` +
     `${pages}\n` +
     `  }\n` +
-    `  deployable web { platform: web design: shadcn targets: ${backend} ui: ${ui.name} { ${ui.apiParam}: ${backend} } port: 5000 }\n`
+    `  deployable web { platform: web design: shadcn targets: ${backend} ui: ${ui.name}${binding} port: 5000 }\n`
   );
 }
 
@@ -664,7 +665,7 @@ function genDeepSpec(seed: number): ModelSpec {
           agg: agg.name,
         });
     }
-    ui = { name: "U", apiParam: "Api", section: "Main", pages };
+    ui = { name: "U", section: "Main", pages };
   }
 
   // A mounted UI turns every `X id` field into a <Select> over X, so X must
