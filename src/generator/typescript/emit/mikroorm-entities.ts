@@ -52,11 +52,12 @@ import {
   runtimeTableStore,
 } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
-import { snake, upperFirst, workflowStateTableName } from "../../../util/naming.js";
+import { nestedKey, snake, upperFirst, workflowStateTableName } from "../../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { type MikroScalar, mikroScalar } from "../codec-spelling.js";
 import { joinColumnName, joinTableConstName } from "../emit.js";
 import { authModule, NODE_MODULES } from "../layout.js";
+import { tsProvSibling } from "../prov-names.js";
 import { docFieldType } from "../repository-document-builder.js";
 import {
   HISTORY_ROWS_OF,
@@ -156,9 +157,9 @@ function primTypes(name: string): MikroScalar {
  *  per sub-field (`total_amount`, `total_currency`); everything else is a
  *  single column. Throws on a kind the validator should have gated.
  *
- *  Property names are the FIELD names (and `field_sub` for VO sub-fields), NOT
+ *  Property names are the FIELD names (and `fieldSub` for VO sub-fields), NOT
  *  snaked — they must match what the reused `hydrateRootExpr` / `projectionObject`
- *  reference (which use the field name / `${field}_${sub}`).  MikroORM's default
+ *  reference (which use the field name / `nestedKey(field, sub)`).  MikroORM's default
  *  underscore naming strategy still maps `customerId` → the `customer_id` column. */
 
 function fieldColumns(f: FieldIR, ctx: EnrichedBoundedContextIR): MikroColumn[] {
@@ -192,7 +193,7 @@ function columnsForType(
       if (!vo) return [{ prop, mikroType: "string", tsType: "string", nullable, primary: false }];
       return vo.fields.flatMap((sub) => {
         const { type: st, nullable: sn } = unwrapOptional(sub.type);
-        return columnsForType(`${prop}_${sub.name}`, st, nullable || sn, ctx, true);
+        return columnsForType(nestedKey(prop, sub.name), st, nullable || sn, ctx, true);
       });
     }
     case "array": {
@@ -256,7 +257,7 @@ function provColumnsOf(fields: readonly FieldIR[]): MikroColumn[] {
   return fields
     .filter((f) => f.provenanced)
     .map((f) => ({
-      prop: `${f.name}_provenance`,
+      prop: tsProvSibling(f.name),
       mikroType: "json",
       tsType: `import("${NODE_MODULES.provenance}").ProvLineage`,
       nullable: true,
@@ -295,7 +296,7 @@ function elementJsonSql(t: TypeIR, prefix: string, ctx: EnrichedBoundedContextIR
   const vo = t.kind === "valueobject" ? findValueObjectInScope(ctx, t.name) : undefined;
   if (!vo) return "NULL";
   const pairs = vo.fields.map((vf) => {
-    const name = prefix ? `${prefix}_${vf.name}` : vf.name;
+    const name = prefix ? nestedKey(prefix, vf.name) : vf.name;
     const inner = vf.type.kind === "optional" ? vf.type.inner : vf.type;
     if (inner.kind === "valueobject" && findValueObjectInScope(ctx, inner.name)) {
       const nested = elementJsonSql(inner, name, ctx);

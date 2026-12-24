@@ -32,7 +32,7 @@ describe("return this into the aggregate's union arm", () => {
   it("folds the provenanced carrier", async () => {
     const files = await generateBackendFromSource(SOURCE, "node");
     const order = [...files].find(([k]) => k.endsWith("/order.ts") && k.includes("c/"))?.[1] ?? "";
-    expect(order).toContain("total: { value: this.total, lineage: this.total_provenance ?? null }");
+    expect(order).toContain("total: { value: this.total, lineage: this.totalProvenance ?? null }");
     expect(order).not.toContain("total: this.total,");
   });
 });

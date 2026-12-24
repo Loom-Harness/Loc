@@ -1688,6 +1688,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "A record field's value-object type resolves at link time, so it is in the ctx's value-object scope; no .ddd input reaches the throw.",
   },
+  "src/generator/typescript/render-expr.ts#renderCall": {
+    invariant:
+      "a call lowers to a `repoRead` only in a `reading` domain service, a workflow or a handler, and each of those renderers passes `queryMethod`",
+  },
   "src/generator/typescript/render-expr.ts#renderMoneyBinary": {
     guardedBy: ["loom.operator-non-bool-operands"],
     note: "The only BinOps without a MONEY_METHOD entry are && and ||, which the type validator rejects unless both operands are bool, so a money operand never reaches them.",
@@ -1713,6 +1717,14 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/generator/typescript/restricted-imports.ts#assertAllowedImports$3": {
     invariant:
       "No emitter exports a restricted name but the barrels of the tables, which the rule admits; the model's own exports are declarations.",
+  },
+  "src/generator/typescript/ts-output.ts#assertNoVirtualModules": {
+    invariant:
+      "An emitter defect, not an input: virtual module names are written by the layout module and resolved in the same emission.",
+  },
+  "src/generator/typescript/ts-output.ts#spellingOf": {
+    invariant:
+      "An emitter defect, not an input: the source map asks only for modules the same emission wrote.",
   },
   "src/generator/vue/from-contract.ts#generateVueFromContract": {
     guardedBy: ["loom.web-deployable-missing-ui"],

@@ -45,7 +45,7 @@ describe("typescript generator — capability filter (contextFilters)", () => {
     );
     // The criterion read: its own `where` AND-ed with the scope.
     expect(repo).toMatch(
-      /runFindAllByDocsBySubject[\s\S]*?\.where\(and\(docsBySubjectCriterion\(s\), docScope\(\)\)\)/,
+      /findBySubject[\s\S]*?\.where\(and\(docsBySubjectCriterion\(s\), docScope\(\)\)\)/,
     );
     expect(repo).toContain(
       "const docsBySubjectCriterion = (s: string) => eq(schema.docs.subject, s);",
@@ -91,7 +91,7 @@ describe("typescript generator — capability filter (contextFilters)", () => {
       /findById[\s\S]*?\.where\(and\(eq\(schema\.docs\.id, id\), docScope\(\)\)\)/,
     );
     expect(repo).toMatch(
-      /runFindAllByDocsBySubject[\s\S]*?\.where\(and\(docsBySubjectCriterion\(s\), docScope\(\)\)\)/,
+      /findBySubject[\s\S]*?\.where\(and\(docsBySubjectCriterion\(s\), docScope\(\)\)\)/,
     );
     expect(repo).not.toContain("not(eq(schema.docs.isDeleted, true))");
     // The criterion body appears exactly once: in the helper.
@@ -128,9 +128,9 @@ system T {
     const files = await generateSystemFiles(withPlurals(RETRIEVAL_SRC));
     const repo = files.get("d/sales/doc.repository.ts")!;
     expect(repo).toBeDefined();
-    // runByCategory: its criterion `where` AND-ed with the aggregate's scope helper.
+    // findByCategory: its criterion `where` AND-ed with the aggregate's scope helper.
     expect(repo).toMatch(
-      /runByCategory[\s\S]*?\.where\(and\(inCategoryCriterion\(c\), docScope\(\)\)\)/,
+      /findByCategory[\s\S]*?\.where\(and\(inCategoryCriterion\(c\), docScope\(\)\)\)/,
     );
     expect(scopeFn(files, "docScope")).toContain("not(eq(schema.docs.isDeleted, true))");
   });
@@ -160,7 +160,7 @@ system T {
       "d/sales/doc.repository.ts",
     )!;
     // No capability filter → the retrieval keeps its bare criterion where.
-    expect(repo).toMatch(/runByCategory[\s\S]*?\.where\(inCategoryCriterion\(c\)\)/);
+    expect(repo).toMatch(/findByCategory[\s\S]*?\.where\(inCategoryCriterion\(c\)\)/);
     expect(repo).not.toContain("not(eq(schema.docs.isDeleted, true))");
   });
 

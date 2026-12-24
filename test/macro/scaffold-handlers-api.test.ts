@@ -69,12 +69,12 @@ const EXPLICIT = `
         command CancelOrderCommand { id: Order id }
         response OrderResponse { status: string }
         queryHandler GetOrderById(query: GetOrderByIdQuery): OrderResponse {
-          let o = Order.get(query.id)
-          return o
+          let order = Order.get(query.id)
+          return order
         }
         commandHandler CancelOrder(cmd: CancelOrderCommand) {
-          let o = Order.get(cmd.id)
-          o.cancel()
+          let order = Order.get(cmd.id)
+          order.cancel()
         }
         // Every row, paged through the list read, routed at
         // GET /orders.

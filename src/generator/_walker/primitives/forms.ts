@@ -9,14 +9,7 @@
 import { formResultPlanOf } from "../../../ir/plan/form-result.js";
 import type { ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import { errorVariantResponse } from "../../../ir/util/wire-policy.js";
-import {
-  escapeTsIdent,
-  humanize,
-  lowerFirst,
-  plural,
-  snake,
-  upperFirst,
-} from "../../../util/naming.js";
+import { escapeTsIdent, humanize, lowerFirst, snake, upperFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { typeParsesFormText } from "../../_frontend/api-module.js";
 import {
@@ -373,6 +366,7 @@ function routeIdExpr(ctx: WalkContext): string {
 function renderBareOperationFormTrigger(
   ctx: WalkContext,
   aggOpLabel: string,
+  aggregateName: string,
   opName: string,
   gate: OpGateState | undefined,
 ) {
@@ -390,6 +384,7 @@ function renderBareOperationFormTrigger(
   return renderPrimitive(ctx, "primitive-modal", {
     label: aggOpLabel,
     emphasisPrimary: true,
+    aggregateName,
     opPascal: upperFirst(opName),
     opCamel: escapeTsIdent(lowerFirst(opName)),
     testidAttr: "",
@@ -499,7 +494,13 @@ function emitFormOfOperationByName(
   // An enclosing `Modal` discards this and renders its own authored trigger; a
   // BARE by-name form keeps it, so the shell-emitted opener/component is
   // actually reachable.
-  return renderBareOperationFormTrigger(ctx, opLabel?.markup ?? humanize(op.name), op.name, gate);
+  return renderBareOperationFormTrigger(
+    ctx,
+    opLabel?.markup ?? humanize(op.name),
+    agg.name,
+    op.name,
+    gate,
+  );
 }
 
 /** The statements an `OperationForm`'s `onResult:` arms run (`ir/plan/form-result.ts`): the
@@ -571,7 +572,7 @@ interface FieldArraySpec {
  *  `X id` targets / `Controller` need / RHF default-values literal,
  *  prepares each field's view-model (driving its `field-input-*`
  *  template), and registers the universal RHF imports, the per-idTarget
- *  `useAll<X>` imports, the per-field template imports, and the per-field
+ *  `use<X>List` imports, the per-field template imports, and the per-field
  *  testids.  Import insertion order is irrelevant (the import block is
  *  sorted on render), so callers register their variant-specific
  *  request/hook import separately; the per-field testids are added here
@@ -649,7 +650,7 @@ function prepareFormFields(
     for (const n of imp.named) addImport(ctx, imp.from, n);
   }
   for (const t of idTargets) {
-    addImport(ctx, `../api/${lowerFirst(t.name)}`, `use${plural(t.name)}Options`);
+    addImport(ctx, `../api/${lowerFirst(t.name)}`, `use${t.name}Options`);
   }
   for (const vm of fieldVMs) registerFormFieldImports(ctx, vm);
   // Pack chrome the field templates share (M-T1.11): the id/enum picker's
@@ -726,7 +727,7 @@ function clientSeedsJs(
 }
 
 /** Walk an optional `onSubmit:` lambda into the handler-body string,
- *  rebinding its source param to `vals` and exposing the form's
+ *  rebinding its source param to `values` and exposing the form's
  *  shell-locals (the mutation hook + RHF handles + per-idTarget query
  *  hooks) so refs resolve.  Returns null when there's no `onSubmit:`
  *  (callers then emit the pack's default submit body). */
@@ -740,12 +741,12 @@ function emitFormOnSubmit(
   // handler the page-shell emits from `page.actions` (named-actions-and-
   // stores.md, Proposal A Stage 1): the submit body is a single call to it.
   // A nullary action (a Form `into:` two-way binding) is called with no arg;
-  // a single-payload action receives the form's `vals`.  The validator
+  // a single-payload action receives the form's `values`.  The validator
   // (`loom.action-payload-mismatch`) gates that arity at the IR level.
   const onSubmitAction = actionRefArg(call, "onSubmit");
   if (onSubmitAction) {
     ctx.usedActions?.add(onSubmitAction.actionName);
-    const arg = onSubmitAction.paramType ? "vals" : "";
+    const arg = onSubmitAction.paramType ? "values" : "";
     return `{ ${actionHandlerName(onSubmitAction.actionName, ctx.target)}(${arg}); }`;
   }
   const onSubmit = lambdaArg(call, "onSubmit");
@@ -760,7 +761,7 @@ function emitFormOnSubmit(
   ]);
   const childCtx: WalkContext = {
     ...ctx,
-    lambdaParams: extendLambdaParams(ctx, onSubmit.param, "vals"),
+    lambdaParams: extendLambdaParams(ctx, onSubmit.param, "values"),
     shellLocals,
   };
   let onSubmitJs: string | null = null;
@@ -925,12 +926,12 @@ function emitFormOfAggregate(
   });
   const slug = routeSegmentFor(agg.name);
   return renderFormOfPrimitive(ctx, call, depth, testidNamespace, prepared.fieldHtmls, onSubmitJs, {
-    mutationCall: "const out = await create.mutateAsync(vals);",
+    mutationCall: "const created = await create.mutateAsync(values);",
     successMessage:
       onSubmitJs === null
         ? localizedPageChromeValue(ctx, sentenceChromeName("created", agg.name))
         : "",
-    redirectStmt: `navigate(\`/${slug}/\${out.id}\`)`,
+    redirectStmt: `navigate(\`/${slug}/\${created.id}\`)`,
     submitPendingExpr: "create.isPending",
     submitLabel: opModelText(ctx, home, agg.name, "create")?.markup ?? "Create",
   });
@@ -1021,14 +1022,14 @@ function emitFormRuns(
     // A run that answers the created record's id opens it; otherwise the
     // workflows index.
     mutationCall: resultSegment
-      ? "const out = await run.mutateAsync(vals);"
-      : "await run.mutateAsync(vals);",
+      ? "const result = await run.mutateAsync(values);"
+      : "await run.mutateAsync(values);",
     successMessage:
       onSubmitJs === null
         ? localizedPageChromeValue(ctx, sentenceChromeName("completed", workflow.name))
         : "",
     redirectStmt: resultSegment
-      ? `navigate(\`/${resultSegment}/\${out}\`)`
+      ? `navigate(\`/${resultSegment}/\${result}\`)`
       : `navigate("/workflows")`,
     submitPendingExpr: "run.isPending",
     submitLabel: workflowRunModelText(ctx, home, workflow.name) ?? "Run",
@@ -1204,7 +1205,13 @@ function emitFormOfOperation(
   // An enclosing Modal discards this and renders its own authored trigger; a
   // BARE instance-qualified form keeps it, so the shell-emitted opener + form
   // component is reachable instead of dead module-scope code.
-  return renderBareOperationFormTrigger(ctx, opLabel?.markup ?? humanize(op.name), op.name, gate);
+  return renderBareOperationFormTrigger(
+    ctx,
+    opLabel?.markup ?? humanize(op.name),
+    agg.name,
+    op.name,
+    gate,
+  );
 }
 
 /** Whether a param default reads `this` (so it seeds from the loaded record) —
@@ -1445,6 +1452,7 @@ export function emitModal(
   const modal = renderPrimitive(ctx, "primitive-modal", {
     label,
     emphasisPrimary: triggerPrimary,
+    aggregateName: opState?.kind === "operation" ? opState.agg.name : "",
     opPascal: upperFirst(opName),
     opCamel: escapeTsIdent(lowerFirst(opName)),
     testidAttr: testidAttr(triggerArg, ctx),

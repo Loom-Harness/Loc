@@ -397,6 +397,8 @@ export function renderHttpIndex(
   options: {
     /** Where the deployable keeps its system tables. */
     systemTables: SystemTables;
+    /** The served OpenAPI document's `info.title`. */
+    apiTitle: string;
     /** The deployable keeps state in several databases (`platform/databases.ts`):
      *  the test reset clears each one. */
     severalDatabases?: boolean;
@@ -418,7 +420,7 @@ export function renderHttpIndex(
      *  the aggregate/workflow routers, before `/openapi.json`.  Empty /
      *  absent → byte-identical to the pre-A2 output. */
     explicitRouters?: readonly ExplicitRouterMount[];
-    /** File upload/download wiring (M-T1.2).  Present iff the deployable hosts
+    /** File upload/download wiring.  Present iff the deployable hosts
      *  a `File`-bearing aggregate AND binds an `objectStore` dataSource;
      *  `resource` is that binding's name, `sourceType` its storage type (the
      *  `resources/<sourceType>.ts` module exposing `<resource>$putBytes` /
@@ -463,7 +465,7 @@ export function renderHttpIndex(
 ): string {
   const authRequired = !!options.authRequired;
   const explicitRouters = options.explicitRouters ?? [];
-  // File upload/download (M-T1.2) — global `POST /files` + `GET /files/:key`
+  // File upload/download — global `POST /files` + `GET /files/:key`
   // over the deployable's bound objectStore adapter.  Absent → no import, no
   // routes (byte-identical).
   const fileUpload = options.fileUpload;
@@ -644,7 +646,7 @@ export function renderHttpIndex(
   const authRoutesMount = authRequired
     ? `  app.route("${AUTH_BASE_PATH}", ${T.authRoutes}());`
     : null;
-  // File routes (M-T1.2): multipart upload mints a uuid key, stores the raw
+  // File routes: multipart upload mints a uuid key, stores the raw
   // bytes via the objectStore adapter, and returns the FileRef the wire
   // schemas expect; download streams the object back with its stored
   // contentType.  A deleted File-bearing row leaves its object (no lifecycle
@@ -671,7 +673,7 @@ export function renderHttpIndex(
         `    const obj = await ${files!.download}(db, events, key);`,
         // M-T6.39 — an absent object raises the app's ONE 404 producer instead of
         // hand-building a body.  This route is mounted on the ROOT app, which
-        // carries the domain ladder below (M-T6.28), so the throw is rendered as
+        // carries the domain ladder below, so the throw is rendered as
         // the same RFC 7807 envelope every other absent read answers with —
         // including the `httpStatus NotFound -> <Code>` override, which a
         // hand-built body would not honour.
@@ -686,7 +688,7 @@ export function renderHttpIndex(
         `  });`,
       ].join("\n")
     : null;
-  // ── the root DOMAIN ladder (M-T6.28) ──────────────────────────────────
+  // ── the root DOMAIN ladder ──────────────────────────────────
   // The FLOOR every mounted sub-app inherits when it declares no `onError` of
   // its own.  Same rungs, same statuses and same fault counters as the
   // per-aggregate router's ladder (`routes-builder.ts`), resolved through the
@@ -732,8 +734,8 @@ export function renderHttpIndex(
     // The request middleware mounts on THIS app (`app.use("*", …)`), so a fault
     // from a mounted sub-app has a request id to correlate on — same read, same
     // cast bridge as the sub-routers use.
-    `    const trace_id = c.get("requestId") ?? "";`,
-    `    const problem = (status: ${rootProblemUnion}, title: string, detail: string, code: string, params?: Record<string, unknown>) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...problemParams(code, c.req.path, params) }), status, { "content-type": "application/problem+json", "x-request-id": trace_id });`,
+    `    const traceId = c.get("requestId") ?? "";`,
+    `    const problem = (status: ${rootProblemUnion}, title: string, detail: string, code: string, params?: Record<string, unknown>) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...problemParams(code, c.req.path, params) }), status, { "content-type": "application/problem+json", "x-request-id": traceId });`,
     `    if (err instanceof ${T.ForbiddenError}) {`,
     `      ${renderHonoBaseLogCall("forbidden", `message: err.message, status: ${rootForbiddenStatus}`)}`,
     '      recordDomainFault("forbidden");',
@@ -780,7 +782,7 @@ export function renderHttpIndex(
     `      ${renderHonoBaseLogCall("externHandlerThrew", "aggregate: err.aggName, op: err.opName, error: err.message")}`,
     // RS-28 — sanitized: the operator gets op + aggregate + the inner message on
     // the log line; the wire gets the same "internal" every other 500 sends.
-    `      return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: trace_id });`,
+    `      return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: traceId });`,
     "    }",
   ];
   return (
@@ -797,7 +799,7 @@ export function renderHttpIndex(
       tsImportSlot("drizzle-orm"),
       `import { requestIdMiddleware } from "${obsModule("request-id")}";`,
       // `recordDomainFault` joins `registry` here for the root DOMAIN ladder
-      // (M-T6.28): a fault answered by the floor must count exactly as the same
+      //: a fault answered by the floor must count exactly as the same
       // fault answered by a sub-router, or the fault counters under-report by
       // whichever router forgot its ladder.
       `import { recordDomainFault, registry } from "${obsModule("metrics")}";`,
@@ -874,7 +876,7 @@ export function renderHttpIndex(
       "      credentials: true,",
       "    }),",
       "  );",
-      "  // An empty request body reads as `{}` on every route (RS-39) — so a",
+      "  // An empty request body reads as `{}` on every route — so a",
       "  // parameterless command answers a body-less POST the way it answers `{}`.",
       '  app.use("*", emptyBodyAsEmptyObject);',
       authMount,
@@ -1046,7 +1048,7 @@ export function renderHttpIndex(
       // so these answer (a) requests no sub-router claimed and (b) faults raised
       // inside a sub-app that declared NO handler.
       //
-      // (b) is why the root ladder below is not framework-only (M-T6.28).  Not
+      // (b) is why the root ladder below is not framework-only.  Not
       // every mounted router declares a ladder: `http/projections.ts` is built
       // on a bare `new OpenAPIHono()` and `http/realtime.ts` likewise, so a
       // DOMAIN fault raised there — the folded-projection show's own
@@ -1132,14 +1134,14 @@ export function renderHttpIndex(
             '  app.get("/openapi.json", (c) =>',
             `    c.json(${T.withOpenApiSecurity}(app.getOpenAPI31Document({`,
             '      openapi: "3.1.0",',
-            '      info: { title: "Generated API", version: "1.0.0" },',
+            `      info: { title: ${JSON.stringify(options.apiTitle)}, version: "1.0.0" },`,
             "    }))),",
             "  );",
           ]
         : [
             '  app.doc31("/openapi.json", {',
             '    openapi: "3.1.0",',
-            '    info: { title: "Generated API", version: "1.0.0" },',
+            `    info: { title: ${JSON.stringify(options.apiTitle)}, version: "1.0.0" },`,
             "  });",
           ]),
       ...(options.tenantPath ? renderTenantPathRewrite() : []),

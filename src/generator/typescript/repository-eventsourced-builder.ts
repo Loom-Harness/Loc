@@ -150,7 +150,7 @@ export function buildEventSourcedRepositoryFile(
     `    this.events = events;`,
     `  }`,
     "",
-    `  async findById(id: ${idVar}): Promise<${storedRow(agg)} | null> {`,
+    `  async findById(id: ${idVar}): Promise<${storedRow(agg, ctx)} | null> {`,
     `    const rows = await this.db`,
     `      .select()`,
     `      .from(schema.${table})`,
@@ -163,7 +163,7 @@ export function buildEventSourcedRepositoryFile(
           `    const inst = ${agg.name}._fromEvents(`,
           `      id,`,
           `      rows.map((r) => rowToEvent({ type: r.type, data: r.data })),`,
-          `    ${markLoaded(agg, ")")};`,
+          `    ${markLoaded(agg, ctx, ")")};`,
           `    inst._adoptStreamTenant(${metaOf("rows[0]")});`,
           `    return inst;`,
         ]
@@ -171,17 +171,17 @@ export function buildEventSourcedRepositoryFile(
           `    return ${agg.name}._fromEvents(`,
           `      id,`,
           `      rows.map((r) => rowToEvent({ type: r.type, data: r.data })),`,
-          `    ${markLoaded(agg, ")")};`,
+          `    ${markLoaded(agg, ctx, ")")};`,
         ]),
     `  }`,
     "",
     // Command load — carries the write-scope check when the write scope is
     // narrower than the read scope (F2-ADP-5); a bare load otherwise.
-    ...blobGetByIdLines(agg, idVar),
+    ...blobGetByIdLines(agg, ctx, idVar),
     "",
-    `  async findManyByIds(ids: ${idVar}[]): Promise<${storedRow(agg)}[]> {`,
+    `  async findManyByIds(ids: ${idVar}[]): Promise<${storedRow(agg, ctx)}[]> {`,
     `    if (ids.length === 0) return [];`,
-    `    const out: ${storedRow(agg)}[] = [];`,
+    `    const out: ${storedRow(agg, ctx)}[] = [];`,
     `    for (const id of ids) {`,
     `      const found = await this.findById(id);`,
     `      if (found) out.push(found);`,
@@ -190,11 +190,11 @@ export function buildEventSourcedRepositoryFile(
     `  }`,
     "",
     // The unbounded list read: every stream of this aggregate, folded.
-    `  async findAll(): Promise<${storedRow(agg)}[]> {`,
+    `  async findAll(): Promise<${storedRow(agg, ctx)}[]> {`,
     `    return this._loadAll();`,
     `  }`,
     "",
-    saveOpening(agg),
+    saveOpening(agg, ctx),
     ...attach,
     `    const pending = aggregate.pullEvents();`,
     ...(durable ? [`    let dispatchAfterCommit = pending;`] : []),
@@ -288,7 +288,7 @@ export function buildEventSourcedRepositoryFile(
           // A find whose `ignoring` drops the tenancy restriction passes its
           // own scope — `null` when it drops all of it (an explicit
           // `undefined` would re-trigger the default).
-          `  private async _loadAll(${scoped ? `scope: ReturnType<typeof ${drizzleStreamScopeRef(agg)}> | null = ${streamScope} ?? null` : ""}): Promise<${storedRow(agg)}[]> {`,
+          `  private async _loadAll(${scoped ? `scope: ReturnType<typeof ${drizzleStreamScopeRef(agg)}> | null = ${streamScope} ?? null` : ""}): Promise<${storedRow(agg, ctx)}[]> {`,
           `    const rows = await this.db`,
           `      .select()`,
           `      .from(schema.${table})`,
@@ -301,14 +301,14 @@ export function buildEventSourcedRepositoryFile(
           `      byStream.set(r.streamId, stream);`,
           `    }`,
           `    return [...byStream.entries()].map(([id, stream]) => {`,
-          `      const inst = ${markLoaded(agg, `${agg.name}._fromEvents(${idVar}(id), stream.events)`)};`,
+          `      const inst = ${markLoaded(agg, ctx, `${agg.name}._fromEvents(${idVar}(id), stream.events)`)};`,
           `      inst._adoptStreamTenant(stream.meta);`,
           `      return inst;`,
           `    });`,
           `  }`,
         ]
       : [
-          `  private async _loadAll(): Promise<${storedRow(agg)}[]> {`,
+          `  private async _loadAll(): Promise<${storedRow(agg, ctx)}[]> {`,
           `    const rows = await this.db`,
           `      .select()`,
           `      .from(schema.${table})`,
@@ -320,11 +320,11 @@ export function buildEventSourcedRepositoryFile(
           `      list.push(rowToEvent({ type: r.type, data: r.data }));`,
           `      byStream.set(r.streamId, list);`,
           `    }`,
-          `    return [...byStream.entries()].map(([id, evs]) => ${markLoaded(agg, `${agg.name}._fromEvents(${idVar}(id), evs)`)});`,
+          `    return [...byStream.entries()].map(([id, evs]) => ${markLoaded(agg, ctx, `${agg.name}._fromEvents(${idVar}(id), evs)`)});`,
           `  }`,
         ]),
     "",
-    markedWrites(agg),
+    markedWrites(agg, ctx),
     "",
     ...findMethods.flatMap((m) => [m, ""]),
     ...runMethods.flatMap((m) => [m, ""]),
@@ -440,7 +440,7 @@ function eventSourcedFindMethod(
   const pred = findPredicate(agg, find, ctx);
   const isArray = find.returnType.kind === "array";
   const isOptional = find.returnType.kind === "optional";
-  const stored = storedRow(agg);
+  const stored = storedRow(agg, ctx);
   const ret = isArray ? `${stored}[]` : isOptional ? `${stored} | null` : stored;
   const selector = isArray
     ? pred

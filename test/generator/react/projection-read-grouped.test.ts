@@ -93,7 +93,7 @@ describe("react grouped projection client", () => {
     expect(m).toContain("export function useSalesByStatus() {");
     expect(m).toContain('queryKey: ["projections", "sales_by_status"],');
     expect(m).toContain("await api.get(`/projections/sales_by_status`)");
-    expect(m).toContain("return SalesByStatusResponse.parse(r);");
+    expect(m).toContain("return SalesByStatusResponse.parse(response);");
   });
 });
 

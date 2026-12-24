@@ -4,6 +4,7 @@ import { rowScopeWriteGuard } from "../../ir/plan/row-scope.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type {
   AggregateIR,
+  BoundedContextIR,
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
   EntityPartIR,
@@ -169,7 +170,7 @@ export function buildDocumentRepositoryFile(
     `    this.events = events;`,
     `  }`,
     "",
-    `  async findById(id: ${idVar}): Promise<${storedRow(agg)} | null> {`,
+    `  async findById(id: ${idVar}): Promise<${storedRow(agg, ctx)} | null> {`,
     `    const rows = await this.db.select().from(schema.${tableName}).where(eq(schema.${tableName}.id, id));`,
     `    const row = rows[0];`,
     `    ${renderHonoStoreLogCall("aggregateLoaded", `aggregate: "${agg.name}", id: id as string, found: !!row`)}`,
@@ -186,9 +187,9 @@ export function buildDocumentRepositoryFile(
       : [`    return ${fromDocOf("row")};`]),
     `  }`,
     "",
-    ...blobGetByIdLines(agg, idVar),
+    ...blobGetByIdLines(agg, ctx, idVar),
     "",
-    `  async findManyByIds(ids: ${idVar}[]): Promise<${storedRow(agg)}[]> {`,
+    `  async findManyByIds(ids: ${idVar}[]): Promise<${storedRow(agg, ctx)}[]> {`,
     `    if (ids.length === 0) return [];`,
     ...(principalBind && capX ? [principalBind] : []),
     `    const rows = await this.db.select().from(schema.${tableName}).where(inArray(schema.${tableName}.id, ids)).orderBy(${drizzleOrderBy(tableName)});`,
@@ -196,7 +197,7 @@ export function buildDocumentRepositoryFile(
     `  }`,
     "",
     // The unbounded list read: every row, capability-filtered like the by-id reads.
-    `  async findAll(): Promise<${storedRow(agg)}[]> {`,
+    `  async findAll(): Promise<${storedRow(agg, ctx)}[]> {`,
     ...(principalBind && capX ? [principalBind] : []),
     `    const rows = await this.db.select().from(schema.${tableName}).orderBy(${drizzleOrderBy(tableName)});`,
     `    return rows.map((r) => ${fromDocOf("r")})${capX ? `.filter((x) => ${capX})` : ""};`,
@@ -206,7 +207,7 @@ export function buildDocumentRepositoryFile(
     // route's `If-Match`, falling back to the loaded version) and a 0-row
     // update is a lost race → `ConcurrencyError` (409).  Non-versioned keeps
     // the unconditional write.  Mirrors repository-save-builder.ts.
-    saveOpening(agg, versioned ? ", expectedVersion?: number" : ""),
+    saveOpening(agg, ctx, versioned ? ", expectedVersion?: number" : ""),
     ...attach,
     `    const data = ${N.stem(agg.name)}ToDoc(aggregate);`,
     ...(versioned
@@ -269,7 +270,7 @@ export function buildDocumentRepositoryFile(
             "",
           ]
       : []),
-    markedWrites(agg),
+    markedWrites(agg, ctx),
     "",
     ...findMethods.flatMap((m) => [m, ""]),
     ...runMethods.flatMap((m) => [m, ""]),
@@ -364,7 +365,7 @@ export function documentRunMethods(
 ): string[] {
   const bypasses = runBypassesByRetrieval(ctx, agg.name);
   return aggregateRetrievals(agg, ctx).map((r) =>
-    inMemoryRunMethod(agg, r, {
+    inMemoryRunMethod(agg, ctx, r, {
       loadLines,
       capability: documentCapabilityBody(agg, ctx, "x", bypasses.get(r.name)),
     }),
@@ -450,14 +451,18 @@ export function writeScopeDeniesAll(agg: EnrichedAggregateIR): boolean {
  *  `getById`, so that is where a narrowed write scope is enforced: a row the
  *  caller may READ but not WRITE reads as missing (404).  Byte-identical to the
  *  plain `findById` + not-found throw when nothing narrows. */
-export function blobGetByIdLines(agg: EnrichedAggregateIR, idVar: string): readonly string[] {
+export function blobGetByIdLines(
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
+  idVar: string,
+): readonly string[] {
   const notFound = tsNotFoundThrow(agg.name, "id");
   // `deny write` → the in-app form is the constant `false`, so no row is ever
   // writable: answer not-found without loading (and without emitting the
   // `if (!(false))` a constant-condition lint would flag).
   if (writeScopeDeniesAll(agg)) {
     return [
-      `  async getById(id: ${idVar}): Promise<${storedRow(agg)}> {`,
+      `  async getById(id: ${idVar}): Promise<${storedRow(agg, ctx)}> {`,
       `    // policy { deny write on ${agg.name} } — no row is in write scope.`,
       `    ${notFound}`,
       `  }`,
@@ -469,7 +474,7 @@ export function blobGetByIdLines(agg: EnrichedAggregateIR, idVar: string): reado
       ? [`    const currentUser = requireCurrentUser();`]
       : [];
   return [
-    `  async getById(id: ${idVar}): Promise<${storedRow(agg)}> {`,
+    `  async getById(id: ${idVar}): Promise<${storedRow(agg, ctx)}> {`,
     ...bind,
     `    const found = await this.findById(id);`,
     `    if (!found) ${notFound}`,
@@ -599,7 +604,7 @@ function documentFindMethod(
   const pred = findPredicate(agg, find, ctx);
   const isArray = find.returnType.kind === "array";
   const isOptional = find.returnType.kind === "optional";
-  const stored = storedRow(agg);
+  const stored = storedRow(agg, ctx);
   const ret = isArray ? `${stored}[]` : isOptional ? `${stored} | null` : stored;
   // Capability filter narrows `all` to the visible set BEFORE the find's own
   // predicate runs, so a find never returns a capability-hidden (soft-deleted)
@@ -743,8 +748,8 @@ export function entityFromDocFn(
   const built = `${entity.name}._rehydrate({ ${entries.join(", ")} })`;
   const root = isRoot ? (entity as EnrichedAggregateIR) : undefined;
   return lines(
-    `function ${fnName}(d: ${docType(entity.name)}${versionedRoot ? ", rowVersion: number" : ""}): ${root ? storedRow(root) : entity.name} {`,
-    `  return ${root ? markLoaded(root, built) : built};`,
+    `function ${fnName}(d: ${docType(entity.name)}${versionedRoot ? ", rowVersion: number" : ""}): ${root ? storedRow(root, ctx) : entity.name} {`,
+    `  return ${root ? markLoaded(root, ctx, built) : built};`,
     `}`,
   );
 }

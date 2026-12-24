@@ -50,11 +50,18 @@ import {
   runtimeTableStore,
 } from "../../../util/builtin-aggregates.js";
 import { lines as joinLines } from "../../../util/code-builder.js";
-import { lowerFirst, plural, snake, workflowStateTableName } from "../../../util/naming.js";
+import {
+  lowerFirst,
+  nestedKey,
+  plural,
+  snake,
+  workflowStateTableName,
+} from "../../../util/naming.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { TS_RUNTIME } from "../../_symbols/plan.js";
 import { drizzleIdColumn, drizzleRuntimeColumn, drizzleScalarColumn } from "../codec-spelling.js";
 import { authModule, NODE_MODULES } from "../layout.js";
+import { tsProvSibling } from "../prov-names.js";
 import {
   HISTORY_TABLES_OF,
   type HistoryTarget,
@@ -1110,7 +1117,7 @@ function emitTable(
   for (const f of fields) {
     if (!f.provenanced) continue;
     lines.push(
-      `  ${f.name}_provenance: jsonb("${snake(f.name)}_provenance").$type<import("${NODE_MODULES.provenance}").ProvLineage>(),`,
+      `  ${tsProvSibling(f.name)}: jsonb("${snake(f.name)}_provenance").$type<import("${NODE_MODULES.provenance}").ProvLineage>(),`,
     );
   }
   // Index callback — Drizzle's pgTable accepts a second arg
@@ -1184,7 +1191,7 @@ function drizzleColumnLines(f: FieldIR, ctx: BoundedContextIR): string[] {
   const optional = f.optional || t.kind === "optional";
   const innerType = t.kind === "optional" ? t.inner : t;
   // Value-object fields inline as multiple columns named
-  // `<prefix>_<vo_field>`; this keeps queries on single columns and avoids
+  // `<prefix>_<vo_field>`, keyed `<prefix><VoField>`; this keeps queries on single columns and avoids
   // an additional join for simple flattenable VOs.
   if (innerType.kind === "valueobject") {
     const vo = findValueObjectInScope(ctx, innerType.name);
@@ -1192,7 +1199,12 @@ function drizzleColumnLines(f: FieldIR, ctx: BoundedContextIR): string[] {
       const out: string[] = [];
       for (const voField of vo.fields) {
         out.push(
-          ...drizzleColumnLinesForName(`${f.name}_${voField.name}`, voField.type, optional, ctx),
+          ...drizzleColumnLinesForName(
+            nestedKey(f.name, voField.name),
+            voField.type,
+            optional,
+            ctx,
+          ),
         );
       }
       return out;
@@ -1233,7 +1245,7 @@ function drizzleColumnLinesForName(
       const out: string[] = [];
       for (const voField of vo.fields) {
         out.push(
-          ...drizzleColumnLinesForName(`${fieldName}_${voField.name}`, voField.type, opt, ctx),
+          ...drizzleColumnLinesForName(nestedKey(fieldName, voField.name), voField.type, opt, ctx),
         );
       }
       return out;
@@ -1295,7 +1307,7 @@ export function valueObjectColumnNames(
   const vo = findValueObjectInScope(ctx, voName);
   if (!vo) return [];
   return vo.fields.map((f) => ({
-    columnName: `${ownerFieldName}_${f.name}`,
+    columnName: nestedKey(ownerFieldName, f.name),
     subFieldName: f.name,
     type: f.type,
   }));

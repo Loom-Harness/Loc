@@ -22,11 +22,13 @@ import {
   type ValueCollectionIR,
   valueCollectionsFor,
 } from "../../ir/util/value-collections.js";
+import { nestedKey } from "../../util/naming.js";
 import { numericEncode } from "../_numeric/target.js";
 import { type PositionTable, renderAt, renderElementAt } from "../_type/position.js";
 import { storedValueObject } from "./emit/value-objects.js";
 import { markLoaded } from "./marked-rows.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
+import { tsProvSibling } from "./prov-names.js";
 import { renderTsType } from "./render-expr.js";
 import { T } from "./ts-symbols.js";
 
@@ -57,7 +59,7 @@ export function hydrateRootExpr(
   for (const c of agg.contains) {
     fields.push(`${c.name}`);
   }
-  return markLoaded(agg, `${agg.name}._rehydrate({ ${fields.join(", ")} })`);
+  return markLoaded(agg, ctx, `${agg.name}._rehydrate({ ${fields.join(", ")} })`);
 }
 
 /** Construct one value object from a child-collection row.  Each VO field
@@ -102,13 +104,13 @@ export function hydrateConcreteFromSharedRow(
   for (const c of agg.contains) {
     fields.push(`${c.name}: ${c.collection ? "[]" : "null"}`);
   }
-  return markLoaded(agg, `${agg.name}._rehydrate({ ${fields.join(", ")} })`);
+  return markLoaded(agg, ctx, `${agg.name}._rehydrate({ ${fields.join(", ")} })`);
 }
 
 function provHydrateEntries(fields: FieldIR[], rowVar: string): string[] {
   return fields
     .filter((f) => f.provenanced)
-    .map((f) => `${f.name}_provenance: ${rowVar}.${f.name}_provenance ?? null`);
+    .map((f) => `${tsProvSibling(f.name)}: ${rowVar}.${tsProvSibling(f.name)} ?? null`);
 }
 
 export function hydrateEntityExpr(
@@ -296,7 +298,7 @@ function hydrateValueObject(name: string, cx: ColumnRead): string {
   const args = (vo?.fields ?? [])
     .map((f) =>
       hydrateValueExpr(
-        `${fieldName}_${f.name}`,
+        nestedKey(fieldName, f.name),
         f.type,
         rowVar,
         ctx,
@@ -349,5 +351,5 @@ export function hydrateRootForFindAllExpr(
       fields.push(`${c.name}: ${c.name}ByParent.get(${rowVar}.id) ?? null`);
     }
   }
-  return markLoaded(agg, `${agg.name}._rehydrate({ ${fields.join(", ")} })`);
+  return markLoaded(agg, ctx, `${agg.name}._rehydrate({ ${fields.join(", ")} })`);
 }

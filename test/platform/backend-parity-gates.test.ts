@@ -664,7 +664,7 @@ const FEATURES: readonly Feature[] = [
     // is a SECURITY hole (the value ships in the clear), so each marker is the
     // principal-guarded redaction itself.
     marker: {
-      node: "toWireMasked(root: Employee, currentUser: User | null): unknown {",
+      node: "toWireMasked(employee: Employee, currentUser: User | null): unknown {",
       dotnet: 'is { } __maskUser0 && (__maskUser0.Role == "admin")',
       java: "public static EmployeeResponse fromMasked(Employee value) {",
       python: "def to_wire_masked(self, root: Employee) -> dict[str, object]:",
@@ -679,7 +679,7 @@ const FEATURES: readonly Feature[] = [
     // backend's page/pageSize/sort/dir handler surface — a handler that dropped
     // the paged branch would still exist, but not with this signature.
     marker: {
-      node: "orders.findAllByInRegion(rgn, query.page, query.pageSize, query.sort, query.dir)",
+      node: "orders.pageInRegion(rgn, query.page, query.pageSize, query.sort, query.dir)",
       dotnet: "IQueryHandler<ListInRegionQuery, Paged<OrderResponse>>",
       java: "public Paged<Order> handle(String rgn, int page, int pageSize, String sort, String dir)",
       python:

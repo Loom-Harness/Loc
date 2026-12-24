@@ -14,6 +14,7 @@
 // module stays the single import surface the sibling repository builders
 // already reference.
 
+import { queryMethodName } from "../../ir/plan/query-method.js";
 import { hasIgnoring } from "../../ir/plan/row-scope.js";
 import { codePointSortFields } from "../../ir/plan/sort-order.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
@@ -347,7 +348,7 @@ export function findManyByIdsMethod(
     associationsOf(agg).length > 0 ||
     valueCollectionsFor(agg).length > 0;
   return lines(
-    `  async findManyByIds(ids: ${TT.Ids}.${agg.name}Id[]): Promise<${storedRow(agg)}[]> {`,
+    `  async findManyByIds(ids: ${TT.Ids}.${agg.name}Id[]): Promise<${storedRow(agg, ctx)}[]> {`,
     `    if (ids.length === 0) return [];`,
     `    const rootRows = ${rootRowsOf(`this.db.select().from(schema.${tableName}).where(${rootWhere}).orderBy(${drizzleOrderBy(tableName)})`, "this.db", actorTenant)};`,
     `    if (rootRows.length === 0) return [];`,
@@ -373,7 +374,7 @@ export function findByIdMethod(
   // without duplicating the body across both variants.
   const body = txCallbackBody(agg, ctx, filterPred, actorTenant);
   return lines(
-    `  async findById(id: ${TT.Ids}.${agg.name}Id): Promise<${storedRow(agg)} | null> {`,
+    `  async findById(id: ${TT.Ids}.${agg.name}Id): Promise<${storedRow(agg, ctx)} | null> {`,
     emitTrace
       ? [
           // Trace-on: wrap the existing call in try/catch + the three
@@ -435,8 +436,8 @@ function txCallbackBody(
     const ownerCol = joinColumnName(assoc.ownerFk);
     const targetCol = joinColumnName(assoc.targetFk);
     return [
-      `      const ${assoc.fieldName}Rows = await tx.select({ t: schema.${joinConst}.${targetCol} }).from(schema.${joinConst}).where(eq(schema.${joinConst}.${ownerCol}, id)).orderBy(schema.${joinConst}.${targetCol});`,
-      `      const ${assoc.fieldName} = ${assoc.fieldName}Rows.map((r) => ${T.Ids}.${assoc.targetAgg}Id(r.t));`,
+      `      const ${assoc.fieldName}Rows = await tx.select({ id: schema.${joinConst}.${targetCol} }).from(schema.${joinConst}).where(eq(schema.${joinConst}.${ownerCol}, id)).orderBy(schema.${joinConst}.${targetCol});`,
+      `      const ${assoc.fieldName} = ${assoc.fieldName}Rows.map((r) => ${T.Ids}.${assoc.targetAgg}Id(r.id));`,
     ];
   });
   return [
@@ -500,7 +501,7 @@ export function findQueryMethod(
     const pagedAll = (usesUser ? [...pagedParams, `currentUser: ${TT.User}`] : pagedParams).join(
       ", ",
     );
-    const ret = `{ items: ${storedRow(agg)}[]; page: number; pageSize: number; total: number; totalPages: number }`;
+    const ret = `{ items: ${storedRow(agg, ctx)}[]; page: number; pageSize: number; total: number; totalPages: number }`;
     // Server-side sort (M-T2.6): a whitelist maps each accepted `sort` key to
     // its root-table column; an unknown key falls back to `id` (the stable
     // default order).  The route's zod enum rejects out-of-whitelist keys at
@@ -591,7 +592,7 @@ export function findQueryMethod(
       findParamBindings(find.params),
     );
     return lines(
-      `  async ${find.name}(${params}): Promise<${storedRow(agg)}[]> {`,
+      `  async ${find.name}(${params}): Promise<${storedRow(agg, ctx)}[]> {`,
       `    const ${L.rootRows} = ${rootRowsOf(`this.db.select().from(schema.${tableName})${whereClause}.orderBy(${drizzleOrderBy(tableName, find.defaultSort, undefined, agg)})`, "this.db", actorTenant)};`,
       `    if (${L.rootRows}.length === 0) {`,
       `      ${renderHonoStoreLogCall("findExecuted", `aggregate: "${agg.name}", find: "${find.name}", rows: 0`)}`,
@@ -630,8 +631,8 @@ export function findQueryMethod(
   );
   return lines(
     optional
-      ? `  async ${find.name}(${params}): Promise<${storedRow(agg)} | null> {`
-      : `  async ${find.name}(${params}): Promise<${storedRow(agg)}> {`,
+      ? `  async ${find.name}(${params}): Promise<${storedRow(agg, ctx)} | null> {`
+      : `  async ${find.name}(${params}): Promise<${storedRow(agg, ctx)}> {`,
     `    const ${L.rootRows} = ${rootRowsOf(`this.db.select().from(schema.${tableName})${whereClause}.orderBy(${drizzleOrderBy(tableName, find.defaultSort, undefined, agg)}).limit(1)`, "this.db", actorTenant)};`,
     optional
       ? [
@@ -669,7 +670,7 @@ export function findQueryMethod(
   );
 }
 
-/** Emit a `run<Name>(...)` repository method from a `RetrievalIR` — the
+/** Emit the repository method (`queryMethodName`) of a `RetrievalIR` — the
  *  named query bundle (retrieval.md).  Mirrors the array-returning
  *  `findQueryMethod` path (same bulk-load + hydrate), adding the
  *  retrieval's `sort` (→ `.orderBy(asc/desc(col))`) and a call-site
@@ -703,7 +704,7 @@ export function runMethod(
   actorTenant?: string,
 ): string {
   const tableName = repoTableName(agg, ctx);
-  const methodName = `run${N.type(retrieval.name)}`;
+  const methodName = queryMethodName(ctx, retrieval.name);
   // Retrieval params + an optional call-site page argument.  `page` is
   // never part of the declaration (retrieval.md) — it rides here.
   const baseParams = retrieval.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`);
@@ -773,7 +774,7 @@ export function runMethod(
   // tenancy capability, so nothing masks it.
   const bindsPrincipal = exprUsesCurrentUser(retrieval.where);
   return lines(
-    `  async ${methodName}(${params}): Promise<${storedRow(agg)}[]> {`,
+    `  async ${methodName}(${params}): Promise<${storedRow(agg, ctx)}[]> {`,
     bindsPrincipal && `    const ${L.currentUser} = requireCurrentUser();`,
     // `page` is optional — apply limit / offset only when supplied.
     `    let ${L.query} = this.db.select().from(schema.${tableName})${whereClause}${orderByClause}.$dynamic();`,

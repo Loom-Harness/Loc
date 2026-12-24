@@ -234,7 +234,7 @@ export function buildRepositoryFile(
     "",
     ...writeAppendedMethodLines(agg),
     ...(deleteM ? [deleteM, ""] : []),
-    markedWrites(agg),
+    markedWrites(agg, ctx),
     "",
     ...findMs.flatMap((m) => [m, ""]),
     ...viewFindMs.flatMap((m) => [m, ""]),
@@ -339,7 +339,7 @@ function getByIdMethod(
 ): string {
   const tableName = repoTableName(agg, ctx);
   return lines(
-    `  async getById(id: ${TT.Ids}.${agg.name}Id): Promise<${storedRow(agg)}> {`,
+    `  async getById(id: ${TT.Ids}.${agg.name}Id): Promise<${storedRow(agg, ctx)}> {`,
     ...writeScopeGuardLines(agg, tableName, ctx, drizzleOps),
     `    const found = await this.findById(id);`,
     `    if (!found) ${tsNotFoundThrow(agg.name, "id")}`,
