@@ -433,6 +433,8 @@ export function buildMikroBaseReaderFile(
   concretes: EnrichedAggregateIR[],
   ctx: EnrichedBoundedContextIR,
   read: PolymorphicRead,
+  /** The context's database, on a deployable with several (`ownHandle`). */
+  database?: string,
 ): string {
   const rootRow = rowClassOf(base.name);
   const orderBy = `{ ${read.order.map((t) => `${t.field}: ${JSON.stringify(t.direction)}`).join(", ")} }`;
@@ -465,7 +467,7 @@ export function buildMikroBaseReaderFile(
     `// Read-only; writes go through the per-concrete repos.`,
     `export class ${base.name}Repository {`,
     ...concretes.map((c) => `  private readonly ${repoField(c.name)}: ${repoCtor(c.name)};`),
-    ...workMember(undefined).slice(0, -1),
+    ...workMember(database).slice(0, -1),
     ...concretes.map(
       (c) => `    this.${repoField(c.name)} = ${openOnWork(repoCtor(c.name), "this.work")};`,
     ),

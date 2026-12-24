@@ -23,12 +23,18 @@
 //   joined   opened on a transaction, it writes in it: a rollback takes the row along
 //   lost     an append that lost the race for its version says so, and stores nothing
 //
+// On its own database (`repository-databases.ddd`), whatever handle it is opened with:
+//
+//   base     each read of an abstract base answers the rows of the database its context
+//            keeps them in, not of the one the handle is on
+//
 //   node repository-work.mjs     over the Postgres at DATABASE_URL, whose schemas
-//                                  are dropped first
+//                                  are dropped first, and those of `<database>_second`
 //
 // `run-mikroorm.mjs` runs it after the corpus.
 
 import { build } from "esbuild";
+import pg from "pg";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -53,13 +59,15 @@ const TABLES = {
 const stem = (name) => name[0].toLowerCase() + name.slice(1);
 
 /** How the entry reaches the database, per adapter: `open()` answers a handle for
- *  repositories, one transaction on it, a plain query and what closes it. */
+ *  repositories, one transaction on it, a plain query and what closes it.  With a name,
+ *  on the second database. */
 const STORES = {
   mikroorm: (dir) => `
 import { MikroORM } from "@mikro-orm/postgresql";
-import config from ${J(join(dir, "mikro-orm.config.ts"))};
-const open = async () => {
-  const orm = await MikroORM.init(config);
+import config, * as configs from ${J(join(dir, "mikro-orm.config.ts"))};
+const { mikroConfigFor } = configs;
+const open = async (name) => {
+  const orm = await MikroORM.init(name ? mikroConfigFor(process.env.DATABASE_URL_SECOND, name) : config);
   return {
     db: orm.em,
     transaction: (body) => orm.em.transactional(body),
@@ -68,12 +76,12 @@ const open = async () => {
   };
 };
 `,
-  drizzle: (dir) => `
+  drizzle: (dir, context) => `
 import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
-import * as schema from ${J(join(dir, "desk/schema.ts"))};
-const open = async () => {
-  const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+import * as schema from ${J(join(dir, `${context}/schema.ts`))};
+const open = async (name) => {
+  const pool = new pg.Pool({ connectionString: name ? process.env.DATABASE_URL_SECOND : process.env.DATABASE_URL });
   const db = drizzle(pool, { schema });
   return {
     db,
@@ -97,7 +105,7 @@ const modelFor = (adapter, text) => {
 };
 
 const entrySource = (dir, adapter) => `
-${STORES[adapter](dir)}
+${STORES[adapter](dir, "desk")}
 import { migrate } from ${J(join(dir, "platform/migrate.ts"))};
 import { runAsUser } from ${J(join(dir, "platform/auth/middleware.ts"))};
 import { anonymousScope, principalScope } from ${J(join(dir, "platform/store.ts"))};
@@ -284,20 +292,87 @@ export async function run() {
 }
 `;
 
-/** The checks for one adapter, over the Postgres at `databaseUrl`. */
-export async function runRepositoryWorkChecks({ databaseUrl, adapter }) {
-  process.env.DATABASE_URL = databaseUrl;
+/** The reads of an abstract base whose rows are in the second database, opened on the first. */
+const databasesEntry = (dir, adapter) => `
+${STORES[adapter](dir, "fleet")}
+import { migrate } from ${J(join(dir, "platform/migrate.ts"))};
+import { DATABASES, registerDatabase } from ${J(join(dir, "platform/databases.ts"))};
+import { Car } from ${J(join(dir, "fleet/car.ts"))};
+import { CarRepository } from ${J(join(dir, "fleet/car.repository.ts"))};
+import { Truck } from ${J(join(dir, "fleet/truck.ts"))};
+import { TruckRepository } from ${J(join(dir, "fleet/truck.repository.ts"))};
+import { VehicleRepository } from ${J(join(dir, "fleet/vehicle.repository.ts"))};
+
+export async function run() {
+  const checks = [];
+  const [first, second] = DATABASES.map((d) => d.name);
+  const stores = [await open(), await open(second)];
+  try {
+    for (const [i, name] of [first, second].entries()) {
+      registerDatabase(name, stores[i].db);
+      await migrate(stores[i].db, { migrationsFolder: "./migrations", database: name });
+    }
+    const events = { dispatch: async () => {} };
+    const handle = stores[0].db;
+    const car = Car.create({ plate: "C", seats: 4 });
+    const truck = Truck.create({ plate: "T", payloadKg: 9 });
+    await new CarRepository(handle, events).save(car);
+    await new TruckRepository(handle, events).save(truck);
+    const both = [car.id, truck.id].sort().join();
+    const vehicles = new VehicleRepository(handle, events);
+    const reads = {
+      "by id": async () => (await vehicles.findById(car.id))?.id === car.id && (await vehicles.findById(truck.id))?.id === truck.id,
+      "by ids": async () => (await vehicles.findManyByIds([car.id, truck.id])).map((v) => v.id).join() === both,
+      "the list": async () => (await vehicles.findAll()).map((v) => v.id).join() === both,
+      "a page": async () => { const page = await vehicles.findPage(1, 10); return page.total === 2 && page.items.map((v) => v.id).join() === both; },
+    };
+    for (const [what, read] of Object.entries(reads)) {
+      const got = await read().catch((e) => e.message);
+      checks.push({ name: "base: " + what, ok: got === true, detail: got });
+    }
+  } catch (err) {
+    checks.push({ name: "harness", ok: false, detail: err instanceof Error ? err.stack : String(err) });
+  } finally {
+    // MikroORM can wait for ever when it is closed right after a query failed.
+    const enough = new Promise((done) => setTimeout(done, 5000).unref());
+    await Promise.race([Promise.all(stores.map((store) => store.close())), enough]);
+  }
+  return checks;
+}
+`;
+
+/** The Postgres beside the one at `url`, created when it is not there. */
+async function secondDatabase(url) {
+  const second = new URL(url);
+  second.pathname += "_second";
+  const name = second.pathname.slice(1);
+  const client = new pg.Client({ connectionString: url });
+  await client.connect();
+  try {
+    const { rows } = await client.query("select 1 from pg_database where datname = $1", [name]);
+    if (rows.length === 0) await client.query(`create database "${name}"`);
+  } finally {
+    await client.end();
+  }
+  return second.href;
+}
+
+/** What `entryOf` runs in the app generated from `model` for one adapter, over the
+ *  Postgres at `urls`, the first one first. */
+async function runInApp(model, entryOf, adapter, urls) {
+  process.env.DATABASE_URL = urls[0];
+  if (urls[1]) process.env.DATABASE_URL_SECOND = urls[1];
   const genDir = mkdtempSync(join(tmpdir(), "loom-repository-work-"));
   try {
     const src = join(genDir, "system.ddd");
-    writeFileSync(src, modelFor(adapter, readFileSync(join(HERE, "repository-work.ddd"), "utf8")));
+    writeFileSync(src, model);
     execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", join(genDir, "out")], { stdio: "pipe" });
     const dir = join(genDir, "out", "d");
     execFileSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: dir, stdio: "pipe" });
-    await resetDatabase(databaseUrl);
+    for (const url of urls) await resetDatabase(url);
     const entry = join(dir, "work-entry.mts");
     const bundle = join(dir, "work-entry.mjs");
-    writeFileSync(entry, entrySource(dir, adapter));
+    writeFileSync(entry, entryOf(dir, adapter));
     await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
     process.env.LOG_LEVEL ??= "silent";
     const { run } = await import(pathToFileURL(bundle).href);
@@ -312,7 +387,27 @@ export async function runRepositoryWorkChecks({ databaseUrl, adapter }) {
   } catch (err) {
     return [{ name: "harness", ok: false, detail: err instanceof Error ? err.stack : String(err) }];
   } finally {
+    delete process.env.DATABASE_URL_SECOND;
     rmSync(genDir, { recursive: true, force: true });
+  }
+}
+
+/** The checks for one adapter, over the Postgres at `databaseUrl`. */
+export async function runRepositoryWorkChecks({ databaseUrl, adapter }) {
+  const model = (file) => readFileSync(join(HERE, file), "utf8");
+  const second = await secondDatabase(databaseUrl);
+  try {
+    return [
+      ...(await runInApp(modelFor(adapter, model("repository-work.ddd")), entrySource, adapter, [databaseUrl])),
+      ...(await runInApp(
+        model("repository-databases.ddd").replace("platform: node", `platform: node { persistence: ${adapter} }`),
+        databasesEntry,
+        adapter,
+        [databaseUrl, second],
+      )),
+    ];
+  } finally {
+    process.env.DATABASE_URL = databaseUrl;
   }
 }
 

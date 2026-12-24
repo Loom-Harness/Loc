@@ -2565,7 +2565,7 @@ export function generateTypeScriptForContexts(
         "drizzle-repository",
         base.name,
         usingMikro
-          ? buildMikroBaseReaderFile(base, concretes, ctx, read)
+          ? buildMikroBaseReaderFile(base, concretes, ctx, read, databaseOfContext(ctx.name))
           : buildBaseReaderFile(base, concretes, ctx, read, databaseOfContext(ctx.name)),
         base.origin,
         baseConstruct,
