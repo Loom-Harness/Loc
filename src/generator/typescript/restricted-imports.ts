@@ -11,7 +11,14 @@
 // function calling `wire` is what a serializer is; exporting `wire` itself, under
 // any name, is refused.
 
-import { isGatesFile, isSerializerFile, isStoreFile, NODE_FILES, NODE_MODULES } from "./layout.js";
+import {
+  authFile,
+  isGatesFile,
+  isSerializerFile,
+  isStoreFile,
+  NODE_FILES,
+  NODE_MODULES,
+} from "./layout.js";
 import { UNCONVERTED } from "./store-imports.js";
 
 /** Modules that are not stores and keep the tables for good. */
@@ -41,7 +48,7 @@ const KINDS = {
   /** Opens the connection, or writes before anyone can call. */
   wiring: (path) => WIRING.has(path),
   /** The sign-in modules: they redirect, and refuse with a plain body. */
-  auth: (path) => path.startsWith("platform/auth/"),
+  auth: (path) => path.startsWith(authFile("x").slice(0, -"x.ts".length)),
   /** The host app: its probes, metrics and test hooks answer for no context. */
   hostApp: (path) => path === NODE_FILES.hostApp,
   /** The generated project's own tests. */
