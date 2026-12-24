@@ -435,6 +435,8 @@ await runAsPrincipal({ service: "Janitor" }, { site: "Sales:1663" }, async (curr
 });
 ```
 
+A `with` block, of `currentUser` or `currentTenant`, saves the rows it changes at its own end, and a row the body changed ahead of it is saved just before it. Each change is recorded, stamped and written as the principal and in the tenant that made it.
+
 An unknown role is `loom.role-unknown`; a setting other than `role`, a missing role or a duplicate principal is `loom.role-service-principal`. Rendered on `platform: node`; the frozen backends refuse the `with` block. The reference is [`language-reference/17-auth.md`](language-reference/17-auth.md#service-principals).
 
 ### Permissions surface
@@ -1463,6 +1465,7 @@ in phase ⑦:
 | a hand-written `inspect` that reads a masked field | refused (`loom.mask-flow`): every log line and exception prints it |
 | a masked state field of an event-sourced aggregate, filled from an event field without the mask | refused (`loom.mask-flow`): the event stream answers the event as declared |
 | an event that declares its own `mask unless` field, carried by a channel bound to a broker (`channelSource`) | refused (`loom.field-mask-event-broker`): it would be published in clear, and the deployable that reads the channel applies its own rules.  It is accepted when every `emit` of the event writes the field as `exposed(…)`; an event raised only by hand-written `extern` code has no `emit` to mark and stays refused.  Delivery inside one deployable is unaffected |
+| a predicate or a `sort:` over a dead letter's `payload`, when an event of the context has a hidden field | refused (`loom.mask-flow`): the field is `null` in the answer, and the database compares the event as stored.  `payload` is no `?sort=` key either |
 | a `unique (…)` key over a masked field | refused unless the create requires the mask predicate — `loom.field-mask-unique-oracle` (a 409 answers whether a guessed value exists) |
 | a query-time projection's `join` | the mask applies at the source: for a caller the predicate refuses, every `select` that reads the field (alone or inside an expression) is `null`.  A masked field of a joined aggregate's contained part is not redacted there, so reading one is refused (`loom.mask-flow`), as is a join of an aggregate whose capability `filter` compares a masked field |
 | a query-time projection's `from` source | an aggregate or a folded projection is admitted while the projection reads no masked member of it (`select`, `where`, `group by`, a `join` reference, an aggregation argument, a `derived` or `function` that reads one, or the whole row); any such read is refused (`loom.mask-flow`), naming the field, unless it is written `exposed(…)`.  The frozen backends refuse a masked source |
