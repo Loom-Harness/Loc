@@ -1104,7 +1104,12 @@ export function walk(
       // String literal in a child position becomes a markup text node.
       // Other literal kinds (int / decimal / bool) stay as
       // interpolated JS literals.
-      if (expr.lit === "string") return ctx.target.escapeText(expr.value);
+      // A value slot may be a JS expression (`{cond && (…)}`, a prop), where
+      // bare text would read as a name: a fragment holds it.
+      if (expr.lit === "string") {
+        const text = ctx.target.escapeText(expr.value);
+        return slot === "value" ? (ctx.target.wrapMultiRoot?.(text) ?? text) : text;
+      }
       if (expr.lit === "bool") return ctx.target.renderInterpolation(expr.value);
       if (expr.lit === "null") return ctx.target.renderInterpolation("null");
       return ctx.target.renderInterpolation(expr.value);
