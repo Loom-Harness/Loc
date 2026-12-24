@@ -15,7 +15,7 @@ const ROOT = path.resolve(__dirname, "../..");
 
 /** Explicit-route emitter → the plan reads it must keep. */
 const READERS: Record<string, readonly string[]> = {
-  "src/platform/hono/shared/explicit-handlers-builder.ts": ["routedRequestSlot"],
+  "src/platform/hono/shared/explicit-handlers/route.ts": ["routedRequestSlot"],
 };
 
 /** Statement renderers that apply a merge patch to an operation call. */
