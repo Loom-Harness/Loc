@@ -30,6 +30,7 @@ import type {
   DeployableIR,
   EnrichedDeclaredSystemIR,
 } from "../ir/types/loom-ir.js";
+import { refuseTenancyRead } from "../ir/util/tenancy-view.js";
 import { factsFor } from "../platform/metadata.js";
 
 const isFrozen = (d: Pick<DeployableIR, "platform">): boolean =>
@@ -61,10 +62,10 @@ export function systemForSchema(sys: EnrichedDeclaredSystemIR): EnrichedDeclared
       ),
     })),
   });
-  return {
+  return refuseTenancyRead({
     ...lowered(sys),
     ...(sys.tenancyViews ? { tenancyViews: sys.tenancyViews.map(lowered) } : {}),
-  };
+  });
 }
 
 /** `sys` as deployable `d` emits it: its apis without the routes the base
