@@ -105,8 +105,8 @@ system ReadAuditSys {
       // A reaction reads a visit through a query: nobody asked, so nothing is recorded.
       workflow Greeter {
         on(e: Admitted) {
-          let seen = send VisitOf { visit: e.visit }
-          if seen.ward == "west" { send CreatePatientCommand { name: "greeted", home: Address { street: "-", city: "-" } } }
+          send VisitOf { visit: e.visit }
+          send CreatePatientCommand { name: "greeted", home: Address { street: "-", city: "-" } }
         }
       }
 
