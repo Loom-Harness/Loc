@@ -9,9 +9,9 @@
 // Three modes reach that one write.  The keyword `transactional` picks the
 // last one; without it the body picks:
 //
-//   - `end` (a body that sends no command into its database): the body holds no
-//     transaction while it reads and decides.  The write point opens one short
-//     transaction for the state row and the outbox rows, and commits.
+//   - `end` (a body that keeps no instance and sends no command into its database):
+//     the body holds no transaction while it reads and decides.  The write point
+//     opens one short transaction for the outbox rows, and commits.
 //   - `from-send` (a body that sends such a command): the sent handler writes
 //     where the body reaches the send, so the transaction opens there, at the
 //     first top-level statement that holds one, and the rest of the body runs
@@ -49,8 +49,9 @@ export interface WritePoint {
   readonly steps: readonly PostBodyStep[];
 }
 
-/** The kinds of step that write inside the write point's transaction. */
-const WRITES = new Set<PostBodyStep["kind"]>(["state-row-save", "durable-capture"]);
+/** The one step an `end` body can write with: a body that saves a state row
+ *  loads its instance first, and so holds its transaction (`held`). */
+const END_WRITE: PostBodyStep["kind"] = "durable-capture";
 
 /** The write point of the workflow's command body.  `ctx` is its owning
  *  context; `sys` resolves a `held` transaction's level from the context's
@@ -86,7 +87,7 @@ export function workflowWritePoint(
     };
   }
   const after = postBodySteps(wf, ctx, true, durable, true);
-  const writes = after.some((st) => WRITES.has(st.kind));
+  const writes = after.some((st) => st.kind === END_WRITE);
   const steps = after.filter(
     (st) => writes || (st.kind !== "commit" && st.kind !== "aggregate-events-flush"),
   );
