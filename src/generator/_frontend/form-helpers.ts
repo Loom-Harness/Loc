@@ -124,10 +124,11 @@ export function needsController(
   return fields.some((f) => probe(f.type));
 }
 
-/** Collect every aggregate referenced by an `X id` field anywhere in
- * the field set (recursing into value objects and arrays).  Drives
- * `use<X>List()` hook calls + imports in the form component, plus
- * the option-label resolution (each target's `display`-marked field). */
+/** Every aggregate whose rows an `X id` picker in the field set lists,
+ * recursing into value objects and arrays.  Drives the `use<X>Options()` calls
+ * and imports of the form component.  A single reference to a target without a
+ * `display` renders as a text input and reads no rows; a collection of
+ * references lists them either way. */
 export function idTargetsInFields<A extends PickerTarget>(
   fields: { type: TypeIR }[],
   ctx: AnyTypeScope,
@@ -136,13 +137,14 @@ export function idTargetsInFields<A extends PickerTarget>(
 ): A[] {
   const seen = new Set<string>();
   const out: A[] = [];
-  const visit = (t: TypeIR): void => {
+  const visit = (t: TypeIR, inCollection = false): void => {
     const inner = unwrapOpt(t);
     if (inner.kind === "id") {
-      if (seen.has(inner.targetName)) return;
-      seen.add(inner.targetName);
       const agg = aggregatesByName.get(inner.targetName);
-      if (agg) out.push(agg);
+      if (!agg || seen.has(inner.targetName)) return;
+      if (!agg.display && !inCollection) return;
+      seen.add(inner.targetName);
+      out.push(agg);
       return;
     }
     if (isGroupRecordType(inner)) {
@@ -150,7 +152,7 @@ export function idTargetsInFields<A extends PickerTarget>(
       if (fields) for (const f of fields) visit(f.type);
       return;
     }
-    if (inner.kind === "array") visit(inner.element);
+    if (inner.kind === "array") visit(inner.element, true);
   };
   for (const f of fields) visit(f.type);
   return out;
