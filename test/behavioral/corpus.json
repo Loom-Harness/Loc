@@ -173,6 +173,14 @@
       "textProbe": "instance-view"
     },
     {
+      "name": "state-types-ui",
+      "ddd": "test/behavioral/state-types-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "state-types"
+    },
+    {
       "name": "sort-order-ui-react",
       "ddd": "test/behavioral/sort-order-ui.ddd",
       "frontend": "react",

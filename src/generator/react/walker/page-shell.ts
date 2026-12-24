@@ -45,6 +45,7 @@ import {
 import { renderGateExpr } from "../../_frontend/gate-expr.js";
 import { FORM_ERROR_TESTID_SUFFIX } from "../../_frontend/submit-failure.js";
 import type { LoadedPack } from "../../_packs/loader.js";
+import { isBuiltinFrozenPack } from "../../_packs/pack-defects.js";
 import { ROUTER_PACKAGE } from "../../_packs/stack-runtime.js";
 import { chromeMessage, opDialogChrome, operationToastName } from "../../_walker/i18n-chrome.js";
 import { localizedPageTitle } from "../../_walker/i18n-emit.js";
@@ -72,7 +73,7 @@ import type {
 } from "../body-walker.js";
 import { emitExpr, walkBodyToTsx } from "../body-walker.js";
 import { idTargetHookVar } from "../form-helpers.js";
-import { stateType } from "../state-type.js";
+import { ABSENT, StateTypes, stateType } from "../state-type.js";
 import { usesToastEffect } from "../toast-runtime.js";
 import { renderApiHookImports, renderImportLines, takeReactSpecifiers } from "./import-lines.js";
 import { indentJsx } from "./shared/args.js";
@@ -200,8 +201,13 @@ export function renderCustomLayoutPage(
   /** Menu-link gates by route (`navLinkGates`): a `NavLink` to a gated page
    *  renders behind the gate, which binds `currentUser` like an action gate. */
   navGates: ReadonlyMap<string, ExprIR> = new Map(),
+  /** Declared value objects by name — a cell of one is spelled from its fields. */
+  valueObjects: ReadonlyMap<string, PropValueObject> = new Map(),
 ): string {
   const paramNames = new Set(params.map((p) => p.name));
+  const cells = isBuiltinFrozenPack(pack.manifest.name)
+    ? undefined
+    : new StateTypes(aggregatesByName, valueObjects);
   const stateNames = new Set(state.map((s) => s.name));
   const derivedNames = new Set(derived.map((d) => d.name));
   const {
@@ -334,6 +340,7 @@ export function renderCustomLayoutPage(
   if (actions.length > 0 && usedActions && usedActions.size > 0) {
     const actx: WalkContext = {
       target: tsxTarget,
+      ...(cells ? { payloadType: (t) => cells.value(t) } : {}),
       imports,
       pack,
       paramNames,
@@ -584,7 +591,7 @@ export function renderCustomLayoutPage(
     reactSpecifiers.length > 0 ? `import { ${reactSpecifiers.join(", ")} } from "react";\n` : "";
   const session = { usesCurrentUser: usesCurrentUser || usesCurrentUserOutsideBody };
   const stateLines = effectiveUsesState
-    ? state.map((f) => `  ${renderUseState(f, pack, session)}\n`).join("")
+    ? state.map((f) => `  ${renderUseState(f, pack, session, cells)}\n`).join("")
     : "";
   // A money-typed `state {}` field renders as `useState<Decimal>(new
   // Decimal("0"))` — pull decimal.js into scope (the dep is added to
@@ -593,7 +600,9 @@ export function renderCustomLayoutPage(
   // above, so if the body scan below can't see the template's own `Decimal`
   // use, this is the only thing left to bind it.
   const decimalImport =
-    (effectiveUsesState && state.some((f) => typeUsesMoney(f.type))) || packDeclaresDecimal
+    (effectiveUsesState && state.some((f) => typeUsesMoney(f.type))) ||
+    packDeclaresDecimal ||
+    cells?.decimal
       ? `import Decimal from "decimal.js";\n`
       : "";
   const typeEntries = params.map((p) => `${p.name}: ${typeRefAsTsString(p)}`);
@@ -651,7 +660,7 @@ ${paramsLine}${navigateLine}${gate.binding}${store.decls}${stateLines}${derivedL
 }
 `;
   return `// Auto-generated.  Do not edit by hand.
-${gate.import}${reactImport}${decimalImportFor(belowImports, decimalImport)}${reactRouterImport}${mantineImport}${apiHookImports}${actionWiring.imports}${store.imports}${toastImport}${signOutImport}${userComponentImports}${externFunctionImports}${belowImports}`;
+${gate.import}${reactImport}${decimalImportFor(belowImports, decimalImport)}${reactRouterImport}${mantineImport}${apiHookImports}${cells?.imports(srcImportPrefix) ?? ""}${actionWiring.imports}${store.imports}${toastImport}${signOutImport}${userComponentImports}${externFunctionImports}${belowImports}`;
 }
 
 /** The page file's decimal.js import.
@@ -1048,6 +1057,9 @@ export function renderUserComponentFile(
   navGates: ReadonlyMap<string, ExprIR> = new Map(),
 ): string {
   const paramNames = new Set(params.map((p) => p.name));
+  const cells = isBuiltinFrozenPack(pack.manifest.name)
+    ? undefined
+    : new StateTypes(aggregatesByName, valueObjects);
   const stateNames = new Set(state.map((s) => s.name));
   const derivedNames = new Set(derived.map((d) => d.name));
   const {
@@ -1158,6 +1170,7 @@ export function renderUserComponentFile(
   if (actions.length > 0 && usedActions && usedActions.size > 0) {
     const actx: WalkContext = {
       target: tsxTarget,
+      ...(cells ? { payloadType: (t) => cells.value(t) } : {}),
       imports,
       pack,
       paramNames,
@@ -1346,7 +1359,13 @@ export function renderUserComponentFile(
     // `component Badge(level: int)` as `level: string`, making `level > 2` a
     // TS2365 and `<Badge level={count} />` a TS2322.  Shared with Vue and
     // Svelte — all three emit the same language.
-    return componentPropTsType(p.type, aggregatesByName, dtoImports, valueObjects);
+    return componentPropTsType(
+      p.type,
+      aggregatesByName,
+      dtoImports,
+      valueObjects,
+      cells ? ABSENT : undefined,
+    );
   };
   const propLines = params.map((p) => {
     // `slot?` / `action?` → optional prop (`name?: ReactNode`) so the
@@ -1358,11 +1377,16 @@ export function renderUserComponentFile(
     return `  ${p.name}${sep} ${propType(p)};`;
   });
   if (usesChildren) propLines.push(`  children?: ReactNode;`);
+  const session = { usesCurrentUser: usesCurrentUser || usesCurrentUserOutsideBody };
+  const stateLines = compUsesState
+    ? state.map((f) => `  ${renderUseState(f, pack, session, cells)}\n`).join("")
+    : "";
   // A `money` prop types as `Decimal`, and asks for decimal.js through a
   // sentinel rather than an import line — the file binds that name ONCE, with
   // the default import below, so a second `import type { Decimal }` would be
   // TS2300.  Drain it here or it serializes as a garbage import.
-  const moneyProp = takeMoneyPropImport(dtoImports);
+  const moneyProp = takeMoneyPropImport(dtoImports) || cells?.decimal === true;
+  for (const [type, mod] of cells?.dtos ?? []) dtoImports.set(type, mod);
   const dtoImportLines = [...dtoImports.entries()]
     .map(([type, mod]) => `import type { ${type} } from "${mod}";\n`)
     .join("");
@@ -1376,10 +1400,6 @@ export function renderUserComponentFile(
     usesNavigate || usesNavigateForActions || form.usesNavigate
       ? `  const navigate = useNavigate();\n`
       : "";
-  const session = { usesCurrentUser: usesCurrentUser || usesCurrentUserOutsideBody };
-  const stateLines = compUsesState
-    ? state.map((f) => `  ${renderUseState(f, pack, session)}\n`).join("")
-    : "";
   // currentUser binding for any gated `Action(...)` button in the body
   // (the action-level mirror of the page `requires` guard).  A component
   // never has a page-level `requires`, so this is binding-only — no
@@ -1560,9 +1580,10 @@ function renderUseState(
   field: StateFieldIR,
   pack: LoadedPack,
   session: { usesCurrentUser: boolean },
+  cells: StateTypes | undefined,
 ): string {
   const setter = "set" + field.name[0]!.toUpperCase() + field.name.slice(1);
-  const tsType = stateTypeAsTsString(field.type);
+  const tsType = cells ? cells.cell(field) : stateTypeAsTsString(field.type);
   const init = coerceMoneyStateInit(
     field.type,
     field.init !== undefined
@@ -1620,8 +1641,8 @@ function renderInitExpr(
 }
 
 /** Map a Loom `TypeIR` to the TS type used in `useState<T>(...)`.
- *  v0 covers the primitives that show up in click-counter-shaped
- *  toy pages; complex types fall back to `any`. */
+ *  on a frozen design pack (a live one: `StateTypes`): a type with fields is
+ *  `any`. */
 function stateTypeAsTsString(type: TypeIR): string {
   // `| null` too: an optional cell initialised `= null` (the absent value a
   // `.ddd` author writes) holds `null`, not `undefined`.

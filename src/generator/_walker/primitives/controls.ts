@@ -28,6 +28,7 @@ import {
 import type { EventHandlerSource } from "../target.js";
 import type { WalkContext } from "../walker-core.js";
 import {
+  emitArgument,
   emitExpr,
   emitStmt,
   enterScope,
@@ -160,7 +161,7 @@ export function emitButton(
     ctx.usedActions?.add(onClickAction.actionName);
     const handler = actionHandlerName(onClickAction.actionName, ctx.target);
     // `onClick: ship(row.id)` hands the action the arguments the control stands beside.
-    const supplied = onClickAction.callArgs?.map((a) => emitExpr(a, ctx)).join(", ");
+    const supplied = onClickAction.callArgs?.map((a) => emitArgument(a, ctx)).join(", ");
     onClickHandler = ctx.target.renderEventHandler
       ? ctx.target.renderEventHandler([`${handler}(${supplied ?? ""});`], undefined)
       : supplied !== undefined
@@ -963,7 +964,7 @@ function componentAttr(
   // dynamic-attr form (`name={expr}` JSX vs `:name="expr"` v-bind).
   // `renderAttrBinding` returns the attr with a leading separator
   // space; the open-tag assembly adds its own, so trim it here.
-  return ctx.target.renderAttrBinding(name, emitExpr(expr, ctx)).trimStart();
+  return ctx.target.renderAttrBinding(name, emitArgument(expr, ctx)).trimStart();
 }
 
 /** Render a lambda passed to an `action`-typed component param as a TS

@@ -45,7 +45,7 @@ import { isDefaultNavPage } from "../_frontend/menu-emitter.js";
 import { sourceText } from "../_i18n/source-text.js";
 import { WIRE_ERROR_MESSAGES } from "../_i18n/wire-error-text.js";
 import { type MessageEntry, pageNameEntry } from "./i18n-extract.js";
-import { implicitModelTextEntries } from "./model-text-sites.js";
+import { implicitModelTextEntries, type PickerLabels } from "./model-text-sites.js";
 import { gridHasFilterableColumn, gridHasSelection } from "./primitives/data-grid-shape.js";
 import type { WalkerAggregate, WalkerModel, WalkerWorkflow } from "./walker-model.js";
 
@@ -421,6 +421,9 @@ export interface FormSentenceScope {
   /** The rendering target's create form also shows OPTIONAL inputs (HEEx has
    *  no update flow to defer them to), so their labels are catalogued too. */
   readonly optionalCreateInputs?: boolean;
+  /** Whether the rendering frontends label a picker without the "Id"; unset,
+   *  none does. */
+  readonly pickerLabels?: PickerLabels;
   /** The rendering frontend draws its own session gate (sign-in prompt,
    *  forbidden view), so {@link AUTH_GATE_CHROME} belongs in the catalog. */
   readonly authGate?: boolean;
@@ -922,6 +925,7 @@ export function chromeMergedWhenEnabled(
     if (scope?.implicitModelText) {
       for (const { key, message } of implicitModelTextEntries(ui, scope.model, {
         optionalCreateInputs: scope.optionalCreateInputs === true,
+        pickerLabels: scope.pickerLabels,
       })) {
         out[key] = message;
       }
