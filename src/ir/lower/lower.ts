@@ -335,7 +335,7 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
   }
   setAmbientEnumIndex(ambientEnumIndex);
   setComposedRoles(models);
-  setModelTextIndex(buildModelTextIndex(models));
+  setModelTextIndex(buildModelTextIndex(models), models);
   // Project-global index of TOP-LEVEL (ambient) helper `function`s —
   // declared at file root or inside a `system { }`, visible
   // workspace-wide.  Expression-form functions INLINE at every call site

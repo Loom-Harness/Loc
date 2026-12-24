@@ -438,6 +438,19 @@ touches those objects. The key is not a secret.
 | download a key no row holds | the caller uploaded it, in the same tenant |
 | save a row naming a new key | the key is from the caller's tenant, the caller could download it now, and the object exists (else 422) |
 
+A download answers the stored bytes, and its headers follow one rule for every file
+(`answerBytes` in `platform/wire.ts`):
+
+| Header | Value |
+|---|---|
+| `Content-Type` | the media type recorded at the upload; `application/octet-stream` when that is not one |
+| `Content-Disposition` | `inline` for images (not SVG), audio, video, PDF and plain text; `attachment` for the rest |
+| `X-Content-Type-Options` | `nosniff` |
+| `Cache-Control` | `private, no-store`: who may read a file changes with the row that holds it |
+
+An `<img>` shows an SVG all the same: the disposition counts only when the address
+itself is opened.
+
 A client names a file by its `key` alone. The save writes the file's address, type
 and size from the upload, or from the row that already holds it, and ignores
 what the client sends for them. An answer derives the address from the key, so a

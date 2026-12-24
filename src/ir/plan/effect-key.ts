@@ -198,9 +198,15 @@ export const IDEMPOTENCY_IN_FLIGHT_STATUS = 409;
 export const IDEMPOTENCY_OTHER_CALLER_STATUS = 403;
 /** How long a key is kept. */
 export const IDEMPOTENCY_KEY_TTL_HOURS = 24;
-/** How long a claim whose request has not answered holds its key: past it, a
- *  retry takes the key over (the first request's process died). */
+/** How long a claim holds its key without being renewed: past it, a retry takes
+ *  the key over (the first request's process died). */
 export const IDEMPOTENCY_CLAIM_MS = 30_000;
+/** How often a running request renews its claim.  A third of the claim, so two
+ *  renewals may fail before a live request loses its key. */
+export const IDEMPOTENCY_RENEW_MS = IDEMPOTENCY_CLAIM_MS / 3;
+/** How often a process drops the keys past their time.  The purge reads the whole
+ *  table, so it does not run on each request. */
+export const IDEMPOTENCY_PURGE_MS = 10 * 60_000;
 
 /** One column of `_idempotency_key`. */
 export interface IdempotencyColumn {
