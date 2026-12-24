@@ -521,6 +521,7 @@ const getShipInstance = useGetShipInstance(id);
 - The instance is read once; there is no polling. While it loads the view shows a skeleton. A read that fails (not found and forbidden included) shows one message, as a `QueryView` `error:` arm does.
 - `testid:` replaces the default `<workflow>-instance`; each row's is that id plus `-<field>`.
 - `of:` naming anything but a read of one workflow instance is `loom.ui-instance-view-of`.
+- The scaffolded instance page is this view on a ui that reads through an api.
 - It renders on React with the `shadcn` pack. Every other frontend and design pack refuses it (`loom.target-frozen-unsupported`).
 
 ## Formatters — `Money`, `DateDisplay`, `EnumBadge`, `IdLink`, `FileLink`, `ProvenanceInfo`, `Timeline`
@@ -652,7 +653,7 @@ Group { Text { p.stock }, ProvenanceInfo { of: p, field: "stock" } }
       …
 ```
 
-`Timeline { of: entries }` renders a change-audited aggregate's history — the `AuditEntry` records a backend serves at `GET /<agg>/{id}/history` — as an ordered list of action / time / actor / field changes. The read is the derived `history(id)` (spelled bare, `Product.history(id)`), which the scaffolded Detail page also emits as its History section:
+`Timeline { of: entries }` renders a change-audited aggregate's history — the `AuditEntry` records a backend serves at `GET /<agg>/{id}/history` — as an ordered list of action / time / actor / field changes. The read is the derived `history(id)` (spelled bare, `Product.history(id)`), which the scaffolded Detail page also emits as its History section. On React with the shadcn pack the page reads the route that serves it (`SalesApi.getProductHistory(id: id)`), and naming the aggregate is refused:
 
 ```ddd
 page ProductHistory {

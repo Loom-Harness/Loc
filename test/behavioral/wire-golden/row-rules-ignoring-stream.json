@@ -191,7 +191,7 @@
         "detail": "Secret {id} not found",
         "instance": "/api/secrets/{id}",
         "params": {
-          "type": "Journal.Secret"
+          "type": "Vault.Secret"
         },
         "status": 404,
         "title": "Not Found",

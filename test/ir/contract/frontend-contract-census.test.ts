@@ -145,6 +145,7 @@ const SHIPPED: Record<string, string[] | null> = {
     "params",
     "path",
     "responseType",
+    "startsWorkflow",
     "tenantLink",
     "verb",
   ],

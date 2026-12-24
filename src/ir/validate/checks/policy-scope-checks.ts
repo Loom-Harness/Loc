@@ -43,7 +43,7 @@ import type {
   PolicyReadLevelIR,
   SystemIR,
 } from "../../types/loom-ir.js";
-import { principalTerm } from "../../util/principal-term.js";
+import { principalMembership, principalTerm } from "../../util/principal-term.js";
 import { OWN_CREATOR_FIELD } from "../../util/row-scope.js";
 import {
   hasTenantOwned,
@@ -250,7 +250,7 @@ function checkLevels(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
       );
     }
     // A rung's `when` is checked whatever its target, a folded projection too.
-    const callerWhy = rule.when ? notCallerOnly(rule.when) : null;
+    const callerWhy = rule.when ? notCallerOnly(rule.when, rule.level === "crossTenant") : null;
     if (callerWhy && rule.level === "crossTenant")
       push(
         diags,
@@ -368,7 +368,7 @@ function checkSharing(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
       );
       continue;
     }
-    const why = rule.when ? notCallerOnly(rule.when) : null;
+    const why = rule.when ? notCallerOnly(rule.when, false) : null;
     if (why)
       push(
         diags,
@@ -381,14 +381,15 @@ function checkSharing(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
 
 /** Why `e` is not a caller-only condition, or null when it is one: principal
  *  terms (`currentUser.role == clerk`) and boolean literals combined with
- *  `&&` / `||` / `!` / parentheses. */
-function notCallerOnly(e: ExprIR): string | null {
-  if (e.kind === "paren") return notCallerOnly(e.inner);
-  if (e.kind === "unary" && e.op === "!") return notCallerOnly(e.operand);
+ *  `&&` / `||` / `!` / parentheses.  A registry rung (`rung`) may also ask the
+ *  caller's permissions. */
+function notCallerOnly(e: ExprIR, rung: boolean): string | null {
+  if (e.kind === "paren") return notCallerOnly(e.inner, rung);
+  if (e.kind === "unary" && e.op === "!") return notCallerOnly(e.operand, rung);
   if (e.kind === "literal" && e.lit === "bool") return null;
   if (e.kind === "binary" && (e.op === "&&" || e.op === "||"))
-    return notCallerOnly(e.left) ?? notCallerOnly(e.right);
-  if (principalTerm(e)) return null;
+    return notCallerOnly(e.left, rung) ?? notCallerOnly(e.right, rung);
+  if (principalTerm(e) || (rung && principalMembership(e))) return null;
   let rowRead = false;
   walkExprDeep(e, (x) => {
     if (x.kind === "this" || x.kind === "exists" || (x.kind === "ref" && x.refKind === "this-prop"))

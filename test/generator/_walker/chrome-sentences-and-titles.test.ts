@@ -9,6 +9,7 @@
 
 import { describe, expect, it } from "vitest";
 import { messageKey } from "../../../src/generator/_walker/i18n-extract.js";
+import { forReferencePair } from "../../_helpers/api-reads.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -62,7 +63,7 @@ describe("form success sentences are catalog messages", () => {
   ];
   for (const [framework, pack, createPage, runPage] of PACKS) {
     it(`${framework}/${pack}: created + completed are keyed sentences`, async () => {
-      const files = await generateSystemFiles(system(framework, pack, FORMS));
+      const files = await generateSystemFiles(forReferencePair(system(framework, pack, FORMS)));
       const catalog = catalogOf(files);
       expect(catalog["chrome.created.Order"]).toBe("Order created");
       expect(catalog["chrome.completed.Fulfil"]).toBe("Fulfil completed");
@@ -80,7 +81,7 @@ describe("the dynamic-row Add button is a catalog sentence on every hand-built f
     ["feliz", "", "src/App.fs"],
   ] as const) {
     it(`${framework}: chrome.addItem.Line`, async () => {
-      const files = await generateSystemFiles(system(framework, pack, FORMS));
+      const files = await generateSystemFiles(forReferencePair(system(framework, pack, FORMS)));
       expect(catalogOf(files)["chrome.addItem.Line"]).toBe("Add Line");
       const page = [...files].find(([p]) => p.endsWith(suffix))?.[1] ?? "";
       // The button text IS the runtime call — not a bare `Add Line` literal.
@@ -106,7 +107,7 @@ describe("interpolated page titles", () => {
     ["flutter", ""],
   ] as const) {
     it(`${framework}: the title is an ICU catalog entry the page resolves`, async () => {
-      const files = await generateSystemFiles(system(framework, pack, PAGE));
+      const files = await generateSystemFiles(forReferencePair(system(framework, pack, PAGE)));
       expect(catalogOf(files)[KEY]).toMatch(/^Hello \{\w+\}$/);
       const emitted = [...files.values()].join("\n");
       expect(emitted).toContain(KEY);
@@ -123,7 +124,7 @@ describe("the static index.html <title>", () => {
     ["vue", "vuetify"],
   ] as const) {
     it(`${framework}: the <title> carries its catalog key and the runtime re-spells it`, async () => {
-      const files = await generateSystemFiles(system(framework, pack, PAGE));
+      const files = await generateSystemFiles(forReferencePair(system(framework, pack, PAGE)));
       const index =
         files.get("web/index.html") ??
         [...files].find(([p]) => p.endsWith("index.html"))?.[1] ??

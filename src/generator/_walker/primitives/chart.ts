@@ -34,6 +34,7 @@
 // make the fallbacks below unreachable from valid input.
 
 import type { ExprIR } from "../../../ir/types/loom-ir.js";
+import { routedProjectionName } from "../../../ir/util/projection-read.js";
 import { addImport } from "../render-primitive.js";
 import { lambdaArg, namedArgValue, stringNamed } from "../shared/args.js";
 import type { ChartDataSpec } from "../target.js";
@@ -132,7 +133,8 @@ export function emitChart(
   // A chart is an image of data (a11y contract `role="img"` + `needsName`), so
   // the wrapper carries a derived accessible name — the projection + series,
   // mirroring DataGrid's hand-authored aria-labels.
-  const projName = ofArg?.kind === "member" ? ofArg.member : "projection";
+  const projName =
+    ofArg?.kind === "member" ? ofArg.member : (routedProjectionName(ofArg) ?? "projection");
   const ariaLabel = `${isLine ? "Line" : "Bar"} chart of ${projName}: ${seriesField} by ${dataKey}`;
 
   // The pack manifest declares BOTH kinds' components for `primitive-chart`

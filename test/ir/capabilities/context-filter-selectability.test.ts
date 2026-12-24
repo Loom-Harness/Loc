@@ -129,6 +129,40 @@ describe("filter-capability selectability validation", () => {
     expect(diags).toEqual([]);
   });
 
+  it("admits a permission test in the registry rung only", async () => {
+    const model = (policy: string, filter = "") => `
+      system Demo {
+        roles { clerk }
+        user { id: string  tenantId: string  permissions: string[] }
+        subdomain M {
+          permissions { support }
+          tenancy using Org
+          context Dir { aggregate Org { name: string }  ${policy.includes("Org") ? policy : ""} }
+          context C has multitenancy {
+            aggregate Note { text: string  ${filter} }
+            ${policy.includes("Org") ? "" : policy}
+          }
+        }
+      }
+    `;
+    const codes = async (src: string) => {
+      const { model: ast } = await parseString(src, { validate: false });
+      return validateLoomModel(enrichLoomModel(lowerModel(ast)))
+        .map((d) => d.code)
+        .filter((c) => c?.startsWith("loom.policy-when") || c === "loom.criterion-not-selectable");
+    };
+    const may = "currentUser.permissions.contains(support)";
+    expect(
+      await codes(model(`policy { allow on Org when ${may}  allow write on Org when !${may} }`)),
+    ).toEqual([]);
+    expect(await codes(model(`policy { allow local on Note when ${may} }`))).toEqual([
+      "loom.policy-when-not-caller-only",
+    ]);
+    expect(await codes(model("", `filter ${may} || this.text == "x"`))).toEqual([
+      "loom.criterion-not-selectable",
+    ]);
+  });
+
   it("still refuses a column-free ORDERING over the principal, naming the admitted shape", async () => {
     const diags = await filterDiags(
       roleModel(`filter currentUser.age > 17 || this.subject == "x"`),
