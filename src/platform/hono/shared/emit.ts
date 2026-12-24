@@ -2652,6 +2652,9 @@ export function generateTypeScriptForContexts(
 
   const usesWork =
     merged.aggregates.length > 0 && REPOSITORIES_USE_WORK[usingMikro ? "mikroorm" : "drizzle"];
+  // MikroORM's row filters stand on the tables and ask the manager for the caller.
+  if (usesWork && usingMikro)
+    out.set(NODE_FILES.callerFilters, kitFile("node", NODE_FILES.callerFilters));
   if (usesWork)
     emitWorkFiles(out, {
       signIn: authRequired,

@@ -15,7 +15,7 @@ export function openRepository(repository: string, handle: string, dispatcher: s
  *  constructor makes one (`workMember`), so the adapters convert one at a time. */
 export const REPOSITORIES_USE_WORK: Readonly<Record<"drizzle" | "mikroorm", boolean>> = {
   drizzle: false,
-  mikroorm: false,
+  mikroorm: true,
 };
 
 /** The members of a repository that uses a `work`, in place of its handle and its

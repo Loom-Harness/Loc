@@ -51,6 +51,7 @@ import { runFoldConcurrencyChecksOnPostgres } from "./fold-concurrency.mjs";
 import { runMikroInstanceFreshnessChecks } from "./instance-freshness-mikroorm.mjs";
 import { reportChecks } from "./mikro-app.mjs";
 import { runWorkflowStoreChecksOnMikroorm } from "./workflow-stores.mjs";
+import { runRepositoryWorkChecks } from "./repository-work.mjs";
 import { runSaveAfterDeleteChecksOnPostgres } from "./save-after-delete.mjs";
 import { makeCaseLoop } from "./case-loop.mjs";
 import { makeWireGate, recorderPreamble } from "./wire-differential.mjs";
@@ -560,6 +561,14 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("workflow-stores"))) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) storesFailed = 1;
 }
 
+// How a repository works through its `work` (repository-work.mjs): for its caller,
+// whoever the ambient frame names, and in one transaction.
+let worksBad = false;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("repository-work"))) {
+  process.stdout.write("\n▶ repository-work  [mikroorm]\n");
+  worksBad = !reportChecks(await runRepositoryWorkChecks({ databaseUrl: DATABASE_URL }));
+}
+
 // A deleted row stays deleted when a save races the delete (save-after-delete.mjs),
 // on both adapters: the race needs the real Postgres this leg has.
 let deletesBad = false;
@@ -600,7 +609,7 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("db-migrate"))) {
 
 const failed = loop.finish(wireBad);
 process.exit(
-  failed || deadLettersBad || foldsBad || deletesBad || freshnessBad || filesFailed || storesFailed || jobsFailed || migrateFailed || keyedBad > 0
+  failed || worksBad || deadLettersBad || foldsBad || deletesBad || freshnessBad || filesFailed || storesFailed || jobsFailed || migrateFailed || keyedBad > 0
     ? 1
     : 0,
 );

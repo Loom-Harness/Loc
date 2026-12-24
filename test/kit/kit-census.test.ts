@@ -53,6 +53,9 @@ describe("runtime kit census", () => {
       // The writes that survive a rollback ship with a deployable that records its
       // entries into another tenant; the verbatim-copy check is below.
       if (f === "platform/settled-writes.ts") continue;
+      // The caller of a row filter ships with a MikroORM app that has a repository;
+      // the verbatim-copy check is below.
+      if (f === "platform/caller-filters.ts") continue;
       // The write-only marks ship with a value object that has a `secret` field;
       // the verbatim-copy check is below.
       if (f === "platform/write-only.ts") continue;
@@ -66,7 +69,8 @@ describe("runtime kit census", () => {
       // (`src/generator/typescript/gates-builder.ts`); their verbatim-copy check
       // is below.
       if (f === "platform/row.ts" || f === "platform/gate.ts") continue;
-      // The unit of work ships when repositories open with it (#7878, step 10).
+      // The unit of work ships where the repositories open with it, MikroORM's today
+      // (#7878, step 10); the verbatim-copy check is below.
       if (f === "platform/work.ts") continue;
       expect(out.get(f), `${f} is not emitted by any kit consumer`).toBe(
         readFileSync(join(root, f), "utf8"),
@@ -99,6 +103,23 @@ describe("runtime kit census", () => {
       expect(files.get(`d/platform/${f}.ts`)).toBe(
         readFileSync(join(root, `platform/${f}.ts`), "utf8"),
       );
+  });
+
+  it("the unit of work and the callers of its row filters ship verbatim, on MikroORM", async () => {
+    const shipped = (persistence: string) =>
+      generateSystemFiles(`system S {
+  subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent, has crud { name: string } } }
+  api A has routes(of: M)
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  deployable d { platform: node${persistence}  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
+}`);
+    const mikro = await shipped(" { persistence: mikroorm }");
+    for (const f of ["work", "caller-filters"])
+      expect(mikro.get(`d/platform/${f}.ts`)).toBe(
+        readFileSync(join(root, `platform/${f}.ts`), "utf8"),
+      );
+    expect((await shipped("")).has("d/platform/caller-filters.ts")).toBe(false);
   });
 
   it("the settled writes ship verbatim, and only where an override is recorded", async () => {

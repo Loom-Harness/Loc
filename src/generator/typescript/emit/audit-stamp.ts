@@ -281,11 +281,16 @@ export function hasUpdateOnlyStamps(agg: EnrichedAggregateIR): boolean {
 
 /** The `em.upsert` payload of an audited aggregate: the insert-stamped row,
  *  overlaid with the update stamps when `existedVar` says the row exists. */
-export function stampUpsertCall(agg: EnrichedAggregateIR, row: string, existedVar: string): string {
-  if (!hasUpdateOnlyStamps(agg)) return stampInsertCall(agg, row);
+export function stampUpsertCall(
+  agg: EnrichedAggregateIR,
+  row: string,
+  existedVar: string,
+  by?: string,
+): string {
+  if (!hasUpdateOnlyStamps(agg)) return stampInsertCall(agg, row, by);
   // The `existed` arm evaluates the insert stamps only to keep the row's
   // shape, so neither of its calls writes back to the instance.
-  return `${existedVar} ? { ...${rawInsertCall(agg, row)}, ...${rawUpdateCall(agg, row)} } : ${stampInsertCall(agg, row)}`;
+  return `${existedVar} ? { ...${rawInsertCall(agg, row, by)}, ...${rawUpdateCall(agg, row, by)} } : ${stampInsertCall(agg, row, by)}`;
 }
 
 /** The save-site call stamping a row about to be UPDATEd for `agg`. */
@@ -298,9 +303,13 @@ export function stampUpdateCall(agg: EnrichedAggregateIR, row: string, by?: stri
  *  create-only fields from its result, so spreading it over `data` leaves them
  *  on their stored values; an aggregate with no update stamp writes `data`
  *  unchanged (`data` bare, the property shorthand). */
-export function stampDocumentUpdateData(agg: EnrichedAggregateIR, row: string): string {
+export function stampDocumentUpdateData(
+  agg: EnrichedAggregateIR,
+  row: string,
+  by?: string,
+): string {
   return updateStampEntries(agg).length > 0
-    ? `{ ...${row}, ...${stampUpdateCall(agg, row)} }`
+    ? `{ ...${row}, ...${stampUpdateCall(agg, row, by)} }`
     : row;
 }
 

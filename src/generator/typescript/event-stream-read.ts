@@ -166,11 +166,12 @@ export function mikroEventStreamMethod(
   return [
     `  async ${EVENT_STREAM_METHOD}(id: Ids.${aggName}Id, page: number, pageSize: number): Promise<${pageType(aggName)} | null> {`,
     `    if (!(await this.findById(id))) return null;`,
-    "    const em = this.em.fork({ keepTransactionContext: true });",
-    `    const total = await em.count(${eventRow}, ${where});`,
+    `    const total = await this.#query((em) => em.count(${eventRow}, ${where}));`,
     `    const totalPages = pageSize > 0 ? Math.ceil(total / pageSize) : 0;`,
-    `    const rows = await em.find(${eventRow}, ${where}, { orderBy: { version: "ASC" }, limit: pageSize, offset: (page - 1) * pageSize });`,
-    ...(masked ? [CALLER_LINE] : []),
+    `    const rows = await this.#query((em) => em.find(${eventRow}, ${where}, { orderBy: { version: "ASC" }, limit: pageSize, offset: (page - 1) * pageSize }));`,
+    ...(masked
+      ? [`    const currentUser: ${TT.User} | null = this.work.caller.user ?? null;`]
+      : []),
     ...answerPageLines(aggName, masked),
     `  }`,
   ];

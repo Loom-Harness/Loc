@@ -32,6 +32,7 @@ import { findParamBindings, pagedLocalNames } from "./paged-locals.js";
 import { renderTsExpr, renderTsType } from "./render-expr.js";
 import { aggregateRetrievals, inMemoryFieldCompare } from "./repository-document-builder.js";
 import { streamRowFilter } from "./stream-row-filter.js";
+import { T } from "./ts-symbols.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -67,6 +68,8 @@ export function inMemoryRunMethod(
   opts: {
     loadLines: (names: RunLocals) => readonly string[];
     capability?: string | null;
+    /** The user a predicate reads, as an expression. */
+    caller?: string;
   },
 ): string {
   const methodName = queryMethodName(ctx, retrieval.name);
@@ -91,7 +94,7 @@ export function inMemoryRunMethod(
     .join(" || ");
   return lines(
     `  async ${methodName}(${params}): Promise<${storedRowType(agg, ctx)}[]> {`,
-    bindPrincipal && `    const currentUser = requireCurrentUser();`,
+    bindPrincipal && `    const currentUser = ${opts.caller ?? `${T.requireCurrentUser}()`};`,
     ...opts.loadLines(L),
     `    const ${L.result} = ${L.all}.filter((x) => ${conds.join(" && ")});`,
     compare !== "" && `    ${L.result}.sort((a, b) => ${compare});`,
@@ -115,6 +118,7 @@ export function eventLogRunMethods(
   agg: EnrichedAggregateIR,
   ctx: EnrichedBoundedContextIR,
   loadArg: (bypass: ReadBypass) => string = () => "",
+  caller?: string,
 ): string[] {
   const bypasses = runBypassesByRetrieval(ctx, agg.name);
   return aggregateRetrievals(agg, ctx).map((r) => {
@@ -124,6 +128,7 @@ export function eventLogRunMethods(
     return inMemoryRunMethod(agg, ctx, r, {
       loadLines: ({ all }) => [`    const ${all} = await this._loadAll(${arg});`],
       capability,
+      ...(caller ? { caller } : {}),
     });
   });
 }

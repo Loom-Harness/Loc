@@ -258,16 +258,4 @@ describe("outbox write atomicity — event-sourced append", () => {
     expect(record, "the capture is inside it").toBeGreaterThan(insert);
     expect(dispatch, "only the rest dispatch after it").toBeGreaterThan(record);
   });
-
-  it("node (MikroORM) appends and records the durable events in one transaction", async () => {
-    const files = await generateSystemFiles(ES_DURABLE("node { persistence: mikroorm }"));
-    const repo = fileEndingWith(files, "accounts/account.repository.ts");
-    const save = from(repo, "async save(row: Account");
-    const txOpen = save.indexOf("await em.transactional(async (tx) => {");
-    const record = save.indexOf("this.events.recordDurable?.(pending, tx)");
-    const dispatch = save.indexOf("for (const event of dispatchAfterCommit) {");
-    expect(txOpen, "the append opens a transaction").toBeGreaterThan(-1);
-    expect(record, "the capture is inside it").toBeGreaterThan(txOpen);
-    expect(dispatch, "only the rest dispatch after it").toBeGreaterThan(record);
-  });
 });

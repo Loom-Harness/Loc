@@ -365,12 +365,15 @@ export function documentRunMethods(
   agg: EnrichedAggregateIR,
   ctx: EnrichedBoundedContextIR,
   loadLines: (names: RunLocals) => readonly string[],
+  /** The user a predicate reads, as an expression. */
+  caller?: string,
 ): string[] {
   const bypasses = runBypassesByRetrieval(ctx, agg.name);
   return aggregateRetrievals(agg, ctx).map((r) =>
     inMemoryRunMethod(agg, ctx, r, {
       loadLines,
       capability: documentCapabilityBody(agg, ctx, "x", bypasses.get(r.name)),
+      ...(caller ? { caller } : {}),
     }),
   );
 }

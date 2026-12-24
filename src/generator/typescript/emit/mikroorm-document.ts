@@ -24,7 +24,6 @@ import { tsImportSlot } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
 import { markedWrites, saveOpening, storedRowType } from "../marked-rows.js";
-import { ownHandle } from "../own-handle.js";
 import { synthProjectionFinds } from "../projection-finds.js";
 import { renderTsType } from "../render-expr.js";
 import {
@@ -43,7 +42,6 @@ import {
 import { deletesByRowVersion } from "../repository-guarded-write.js";
 import { repoPortImportSlot, repoPortRef } from "../repository-port-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js";
-import { inRowTenant } from "../row-tenant.js";
 import {
   applySavedVersion,
   rowGone,
@@ -60,11 +58,18 @@ import {
   stampImportLine,
   stampInsertCall,
 } from "./audit-stamp.js";
-import { mikroSaveTxLines } from "./mikroorm-config.js";
 import { rowClassOf } from "./mikroorm-entities.js";
 import { mikroBlobGetByIdLines } from "./mikroorm-filter.js";
 import { mikroRowVersionDeleteMethod } from "./mikroorm-guarded-write.js";
 import { maskUserImport, rowRef, usesRawFragment } from "./mikroorm-shared.js";
+import {
+  mikroWorkMembers,
+  PENDING_EVENTS,
+  queryLines,
+  saveTransactionLines,
+  WORK_USER,
+  workStamp,
+} from "./mikroorm-work.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -109,7 +114,7 @@ export function renderMikroDocumentRepository(
   const capRec = documentCapabilityBody(agg, ctx, "rec");
   const capX = documentCapabilityBody(agg, ctx, "x");
   const principalBind = aggregateUsesPrincipalContextFilter(agg)
-    ? `    const currentUser = requireCurrentUser();`
+    ? `    const currentUser = ${WORK_USER};`
     : null;
 
   // Finds evaluate in-memory over the rehydrated read model (the read already
@@ -158,10 +163,9 @@ export function renderMikroDocumentRepository(
     const needsPrincipalBind = principalBind !== null && !findUsesCurrentUser(f);
     const loadLines = [
       ...(needsPrincipalBind ? [principalBind] : []),
-      `    const em = this.em.fork({ keepTransactionContext: true });`,
       // orderBy id — the document carrier's whole-table read is heap-ordered
       // without it, and an `update` moves the row.  See the drizzle/java note.
-      `    const rows = await em.find(${row}, {}, { orderBy: { id: "ASC" } });`,
+      `    const rows = await this.#query((em) => em.find(${row}, {}, { orderBy: { id: "ASC" } }));`,
       `    const all = rows.map((r) => ${fromDocOf("r")});`,
     ];
     // `find … paged` — no queryable columns on a document blob, so the page is
@@ -195,11 +199,15 @@ export function renderMikroDocumentRepository(
   // Criterion reads (`Repo.all(C(…))` / `Repo.find(C(…))`) call
   // `run<Retrieval>` whatever the saving shape — the same in-app runner the
   // drizzle document repository emits, over this adapter's id-ordered load.
-  const runMethods = documentRunMethods(agg, ctx, ({ all, rows, em }) => [
-    `    const ${em} = this.em.fork({ keepTransactionContext: true });`,
-    `    const ${rows} = await ${em}.find(${row}, {}, { orderBy: { id: "ASC" } });`,
-    `    const ${all} = ${rows}.map((r) => ${fromDocOf("r")});`,
-  ]);
+  const runMethods = documentRunMethods(
+    agg,
+    ctx,
+    ({ all, rows }) => [
+      `    const ${rows} = await this.#query((em) => em.find(${row}, {}, { orderBy: { id: "ASC" } }));`,
+      `    const ${all} = ${rows}.map((r) => ${fromDocOf("r")});`,
+    ],
+    WORK_USER,
+  );
 
   const docAudited = aggregateIsAudited(agg);
   const deleteMethod = !emitsDelete
@@ -208,7 +216,7 @@ export function renderMikroDocumentRepository(
       ? lines(...mikroRowVersionDeleteMethod(agg, { idType: idVar, row, cleanup: [] }))
       : lines(
           `  async delete(id: ${idVar}): Promise<void> {`,
-          `    await this.em.fork({ keepTransactionContext: true }).nativeDelete(${row}, { id: id as string });`,
+          ...queryLines([`    await em.nativeDelete(${row}, { id: id as string });`]),
           `  }`,
         );
 
@@ -230,9 +238,9 @@ export function renderMikroDocumentRepository(
   // failed while drizzle passed.
   // Property SHORTHAND when unaudited (`data`, not `data: data`) so an
   // aggregate with no lifecycle stamps emits byte-identically to before.
-  const docData = docAudited ? `data: ${stampInsertCall(agg, "data")}` : "data";
+  const docData = docAudited ? `data: ${stampInsertCall(agg, "data", workStamp())}` : "data";
   const updateData = documentUpdateStamps(agg)
-    ? `data: ${stampDocumentUpdateData(agg, "data")}`
+    ? `data: ${stampDocumentUpdateData(agg, "data", workStamp())}`
     : "data";
   const saveLines = versioned
     ? [
@@ -259,29 +267,22 @@ export function renderMikroDocumentRepository(
 
   const body = lines(
     `export class ${agg.name}Repository implements ${repoPortRef(agg.name)} {`,
-    `  private readonly em: ${TT.EntityManager};`,
-    `  private readonly events: ${TT.DomainEventDispatcher};`,
-    `  constructor(`,
-    `    em: ${TT.EntityManager},`,
-    `    events: ${TT.DomainEventDispatcher},`,
-    `  ) {`,
-    `    this.em = ${ownHandle(database, "em")};`,
-    `    this.events = events;`,
-    `  }`,
+    ...mikroWorkMembers(database),
     "",
     `  async findById(id: ${idVar}): Promise<${storedRowType(agg, ctx)} | null> {`,
-    `    const em = this.em.fork({ keepTransactionContext: true });`,
-    `    const row = await em.findOne(${row}, { id: id as string });`,
-    `    requestLog().debug({ event: "aggregate_loaded", aggregate: "${agg.name}", id: id as string, found: !!row });`,
-    `    if (row === null) return null;`,
-    ...(capRec
-      ? [
-          ...(principalBind ? [principalBind] : []),
-          `    const rec = ${fromDocOf("row")};`,
-          `    if (!(${capRec})) return null;`,
-          `    return rec;`,
-        ]
-      : [`    return ${fromDocOf("row")};`]),
+    ...queryLines([
+      `    const row = await em.findOne(${row}, { id: id as string });`,
+      `    requestLog().debug({ event: "aggregate_loaded", aggregate: "${agg.name}", id: id as string, found: !!row });`,
+      `    if (row === null) return null;`,
+      ...(capRec
+        ? [
+            ...(principalBind ? [principalBind] : []),
+            `    const rec = ${fromDocOf("row")};`,
+            `    if (!(${capRec})) return null;`,
+            `    return rec;`,
+          ]
+        : [`    return ${fromDocOf("row")};`]),
+    ]),
     `  }`,
     "",
     ...mikroBlobGetByIdLines(agg, ctx, idVar),
@@ -289,31 +290,32 @@ export function renderMikroDocumentRepository(
     `  async findManyByIds(ids: ${idVar}[]): Promise<${storedRowType(agg, ctx)}[]> {`,
     `    if (ids.length === 0) return [];`,
     ...(principalBind && capX ? [principalBind] : []),
-    `    const em = this.em.fork({ keepTransactionContext: true });`,
-    `    const rows = await em.find(${row}, { id: { $in: ids as string[] } });`,
-    `    return rows.map((r) => ${fromDocOf("r")})${capX ? `.filter((x) => ${capX})` : ""};`,
+    ...queryLines([
+      `    const rows = await em.find(${row}, { id: { $in: ids as string[] } });`,
+      `    return rows.map((r) => ${fromDocOf("r")})${capX ? `.filter((x) => ${capX})` : ""};`,
+    ]),
     `  }`,
     "",
     // The unbounded list read: every row, capability-filtered like the by-id reads.
     `  async findAll(): Promise<${storedRowType(agg, ctx)}[]> {`,
     ...(principalBind && capX ? [principalBind] : []),
-    `    const em = this.em.fork({ keepTransactionContext: true });`,
-    `    const rows = await em.find(${row}, {}, { orderBy: { id: "ASC" } });`,
-    `    return rows.map((r) => ${fromDocOf("r")})${capX ? `.filter((x) => ${capX})` : ""};`,
+    ...queryLines([
+      `    const rows = await em.find(${row}, {}, { orderBy: { id: "ASC" } });`,
+      `    return rows.map((r) => ${fromDocOf("r")})${capX ? `.filter((x) => ${capX})` : ""};`,
+    ]),
     `  }`,
     "",
     saveOpening(agg, ctx, versioned ? ", expectedVersion?: number" : ""),
     ...attach,
     versioned && savedVersionDecl("    "),
-    ...mikroSaveTxLines([`    const data = ${N.stem(agg.name)}ToDoc(aggregate);`, ...saveLines]),
+    PENDING_EVENTS,
+    ...saveTransactionLines(agg, [
+      `    const data = ${N.stem(agg.name)}ToDoc(aggregate);`,
+      ...saveLines,
+    ]),
     versioned && applySavedVersion("    "),
     rowSaved("    "),
     `    requestLog().debug({ event: "repository_save", aggregate: "${agg.name}", id: aggregate.id as string });`,
-    "",
-    `    for (const event of aggregate.pullEvents()) {`,
-    `      requestLog().info({ event: "event_dispatched", event_type: (event as { type: string }).type, aggregate: "${agg.name}", id: aggregate.id as string });`,
-    `      await ${inRowTenant(agg, "this.events.dispatch(event)")};`,
-    `    }`,
     `  }`,
     deleteMethod ? "" : null,
     deleteMethod || null,

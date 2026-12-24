@@ -47,6 +47,7 @@ import { PG_FOREIGN_KEY_VIOLATION } from "../_persistence/pg-sqlstate.js";
 import { tsTableConst } from "../_symbols/plan.js";
 import { joinRowClassOf, partRowClassOf, rowClassOf } from "./emit/mikroorm-entities.js";
 import { rowRef } from "./emit/mikroorm-shared.js";
+import { WORK_USER } from "./emit/mikroorm-work.js";
 import {
   admitsMethod,
   byIdThroughRepository,
@@ -298,7 +299,7 @@ const probedHere = (foreign: readonly ForeignProbe[]): readonly ForeignProbe[] =
 /** The checks of the references whose target lives in another database, ahead
  *  of the save transaction (4-space indent).  The port owns the producer's
  *  database handle; the stored values come off the writer's own (`this.db`, or
- *  the adapter's `this.em`). */
+ *  MikroORM's `#query`). */
 export function refPortLines(
   agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
@@ -317,8 +318,10 @@ export function refPortLines(
         ...(adapter === "drizzle"
           ? drizzleHeldLines(ref, agg, ctx, "this.db", held, "      ")
           : [
-              `      const em = this.em.fork({ keepTransactionContext: true });`,
-              ...mikroHeldLines(ref, agg, held, "      "),
+              `      const ${held} = await this.#query(async (em) => {`,
+              ...mikroHeldLines(ref, agg, held, "        "),
+              `        return ${held};`,
+              `      });`,
             ]),
         `      const ${fresh} = ${values}.filter((v) => !${held}.has(v));`,
         `      if (${fresh}.length > 0 && !(await ${readPortRef(producer.name)}.${admitsMethod(target)}(${fresh}))) throw ${REFUSE}();`,
@@ -362,9 +365,14 @@ function repositoryProbe(
 
 /** The producer's read gate on a foreign reference, as the caller: a refused
  *  caller names no row of it. */
-function foreignGateLines(ref: ForeignReference, target: AggregateIR, pad: string): string[] {
+function foreignGateLines(
+  ref: ForeignReference,
+  target: AggregateIR,
+  pad: string,
+  caller = "requireCurrentUser()",
+): string[] {
   if (!ref.gate || hasTenantRegistry(target)) return [];
-  const gate = renderTsExpr(ref.gate, { thisName: "this", principalExpr: "requireCurrentUser()" });
+  const gate = renderTsExpr(ref.gate, { thisName: "this", principalExpr: caller });
   return [`${pad}if (!(${gate})) throw ${REFUSE}();`];
 }
 
@@ -434,7 +442,7 @@ export function mikroRefAdmissionLines(
     const fresh = `__fresh__0${i}`;
     if (throughRepository(target)) {
       const stored = { held, fresh, lines: mikroHeldLines(ref, agg, held, "      ") };
-      const gate = foreignGateLines(ref, target, "        ");
+      const gate = foreignGateLines(ref, target, "        ", WORK_USER);
       out.push(...repositoryProbe(target, "em", values, valuesExpr(ref), stored, gate, "    "));
       return;
     }
@@ -444,7 +452,7 @@ export function mikroRefAdmissionLines(
       ...mikroHeldLines(ref, agg, held, "      "),
       `      const ${fresh} = ${values}.filter((v) => !${held}.has(v));`,
       `      if (${fresh}.length > 0) {`,
-      ...foreignGateLines(ref, target, "        "),
+      ...foreignGateLines(ref, target, "        ", WORK_USER),
       `        const found = await em.count(${rowRef(rowClassOf(ref.target))}, { id: { $in: [...new ${jsGlobal("Set")}(${fresh})] } }${hasTenantRegistry(target) ? ", { filters: false }" : ""});`,
       `        if (found !== new ${jsGlobal("Set")}(${fresh}).size) throw ${REFUSE}();`,
       `      }`,

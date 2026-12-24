@@ -33,7 +33,12 @@ export function attachCheckLines(
 ): string[] {
   const paths = filePaths(agg, ctx);
   if (paths.length === 0) return [];
+  const admit = (db: string, events: string): string =>
+    `${T.admitFiles}(${JSON.stringify(rowPaths(paths))}, aggregate, () => this.findById(aggregate.id), ${db}, ${events})`;
+  // The check only reads, so it raises nothing.
   return [
-    `    await ${T.admitFiles}(${JSON.stringify(rowPaths(paths))}, aggregate, () => this.findById(aggregate.id), ${handle}, this.events);`,
+    handle === "this.em"
+      ? `    await this.work.run((db) => ${admit("db", T.NoopDomainEventDispatcher)});`
+      : `    await ${admit(handle, "this.events")};`,
   ];
 }

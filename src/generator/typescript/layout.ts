@@ -80,6 +80,7 @@ export const NODE_FILES = {
   row: "platform/row.ts",
   gate: "platform/gate.ts",
   work: "platform/work.ts",
+  callerFilters: "platform/caller-filters.ts",
   ambientWork: "platform/ambient-work.ts",
   idempotencyStore: "platform/idempotency.store.ts",
   rateLimit: "platform/rate-limit.ts",

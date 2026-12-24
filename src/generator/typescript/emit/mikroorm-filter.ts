@@ -44,6 +44,7 @@ import {
 } from "../repository-find-predicate.js";
 import { T } from "../ts-symbols.js";
 import { tsNotFoundThrow } from "../wire-policy-ts.js";
+import { WORK_USER } from "./mikroorm-work.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -1038,7 +1039,7 @@ function mikroWriteScopeFilter(
 ): string | null {
   const guard = rowScopeWriteGuard(agg, { split: true });
   if (!guard) return null;
-  return whereToMikroFilter(guard.predicate, AMBIENT_PRINCIPAL, agg.associations, aggs);
+  return whereToMikroFilter(guard.predicate, WORK_USER, agg.associations, aggs);
 }
 
 /** The `getById` body lines for a QUERYABLE-COLUMN shape (relational /
@@ -1054,8 +1055,7 @@ export function mikroGetByIdLines(
   const writeFilter = mikroWriteScopeFilter(agg, ctx.aggregates);
   const guard = writeFilter
     ? [
-        `    const em = this.em.fork({ keepTransactionContext: true });`,
-        `    const inScope = await em.count(${rowClass}, { $and: [{ id: id as string }, ${writeFilter}] });`,
+        `    const inScope = await this.#query((em) => em.count(${rowClass}, { $and: [{ id: id as string }, ${writeFilter}] }));`,
         `    if (inScope === 0) ${tsNotFoundThrow(agg.name, "id")}`,
       ]
     : [];
@@ -1094,7 +1094,7 @@ export function mikroBlobGetByIdLines(
   const pred = documentWriteScopeBody(agg, "found");
   const bind =
     pred && rowScopeWriteGuard(agg, { split: true })?.usesPrincipal
-      ? [`    const currentUser = requireCurrentUser();`]
+      ? [`    const currentUser = ${WORK_USER};`]
       : [];
   return [
     `  async getById(id: ${idVar}): Promise<${storedRowType(agg, ctx)}> {`,

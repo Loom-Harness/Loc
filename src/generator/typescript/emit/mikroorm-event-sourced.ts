@@ -23,7 +23,6 @@ import { eventStreamMasked, mikroEventStreamMethod } from "../event-stream-read.
 import { eventLogRunMethods } from "../in-memory-run.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
 import { markedWrites, markLoaded, saveOpening, storedRowType } from "../marked-rows.js";
-import { ownHandle } from "../own-handle.js";
 import { synthProjectionFinds } from "../projection-finds.js";
 import { renderTsType } from "../render-expr.js";
 import {
@@ -43,6 +42,13 @@ import { refsTsSymbol, T, TT } from "../ts-symbols.js";
 import { eventRowClassOf } from "./mikroorm-entities.js";
 import { mikroBlobGetByIdLines } from "./mikroorm-filter.js";
 import { rowRef, usesRawFragment } from "./mikroorm-shared.js";
+import {
+  indented,
+  mikroWorkMembers,
+  PENDING_EVENTS,
+  saveTransactionLines,
+  WORK_USER,
+} from "./mikroorm-work.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -71,7 +77,7 @@ export function renderMikroEventSourcedRepository(
   const eventRow = rowRef(eventRowClassOf(ctx.name));
   // With a durable channel in the context, the append and the outbox capture
   // share one transaction.
-  const durable = durableOverride ?? hasDurableEvents(ctx);
+  const _durable = durableOverride ?? hasDurableEvents(ctx);
   // This aggregate's slice of the shared per-context event log — discriminated
   // by `stream_type = "<Agg>"` (mirrors the Drizzle ES repo).
   const streamType = agg.name;
@@ -111,7 +117,7 @@ export function renderMikroEventSourcedRepository(
         ", ",
       );
       const pred = findPredicate(agg, find, ctx);
-      const { bind, all } = streamFindRows(agg, ctx, find);
+      const { bind, all } = streamFindRows(agg, ctx, find, WORK_USER);
       const isArray = find.returnType.kind === "array";
       const isOptional = find.returnType.kind === "optional";
       const stored = storedRowType(agg, ctx);
@@ -166,22 +172,11 @@ export function renderMikroEventSourcedRepository(
   const streamMasked = readsStream && eventStreamMasked(streamEvents);
   const body = lines(
     `export class ${agg.name}Repository implements ${repoPortRef(agg.name)} {`,
-    // Explicit field declarations + constructor assignments, not
-    // parameter properties — see emit/value-objects.ts's renderValueObject.
-    `  private readonly em: ${TT.EntityManager};`,
-    `  private readonly events: ${TT.DomainEventDispatcher};`,
-    "  constructor(",
-    `    em: ${TT.EntityManager},`,
-    `    events: ${TT.DomainEventDispatcher},`,
-    "  ) {",
-    `    this.em = ${ownHandle(database, "em")};`,
-    "    this.events = events;",
-    "  }",
+    ...mikroWorkMembers(database),
     "",
     `  async findById(id: ${TT.Ids}.${agg.name}Id): Promise<${storedRowType(agg, ctx)} | null> {`,
-    ...bindCaller(rowFilter),
-    "    const em = this.em.fork({ keepTransactionContext: true });",
-    `    const rows = await em.find(${eventRow}, { streamType: "${streamType}", streamId: id as string }, { orderBy: { version: "ASC" } });`,
+    ...bindCaller(rowFilter, WORK_USER),
+    `    const rows = await this.#query((em) => em.find(${eventRow}, { streamType: "${streamType}", streamId: id as string }, { orderBy: { version: "ASC" } }));`,
     "    if (rows.length === 0) return null;",
     `    ${rowFilter ? "const inst =" : "return"} ${agg.name}._fromEvents(`,
     "      id,",
@@ -204,71 +199,55 @@ export function renderMikroEventSourcedRepository(
     "",
     // The unbounded list read: every stream of this aggregate, folded.
     `  async findAll(): Promise<${storedRowType(agg, ctx)}[]> {`,
-    ...bindCaller(listFilter),
+    ...bindCaller(listFilter, WORK_USER),
     `    return ${listFilter ? `(await this._loadAll()).filter((x) => ${listFilter})` : "this._loadAll()"};`,
     "  }",
     "",
     saveOpening(agg, ctx),
     ...attach,
-    "    const em = this.em.fork({ keepTransactionContext: true });",
-    "    const pending = aggregate.pullEvents();",
-    ...(durable ? ["    let dispatchAfterCommit = pending;"] : []),
-    "    if (pending.length > 0) {",
+    PENDING_EVENTS,
+    "    if (pendingEvents.length > 0) {",
     "      const streamId = aggregate.id as string;",
     // Expected-version append (M-T6.98) — continue from the version THIS
     // handle was folded to (the drizzle store's twin, see
     // repository-eventsourced-builder.ts).
     "      let version = aggregate._streamVersion;",
-    ...(durable ? [`      const rows: ${eventRow}[] = [];`] : []),
-    "      for (const event of pending) {",
-    "        version++;",
-    `        const r = new ${eventRow}();`,
-    `        r.streamType = "${streamType}";`,
-    "        r.streamId = streamId;",
-    "        r.version = version;",
-    "        r.type = event.type;",
-    "        r.data = eventToData(event);",
-    "        r.occurredAt = new Date();",
-    durable ? "        rows.push(r);" : "        em.persist(r);",
-    "      }",
-    // A stale handle's append re-inserts a version that exists: the
-    // `(stream_type, stream_id, version)` key rejects it (SQLSTATE 23505, which
-    // MikroORM's DriverException copies onto `.code`) — the RS-40 409.
-    "      try {",
-    ...(durable
-      ? [
-          // Transactional outbox: the stream rows and the durable events'
-          // outbox rows commit in ONE transaction; only the rest dispatch
-          // after it.
-          "        await em.transactional(async (tx) => {",
-          "          for (const r of rows) tx.persist(r);",
-          "          await tx.flush();",
-          "          dispatchAfterCommit = (await this.events.recordDurable?.(pending, tx)) ?? pending;",
-          "        });",
-        ]
-      : ["        await em.flush();"]),
-    "      } catch (err) {",
-    '        if (err && typeof err === "object" && ((err as { code?: string }).code ?? (err as { cause?: { code?: string } }).cause?.code) === "23505") {',
-    `          throw new ${T.ConcurrencyError}("${agg.name}", streamId);`,
-    "        }",
-    "        throw err;",
-    "      }",
+    ...indented(
+      saveTransactionLines(agg, [
+        "    for (const event of pendingEvents) {",
+        "      version++;",
+        `      const r = new ${eventRow}();`,
+        `      r.streamType = "${streamType}";`,
+        "      r.streamId = streamId;",
+        "      r.version = version;",
+        "      r.type = event.type;",
+        "      r.data = eventToData(event);",
+        "      r.occurredAt = new Date();",
+        "      em.persist(r);",
+        "    }",
+        // A stale handle's append re-inserts a version that exists: the
+        // `(stream_type, stream_id, version)` key rejects it (SQLSTATE 23505, which
+        // MikroORM's DriverException copies onto `.code`) — the RS-40 409.  Caught
+        // around the append alone: a listener's own refusal is not this one.
+        "    try {",
+        "      await em.flush();",
+        "    } catch (err) {",
+        '      if (err && typeof err === "object" && ((err as { code?: string }).code ?? (err as { cause?: { code?: string } }).cause?.code) === "23505") {',
+        `        throw new ${T.ConcurrencyError}("${agg.name}", streamId);`,
+        "      }",
+        "      throw err;",
+        "    }",
+      ]),
+    ),
     "      aggregate._streamVersion = version;",
     "    }",
     '    requestLog().debug({ event: "repository_save", aggregate: ' +
       JSON.stringify(agg.name) +
       ", id: aggregate.id as string });",
-    `    for (const event of ${durable ? "dispatchAfterCommit" : "pending"}) {`,
-    '      requestLog().info({ event: "event_dispatched", event_type: event.type, aggregate: ' +
-      JSON.stringify(agg.name) +
-      ", id: aggregate.id as string });",
-    "      await this.events.dispatch(event);",
-    "    }",
     "  }",
     "",
     `  private async _loadAll(): Promise<${storedRowType(agg, ctx)}[]> {`,
-    "    const em = this.em.fork({ keepTransactionContext: true });",
-    `    const rows = await em.find(${eventRow}, { streamType: "${streamType}" }, { orderBy: { streamId: "ASC", version: "ASC" } });`,
+    `    const rows = await this.#query((em) => em.find(${eventRow}, { streamType: "${streamType}" }, { orderBy: { streamId: "ASC", version: "ASC" } }));`,
     "    const byStream = new Map<string, Events.DomainEvent[]>();",
     "    for (const r of rows) {",
     "      const list = byStream.get(r.streamId) ?? [];",
@@ -280,7 +259,7 @@ export function renderMikroEventSourcedRepository(
     "",
     markedWrites(agg, ctx),
     ...findMethods.flatMap((m) => ["", m]),
-    ...eventLogRunMethods(agg, ctx).flatMap((m) => ["", m]),
+    ...eventLogRunMethods(agg, ctx, () => "", WORK_USER).flatMap((m) => ["", m]),
     ...(readsStream ? ["", ...mikroEventStreamMethod(agg.name, eventRow, streamMasked)] : []),
     "",
     toWireMethod(agg, ctx),
