@@ -50,10 +50,10 @@ describe("java generator — single containment (root-declared)", () => {
     // the root (Order) — and the `of` factory takes the Shipment instance.
     expect(label!).toMatch(/@JoinColumn\(name = "shipment_id", nullable = false\)/);
     expect(label!).toMatch(/Shipment parent;/);
-    expect(label!).toMatch(/ShipmentId parentId;/);
-    expect(label!).toMatch(/public ShipmentId parentId\(\)/);
+    expect(label!).toMatch(/ShipmentId shipmentId;/);
+    expect(label!).toMatch(/public ShipmentId shipmentId\(\)/);
     expect(label!).toMatch(/public static Label of\(Shipment parent,/);
-    expect(label!).not.toMatch(/OrderId parentId/);
+    expect(label!).not.toMatch(/OrderId (?:parentId|orderId)/);
 
     // The migration FKs the labels table to shipments, not orders.
     const ddl = [...files.entries()]

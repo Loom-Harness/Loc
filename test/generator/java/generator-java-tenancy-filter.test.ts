@@ -43,8 +43,8 @@ describe("java generator — principal (tenancy) capability filter", () => {
     expect(entity).toContain(
       "public static final class CurrentUserTenantIdParameter implements java.util.function.Supplier<String> {",
     );
-    expect(entity).toContain("var currentUser = CurrentUserAccessor.currentOrNull();");
-    expect(entity).toContain("return currentUser == null ? null : currentUser.tenantId();");
+    expect(entity).toContain("var caller = CurrentUserAccessor.currentOrNull();");
+    expect(entity).toContain("return caller == null ? null : caller.tenantId();");
   });
 
   it("no repository query spells the tenant predicate; by id is still a query", async () => {

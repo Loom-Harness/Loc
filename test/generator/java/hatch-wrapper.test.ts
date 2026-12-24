@@ -118,8 +118,8 @@ describe("Java hand-written handler wrapper", () => {
     const at = positions(handler, [
       "transactionManager.getTransaction(",
       "result = invoke(request, ctx);",
-      "transactionManager.rollback(tx);",
-      "transactionManager.commit(tx);",
+      "transactionManager.rollback(transaction);",
+      "transactionManager.commit(transaction);",
       "eventPublisher.publishEvent(event);",
     ]);
     expect(at).toEqual([...at].sort((a, b) => a - b));

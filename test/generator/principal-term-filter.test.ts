@@ -86,10 +86,10 @@ describe("capability filter principal terms render on every backend", () => {
     expect(entity).toMatch(/:principalTerm_[0-9a-f]{8} = true/);
     expect(entity).toMatch(/@ParamDef\(name = "principalTerm_[0-9a-f]{8}", type = Boolean\.class/);
     expect(entity).toContain(
-      'return (currentUser != null && java.util.Objects.equals(currentUser.role(), "agent"));',
+      'return (caller != null && java.util.Objects.equals(caller.role(), "agent"));',
     );
     expect(entity).toContain(
-      "return (currentUser != null && java.util.Objects.equals(currentUser.tier(), com.loom.api.t.domain.Tier.Gold));",
+      "return (caller != null && java.util.Objects.equals(caller.tier(), com.loom.api.t.domain.Tier.Gold));",
     );
     // No query re-decides it.
     expect(await emitted("java", /TicketJpaRepository\.java$/)).not.toContain(

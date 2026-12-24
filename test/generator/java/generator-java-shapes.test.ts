@@ -76,7 +76,7 @@ describe("java generator — shape: document", () => {
       "var all = findAll().stream().filter(x -> x.viewCount() >= min).toList();",
     );
     expect(impl).toContain(
-      'StructuredLog.event("find_executed", "debug", "aggregate", "Article", "find", "findAllByArticlesPopular", "rows", all.size());',
+      'StructuredLog.event("find_executed", "debug", "aggregate", "Article", "find", "pagePopular", "rows", all.size());',
     );
   });
 });
@@ -133,7 +133,7 @@ describe("java generator — shape: embedded", () => {
       "public class TagIdJsonListConverter implements AttributeConverter<List<TagId>, List<String>>",
     );
     expect(conv).toContain(
-      "for (TagId element : attribute) out.add(String.valueOf(element.value()));",
+      "for (TagId id : attribute) out.add(String.valueOf(id.value()));",
     );
     expect(conv).toContain("out.add(new TagId(UUID.fromString(value)));");
   });
