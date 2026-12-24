@@ -427,8 +427,8 @@ function expandModel(
 
 function expandLate(model: Model, doc: LangiumDocument, inv: Inventory): void {
   const buildRef = buildCapabilityRef;
-  // A ui comes after the contexts it shows: its scaffolded frame asks which
-  // handlers they carry (`stdlib/scaffold/_frame.ts`).
+  // A ui comes after the contexts it shows, those of other files included: its
+  // scaffolded frame asks which handlers they carry (`stdlib/scaffold/_frame.ts`).
   for (const node of [...AstUtils.streamAllContents(model)].filter(isUi)) {
     expandHost(node, "ui", doc, inv, buildRef);
   }
