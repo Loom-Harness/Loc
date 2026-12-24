@@ -757,13 +757,7 @@ export function renderHttpIndex(
         // including the `httpStatus NotFound -> <Code>` override, which a
         // hand-built body would not honour.
         `    if (!obj) ${tsNotFoundThrow("File", "key")}`,
-        `    // Copy into a standalone ArrayBuffer — Hono's c.body() rejects a`,
-        `    // Uint8Array whose backing buffer is only ArrayBufferLike.`,
-        `    const ab = obj.body.buffer.slice(`,
-        `      obj.body.byteOffset,`,
-        `      obj.body.byteOffset + obj.body.byteLength,`,
-        `    ) as ArrayBuffer;`,
-        `    return c.body(ab, 200, { "content-type": obj.contentType });`,
+        `    return ${ref(tsNamed(NODE_MODULES.wire, "answerBytes"))}(c, obj);`,
         `  });`,
       ].join("\n")
     : null;
