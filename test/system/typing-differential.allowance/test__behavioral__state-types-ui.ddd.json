@@ -1,0 +1,3 @@
+{
+  "test/behavioral/state-types-ui.ddd :: ir-differs": {"n": 39, "why": "UI page-body builder calls (Stack / Text / Button / For / QueryView / FileUpload / Picked) lower to a component record rec:<Primitive> where the pass types a slot: the page-body IR representation; plus the bare `null` literals of its null tests, which lowering keeps as the string placeholder"}
+}
