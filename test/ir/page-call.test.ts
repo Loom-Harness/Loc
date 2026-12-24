@@ -294,6 +294,17 @@ language Domain { term Order { plural: Orders } }
     ).toEqual([]);
   });
 
+  it("refuses a toast that reads a page state", async () => {
+    // The arm runs inside the form's dialog, a component of its own.
+    const src = form(
+      "SalesApi.shipOrder, onResult: r => match r { Order o => toast(who), Rejected e => toast(e.reason) }",
+    ).replace('route: "/board/:id"', 'route: "/board/:id"\n      state { who: string = "me" }');
+    const found = validateLoomModel(await lowered(src))
+      .filter((d) => d.severity === "error")
+      .map((d) => d.message);
+    expect(found.join("\n")).toMatch(/cannot read 'who'/);
+  });
+
   it("refuses an arm that is not a form effect", async () => {
     const found = await problems(
       "SalesApi.shipOrder, onResult: r => match r { Order o => 1, Rejected e => toast(e.reason) }",

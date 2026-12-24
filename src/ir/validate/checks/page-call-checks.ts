@@ -10,7 +10,11 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor } from "../../../platform/metadata.js";
-import { formResultSitesOf, unmatchedApiFormsOf } from "../../plan/form-result.js";
+import {
+  formArmForeignReads,
+  formResultSitesOf,
+  unmatchedApiFormsOf,
+} from "../../plan/form-result.js";
 import {
   callParameters,
   pageCallsOf,
@@ -78,11 +82,17 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
                 ...(f.plan.otherwise && !f.plan.otherwise.effect ? ["the `else` arm"] : []),
               ].join(", ")} is neither`
             : undefined;
-      if (bad) {
+      const foreign = bad ? [] : (f.plan?.arms ?? []).flatMap(formArmForeignReads);
+      const reason =
+        bad ??
+        (foreign.length > 0
+          ? `a form arm runs inside the form, which cannot read ${foreign.map((n) => `'${n}'`).join(", ")}; name only the arm's own value`
+          : undefined);
+      if (reason) {
         once({
           severity: "error",
           code: "loom.api-call-argument",
-          message: diagMessage("loom.api-call-argument#onresult", { site: f.site, reason: bad }),
+          message: diagMessage("loom.api-call-argument#onresult", { site: f.site, reason }),
           source: `${ui.name}/${f.site}`,
         });
       }

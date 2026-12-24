@@ -45,6 +45,21 @@ function formEffectOf(value: ExprIR): FormResultEffect | undefined {
   return undefined;
 }
 
+/** The names `arm`'s message reads that the form cannot see.  The effect runs in
+ *  the form's own dialog, where only the arm's binding is in scope: page state,
+ *  derived values, parameters and the signed-in user are not. */
+export function formArmForeignReads(arm: Pick<FormResultArm, "effect">): string[] {
+  const out = new Set<string>();
+  if (!arm.effect) return [];
+  walkExprDeep(arm.effect.message, (e) => {
+    if (e.kind !== "ref") return;
+    if (e.refKind === "match-binding" || e.refKind === "lambda" || e.refKind === "enum-value")
+      return;
+    out.add(e.name);
+  });
+  return [...out];
+}
+
 /** The plan of an `onResult:` lambda, or undefined when it is not `r => match r { … }`. */
 export function formResultPlanOf(onResult: ExprIR): FormResultPlan | undefined {
   if (onResult.kind !== "lambda" || onResult.body?.kind !== "match") return undefined;

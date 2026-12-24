@@ -878,7 +878,8 @@ const problem = (e as { body?: any }).body;
 if (problem?.type === "/errors/rejected") { const e = problem; sonnerToast.error(e.reason); return; }
 ```
 
-An arm that is not a `toast`, a lambda that is not `r => match r { … }`, or `onResult:` on a form that
+An arm reads only its own binding: the form runs it, so page state, derived values and `currentUser` are
+refused. An arm that is not a `toast`, a lambda that is not `r => match r { … }`, or `onResult:` on a form that
 names no api operation is `loom.api-call-argument`. Over an operation that returns nothing the success
 arm is `Ok => toast(…)`, in `onResult:` as in `match await` ([`actions.md`](actions.md)). A form over an api write that answers `T or E` and
 carries no `onResult:` drops the error case, which is `loom.unhandled-result`.
