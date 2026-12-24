@@ -31,19 +31,19 @@ type Hides = (f: FieldIR) => ExprIR | undefined;
 const hiddenByDeclaration: Hides = (f) => (f.access === "secret" ? NOBODY : f.maskUnless);
 
 /** The scope of `ctx`'s bodies.  `forOthers` asks for a value somebody else
- *  reads later: an event's and a projection row's masks count there, where a
- *  row the present caller is answered has them applied already.  `hides` follows
- *  another property than the mask.  `unwaived` reads through `exposed(…)`. */
+ *  reads later: an event's masks count there, where the stream the present
+ *  caller reads has them applied already.  A projection's row is redacted only
+ *  when it is answered whole, so a column a body takes off it carries its mask
+ *  either way.  `hides` follows another property than the mask.  `unwaived`
+ *  reads through `exposed(…)`. */
 export function maskScope(
   ctx: BoundedContextIR,
   opts: { forOthers?: true; hides?: Hides; unwaived?: true } = {},
 ): MaskScope {
   const aggregates = new Map(ctx.aggregates.map((a) => [a.name, a] as const));
   const parts = ctx.aggregates.flatMap((a) => a.parts);
-  const rows: Holder[] = [
-    ...ctx.events,
-    ...ctx.projections.map((p) => ({ name: p.name, fields: p.stateFields })),
-  ];
+  const projected: Holder[] = ctx.projections.map((p) => ({ name: p.name, fields: p.stateFields }));
+  const rows: Holder[] = [...ctx.events, ...projected];
   const states: Holder[] = ctx.workflows.map((w) => ({
     name: w.name,
     fields: w.stateFields ?? [],
@@ -55,7 +55,7 @@ export function maskScope(
   const entities: readonly Holder[] = [...ctx.aggregates, ...parts, ...ctx.valueObjects];
   const honoured = new Set(entities);
   const written = byName([...entities, ...rows, ...states]);
-  const read = opts.forOthers ? written : byName(entities);
+  const read = opts.forOthers ? written : byName([...entities, ...projected]);
   const errors = new Set(ctx.payloads.filter((p) => p.kind === "error").map((p) => p.name));
   const known = new Map<string, Label>();
 

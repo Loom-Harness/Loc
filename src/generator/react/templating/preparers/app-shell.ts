@@ -147,6 +147,8 @@ export function prepareAppShellVM(
     usesNavigate: boolean;
     /** The frame renders a gated `NavLink`: the wrapper binds `currentUser`. */
     usesCurrentUser?: boolean;
+    /** The frame reads a store: the wrapper binds its selectors. */
+    storeDecls?: string;
     routes: ExtraPageRoute[];
     /** The area's `frame:` markup. */
     frameJsx?: string;
@@ -340,6 +342,7 @@ export function prepareAppShellVM(
     name: nl.name,
     usesNavigate: nl.usesNavigate,
     usesCurrentUser: nl.usesCurrentUser,
+    storeDecls: nl.storeDecls ?? "",
     frameJsx: nl.frameJsx,
     subframesJsx: nl.subframesJsx ?? "",
     routes: nl.routes.map((r) => ({
