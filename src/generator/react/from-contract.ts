@@ -12,7 +12,7 @@ import { classifyPage } from "../../ir/util/page-kind.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { PACK_FAMILY_FACTS, parseBuiltinDesignRef } from "../../util/builtin-formats.js";
 import { emissionSink } from "../../util/emission-sink.js";
-import { humanize, lowerFirst, snake } from "../../util/naming.js";
+import { humanize, lowerFirst, snake, upperFirst } from "../../util/naming.js";
 import {
   BASELINE_SECURITY_HEADERS,
   HSTS_HEADER,
@@ -340,7 +340,10 @@ export function generateReactFromContract(
   }
   const pages = emitPagesForUi(ui, emitCtx);
   for (const [path, content] of pages) out.set(path, content);
-  const pageObjects = emitPageObjectsForUi(ui, emitCtx, { walkerTarget: tsxTarget });
+  const pageObjects = emitPageObjectsForUi(ui, emitCtx, {
+    walkerTarget: tsxTarget,
+    rowLink: "href",
+  });
   for (const [path, content] of pageObjects) out.set(path, content);
 
   // Store modules (named-actions-and-stores.md §3, Stage 5) — one Zustand
@@ -401,7 +404,10 @@ export function generateReactFromContract(
         if (!exported.has(m[1]!)) exported.set(m[1]!, `./${path.slice("src/api/".length, -3)}`);
       }
     }
-    out.set("src/api/routes.ts", buildRoutesApiModule(routeReads, exported));
+    const listSchemas = new Set(
+      clientProjs.filter((p) => p.many).map((p) => `${upperFirst(p.name)}Response`),
+    );
+    out.set("src/api/routes.ts", buildRoutesApiModule(routeReads, exported, { listSchemas }));
   }
 
   for (const [path, content] of e2eHarnessFiles(ui, pageCtx, e2eSignsIn(authUi, host))) {
@@ -550,6 +556,7 @@ export function generateReactFromContract(
       name: f.name.replace(/Layout$/, ""),
       usesNavigate: f.usesNavigate,
       usesCurrentUser: f.usesCurrentUser,
+      storeDecls: f.storeDecls,
       routes: extraRouteSplit.areaFrames.get(f.key) ?? [],
       frameJsx: f.jsx,
       subframesJsx: subframeRoutesJsx(
@@ -567,6 +574,7 @@ export function generateReactFromContract(
       jsx: s.jsx,
       usesNavigate: s.usesNavigate,
       usesCurrentUser: s.usesCurrentUser,
+      storeDecls: s.storeDecls,
     })),
     routes: extraRouteSplit.subframed.flatMap((g) => g.routes),
     shellRoutesJsx: subframeRoutesJsx(extraRouteSplit.subframed, { kind: "shell" }, 8),
@@ -677,6 +685,7 @@ export function generateReactFromContract(
         notFoundJsx: uiFrame.notFoundJsx,
         usesNavigate: uiFrame.usesNavigate,
         usesCurrentUser: uiFrame.usesCurrentUser,
+        storeDecls: uiFrame.storeDecls,
       },
       subframeShell,
       orgSwitch !== undefined,

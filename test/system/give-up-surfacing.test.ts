@@ -32,7 +32,7 @@ import { withPlurals } from "../_helpers/plurals.js";
  *  nothing. */
 const UNSERVED = `
 system X {
-  subdomain A { context CA { aggregate Foo is optimisticallyConcurrent, has crud { name: string  derived display: string = name }
+  subdomain A { context CA has handlers { aggregate Foo is optimisticallyConcurrent, has crud { name: string  derived display: string = name }
  } }
   subdomain B { context CB { aggregate Bar is optimisticallyConcurrent, has crud { tag: string  derived display: string = tag }
  } }
@@ -40,7 +40,8 @@ system X {
   storage p { type: postgres }
   resource ra { for: CA, kind: state, use: p }
   resource rb { for: CB, kind: state, use: p }
-  deployable api { platform: node, contexts: [CA], dataSources: [ra], port: 3000, serves: none
+  api AApi has routes(of: A)
+  deployable api { platform: node, contexts: [CA], dataSources: [ra], port: 3000, serves: AApi
 }
   deployable web { platform: web design: mantine, targets: api, ui: Web, port: 3001 }
 }

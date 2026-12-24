@@ -273,6 +273,7 @@ import {
   deliveryPickSql,
   frameDestination,
   type ListenerOrderKey,
+  parkedCountSql,
   parkUndestinedSql,
   workflowOrderKey,
 } from "../../../ir/plan/delivery.js";
@@ -299,7 +300,7 @@ function hasSend(statements: readonly WorkflowStmtIR[]): boolean {
 }
 
 /** True when a body sends a record whose dispatch takes the caller's user. */
-function sendsNeedUser(
+export function sendsNeedUser(
   statements: readonly WorkflowStmtIR[],
   records: ReadonlyMap<string, SentRecord>,
 ): boolean {
@@ -308,7 +309,7 @@ function sendsNeedUser(
 
 /** The send rendering of one body: the scope its sends run on, or `undefined`
  *  when it sends nothing. */
-function bodySends(
+export function bodySends(
   statements: readonly WorkflowStmtIR[],
   scope: SendScope,
   records: ReadonlyMap<string, SentRecord>,
@@ -3072,7 +3073,21 @@ function emitDeliveryRelay(
   out.push(`        if (halted) throw halted;`);
   out.push(`        if (!more) break;`);
   out.push(`      }`);
-  out.push(...relayPassTail());
+  // While the relay runs, its parked rows are counted on each scrape.
+  const tail = relayPassTail();
+  tail.pop();
+  out.push(
+    ...tail,
+    `  const untrackParked = ${T.trackParkedDeliveries}(async () => {`,
+    `    const parked = await db.execute(sql.raw(${JSON.stringify(parkedCountSql(tables))}));`,
+    `    return parked.rows as unknown as { listener: string; count: number }[];`,
+    `  });`,
+    `  const stop = ${T.startRelayLoop}(drain, intervalMs);`,
+    `  return () => {`,
+    `    untrackParked();`,
+    `    stop();`,
+    `  };`,
+  );
   out.push(`}`);
   return out;
 }

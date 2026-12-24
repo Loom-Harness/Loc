@@ -64,6 +64,9 @@ const SORTED = [
    *  the currency check, then the amount arithmetic (`moneyOpPlan`,
    *  `src/ir/plan/money-ops.ts`). */
   "expr:moneyOp@body",
+  /** A query `where` with a leaf the parameters alone decide (`type == null`,
+   *  `isParamTerm`, `src/ir/util/param-term.ts`): evaluated per call. */
+  "expr:paramTerm@query",
   /** `snapshot(x)` / `changes(a, b)` (`src/ir/plan/snapshot.ts`): an aggregate's
    *  snapshot record and the field-level difference of two. */
   "expr:snapshot@body",
@@ -188,6 +191,8 @@ const SORTED = [
    *  catches, at a path other than that workflow's own command route: the
    *  route starts the workflow (`routedStart`, `src/ir/plan/route-handler.ts`). */
   "route:workflowStart@api",
+  /** A `send` of a query from a command or query handler. */
+  "send:query@handler",
   /** A workflow `send` of a record whose one catcher is another workflow's
    *  `create`: the send starts that workflow (`workflowStartFor`,
    *  `src/ir/plan/workflow-start.ts`). */
@@ -223,6 +228,13 @@ const SORTED = [
   /** A `bytes(max: N)` field on a request record: the request door reads it
    *  as a raw body or a base64 JSON string and refuses one over its maximum. */
   "type:bytes@record",
+  /** `mask unless` on a folded projection's column: the projection's rows are
+   *  redacted where they leave (`projectionRowMasks`,
+   *  `src/ir/plan/mask-points.ts`). */
+  /** A payload-family record flowing into another one with the same fields
+   *  (`structuralCrossings`, `src/ir/plan/structural-crossings.ts`): a frozen
+   *  backend's host types keep the two records apart. */
+  "type:structuralRecord@body",
   /** `on <Projection>.updated(k)`: a folded projection's completion notice. */
   "ui:readModelNotice@ui",
   /** A queue's `stats()` verb (`QueueStats`, `src/util/queue-stats.ts`). */
