@@ -59,10 +59,28 @@ A second agent got only a ten-line brief and planned a first version, without co
 
 It passes the same scenarios, load checks, race checks and probe (67 of 71). The hatch gets typed repositories inside the handler's transaction, so the rules are a pure function and all their writes commit together.
 
-- **No row lock.** `ctx` carries repositories, not a database handle. The run's row version does the job: of two overlapping calls the later fails, and the queue delivers it again. That is why the core runs behind an event and not in the caller's request.
+- **No row lock.** `ctx` carries repositories, not a database handle. The run's row version does the job: of two overlapping calls the later fails, and the queue delivers it again. This variant runs the core behind an event for that reason; the next section does without.
 - **It is still asynchronous.** The run must count tasks whose closing has not been followed yet. The first draft counted waiting tasks, as the TypeScript version can, and failed every run in the load check.
 
-A second reviewer, given all three without earlier conclusions, ranked them for this module: TypeScript, hatch variant, all in the model. For thirty modules with a few engines: hatch variant, TypeScript, all in the model, once the relay stall is fixed.
+## One step, one transaction
+
+`model-one-step.ddd.txt` uses the same hatch but no event for a run's own progress. `BeginRun`, `Finish` and `Approve` are workflows that send the person's or worker's command and the engine's command together, so both commit or neither does. Time limits, delays and the outside worker still go through the queue. It needs no new language, and it passes the same scenarios, probe, race, cancel and crash checks.
+
+| Two replicas, 25 runs of 8 tasks | Through the queue | One step | One step, server retries | TypeScript |
+|---|---|---|---|---|
+| A run with nothing to wait for (median) | 552 ms | 34 ms | 37 ms | 17 ms |
+| The same with three hanging workers | over 50 s | 34 ms | not measured | 16 ms |
+| All 200 tasks finished at once: all runs ended | 5.9 to 6.6 s | 3.3 to 3.8 s | 2.8 to 3.4 s | 2.0 to 2.1 s |
+| Finishes that met a conflict, all at once | 0 | 83 to 91 of 200 | 0 | 0 |
+| Finishes that met a conflict, spread over 10 s | 0 | 3 of 200 | 0 | 0 |
+
+- **Conflicts reach the caller.** A finish that loses a race answers 409 and must be sent again, at most four times here. "Server retries" is a loop added by hand to the generated code: up to ten tries on a version conflict, five retries used at most (see #6506).
+- **Order matters.** The first draft changed the task before the run while a cancel did the reverse. That gave 24 deadlocks, some answered with 500 (#8430). Every block now changes the run first, through `VisitRunCommand`. The compiler does not point this out.
+- **Much of the queue's delay is a setting.** The relay sleeps 500 ms between passes and takes at most 50 rows per pass, also when more are waiting. With 1,000 rows per pass the hatch variant's load check fell from 4.6 to 5.6 s to 3.0 to 3.8 s.
+
+## Second review
+
+A second reviewer, given the first three without earlier conclusions, ranked them for this module: TypeScript, hatch variant, all in the model. For thirty modules with a few engines: hatch variant, TypeScript, all in the model, once the relay stall is fixed.
 
 ## Gaps and bugs
 
@@ -104,6 +122,6 @@ cp spikes/workflow-engine/fake-actions.ts.txt /tmp/wf/out/d/adapters/fake-action
 node bin/cli.js generate system /tmp/wf/model.ddd -o /tmp/wf/out
 ```
 
-The hatch variant also needs `follow-handler-impl.ts.txt` as `out/d/flows/follow-handler-impl.ts`.
+The hatch and one-step variants also need `follow-handler-impl.ts.txt` as `out/d/flows/follow-handler-impl.ts`.
 
 `load.mjs.txt`, `race.mjs.txt`, `late.mjs.txt` and `probe.mjs.txt` talk plain HTTP, so they judge any implementation of `SPEC.md`.
