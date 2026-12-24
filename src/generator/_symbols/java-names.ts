@@ -194,14 +194,14 @@ export function javaMemberNames(
       if (MEMBER.test(t.name) && !authored.has(t.name)) found.add(t.name);
     }
   }
-  const out = new Map<string, string>();
+  const words = new Map<string, string>();
   const given = new Set<string>();
   for (const name of [...found].sort()) {
     const word = free(name.slice(1), (n) => authored.has(n) || given.has(n));
     given.add(word);
-    out.set(name, word);
+    words.set(name, word);
   }
-  return out;
+  return words;
 }
 
 export interface JavaNameOptions {

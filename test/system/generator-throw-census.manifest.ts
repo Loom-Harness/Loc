@@ -1340,6 +1340,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "The Java orchestrator writes every unit before it finalizes the project and never after; a later write is an orchestration bug no .ddd input moves. (src/generator/java/java-output.ts:55)",
   },
+  "src/generator/java/java-output.ts#spellingOf": {
+    invariant:
+      "An emitter defect, not an input: the source map asks only for units the same emission finalized.",
+  },
   "src/generator/java/layout.ts#ctxOf": {
     invariant:
       "Every per-declaration category is placed by our own emitter with the declaring aggregate's name, or while a hosted context is being emitted; no user input controls either. (src/generator/java/index.ts emitProjectFromContexts)",
@@ -1363,6 +1367,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "loom.resource-verb-invalid",
     ],
     note: "loom.projection-fold-impure now looks inside the VALUES of the pure fold kinds, so a resource op in a fold assignment is refused. Every other resource-op sits on a site RESOURCE_OP_SITES (src/ir/validate/checks/resource-op-positions.ts) declares legal — each proven to render with resourceClasses on all five backends (the dispatcher's event-starter / reactor bodies included) by test/system/resource-op-positions.test.ts — or is refused there (fail-closed); a raw verb on an in-system-bound api resource is loom.resource-verb-invalid#api-bound.",
+  },
+  "src/generator/java/render-expr.ts#renderCall$2": {
+    invariant:
+      "Lowering sets a call's `repoRead` only inside a domain-service operation, and that emitter always passes `queryMethod`. (src/generator/java/emit/domain-service.ts)",
   },
   "src/generator/java/render-expr.ts#renderMoneyBinary": {
     guardedBy: ["loom.operator-non-bool-operands"],
