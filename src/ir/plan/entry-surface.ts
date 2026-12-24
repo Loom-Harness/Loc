@@ -774,12 +774,18 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
       });
     }
 
+    // A live backend mounts a derived workflow or projection route only where a
+    // served api covers the context (`derivedSurface`); a frozen one mounts
+    // each of them.
+    const derived: typeof http = (kind, method, path, rest) => {
+      if (!live || ctx.derivedSurface !== "unmounted") http(kind, method, path, rest);
+    };
     for (const wf of ctx.workflows) {
       const base = `${API_BASE_PATH}/workflows/${snake(wf.name)}`;
       const runPath = `${API_BASE_PATH}${workflowRunPath(wf)}`;
       const owner = { context, workflow: wf.name };
       if (workflowEmitsCommandRoute(wf)) {
-        http("workflowStart", "post", runPath, {
+        derived("workflowStart", "post", runPath, {
           tenancy: callerTenant,
           gates: workflowGates(wf.statements, ctx, "start"),
           owner,
@@ -806,7 +812,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
         const rowScopes = [workflowInstanceTarget(context, wf.name)];
         const checks = instanceLadder(wf);
         const maskPoints: MaskPoint[] = [{ kind: "workflowInstance", context, workflow: wf.name }];
-        http("workflowInstances", "get", `${base}/instances`, {
+        derived("workflowInstances", "get", `${base}/instances`, {
           tenancy: callerTenant,
           gates,
           owner,
@@ -814,7 +820,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
           checks,
           maskPoints,
         });
-        http("workflowInstance", "get", `${base}/instances/{id}`, {
+        derived("workflowInstance", "get", `${base}/instances/{id}`, {
           tenancy: callerTenant,
           gates,
           owner,
@@ -838,10 +844,10 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
         maskPoints: projectionReadTargets(p, ctx, contexts).map(projectionMaskPoint),
       };
       if (isMaterializedProjection(p)) {
-        http("projectionList", "get", base, read);
-        http("projectionGet", "get", `${base}/{key}`, read);
+        derived("projectionList", "get", base, read);
+        derived("projectionGet", "get", `${base}/{key}`, read);
       } else if (isQueryTimeProjection(p)) {
-        http("queryProjection", "get", base, read);
+        derived("queryProjection", "get", base, read);
       }
     }
 
