@@ -708,7 +708,9 @@ await db.transaction(async (tx) => {
 A workflow with state loads its instance, computes from it and writes it back, so
 the blocks of one instance take turns: the second of two requests, or a request
 and a reaction, waits until the first has committed and then sees its result.
-Other instances are not affected.  An outside call in such a block is made while
+The turn is taken on the instance's name (workflow, tenant and key), so it
+holds for a start, which has no row or event yet, and for an event-sourced
+workflow too.  Other instances are not affected.  An outside call in such a block is made while
 its transaction is open (`loom.effect-in-transaction`).
 
 A plain body without state holds no transaction while it reads.  `transactional` holds it from
