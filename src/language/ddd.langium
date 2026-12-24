@@ -1713,16 +1713,13 @@ ChannelSource:
 // unlike channelSource's validator-resolved bare name) that the timer fires on a
 // wall-clock cadence; workflows react with the EXISTING `on(e)` / `create(e) by`
 // triggers — zero new workflow grammar.  EXACTLY ONE of `cron:` / `every:` sets
-// the cadence (`loom.timer-cadence`).  `in:` (timezone) and `overlap: allow`
-// parse in Phase 1 but are inert (deferred).
+// the cadence (`loom.timer-cadence`).  A `cron:` is read in UTC.
 TimerSource:
     'timerSource' name=LooseName '{'
         (
             ('for'     ':' event=[EventDecl:ID] ','?)
           | ('cron'    ':' cron=STRING ','?)
           | ('every'   ':' every=DURATION ','?)
-          | ('in'      ':' timezone=STRING ','?)
-          | ('overlap' ':' overlap?='allow' ','?)
         )*
     '}';
 
@@ -2469,7 +2466,7 @@ SoftKeywordsExceptSort returns string:
       | 'keyPrefix' | 'kind' | 'label' | 'language' | 'literal' | 'loads' | 'local' 
  | 'managed' | 'mask' | 'migration' | 'mock'
  | 'money' | 'node' | 'none'  | 'observe' | 'of' | 'ogImage' | 'oidc'
-      | 'onCreate' | 'onDelete' | 'onDisclose' | 'onRead' | 'onUpdate'  | 'or' | 'origins' | 'overlap' | 'own'  | 'paged' | 'parent'
+      | 'onCreate' | 'onDelete' | 'onDisclose' | 'onRead' | 'onUpdate'  | 'or' | 'origins' | 'own'  | 'paged' | 'parent'
       | 'part' | 'path' | 'payload' | 'permissions' | 'persistedAs' | 'persistence'  | 'platform' | 'plural' | 'policy'
       | 'port' | 'projection' | 'provenanced' | 'provider' | 'published'
       | 'python' | 'query' | 'queryHandler' | 'rateLimited' | 'raw'  

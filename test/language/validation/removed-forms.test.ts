@@ -125,6 +125,23 @@ describe("removed forms", () => {
     });
   });
 
+  it.each(['in: "Europe/Paris"', "overlap: allow"])("a timer's `%s` is refused", async (clause) => {
+    const src = (c: string): string => `
+      system S {
+        subdomain M { context C {
+          aggregate Order { code: string }
+          event Tick { at: datetime }
+        } }
+        timerSource nightly { for: Tick, cron: "0 2 * * *"${c} }
+      }
+    `;
+    const old = await parseString(src(`, ${clause}`));
+    const hit = old.diagnostics.find((d) => d.code === "loom.removed-timer-clause");
+    expect(hit?.message).toContain(`no \`${clause.split(":")[0]}:\` clause`);
+    const next = await parseString(src(""));
+    expect(codes(next.diagnostics)).not.toContain("loom.removed-timer-clause");
+  });
+
   const uiSrc = (ui: string, system = ""): string => `
     system S {
       ${system}

@@ -408,10 +408,6 @@ system S {
     resolves: "loom.timer-cadence",
     fixture: slotFx(timerSys(`cron: "bogus"`), "bogus"),
   },
-  "TimerSource.timezone": {
-    resolves: "loom.reserved-not-emitted",
-    fixture: slotFx(timerSys(`cron: "*/5 * * * *", in: "Mars/Olympus"`), "Mars/Olympus"),
-  },
   "UiFunction.externPath": {
     free: "module path of the author's implementation file; a missing file is refused at generate time, the string names no declaration",
   },

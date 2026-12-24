@@ -43,6 +43,7 @@ interface Spelling {
 }
 
 const IN_RESOURCE = /(?:^|\s)resource\s+\w+$/;
+const IN_TIMER = /(?:^|\s)timerSource\s+\w+$/;
 const IN_MIGRATION = /(?:^|\s)migration\s+"[^"]*"$/;
 const IN_RETRIEVAL = /(?:^|\s)retrieval\s+\w+[^{}]*$/;
 const IN_PAGE = /(?:^|\s)page\s+\w+[^{}]*$/;
@@ -127,6 +128,12 @@ const SPELLINGS: readonly Spelling[] = [
     pattern: /\b(?<word>every|retain|ttl)\s*:\s*\d+\b/dg,
     within: IN_RESOURCE,
     message: (g) => diagMessage("loom.removed-resource-knob", { knob: g.word }),
+  },
+  {
+    code: "loom.removed-timer-clause",
+    pattern: /\b(?<word>in|overlap)\s*:/dg,
+    within: IN_TIMER,
+    message: (g) => diagMessage("loom.removed-timer-clause", { clause: g.word }),
   },
   {
     code: "loom.removed-binding-shape-scalar",

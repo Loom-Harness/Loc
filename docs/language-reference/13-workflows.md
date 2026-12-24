@@ -976,7 +976,6 @@ What follows from having no instance:
 TimerSource: 'timerSource' name=LooseName '{'
     ('for' ':' event=[EventDecl:ID] ','?)
     ('cron' ':' cron=STRING ','?)? ('every' ':' every=DURATION ','?)?
-    ('in' ':' timezone=STRING ','?)? ('overlap' ':' overlap?='allow' ','?)?
 '}'
 ```
 
@@ -1003,7 +1002,7 @@ Gates (`src/language/validators/timer.ts` for the cadence, `src/ir/validate/chec
 | `loom.timer-event-shape` | the `for:` event is also emitted by domain logic (**error** — a tick must be infrastructure-emitted only), or it has no `at: datetime` field (**warning** — the reactor can't read the fire time). |
 | `loom.timer-needs-state` | the owning deployable's platform binds no relational state, or no database-backed deployable owns the event's context. Single-fire across replicas needs a Postgres-backed ledger. |
 | `loom.timer-source-unbound` | no workflow reacts to the event (**warning**) — the timer fires into the void. |
-| `loom.reserved-not-emitted` | `in: "<tz>"` or `overlap: allow` is written (**error**). Both parse, but no emitter reads either — cron is evaluated in the container's clock, an `every:` timer skips a poll while its previous run is still going, and a `cron:` timer's overlap behaviour is its job runner's — so the model is refused rather than built with a clause it would ignore. |
+| `loom.removed-timer-clause` | an `in:` or `overlap:` clause is written: a timer has neither, and a `cron:` is read in UTC |
 
 Every timer fires once per period across the replicas of its owning deployable and across deployables that share its storage ([D-TIMER-SINGLE-FIRE](../decisions/D-TIMER-SINGLE-FIRE.md)).
 

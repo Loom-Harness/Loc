@@ -389,6 +389,7 @@ loom.removed-retrieval-where-colon
 loom.removed-string-permission
 loom.removed-string-role
 loom.removed-tenancy-by
+loom.removed-timer-clause
 loom.removed-ui-channel
 loom.removed-union-bar
 loom.removed-valueobject

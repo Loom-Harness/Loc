@@ -171,20 +171,12 @@ const WORDS: Word[] = [
   {
     word: "allow",
     promoted: true,
-    // `PolicyReadRule`'s allow arm (both verbs) + `timerSource { overlap: allow }`.
+    // `PolicyReadRule`'s allow arm (both verbs).
     hard: `context C {
   aggregate Claim { total: int }
-  event Tick { at: string }
   policy {
     allow local on Claim
     allow write local on Claim
-  }
-}
-system S {
-  timerSource Nightly {
-    for: Tick
-    cron: "0 0 * * *"
-    overlap: allow
   }
 }`,
   },

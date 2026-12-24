@@ -23,6 +23,8 @@ export const messages = {
     p.knob === "ttl"
       ? "`ttl` takes a duration with a unit (`ttl: 60s`, `5m`, `1h`, `1d`), not a bare number."
       : `\`${p.knob}\` is not a resource knob: it configured the dropped \`snapshot\` kind. Remove it.`,
+  "loom.removed-timer-clause": (p: { clause: unknown }) =>
+    `A \`timerSource\` has no \`${p.clause}:\` clause. Remove it: a timer is its cadence (\`cron:\`, read in UTC, or \`every:\`) and the event it raises.`,
   "loom.removed-tenancy-by": (p: { claim: unknown; registry: unknown }) =>
     `\`tenancy by user.${p.claim} of ${p.registry}\` is spelled \`tenancy using ${p.registry}\` in the subdomain that ` +
     `declares ${p.registry}, and the claim moves to each deployable: \`tenant: user.${p.claim}\`.`,

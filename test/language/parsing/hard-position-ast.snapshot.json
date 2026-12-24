@@ -118,30 +118,6 @@
             "limits": []
           },
           {
-            "$type": "EventDecl",
-            "name": "Tick",
-            "fields": [
-              {
-                "$type": "Property",
-                "name": "at",
-                "type": {
-                  "$type": "TypeRef",
-                  "base": {
-                    "$type": "PrimitiveType",
-                    "name": "string"
-                  },
-                  "alternatives": [],
-                  "array": false,
-                  "ctors": [],
-                  "optional": false
-                },
-                "provenanced": false,
-                "unchecked": false
-              }
-            ],
-            "published": false
-          },
-          {
             "$type": "PolicyDecl",
             "rules": [
               {
@@ -159,21 +135,6 @@
               }
             ],
             "params": []
-          }
-        ]
-      },
-      {
-        "$type": "System",
-        "name": "S",
-        "members": [
-          {
-            "$type": "TimerSource",
-            "name": "Nightly",
-            "event": {
-              "$ref": "Tick"
-            },
-            "cron": "0 0 * * *",
-            "overlap": true
           }
         ]
       }

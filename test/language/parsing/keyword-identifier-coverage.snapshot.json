@@ -1840,20 +1840,6 @@
     "paramName",
     "stateField"
   ],
-  "overlap": [
-    "callArg",
-    "enumValue",
-    "fieldName",
-    "fieldNameAfterField",
-    "functionName",
-    "lValue",
-    "memberAccess",
-    "migrationField",
-    "nameRef",
-    "operationName",
-    "paramName",
-    "stateField"
-  ],
   "own": [
     "callArg",
     "enumValue",

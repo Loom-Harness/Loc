@@ -2,9 +2,6 @@
   "rules": [
     "UseProp"
   ],
-  "keywords": [
-    "AuditEntry",
-    "overlap"
-  ],
+  "keywords": [],
   "stdlib": []
 }
