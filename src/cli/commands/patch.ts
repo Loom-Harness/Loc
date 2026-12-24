@@ -2,6 +2,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import type { Command } from "commander";
 import { applyPatches, type ModelPatch } from "../../language/model-patch.js";
+import { InputError } from "../input-error.js";
 import { withJsonStdout } from "../project.js";
 
 /**
@@ -13,7 +14,7 @@ import { withJsonStdout } from "../project.js";
 async function runPatch(file: string, patchesFile: string, options: { json?: boolean }) {
   const absolute = path.resolve(file);
   if (!fs.existsSync(absolute)) {
-    throw new Error(`File not found: ${absolute}`);
+    throw new InputError(`File not found: ${absolute}`);
   }
   const source = fs.readFileSync(absolute, "utf8");
   const raw =

@@ -386,6 +386,12 @@ const TOOL_DIRS = new Set([
   "__pycache__",
 ]);
 
+/** Files of the user's that sit in a generated folder: a CA certificate
+ *  dropped into a deployable's `certs/` for its image build, and the lock file
+ *  a package manager writes when the user installs a generated project. */
+const USER_FILE =
+  /\/certs\/[^/]+\.crt$|\/(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|packages\.lock\.json|mix\.lock|uv\.lock|poetry\.lock|gradle\.lockfile|pubspec\.lock)$/;
+
 /** Files under the output's generated folders that this run did not produce.
  *  Only the top-level folders the run writes into are walked, so a project
  *  generated into its own root (`-o .`) never lists the model, `migrations/`
@@ -415,7 +421,7 @@ function unproducedFiles(
         if (TOOL_DIRS.has(e.name)) continue;
         walk(child);
       } else if (e.isFile()) {
-        if (produced.has(child) || ig.ignores(child)) continue;
+        if (produced.has(child) || ig.ignores(child) || USER_FILE.test(child)) continue;
         found.push({ path: child, bytes: fs.statSync(path.join(outDir, child)).size });
       }
     }
