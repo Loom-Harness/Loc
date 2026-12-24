@@ -4,6 +4,12 @@
   "backends": [
     "node"
   ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
   "note": "a level rule on data with no tenant is a post-freeze construct (`policy:levelWithoutTenant@context`)",
   "apiCaller": {
     "uncalled": {
