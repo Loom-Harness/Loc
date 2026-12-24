@@ -51,7 +51,7 @@ import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { isServerSourcedDefault } from "../../_frontend/server-default.js";
 import { HOOK_CONTRACT_NOTE } from "../../_hatch-note.js";
-import { domainFloorCode, domainFloorPointer } from "../../_i18n/domain-floor.js";
+import { domainFloorCode, nodeRulePointer } from "../../_i18n/domain-floor.js";
 import { floorRuleText } from "../../_i18n/rule-text.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { provenancedEntries } from "../../_payload/provenanced-wire.js";
@@ -882,7 +882,7 @@ function renderEntity(
     const code = domainFloorCode(inv.message);
     const params = code ? tsRuleParams(inv, renderTsExpr, e) : undefined;
     const exprSrc = code
-      ? `${text}, "invariant", ${JSON.stringify(code)}, ${JSON.stringify(domainFloorPointer(inv))}${params ? `, ${params}` : ""}`
+      ? `${text}, "invariant", ${JSON.stringify(code)}, ${JSON.stringify(nodeRulePointer(inv))}${params ? `, ${params}` : ""}`
       : `${text}, "invariant"`;
     if (!emitTrace) {
       const check = inv.guard

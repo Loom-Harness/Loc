@@ -48,6 +48,7 @@ import { runMikroDeadLetterChecks } from "./dead-letters-mikroorm.mjs";
 import { runMikroInstanceFreshnessChecks } from "./instance-freshness-mikroorm.mjs";
 import { reportChecks } from "./mikro-app.mjs";
 import { runWorkflowStoreChecksOnMikroorm } from "./workflow-stores.mjs";
+import { runFoldConcurrencyChecksOnPostgres } from "./fold-concurrency.mjs";
 import { makeCaseLoop } from "./case-loop.mjs";
 import { makeWireGate, recorderPreamble } from "./wire-differential.mjs";
 import { startMockIssuer } from "./oidc-mock.mjs";
@@ -535,6 +536,14 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("workflow-stores"))) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) storesFailed = 1;
 }
 
+// Folds of one row over two connections are each kept (fold-concurrency.mjs), on
+// both adapters: the row lock needs the real Postgres this leg has.
+let foldsBad = false;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("fold-concurrency"))) {
+  process.stdout.write("\n▶ fold-concurrency  [drizzle and mikroorm]\n");
+  foldsBad = !reportChecks(await runFoldConcurrencyChecksOnPostgres({ databaseUrl: DATABASE_URL }));
+}
+
 const wireBad = await wire.finish();
 
 // The operator jobs (ops-jobs.mjs), on both adapters: this leg has the Postgres
@@ -564,4 +573,4 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("db-migrate"))) {
 }
 
 const failed = loop.finish(wireBad);
-process.exit(failed || deadLettersBad || freshnessBad || storesFailed || jobsFailed || migrateFailed ? 1 : 0);
+process.exit(failed || deadLettersBad || freshnessBad || storesFailed || foldsBad || jobsFailed || migrateFailed ? 1 : 0);

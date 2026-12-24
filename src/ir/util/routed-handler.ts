@@ -26,15 +26,19 @@
 import { resolveErrorStatus } from "../../util/error-defaults.js";
 import { lowerFirst, snake } from "../../util/naming.js";
 import { routedGates } from "../plan/gate-ladder.js";
+import { UPSTREAM_FAILED } from "../plan/ports.js";
+import { entryLimits, RATE_LIMITED_STATUS } from "../plan/rate-limit.js";
 import { bodyReachesDelete, referencedDeleteAnswer } from "../plan/referenced-delete.js";
 import { routeConcurrency } from "../plan/route-concurrency.js";
 import { resolveRoute, routeHandler } from "../plan/route-handler.js";
+import { bodyCallsUpstream } from "../plan/upstream-answer.js";
 import { pagedReturn } from "../stdlib/generics.js";
 import type {
   ApiIR,
   BoundedContextIR,
   CommandHandlerIR,
   DeployableIR,
+  ExprIR,
   FieldIR,
   ParamIR,
   PayloadIR,
@@ -239,6 +243,8 @@ export interface RoutedRequestSlot {
   /** The name the value carries on the wire (`routedWireName`): the field's
    *  own unless its binding names another.  The raw body's is the field's. */
   readonly wire: string;
+  /** The record field's declared default: the value may be left off the wire. */
+  readonly default?: ExprIR;
 }
 
 /** How one handler param binds from the request: a flat param is one slot;
@@ -262,12 +268,15 @@ export function routedParamBindings(
   const paged = routedPagedRun(h);
   return h.params.map((p) => {
     const rec = requestRecordFor(p.type, ctx);
-    const fields = rec ? rec.fields.map((f) => ({ name: f.name, type: f.type })) : [p];
+    const fields: readonly { name: string; type: TypeIR; default?: ExprIR }[] = rec
+      ? rec.fields
+      : [p];
     const slots = fields.map((f) => ({
       name: f.name,
       type: f.type,
       source: routedParamSource(f.name, route, paged),
       wire: routedWireName(f.name, route) ?? f.name,
+      ...(rec && f.default ? { default: f.default } : {}),
     }));
     return rec ? { param: p, record: rec.name, slots } : { param: p, slots };
   });
@@ -397,7 +406,8 @@ function bodyAnswers(h: CommandHandlerIR | QueryHandlerIR, ctx: BoundedContextIR
  *     body field, or a paged run's `page` / `pageSize` — since a value that
  *     fails its type answers the shared wire-validation 422, and for every
  *     command, whose body can refuse on the domain floor.  A param-less,
- *     un-paged query parses nothing and declares none. */
+ *     un-paged query parses nothing and declares none;
+ *   - 502 on a live backend where the body calls a port or sends a mail. */
 export function routedErrorStatuses(
   route: RouteIR,
   h: CommandHandlerIR | QueryHandlerIR,
@@ -425,6 +435,8 @@ export function routedErrorStatuses(
     ...(isQuery ? [] : [wireStatus("domain-floor", overrides)]),
     ...(routeConcurrency(route, ctx, h)?.readsIfMatch ? [wireStatus("version-conflict")] : []),
     ...(routeTakesRawBody(route) ? [RAW_BODY_TOO_LARGE] : []),
+    ...(ctx.readsBeforeWrites && bodyCallsUpstream(h.statements) ? [UPSTREAM_FAILED.status] : []),
+    ...(entryLimits(h, ctx).length > 0 ? [RATE_LIMITED_STATUS] : []),
   ];
   return [...new Set(statuses)].sort((a, b) => a - b);
 }
