@@ -43,6 +43,9 @@ for (const file of files) {
   changed.push(file);
   if (!check) writeFileSync(file, after);
 }
+// A shorter name can let a line fit again, so the formatter runs over what changed.
+const code = changed.filter((f) => f.endsWith(".ts"));
+if (!check && code.length > 0) execFileSync("npx", ["biome", "format", "--write", ...code]);
 console.log(changed.join("\n"));
 console.log(`${changed.length} file(s) ${check ? "would change" : "changed"}`);
 if (check && changed.length > 0) process.exit(1);
