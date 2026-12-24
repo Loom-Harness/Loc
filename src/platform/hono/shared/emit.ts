@@ -21,6 +21,7 @@ import {
   bodyIsolation,
   channelPlan,
   deployableNeedsInbox,
+  fansOutToReplicas,
   foldsDedupe,
   type MembershipRolePlan,
   membershipAdmitsSwitch,
@@ -1994,6 +1995,7 @@ export function generateTypeScriptForContexts(
       merged,
       system.sys,
       !!noticeBackplane(channelBindings, system.deployable.name),
+      channelBindings.some((b) => fansOutToReplicas(b, chPlan.streamedFromBroker)),
     );
     if (realtimeFile) out.set(NODE_FILES.realtime, realtimeFile);
   }
@@ -2670,6 +2672,7 @@ export function generateTypeScriptForContexts(
         authRequired,
         orglessEventNames(system.sys),
         chPlan?.outboxEvents,
+        chPlan.streamedFromBroker,
       ),
     );
   }
