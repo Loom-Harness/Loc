@@ -2691,10 +2691,19 @@ const queryMismatch = (kind: QueryParamMismatchKind): string =>
  *  query mismatch sentence. */
 const QUERY_DATE = `z.string().date(${queryMismatch("date")})`;
 
+/** A numeric query parameter: `Number("")` is `0`, so a blank value is made
+ *  no number first and refused like any other text. */
+const queryNumber = (schema: string): string =>
+  `z.preprocess((v) => (v === "" ? Number.NaN : v), ${schema})`;
+
 const QUERY_PRIMITIVE: Record<WirePrimitive, string> = {
-  int: `z.coerce.number(${queryMismatch("integer")}).int(${queryMismatch("integer")})${INT32}`,
-  long: `z.coerce.number(${queryMismatch("integer")}).int(${queryMismatch("integer")})${LONG_SAFE}`,
-  decimal: `z.coerce.number(${queryMismatch("decimal")})`,
+  int: queryNumber(
+    `z.coerce.number(${queryMismatch("integer")}).int(${queryMismatch("integer")})${INT32}`,
+  ),
+  long: queryNumber(
+    `z.coerce.number(${queryMismatch("integer")}).int(${queryMismatch("integer")})${LONG_SAFE}`,
+  ),
+  decimal: queryNumber(`z.coerce.number(${queryMismatch("decimal")})`),
   money: T.moneySchema,
   // A query string is the same Postgres `text` a body string is, so it gets
   // the same NUL guard — without it a `%00` reached the driver as a 500.

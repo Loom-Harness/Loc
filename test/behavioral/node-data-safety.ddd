@@ -63,6 +63,13 @@ system NodeDataSafety {
       aggregate Flat extends Unit is optimisticallyConcurrent, has crud {
         beds: int
       }
+      // --- blank-number-query ---
+      projection Roomy(min: int) {
+        units: int
+        from Flat as f
+        where f.beds >= min
+        select units = count()
+      }
     }
   }
 
@@ -102,6 +109,10 @@ system NodeDataSafety {
     expect(api.batches.all().total).toBe(1)
     expect(api.lines.all().total).toBe(2)
   }
+  test e2e "a blank number in a query is refused, not read as zero" against d {
+    expect(api.roomy.list(3).units).toBe(0)
+    expect(api.roomy.list("")).toThrow(422)
+  }
   test e2e "an update writes the inherited fields" against d {
     let flat = api.flats.create({ code: "F-1", rent: money("100.00"), beds: 1 })
     api.flats.update(flat, { code: "F-2", rent: money("200.00"), beds: 5 })
@@ -129,4 +140,5 @@ language Domain {
   term fanOut { plural: fanOuts }
   term Unit { plural: Units }
   term Flat { plural: Flats }
+  term Roomy { plural: Roomys }
 }
