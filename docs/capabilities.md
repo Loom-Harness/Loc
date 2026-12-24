@@ -467,6 +467,36 @@ event-sourced aggregate), `loom.stamp-read-before-flush` and, for one elixir
 shape, `loom.stamp-reads-aggregate-unsupported`.  See chapter 11
 ([Validator-gated stamp cases](language-reference/11-capabilities-filters-stamps.md#validator-gated-stamp-cases)).
 
+### `ignoring` on a create — keep imported values
+
+A create in a workflow, reactor or handler body may skip a capability's stamp
+for that one row. The call then supplies every field the capability stamps:
+
+```ddd
+let e = Entry.create(memo: cmd.memo, createdAt: cmd.at, updatedAt: cmd.at) ignoring timestamped
+```
+
+On `platform: node` the factory takes the values beside its input, and the
+insert writes them instead of stamping over them:
+
+```ts
+const e = Entry.create({ memo: cmd.memo, _imported: { createdAt: cmd.at, updatedAt: cmd.at } });
+```
+
+A later write of the row stamps as usual. A `send` takes no `ignoring`: carry
+the values on the command and write the clause on the handler's create. `ignoring *` skips every capability
+stamp except the tenant's. An aggregate's own `stamp` block belongs to no
+capability and always runs.
+
+| Refusal | When |
+|---|---|
+| `loom.ignoring-create-missing-field` | a field the ignored capability stamps is not passed |
+| `loom.ignoring-create-tenant` | `ignoring tenantOwned` (create in another tenant with `with currentTenant = … { }`) |
+| `loom.ignoring-create-no-stamp` | the name stamps nothing on this aggregate |
+| `loom.ignoring-create-event-log` | the aggregate is `persistedAs: eventLog` |
+| `loom.ignoring-send` | `ignoring` is written on a `send` |
+| `loom.target-frozen-unsupported` | the context is hosted by a frozen backend |
+
 ## `precondition <event> <expr> [else <Error>]` — save-time preconditions
 
 A save-time precondition is a predicate the store checks **atomically with

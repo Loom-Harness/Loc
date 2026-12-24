@@ -28,7 +28,7 @@ import { refType, tsNamed } from "../../_imports/ts.js";
 import { aggregateModule, authModule, obsModule, repositoryModule } from "../layout.js";
 import { MODULE_TYPES, renderModuleExpr } from "../render-module-expr.js";
 import { OBSERVER_APPENDED, renderTsStatements } from "../render-stmt.js";
-import { TT } from "../ts-symbols.js";
+import { TT, TX } from "../ts-symbols.js";
 
 const EVENTS: readonly ObserveEventIR[] = ["create", "update", "delete"];
 
@@ -185,7 +185,7 @@ export function writeAppendedMethodLines(agg: AggregateIR): string[] {
   if (targets.length === 0) return [];
   return [
     "  /** @internal The rows an observer appended, written on the observed save's transaction. */",
-    `  private async _writeAppended(rows: readonly ${appendedRowType(targets)}[], pendingEvents: ReturnType<${agg.name}["pullEvents"]>, tx: Tx): Promise<void> {`,
+    `  private async _writeAppended(rows: readonly ${appendedRowType(targets)}[], pendingEvents: ReturnType<${agg.name}["pullEvents"]>, tx: ${TX}): Promise<void> {`,
     "    for (const row of rows) {",
     "      pendingEvents.push(...row.pullEvents());",
     ...targets.map(

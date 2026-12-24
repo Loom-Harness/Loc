@@ -328,7 +328,7 @@ describe("a deployable that names its tenant by header or path", () => {
 
 describe("probes on routes whose parameter is not called `id`", async () => {
   const api = "  api BillingApi has routes(of: Core) {\n";
-  const context = "    context Billing has handlers {\n";
+  const context = "    context Billing has handlers, multitenancy {\n";
   const source = exitGateSource()
     .replace(
       api,
