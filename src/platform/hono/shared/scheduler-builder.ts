@@ -372,7 +372,7 @@ export function renderTimerScheduler(
     tsImportSlot(barrel("ids")),
     `import type * as Events from "${barrel("events")}";`,
     `import type { DomainEventDispatcher } from "${barrel("events")}";`,
-    systemFrame && tsImportSlot(authModule("middleware")),
+    tsImportSlot(authModule("middleware")),
     `import { baseLogger } from "${obsModule("log")}";`,
     "",
     "// Starts every owned timer.  Async: pg-boss boot is async, and the returned",

@@ -78,7 +78,7 @@ describe("in-process event dispatch emission", () => {
     const wf = (await generate("test/fixtures/dispatch-sample.ddd")).get("host/workflows.ts") ?? "";
     // load/save helpers + the row type.
     expect(wf).toContain(
-      "type OrderFulfillmentState = typeof schema.orderFulfillments.$inferInsert;",
+      'type OrderFulfillmentState = Omit<typeof schema.orderFulfillments.$inferInsert, "orderId"> & { orderId: Ids.OrderId };',
     );
     expect(wf).toMatch(/eq\(schema\.orderFulfillments\.orderId, key\)/);
     expect(wf).toMatch(/\.onConflictDoUpdate\(\{ target: schema\.orderFulfillments\.orderId/);

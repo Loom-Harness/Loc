@@ -18,7 +18,8 @@ import { canonicalDestroy } from "../../../ir/util/canonical-lifecycle.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { lines } from "../../../util/code-builder.js";
 import { blankTsLiterals } from "../../../util/ts-scan.js";
-import { tsImportSlot } from "../../_imports/ts.js";
+import { ref } from "../../_imports/symbol.js";
+import { tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import {
   eventStreamElementFn,
@@ -83,7 +84,7 @@ export function renderMikroEventSourcedRepository(
     destroys
       ? [
           "          if (aggregate._streamVersion > 0) {",
-          `            const head = await ${em}.find(${eventRow}, { streamType: "${streamType}", streamId, version: aggregate._streamVersion }, { lockMode: LockMode.PESSIMISTIC_WRITE });`,
+          `            const head = await ${em}.find(${eventRow}, { streamType: "${streamType}", streamId, version: aggregate._streamVersion }, { lockMode: ${ref(tsNamed("@mikro-orm/core", "LockMode"))}.PESSIMISTIC_WRITE });`,
           `            if (head.length === 0) throw new ${T.ConcurrencyError}("${agg.name}", streamId);`,
           "          }",
         ]
@@ -286,7 +287,7 @@ export function renderMikroEventSourcedRepository(
           "    await em.transactional(async (tx) => {",
           // Two statements: the delete reads afresh, so it also removes what an
           // append the lock waited for has added.
-          `      await tx.find(${eventRow}, stream, { lockMode: LockMode.PESSIMISTIC_WRITE });`,
+          `      await tx.find(${eventRow}, stream, { lockMode: ${ref(tsNamed("@mikro-orm/core", "LockMode"))}.PESSIMISTIC_WRITE });`,
           `      await tx.nativeDelete(${eventRow}, stream);`,
           "    });",
           "  }",
@@ -367,7 +368,7 @@ export function renderMikroEventSourcedRepository(
       repoPortImportSlot(),
       usesPrincipal && `import { requireCurrentUser } from "${authModule("middleware")}";`,
       usesRaw && `import { raw } from "@mikro-orm/core";`,
-      destroys && `import { LockMode } from "@mikro-orm/core";`,
+      tsImportSlot("@mikro-orm/core"),
       tsImportSlot(barrel("entities")),
       // The aggregate root + any contained entity parts (folded in-memory from
       // the stream) — `toWire` projects the part shapes, so their classes must

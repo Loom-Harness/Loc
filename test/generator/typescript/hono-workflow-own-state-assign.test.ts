@@ -56,10 +56,10 @@ describe("Hono workflow own-state — numeric state crosses the persistence boun
     it(`${label}: load decodes, save encodes, a fresh row starts at the domain zero`, async () => {
       const wf = await workflows(persistence);
       expect(wf).toContain(
-        `type OrderFulfillmentState = Omit<${rowType}, "total" | "rate"> & { total: Decimal; rate: number };`,
+        `type OrderFulfillmentState = Omit<${rowType}, "total" | "rate" | "orderId"> & { total: Decimal; rate: number; orderId: Ids.OrderId };`,
       );
       expect(wf).toContain(
-        "return row ? { ...row, total: new Decimal(row.total), rate: Number(row.rate) } : undefined;",
+        "return row ? ({ ...row, total: new Decimal(row.total), rate: Number(row.rate) } as OrderFulfillmentState) : undefined;",
       );
       expect(wf).toContain(
         `const row: ${rowType} = { ...state, total: state.total.toFixed(4, Decimal.ROUND_HALF_EVEN), rate: String(state.rate) };`,
