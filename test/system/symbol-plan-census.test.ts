@@ -66,6 +66,10 @@ const USE_SITE_EMITTERS: Readonly<Record<string, readonly CasingWaiver[]>> = {
   "src/platform/hono/shared/explicit-handlers-builder.ts": [],
   "src/platform/hono/shared/explicit-handlers/dispatch.ts": [],
   "src/platform/hono/shared/explicit-handlers/route.ts": [],
+  "src/platform/hono/shared/explicit-handlers/route-answers.ts": [],
+  "src/platform/hono/shared/explicit-handlers/route-body.ts": [],
+  "src/platform/hono/shared/explicit-handlers/route-hatch.ts": [],
+  "src/platform/hono/shared/explicit-handlers/route-registration.ts": [],
   "src/platform/hono/shared/explicit-handlers/shared.ts": [
     { call: "snake(stem)", count: 1, standing: "file stem of the extern handler module" },
   ],

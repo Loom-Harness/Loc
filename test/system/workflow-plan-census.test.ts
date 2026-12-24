@@ -364,7 +364,10 @@ interface Violation {
 /** Each backend's command-handler emitter: it reads
  *  `bodyIsolation(handlerScope(h, <role>))` with the handler's role, not a
  *  literal. */
-const HANDLER_READERS: readonly string[] = ["src/platform/hono/shared/explicit-handlers/route.ts"];
+const HANDLER_READERS: readonly string[] = [
+  "src/platform/hono/shared/explicit-handlers/route-body.ts",
+  "src/platform/hono/shared/explicit-handlers/route-registration.ts",
+];
 
 /** Each backend's reaction emitter: it opens the reaction's transaction at
  *  `bodyIsolation({ kind: "reaction", … }).level`. */
@@ -374,7 +377,7 @@ const REACTION_LEVEL_READERS: readonly string[] = ["src/platform/hono/shared/wor
  *  `handlerHatch(h, ctx)` and renders the wrapper from it. */
 const HATCH_READERS: readonly string[] = [
   "src/platform/hono/shared/explicit-handlers/extern-files.ts",
-  "src/platform/hono/shared/explicit-handlers/route.ts",
+  "src/platform/hono/shared/explicit-handlers/route-hatch.ts",
 ];
 
 /** The shared statement spine: the one place that places a created

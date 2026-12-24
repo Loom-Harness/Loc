@@ -61,7 +61,7 @@ describe("referenced-delete census", () => {
   });
 
   it("every handler body the node emitter renders answers a still-referenced delete", () => {
-    const src = ["dispatch.ts", "route.ts"]
+    const src = ["dispatch.ts", "route.ts", "route-body.ts"]
       .map((f) => code(`src/platform/hono/shared/explicit-handlers/${f}`))
       .join("\n");
     // Each `renderWorkflowStmtChunks(h.statements, <target>, …)` call: the
