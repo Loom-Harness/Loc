@@ -2,7 +2,7 @@
 // sent query's result, a projection's row, a workflow's instance.  Answered
 // whole, such a value goes out as its own read shows it, a masked field still
 // masked for the caller.  Read field by field, it is computed on as a domain
-// value and encoded once, on the way out.
+// value and encoded once, on the way out; a field left out answers null.
 system HandlerReadSources {
   roles { manager clerk }
   user { id: string  role: string }
@@ -30,7 +30,7 @@ system HandlerReadSources {
         create(s: Sold) by s.product { product := s.product  due := s.total }
       }
 
-      payload Tag { name: string, price: Price, cost: money? }
+      payload Tag { name: string, price: Price, cost: money?, note: string? }
       payload Sum { total: money, twice: money, rate: decimal, at: datetime? }
 
       query Full { product: Product id }
@@ -85,6 +85,7 @@ system HandlerReadSources {
     expect(tag.price.amount).toBe("4.5000")
     expect(tag.price.since).toBe("2026-01-02T03:04:05Z")
     expect(tag.cost).toBe("3.0000")
+    expect(tag.note).toBe(null)
     as { id: "c", role: "clerk" }
     expect(api.catalog.fullHandler({ product: p.id }).cost).toBe(null)
     expect(api.catalog.fullAgainHandler({ product: p.id }).cost).toBe(null)

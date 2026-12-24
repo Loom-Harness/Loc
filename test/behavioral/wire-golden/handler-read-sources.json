@@ -34,6 +34,7 @@
       "body": {
         "cost": "3.0000",
         "name": "Tea",
+        "note": null,
         "price": {
           "amount": "4.5000",
           "since": "<timestamp>"
@@ -78,6 +79,7 @@
       "body": {
         "cost": null,
         "name": "Tea",
+        "note": null,
         "price": {
           "amount": "4.5000",
           "since": "<timestamp>"

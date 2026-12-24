@@ -144,23 +144,16 @@ const CURRENT_USER_BIND = `    const currentUser = (httpCtx as unknown as { get(
 // stays a SEPARATE handler param — a route `{orderId}` can't live in a body
 // record — so its wire binding is unchanged from the flat-param form.
 //
-// Aggregate-return projection (C2, the Hono sibling of the .NET C1 in #1830): a
-// handler that returns a domain aggregate/entity projects it to its wire shape
-// via the owning repo's `toWire(...)` — reusing the repo the body already built
-// for that aggregate (or constructing one when the return aggregate was never
-// loaded).  A collection return maps each element; id / scalar returns serialise
-// as-is (`<expr> as unknown`).  A scaffolded read now DECLARES a `<Agg>Response`
-// return, which `normalizeHandlerReturn` maps back to the entity for projection.
+// The answer: a body ends in a serialized value (`handler-answer.ts`), and the
+// route alone sends it, so a body runs unchanged inside a transaction or as a
+// `dispatch<Record>` entry.  A scaffolded read declares `<Agg>Response` and its
+// body answers the entity; `normalizeHandlerReturn` maps the one to the other.
 //
-// 200-body typing (M-T5.10): a handler that returns a SINGLE aggregate/entity
-// types its 200 as that entity's `<Agg>Response`, imported from the aggregate's
-// own routes file (the same schema `http/views.ts` imports; single-registered
-// there so the spec keeps one `$ref`).  Its `repo.toWire(...)` body yields
-// exactly that shape, so schema and value agree under strict tsc.  A plain
-// scalar or a record of plain scalars types its 200 too (`scalarWire`).
-// Collection / id / enum / VO returns keep `z.unknown()` — their
-// `<expr> as unknown` body cast is deliberately loose and a typed schema would
-// reject it.
+// 200-body typing: a handler that returns a SINGLE aggregate/entity types its 200
+// as that entity's `<Agg>Response`, imported from the aggregate's own routes file
+// (registered there once, so the spec keeps one `$ref`).  A plain scalar or a
+// declared record types its 200 too (`declaredAnswer`).  Any other return keeps
+// a loose schema.
 // ---------------------------------------------------------------------------
 
 import { spellMarkers } from "../../../generator/_imports/symbol.js";
@@ -497,12 +490,11 @@ function recordAnswerSeeds(t: TypeIR, ctx: EnrichedBoundedContextIR): TypeIR[] {
   return (rec?.fields ?? []).flatMap((f) => recordAnswerSeeds(f.type, ctx));
 }
 
-/** The aggregate a handler's return resolves to (for the `repo.toWire(...)`
- *  projection) + whether it's a collection.  Normalises a declared `<Agg>Response`
- *  return back to the entity it projects (a scaffolded read declares the response
- *  record; the handler body still returns the domain entity), so both the
- *  hand-written `: Order` and scaffolded `: OrderResponse` forms project alike.
- *  Undefined for an id / scalar / void return, which serialises as-is. */
+/** The aggregate a handler's return resolves to, and whether it is a collection.
+ *  A declared `<Agg>Response` return is the entity it projects (a scaffolded read
+ *  declares the response record; its body returns the domain entity), so the
+ *  hand-written `: Order` and the scaffolded `: OrderResponse` answer alike.
+ *  Undefined for an id, a scalar or no return. */
 function returnEntity(
   h: Handler,
   ctx: EnrichedBoundedContextIR,
@@ -524,7 +516,7 @@ function returnEntity(
  *  response body, or undefined when the result holds no aggregate.  The body
  *  hands back domain objects, whose state is private and unmasked, so each
  *  aggregate in the result goes out through its repository's `toWire` /
- *  `toWireMasked`, as a bodied handler's does.  A union's aggregate variant is
+ *  `toWireMasked`.  A union's aggregate variant is
  *  the tagged record the body built: only the response record's fields go out,
  *  redacted by the same mask plan. */
 function externProjection(
@@ -877,11 +869,11 @@ function emitRouteHandler(
   // paged-run queryHandler: `queryHandler H(...): <Agg> paged { let r =
   // Repo.run(<Criterion>(args)); return r }`.  Handled before the generic path
   // (whose `returnEntity` → `wireTypeInfo` can't render a `paged` generic
-  // carrier).  Reuses the #1904 paged FIND repo-method (synthesized onto the
-  // aggregate's repository by enrich): the route exposes page/pageSize/sort/dir
+  // carrier).  Calls the paged FIND method enrichment synthesizes onto the
+  // aggregate's repository: the route exposes page/pageSize/sort/dir
   // + the handler's own params, calls `repo.findAllBy<Criterion>(...)`, and
-  // returns the `{items,page,pageSize,total,totalPages}` envelope with items
-  // wire-projected via `repo.toWire`.
+  // returns the `{items,page,pageSize,total,totalPages}` envelope, each
+  // item serialized.
   if (!h.extern && h.returnType && pagedReturn(h.returnType)) {
     return emitPagedRunHandler(api.name, route, h, ctx);
   }
@@ -1015,12 +1007,11 @@ function emitRouteHandler(
     reply
       ? `    return replyWith(httpCtx, ${value} as never, ${success.status}, ${reply}) as never;`
       : `    return httpCtx.json(${value} as ${type}, ${success.status});`;
-  // The aggregate a DSL-bodied handler's entity return wire-projects through
-  // (`repo.toWire(...)`); undefined for extern or a non-entity return.
+  // The aggregate a DSL-bodied handler answers; undefined for extern or a
+  // non-entity return.
   const ret = h.extern ? undefined : returnEntity(h, ctx);
-  // Type the 200 only for a SINGLE aggregate/entity return that wire-projects —
-  // the `repo.toWire(...) as z.infer<typeof <Agg>Response>` body then agrees with
-  // the schema under strict tsc (the scaffolded aggregate GET route's contract).
+  // A SINGLE aggregate/entity return types its 200, which hono checks the
+  // serialized answer against.
   const typedResponseName = hasReturn && ret && !ret.isCollection ? ret.respName : undefined;
   // The cached by-id read this route answers (`cachedHandlerRead`).
   const cached =
@@ -1387,14 +1378,9 @@ function emitRouteHandler(
   // routes).  `getById` throws AggregateNotFoundError → 404 via onError, so a
   // load needs no explicit guard.
   // A handler orchestrates `reading`-tier domain services exactly as a workflow
-  // does, so it must construct the read-repo repositories those services take —
-  // even when its own body never reads them directly.  It did not, and it also
-  // rendered its `return` expression without the port resolver, so
-  // `return Registration.isHolderFree(holder)` emitted an arity-short,
-  // un-awaited call against `async isHolderFree(accounts, holder)` — TS2554 +
-  // a Promise serialised as `{}`, with no diagnostic (M-T5.14).  The statement
-  // path was already correct (`honoWorkflowStmtTarget` threads the resolver);
-  // only these two seams were missing.
+  // does, so it constructs the read-repo repositories those services take even
+  // when its own body never reads them directly, and renders its `return` with
+  // the same port resolver.
   // The route's optimistic-concurrency answer (`routeConcurrency`): the client's
   // `If-Match` is read into `__cc` and compared with the loaded row's version
   // right after its load; a read hands the loaded version back through `__cc`
