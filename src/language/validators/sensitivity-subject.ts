@@ -33,12 +33,11 @@ export function checkSensitivitySubjects(model: Model, accept: ValidationAccepto
 /** The `X id` fields of the declaration `field` stands in, which its clause can
  *  name: the field itself, where it is one. */
 function references(field: Property): string[] {
-  const holder = field.$container as unknown as Record<string, unknown>;
-  return Object.values(holder)
-    .flat()
-    .filter((m): m is Property => isProperty(m as Property))
+  return AstUtils.streamContents(field.$container)
+    .filter(isProperty)
     .filter((m) => isIdType(m.type?.base))
-    .map((m) => m.name);
+    .map((m) => m.name)
+    .toArray();
 }
 
 /** What to write.  A reference comes first: on a row that names somebody, `of
