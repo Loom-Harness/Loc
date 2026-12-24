@@ -1,0 +1,3 @@
+d: leak-scan on GET /api/memos/anywhere :: the body reads `ignoring` the tenant floor: whom it may answer is the body's own rule
+d: leak-scan on GET /api/orders/anywhere :: the body reads `ignoring` the tenant floor: whom it may answer is the body's own rule
+d: leak-scan on GET /api/orders/unfiltered :: the body reads `ignoring` the tenant floor: whom it may answer is the body's own rule

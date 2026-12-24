@@ -1971,7 +1971,9 @@ export function generateTypeScriptForContexts(
   // The by-id read cache (`src/ir/plan/cache.ts`): one module per deployable,
   // imported by `host/app.ts` so its eviction wraps every repository.
   const cachedReads = system
-    ? contexts.flatMap((ctx) => cachePlanFor(system.sys, ctx, system.deployable).cached)
+    ? contexts.flatMap(
+        (ctx) => cachePlanFor(system.sys, ctx, system.deployable, { split: true }).cached,
+      )
     : [];
   const byIdCacheModule = system
     ? renderByIdCacheModule(system.sys, system.deployable, cachedReads)

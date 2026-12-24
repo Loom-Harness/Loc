@@ -833,7 +833,7 @@ function drizzleReadScope(
   ctx: BoundedContextIR,
   bypass?: FilterBypass,
 ): ReadScope {
-  return rowScopeRestrictions(agg, ctx.aggregates, { ignoring: bypass });
+  return rowScopeRestrictions(agg, ctx.aggregates, { ignoring: bypass, split: true });
 }
 
 /** The predicate-carrying restrictions of one read of `agg` (the `kind` scope
@@ -1073,7 +1073,7 @@ function drizzleEventLogTable(ctx: { name: string }): string {
 /** True when `agg` has a stream-scope helper: a tenant-scoped stream with at
  *  least one tenancy restriction. */
 export function aggregateHasStreamScope(agg: EnrichedAggregateIR, ctx: BoundedContextIR): boolean {
-  return (streamTenancyFor(agg, ctx.aggregates)?.restrictions.length ?? 0) > 0;
+  return (streamTenancyFor(agg, ctx.aggregates, { split: true })?.restrictions.length ?? 0) > 0;
 }
 
 /** The call of `agg`'s stream-scope helper for one read, or `"undefined"` when
@@ -1084,7 +1084,7 @@ export function drizzleStreamScopeCall(
   ignoring?: FilterBypass,
 ): string {
   if (!aggregateHasStreamScope(agg, ctx)) return "undefined";
-  const kept = streamTenancyFor(agg, ctx.aggregates, { ignoring })?.restrictions ?? [];
+  const kept = streamTenancyFor(agg, ctx.aggregates, { ignoring, split: true })?.restrictions ?? [];
   if (kept.length === 0) return "undefined";
   const fn = drizzleStreamScopeRef(agg);
   return hasIgnoring(ignoring) ? `${fn}({ ignoring: ${ignoringArg(ignoring)} })` : `${fn}()`;
@@ -1108,7 +1108,7 @@ export function drizzleStreamScopeConjuncts(
   ctx: EnrichedBoundedContextIR,
 ): DrizzleScopeConjunct[] {
   const table = drizzleEventLogTable(ctx);
-  return (streamTenancyFor(agg, ctx.aggregates)?.restrictions ?? []).map((r) => ({
+  return (streamTenancyFor(agg, ctx.aggregates, { split: true })?.restrictions ?? []).map((r) => ({
     expr: (
       lowerToDrizzle(r.predicate!, table, ctx, { principalAccessor: "requireCurrentUser()" }) ??
       // Dropping this would ship an unscoped stream — a hard stop, not a fallback.
@@ -1287,7 +1287,7 @@ export function writeScopePredicate(
   ctx: EnrichedBoundedContextIR,
   ops: Set<string>,
 ): string | null {
-  const guard = rowScopeWriteGuard(agg);
+  const guard = rowScopeWriteGuard(agg, { split: true });
   if (!guard) return null;
   const l = lowerToDrizzle(guard.predicate, tableName, ctx, {
     principalAccessor: "requireCurrentUser()",
