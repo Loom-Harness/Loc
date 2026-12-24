@@ -100,3 +100,26 @@ describe("sortableFields — `mask unless` exclusion", () => {
     expect(keys).toEqual(["id", "name", "grade"]);
   });
 });
+
+// A dead letter's `payload` is the stored event.  Its masked fields are redacted
+// as the row is read, but `ORDER BY payload` compares what is stored.
+describe("sortableFields — a dead letter", () => {
+  it("excludes the payload and keeps the scalars", async () => {
+    const agg = await aggregateFrom(
+      `system S {
+  roles { operator }
+  user { id: string  role: string }
+  subdomain Ops { context Halls {
+    event Rung { note: Note id, pin: string mask unless currentUser.role == operator }
+    channel Bells { carries: Rung  delivery: queue  retention: work }
+    aggregate Note { text: string }
+  } }
+  storage pg { type: postgres }
+  resource st { for: Halls, kind: state, use: pg }
+  deployable d { platform: node contexts: [Halls] dataSources: [st] serves: none port: 4000 auth: required }
+}`,
+      "DeadLetter",
+    );
+    expect(sortableFields(agg)).toEqual(["id", "type", "attempts", "occurredAt", "deadAt"]);
+  });
+});

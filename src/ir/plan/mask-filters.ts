@@ -7,10 +7,15 @@
 // predicate itself says that the answer may tell: `exposed(hash == h)`, or
 // `getBy(hash: exposed(h))` where the predicate is the key's.
 //
+// A dead letter's `payload` is redacted as it is read, and the database
+// compares it as stored, so a predicate or an order over it depends on every
+// field of the event some reader may not see.
+//
 // A query-time projection's own filter is read with its rows
 // (`projection-mask-reads.ts`).
 
-import { type Label, labelOf, revealsToNobody } from "../enrich/mask-flow.js";
+import { storedEventField } from "../../util/builtin-aggregates.js";
+import { type Label, labelOf, NOBODY, revealsToNobody } from "../enrich/mask-flow.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -26,6 +31,7 @@ import {
   walkWorkflowStmtExprsDeep,
   walkWorkflowStmtsDeep,
 } from "../util/walk.js";
+import { forApiRead } from "../util/wire-access.js";
 import { type MaskScope, maskScope } from "./mask-scope.js";
 
 /** One read whose answer tells what it compared a `secret` with. */
@@ -35,8 +41,9 @@ export interface SecretFilter {
   unit: string;
   /** `<Entity>.<member>` of the secret. */
   via: string;
-  /** `key`: the read is by a key that has the secret in it. */
-  by: "filter" | "key" | "order";
+  /** `key`: the read is by a key that has the secret in it.  `storedEvent`: the
+   *  read filters or orders by a stored event, `via` being a field of it. */
+  by: "filter" | "key" | "order" | "storedEvent";
 }
 
 export interface SecretFilters {
@@ -67,26 +74,39 @@ export function secretFilters(
 ): SecretFilters {
   const scopes = new Map(contexts.map((c) => [c, maskScope(c)] as const));
   const own = scopes.get(ctx) ?? maskScope(ctx);
-  const scopeOf = (owner: string): MaskScope => {
+  const homeOf = (owner: string): BoundedContextIR => {
     const declares = (c: BoundedContextIR): boolean =>
       [...c.aggregates.flatMap((a) => [a, ...a.parts]), ...c.valueObjects].some(
         (h) => h.name === owner,
       );
-    if (declares(ctx)) return own;
-    const home = contexts.find(declares);
-    return (home && scopes.get(home)) ?? own;
+    return declares(ctx) ? ctx : (contexts.find(declares) ?? ctx);
+  };
+  const scopeOf = (owner: string): MaskScope => scopes.get(homeOf(owner)) ?? own;
+  // The hidden fields of the events a stored-event column was found to hold.
+  const inStoredEvent = new Set<string>();
+  const columnLabel = (owner: string, member: string): Label => {
+    const home = homeOf(owner);
+    const agg = home.aggregates.find((a) => a.name === owner);
+    if (!agg || storedEventField(agg) !== member) return scopeOf(owner).memberLabel(owner, member);
+    const vias = home.events.flatMap((e) => {
+      const shown = forApiRead(e.fields).filter((f) => !f.maskUnless);
+      return e.fields.filter((f) => !shown.includes(f)).map((f) => `${e.name}.${f.name}`);
+    });
+    for (const via of vias) inStoredEvent.add(via);
+    return new Map(vias.map((via) => [via, NOBODY] as const));
   };
 
   const found = new Map<string, SecretFilter>();
   const waived = new Map<ExprIR, readonly string[]>();
-  const add = (filter: SecretFilter): void => {
+  const add = (read: SecretFilter): void => {
+    const filter = inStoredEvent.has(read.via) ? { ...read, by: "storedEvent" as const } : read;
     found.set(JSON.stringify(filter), filter);
   };
   const predicate = (unit: string, over: string | undefined, e: ExprIR | undefined): void => {
     const scope = {
       memberLabel: (o: string | undefined, m: string): Label => {
         const owner = o ?? over;
-        return owner === undefined ? new Map() : scopeOf(owner).memberLabel(owner, m);
+        return owner === undefined ? new Map() : columnLabel(owner, m);
       },
       functionOf: (o: string | undefined, n: string) => {
         const owner = o ?? over;
@@ -108,7 +128,7 @@ export function secretFilters(
     if (!agg) continue;
     for (const term of r.sort) {
       const [owner, member] = sortedBy(agg, term, own);
-      for (const via of secretsIn(own.memberLabel(owner, member))) {
+      for (const via of secretsIn(columnLabel(owner, member))) {
         add({ unit: r.name, via, by: "order" });
       }
     }
