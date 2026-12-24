@@ -9,7 +9,8 @@ import {
   nodeDevClaimFields,
 } from "../../../generator/_auth/dev-claims.js";
 import { devStubIdExpr } from "../../../generator/_auth/dev-stub-id.js";
-import { jsGlobal } from "../../../generator/_imports/ts.js";
+import { ref } from "../../../generator/_imports/symbol.js";
+import { jsGlobal, tsNamed } from "../../../generator/_imports/ts.js";
 import { kitFile } from "../../../generator/_kit/kit.js";
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { renderPrincipalCopyModule } from "../../../generator/typescript/emit/audit-history.js";
@@ -35,7 +36,7 @@ import {
   membershipAdmitsSwitch,
   membershipRole,
 } from "../../../ir/plan/membership-role.js";
-import { principalCopy } from "../../../ir/plan/principal-copy.js";
+import { copiesHomeOrg, principalCopy } from "../../../ir/plan/principal-copy.js";
 import {
   type ServicePrincipalPlan,
   servicePrincipals,
@@ -155,7 +156,11 @@ export function emitAuthFiles(
       membershipAdmitsSwitch(sys, hostedContextNames) !== undefined,
       effectivePermissions(sys),
       membershipRole(sys)?.bind,
-      { list: servicePrincipals(sys), used: usesWithUser(sys) },
+      {
+        list: servicePrincipals(sys),
+        used: usesWithUser(sys),
+        keepsHome: copiesHomeOrg(principalCopy(sys)),
+      },
       systemHasCrossOrgEmits(sys),
       closable ? orgless : undefined,
       tenantSource?.kind === "path" ? [] : linkPaths,
@@ -1485,6 +1490,11 @@ function renderSystemPrincipal(
     "    next = systemPrincipalFor({ tenant: target, causedBy, cause: before?.cause ?? null });",
     "  } else {",
     `    next = { ...user${tenantClaim ? `, ${snakeToCamel(tenantClaim)}: target as unknown as UserClaims["${snakeToCamel(tenantClaim)}"]` : ""}${tenantContext ? ", operatingTenant: target" : ""} };`,
+    ...(principals.keepsHome
+      ? [
+          `    ${copyFn("keepHomeOrg")}(next, ${copyFn("homeOrgOf")}(user as unknown as Record<string, unknown>));`,
+        ]
+      : []),
     ...(idField
       ? [
           principals.list.length > 0
@@ -1530,6 +1540,8 @@ function renderSystemPrincipal(
     "}",
   );
 }
+
+const copyFn = (name: string): string => ref(tsNamed(authModule("principal-copy"), name));
 
 /** The EMPTY value of one claim on the system principal: the zero of its
  *  type, never a value a gate would read as a grant. */
@@ -2221,6 +2233,9 @@ function snakeToCamel(name: string): string {
 /** The service principals the middleware module carries, and whether a body
  *  runs a `with currentUser = …` frame. */
 interface PrincipalsSeam {
+  /** The caller's copy names their home tenant, so a frame that works in
+   *  another one keeps it (`copiesHomeOrg`). */
+  readonly keepsHome: boolean;
   readonly list: readonly ServicePrincipalPlan[];
   readonly used: boolean;
 }
@@ -2292,6 +2307,12 @@ function renderRunAsPrincipal(
     '  if (principal === "cause") {',
     "    id = origin?.causedBy ?? null;",
     "    if (id !== null && origin?.tenant != null && orgRoleLookup !== null) role = await orgRoleLookup(id, origin.tenant, handle);",
+    ...(principals.keepsHome
+      ? [
+          "    // The frame works in the event's tenant; the person's own is on their copy.",
+          `    if (origin?.cause != null) ${copyFn("keepHomeOrg")}(next, origin.cause.homeOrg);`,
+        ]
+      : []),
     ...(recheck
       ? [
           "    if (id !== null && origin?.tenant != null && orgRoleLookup !== null && role === null) ruleEntry = await causeAdmittedByRule(origin, handle);",
