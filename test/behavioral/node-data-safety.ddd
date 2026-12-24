@@ -55,6 +55,49 @@ system NodeDataSafety {
           for s in rows { send CreateLineCommand { batch: b, label: s.label } }
         }
       }
+      // --- optional-bool-and-nul ---
+      aggregate Gadget is optimisticallyConcurrent, has crud {
+        code: string
+        flag: bool?
+        note: string?
+        tags: string[]
+        // A member that takes the debug string's name.
+        operation inspect(n: string) { code := n }
+      }
+      criterion Coded(c: string) of Gadget = code == c
+      queryHandler Some(c: string): Gadget paged { let r = Gadget.all(Coded(c))  return r }
+      // --- event-sourced-unassigned-fields ---
+      event Opened { log: Log id  title: string }
+      event Added { log: Log id  m: money }
+      aggregate Log persistedAs: eventLog {
+        title: string
+        total: money
+        hits: int
+        closed: datetime?
+        create open(title: string) { emit Opened { log: id, title: title } }
+        operation add(m: money) when closed == null { emit Added { log: id, m: m } }
+        apply(e: Opened) { title := e.title }
+        apply(e: Added) { total += e.m  hits += 1 }
+      }
+      // --- projection-fold-reads-value-object ---
+      valueObject Mark { n: int  note: string? }
+      event Hit { acct: Account id, m: Mark }
+      projection Last keyed by acct {
+        acct: Account id
+        mark: Mark = Mark { n: 0 }
+        seen: Mark?
+        total: int
+        on(e: Hit) {
+          total := total + mark.n + e.m.n
+          mark := e.m
+          seen := mark
+        }
+      }
+      aggregate Source is optimisticallyConcurrent, has crud {
+        name: string
+        operation hit(acct: Account id, n: int) { emit Hit { acct: acct, m: Mark { n: n } } }
+      }
+      channel Hits { carries: Hit  retention: ephemeral }
       // --- inherited-crud-update ---
       abstract aggregate Unit is optimisticallyConcurrent {
         code: string
@@ -66,13 +109,14 @@ system NodeDataSafety {
     }
   }
 
-  api CoreApi has routes(of: Core)
+  api CoreApi has routes(of: Core) { route GET "/gadgets-coded" -> Core.Some }
   storage primary { type: postgres }
   resource coreState { for: Core, kind: state, use: primary, inheritanceUsing: { Unit: sharedTable } }
+  resource coreEvents { for: Core, kind: eventLog, use: primary }
   deployable d {
     platform: node
     contexts: [Core]
-    dataSources: [coreState]
+    dataSources: [coreState, coreEvents]
     serves: CoreApi
     port: 4000
   }
@@ -94,6 +138,15 @@ system NodeDataSafety {
     expect(row.paid).toBe("11.7500")
     expect(row.rates).toBe(0.75)
   }
+  test e2e "a fold reads the value object it wrote" against d {
+    let a = api.accounts.create({ owner: "bea" })
+    let src = api.sources.create({ name: "s" })
+    api.sources.hit(src.id, { acct: a.id, n: 3 })
+    api.sources.hit(src.id, { acct: a.id, n: 4 })
+    let row = api.last.byKey(a.id)
+    expect(row.total).toBe(10)
+    expect(row.mark.n).toBe(4)
+  }
   test e2e "a reactor saves the parent before the rows that reference it" against d {
     api.seeds.create({ label: "a" })
     api.seeds.create({ label: "b" })
@@ -101,6 +154,26 @@ system NodeDataSafety {
     api.triggers.ask(t.id)
     expect(api.batches.all().total).toBe(1)
     expect(api.lines.all().total).toBe(2)
+  }
+  test e2e "an absent optional bool is null, and a paged list refuses an unknown order" against d {
+    let a = api.gadgets.create({ code: "a", flag: null, tags: [] })
+    let b = api.gadgets.create({ code: "b", tags: [] })
+    expect(api.gadgets.getById(a).flag).toBe(null)
+    expect(api.gadgets.getById(b).flag).toBe(null)
+    api.gadgets.inspect(a, { n: "a2" })
+    expect(api.gadgets.getById(a).code).toBe("a2")
+    expect(api.gadgets.all({ sort: "nope" })).toThrow(422)
+    expect(api.gadgets.all({ dir: "up" })).toThrow(422)
+  }
+  test e2e "an event-sourced aggregate is read and gated before every field is assigned" against d {
+    let log = api.logs.create({ title: "t" })
+    let fresh = api.logs.getById(log)
+    expect(fresh.hits).toBe(0)
+    expect(fresh.total).toBe("0.0000")
+    expect(fresh.closed).toBe(null)
+    api.logs.add(log, { m: money("2.50") })
+    expect(api.logs.getById(log).hits).toBe(1)
+    expect(api.logs.getById(log).total).toBe("2.5000")
   }
   test e2e "an update writes the inherited fields" against d {
     let flat = api.flats.create({ code: "F-1", rent: money("100.00"), beds: 1 })
@@ -129,4 +202,8 @@ language Domain {
   term fanOut { plural: fanOuts }
   term Unit { plural: Units }
   term Flat { plural: Flats }
+  term Source { plural: Sources }
+  term Last { plural: Lasts }
+  term Gadget { plural: Gadgets }
+  term Log { plural: Logs }
 }
