@@ -32,6 +32,7 @@ import {
   isNamedType,
   isProperty,
 } from "../../language/generated/ast.js";
+import { isPatchStmt } from "../../language/patch-stmt.js";
 // Re-exported so this leaf and its `lower-workflow` sibling share the one
 // conservative plural rule set (`y→ies`, `s/x/z/ch/sh→es`, else `+s`) from
 // `util/naming` rather than a hand-copied twin.
@@ -357,6 +358,7 @@ export function lowerOperation(op: Operation, outer: Env): OperationIR {
     ];
   }
   ir.origin = originFor(op);
+  if (op.body.some(isPatchStmt)) ir.patch = true;
   return ir;
 }
 

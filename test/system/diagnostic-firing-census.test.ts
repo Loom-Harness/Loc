@@ -3358,6 +3358,12 @@ system S {
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
   deployable web { platform: web design: mantine targets: api ui: WebApp { C: api } port: 3001 }
 }`,
+  "loom.operation-patch": `
+system PatchPlacement {
+  subdomain S { context C {
+    aggregate Note { title: string  operation rename(title: string) { patch(title) } }
+  } }
+}`,
   "loom.operation-self-call": orderOps("operation p() { p() }"),
 
   // The expression type-checker's own refusals: the two operator arms, the

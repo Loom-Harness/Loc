@@ -1848,7 +1848,9 @@ function validateWorkflowStatements(
   /** Refuse a call of a `private` operation: only the aggregate's own bodies
    *  call one.  Returns whether it did. */
   const refusePrivate = (aggName: string, op: OperationIR | undefined): boolean => {
-    if (op?.visibility !== "private") return false;
+    // The private `patch` operation is the one lowering writes for `n.patch(cmd)`:
+    // that call is its author's, and `patch(…)` is legal in no other private one.
+    if (op?.visibility !== "private" || op.patch) return false;
     diags.push({
       severity: "error",
       code: "loom.workflow-private-operation",

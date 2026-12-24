@@ -212,6 +212,9 @@ const SORTED = [
    *  that row, and the call supplies the fields
    *  (`src/ir/plan/imported-stamps.ts`). */
   "stmt:ignoring@create",
+  /** An `update` with `patch(…)` whose body does more than gates and the
+   *  patch: the frozen backends' update seam runs the patch alone. */
+  "stmt:patch@operationBody",
   /** `settle`, `expect(settle).toPark()` and `fail send X` in a `test e2e`
    *  body: the delivery hooks the reference renders
    *  (`src/ir/plan/test-delivery.ts`). */
