@@ -843,12 +843,23 @@ export function workflowStartRoutePath(workflow: string, createName?: string): s
   return `/workflows/${snake(workflow)}${createName ? `/${snake(createName)}` : ""}`;
 }
 
+/** The names a generated handler function declares itself. */
+const HANDLER_NAMES: ReadonlySet<string> = new Set([
+  "cmd",
+  "query",
+  "result",
+  "db",
+  "events",
+  "tx",
+  "deferredEvents",
+]);
+
 /** The name a handler binds the record it works on to: the aggregate's own
- *  (`order.confirm()`).  An aggregate called like the handler's parameter, like
- *  its `result`, or like a word `let` refuses, binds `record`. */
+ *  (`order.confirm()`).  An aggregate called like a word `let` refuses, or like a
+ *  name the generated handler function declares itself (its parameters, its
+ *  transaction, its `result`), binds `record`. */
 export function recordLocal(aggName: string): string {
   const name = lowerFirst(aggName);
-  const taken = name === "cmd" || name === "query" || name === "result";
   const refused = isGrammarKeyword(name) && !isSoftKeyword(name);
-  return taken || refused ? "record" : name;
+  return HANDLER_NAMES.has(name) || refused ? "record" : name;
 }
