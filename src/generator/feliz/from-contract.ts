@@ -127,6 +127,7 @@ import {
   renderFelizRealtime,
 } from "./realtime.js";
 import { FELIZ_REF_LABEL, FELIZ_REF_LABEL_MARKER } from "./ref-label-runtime.js";
+import { spellLocals } from "../_symbols/ts-locals.js";
 import { spellAppNames } from "./spell-names.js";
 import {
   felizPersistedStores,
@@ -2639,7 +2640,7 @@ export function generateFelizFromContract(
     // No walker target, so no custom-page objects (below).
     { selectStyle: "native", spellPath: kebabFile },
   );
-  for (const [p, content] of pageObjects) out.set(p, content);
+  for (const [p, content] of pageObjects) out.set(p, spellLocals(content));
   for (const [path, content] of e2eHarnessFiles(ui, stemCtx, e2eSignsIn(authUi, host))) {
     out.set(path, content);
   }

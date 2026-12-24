@@ -134,7 +134,7 @@ describe("generated Flutter apps define every provider and read model they use",
     // Non-vacuity: the fixture reaches both instance reads, so a pass here
     // means the providers were found, not that no page watched them.
     const pages = [...files].filter(([p]) => p.includes("/lib/pages/book_instance"));
-    expect(pages.map(([, s]) => s).join("\n")).toMatch(/ref\.watch\(booksProvider\)/);
+    expect(pages.map(([, s]) => s).join("\n")).toMatch(/ref\.watch\(bookAllProvider\)/);
     expect(pages.map(([, s]) => s).join("\n")).toMatch(/ref\.watch\(bookProvider\(id\)\)/);
     expect(gaps).toEqual([]);
   }, 120_000);
