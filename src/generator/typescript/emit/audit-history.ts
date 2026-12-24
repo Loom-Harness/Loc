@@ -49,6 +49,8 @@ export function renderPrincipalCopyModule(copy: readonly PrincipalCopyEntry[]): 
     switch (s.kind) {
       case "member":
         return `user.${s.member} ?? null`;
+      case "home":
+        return "homeOrgOf(user)";
       case "systemId":
         return JSON.stringify(s.value);
       case "flag":
@@ -63,8 +65,25 @@ export function renderPrincipalCopyModule(copy: readonly PrincipalCopyEntry[]): 
   };
   const fields = (arm: "request" | "system", pad: string) =>
     copy.map((e) => `${pad}${e.field}: ${value(e[arm])},`);
+  const homes = copy.flatMap((e) => (e.request.kind === "home" ? [e.request.member] : []));
   return lines(
     "// Auto-generated.  Do not edit by hand.",
+    ...homes.flatMap((member) => [
+      "/** The home tenant of each principal whose tenant claim names the tenant it",
+      " *  works in, not the one its token belongs to. */",
+      "const homes = new WeakMap<object, unknown>();",
+      "",
+      "/** Give the principal of a new frame the home tenant of the person behind it. */",
+      "export function keepHomeOrg(principal: object, home: unknown): void {",
+      "  homes.set(principal, home ?? null);",
+      "}",
+      "",
+      "/** The tenant `user`'s token belongs to. */",
+      "export function homeOrgOf(user: Record<string, unknown>): unknown {",
+      `  return homes.has(user) ? homes.get(user) : (user.${member} ?? null);`,
+      "}",
+      "",
+    ]),
     "/** The copy of a principal every record keeps: a fixed shape, no other",
     " *  claim, and no claim declared `sensitive`. */",
     "export function principalCopy(user: Record<string, unknown>): Record<string, unknown> {",
