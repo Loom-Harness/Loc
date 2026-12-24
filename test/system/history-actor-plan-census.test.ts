@@ -135,8 +135,8 @@ describe("history-actor plan census", () => {
         .replace(" tenant: user.tenantId", ""),
     );
     expect([...out.keys()].filter((p) => p.endsWith("audit/actors.store.ts"))).toEqual([]);
-    const routes = [...out].find(([p]) => p.endsWith("/note.routes.ts"))?.[1] ?? "";
-    expect(routes).toContain("export async function readNoteHistory");
-    expect(routes).not.toContain("resolveHistoryActors");
+    const reads = [...out].filter(([p]) => /\/(note\.history\.query|history\.store)\.ts$/.test(p));
+    expect(reads.map(([p]) => p.split("/").pop())).toContain("note.history.query.ts");
+    for (const [p, text] of reads) expect(text, p).not.toContain("resolveHistoryActors");
   });
 });

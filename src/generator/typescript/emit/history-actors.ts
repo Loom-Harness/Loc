@@ -22,6 +22,7 @@
 import {
   type HistoryActorHosts,
   HISTORY_ACTOR_KINDS as K,
+  memberNameSeenWhen,
   HISTORY_PSEUDONYM as P,
 } from "../../../ir/plan/history-actor.js";
 import type { SystemIR } from "../../../ir/types/loom-ir.js";
@@ -43,9 +44,9 @@ export function renderHistoryActorsModule(
   rowReads = false,
 ): string {
   const st = historyActorStatements(sys, hosts);
-  const nameField = hosts.membership?.aggregate.fields.find((f) => f.name === "name");
-  const mask = nameField?.maskUnless
-    ? renderTsExpr(nameField.maskUnless, { thisName: "this", principalExpr: "currentUser" })
+  const seenWhen = memberNameSeenWhen(hosts);
+  const mask = seenWhen
+    ? renderTsExpr(seenWhen, { thisName: "this", principalExpr: "currentUser" })
     : undefined;
   const J = JSON.stringify;
   const Db = refType(tsNamed(NODE_MODULES.store, "Db"));
@@ -252,7 +253,7 @@ export function renderHistoryActorsModule(
           "/** The same for rows that may belong to several tenants, in their order: each",
           " *  is shown as the tenant `of` names may see it. */",
           "export async function resolveRowActors<E extends { readonly actor?: unknown; readonly at: string | Date }>(",
-          "  db: unknown,",
+          `  db: ${Db},`,
           "  rows: readonly E[],",
           "  of: (row: E) => string,",
           "): Promise<E[]> {",

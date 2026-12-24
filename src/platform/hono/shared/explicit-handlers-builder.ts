@@ -3,16 +3,12 @@ import { refType, tsImportSlot, tsNamed, tsPrivate } from "../../../generator/_i
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
 import { tsInstantWire } from "../../../generator/typescript/codec-spelling.js";
-import {
-  HISTORY_PAGE_SCHEMA,
-  historyNeedsPrincipal,
-  historyPageReaderName,
-  historyReaderArgs,
-} from "../../../generator/typescript/emit/audit-history.js";
+import { HISTORY_PAGE_SCHEMA } from "../../../generator/typescript/emit/audit-history.js";
 import {
   renderCacheHit,
   renderCacheStore,
 } from "../../../generator/typescript/emit/by-id-cache.js";
+import { historyPageReaderRef } from "../../../generator/typescript/emit/history-query.js";
 import { EVENT_STREAM_METHOD } from "../../../generator/typescript/event-stream-read.js";
 import {
   aggregateModule,
@@ -78,6 +74,7 @@ import {
   wireStatus,
   wireTitle,
 } from "../../../ir/util/wire-policy.js";
+import { AUDIT_ENTRY_TYPE } from "../../../util/audit-names.js";
 import { hatchStub } from "../../../util/hatch.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { blankTsLiterals, dropUnusedModuleDecls } from "../../../util/ts-scan.js";
@@ -657,24 +654,16 @@ function emitPagedRunHandler(
     ).flat(),
   );
   if (stream?.kind === "history-let") {
-    // The page reader beside the aggregate's history route: the row resolves
+    // The aggregate's history read, a page at a time: the row resolves
     // through the entity read (absent or out of scope → `null` → the getById
-    // 404), and masks and actors are applied as the whole trail's are.
+    // 404), and actors are resolved as the whole trail's are.
     const agg = ctx.aggregates.find((a) => a.name === stream.aggName);
     if (!agg) throw new Error(`internal: history read over unknown aggregate '${stream.aggName}'`);
-    const repoVar = DOMAIN_NAMES.ts.stem(stream.repoName);
     const id = renderExprWithParams(stream.id, paramExprs, "this");
-    const reader = ref(tsNamed(routesModule(agg.name), historyPageReaderName(agg)));
-    out.push(`    const ${repoVar} = new ${agg.name}Repository(db, events);`);
-    if (historyNeedsPrincipal(ctx.payloads, agg)) {
-      out.push(
-        `    const __historyUser = (httpCtx as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser") ?? null;`,
-      );
-    }
     out.push(
-      `    const result = await ${reader}(${historyReaderArgs(ctx.payloads, agg, "db", repoVar, id, "__historyUser")}, ${wireVar}.page, ${wireVar}.pageSize);`,
+      `    const result = await ${historyPageReaderRef(agg)}(db, ${id}, ${wireVar}.page, ${wireVar}.pageSize);`,
       `    if (!result) ${tsNotFoundThrow(agg.name, id)}`,
-      `    return httpCtx.json(result, 200);`,
+      `    return ${ANSWER()}(__c, result, 200);`,
       `  },`,
       `);`,
     );
@@ -1557,6 +1546,13 @@ function emitRouteHandlerBody(
       out.push(`    const __out = ${payload};`);
       out.push(...renderCacheStore(cached.read, inlineCache, "__out", etag, "    ", "__c"));
       out.push(`    return __c.json(__out, ${success.status});`);
+    } else if (answersTrail(h)) {
+      // The history reader's entries are serialized, so they leave as they are.
+      out.push(
+        dispatchesRecord
+          ? `    return ${retExpr};`
+          : `    return ${ANSWER()}(__c, ${retExpr}, ${success.status});`,
+      );
     } else {
       out.push(
         // A body that becomes a dispatch entry answers from the route that
@@ -1590,7 +1586,18 @@ function emitRouteHandlerBody(
   // body becomes the record's dispatch entry.
   if (only?.kind === "record" && record?.kind === "entity" && dispatchedRecord(ctx, h.name)) {
     const body = head.splice(bodyStart);
-    dispatchSink.push(dispatchFunction(ctx.name, record.name, only, body, usingMikro));
+    dispatchSink.push(
+      dispatchFunction(
+        ctx.name,
+        record.name,
+        only,
+        body,
+        usingMikro,
+        answersTrail(h)
+          ? `${refType(tsNamed(NODE_MODULES.wire, "Wire"))}<${TT.AuditEntry}[]>`
+          : undefined,
+      ),
+    );
     const usesUser = body.some((l) => /\bcurrentUser\b|__maskUser/.test(l));
     const userArg = usesUser
       ? `, (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser")`
@@ -1617,16 +1624,18 @@ function emitRouteHandlerBody(
           ),
         );
       }
-      head.push(
-        ...(unionPlainAnswer(h, ctx, "__result", success.status) ??
-          traceAnswer(
-            emitTrace && answersObject(h, success.body),
-            success.body === "id-object"
-              ? "{ id: __result as string }"
-              : `__result as ${typedResponseName ? `z.infer<typeof ${typedResponseName}>` : (scalar?.ts ?? looseCast)}`,
-            success.status,
-          )),
-      );
+      if (answersTrail(h)) head.push(`    return ${ANSWER()}(__c, __result, ${success.status});`);
+      else
+        head.push(
+          ...(unionPlainAnswer(h, ctx, "__result", success.status) ??
+            traceAnswer(
+              emitTrace && answersObject(h, success.body),
+              success.body === "id-object"
+                ? "{ id: __result as string }"
+                : `__result as ${typedResponseName ? `z.infer<typeof ${typedResponseName}>` : (scalar?.ts ?? looseCast)}`,
+              success.status,
+            )),
+        );
     } else {
       head.push(`    await ${call};`);
       head.push(`    return __c.body(null, ${success.status});`);
@@ -2829,6 +2838,18 @@ function answersObject(h: Handler, body: string): boolean {
   if (body === "id-object") return true;
   const t = h.returnType?.kind === "optional" ? h.returnType.inner : h.returnType;
   return t?.kind === "entity";
+}
+
+/** The kit's door for a serialized value (`kit/node/platform/wire.ts`). */
+const ANSWER = (): string => ref(tsNamed(NODE_MODULES.wire, "answer"));
+
+/** Whether the handler answers a row's whole trail (`AuditEntry[]`), the form a
+ *  model a frozen target serves or shows keeps. */
+function answersTrail(h: Handler): boolean {
+  const t = h.returnType;
+  return (
+    t?.kind === "array" && t.element.kind === "primitive" && t.element.name === AUDIT_ENTRY_TYPE
+  );
 }
 
 /** `return __c.json(<expr>, <status>)`, preceded under `--trace` by the

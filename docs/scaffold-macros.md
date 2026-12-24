@@ -505,10 +505,9 @@ handlers and routes and answers the slot through its derived route.
 ```ts
 // node — <api>/routes.ts, the route's handler
 const query = { id: Ids.OrderId(params.id) };
-const orders = new OrderRepository(db, events);
-const result = await readOrderHistoryPage(db, orders, query.id, __query.page, __query.pageSize);
+const result = await readOrderHistoryPage(db, query.id, __query.page, __query.pageSize);
 if (!result) throw new AggregateNotFoundError(`Order ${query.id} not found`);
-return httpCtx.json(result, 200);
+return answer(c, result, 200);
 ```
 
 ### The event-stream read

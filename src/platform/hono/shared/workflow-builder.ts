@@ -41,11 +41,7 @@ import {
 } from "../../../generator/_workflow/stmt-target.js";
 import { tsTodayCalendarDate } from "../../../generator/typescript/codec-spelling.js";
 import type { OpFragment } from "../../../generator/typescript/emit/aggregate.js";
-import {
-  historyNeedsPrincipal,
-  historyReaderArgs,
-  historyReaderName,
-} from "../../../generator/typescript/emit/audit-history.js";
+import { historyReaderRef } from "../../../generator/typescript/emit/history-query.js";
 import {
   HISTORY_ROWS_OF,
   historyRowOf,
@@ -261,7 +257,6 @@ import {
   obsModule,
   repositoryModule,
   resourceModule,
-  routesModule,
 } from "../../../generator/typescript/layout.js";
 import {
   DELIVERY_ENVELOPE,
@@ -4680,9 +4675,8 @@ export function honoWorkflowStmtTarget(
     // `renderArg` produces the backend call (read-repo-aware; `(await …)` for a
     // reading service).
     domainServiceCall: (st, indent) => [`${indent}${renderArg(st.call)};`],
-    // The row's trail through the aggregate's history reader — the function
-    // the derived history route calls, exported from the aggregate's routes
-    // module.  The read gate is a leading `requires` (`applyHandlerReadGates`
+    // The row's trail through the aggregate's history reader, the function the
+    // derived history route calls (`emit/history-query.ts`).  The read gate is a leading `requires` (`applyHandlerReadGates`
     // counts a history read as a read of the row); an absent or out-of-scope
     // row answers the getById 404.  A history read stands only in a
     // `queryHandler` body (`loom.history-read-placement`), which runs inside
@@ -4691,16 +4685,8 @@ export function honoWorkflowStmtTarget(
       const agg = ctx.aggregates.find((a) => a.name === st.aggName);
       if (!agg) throw new Error(`history read over unknown aggregate '${st.aggName}'`);
       const name = DOMAIN_NAMES.ts.binding(st.name);
-      const reader = ref(tsNamed(`${routesModule(agg.name)}`, historyReaderName(agg)));
-      const masked = historyNeedsPrincipal(ctx.payloads, agg);
-      const user = `__${name}User`;
       return [
-        ...(masked
-          ? [
-              `${indent}const ${user} = (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser") ?? null;`,
-            ]
-          : []),
-        `${indent}const ${name} = await ${reader}(${historyReaderArgs(ctx.payloads, agg, "db", handleOf(st.repoName), renderArg(st.id), user)});`,
+        `${indent}const ${name} = await ${historyReaderRef(agg)}(db, ${renderArg(st.id)});`,
         `${indent}if (!${name}) ${tsNotFoundThrow(agg.name, renderArg(st.id))}`,
       ];
     },
@@ -4896,7 +4882,8 @@ export function collectReposForWorkflow(wf: {
   repoName: string;
   aggName: string;
 }[] {
-  return reposNeeded([wf.statements], wf.savesAtExit);
+  // A history is read by its own module, which opens the repository itself.
+  return reposNeeded([wf.statements.filter((s) => s.kind !== "history-let")], wf.savesAtExit);
 }
 
 /** Drizzle-postgres `isolationLevel` enum values are space-cased
