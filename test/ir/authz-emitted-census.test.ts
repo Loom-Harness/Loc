@@ -618,8 +618,9 @@ describe("M-T9.41 — the census reached what it claims to reach", () => {
         // copies the row itself, so any raw use there would be an egress.
         if (v.backend === "node") expect(t.raw, `${v.id}: a raw-serializer use`).toBe(0);
         else expect(t.raw, `${v.id}: M2 saw no raw-serializer use`).toBeGreaterThan(0);
-        if (v.persistence !== "mikroorm")
-          expect(t.history, `${v.id}: M3 saw no audit-history masked entry`).toBeGreaterThan(0);
+        // Node shows a trail as recorded under its own gate, so it masks no entry.
+        if (v.backend === "node") expect(t.history, `${v.id}: a masked history entry`).toBe(0);
+        else expect(t.history, `${v.id}: M3 saw no audit-history masked entry`).toBeGreaterThan(0);
       }
     },
     TIMEOUT,

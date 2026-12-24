@@ -41,6 +41,9 @@ export class ApiError extends Error {
 function problemMessage(body: unknown, fallback: string): string {
   if (body && typeof body === "object") {
     const problem = body as { detail?: unknown; title?: unknown };
+    // A find that matched nothing answers the token `not_found`, which is for
+    // programs, not for the reader.
+    if (problem.detail === "not_found") return "No matching record was found.";
     if (typeof problem.detail === "string" && problem.detail.length > 0) return problem.detail;
     if (typeof problem.title === "string" && problem.title.length > 0) return problem.title;
   }

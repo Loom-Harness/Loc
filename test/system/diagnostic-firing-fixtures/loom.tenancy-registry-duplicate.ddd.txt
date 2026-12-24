@@ -1,0 +1,26 @@
+// Two subdomains that both name one tenant registry.
+system S {
+  user { id: string  clinicId: string  labId: string  permissions: string[] }
+  subdomain Clinics {
+    permissions { manage }
+    tenancy using Clinic
+    context ClinicDir has handlers { aggregate Clinic has crud { name: string } }
+    context Visits has handlers, multitenancy(Clinic) { aggregate Visit has crud { patient: string } }
+  }
+  subdomain Labs {
+    tenancy using Clinic
+    context LabDir has handlers { aggregate Clinic has crud { name: string } }
+    context Samples has handlers, multitenancy(Lab) { aggregate Sample has crud { code: string }  }
+  }
+  subdomain Reference { context Geo has handlers { aggregate Country has crud { code: string }  } }
+  storage pg { type: postgres }
+  resource cd { for: ClinicDir, kind: state, use: pg }
+  resource vs { for: Visits, kind: state, use: pg }
+  resource ld { for: LabDir, kind: state, use: pg }
+  resource ss { for: Samples, kind: state, use: pg }
+  resource gs { for: Geo, kind: state, use: pg }
+  deployable clinics { platform: node  contexts: [ClinicDir, Visits]  dataSources: [cd, vs]  serves: none  port: 4000  auth: required  tenant: user.clinicId }
+  deployable labs { platform: node  contexts: [LabDir, Samples]  dataSources: [ld, ss]  serves: none  port: 4001  auth: required  tenant: user.labId }
+  deployable reference { platform: node  contexts: [Geo]  dataSources: [gs]  serves: none  port: 4002  auth: required }
+  
+}

@@ -61,14 +61,10 @@ export const TOOL_NAME_ALLOWLIST: readonly ToolNameEntry[] = [
   { name: "com.loom", group: "config", step: 3 },
 
   // ── type ────────────────────────────────────────────────────────
-  { name: "LoomIssueParams", group: "type", step: 4 },
-  { name: "LoomRefLabel", group: "type", step: 5 },
   { name: "Loom.Datetime", group: "type", step: 4 },
   { name: "Loom.ValueObject", group: "type", step: 4 },
   { name: "LoomEventEnvelope", group: "type", step: 4 },
   { name: "useLoomForm", group: "type", step: 5 },
-  { name: "LoomFieldError", group: "type", step: 4 },
-  { name: "LoomIssue", group: "type", step: 4 },
   { name: "LoomForm", group: "type", step: 5 },
   { name: "LoomOutbox", group: "type", step: 4 },
   { name: "LoomOutboxRow", group: "type", step: 4 },
@@ -86,18 +82,6 @@ export const TOOL_NAME_ALLOWLIST: readonly ToolNameEntry[] = [
   { name: "_LoomLocaleClient", group: "type", step: 5 },
 
   // ── helper ──────────────────────────────────────────────────────
-  {
-    name: "loomCode",
-    group: "helper",
-    step: 5,
-    note: "React field-error property `zod-resolver.ts` copies the issue's catalog code onto; a react-hook-form error node of an object field is keyed by the user's field names, so it cannot become a plain word",
-  },
-  {
-    name: "loomValues",
-    group: "helper",
-    step: 5,
-    note: "React field-error property `zod-resolver.ts` copies the issue's catalog values onto; a react-hook-form error node of an object field is keyed by the user's field names, so it cannot become a plain word",
-  },
   {
     pattern: "^loom_(event|lineage|prov_inputs|channels|kafka_sub)_\\d+$",
     shows: "loom_<kind>_<n>",
@@ -125,7 +109,6 @@ export const TOOL_NAME_ALLOWLIST: readonly ToolNameEntry[] = [
   { name: "path:com/loom", group: "file", step: 3, note: "Java base package directory" },
   { name: "path:loom_datetime", group: "file", step: 4 },
   { name: "path:loom_value_object", group: "file", step: 4 },
-  { name: "path:LoomRefLabel", group: "file", step: 5 },
   { name: "path:loom_outbox", group: "file", step: 4 },
   { name: "path:LoomOutboxMessage", group: "file", step: 4 },
   { name: "path:LoomOutboxRepository", group: "file", step: 4 },

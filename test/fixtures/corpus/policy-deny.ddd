@@ -42,25 +42,15 @@ system PolicyDeny {
 
   subdomain Core {
     tenancy using Org
-    context Vault has handlers {
-      payload Settled { amt: int }
-      payload Shortfall { need: int }
-      // READ-denied — invisible to every caller, mutations 404.
-      aggregate Secret is tenantOwned, optimisticallyConcurrent has crud {
-        code: string
+    context Directory has handlers {
+      // The tenant registry (`tenancy by … of Org`), named-and-verified.
+      aggregate Org is optimisticallyConcurrent, has crud {
+        name: string
       }
-      // WRITE-denied — reads stay open, mutations match no row.
-      aggregate Account is tenantOwned, optimisticallyConcurrent has crud {
-        balance: int
-        // Returning operations are commands: they load through the write
-        // scope, so a write-denied aggregate refuses them like `update`.
-        operation settle(amt: int): Settled or Shortfall {
-          return Settled { amt: amt }
-        }
-        operation doubled(): int {
-          return this.balance * 2
-        }
-      }
+      // Who may found a tenant: the registry's create is the root-tenant create.
+      policy { write Org requires currentUser.role == admin }
+    }
+    context Notes has handlers {
       // Denied WITHOUT a tenant filter — `crossTenant` opts out of the tenant
       // floor, so the always-false term is the ONLY predicate on every read.
       // Deny is not restricted to tenant-owned aggregates, and this standalone
@@ -75,13 +65,33 @@ system PolicyDeny {
         // is what pins the fix (`\btext\(`).
         text: string
       }
-      // Control — no deny rule, so both seams stay unfiltered here.
-      aggregate Ledger is tenantOwned, optimisticallyConcurrent has crud {
-        label: string
+
+      policy {
+        deny on Note
       }
-      // The tenant registry (`tenancy by … of Org`), named-and-verified.
-      aggregate Org is optimisticallyConcurrent, has crud {
-        name: string
+    }
+    context Vault has handlers, multitenancy {
+      payload Settled { amt: int }
+      payload Shortfall { need: int }
+      // READ-denied — invisible to every caller, mutations 404.
+      aggregate Secret is optimisticallyConcurrent has crud {
+        code: string
+      }
+      // WRITE-denied — reads stay open, mutations match no row.
+      aggregate Account is optimisticallyConcurrent has crud {
+        balance: int
+        // Returning operations are commands: they load through the write
+        // scope, so a write-denied aggregate refuses them like `update`.
+        operation settle(amt: int): Settled or Shortfall {
+          return Settled { amt: amt }
+        }
+        operation doubled(): int {
+          return this.balance * 2
+        }
+      }
+      // Control — no deny rule, so both seams stay unfiltered here.
+      aggregate Ledger is optimisticallyConcurrent has crud {
+        label: string
       }
 
       // A named find on the read-denied aggregate: the deny term must be
@@ -94,11 +104,8 @@ system PolicyDeny {
 
       policy {
         deny on Secret
-        deny on Note
         deny write on Account
       }
-      // Who may found a tenant: the registry's create is the root-tenant create.
-      policy { write Org requires currentUser.role == admin }
     }
   }
 
@@ -106,11 +113,13 @@ system PolicyDeny {
     route GET "/secrets/by_code/{c}" -> Vault.ListSecretsByCode
   }
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource notesState { for: Notes, kind: state, use: primary }
   resource vaultState { for: Vault, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Vault]
-    dataSources: [vaultState]
+    contexts: [Directory, Notes, Vault]
+    dataSources: [directoryState, notesState, vaultState]
     serves: VaultApi
     port: 4000
     auth: required

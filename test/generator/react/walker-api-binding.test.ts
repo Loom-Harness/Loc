@@ -8,7 +8,7 @@
 //                    a local handle.
 //   3. body refs:    `Sales.Customer.all.data`, `Sales.Customer.create.mutate(...)`.
 //   4. walker auto-emits at page top:
-//        const customers    = useAllCustomers();
+//        const customers    = useCustomerList();
 //        const createCustomer = useCreateCustomer();
 //      and rewrites the 3-segment ref to the local var name.
 //
@@ -58,8 +58,8 @@ language Domain { term Customer { plural: Customers } }
     const content = files.get("web/src/pages/list.tsx")!;
     expect(content).toBeDefined();
     // Hook import + page-top declaration deterministic.
-    expect(content).toMatch(/import \{ useAllCustomers \} from "\.\.\/api\/customer";/);
-    expect(content).toMatch(/const customers = useAllCustomers\(\);/);
+    expect(content).toMatch(/import \{ useCustomerList \} from "\.\.\/api\/customer";/);
+    expect(content).toMatch(/const customers = useCustomerList\(\);/);
     // Body ref rewritten to local var.
     expect(content).toMatch(/<Text>\{customers\.isLoading\}<\/Text>/);
   });
@@ -202,7 +202,7 @@ language Domain { term Customer { plural: Customers } }
 `);
     const content = files.get("web/src/pages/x.tsx")!;
     // Only one decl emitted despite three refs.
-    const decls = content.match(/const customers = useAllCustomers\(\);/g) ?? [];
+    const decls = content.match(/const customers = useCustomerList\(\);/g) ?? [];
     expect(decls).toHaveLength(1);
     // All three accessors read from the local var.
     expect(content).toMatch(/customers\.data/);
@@ -241,12 +241,12 @@ language Domain { term Customer { plural: Customers } }
 language Domain { term Customer { plural: Customers } }
 `);
     const content = files.get("web/src/pages/x.tsx")!;
-    // useAllCustomers + useCreateCustomer on one import line.
+    // useCustomerList + useCreateCustomer on one import line.
     expect(content).toMatch(
-      /import \{ useAllCustomers, useCreateCustomer \} from "\.\.\/api\/customer";/,
+      /import \{ useCreateCustomer, useCustomerList \} from "\.\.\/api\/customer";/,
     );
     // Both hooks declared.
-    expect(content).toMatch(/const customers = useAllCustomers\(\);/);
+    expect(content).toMatch(/const customers = useCustomerList\(\);/);
     expect(content).toMatch(/const createCustomer = useCreateCustomer\(\);/);
   });
 

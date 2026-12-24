@@ -21,10 +21,12 @@ import {
   bodyIsolation,
   channelPlan,
   deployableNeedsInbox,
+  foldsDedupe,
   type MembershipRolePlan,
   membershipAdmitsSwitch,
   membershipRole,
   membershipRoleExemptRoutes,
+  orglessEntryRoutes,
   polymorphicReadMasked,
   QUERY_PARAM_MISMATCH_MESSAGES,
   raisesDurableEvents,
@@ -187,12 +189,19 @@ import { polymorphicReadFor } from "../../../ir/enrich/read-scope.js";
 import { eventsKeepOriginFrame } from "../../../ir/enrich/stream-tenancy.js";
 import { anyRouteReadsIfMatch } from "../../../ir/enrich/version-check.js";
 import { auditEntryActorTenant } from "../../../ir/plan/audit-entry-actors.js";
+import { hostedClosableRegistry } from "../../../ir/plan/closed-org.js";
 import { codeLayout, isKernelDecl } from "../../../ir/plan/code-layout.js";
-import { handlerFor, sentRecord } from "../../../ir/plan/command-bus.js";
+import { busEntries, handlerFor, sentRecord } from "../../../ir/plan/command-bus.js";
 import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js";
 import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history-actor.js";
 import { linkOnlyRoutes } from "../../../ir/plan/link-tenant.js";
 import { withPageMethodNames } from "../../../ir/plan/query-method.js";
+import {
+  announcedReadModels,
+  noticeBackplane,
+  readModelNotices,
+  workflowNotices,
+} from "../../../ir/plan/read-model-notices.js";
 import { reachedWorkflowStarts } from "../../../ir/plan/route-handler.js";
 import { type SystemTables, systemTablesOf } from "../../../ir/plan/system-tables.js";
 import { tenantSourceOf } from "../../../ir/plan/tenant-source.js";
@@ -296,6 +305,11 @@ import { layeredStyleAdapter } from "./adapters/layered-style.js";
 import { emitPortsRuntime } from "./adapters/ports-runtime.js";
 import { resourceAdapterFor } from "./adapters/resource-clients.js";
 import { actorIdField, emitAuthFiles } from "./auth-emit.js";
+import {
+  bindClosedOrgsLine,
+  renderClosedOrgDelivery,
+  renderClosedOrgStore,
+} from "./closed-org-builder.js";
 import { asModule, renderContextBarrels, withReexports } from "./context-barrels.js";
 import { renderDatabasesModule } from "./databases-builder.js";
 import { raisesNotImplemented } from "./error-ladder.js";
@@ -307,11 +321,13 @@ import {
 } from "./explicit-handlers-builder.js";
 import { buildFilesStore } from "./files-store-builder.js";
 import { renderIdempotencyModule, renderIdempotencyStore } from "./idempotency-builder.js";
+import { renderInboxPurge, renderInboxStore } from "./inbox-builder.js";
 import { emitObservabilityFiles } from "./observability-builder.js";
-import { buildInboxPurgeFile, buildProjectionsFile } from "./projection-builder.js";
+import { buildProjectionsFile } from "./projection-builder.js";
 import { buildQueryProjectionsFile } from "./projection-query-routes-builder.js";
+import { buildProjectionStoreFile } from "./projection-store-builder.js";
 import { buildRealtimeFile } from "./realtime-builder.js";
-import { anyTimerUsesCron, renderTimerScheduler } from "./scheduler-builder.js";
+import { anyTimerUsesCron, renderTimerScheduler, renderTimerStore } from "./scheduler-builder.js";
 import { buildWorkflowsFile, type SentRecord, startUsesUser } from "./workflow-builder.js";
 import { structuralResultTs } from "./workflow-send-builder.js";
 
@@ -1587,17 +1603,6 @@ export function generateTypeScriptForContexts(
   // The typed command bus: one dispatch module and one bus per hosted context
   // whose request records have a handler.  Built ahead of the workflows file,
   // whose `send` dispatches through these entries.
-  const dispatchFiles = contexts.map((ctx) => ({
-    ctx,
-    dispatch: buildContextDispatchFile(
-      ctx,
-      contexts,
-      resourceSourceTypes,
-      usingMikro,
-      hatchHost,
-      databaseOfContext(ctx.name),
-    ),
-  }));
   // The database a sent record's context keeps its state in, on a deployable
   // with several: a send from a workflow on another database goes there by
   // itself (`sendDelivery` → `own-database`).
@@ -1606,21 +1611,54 @@ export function generateTypeScriptForContexts(
     return database === undefined ? {} : { database };
   };
   const sentRecords = new Map<string, SentRecord>();
-  for (const { ctx, dispatch } of dispatchFiles) {
-    for (const e of dispatch?.entries ?? []) {
-      const payload = ctx.payloads.find((p) => p.name === e.record);
-      sentRecords.set(`${ctx.name}.${e.record}`, {
-        module: dispatchModule(ctx.name),
-        fn: e.fn,
-        usesUser: e.usesUser,
-        fields: payload?.fields ?? [],
-        ...databaseOfRecord(ctx.name),
-        resultTs: (() => {
-          const returnType = handlerFor(ctx, e.record)?.returnType;
-          return returnType ? structuralResultTs(returnType, ctx.payloads) : undefined;
-        })(),
-      });
-    }
+  const recordEntry = (
+    ctx: EnrichedBoundedContextIR,
+    record: string,
+    fn: string,
+    usesUser: boolean,
+  ): void => {
+    const payload = ctx.payloads.find((p) => p.name === record);
+    const returnType = handlerFor(ctx, record)?.returnType;
+    sentRecords.set(`${ctx.name}.${record}`, {
+      module: dispatchModule(ctx.name),
+      fn,
+      usesUser,
+      fields: payload?.fields ?? [],
+      ...databaseOfRecord(ctx.name),
+      ...(payload?.kind === "query" ? { query: true } : {}),
+      ...(returnType ? { resultTs: structuralResultTs(returnType, ctx.payloads) } : {}),
+    });
+  };
+  // A handler sends queries, so a dispatch entry's body names other entries,
+  // and takes the caller's user when one it sends does.  Query sends form no
+  // cycle (`loom.query-send-cycle`), so the rounds settle.
+  for (const ctx of contexts)
+    for (const b of busEntries(ctx))
+      if (b.handler.form !== "workflow-create")
+        recordEntry(ctx, b.record, `dispatch${b.record}`, false);
+  const buildDispatchFiles = () =>
+    contexts.map((ctx) => ({
+      ctx,
+      dispatch: buildContextDispatchFile(
+        ctx,
+        contexts,
+        resourceSourceTypes,
+        usingMikro,
+        hatchHost,
+        databaseOfContext(ctx.name),
+        sentRecords,
+      ),
+    }));
+  let dispatchFiles = buildDispatchFiles();
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const { ctx, dispatch } of dispatchFiles)
+      for (const e of dispatch?.entries ?? []) {
+        if (sentRecords.get(`${ctx.name}.${e.record}`)?.usesUser === e.usesUser) continue;
+        recordEntry(ctx, e.record, e.fn, e.usesUser);
+        changed = true;
+      }
+    if (changed) dispatchFiles = buildDispatchFiles();
   }
   // A record whose one catcher is a workflow `create` dispatches by starting
   // the workflow: its `dispatch<Record>` lives beside the workflow routes.
@@ -1688,6 +1726,7 @@ export function generateTypeScriptForContexts(
       chPlan.hostedDurable,
       workflowStarts,
       (wf) => databaseOfContext(owningContextOf((c) => c.workflows, wf.name)),
+      new Set(workflowNotices(merged, system.sys).map((w) => w.name)),
     );
     out.set(NODE_FILES.workflows, workflowsContent);
     // The relay's schedule ships as kit source (`kit/node/platform/outbox`).
@@ -1708,17 +1747,30 @@ export function generateTypeScriptForContexts(
       }
     }
   }
+  // A store module, and the vocabulary it is opened with once per project.
+  const writeStore = (path: string, text: string): void => {
+    out.set(path, text);
+    if (!out.has(NODE_FILES.store)) out.set(NODE_FILES.store, kitFile("node", NODE_FILES.store));
+  };
   if (merged.projections.some(isMaterializedProjection)) {
+    const noticed = new Set(readModelNotices(merged, system.sys).map((p) => p.name));
+    writeStore(
+      NODE_FILES.projectionStore,
+      buildProjectionStoreFile(merged, {
+        usingMikro,
+        tables: systemTables,
+        dedupe: foldsDedupe(merged, chPlan.receivesDurable),
+        databaseOf: (p) => databaseOfContext(owningContextOf((c) => c.projections, p.name)),
+        noticed,
+      }),
+    );
     out.set(
       NODE_FILES.projections,
       buildProjectionsFile(
         merged,
-        systemTables,
-        usingMikro,
         chPlan.receivesDurable,
         system.sys,
         delivery,
-        (p) => databaseOfContext(owningContextOf((c) => c.projections, p.name)),
         chPlan.runsBrokerConsumer,
         !!system.sys &&
           tenantContextPlan(
@@ -1726,11 +1778,15 @@ export function generateTypeScriptForContexts(
             system.deployable.contextNames,
             tenantSourceOf(system.sys, system.deployable),
           ).gate,
+        noticed,
       ),
     );
   }
   // The consumer inbox's retention purge, wherever the deployable carries it.
-  if (inboxPurge) out.set(NODE_FILES.inboxPurge, buildInboxPurgeFile(usingMikro, systemTables));
+  if (inboxPurge) {
+    out.set(NODE_FILES.inboxPurge, renderInboxPurge());
+    writeStore(NODE_FILES.inboxStore, renderInboxStore(usingMikro, systemTables));
+  }
   // Query-time projections (read-path-architecture.md rev.13) — the always-
   // current read model of the query-time projection read.  Emitted to a distinct
   // file (`http/query-projections.ts`, mounted under `/projections`) since the
@@ -1854,6 +1910,11 @@ export function generateTypeScriptForContexts(
   const routesApi = (ctxName: string): string => routesApiOf(layout, ctxName);
   // A deployable another deployable calls keeps the idempotency-key store.
   const keepsKeys = !!system && keepsIdempotencyStore(system.deployable, system.sys);
+  // A tenant of this deployable's registry can be closed.
+  const closable =
+    authRequired && system
+      ? hostedClosableRegistry(system.sys, system.deployable.contextNames)
+      : undefined;
   out.set(
     NODE_FILES.hostApp,
     renderHttpIndex(merged, {
@@ -1886,6 +1947,7 @@ export function generateTypeScriptForContexts(
       // The outbox tier (channels.md "Event routing"): durable events are
       // captured on the request path exactly when the relay runs.
       outbox: chPlan.hasOutbox,
+      notices: announcedReadModels(merged, system?.sys).length > 0,
       forwardCallerCredential: !!system && forwardsCallerCredential(system.deployable, system.sys),
       idempotencyKeys: keepsKeys,
       // `currentUser.role` reads the caller's membership row; the lookup is
@@ -1902,6 +1964,11 @@ export function generateTypeScriptForContexts(
         authRequired && system && systemHasCrossOrgEmits(system.sys)
           ? hostedPartnerLink(system.sys, system.deployable.contextNames)
           : undefined,
+      ...(closable && system
+        ? {
+            bindClosedOrgs: bindClosedOrgsLine(databaseOfContext(closable.context.name)),
+          }
+        : {}),
     }),
   );
   // Realtime SSE wire (channels.md Part I): any `delivery: broadcast`
@@ -1912,7 +1979,11 @@ export function generateTypeScriptForContexts(
   // module reads no `db` at all — `realtimeTee(inner)` decorates a dispatcher and
   // `realtimeRoutes()` takes no handle — so the wire is adapter-independent.
   {
-    const realtimeFile = buildRealtimeFile(merged, system.sys);
+    const realtimeFile = buildRealtimeFile(
+      merged,
+      system.sys,
+      !!noticeBackplane(channelBindings, system.deployable.name),
+    );
     if (realtimeFile) out.set(NODE_FILES.realtime, realtimeFile);
   }
 
@@ -1966,11 +2037,17 @@ export function generateTypeScriptForContexts(
   // The callee's key store, beside the app shell that mounts it.
   if (keepsKeys) {
     out.set(NODE_FILES.idempotency, renderIdempotencyModule());
-    out.set(
+    writeStore(
       NODE_FILES.idempotencyStore,
       renderIdempotencyStore(usingMikro ? "mikroorm" : "drizzle", systemTables),
     );
-    out.set(NODE_FILES.store, kitFile("node", NODE_FILES.store));
+  }
+  if (closable && system) {
+    writeStore(
+      NODE_FILES.orgStore,
+      renderClosedOrgStore(system.sys, closable, usingMikro ? "mikroorm" : "drizzle"),
+    );
+    out.set(NODE_FILES.closedOrgDelivery, renderClosedOrgDelivery(system.sys));
   }
   const place = (
     ctxName: string,
@@ -2352,12 +2429,13 @@ export function generateTypeScriptForContexts(
       anonymousRoutes(surface),
       membershipRoleExemptRoutes(surface, system.sys),
       tenantSourceOf(system.sys, system.deployable),
+      orglessEntryRoutes(surface, system.sys),
       linkOnlyRoutes(system.sys.apis, contexts, system.sys.subdomains).map((r) => r.path),
     );
   }
   // The OTel `service.name` resource attribute default — the deployable's
   // name (compose/k8s override it via OTEL_SERVICE_NAME per service).
-  emitObservabilityFiles(out, system.deployable.name);
+  emitObservabilityFiles(out, system.deployable.name, system.deployable.persistence === "mikroorm");
   // Persist-time audit-stamp helper (node-persist-time-auditing): emitted once
   // per project when any served aggregate carries lifecycle stamps, so the
   // backend `save()` can stamp the audit columns from the ambient request
@@ -2529,21 +2607,16 @@ export function generateTypeScriptForContexts(
   // The same filter the mikro entity opts above read, so the scheduler and the
   // watermark / claim entities cannot disagree.  Persistence-neutral: the
   // watermark and the period claim run on the EntityManager under
-  // `persistence: mikroorm` (`TimerStore` in scheduler-builder.ts).
+  // `persistence: mikroorm` (`renderTimerStore`).
   const ownedTimers: TimerSourceIR[] = ownedTimerSources(system);
   const hasTimers = ownedTimers.length > 0;
   if (hasTimers) {
     const eventByName = new Map<string, EventIR>(merged.events.map((e) => [e.name, e]));
     out.set(
       NODE_FILES.scheduler,
-      renderTimerScheduler(
-        ownedTimers,
-        eventByName,
-        usingMikro,
-        systemTables,
-        usesTestClock(system.sys),
-      ),
+      renderTimerScheduler(ownedTimers, eventByName, systemTables, usesTestClock(system.sys)),
     );
+    writeStore(NODE_FILES.timerStore, renderTimerStore(ownedTimers, usingMikro, systemTables));
     // The model-independent halves ship as kit source (`kit/node/platform/scheduler`).
     if (anyTimerUsesCron(ownedTimers)) {
       out.set(schedulerFile("cron-boss"), kitFile("node", schedulerFile("cron-boss")));
@@ -2666,7 +2739,9 @@ export function generateTypeScriptForContexts(
     inboxPurge,
     // Realtime tee: the relay's inner dispatcher rides through it so
     // relayed (durable) events reach the SSE wire too.  Persistence-neutral.
-    hasRealtime: contexts.some((c) => realtimeEventTypes(c).size > 0),
+    hasRealtime: contexts.some(
+      (c) => realtimeEventTypes(c).size > 0 || announcedReadModels(c, system.sys).length > 0,
+    ),
     // OIDC turnkey auth: register the generated verifier instead of the
     // dev stub.
     oidc: !!oidcAuth,
@@ -2678,6 +2753,9 @@ export function generateTypeScriptForContexts(
     // the in-process dispatcher.
     hasChannels,
     hasChannelConsumers,
+    noticeBackplane: contexts.some((c) => announcedReadModels(c, system.sys).length > 0)
+      ? noticeBackplane(channelBindings, system.deployable.name)
+      : undefined,
     // A native run (`npm run dev`) listens on the deployable's declared
     // port; the image sets PORT to its container port.
     nativePort: system.deployable.port,
@@ -2697,6 +2775,7 @@ export function generateTypeScriptForContexts(
     accessRecordTable: authRequired
       ? hostedAccessRecordTable(system.sys, system.deployable)
       : undefined,
+    dropsClosedOrgs: closable !== undefined,
     ...(databases ? { databases } : {}),
   };
   if (databases) out.set(NODE_FILES.databases, renderDatabasesModule(databases, usingMikro));
@@ -3172,8 +3251,8 @@ function renderHonoBootMigrate(
     "  return undefined;",
     "}",
     "// Every link of the error chain, with the Postgres fields the driver",
-    "// carries (`code`, `detail`, `constraint`).  drizzle's own message is just",
-    "// `Failed query: <sql>`; the reason — e.g. `Key (number)=(T-1) is",
+    "// carries (`code`, `detail`, `constraint`).  drizzle's message is",
+    "// `Failed query: <sql>: <reason>`; the detail — e.g. `Key (number)=(T-1) is",
     "// duplicated` on a unique index over existing rows — lives on the wrapped",
     "// driver error, so the migration_failed line must walk to it.",
     "function bootMigrationError(err: unknown): string {",
@@ -3226,6 +3305,8 @@ interface ProjectEntryConfig {
   readonly oidc: boolean;
   readonly hasTimers: boolean;
   readonly hasChannels: boolean;
+  /** The replicas pass completion notices over this binding (`noticeBackplane`). */
+  readonly noticeBackplane?: { csName: string; subject: string };
   readonly hasChannelConsumers: boolean;
   readonly nativePort: number;
   /** A timer tick carried by a channel this deployable binds to a broker is
@@ -3262,6 +3343,9 @@ interface ProjectEntryConfig {
   /** The quoted, schema-qualified access-record table, when the switch gate
    *  records a switch away from the home tenant: boot binds the write. */
   readonly accessRecordTable?: string;
+  /** A tenant can be closed (`hostedClosableRegistry`): every delivery path runs
+   *  behind `dropClosedOrgs`. */
+  readonly dropsClosedOrgs: boolean;
   /** Every database, first one first, when the deployable keeps state in
    *  more than one (`databasesOf`): one connection and one migration run
    *  each, registered in `platform/databases.ts`. */
@@ -3366,6 +3450,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     hasTimers,
     hasChannels,
     hasChannelConsumers,
+    noticeBackplane: backplane,
     timerTicksOverBroker,
     inProcessDispatcherEmitted,
     projectionTeeEmitted,
@@ -3561,6 +3646,11 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     const folded = folding(base, "db", options);
     return hasRealtime ? `${T.realtimeTee}(${folded})` : folded;
   };
+  // Every path an event is delivered on drops a closed tenant's events.
+  const guarded = (dispatcher: string, handle?: string): string =>
+    cfg.dropsClosedOrgs
+      ? `${T.dropClosedOrgs}(${dispatcher}${handle === undefined ? "" : `, ${handle}`})`
+      : dispatcher;
   const raisedDecl = raises
     ? `// What a reactor raises goes out the way a command's events do.
 const raisedOn = (handle: typeof db) => (self: ${TT.DomainEventDispatcher}) =>
@@ -3580,10 +3670,10 @@ const raisedOn = (handle: typeof db) => (self: ${TT.DomainEventDispatcher}) =>
           : `// In-process event dispatcher — shared with the timer scheduler
 // (scheduling.md): tick events dispatch through the same routing sagas use.
 `
-      }${raisedDecl}${readsInProcessEvents ? `const inProcessEvents = ${sharedExpr()};\n` : ""}${
+      }${raisedDecl}${readsInProcessEvents ? `const inProcessEvents = ${guarded(sharedExpr())};\n` : ""}${
         consumerTwin
           ? `// The broker consumer's instance: a failing fold fails the delivery.
-const consumedEvents = ${sharedExpr(", { propagateFailures: true }")};
+const consumedEvents = ${guarded(sharedExpr(", { propagateFailures: true }"))};
 `
           : ""
       }${
@@ -3595,11 +3685,11 @@ const consumedEvents = ${sharedExpr(", { propagateFailures: true }")};
                 ? "The\n// instance above keeps throwing: the relay / consumers / scheduler retry on it."
                 : "The\n// relay's own chain keeps throwing, so the relay retries on it."
             }
-const requestEvents = ${
+const requestEvents = ${guarded(
               hasRealtime
                 ? `${T.realtimeTee}(${folding(inProcessOpts("db", "isolateReactorFailures: true"))})`
-                : folding(inProcessOpts("db", "isolateReactorFailures: true"))
-            };
+                : folding(inProcessOpts("db", "isolateReactorFailures: true")),
+            )};
 `
           : ""
       }${
@@ -3615,7 +3705,13 @@ const inProcessBroker = opts.infra === "in-process" ? ${T.createInProcessTranspo
 const channelTransports = ${T.createChannelTransports}(
   opts.channelTransport ?? (inProcessBroker && (() => inProcessBroker)),
 );
-`
+${
+  backplane
+    ? // Before the port opens: a notice published ahead of the subscription
+      // would not come back to this replica.
+      `await ${ref(tsNamed(NODE_MODULES.realtime, "connectNoticeBackplane"))}(channelTransports.get(${JSON.stringify(backplane.csName)})!, ${JSON.stringify(backplane.subject)});\n`
+    : ""
+}`
           : ""
       }const app = ${
         hasChannels
@@ -3645,8 +3741,10 @@ ${
 // local chain.
 const stopOutboxRelay = ${T.startOutboxRelay}(db, ${
           usingMikro
-            ? `${T.channelPublishTee}(channelTransports, inProcessEvents, { fromRelay: true })`
-            : `(handle) => ${T.channelPublishTee}(channelTransports, ${inProcessChain("handle")}, { fromRelay: true })`
+            ? guarded(
+                `${T.channelPublishTee}(channelTransports, inProcessEvents, { fromRelay: true })`,
+              )
+            : `(handle) => ${guarded(`${T.channelPublishTee}(channelTransports, ${inProcessChain("handle")}, { fromRelay: true })`, "handle")}`
         });
 `
       : cfg.databases
@@ -3658,15 +3756,17 @@ const relayStops = ${T.DATABASES}.map(({ name }) =>
     usingMikro
       ? // The mikroorm relay dispatches after its pass commits, on the
         // database's own connection.
-        `${T.startOutboxRelay}(${T.databaseHandle}(name), ${inProcessChain(`${T.databaseHandle}(name)`)})`
-      : `${T.startOutboxRelay}(${T.databaseHandle}(name), (handle) => ${inProcessChain(`${T.ownedBy}(name, handle)`)})`
+        `${T.startOutboxRelay}(${T.databaseHandle}(name), ${guarded(inProcessChain(`${T.databaseHandle}(name)`))})`
+      : `${T.startOutboxRelay}(${T.databaseHandle}(name), (handle) => ${guarded(inProcessChain(`${T.ownedBy}(name, handle)`), "handle")})`
   },
 );
 const stopOutboxRelay = (): void => {
   for (const stopRelay of relayStops) stopRelay();
 };\n`
         : `const stopOutboxRelay = ${T.startOutboxRelay}(db, ${
-            usingMikro ? "inProcessEvents" : `(handle) => ${inProcessChain("handle")}`
+            usingMikro
+              ? "inProcessEvents"
+              : `(handle) => ${guarded(inProcessChain("handle"), "handle")}`
           });\n`
     : ""
 }${
@@ -3915,6 +4015,19 @@ function renderDockerfileTs(copyMigrations: boolean): string {
   );
 }
 
+/** Fails the build at once when the registry's TLS certificate cannot be
+ *  verified, which is what a TLS-intercepting proxy with no CA in `certs/`
+ *  looks like.  npm retries that error like a network fault, so the retry flags
+ *  turn it into a silent wait of many minutes.  Any other outcome (an HTTP
+ *  status, a refused connection, a timeout) passes: npm rides those out.
+ *  `NODE_USE_ENV_PROXY` sends the probe through the proxy npm uses.
+ *  `docker/dockerfile.hbs` carries the same step (`test/system/npm-tls-check.test.ts`). */
+const NPM_TLS_CHECK_BLOCK = `# npm retries a TLS certificate error like a network fault, which looks like a
+# hang.  Check the registry's certificate first, so a build behind a
+# TLS-intercepting proxy fails at once and says what to do.
+RUN NODE_USE_ENV_PROXY=1 node -e "const url = process.argv[1]; setTimeout(() => process.exit(0), 20000); fetch(url).then(() => process.exit(0), (e) => { const code = String(e.cause?.code); if (!/CERT|ISSUER|SIGNATURE/.test(code)) process.exit(0); console.error('npm cannot verify the TLS certificate of ' + url + ' (' + code + '). Behind a TLS-intercepting proxy, copy its CA certificate (*.crt) into certs/ and build again.'); process.exit(1); })" "$(npm config get registry)"
+`;
+
 const DOCKERFILE_TS_TEMPLATE = `# syntax=docker/dockerfile:1
 # Auto-generated.
 
@@ -3927,7 +4040,7 @@ COPY certs/ /usr/local/share/ca-certificates/
 RUN cat /usr/local/share/ca-certificates/*.crt 2>/dev/null >> /etc/ssl/cert.pem || true
 ENV NODE_EXTRA_CA_CERTS=/etc/ssl/cert.pem NPM_CONFIG_CAFILE=/etc/ssl/cert.pem
 COPY package.json ./
-# Use plain "npm install" rather than "npm ci": the generator emits no
+${NPM_TLS_CHECK_BLOCK}# Use plain "npm install" rather than "npm ci": the generator emits no
 # package-lock.json so npm ci exits with EUSAGE.  --no-audit --no-fund
 # keeps the build log clean and skips two registry round-trips.  The fetch-retry flags ride out a transient
 # ECONNRESET from the registry instead of failing the whole image build.

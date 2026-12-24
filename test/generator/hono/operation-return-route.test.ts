@@ -64,7 +64,7 @@ describe("hono routes — exception-less operation returns (spike)", () => {
     // RFC-7807 problem+json with the stdlib-derived status / title / type URI
     // and the error payload's own fields riding along.
     expect(r).toContain('"content-type": "application/problem+json"');
-    expect(r).toMatch(/httpCtx\.json\(\{ \.\.\.handlerResult,[^}]*status: 404/);
+    expect(r).toMatch(/c\.json\(\{ \.\.\.handlerResult,[^}]*status: 404/);
     expect(r).toContain('type: "/errors/not-found"');
     expect(r).toContain('title: "Not Found"');
     // NotFound's stdlib default status is declared as a problem+json response.
@@ -76,7 +76,7 @@ describe("hono routes — exception-less operation returns (spike)", () => {
   it("returns the success variant as HTTP 200", async () => {
     const r = await apiRoutes();
     expect(r).toContain(
-      "return httpCtx.json(handlerResult as unknown as z.infer<typeof OrderOrNotFoundSuccess>, 200);",
+      "return c.json(handlerResult as unknown as z.infer<typeof OrderOrNotFoundSuccess>, 200);",
     );
   });
 });

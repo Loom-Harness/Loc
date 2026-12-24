@@ -13,7 +13,7 @@ import { externFrameOwner, frameForm, frameKey, subframeKey } from "../../ir/pla
 import type { ComponentIR, ExprIR, FrameIR, ParamIR, UiIR } from "../../ir/types/loom-ir.js";
 import { emissionSink } from "../../util/emission-sink.js";
 import { hatchStub } from "../../util/hatch.js";
-import { upperFirst } from "../../util/naming.js";
+import { snake, upperFirst } from "../../util/naming.js";
 import {
   externFramePropsAlias,
   externFramePropsPath,
@@ -24,10 +24,12 @@ import {
 } from "../_frontend/extern-shim.js";
 import { frameKeyPrefix, subframeKeyPrefix } from "../_frontend/frame-key.js";
 import type { LoadedPack } from "../_packs/loader.js";
+import { storeHookName } from "../_walker/js-target-helpers.js";
 import { namedArgValue } from "../_walker/shared/args.js";
 import { walkBodyToTsx } from "./body-walker.js";
 import { hostKey, type SubframedRoutes } from "./pages-emitter.js";
 import type { ImportVM } from "./templating/view-models.js";
+import { renderStoreWiring } from "./walker/page-shell.js";
 
 interface WalkedSlot {
   jsx: string;
@@ -37,6 +39,8 @@ interface WalkedSlot {
   /** A gated `NavLink` reads the session user the host must bind. */
   usesCurrentUser: boolean;
   usedUserComponents: Set<string>;
+  /** Store members read or written, which the host binds. */
+  usedStores: Map<string, Set<string>>;
 }
 
 function walkSlot(
@@ -46,26 +50,41 @@ function walkSlot(
   i18nPrefix: string | undefined,
   navGates: ReadonlyMap<string, ExprIR> = new Map(),
 ): WalkedSlot {
-  const { tsx, imports, usesNavigate, usesRouterLink, usesCurrentUser, usedUserComponents } =
-    walkBodyToTsx(
-      body,
-      pack,
-      new Set(),
-      new Set(),
-      userComponents,
-      [],
-      new Map(),
-      undefined,
-      new Map(),
-      new Map(),
-      new Map(),
-      new Set(),
-      new Set(),
-      false,
-      i18nPrefix,
-      navGates,
-    );
-  return { jsx: tsx, imports, usesNavigate, usesRouterLink, usesCurrentUser, usedUserComponents };
+  const {
+    tsx,
+    imports,
+    usesNavigate,
+    usesRouterLink,
+    usesCurrentUser,
+    usedUserComponents,
+    usedStores,
+  } = walkBodyToTsx(
+    body,
+    pack,
+    new Set(),
+    new Set(),
+    userComponents,
+    [],
+    new Map(),
+    undefined,
+    new Map(),
+    new Map(),
+    new Map(),
+    new Set(),
+    new Set(),
+    false,
+    i18nPrefix,
+    navGates,
+  );
+  return {
+    jsx: tsx,
+    imports,
+    usesNavigate,
+    usesRouterLink,
+    usesCurrentUser,
+    usedUserComponents,
+    usedStores: usedStores ?? new Map(),
+  };
 }
 
 /** One walked frame: its JSX (the `Frame` call, with the routed page in its
@@ -81,6 +100,8 @@ export interface WalkedFrame {
   usesCurrentUser: boolean;
   imports: Map<string, Set<string>>;
   usedUserComponents: Set<string>;
+  /** The layout's store selector bindings, one `const` line each. */
+  storeDecls: string;
 }
 
 export function walkFrames(
@@ -144,6 +165,7 @@ function externFrameLayout(frame: FrameIR): WalkedFrame {
     usesCurrentUser: false,
     imports: new Map([[externFrameWrapperFromPages(wrapper), new Set([wrapper])]]),
     usedUserComponents: new Set(),
+    storeDecls: "",
   };
 }
 
@@ -290,6 +312,12 @@ function walkMarkup(
     imports.set(from, new Set([...(imports.get(from) ?? []), ...symbols]));
   }
   for (const name of notFoundSlot?.usedUserComponents ?? []) usedUserComponents.add(name);
+  // A store a region reads is bound by the layout; the walker names the local
+  // and leaves the selector to its host.
+  const stores = renderStoreWiring(body.usedStores, "../");
+  for (const storeName of body.usedStores.keys()) {
+    imports.set(`../stores/${snake(storeName)}`, new Set([storeHookName(storeName)]));
+  }
   return {
     name: layoutName(key, kind),
     key,
@@ -301,6 +329,7 @@ function walkMarkup(
     usesCurrentUser: body.usesCurrentUser,
     imports,
     usedUserComponents,
+    storeDecls: stores.decls,
   };
 }
 

@@ -149,7 +149,7 @@ describe("phoenix computes derived values off the loaded struct (U1/U2)", () => 
     expect(detail).not.toMatch(/@data\.(display|is_open)\b/);
     const list = file(files, "app/lib/app_web/live/ticket_list_live.ex");
     expect(list).toContain(
-      '<.link navigate={"/tickets/" <> o.id}><%= (o.number <> " " <> o.subject) %></.link>',
+      '<.link navigate={"/tickets/" <> row.id}><%= (row.number <> " " <> row.subject) %></.link>',
     );
     expect(list).not.toMatch(/o\.display\b|\{"display", :display\}/);
   });

@@ -111,7 +111,7 @@ describe("workflow_failed — the terminal event of a FAILED run", () => {
   it("Hono logs it from the router's onError, naming the workflow off the context", async () => {
     const wf = await fileEndingWith("platform: node", "host/workflows.ts");
     // The command route parks its name on the request context...
-    expect(wf).toContain('httpCtx.set("workflow", "shipOrder");');
+    expect(wf).toContain('c.set("workflow", "shipOrder");');
     // ...and the ONE onError serving every route in the file reads it back, so
     // the failure is attributed without closing over a single workflow.
     expect(wf).toContain('const failedWorkflow = c.get("workflow");');

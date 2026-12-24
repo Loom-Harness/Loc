@@ -30,9 +30,19 @@ import type {
   ExprIR,
   SystemIR,
   TestIR,
+  TestStmtIR,
 } from "../../types/loom-ir.js";
+import { type BodyExclusions, eachContextBody } from "../../util/bodies.js";
 import { isDocumentShaped, resolveDataSourceConfig } from "../../util/resolve-datasource.js";
+import { contextView } from "../../util/tenancy-view.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
+
+/** Both rules read `test` blocks and nothing else. */
+const NOT_A_TEST: BodyExclusions = {
+  expr: "only a `test` block asserts a throw",
+  stmts: "only a `test` block asserts a throw",
+  workflow: "only a `test` block asserts a throw",
+};
 
 export function validateTestThrowShapes(loom: EnrichedLoomModel, diags: LoomDiagnostic[]): void {
   for (const sys of loom.systems) {
@@ -47,7 +57,7 @@ export function validateTestThrowShapes(loom: EnrichedLoomModel, diags: LoomDiag
         const ctx = contexts.get(name);
         if (!ctx || seen.has(ctx.name)) continue;
         seen.add(ctx.name);
-        checkContext(ctx, sys, d.platform, diags);
+        checkContext(ctx, contextView(sys, ctx.name), d.platform, diags);
       }
     }
   }
@@ -59,34 +69,38 @@ function checkContext(
   platform: string,
   diags: LoomDiagnostic[],
 ): void {
-  for (const agg of ctx.aggregates) {
-    for (const test of agg.tests) {
-      for (const s of test.statements) {
-        if (s.kind !== "expect-throws") continue;
-        const plan = rejectionPlan(s);
-        const call = plan.call;
-        if (call.kind !== "method-call" || call.isCollectionOp) continue;
-        const receiver = call.receiverType;
-        if (receiver.kind !== "entity") continue;
-        const owner = ctx.aggregates.find((a) => a.name === receiver.name);
-        const op = owner?.operations.find((o) => o.name === call.member);
-        if (!owner || !op || owner.invariants.length === 0) continue;
-        if (!rejectionNeedsInvariant(plan, op, owner)) continue;
-        if (owner.persistedAs === "eventLog") continue;
-        if (!isDocumentShaped(owner, resolveDataSourceConfig(owner, ctx, sys))) continue;
-        diags.push({
-          severity: "error",
-          code: "loom.test-throw-unsupported",
-          message: diagMessage("loom.test-throw-unsupported", {
-            test: test.name,
-            aggregate: owner.name,
-            operation: op.name,
-            platform,
-          }),
-          source: `${ctx.name}/${agg.name}/${test.name}`,
-          origin: s.origin ?? test.origin,
-        });
-      }
+  const tests: { test: TestIR; stmts: readonly TestStmtIR[]; source: string }[] = [];
+  eachContextBody(ctx, NOT_A_TEST, (b) => {
+    if (b.form === "test" && b.kind === "test" && b.aggregate) {
+      tests.push({ test: b.decl, stmts: b.stmts, source: b.source });
+    }
+  });
+  for (const { test, stmts, source } of tests) {
+    for (const s of stmts) {
+      if (s.kind !== "expect-throws") continue;
+      const plan = rejectionPlan(s);
+      const call = plan.call;
+      if (call.kind !== "method-call" || call.isCollectionOp) continue;
+      const receiver = call.receiverType;
+      if (receiver.kind !== "entity") continue;
+      const owner = ctx.aggregates.find((a) => a.name === receiver.name);
+      const op = owner?.operations.find((o) => o.name === call.member);
+      if (!owner || !op || owner.invariants.length === 0) continue;
+      if (!rejectionNeedsInvariant(plan, op, owner)) continue;
+      if (owner.persistedAs === "eventLog") continue;
+      if (!isDocumentShaped(owner, resolveDataSourceConfig(owner, ctx, sys))) continue;
+      diags.push({
+        severity: "error",
+        code: "loom.test-throw-unsupported",
+        message: diagMessage("loom.test-throw-unsupported", {
+          test: test.name,
+          aggregate: owner.name,
+          operation: op.name,
+          platform,
+        }),
+        source,
+        origin: s.origin ?? test.origin,
+      });
     }
   }
 }
@@ -107,41 +121,38 @@ const NOT_A_CALL: ReadonlySet<ExprIR["kind"]> = new Set([
  *  subject is evaluated, never called.  Refused on every target, in every tier,
  *  rather than emitted as an assertion that can only fail. */
 function checkThrowSubjects(ctx: EnrichedBoundedContextIR, diags: LoomDiagnostic[]): void {
-  const owners: { owner: string; tests: readonly TestIR[] }[] = [
-    { owner: ctx.name, tests: ctx.tests },
-    ...ctx.aggregates.map((a) => ({ owner: `${ctx.name}/${a.name}`, tests: a.tests })),
-    ...ctx.valueObjects.map((v) => ({ owner: `${ctx.name}/${v.name}`, tests: v.tests })),
-    ...ctx.domainServices.map((d) => ({ owner: `${ctx.name}/${d.name}`, tests: d.tests })),
-  ];
-  for (const { owner, tests } of owners) {
-    for (const test of tests) {
-      for (const s of test.statements) {
-        if (s.kind !== "expect-throws") continue;
-        const { call } = rejectionPlan(s);
-        const returned = onlyReturnsError(call, ctx);
-        if (returned) {
-          diags.push({
-            severity: "error",
-            code: "loom.test-throw-returned-error",
-            message: diagMessage("loom.test-throw-returned-error", {
-              test: test.name,
-              operation: returned.operation,
-              errors: returned.errors.join(", "),
-            }),
-            source: `${owner}/${test.name}`,
-            origin: s.origin ?? test.origin,
-          });
-          continue;
-        }
-        if (!NOT_A_CALL.has(call.kind)) continue;
+  const tests: { test: TestIR; stmts: readonly TestStmtIR[]; source: string }[] = [];
+  eachContextBody(ctx, NOT_A_TEST, (b) => {
+    if (b.form === "test" && b.kind === "test")
+      tests.push({ test: b.decl, stmts: b.stmts, source: b.source });
+  });
+  for (const { test, stmts, source } of tests) {
+    for (const s of stmts) {
+      if (s.kind !== "expect-throws") continue;
+      const { call } = rejectionPlan(s);
+      const returned = onlyReturnsError(call, ctx);
+      if (returned) {
         diags.push({
           severity: "error",
-          code: "loom.test-throw-not-a-call",
-          message: diagMessage("loom.test-throw-not-a-call", { test: test.name }),
-          source: `${owner}/${test.name}`,
+          code: "loom.test-throw-returned-error",
+          message: diagMessage("loom.test-throw-returned-error", {
+            test: test.name,
+            operation: returned.operation,
+            errors: returned.errors.join(", "),
+          }),
+          source,
           origin: s.origin ?? test.origin,
         });
+        continue;
       }
+      if (!NOT_A_CALL.has(call.kind)) continue;
+      diags.push({
+        severity: "error",
+        code: "loom.test-throw-not-a-call",
+        message: diagMessage("loom.test-throw-not-a-call", { test: test.name }),
+        source,
+        origin: s.origin ?? test.origin,
+      });
     }
   }
 }
