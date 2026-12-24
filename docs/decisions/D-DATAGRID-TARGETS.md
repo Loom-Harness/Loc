@@ -1,5 +1,7 @@
 # D-DATAGRID-TARGETS — a target hosts `DataGrid` only if it can host TanStack
 
+**Reference:** [ch 16 § `Table`, `Column` and `DataGrid`](../language-reference/16-ui-walker-primitives.md#table-column-and-datagrid)
+
 **Status:** PINNED.
 
 **Problem.** `DataGrid` (M-T1.1 slice 10) is not a markup mapping. It is a

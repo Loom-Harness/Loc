@@ -1,5 +1,7 @@
 # D-DECL-HEADER — one declaration header: `is` capabilities, `has` macros
 
+**Reference:** [ch 22 § The declaration header](../language-reference/22-macros.md#the-declaration-header), [ch 11 § Declaration header](../language-reference/11-capabilities-filters-stamps.md#declaration-header)
+
 **Status:** PINNED.
 
 **Problem.** A declaration listed what it was made of through two spellings

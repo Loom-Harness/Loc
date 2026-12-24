@@ -1,5 +1,7 @@
 # D-CREATE-GATE-ORDER — wire validation (422) precedes a lifecycle create gate (403) on every backend
 
+**Reference:** [ch 06 § The refusal order](../language-reference/06-behavior-and-statements.md#the-refusal-order)
+
 **Status:** applied on all five backends.
 
 **Decision.** For a guarded canonical `create` with an INVALID body, every

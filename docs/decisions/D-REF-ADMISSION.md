@@ -1,5 +1,7 @@
 # D-REF-ADMISSION — a request-supplied reference to tenant-owned data resolves under the target's read scope
 
+**Reference:** [ch 02 § Reference admission](../language-reference/02-systems-and-topology.md#reference-admission)
+
 **Status:** owner rulings, 2026-11-13; applied on all five backends.
 
 **Decision.** A persisted `X id` whose target is `tenantOwned` is probed at

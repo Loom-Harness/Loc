@@ -1,5 +1,7 @@
 # D-PAGE-PRIMITIVE-SHADOW — a `component` may not take a walker-primitive name; a `valueObject` may
 
+**Reference:** [ch 15 § `component`](../language-reference/15-ui-pages-structure.md#component--reusable-region-tree)
+
 **Status:** applied — the proposed default took effect 2026-09-24 (merged to `main` 2026-09-22 in #2970; no override recorded by 2026-09-28; flipped by Wave C5 packet 5.0).
 Raised by wave C2 packet 2g (§7.1, "does a user declaration shadow a page
 primitive in a ui body?") and settled by packet 2k on measurement.

@@ -1,5 +1,7 @@
 # D-INHERITED-CAPABILITIES — a capability on an abstract base applies to every subtype
 
+**Reference:** [ch 11 § Propagation](../language-reference/11-capabilities-filters-stamps.md#propagation--context-vs-aggregate-scope), [ch 08 § `abstract aggregate`](../language-reference/08-inheritance-and-polymorphism.md#abstract-aggregate--the-base)
+
 **Status:** PINNED (owner ruling 2026-10-25, epic #3954).
 
 **Question.** `abstract aggregate Vehicle is softDeletable` + `aggregate Car

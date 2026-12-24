@@ -1,5 +1,7 @@
 # D-PRIORITY-ORDER — target gaps and bugs outrank architecture, which outranks new surface area
 
+**Reference:** none — issue triage rule
+
 **Status:** owner directive, 2026-08-10 (restated 2026-08-24 and 2026-09-10).
 
 **Decision.** Gaps in implementations (a feature missing on a target) and bugs

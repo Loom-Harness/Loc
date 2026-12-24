@@ -1,5 +1,7 @@
 # D-PHOENIX-TRANSPORT — Phoenix is the `transport:` value on `platform: elixir`; `phoenixRouter` is a back-compat alias
 
+**Reference:** none — superseded by D-REALIZATION-AXES (the transport axis is removed)
+
 **Status:** PINNED. (Depends on **D-ELIXIR-PLATFORM** and **D-REALIZATION-AXES**;
 spec in `proposals/elixir-platform-rename.md`.)
 

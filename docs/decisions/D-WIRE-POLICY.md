@@ -1,5 +1,7 @@
 # D-WIRE-POLICY — a request refusal's status, body and stage come from one IR fact
 
+**Reference:** [ch 14 § Request refusals](../language-reference/14-apis-storage-resources-channels.md#request-refusals)
+
 **Status:** PINNED (owner rulings 2026-10-21 on #3880, #3881, #3508, #3504,
 #3721; fact landed for #3593 item 4).
 

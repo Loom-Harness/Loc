@@ -1,5 +1,7 @@
 # D-INDEX-INFRA — manual performance indexes live on the storage binding, not the aggregate
 
+**Reference:** [ch 14 § Manual indexes](../language-reference/14-apis-storage-resources-channels.md#manual-indexes)
+
 **Status:** PINNED.
 
 **Problem.** Domain uniqueness is a `unique (...)` invariant on the aggregate, but

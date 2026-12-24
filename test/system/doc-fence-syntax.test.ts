@@ -53,7 +53,7 @@ const ADOPTER_DOCS: readonly RegExp[] = [
 ];
 
 /** The number of fences that carry an opt-out marker.  Exact, both ways. */
-const OPT_OUT_CEILING = 4;
+const OPT_OUT_CEILING = 3;
 
 /** The codes that name a removed or later-version form. */
 const REMOVED_FORM = /^loom\.(removed-[a-z-]+|api-from-removed|workflow-steps-later-version)$/;

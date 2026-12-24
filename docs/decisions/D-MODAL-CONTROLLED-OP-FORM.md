@@ -1,5 +1,7 @@
 # D-MODAL-CONTROLLED-OP-FORM — `Modal { open:, OperationForm }` is a supported shape and `open:` must be honoured
 
+**Reference:** none — not built (React, Vue, Svelte and Flutter still refuse the controlled shape, as ch 16 says)
+
 **Status:** applied — the proposed default took effect 2026-09-24 (merged to `main` 2026-09-22 in #2970; no override recorded by 2026-09-28; flipped by Wave C5 packet 5.0).
 Raised by wave C2 packet 2g (§1), which measured the row and asked for a ruling
 before building; re-measured and ruled by packet 2k.

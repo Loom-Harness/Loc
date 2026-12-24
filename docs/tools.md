@@ -157,7 +157,7 @@ that may declare per-file `import "./path"` statements at the top.
 The CLI walks the import graph transitively, registers every
 reachable document with the Langium workspace, and produces a single
 project from the merged model.  See
-[`language.md`](language.md#multi-file-projects-import-and-root-level-shared-types)
+[`import` / multi-file source](language-reference/01-lexical-structure.md#import--multi-file-source)
 for the language surface; the original design rationale is preserved
 at [`plans/multi-file-source.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/multi-file-source.md).
 
@@ -1399,7 +1399,7 @@ Every `web` deployable ships a Playwright suite under `<deployable>/e2e/`:
 The DSL `test e2e "..." against <web-deployable> { … }` form lowers
 to a Playwright spec (`<System>.ui.spec.ts`) routing every
 `ui.<aggregate>.<verb>(...)` call through the page objects above —
-see [`language.md`](language.md#ui-e2e-tests-against-a-frontend-deployable).
+see [Testing § Against a frontend](language-reference/18-testing.md#against-a-frontend--playwright-over-page-objects).
 
 Page-object classes are derived directly from the IR.  Per aggregate:
 

@@ -1,5 +1,7 @@
 # D-DEFAULT-DENY-LIST-WARN — under `denyByDefault` an ungated list read is an error; a cross-context policy call is a named error
 
+**Reference:** [ch 17 § `requires` — the authorization gate (HTTP 403)](../language-reference/17-auth.md#requires--the-authorization-gate-http-403), [ch 17 § Named `policy` functions](../language-reference/17-auth.md#named-policy-functions)
+
 **Status:** ruled by the owner (eval closure review 2026-09-28, rulings D5 and
 D9; items 22 and 39).
 

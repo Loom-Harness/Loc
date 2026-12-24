@@ -1,5 +1,7 @@
 # D-WHEN-GATE-DOMAIN — the `when` state gate is a domain-method property, not an HTTP-edge one
 
+**Reference:** [ch 06 § Guards — `requires` (403) vs `when` (409) vs `precondition` (422)](../language-reference/06-behavior-and-statements.md#guards--requires-403-vs-when-409-vs-precondition-422)
+
 **Status:** PINNED.
 
 **Problem.** `operation cancel() when <pred>` (criterion.md use site 2, the

@@ -1,5 +1,7 @@
 # D-FAILURE-MODEL — Loom has no exceptions: each failure kind has one construct, and an expected failure is a value the caller must handle
 
+**Reference:** [ch 06 § `return` — the exception-less outcome](../language-reference/06-behavior-and-statements.md#return--the-exception-less-outcome), [ch 13 § Expected failures](../language-reference/13-workflows.md#expected-failures)
+
 **Status:** PINNED (owner rulings 2026-10-25 on #4134, #4146, #3951, #3916;
 parent #4120).
 

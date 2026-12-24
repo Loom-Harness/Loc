@@ -34,7 +34,7 @@ A larger worked model: [`examples/acme.ddd`](../examples/acme.ddd) and its
 | [`target-language.md`](target-language.md) | You want the language Loom is heading to: every construct, marked as working today, changing, or coming. |
 | [`how-do-i.md`](how-do-i.md) | You know what you need and not what it is called: an index from a need to the construct that does it. |
 | [`boundaries.md`](boundaries.md) | You want to know where Loom stops: what is left to other systems, the deliberate limits of the language, and what is on the way. |
-| [`language.md`](language.md) | You're writing or reading `.ddd` source.  Declarations, types, expressions, statements, validation rules. |
+| [`language-reference/`](language-reference/README.md) | You're writing or reading `.ddd` source: every construct, with the code it generates. [`language.md`](language.md) is the short entry page. |
 | [`page-metamodel.md`](page-metamodel.md) | You're writing `ui` / `page` / `component` blocks. |
 | [`customization-gradient.md`](customization-gradient.md) | You want the path from a fully-scaffolded UI to a fully hand-written one — override-by-name, unfold, and mixing rungs per page. The "no-code → no excuses" walkthrough. |
 | [`architecture.md`](architecture.md) | You want to know how `module`, `deployable`, `api`, `storage`, and `ui` compose into a runnable system. |

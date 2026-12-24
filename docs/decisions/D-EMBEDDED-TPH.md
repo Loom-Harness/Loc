@@ -1,5 +1,7 @@
 # D-EMBEDDED-TPH — a `shape: embedded` concrete of a `sharedTable` base is forced to `ownTable`, like the other two non-relational shapes
 
+**Reference:** [ch 08 § `sharedTable` beats the binding's `shape:`](../language-reference/08-inheritance-and-polymorphism.md#sharedtable-beats-the-bindings-shape)
+
 **Status:** applied — the proposed default took effect 2026-09-16 (merged to `main` 2026-09-14 in #2907; no override recorded by 2026-09-28; flipped by Wave C5 packet 5.0).
 
 **Question.** `shape: embedded` × TPH (`inheritanceUsing: sharedTable`) does not

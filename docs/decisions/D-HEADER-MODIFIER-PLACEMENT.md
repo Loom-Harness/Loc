@@ -1,5 +1,7 @@
 # D-HEADER-MODIFIER-PLACEMENT — aggregate header modifiers are placed by meaning: the prefix says what it is, the header region how it is realized
 
+**Reference:** [ch 03 § `aggregate`](../language-reference/03-domain-modeling.md#aggregate)
+
 **Status:** applied (see the comment on the aggregate header in
 `src/language/ddd.langium`).
 

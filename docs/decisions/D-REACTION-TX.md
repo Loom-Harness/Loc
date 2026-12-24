@@ -1,5 +1,7 @@
 # D-REACTION-TX — every reaction runs in one transaction
 
+**Reference:** [ch 13 § `transactional` & isolation](../language-reference/13-workflows.md#transactional--isolation), [ch 06 § Choosing a callable kind](../language-reference/06-behavior-and-statements.md#choosing-a-callable-kind)
+
 **Status:** decided by the owner, 2026-11-16.
 
 **Question.** A reactor (`on(e: X)`) or an event-triggered `create(e: X) by …`

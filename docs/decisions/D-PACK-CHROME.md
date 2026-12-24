@@ -1,5 +1,7 @@
 # D-PACK-CHROME — how a design pack makes its own strings translatable
 
+**Reference:** none — design-pack authoring (pack.json), not model language
+
 **Status:** PINNED.
 
 **Decision.** **A pack DECLARES its chrome in `pack.json`; the toolchain

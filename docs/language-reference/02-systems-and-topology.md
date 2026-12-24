@@ -4,11 +4,11 @@ The outermost shells: a `system` groups `subdomain`s and `context`s (the pure do
 
 > **Grammar:** `System`, `SystemMember`, `Subdomain`, `BoundedContext`, `Deployable`, `UiSugarBinding` / `UiComposeBinding`, `Platform`, `Framework`, `DesignPack`, `ThemeBlock`, `I18nBlock`, `TenancyBlock` · **Validators:** `checkDeployable` / `checkDeployablePlatform` / `checkDeployableRealizationAxes` (`src/language/validators/deployable.ts`) — `loom.ui-binding-unmountable-platform`, `loom.ui-framework-unhostable`, `loom.<framework>-deployable-missing-ui`, `loom.platform-knob-out-of-menu`; `loom.top-level-domain-needs-single-system`, `loom.duplicate-theme-block` (`composition.ts`); `checkTheme` + `loom.a11y-theme-contrast` (`ui.ts`, `a11y.ts`); `checkI18nBlock` — `loom.i18n-source-invalid`, `loom.i18n-duplicate` (`ui.ts`, `ddd-validator.ts`); `loom.duplicate-host-port`, `loom.duplicate-service-slug`, `loom.channelsource-unbound`, `loom.deployable-channel-unrelated`, `loom.file-field-needs-object-storage` (`src/ir/validate/checks/system-checks.ts`); `loom.tenancy-*` (`tenancy.ts`) · **Docs:** [`../architecture.md`](../architecture.md), [`../platforms.md`](../platforms.md), [`../design-packs.md`](../design-packs.md), [`../tenancy.md`](../tenancy.md), [`../channels.md`](../channels.md)
 
-Everything below was generated from one scratch system (`system Shop` — one `Orders` context served by five backend deployables, one per platform, plus a React, a Feliz and a Flutter frontend) via `node bin/cli.js generate system shop.ddd -o out`. The compose stanzas and directory trees are excerpted verbatim from that run.
+The compose stanzas and directory trees below are excerpts of real `node bin/cli.js generate system shop.ddd -o out` output for a `system Shop` with one `Orders` context, generated per backend platform, with React, Feliz and Flutter frontends.
 
 ## `system`
 
-`'system' name=ID '{' members* '}'` — the top-level deployment grouping. Its member vocabulary (`SystemMember`) is: `subdomain`, `context`, `deployable`, `storage`, `resource`, `channelSource`, `timerSource`, `api`, `ui`, `theme`, `i18n`, `user`, a service principal `user Name { role: … }`, `roles`, `auth`, `capability`, a top-level `function`, and `test e2e`. Most of these are *also* admissible at file top level and fold into the project's single `system`; the exception that only parses **inside** `system { … }` is `timerSource`. Tenancy is declared in a subdomain (see [Tenancy](#tenancy-using-registry)).
+`'system' name=ID '{' members* '}'` — the top-level deployment grouping. Its member vocabulary (`SystemMember`) is: `subdomain`, `context`, `deployable`, `storage`, `resource`, `channelSource`, `timerSource`, `api`, `ui`, `theme`, `i18n`, `user`, a service principal `user Name { role: … }`, `roles`, `auth`, `capability`, a top-level `function`, and `test e2e`. Most of these are *also* admissible at file top level and fold into the project's single `system`; `timerSource`, `roles`, `i18n` and a service principal parse only **inside** `system { … }`. Tenancy is declared in a subdomain (see [Tenancy](#tenancy-using-registry)).
 
 ```ddd
 system Shop {
@@ -21,9 +21,23 @@ system Shop {
 }
 ```
 
-**One `system` per project.** The composition validator (`src/language/validators/composition.ts`) folds every top-level `subdomain` / `context` / `deployable` / `ui` / … into the project's single system; when the import graph declares zero or more than one `system { … }` and there is anything to fold, every foldable top-level declaration is flagged with `loom.top-level-domain-needs-single-system`. This is what lets you split one-file-per-subdomain with the deployment in its own file (see [implicit-system-composition](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/implicit-system-composition.md)). The system may be *just* a name plus deployment declarations.
+**One `system` per project.** The composition validator (`src/language/validators/composition.ts`) folds every top-level `subdomain` / `context` / `deployable` / `ui` / … into the project's single system. An import graph with two or more `system { … }` blocks is `loom.multiple-systems`; a top-level `subdomain` or deployment member in a project with no `system` is `loom.top-level-domain-needs-single-system`. This is what lets you split one-file-per-subdomain with the deployment in its own file (see [implicit-system-composition](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/implicit-system-composition.md)). The system may be *just* a name plus deployment declarations.
 
 A project with **no** `system` block still parses and validates, but generates nothing: code is emitted per deployable, so `generate system` fails on it with a hint showing the `system` + `deployable` lines to add.
+
+| System member | What it declares | Reference |
+|---|---|---|
+| `subdomain`, `context` | the domain | [below](#subdomain--context) |
+| `deployable` | a shippable backend or frontend project | [below](#deployable) |
+| `storage`, `resource`, `channelSource` | physical stores and the bindings of contexts and channels to them | [14 · APIs, storage, resources & channels](14-apis-storage-resources-channels.md) |
+| `timerSource` | a cron or cadence tick that raises an event | [13 · Workflows](13-workflows.md) |
+| `api` | an API contract over a subdomain | [14 · APIs](14-apis-storage-resources-channels.md) |
+| `ui` | pages, components, stores, areas and the frame | [15 · UI](15-ui-pages-structure.md) |
+| `theme`, `i18n` | design tokens, source language | [`theme`](#theme), [`i18n`](#i18n) |
+| `user`, `auth`, `roles`, `user Name { role: … }` | JWT claim shape, OIDC configuration, role catalogue, service principal | [17 · Auth](17-auth.md) |
+| `capability` | a mixin applied with `is` | [11 · Capabilities](11-capabilities-filters-stamps.md) |
+| `function` | an ambient expression-form helper | [7 · Functions](07-invariants-derived-functions.md) |
+| `test e2e` | an end-to-end test against a deployable | [18 · Testing](18-testing.md) |
 
 No generated tab: `system` is a container; its members emit, it does not.
 
@@ -53,9 +67,35 @@ subdomain Sales {
 }
 ```
 
-The split matters for the deployment layer: deployables reference **contexts** (`contexts: [Orders]`), and an `api … from Sales` derives its contract from a **subdomain**. A `context` name must be unique across the whole project; cross-context aggregate references must spell out `X id` (a bare type ref only resolves within the same context), and a declaration of another context is named with its context ([Foreign names](#foreign-names)).
+A `context` may also stand directly in a `system`, or at the file root; it then belongs to an implicit `_default` subdomain.
 
-No generated tab on its own — the domain inside a context is the subject of [Aggregates & domain model](03-domain-modeling.md). What this chapter shows is how that context is *shipped*.
+```ddd
+system Shop {
+  context Notes { aggregate Note is optimisticallyConcurrent, has crud { text: string } }   // no subdomain
+}
+```
+
+The split matters for the deployment layer: deployables reference **contexts** (`contexts: [Orders]`), and an `api … has routes(of: Sales)` derives its contract from a **subdomain**. A `context` name must be unique across the whole project; cross-context aggregate references must spell out `X id` (a bare type ref only resolves within the same context), and a declaration of another context is named with its context ([Foreign names](#foreign-names)).
+
+### What a context holds
+
+Declarations may appear in any order.
+
+| Declaration | Reference |
+|---|---|
+| `enum`, `valueObject`, `aggregate` (with `entity` parts), `event`, `unique (…)` | [3 · Domain modeling](03-domain-modeling.md) |
+| `abstract aggregate`, `extends` | [8 · Inheritance](08-inheritance-and-polymorphism.md) |
+| `payload`, `command`, `query`, `response`, `error`, named unions | [9 · Payloads & unions](09-payloads-and-unions.md) |
+| `commandHandler`, `queryHandler` | [3 · Domain modeling](03-domain-modeling.md#commandhandler--queryhandler), [6 · Behavior](06-behavior-and-statements.md) |
+| `criterion`, `retrieval`, `projection` | [10 · Repositories & queries](10-repositories-and-queries.md) |
+| `capability`, `filter`, `stamp` | [11 · Capabilities, filters & stamps](11-capabilities-filters-stamps.md) |
+| `workflow` | [13 · Workflows](13-workflows.md) |
+| `channel` | [14 · Channels](14-apis-storage-resources-channels.md#channel--channelsource) |
+| `policy` (rules, read gates, named policy functions) | [17 · Auth](17-auth.md) |
+| `test … for <Subject>` | [18 · Testing](18-testing.md) |
+| `domainService`, `seed` | [23 · Domain services & seeds](23-domain-services-and-seeds.md) |
+
+No generated tab on its own — what this chapter shows is how a context is *shipped*.
 
 ### Foreign names
 
@@ -127,6 +167,21 @@ export interface OrderPlaced {
 }
 ```
 
+A deployable need not host the context that declares a type. When something it hosts (a field, a parameter, a hosted value object's or event's field, …) names another context's `published` value object or enum, or the id of another context's aggregate, every backend declares that type itself, only the ones the hosted surface reaches:
+
+```ddd
+context Shared { published enum Priority { Low, High } }
+context Orders { aggregate Order is optimisticallyConcurrent, has crud { priority: Shared.Priority } }
+// deployable a { platform: node, contexts: [Orders], … }   — Shared is not hosted
+```
+
+```ts
+// node — kernel/value-objects.ts
+export type Priority = "Low" | "High";
+```
+
+A *stored* `X id` whose aggregate the deployable does not host is a different matter: the save cannot check it, and it is `loom.tenancy-ref-unresolvable` ([Reference admission](#reference-admission)). Host `X`'s context beside it, or declare the field `unchecked` (`customer: Customers.Customer id unchecked`).
+
 A published declaration carries only built-ins, ids, root-level types and published types. A field, a list or optional element, or a union arm naming a type its context keeps internal is refused:
 
 ```
@@ -151,7 +206,7 @@ Deployable:
   '}'
 ```
 
-A `deployable` is one shippable project. `platform:` is the lead clause (and the only required one); every other clause is **order-independent**. A backend deployable lists the `contexts:` it hosts, the `dataSources:` binding those contexts to physical storage (plus `channels:` for broker-transported events — [Channels](14-apis-storage-resources-channels.md#channel--channelsource)), and the `serves:` api contracts it exposes. `serves:` is required on a backend deployable (`loom.serves-required`); one that serves no api (a consumer or listener) writes `serves: none`. A frontend deployable `targets:` a backend (inheriting its module set), mounts a `ui:`, and names its `design:` pack (required on every deployable that renders a ui, `loom.design-required`). `port:` is the *host* port published in compose; the container's internal port is the platform default. A project run natively — `npm run dev`, `dotnet run`, `gradle bootRun`, `mix phx.server`, `ng serve` — listens on its `port:` too (a `PORT` env overrides it on the node, vite and Phoenix projects), and a frontend's dev server proxies `/api` to its target backend's `port:`. `auth: required` (backend) / `auth: ui` (frontend) opts into the OIDC layer ([Auth](17-auth.md)); `favicon:` copies an icon into the frontend bundle.
+A `deployable` is one shippable project. `platform:` is the lead clause; every other clause is **order-independent**. A backend deployable lists the `contexts:` it hosts, the `dataSources:` binding those contexts to physical storage (plus `channels:` for broker-transported events — [Channels](14-apis-storage-resources-channels.md#channel--channelsource)), and the `serves:` api contracts it exposes. `serves:` is required on a backend deployable (`loom.serves-required`); one that serves no api (a consumer or listener) writes `serves: none`. A frontend deployable `targets:` a backend (inheriting its module set), mounts a `ui:`, and names its `design:` pack (required on every deployable that renders a ui except `flutter`, `loom.design-required`). One frontend or fullstack deployable may serve several uis with `hosts: [Web, Admin]`, and a subdomain's contexts may be inherited by any number of frontends. `port:` is the *host* port published in compose; the container's internal port is the platform default. A project run natively — `npm run dev`, `dotnet run`, `gradle bootRun`, `mix phx.server`, `ng serve` — listens on its `port:` too (a `PORT` env overrides it on the node, vite and Phoenix projects), and a frontend's dev server proxies `/api` to its target backend's `port:`. `auth: required` (backend) / `auth: ui` (frontend) opts into the OIDC layer ([Auth](17-auth.md)); `favicon:` copies an icon into the frontend bundle.
 
 A context belongs to exactly one backend deployable: its tables, its migrations and its rows live in that deployable's database. A second backend listing the same context in `contexts:` is refused (`loom.deployable-shares-context`); another deployable reads the context through its api or receives its events.
 
@@ -473,6 +528,8 @@ The backend families and what they generate (registered in `src/platform/registr
 | `python` | FastAPI + SQLAlchemy 2 (async) | 8000 | postgres | embeds a SPA |
 | `elixir` | Phoenix + Ecto, LiveView when a `ui:` is mounted — fullstack | 4000 | postgres | LiveView or a SPA |
 
+The host `port:` has a default per platform: `node` 3000, `dotnet` 8080, `python` 8000, `java` 8081, `elixir` 4000; `web` by the framework it renders (`react` 3001, `svelte` 3002, `vue` 3003, `angular` 3004); `feliz` 3005; `flutter` 3006.
+
 These are the only spellings — the legacy aliases (`hono` → `node`, `fastapi` → `python`, `phoenix`/`phoenixLiveView` → `elixir`) were **retired**; writing them is a parse error (`Unexpected 'phoenix'. Expected one of: 'dotnet', 'node', …`). A backend may pin a `family@version` via the `STRING` alternative — `platform: "node@v5"` selects the zod-4 / TS-6 Hono package, which is also what bareword `platform: node` resolves to. `elixir` is dual-natured: it owns a database **and** mounts a `ui:` (Phoenix LiveView), so it is the one *fullstack* platform; `dotnet`, `java` and `python` are backend-only until the deployable declares `ui:`, at which point they embed the referenced SPA bundle under their served static root.
 
 Per-platform output for the same `aggregate Order` is the subject of [Aggregates & domain model](03-domain-modeling.md); here the platform choice is what selects the *whole project shape* shown above.
@@ -760,6 +817,17 @@ system Shop {
 
 The source language names the source catalog (`contracts/messages.de.json`, each frontend's `src/locales/de.json`), the runtime fallback every `t()` lookup lands on, the `<html lang>` of the generated shells, and — on Phoenix — the `.po` tree (`priv/gettext/de/`), gettext's default locale and the CLDR backend's locale. The translator tree's `locales/de/<ns>.json` files then hold *overrides* of the source text rather than translations (see [`../tools.md`](../tools.md#i18n-translator-workflow-ddd-i18n)).
 
+On Phoenix, a ui with an interpolated message or a `DateDisplay` also formats numbers and dates through CLDR in the locale the request negotiated (the `<time datetime>` attribute stays ISO):
+
+```ddd
+body: Stack { Text { `You have {n, number} items` }, DateDisplay { now() } }
+```
+
+```heex
+<%= icu(pgettext("Web.page.Stats.text.qvaet7", "You have \x7Bn, number\x7D items"), [n: @n]) %>
+<time datetime={to_string(DateTime.utc_now())}><%= format_date(DateTime.utc_now()) %></time>
+```
+
 ### Model text: `label(…)` and `plural(…)`
 
 ```
@@ -790,7 +858,7 @@ TenancyEntry: kind=ID 'using' binding=MacroCall;
 TenantSource: 'user' '.' claim=[UserField] | ('header' | 'path') name=STRING;   // deployable `tenant:` clause
 ```
 
-A subdomain member naming the tenant registry: the block lives in the subdomain that declares the registry (`loom.tenancy-block-registry-elsewhere`), a subdomain holds at most one (`loom.tenancy-block-duplicate`), two registries of one system differ in name (`loom.tenancy-registry-duplicate`), and with several tenancies a context names the one it joins, `has multitenancy(Lab)` ([Several tenancies](../tenancy.md#several-tenancies)), and the block writes `is tenantRegistry` on the registry, so the author never marks it. Its entries bind an author's aggregate to a runtime concept: `membership using Member(…)` and `partnership using Partner(…)` (`loom.tenancy-entry-kind`, `loom.tenancy-entry-duplicate`, `loom.tenancy-entry-unknown-aggregate`). How a request names its tenant is the backend deployable's `tenant:` clause — `tenant: user.<claim>` (the token claim, a `string`: `loom.tenant-owned-claim-type`), `tenant: header "<name>"` or `tenant: path "<param>"`; a deployable that serves tenant data without one is `loom.tenancy-tenant-missing`. A context that `has multitenancy` holds tenant data: every aggregate in it is `tenantOwned` (stamped + filtered) and every event carries a tenant. `is tenantOwned` marks one aggregate or event of another context the same way. The registry lives outside a `has multitenancy` context (`loom.tenancy-registry-marked`). Every other aggregate is shared reference data, read by every tenant, with no marker.
+A subdomain member naming the tenant registry: the block lives in the subdomain that declares the registry (`loom.tenancy-block-registry-elsewhere`), a subdomain holds at most one (`loom.tenancy-block-duplicate`), two registries of one system differ in name (`loom.tenancy-registry-duplicate`), and with several tenancies a context names the one it joins, `has multitenancy(Lab)` ([Several tenancies](../tenancy.md#several-tenancies)). The block marks its registry `is tenantRegistry`, so the author never writes that. Its entries bind an author's aggregate to a runtime concept: `membership using Member(…)` and `partnership using Partner(…)` (`loom.tenancy-entry-kind`, `loom.tenancy-entry-duplicate`, `loom.tenancy-entry-unknown-aggregate`). How a request names its tenant is the backend deployable's `tenant:` clause — `tenant: user.<claim>` (the token claim, a `string`: `loom.tenant-owned-claim-type`), `tenant: header "<name>"` or `tenant: path "<param>"`; a deployable that serves tenant data without one is `loom.tenancy-tenant-missing`, and every claim the deployables name must agree (`loom.tenancy-claim-disagreement`). A context that `has multitenancy` holds tenant data: every aggregate in it is `tenantOwned` (stamped + filtered) and every event carries a tenant. `is tenantOwned` marks one aggregate or event of another context the same way. The registry lives outside a `has multitenancy` context (`loom.tenancy-registry-marked`). Every other aggregate is shared reference data, read by every tenant, with no marker.
 
 ```ddd
 system Shop {
@@ -825,6 +893,8 @@ it cannot reach is `loom.tenancy-ref-unresolvable` — an error under
 `enforcement: denyByDefault`, and a warning under `opt` for a tenant-scoped
 target.  See
 [`../tenancy.md` → "Reference admission"](../tenancy.md#reference-admission).
+
+A save probes only the references it sets or changes (a create probes all of them), so a row stays editable for a caller who cannot read what it already points at. A frozen backend probes every reference on every save.
 
 ### `currentTenant` — the operating scope
 
@@ -868,3 +938,35 @@ policy {
 // boot.ts (generated): the switch gate's write
 registerAccessRecorder({ async record(actor, tenant, reason) { /* lock, UPDATE the day's row, else INSERT */ } });
 ```
+
+## `migration` — recording data changes
+
+A `migration "name" { … }` block says what the schema diff cannot: a rename, a value for a new required column, or raw SQL. It stands at the file root or in `system { }`, and `ddd migrate add` records its steps into the migration chain.
+
+| Step | Means |
+| --- | --- |
+| `Order.qty -> quantity` | rename a column, keeping its data |
+| `Order -> PurchaseOrder`, `A.Note -> B.Memo` | rename or move a table |
+| `Status.Draft -> Pending` | rename a stored enum value |
+| `Order.rank := quantity + 1` | backfill a new or newly required column |
+| `sql "…"` / `sql before "…"` | raw Postgres, run once after / before the schema steps |
+| `OrderBoard empty`, `OrderBoard := from … select …` | the initial rows of a new folded projection |
+
+```ddd
+migration "rank" {
+  Order.qty -> quantity
+  Order.rank := quantity + 1
+}
+```
+
+```sql
+-- node — migrations/contexts/Orders/…_orders_rank.sql, then …_rank_concurrent.sql for the backfill
+ALTER TABLE "orders"."order" RENAME COLUMN "qty" TO "quantity";
+ALTER TABLE "orders"."order" ADD COLUMN "rank" INTEGER NULL;
+UPDATE "orders"."order" SET "rank" = ("quantity" + 1) WHERE "rank" IS NULL;
+-- … a NOT VALID check, VALIDATE, then
+ALTER TABLE "orders"."order" ALTER COLUMN "rank" SET NOT NULL;
+```
+
+**Loom generates no down migration**: you roll forward, and recover from a bad migration with a backup and the next migration. The `.sql` backends are forward-only and EF's `Down()` is empty. Ecto migrations are written as `change/0`, so Ecto itself can reverse the plain DDL in them (not a raw `sql` step), and the Phoenix timer migration carries a `down`. Gates, the chain and every step's rules are in [`../migrations.md`](../migrations.md).
+

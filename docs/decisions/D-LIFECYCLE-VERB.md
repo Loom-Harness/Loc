@@ -1,5 +1,7 @@
 # D-LIFECYCLE-VERB — lifecycle URL style default
 
+**Reference:** [ch 14 § `api`](../language-reference/14-apis-storage-resources-channels.md#api)
+
 **Status:** PINNED.
 
 **Decision.** The api surface carries `urlStyle: literal | resource`,

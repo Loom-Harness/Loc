@@ -1,5 +1,7 @@
 # D-FOR-IN-DOMAIN — `for` in a domain body is an honest gap with a successor; `variant-match` and `if let` outside their home are permanent refusals
 
+**Reference:** [ch 06 § `for` & `if let` — workflow bodies only](../language-reference/06-behavior-and-statements.md#for--if-let--workflow-bodies-only)
+
 **Status:** applied — the proposed default took effect 2026-09-13 (merged to `main` 2026-09-11 in #2863; no override recorded by 2026-09-28; flipped by Wave C5 packet 5.0).
 
 **Question.** `for`, `if let` and `variant-match` all parse inside an operation

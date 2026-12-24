@@ -1,5 +1,7 @@
 # D-EXPLICIT-ROUTE-WINS — an explicit `route` owns its slot; the auto-derived REST surface yields it
 
+**Reference:** [ch 14 § `route` — the explicit transport binding](../language-reference/14-apis-storage-resources-channels.md#route--the-explicit-transport-binding)
+
 **Status:** DECIDED (orchestrator ruling, accepted by the owner, 2026-10-11).
 
 **Question.** An api's explicit `route <METHOD> <PATH> -> <Ctx>.<Handler>` can

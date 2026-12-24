@@ -1,5 +1,7 @@
 # D-REGISTRY-NAMES — storage types and design packs are registry-checked names, not grammar keywords
 
+**Reference:** [ch 14 § `storage`](../language-reference/14-apis-storage-resources-channels.md#storage), [ch 02 § Design packs](../language-reference/02-systems-and-topology.md#design-packs)
+
 **Status:** PINNED (owner rulings 2026-10-21).
 
 **Question.** Where does the list of supported storage vendors and design

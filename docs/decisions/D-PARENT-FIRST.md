@@ -1,5 +1,7 @@
 # D-PARENT-FIRST — a created aggregate is written before the rows that reference it
 
+**Reference:** none — internal write ordering inside the generated transaction
+
 **Status:** decided by the owner, 2026-11-16.
 
 **Question.** A workflow creates an aggregate, then loops, and each pass

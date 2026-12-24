@@ -1,5 +1,7 @@
 # D-AGENT-TOOLS — one tool catalog over the toolkit; MCP and in-browser are transports
 
+**Reference:** none — tooling (the agent tool catalog and MCP server)
+
 **Status:** PINNED.
 
 **Problem.** Loom's operations need to be **agent-callable tools**. Two surfaces

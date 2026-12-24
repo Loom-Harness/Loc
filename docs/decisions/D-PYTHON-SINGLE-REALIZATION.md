@@ -1,5 +1,7 @@
 # D-PYTHON-SINGLE-REALIZATION — python ships one realization, and that is not a gap
 
+**Reference:** [ch 02 § Realization axes](../language-reference/02-systems-and-topology.md#realization-axes)
+
 **Status:** PINNED (2026-09-13, wave C2 packet 2e).
 
 **Question.** Ledger row `G2646-open-python-no-realization-axes` reads python's

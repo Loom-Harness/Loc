@@ -1,5 +1,7 @@
 # D-MIG-NO-DOWN — down migrations are no-op everywhere, by decision
 
+**Reference:** [ch 02 § `migration`](../language-reference/02-systems-and-topology.md#migration--recording-data-changes)
+
 **Status:** PINNED.
 
 **Problem.** Every backend's migration mechanism has a down/rollback slot

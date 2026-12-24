@@ -1,5 +1,7 @@
 # D-WORKFLOW-TX-BOUNDARY — a workflow command writes once, at its end
 
+**Reference:** [ch 13 § `transactional` & isolation](../language-reference/13-workflows.md#transactional--isolation)
+
 **Status:** decided by the owner; the first answer (each save commits on its own
 unless the workflow is `transactional`) is replaced by the unit-of-work ruling.
 

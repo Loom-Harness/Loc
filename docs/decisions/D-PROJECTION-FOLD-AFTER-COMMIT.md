@@ -1,5 +1,7 @@
 # D-PROJECTION-FOLD-AFTER-COMMIT — a fold runs after the command commits, isolated per handler
 
+**Reference:** [ch 10 § Folded — `keyed by` + `on(e: Event)`](../language-reference/10-repositories-and-queries.md#folded--keyed-by--one-event)
+
 **Status:** owner ruling, 2026-11-13.
 
 **Decision.** A projection fold delivered in-process runs after the command

@@ -1,5 +1,7 @@
 # D-ELIXIR-IF-BRANCH — the four refused `if`-branch shapes on Phoenix are a declared limit of the linear body renderer, not a per-target gap
 
+**Reference:** [ch 06 § `match` — the statement form](../language-reference/06-behavior-and-statements.md#match--the-statement-form), [ch 06 § `if` — the boolean branch](../language-reference/06-behavior-and-statements.md#if--the-boolean-branch)
+
 **Status:** superseded for the `if` statement by the owner ruling on #3463 item 4 (2026-10-21): model validity must not depend on the target backend.  `loom.elixir-if-stmt-unsupported` is gone.  Lowering puts every early `return` in branch-total form (`src/ir/util/if-normal-form.ts`) for all five backends, and the Phoenix operation renderers split an `if` whose branches decide a persist, guard, `emit` or provenanced write into one complete body per path (`src/generator/elixir/vanilla/op-tree.ts`); `opHasProvSite` now looks inside branches on every backend.  The rationale below still describes the statement `match` (`loom.elixir-match-stmt-unsupported`).
 Previously: applied — the proposed default took effect 2026-09-24 (merged to `main` 2026-09-22 in #2970; no override recorded by 2026-09-28; flipped by Wave C5 packet 5.0).
 Raised by wave C2 packet 2m, which was asked to build the four sub-shapes

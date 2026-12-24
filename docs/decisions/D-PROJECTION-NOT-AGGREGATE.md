@@ -1,5 +1,7 @@
 # D-PROJECTION-NOT-AGGREGATE — a folded projection is its own construct, not an event-sourced aggregate without operations
 
+**Reference:** [ch 10 § Folded — `keyed by` + `on(e: Event)`](../language-reference/10-repositories-and-queries.md#folded--keyed-by--one-event)
+
 **Status:** design ruling.
 
 **Decision.** `projection` stays separate from `aggregate`, and gets no

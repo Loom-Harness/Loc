@@ -1,5 +1,7 @@
 # D-LIST-FIND-REMOVED — a list read is a criterion; a list `find` and a criterion/retrieval name clash are errors
 
+**Reference:** [ch 10 § Reads go through the aggregate](../language-reference/10-repositories-and-queries.md#reads-go-through-the-aggregate), [ch 10 § `retrieval`](../language-reference/10-repositories-and-queries.md#retrieval)
+
 **Status:** PINNED (owner rulings on #3463 item 6 and #3608, 2026-10-21; slice 2 of #3949).
 In force: the name-clash error and the list-find hard error
 (`loom.list-find-removed`).

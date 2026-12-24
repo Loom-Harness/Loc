@@ -1,5 +1,7 @@
 # D-CREATE-CALL-STYLE — an aggregate's `create` is called like a method; the record form is retired
 
+**Reference:** [ch 06 § `create` / `destroy` — lifecycle actions](../language-reference/06-behavior-and-statements.md#create--destroy--lifecycle-actions)
+
 **Status:** PINNED (owner ruling on #3301, 2026-10-26; #4309).
 
 **Question.** An aggregate factory call had three spellings: positional

@@ -1,5 +1,7 @@
 # D-FRONTEND-CONTRACT — a frontend target emits from the Frontend Contract, an allowlisted projection of the UI and the exposed wire surface
 
+**Reference:** none — tooling artefact for frontend emitters (ddd emit-frontend-contract)
+
 **Status:** owner rulings, 2026-11-13 (the wire source and the four borderline
 derivations); the contract's shape follows from them.
 

@@ -1,5 +1,7 @@
 # D-SENSITIVE-INSPECT-ONLY — `sensitive(...)` is a DECLARATION with one shipped consequence; wire masking is `mask unless`, and phases 2–4 are a commissioned mission
 
+**Reference:** [ch 17 § `sensitive(...)` — field tagging](../language-reference/17-auth.md#sensitive--field-tagging), [ch 03 § `sensitive(...)`](../language-reference/03-domain-modeling.md#sensitive)
+
 **Status:** applied — the proposed default took effect 2026-09-16 (merged to `main` 2026-09-14 in #2933; no override recorded by 2026-09-28; flipped by Wave C5 packet 5.0).
 Raised by wave C2 packet 2f, which was asked to "build M-T3.8 phases 2–4, or
 record the S alternative as a `scope` decision".

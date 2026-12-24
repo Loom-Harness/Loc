@@ -1,5 +1,7 @@
 # D-I18N-ATTR — who resolves an attribute-position string
 
+**Reference:** none — internal split between the walker and design packs
+
 **Status:** PINNED.
 
 **Decision.** **The a11y/i18n helper emits an already-TRANSLATED value; a

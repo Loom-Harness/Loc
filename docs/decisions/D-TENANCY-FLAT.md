@@ -1,5 +1,7 @@
 # D-TENANCY-FLAT — the registry is flat; data visibility is flat; the operating tenant is resolved per request
 
+**Reference:** [ch 02 § `tenancy using <Registry>`](../language-reference/02-systems-and-topology.md#tenancy-using-registry), [ch 02 § `currentTenant` — the operating scope](../language-reference/02-systems-and-topology.md#currenttenant--the-operating-scope)
+
 **Status:** PINNED (owner rulings 2026-11-09 and 1007). Supersedes
 D-TENANCY-HIERARCHY and amends D-TENANCY-REGISTRY.
 

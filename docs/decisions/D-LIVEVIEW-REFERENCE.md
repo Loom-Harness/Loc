@@ -1,5 +1,7 @@
 # D-LIVEVIEW-REFERENCE — LiveView is the reference session-stateful frontend; every shared walker change keeps it green
 
+**Reference:** none — internal rule for keeping the shared page walker honest
+
 **Status:** PINNED, owner ruling, 2026-11-08.
 
 **Context.** A frontend sits on two independent axes

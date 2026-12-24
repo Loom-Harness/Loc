@@ -306,6 +306,17 @@ return { ...base, ...JSON.parse(Buffer.from(injected, "base64").toString("utf8")
 
 Array-typed claims ride the header on **all five** backends (each typed backend emits a `devClaimStringList`-style array mapper), so a permission gate is drivable in dev everywhere. It is a dev convenience, not a production path: with `DEV_AUTH=1` any caller can claim any role, permission or tenant.
 
+An `x-dev-claims` header that is present but does not decode to a base64 JSON object answers **400** (`malformed x-dev-claims header: expected a base64-encoded JSON object`).
+
+### Native Flutter: a bearer token
+
+A native Flutter client (Android, iOS) has no cookie jar, so it authenticates with `Authorization: Bearer`; Flutter web keeps the `session` cookie like the other frontends.
+
+```dart
+// lib/api_client.dart is the drop-in for package:http that carries the credential
+import 'api_client.dart' as http;
+```
+
 ## `permissions` — a typed catalogue with `implies`
 
 `permissions { name, … }` lives at **subdomain** scope (a `Subdomain` member — it does not parse inside a `context`). Each name becomes a typed identifier `permissions.<name>`, usable in any expression resolving through the enclosing subdomain, and lowers to a **stable string literal** `<lowercase-subdomain>.<name>` — `permissions.ticketsClose` inside `subdomain Support` is `"support.ticketsClose"` on both sides of the wire. Backends never see a `Permission` type; the runtime is a `string[]` membership check. Multiple blocks in one subdomain merge; a duplicate is `loom.duplicate-permission`, an undeclared (or cross-subdomain) reference `loom.unknown-permission`.
@@ -401,7 +412,7 @@ A name that no catalogue holds is `loom.role-unknown` / `loom.permission-unknown
 
 ## `requires` — the authorization gate (HTTP 403)
 
-`requires <expr>` is a declarative authorization gate. Its `bool` expression may reference `currentUser`, `permissions.<name>`, parameters, `this.<field>`, named `policy` functions and criteria. Failure maps to **HTTP 403** — deliberately distinct from `precondition`'s **422**, so caller-authorization and aggregate-state-validity don't share an error class.
+`requires <expr>` is a declarative authorization gate. Its `bool` expression may reference `currentUser`, `permissions.<name>`, parameters, `this.<field>`, named `policy` functions and criteria. Failure maps to **HTTP 403** — deliberately distinct from `precondition`'s **422**, so caller-authorization and aggregate-state-validity don't share an error class. The response never names the gate: `detail` is the constant `Forbidden` with `code: "problem.forbidden"`; the `Forbidden: <gate>` text in the generated `throw` goes to the server log only.
 
 | Clause | HTTP | Failure means |
 | --- | --- | --- |
@@ -442,7 +453,7 @@ public close(): void {
 ```
 ```ts
 // <api>/ticket.routes.ts — the shared catch
-if (err instanceof ForbiddenError) return problem(403, "Forbidden", err.message);
+if (err instanceof ForbiddenError) return problem(403, "Forbidden", err.detail, "problem.forbidden");  // err.detail is "Forbidden"
 if (err instanceof DomainError)    return problem(422, "Unprocessable Entity", err.message);
 ```
 == dotnet
@@ -1264,7 +1275,7 @@ A shared event is raised only by its timer, an operation of a shared aggregate, 
 
 ## `sensitive(...)` — field tagging
 
-A property carries `sensitive(tag, …)` (`pii`/`phi`/`cred`/`audited` by convention — any identifiers; multiple tags allowed) to declare it holds protected data. The tag redacts the auto-generated `inspect` form: the field prints as `<redacted>` in structural stringification, so it never lands in a log line or stack dump. It does not redact the wire, so a field a read serves must also say who reads it: `mask unless <predicate>` (redacted for every caller the predicate does not admit), or `internal` / `secret` (never served). A served tagged field with none of the three is `loom.sensitive-served-unmasked`, at every depth: in a contained part, and in a value object, where the field that holds the object can carry the protection too. Every tag is a category the field's subdomain declares in its catalogue, `subdomain HR { sensitivity { pii, phi } … }` (blocks merge); an undeclared tag is `loom.sensitive-tag-unknown`. A tagged value never reaches a log line or a span. The audit trail records it in clear, behind `policy { read AuditEntry requires … }`. A workflow routed by a tagged value — its routing key is logged — is `loom.sensitive-flow`.
+A property carries `sensitive(tag, …)` (`pii`/`phi`/`cred`/`audit` by convention — any identifier that is not a keyword; multiple tags allowed) to declare it holds protected data. The tag redacts the auto-generated `inspect` form: the field prints as `<redacted>` in structural stringification, so it never lands in a log line or stack dump. It does not redact the wire, so a field a read serves must also say who reads it: `mask unless <predicate>` (redacted for every caller the predicate does not admit), or `internal` / `secret` (never served). A served tagged field with none of the three is `loom.sensitive-served-unmasked`, at every depth: in a contained part, and in a value object, where the field that holds the object can carry the protection too. Every tag is a category the field's subdomain declares in its catalogue, `subdomain HR { sensitivity { pii, phi } … }` (blocks merge); an undeclared tag is `loom.sensitive-tag-unknown`. A tagged value never reaches a log line or a span. The audit trail records it in clear, behind `policy { read AuditEntry requires … }`. A workflow routed by a tagged value — its routing key is logged — is `loom.sensitive-flow`.
 
 The rule covers every row a caller can be shown, not only an aggregate's:
 
@@ -1291,9 +1302,9 @@ subdomain Support {
 ::: tabs backend
 == node
 ```ts
-// <context>/ticket.ts — auto-generated inspect; ssn is redacted, salary is not
+// <context>/ticket.ts — auto-generated inspect; ssn is redacted, subject is not
 get inspect(): string { return "Ticket(" + "id: " + String(this._id) + ", " + "subject: " + "'" + this._subject + "'"
-  + ", " + "ssn: " + "<redacted>" + ", " + "salary: " + String(this._salary) + /* … */ ")"; }
+  + ", " + "ssn: " + "<redacted>" + /* … */ ")"; }
 ```
 == elixir
 ```elixir
