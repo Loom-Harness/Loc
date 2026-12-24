@@ -48,6 +48,7 @@ import {
   obsModule,
   repositoryModule,
 } from "../layout.js";
+import { openRepository } from "../open-repository.js";
 import { ownHandle } from "../own-handle.js";
 import { T, TT } from "../ts-symbols.js";
 import { type HistoryPageSpelling, historyCountExpr, historyRowsExpr } from "./audit-history.js";
@@ -116,7 +117,7 @@ function overrideLines(
     "    at: new Date(),",
     `  })${held ? "._heldBy(tenant)" : ""};`,
     `  ${ref(tsNamed(NODE_MODULES.settledWrites, "afterSettled"))}((db) =>`,
-    `    new ${repository}(${ownHandle(database, handle)}, ${T.NoopDomainEventDispatcher}).save(entry),`,
+    `    ${openRepository(repository, ownHandle(database, handle), T.NoopDomainEventDispatcher)}.save(entry),`,
     "  );",
     "}",
   ];

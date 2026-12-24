@@ -1517,7 +1517,7 @@ scan) and is destructive: rows that dangle fail the validate, so it needs
 `voGroup`. Every other table, on every backend, has the
 columns as they are.
 
-<!-- gate: `test/system/shared-database-layout-census.test.ts`, `test/system/elixir-records-seam-census.test.ts` -->
+<!-- gate: `test/system/shared-database-layout-census.test.ts`, `test/system/frozen-emitter-census.test.ts` -->
 
 **Renaming a value-object field renames its leaf columns.** A value object is
 its leaf columns on every backend, so a leaf rename (`street` → `road`) is a

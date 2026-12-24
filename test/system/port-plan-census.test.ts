@@ -11,10 +11,11 @@
 // readers, listed below; an entry that stops reading fails the census, so the
 // list only shrinks with the code.
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 const ROOT = join(__dirname, "..", "..");
 
@@ -28,24 +29,10 @@ const SANCTIONED = new Set([
   "src/ir/types/expr.ts",
   "src/ir/lower/lower-expr.ts",
   "src/ir/verify/verify-lowered.ts",
-  "src/generator/dotnet/render-expr.ts",
-  "src/generator/elixir/render-expr.ts",
-  "src/generator/java/render-expr.ts",
-  "src/generator/python/render-expr.ts",
   "src/generator/typescript/render-expr.ts",
 ]);
 
-function tsFiles(dir: string): string[] {
-  const out: string[] = [];
-  for (const name of readdirSync(dir)) {
-    const full = join(dir, name);
-    if (statSync(full).isDirectory()) out.push(...tsFiles(full));
-    else if (name.endsWith(".ts")) out.push(full);
-  }
-  return out;
-}
-
-const readers = tsFiles(join(ROOT, "src"))
+const readers = liveSourceFiles(join(ROOT, "src"))
   .map((f) => ({ path: relative(ROOT, f), text: readFileSync(f, "utf8") }))
   .filter(({ text }) =>
     text.split("\n").some((l) => !/^\s*(\/\/|\*|\/\*)/.test(l) && READS_PORT_CALL.test(l)),

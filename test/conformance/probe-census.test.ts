@@ -79,6 +79,7 @@ describe("probe decision tables", () => {
     expect(Object.keys(GATE_STEP_PROBES).sort()).toEqual([...GATE_STEPS].sort());
     expect(Object.keys(MASK_POINT_PROBES).sort()).toEqual(
       [
+        "deadLetter",
         "eventFrame",
         "eventStream",
         "history",
