@@ -81,7 +81,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `responseType` only on an explicit route, `answersId` only on a `create` call,
   // and `tenantLink` only on a link to a link-only route in a ui with a tenant
   // switcher.
-  "expr.ts": 43,
+  // `absent` on an `object`: only a constructed command that leaves an optional
+  // field out.
+  "expr.ts": 44,
 
   // Kept: `AssociationIR.unchecked` is absent on a checked collection; the join table
   // reads it to leave the target column without a foreign key.  `UniqueKeyIR.ignoring`

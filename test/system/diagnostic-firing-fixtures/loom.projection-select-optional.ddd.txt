@@ -1,0 +1,7 @@
+// An optional source column selected into a required row field.
+system P {
+  subdomain S { context C {
+    aggregate Employee has crud { nick: string? }
+    projection Picked { nick: string  from Employee as e  select nick = e.nick }
+  } }
+}

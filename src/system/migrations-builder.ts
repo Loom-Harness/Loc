@@ -2038,7 +2038,8 @@ export class MigrationDestructiveError extends Error {
         `with no flag needed:  migration "…" { <Agg>.<field> := <value> }\n` +
         `Otherwise record it with \`ddd migrate add <name> <file.ddd> --allow-destructive\`. ` +
         `Column/table drops are irreversible; a NOT NULL column add without a default fails ` +
-        `on a populated table, so it needs the backfill (or a default, or \`?\`) even with the flag.`,
+        `on a populated table, and an optional column made required fails on a row holding NULL, ` +
+        `so each needs the backfill even with the flag.`,
     );
     this.name = "MigrationDestructiveError";
   }
@@ -2240,7 +2241,8 @@ class MigrationStoredEventError extends MigrationDestructiveError {
 }
 
 /** Raised under `--allow-destructive` for a NOT NULL column add that no
- *  backfill and no default covers. */
+ *  backfill and no default covers, and for an optional column made required
+ *  that no backfill covers. */
 export class MigrationBackfillRequiredError extends MigrationDestructiveError {
   constructor(
     module: string,
@@ -2250,10 +2252,16 @@ export class MigrationBackfillRequiredError extends MigrationDestructiveError {
     super(module, offending);
     this.name = "MigrationBackfillRequiredError";
     const blocks = offending.flatMap((s) => {
-      if (s.op !== "addColumn") return [];
-      const field = fieldOf?.(s.schema, s.table, s.column.name);
-      return field
-        ? [`  migration "backfill-${snake(field.split(".")[1]!)}" { ${field} := <value> }`]
+      if (s.op !== "addColumn" && s.op !== "alterColumnNullable") return [];
+      const column = s.op === "addColumn" ? s.column.name : s.name;
+      const field = fieldOf?.(s.schema, s.table, column);
+      if (field)
+        return [`  migration "backfill-${snake(field.split(".")[1]!)}" { ${field} := <value> }`];
+      // No backfill can name the column: the author writes the statement.
+      return s.op === "alterColumnNullable"
+        ? [
+            `  migration "backfill-${column}" { sql before "UPDATE ${qualifiedName(s.schema, s.table)} SET ${column} = <value> WHERE ${column} IS NULL" }`,
+          ]
         : [];
     });
     this.message = diagMessage("loom.migration-destructive#backfill-required", {
@@ -2435,6 +2443,11 @@ function emptyCollectionDefault(c: ColumnShape): string | undefined {
   return c.type.kind === "array" && c.valueArrayChildTable === undefined ? "'{}'" : undefined;
 }
 
+/** Whether a hand-written statement names both the table and the column. */
+function namesColumn(sql: string, table: string, column: string): boolean {
+  return [table, column].every((name) => new RegExp(`\\b${name}\\b`, "i").test(sql));
+}
+
 function isBlockingNotNullAdd(s: MigrationStep): boolean {
   // A `bigserial` fills every existing row from its own sequence in the ADD.
   return (
@@ -2472,6 +2485,10 @@ export function applyDestructivePolicy(
     /** The model declaration behind a column, for the backfill block the
      *  refusal below spells out. */
     fieldOf?: (schema: string | undefined, table: string, column: string) => string | undefined;
+    /** The `sql before` statements this generation runs ahead of its steps.  One
+     *  that names a column filled its rows, which is the only way to fill one no
+     *  backfill can name (an entity part's, a value object's member). */
+    sqlBefore?: () => readonly string[];
     /** The caller only classifies the change (`ddd diff`): nothing is written,
      *  so a NOT NULL add without a backfill is derived rather than refused. */
     classifyOnly?: boolean;
@@ -2793,6 +2810,7 @@ export function applyDestructivePolicy(
           },
         ];
       }
+      if (opts.sqlBefore?.().some((sql) => namesColumn(sql, s.table, s.name))) safeFlips.add(s);
       return [s];
     }
     return [s];
@@ -2923,11 +2941,14 @@ export function applyDestructivePolicy(
   if (destructive.length === 0) return woven;
 
   // The flag accepts losing data; it cannot make SQL that fails run.  A NOT
-  // NULL add with no value for the rows already there fails on any populated
-  // table and leaves the service restarting, so it needs a backfill either way.
+  // NULL add with no value for the rows already there, and a flip to NOT NULL
+  // over rows that may hold NULL, fail on stored rows and leave the service
+  // restarting, so each needs a backfill either way.
   if (!opts.classifyOnly) {
     const unfillable = destructive.filter(
-      (s) => isBlockingNotNullAdd(s) && !addsFirstDiscriminator(s),
+      (s) =>
+        (isBlockingNotNullAdd(s) && !addsFirstDiscriminator(s)) ||
+        (s.op === "alterColumnNullable" && !s.nullable && !safeFlips.has(s)),
     );
     if (unfillable.length > 0) {
       throw new MigrationBackfillRequiredError(opts.module, unfillable, opts.fieldOf);
@@ -3704,10 +3725,33 @@ export function buildMigrations(
       }
       return undefined;
     };
+    const sqlOfModule = () =>
+      (options.sqlSteps ?? []).filter((step) => {
+        const mods = blockModules.get(step.migration);
+        if (mods && mods.size > 0) {
+          if (mods.size > 1) {
+            throw new MigrationSqlScopeError(
+              step.migration,
+              [...mods].map((k) => nameOfKey.get(k) ?? k),
+            );
+          }
+          return mods.has(key);
+        }
+        if (contextKeys.length === 1) return contextKeys[0] === key;
+        throw new MigrationSqlScopeError(step.migration, []);
+      });
     const policy = (allow: boolean, warnings: MigrationWarning[] | undefined) =>
       applyDestructivePolicy(rawSteps, diffBaseline, {
         allowDestructive: allow,
         fieldOf,
+        sqlBefore: () =>
+          sqlOfModule()
+            .filter(
+              (step) =>
+                step.before === true &&
+                !baseline?.appliedDataMigrations?.includes(`${step.migration}#${step.index}`),
+            )
+            .map((step) => step.sql),
         classifyOnly: options.destructiveRefusals !== undefined,
         module: m.name,
         backfills,
@@ -3739,20 +3783,7 @@ export function buildMigrations(
     // tables exist yet), so `before` keeps the trailing position there — one
     // rule for every backend, including Ecto's per-table initial layout.
     const applied = new Set(baseline?.appliedDataMigrations ?? []);
-    const sqlForModule = (options.sqlSteps ?? []).filter((step) => {
-      const mods = blockModules.get(step.migration);
-      if (mods && mods.size > 0) {
-        if (mods.size > 1) {
-          throw new MigrationSqlScopeError(
-            step.migration,
-            [...mods].map((k) => nameOfKey.get(k) ?? k),
-          );
-        }
-        return mods.has(key);
-      }
-      if (contextKeys.length === 1) return contextKeys[0] === key;
-      throw new MigrationSqlScopeError(step.migration, []);
-    });
+    const sqlForModule = sqlOfModule();
     const newData: { key: string; sql: string; before?: boolean }[] = [
       ...sqlForModule.map((step) => ({
         key: `${step.migration}#${step.index}`,

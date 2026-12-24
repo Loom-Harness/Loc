@@ -810,6 +810,12 @@ function verifyValueObject(
   }
   for (const d of vo.derived) verifyBody(base(d.name, []), [], [d.expr], out);
   verifyBody(base("invariants", []), [], invariantExprs(vo.invariants), out);
+  verifyBody(
+    base("field defaults", []),
+    [],
+    vo.fields.map((f) => f.default),
+    out,
+  );
 }
 
 // ---------------------------------------------------------------------------

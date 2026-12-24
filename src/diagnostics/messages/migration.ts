@@ -231,16 +231,16 @@ export const messages = {
   /** One line of `loom.migration-destructive` when a TABLE is dropped: a
    *  rename, or a move of the declaration to another context, reads as a
    *  drop + create to the diff, and the table step keeps the rows. */
-  /** `--allow-destructive` does not cover a NOT NULL add with nothing to put
-   *  in the rows already there. */
+  /** `--allow-destructive` does not cover a NOT NULL add, or a flip to NOT
+   *  NULL, with nothing to put in the rows already there. */
   "loom.migration-destructive#backfill-required": (p: {
     module: unknown;
     columns: unknown;
     blocks: unknown;
   }) =>
-    `migration for module "${p.module}" adds NOT NULL column(s) that the rows already in the table have no value for, so the migration would fail at boot (--allow-destructive accepts data loss; it cannot make this run):\n${p.columns}\n` +
-    `Say what the existing rows hold, at the TOP LEVEL of the .ddd file (outside \`system { … }\`):\n${p.blocks || '  migration "<name>" { <Aggregate>.<field> := <value> }'}\n` +
-    `Or give the field a default, or make it optional (\`?\`).`,
+    `migration for module "${p.module}" makes column(s) NOT NULL that rows already in the table may have no value for, so the migration would fail at boot (--allow-destructive accepts data loss; it cannot make this run):\n${p.columns}\n` +
+    `Say what those rows hold, at the TOP LEVEL of the .ddd file (outside \`system { … }\`):\n${p.blocks || '  migration "<name>" { <Aggregate>.<field> := <value> }'}\n` +
+    `Or make the field optional (\`?\`); a default also covers a column that is added.`,
   "loom.migration-destructive#table-dropped":
     'A dropped table whose aggregate, workflow or projection was renamed or moved to another context keeps its rows with a migration-block table step: migration "…" { <Old> -> <New> } for a rename, migration "…" { <OldContext>.<Old> -> <NewContext>.<New> } for a move.',
   /** A dropped table and a created one that differ only in plural. */
