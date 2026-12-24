@@ -219,7 +219,7 @@ const REGISTERED: Ratchet[] = [
   // deny sentinel needed AND the write-scope pre-guard it had never read.  Then
   // `prefix-filter`, the last one, when `MIKRO_INTRINSIC_SQL` gave the adapter a
   // `raw()`-fragment arm for every `queryable` catalogue intrinsic — the
-  // register is EMPTY.
+  // register holds one entry.
   //
   // NOTE it lives in a `.mjs` runner rather than a vitest file, which is also
   // why it has no per-adapter ORACLE like the dapper maps have — the asymmetry
@@ -228,7 +228,8 @@ const REGISTERED: Ratchet[] = [
     file: "test/behavioral/run-mikroorm.mjs",
     name: "MIKRO_SKIP",
     kind: "record",
-    max: 0,
+    // `hidden-dead-letter`: the adapter cannot read `DeadLetter` (#8061).
+    max: 1,
   },
   // The behavioural tier's OWN per-(platform, case) skip register — the sibling
   // of MIKRO_SKIP above, and unregistered for exactly as long.  It suppresses a

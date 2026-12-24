@@ -1,4 +1,0 @@
-{
-  "test/generator/react/generator-react.test.ts#98849dbb96 :: nobody-knows": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
-  "test/generator/react/generator-react.test.ts#98849dbb96 :: unknown{no-rule}": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)", "issue": "#6425"}
-}

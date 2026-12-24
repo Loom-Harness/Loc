@@ -4214,10 +4214,10 @@ system S {
   // A body read that does not fit the projection: \`.all()\` over one that
   // answers a single aggregate row.
   "loom.projection-read-shape": repoOnly(`    aggregate Thing has crud { name: string }
-    projection Names { from Thing as t select name = t.name }
+    projection Names { total: int  from Thing as t select total = count }
     queryHandler NameCount(): int {
-      let n = Names.get()
-      return 1
+      let xs = Names.all()
+      return xs.count
     }`),
   // A folded projection over an event whose source has a row rule.
   "loom.projection-row-ruled-source": `
@@ -4307,6 +4307,15 @@ system P {
 published enum CurrencyCode { EUR, USD }
 system P { context Orders { aggregate Order has crud { c: CurrencyCode } } }`,
   // A context calling `stats()` that declares its own `QueueStats`.
+  "loom.query-send-cycle": sendModel(`send Release { qty: 1 }`).replace(
+    "commandHandler ReleaseHandler(cmd: Release) { }",
+    `commandHandler ReleaseHandler(cmd: Release) { }
+      query Loop { n: int }
+      queryHandler LoopHandler(q: Loop): int {
+        let n = send Loop { n: q.n }
+        return n
+      }`,
+  ),
   "loom.queue-stats-name-reserved": `
 system S {
   user { id: string  role: string }

@@ -18,7 +18,7 @@ valueObject Quantity {
 //  INVENTORY — products, warehouses and stock on hand.
 // ════════════════════════════════════════════════════════════════════
 subdomain Inventory {
-  context Inventory {
+  context Inventory has handlers {
 
     enum MovementKind { Receipt, Issue, Transfer, Adjustment }
 
@@ -114,8 +114,8 @@ subdomain Inventory {
     criterion StockItemsByProduct(productId: Product id) of StockItem = this.productId == productId
     criterion StockMovementsByProduct(productId: Product id) of StockMovement = this.productId == productId
 
-    command MarkCountedStockItem { id: StockItem id }
-    commandHandler MarkCountedStockItem(cmd: MarkCountedStockItem) {
+    command CountStockItem { id: StockItem id }
+    commandHandler CountStockItemHandler(cmd: CountStockItem) {
       let o = StockItem.get(cmd.id)
       o.markCounted()
     }
@@ -126,7 +126,7 @@ subdomain Inventory {
       create(w: Warehouse id) {
         let items = StockItem.all(ItemsToRecount(w), page: { offset: 0, limit: 100 })
         for s in items {
-          send MarkCountedStockItem { id: s.id }
+          send CountStockItem { id: s.id }
         }
       }
     }
