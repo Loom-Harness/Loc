@@ -13,7 +13,7 @@
 // ---------------------------------------------------------------------------
 
 import { ref } from "../_imports/symbol.js";
-import { refType, tsDefault, tsNamed, tsNamespace } from "../_imports/ts.js";
+import { refType, tsDefault, tsNamed, tsNamespace, tsPrivate } from "../_imports/ts.js";
 import {
   authModule,
   barrel,
@@ -82,6 +82,7 @@ const TS_SYM = {
   createInProcessDispatcher: tsNamed(NODE_MODULES.workflows, "createInProcessDispatcher"),
   createOutboxDispatcher: tsNamed(NODE_MODULES.workflows, "createOutboxDispatcher"),
   startOutboxRelay: tsNamed(NODE_MODULES.workflows, "startOutboxRelay"),
+  dropClosedOrgs: tsNamed(NODE_MODULES.closedOrgDelivery, "dropClosedOrgs"),
   realtimeTee: tsNamed(NODE_MODULES.realtime, "realtimeTee"),
   Db: tsNamed(NODE_MODULES.store, "Db"),
   SystemScope: tsNamed(NODE_MODULES.store, "SystemScope"),
@@ -122,6 +123,7 @@ const TS_SYM = {
   randomUUID: tsNamed("node:crypto", "randomUUID"),
   requestLog: tsNamed(obsModule("als"), "requestLog"),
   recordDomainOperation: tsNamed(obsModule("metrics"), "recordDomainOperation"),
+  recordDroppedDelivery: tsNamed(obsModule("metrics"), "recordDroppedDelivery"),
   recordDomainFault: tsNamed(obsModule("metrics"), "recordDomainFault"),
   trackParkedDeliveries: tsNamed(obsModule("metrics"), "trackParkedDeliveries"),
   requestContext: tsNamed(obsModule("als"), "requestContext"),
@@ -179,3 +181,8 @@ export const TT: Readonly<Record<Name, string>> = map(refType);
 export function refsTsSymbol(text: string, name: Name): boolean {
   return text.includes(T[name]) || text.includes(TT[name]);
 }
+
+/** The database handle type, and a transaction on it, as a module that opens
+ *  its own names them. */
+export const DB = tsPrivate("Db");
+export const TX = tsPrivate("Tx");

@@ -5,6 +5,7 @@ import { backendProbeSets } from "../../src/conformance/model.js";
 import { e2ePrincipalKey, e2ePrincipals } from "../../src/ir/plan/test-principal.js";
 import { buildLoomModel, generateSystemFiles } from "../_helpers/index.js";
 import { withPlurals } from "../_helpers/plurals.js";
+import { theSystem } from "../_helpers/system-view.js";
 
 // `ddd conform --suite`: one token per `as { … }` principal the model's
 // backend `test e2e` blocks declare (ruling 906), found by the suite through
@@ -42,13 +43,13 @@ const payload = (jwt: string): Record<string, unknown> =>
 describe("conform --suite: principals", () => {
   it("collects each distinct principal once, by its claims", async () => {
     const loom = await buildLoomModel(withPlurals(SRC));
-    const keys = [...e2ePrincipals(loom.systems[0]!).keys()];
+    const keys = [...e2ePrincipals(theSystem(loom)).keys()];
     expect(keys).toEqual([`{"role":"clerk"}`, `{"role":"agent","roles":["x","y"]}`]);
   });
 
   it("mints a token carrying the declared claims over the default identity", async () => {
     const loom = await buildLoomModel(withPlurals(SRC));
-    const sys = loom.systems[0]!;
+    const sys = theSystem(loom);
     const { set } = backendProbeSets(sys)[0]!;
     const issuer = await startIssuer({ clientId: "c" });
     try {
@@ -85,7 +86,7 @@ describe("conform --suite: principals", () => {
       "process",
       `const __principalTokens = {}; const __DEV_IDP_USERS = []; ${fn}; return __principalToken;`,
     ) as (p: unknown) => (claims: Record<string, unknown>) => string;
-    for (const [key, p] of e2ePrincipals(loom.systems[0]!)) {
+    for (const [key, p] of e2ePrincipals(theSystem(loom))) {
       const claims = Object.fromEntries(p.claims.map((c) => [c.name, c.value]));
       const tokenFor = run({ env: { E2E_PRINCIPAL_TOKENS: JSON.stringify({ [key]: "T" }) } });
       expect(tokenFor(claims)).toBe("T");
@@ -105,7 +106,7 @@ describe("conform --suite: running the suite", () => {
     const { runSuite } = await import("../../src/cli/conform/suite.js");
     const { withSuite, renderGateReport } = await import("../../src/conformance/gate.js");
     const loom = await buildLoomModel(withPlurals(SRC));
-    const sys = loom.systems[0]!;
+    const sys = theSystem(loom);
     const { set } = backendProbeSets(sys)[0]!;
     // The server answers with the role claim of the bearer token it was sent.
     const server = createServer((req, res) => {

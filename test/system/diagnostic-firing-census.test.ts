@@ -611,6 +611,50 @@ ${opts.web ?? ""}
 ${opts.e2e ?? ""}
 }`;
 
+/** A system with a `Clinic` and a `Lab` tenancy and a shared context, each part
+ *  open to one planted mistake. */
+function severalTenancies(
+  o: {
+    clinicEntry?: string;
+    clinicHosts?: string;
+    labRegistry?: string;
+    labJoin?: string;
+    labHosts?: string;
+    labClaim?: string;
+    lab?: string;
+    geo?: string;
+    system?: string;
+  } = {},
+): string {
+  const lab = o.labRegistry ?? "Lab";
+  return `
+system S {
+  user { id: string  clinicId: string  labId: string  permissions: string[] }
+  subdomain Clinics {
+    permissions { manage }
+    tenancy using Clinic${o.clinicEntry ?? ""}
+    context ClinicDir has handlers { aggregate Clinic has crud { name: string } }
+    context Visits has handlers, multitenancy(Clinic) { aggregate Visit has crud { patient: string } }
+  }
+  subdomain Labs {
+    tenancy using ${lab}
+    context LabDir has handlers { aggregate ${lab} has crud { name: string } }
+    context Samples has handlers, ${o.labJoin ?? "multitenancy(Lab)"} { aggregate Sample has crud { code: string } ${o.lab ?? ""} }
+  }
+  subdomain Reference { context Geo has handlers { aggregate Country has crud { code: string } ${o.geo ?? ""} } }
+  storage pg { type: postgres }
+  resource cd { for: ClinicDir, kind: state, use: pg }
+  resource vs { for: Visits, kind: state, use: pg }
+  resource ld { for: LabDir, kind: state, use: pg }
+  resource ss { for: Samples, kind: state, use: pg }
+  resource gs { for: Geo, kind: state, use: pg }
+  deployable clinics { platform: node  contexts: [ClinicDir${o.clinicHosts ?? ", Visits"}]  dataSources: [cd${o.clinicHosts === undefined ? ", vs" : ""}]  serves: none  port: 4000  auth: required  tenant: user.clinicId }
+  deployable labs { platform: node  contexts: [LabDir, Samples${o.labHosts ?? ""}]  dataSources: [ld, ss${o.labHosts ? ", vs" : ""}]  serves: none  port: 4001  auth: required  tenant: user.${o.labClaim ?? "labId"} }
+  deployable reference { platform: node  contexts: [Geo]  dataSources: [gs]  serves: none  port: 4002  auth: required }
+  ${o.system ?? ""}
+}`;
+}
+
 // A ui placing `OrgSwitch`, for its three codes.
 const orgSwitchSystem = (switcher: string, tenant: string, extra = "") => `
 system S {
@@ -1367,6 +1411,20 @@ system P {
     "",
     "      n: int\n      entity Part { n: int }\n      contains part: Part",
   ),
+  // `CreateOrderRequest` is the body `POST /orders` publishes.
+  "loom.contract-name-taken": `
+system S {
+  subdomain D {
+    context Sales has handlers {
+      valueObject CreateOrderRequest { x: int }
+      aggregate Order has crud { note: CreateOrderRequest }
+    }
+  }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource s { for: Sales, kind: state, use: pg }
+  deployable d { platform: node, contexts: [Sales], dataSources: [s], serves: A, port: 4000 }
+}`,
   "loom.convert-aggregate-no-display": orderTypes("derived self: string = string(this)"),
   "loom.convert-non-primitive": orderTypes("derived bad: string = string(tag)"),
   "loom.convert-pair-invalid": orderTypes("derived bad: decimal = decimal(name)"),
@@ -2903,6 +2961,47 @@ system P {
       from Order as o
       group by o.code ignoring softDeletable
       select code = o.code, orders = count()
+    }`),
+  "loom.ignoring-create-event-log":
+    repoOnly(`    aggregate Note persistedAs: eventLog is timestamped {
+      text: string
+    }
+    command C { text: string }
+    commandHandler H(cmd: C): int {
+      let n = Note.create(text: cmd.text) ignoring timestamped
+      return 1
+    }`),
+  "loom.ignoring-create-missing-field":
+    repoOnly(`    aggregate Note is timestamped, optimisticallyConcurrent has crud {
+      text: string
+    }
+    command C { text: string }
+    commandHandler H(cmd: C): int {
+      let n = Note.create(text: cmd.text) ignoring timestamped
+      return 1
+    }`),
+  "loom.ignoring-create-no-stamp":
+    repoOnly(`    aggregate Note is optimisticallyConcurrent has crud {
+      text: string
+    }
+    command C { text: string }
+    commandHandler H(cmd: C): int {
+      let n = Note.create(text: cmd.text) ignoring timestamped
+      return 1
+    }`),
+  "loom.ignoring-create-tenant":
+    repoOnly(`    aggregate Note is timestamped, optimisticallyConcurrent has crud {
+      text: string
+    }
+    command C { text: string }
+    commandHandler H(cmd: C): int {
+      let n = Note.create(text: cmd.text) ignoring tenantOwned
+      return 1
+    }`),
+  "loom.ignoring-send": repoOnly(`    command C { text: string }
+    commandHandler H(cmd: C): int {
+      send C { text: cmd.text } ignoring timestamped
+      return 1
     }`),
 
   // An import after a declaration: imports head the file.
@@ -5510,6 +5609,10 @@ system GridOnFlutter {
     "deployable api2 { platform: node targets: api contexts: [Orders] dataSources: [st] port: 3002 }",
   ),
 
+  "loom.tenancy-binding-elsewhere": severalTenancies({
+    clinicEntry: " { partnership using Link(manage: manage) }",
+    lab: "aggregate Link is tenantOwned { note: string? }",
+  }),
   // Two `tenancy using` blocks in one subdomain.
   "loom.tenancy-block-duplicate": `
 system S {
@@ -5540,6 +5643,14 @@ system S {
     deployable:
       "deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required tenant: user.tenantId }\n" +
       "  deployable d2 { platform: node contexts: [C] dataSources: [st] serves: A port: 3001 auth: required tenant: user.id }",
+  }),
+  "loom.tenancy-claim-shared": severalTenancies({ labClaim: "clinicId" }),
+  "loom.tenancy-crossing": severalTenancies({
+    lab: "aggregate Copy { visit: Visits.Visit id unchecked }",
+  }),
+  "loom.tenancy-deployable-several": severalTenancies({ labHosts: ", Visits", clinicHosts: "" }),
+  "loom.tenancy-e2e-several-unsupported": severalTenancies({
+    system: 'test e2e "x" against labs { let a = api.samples.all() }',
   }),
   "loom.tenancy-entry-duplicate": `
 system S {
@@ -5632,8 +5743,12 @@ system S {
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
 }`,
 
+  "loom.tenancy-join-missing": severalTenancies({ labJoin: "multitenancy" }),
   "loom.tenancy-join-unknown":
     "system S { user { id: string  tenantId: string } subdomain D { tenancy using Org context R { aggregate Org { name: string } } context C has multitenancy(Lab) { aggregate T { name: string } } } }",
+  "loom.tenancy-owned-unjoined": severalTenancies({
+    geo: "aggregate Note is tenantOwned { t: string }",
+  }),
   // A query-time projection over a tenant-scoped fold: the raw-table query
   // path carries no fold read scope.
   "loom.tenancy-projection-over-scoped-fold": `
@@ -5710,6 +5825,7 @@ system S {
     }
   }
 }`,
+  "loom.tenancy-registry-duplicate": severalTenancies({ labRegistry: "Clinic" }),
   // The operating scope read on a deployable with no auth:
   // there is no auth middleware, so no switch gate, so the read would be an
   // unvalidated caller-submitted value.
@@ -5753,6 +5869,9 @@ system S {
   deployable api { platform: node contexts: [Work] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
 }`,
 
+  "loom.tenancy-shared-tenant-context": severalTenancies({
+    geo: "aggregate Note { t: string  operation x() { precondition currentTenant != t } }",
+  }),
   // A part that contains itself.  The natural domain is ordinary (a sub-task
   // tree), and before the check this parsed clean and then killed `generate`
   // with a bare `RangeError: Maximum call stack size exceeded`.

@@ -52,6 +52,7 @@ export const NODE_FILES = {
   queryProjections: "host/query-projections.ts",
   channels: "host/channels.ts",
   realtime: "host/realtime.ts",
+  closedOrgDelivery: "host/closed-orgs.ts",
   seed: "host/seed.ts",
   filesStore: "host/files.store.ts",
   seedCli: "host/seed-cli.ts",
@@ -67,6 +68,7 @@ export const NODE_FILES = {
   wire: "platform/wire.ts",
   store: "platform/store.ts",
   idempotencyStore: "platform/idempotency.store.ts",
+  orgStore: "platform/orgs.store.ts",
   timerStore: "platform/timers.store.ts",
   db: "platform/db.ts",
   databases: "platform/databases.ts",
@@ -308,6 +310,13 @@ export type ModelBarrel =
 
 /** The virtual module of a model barrel. */
 export const barrel = (b: ModelBarrel): string => `~@${b}`;
+/** Whether a virtual module's exports are named by the model: its value objects
+ *  and enums, its domain services, an aggregate's class.  The other barrels
+ *  also export names the runtime owns (`DomainEventDispatcher`). */
+export const isModelModule = (module: string): boolean =>
+  module === barrel("value-objects") ||
+  module === barrel("services") ||
+  /^~@aggregate(-base|-extern)?\//.test(module);
 /** The virtual module of aggregate (or part) `name`'s class. */
 export const aggregateModule = (name: string): string => `~@aggregate/${name}`;
 /** The virtual module of extern aggregate `name`'s generated base. */

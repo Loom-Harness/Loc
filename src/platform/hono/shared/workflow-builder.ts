@@ -88,6 +88,7 @@ import {
   instanceLadder,
   ladderPredicates,
 } from "../../../ir/plan/gate-ladder.js";
+import { importedStampFields } from "../../../ir/plan/imported-stamps.js";
 import {
   type ByIdLoadScope,
   bodyIsolation,
@@ -1664,7 +1665,7 @@ function emitWorkflowRoute(
           `${ind}const state = (await ${stateHelper("load", wf)}(${handle}, ${corrParam.name}${tenantArg})) ?? ${allocateLiteral(
             wf,
             ctx,
-            { keyExpr: corrParam.name },
+            { keyExpr: corrParam.name, usingMikro },
           )};`,
         ]
       : [];
@@ -2456,10 +2457,6 @@ function emitSubscriptionHandlers(
   return out;
 }
 
-/** The relay's dead-letter line: one `event_dead_lettered` warning per row,
- *  carrying the row id an operator replays it by. */
-const TS_DEAD_LETTERED_LOG = `baseLogger.warn({ event: "event_dead_lettered", id: row.id, type: row.type, attempts, error: err instanceof Error ? err.message : String(err) });`;
-
 /** The relay's knobs, defaulting to the shared relay policy. */
 function relayOptionLines(): string[] {
   return [
@@ -3040,9 +3037,10 @@ function emitMikroOutboxMachinery(
     RELAY_HALT_ON_BROKER_DOWN,
     `            const attempts = row.attempts + 1;`,
     `            const dead = attempts >= maxAttempts;`,
-    `            await tx.nativeUpdate(${ROW}, { id: row.id }, { attempts, deadAt: dead ? new Date() : null });`,
+    `            const error = err instanceof Error ? err.message : String(err);`,
+    `            await tx.nativeUpdate(${ROW}, { id: row.id }, { attempts, deadAt: dead ? new Date() : null, lastError: error });`,
     `            if (dead) {`,
-    `              ${TS_DEAD_LETTERED_LOG}`,
+    `              baseLogger.warn({ event: "event_dead_lettered", id: row.id, type: row.type, attempts, error });`,
     `            }`,
     `          }`,
     `        }`,
@@ -3231,18 +3229,26 @@ function emitCodecStateHelpers(
 function allocateLiteral(
   wf: WorkflowIR,
   ctx: BoundedContextIR,
-  opts: { keyExpr?: string } = {},
+  opts: { keyExpr?: string; usingMikro?: boolean } = {},
 ): string {
   const corr = wf.correlationField as string;
   // `__key` on the reactor path (it binds one); the command route allocates
   // straight off the correlation param local, which is already domain-typed.
   const parts = [`${corr}: ${opts.keyExpr ?? "__key"}`];
-  for (const f of requiredStateFields(wf)) {
+  const required = requiredStateFields(wf);
+  for (const f of required) {
     parts.push(`${f.name}: ${defaultLiteralFor(f.type, ctx)}`);
   }
   // `__tenant` is the tenant the load was keyed by.
   const scope = workflowInstanceRowScope(wf);
   if (scope) parts.push(`${scope.field}: __tenant`);
+  // A MikroORM state is the Row class, which declares its nullable columns.
+  if (opts.usingMikro) {
+    for (const f of wf.stateFields ?? []) {
+      if (f.name !== corr && f.name !== scope?.field && !required.includes(f))
+        parts.push(`${f.name}: null`);
+    }
+  }
   return `{ ${parts.join(", ")} }`;
 }
 
@@ -3469,9 +3475,11 @@ function emitHandlerFn(
         out.push(`  if (!__found && (${legacy})) {`);
         out.push(`    ${unresumed}`);
         out.push(`  }`);
-        out.push(`  const state = __found ?? ${allocateLiteral(wf, ctx)};`);
+        out.push(`  const state = __found ?? ${allocateLiteral(wf, ctx, { usingMikro })};`);
       } else {
-        out.push(`  const state = (await ${load}(db, __key)) ?? ${allocateLiteral(wf, ctx)};`);
+        out.push(
+          `  const state = (await ${load}(db, __key)) ?? ${allocateLiteral(wf, ctx, { usingMikro })};`,
+        );
       }
     } else {
       // Route-to-existing, else drop + log: a continuation needs a started
@@ -4311,14 +4319,22 @@ export function honoWorkflowStmtTarget(
     },
     factoryLet: (st, indent) => {
       const rendered = new Map(st.fields.map((f) => [f.name, renderArg(f.value)] as const));
-      const fields = st.fields.map((f) => `${f.name}: ${rendered.get(f.name)}`).join(", ");
+      // `ignoring X`: the values X would have stamped ride beside the create
+      // input, under `_imported`.
+      const createAgg = ctx.aggregates.find((a) => a.name === st.aggName);
+      const imported = new Set(createAgg ? importedStampFields(createAgg, st) : []);
+      const pair = (f: { name: string }) => `${f.name}: ${rendered.get(f.name)}`;
+      const supplied = st.fields.filter((f) => imported.has(f.name)).map(pair);
+      const fields = [
+        ...st.fields.filter((f) => !imported.has(f.name)).map(pair),
+        ...(supplied.length > 0 ? [`_imported: { ${supplied.join(", ")} }`] : []),
+      ].join(", ");
       // At the request door the create runs the canonical create's gates
       // before the factory, as `POST /api/<aggs>` does: a gate parameter is the
       // create-input field of the same name this call passes.
       const repo = ownCopyRepos.get(st.aggName);
       // A create whose body reads `currentUser` takes the in-scope principal
       // as its trailing argument, as an operation call does.
-      const createAgg = ctx.aggregates.find((a) => a.name === st.aggName);
       const userArg = createAgg && createBodyUsesCurrentUser(createAgg) ? ", currentUser" : "";
       return [
         ...callGateLines(st, indent, "this", (name) => rendered.get(name)),

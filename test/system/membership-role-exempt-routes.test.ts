@@ -6,6 +6,7 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import { entrySurface } from "../../src/ir/plan/entry-surface.js";
 import { membershipRoleExemptRoutes } from "../../src/ir/plan/membership-role.js";
 import { parseValid } from "../_helpers/index.js";
+import { theSystem } from "../_helpers/system-view.js";
 
 // The routes a caller with no membership in the operating tenant may still reach
 // (role reads null there): the registry's create, the own-memberships feed and
@@ -19,7 +20,7 @@ const source = fs
 describe("membershipRoleExemptRoutes", () => {
   it("names the registry create, the feed and the session probe, and nothing else", async () => {
     const loom = enrichLoomModel(lowerModel(await parseValid(source)));
-    const sys = loom.systems[0]!;
+    const sys = theSystem(loom);
     const d = sys.deployables[0]!;
     const contexts = sys.subdomains.flatMap((s) => s.contexts);
     const surface = entrySurface({ deployable: d, contexts, sys });

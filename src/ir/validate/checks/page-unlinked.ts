@@ -5,10 +5,10 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { unlinkedPagesOf } from "../../plan/page-reach.js";
-import type { SystemIR } from "../../types/loom-ir.js";
+import type { DeclaredSystemIR } from "../../types/loom-ir.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
-export function validateUnlinkedPages(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateUnlinkedPages(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   for (const ui of sys.uis) {
     for (const page of unlinkedPagesOf(ui)) {
       diags.push({

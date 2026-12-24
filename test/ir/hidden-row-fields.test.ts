@@ -10,6 +10,7 @@ import {
   type MaskPoint,
   realtimeFrameOmittedFields,
 } from "../../src/ir/plan/mask-points.js";
+import { onlyTenancyView } from "../../src/ir/util/tenancy-view.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { toLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
@@ -122,7 +123,11 @@ describe("a field no read answers", () => {
       }
     };
     const seen = new Map<string, string[]>();
-    for (const e of entrySurface({ deployable: sys.deployables[0]!, contexts, sys }).entries) {
+    for (const e of entrySurface({
+      deployable: sys.deployables[0]!,
+      contexts,
+      sys: onlyTenancyView(sys, "test"),
+    }).entries) {
       for (const p of e.maskPoints) {
         const fields = served(p);
         if (fields) seen.set(p.kind, fields);

@@ -353,6 +353,9 @@ effective-permissions.ddd d/perms-api/routes.ts repository sales/org.repository
 embedded-optional.ddd d/shop-api/order.routes.ts repository shop/order.repository
 embedded-optional.ddd d/shop-api/routes.ts host-schema host/schema
 embedded-optional.ddd d/shop-api/routes.ts repository shop/order.repository
+embedded-values.ddd d/shop-api/order.routes.ts repository sales/order.repository
+embedded-values.ddd d/shop-api/routes.ts host-schema host/schema
+embedded-values.ddd d/shop-api/routes.ts repository sales/order.repository
 embedded.ddd d/shop-api/order.routes.ts repository shop/order.repository
 embedded.ddd d/shop-api/routes.ts host-schema host/schema
 embedded.ddd d/shop-api/routes.ts repository shop/order.repository
@@ -615,6 +618,9 @@ if-branch-shapes.ddd d/shop-api/routes.ts repository orders/order.repository
 if-branch-shapes.ddd d/shop-api/routes.ts repository orders/tally.repository
 if-branch-shapes.ddd d/shop-api/tally.routes.ts host-schema host/schema
 if-branch-shapes.ddd d/shop-api/tally.routes.ts repository orders/tally.repository
+ignoring-on-create.ddd d/ledger-api/entry.routes.ts repository books/entry.repository
+ignoring-on-create.ddd d/ledger-api/routes.ts host-schema host/schema
+ignoring-on-create.ddd d/ledger-api/routes.ts repository books/entry.repository
 implicit-find-filter.ddd d/work-api/routes.ts host-schema host/schema
 implicit-find-filter.ddd d/work-api/routes.ts repository work/workOrder.repository
 implicit-find-filter.ddd d/work-api/workOrder.routes.ts repository work/workOrder.repository
@@ -795,6 +801,12 @@ nullable-load.ddd d/a/order.routes.ts repository shop/order.repository
 nullable-load.ddd d/a/routes.ts host-schema host/schema
 nullable-load.ddd d/a/routes.ts repository shop/note.repository
 nullable-load.ddd d/a/routes.ts repository shop/order.repository
+numeric-filters-computed.ddd d/shop-api/item.routes.ts repository shop/item.repository
+numeric-filters-computed.ddd d/shop-api/routes.ts host-schema host/schema
+numeric-filters-computed.ddd d/shop-api/routes.ts repository shop/item.repository
+numeric-filters.ddd d/shop-api/item.routes.ts repository shop/item.repository
+numeric-filters.ddd d/shop-api/routes.ts host-schema host/schema
+numeric-filters.ddd d/shop-api/routes.ts repository shop/item.repository
 numeric-operands.ddd d/sales-api/order.routes.ts repository sales/order.repository
 numeric-operands.ddd d/sales-api/routes.ts host-schema host/schema
 numeric-operands.ddd d/sales-api/routes.ts repository sales/order.repository
@@ -1048,6 +1060,10 @@ provenance-money.ddd d/leasing-api/lease.routes.ts host-schema host/schema
 provenance-money.ddd d/leasing-api/lease.routes.ts repository leasing/lease.repository
 provenance-money.ddd d/leasing-api/routes.ts host-schema host/schema
 provenance-money.ddd d/leasing-api/routes.ts repository leasing/lease.repository
+provenance-result-op.ddd d/ledger-api/invoice.routes.ts host-schema host/schema
+provenance-result-op.ddd d/ledger-api/invoice.routes.ts repository ledger/invoice.repository
+provenance-result-op.ddd d/ledger-api/routes.ts host-schema host/schema
+provenance-result-op.ddd d/ledger-api/routes.ts repository ledger/invoice.repository
 provenance.ddd d/ordering-api/order.routes.ts host-schema host/schema
 provenance.ddd d/ordering-api/order.routes.ts repository ordering/order.repository
 provenance.ddd d/ordering-api/routes.ts host-schema host/schema
@@ -1409,6 +1425,13 @@ tenancy-registry-split.ddd catalog/shop-api/routes.ts repository catalog/product
 tenancy-registry-split.ddd orgs/net-api/org.routes.ts repository orgs/org.repository
 tenancy-registry-split.ddd orgs/net-api/routes.ts host-schema host/schema
 tenancy-registry-split.ddd orgs/net-api/routes.ts repository orgs/org.repository
+tenant-closed.ddd d/core-api/invoice.routes.ts repository billing/invoice.repository
+tenant-closed.ddd d/core-api/notice.routes.ts repository billing/notice.repository
+tenant-closed.ddd d/core-api/org.routes.ts repository billing/org.repository
+tenant-closed.ddd d/core-api/routes.ts host-schema host/schema
+tenant-closed.ddd d/core-api/routes.ts repository billing/invoice.repository
+tenant-closed.ddd d/core-api/routes.ts repository billing/notice.repository
+tenant-closed.ddd d/core-api/routes.ts repository billing/org.repository
 tenant-links-sharing.ddd d/ops-api/doc.routes.ts repository directory/doc.repository
 tenant-links-sharing.ddd d/ops-api/docShare.routes.ts host-schema host/schema
 tenant-links-sharing.ddd d/ops-api/docShare.routes.ts repository directory/docShare.repository

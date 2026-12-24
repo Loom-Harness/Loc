@@ -20,6 +20,7 @@ import { responseWireFor } from "../../src/ir/util/response-wire.js";
 import type { Model } from "../../src/language/generated/ast.js";
 import { withBackendSystem } from "./backend-system.js";
 import { parseString, parseValid } from "./parse.js";
+import { theSystem } from "./system-view.js";
 
 /** Lower + enrich an already-parsed AST Model into the canonical Loom IR.
  *
@@ -179,7 +180,7 @@ export function contractWalkerModel(
   loom: EnrichedLoomModel,
   reach: WalkerReach = "aggregates",
 ): WalkerModel {
-  const contract = buildFrontendContract(loom, loom.systems[0]!);
+  const contract = buildFrontendContract(loom, theSystem(loom));
   const contexts = [...new Set(contract.wire.aggregates.map((a) => a.context))];
   return walkerModelOfContract(contract, contexts, reach);
 }
