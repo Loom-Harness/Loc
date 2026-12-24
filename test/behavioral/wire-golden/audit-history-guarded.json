@@ -247,93 +247,99 @@
       "method": "GET",
       "path": "/api/employees/{id}/history",
       "status": 200,
-      "body": [
-        {
-          "action": "create",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": null,
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "operatingTenant": null,
-            "permissions": [
-              "ops.manage"
-            ],
-            "role": "agent"
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "Ada",
-              "before": null,
-              "field": "name"
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": "agent"
             },
-            {
-              "after": 1000,
-              "before": null,
-              "field": "salary"
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "Ada",
+                "before": null,
+                "field": "name"
+              },
+              {
+                "after": 1000,
+                "before": null,
+                "field": "salary"
+              },
+              {
+                "after": 1,
+                "before": null,
+                "field": "grade"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          },
+          {
+            "action": "rename",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": "agent"
             },
-            {
-              "after": 1,
-              "before": null,
-              "field": "grade"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "rename",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": null,
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "operatingTenant": null,
-            "permissions": [
-              "ops.manage"
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "Ada L",
+                "before": "Ada",
+                "field": "name"
+              }
             ],
-            "role": "agent"
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
           },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "Ada L",
-              "before": "Ada",
-              "field": "name"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "raise",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": null,
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "operatingTenant": null,
-            "permissions": [
-              "ops.manage"
+          {
+            "action": "raise",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": "agent"
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": 1050,
+                "before": 1000,
+                "field": "salary"
+              }
             ],
-            "role": "agent"
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": 1050,
-              "before": 1000,
-              "field": "salary"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        }
-      ]
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
     },
     {
       "seq": 21,
@@ -349,38 +355,44 @@
       "method": "GET",
       "path": "/api/payslips/{id}/history",
       "status": 200,
-      "body": [
-        {
-          "action": "create",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": null,
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "operatingTenant": null,
-            "permissions": [
-              "ops.manage"
-            ],
-            "role": "agent"
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "2026-10",
-              "before": null,
-              "field": "period"
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": "agent"
             },
-            {
-              "after": 3000,
-              "before": null,
-              "field": "amount"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        }
-      ]
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "2026-10",
+                "before": null,
+                "field": "period"
+              },
+              {
+                "after": 3000,
+                "before": null,
+                "field": "amount"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 23,
@@ -542,68 +554,74 @@
       "method": "GET",
       "path": "/api/employees/{id}/history",
       "status": 200,
-      "body": [
-        {
-          "action": "create",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": null,
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "operatingTenant": null,
-            "permissions": [
-              "ops.manage"
-            ],
-            "role": "agent"
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "Ladder",
-              "before": null,
-              "field": "name"
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": "agent"
             },
-            {
-              "after": 10,
-              "before": null,
-              "field": "salary"
-            },
-            {
-              "after": 1,
-              "before": null,
-              "field": "grade"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "raise",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": null,
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "operatingTenant": null,
-            "permissions": [
-              "ops.manage"
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "Ladder",
+                "before": null,
+                "field": "name"
+              },
+              {
+                "after": 10,
+                "before": null,
+                "field": "salary"
+              },
+              {
+                "after": 1,
+                "before": null,
+                "field": "grade"
+              }
             ],
-            "role": "agent"
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
           },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": 15,
-              "before": 10,
-              "field": "salary"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        }
-      ]
+          {
+            "action": "raise",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": "agent"
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": 15,
+                "before": 10,
+                "field": "salary"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 35,
@@ -715,38 +733,44 @@
       "method": "GET",
       "path": "/api/payslips/{id}/history",
       "status": 200,
-      "body": [
-        {
-          "action": "create",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": null,
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "operatingTenant": null,
-            "permissions": [
-              "ops.manage"
-            ],
-            "role": "agent"
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "ladder",
-              "before": null,
-              "field": "period"
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": "agent"
             },
-            {
-              "after": 1,
-              "before": null,
-              "field": "amount"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        }
-      ]
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "ladder",
+                "before": null,
+                "field": "period"
+              },
+              {
+                "after": 1,
+                "before": null,
+                "field": "amount"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 44,

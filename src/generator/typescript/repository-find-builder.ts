@@ -14,6 +14,7 @@
 // module stays the single import surface the sibling repository builders
 // already reference.
 
+import { claimsReadRows } from "../../ir/plan/delivery.js";
 import { queryMethodName } from "../../ir/plan/query-method.js";
 import { hasIgnoring } from "../../ir/plan/row-scope.js";
 import { codePointSortFields } from "../../ir/plan/sort-order.js";
@@ -33,10 +34,9 @@ import { defaultSortOrder, sortableFields } from "../../ir/util/sortable-fields.
 import { valueCollectionsFor } from "../../ir/util/value-collections.js";
 import { FIND_ABSENT_DETAIL } from "../../ir/util/wire-policy.js";
 import { indent, lines } from "../../util/code-builder.js";
-import { plural } from "../../util/naming.js";
 import { refuseOutOfVocabulary } from "../_expr/target.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
-import { DOMAIN_NAMES } from "../_symbols/plan.js";
+import { DOMAIN_NAMES, tsTableConst } from "../_symbols/plan.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
 import { storedRow } from "./marked-rows.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "./paged-locals.js";
@@ -184,7 +184,7 @@ function bulkLoadContainmentLines(
   ids = "rootIds",
 ): string[] {
   return eagerContains.flatMap(({ c, part }) => {
-    const childTable = N.stem(plural(part.name));
+    const childTable = tsTableConst(part.name);
     const head = `    const ${c.name}Rows = await this.db.select().from(schema.${childTable}).where(inArray(schema.${childTable}.parentId, ${ids}));`;
     // Load this part's OWN nested containments first (keyed by its row ids) so
     // the hydrate below can reference their `<name>ByParent` maps.  Empty for a
@@ -237,7 +237,7 @@ function nestedContainLoads(
     ...part.contains.flatMap((nc) => {
       const ncPart = agg.parts.find((p) => p.name === nc.partName);
       if (!ncPart) return [];
-      const ncTable = N.stem(plural(ncPart.name));
+      const ncTable = tsTableConst(ncPart.name);
       const rowsLocal = `${nc.name}Rows`;
       const out = [
         `${indent}const ${rowsLocal} = await ${dbExpr}.select().from(schema.${ncTable}).where(inArray(schema.${ncTable}.parentId, ${rowsVar}.map((r) => r.id)));`,
@@ -412,7 +412,7 @@ function txCallbackBody(
   const childLoads = agg.contains.flatMap((c): string[] => {
     const part = agg.parts.find((p) => p.name === c.partName);
     if (!part) return [];
-    const childTable = N.stem(plural(part.name));
+    const childTable = tsTableConst(part.name);
     // Nested containments of this part, loaded (keyed by its row ids) before
     // the hydrate references their `<name>ByParent` maps.  Empty for a leaf
     // part → byte-identical.
@@ -773,11 +773,12 @@ export function runMethod(
   // and the author's half rode along.  This fixture deliberately declares no
   // tenancy capability, so nothing masks it.
   const bindsPrincipal = exprUsesCurrentUser(retrieval.where);
+  const claim = claimsReadRows(agg) ? `.for("update", { skipLocked: true })` : "";
   return lines(
     `  async ${methodName}(${params}): Promise<${storedRow(agg, ctx)}[]> {`,
     bindsPrincipal && `    const ${L.currentUser} = requireCurrentUser();`,
     // `page` is optional — apply limit / offset only when supplied.
-    `    let ${L.query} = this.db.select().from(schema.${tableName})${whereClause}${orderByClause}.$dynamic();`,
+    `    let ${L.query} = this.db.select().from(schema.${tableName})${whereClause}${orderByClause}${claim}.$dynamic();`,
     `    if (${L.page}?.limit !== undefined) ${L.query} = ${L.query}.limit(${L.page}.limit);`,
     `    if (${L.page}?.offset !== undefined) ${L.query} = ${L.query}.offset(${L.page}.offset);`,
     `    const ${L.rootRows} = ${rootRowsOf(L.query, "this.db", actorTenant)};`,

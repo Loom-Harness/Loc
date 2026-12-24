@@ -15,8 +15,8 @@
 // count while the source aggregate's own list still shows the row, trading one
 // silent failure for another.
 //
-// Node emits ONE per-row bind per join ALIAS (`const customer = …get(…)`) rather
-// than the .NET arm's one `out var` per joined SELECT: a `Map.get` is the whole
+// Node passes ONE looked-up row per join ALIAS (`customer`) to the row's serializer
+// rather than the .NET arm's one `out var` per joined SELECT: a `Map.get` is the whole
 // lookup here, so every field on the same alias shares it.
 //
 // Why a string test: `tsc` is blind to it (`!` asserts the undefined away, which
@@ -82,8 +82,8 @@ async function handler(platform: string): Promise<string> {
   let src = cache.get(platform);
   if (src === undefined) {
     const files = await generateSystemFiles(SRC(platform));
-    const key = [...files.keys()].find((k) => k.endsWith("host/query-projections.ts"));
-    expect(key, "host/query-projections.ts not emitted").toBeDefined();
+    const key = [...files.keys()].find((k) => k.endsWith("host/query-projections.wire.ts"));
+    expect(key, "host/query-projections.wire.ts not emitted").toBeDefined();
     src = files.get(key!)!;
     cache.set(platform, src);
   }
@@ -121,8 +121,8 @@ for (const [adapter, platform] of [
   });
 }
 
-describe("a join-free query projection keeps the expression-bodied map", () => {
-  it("emits no per-row bind and no guard", async () => {
+describe("a join-free query projection", () => {
+  it("emits no joined argument and no guard", async () => {
     const files = await generateSystemFiles(
       SRC("node")
         .replace("join Customer as c on o.customerId\n", "")
@@ -132,11 +132,10 @@ describe("a join-free query projection keeps the expression-bodied map", () => {
         .replace(/ *customerDiscount: decimal\n/, "")
         .replace(/ *customerCredit: money\n/, ""),
     );
-    const key = [...files.keys()].find((k) => k.endsWith("host/query-projections.ts"));
+    const key = [...files.keys()].find((k) => k.endsWith("host/query-projections.wire.ts"));
     const src = files.get(key!)!;
-    // Byte-for-byte the pre-existing shape: `rows.map((r) => ({ … }))`.
-    expect(src).toContain("const projected = rows.map((r) => ({");
-    expect(src).not.toMatch(/const \w+ = \w+ById\.get\(/);
+    expect(src).toContain("export function orderWithCustomerWire(\n  r: Order,\n) {");
+    expect(src).not.toMatch(/\bcustomer: Customer \| undefined/);
   });
 });
 

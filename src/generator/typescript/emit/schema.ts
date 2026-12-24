@@ -10,6 +10,7 @@ import { eventLogTable, hasDurableEvents, hasStateRow } from "../../../ir/plan/i
 import { eventPayloadMasks } from "../../../ir/plan/mask-points.js";
 import { INSTANCE_UNKNOWN_TENANT, workflowInstanceRowScope } from "../../../ir/plan/route-scope.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
+import { tableReadsByTenant } from "../../../ir/plan/tenant-index.js";
 import { uniqueKeyFields } from "../../../ir/plan/unique-key.js";
 import type {
   AggregateIR,
@@ -39,6 +40,7 @@ import { enumPool, findValueObjectInScope } from "../../../ir/util/reachable-typ
 import { isRefCollectionType } from "../../../ir/util/ref-collection.js";
 import type { ResolvedDataSource } from "../../../ir/util/resolve-datasource.js";
 import { effectiveSavingShape } from "../../../ir/util/resolve-datasource.js";
+import { TENANT_OWNED_TENANT_ID_FIELD } from "../../../ir/util/tenant-stance.js";
 import {
   isValueCollectionType,
   type ValueCollectionIR,
@@ -51,15 +53,9 @@ import {
   runtimeTableStore,
 } from "../../../util/builtin-aggregates.js";
 import { lines as joinLines } from "../../../util/code-builder.js";
-import {
-  lowerFirst,
-  nestedKey,
-  plural,
-  snake,
-  workflowStateTableName,
-} from "../../../util/naming.js";
+import { lowerFirst, nestedKey, snake, workflowStateTableName } from "../../../util/naming.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../../../util/row-version.js";
-import { TS_RUNTIME } from "../../_symbols/plan.js";
+import { DRIZZLE_BUILDERS, TS_RUNTIME, tsTableConst } from "../../_symbols/plan.js";
 import { drizzleIdColumn, drizzleRuntimeColumn, drizzleScalarColumn } from "../codec-spelling.js";
 import { authModule, NODE_MODULES } from "../layout.js";
 import { tsProvSibling } from "../prov-names.js";
@@ -444,27 +440,12 @@ export function renderSchema(
   // `jsonb(...)`, etc.), so a `\b<name>\(` scan is exact and keeps the
   // import line free of dead names per the generated-code Biome gate.
   const body = [...schemaDecls, ...enumLines, "", tables.join("\n\n")].join("\n");
-  const candidates = [
-    "pgTable",
-    "pgSchema",
-    "text",
-    "integer",
-    "bigint",
-    "bigserial",
-    "numeric",
-    "boolean",
-    "timestamp",
-    "date",
-    "uuid",
-    "index",
-    "uniqueIndex",
-    "primaryKey",
-    "jsonb",
-    "customType",
-  ];
+
   // `(?<!\.)` excludes method calls like `text("id").primaryKey()` so we
   // only import a helper when it's invoked as a top-level function call.
-  const imports = candidates.filter((c) => new RegExp(`(?<!\\.)\\b${c}[(<]`).test(body)).join(", ");
+  const imports = DRIZZLE_BUILDERS.filter((c) => new RegExp(`(?<!\\.)\\b${c}[(<]`).test(body)).join(
+    ", ",
+  );
   return (
     joinLines(
       "// Auto-generated.",
@@ -533,23 +514,7 @@ export function renderRuntimeSchema(opts: {
       `export const ${lowerFirst(e.name)}Values = [${e.values.map((v) => `"${v}"`).join(", ")}] as const;`,
   );
   const body = [...schemaDecls, tables.join("\n\n")].join("\n");
-  const imports = [
-    "pgTable",
-    "pgSchema",
-    "text",
-    "integer",
-    "bigint",
-    "bigserial",
-    "numeric",
-    "boolean",
-    "timestamp",
-    "date",
-    "uuid",
-    "index",
-    "uniqueIndex",
-    "primaryKey",
-    "jsonb",
-  ].filter((c) => new RegExp(`(?<!\\.)\\b${c}[(<]`).test(body));
+  const imports = DRIZZLE_BUILDERS.filter((c) => new RegExp(`(?<!\\.)\\b${c}[(<]`).test(body));
   return (
     joinLines(
       "// Auto-generated.",
@@ -573,7 +538,7 @@ function emitProjectionTable(proj: ProjectionIR, ctx: BoundedContextIR, schema?:
   const tableName = projectionTableName(proj);
   const lines: string[] = [];
   const factory = schema ? `${schemaConstName(schema)}.table` : "pgTable";
-  const constName = lowerFirst(plural(proj.name));
+  const constName = tsTableConst(proj.name);
   // A tenant-scoped fold (`fold-tenancy.ts`) keys its row by
   // `(tenantId, <key>)` and carries the tenant columns under the
   // `tenantOwned` field names, so the floor lowers over it like a table's.
@@ -710,7 +675,7 @@ function emitBuiltinTable(
       [`  tenantId: ${column("text", b.tenantColumn, true)},`]
     : [];
   return [
-    `export const ${lowerFirst(plural(agg.name))} = ${factory}("${systemTables.name[b.table]}", {`,
+    `export const ${tsTableConst(agg.name)} = ${factory}("${systemTables.name[b.table]}", {`,
     `  id: ${drizzleIdColumn("id")}.primaryKey(),`,
     ...tenant,
     ...descriptor.fields.map((f) =>
@@ -779,7 +744,7 @@ function partFkColumns(fields: readonly FieldIR[]): Set<string> {
 }
 
 /** The index entries the migration creates beyond the FK covering ones: the
- *  binding's manual `resource index:` entries for this table's entity.  Names follow
+ *  tenant read index and the binding's manual `resource index:` entries for this table's entity.  Names follow
  *  the migration (`<table>_<cols>_idx`) and an entry whose name the table
  *  already declares is skipped, as there. */
 function extraIndexEntries(args: {
@@ -787,11 +752,14 @@ function extraIndexEntries(args: {
   tableName: string;
   declared: Set<string>;
   manual: readonly ManualIndexIR[] | undefined;
+  /** The aggregate whose table this is, when its reads compare the tenant
+   *  column (`tableReadsByTenant`): it carries the tenant read index. */
+  tenantReadsOf?: AggregateIR;
   /** Whether a manual index's column names a column of this table: a
    *  relational reference collection lives in a join table, not a column. */
   isColumn: (name: string) => boolean;
 }): string[] {
-  const { entity, tableName, declared, manual, isColumn } = args;
+  const { entity, tableName, declared, manual, tenantReadsOf, isColumn } = args;
   const out: string[] = [];
   const push = (cols: readonly string[], keys: readonly string[]): void => {
     const name = `${tableName}_${cols.join("_")}_idx`;
@@ -800,6 +768,13 @@ function extraIndexEntries(args: {
     const key = `${lowerFirst(entity)}${keys.map((k) => pascalize(k)).join("")}Idx`;
     out.push(`    ${key}: index("${name}").on(${keys.map((k) => `table.${k}`).join(", ")}),`);
   };
+  // A unique `(tenant_id)` admits one row per tenant, so a page needs no
+  // ordered index.
+  const oneRowPerTenant = tenantReadsOf?.uniqueKeys?.some(
+    (uk) => uniqueKeyFields(tenantReadsOf, uk).join() === TENANT_OWNED_TENANT_ID_FIELD,
+  );
+  if (tenantReadsOf && !oneRowPerTenant)
+    push(["tenant_id", "id"], [TENANT_OWNED_TENANT_ID_FIELD, "id"]);
   for (const m of manual ?? []) {
     if (m.entity !== entity || !m.columns.every(isColumn)) continue;
     push(
@@ -830,7 +805,7 @@ function emitEmbeddedTable(
   const tableName = options.prefix ? `${options.prefix}${baseTable}` : baseTable;
   const tableFactory = options.schema ? `${schemaConstName(options.schema)}.table` : "pgTable";
   const lines: string[] = [];
-  lines.push(`export const ${lowerFirst(plural(agg.name))} = ${tableFactory}("${tableName}", {`);
+  lines.push(`export const ${tsTableConst(agg.name)} = ${tableFactory}("${tableName}", {`);
   lines.push(`  id: ${drizzleIdColumn("id")}.primaryKey(),`);
   for (const f of agg.fields) {
     if (isValueCollectionType(f.type)) {
@@ -863,6 +838,7 @@ function emitEmbeddedTable(
       tableName,
       declared: new Set([...indexedColumns].map((c) => `${tableName}_${snake(c)}_idx`)),
       manual: options.manual,
+      tenantReadsOf: tableReadsByTenant(agg, ctx.aggregates) ? agg : undefined,
       isColumn: (c) => c === "id" || agg.fields.some((f) => f.name === c),
     }),
   );
@@ -889,7 +865,7 @@ function emitWorkflowStateTable(
   const tableName = workflowStateTableName(wf.name);
   const lines: string[] = [];
   const factory = schema ? `${schemaConstName(schema)}.table` : "pgTable";
-  const constName = lowerFirst(plural(wf.name));
+  const constName = tsTableConst(wf.name);
   const scope = workflowInstanceRowScope(wf);
   lines.push(`export const ${constName} = ${factory}("${tableName}", {`);
   for (const f of wf.stateFields ?? []) {
@@ -972,7 +948,7 @@ function emitDocumentTable(
   const tableName = options.prefix ? `${options.prefix}${baseTable}` : baseTable;
   const tableFactory = options.schema ? `${schemaConstName(options.schema)}.table` : "pgTable";
   return [
-    `export const ${lowerFirst(plural(name))} = ${tableFactory}("${tableName}", {`,
+    `export const ${tsTableConst(name)} = ${tableFactory}("${tableName}", {`,
     `  id: ${drizzleIdColumn("id")}.primaryKey(),`,
     `  data: jsonb("data").notNull(),`,
     `  ${ROW_VERSION_FIELD}: integer("${ROW_VERSION_COLUMN}").notNull(),`,
@@ -998,7 +974,7 @@ function emitTphTable(
   const tableName = options.prefix ? `${options.prefix}${baseTable}` : baseTable;
   const tableFactory = options.schema ? `${schemaConstName(options.schema)}.table` : "pgTable";
   const lines: string[] = [];
-  lines.push(`export const ${lowerFirst(plural(base.name))} = ${tableFactory}("${tableName}", {`);
+  lines.push(`export const ${tsTableConst(base.name)} = ${tableFactory}("${tableName}", {`);
   lines.push(`  id: ${drizzleIdColumn("id")}.primaryKey(),`);
   // A childless base's table is concrete-shaped: no `kind` column.
   if (isDiscriminatedTphBase(base, ctx.aggregates)) lines.push(`  kind: text("kind").notNull(),`);
@@ -1014,12 +990,22 @@ function emitTphTable(
       lines.push(...drizzleColumnLines({ ...f, optional: true }, ctx).map((s) => `  ${s}`));
     }
   }
-  const uniqueEntries = uniqueIndexEntries(base, tableName);
-  if (uniqueEntries.length === 0) {
+  const entries = uniqueIndexEntries(base, tableName);
+  entries.push(
+    ...extraIndexEntries({
+      entity: base.name,
+      tableName,
+      declared: new Set(),
+      manual: undefined,
+      tenantReadsOf: tableReadsByTenant(base, ctx.aggregates) ? base : undefined,
+      isColumn: (c) => c === "id" || seen.has(c),
+    }),
+  );
+  if (entries.length === 0) {
     lines.push(`});`);
   } else {
     lines.push(`}, (table) => ({`);
-    lines.push(...uniqueEntries);
+    lines.push(...entries);
     lines.push(`}));`);
   }
   return lines.join("\n");
@@ -1044,7 +1030,7 @@ function emitValueCollectionTable(
   const vo = findValueObjectInScope(ctx, vc.voName);
   const tableName = options.prefix ? `${options.prefix}${vc.childTable}` : vc.childTable;
   const tableFactory = options.schema ? `${schemaConstName(options.schema)}.table` : "pgTable";
-  const ownerTableConst = lowerFirst(plural(ownerName));
+  const ownerTableConst = tsTableConst(ownerName);
   const lines: string[] = [];
   lines.push(`export const ${vc.tableConst} = ${tableFactory}("${tableName}", {`);
   // `.references()` mirrors the migration's `FOREIGN KEY … REFERENCES …
@@ -1094,13 +1080,13 @@ function emitTable(
   // `pgTable(...)` — same shape on the database side, Drizzle
   // qualifies the SQL with the schema name.
   const tableFactory = options.schema ? `${schemaConstName(options.schema)}.table` : "pgTable";
-  lines.push(`export const ${lowerFirst(plural(name))} = ${tableFactory}("${tableName}", {`);
+  lines.push(`export const ${tsTableConst(name)} = ${tableFactory}("${tableName}", {`);
   lines.push(`  id: ${drizzleIdColumn("id")}.primaryKey(),`);
   if (parentName) {
     // `.references()` mirrors the migration's `FOREIGN KEY … REFERENCES …
     // ON DELETE CASCADE` so the Drizzle schema's relational metadata matches
     // the DDL Loom emits.
-    const parentTableConst = lowerFirst(plural(parentName));
+    const parentTableConst = tsTableConst(parentName);
     lines.push(
       `  parentId: ${drizzleIdColumn(`${snake(parentName)}_id`)}.notNull().references(() => ${parentTableConst}.id, { onDelete: "cascade" }),`,
     );
@@ -1145,6 +1131,10 @@ function emitTable(
       tableName,
       declared,
       manual: options.manual,
+      tenantReadsOf:
+        options.uniqueOf && tableReadsByTenant(options.uniqueOf, ctx.aggregates)
+          ? options.uniqueOf
+          : undefined,
       isColumn: (c) =>
         c === "id" || fields.some((f) => f.name === c && !isRefCollectionType(f.type)),
     }),

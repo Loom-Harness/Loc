@@ -1,3 +1,4 @@
+// Holds D-MASK-FLOW (docs/decisions/D-MASK-FLOW.md).
 // What a routed body may answer of a `mask unless` field
 // (`src/ir/plan/mask-answers.ts`): every way a masked value reaches a result
 // is refused, and every way that keeps it from the caller is admitted.  A

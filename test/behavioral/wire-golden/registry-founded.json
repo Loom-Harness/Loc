@@ -312,7 +312,7 @@
         "detail": "Org {id} not found",
         "instance": "/api/orgs/{id}/update",
         "params": {
-          "type": "People.Org"
+          "type": "Directory.Org"
         },
         "status": 404,
         "title": "Not Found",
@@ -421,7 +421,7 @@
         "detail": "Org {id} not found",
         "instance": "/api/orgs/{id}",
         "params": {
-          "type": "People.Org"
+          "type": "Directory.Org"
         },
         "status": 404,
         "title": "Not Found",
@@ -745,7 +745,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the caller has no active membership in the operating organization",
+        "detail": "the caller has no active membership in the operating tenant",
         "instance": "/api/workflows/member_founding/instances/{id}",
         "status": 403,
         "title": "Forbidden",

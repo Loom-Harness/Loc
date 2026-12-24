@@ -201,6 +201,10 @@ Each resource `use:`s a `storage` whose connection settings sit under
 
 The vocabulary is registry-defined (`src/ir/resource-verbs.ts`). Rules:
 
+- **a refused mail is a 502** (node) — `mail.send` to an invalid recipient, or
+  one the mailer cannot deliver, is logged (`port_call_failed`) and answers 502
+  `problem.upstream-failed`, as a failed port call does. The route's OpenAPI
+  document lists it.
 - **lexically shadowable** — unlike `currentUser`, the handle is an ordinary
   outer name: a parameter or `let` of the same name shadows it inside its
   scope, so `create(name: string, st: string) { st := st }` next to a
@@ -505,8 +509,10 @@ backend composes a key or an eviction set of its own
 
 An aggregate whose answer depends on **other rows** — an `exists` row rule, a
 policy function over a referenced row, a field followed through an `X id` — is
-read from the database, and so are event-sourced aggregates and inheritance
-hierarchies; `loom.cache-read-uncached` (a warning) names each one and why.
+read from the database, and so are event-sourced aggregates, inheritance
+hierarchies and aggregates whose reads are recorded (`is readAudited`, or a
+disclosure observer that reaches them: a cached answer would go out with nothing
+recorded); `loom.cache-read-uncached` (a warning) names each one and why.
 
 The route sets `x-cache-status: hit | miss`, which the e2e matcher
 `toBeCached()` reads (`language-reference/18-testing.md`).  A store that is

@@ -32,6 +32,7 @@ import {
   isNamedType,
   isProperty,
 } from "../../language/generated/ast.js";
+import { isPatchStmt } from "../../language/patch-stmt.js";
 // Re-exported so this leaf and its `lower-workflow` sibling share the one
 // conservative plural rule set (`y→ies`, `s/x/z/ch/sh→es`, else `+s`) from
 // `util/naming` rather than a hand-copied twin.
@@ -59,6 +60,7 @@ import { walkWorkflowStmtChildren } from "../util/walk.js";
 import { lowerCallableParams } from "./callable-params.js";
 import { gatedBody } from "./header-gates.js";
 import { lowerExpr, lowerExprInContext, retargetEnumValue } from "./lower-expr.js";
+import { lowerRateLimit } from "./lower-rate-limit.js";
 import { lowerBodyStatement, lowerStatement, returnVariantOf } from "./lower-stmt.js";
 import { cstText, type Env, inPart, lowerType, markUnchecked, withLocal } from "./lower-types.js";
 import { originFor } from "./origin.js";
@@ -138,6 +140,9 @@ export function lowerField(p: Property, env?: Env): FieldIR {
     optional: !!p.type?.optional,
     provenanced: !!p.provenanced,
     ...(sensitivity ? { sensitivity } : {}),
+    ...(p.sensitivity?.subject && p.sensitivity.subject !== "this"
+      ? { subjectField: p.sensitivity.subject }
+      : {}),
     // `access` lives on the field, not the type — it's a field role
     // (input-shaping, read exposure) rather than a type property.
     // Enrichment fills in the default / inferred-from-type cases.
@@ -323,6 +328,10 @@ export function lowerOperation(op: Operation, outer: Env): OperationIR {
   // params are deliberately out of scope (criterion.md: arg-aware checks
   // belong to `from <Criterion>(args)`, not `when`); the validator reports
   // a param reference rather than letting it lower as a free name.
+  Object.assign(
+    ir,
+    lowerRateLimit(op.limits, env, `${env.ctx?.name}.${op.$container.name}.${op.name}`),
+  );
   if (op.when) {
     ir.when = lowerExpr(op.when, env);
     // The predicate as the author wrote it, for diagnostics that name the
@@ -357,6 +366,7 @@ export function lowerOperation(op: Operation, outer: Env): OperationIR {
     ];
   }
   ir.origin = originFor(op);
+  if (op.body.some(isPatchStmt)) ir.patch = true;
   return ir;
 }
 
