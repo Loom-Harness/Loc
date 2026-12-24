@@ -48,8 +48,8 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     edits: [
       {
         file: "billing/dispatch.ts",
-        find: 'new InvoiceRepository(tx, __deferred);\n    if (!((!currentUser.isSystem) && (currentUser.role === "agent")))',
-        replace: "new InvoiceRepository(tx, __deferred);\n    if (false)",
+        find: 'new InvoiceRepository(tx, deferredEvents);\n    if (!((!currentUser.isSystem) && (currentUser.role === "agent")))',
+        replace: "new InvoiceRepository(tx, deferredEvents);\n    if (false)",
       },
     ],
   },
@@ -97,8 +97,8 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     edits: [
       {
         file: "billing/note.wire.ts",
-        find: 'secret: currentUser !== null && (currentUser.role === "agent") ? root.secret : null',
-        replace: "secret: root.secret",
+        find: 'secret: currentUser !== null && (currentUser.role === "agent") ? note.secret : null',
+        replace: "secret: note.secret",
       },
     ],
   },
@@ -109,8 +109,8 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     edits: [
       {
         file: "billing-api/routes.ts",
-        find: "c.json(r.map((__e) => notes.toWireMasked(__e, __maskUser)), 200)",
-        replace: "c.json(r.map((__e) => notes.toWire(__e)), 200)",
+        find: "c.json(r.map((item) => notes.toWireMasked(item, viewer)), 200)",
+        replace: "c.json(r.map((item) => notes.toWire(item)), 200)",
       },
     ],
   },
