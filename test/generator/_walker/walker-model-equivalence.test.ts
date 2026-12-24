@@ -27,6 +27,7 @@ import type { BoundedContextIR, EnrichedSystemIR } from "../../../src/ir/types/l
 import { enumPool, findValueObjectInScope } from "../../../src/ir/util/reachable-types.js";
 import { expectReach } from "../../_helpers/census-reach.js";
 import { CONTRACT_FRAMEWORKS, trackedFrontendModels } from "../../_helpers/frontend-models.js";
+import { systemsOf } from "../../_helpers/system-view.js";
 
 /** The contexts the system hands a frontend deployable: its own, with every
  *  abstract base dropped except a polymorphic read home (`ownTable`). */
@@ -204,7 +205,7 @@ interface Cell {
 async function cells(): Promise<Cell[]> {
   const out: Cell[] = [];
   for (const { file, model } of await trackedFrontendModels()) {
-    for (const sys of model.systems) {
+    for (const sys of systemsOf(model)) {
       if (sys.uis.length === 0) continue;
       for (const d of sys.deployables) {
         if (!d.uiName || !CONTRACT_FRAMEWORKS.has(d.uiFramework ?? "")) continue;

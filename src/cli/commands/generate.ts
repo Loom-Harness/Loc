@@ -11,6 +11,7 @@ import {
   type EnrichedLoomModel,
   sourceLocaleOf,
 } from "../../ir/types/loom-ir.js";
+import { deployableView } from "../../ir/util/tenancy-view.js";
 import { validateLoomModel } from "../../ir/validate/validate.js";
 import { verifyLoomModel } from "../../ir/verify/verify-ir.js";
 import { type GiveUpReport, partitionGiveUps } from "../../system/give-up-report.js";
@@ -985,7 +986,7 @@ async function runSkeleton(
     .sort((a, b) => a.path.localeCompare(b.path));
   const bundle = renderSkeleton({
     files: rendered.files,
-    sys,
+    sys: deployableView(sys, sys.deployables.find((d) => d.name === deployable)!),
     deployable,
     sources,
     migrations: rendered.deployableMigrations.get(deployable) ?? [],

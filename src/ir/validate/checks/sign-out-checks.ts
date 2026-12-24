@@ -2,12 +2,12 @@
 // `auth: ui`; a ui mounted by a deployable without it has no session to end.
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import type { SystemIR } from "../../types/loom-ir.js";
+import type { DeclaredSystemIR } from "../../types/loom-ir.js";
 import { uiSignOutHosts } from "../../util/sign-out-effect.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { mountedUis } from "./ui-framework-checks.js";
 
-export function validateSignOutAuth(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateSignOutAuth(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   for (const d of sys.deployables) {
     if (d.auth?.ui) continue;
     for (const { ui } of mountedUis(sys, d)) {

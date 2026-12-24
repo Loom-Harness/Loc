@@ -15,6 +15,7 @@ import { validateFrozenTargets } from "../../../src/ir/validate/checks/frozen-ta
 import { MigrationMoveCycleError } from "../../../src/system/migration-chain.js";
 import { generateSystemFiles, recordChain } from "../../_helpers/generate.js";
 import { buildLoomModel, systemContexts } from "../../_helpers/ir.js";
+import { systemsOf, theSystem } from "../../_helpers/system-view.js";
 
 const SRC = `
 system S {
@@ -167,7 +168,7 @@ ${move ? `migration "${move}" { ${move === "to-b" ? "A.Note -> B.Note" : "B.Note
 
 describe("history tables", () => {
   it("each context with a command-audited target or a provenanced field keeps its own, in its schema", async () => {
-    const sys = (await buildLoomModel(SRC)).systems[0]!;
+    const sys = theSystem(await buildLoomModel(SRC));
     // The frozen view: a change-audited aggregate keeps `audit_records`.
     const contexts = systemContexts(sys).map(withChangeAuditAsAudited);
     const byName = (n: string) => contexts.find((c) => c.name === n)!;
@@ -202,7 +203,7 @@ system S {
 `;
   const refusals = async (src: string): Promise<LoomDiagnostic[]> => {
     const diags: LoomDiagnostic[] = [];
-    for (const sys of (await buildLoomModel(src)).systems) {
+    for (const sys of systemsOf(await buildLoomModel(src))) {
       validateFrozenTargets(sys, diags, ["history:multiSchema@deployable"]);
     }
     // The public-actions-only warning a frozen host raises is not a refusal.

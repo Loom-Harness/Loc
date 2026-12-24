@@ -1338,6 +1338,7 @@ function lowerWorkflowStatementInner(
           name: stmt.name,
           aggName: factory.aggName,
           fields,
+          ...bypass,
         },
         envAfter: withLocal(env, stmt.name, "let", aggType),
         binding: { name: stmt.name, aggName: factory.aggName, repoName },

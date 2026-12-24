@@ -12,6 +12,7 @@ import { platformBackendOwnedBy } from "../../../util/target-capabilities.js";
 import { isTenancyStampAssignment } from "../../enrich/stream-tenancy.js";
 import type {
   BoundedContextIR,
+  DeclaredSystemIR,
   EnrichedAggregateIR,
   ExprIR,
   SystemIR,
@@ -223,7 +224,10 @@ function readsPrincipal(e: ExprIR | undefined): boolean {
   return found;
 }
 
-export function validateGuardPrincipalWithoutAuth(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateGuardPrincipalWithoutAuth(
+  sys: DeclaredSystemIR,
+  diags: LoomDiagnostic[],
+): void {
   const ctxByName = new Map<string, BoundedContextIR>();
   for (const m of sys.subdomains) for (const c of m.contexts) ctxByName.set(c.name, c);
   for (const dep of sys.deployables) {
