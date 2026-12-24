@@ -128,7 +128,6 @@ export const messages = {
   }) =>
     `Prop '${p.name}' of ${p.label} expects '${p.expected}' but got '${p.actual}'.${misfitBranch(p.branch)}`,
 
-  // ----------------------------------------------------------------------
   // src/language/validators/structural.ts
   // ----------------------------------------------------------------------
   // --- the M-T9.56 drain of `structural.ts` -------------------------------
@@ -357,6 +356,20 @@ export const messages = {
     `'scaffold(subdomains: …)' or remove the pages reading it; or host those pages in a ` +
     `separate ui on a frontend deployable whose 'targets:' serves '${p.ctx}'. One frontend ` +
     `reading several backends is not supported yet.`,
+  "loom.ui-aggregate-unserved#no-route": (p: {
+    uiName: unknown;
+    dName: unknown;
+    targetName: unknown;
+    subdomain: unknown;
+    aggregates: unknown;
+    api: unknown;
+    declared: boolean;
+  }) =>
+    `ui '${p.uiName}' reads ${p.aggregates} from subdomain '${p.subdomain}', but frontend ` +
+    `deployable '${p.dName}' targets '${p.targetName}', which serves no api covering it: no ` +
+    `route is mounted and every such request answers 404. ` +
+    (p.declared ? "" : `Declare 'api ${p.api} has routes(of: ${p.subdomain})'. `) +
+    `List '${p.api}' in the 'serves:' of '${p.targetName}'.`,
   "loom.ui-aggregate-unserved#self-hosted": (p: {
     uiName: unknown;
     dName: unknown;
