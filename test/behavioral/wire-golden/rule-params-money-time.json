@@ -83,13 +83,40 @@
     },
     {
       "seq": 4,
+      "method": "POST",
+      "path": "/api/invoices/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/invoices",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "dueAt": "<timestamp>",
+            "id": "<volatile:key>",
+            "rowVersion": 2,
+            "total": "9.0000"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 6,
       "method": "DELETE",
       "path": "/api/invoices/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 5,
+      "seq": 7,
       "method": "GET",
       "path": "/api/invoices/{id}",
       "status": 404,
@@ -106,7 +133,7 @@
       }
     },
     {
-      "seq": 6,
+      "seq": 8,
       "method": "PATCH",
       "path": "/api/invoices",
       "status": 405,
@@ -120,7 +147,7 @@
       }
     },
     {
-      "seq": 7,
+      "seq": 9,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -134,7 +161,7 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 10,
       "method": "POST",
       "path": "/api/invoices",
       "status": 400,

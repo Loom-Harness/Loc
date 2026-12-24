@@ -37,6 +37,9 @@ system RuleParamsMoneyTime {
     expect(api.invoices.discount(i, { by: money("12") })).toThrow(422)
     expect(api.invoices.postpone(i, { to: "2026-02-01T12:00:00Z" })).toThrow(422)
     expect(api.invoices.getById(i).dueAt).toBe("2026-03-01T12:00:00.120Z")
+    api.invoices.update(i, { total: money("9"), dueAt: "2026-04-01T00:00:00Z" })
+    let all = api.invoices.all()
+    expect(all.total).toBe(1)
     api.invoices.destroy(i)
     expect(api.invoices.getById(i)).toThrow(404)
   }
