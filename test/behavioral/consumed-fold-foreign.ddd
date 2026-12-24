@@ -38,7 +38,7 @@ system ConsumedForeignSys {
     contexts: [Reports]
     dataSources: [reportsState]
     channels: [lifecycleBus]
-    serves: none
+    serves: OrdersApi
     port: 4001
   }
 }
