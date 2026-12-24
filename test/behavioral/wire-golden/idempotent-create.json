@@ -1,0 +1,492 @@
+{
+  "case": "idempotent-create",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/place",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/place",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 200,
+      "body": {
+        "customer": "Ann",
+        "id": "<volatile:key>",
+        "key": "p",
+        "note": null,
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 200,
+      "body": {
+        "customer": "Ann",
+        "id": "<volatile:key>",
+        "key": "p",
+        "note": null,
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "customer": "Ann",
+            "id": "<volatile:key>",
+            "key": "p",
+            "note": null,
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/api/open",
+      "status": 200,
+      "body": "Ann"
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/open",
+      "status": 200,
+      "body": "Ann"
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "customer": "Ann",
+            "id": "<volatile:key>",
+            "key": "p",
+            "note": null,
+            "rowVersion": 1
+          },
+          {
+            "customer": "Ann",
+            "id": "<volatile:key>",
+            "key": "o",
+            "note": null,
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/claim",
+      "status": 200,
+      "body": {
+        "customer": "Ann",
+        "order": "<uuid>",
+        "type": "Claimed"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/api/claim",
+      "status": 409,
+      "body": {
+        "by": "Ann",
+        "code": "Sales.Taken.message",
+        "detail": "Taken",
+        "instance": "/api/claim",
+        "params": {
+          "by": "Ann"
+        },
+        "status": 409,
+        "title": "Taken",
+        "type": "/errors/taken"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/annotate",
+      "status": 200,
+      "body": {
+        "customer": "Ann",
+        "id": "<volatile:key>",
+        "key": "c",
+        "note": "seen",
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/api/annotate",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order not found",
+        "instance": "/api/annotate",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "customer": "Ann",
+            "id": "<volatile:key>",
+            "key": "p",
+            "note": null,
+            "rowVersion": 1
+          },
+          {
+            "customer": "Ann",
+            "id": "<volatile:key>",
+            "key": "o",
+            "note": null,
+            "rowVersion": 1
+          },
+          {
+            "customer": "Ann",
+            "id": "<volatile:key>",
+            "key": "c",
+            "note": "seen",
+            "rowVersion": 2
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/workflows/intake",
+      "status": 200,
+      "body": "Ann"
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/workflows/intake",
+      "status": 200,
+      "body": "Ann"
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "customer": "Ann",
+            "id": "<volatile:key>",
+            "key": "p",
+            "note": null,
+            "rowVersion": 1
+          },
+          {
+            "customer": "Ann",
+            "id": "<volatile:key>",
+            "key": "o",
+            "note": null,
+            "rowVersion": 1
+          },
+          {
+            "customer": "Ann",
+            "id": "<volatile:key>",
+            "key": "c",
+            "note": "seen",
+            "rowVersion": 2
+          },
+          {
+            "customer": "Ann",
+            "id": "<volatile:key>",
+            "key": "i",
+            "note": null,
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/settle",
+      "status": 200,
+      "body": {
+        "customer": "Ann",
+        "type": "Kept"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/settle",
+      "status": 200,
+      "body": {
+        "customer": "Ann",
+        "type": "Kept"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/settle",
+      "status": 200,
+      "body": {
+        "customer": "Ann",
+        "length": 0,
+        "type": "Fresh"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/settle",
+      "status": 200,
+      "body": {
+        "customer": "Bob",
+        "length": 3,
+        "type": "Fresh"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/settle",
+      "status": 200,
+      "body": {
+        "customer": "Cy",
+        "type": "Kept"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "GET",
+      "path": "/api/standing/s",
+      "status": 200,
+      "body": {
+        "customer": "Ann!",
+        "type": "Kept"
+      }
+    },
+    {
+      "seq": 22,
+      "method": "GET",
+      "path": "/api/standing/t",
+      "status": 200,
+      "body": {
+        "customer": "Bob",
+        "length": 3,
+        "type": "Fresh"
+      }
+    },
+    {
+      "seq": 23,
+      "method": "GET",
+      "path": "/api/standing/zz",
+      "status": 200,
+      "body": {
+        "customer": "none",
+        "length": 0,
+        "type": "Fresh"
+      }
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "customer": "Ann",
+            "id": "<volatile:key>",
+            "key": "p",
+            "note": null,
+            "rowVersion": 1
+          },
+          {
+            "customer": "Ann",
+            "id": "<volatile:key>",
+            "key": "o",
+            "note": null,
+            "rowVersion": 1
+          },
+          {
+            "customer": "Ann",
+            "id": "<volatile:key>",
+            "key": "c",
+            "note": "seen",
+            "rowVersion": 2
+          },
+          {
+            "customer": "Ann",
+            "id": "<volatile:key>",
+            "key": "i",
+            "note": null,
+            "rowVersion": 1
+          },
+          {
+            "customer": "Ann",
+            "id": "<volatile:key>",
+            "key": "s",
+            "note": null,
+            "rowVersion": 1
+          },
+          {
+            "customer": "Bob",
+            "id": "<volatile:key>",
+            "key": "t",
+            "note": null,
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 6,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 25,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 26,
+      "method": "POST",
+      "path": "/api/orders/{id}/annotate",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 27,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 200,
+      "body": {
+        "customer": "Cy",
+        "id": "<volatile:key>",
+        "key": "g",
+        "note": "x",
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 28,
+      "method": "PATCH",
+      "path": "/api/place",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/place",
+        "instance": "/api/place",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 29,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 30,
+      "method": "POST",
+      "path": "/api/place",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/place",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 31,
+      "method": "POST",
+      "path": "/api/orders/{id}/annotate",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "text is required",
+            "pointer": "/text"
+          }
+        ],
+        "instance": "/api/orders/{id}/annotate",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

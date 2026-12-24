@@ -40,7 +40,7 @@
 import { plural, upperFirst } from "../../util/naming.js";
 import type { BoundedContextIR } from "../types/loom-ir.js";
 import { emitsRestCreate } from "../util/canonical-lifecycle.js";
-import { emitsCommandRoute } from "../util/workflow-command-route.js";
+import { commandStarts } from "../util/workflow-command-route.js";
 
 /** Who a request component belongs to — the minting rules, as data.
  *
@@ -54,7 +54,12 @@ import { emitsCommandRoute } from "../util/workflow-command-route.js";
 export type RequestComponentOwner =
   | { readonly kind: "operation"; readonly aggregate: string; readonly operation: string }
   | { readonly kind: "create"; readonly aggregate: string }
-  | { readonly kind: "workflow"; readonly workflow: string };
+  | {
+      readonly kind: "workflow";
+      readonly workflow: string;
+      /** A named create routed beside the workflow's own start. */
+      readonly create?: string;
+    };
 
 /** The name today's rules produce, before any collision handling. This stays the
  *  published name whenever it is unique in the context, which is the common
@@ -66,7 +71,7 @@ export function baseRequestComponentName(o: RequestComponentOwner): string {
     case "create":
       return `Create${o.aggregate}Request`;
     case "workflow":
-      return `${upperFirst(o.workflow)}Request`;
+      return `${upperFirst(o.create ?? "")}${upperFirst(o.workflow)}Request`;
   }
 }
 
@@ -85,7 +90,7 @@ function ownerKey(o: RequestComponentOwner): string {
     case "create":
       return `new:${o.aggregate}`;
     case "workflow":
-      return `wf:${o.workflow}`;
+      return o.create ? `wf:${o.workflow}.${o.create}` : `wf:${o.workflow}`;
   }
 }
 
@@ -155,8 +160,9 @@ export function requestComponentOwners(ctx: BoundedContextIR): RequestComponentO
     }
   }
   for (const wf of ctx.workflows) {
-    if (!emitsCommandRoute(wf)) continue;
-    owners.push({ kind: "workflow", workflow: wf.name });
+    for (const { beside } of commandStarts(wf)) {
+      owners.push({ kind: "workflow", workflow: wf.name, create: beside });
+    }
   }
   return owners;
 }

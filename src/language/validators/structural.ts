@@ -49,7 +49,7 @@ import {
   isWorkflowCreateDecl,
   type WorkflowCreateDecl,
 } from "../generated/ast.js";
-import { armLocalLetReads, inMatchArm, terminalMatchReturns } from "../handler-return.js";
+import { inMatchArm, terminalReturns } from "../handler-return.js";
 import { positionAdmits, typeRefPosition } from "../type-positions.js";
 import { envForNode, isAssignable, resolveTypeRef, type Ty, typeToString } from "../type-system.js";
 import { canPromoteLiteralTo, envForAggregate, envForPart, envForValueObject } from "./_shared.js";
@@ -466,9 +466,8 @@ export function declaresExpectedFailure(t: Ty): boolean {
 //   - a `: T` needs a terminal `return`, and a `return` needs a `: T`;
 //   - the `return` is the LAST top-level statement (it is lowered apart from
 //     the body, so a mid-body or nested one would silently reorder effects) —
-//     or, for an expected-failure result (`T or E`), the last statement of
-//     every arm of a terminal `match` (`terminalMatchReturns`), whose value
-//     reads only the arm's binding and the lets declared before the `match`;
+//     or the last statement of every branch of a final `if let … else` or
+//     `match` (`terminalReturns`);
 //   - the returned value must be assignable to `T`, and `T` must be a type the
 //     route can serialise identically on all five backends.
 // Whether the create is the one the command route serves (a NAMED command
@@ -501,9 +500,8 @@ function checkWorkflowCreateReturn(c: WorkflowCreateDecl, accept: ValidationAcce
     return;
   }
   const declared = c.returnType ? resolveTypeRef(c.returnType) : undefined;
-  const armForm =
-    declared && declaresExpectedFailure(declared) ? terminalMatchReturns(c.body) : undefined;
-  const allowed = new Set<AstNode>(armForm?.returns ?? []);
+  const branches = terminalReturns(c.body);
+  const allowed = new Set<AstNode>(branches?.returns ?? []);
   const last = c.body[c.body.length - 1];
   if (last && isReturnStmt(last)) allowed.add(last);
   for (const n of AstUtils.streamAst(c)) {
@@ -519,24 +517,7 @@ function checkWorkflowCreateReturn(c: WorkflowCreateDecl, accept: ValidationAcce
       { node: n, code: "loom.workflow-return-not-last" },
     );
   }
-  if (armForm) {
-    for (const ret of armForm.returns) {
-      const arm = armForm.match.varArms.find((a) => a.body.includes(ret));
-      const stmts = arm ? arm.body : armForm.match.elseBody;
-      for (const name of armLocalLetReads(ret, stmts)) {
-        accept(
-          "error",
-          diagMessage("loom.workflow-return-not-last#arm-local-let", {
-            workflow: wfName,
-            create: label,
-            name,
-          }),
-          { node: ret, property: "value", code: "loom.workflow-return-not-last" },
-        );
-      }
-    }
-  }
-  const returns = armForm ? armForm.returns : last && isReturnStmt(last) ? [last] : [];
+  const returns = branches ? branches.returns : last && isReturnStmt(last) ? [last] : [];
   if (!c.returnType || !declared) {
     for (const ret of returns.filter((r) => !r.fail)) {
       accept(

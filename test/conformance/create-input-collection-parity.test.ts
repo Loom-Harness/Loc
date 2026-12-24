@@ -116,7 +116,7 @@ describe("a collection create-input field may be omitted (#2864 G4)", () => {
   it("node: zod `.default([])` on the create body only, and the factory fills []", async () => {
     const routes = await emitted("node", "voyage.routes.ts");
     expect(routes).toContain("legs: z.array(LegSchema).default([])");
-    expect(routes).toContain("tags: z.array(z.string()).default([])");
+    expect(routes).toMatch(/tags: z\.array\(z\.string\(\)\.refine\(.*\)\)\.default\(\[\]\)/);
     // The nullable collection keeps omit -> null and must NOT gain a default,
     // or "not supplied" and "supplied empty" stop being distinguishable.
     expect(routes).toContain("maybeLegs: z.array(LegSchema).nullish()");

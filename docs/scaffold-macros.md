@@ -77,9 +77,9 @@ QueryView { of: SalesApi.listFulfillmentInstances(), … }  // `has handlers`, o
 
 On the React/shadcn ui, `scaffold(…)` and `pages(of: …)` also write the ui's `frame:`, so `unfold` ejects
 it with the pages. The menu lists each aggregate's list, the workflows, then every page you wrote that
-has a route and no parameters. The banner holds the system's name, `OrgSwitch` when the project has one tenancy that binds a
-`membership` and the api routes its two reads, `LocaleSwitcher`, and under `auth: ui` a `SessionMenu`
-component that signs out.
+has a route and no parameters. The banner holds the system's name, `OrgSwitch` when the ui's apis route
+the two reads of one tenancy that binds a `membership`, `LocaleSwitcher`, and under `auth: ui` a
+`SessionMenu` component that signs out.
 
 ```ddd
 ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) {

@@ -29,31 +29,15 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   },
   {
     issue: "#7864",
-    what: "an enum a relayed event carries is revived by a name nothing imports",
-    error: /host\/workflows\.ts:\d+ TS2304 Cannot find name 'Colour'/,
-    cells: ["type/foldedProjection.enum.{opt,list}", "type/foldedProjection.voNest.opt"],
-  },
-  {
-    issue: "#7864",
     what: "a `money[]` or `decimal[]` state column takes strings and is given numbers",
     error: /TS2322 Type '(?:Decimal|number)\[\]' is not assignable to type 'string\[\]'/,
-    cells: ["type/{foldedProjection,workflowState}.{money,decimal}.list"],
+    cells: ["type/foldedProjection.{money,decimal}.list"],
   },
   {
     issue: "#7864",
     what: "an optional money fold dereferences null",
     error: /host\/projections\.ts:\d+ TS2531 /,
     cells: ["type/foldedProjection.money.opt"],
-  },
-  {
-    issue: "#7864",
-    what: "workflow state of this type is not on the state a create builds",
-    error:
-      /host\/workflows\.ts:\d+ TS2(?:339 Property 'f' does not exist|345 .*'WState|345 .*\{ h: HId; f: string; \}')/,
-    cells: [
-      "type/workflowState.{money,decimal}.opt",
-      "type/workflowState.{vo,voMoney,voNest}.{plain,opt}",
-    ],
   },
 
   // ── Node: storage shapes ────────────────────────────────────────────────
@@ -79,10 +63,10 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   },
   {
     issue: "#7927",
-    what: "two contexts' projections or domain services share a name",
+    what: "two contexts' projections share a name",
     error:
       /(?:query-projections|host\/services|a\/routes)\.ts:\d+ TS(?:2300|2308|2323|2352|2393|2451) /,
-    cells: ["contexts/{projection,domainService}.*"],
+    cells: ["contexts/projection.*"],
   },
 
   // ── Node: `currentUser` ─────────────────────────────────────────────────
@@ -98,7 +82,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     issue: "#7733",
     what: "the emitter's local and the author's binding meet in one function",
     error:
-      /(?:routes|dispatch|workflows)\.ts:\d+ TS(?:2300|2322|2339|2345|2349|2448|2451|2454|2698|7006|7022) /,
+      /(?:routes|dispatch|workflows)\.ts:\d+ TS(?:2300|2322|2339|2345|2349|2448|2451|2454|2698|2721|7006|7022|18047) /,
     cells: [
       "name/{workflowLet,workflowParam}.{body,deferredDispatcher,dispatchRen,requestLog,requireJsonContentType}",
       "name/{workflowLet,workflowParam}.tx",

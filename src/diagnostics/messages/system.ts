@@ -508,13 +508,13 @@ export const messages = {
   // src/ir/validate/checks/workflow-checks.ts
   // ----------------------------------------------------------------------
   "loom.resource-verb-invalid": (p: {
-    name: unknown;
+    location: unknown;
     resourceName: unknown;
     verb: unknown;
     resourceKind: unknown;
-    resourceKind2: unknown;
+    verbs: unknown;
   }) =>
-    `workflow '${p.name}': '${p.resourceName}.${p.verb}(...)' — '${p.verb}' is not a valid verb for a ${p.resourceKind} resource.  Available: ${p.resourceKind2}.`,
+    `${p.location}: '${p.resourceName}.${p.verb}(...)' — '${p.verb}' is not a valid verb for a ${p.resourceKind} resource.  Available: ${p.verbs}.`,
   "loom.resource-verb-invalid#api-bound": (p: {
     location: unknown;
     resourceName: unknown;
