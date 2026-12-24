@@ -9,6 +9,7 @@ import { seededOrgId } from "../../plan/tenant-source.js";
 import type { LoomModel, SystemIR, TestIR, TestStmtIR } from "../../types/loom-ir.js";
 import { allContexts } from "../../types/loom-ir.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
+import { perTenancy } from "./per-tenancy.js";
 
 type TenantContext = Extract<TestStmtIR, { kind: "org-context" }>;
 
@@ -27,7 +28,7 @@ export function validateTestTenantContexts(loom: LoomModel, diags: LoomDiagnosti
       });
     }
   }
-  for (const sys of loom.systems) validateE2E(sys, diags);
+  for (const sys of loom.systems) perTenancy(sys, diags, validateE2E);
 }
 
 function validateE2E(sys: SystemIR, diags: LoomDiagnostic[]): void {

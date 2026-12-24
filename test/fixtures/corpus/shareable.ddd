@@ -19,11 +19,15 @@ system Sharing {
 
   subdomain Core {
     tenancy using Org
-    context Catalog has handlers {
+    context Directory has handlers {
       aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Category is tenantOwned, timestamped, attributed, softDeletable, optimisticallyConcurrent has sharing, softDelete, crud {
+      // Who may found a tenant: the registry's create is the root-tenant create.
+      policy { write Org requires currentUser.role == admin || currentUser.role == manager }
+    }
+    context Catalog has handlers, multitenancy {
+      aggregate Category is timestamped, attributed, softDeletable, optimisticallyConcurrent has sharing, softDelete, crud {
         name: string
         secret: string? mask unless currentUser.role == manager
         operation rename(to: string) {
@@ -31,7 +35,7 @@ system Sharing {
           emit CategoryRenamed { category: id, name: to }
         }
       }
-      event CategoryRenamed is tenantOwned { category: Category id  name: string }
+      event CategoryRenamed { category: Category id  name: string }
 
       // A tenant-scoped fold: a rename made through a write share folds
       // under the ROW's tenant, the owner's, never the grantee's.
@@ -50,18 +54,17 @@ system Sharing {
         allow share on Category when currentUser.role == manager
         allow write own on Category when currentUser.role == manager
       }
-      // Who may found a tenant: the registry's create is the root-tenant create.
-      policy { write Org requires currentUser.role == admin || currentUser.role == manager }
     }
   }
 
   api CatalogApi has routes(of: Core)
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Catalog]
-    dataSources: [catalogState]
+    contexts: [Directory, Catalog]
+    dataSources: [directoryState, catalogState]
     serves: CatalogApi
     port: 4000
     auth: required

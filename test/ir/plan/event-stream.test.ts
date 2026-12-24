@@ -13,6 +13,7 @@ import type { LoomDiagnostic } from "../../../src/ir/validate/checks/diagnostic.
 import { validateFrozenTargets } from "../../../src/ir/validate/checks/frozen-target-checks.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
+import { systemsOf } from "../../_helpers/system-view.js";
 
 const fixture = (platform: string) =>
   readFileSync("test/fixtures/corpus/event-stream.ddd", "utf8").replaceAll(
@@ -32,7 +33,7 @@ describe("event stream plan facts", () => {
 describe("read:eventStream@queryHandler", () => {
   const refusals = async (platform: string) => {
     const diags: LoomDiagnostic[] = [];
-    for (const sys of (await buildLoomModel(fixture(platform))).systems)
+    for (const sys of systemsOf(await buildLoomModel(fixture(platform))))
       validateFrozenTargets(sys, diags, ["read:eventStream@queryHandler"]);
     return diags.map((d) => [d.code, d.source]);
   };
@@ -57,7 +58,7 @@ describe("read:eventStream@queryHandler", () => {
       "    context Banking has handlers {\n      queryHandler ReadAccountEvents(id: Account id): AccountEvent paged {\n        let e = Account.events(id)\n        return e\n      }",
     );
     const diags: LoomDiagnostic[] = [];
-    for (const sys of (await buildLoomModel(authored)).systems)
+    for (const sys of systemsOf(await buildLoomModel(authored)))
       validateFrozenTargets(sys, diags, ["read:eventStream@queryHandler"]);
     expect(diags.map((d) => [d.code, d.source])).toEqual([
       ["loom.target-frozen-unsupported", "Banking/handler/ReadAccountEvents"],

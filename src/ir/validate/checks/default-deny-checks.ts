@@ -8,7 +8,7 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor } from "../../../platform/metadata.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { routeContext, routeHandler } from "../../plan/route-handler.js";
-import type { SystemIR, WorkflowIR, WorkflowStmtIR } from "../../types/loom-ir.js";
+import type { DeclaredSystemIR, WorkflowIR, WorkflowStmtIR } from "../../types/loom-ir.js";
 import { isMacroEmitted, macroNameOf } from "../../types/origin.js";
 import { deriveContextOperations, isAllFind } from "../../util/api-surface.js";
 import { esCreateGateUnsupportedOn } from "../../util/op-gates.js";
@@ -45,7 +45,7 @@ import { skippedReadGate } from "./projection-read-gate-checks.js";
 // operation's in-handler 403).  An ungated read under denyByDefault serves to
 // any caller; `requires true` is the explicit intentionally-public escape.
 
-export function validateDefaultDeny(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateDefaultDeny(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   if (sys.auth?.enforcement !== "denyByDefault") return;
   // Contexts hosted by any `auth: required` backend deployable.  A frontend
   // (auth: ui) has `auth.required === false`, so it's excluded here.

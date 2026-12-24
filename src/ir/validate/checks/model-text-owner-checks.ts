@@ -11,7 +11,7 @@
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import type { BoundedContextIR, SystemIR, TypeIR } from "../../types/loom-ir.js";
+import type { BoundedContextIR, DeclaredSystemIR, TypeIR } from "../../types/loom-ir.js";
 import { modelTextFallbackOwners } from "../../util/model-text-owner.js";
 import { collectReachableTypes, valueObjectPool } from "../../util/reachable-types.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -29,7 +29,7 @@ function seedTypes(ctx: BoundedContextIR): TypeIR[] {
   return out;
 }
 
-export function validateModelTextOwners(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateModelTextOwners(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   if (sys.uis.length === 0) return;
   const contexts = sys.subdomains.flatMap((s) => s.contexts);
   for (const ctx of contexts) {
