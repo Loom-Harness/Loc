@@ -82,7 +82,9 @@ describe("Hono database seeding (Phase 2, domain path)", () => {
     expect(boot).toContain('import { runSeeds } from "./seed"');
     expect(boot).toContain("asMigrator(db, runSeeds)");
     const index = find(files, /(^|\/)host\/index\.ts$/);
-    expect(index.indexOf("await migrate(")).toBeLessThan(index.indexOf("await bootApp(db)"));
+    expect(index.indexOf("await migrate(")).toBeLessThan(
+      index.indexOf("underBootLock(() => bootApp(db))"),
+    );
   });
 
   it("keeps host/seed.ts a pure module — the CLI entry lives in host/seed-cli.ts", async () => {

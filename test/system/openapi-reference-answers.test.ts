@@ -16,6 +16,8 @@ type Operation = {
 
 const SRC = `
 system S {
+  roles { buyer }
+  user { id: string  role: string }
   subdomain D {
     context Shop has handlers {
       enum Size { Small, Large }
@@ -27,6 +29,8 @@ system S {
         operation recode(c: string) { code := c }
         operation jot(n: string) { note := n }
       }
+      valueObject Contact { name: string }
+      aggregate Vendor has crud { contact: Contact mask unless currentUser.role == buyer }
       aggregate Bin has crud { label: string }
       criterion From(c: string) of Item = this.code >= c
       projection BySize { size: Size?  n: int  from Item as i  group by i.size  select size = i.size, n = count() }
@@ -52,11 +56,12 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: Shop, kind: state, use: pg }
-  deployable d { platform: node, contexts: [Shop], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: node, contexts: [Shop], dataSources: [st], serves: A, port: 4000, auth: required }
 }
 language Domain {
   term Item { plural: Items }
   term Bin { plural: Bins }
+  term Vendor { plural: Vendors }
 }
 `;
 
@@ -121,7 +126,19 @@ describe("the controls of a paged read", () => {
 describe("a query-time projection's row", () => {
   it("allows null for an optional enum column", async () => {
     const row = (await document).components.schemas.BySizeRow!;
-    expect(row.properties!.size!.type).toEqual(["string", "null"]);
+    expect(row.properties!.size).toEqual({
+      type: ["string", "null"],
+      enum: ["Small", "Large", null],
+    });
     expect(row.properties!.n!.type).toBe("integer");
+  });
+});
+
+describe("a masked value object", () => {
+  it("may be null, as the answer to a refused caller is", async () => {
+    const item = (await document).components.schemas.VendorResponse!;
+    expect(item.properties!.contact).toEqual({
+      anyOf: [{ $ref: "#/components/schemas/Contact" }, { type: "null" }],
+    });
   });
 });
