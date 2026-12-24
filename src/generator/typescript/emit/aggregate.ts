@@ -414,13 +414,17 @@ function isGuid(t: TypeIR): boolean {
   return base.kind === "primitive" && base.name === "guid";
 }
 
-export function renderOperationReturnType(returnType: TypeIR, ctx: BoundedContextIR): string {
-  if (returnType.kind !== "union") return renderTsType(returnType);
+export function renderOperationReturnType(
+  returnType: TypeIR,
+  ctx: BoundedContextIR,
+  typeText: (t: TypeIR) => string = renderTsType,
+): string {
+  if (returnType.kind !== "union") return typeText(returnType);
   const members = unionMembers(returnType.variants, ctx).map((m) => {
     if (m.shape === "none") return `{ type: "none" }`;
-    if (m.shape === "scalar") return `{ type: "${m.tag}"; value: ${renderTsType(m.type)} }`;
+    if (m.shape === "scalar") return `{ type: "${m.tag}"; value: ${typeText(m.type)} }`;
     const body = m.fields
-      .map((f) => `${f.name}: ${f.isId ? "string" : renderTsType(f.type)}`)
+      .map((f) => `${f.name}: ${f.isId ? "string" : typeText(f.type)}`)
       .join("; ");
     return `{ type: "${m.tag}"${body ? `; ${body}` : ""} }`;
   });

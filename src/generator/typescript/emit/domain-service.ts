@@ -22,37 +22,27 @@
 // A member call from anywhere (`Pricing.quote(cart, customer)`) is rendered
 // by `TS_TARGET.domainServiceCall` (render-expr.ts) → `Pricing.quote(...)`.
 //
-// Imports are computed precisely from the rendered output (mirroring the
-// per-aggregate import narrowing in aggregate.ts): only the value objects /
-// enums / aggregate classes the signatures and bodies actually reference are
-// imported, so the file passes `tsc --noEmit` with no unused locals.
+// The names a signature or a body needs are written as references, and the
+// import finalizer derives the header from them.
 
 import type {
   BoundedContextIR,
   DomainServiceIR,
   DomainServiceOperationIR,
-  EnumIR,
   ExprIR,
   TypeIR,
-  ValueObjectIR,
 } from "../../../ir/types/loom-ir.js";
-import {
-  type ReadRepo,
-  readReposForOperation,
-} from "../../../ir/util/domain-service-read-repos.js";
-import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
+import { readReposForOperation } from "../../../ir/util/domain-service-read-repos.js";
 import { walkExprDeep } from "../../../ir/util/walk.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
-import { blankTsLiterals } from "../../../util/ts-scan.js";
-import { spellMarkers } from "../../_imports/symbol.js";
-import { tsImportSlot } from "../../_imports/ts.js";
+import { refType, tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { DOMAIN_NAMES, tsServiceOpFn, tsServiceSiblingScope } from "../../_symbols/plan.js";
 import { aggregateModule, barrel, NODE_MODULES } from "../layout.js";
 import { renderTsType, type TsRenderContext } from "../render-expr.js";
+import { MODULE_TYPES } from "../render-module-expr.js";
 import { renderTsStatements } from "../render-stmt.js";
 import { PORT_POOL_MODULE, repoPortName } from "../repository-port-builder.js";
-import { refsTsSymbol } from "../ts-symbols.js";
 import { renderOperationReturnType } from "./aggregate.js";
 
 /** Emit the `domain/services.ts` file for a context's domain services, or
@@ -60,76 +50,18 @@ import { renderOperationReturnType } from "./aggregate.js";
 export function renderDomainServices(ctx: BoundedContextIR): string | undefined {
   if (ctx.domainServices.length === 0) return undefined;
 
-  // Render every service body first, then derive the import surface from the
-  // emitted text + the declared signature types.
-  const rendered = ctx.domainServices.map((svc) => renderService(svc, ctx));
-  const body = rendered.join("\n");
-  // Strip string-literal contents so a symbol that only appears inside a
-  // quoted message doesn't count as a reference (same guard as aggregate.ts).
-  const scanBody = blankTsLiterals(body);
-
-  const voNames = new Set(valueObjectPool(ctx).map((v: ValueObjectIR) => v.name));
-  const enumNames = new Set(enumPool(ctx).map((e: EnumIR) => e.name));
-  const aggNames = new Set(ctx.aggregates.map((a) => a.name));
-
-  // Types named in any signature (params + returns) — these always need an
-  // import even when the body never re-mentions them.
-  const sigTypeNames = new Set<string>();
-  for (const svc of ctx.domainServices ?? []) {
-    for (const op of svc.operations) {
-      for (const p of op.params) collectTypeNames(p.type, sigTypeNames);
-      if (op.returnType) collectTypeNames(op.returnType, sigTypeNames);
-    }
-  }
-  const referenced = (n: string): boolean =>
-    sigTypeNames.has(n) || new RegExp(`\\b${n}\\b`).test(scanBody);
-
-  const usedVoOrEnum = [...voNames, ...enumNames].filter(referenced).sort();
-  const usedAggs = [...aggNames].filter(referenced).sort();
-  const usesMoney = refsTsSymbol(scanBody, "Decimal") || /money/.test([...sigTypeNames].join(" "));
-  // Domain-error classes the rendered bodies throw.  A `precondition` in a
-  // domain-service operation renders `throw new DomainError(...)` exactly as an
-  // aggregate operation does, but this file derives its imports from the body
-  // and `./errors` was not among the candidates — so the emitted module
-  // referenced an undeclared name: `tsc` TS2304, and at runtime the guard threw
-  // `ReferenceError: DomainError is not defined` instead of the domain error
-  // (a 500 where the contract says 422).
-  const usedErrors = ["DisallowedError", "DomainError"].filter((n) =>
-    new RegExp(`\\b${n}\\b`).test(spellMarkers(scanBody)),
-  );
-  // Read-repo repository classes (domain-services.md rev. 4): a `reading`-tier
-  // op takes a `<Aggregate>Repository` handle, imported as a VALUE type from the
-  // generated repository module (the param annotation is a type position, but
-  // the class is exported as a value, so a plain `import type` keeps it).
-  const readRepoRepos = collectReadRepoRepos(ctx).sort((a, b) =>
-    a.aggregate.localeCompare(b.aggregate),
-  );
-
   return (
     lines(
       "// Domain services — stateless pure calculators (domain-services.md).",
       "// Auto-generated: do not edit.",
-      usesMoney ? 'import Decimal from "decimal.js";' : null,
+      tsImportSlot("decimal.js"),
       tsImportSlot(barrel("ids")),
-      usedErrors.length > 0
-        ? `import { ${usedErrors.join(", ")} } from "${NODE_MODULES.errors}";`
-        : null,
-      usedVoOrEnum.length > 0
-        ? `import { ${usedVoOrEnum.join(", ")} } from "${barrel("value-objects")}";`
-        : null,
-      ...usedAggs.map((n) => `import type { ${n} } from "${aggregateModule(n)}";`),
-      // Read-repo repository handles are typed against the domain-side PORT
-      // (audit S7 — hexagonal), NOT the concrete infra repository: the domain
-      // layer must not import from `db/`.  The orchestrating workflow injects
-      // the concrete `<Agg>Repository` (which `implements` the port) at the
-      // call site.
-      readRepoRepos.length > 0
-        ? `import type { ${readRepoRepos
-            .map((p) => repoPortName(p.aggregate))
-            .join(", ")} } from "${PORT_POOL_MODULE}";`
-        : null,
+      tsImportSlot(NODE_MODULES.errors),
+      tsImportSlot(barrel("value-objects")),
+      ...ctx.aggregates.map((a) => tsImportSlot(aggregateModule(a.name))),
+      tsImportSlot(PORT_POOL_MODULE),
       "",
-      body,
+      ctx.domainServices.map((svc) => renderService(svc, ctx)).join("\n"),
     ) + "\n"
   );
 }
@@ -162,7 +94,11 @@ export function domainServiceNamesInExprs(exprs: readonly (ExprIR | undefined)[]
 
 function renderService(svc: DomainServiceIR, ctx: BoundedContextIR): string {
   const fnName = (op: DomainServiceOperationIR): string => tsServiceOpFn(svc.name, op.name);
-  const scope: TsRenderContext = { thisName: "this", freeCall: tsServiceSiblingScope(svc) };
+  const scope: TsRenderContext = {
+    thisName: "this",
+    ...MODULE_TYPES,
+    freeCall: tsServiceSiblingScope(svc),
+  };
   return lines(
     ...svc.operations.map((op) => renderOperation(op, fnName(op), ctx, scope)),
     `export const ${svc.name} = {`,
@@ -170,6 +106,16 @@ function renderService(svc: DomainServiceIR, ctx: BoundedContextIR): string {
     "} as const;",
     "",
   );
+}
+
+/** A type a service names: an aggregate or a part comes from its aggregate's
+ *  module, a value object or an enum from the context's barrel. */
+function serviceType(t: TypeIR, ctx: BoundedContextIR): string {
+  return renderTsType(t, (kind, name) => {
+    if (kind !== "entity") return refType(tsNamed(barrel("value-objects"), name));
+    const owner = ctx.aggregates.find((a) => a.parts.some((p) => p.name === name));
+    return refType(tsNamed(aggregateModule(owner?.name ?? name), name));
+  });
 }
 
 function renderOperation(
@@ -185,15 +131,19 @@ function renderOperation(
   // workflow supplies.  Each read-repo repository read makes the operation
   // `async` (the repo methods are awaited), and its return type is wrapped in a
   // Promise.
+  const typeText = (t: TypeIR): string => serviceType(t, ctx);
   const ports = readReposForOperation(op);
-  const portParams = ports.map((p) => `${lowerFirst(p.repo)}: ${repoPortName(p.aggregate)}`);
+  const portParams = ports.map(
+    (p) =>
+      `${lowerFirst(p.repo)}: ${refType(tsNamed(PORT_POOL_MODULE, repoPortName(p.aggregate)))}`,
+  );
   const userParams = op.params.map(
-    (p) => `${DOMAIN_NAMES.ts.binding(p.name)}: ${renderTsType(p.type)}`,
+    (p) => `${DOMAIN_NAMES.ts.binding(p.name)}: ${typeText(p.type)}`,
   );
   const params = [...portParams, ...userParams].join(", ");
   const isReading = ports.length > 0;
   const kw = isReading ? "async function" : "function";
-  const inner = op.returnType ? renderOperationReturnType(op.returnType, ctx) : "void";
+  const inner = op.returnType ? renderOperationReturnType(op.returnType, ctx, typeText) : "void";
   const ret = isReading ? `Promise<${inner}>` : inner;
   return lines(
     `${kw} ${fnName}(${params}): ${ret} {`,
@@ -201,43 +151,4 @@ function renderOperation(
     "}",
     "",
   );
-}
-
-/** The distinct read-repo repositories (`<Aggregate>Repository` classes) every
- *  reading-tier operation in a context's domain services reads — drives the
- *  repository-class import surface.  De-duplicated by aggregate. */
-function collectReadRepoRepos(ctx: BoundedContextIR): ReadRepo[] {
-  const byAgg = new Map<string, ReadRepo>();
-  for (const svc of ctx.domainServices) {
-    for (const op of svc.operations) {
-      for (const p of readReposForOperation(op)) {
-        if (!byAgg.has(p.aggregate)) byAgg.set(p.aggregate, p);
-      }
-    }
-  }
-  return [...byAgg.values()];
-}
-
-/** Collect every named type (enum / valueobject / entity / id targetName)
- *  reachable through a TypeIR — drives signature-import narrowing. */
-function collectTypeNames(t: TypeIR, into: Set<string>): void {
-  switch (t.kind) {
-    case "enum":
-    case "valueobject":
-    case "entity":
-      into.add(t.name);
-      break;
-    case "array":
-      collectTypeNames(t.element, into);
-      break;
-    case "optional":
-      collectTypeNames(t.inner, into);
-      break;
-    case "union":
-      for (const v of t.variants) collectTypeNames(v, into);
-      break;
-    case "genericInstance":
-      collectTypeNames(t.arg, into);
-      break;
-  }
 }
