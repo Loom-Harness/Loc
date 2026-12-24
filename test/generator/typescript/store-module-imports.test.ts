@@ -111,11 +111,6 @@ describe("the shrinking list of modules that make their user's caller", async ()
       `no app needs it: delete the entry for ${m.caller}`,
     ).toBe(true);
   });
-
-  it("opens no table", () => {
-    for (const { file } of MAKES_ITS_CALLER)
-      expect(UNCONVERTED.some((u) => String(u.file) === String(file))).toBe(false);
-  });
 });
 
 // `read<P>Rows` / `read<P>Row` open a projection's store for whoever the frame

@@ -14,7 +14,8 @@ export const UNCONVERTED: readonly { readonly file: RegExp; readonly rows: strin
 ];
 
 /** Modules that make the user's caller themselves, each until its entry hands it a
- *  `work` (#7878).  Shrinks the same way, and opens no table. */
+ *  `work` (#7878).  Shrinks the same way.  A module here may not name a
+ *  table for it: one that waits for both is on both lists. */
 export const MAKES_ITS_CALLER: readonly { readonly file: RegExp; readonly caller: string }[] = [
   { file: /^host\/projections\.ts$/, caller: "the reader of a folded projection" },
 ];
