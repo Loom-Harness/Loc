@@ -113,11 +113,24 @@ function oneTabAtATime(renew: () => Promise<unknown>): Promise<unknown> {
   return locks ? locks.request("session-refresh", renew) : renew();
 }
 
+const endListeners = new Set<() => void>();
+
+/** Call `listener` when the session is over: a request was refused and the
+ *  session could not be renewed.  Returns the unsubscribe function. */
+export function onSessionEnd(listener: () => void): () => void {
+  endListeners.add(listener);
+  return () => endListeners.delete(listener);
+}
+
 function refreshSession(): Promise<boolean> {
   if (!refreshInFlight) {
     refreshInFlight = oneTabAtATime(() => rawFetch("/auth/refresh", { method: "POST" }))
       .then(() => true)
-      .catch(() => false)
+      .catch((err: unknown) => {
+        // A failed connection says nothing about the session.
+        if (err instanceof ApiError && err.status === 401) for (const l of endListeners) l();
+        return false;
+      })
       .finally(() => {
         refreshInFlight = null;
       });

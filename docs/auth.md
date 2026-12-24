@@ -1992,7 +1992,8 @@ catalogue) from the realm's default group. `emailVerified` is
 then read from the realm's own verified flag, so a registered user binds an
 invite only once an admin marks the e-mail verified. Under a tenancy with a
 `membership using` entry, the demo tenant also holds a pending invite per role
-for that user's e-mail; the first sign-in binds it.
+for that user's e-mail; the first sign-in binds it. `demo` and `demo-admin` get the
+first role of the catalogue there, and `demo-other` gets it in the second tenant.
 
 ```ddd
 roles { admin grants [membersManage]  clerk }
@@ -2539,6 +2540,11 @@ The handshake is hardened by default (no knobs):
   On node, tabs that renew at the same moment share one exchange, because they
   present the same cookie and the token is good for one. The bundled dev realm
   of an all-node system refuses a spent token; a real IdP decides that itself.
+- **A token larger than one cookie** (node) — a browser silently drops a cookie
+  over 4096 bytes, so a longer access token is split over `session`, `session.1`
+  and `session.2` (12,000 bytes together). A larger one fails the sign-in and
+  logs `auth_sign_in_failed`. A proxy may allow less: nginx refuses a `Cookie`
+  header over 8 KB unless `large_client_header_buffers` says otherwise.
 - **Sign-out revokes the refresh token** (node) — `/api/auth/logout` sends the
   refresh token to the IdP's revocation endpoint (RFC 7009) when discovery names
   one, so a copy of it cannot open a new session. Both cookies are cleared
@@ -2558,6 +2564,27 @@ The handshake is hardened by default (no knobs):
 Hono, .NET, Java/Spring, Python/FastAPI and Phoenix each emit the handshake
 with these three properties.
 <!-- gate: `test/harness/fake-oidc.test.ts` (the code-flow driver every backend's behavioural leg runs, proven against hand-written handshakes) -->
+
+### When a sign-in fails, and when a session ends
+
+On node the cookies of a sign-in carry its `state` in their name, so two tabs can
+sign in at once; they last 30 minutes. A sign-in that cannot be finished (an
+unknown `state`, a refusal by the IdP, a failed code exchange) goes back to the
+page it started from, or to `OIDC_POST_LOGIN_REDIRECT`, with `signInFailed=1` in
+the query, and logs `auth_sign_in_failed` with the reason:
+
+```http
+GET /api/auth/callback?error=access_denied&state=…
+302 Location: https://app.example.com/orders?signInFailed=1
+```
+
+The React app shows "Signing in did not work. Please try again." above the
+Sign in button and takes the mark off the address. It also goes to the Sign in
+screen when a request answers 401 and the session cannot be renewed, for example
+after a sign-out in another tab; a tab notices at its next request. A tenant
+chosen in the [tenant switcher](language-reference/15-ui-pages-structure.md#the-tenant-switcher)
+is dropped when a different user signs in on the tab.
+<!-- gate: `test/harness/fake-oidc.test.ts` -->
 
 ### Requests from another origin's page
 

@@ -70,6 +70,13 @@ export async function signOutProbe(page, origin) {
     if (own !== 200) throw new Error(`the app's own renewal answers ${own}`);
   });
 
+  // Opened while signed in; the sign-out below happens in the first tab.
+  const tab = await page.context().newPage();
+  await check("a second tab opens signed in", async () => {
+    await tab.goto(`${origin}/`);
+    await tab.getByRole("banner").getByRole("button", { name: "Sign out", exact: true }).waitFor({ timeout: 30000 });
+  });
+
   await check("the Sign out button ends the session", async () => {
     await signOutButton.click();
     let status = 0;
@@ -84,6 +91,12 @@ export async function signOutProbe(page, origin) {
     await page.goto(`${origin}/`);
     await page.getByRole("button", { name: "Sign in", exact: true }).waitFor({ timeout: 30000 });
     if ((await signOutButton.count()) !== 0) throw new Error("Sign out button still rendered");
+  });
+  await check("the other tab goes to the Sign in screen at its next read", async () => {
+    // A read is fresh for 5 seconds; coming back to the tab re-reads a stale one.
+    await tab.waitForTimeout(5500);
+    await tab.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+    await tab.getByRole("button", { name: "Sign in", exact: true }).waitFor({ timeout: 10000 });
   });
   return why;
 }

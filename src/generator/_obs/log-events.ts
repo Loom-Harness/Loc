@@ -119,6 +119,9 @@ export const LogEvents = {
   // leave a misconfigured `aud` / issuer with no trace in the log at all —
   // `debug`, because an expired token is routine traffic, not an incident.
   authTokenRejected: { event: "auth_token_rejected", level: "debug", fields: ["reason"] },
+  // A sign-in came back from the IdP and could not be finished: an unknown
+  // state, a refusal by the IdP, a failed exchange, or a token no cookie holds.
+  authSignInFailed: { event: "auth_sign_in_failed", level: "warn", fields: ["reason"] },
   // Sign-out could not revoke the refresh token at the IdP (unreachable, slow or
   // refused).  The browser is signed out; the token lives until it expires.
   authRevokeFailed: { event: "auth_revoke_failed", level: "warn", fields: ["reason"] },

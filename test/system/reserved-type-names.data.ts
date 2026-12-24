@@ -25,6 +25,8 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "MiddlewareHandler",
     "RequestLogger",
     "SERVICE_NAME",
+    // The session cookie (`platform/auth/session-cookie.ts`) binds no model name.
+    "CookieOptions",
     // Sign-out reads it off `globalThis`, so a model type cannot shadow it.
     "AbortSignal",
     // The database registry (`platform/databases.ts`) binds no model name; a

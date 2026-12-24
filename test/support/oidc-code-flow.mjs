@@ -113,7 +113,8 @@ const pathOf = (loc) => {
  * @param {string} [args.principal]    the principal /authorize logs in (default "agent")
  * @param {(me: any) => string|null} [args.checkMe]  extra assertion on the /me body
  * @param {boolean} [args.sessionDepth]  also check what the node backend adds
- *   around the session: the cookie is refused from another origin's page, two
+ *   around the session: two sign-ins at once both finish, a failed one goes back
+ *   to the app, the cookie is refused from another origin's page, two
  *   tabs may renew at once, and sign-out revokes the refresh token.  The frozen backends do not have these.
  */
 export async function probeCodeFlow({ request, oidc, authBase = "/api/auth", principal = "agent", checkMe, sessionDepth = false }) {
@@ -270,6 +271,28 @@ export async function probeCodeFlow({ request, oidc, authBase = "/api/auth", pri
   const renew = (j, headers = {}) =>
     request(`${authBase}/refresh`, { method: "POST", headers: { cookie: j.header(), ...headers } });
   const step = (name, ok, error) => (ok ? pass(name) : fail(name, error));
+
+  // Two tabs start a sign-in; the first one still finishes.
+  const first = await startLogin("two sign-ins at once");
+  const second = await startLogin("two sign-ins at once");
+  if (first && second) {
+    const shared = first.jar.clone();
+    for (const n of second.jar.names()) shared.set(n, second.jar.get(n));
+    const landed = [];
+    for (const s of [first, second]) {
+      const res = await request(s.callback, { method: "GET", headers: { cookie: shared.header() } });
+      const got = makeJar();
+      got.absorb(res);
+      landed.push(got.get("session") !== undefined);
+    }
+    step("two sign-ins at once both finish", landed.every(Boolean), `session set: ${landed.join(", ")}`);
+  }
+  const refused = await request(`${authBase}/callback?error=access_denied&state=unknown`, { method: "GET" });
+  step(
+    "a sign-in that fails goes back to the app",
+    isRedirect(refused.status) && /[?&]signInFailed=1/.test(refused.headers.get("location") ?? ""),
+    `→ ${refused.status} ${refused.headers.get("location")}`,
+  );
 
   // The refusal comes before the exchange: the same token still renews below.
   const foreign = await renew(jar, { origin: "http://evil.example", "sec-fetch-site": "same-site" });

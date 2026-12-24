@@ -74,6 +74,7 @@ import {
   RETURN_TO_PARAM,
   RETURN_TO_PATH_PATTERN,
   RETURN_TO_URL_PATTERN,
+  SIGN_IN_FAILED_PARAM,
 } from "../../../util/return-to.js";
 import { RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
 import {
@@ -172,6 +173,7 @@ export function emitAuthFiles(
   // backend has auth — the frontend `auth: ui` guard probes `/auth/me`,
   // which works for both the OIDC verifier and the dev stub.
   out.set(authFile("handshake"), renderHandshake(sys.user, oidc, membership));
+  out.set(authFile("session-cookie"), kitFile("node", authFile("session-cookie")));
   // Only the OIDC sign-in issues a cookie, so only it needs the origin check.
   if (oidc) out.set(authFile("cookie-origin"), kitFile("node", authFile("cookie-origin")));
   if (oidc) out.set(authFile("oidc"), renderOidcVerifier(sys.user, oidc, usesTestClock(sys)));
@@ -1717,16 +1719,7 @@ function bearer(req: Request): string | null {
   const header = req.headers.get("authorization") ?? req.headers.get("Authorization");
   const match = header ? /^Bearer\\s+(.+)$/i.exec(header) : null;
   if (match) return match[1]!;
-  const cookies = req.headers.get("cookie");
-  if (!cookies) return null;
-  for (const pair of cookies.split(";")) {
-    const eq = pair.indexOf("=");
-    if (eq < 0) continue;
-    if (pair.slice(0, eq).trim() !== "session") continue;
-    const value = decodeURIComponent(pair.slice(eq + 1).trim());
-    return value.length > 0 ? value : null;
-  }
-  return null;
+  return ${T.sessionToken}(req.headers.get("cookie"));
 }
 
 /** Read a dotted claim path (e.g. \`realm_access.roles\`) off a payload. */
@@ -1914,6 +1907,8 @@ const SECURE_TRANSPORT = ![${SECURE_TRANSPORT_OFF_VALUES.map((v) => JSON.stringi
   (process.env.${SECURE_TRANSPORT_ENV} ?? "").trim().toLowerCase(),
 );
 const COOKIE = { httpOnly: true, secure: SECURE_TRANSPORT, sameSite: "Lax", path: "/" } as const;
+// A sign-in left open longer than this starts over.
+const LOGIN_COOKIE = { ...COOKIE, maxAge: 1800 } as const;
 
 interface Endpoints {
   authorization_endpoint: string;
@@ -1956,7 +1951,7 @@ interface TokenResponse {
  *  present) for the /refresh rotation.  Both are HttpOnly — the SPA never sees
  *  the raw tokens, it only rides the session cookie as a Bearer. */
 function storeTokens(c: Context, tokens: TokenResponse): void {
-  setCookie(c, "session", tokens.access_token, COOKIE);
+  ${T.setSessionCookie}(c, tokens.access_token, COOKIE);
   if (tokens.refresh_token) setCookie(c, "refresh", tokens.refresh_token, COOKIE);
 }
 
@@ -2014,6 +2009,15 @@ async function revoke(refresh: string): Promise<void> {
   }
 }
 
+/** Send the browser back to the app, which offers Sign in again; the mark in the
+ *  query lets it say why it is asking. */
+function signInFailed(c: Context, to: string, reason: string) {
+  ${renderHonoStoreLogCall("authSignInFailed", "reason")}
+  const [page, hash] = to.split("#", 2) as [string, string?];
+  const mark = \`\${page.includes("?") ? "&" : "?"}${SIGN_IN_FAILED_PARAM}=1\`;
+  return c.redirect(page + mark + (hash === undefined ? "" : \`#\${hash}\`));
+}
+
 /** The /auth/* redirect handshake + session probe.  Mounted at "/auth"
  *  by createApp. */
 export function authRoutes(): Hono {
@@ -2030,15 +2034,12 @@ export function authRoutes(): Hono {
     const state = randomUUID();
     const verifier = base64url(randomBytes(32));
     const challenge = base64url(createHash("sha256").update(verifier).digest());
-    setCookie(c, "oidc_state", state, COOKIE);
-    setCookie(c, "oidc_verifier", verifier, COOKIE);
+    // Named for this login, so a second one in another tab does not replace it.
+    setCookie(c, \`oidc_state.\${state}\`, state, LOGIN_COOKIE);
+    setCookie(c, \`oidc_verifier.\${state}\`, verifier, LOGIN_COOKIE);
     // Remember where the user was, when it is a path this origin may return to.
     const returnTo = c.req.query(${JSON.stringify(RETURN_TO_PARAM)});
-    if (returnable(returnTo)) {
-      setCookie(c, ${JSON.stringify(RETURN_TO_COOKIE)}, returnTo, COOKIE);
-    } else {
-      deleteCookie(c, ${JSON.stringify(RETURN_TO_COOKIE)}, { path: "/" });
-    }
+    if (returnable(returnTo)) setCookie(c, \`${RETURN_TO_COOKIE}.\${state}\`, returnTo, LOGIN_COOKIE);
     const url = new URL(authorization_endpoint);
     url.searchParams.set("response_type", "code");
     url.searchParams.set("client_id", CLIENT_ID);
@@ -2054,9 +2055,17 @@ export function authRoutes(): Hono {
   app.get("/callback", async (c) => {
     const code = c.req.query("code");
     const state = c.req.query("state");
-    const verifier = getCookie(c, "oidc_verifier");
-    if (!code || !state || state !== getCookie(c, "oidc_state") || !verifier) {
-      return c.json({ error: "invalid_state" }, 400);
+    if (!state || state !== getCookie(c, \`oidc_state.\${state}\`)) {
+      return signInFailed(c, POST_LOGIN, "the state matches no sign-in this browser started");
+    }
+    const verifier = getCookie(c, \`oidc_verifier.\${state}\`);
+    const asked = getCookie(c, \`${RETURN_TO_COOKIE}.\${state}\`);
+    const returnTo = returnable(asked) ? asked : POST_LOGIN;
+    for (const name of ["oidc_state", "oidc_verifier", ${JSON.stringify(RETURN_TO_COOKIE)}]) {
+      deleteCookie(c, \`\${name}.\${state}\`, { path: "/" });
+    }
+    if (!code || !verifier) {
+      return signInFailed(c, returnTo, \`the identity provider answered \${c.req.query("error") ?? "no code"}\`);
     }
     const { token_endpoint } = await disco();
     const body = new URLSearchParams({
@@ -2071,17 +2080,16 @@ export function authRoutes(): Hono {
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body,
     });
-    if (!res.ok) return c.json({ error: "token_exchange_failed" }, 401);
+    if (!res.ok) return signInFailed(c, returnTo, \`the code exchange answered \${res.status}\`);
     const tokens = (await res.json()) as TokenResponse;
-    // Session: stash the access token in an HttpOnly cookie; the SPA
-    // forwards it as a Bearer that auth/oidc.ts verifies.  The refresh
-    // token (when granted) rides its own HttpOnly cookie for /refresh.
+    if (!${T.fitsSessionCookie}(tokens.access_token)) {
+      return signInFailed(c, returnTo, \`the access token is too large for a cookie: \${tokens.access_token.length} bytes\`);
+    }
+    // Session: stash the access token in an HttpOnly cookie, which the
+    // verifier (auth/oidc.ts) reads.  The refresh token (when granted) rides
+    // its own HttpOnly cookie for /refresh.
     storeTokens(c, tokens);
-    deleteCookie(c, "oidc_state", { path: "/" });
-    deleteCookie(c, "oidc_verifier", { path: "/" });
-    const returnTo = getCookie(c, ${JSON.stringify(RETURN_TO_COOKIE)});
-    deleteCookie(c, ${JSON.stringify(RETURN_TO_COOKIE)}, { path: "/" });
-    return c.redirect(returnable(returnTo) ? returnTo : POST_LOGIN);
+    return c.redirect(returnTo);
   });
 
   // Silent renewal — exchange the stored refresh token for a fresh access
@@ -2098,10 +2106,11 @@ export function authRoutes(): Hono {
       refreshing.set(refresh, exchange);
     }
     const tokens = await exchange;
-    if (!tokens) {
-      // The refresh token is spent or revoked — clear both cookies so the
-      // SPA falls back to a full /login rather than looping on a dead token.
-      deleteCookie(c, "session", { path: "/" });
+    if (!tokens || !${T.fitsSessionCookie}(tokens.access_token)) {
+      // The refresh token is spent or revoked, or the new access token no
+      // longer fits — clear the cookies so the SPA
+      // falls back to a full /login rather than looping on a dead token.
+      ${T.clearSessionCookie}(c);
       deleteCookie(c, "refresh", { path: "/" });
       return c.json({ error: "refresh_failed" }, 401);
     }
@@ -2116,7 +2125,7 @@ export function authRoutes(): Hono {
   app.get("/logout", async (c) => {
     const refresh = getCookie(c, "refresh");
     if (refresh) await revoke(refresh);
-    deleteCookie(c, "session", { path: "/" });
+    ${T.clearSessionCookie}(c);
     deleteCookie(c, "refresh", { path: "/" });
     return c.redirect(POST_LOGIN);
   });

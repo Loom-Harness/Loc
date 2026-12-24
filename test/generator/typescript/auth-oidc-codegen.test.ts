@@ -264,7 +264,7 @@ describe("hono OIDC turnkey auth — codegen", () => {
     // Login mints a verifier + sends only the SHA-256 challenge.
     expect(hs).toContain('createHash("sha256")');
     expect(hs).toContain('url.searchParams.set("code_challenge_method", "S256")');
-    expect(hs).toContain('setCookie(c, "oidc_verifier"');
+    expect(hs).toContain("setCookie(c, `oidc_verifier.${state}`");
     // The callback proves possession with the stored verifier.
     expect(hs).toContain("code_verifier: verifier");
   });

@@ -295,6 +295,8 @@ type Defect =
   | "no-return-to"
   | "open-return-to"
   | "prefix-origin"
+  | "one-login"
+  | "dead-end"
   | "any-origin"
   | "one-tab-wins"
   | "keeps-cookies"
@@ -316,6 +318,9 @@ async function backend(
     return r.ok ? r.json() : null;
   };
   let lastRefresh = "";
+  /** Each login's cookies carry its state, unless a second login may replace them. */
+  const login = (name: string, state: string) =>
+    defect === "one-login" ? name : `${name}.${state}`;
   const renewing = new Map<string, ReturnType<typeof tokenCall>>();
   const renew = (refresh: string) => {
     const params = { grant_type: "refresh_token", refresh_token: refresh };
@@ -356,19 +361,29 @@ async function backend(
       res.writeHead(302, {
         location: a.toString(),
         "set-cookie": [
-          `oidc_state=${state}; Path=/`,
-          `oidc_verifier=${verifier}; Path=/`,
+          `${login("oidc_state", state)}=${state}; Path=/`,
+          `${login("oidc_verifier", state)}=${verifier}; Path=/`,
           ...(keep ? [`oidc_return_to=${encodeURIComponent(returnTo)}; Path=/`] : []),
         ],
       });
       return res.end();
     }
     if (url.pathname === "/api/auth/callback") {
-      if (defect !== "no-state-check" && url.searchParams.get("state") !== c.oidc_state) {
-        res.writeHead(400);
-        return res.end("bad state");
+      const state = url.searchParams.get("state") ?? "";
+      if (defect !== "no-state-check" && state !== c[login("oidc_state", state)]) {
+        if (defect === "dead-end") {
+          res.writeHead(400);
+          return res.end("bad state");
+        }
+        res.writeHead(302, { location: "/?signInFailed=1" });
+        return res.end();
       }
-      const verifier = defect === "ignore-verifier" ? "not-the-verifier" : c.oidc_verifier;
+      const verifier =
+        defect === "ignore-verifier"
+          ? "not-the-verifier"
+          : defect === "no-state-check"
+            ? c[Object.keys(c).find((n) => n.startsWith("oidc_verifier"))!]
+            : c[login("oidc_verifier", state)];
       const t = await tokenCall({
         grant_type: "authorization_code",
         code: url.searchParams.get("code") ?? "",
@@ -488,6 +503,8 @@ describe("probeCodeFlow", () => {
 
   it("session depth: passes on a correct handshake, and each defect fails its own step", async () => {
     const steps = {
+      "one-login": "two sign-ins at once both finish",
+      "dead-end": "a sign-in that fails goes back to the app",
       "any-origin": "another origin's page cannot renew the session",
       "one-tab-wins": "two tabs renewing at once both stay signed in",
       "keeps-cookies": "sign-out clears both cookies",
