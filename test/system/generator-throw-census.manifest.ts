@@ -1836,6 +1836,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "A `history-let` names a repository of the same context, and lowering takes its aggregate from that repository, so the aggregate is in `ctx.aggregates`.",
   },
+  "src/platform/hono/shared/workflow-builder.ts#instanceLet": {
+    invariant:
+      "An `instance-let` names a workflow of the body's own context: lowering builds it from the resolved `W.instance(…)` / `W.instances()`, whose receiver is one.",
+  },
   "src/platform/hono/shared/workflow-builder.ts#tenantOfUser": {
     invariant:
       "Instances carry a tenant only under a `tenancy using`, and there `tenantSourceOf` answers a source for every deployable: a claim, which names the member, or a header or path, which turns the tenant-switch gate on and with it the operating tenant.",

@@ -59,10 +59,6 @@ import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { openRepository } from "../../../generator/typescript/open-repository.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import {
-  RAW_INSTANT_FN,
-  renderRawInstantHelper,
-} from "../../../generator/typescript/raw-row-wire.js";
-import {
   renderTsExpr,
   renderTsType,
   type TsRenderContext,
@@ -1214,12 +1210,7 @@ export function buildWorkflowsFile(
       `import { ${[...apiHelpers].sort().join(", ")} } from "${resourceModule("api-clients")}";`,
     );
   }
-
-  // The raw-row canonical-instant helper the instance-read routes call — module
-  // level, and only when a route actually references it (an unused function is an
-  // error under the generated-project Biome config, like every import above).
-  const instantHelper = hasRef(RAW_INSTANT_FN) ? [...renderRawInstantHelper(), ""] : [];
-  return [...imports, "", ...instantHelper, ...body].join("\n") + "\n";
+  return [...imports, "", ...body].join("\n") + "\n";
 }
 
 /** Every statement list a workflow renders into this file: each `create`
