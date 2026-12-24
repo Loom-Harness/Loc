@@ -17,10 +17,16 @@
 // `Invoice`'s create body raises events before the save has stamped the row.
 // Their reactions, delivered off the outbox, run in the creating request's tenant.
 //
+//
+// A row saved inside the block delivers its events in the named tenant, as an
+// `emit` in it does: between two tenants no user crosses, however the event
+// travels.  `Flyer`'s create raises one event per kind of delivery.
+//
 // The deployable platform is substituted per leg.
 system TenantWith {
   user { id: string  tenantId: string  role: string }
   roles { admin auditor }
+  user Janitor { role: admin }
 
   subdomain Core {
     tenancy using Org
@@ -79,6 +85,48 @@ system TenantWith {
         }
       }
 
+      // One event delivered by default, one the outbox relays, one delivered at
+      // most once, inline.
+      aggregate Flyer is optimisticallyConcurrent {
+        text: string
+        create(text: string) {
+          text := text
+          emit Posted { text: "posted " + text }
+          emit Filed { text: "filed " + text }
+          emit Flashed { text: "flashed " + text }
+        }
+      }
+      aggregate Heard is attributed, optimisticallyConcurrent has crud {
+        text: string
+      }
+      event Posted { text: string }
+      event Filed { text: string }
+      event Flashed { text: string }
+      channel archive { carries: Filed  retention: log }
+      channel flashes { carries: Flashed  retention: ephemeral }
+      command Post { org: string, text: string }
+      commandHandler PostHandler(cmd: Post): int {
+        with currentTenant = cmd.org {
+          let f = Flyer.create(text: cmd.text)
+        }
+        return 1
+      }
+      // The same, saved by a service principal inside the block.
+      command PostAsJanitor { org: string, text: string }
+      commandHandler PostAsJanitorHandler(cmd: PostAsJanitor): int {
+        with currentTenant = cmd.org {
+          with currentUser = Janitor {
+            let f = Flyer.create(text: cmd.text)
+          }
+        }
+        return 1
+      }
+      workflow collect {
+        on(e: Posted) { send CreateHeardCommand { text: e.text } }
+        on(e: Filed) { send CreateHeardCommand { text: e.text } }
+        on(e: Flashed) { send CreateHeardCommand { text: e.text } }
+      }
+
       criterion Owing of Invoice = this.amountDue > 0
 
       workflow remind {
@@ -105,6 +153,8 @@ system TenantWith {
   api CoreApi has routes(of: Core) {
     route POST "/remind-org" send Billing.RemindOrg
     route GET "/trail" -> Billing.Trail
+    route POST "/post" send Billing.Post
+    route POST "/post-as-janitor" send Billing.PostAsJanitor
   }
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }
@@ -191,6 +241,27 @@ system TenantWith {
     as { id: "bob", tenantId: "globex", role: "clerk" }
     expect(api.reminders.all().items.where(r => r.invoice == "I-1").count).toBe(0)
   }
+
+  test e2e "a row saved in another tenant delivers its events there with no user" against d {
+    as { id: "alice", tenantId: "acme", role: "clerk" }
+    expect(api.billing.postHandler({ org: "globex", text: "flyer" })).toBe(1)
+    expect(api.billing.postAsJanitorHandler({ org: "globex", text: "swept" })).toBe(1)
+    expect(api.heards.all().total).toBe(0)
+    as { id: "bob", tenantId: "globex", role: "clerk" }
+    // No user crosses: each reaction's save is stamped by the system id.
+    let system = api.heards.all({ sort: "text", dir: "asc" }).items.where(h => h.createdBy == "00000000-0000-0000-0000-000000000000")
+    expect(system.where(h => h.text == "posted flyer").count).toBe(1)
+    expect(system.where(h => h.text == "filed flyer").count).toBe(1)
+    expect(system.where(h => h.text == "flashed flyer").count).toBe(1)
+    expect(system.count).toBe(6)
+
+    // In the caller's own tenant nothing crosses: the user stays the cause.
+    expect(api.billing.postHandler({ org: "globex", text: "own" })).toBe(1)
+    let mine = api.heards.all({ sort: "text", dir: "asc" }).items.where(h => h.createdBy == "bob")
+    expect(mine.where(h => h.text == "posted own").count).toBe(1)
+    expect(mine.where(h => h.text == "filed own").count).toBe(1)
+    expect(mine.where(h => h.text == "flashed own").count).toBe(1)
+  }
 }
 
 language Domain {
@@ -203,5 +274,8 @@ language Domain {
 
 language Domain {
   term noteOpened { plural: noteOpeneds }
+  term Flyer { plural: Flyers }
+  term Heard { plural: Heards }
+  term collect { plural: collects }
   term noteQueued { plural: noteQueueds }
 }
