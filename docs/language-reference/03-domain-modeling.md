@@ -563,8 +563,9 @@ contact: { city: root.contact.city }
 |---|---|---|
 | The field itself | in no response | in no response |
 | A value computed from it (a `derived`, a projection column, a handler's answer) | served like any other value | refused (`loom.mask-flow`) unless it is written `exposed(…)` |
-| A copy in another field, an event, a `resource`, a port or a `send` | allowed | only into another `secret` field of an aggregate, an entity part or a value object; otherwise `exposed(…)` |
+| A copy in another field, an event, a `resource`, a port or a `send` | allowed | only into another `secret` field; otherwise `exposed(…)` |
 | A read that filters by it | allowed | refused unless the predicate is written `exposed(…)`, since the answer tells whether a guess is right; a sort by it is always refused |
+| `unique (…)` over it | allowed | allowed: a create that is refused for a taken value answers a guess, the one place a secret does so without `exposed(…)` |
 | The lineage of a served `provenanced` field | refused | refused |
 | `inspect`, and so log lines and exception text | shown | `<redacted>` |
 
@@ -590,7 +591,20 @@ get inspect(): string { return "Invite(" + /* … */ "tokenHash: " + "<redacted>
 const holdingCriterion = (hash: string) => eq(schema.invites.tokenHash, hash);
 ```
 
-Accept a filter only where a guess is hopeless: the hash of a long random token, never a four-digit code. For a read by key, `exposed(…)` goes around the key's value: `Invite.findBy(tokenHash: exposed(hash))`. Each `exposed(…)` warns on every build (`loom.mask-exposed`). A served `derived` over a secret is refused where a masked one would be redacted, because no caller could ever see it; make it a `function` when only the model needs it.
+The two modifiers hold on every field that is stored, wherever it is declared:
+
+| Declared on | What leaves the field out |
+|---|---|
+| an aggregate, an entity part, a value object | every response |
+| an event | the event stream, a dead letter's `payload`, a pushed frame. The stored event, the outbox row and the parked row keep it, so a fold, a reaction, a replay and a `retry` still read it |
+| a folded projection | its list and by-key reads, and a handler that answers its rows |
+| a workflow's state | its instance reads. Only the workflow's own bodies read the field |
+
+A channel bound to a broker may carry an `internal` event field to the system's other deployables, which do not serve it either. A `secret` one is refused there, unless every `emit` writes it as `exposed(…)` (`loom.field-mask-event-broker`): the message is published in clear.
+
+Where the modifier could not hold it is refused (`loom.mask-row-field`): on the key a projection or a workflow is read by, on a column a query-time projection computes, and on a field of a `payload`, `command`, `query`, `response` or `error` record. The frozen backends serve every field of an event, a projection and a workflow, and refuse a model that hides one (`loom.target-frozen-unsupported`).
+
+Accept a filter only where a guess is hopeless: the hash of a long random token, never a four-digit code. For the same reason, a short secret must not be `unique`. For a read by key, `exposed(…)` goes around the key's value: `Invite.findBy(tokenHash: exposed(hash))`. Each `exposed(…)` warns on every build (`loom.mask-exposed`). A served `derived` over a secret is refused where a masked one would be redacted, because no caller could ever see it; make it a `function` when only the model needs it.
 
 ### `unchecked` — a reference stored as given
 

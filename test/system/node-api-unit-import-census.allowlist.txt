@@ -587,6 +587,14 @@ handler-triad.ddd d/a/routes.ts repository sales/order.repository
 handler-union-result.ddd d/desk-api/routes.ts host-schema host/schema
 handler-union-result.ddd d/desk-api/routes.ts repository desk/ticket.repository
 handler-union-result.ddd d/desk-api/ticket.routes.ts repository desk/ticket.repository
+hidden-dead-letter.ddd d/halls-api/deadLetter.routes.ts repository halls/deadLetter.repository
+hidden-dead-letter.ddd d/halls-api/note.routes.ts repository halls/note.repository
+hidden-dead-letter.ddd d/halls-api/routes.ts host-schema host/schema
+hidden-dead-letter.ddd d/halls-api/routes.ts repository halls/deadLetter.repository
+hidden-dead-letter.ddd d/halls-api/routes.ts repository halls/note.repository
+hidden-row-fields.ddd d/doors-api/door.routes.ts repository doors/door.repository
+hidden-row-fields.ddd d/doors-api/routes.ts host-schema host/schema
+hidden-row-fields.ddd d/doors-api/routes.ts repository doors/door.repository
 id-result-answers-object.ddd d/shop-api/order.routes.ts repository sales/order.repository
 id-result-answers-object.ddd d/shop-api/routes.ts host-schema host/schema
 id-result-answers-object.ddd d/shop-api/routes.ts repository sales/order.repository
