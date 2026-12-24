@@ -1729,7 +1729,7 @@ language Domain { term Order { plural: Orders } }
       diags.some(
         (d) =>
           d.severity === "error" &&
-          /'extern' bodies may only contain 'requires' and 'precondition' statements \(found 'assign'\)/.test(
+          /an 'extern' body may only contain 'precondition' statements \(found 'assign'\)/.test(
             d.message,
           ),
       ),
@@ -1760,7 +1760,9 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
       diags.some(
         (d) =>
           d.severity === "error" &&
-          /references Customer id, but 'Customer' is not mounted/.test(d.message),
+          /references Customer id, but 'Customer' is in no context this deployable reads/.test(
+            d.message,
+          ),
       ),
       JSON.stringify(diags),
     ).toBe(true);

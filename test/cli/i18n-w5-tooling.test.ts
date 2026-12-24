@@ -25,16 +25,17 @@ import { joinCatalog } from "../../src/i18n/namespace.js";
 const model = (opts: { order: string; migration?: string; page?: string }) => `
   system S {
     subdomain M {
-      context Sales {
+      context Sales has handlers {
         aggregate ${opts.order} has crud { qty: int }
       }
     }
+    api MApi has routes(of: M)
     ui WebApp has scaffold(subdomains: [M]) {
       ${opts.page ?? ""}
     }
     storage apiPg { type: postgres }
     resource apiSales { for: Sales, kind: state, use: apiPg }
-    deployable api { platform: node, contexts: [Sales], dataSources: [apiSales], port: 3000, serves: none }
+    deployable api { platform: node, contexts: [Sales], dataSources: [apiSales], port: 3000, serves: MApi }
     deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
   }
   ${opts.migration ?? ""}
