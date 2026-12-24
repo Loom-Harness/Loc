@@ -429,11 +429,11 @@ export const messages = {
     aggName: unknown;
     dropped: unknown;
     clause: unknown;
-    claim: unknown;
+    stays: unknown;
   }) =>
     `${p.site} on aggregate '${p.ctxName}.${p.aggName}' bypasses ${p.dropped}, so the ` +
-    `generated query carries NO tenant predicate and returns rows from every tenant to ` +
-    `any caller, whatever their 'currentUser.${p.claim}'. If that cross-tenant read is ` +
+    `generated query carries NO tenant predicate and returns rows from every tenant, ` +
+    `whichever tenant the caller operates in. ${p.stays} If that cross-tenant read is ` +
     `deliberate (a platform-admin report), gate it behind an explicit platform-admin ` +
     `'requires' and keep it off tenant-facing APIs; otherwise drop '${p.clause}' from the ` +
     `'ignoring' clause. No 'auth { enforcement: }' mode restores the filter — ` +
