@@ -1090,6 +1090,60 @@ if (!routes.some((r) => ORGLESS_ENTRY_ROUTES.has(routeKey(r.method, r.path))) &&
 }
 ```
 
+### Purging a closed tenant
+
+Closing keeps the tenant's data. Removing it for good is an operator job in the
+deployable's image, not a route:
+
+```bash
+# counts what would go, and deletes nothing
+docker compose run --rm api node dist/purge-tenant.js <tenant id>
+# deletes it
+docker compose run --rm api node dist/purge-tenant.js <tenant id> --confirm
+```
+
+```sql
+-- platform/purge.store.ts (generated), the statement it runs, shortened: one per database
+WITH d0 AS (DELETE FROM "billing"."invoices" WHERE lower("tenant_id"::text) = lower($1::text) RETURNING 1),
+d1 AS (DELETE FROM "billing"."line" WHERE "invoice_id" IN (SELECT "id" FROM "billing"."invoices" WHERE …) RETURNING 1)
+SELECT …
+```
+
+It refuses a tenant that is not closed, and runs as the role that owns the tables
+(`MIGRATOR_DATABASE_URL`). There is no waiting period: closing and purging are
+two decisions, and the time between them is the operator's.
+
+| Data | What the purge does |
+| --- | --- |
+| Tenant-owned rows and their parts, event streams, the tenant's folds and workflow instances, memberships, partner links and shares the tenant holds | Deleted, in every database of the deployable |
+| The tenant's delivery rows, dead letters included | Deleted |
+| Uploaded files those rows hold | Deleted, unless a row that stays holds the file too |
+| Audit entries and access records | Kept: only the [audit retention](boundaries.md#retention-and-offboarding) removes them, by age |
+| The registry row | Kept: it says the tenant is closed |
+| Another tenant's rows and shared data, also where they name the tenant (a partner link or a share that points to it) | Kept, and counted in the output |
+
+The job logs one `tenant_purged` line per database (`tenant_purge_planned`
+without `--confirm`):
+
+```json
+{"event":"tenant_purged","tenant_context":"…","database":"d",
+ "rows":[{"table":"billing.invoices","rows":12}],"files":3,"files_kept":0,
+ "kept":[{"table":"billing.audit_entries","rows":40},{"table":"orgs.orgs","rows":1}],
+ "not_covered":["queue 'jobs': messages not yet read","database backups, database logs and application logs"]}
+```
+
+- `kept` counts, by table, the rows that are left and still name the tenant's id.
+- `not_covered` names the places this deployable has that the job does not reach:
+  uploads no row holds, queues, brokers, sent mail, a redis cache, request-key
+  answers, provenance records, the databases of other deployables, and backups and
+  logs.
+- In each database the rows go in one statement, all or none. A row outside the
+  tenant that refers to one of its rows makes it fail, and nothing is deleted.
+- A run that stops halfway is finished by running it again. The files go last,
+  before the commit, so until then the rows still name every one of them.
+- A request that was already running when the tenant was closed may still write a
+  row. Running the job a second time shows whether anything is left.
+
 ## Searching the registry — `Search<Registries>`
 
 Where the tenancy binds a membership, the block also writes the registry's
