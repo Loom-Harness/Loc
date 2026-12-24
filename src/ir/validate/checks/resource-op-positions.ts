@@ -84,6 +84,8 @@ export const RESOURCE_OP_SITES: Readonly<Record<string, ResourceOpSitePolicy>> =
   "ApplyIR.statements": refused("an event-sourced `apply` fold"),
   "AggregateIR.contextFilters": refused("a context filter"),
   "AggregateIR.contextFilterRefs": refused("a context filter"),
+  "RowScopeSplit.read": refused("a row scope"),
+  "RowScopeSplit.write": refused("a row scope"),
   "AggregateIR.writeScopeFilter": refused("a write-scope filter"),
   "ContextStampAssignmentIR.value": refused("a context stamp"),
   "WorkflowIR.instanceReadGate": refused("a workflow instance read gate"),
