@@ -8,6 +8,7 @@ import { parseString } from "../_helpers/parse.js";
 import type { Cell } from "./axes.js";
 import {
   harvestNames,
+  isMemberSlot,
   isTypeSlot,
   LANDINGS,
   landedNames,
@@ -182,9 +183,12 @@ export async function sweepNames(
     const prefix = idOf(slot, "");
     const failing = known.filter((id) => id.startsWith(prefix) && mine(id));
     alone.push(...failing.map((id) => single(id.slice(prefix.length))));
-    const names = (isTypeSlot(slot) ? harvested.types : harvested.values).filter((n) =>
-      slotTakes(slot, n),
-    );
+    const pool = isTypeSlot(slot)
+      ? harvested.types
+      : isMemberSlot(slot)
+        ? harvested.members
+        : harvested.values;
+    const names = pool.filter((n) => slotTakes(slot, n));
     const rest = names.filter((n) => mine(idOf(slot, n)) && !failing.includes(idOf(slot, n)));
     for (let i = 0; i < rest.length; i += NAMES_PER_MODEL) {
       const group = rest.slice(i, i + NAMES_PER_MODEL);

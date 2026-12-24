@@ -1219,8 +1219,15 @@ handlers every command runs in); python lacked the method receivers `self` /
 A second table, `escapeTargetMember`, holds names a target reserves as a class
 MEMBER although they are legal bindings — TS `constructor` and `then` (an
 operation named `then` makes every aggregate a thenable, so `await
-repo.getById(…)` breaks), and Dart's inherited `Object` members (`hashCode`,
-`toString`, `noSuchMethod`, `runtimeType`).
+repo.getById(…)` breaks), the public methods of a generated TS entity class
+(`pullEvents`, `drainLineage`, `pullRuntimeEffect`, `toString`), and Dart's
+inherited `Object` members (`hashCode`, `toString`, `noSuchMethod`,
+`runtimeType`).
+
+A TS entity class also keeps slots of its own behind an underscore (`_events`,
+`_parentId`, `_streamVersion`, …). A field of one of those names keeps its state
+in a slot with a trailing underscore (`tsBackingSlot`, `_symbols/plan.ts`):
+`events` is read and written as `_events_`, and its getter stays `events`.
 
 Scope collisions are a separate concern and stay with each backend's namer:
 a `.ddd` name landing on a local the generated method declares for itself
