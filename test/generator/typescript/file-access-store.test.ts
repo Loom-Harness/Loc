@@ -64,11 +64,12 @@ const rows = new Map<string, Doc>();
 /** The tenants a row is readable by — its own, plus any it was shared with. */
 const readers = new Map<string, string[]>();
 
-/** Stands in for the candidate query: the ids of rows whose text holds the key. */
+/** Stands in for the candidate query (`file-access.mjs` runs the real one): the
+ *  ids of rows holding the key. */
 const db = {
-  execute: async (pattern: string) => ({
+  execute: async (key: string) => ({
     rows: [...rows.values()]
-      .filter((r) => JSON.stringify(r).includes(pattern.slice(1, -1)))
+      .filter((r) => r.body.key === key || r.scan?.key === key)
       .map((r) => ({ id: r.id })),
   }),
 };
@@ -79,7 +80,15 @@ class DocRepository {
     const orgs = readers.get(id) ?? [];
     return orgs.includes(current?.operatingTenant ?? "") ? (rows.get(id) ?? null) : null;
   }
+  /** The first line is the one every generated `save` starts with. */
   async save(doc: Doc): Promise<void> {
+    await store.admitFiles(
+      [["body"], ["scan"]],
+      doc,
+      () => this.findById(doc.id),
+      this.db,
+      this.events,
+    );
     rows.set(doc.id, doc);
     if (!readers.has(doc.id)) readers.set(doc.id, [current?.operatingTenant ?? ""]);
   }
@@ -94,6 +103,13 @@ class DocRepository {
 interface Store {
   uploadFile(bytes: Uint8Array, contentType: string): Promise<{ key: string }>;
   downloadFile(db: unknown, events: unknown, key: string): Promise<unknown>;
+  admitFiles(
+    paths: string[][],
+    row: unknown,
+    stored: () => Promise<unknown>,
+    db: unknown,
+    events: unknown,
+  ): Promise<void>;
 }
 
 let store: Store;
@@ -115,6 +131,7 @@ async function load(): Promise<Store> {
     },
     "drizzle-orm": { sql: (_: unknown, ...values: unknown[]) => String(values[0]) },
     "../work/doc.repository": { DocRepository },
+    "../platform/store": { sqlOf: (handle: unknown) => handle },
     "../platform/obs/als": { requestContext },
     "../kernel/errors": { DomainError: class extends Error {} },
     "../platform/auth/middleware": { requireCurrentUser: () => current },
@@ -289,6 +306,6 @@ describe("node file store, where a holder is gated or elsewhere", () => {
       )
       .replace("contexts: [Work]", "contexts: [Work, Notes]")
       .replace("dataSources: [state, files]", "dataSources: [state, files, notes]");
-    expect(await store(two)).toMatch(/databaseHandle\("d_pg2"\)\.execute\(/);
+    expect(await store(two)).toMatch(/sqlOf<\w+>\(databaseHandle\("d_pg2"\)\)\.execute\(/);
   });
 });

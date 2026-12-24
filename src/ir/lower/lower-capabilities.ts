@@ -10,18 +10,20 @@ import {
   type SavePrecondition,
 } from "../../language/generated/ast.js";
 import { CAPABILITIES_TAG, FILTER_ORIGIN_TAG } from "../../util/capability-tag.js";
-import { COMMAND_NAME } from "../../util/observe-ambient.js";
+import { COMMAND_NAME, observesReads, SERVED_NAME } from "../../util/observe-ambient.js";
 import { PERSISTED_NAME, SAVE_PRECONDITION_DEFAULT_ERROR } from "../../util/save-precondition.js";
 import type {
   ContextStampIR,
   ExprIR,
   ObserveEventIR,
   ObserverIR,
+  ReadEventIR,
+  ReadObserverIR,
   SavePreconditionIR,
 } from "../types/loom-ir.js";
 import { criterionRefOf, lowerExpr } from "./lower-expr.js";
 import { lowerStatements } from "./lower-stmt.js";
-import { COMMAND_TYPE, type Env, withLocal } from "./lower-types.js";
+import { COMMAND_TYPE, type Env, SERVED_TYPE, withLocal } from "./lower-types.js";
 import { originFor } from "./origin.js";
 
 /** A lowered capability-filter predicate plus, when the source expression is
@@ -68,8 +70,11 @@ export interface ContextLevelCapabilities {
   stampDecls: StampDeclLike[];
   /** Context-level save-time precondition DECLARATIONS — same. */
   savePreconditionDecls: SavePrecondition[];
-  /** Context-level `observe` DECLARATIONS — same. */
+  /** Context-level `observe` DECLARATIONS of write join points — same. */
   observeDecls: ObserveDecl[];
+  /** Context-level `observe onRead | onDisclose` DECLARATIONS: lowered once,
+   *  on the context (`collectReadObservers`), since they have no host row. */
+  readObserveDecls: ObserveDecl[];
 }
 
 export const EMPTY_CONTEXT_CAPABILITIES: ContextLevelCapabilities = Object.freeze({
@@ -77,6 +82,7 @@ export const EMPTY_CONTEXT_CAPABILITIES: ContextLevelCapabilities = Object.freez
   stampDecls: [],
   savePreconditionDecls: [],
   observeDecls: [],
+  readObserveDecls: [],
 }) as ContextLevelCapabilities;
 
 /** Scan a BoundedContext's members for FilterDecl/StampDecl nodes.  Context-
@@ -100,13 +106,14 @@ export function collectContextLevelCapabilities(ctx: BoundedContext): ContextLev
   const stampDecls: StampDeclLike[] = [];
   const savePreconditionDecls: SavePrecondition[] = [];
   const observeDecls: ObserveDecl[] = [];
+  const readObserveDecls: ObserveDecl[] = [];
   for (const m of ctx.members ?? []) {
     if (isFilterDecl(m)) filterDecls.push(m);
     else if (isStampDecl(m)) stampDecls.push(m);
     else if (isSavePrecondition(m)) savePreconditionDecls.push(m);
-    else if (isObserveDecl(m)) observeDecls.push(m);
+    else if (isObserveDecl(m)) (observesReads(m.events) ? readObserveDecls : observeDecls).push(m);
   }
-  return { filterDecls, stampDecls, savePreconditionDecls, observeDecls };
+  return { filterDecls, stampDecls, savePreconditionDecls, observeDecls, readObserveDecls };
 }
 
 export function collectFilters(
@@ -193,8 +200,37 @@ export function collectObservers(
   env: Env,
   ctxCaps: ContextLevelCapabilities,
 ): ObserverIR[] {
-  const own = (agg.members ?? []).filter(isObserveDecl);
+  const own = (agg.members ?? []).filter(isObserveDecl).filter((m) => !observesReads(m.events));
   return [...ctxCaps.observeDecls, ...own].map((m) => lowerObserver(m, agg, env));
+}
+
+/** The read observers among `members`: an aggregate's own, or a context's. */
+export function collectReadObservers(members: readonly ObserveDecl[], env: Env): ReadObserverIR[] {
+  return members.filter((m) => observesReads(m.events)).map((m) => lowerReadObserver(m, env));
+}
+
+const READ_EVENT: Record<string, ReadEventIR> = { onRead: "read", onDisclose: "disclose" };
+
+/** `served` binds the row an answer serves and `command` the call that serves
+ *  it.  There is no `persisted`, and `this` names nothing
+ *  (`loom.observe-read-body`).  A write join point listed beside a read one is
+ *  refused (`loom.observe-mixed-join-points`) and dropped here. */
+function lowerReadObserver(m: ObserveDecl, env: Env): ReadObserverIR {
+  const inner = withLocal(
+    withLocal(env, SERVED_NAME, "served", SERVED_TYPE),
+    COMMAND_NAME,
+    "command",
+    COMMAND_TYPE,
+  );
+  const capabilityOrigin = (m as { [FILTER_ORIGIN_TAG]?: string })[FILTER_ORIGIN_TAG];
+  return {
+    events: [...new Set(m.events)].flatMap((e) => READ_EVENT[e] ?? []),
+    ...(m.tags.length > 0 ? { tags: Object.freeze([...new Set(m.tags)].sort()) } : {}),
+    ...(m.guard ? { guard: lowerExpr(m.guard, inner) } : {}),
+    body: lowerStatements(m.body ?? [], inner),
+    ...(capabilityOrigin ? { capabilityOrigin } : {}),
+    origin: originFor(m),
+  };
 }
 
 const OBSERVE_EVENT: Record<string, ObserveEventIR> = {

@@ -91,6 +91,18 @@ function membersOfAggregateLike(members: readonly AstNode[]): Map<string, ModelT
   return out;
 }
 
+/** The fields and getters `agg` holds through `extends`: a path names them on
+ *  the concrete, whose own key they get. */
+function inheritedFields(agg: Aggregate): Map<string, ModelTextFacet> {
+  const out = new Map<string, ModelTextFacet>();
+  const seen = new Set<Aggregate>([agg]);
+  for (let cur = agg.superType?.ref; cur && !seen.has(cur); cur = cur.superType?.ref) {
+    seen.add(cur);
+    for (const m of cur.members) if (isProperty(m) || isDerivedProp(m)) out.set(m.name, "field");
+  }
+  return out;
+}
+
 function workflowMembers(wf: Workflow): Map<string, ModelTextFacet> {
   const out = new Map<string, ModelTextFacet>();
   for (const m of wf.members) {
@@ -118,7 +130,7 @@ function indexContextMember(
         ctx,
         name: agg.name,
         kind: "aggregate",
-        members: membersOfAggregateLike(agg.members),
+        members: new Map([...inheritedFields(agg), ...membersOfAggregateLike(agg.members)]),
       });
       for (const part of agg.members) {
         if (part.$type !== "EntityPart") continue;

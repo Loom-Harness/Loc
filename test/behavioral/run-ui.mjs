@@ -76,6 +76,7 @@ import {
   withThemeFont,
 } from "./form-spec-ui.mjs";
 import { claimsHeader, frameProbe, navGateProbe } from "./frame-ui.mjs";
+import { historyProbe } from "./history-ui.mjs";
 import { orgSwitchProbe } from "./org-switch-ui.mjs";
 import { instanceViewProbe } from "./instance-view-ui.mjs";
 import { signOutProbe } from "./sign-out-ui.mjs";
@@ -318,6 +319,26 @@ async function instanceViewUiProbe(origin) {
     const errors = [];
     page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
     why.push(...(await instanceViewProbe(page, origin)));
+    if (errors.length) why.push(errors.slice(0, 3).join(" | "));
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
+/** `textProbe: "history"` — the scaffolded History section on the built app
+ *  (`history-ui.mjs`). */
+async function historyUiProbe(origin) {
+  const name = "history probe: the section steps through a trail longer than a page";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  const why = [];
+  try {
+    const page = await browser.newPage();
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+    why.push(...(await historyProbe(page, origin)));
     if (errors.length) why.push(errors.slice(0, 3).join(" | "));
   } finally {
     await browser.close().catch(() => {});
@@ -621,6 +642,16 @@ async function runCase(c) {
           await instanceViewUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
             tier: "ui-probe",
             name: "instance view probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "history") {
+        results.push(
+          await historyUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "history probe",
             status: "fail",
             error: String(err?.message ?? err),
           })),

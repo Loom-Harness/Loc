@@ -307,13 +307,13 @@ system Mem {
     as { id: "tia", tenantId: "acme", email: "tia@x.test", emailVerified: true }
     api.members.rename(t, { to: "Tessa" })
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
-    expect(api.members.history(t).count).toBe(2)
+    expect(api.members.history(t).total).toBe(2)
     as { id: "anon", tenantId: "acme" }
     expect(api.members.history(t)).toThrow(403)
     as { id: "tia", tenantId: "acme", email: "tia@x.test", emailVerified: true }
     api.memberErasures.create({ user: "tia" })
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
-    expect(api.members.history(t).where(e => e.action == "rename").count).toBe(1)
+    expect(api.members.history(t).items.where(e => e.action == "rename").count).toBe(1)
   }
 
   test e2e "an operator erases one membership through its own route" against d {

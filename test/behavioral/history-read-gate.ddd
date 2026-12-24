@@ -14,16 +14,16 @@ system HistoryReadGate {
     sensitivity { pii }
     context Ledger has handlers {
       policy { read AuditEntry requires currentUser.role == auditor }
-      valueObject Contact { city: string  phone: string sensitive(pii) }
-      aggregate Account is changeAudited has crud {
+      valueObject Contact { city: string  phone: string sensitive(pii) of this }
+      aggregate Account is changeAudited, optimisticallyConcurrent has crud {
         label: string
         pin: string mask unless currentUser.role == clerk
-        email: string sensitive(pii) mask unless currentUser.role == clerk
+        email: string sensitive(pii) of this mask unless currentUser.role == clerk
         contact: Contact mask unless currentUser.role == clerk
         note: string internal = "INTERNAL-1"
       }
       query AccountTrail { account: Account id }
-      queryHandler AccountTrailHandler(query: AccountTrail): AuditEntry[] {
+      queryHandler AccountTrailHandler(query: AccountTrail): AuditEntry paged {
         let h = Account.history(query.account)
         return h
       }

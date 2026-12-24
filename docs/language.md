@@ -441,7 +441,7 @@ Inside an aggregate or an `entity` part:
 
 | Form | Notes |
 | --- | --- |
-| `name: TypeRef [provenanced] [sensitive(tags)] [access] [= default] [check [name:] Expr] [mask unless Expr]` | Property, with optional modifiers. `provenanced`, `sensitive(...)`, and `access` parse in **any order** relative to each other; `= default`, `check`, and `mask unless` must come **after** all three, in that order (an unconsumed flag keyword after an in-progress default risks the expression greedily swallowing it — `access`'s keywords double as valid identifiers). `provenanced` records assignment lineage (below); `sensitive(...)` tags the field for log-redaction / inspect; `access` is one of `immutable / managed / token / internal / secret` (default: `editable` — see [Field access modifiers](#field-access-modifiers) below); `check [name:] Expr` is a per-field validation predicate (an optional rule name — see [Naming a rule](language-reference/07-invariants-derived-functions.md#naming-a-rule)); `mask unless <currentUser-predicate>` redacts the field to `null` on the wire unless the caller satisfies the predicate (`loom.field-mask-*`; see [`auth.md`](auth.md) → "Field masking"). |
+| `name: TypeRef [provenanced] [sensitive(tags) of (reference \| this)] [access] [= default] [check [name:] Expr] [mask unless Expr]` | Property, with optional modifiers. `provenanced`, `sensitive(...)`, and `access` parse in **any order** relative to each other; `= default`, `check`, and `mask unless` must come **after** all three, in that order (an unconsumed flag keyword after an in-progress default risks the expression greedily swallowing it — `access`'s keywords double as valid identifiers). `provenanced` records assignment lineage (below); `sensitive(...)` tags the field for log-redaction / inspect; `access` is one of `immutable / managed / token / internal / secret` (default: `editable` — see [Field access modifiers](#field-access-modifiers) below); `check [name:] Expr` is a per-field validation predicate (an optional rule name — see [Naming a rule](language-reference/07-invariants-derived-functions.md#naming-a-rule)); `mask unless <currentUser-predicate>` redacts the field to `null` on the wire unless the caller satisfies the predicate (`loom.field-mask-*`; see [`auth.md`](auth.md) → "Field masking"). |
 | `contains name: PartName[]` | Containment of a part declared within the same aggregate; collection. |
 | `contains name: PartName` | Containment, single (required). |
 | `contains name: PartName?` | Containment, single (optional) — the part may be absent at runtime; serialised as a nullable wire field.  `[]?` is rejected: an empty collection already encodes absence. |
@@ -706,11 +706,11 @@ participates in input DTOs, the update wire shape, and API
 read exposure.  The grammar form is
 
 ```
-name: TypeRef [provenanced] [sensitive(...)] [immutable|managed|token|internal|secret]
+name: TypeRef [provenanced] [sensitive(...) of ...] [immutable|managed|token|internal|secret]
 ```
 
 `provenanced` and `sensitive(...)` may appear in any order around the
-access modifier — `name: TypeRef managed provenanced sensitive(pii)`
+access modifier — `name: TypeRef managed provenanced sensitive(pii) of this`
 parses the same as the canonical order above.
 
 The default — no keyword — is `editable`.  The five keywords (and
@@ -922,8 +922,8 @@ when synthesising `crud`'s `update` operation — see
 
 ### Sensitivity tags
 
-`sensitive(tag1, tag2, ...)` marks a property as carrying sensitive
-data.  Tags are free identifiers; nothing in the compiler treats
+`sensitive(tag1, tag2, ...) of <subject>` marks a property as carrying sensitive
+data, and says whose: `of <reference>`, or `of this` for the row itself.  Tags are free identifiers; nothing in the compiler treats
 them specially today — they are opaque metadata reserved for
 external tooling (audit reports, log redaction policies, schema
 discovery for compliance).
@@ -939,9 +939,9 @@ Conventional tag names (not enforced):
 
 ```ddd
 aggregate Patient is optimisticallyConcurrent {
-  fullName: string sensitive(pii)
-  diagnosis: string sensitive(pii, phi)
-  ssn: string sensitive(pii, audit) secret    // sensitive + secret access
+  fullName: string sensitive(pii) of this
+  diagnosis: string sensitive(pii, phi) of this
+  ssn: string sensitive(pii, audit) of this secret    // sensitive + secret access
 }
 ```
 
@@ -1001,7 +1001,7 @@ A bare `Identifier` in type position must resolve to one of:
 | Enum (any context) | An `enum` value. |
 | Value object (any context) | An embedded value object — copied by value into the wire shape. |
 | Entity part of the *same* aggregate | An addressable child of this aggregate, by-reference at runtime (the engine has the loaded object). |
-| Event / payload — **at a transport boundary only** | A wire record: a workflow `create` parameter or result, a `commandHandler` / `queryHandler` parameter or return, a union variant (see below). |
+| Event / payload — **at a transport boundary only** | A wire record: a workflow `create` parameter or result, a `commandHandler` / `queryHandler` parameter or return, a union variant (see below).  A **routed** handler takes no event parameter. |
 
 Cross-aggregate references must use **`X id`** — an explicit foreign
 key.  The validator rejects a bare aggregate name in storage / wire
@@ -1015,7 +1015,10 @@ pointing at the owning aggregate's id.
 identifier at a transport boundary: a workflow **`create`** parameter or
 result (`create(c: PlaceOrder)`, `create(e: OrderPlaced) by e.order`; see
 [`workflow.md`](workflow.md)), a `commandHandler` / `queryHandler` contract, or
-a union variant.  The bound parameter is a flat transport record: `e.field`
+a union variant.  A handler an `api` routes takes no event: an event records
+something that happened, and a route would let any caller forge one
+(`loom.route-param-undecodable`).  React to an event in a workflow instead.
+The bound parameter is a flat transport record: `e.field`
 resolves to the field's declared type and participates in the usual
 comparison / arithmetic / assignment checks.  Anywhere else — an aggregate
 field, an operation parameter, a UI parameter — the name is refused with

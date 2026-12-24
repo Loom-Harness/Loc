@@ -303,6 +303,12 @@ export const GATE_STEP_PROBES = {
 export const MASK_POINT_PROBES = {
   response: { families: ["mask"] },
   history: { families: ["mask"] },
+  eventStream: {
+    none: "deferred: a stored event's masked field, on the stream read; tracked on #6380",
+  },
+  deadLetter: {
+    none: "deferred: a parked delivery needs a failing listener; tracked on #6380",
+  },
   projectionSource: { none: "deferred: a projection over another aggregate; tracked on #6380" },
   projectionJoin: { none: "deferred: a projection over another aggregate; tracked on #6380" },
   projectionRows: { none: "deferred: folded rows need settle (#6379)" },
@@ -953,7 +959,7 @@ class Generator {
       // An invite: the e-mail is optional on the wire and required by the rule.
       const address = `invite-${name}-{{run}}@probe.example`;
       body[this.membership.bind.emailField] = address;
-      body[this.membership.roleField] = catalogueRoleNames(this.a.sys)[0] ?? "member";
+      body[this.membership.roleField] = this.memberRole();
       markers.push(address);
     }
     const idVar = `${name}_id`;
@@ -2008,6 +2014,15 @@ class Generator {
     return type?.kind === "primitive" && type.name === "guid" ? SAMPLE_GUID : "probe";
   }
 
+  /** A role the model declares, for a membership row.  Not the founder's where
+   *  there is another: a rule of its own refuses that one, and would answer for
+   *  a missing gate. */
+  private memberRole(): string {
+    const roles = catalogueRoleNames(this.a.sys);
+    const founder = this.a.sys.tenancy?.founderRole;
+    return roles.find((r) => r !== founder) ?? roles[0] ?? "member";
+  }
+
   /** A valid request body for `entry`'s attack, or `undefined` for none. */
 
   private requestBody(entry: Entry, name: string, every = false): Json | undefined {
@@ -2035,12 +2050,15 @@ class Generator {
       if (v === undefined) throw new NotDerivable(`no sample value for ${field}`);
       body[field] = v;
     }
-    if (
-      this.membership &&
-      entry.kind === "create" &&
-      entry.owner.aggregate === this.membership.aggregate.name
-    ) {
-      body[this.membership.bind.emailField] = `invite-${name}-{{run}}@probe.example`;
+    if (this.membership && entry.owner.aggregate === this.membership.aggregate.name) {
+      if (entry.kind === "create") {
+        body[this.membership.bind.emailField] = `invite-${name}-{{run}}@probe.example`;
+      }
+      // An invite and a role change refuse a role the model does not declare,
+      // before any rule the probe is about.
+      if (this.membership.roleField in body) {
+        body[this.membership.roleField] = this.memberRole();
+      }
     }
     const owner = this.aggregateOf(entry);
     const save = owner && this.rulesOf(entry).saves.find((s) => s.aggregate === owner.agg.name);

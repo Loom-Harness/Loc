@@ -27,6 +27,10 @@ export interface UnionReturnBranch {
 
 /** The tagged `return` an arm runs. */
 function armReturn(value: ExprIR, v: ReturnVariantIR, origin: ReturnStmt["origin"]): ReturnStmt {
+  // A nested `match` is itself a per-arm return, expanded when it is rendered.
+  if (v.arms) {
+    return { kind: "return", value, armVariants: v.arms, ...(origin ? { origin } : {}) };
+  }
   return {
     kind: "return",
     value,

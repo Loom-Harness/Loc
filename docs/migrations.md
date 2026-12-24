@@ -195,7 +195,7 @@ A default on the field, or making it optional, clears it too.
   rename, so no FK is re-emitted. Guarded on baseline existence, so it is a no-op
   once baked in. Derived FK-index names embed the renamed table/column, so the
   diff renames them **in place** via a `renameIndex` step (`ALTER INDEX … RENAME
-  TO`; Ecto `execute/1`) — the same index (columns/uniqueness/predicate/opclasses
+  TO`; Ecto `execute/1`) — the same index (columns/uniqueness/predicate/access method
   match after mapping through the generation's column renames), just a new name,
   zero drop/create (M-T2.1 a). Renaming an aggregate that is the **target** of a
   *sibling* aggregate's reference collection (`Other.xs: Old id[]`) also renames
@@ -1042,7 +1042,7 @@ false`), so a live row may reuse a soft-deleted row's key. The index name
 (`<table>_<cols>_uq`) depends only on the table and the columns, so flipping the
 capability keeps the name and changes only the predicate. The index diff
 compares the whole index (columns after renames, uniqueness, predicate,
-opclasses), not only the name: a same-named index whose shape changed is
+access method), not only the name: a same-named index whose shape changed is
 **rebuilt**, as a `DROP INDEX` + `CREATE … INDEX`, because Postgres cannot alter
 an index predicate. The drop rides the leading index-drop bucket and the create
 the trailing index-add bucket, so a predicate that names `is_deleted` is created
@@ -1517,7 +1517,7 @@ scan) and is destructive: rows that dangle fail the validate, so it needs
 `voGroup`. Every other table, on every backend, has the
 columns as they are.
 
-<!-- gate: `test/system/shared-database-layout-census.test.ts`, `test/system/elixir-records-seam-census.test.ts` -->
+<!-- gate: `test/system/shared-database-layout-census.test.ts`, `test/system/frozen-emitter-census.test.ts` -->
 
 **Renaming a value-object field renames its leaf columns.** A value object is
 its leaf columns on every backend, so a leaf rename (`street` → `road`) is a
@@ -1709,6 +1709,32 @@ above. The advisory `loom.index-suggestion` lint (D-INDEX-SUGGEST) points at
 filtered columns that lack one; it never emits an index on its own. See
 [`resources.md`](resources.md).
 
+**File indexes.** On a live host that serves uploaded files, each JSON column
+holding a `File` gets a derived GIN index, `<table>_<column>_file_idx`. It serves
+one question: which rows hold a key
+([`resources.md`](resources.md#who-reads-an-uploaded-file)).
+
+```ddd
+aggregate Doc is optimisticallyConcurrent, has crud { title: string  body: File? }
+```
+```sql
+CREATE INDEX "docs_body_file_idx" ON "work"."docs" USING gin ("body" jsonb_path_ops);
+```
+
+| Stored as | Index |
+|---|---|
+| a `File` column, a part, a list of value objects | one per column |
+| `shape: document` | one on `data` |
+| `shape: embedded` | one per `File` field and per containment column |
+| `persistedAs: eventLog` | one on the context log's `data`, partial on the events that record a file |
+| a table with a `File[]` field | none on that table: the list is a `jsonb[]`, which no index can search, so the table is read whole |
+
+A frozen host gets none, because its download is answered from the key alone and
+asks no row. A database recorded before the index gains it as one
+`CREATE INDEX CONCURRENTLY`, which `ddd diff` classifies as compatible. As with
+every schema change, `generate system` refuses until `ddd migrate add` records it.
+<!-- gate: `test/system/file-index.test.ts` -->
+
 **Schema qualification.** Each table is stamped with its owning context's Postgres
 schema (`snake(context.name)` by default, or the dataSource `schema:` override).
 The SQL renderer emits `CREATE SCHEMA IF NOT EXISTS` and qualifies table/FK/index
@@ -1809,13 +1835,13 @@ command-audit log (`audit_records`) and the provenance history
 using the feature. The outbox (and the inbox and the timer claim) is delivery
 machinery of the deployable: it takes no context schema, lives in the
 deployable's chain, and sits where the deployable keeps its
-[system tables](#system-tables). The history tables belong to a context: each context with a command-audited
-target keeps its own `audit_records`, and each context with a `provenanced`
-field its own `provenance_records`, in the context's schema and chain
+[system tables](#system-tables). The history tables belong to a context: each context with a `provenanced`
+field keeps its own `provenance_records`, and on a frozen backend each context with a
+change-audited aggregate its own `audit_records`, in the context's schema and chain
 (`keepsHistory` / `historySchemas`, `src/ir/plan/history-tables.ts`), so a
 context's history moves with it. A row goes to the table of its target
 aggregate's context. On node the schema module declares one table per schema
-and a lookup by context and aggregate (`auditRecordsOf.Sales.Order`) every writer and reader goes
+and a lookup by context and aggregate (`provenanceRecordsOf.Sales.Order`) every writer and reader goes
 through; the frozen backends map one history table per deployable, in its
 context's schema, and refuse a deployable whose audit or provenance history
 spans more than one context schema (`loom.target-frozen-unsupported`).

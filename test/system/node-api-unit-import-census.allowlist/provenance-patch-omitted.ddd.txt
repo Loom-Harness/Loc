@@ -1,0 +1,4 @@
+provenance-patch-omitted.ddd d/shop-api/quote.routes.ts host-schema host/schema
+provenance-patch-omitted.ddd d/shop-api/quote.routes.ts repository sales/quote.repository
+provenance-patch-omitted.ddd d/shop-api/routes.ts host-schema host/schema
+provenance-patch-omitted.ddd d/shop-api/routes.ts repository sales/quote.repository

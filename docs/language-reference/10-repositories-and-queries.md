@@ -20,7 +20,7 @@ An aggregate is read through its own name: `Order.get(id)`, `Order.all()`, `Orde
 | `Agg.all(<Criterion>(args), sort: […], page: {…})` | every row a criterion matches, in `sort:` order (paged with `page:` / by a paged `queryHandler`) | `T[]` |
 | `Agg.all(<Retrieval>(args), page: {…})` | every row a retrieval selects, in its declared order | `T[]` |
 | `Agg.all()` | every row — the paged list route and a `test e2e` read; a `let` over it in a body is refused (`loom.workflow-load-array-unsupported`), read the rows with `Agg.all(<Criterion>(args))` | `T[]` |
-| `Agg.remove(x)` | — deletes `x` (a write; it yields nothing) | — |
+| `Agg.remove(x)` | — deletes `x` (a write; it yields nothing), behind the aggregate's `destroy` gate; `x.destroy()` on a loaded row is the same delete | — |
 
 A `T?` read is an `if let` source, and a plain `let` binds it as `T?`. A trailing `ignoring …` widens one call past the capability filters (see [`ignoring`](#ignoring--capability-filter-bypass)). A name no verb spells — `Orders.byCode(c)` — is refused (`loom.workflow-unknown-repository-method` in a workflow, an unresolved member elsewhere).
 
@@ -80,14 +80,15 @@ queryHandler OrderChangeCount(orderId: Order id): int {
 ::: tabs backend
 == node
 ```ts
-// <api>/order.routes.ts — the reader the history route and the handler share
-export async function readOrderHistory(db: NodePgDatabase<typeof schema>, repo: OrderRepository, id: string): Promise<AuditEntry[] | null> {
-  const target = await repo.findById(Ids.OrderId(id));
-  if (!target) return null;
-  // … the audit rows for ("Order", id), oldest first, mapped to entries
+// <context>/order.history.query.ts — the reader the history route and the handler share
+export async function readOrderHistory(db: NodePgDatabase<typeof schema>, id: string) {
+  const row = await new OrderRepository(db, NoopDomainEventDispatcher).findById(Ids.OrderId(id));
+  if (row === null) return null;
+  const entries = await openOrderHistory(db).trail(row);
+  return wireList(entries.map((e) => orderHistoryWire(e)));
 }
 // the handler
-const h = await readOrderHistory(db, orders, orderId);
+const h = await readOrderHistory(db, orderId);
 if (!h) throw new AggregateNotFoundError(`Order ${orderId} not found`);
 ```
 == dotnet
@@ -114,10 +115,10 @@ end
 ```
 ::: end
 
-A `queryHandler` returns the trail itself as `AuditEntry[]`, the built-in record of one entry. Its route answers the same entries, in the same order, as `GET /<aggs>/{id}/history`. `AuditEntry` stands only there: in a field, a parameter, a payload or an event it is `loom.audit-entry-position`, as it is for a single `AuditEntry`, an optional or a carrier, and for a context with no audited aggregate.
+A `queryHandler` returns the trail itself as `AuditEntry paged`, a page of the built-in record of one entry; its route takes `page` and `pageSize` and answers the same page as `GET /<aggs>/{id}/history`. Where a frozen target serves or shows the context, it returns the whole trail as `AuditEntry[]` instead; on the live targets alone that spelling is `loom.history-read-unpaged`. A `test e2e` reads `api.<aggs>.history(id)` as a page wherever a handler answers it, so a test that uses the answer of a frozen backend fails there; generating it warns (`loom.e2e-frozen-history-list`). `AuditEntry` stands only there: in a field, a parameter, a payload or an event it is `loom.audit-entry-position`, as it is for a single `AuditEntry`, an optional or another carrier, and for a context with no audited aggregate.
 
 ```ddd
-queryHandler OrderTrail(orderId: Order id): AuditEntry[] {
+queryHandler OrderTrail(orderId: Order id): AuditEntry paged {   // `AuditEntry[]` on a frozen backend
   let h = Order.history(orderId)
   return h
 }
@@ -127,10 +128,10 @@ api OrderingApi has routes(of: Ordering) { route GET "/orders/{orderId}/trail" -
 ::: tabs backend
 == node
 ```ts
-// http/orderingApi-routes.ts — AuditEntry from audit/history.ts
-const h = await readOrderHistory(db, orders, orderId);
+// <api>/routes.ts
+const h = await readOrderHistoryPage(db, orderId, page, pageSize);
 if (!h) throw new AggregateNotFoundError(`Order ${orderId} not found`);
-return httpCtx.json(h as unknown, 200);
+return answer(c, h, 200);
 ```
 == dotnet
 ```csharp
@@ -892,6 +893,8 @@ customer_by_id = from(row in D.Catalog.Customer, where: row.id in ^Enum.map(rows
 Enum.map(rows, fn record -> %{orderId: record.id, ref: record.ref, customerName: Map.get(customer_by_id, record.customer_id).name} end)
 ```
 ::: end
+
+A `select` that may be absent cannot fill a required field: declare the field `T?` or give the value a fallback, `nick = e.nick ?? ""` (`loom.projection-select-optional`). A grouping key takes no fallback, so its field is declared `T?`. A field read through a `join` is published nullable either way.
 
 A `select` that names nothing resolvable is `loom.projection-select-unresolved`; a `where` outside the queryable subset is `loom.projection-where-not-queryable`.
 

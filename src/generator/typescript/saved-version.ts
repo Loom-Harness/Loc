@@ -1,4 +1,6 @@
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
+import { T } from "./ts-symbols.js";
+import { tsNotFoundThrow } from "./wire-policy-ts.js";
 // The in-memory half of a row-version-guarded save (`rowVersionGuarded`).
 //
 // Every TypeScript save shape (drizzle relational / embedded / document, and
@@ -32,4 +34,19 @@ export function savedVersionOnUpdate(indent: string): string {
 /** Applied once the write (and its transaction) has succeeded. */
 export function applySavedVersion(indent: string): string {
   return `${indent}aggregate._applyVersion(savedVersion);`;
+}
+
+/** The refusal of a save whose row another request deleted: 404, as a load of it
+ *  answers.  A versioned save refuses it as the conflict it checks for. */
+export function rowGone(indent: string, when: string, aggregate: string): string {
+  return `${indent}if (${when}) ${tsNotFoundThrow(aggregate, "aggregate.id as string")}`;
+}
+
+/** Remembers the saved row as stored, so a second save of it only updates.  Runs
+ *  with `applySavedVersion`, once the write has succeeded, which inside a caller's
+ *  transaction is before the commit.  That is safe: a refused commit fails the
+ *  whole request or reaction, nothing runs its body again with the same objects,
+ *  and a retried one loads its own. */
+export function rowSaved(indent: string): string {
+  return `${indent}${T.storedRow}(aggregate);`;
 }

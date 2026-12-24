@@ -113,6 +113,18 @@ const WAIVERS: Record<string, Waiver> = {
     reviewUntil: "2027-03-31",
     issue: "#7279",
   },
+  "capability disclosureAudited": {
+    deferred:
+      "every backend refuses `observe onDisclose` (`loom.observe-read-unsupported`) until the node response renders it, so no crossing can host it",
+    reviewUntil: "2027-03-31",
+    issue: "#7283",
+  },
+  "capability readAudited": {
+    deferred:
+      "every backend refuses `observe onRead` (`loom.observe-read-unsupported`) until the node response renders it, so no crossing can host it",
+    reviewUntil: "2027-03-31",
+    issue: "#7283",
+  },
   "capability tenantRegistry": {
     deferred: "needs a `tenancy by` system in the composed source before it can be crossed",
     reviewUntil: "2027-02-28",

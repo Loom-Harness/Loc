@@ -29,6 +29,7 @@ import { ref as symbolRef } from "../../_imports/symbol.js";
 import { jsGlobal, refType, tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { barrel, contextModules, repositoryModule } from "../layout.js";
+import { openRepository } from "../open-repository.js";
 import { renderTsExpr, renderTsType } from "../render-expr.js";
 import { drizzleOp, drizzleScopeCallSymbol, repoTableName } from "../repository-find-predicate.js";
 import { T, TT } from "../ts-symbols.js";
@@ -157,7 +158,7 @@ function paramType(t: TypeIR): string {
 /** The producer's repository on its own database.  A read raises no event, so
  *  the repository gets the dispatcher that drops them. */
 const repositoryOf = (agg: EnrichedAggregateIR, e: PortEmission): string =>
-  `new ${repositoryClass(agg.name)}(${handleOf(e)}, ${T.NoopDomainEventDispatcher})`;
+  `${openRepository(repositoryClass(agg.name), handleOf(e), T.NoopDomainEventDispatcher)}`;
 
 const PRINCIPAL_LINE = `    const currentUser = ${T.requestContext}()?.currentUser as ${TT.User} | null | undefined;`;
 
@@ -212,7 +213,7 @@ function admitsLines(a: PortAggregate, e: PortEmission): string[] {
 function rowsLines(a: ReadPortRows<EnrichedAggregateIR>, e: PortEmission): string[] {
   const agg = a.aggregate;
   const gate = a.gate ? asCaller(a.gate) : undefined;
-  const masks = a.masks.map((m) => ({ key: hiddenKey(m), sees: asCaller(m.maskUnless) }));
+  const masks = a.masks.map((m) => ({ key: hiddenKey(m), sees: asCaller(m.seenWhen) }));
   const usesCaller = [gate ?? "", ...masks.map((m) => m.sees)].some((t) =>
     /\bcurrentUser\b/.test(t),
   );

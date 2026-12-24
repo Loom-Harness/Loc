@@ -358,6 +358,62 @@ Validation:
 - an observer listing `onCreate` reads no `persisted` (a created row has no stored state) → `loom.observe-persisted-on-create`;
 - a deployable on `persistence: mikroorm` refuses observers → `loom.observe-persistence-unsupported`.
 
+### `observe onRead` / `onDisclose` — what an answer serves
+
+Two join points stand at the response instead of the save. `onRead` fires for each row an answer serves; `onDisclose` for the `sensitive(…)` fields of that row whose mask let them through, once per data subject. Both run after every filter, gate, row rule and mask, so they see only what leaves.
+
+**No target renders them yet.** A model that uses one is refused, so no read is served unrecorded: `loom.observe-read-unsupported` on node, `loom.target-frozen-unsupported` on every other backend.
+
+```ddd
+context Wards is disclosureAudited has handlers {
+  policy { read AuditEntry requires currentUser.role == auditor }
+  aggregate Patient is optimisticallyConcurrent, has crud { name: string sensitive(pii) of this mask unless currentUser.role == medic }
+  aggregate Doctor is optimisticallyConcurrent, has crud { name: string }
+  aggregate Visit is readAudited, optimisticallyConcurrent has crud {
+    patient: Patient id
+    doctor: Doctor id
+    notes: string sensitive(phi) of patient mask unless currentUser.role == medic
+  }
+}
+```
+
+`readAudited` and `disclosureAudited` are prelude source, which `unfold` prints. `readAudited` is written as both observers:
+
+```ddd
+observe onRead {
+  AuditEntry.create(kind: read, targetType: served.shape, targetId: served.id, action: command.name,
+    commandId: command.id, fields: served.fields, actor: currentUser.copy, at: now())
+}
+observe onDisclose {
+  AuditEntry.create(kind: disclosure, targetType: served.shape, targetId: served.id, action: command.name,
+    commandId: command.id, fields: served.fields, subjectType: served.subjectType,
+    subjectId: served.subjectId, actor: currentUser.copy, at: now())
+}
+```
+
+**Body.** There is no host row, so the body reads `served` in place of `this`:
+
+| Member | Is |
+|---|---|
+| `served.shape` | the aggregate, projection or workflow the row belongs to |
+| `served.id` | the row's id, or its key |
+| `served.fields` | the names of the fields served; in `onDisclose`, of the disclosed ones |
+| `served.subjectType`, `served.subjectId` | whose data was disclosed, in `onDisclose` only |
+
+`command`, `currentUser`, `currentUser.copy` and `now()` read as in any observer. `onDisclose(phi, …)` fires only for fields carrying one of the listed tags.
+
+**Reach.** One declared on a context, or brought by a capability the context takes, reaches every shape the context serves: aggregates, projections and workflow instances. One on an aggregate reaches that aggregate's rows wherever they are served, a projection that joins it in another context included, and an abstract base hands its own to every concrete. The same observer reached both ways runs once. The built-in stores fire none, so reading the trail adds nothing to it. A row that sums up many (`group by`, `count()`) is no row of the shape and fires no `onRead`.
+
+**Whose data.** A disclosure names a person, not only a row. Each tagged field says whose data it is, `of <reference>` or `of this` ([`sensitive(...)`](03-domain-modeling.md#sensitive)): `Visit.notes` above could be about the patient or the doctor, so it says `of patient`.
+
+Validation, besides the body rules above:
+
+- one member lists join points of a save or of a response, not both → `loom.observe-mixed-join-points`;
+- a tag list stands after `onDisclose` alone → `loom.observe-tags-misplaced`, and names declared tags → `loom.sensitive-tag-unknown`;
+- the body reads no `this`, field or `persisted`, and no subject outside `onDisclose` → `loom.observe-read-body`;
+- `of <field>` names an `X id` field of the same row → `loom.disclosure-subject-field`;
+- it leaves in a row that can be named, so neither in a grouped projection nor as a value of its own in a handler's answer, `exposed(…)` or not → `loom.disclosure-unnamed`.
+
 ## `appendOnly` — rows written once
 
 `is appendOnly` is prelude source, `capability appendOnly { precondition onUpdate, onDelete false else Immutable }`: the row is written at create and never changed or deleted. The plan reads the constant `false` as a fact (no capability-name check), so a hand-written `precondition onUpdate false` behaves the same.

@@ -131,6 +131,8 @@ export const messages = {
     `aggregate '${p.aggregate}' is event-sourced, so cache resource '${p.resource}' does not cache its by-id read: the read folds the stream on every request.  The other aggregates of the context are cached.`,
   "loom.cache-read-uncached#inheritance": (p: { aggregate: unknown; resource: unknown }) =>
     `aggregate '${p.aggregate}' is part of an inheritance hierarchy, so cache resource '${p.resource}' does not cache its by-id read: a polymorphic read of the base and a read of the concrete answer the same id, and one write would have to evict both.  The other aggregates of the context are cached.`,
+  "loom.cache-read-uncached#reads-recorded": (p: { aggregate: unknown; resource: unknown }) =>
+    `aggregate '${p.aggregate}' has a read observer (\`observe onRead | onDisclose\`, \`is readAudited\`, \`is disclosureAudited\`), so cache resource '${p.resource}' does not cache its by-id read: a cached answer would go out with nothing recorded.  The other aggregates of the context are cached.`,
   "loom.cache-read-uncached#scope-reads-other-rows": (p: {
     aggregate: unknown;
     resource: unknown;
@@ -508,13 +510,13 @@ export const messages = {
   // src/ir/validate/checks/workflow-checks.ts
   // ----------------------------------------------------------------------
   "loom.resource-verb-invalid": (p: {
-    name: unknown;
+    location: unknown;
     resourceName: unknown;
     verb: unknown;
     resourceKind: unknown;
-    resourceKind2: unknown;
+    verbs: unknown;
   }) =>
-    `workflow '${p.name}': '${p.resourceName}.${p.verb}(...)' — '${p.verb}' is not a valid verb for a ${p.resourceKind} resource.  Available: ${p.resourceKind2}.`,
+    `${p.location}: '${p.resourceName}.${p.verb}(...)' — '${p.verb}' is not a valid verb for a ${p.resourceKind} resource.  Available: ${p.verbs}.`,
   "loom.resource-verb-invalid#api-bound": (p: {
     location: unknown;
     resourceName: unknown;

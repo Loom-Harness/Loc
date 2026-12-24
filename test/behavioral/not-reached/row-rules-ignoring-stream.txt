@@ -1,0 +1,2 @@
+d GET /api/secrets/{id} (no row)
+d GET /api/secrets/{id}/events (no row)

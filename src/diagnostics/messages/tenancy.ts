@@ -67,6 +67,11 @@ export const messages = {
     `deployable '${p.deployable}' takes its tenant from a header or path but does not host the tenant ` +
     `registry '${p.registry}': resolving a tenant through another deployable is not supported.  Host the ` +
     `registry's context here, or take the tenant from the token claim.`,
+  "loom.tenancy-nobody-enters": (p: { deployable: unknown; source: unknown; registry: unknown }) =>
+    `deployable '${p.deployable}' takes its tenant from \`tenant: ${p.source}\`, which only names a tenant, ` +
+    `and nothing here lets a caller into one, so every request into a tenant would answer 403.  Let members in ` +
+    `(\`tenancy using ${p.registry} { membership using … }\`), let a rule read every tenant ` +
+    `(\`allow on ${p.registry} when …\`), or take the tenant from the token (\`tenant: user.<claim>\`).`,
   "loom.tenancy-registry-remote-unsupported#closable": (p: {
     deployable: unknown;
     registry: unknown;
