@@ -1632,7 +1632,9 @@ function coerceArg(
   record: DiagnosticRecorder,
   silentRefs = false,
 ): { ok: true; value: unknown } | { ok: false } {
-  const v = arg.value;
+  const v = arg.value as MacroArg["value"] | undefined;
+  // An argument the parser could not read is already a syntax error.
+  if (!v) return { ok: false };
   switch (spec.kind) {
     case "string":
       if (v.$type === "MacroArgString") return { ok: true, value: readArgString(v)! };
