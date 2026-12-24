@@ -789,6 +789,13 @@ if (runsCheck("history-read-gate")) {
 if (runsCheck("nested-sensitive")) {
   process.stdout.write("\n▶ nested-sensitive\n");
   const checks = await runNestedSensitiveChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
 // The checks of the workflow instances' and the outbox's stores
 // (workflow-stores.mjs): rendered modules no generated app emits.
 if (runsCheck("workflow-stores")) {

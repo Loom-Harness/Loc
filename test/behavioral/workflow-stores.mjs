@@ -2,10 +2,10 @@
 // `workflow-stores.ddd`, written beside the generated app and run against a
 // database.  Each check names what it rests on:
 //
-//   instances   an instance belongs to the org that runs the body; two orgs using
-//               one key hold two; a caller lists and reads its own org's only; an
-//               org-less one is read only through a gate on token permissions; one
-//               from before instances had an org is read and resumed by nobody
+//   instances   an instance belongs to the tenant that runs the body; two tenants using
+//               one key hold two; a caller lists and reads its own tenant's only; an
+//               tenant-less one is read only through a gate on token permissions; one
+//               from before instances had a tenant is read and resumed by nobody
 //   state       money and decimals come back in the form a body computes with, and
 //               a run in a transaction that rolls back leaves nothing; a run reads the
 //               stored row, not one this process remembers
@@ -114,26 +114,26 @@ export async function run() {
     await tx(async (h) => { await fn(h); throw new Error("undo"); }).catch((e) => { if (e.message !== "undo") throw e; });
   };
   try {
-    const caller = (org) => principalScope({ id: "u", tenantId: org, permissions: [] }, org);
-    const reaction = (org) => reactionScope({ id: "", tenantId: org ?? "", permissions: [] }, org, "a check");
+    const caller = (tenant) => principalScope({ id: "u", tenantId: tenant, permissions: [] }, tenant);
+    const reaction = (tenant) => reactionScope({ id: "", tenantId: tenant ?? "", permissions: [] }, tenant, "a check");
     const entered = (n) => ({ type: "Entered", billId: BILL, price: new Decimal(n) });
 
     // --- state rows
-    const start = async (org, total) => tx((h) => W.openTabRun(h, reaction(org)).save({ billId: BILL, total: new Decimal(total), rate: 0.5 }));
+    const start = async (tenant, total) => tx((h) => W.openTabRun(h, reaction(tenant)).save({ billId: BILL, total: new Decimal(total), rate: 0.5 }));
     await start("acme", "10.5");
     await start("globex", "70");
     const rows = await q("select tenant_id, total::text as total from billing.tabs order by tenant_id");
-    check("instances: two orgs using one key hold two rows, each its own org's",
+    check("instances: two tenants using one key hold two rows, each its own tenant's",
       same(rows.map((r) => [r.tenant_id, Number(r.total)]), [["acme", 10.5], ["globex", 70]]), rows);
     const mine = W.openTabInstances(db, caller("acme"));
     const listed = await mine.all();
     const read = await mine.get(BILL);
-    check("instances: a caller lists and reads its own org's row only",
+    check("instances: a caller lists and reads its own tenant's row only",
       listed.length === 1 && Number(listed[0].total) === 10.5 && Number(read?.total) === 10.5, { listed, read });
-    check("instances: the org does not leave the store",
+    check("instances: the tenant does not leave the store",
       !JSON.stringify([listed, read, await W.openTabRun(db, reaction("acme")).load(BILL)]).includes("acme"), { listed, read });
     const none = W.openTabInstances(db, caller("initech"));
-    check("instances: another org lists none and reads none",
+    check("instances: another tenant lists none and reads none",
       (await none.all()).length === 0 && (await none.get(BILL)) === undefined);
 
     const state = await W.openTabRun(db, reaction("acme")).load(BILL);
@@ -148,28 +148,28 @@ export async function run() {
     });
     const again = await W.openTabRun(db, reaction("acme")).load(BILL);
     const other = await W.openTabRun(db, reaction("globex")).load(BILL);
-    check("state: a run updates its own org's row", again.total.eq("10.75") && again.note === "paid" && other.total.eq("70") && other.note === null, { again, other });
+    check("state: a run updates its own tenant's row", again.total.eq("10.75") && again.note === "paid" && other.total.eq("70") && other.note === null, { again, other });
     await q("update billing.tabs set note = 'elsewhere' where tenant_id = 'acme'");
     const fresher = await tx((h) => W.openTabRun(h, reaction("acme")).load(BILL));
     check("state: a run reads what another process stored since its last read", fresher.note === "elsewhere", fresher);
     await undo((h) => W.openTabRun(h, reaction("acme")).save({ ...again, total: new Decimal(1) }));
     check("state: a run that rolls back leaves the row as it was", (await W.openTabRun(db, reaction("acme")).load(BILL)).total.eq("10.75"));
 
-    // --- instances no org started, and those from before instances had one
+    // --- instances no tenant started, and those from before instances had one
     await W.openNoticeRun(db, reaction(null)).save({ ruleId: RULE });
     await W.openTabRun(db, reaction(null)).save({ billId: RULE, total: new Decimal(3), rate: 1 });
     await W.openDigestRun(db, reaction(null)).append(RULE, [{ type: "Listed", ruleId: RULE }]);
-    check("org-less: read by any org through a gate on token permissions",
+    check("tenant-less: read by any tenant through a gate on token permissions",
       (await W.openNoticeInstances(db, caller("globex")).all()).length === 1 &&
         (await W.openNoticeInstances(db, caller("globex")).get(RULE)) !== undefined &&
         (await W.openDigestInstances(db, caller("globex")).all())[0]?.listed === 1 &&
         (await W.openDigestInstances(db, caller("globex")).get(RULE))?.listed === 1);
-    check("org-less: read by nobody without such a gate, a caller with no org included",
+    check("tenant-less: read by nobody without such a gate, a caller with no tenant included",
       (await W.openTabInstances(db, caller("globex")).get(RULE)) === undefined &&
         (await W.openTabInstances(db, caller("")).all()).length === 0 &&
         (await W.openTabInstances(db, caller(null)).all()).length === 0);
     await W.openDigestRun(db, reaction("acme")).append(RULE, [{ type: "Listed", ruleId: RULE }, { type: "Listed", ruleId: RULE }]);
-    check("org-less: a caller's own instance is read before an org-less one of its key",
+    check("tenant-less: a caller's own instance is read before a tenant-less one of its key",
       (await W.openDigestInstances(db, caller("acme")).get(RULE))?.listed === 2);
 
     await q("insert into billing.notices (tenant_id, rule_id) values ('?', 'c0000000-0000-4000-8000-000000000002')");
@@ -178,13 +178,13 @@ export async function run() {
     const OLD = "c0000000-0000-4000-8000-000000000002";
     const notices = W.openNoticeRun(db, reaction(null));
     const digests = W.openDigestRun(db, reaction(null));
-    check("unknown org: neither read nor resumed, and a run can tell",
+    check("unknown tenant: neither read nor resumed, and a run can tell",
       (await W.openNoticeInstances(db, caller("?")).get(OLD)) === undefined &&
         (await W.openDigestInstances(db, caller("?")).get(OLD)) === undefined &&
         (await W.openTabInstances(db, caller("?")).get(OLD)) === undefined &&
         (await notices.load(OLD)) === undefined && !(await digests.load(OLD)).started &&
-        (await notices.predatesOrgs(OLD)) && (await digests.predatesOrgs(OLD)) &&
-        !(await notices.predatesOrgs(RULE)) && !(await digests.predatesOrgs(RULE)));
+        (await notices.predatesTenants(OLD)) && (await digests.predatesTenants(OLD)) &&
+        !(await notices.predatesTenants(RULE)) && !(await digests.predatesTenants(RULE)));
 
     // --- streams
     const fresh = await W.openJournalRun(db, reaction("acme")).load(BILL);
@@ -197,7 +197,7 @@ export async function run() {
       same(versions.map((v) => [v.version, v.type]), [[1, "Entered"], [2, "Entered"], [3, "Entered"]]), versions);
     const journals = W.openJournalInstances(db, caller("acme"));
     const folded = await journals.all();
-    check("stream: an org's instances fold its own streams",
+    check("stream: a tenant's instances fold its own streams",
       folded.length === 1 && folded[0].billId === BILL && folded[0].total.eq("7.5") && (await journals.get(BILL)).total.eq("7.5") &&
         (await W.openJournalInstances(db, caller("initech")).get(BILL)) === undefined, folded);
     await undo((h) => W.openJournalRun(h, reaction("acme")).append(BILL, [entered("9")]));

@@ -18,7 +18,7 @@ import {
 import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
 
 const FIXTURE = readFileSync("test/behavioral/workflow-stores.ddd", "utf8");
-/** The same workflows with no tenancy: no org on a row, and none to state. */
+/** The same workflows with no tenancy: no tenant on a row, and none to state. */
 const BARE = `
 system Bare {
   subdomain Core {
@@ -85,17 +85,17 @@ describe("the workflow instances' store", () => {
     const runs = "(db: Db, within: PrincipalScope<User> | ReactionScope<User>)";
     expect(openers(owned, mikro)).toEqual({
       [`openTabInstances${reads}`]: ["all", "get"],
-      [`openTabRun${runs}`]: ["load", "predatesOrgs", "save"],
+      [`openTabRun${runs}`]: ["load", "predatesTenants", "save"],
       [`openJournalInstances${reads}`]: ["all", "get"],
-      [`openJournalRun${runs}`]: ["load", "predatesOrgs", "append"],
+      [`openJournalRun${runs}`]: ["load", "predatesTenants", "append"],
       [`openNoticeInstances${reads}`]: ["all", "get"],
-      [`openNoticeRun${runs}`]: ["load", "predatesOrgs", "save"],
+      [`openNoticeRun${runs}`]: ["load", "predatesTenants", "save"],
       [`openDigestInstances${reads}`]: ["all", "get"],
-      [`openDigestRun${runs}`]: ["load", "predatesOrgs", "append"],
+      [`openDigestRun${runs}`]: ["load", "predatesTenants", "append"],
     });
   });
 
-  it.each([false, true])("takes no scope where rows carry no org (mikro: %s)", (mikro) => {
+  it.each([false, true])("takes no scope where rows carry no tenant (mikro: %s)", (mikro) => {
     // `Poke` keeps no instance, so it has no opener.
     expect(openers(bare, mikro)).toEqual({
       "openTabInstances(db: Db)": ["all", "get"],

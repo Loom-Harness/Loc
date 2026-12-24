@@ -5,7 +5,7 @@
 //   - `Tab` keeps a state row with a `money`, a `decimal` and an optional field;
 //   - `Journal` is event-sourced;
 //   - `Notice` and `Digest` are read through a gate on a token permission, so a
-//     caller it admits also reads the instances no org started: a state row and a
+//     caller it admits also reads the instances no tenant started: a state row and a
 //     stream;
 //   - `Charged` rides a durable channel, so the deployable maps the outbox.
 system WorkflowStores {
