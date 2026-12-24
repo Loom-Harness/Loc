@@ -1177,9 +1177,9 @@ function renderEntity(
   const pullEvents = e.isRoot
     ? [
         "  pullEvents(): Events.DomainEvent[] {",
-        "    const events = this._events;",
+        "    const pendingEvents = this._events;",
         "    this._events = [];",
-        "    return events;",
+        "    return pendingEvents;",
         "  }",
         "",
       ]
