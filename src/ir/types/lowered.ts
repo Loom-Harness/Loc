@@ -1,16 +1,17 @@
 // The members a node carries that only `src/ir/` may read.
 //
-// `FieldIR` and `WireField` are the types everything outside `src/ir/` holds,
-// and they have no `maskUnless`: whether a value may leave the service is the plan's answer
-// (`src/ir/util/mask-of.ts`), so a generator that reads the predicate off a
-// field does not compile.  The object is the same one; the functions here are
-// the only way from the narrow type to the full one.
+// `FieldIR`, `WireField` and `AggregateIR` are the types everything outside
+// `src/ir/` holds.  They do not name the members declared here, so a generator
+// that reads one does not compile: what it needs is the answer of a function
+// in `src/ir/`.  The object is the same one; the doors here are the only way
+// from the narrow type to the full one.
 //
 // This module is not in the `loom-ir.ts` barrel, and only `src/ir/` imports
-// it, types included (`test/platform/pipeline-layering.test.ts`): every member
-// added here is optional, so the narrow type is assignable to the full one and
+// it, types included (`test/platform/pipeline-layering.test.ts`): where a member
+// added here is optional, the narrow type is assignable to the full one and
 // naming the full type is enough to read it.
 
+import type { AggregateIR, SavePreconditionIR } from "./aggregate.js";
 import type { ExprIR } from "./expr.js";
 import type { FieldIR, WireField } from "./members.js";
 
@@ -33,3 +34,17 @@ export const loweredField = (f: FieldIR): LoweredFieldIR => f;
 export interface LoweredWireField extends WireField, Masked {}
 
 export const loweredWireField = (w: WireField): LoweredWireField => w;
+
+/** An aggregate as lowering builds it. */
+export interface LoweredAggregateIR extends AggregateIR {
+  /** Save-time preconditions (`precondition onUpdate|onDelete <expr> [else
+   * <Error>]`), hand-written on the aggregate, spliced from a capability, or
+   * propagated from the enclosing context — inherited first, then own.  Read
+   * through `src/ir/plan/save-preconditions.ts`, never directly by a target. */
+  savePreconditions: SavePreconditionIR[];
+}
+
+/** The member is required, so the narrow type is not assignable to the full
+ *  one and this is the one cast.  It holds because lowering returns the full
+ *  type and enrichment spreads it. */
+export const loweredAggregate = (a: AggregateIR): LoweredAggregateIR => a as LoweredAggregateIR;

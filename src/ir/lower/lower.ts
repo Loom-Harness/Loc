@@ -190,6 +190,7 @@ import type {
   WorkflowIR,
 } from "../types/loom-ir.js";
 import { DEFAULT_SOURCE_LOCALE, lit } from "../types/loom-ir.js";
+import type { LoweredAggregateIR } from "../types/lowered.js";
 import { macroNameOf } from "../types/origin.js";
 import {
   type ApiOperationIR,
@@ -1997,7 +1998,7 @@ function lowerAggregate(
   env: Env,
   contextLevelCaps: ContextLevelCapabilities = EMPTY_CONTEXT_CAPABILITIES,
   layout: DeclaredLayout = {},
-): AggregateIR {
+): LoweredAggregateIR {
   const inner = inAggregate(env, agg);
   const props = valueProperties(agg.members);
   const containments = lowerContainments(agg.members);

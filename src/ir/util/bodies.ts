@@ -92,8 +92,10 @@ import type {
 } from "../types/loom-ir.js";
 import { aggregateArg } from "../types/loom-ir.js";
 import {
+  type LoweredAggregateIR,
   type LoweredFieldIR,
   type LoweredWireField,
+  loweredAggregate,
   loweredField,
   loweredWireField,
 } from "../types/lowered.js";
@@ -412,7 +414,7 @@ const pointedDerived = (a: AggregateIR, d: DerivedIR | undefined, at: Ctx, e: Em
   exprBody(e, where, "derived", d, "DerivedIR.expr", d.expr, a.derived.includes(d));
 };
 
-const AGGREGATE: Slots<AggregateIR> = {
+const AGGREGATE: Slots<LoweredAggregateIR> = {
   fields: (a, at, e) => fields(a.fields, at, e),
   derived: (a, at, e) => deriveds(a.derived, at, e),
   displayDerived: (a, at, e) => pointedDerived(a, a.displayDerived, at, e),
@@ -655,7 +657,12 @@ const policy = (p: { aggregate: string }): string => `policy/${p.aggregate}`;
 const CONTEXT: Slots<BoundedContextIR> = {
   aggregates: (c, at, e) => {
     for (const a of c.aggregates) {
-      visit(AGGREGATE, a, { ...at, aggregate: a, source: `${at.source}/${a.name}` }, e);
+      visit(
+        AGGREGATE,
+        loweredAggregate(a),
+        { ...at, aggregate: a, source: `${at.source}/${a.name}` },
+        e,
+      );
     }
   },
   valueObjects: (c, at, e) => each(VALUE_OBJECT, c.valueObjects, at, byName, e),
