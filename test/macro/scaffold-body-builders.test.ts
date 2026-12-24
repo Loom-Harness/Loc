@@ -593,7 +593,7 @@ describe("a page that reads through an api", () => {
     expect(list.map((c) => c.name)).toEqual(["total", "discount"]);
     const src = flat(printExpr(scaffoldList("Order", list, { api: "SalesApi", paged: false })));
     // No header sorts by it: the row holds an amount and a currency.
-    expect(src).toContain("Column(label(Order.total), o => Money(o.total))");
+    expect(src).toContain("Column(label(Order.total), row => Money(row.total))");
     const details = flat(printExpr(scaffoldDetails(order, { api: "SalesApi" })));
     for (const read of ["data.total", "data.discount", "data.twice", "row", "row.price"]) {
       expect(details).toContain(`Money(${read})`);

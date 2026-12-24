@@ -71,7 +71,7 @@ describe("a chart over a grouped projection's route read", () => {
   it("does not wrap the list schema in a second array", async () => {
     const files = await generateSystemFiles(forReferencePair(SRC));
     const routes = files.get("web/src/api/routes.ts")!;
-    expect(routes).toContain("SalesByStatusResponse.parse(r)");
+    expect(routes).toContain("SalesByStatusResponse.parse(response)");
     expect(routes).not.toContain("z.array(SalesByStatusResponse)");
   });
 });
