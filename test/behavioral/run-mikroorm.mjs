@@ -33,6 +33,7 @@
 // npm install + boot), mirroring the other runners' BASE env convention.
 
 import { build } from "esbuild";
+import { runOpsJobChecks } from "./ops-jobs.mjs";
 import pg from "pg";
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -47,6 +48,7 @@ import { startSidecars } from "../support/fakes/index.mjs";
 import { makeCaseLoop } from "./case-loop.mjs";
 import { makeWireGate, recorderPreamble } from "./wire-differential.mjs";
 import { startMockIssuer } from "./oidc-mock.mjs";
+import { runDbMigrateChecks } from "./db-migrate.mjs";
 
 /** In-process mock OIDC issuer, started when the corpus has an `auth {}` case. */
 let oidc = null;
@@ -136,6 +138,8 @@ const MIKRO_SKIP = {
   // always-false FilterQuery contradiction and `getById` carries the
   // write-scope existence pre-guard, so the fixture boots and its responses are
   // diffed against the same canonical golden the drizzle leg produces.)
+  "hidden-dead-letter":
+    "#8061: a handler that reads `DeadLetter` answers 500 on this adapter",
 };
 
 /** The further databases of a deployable that keeps state in several (the
@@ -477,7 +481,33 @@ await oidc?.stop();
 
 const wireBad = await wire.finish();
 
+// The operator jobs (ops-jobs.mjs), on both adapters: this leg has the Postgres
+// they need, with two roles in it.
+let jobsFailed = 0;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("ops-jobs"))) {
+  process.stdout.write("\n▶ ops-jobs\n");
+  const checks = await runOpsJobChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) jobsFailed = 1;
+}
+
+// `npm run db:migrate` over two databases (db-migrate.mjs), on both adapters:
+// this leg has the Postgres it needs.
+let migrateFailed = 0;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("db-migrate"))) {
+  process.stdout.write("\n▶ db-migrate\n");
+  const checks = await runDbMigrateChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) migrateFailed = 1;
+}
+
 // Two keyed requests at once, on both adapters, against this leg's Postgres.
 const keyedBad = only.length === 0 ? await reportKeyedIsolation(DATABASE_URL) : 0;
 
-process.exit(loop.finish(wireBad) || (keyedBad > 0 ? 1 : 0));
+process.exit(loop.finish(wireBad) || jobsFailed || migrateFailed || (keyedBad > 0 ? 1 : 0));

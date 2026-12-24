@@ -108,7 +108,16 @@ export function projectionMaskReads(
   if (q?.source && q.sourceKind === "projection") {
     const home = projectionSourceContext(p, host, contexts);
     const fold = home?.projections.find((x) => x.name === q.source);
-    if (fold) fromSource(fold.name, { ...NO_MEMBERS, fields: fold.stateFields }, []);
+    if (fold) {
+      const rows = { ...NO_MEMBERS, fields: fold.stateFields };
+      fromSource(fold.name, rows, []);
+      addSecrets("from", fold.name, rows, secretExprs);
+    }
+  }
+  if (q?.source && q.sourceKind === "workflow") {
+    const flow = host.workflows.find((w) => w.name === q.source);
+    const rows = { ...NO_MEMBERS, fields: flow?.stateFields ?? [] };
+    addSecrets("from", q.source, rows, secretExprs);
   }
   for (const s of gatheredRead(p, host, { contexts })) {
     const agg = s.aggregate;
