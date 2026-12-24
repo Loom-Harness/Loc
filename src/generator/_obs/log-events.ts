@@ -307,15 +307,34 @@ export const LogEvents = {
   tenantPurgePlanned: {
     event: "tenant_purge_planned",
     level: "info",
-    fields: ["tenant_context", "database", "rows", "files", "files_kept", "kept", "not_covered"],
+    fields: [
+      "tenant_context",
+      "database",
+      "rows",
+      "files",
+      "files_kept",
+      "kept",
+      "unattributed",
+      "not_covered",
+    ],
   },
   /** The tenant purge job deleted a closed tenant's rows from one database and the
    *  files they held.  `rows` counts them by table, `files_kept` the files a row
-   *  outside the purge holds too, `kept` the rows left that still name the tenant, and `not_covered` names what the job does not reach. */
+   *  outside the purge holds too, `kept` the rows left that still name the tenant,
+   *  `unattributed` the lineage rows that name none, and `not_covered` names what the job does not reach. */
   tenantPurged: {
     event: "tenant_purged",
     level: "info",
-    fields: ["tenant_context", "database", "rows", "files", "files_kept", "kept", "not_covered"],
+    fields: [
+      "tenant_context",
+      "database",
+      "rows",
+      "files",
+      "files_kept",
+      "kept",
+      "unattributed",
+      "not_covered",
+    ],
   },
   /** The audit purge job deleted one database's audit entries and access records
    *  older than `cutoff`: `rows` counts them by table. */
