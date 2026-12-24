@@ -1,1 +1,3 @@
+d GET /api/member_erasures (refused)
+d GET /api/member_erasures/{id} (refused)
 d GET /api/workflows/member_erase_everywhere/instances/{id} (no row)
