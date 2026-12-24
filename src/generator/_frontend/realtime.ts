@@ -192,7 +192,8 @@ export function buildRealtimeSwitchCases(ui: UiIR, pack: LoadedPack, indent: str
         keys.add(JSON.stringify(["route"]));
       }
     }
-    for (const key of keys) cases.push(`${indent}  queryClient.invalidateQueries({ queryKey: ${key} });`);
+    for (const key of keys)
+      cases.push(`${indent}  queryClient.invalidateQueries({ queryKey: ${key} });`);
     cases.push(`${indent}  break;`);
   }
   return cases;

@@ -41,13 +41,13 @@ import { isValueCollectionType } from "../../ir/util/value-collections.js";
 import { reasonPhrase, wireStatus } from "../../ir/util/wire-policy.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { lines } from "../../util/code-builder.js";
-import { lowerFirst } from "../../util/naming.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import { spellMarkers } from "../_imports/symbol.js";
 import { jsGlobal, tsImportSlot } from "../_imports/ts.js";
 import { camelId, DOMAIN_NAMES, opGetById, opList, SCHEMA_NAMES } from "../_symbols/plan.js";
 import { drizzleImportLine, stripStringLiterals } from "./drizzle-imports.js";
 import { rowClassOf } from "./emit/mikroorm-entities.js";
+import { instanceLocal } from "./instance-names.js";
 import {
   aggregateModule,
   authModule,
@@ -317,7 +317,7 @@ function toWireLines(
   masked: ReadonlySet<string>,
 ): string[] {
   const param = masked.size > 0 ? `, currentUser: ${TT.User} | null = null` : "";
-  const instance = `__${lowerFirst(base.name)}__0`;
+  const instance = instanceLocal(base);
   return [
     `  toWire(${instance}: ${base.name}${param}): unknown {`,
     ...read.variants.map((v) => {

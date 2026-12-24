@@ -11,6 +11,10 @@ import type { AggregateIR, ContainmentIR } from "../../ir/types/loom-ir.js";
 import { lowerFirst } from "../../util/naming.js";
 import { renameBindings } from "../_symbols/ts-locals.js";
 
+/** The word for one instance of `agg`, as a reserved local: `spellLocals`
+ *  writes it as `order`, or `order2` where the scope uses that word. */
+export const instanceLocal = (agg: AggregateIR): string => `__${lowerFirst(agg.name)}__0`;
+
 /** `<field>Rows` of every containment, at any depth, to `<part>Rows`: the rows
  *  of `lines: OrderLine[]` are order-line rows. */
 function partRows(agg: AggregateIR): [string, string][] {
