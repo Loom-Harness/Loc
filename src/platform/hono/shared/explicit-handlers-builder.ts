@@ -609,7 +609,6 @@ function emitPagedRunHandler(
     stream?.kind === "history-let"
       ? ref(tsNamed(NODE_MODULES.entityHistory, HISTORY_PAGE_SCHEMA))
       : undefined;
-  const pagedCast = pagedName ? ` as unknown as z.infer<typeof ${pagedName}>` : "";
   out.push(
     `      200: { description: "OK", content: { "application/json": { schema: ${historyPage ?? (pagedName ? answerSchema(pagedName, stream ? undefined : h.returnType, ctx) : "z.unknown()")} } } },`,
   );
@@ -693,7 +692,7 @@ function emitPagedRunHandler(
       `    const result = await ${repoVar}.${EVENT_STREAM_METHOD}(${id}, ${wireVar}.page, ${wireVar}.pageSize);`,
     );
     out.push(`    if (!result) ${tsNotFoundThrow(stream.aggName, id)}`);
-    out.push(`    return __c.json(result${pagedCast}, 200);`);
+    out.push(...answerLines("result", 200));
     out.push(`  },`);
     out.push(`);`);
     return out;
@@ -955,11 +954,6 @@ function emitRouteHandler(
     reply
       ? [`    return replyWith(__c, ${value}, ${success.status}, ${reply}) as never;`]
       : answerLines(value, success.status, trace);
-  /** The exit of a value no serializer made, spelled as its schema's type. */
-  const _rawExit = (value: string, type: string): string =>
-    reply
-      ? `    return replyWith(__c, ${value} as never, ${success.status}, ${reply}) as never;`
-      : `    return __c.json(${value} as ${type}, ${success.status});`;
   // The aggregate a DSL-bodied handler answers; undefined for extern or a
   // non-entity return.
   const ret = h.extern ? undefined : returnEntity(h, ctx);
@@ -998,13 +992,6 @@ function emitRouteHandler(
     instanceResp && (instanceRead!.read.op === "all" ? `z.array(${instanceResp})` : instanceResp);
   const looseList = `z.array(z.unknown())${h.returnType?.kind === "optional" ? ".nullable()" : ""}`;
   const looseBodySchema = instanceSchema ?? (answersList ? looseList : "z.unknown()");
-  // The answer's static type must fit the declared schema: an array schema
-  // takes `unknown[]`, not `unknown`.
-  const _looseCast = instanceResp
-    ? `unknown as z.infer<typeof ${instanceResp}>${instanceRead!.read.op === "all" ? "[]" : ""}`
-    : answersList
-      ? "unknown[]"
-      : "unknown";
   let out: string[] = [];
   out.push(`app.openapi(`);
   out.push(`  createRoute({`);
