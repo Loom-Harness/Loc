@@ -146,8 +146,8 @@ export async function run() {
     check("setup: a switch to another org without a membership needs a reason, and Erin's memberships are erased", noReason.status === 400 && erased, { noReason: noReason.status, erased });
 
     // The first page holds the whole trail here, so the checks read its entries.
-    const history = async (who) => {
-      const r = await send(who, "GET", "/api/accounts/" + acct + "/history");
+    const history = async (who, account = acct) => {
+      const r = await send(who, "GET", "/api/accounts/" + account + "/history");
       return { ...r, body: r.body?.items };
     };
     const by = (r, label) => r.body.find((e) => e.changes.some((c) => c.field === "label" && c.after === label))?.actor;
@@ -235,12 +235,12 @@ export async function run() {
     const rawOf = (r) => ["Olga Other", "olga", "tess", B1, C1].filter((s) => r.text.includes(s));
     const opened = await send(olga, "POST", "/api/open-elsewhere", { tenant: A1, label: "opened from B1" });
     const theirs = (await q("select id from people.accounts where label = 'opened from B1'"))[0]?.id;
-    const entered = await send(admin, "GET", "/api/accounts/" + theirs + "/history");
+    const entered = await history(admin, theirs);
     check("tenant block: a caller of another tenant is a pseudonym in the history of the tenant the block entered",
       opened.status < 300 && entered.body?.length === 1 && entered.body[0].actor?.kind === "pseudonym" && /^actor_[0-9a-f]{24}$/.test(entered.body[0].actor.id) && rawOf(entered).length === 0,
       { status: opened.status, body: opened.body, entered: entered.body, raw: rawOf(entered) });
     const asCause = await send(tess, "POST", "/api/relabel-as-cause", { account: theirs, label: "as the cause" }, { "x-tenant-context": A1, "x-access-reason": "ticket-42" });
-    const caused = await send(admin, "GET", "/api/accounts/" + theirs + "/history");
+    const caused = await history(admin, theirs);
     check("cause block: so is the cause of another tenant",
       asCause.status < 300 && by(caused, "as the cause")?.kind === "pseudonym" && rawOf(caused).length === 0,
       { status: asCause.status, body: asCause.body, actor: by(caused, "as the cause"), raw: rawOf(caused) });
@@ -252,8 +252,8 @@ export async function run() {
     await ok(olga, "POST", "/api/boards/" + board + "/announce", { tenant: B1, label: "announced to B1" });
     const idOf = async (label) => (await q("select id from people.accounts where label = '" + label + "'"))[0]?.id;
     await until(async () => (await idOf("announced to A1")) && (await idOf("announced to B1")));
-    const inA1 = await send(admin, "GET", "/api/accounts/" + (await idOf("announced to A1")) + "/history");
-    const inB1 = await send(olga, "GET", "/api/accounts/" + (await idOf("announced to B1")) + "/history");
+    const inA1 = await history(admin, await idOf("announced to A1"));
+    const inB1 = await history(olga, await idOf("announced to B1"));
     check("shared event: the tenant a reaction enters is not told which user of another tenant caused it",
       inA1.status === 200 && inA1.body.length === 1 && inA1.body[0].actor.isSystem === true && inA1.body[0].actor.causedBy === null && rawOf(inA1).length === 0,
       { status: inA1.status, body: inA1.body, raw: rawOf(inA1) });
