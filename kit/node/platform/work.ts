@@ -340,6 +340,12 @@ export function unboundedWork<Caller>(
   return new Unbounded(connections, caller, delivery);
 }
 
+/** Whether `x` is a `work`: a repository that takes one is still constructed with a
+ *  handle by code that has none.  It goes with `unboundedWork`. */
+export function isWork(x: object): x is Work<never> {
+  return x instanceof Work;
+}
+
 class Unbounded<out Caller> extends Work<Caller> {
   readonly #caller: () => Caller;
   readonly #open: <Other>(caller: Other) => Work<Other>;

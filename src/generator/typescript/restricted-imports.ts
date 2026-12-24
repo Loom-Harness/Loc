@@ -180,7 +180,7 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
   },
   {
     from: kit("work"),
-    names: ["unboundedWork"],
+    names: ["unboundedWork", "isWork"],
     only: ["bridge", "test"],
     why: "only the bridge for code without an entry opens a `work` that never ends",
   },

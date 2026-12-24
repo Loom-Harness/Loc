@@ -539,6 +539,22 @@ describe("the ambient functions and this module agree", async () => {
     });
   });
 
+  it("the bridge is the `work` it is given", async () => {
+    const db = { transaction: (body: (tx: unknown) => unknown) => body(db) };
+    const outer = m.ambientWork(db, { dispatch: async () => {} });
+    await outer.transaction(async (work: Loaded) => {
+      expect(m.ambientWork(work)).toBe(work);
+      const other = work.as(m.anonymousScope());
+      expect(m.ambientWork(other)).toBe(other);
+    });
+    expect(() => m.ambientWork(db)).toThrow("needs a dispatcher");
+    // Its own database is picked from a handle, never from a `work`.
+    const sales = { transaction: (body: (tx: unknown) => unknown) => body("sales") };
+    const work = m.ambientWork(db, { dispatch: async () => {} }, () => sales);
+    expect(await work.transaction((w: Loaded) => w.run(async (tx: unknown) => tx))).toBe("sales");
+    expect(m.ambientWork(work, undefined, () => sales)).toBe(work);
+  });
+
   it("the bridge has a caller where there is none", async () => {
     const db = { transaction: null };
     const work = m.ambientWork(db, { dispatch: async () => {} });
