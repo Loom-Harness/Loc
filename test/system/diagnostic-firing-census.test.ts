@@ -4249,6 +4249,15 @@ system SpanSelect {
   } }
 }`,
 
+  // An optional source column selected into a required row field.
+  "loom.projection-select-optional": `
+system P {
+  subdomain S { context C {
+    aggregate Employee has crud { nick: string? }
+    projection Picked { nick: string  from Employee as e  select nick = e.nick }
+  } }
+}`,
+
   // A `select` whose target is no declared row field.
   "loom.projection-select-unknown-field": `
 system P {
