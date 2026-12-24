@@ -588,7 +588,7 @@ Deliberately not part of the design: a `crossTenant` word, a tenant tree (a `par
 - A `unique (…)` key on tenant-owned data is unique inside the tenant ("Per tenant + global form"): its index leads with `tenant_id`, and `unique (…) ignoring tenantOwned` is the global form, an error on data that is not tenant-owned.
 - Access records are grouped per actor, reason and UTC day.
 - A per-tenant job is one timer listener that reads the registry as the system principal and enters each tenant with `with currentTenant = o.id { … }`; the system principal reads the registry.
-- Offboarding a tenant is a soft delete of its registry row: the tenant closes and the registry refuses entry to it. Purging its rows and retention are ops jobs the author writes, with the retention of outbox rows, dead letters and logs in deployment configuration.
+- Offboarding a tenant is a soft delete of its registry row: the tenant closes and the registry refuses entry to it. Purging its rows and purging audit entries past a retention period are two generated operator jobs, run as the owner role and not as routes; the retention of outbox rows, dead letters and logs is deployment configuration.
 
 ## 9. UI language
 
@@ -692,7 +692,7 @@ The reference with every argument is [`language-reference/16-ui-walker-primitive
 | Layout | `Stack`, `Group`, `Grid`, `Container`, `Card`, `Paper`, `Section`, `Sticky`, `Tabs` with `Tab`, `Toolbar`, `Divider`, `Modal`, `Slot` |
 | Text and display | `Heading`, `Text`, `Bold`, `Italic`, `InlineCode`, `CodeBlock`, `Badge`, `Stat`, `KeyValueRow`, `Alert`, `Icon`, `Image`, `Avatar`, `Empty`, `Loader`, `Skeleton` |
 | Values | `Money`, `DateDisplay`, `EnumBadge`, `IdLink`, `FileLink`, `ProvenanceInfo`, `Timeline` |
-| Data | `QueryView` (loading, error, empty and data arms), `InstanceView`, `Table` and `DataGrid` with `Column`, `Chart`, `For` |
+| Data | `QueryView` (loading, error, optional forbidden, empty and data arms; a read the server refuses with 403 shows `forbidden:` in place of `error:`), `InstanceView`, `Table` and `DataGrid` with `Column`, `Chart`, `For` |
 | Inputs bound to `state` | `Field`, `NumberField`, `PasswordField`, `MultilineField`, `Toggle`, `SelectField`, `FileUpload` |
 | Forms and commands | `CreateForm`, `OperationForm`, `WorkflowForm`, `DestroyForm`, `Button`, `Action` |
 | Navigation and frame | `Frame`, `Subframe`, `Nav`, `NavSection`, `NavLink`, `Anchor`, `Breadcrumbs`, `Dropdown`, `LocaleSwitcher` |

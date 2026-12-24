@@ -9,8 +9,15 @@
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { camelId, opHandler } from "../../util/openapi-ids.js";
 import { type RoutedHandler, resolveRoute } from "../plan/route-handler.js";
-import type { BoundedContextIR, RouteIR, TypeIR } from "../types/loom-ir.js";
-import { type RoutedParamSource, routedParamBindings } from "./routed-handler.js";
+import type {
+  BoundedContextIR,
+  CommandHandlerIR,
+  QueryHandlerIR,
+  RouteIR,
+  TypeIR,
+} from "../types/loom-ir.js";
+import { pagedRowRead } from "./paged-run.js";
+import { type RoutedParamSource, routedPagedRun, routedParamBindings } from "./routed-handler.js";
 
 /** One slot a route parses from the request. */
 export interface RouteOperationParam {
@@ -40,6 +47,26 @@ export interface ResolvedRouteOperation {
   readonly route: RouteIR;
   readonly context: BoundedContextIR;
   readonly routed: RoutedHandler;
+}
+
+/** The query controls a paged handler's route reads beside its own parameters:
+ *  the page window, and the order of a run (one row's records page oldest
+ *  first).  All optional, as the route defaults them. */
+function pageControls(
+  h: CommandHandlerIR | QueryHandlerIR,
+): { name: string; type: TypeIR; location: "query"; wire: string }[] {
+  if (!routedPagedRun(h)) return [];
+  const control = (name: string, of: "int" | "string") => ({
+    name,
+    type: { kind: "optional", inner: { kind: "primitive", name: of } } as TypeIR,
+    location: "query" as const,
+    wire: name,
+  });
+  return [
+    control("page", "int"),
+    control("pageSize", "int"),
+    ...(pagedRowRead(h) ? [] : [control("sort", "string"), control("dir", "string")]),
+  ];
 }
 
 /** The routes among `routes` that reach a handler in `contexts`, one per
@@ -80,4 +107,21 @@ export function routeOperationsOf(
   contexts: readonly BoundedContextIR[],
 ): RouteOperation[] {
   return resolvedRouteOperations(routes, contexts).map((r) => r.operation);
+}
+
+/** The same operations as a page calls them: a paged handler's also takes its
+ *  route's page controls (`SalesApi.getOrderHistory(id: id, page: p)`). */
+export function pageRouteOperationsOf(
+  routes: readonly RouteIR[],
+  contexts: readonly BoundedContextIR[],
+): RouteOperation[] {
+  return resolvedRouteOperations(routes, contexts).map(({ operation, routed }) => ({
+    ...operation,
+    params: [
+      ...operation.params,
+      ...pageControls(routed.handler).filter(
+        (c) => !operation.params.some((p) => p.name === c.name),
+      ),
+    ],
+  }));
 }

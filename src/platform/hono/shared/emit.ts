@@ -198,6 +198,8 @@ import { busEntries, handlerFor, sentRecord } from "../../../ir/plan/command-bus
 import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js";
 import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history-actor.js";
 import { linkOnlyRoutes } from "../../../ir/plan/link-tenant.js";
+import { chainHistories } from "../../../ir/plan/migration-chains.js";
+import { agedTables, tenantPurge, uncoveredPlaces } from "../../../ir/plan/ops-jobs.js";
 import { withPageMethodNames } from "../../../ir/plan/query-method.js";
 import {
   announcedReadModels,
@@ -263,6 +265,7 @@ import {
   tphConcretesOf,
 } from "../../../ir/util/inheritance.js";
 import { mergeContexts } from "../../../ir/util/merge-contexts.js";
+import { pagesHistoryOf } from "../../../ir/util/paged-run.js";
 import { contextsHaveProvenancedField } from "../../../ir/util/prov-id.js";
 // Hono-framework builders now live in this package (P2b) — siblings.
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
@@ -327,6 +330,14 @@ import { buildFilesStore } from "./files-store-builder.js";
 import { renderIdempotencyModule, renderIdempotencyStore } from "./idempotency-builder.js";
 import { renderInboxPurge, renderInboxStore } from "./inbox-builder.js";
 import { emitObservabilityFiles } from "./observability-builder.js";
+import {
+  jobEntries,
+  type OpsJobs,
+  renderJobDatabases,
+  renderPurgeAuditJob,
+  renderPurgeStore,
+  renderPurgeTenantJob,
+} from "./ops-jobs-builder.js";
 import { buildProjectionsFile } from "./projection-builder.js";
 import { buildQueryProjectionsFile } from "./projection-query-routes-builder.js";
 import { buildProjectionStoreFile } from "./projection-store-builder.js";
@@ -2484,7 +2495,12 @@ export function generateTypeScriptForContexts(
   // enrichment-derived history read, which is the same condition the route
   // builder gates its import on.
   if (contexts.some(servesHistoryModule)) {
-    out.set(NODE_FILES.entityHistory, renderAuditHistoryModule());
+    out.set(
+      NODE_FILES.entityHistory,
+      renderAuditHistoryModule(
+        contexts.some((c) => c.aggregates.some((a) => pagesHistoryOf(c, a.name))),
+      ),
+    );
   }
   // Each entry's actor as the viewed tenant may see it, resolved when a trail
   // (`src/ir/plan/history-actor.ts`) or the audit store
@@ -2538,7 +2554,40 @@ export function generateTypeScriptForContexts(
       systemTables,
       usingMikro ? "mikroorm" : "drizzle",
       system.sys,
+      databases !== undefined,
     );
+  }
+  // The operator jobs: entry points beside the server, over the tables the
+  // chains leave.
+  const jobs: OpsJobs | undefined = (() => {
+    if (!hasMigrations) return undefined;
+    const histories = chainHistories(system.sys, system.migrations ?? []);
+    const all = databasesOf(system.sys, system.deployable);
+    const aged = agedTables(histories);
+    if (!closable && aged.length === 0) return undefined;
+    return {
+      persistence: usingMikro ? "mikroorm" : "drizzle",
+      databases: all,
+      aged,
+      ...(closable
+        ? {
+            tenant: {
+              ...tenantPurge(system.sys, contexts, histories, systemTables),
+              registryDatabase: databaseOfContext(closable.context.name) ?? all[0]!.name,
+              ...(fileUpload ? { files: fileUpload } : {}),
+              notCovered: uncoveredPlaces(system.sys, system.deployable, histories, systemTables, [
+                ...new Set(channelBindings.map((b) => b.channelName)),
+              ]),
+            },
+          }
+        : {}),
+    };
+  })();
+  if (jobs) {
+    writeStore(NODE_FILES.purgeStore, renderPurgeStore(jobs));
+    out.set(NODE_FILES.jobDatabases, renderJobDatabases(jobs));
+    if (jobs.tenant) out.set(NODE_FILES.purgeTenant, renderPurgeTenantJob(jobs.tenant));
+    if (jobs.aged.length > 0) out.set(NODE_FILES.purgeAudit, renderPurgeAuditJob());
   }
   // First-boot seed data (database-seeding.md) — emits `db/seed.ts`
   // when the served contexts declare any `seed` block.  Through the domain
@@ -2721,6 +2770,7 @@ export function generateTypeScriptForContexts(
       resourceDeps,
       hasSeeds,
       hasMigrations: out.has(NODE_FILES.migrateCli),
+      jobs: jobEntries(jobs),
       persistence: usingMikro ? "mikroorm" : "drizzle",
       // (Node debug wiring): a `debug` script only when
       // `--sourcemap` is on — see the `addTsExtensionsForNodeDebug` call
@@ -2736,7 +2786,7 @@ export function generateTypeScriptForContexts(
     out.set(NODE_FILES.libSchemas, LIB_SCHEMAS_MONEY_TS);
   }
   out.set("tsconfig.json", projectTsconfigJson(!!sourcemap));
-  out.set("tsup.config.ts", TSUP_CONFIG);
+  out.set("tsup.config.ts", renderTsupConfig(jobEntries(jobs).map((j) => j.file)));
   // The project's OWN vitest config.  `package.json` ships `"test": "vitest
   // run"` and the project emits colocated `domain/<agg>.test.ts` (plus a
   // `test/<ctx>.integration.test.ts`), but with no config file vitest walks
@@ -2941,8 +2991,10 @@ function projectPackageJson(
     withKafkaChannels?: boolean;
     resourceDeps?: Record<string, string>;
     hasSeeds?: boolean;
-    /** The project ships `db/migrate-cli.ts` (a drizzle migration chain). */
+    /** The project ships `platform/migrate-cli.ts` (a migration chain). */
     hasMigrations?: boolean;
+    /** The operator jobs the project ships (`jobEntries`). */
+    jobs?: readonly { script: string; file: string }[];
     persistence?: "drizzle" | "mikroorm";
     /** (Node debug wiring) — a `debug` script that runs
      *  the project under plain Node (no tsx/tsup loader), chaining Node's
@@ -2983,18 +3035,19 @@ function projectPackageJson(
     // generated project's `tsc --noEmit` resolves `import amqp from "amqplib"`.
     ...(opts.withRabbitChannels ? { "@types/amqplib": "0.10.8" } : {}),
   };
+  // `db:migrate` runs the generated runner (`platform/migrate-cli.ts`, over the
+  // `migrate` the boot path calls); absent without a migration chain to apply.
+  const migrateScript = opts.hasMigrations ? { "db:migrate": `tsx ${NODE_FILES.migrateCli}` } : {};
   const dbScripts = mikro
-    ? {}
+    ? migrateScript
     : {
         // Loom owns the SQL generation end-to-end; `drizzle-kit` stays for
-        // introspection (`generate`, `push`, `studio`).  `db:migrate` runs
-        // the generated runner (`db/migrate-cli.ts` → `db/migrate.ts`, the one
-        // the boot path calls), never `drizzle-kit migrate`: that wraps every
-        // pending file in one transaction and cannot apply a
-        // no-transaction-marked `CREATE INDEX CONCURRENTLY` file.  Emitted
-        // only when the project has a migration chain to apply.
+        // introspection (`generate`, `push`, `studio`).  `db:migrate` is never
+        // `drizzle-kit migrate`: that wraps every pending file in one
+        // transaction and cannot apply a no-transaction-marked `CREATE INDEX
+        // CONCURRENTLY` file.
         "db:generate": "drizzle-kit generate",
-        ...(opts.hasMigrations ? { "db:migrate": `tsx ${NODE_FILES.migrateCli}` } : {}),
+        ...migrateScript,
         "db:push": "drizzle-kit push",
         "db:studio": "drizzle-kit studio",
       };
@@ -3011,6 +3064,7 @@ function projectPackageJson(
           typecheck: "tsc --noEmit",
           test: "vitest run",
           ...dbScripts,
+          ...Object.fromEntries((opts.jobs ?? []).map((j) => [j.script, `tsx ${j.file}`])),
           // First-boot seed runner (database-seeding.md) — emitted only when
           // the model declares a `seed` block, else `db/seed-cli.ts` doesn't
           // exist.  A separate CLI file: the importable db/seed.ts must carry
@@ -3192,6 +3246,14 @@ export default defineConfig({
   },
 });
 `;
+}
+
+/** `tsup.config.ts`: one bundle per entry point, the server's first. */
+function renderTsupConfig(jobs: readonly string[]): string {
+  return TSUP_CONFIG.replace(
+    `entry: ["${NODE_FILES.hostIndex}"]`,
+    `entry: ${JSON.stringify([NODE_FILES.hostIndex, ...jobs]).replaceAll(",", ", ")}`,
+  );
 }
 
 export const TSUP_CONFIG = `// Auto-generated.  tsup bundles index.ts → dist/index.js for

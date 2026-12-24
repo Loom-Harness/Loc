@@ -705,77 +705,83 @@
       "method": "GET",
       "path": "/api/members/{id}/history",
       "status": 200,
-      "body": [
-        {
-          "action": "create",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": "acme",
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "kind": "member",
-            "name": "Admin",
-            "operatingTenant": "acme",
-            "permissions": [
-              "core.membersManage"
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": "acme",
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "kind": "member",
+              "name": "Admin",
+              "operatingTenant": "acme",
+              "permissions": [
+                "core.membersManage"
+              ],
+              "role": null
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "admin",
+                "before": null,
+                "field": "role"
+              },
+              {
+                "after": "",
+                "before": null,
+                "field": "name"
+              },
+              {
+                "after": "tess@x.test",
+                "before": null,
+                "field": "email"
+              },
+              {
+                "after": "acme",
+                "before": null,
+                "field": "tenant"
+              }
             ],
-            "role": null
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
           },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "admin",
-              "before": null,
-              "field": "role"
+          {
+            "action": "rename",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": "acme",
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "kind": "member",
+              "name": "Tessa",
+              "operatingTenant": "acme",
+              "permissions": [
+                "core.membersManage"
+              ],
+              "role": null
             },
-            {
-              "after": "",
-              "before": null,
-              "field": "name"
-            },
-            {
-              "after": "tess@x.test",
-              "before": null,
-              "field": "email"
-            },
-            {
-              "after": "acme",
-              "before": null,
-              "field": "tenant"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "rename",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": "acme",
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "kind": "member",
-            "name": "Tessa",
-            "operatingTenant": "acme",
-            "permissions": [
-              "core.membersManage"
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "Tessa",
+                "before": "",
+                "field": "name"
+              }
             ],
-            "role": null
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "Tessa",
-              "before": "",
-              "field": "name"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        }
-      ]
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 60,
@@ -805,77 +811,83 @@
       "method": "GET",
       "path": "/api/members/{id}/history",
       "status": 200,
-      "body": [
-        {
-          "action": "create",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": "acme",
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "kind": "member",
-            "name": "Admin",
-            "operatingTenant": "acme",
-            "permissions": [
-              "core.membersManage"
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": "acme",
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "kind": "member",
+              "name": "Admin",
+              "operatingTenant": "acme",
+              "permissions": [
+                "core.membersManage"
+              ],
+              "role": null
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "admin",
+                "before": null,
+                "field": "role"
+              },
+              {
+                "after": "",
+                "before": null,
+                "field": "name"
+              },
+              {
+                "after": "tess@x.test",
+                "before": null,
+                "field": "email"
+              },
+              {
+                "after": "acme",
+                "before": null,
+                "field": "tenant"
+              }
             ],
-            "role": null
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
           },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "admin",
-              "before": null,
-              "field": "role"
+          {
+            "action": "rename",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": "acme",
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "kind": "unknown",
+              "name": null,
+              "operatingTenant": "acme",
+              "permissions": [
+                "core.membersManage"
+              ],
+              "role": null
             },
-            {
-              "after": "",
-              "before": null,
-              "field": "name"
-            },
-            {
-              "after": "tess@x.test",
-              "before": null,
-              "field": "email"
-            },
-            {
-              "after": "acme",
-              "before": null,
-              "field": "tenant"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "rename",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": "acme",
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "kind": "unknown",
-            "name": null,
-            "operatingTenant": "acme",
-            "permissions": [
-              "core.membersManage"
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "Tessa",
+                "before": "",
+                "field": "name"
+              }
             ],
-            "role": null
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "Tessa",
-              "before": "",
-              "field": "name"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        }
-      ]
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 63,

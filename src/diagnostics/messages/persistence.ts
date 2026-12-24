@@ -453,6 +453,8 @@ export const messages = {
     ctx: unknown;
   }) =>
     `'${p.receiver}.${p.member}(…)' names nothing: '${p.receiver}' is an aggregate of context '${p.owner}', and a body in '${p.ctx}' reaches only its own context's aggregates. Take the value as a parameter, or move this into '${p.owner}'.`,
+  "loom.history-read-unpaged": (p: { handler: unknown }) =>
+    `queryHandler '${p.handler}' answers a whole audit trail (\`AuditEntry[]\`), which grows with every command on the row. Declare it \`: AuditEntry paged\`: the body stays as it is, and its route answers \`{ items, page, pageSize, total, totalPages }\`.`,
   "loom.history-read-placement": (p: { where: unknown }) =>
     `${p.where} reads a history with '<Repo>.history(id)', but a history read binds only with \`let\` in a queryHandler body. ` +
     `Move it into a queryHandler: \`let h = Orders.history(id)\` then \`return h\`.`,

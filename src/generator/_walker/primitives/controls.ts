@@ -7,7 +7,7 @@ import type { ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import { rowSetLambdaParam } from "../../../ir/util/collection-op-site.js";
 import { lowerFirst, upperFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
-import { detectDataAccess } from "../data-access.js";
+import { detectDataAccess, noteAccessErrorType } from "../data-access.js";
 import { giveUp, giveUpNotice } from "../give-up.js";
 import { skipsEntityHistoryRead } from "../history-read.js";
 import { localizedAriaLabelAttr, localizedNamedValue, localizedText } from "../i18n-emit.js";
@@ -651,6 +651,9 @@ export function emitQueryView(
 
   const loading = namedArgValue(call, "loading");
   const error = namedArgValue(call, "error");
+  // What a refused read (403) shows in place of `error:`.  Only the live
+  // targets render it (`arm:forbidden@QueryView`).
+  const forbidden = namedArgValue(call, "forbidden");
   const empty = namedArgValue(call, "empty");
   const data = namedArgValue(call, "data");
   // `single: true` flips QueryView to single-record
@@ -701,6 +704,14 @@ export function emitQueryView(
   const nothing = ctx.target.emptyChild ?? "null";
   const loadingJsx = asBranchExpr(walkBranch(loading, ctx, depth, nothing), ctx);
   const errorJsx = asBranchExpr(walkBranch(error, ctx, depth, nothing), ctx);
+  // `forbidden: null` shows nothing: the read's failure is only kept out of
+  // the `error:` arm.
+  const showsForbidden =
+    forbidden !== undefined && !(forbidden.kind === "literal" && forbidden.lit === "null");
+  const forbiddenJsx = showsForbidden
+    ? asBranchExpr(walkBranch(forbidden, ctx, depth, nothing), ctx)
+    : undefined;
+  if (forbidden) noteAccessErrorType(ctx, addImport);
   const emptyJsx = asBranchExpr(walkBranch(empty, ctx, depth, nothing), ctx);
 
   // `data:` branch supports the lambda-binding form `rows => …`.
@@ -836,6 +847,8 @@ export function emitQueryView(
     queryExpr: bound?.readExpr ?? queryExpr,
     loadingJsx,
     errorJsx,
+    hasForbidden: forbidden !== undefined,
+    forbiddenJsx,
     emptyJsx,
     dataJsx,
     single: bound?.single ?? single,
