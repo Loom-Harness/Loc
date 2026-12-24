@@ -17,6 +17,7 @@ import {
 import { contextStaticSubpathRoutes } from "../../../ir/util/api-surface.js";
 import { realtimeEventTypes } from "../../../ir/util/channels.js";
 import { existsReadAggregates } from "../../../ir/util/in-app-exists.js";
+import { revokedSinceInviteSql } from "../../../ir/util/membership-aggregate.js";
 import { mergedFrom } from "../../../ir/util/merge-contexts.js";
 import { opHasProvSite } from "../../../ir/util/prov-id.js";
 import {
@@ -49,9 +50,10 @@ import {
 } from "../../../util/test-reset.js";
 import { TOOLCHAIN_VERSION } from "../../../util/toolchain-version.js";
 import { ref } from "../../_imports/symbol.js";
-import { tsImportSlot, tsNamed } from "../../_imports/ts.js";
+import { jsGlobal, tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { renderHonoBaseLogCall, renderHonoLogCall } from "../../_obs/render-hono.js";
 import { CHAIN_MANIFEST } from "../../_persistence/chain-folders.js";
+import { PG_UNIQUE_VIOLATION } from "../../_persistence/pg-sqlstate.js";
 import { baseRoutesImports, baseRoutesMount } from "../base-reader-builder.js";
 import {
   authModule,
@@ -393,6 +395,9 @@ function renderMembershipRoleLookup(
   const ttlMs = b.ttlDays * 24 * 60 * 60 * 1000;
   const cutoff = `new Date(Date.now() - ${ttlMs})`;
   const nameSet = (name: string) => `...(${name} === null ? {} : { ${b.nameField}: ${name} })`;
+  // A concurrent request of the same person may claim a tenant first: the
+  // active-row unique index refuses the second claim, which is then done.
+  const claimed = `.catch((err: unknown) => {\n          const e = err as { code?: string; cause?: { code?: string } };\n          if ((e.code ?? e.cause?.code) !== "${PG_UNIQUE_VIOLATION}") throw err;\n        })`;
   if (usingMikro) {
     const row = ref(tsNamed(barrel("entities"), rowClassOf(agg.name)));
     return [
@@ -401,7 +406,21 @@ function renderMembershipRoleLookup(
       `      return (await db.fork().findOne(${row}, { ${plan.tenantField}: org, ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)} }))?.${plan.roleField} ?? null;`,
       "    },",
       "    async bind(userId, email, name) {",
-      `      await db.fork().nativeUpdate(${row}, { ${plan.statusField}: ${JSON.stringify(b.invitedValue)}, ${b.emailField}: { $ilike: email.replace(/[\\\\%_]/g, (m) => "\\\\" + m) }, $or: [{ ${b.invitedAtField}: null }, { ${b.invitedAtField}: { $gt: ${cutoff} } }] }, { ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)}, ${nameSet("name")} }, { filters: false });`,
+      "      const em = db.fork();",
+      `      const address = email.replace(/[\\\\%_]/g, (m) => "\\\\" + m);`,
+      `      const rows = await em.find(${row}, { ${plan.statusField}: ${JSON.stringify(b.invitedValue)}, ${b.emailField}: { $ilike: address }, $or: [{ ${b.invitedAtField}: null }, { ${b.invitedAtField}: { $gt: ${cutoff} } }] }, { filters: false, orderBy: [{ ${b.invitedAtField}: "asc" }, { id: "asc" }] });`,
+      `      const held = new ${jsGlobal("Set")}((await em.find(${row}, { ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)} }, { filters: false })).map((m) => m.${plan.tenantField}));`,
+      // An invite issued before the caller's latest revocation in its tenant
+      // stays pending (`revokedSinceInviteSql`).
+      `      const meta = em.getMetadata().get(${row});`,
+      '      const table = [meta.schema, meta.tableName].filter(Boolean).map((part) => `"${part}"`).join(".");',
+      `      const stale = new ${jsGlobal("Set")}((await em.getConnection().execute<{ id: string }[]>(\`select i."id" from \${table} i where ${revokedSinceInviteSql("i", "${table}", "?")}\`, [userId])).map((r) => r.id));`,
+      "      for (const invite of rows) {",
+      "        if (stale.has(invite.id)) continue;",
+      `        if (held.has(invite.${plan.tenantField})) continue;`,
+      `        held.add(invite.${plan.tenantField});`,
+      `        await db.fork().nativeUpdate(${row}, { id: invite.id, ${plan.statusField}: ${JSON.stringify(b.invitedValue)} }, { ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)}, ${nameSet("name")} }, { filters: false })${claimed};`,
+      "      }",
       "    },",
       "  }",
     ].join("\n");
@@ -419,7 +438,16 @@ function renderMembershipRoleLookup(
     `      return (await ${on}.select({ role: ${t}.${plan.roleField} }).from(${t}).where(${T.and}(${T.eq}(${t}.${plan.userField}, userId), ${T.eq}(${t}.${plan.tenantField}, org), ${T.eq}(${t}.${plan.statusField}, ${JSON.stringify(plan.activeValue)}), ${scope}())).limit(1))[0]?.role ?? null;`,
     "    },",
     "    async bind(userId, email, name) {",
-    `      await db.update(${t}).set({ ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)}, ${nameSet("name")} }).where(${T.and}(${T.eq}(${t}.${plan.statusField}, ${JSON.stringify(b.invitedValue)}), ${T.sql}\`lower(\${${t}.${b.emailField}}) = lower(\${email})\`, ${T.sql}\`(\${${t}.${b.invitedAtField}} is null or \${${t}.${b.invitedAtField}} > \${${cutoff}})\`));`,
+    // One row per tenant, the oldest invite, and none in a tenant where the
+    // caller is already active: a person holds one membership there.
+    `      const open = ${T.and}(${T.eq}(${t}.${plan.statusField}, ${JSON.stringify(b.invitedValue)}), ${T.sql}\`lower(\${${t}.${b.emailField}}) = lower(\${email})\`, ${T.sql}\`(\${${t}.${b.invitedAtField}} is null or \${${t}.${b.invitedAtField}} > \${${cutoff}})\`, ${T.sql}\`not ${revokedSinceInviteSql(`\${${t}}`, `\${${t}}`, "${userId}")}\`);`,
+    `      const invites = await db.select({ id: ${t}.id, tenant: ${t}.${plan.tenantField} }).from(${t}).where(open).orderBy(${t}.${b.invitedAtField}, ${t}.id);`,
+    `      const held = new ${jsGlobal("Set")}((await db.select({ tenant: ${t}.${plan.tenantField} }).from(${t}).where(${T.and}(${T.eq}(${t}.${plan.userField}, userId), ${T.eq}(${t}.${plan.statusField}, ${JSON.stringify(plan.activeValue)})))).map((m) => m.tenant));`,
+    "      for (const invite of invites) {",
+    "        if (held.has(invite.tenant)) continue;",
+    "        held.add(invite.tenant);",
+    `        await db.update(${t}).set({ ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)}, ${nameSet("name")} }).where(${T.and}(${T.eq}(${t}.id, invite.id), ${T.eq}(${t}.${plan.statusField}, ${JSON.stringify(b.invitedValue)})))${claimed};`,
+    "      }",
     "    },",
     "  }",
   ].join("\n");
@@ -457,6 +485,9 @@ export function renderHttpIndex(
      *  opt-in.  \`outbox\` is false on a deployable with no durable delivery. */
     testDelivery?: { settle: boolean; faults: boolean; outbox: boolean };
     authRequired?: boolean;
+    /** The browser signs in with a cookie (`auth { oidc }`), so a request that
+     *  carries it is checked for its origin. */
+    cookieSession?: boolean;
     /** The deployable's `tenant: path` source: the first path segment of a
      *  request that is a tenant id names the tenant and is stripped before routing. */
     tenantPath?: boolean;
@@ -943,6 +974,12 @@ export function renderHttpIndex(
       "      credentials: true,",
       "    }),",
       "  );",
+      ...(authRequired && options.cookieSession
+        ? [
+            "  // A page of another origin may not use the caller's session cookie.",
+            `  app.use("*", ${T.cookieOriginGuard}());`,
+          ]
+        : []),
       "  // An empty request body reads as `{}` on every route — so a",
       "  // parameterless command answers a body-less POST the way it answers `{}`.",
       '  app.use("*", emptyBodyAsEmptyObject);',

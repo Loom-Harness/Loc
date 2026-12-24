@@ -40,8 +40,6 @@ export const messages = {
     `${p.owner}: an \`observe onRead\` or \`onDisclose\` body has no row of its own, so it cannot read ${p.what}. It reads \`served\` (\`shape\`, \`id\`, \`fields\`), \`command\`, \`currentUser\` and \`now()\`.`,
   "loom.observe-read-body#subject": (p: { owner: unknown; member: unknown }) =>
     `${p.owner}: \`served.${p.member}\` names whose data was disclosed, so only an \`observe onDisclose\` body can read it. Move it into an \`observe onDisclose\` of its own.`,
-  "loom.disclosure-subject-unresolved": (p: { field: unknown; owner: unknown; at: unknown }) =>
-    `${p.field} is disclosed by ${p.at}, and nothing says whose data it is: ${p.owner} references other rows, so it could be about any of them. Write \`sensitive(…) of <field>\`, naming the \`X id\` field of the person it is about.`,
   "loom.disclosure-subject-field": (p: { field: unknown; subject: unknown }) =>
     `${p.field}: \`of ${p.subject}\` must name an \`X id\` field of the same row, the reference to the person the value is about.`,
   "loom.disclosure-unnamed": (p: { projection: unknown; field: unknown; members: unknown }) =>

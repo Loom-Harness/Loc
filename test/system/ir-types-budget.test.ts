@@ -40,8 +40,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // declares none, and a read observer's `tags` (every tag), `guard` and
   // `capabilityOrigin` as for an observer.
   // A stamp assignment's `capability` is absent on one an aggregate's own
-  // `stamp` block writes.
-  "aggregate.ts": 26,
+  // `stamp` block writes.  An aggregate's `activeUniqueKey` is absent on every
+  // aggregate but the system's membership table.
+  "aggregate.ts": 27,
 
   // Kept: the read clauses a find may lack (`requires`, `filter`,
   // `criterionRef`, `defaultSort`) and its four synthesis flags, the history

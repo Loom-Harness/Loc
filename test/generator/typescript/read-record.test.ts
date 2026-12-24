@@ -17,7 +17,7 @@ system Clinic {
     context Wards ${ctx} has handlers {
       policy { read AuditEntry requires currentUser.role == auditor }
       event Seen { shape: string }
-      aggregate Patient has crud { name: string sensitive(pii) ${M} }
+      aggregate Patient has crud { name: string sensitive(pii) of this ${M} }
       aggregate Visit ${visit} has crud {
         patient: Patient id
         notes: string sensitive(phi) of patient ${M}

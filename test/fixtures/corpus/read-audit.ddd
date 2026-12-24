@@ -21,12 +21,22 @@ system ReadAuditSys {
       event Admitted { visit: Visit id  patient: Patient id  reason: string }
 
       valueObject Address {
-        street: string sensitive(pii)
+        street: string sensitive(pii) of this
         city: string
       }
 
+      // The value says whose number it is, wherever it is held.
+      valueObject Contact {
+        phone: string sensitive(pii) of person
+        person: Patient id
+      }
+
+      aggregate Referral has crud {
+        contact: Contact mask unless currentUser.role == medic
+      }
+
       aggregate Patient has crud {
-        name: string sensitive(pii) mask unless currentUser.role == medic
+        name: string sensitive(pii) of this mask unless currentUser.role == medic
         home: Address mask unless currentUser.role == medic
       }
 
@@ -198,6 +208,17 @@ system ReadAuditSys {
     expect(shown.first().subjectId).toBe(eve.id)
   }
 
+  test e2e "a value object names the person its value is about" against d {
+    as { id: "mia", role: "medic" }
+    let ada = api.patients.create({ name: "Ada", home: { street: "Elm 1", city: "Bern" } })
+    let r = api.referrals.create({ contact: { phone: "555", person: ada.id } })
+    expect(api.referrals.getById(r).contact.phone).toBe("555")
+    as { id: "ann", role: "auditor" }
+    let shown = api.wards.trail(r.id).items
+    expect(shown.count).toBe(1)
+    expect(shown.first().subjectId).toBe(ada.id)
+  }
+
   test e2e "a list records each row it serves" against d {
     as { id: "mia", role: "medic" }
     let ada = api.patients.create({ name: "Ada", home: { street: "Elm 1", city: "Bern" } })
@@ -298,6 +319,8 @@ system ReadAuditSys {
 
 language Domain {
   term Patient { plural: Patients }
+  term Referral { plural: Referrals }
+  term Contact { plural: Contacts }
   term Visit { plural: Visits }
   term Finding { plural: Findings }
   term Address { plural: Addresses }

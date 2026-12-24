@@ -17,7 +17,7 @@ system HistoryStore {
       }
       aggregate Account is changeAudited, tenantOwned, optimisticallyConcurrent {
         label: string
-        phone: string? sensitive(pii) mask unless currentUser.role == admin
+        phone: string? sensitive(pii) of this mask unless currentUser.role == admin
         total: int provenanced = 0
         create(label: string, phone: string?) {
           label := label

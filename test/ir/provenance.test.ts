@@ -115,13 +115,13 @@ language Domain { term Cart { plural: Carts } }
 `;
 
     it("parses when `provenanced` precedes sensitivity, access, and a default", async () => {
-      const src = aggWith("total: int provenanced sensitive(pii) managed = 0");
+      const src = aggWith("total: int provenanced sensitive(pii) of this managed = 0");
       const { errors } = await parseModel(src);
       expect(errors).toEqual([]);
     });
 
     it("parses when `provenanced` is written after `sensitive(...)` (regression)", async () => {
-      const src = aggWith("total: int sensitive(pii) provenanced");
+      const src = aggWith("total: int sensitive(pii) of this provenanced");
       const { model, errors } = await parseModel(src);
       expect(errors).toEqual([]);
       const prop = findProperty(model, "Cart", "total");
@@ -139,7 +139,7 @@ language Domain { term Cart { plural: Carts } }
     });
 
     it("parses with all three flags in a third order (access, provenanced, sensitivity)", async () => {
-      const src = aggWith("total: int managed provenanced sensitive(pii, phi)");
+      const src = aggWith("total: int managed provenanced sensitive(pii, phi) of this");
       const { model, errors } = await parseModel(src);
       expect(errors).toEqual([]);
       const prop = findProperty(model, "Cart", "total");

@@ -362,12 +362,12 @@ Validation:
 
 Two join points stand at the response instead of the save. `onRead` fires for each row an answer serves; `onDisclose` for the `sensitive(…)` fields of that row whose mask let them through, once per data subject. Both run after every filter, gate, row rule and mask, so they see only what leaves.
 
-**No target renders them yet.** A model that uses one is refused, so no read is served unrecorded: `loom.observe-read-unsupported` on node, `loom.target-frozen-unsupported` on every other backend.
+Node renders them. The other backends refuse one (`loom.target-frozen-unsupported`), and so does a node deployable on `persistence: mikroorm` (`loom.observe-persistence-unsupported`), so no read is served unrecorded.
 
 ```ddd
 context Wards is disclosureAudited has handlers {
   policy { read AuditEntry requires currentUser.role == auditor }
-  aggregate Patient is optimisticallyConcurrent, has crud { name: string sensitive(pii) mask unless currentUser.role == medic }
+  aggregate Patient is optimisticallyConcurrent, has crud { name: string sensitive(pii) of this mask unless currentUser.role == medic }
   aggregate Doctor is optimisticallyConcurrent, has crud { name: string }
   aggregate Visit is readAudited, optimisticallyConcurrent has crud {
     patient: Patient id
@@ -391,6 +391,39 @@ observe onDisclose {
 }
 ```
 
+The row's serializer names what it serves, and `recordingReads` writes it before the answer goes out. An exit that forgets the wrapper has no `served` to pass, so the generated project does not compile:
+
+```ts
+// a/routes.ts — GET /visits
+return answer(c, await recordingReads({ db, events }, "ListVisits", async (served) =>
+  wirePage(result, (item) => visitWire(item, viewer, served))), 200);
+
+// wards/visit.wire.ts
+export function visitWire(visit: Visit, currentUser: User | null, served: ServedRows) {
+  const answered = wire(visitShown(visit, currentUser));
+  served.add(recordWardsReads, {
+    shape: "Visit",
+    id: visit.id as string,
+    fields: ["id", "patient", "doctor", ...(currentUser !== null && (currentUser.role === "medic") ? ["notes"] : [])],
+    disclosed: [
+      ...(currentUser !== null && (currentUser.role === "medic") ? [disclosed("notes", ["phi"], ["Patient", visit.patient as string])] : []),
+    ],
+  });
+  return answered;
+}
+```
+
+**When.** All the entries of one answer are one `INSERT`, committed before the response: there is no answer without its entry. A command that answers a row writes the entry in its own transaction. When an observer fails the read answers 500, whatever the observer raised, and a command rolls back. A repeated request (`idempotency-key`) gets the stored answer and no second entry.
+
+- `onRead` fires for every served row, tagged fields or not.
+- `onDisclose` fires only for a field that **passed its mask**. An empty value counts: that there is nothing is a fact about the person. A masked field is in neither entry's `fields`.
+- A row the answer holds twice is recorded once. A body that only computes on a row it loaded answers none, so it records none.
+- A row's history shows values as recorded, so each value it shows of a tagged field is disclosed, about whomever each version of the row names.
+
+**Who.** `currentUser.copy` is the person who asked, also where a block runs as a service principal for them (`with currentUser = Janitor`). A read with nobody behind it (a reaction, a fold, the relay) records nothing. Under a tenancy an entry belongs to the tenant of the row it is about.
+
+**Cache.** An aggregate whose reads are recorded is not cached (`loom.cache-read-uncached`, a warning); its neighbours in the context are.
+
 **Body.** There is no host row, so the body reads `served` in place of `this`:
 
 | Member | Is |
@@ -404,7 +437,7 @@ observe onDisclose {
 
 **Reach.** One declared on a context, or brought by a capability the context takes, reaches every shape the context serves: aggregates, projections and workflow instances. One on an aggregate reaches that aggregate's rows wherever they are served, a projection that joins it in another context included, and an abstract base hands its own to every concrete. The same observer reached both ways runs once. The built-in stores fire none, so reading the trail adds nothing to it. A row that sums up many (`group by`, `count()`) is no row of the shape and fires no `onRead`.
 
-**Whose data.** A disclosure names a person, not only a row. A tagged field written `of <field>` belongs to the row that `X id` field names. Unwritten, it belongs to its own row, but only where that row references no other: `Visit.notes` above could be about the patient or the doctor, so leaving `of patient` out is an error.
+**Whose data.** A disclosure names a person, not only a row. Each tagged field says whose data it is, `of <reference>` or `of this` ([`sensitive(...)`](03-domain-modeling.md#sensitive)): `Visit.notes` above could be about the patient or the doctor, so it says `of patient`.
 
 Validation, besides the body rules above:
 
@@ -412,8 +445,7 @@ Validation, besides the body rules above:
 - a tag list stands after `onDisclose` alone → `loom.observe-tags-misplaced`, and names declared tags → `loom.sensitive-tag-unknown`;
 - the body reads no `this`, field or `persisted`, and no subject outside `onDisclose` → `loom.observe-read-body`;
 - `of <field>` names an `X id` field of the same row → `loom.disclosure-subject-field`;
-- a field an observer would record has a data subject → `loom.disclosure-subject-unresolved`;
-- it leaves in a row that can be named, so neither in a grouped projection nor as a value of its own in a handler's answer, `exposed(…)` or not → `loom.disclosure-unnamed`.
+- it leaves in a row that can be named, so neither in a grouped projection nor as a value of its own in a handler's answer, `exposed(…)` or not, nor in a contained part answered without its aggregate when the part cannot name the row or the person → `loom.disclosure-unnamed`.
 
 ## `appendOnly` — rows written once
 

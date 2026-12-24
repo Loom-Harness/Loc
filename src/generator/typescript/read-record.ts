@@ -22,6 +22,7 @@
 import { auditRowTenant } from "../../ir/plan/audit-snapshot.js";
 import {
   concretes,
+  type DataSubject,
   type DisclosedField,
   type GatheredRecord,
   type GatheredRow,
@@ -44,6 +45,7 @@ import type {
   EntityPartIR,
   EventIR,
   ExprIR,
+  FieldIR,
   ReadObserverIR,
 } from "../../ir/types/loom-ir.js";
 import {
@@ -59,7 +61,7 @@ import {
 import { walkStmtsDeep } from "../../ir/util/walk.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../../util/builtin-type-names.js";
 import { lines } from "../../util/code-builder.js";
-import { upperFirst } from "../../util/naming.js";
+import { nestedKey, upperFirst } from "../../util/naming.js";
 import { ref } from "../_imports/symbol.js";
 import { refType, tsNamed } from "../_imports/ts.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
@@ -102,15 +104,8 @@ export function servedPartLines(
   const tenant = auditRowTenant(agg);
   const root = `${at}.parentId as string`;
   const self = `[${JSON.stringify(agg.name)}, ${root}]`;
-  const of = (f: DisclosedField): string => {
-    if (f.subject?.kind !== "field") return self;
-    const { field, type } = f.subject;
-    const id = `${at}.${N.prop(field)}`;
-    const named = `[${JSON.stringify(type)}, ${id} as string]`;
-    return part.fields.find((x) => x.name === field)?.optional
-      ? `${id} == null ? ${self} : ${named}`
-      : named;
-  };
+  const of = (f: DisclosedField): string =>
+    subjectOf(f, self, inObject(at), (m) => optionalIn(part, m));
   return addRow(ctx, {
     shape: JSON.stringify(agg.name),
     id: root,
@@ -195,6 +190,39 @@ function addRow(ctx: BoundedContextIR, r: RowParts): string[] {
 
 const disclosedItem = (f: DisclosedField, of: string): string =>
   `${kit("disclosed")}(${JSON.stringify(f.field)}, ${JSON.stringify(f.tags)}, ${of})`;
+
+type SubjectMember = Extract<DataSubject, { kind: "field" }>;
+
+/** Where a row held as an object keeps the reference `m`. */
+const inObject =
+  (row: string) =>
+  (m: SubjectMember): string =>
+    m.through === undefined
+      ? `${row}.${N.prop(m.field)}`
+      : `${row}.${N.prop(m.through)}?.${N.prop(m.field)}`;
+
+/** Whether `holder` can hold nothing at `m`. */
+const optionalIn = (
+  holder: { readonly fields: readonly FieldIR[] },
+  { field, through }: SubjectMember,
+): boolean =>
+  through !== undefined || holder.fields.find((x) => x.name === field)?.optional === true;
+
+/** Whom `f` is about, `["Patient", id]`: the row its reference names, else
+ *  `self`, the row that holds it.  A reference that names nobody leaves `self`. */
+function subjectOf(
+  f: DisclosedField,
+  self: string,
+  at: (m: SubjectMember) => string,
+  canBeEmpty: (m: SubjectMember) => boolean,
+): string {
+  if (f.subject?.kind !== "field") return self;
+  const id = at(f.subject);
+  const named = `[${JSON.stringify(f.subject.type)}, ${id} as string]`;
+  return canBeEmpty(f.subject) || f.subject.through !== undefined
+    ? `${id} == null ? ${self} : ${named}`
+    : named;
+}
 
 /** The list element `item`, present where the mask on `name` lets the caller
  *  read it. */
@@ -285,15 +313,8 @@ export function servedEventLines(
   if (!row) return [];
   const id = `${at.row}.id as string`;
   const self = `[${JSON.stringify(agg.name)}, ${id}]`;
-  const of = (f: DisclosedField): string => {
-    if (f.subject?.kind !== "field") return self;
-    const { field, type } = f.subject;
-    const ref = `${at.event}.${field}`;
-    const named = `[${JSON.stringify(type)}, ${ref} as string]`;
-    return event.fields.find((x) => x.name === field)?.optional
-      ? `${ref} == null ? ${self} : ${named}`
-      : named;
-  };
+  const of = (f: DisclosedField): string =>
+    subjectOf(f, self, inObject(at.event), (m) => optionalIn(event, m));
   const tenant = auditRowTenant(agg);
   return addRow(ctx, {
     shape: JSON.stringify(agg.name),
@@ -344,12 +365,11 @@ export function servedStateLines(
   const row = recordedState(shape, ctx);
   if (!row) return [];
   const self = `[${JSON.stringify(shape.name)}, ${at.row}.${at.key}]`;
-  const of = (f: DisclosedField): string => {
-    if (f.subject?.kind !== "field") return self;
-    const id = `${at.row}.${f.subject.field}`;
-    const named = `[${JSON.stringify(f.subject.type)}, ${id}]`;
-    return at.nullable(f.subject.field) ? `${id} == null ? ${self} : ${named}` : named;
-  };
+  // A value object is kept as its leaf columns.
+  const column = (m: SubjectMember): string =>
+    `${at.row}.${m.through === undefined ? m.field : nestedKey(m.through, m.field)}`;
+  const of = (f: DisclosedField): string =>
+    subjectOf(f, self, column, (m) => at.nullable(m.through ?? m.field));
   return addRow(ctx, {
     shape: JSON.stringify(shape.name),
     id: `${at.row}.${at.key}`,
@@ -408,13 +428,15 @@ function subject(
   kept: boolean,
 ): string {
   const self = `[${JSON.stringify(agg.name)}, ${root}.id as string]`;
-  if (f.subject?.kind !== "field") return self;
-  const { field, type } = f.subject;
-  const own = holder.fields.find((x) => x.name === field);
-  const at = `${own ? row : root}.${N.prop(field)}`;
-  const optional = kept || (own ?? agg.fields.find((x) => x.name === field))?.optional === true;
-  const named = `[${JSON.stringify(type)}, ${at} as string]`;
-  return optional ? `${at} == null ? ${self} : ${named}` : named;
+  // `of <field>` on a part can name a reference of the aggregate.
+  const own = (m: SubjectMember): boolean =>
+    holder.fields.some((x) => x.name === (m.through ?? m.field));
+  return subjectOf(
+    f,
+    self,
+    (m) => inObject(own(m) ? row : root)(m),
+    (m) => kept || optionalIn(own(m) ? holder : agg, m),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -521,11 +543,7 @@ function gatheredSubject(
   shape: string,
   id: string,
 ): string {
-  const self = `[${shape}, ${id}]`;
-  if (f.subject?.kind !== "field") return self;
-  const at = `${row}.${N.prop(f.subject.field)}`;
-  const named = `[${JSON.stringify(f.subject.type)}, ${at} as string]`;
-  return s.nullable(f.subject.field) ? `${at} == null ? ${self} : ${named}` : named;
+  return subjectOf(f, `[${shape}, ${id}]`, inObject(row), (m) => s.nullable(m.through ?? m.field));
 }
 
 /** The statement that names `row`, a row of `source` served with `fields` as one

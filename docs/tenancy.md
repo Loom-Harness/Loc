@@ -476,6 +476,29 @@ an operation parameter, a workflow or handler parameter.  When `X` is
 tenant's row is refused **exactly as an id naming no row at all** — same status,
 same problem body — so the refusal reveals nothing about other tenants' rows.
 
+Only a reference the save **changes** is checked. A value the stored aggregate
+already holds in the same field stays, so a row remains editable for a caller
+who cannot (or can no longer) read what it points at. A create checks every
+reference. The frozen backends check every reference on every save.
+
+```ddd
+aggregate AgentRun is tenantOwned {
+  agent: Agent id immutable
+  operation settle(cost: decimal) { … }
+}
+```
+
+```ts
+// node: agentRun.repository.ts, inside save()'s transaction
+const admit0 = [aggregate.agent].filter((v) => v != null).map((v) => v as string);
+if (admit0.length > 0) {
+  const held0 = new Set((await tx.select({ ref: schema.agentRun.agent }).from(schema.agentRun)
+    .where(eq(schema.agentRun.id, aggregate.id as string))).map((row) => row.ref as string));
+  const fresh0 = admit0.filter((v) => !held0.has(v));
+  if (fresh0.length > 0) { /* probe `fresh0` under Agent's read scope */ }
+}
+```
+
 ```ddd
 aggregate Invoice is tenantOwned, optimisticallyConcurrent has crud { number: string }
 aggregate Plan is optimisticallyConcurrent, has crud { code: string }
@@ -987,7 +1010,7 @@ block (`loom.tenancy-e2e-several-unsupported`).
 
 Where the tenancy binds a membership, the `tenancy using <Registry>` block
 writes the founding beside the registry: `published event <Registry>Founded
-{ tenant: <Registry> id, owner: string? }` (`owner` is `sensitive(pii)` when the
+{ tenant: <Registry> id, owner: string? }` (`owner` is `sensitive(pii) of this` when the
 subdomain's catalogue declares `pii`), and an input-only `owner` parameter on
 the registry's canonical create, which raises the event. The registry's context
 holds no tenant data, so the event carries no tenant. `owner` is the founder's
@@ -1008,7 +1031,7 @@ subdomain Core {
     //     name: string
     //     create(name: string, owner: string?) { emit OrgFounded { tenant: id, owner: owner } }
     //   }
-    //   published event OrgFounded { tenant: Org id, owner: string? sensitive(pii) }
+    //   published event OrgFounded { tenant: Org id, owner: string? sensitive(pii) of this }
   }
 }
 ```
@@ -1164,7 +1187,7 @@ context People has handlers {
   // unfold:
   //   query SearchOrgs { q: string? }
   //   criterion SearchOrgsMatch(q: string) of Org = this.name.toLower().contains(q.toLower())
-  //   queryHandler SearchOrgs(query: SearchOrgs): Org paged {
+  //   queryHandler SearchOrgs(query: SearchOrgs): Org paged requires !currentUser.isSystem {
   //     let result = Org.all(SearchOrgsMatch(query.q ?? ""))
   //     return result
   //   }
