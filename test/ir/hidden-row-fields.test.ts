@@ -175,7 +175,7 @@ describe("a field no read answers", () => {
          route POST "/redrive/{id}" -> Work.Redrive }`,
       ", log",
     );
-    const sys = loom.systems[0]!;
+    const sys = theSystem(loom);
     const contexts = sys.subdomains[0]!.contexts;
     const ctx = contexts[0]!;
     const shown = (event: string): string[] => {
