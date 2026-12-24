@@ -122,6 +122,13 @@ export const LogEvents = {
   // A sign-in came back from the IdP and could not be finished: an unknown
   // state, a refusal by the IdP, a failed exchange, or a token no cookie holds.
   authSignInFailed: { event: "auth_sign_in_failed", level: "warn", fields: ["reason"] },
+  // The IdP gave no answer, a late one or a 5xx; the request was answered 503.
+  // `reason` is the innermost cause (ENOTFOUND, an untrusted certificate, …).
+  identityProviderUnavailable: {
+    event: "identity_provider_unavailable",
+    level: "error",
+    fields: ["host", "path", "reason"],
+  },
   // Sign-out could not revoke the refresh token at the IdP (unreachable, slow or
   // refused).  The browser is signed out; the token lives until it expires.
   authRevokeFailed: { event: "auth_revoke_failed", level: "warn", fields: ["reason"] },

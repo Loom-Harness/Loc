@@ -176,6 +176,7 @@ export function emitAuthFiles(
   out.set(authFile("session-cookie"), kitFile("node", authFile("session-cookie")));
   // Only the OIDC sign-in issues a cookie, so only it needs the origin check.
   if (oidc) out.set(authFile("cookie-origin"), kitFile("node", authFile("cookie-origin")));
+  if (oidc) out.set(authFile("provider"), kitFile("node", authFile("provider")));
   if (oidc) out.set(authFile("oidc"), renderOidcVerifier(sys.user, oidc, usesTestClock(sys)));
   // The dev stub gets its own module for the same reason the OIDC verifier
   // does: anything that boots this project WITHOUT running `index.ts` — the
@@ -1112,8 +1113,8 @@ export const authMiddleware = createMiddleware<{
   let claims: UserClaims;
   try {
     claims = await verifyUserOrThrow(c.req.raw);
-  } catch${oidc ? "" : " (err)"} {
-${oidc ? "" : "    if (err instanceof MalformedDevClaimsError) return malformedDevClaims(c, err.message);\n"}    return unauthorized(c);
+  } catch (err) {
+${oidc ? `    if (err instanceof ${T.ProviderUnavailable}) return err.answer(c);\n` : "    if (err instanceof MalformedDevClaimsError) return malformedDevClaims(c, err.message);\n"}    return unauthorized(c);
   }
   ${buildUser}${tokenRoleGrants}
   // Attach the principal to the ambient frame (read by non-HTTP code via
@@ -1529,7 +1530,14 @@ function systemValueFor(f: FieldIR): string {
 // ---------------------------------------------------------------------------
 
 function renderOidcVerifier(user: UserIR, auth: AuthIR, testClock: boolean): string {
-  const bootRequired = bootRequiredAuthEnv(auth);
+  const bootRequired = [
+    ...bootRequiredAuthEnv(auth).map((r) => [r.setting, r.vars]),
+    // This backend also runs the sign-in, which needs two more: without them
+    // every sign-in would fail at the identity provider.
+    ...(auth.oidc.clientId?.kind === "env"
+      ? [["clientId", [...new Set(["OIDC_CLIENT_ID", auth.oidc.clientId.env])]]]
+      : []),
+  ];
   // Deploy env overrides the declared value — see envOverridableExpr (the
   // 401-from-the-bundled-IdP failure mode caught live by the parity 403 test).
   const issuerExpr = envOverridableExpr("OIDC_ISSUER", auth.oidc.issuer);
@@ -1639,34 +1647,35 @@ function claimList(value: unknown, format: ClaimFormat): string[] {
     ? "(format === null ? claim(payload, path) : claimAs(claim(payload, path), format)) == null"
     : "claim(payload, path) == null";
   return `// Auto-generated.
-import { createRemoteJWKSet, type JWTPayload, jwtVerify } from "jose";${
+import { createRemoteJWKSet, errors, type JWTPayload, type JWTVerifyGetKey, jwtVerify } from "jose";${
     testClock ? `\nimport { realNow } from "${NODE_MODULES.testClock}";` : ""
   }
-${idsImport(user).join("\n")}import { requestLog } from "${obsModule("als")}";${bootRequired.length > 0 ? `\nimport { baseLogger } from "${obsModule("log")}";` : ""}
+${idsImport(user).join("\n")}import { requestLog } from "${obsModule("als")}";
+import { baseLogger } from "${obsModule("log")}";
 import type { UserClaims } from "${authModule("user-types")}";
 import { registerUserVerifier } from "${authModule("verifier")}";
 
 // Resolved from the system \`auth { oidc { … } }\` block.  Env-bound values
 // read process.env at boot; an empty issuer fails loudly at first verify.
 const ISSUER = ${issuerExpr};${audienceConst}
-${
-  bootRequired.length > 0
-    ? `
-// The model binds these settings to env(…), so there is no fallback: boot
-// refuses to register the verifier without them rather than answer every
-// request with a 401.  The check runs in \`registerOidcVerifier\`, never at
-// import, so loading this module (to read the served document) needs no env.
-const REQUIRED_AUTH_ENV: readonly (readonly [string, readonly string[]])[] = ${JSON.stringify(bootRequired.map((r) => [r.setting, r.vars]))};
+// Settings with no fallback: boot refuses to register the verifier without
+// them rather than answer every request with a 401, or send every sign-in to
+// the identity provider with a blank.  The check runs in
+// \`registerOidcVerifier\`, never at import, so loading this module (to read
+// the served document) needs no env.
+const REQUIRED_AUTH_ENV: readonly (readonly [string, readonly string[]])[] = ${JSON.stringify(bootRequired)};
 function assertAuthEnv(): void {
-  for (const [setting, vars] of REQUIRED_AUTH_ENV) {
-    if (!vars.some((v) => process.env[v])) {
-      baseLogger.error({ event: "config_missing", setting, vars: vars.join(", ") });
-      process.exit(1);
-    }
+  const missing = REQUIRED_AUTH_ENV.filter(([, vars]) => !vars.some((v) => process.env[v]));
+  // The callback address falls back to localhost, which is right only on a
+  // developer's machine.
+  const { NODE_ENV, OIDC_REDIRECT_URI } = process.env;
+  if (OIDC_REDIRECT_URI === "" || (OIDC_REDIRECT_URI === undefined && NODE_ENV === "production")) {
+    missing.push(["redirectUri", ["OIDC_REDIRECT_URI"]]);
   }
-}
-`
-    : ""
+  for (const [setting, vars] of missing) {
+    baseLogger.error({ event: "config_missing", setting, vars: vars.join(", ") });
+  }
+  if (missing.length > 0) process.exit(1);
 }
 ${
   declared
@@ -1681,21 +1690,37 @@ const VERIFY_OPTIONS = { issuer: ISSUER, audience: AUDIENCE };`
 const VERIFY_OPTIONS = AUDIENCE ? { issuer: ISSUER, audience: AUDIENCE } : { issuer: ISSUER };`
 }
 
+/** Does a failed key lookup say something about the token (no key matches it),
+ *  or only that the keys could not be read?  jose has a class or code of its
+ *  own for the first; a timeout, a bad answer (the generic code) and a network
+ *  error are the second. */
+function aboutTheToken(err: unknown): boolean {
+  return (
+    err instanceof errors.JOSEError &&
+    !(err instanceof errors.JWKSTimeout) &&
+    err.code !== errors.JOSEError.code
+  );
+}
+
 // Lazily discover the issuer's JWKS endpoint via the OIDC discovery
 // document, then cache a remote JWK set (jose refreshes + caches keys).
 // Only a SUCCESSFUL discovery is cached: a failed fetch resets the slot so
 // the next request retries — caching the rejected promise would poison
 // every later verify with a permanent 401 (e.g. one request racing the
 // IdP's boot/realm import; caught live by the parity 403 test).
-let jwksPromise: Promise<ReturnType<typeof createRemoteJWKSet>> | null = null;
-async function getJwks(): Promise<ReturnType<typeof createRemoteJWKSet>> {
+let jwksPromise: Promise<JWTVerifyGetKey> | null = null;
+async function getJwks(): Promise<JWTVerifyGetKey> {
   if (!jwksPromise) {
-    jwksPromise = (async () => {
-      const base = ISSUER.replace(/\\/$/, "");
-      const res = await fetch(\`\${base}/.well-known/openid-configuration\`);
-      if (!res.ok) throw new Error(\`OIDC discovery failed: \${res.status}\`);
-      const doc = (await res.json()) as { jwks_uri: string };
-      return createRemoteJWKSet(new URL(doc.jwks_uri));
+    jwksPromise = (async (): Promise<JWTVerifyGetKey> => {
+      const { jwks_uri } = await ${T.discover}<{ jwks_uri: string }>(ISSUER);
+      const keys = createRemoteJWKSet(new URL(jwks_uri));
+      return async (header, token) => {
+        try {
+          return await keys(header, token);
+        } catch (err) {
+          throw aboutTheToken(err) ? err : ${T.providerUnavailable}(jwks_uri, err);
+        }
+      };
     })();
     jwksPromise.catch(() => {
       jwksPromise = null;
@@ -1776,6 +1801,8 @@ export const oidcVerifier = async (req: Request): Promise<UserClaims | null> => 
     if (payload.typ === "ID") throw new Error("an ID token is not an access token");
     return toUser(payload);
   } catch (err) {
+    // No keys to check the token with: that says nothing about the token.
+    if (err instanceof ${T.ProviderUnavailable}) throw err;
     // A rejected token is a 401, never a 500 — but say WHY at debug, so a
     // misconfigured issuer / audience is diagnosable from the log stream.
     ${renderHonoStoreLogCall("authTokenRejected", "reason: err instanceof Error ? err.message : String(err)")}
@@ -1785,7 +1812,8 @@ export const oidcVerifier = async (req: Request): Promise<UserClaims | null> => 
 
 /** Register the generated verifier.  Called from index.ts at boot,
  *  BEFORE \`serve(...)\`.  Override by registering your own afterwards. */
-export function registerOidcVerifier(): void {${bootRequired.length > 0 ? "\n  assertAuthEnv();" : ""}
+export function registerOidcVerifier(): void {
+  assertAuthEnv();
   registerUserVerifier(oidcVerifier);
 }
 `;
@@ -1921,12 +1949,7 @@ interface Endpoints {
 let discoPromise: Promise<Endpoints> | null = null;
 async function disco(): Promise<Endpoints> {
   if (!discoPromise) {
-    discoPromise = (async () => {
-      const base = ISSUER.replace(/\\/$/, "");
-      const res = await fetch(\`\${base}/.well-known/openid-configuration\`);
-      if (!res.ok) throw new Error(\`OIDC discovery failed: \${res.status}\`);
-      return (await res.json()) as Endpoints;
-    })();
+    discoPromise = ${T.discover}<Endpoints>(ISSUER);
     discoPromise.catch(() => {
       discoPromise = null;
     });
@@ -1963,7 +1986,7 @@ async function redeem(refresh: string): Promise<TokenResponse | null> {
     refresh_token: refresh,
     client_id: CLIENT_ID,
   });${refreshSecretLine}
-  const res = await fetch(token_endpoint, {
+  const res = await ${T.askProvider}(token_endpoint, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body,
@@ -2022,6 +2045,10 @@ function signInFailed(c: Context, to: string, reason: string) {
  *  by createApp. */
 export function authRoutes(): Hono {
   const app = new Hono();
+  app.onError((err, c) => {
+    if (err instanceof ${T.ProviderUnavailable}) return err.answer(c);
+    throw err;
+  });
 
   // Start the authorization-code flow — redirect to the IdP's login page.
   // PKCE (RFC 7636): mint a per-login code verifier, send only its SHA-256
@@ -2067,7 +2094,6 @@ export function authRoutes(): Hono {
     if (!code || !verifier) {
       return signInFailed(c, returnTo, \`the identity provider answered \${c.req.query("error") ?? "no code"}\`);
     }
-    const { token_endpoint } = await disco();
     const body = new URLSearchParams({
       grant_type: "authorization_code",
       code,
@@ -2075,11 +2101,20 @@ export function authRoutes(): Hono {
       client_id: CLIENT_ID,
       code_verifier: verifier,
     });${secretBodyLine}
-    const res = await fetch(token_endpoint, {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      body,
-    });
+    const exchange = async (): Promise<Response | null> => {
+      try {
+        return await ${T.askProvider}((await disco()).token_endpoint, {
+          method: "POST",
+          headers: { "content-type": "application/x-www-form-urlencoded" },
+          body,
+        });
+      } catch (err) {
+        if (err instanceof ${T.ProviderUnavailable}) return null;
+        throw err;
+      }
+    };
+    const res = await exchange();
+    if (!res) return signInFailed(c, returnTo, "the identity provider cannot be reached");
     if (!res.ok) return signInFailed(c, returnTo, \`the code exchange answered \${res.status}\`);
     const tokens = (await res.json()) as TokenResponse;
     if (!${T.fitsSessionCookie}(tokens.access_token)) {

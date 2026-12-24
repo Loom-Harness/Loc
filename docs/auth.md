@@ -2319,6 +2319,13 @@ auth { oidc { issuer: env("OIDC_ISSUER") clientId: "gate" audience: env("OIDC_AU
 
 A literal value needs no check: it is its own fallback.
 
+The node backend also runs the browser sign-in, so it checks two more settings
+the same way: an `env("…")`-bound `clientId`, and `OIDC_REDIRECT_URI`. The
+latter falls back to `http://localhost:3000/api/auth/callback`, so an unset one
+stops the start only under `NODE_ENV=production`, which the generated image
+sets; an empty one always does. It logs every missing setting before it exits.
+<!-- gate: `test/generator/typescript/auth-oidc-boot-settings.test.ts` -->
+
 ## Token audience (`aud`)
 
 `oidc { audience: … }` is the token's intended recipient. When it resolves to a
@@ -2360,7 +2367,8 @@ by setting `OIDC_AUDIENCE` in compose — no `.ddd` edit, no rebuild.
 > **A rejected token is logged.** Every verifier still answers a failed
 > verification with 401 (never 500), and now also logs the catalog event
 > `auth_token_rejected` at `debug` with a `reason` field (`unexpected "aud"
-> claim value`, `Audience doesn't match`, a discovery failure, …). Set
+> claim value`, `Audience doesn't match`, …; on the frozen backends also a
+> discovery failure). Set
 > `LOG_LEVEL=debug` to see why a token was refused.
 >
 > **An ID token is not a credential.** The node verifier refuses a token whose
@@ -2545,6 +2553,19 @@ The handshake is hardened by default (no knobs):
   and `session.2` (12,000 bytes together). A larger one fails the sign-in and
   logs `auth_sign_in_failed`. A proxy may allow less: nginx refuses a `Cookie`
   header over 8 KB unless `large_client_header_buffers` says otherwise.
+- **An identity provider that can't be reached is a 503** (node), never a 401 or
+  a sign-out: no answer within 5 seconds, a 5xx, or a discovery or key document
+  that can't be read. It holds for `/api/auth/login`, `/api/auth/refresh`, which
+  keeps the cookies, and any request whose token can't be checked because the
+  signing keys were never read. Keys already read keep working. The answer is
+  `problem.unavailable` with `Retry-After`; `/api/auth/callback` sends the
+  browser back to the app instead. The log names the host and the innermost
+  cause:
+
+  ```json
+  {"level":"error","event":"identity_provider_unavailable","host":"id.example.com","path":"/realms/shop/.well-known/openid-configuration","reason":"getaddrinfo ENOTFOUND id.example.com"}
+  ```
+  <!-- gate: `test/generator/typescript/auth-oidc-keys-outage.test.ts` -->
 - **Sign-out revokes the refresh token** (node) — `/api/auth/logout` sends the
   refresh token to the IdP's revocation endpoint (RFC 7009) when discovery names
   one, so a copy of it cannot open a new session. Both cookies are cleared
