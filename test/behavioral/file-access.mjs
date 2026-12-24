@@ -5,6 +5,8 @@
 //                list, a value object, a part, a part of a part, one JSON
 //                document, a JSON column of parts, an event
 //   not-held     a key written into a text field holds nothing
+//   facts        a file's address, type and size are the server's, whatever the
+//                client sends, in every place a row keeps one
 //   attach       every storage shape refuses a key the writer may not read,
 //                and stores nothing
 //   transaction  the lookup sees the rows its own transaction saved
@@ -55,11 +57,11 @@ async function fileAccessChecks({ call, query, persistence, lookups }) {
     const upload = async (user) => {
       const form = new FormData();
       form.set("file", new Blob(["bytes"], { type: "text/plain" }), "a.txt");
-      const res = await call("/files", { method: "POST", headers: claims(user), body: form });
+      const res = await call("/api/files", { method: "POST", headers: claims(user), body: form });
       return await res.json();
     };
     const download = async (user, file) =>
-      (await call("/files/" + encodeURIComponent(file.key), { headers: claims(user) })).status;
+      (await call("/api/files/" + encodeURIComponent(file.key), { headers: claims(user) })).status;
     const create = async (user, path, body) => {
       const res = await send(user, "POST", path, body);
       if (res.status !== 201) throw new Error("create " + path + ": " + JSON.stringify(res));
@@ -117,6 +119,54 @@ async function fileAccessChecks({ call, query, persistence, lookups }) {
       const staff = await download(annStaff, file);
       check("not-held: a key in a " + shape + " row's text", staff === 200, { staff });
     }
+    // What bo, another user of the tenant, is told about a file ann saved with
+    // an address, a type and a size of her own.
+    const forged = (f) => ({ ...f, url: "https://evil.example/x", contentType: "text/fake", size: 999999 });
+    const told = async (path, pick) => pick((await send(bo, "GET", path)).body ?? {});
+    const facts = async (where, save, pick) => {
+      const f = await upload(ann);
+      const path = await save(forged(f));
+      const seen = await told(path, pick);
+      const same = (a, b) => ["url", "key", "contentType", "size"].every((k) => a?.[k] === b[k]);
+      check("facts: " + where, same(seen, f), { uploaded: f, seen });
+      return { f, path };
+    };
+    const at = (path, body) => async (f) => path + "/" + (await create(ann, path, body(f)));
+    const newRel = (fields) => at("/api/rels", (f) => ({ title: "r", many: [], atts: [], ...fields(f) }));
+    const plain = await facts("a column", newRel((f) => ({ main: f })), (r) => r.main);
+    if (persistence !== "mikroorm") await facts("a list of files", newRel((f) => ({ many: [spare, f] })), (r) => r.many?.[1]);
+    await facts("a value object", newRel((f) => ({ att: { note: "n", file: f } })), (r) => r.att?.file);
+    await facts("a list of value objects", newRel((f) => ({ atts: [{ note: "n", file: f }] })), (r) => r.atts?.[0]?.file);
+    const added = (path, id, body) => async (f) => { await act(path + "/" + id + "/add_page", body(f)); return path + "/" + id; };
+    const last = (list) => list?.[list.length - 1];
+    const own = await create(ann, "/api/rels", { title: "p", many: [], atts: [] });
+    await facts("a part", added("/api/rels", own, (f) => ({ scan: f, att: { note: "n", file: spare } })), (r) => last(r.pages)?.scan);
+    const own2 = await create(ann, "/api/rels", { title: "p", many: [], atts: [] });
+    await facts("a part's value object", added("/api/rels", own2, (f) => ({ scan: spare, att: { note: "n", file: f } })), (r) => last(r.pages)?.att?.file);
+    await facts("a document's field", at("/api/docs", (f) => ({ title: "d", body: f })), (r) => r.body);
+    const ownDoc = await create(ann, "/api/docs", { title: "d" });
+    await facts("a document's part", added("/api/docs", ownDoc, (f) => ({ scan: f })), (r) => last(r.pages)?.scan);
+    await facts("an embedded aggregate's column", at("/api/embs", (f) => ({ title: "e", body: f })), (r) => r.body);
+    const ownEmb = await create(ann, "/api/embs", { title: "e" });
+    await facts("an embedded part", added("/api/embs", ownEmb, (f) => ({ scan: f })), (r) => last(r.pages)?.scan);
+    const opened = await facts("a creating event", at("/api/leds", (f) => ({ title: "l", proof: f })), (r) => r.proof);
+    // The outbox relay delivers the event after the answer.
+    let folded;
+    for (let i = 0; i < 50 && !folded; i++) {
+      folded = await told("/api/projections/led_proof/" + opened.path.split("/").pop(), (r) => r.proof);
+      if (!folded) await new Promise((next) => setTimeout(next, 200));
+    }
+    check("facts: a row folded from the event", folded?.url === opened.f.url && folded?.size === opened.f.size, { folded });
+
+    // A kept key keeps its facts: the client's are not taken on a later save.
+    await act(plain.path + "/update", { title: "r", many: [], atts: [], main: forged(plain.f) });
+    const again = await told(plain.path, (r) => r.main);
+    check("facts: a kept file", J([again?.url, again?.size]) === J([plain.f.url, plain.f.size]), { again });
+
+    // A row stored before the server wrote the address answers the right one.
+    await query(`update work.rels set main = jsonb_set(main, '{url}', '"https://evil.example/old"') where id = $1`, [plain.path.split("/").pop()]);
+    const old = await told(plain.path, (r) => r.main);
+    check("facts: the address of a file stored with another", old?.url === plain.f.url, { old });
 
     for (const [shape, path, body] of [
       ["table", "/api/rels", (f) => ({ title: "x", many: [], atts: [], main: f })],
@@ -196,14 +246,13 @@ ${MIGRATOR_IMPORT}
 import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
 import * as schema from ${J(join(dir, "host/schema.ts"))};
-import { createApp } from ${J(join(dir, "host/app.ts"))};
-import { registerDevStubVerifier } from ${J(join(dir, "platform/auth/dev-stub.ts"))};
+import { bootApp } from ${J(join(dir, "host/boot.ts"))};
 
 export async function boot() {
   const db = new PGlite();
   ${applyMigrationsStmt(dir, "db")}
-  registerDevStubVerifier(true);
-  return { db, app: createApp(drizzle(db, { schema })) };
+  const { app, stop } = await bootApp(drizzle(db, { schema }), { verifier: "dev-stub", infra: "in-process" });
+  return { db, app, stop };
 }
 `;
 }
@@ -236,6 +285,7 @@ export async function runFileAccessChecks() {
   const filesDir = process.env.FILES_DIR;
   process.env.FILES_DIR = join(genDir, "uploads");
   let db;
+  let stop;
   try {
     const entry = join(workDir, "entry.mts");
     const bundle = join(workDir, `bundle-${Date.now()}.mjs`);
@@ -244,6 +294,7 @@ export async function runFileAccessChecks() {
     await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
     const booted = await (await import(pathToFileURL(bundle).href)).boot();
     db = booted.db;
+    stop = booted.stop;
     return await fileAccessChecks({
       persistence: "drizzle",
       lookups: lookupsOf(dir),
@@ -251,6 +302,7 @@ export async function runFileAccessChecks() {
       query: (text, params) => db.query(text, params),
     });
   } finally {
+    await stop?.();
     await db?.close().catch(() => undefined);
     if (filesDir === undefined) delete process.env.FILES_DIR;
     else process.env.FILES_DIR = filesDir;

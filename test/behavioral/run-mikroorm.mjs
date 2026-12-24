@@ -37,7 +37,7 @@ import { runOpsJobChecks } from "./ops-jobs.mjs";
 import { runUploadCleanupChecks } from "./upload-cleanup.mjs";
 import pg from "pg";
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -260,7 +260,7 @@ export async function run() {
   const results = await runTests(cases);
   // RS-9 — appended AFTER the tier so the probes never shift the ordinals the
   // golden aligns on, and so a failing tier is diagnosed on its own requests.
-  await __frameworkProbes(dispatch, { auth: ${J(!!hasAuth)}, files: ${J(!!mountsFiles)} });
+  await __frameworkProbes(dispatch, { auth: ${J(!!hasAuth)}, files: ${J(!!mountsFiles)}, filesBase: "/api" });
   // M-T9.28 — the authorization ladder, on the cases that declare one.  Runs
   // last and off the RECORDER (see __authzLadder) so it neither shifts wire
   // ordinals nor perturbs the tier it follows.
@@ -271,6 +271,28 @@ export async function run() {
   return { results: [...results, ...__probeResults], authz, wire: __wire };
 }
 `;
+}
+
+/** Dependency set → the `node_modules` installed for it. */
+const installed = new Map();
+const INSTALLS = mkdtempSync(join(tmpdir(), "loom-bhmk-deps-"));
+process.on("exit", () => rmSync(INSTALLS, { recursive: true, force: true }));
+
+/** The project's dependencies, installed once per distinct set: most cases
+ *  generate the same one, and an install takes longer than the case. */
+function installDeps(deplDir) {
+  const { dependencies, devDependencies, optionalDependencies, overrides } = JSON.parse(
+    readFileSync(join(deplDir, "package.json"), "utf8"),
+  );
+  const set = JSON.stringify([dependencies, devDependencies, optionalDependencies, overrides]);
+  if (!installed.has(set)) {
+    const dir = join(INSTALLS, String(installed.size));
+    mkdirSync(dir);
+    copyFileSync(join(deplDir, "package.json"), join(dir, "package.json"));
+    execFileSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: dir, stdio: "pipe" });
+    installed.set(set, join(dir, "node_modules"));
+  }
+  symlinkSync(installed.get(set), join(deplDir, "node_modules"), "dir");
 }
 
 async function runCase(c) {
@@ -286,7 +308,11 @@ async function runCase(c) {
     const srcPath = join(workDir, "system.ddd");
     writeCaseSource(srcPath, forceMikroorm(c.source), c.locales);
     copyHatches(c.hatches, genDir);
-    execFileSync("node", [join(REPO, "bin/cli.js"), "scaffold", srcPath, "-o", genDir], { stdio: "pipe" });
+    // Only a model with an extern member or a test case has files to scaffold;
+    // `generate` refuses a missing extern file.
+    if (/\b(extern|testCase)\b/.test(c.source)) {
+      execFileSync("node", [join(REPO, "bin/cli.js"), "scaffold", srcPath, "-o", genDir], { stdio: "pipe" });
+    }
     execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", srcPath, "-o", genDir], { stdio: "pipe" });
     fakes = await startSidecars(srcPath, c.source, { genDir, caseName: c.name });
     const deplDir = findNodeDeployable(genDir);
@@ -313,7 +339,7 @@ async function runCase(c) {
     // dev stub or OIDC)?  A frontend's `auth: ui` rides its target's.
     // Drives the anonymous `/api/auth/me` probe — see __frameworkProbes.
     const hasAuth = /\n\s*auth:\s*required\b/.test(c.source);
-    // Does this deployable mount the root /files pair (M-T6.39)?  Drives the
+    // Does this deployable mount the /files pair (M-T6.39)?  Drives the
     // absent-file probe — see __frameworkProbes.
     const mountsFiles = mountsFileRoutes(c.source);
     const oidcEnv =
@@ -324,8 +350,7 @@ async function runCase(c) {
 
     if (!EXTERNAL_BASE) {
       // Install the generated project's deps (incl. @mikro-orm/*) then boot it.
-      // npm's on-disk cache makes subsequent per-case installs fast.
-      execFileSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: deplDir, stdio: "pipe" });
+      installDeps(deplDir);
 
       // Clean DB per case (mikroorm schema.update is additive, so a stale table
       // from the previous case would otherwise linger), else the 2nd case sees

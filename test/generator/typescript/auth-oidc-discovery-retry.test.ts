@@ -2,9 +2,9 @@
 // failed discovery must not be cached, or every sign-in fails until the process
 // restarts.  A successful one is cached.
 
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import ts from "typescript";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
@@ -37,16 +37,22 @@ describe("node OIDC handshake discovery", () => {
 
   it("retries after a failure and caches a success", async () => {
     const files = await generateSystemFiles(SRC);
-    const [, source] = [...files.entries()].find(
-      ([, body]) => body.includes("export function authRoutes") && body.includes('"/login"'),
-    )!;
-    writeFileSync(
-      join(dir, "handshake.cjs"),
-      ts.transpileModule(source, {
-        compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-      }).outputText,
-    );
-    const { authRoutes } = createRequire(join(dir, "index.js"))("./handshake.cjs");
+    // The sign-in modules as emitted; the log is the one thing beside them.
+    const auth = join(dir, "auth");
+    mkdirSync(auth);
+    mkdirSync(join(dir, "obs"));
+    writeFileSync(join(dir, "package.json"), '{ "type": "commonjs" }');
+    writeFileSync(join(dir, "obs", "als.js"), "exports.requestLog = () => ({ warn() {} });");
+    for (const [path, source] of files) {
+      if (!/^api\/platform\/auth\/(handshake|session-cookie)\.ts$/.test(path)) continue;
+      writeFileSync(
+        join(auth, basename(path).replace(/\.ts$/, ".js")),
+        ts.transpileModule(source, {
+          compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+        }).outputText,
+      );
+    }
+    const { authRoutes } = createRequire(join(dir, "index.js"))("./auth/handshake.js");
     const app = authRoutes();
     app.onError((_e: Error, c: { text(b: string, s: number): Response }) => c.text("down", 500));
 

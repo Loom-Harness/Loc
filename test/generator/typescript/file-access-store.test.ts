@@ -82,13 +82,10 @@ class DocRepository {
   }
   /** The first line is the one every generated `save` starts with. */
   async save(doc: Doc): Promise<void> {
-    await store.assertAttachable(
+    await store.admitFiles(
       [["body"], ["scan"]],
-      this.toWire(doc),
-      async () => {
-        const stored = await this.findById(doc.id);
-        return stored ? this.toWire(stored) : null;
-      },
+      doc,
+      () => this.findById(doc.id),
       this.db,
       this.events,
     );
@@ -106,9 +103,9 @@ class DocRepository {
 interface Store {
   uploadFile(db: unknown, bytes: Uint8Array, contentType: string): Promise<{ key: string }>;
   downloadFile(db: unknown, events: unknown, key: string): Promise<unknown>;
-  assertAttachable(
+  admitFiles(
     paths: string[][],
-    wire: unknown,
+    row: unknown,
     stored: () => Promise<unknown>,
     db: unknown,
     events: unknown,
