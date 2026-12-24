@@ -195,7 +195,6 @@ import {
   isWorkflow,
   isWorkflowCreateDecl,
   type PayloadDecl,
-  type SendRhs,
 } from "../generated/ast.js";
 import { resolvePageLink } from "../page-link.js";
 import { sendAnswer } from "../send-result.js";

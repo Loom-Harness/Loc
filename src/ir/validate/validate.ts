@@ -172,6 +172,7 @@ import {
   validateVanillaDocumentScope,
 } from "./checks/system-checks.js";
 import {
+  validateHostedTableCollisions,
   validatePersistedTableCollisions,
   validateReservedTableNames,
   validateReservedTablePrefixes,
@@ -606,6 +607,7 @@ export function validateLoomModel(
   // is silently dropped.
   validateTablePrefixSupport(loom, diags);
   validateReservedTablePrefixes(loom, diags);
+  validateHostedTableCollisions(loom, diags);
   // `sensitive(...)` redacts the DEBUG surface (the synthesized `inspect`) and
   // nothing else — the response DTO serves the value in cleartext.  Say so at
   // the declaration until the wire masking lands (M-T3.8 phases 2-4).
