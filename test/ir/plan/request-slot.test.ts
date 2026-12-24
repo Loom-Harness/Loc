@@ -68,9 +68,7 @@ describe("request slot plan fact", () => {
   it("a scaffolded update applies its merge patch; a rename is a plain command", async () => {
     const { ctx } = await load();
     const handler = (name: string) => (ctx.commandHandlers ?? []).find((h) => h.name === name)!;
-    expect([...handlerMergePatchRecords(ctx, handler("UpdateNote"))]).toEqual([
-      "UpdateNote",
-    ]);
+    expect([...handlerMergePatchRecords(ctx, handler("UpdateNote"))]).toEqual(["UpdateNote"]);
     expect([...handlerPatchedFields(ctx, handler("UpdateNote"))].sort()).toEqual(["pokes", "text"]);
     expect(handlerMergePatchRecords(ctx, handler("RenameNote")).size).toBe(0);
     let calls = 0;
