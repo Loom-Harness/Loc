@@ -28,7 +28,7 @@ import { ref } from "../../../generator/_imports/symbol.js";
 import { refType, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { numericKindOf } from "../../../generator/_numeric/codec.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
-import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
+import { DOMAIN_NAMES, tsTableConst } from "../../../generator/_symbols/plan.js";
 import {
   eventRowClassOf,
   mikroWorkflowRowClass,
@@ -47,7 +47,6 @@ import {
 import type { EnrichedBoundedContextIR, WorkflowIR } from "../../../ir/types/loom-ir.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { lines } from "../../../util/code-builder.js";
-import { plural } from "../../../util/naming.js";
 import { blankTsLiterals } from "../../../util/ts-scan.js";
 import {
   emitWorkflowFoldHelpers,
@@ -343,7 +342,7 @@ function rowStore(wf: WorkflowIR, args: WorkflowStoreArgs): string[] {
   const { usingMikro } = args;
   const type = N.type(wf.name);
   const state = stateTypeName(wf);
-  const table = `schema.${N.stem(plural(wf.name))}`;
+  const table = `schema.${tsTableConst(wf.name)}`;
   const rowClass = mikroWorkflowRowClass(wf);
   const corr = wf.correlationField as string;
   const scope = workflowInstanceRowScope(wf);

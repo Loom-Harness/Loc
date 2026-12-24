@@ -11,7 +11,13 @@ import {
 import { numericKindOf } from "../../../generator/_numeric/codec.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
-import { camelId, DOMAIN_NAMES, opProjection } from "../../../generator/_symbols/plan.js";
+import {
+  camelId,
+  DOMAIN_NAMES,
+  opProjection,
+  tsProjectionFind,
+  tsTableConst,
+} from "../../../generator/_symbols/plan.js";
 import { aggregateWireRef } from "../../../generator/typescript/aggregate-wire-names.js";
 import {
   FILE_REF_ZOD,
@@ -111,7 +117,7 @@ import {
   wireTitle,
 } from "../../../ir/util/wire-policy.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
-import { plural, snake } from "../../../util/naming.js";
+import { snake } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { requiredParam, wireToDomainExpr, zodFor } from "./routes-builder.js";
 import { enumSchemaDecls, valueObjectSchemaDecls } from "./wire-schema-decls.js";
@@ -226,7 +232,7 @@ export function buildQueryProjectionsFile(
   const rawReads = new Map<string, { table: string; where?: string }>();
   for (const p of projections) {
     if (!isRawTableSource(p.query?.sourceKind) || !p.query?.source) continue;
-    const tableBare = N.stem(plural(p.query.source));
+    const tableBare = tsTableConst(p.query.source);
     let where: string | undefined;
     if (p.query.filter) {
       const lowered = lowerToDrizzleSymbols(p.query.filter, tableBare, ctx);
@@ -244,7 +250,7 @@ export function buildQueryProjectionsFile(
   // route emitter takes the aggregate branches before the raw-table branch, so
   // skipping workflow/projection sources here would emit their aggregation with
   // the `where` silently dropped — a wrong answer rather than a broken build.
-  // Both paths name the table identically (`DOMAIN_NAMES.ts.stem(plural(source))`), so one
+  // Both paths name the table identically (`tsTableConst(source)`), so one
   // lowering serves both.
   //
   // The source aggregate's CAPABILITY filters (`softDeletable`'s
@@ -951,7 +957,7 @@ function emitQueryProjectionRoute(
     );
     eachRow(
       storedRowWire(
-        `typeof ${refType(tsNamespace(barrel("schema"), "schema"))}.${N.stem(plural(source))}.$inferSelect`,
+        `typeof ${refType(tsNamespace(barrel("schema"), "schema"))}.${tsTableConst(source)}.$inferSelect`,
       ),
     );
     return finish();
@@ -959,7 +965,7 @@ function emitQueryProjectionRoute(
   readerUsesEvents = true;
   readerUsesDb = true;
   body.push(`    const repo = new ${repositoryRef(source)}(db, events);`);
-  const find = synthProjectionFinds(source, ctx).find((f) => f.name === N.stem(p.name));
+  const find = synthProjectionFinds(source, ctx).find((f) => f.name === tsProjectionFind(p.name));
   if (!find) throw new Error(`internal: no read is synthesised for projection '${p.name}'`);
   // The reader binds `currentUser` when the call takes it or a join gate or
   // `select` names it.
@@ -1282,13 +1288,13 @@ function directSourceTable(
   const source = p.query!.source!;
   const sourceKind = p.query?.sourceKind;
   if (sourceKind === "workflow" || sourceKind === "projection")
-    return { table: N.stem(plural(source)) };
+    return { table: tsTableConst(source) };
   const { tableOwner } = projectionSourceTable(source, ctx.aggregates);
   // The `kind` scope is the read-scope discriminator, the one every repository
   // read of the same aggregate is scoped by.
   const agg = projectionSourceAggregate(p, ctx);
   const kind = agg ? rowScopeDiscriminator(agg, ctx.aggregates) : undefined;
-  return { table: N.stem(plural(tableOwner)), kind };
+  return { table: tsTableConst(tableOwner), kind };
 }
 
 /** A projection `where` as a MikroORM FilterQuery literal.

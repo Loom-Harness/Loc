@@ -24,6 +24,8 @@ import {
   opWorkflowInstances,
   SCHEMA_NAMES,
   TS_RUNTIME,
+  tsRepoHandle,
+  tsTableConst,
 } from "../../../generator/_symbols/plan.js";
 import { statementSubRegions } from "../../../generator/_trace/sourcemap.js";
 import { commandCreateCorrelationParam } from "../../../generator/_workflow/create-state.js";
@@ -1882,8 +1884,7 @@ function taggedEntryValue(
     case "error":
       return taggedRecord(leaf.arm.tag, rendered);
     case "aggregate": {
-      const repo =
-        repoVarByAgg.get(leaf.arm.name) ?? `${DOMAIN_NAMES.ts.stem(repositoryName(leaf.arm.name))}`;
+      const repo = repoVarByAgg.get(leaf.arm.name) ?? tsRepoHandle(repositoryName(leaf.arm.name));
       // Read back after the body's saves: the saved row carries the version
       // the save advanced to, which the in-memory aggregate does not.  The id
       // is re-branded: a bound union arm of an operation's result carries the
@@ -4521,13 +4522,13 @@ export function repoHandles(
     [...namesBound(bodies), ...params.map((p) => p.name)].map((n) => DOMAIN_NAMES.ts.binding(n)),
   );
   return (repoName) => {
-    let handle = DOMAIN_NAMES.ts.stem(repoName);
+    let handle = tsRepoHandle(repoName);
     while (taken.has(handle)) handle = `${handle}Repo`;
     return handle;
   };
 }
 
-const stemHandle: RepoHandle = (repoName) => DOMAIN_NAMES.ts.stem(repoName);
+const stemHandle: RepoHandle = tsRepoHandle;
 
 /** The first row of a criterion retrieval run, or `null` — the single-result
  *  read behind `Repo.find(<Criterion>)` in a `let` and an `if let`. */
