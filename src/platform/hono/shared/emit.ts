@@ -102,6 +102,7 @@ import {
 import { renderChannelsModule } from "../../../generator/typescript/emit/channels.js";
 import { renderDomainServices } from "../../../generator/typescript/emit/domain-service.js";
 import { renderHistoryActorsModule } from "../../../generator/typescript/emit/history-actors.js";
+import { renderHistoryStore } from "../../../generator/typescript/emit/history-store.js";
 import { emitTypescriptMigrations } from "../../../generator/typescript/emit/migrations.js";
 import {
   MIKRO_INDEX_IMPORTS,
@@ -2583,10 +2584,15 @@ export function generateTypeScriptForContexts(
     (servesEntries ||
       contexts.some((c) => c.aggregates.some((a) => resolvesHistoryActors(actorHosts, c, a))))
   ) {
-    out.set(
+    writeStore(
       NODE_FILES.historyActors,
       renderHistoryActorsModule(system.sys, actorHosts, usingMikro, servesEntries && !usingMikro),
     );
+  }
+  // The rows behind it: each context's audit and provenance history.
+  for (const c of contexts) {
+    const text = renderHistoryStore(c, usingMikro, actorHosts);
+    if (text !== undefined) writeStore(contextFiles(c.name).historyStore, text);
   }
   // The command frame and caller copy an observer reads (`command`,
   // `currentUser.copy`).

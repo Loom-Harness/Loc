@@ -10,5 +10,4 @@ export const UNCONVERTED: readonly { readonly file: RegExp; readonly rows: strin
   { file: /^host\/boot\.ts$/, rows: "the tenant registry" },
   { file: /^host\/app\.ts$/, rows: "memberships" },
   { file: /(^|\/)([\w-]+\.)?routes\.ts$/, rows: "audit and provenance history" },
-  { file: /\/dispatch\.ts$/, rows: "provenance history" },
 ];

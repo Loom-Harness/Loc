@@ -1361,8 +1361,10 @@ export function classifySite(variant: VariantId, site: ReadSite, agg: AggFacts):
   }
   // The history reader selects one target's `audit_entries` rows by (kind,
   // targetType, targetId), with no predicate of the store's own: it runs only
-  // after that target row's filtered load, which the target's sites judge.
-  if (agg.name === "AuditEntry" && /^read\w+History$/.test(site.scope))
+  // after that target row's filtered load, which the target's sites judge.  The
+  // history store's `trail` is the same read, and takes the loaded row itself.
+  const trail = site.scope === "trail" && site.file.endsWith("/history.store.ts");
+  if (agg.name === "AuditEntry" && (trail || /^read\w+History$/.test(site.scope)))
     return { ...site, aggregate: agg.name, kind: "helper", bypass: NO_BYPASS };
   const k = loc.classify(site.scope, site.fileLabel);
   if (k) return { ...site, aggregate: agg.name, kind: k, bypass: NO_BYPASS };
