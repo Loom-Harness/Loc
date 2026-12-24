@@ -578,36 +578,62 @@
     },
     {
       "seq": 47,
+      "method": "GET",
+      "path": "/api/projections/totals/{id}",
+      "status": 200,
+      "body": {
+        "bonus": 1.5,
+        "employee": "<uuid>",
+        "paid": "5.0000",
+        "rate": 4
+      }
+    },
+    {
+      "seq": 48,
       "method": "POST",
       "path": "/api/employees/{id}/report",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 48,
+      "seq": 49,
       "method": "GET",
       "path": "/api/projections/totals/{id}",
       "status": 200,
       "body": {
+        "bonus": null,
         "employee": "<uuid>",
         "paid": "7.0000",
         "rate": 2
       }
     },
     {
-      "seq": 49,
+      "seq": 50,
+      "method": "GET",
+      "path": "/api/projections/totals/{id}",
+      "status": 200,
+      "body": {
+        "bonus": null,
+        "employee": "<uuid>",
+        "paid": "7.0000",
+        "rate": 2
+      }
+    },
+    {
+      "seq": 51,
       "method": "POST",
       "path": "/api/employees/{id}/report",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 50,
+      "seq": 52,
       "method": "GET",
       "path": "/api/projections/totals",
       "status": 200,
       "body": [
         {
+          "bonus": null,
           "employee": "<uuid>",
           "paid": "7.0000",
           "rate": 2
@@ -615,7 +641,7 @@
       ]
     },
     {
-      "seq": 51,
+      "seq": 53,
       "method": "PATCH",
       "path": "/api/employees",
       "status": 405,
@@ -629,7 +655,7 @@
       }
     },
     {
-      "seq": 52,
+      "seq": 54,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -643,7 +669,7 @@
       }
     },
     {
-      "seq": 53,
+      "seq": 55,
       "method": "POST",
       "path": "/api/employees",
       "status": 400,
@@ -657,7 +683,7 @@
       }
     },
     {
-      "seq": 54,
+      "seq": 56,
       "method": "GET",
       "path": "/api/workflows/forecast/instances/{id}",
       "status": 404,
@@ -671,7 +697,7 @@
       }
     },
     {
-      "seq": 55,
+      "seq": 57,
       "method": "GET",
       "path": "/api/projections/totals/{id}",
       "status": 404,
@@ -685,7 +711,7 @@
       }
     },
     {
-      "seq": 56,
+      "seq": 58,
       "method": "POST",
       "path": "/api/employees/{id}/estimate",
       "status": 422,

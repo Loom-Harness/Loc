@@ -62,7 +62,7 @@
           "an operation's number no column can hold is a 422 and the row keeps its value": "POST .*/estimate → 500",
           "a document and an event log refuse it too": "POST .*/split → 500",
           "a command handler's and a workflow's number is refused the same": "POST .*/api/raise → 500",
-          "a folded projection keeps its last good row": "expected \"2.0\" to be 2"
+          "a folded projection keeps its last good row": "expected \"1.5\" to be 1.5"
         },
         "reason": "a frozen backend refuses the number with a 500: the database's error for a money past its column, the arithmetic's own for a division by zero; a folded projection also sends a `decimal` as a string (#8135)"
       }
