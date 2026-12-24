@@ -100,6 +100,7 @@ import type {
 } from "../ir/types/migrations-ir.js";
 import { directParentOf } from "../ir/util/containment-parent.js";
 import { contextDatabase, databasesOf } from "../ir/util/databases.js";
+import { onStoringEntities } from "../ir/util/index-column.js";
 import {
   isDiscriminatedTphBase,
   isTpcBase,
@@ -109,7 +110,6 @@ import {
   ownFieldsOf,
   ownUniqueKeysOf,
   rootBaseOf,
-  storingAggregates,
   tableOwnerName,
   tpcConcretesOf,
   tphConcretesOf,
@@ -5269,19 +5269,6 @@ function applyManualIndexes(tables: readonly TableShape[], specs: readonly Manua
     if (table.indexes.some((i) => i.name === name)) continue;
     table.indexes.push({ name, table: table.name, columns, unique: false });
   }
-}
-
-/** A manual index moved to the entities whose tables hold its columns
- *  (`storingAggregates`); one naming a contained part stays on the part. */
-function onStoringEntities(
-  specs: readonly ManualIndexIR[],
-  pool: readonly AggregateIR[],
-): ManualIndexIR[] {
-  return specs.flatMap((spec): ManualIndexIR[] => {
-    const agg = pool.find((a) => a.name === spec.entity);
-    if (!agg) return [spec];
-    return storingAggregates(agg, pool).map((a) => ({ ...spec, entity: a.name }));
-  });
 }
 
 /** Derived tenant read indexes (docs/tenancy.md): an aggregate whose generated
