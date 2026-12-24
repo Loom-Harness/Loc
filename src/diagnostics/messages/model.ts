@@ -129,6 +129,11 @@ export const messages = {
     `and the node, python and .NET classes put them all in one class body, where the second declaration ` +
     `hides or duplicates the first (TS2300 / CS0102). Rename one of them.`,
 
+  "loom.member-name-collision#part-parent": (p: { part: unknown }) =>
+    `entity part '${p.part}' already has a 'parentId': the reference back to its owning aggregate, the property over ` +
+    `its '<parent>_id' foreign key. A declared member of that name is a second column and a second property of it. ` +
+    `Rename it.`,
+
   // ----------------------------------------------------------------------
   // src/language/validators/generics.ts
   // ----------------------------------------------------------------------
