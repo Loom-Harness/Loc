@@ -1,0 +1,6 @@
+{
+  "kind": "flow-through",
+  "why": "The elixir LiveView listener reads the event's context from the listener itself (on Ctx.Event replaced the ui channel parameter); output for a rewritten model is unchanged",
+  "reviewUntil": "2027-01-21",
+  "hash": "9b6241aaefd454f0c05bdfb5a24cef7b03569bb4f74a47657f2e36edc28c0953"
+}

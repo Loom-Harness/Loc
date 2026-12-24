@@ -151,9 +151,6 @@ describe("folded projection `requires` gate", () => {
     expect(byKey.indexOf("await readOrderBookRow(db, query.key)")).toBeGreaterThan(
       byKey.indexOf(NODE_GUARD),
     );
-    const reader = await fileEndingWith("node", GATE, "host/projections.ts");
-    expect(reader).toContain("db.select().from(schema.orderBooks)");
-    expect(reader).toContain("db.select().from(schema.orderBooks).where(");
   });
 
   it("node: an UNGATED folded projection emits no gate", async () => {

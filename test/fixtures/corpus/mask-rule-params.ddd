@@ -10,11 +10,14 @@ system MaskRuleParams {
 
   subdomain Core {
     tenancy using Org
-    context Shop has handlers {
+    context Directory has handlers {
       aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Product is tenantOwned, optimisticallyConcurrent has crud {
+      policy { write Org requires currentUser.role == hr }
+    }
+    context Shop has handlers, multitenancy {
+      aggregate Product is optimisticallyConcurrent has crud {
         name: string
         price: int
         cost: int mask unless currentUser.role == hr
@@ -29,17 +32,17 @@ system MaskRuleParams {
           price := price - by
         }
       }
-      policy { write Org requires currentUser.role == hr }
     }
   }
 
   api ShopApi has routes(of: Core)
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
   resource shopState { for: Shop, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Shop]
-    dataSources: [shopState]
+    contexts: [Directory, Shop]
+    dataSources: [directoryState, shopState]
     serves: ShopApi
     port: 4000
     auth: required

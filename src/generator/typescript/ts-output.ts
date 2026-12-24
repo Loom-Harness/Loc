@@ -76,6 +76,13 @@ function assertAllowedImports(path: string, text: string): void {
 
 type Resolve = (module: string, path: string | undefined) => string;
 
+const VIRTUAL_IMPORT = /\bfrom "(~@[^"]*)"/;
+
+function assertNoVirtualModules(path: string, content: string): void {
+  const left = VIRTUAL_IMPORT.exec(content);
+  if (left) throw new Error(`${path}: the module '${left[1]}' was not resolved`);
+}
+
 /**
  * The node backend's output map: the write-once `EmissionSink`, with every
  * TypeScript module finalized as it is written — its `ref()` markers spelled
@@ -124,9 +131,11 @@ export class TsOutputMap extends EmissionSink {
     return spelling;
   }
 
-  /** Fail closed: no emitted file may carry an unresolved marker or slot. */
+  /** Fail closed: no emitted file may carry an unresolved marker, slot or
+   *  virtual module. */
   assertFinal(): this {
     for (const [path, content] of this) {
+      if (this.resolve && /\.tsx?$/.test(path)) assertNoVirtualModules(path, content);
       assertNoMarkers(path, content);
       assertNoSlots(path, content);
     }

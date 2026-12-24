@@ -510,7 +510,7 @@ policy {
 }
 ```
 
-An anonymous caller has no tenant, so in a tenant system such a route may not reach tenant-owned rows — its own aggregate's, or any its body reads or writes (`loom.anonymous-route-tenant-data`). A folded projection's rows are tenant-owned too, unless every event it folds belongs to no tenant: then its own route, and a projection over it, may be anonymous. The served OpenAPI document marks no security requirement on these routes. Rendered on `platform: node`; a frozen backend still signs the caller in on such a route (a known difference that fails closed: 401 for an anonymous caller).
+An anonymous caller has no tenant, so in a tenant system such a route may not reach tenant-owned rows — its own aggregate's, any its body reads or writes, or any written by a command its body sends (`loom.anonymous-route-tenant-data`). It may not start a workflow that keeps an instance either: an instance belongs to its starter's tenant. To take an anonymous request into a tenant, store it in a tenant-less aggregate and let a listener on its event bring it in ([how-do-i](../how-do-i.md)). A folded projection's rows are tenant-owned too, unless every event it folds belongs to no tenant: then its own route, and a projection over it, may be anonymous. The served OpenAPI document marks no security requirement on these routes. Rendered on `platform: node`; a frozen backend still signs the caller in on such a route (a known difference that fails closed: 401 for an anonymous caller).
 
 **No principal, no gate.** A `requires` gate (or a principal-reading lifecycle stamp such as `is attributed`'s `createdBy := currentUser`) on a deployable without `auth: required` would emit an unbound identifier and fail to compile — so it is caught first: `loom.guard-principal-without-auth` / `loom.stamp-principal-without-auth`.
 
@@ -1205,7 +1205,17 @@ A shared event is raised only by its timer, an operation of a shared aggregate, 
 
 ## `sensitive(...)` — field tagging
 
-A property carries `sensitive(tag, …)` (`pii`/`phi`/`cred`/`audited` by convention — any identifiers; multiple tags allowed) to declare it holds protected data. The tag redacts the auto-generated `inspect` form: the field prints as `<redacted>` in structural stringification, so it never lands in a log line or stack dump. It does not redact the wire, so a field a read serves must also say who reads it: `mask unless <predicate>` (redacted for every caller the predicate does not admit), or `internal` / `secret` (never served). A served tagged field with none of the three is `loom.sensitive-served-unmasked`. Every tag is a category the field's subdomain declares in its catalogue, `subdomain HR { sensitivity { pii, phi } … }` (blocks merge); an undeclared tag is `loom.sensitive-tag-unknown`. A tagged value never reaches a log line, a span or an audit row: an audit row keeps only the names of the tagged fields a command changed (the history shows such a change with no values), and a workflow routed by a tagged value — its routing key is logged — is `loom.sensitive-flow`.
+A property carries `sensitive(tag, …)` (`pii`/`phi`/`cred`/`audited` by convention — any identifiers; multiple tags allowed) to declare it holds protected data. The tag redacts the auto-generated `inspect` form: the field prints as `<redacted>` in structural stringification, so it never lands in a log line or stack dump. It does not redact the wire, so a field a read serves must also say who reads it: `mask unless <predicate>` (redacted for every caller the predicate does not admit), or `internal` / `secret` (never served). A served tagged field with none of the three is `loom.sensitive-served-unmasked`, at every depth: in a contained part, and in a value object, where the field that holds the object can carry the protection too. Every tag is a category the field's subdomain declares in its catalogue, `subdomain HR { sensitivity { pii, phi } … }` (blocks merge); an undeclared tag is `loom.sensitive-tag-unknown`. A tagged value never reaches a log line or a span. The audit trail records it in clear, behind `policy { read AuditEntry requires … }`. A workflow routed by a tagged value — its routing key is logged — is `loom.sensitive-flow`.
+
+The rule covers every row a caller can be shown, not only an aggregate's:
+
+| Tagged field of | What to declare |
+|---|---|
+| an aggregate, a contained part, a folded projection | `mask unless …`, `internal` or `secret` |
+| an event that is pushed to browsers, read from its stream, or read as a dead letter | `internal`: folds, reactions and other deployables still get the field, and all three leave it out. `mask unless …` shows it to the callers it admits in the stream and in a dead letter, never in a push. An event none of the three shows needs nothing |
+| a workflow's state | `internal` or `secret`: its reads apply no mask |
+| a query-time projection | nothing on the column: read it through a `join` of an aggregate that masks the field, or leave it out |
+| a record or value object a handler, a workflow or an operation answers with | nothing: a record takes no `mask unless`, `internal` or `secret`, and a gate on the handler does not count as one. Leave the field out, or answer the aggregate that masks it |
 
 ```ddd
 subdomain Support {

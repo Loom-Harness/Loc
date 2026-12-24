@@ -35,7 +35,7 @@ const frameworkClause = (frontend: string): string =>
 const provScaffoldSystem = (frontend: string): string => `
   system ProvDemo {
     subdomain Ordering {
-      context Ordering {
+      context Ordering has handlers {
         aggregate Order has crud {
           reference: string
           quantity: int
@@ -54,8 +54,9 @@ const provScaffoldSystem = (frontend: string): string => `
     ui Web has scaffold(subdomains: [Ordering]) { ${frameworkClause(frontend)} }
     storage primary { type: postgres }
     resource orderingState { for: Ordering, kind: state, use: primary }
+    api OrderingApi has routes(of: Ordering)
     deployable api {
-      platform: node, contexts: [Ordering], dataSources: [orderingState], port: 3000, serves: none
+      platform: node, contexts: [Ordering], dataSources: [orderingState], port: 3000, serves: OrderingApi
     }
     deployable web { platform: ${hostFor(frontend)}${designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
   }
@@ -95,7 +96,7 @@ describe("ProvenanceInfo — React renders a `<details>` disclosure over the lin
     expect(out).toContain(
       "total: z.object({ value: z.number().int(), lineage: provLineageSchema.nullish() }),",
     );
-    expect(web).not.toContain("total_provenance");
+    expect(web).not.toMatch(/total(_p|P)rovenance/);
   });
 
   it("renders the disclosure on the scaffolded detail page", async () => {
@@ -123,7 +124,7 @@ describe("ProvenanceInfo — Angular renders an `@if (…; as prov)` disclosure"
     // carrier is spelled inline on the field.
     expect(out).toContain("export interface ProvLineage {");
     expect(out).toContain("total: { value: number; lineage: ProvLineage | null };");
-    expect(web).not.toContain("total_provenance");
+    expect(web).not.toMatch(/total(_p|P)rovenance/);
   });
 });
 

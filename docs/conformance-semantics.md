@@ -1739,8 +1739,9 @@ the conforming backends, and the fix that established it.
   `datetime` in a provenance lineage and inside a channel (CloudEvents)
   envelope or realtime frame. The lineage half is booted by
   `corpus/provenance-money` on every backend. In the envelope, node
-  spells `time` canonically but still serializes a `datetime` in `data` and in
-  a realtime frame with `JSON.stringify` (`.000Z` on a whole second); python
+  spells `time` and a realtime frame's `datetime` and `money` as a REST read
+  does (`test/behavioral/realtime-tenant.mjs`), but still serializes a `datetime`
+  in the envelope's `data` with `JSON.stringify` (`.000Z` on a whole second); python
   spells all three through `iso()`; .NET spells all three through the same wire
   instant (`CanonicalInstant`); java spells all three through
   `javaInstantWire`; elixir spells the envelope `time` and a `datetime` in
@@ -2121,7 +2122,7 @@ the conforming backends, and the fix that established it.
 ### RS-47 · The generated `update` body is a JSON Merge Patch: an absent key keeps the stored value, `null` clears a `T?` field
 - **Guarantee.** The body of an aggregate's `update` operation that only assigns
   each parameter to the same-named field (`has crud` writes one) is a
-  [RFC 7396](https://www.rfc-editor.tenant/rfc/rfc7396) merge patch on every
+  [RFC 7396](https://www.rfc-editor.org/rfc/rfc7396) merge patch on every
   backend:
   - a key the body leaves out keeps the stored value;
   - `null` clears an optional (`T?`) field;

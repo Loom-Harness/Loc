@@ -104,6 +104,16 @@ interface Scan {
 /** Characters after which a `/` opens a regex literal, not a division. */
 const REGEX_AFTER = /(?:^|[(,=:[!&|?{};+]|\breturn)\s*$/;
 
+/** An import marker or slot (`_imports/`) that is still to be resolved.  The
+ *  module path it holds is text, not code. */
+const MARKER_OPEN = /[\uE000\uE002\uE004]/;
+
+/** Past the closing mark, the code point after the one at `from`. */
+function markerEnd(src: string, from: number): number {
+  const close = src.indexOf(String.fromCharCode(src.charCodeAt(from) + 1), from);
+  return close < 0 ? src.length : close + 1;
+}
+
 /** Bracket structure and identifiers of `src`, literals and comments skipped;
  *  the `${…}` parts of a template are code. */
 function scan(src: string): Scan {
@@ -174,6 +184,11 @@ function scan(src: string): Scan {
       }
       blank(i + 1, end);
       i = end + 1;
+    } else if (MARKER_OPEN.test(c)) {
+      // It stands for one word, a type's name for example.
+      const end = markerEnd(src, i);
+      code.fill("_", i, end);
+      i = end;
     } else if (c === "(" || c === "[" || c === "{") {
       open(c, i);
       i++;

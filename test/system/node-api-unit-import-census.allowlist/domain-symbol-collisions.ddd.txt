@@ -1,0 +1,3 @@
+domain-symbol-collisions.ddd d/providers-api/routes.ts host-schema host/schema
+domain-symbol-collisions.ddd d/providers-api/routes.ts repository providers/serviceProvider.repository
+domain-symbol-collisions.ddd d/providers-api/serviceProvider.routes.ts repository providers/serviceProvider.repository

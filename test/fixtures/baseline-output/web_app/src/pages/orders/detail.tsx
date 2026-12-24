@@ -1,13 +1,13 @@
 // Auto-generated.  Do not edit by hand.
 import { useParams, Link as RouterLink } from "react-router";
 import { AddLineOrderRequest, ConfirmOrderRequest, OrderResponse, UpdateOrderRequest, type AddLineOrderFormState, useAddLineOrder, useConfirmOrder, useUpdateOrder } from "../../api/order";
-import { useProductsOptions } from "../../api/product";
+import { useProductOptions } from "../../api/product";
 import { t } from "../../i18n";
 import { applyServerErrors } from "../../lib/apply-server-errors";
 import { fieldErrorText } from "../../lib/field-error";
 import { FormFailure } from "../../lib/form-failure";
 import { DateTimeValue, IdValue, KeyValueRow } from "../../lib/format";
-import { LoomRefLabel } from "../../lib/ref-label";
+import { RefLabel } from "../../lib/ref-label";
 import { zodResolver } from "../../lib/zod-resolver";
 import { Alert, Anchor, Badge, Breadcrumbs, Button, Card, Group, Select, Skeleton, Stack, Table, Text, TextInput, Title } from "@mantine/core";
 import { modals } from "@mantine/modals";
@@ -23,7 +23,7 @@ function openAddLineModal(mut: ReturnType<typeof useAddLineOrder>): void {
 }
 
 function AddLineForm({ mut, onClose }: { mut: ReturnType<typeof useAddLineOrder>; onClose: () => void }) {
-  const products = useProductsOptions();
+  const products = useProductOptions();
   const { handleSubmit, setError, control, formState: { errors } } = useForm<AddLineOrderFormState, unknown, AddLineOrderRequest>({
     resolver: zodResolver(AddLineOrderRequest),
     defaultValues: { productId: "", qty: 0 },
@@ -31,9 +31,9 @@ function AddLineForm({ mut, onClose }: { mut: ReturnType<typeof useAddLineOrder>
   return (
     <form
       data-testid="orders-op-addLine-form"
-      onSubmit={handleSubmit(async (vals) => {
+      onSubmit={handleSubmit(async (values) => {
         try {
-          await mut.mutateAsync(vals);
+          await mut.mutateAsync(values);
           notifications.show({ color: "green", message: t("chrome.operationSucceeded.addLine", "Add Line succeeded") });
           onClose();
         } catch (e) {
@@ -83,9 +83,9 @@ function ConfirmForm({ mut, onClose }: { mut: ReturnType<typeof useConfirmOrder>
   return (
     <form
       data-testid="orders-op-confirm-form"
-      onSubmit={handleSubmit(async (vals) => {
+      onSubmit={handleSubmit(async (values) => {
         try {
-          await mut.mutateAsync(vals);
+          await mut.mutateAsync(values);
           notifications.show({ color: "green", message: t("chrome.operationSucceeded.confirm", "Confirm succeeded") });
           onClose();
         } catch (e) {
@@ -120,9 +120,9 @@ function UpdateForm({ mut, record, onClose }: { mut: ReturnType<typeof useUpdate
   return (
     <form
       data-testid="orders-op-update-form"
-      onSubmit={handleSubmit(async (vals) => {
+      onSubmit={handleSubmit(async (values) => {
         try {
-          await mut.mutateAsync(vals);
+          await mut.mutateAsync(values);
           notifications.show({ color: "green", message: t("chrome.operationSucceeded.update", "Update succeeded") });
           onClose();
         } catch (e) {
@@ -203,7 +203,7 @@ export default function OrderDetail() {
                   <Table.Tbody>
                     { order.data.lines.map((row, idx) => (
                       <Table.Tr key={ idx }>
-                        <Table.Td><RouterLink to={`/products/${ row.productId }`}><LoomRefLabel path="/products/" id={ row.productId }><IdValue id={ row.productId } /></LoomRefLabel></RouterLink></Table.Td>
+                        <Table.Td><RouterLink to={`/products/${ row.productId }`}><RefLabel path="/products/" id={ row.productId }><IdValue id={ row.productId } /></RefLabel></RouterLink></Table.Td>
                         <Table.Td><Text>{row.quantity}</Text></Table.Td>
                       </Table.Tr>
                     )) }

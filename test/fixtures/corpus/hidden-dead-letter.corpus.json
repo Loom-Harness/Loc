@@ -1,0 +1,67 @@
+{
+  "title": "a dead letter's stored event leaves out the event's `internal` and `secret` fields, and a redriven one reaches its reaction with both",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "note": "a frozen target serves every field of an event and refuses the model",
+  "typing": {
+    "unknown{unresolved-name}": {
+      "n": 2,
+      "why": "`expect(settle).toPark()` and a bare `settle`: statement words, not values — lowering reads them off the syntax, and the pass finds no `settle` in scope"
+    }
+  },
+  "authzLadder": {
+    "//": "The dead-letter gates admit only an `operator`; neither harness principal is one, so both arms are refused.  No gate reads a row, so the seeded note's id addresses the by-id routes.",
+    "seed": {
+      "path": "/api/notes",
+      "body": {
+        "text": "ladder"
+      }
+    },
+    "gated": [
+      {
+        "label": "a caller who is no operator cannot list the dead letters",
+        "method": "GET",
+        "path": "/api/dead_letters"
+      },
+      {
+        "label": "a caller who is no operator cannot read a dead letter",
+        "method": "GET",
+        "path": "/api/dead_letters/{id}"
+      },
+      {
+        "label": "a caller who is no operator cannot retry a dead letter",
+        "method": "POST",
+        "path": "/api/dead_letters/{id}/retry"
+      },
+      {
+        "label": "a caller who is no operator cannot discard a dead letter",
+        "method": "POST",
+        "path": "/api/dead_letters/{id}/discard"
+      },
+      {
+        "label": "a caller who is no operator cannot read the dead letters through the handler",
+        "method": "GET",
+        "path": "/api/stuck"
+      },
+      {
+        "label": "a caller who is no operator cannot redrive one through the handler",
+        "method": "POST",
+        "path": "/api/redrive/{id}"
+      }
+    ],
+    "arms": {
+      "anonymous": null,
+      "unauthorized": 403,
+      "authorized": 403
+    },
+    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  }
+}

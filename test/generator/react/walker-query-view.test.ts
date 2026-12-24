@@ -64,13 +64,13 @@ describe("QueryView macro", () => {
         data:    rows => Table { rows: rows, Column { "ID", o => o.id } }
       }`),
     );
-    const tsx = files.get("web/src/pages/orders_list.tsx")!;
+    const tsx = files.get("web/src/pages/orders-list.tsx")!;
     expect(tsx).toBeDefined();
-    expect(tsx).toMatch(/import \{ useAllOrders \} from "\.\.\/api\/order"/);
+    expect(tsx).toMatch(/import \{ useOrderList \} from "\.\.\/api\/order"/);
     // `.all` is paged, and a bare `Table` over a paged read is auto-upgraded to
     // server paging — so the hook carries the page/sort bag the pager drives.
     expect(tsx).toMatch(
-      /const orders = useAllOrders\(\{ page: pageNum, pageSize: \d+, sort: sortKey, dir: sortDir \}\)/,
+      /const orders = useOrderList\(\{ page: pageNum, pageSize: \d+, sort: sortKey, dir: sortDir \}\)/,
     );
     expect(tsx).toMatch(/\{ orders\.isLoading && \(/);
     expect(tsx).toMatch(/\{ orders\.isError && \(/);
@@ -88,7 +88,7 @@ describe("QueryView macro", () => {
         data:    rows => Empty { "placeholder" }
       }`),
     );
-    const tsx = files.get("web/src/pages/orders_list.tsx")!;
+    const tsx = files.get("web/src/pages/orders-list.tsx")!;
     // The loading branch ends up wrapped in the conditional guard;
     // assert the Skeleton stack is present inside it.
     expect(tsx).toMatch(/orders\.isLoading && \([\s\S]*?Array\.from\(\{ length: 5 \}\)/);
@@ -108,7 +108,7 @@ describe("QueryView macro", () => {
         }
       }`),
     );
-    const tsx = files.get("web/src/pages/orders_list.tsx")!;
+    const tsx = files.get("web/src/pages/orders-list.tsx")!;
     // `rows` in `Table { rows: rows, ... }` resolves to `orders.data`.
     expect(tsx).toMatch(
       /orders\.data && orders\.data\.items\.length > 0 && \([\s\S]*orders\.data\.items\.map\(\(row\) => \(/,
@@ -132,7 +132,7 @@ describe("QueryView macro", () => {
         }
       }`),
     );
-    const tsx = files.get("web/src/pages/orders_list.tsx")!;
+    const tsx = files.get("web/src/pages/orders-list.tsx")!;
     // Fragment opens immediately after Heading.
     expect(tsx).toMatch(/<Title order=\{2\}>\{t\("[^"]*", "Orders"\)\}<\/Title>[\s\S]*<>/);
     // Fragment closes before Stack closes.
@@ -160,7 +160,7 @@ describe("QueryView macro", () => {
         }
       }`),
     );
-    const tsx = files.get("web/src/pages/orders_list.tsx")!;
+    const tsx = files.get("web/src/pages/orders-list.tsx")!;
     expect(tsx).toContain("{orders.data.total}");
     expect(tsx).not.toContain("orders.data.items.total");
     // The unwrap the metadata read is threading around is still in force.
@@ -183,7 +183,7 @@ describe("QueryView macro", () => {
         }
       }`),
     );
-    const tsx = files.get("web/src/pages/orders_list.tsx")!;
+    const tsx = files.get("web/src/pages/orders-list.tsx")!;
     expect(tsx).toContain("{orders.data.pageSize}");
     expect(tsx).toContain("{orders.data.totalPages}");
   });
@@ -220,7 +220,7 @@ describe("QueryView macro", () => {
         }
       }`),
     );
-    const tsx = files.get("web/src/pages/orders_list.tsx")!;
+    const tsx = files.get("web/src/pages/orders-list.tsx")!;
     expect(tsx).toContain("{orders.data.total}");
     expect(tsx).toMatch(/orders\.data\.items\.map\(\(row\) => \(/);
   });
@@ -249,7 +249,7 @@ describe("QueryView macro", () => {
         }
       }`),
     );
-    const tsx = files.get("web/src/pages/orders_list.tsx")!;
+    const tsx = files.get("web/src/pages/orders-list.tsx")!;
     // Outer: the metadata read still re-roots onto the list query's envelope.
     expect(tsx).toContain("{orders.data.total}");
     // Inner: `rows` is the byId record, untouched by the outer binding.
@@ -272,7 +272,7 @@ describe("QueryView macro", () => {
         data:    rec => Text { rec.status }
       }`),
     );
-    const tsx = files.get("web/src/pages/orders_list.tsx")!;
+    const tsx = files.get("web/src/pages/orders-list.tsx")!;
     // Presence/absence of the record, never `.length` of it — `.length` of one
     // record is `undefined`, so both collection guards would be false and the
     // page would render blank.
@@ -293,7 +293,7 @@ describe("QueryView macro", () => {
       "with no `of:` nothing types the `data:` lambda's parameter, so the model is refused " +
         "(`loom.unresolved-type`); the subject is that the emitter still degrades visibly",
     );
-    const tsx = files.get("web/src/pages/orders_list.tsx")!;
+    const tsx = files.get("web/src/pages/orders-list.tsx")!;
     expect(tsx).toMatch(
       /\{\/\* loom:unrendered \[loom\.page-primitive-arg-missing\] QueryView: missing 'of:' query expression \*\/\}/,
     );

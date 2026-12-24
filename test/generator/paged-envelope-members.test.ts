@@ -76,7 +76,7 @@ async function pageSource(framework: string, explicitPaged: boolean): Promise<st
       // `+page.svelte`, or Feliz's single `App.fs` for the whole ui.
       (/\/pages?\//.test(p) || /\+page\./.test(p) || p.endsWith("App.fs")) &&
       /\.(tsx|vue|svelte|dart|fs|ts)$/.test(p) &&
-      /products\b|productAll|AllProducts/.test(src),
+      /products\b|productAll|productList|ProductList/.test(src),
   );
   if (!hit) throw new Error(`no ${framework} page source found among: ${[...files.keys()]}`);
   return hit[1];
@@ -87,9 +87,9 @@ describe("paged envelope — page metadata off the QueryView binding", () => {
   // rows expression differs per mode; `total` must not.
   const expected: Record<string, (m: string) => string> = {
     react: (m) => `products.data.${m}`,
-    vue: (m) => `productAll.data.${m}`,
-    svelte: (m) => `productAll.data.${m}`,
-    angular: (m) => `productAll.data()!.${m}`,
+    vue: (m) => `productList.data.${m}`,
+    svelte: (m) => `productList.data.${m}`,
+    angular: (m) => `productList.data()!.${m}`,
     feliz: (m) => `model.AllProductsPageMeta.${m[0]!.toUpperCase()}${m.slice(1)}`,
     flutter: (m) => `productAll.${m}`,
   };

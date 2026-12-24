@@ -39,6 +39,7 @@ import {
 import type { BoundedContextIR } from "../../../src/ir/types/loom-ir.js";
 import { isQueryTimeProjection, isSingletonProjection } from "../../../src/ir/types/loom-ir.js";
 import { buildLoomModel } from "../../_helpers/index.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 // One context, five projections — every flavour the predicate must sort:
 //
@@ -102,7 +103,7 @@ interface Fixture {
 
 async function fixture(): Promise<Fixture> {
   const model = await buildLoomModel(SRC);
-  const sys = model.systems[0]!;
+  const sys = theSystem(model);
   const ctx = sys.subdomains.flatMap((s) => s.contexts).find((c) => c.name === "Orders");
   if (!ctx) throw new Error("fixture emitted no Orders context");
   const contract = buildFrontendContract(model, sys);
@@ -194,7 +195,7 @@ describe("buildProjectionsApiModule — one hook per readable projection", () =>
   it("parses the response at the boundary, per hook", async () => {
     const module = await ordersModule();
     for (const name of ["SalesTotals", "SalesByStatus", "BigOrders"]) {
-      expect(module).toContain(`return ${name}Response.parse(r);`);
+      expect(module).toContain(`return ${name}Response.parse(response);`);
     }
   });
 
