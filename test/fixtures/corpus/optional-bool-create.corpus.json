@@ -1,0 +1,8 @@
+{
+  "title": "an optional `bool?` a create leaves out is stored as null, through the derived create and a handler's factory; a `T?` read's miss answers 404 and a taken `unique` key 409",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "note": "node only: the request schemas of the frozen backends are not re-checked for `bool?`"
+}

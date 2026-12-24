@@ -189,6 +189,7 @@ export { type ByIdLoadScopes, byIdLoadScope } from "./load-scope.js";
 export {
   type MembershipRolePlan,
   membershipAdmitsSwitch,
+  membershipFeedRoutes,
   membershipRole,
   membershipRoleExemptRoutes,
   orglessEntryRoutes,
@@ -227,10 +228,12 @@ export {
   assignsFoldKey,
   type FoldRowSeed,
   type FoldRowZero,
+  type FoldStart,
   type FoldStep,
   foldRowHoldsValue,
   foldRowSeeds,
   foldRowUnseeded,
+  foldStart,
   foldSteps,
   foldsDedupe,
 } from "./projection-fold.js";

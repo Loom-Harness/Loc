@@ -1,0 +1,21 @@
+{
+  "title": "a field of a `persistedAs: eventLog` aggregate starts at its default, `null` or its type's zero, and an applier's `+=` / `-=` on a number is arithmetic",
+  "doc": "workflow",
+  "backends": [
+    "node"
+  ],
+  "note": "node only: on the frozen backends a field of an event-sourced aggregate is unset until assigned (#7803)",
+  "typing": {
+    "ir-differs": {
+      "n": 1,
+      "why": "the bare `null` of the gate `note == null`: the pass types it never?, the IR's untyped null literal carries the string placeholder"
+    }
+  },
+  "apiCaller": {
+    "uncalled": {
+      "route:GET /api/tallies/{id}/can_add": "gateProbe",
+      "route:GET /api/tallies/{id}/can_shut": "gateProbe",
+      "route:GET /api/tallies/{id}/events": "eventStream"
+    }
+  }
+}

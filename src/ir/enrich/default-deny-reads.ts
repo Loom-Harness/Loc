@@ -1,7 +1,9 @@
 // Phase ⑥ — the compiler-derived reads fail CLOSED under `denyByDefault`,
 // and a built-in aggregate's reads and operations fail closed under
 // every enforcement: reads until a `read` line gates them, operations until a
-// `write` line does.
+// `write` line does.  So do the READS of the erasure request a `membership
+// using` entry writes: its rows are shared data, one per person who asked to be
+// erased, across every tenant.  Its create keeps its own gate.
 //
 // Every concrete aggregate serves a list read (`GET /<aggs>`, backed by the
 // repository find `all` — usually the one `ensureFindAll` injects) and a by-id
@@ -25,6 +27,7 @@
 
 import type { EnrichedSubdomainIR, QueryHandlerIR, SystemIR } from "../types/loom-ir.js";
 import { type HandlerActionContext, handlerAction } from "../util/handler-action.js";
+import { writtenByMembershipEntry } from "../util/membership-aggregate.js";
 import { DEFAULT_DENY_GATE, defaultDenyGuardedContexts } from "../util/read-gates.js";
 import { applyPolicyWriteGates } from "./policy-write-gates.js";
 
@@ -34,10 +37,14 @@ export function applyDefaultDenyReads(m: EnrichedSubdomainIR, sys: SystemIR): En
     ...m,
     contexts: m.contexts.map((c) => {
       // A built-in is refused until a `policy` line gates it, whatever the
-      // enforcement.
+      // enforcement; the membership erasure request's reads are too.
       const builtins = new Set(c.aggregates.filter((a) => a.builtin).map((a) => a.name));
+      const closedReads = new Set([
+        ...builtins,
+        ...c.aggregates.filter(writtenByMembershipEntry).map((a) => a.name),
+      ]);
       const denies = (aggregateName: string): boolean =>
-        guarded.has(c.name) || builtins.has(aggregateName);
+        guarded.has(c.name) || closedReads.has(aggregateName);
       if (!c.repositories.some((r) => denies(r.aggregateName))) return c;
       // An author's `write` line is already on the operations; a built-in
       // without one takes the deny gate on each of them.

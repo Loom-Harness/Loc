@@ -6,7 +6,8 @@
 //   - `Member` is the membership aggregate; its `name` and `email` are masked
 //     from a caller without an email (`MemberProfileReader`).
 //   - `Org` is the flat registry: `A1`, `A2` and `B1` are three tenants.  A caller
-//     with the `staff` claim reads every tenant, so may switch into any; a switch
+//     with the `staff` claim, or of the support tenant `C1`, reads every tenant, so
+//     may switch into any (an event's cause keeps its tenant, not `staff`); a switch
 //     to a tenant other than its home tenant needs a reason (unless a membership
 //     admits it) and leaves an `AccessRecord` in the operating tenant.
 //   - A caller with an active membership in a tenant may switch into it whatever
@@ -16,6 +17,10 @@
 //     `SweepLoaded`, whose account is loaded ahead of the Janitor's block.
 //     `SweepChanged` changes the account as the caller first.
 //   - `ChangeElsewhere` changes an account, then again in another tenant.
+//   - `OpenElsewhere` creates an account in another tenant (`with currentTenant`).
+//   - `Board.announce` raises a shared event, whose reaction opens an account in the
+//     tenant it names.
+//   - `RelabelAsCause` changes an account as the cause of the running command.
 //
 // Not a corpus `test e2e`: the pseudonym arm needs the `x-tenant-context` and
 // `x-access-reason` headers, which that vocabulary cannot send.
@@ -83,7 +88,33 @@ system HistoryActors {
         with currentTenant = cmd.tenant { a.relabel(cmd.then) }
         return 1
       }
-
+      command OpenElsewhere { tenant: string  label: string }
+      commandHandler OpenElsewhereHandler(cmd: OpenElsewhere): int {
+        with currentTenant = cmd.tenant { let a = Account.create(label: cmd.label) }
+        return 1
+      }
+      // Shared data: a board belongs to no tenant, nor does what it announces, so
+      // the reaction enters the tenant the event names.
+      aggregate Board is optimisticallyConcurrent has crud {
+        title: string
+        operation announce(tenant: string, label: string) {
+          emit Announced { tenant: tenant, label: label }
+        }
+      }
+      event Announced { tenant: string  label: string }
+      workflow openAnnounced {
+        on(e: Announced) {
+          with currentTenant = e.tenant { send CreateAccountCommand { label: e.label } }
+        }
+      }
+      command RelabelAsCause { account: Account id  label: string }
+      commandHandler RelabelAsCauseHandler(cmd: RelabelAsCause): int {
+        with currentUser = cause {
+          let a = Account.get(cmd.account)
+          a.relabel(cmd.label)
+        }
+        return 1
+      }
 
       seed default raw {
         Org { id: "a0000000-0000-4000-8000-000000000001", name: "A1" }
@@ -98,11 +129,12 @@ system HistoryActors {
         Member { id: "00000000-0000-4000-8000-0000000000a7", tenantId: "a0000000-0000-4000-8000-000000000001", user: "vera", role: "clerk", name: "Vera Viewer", status: "active" }
         Member { id: "00000000-0000-4000-8000-0000000000a8", tenantId: "a0000000-0000-4000-8000-000000000001", user: "bea", role: "clerk", name: "Bea Guest", status: "active" }
         Member { id: "00000000-0000-4000-8000-0000000000a9", tenantId: "a0000000-0000-4000-8000-000000000001", user: "lea", role: "clerk", name: "Lea Left", status: "left" }
+        Member { id: "00000000-0000-4000-8000-0000000000b1", tenantId: "b0000000-0000-4000-8000-000000000001", user: "olga-91c", role: "clerk", name: "Olga Other", status: "active" }
       }
 
       policy {
         write Org requires currentUser.tenantId == "root"
-        allow on Org when currentUser.staff == true
+        allow on Org when currentUser.staff == true || currentUser.tenantId == "c0000000-0000-4000-8000-000000000001"
         read AccessRecord requires currentUser.role == admin
         read AuditEntry requires currentUser.id != ""
       }
@@ -114,6 +146,8 @@ system HistoryActors {
     route POST "/sweep-changed" send People.SweepChanged
     route POST "/sweep-turns" send People.SweepTurns
     route POST "/change-elsewhere" send People.ChangeElsewhere
+    route POST "/open-elsewhere" send People.OpenElsewhere
+    route POST "/relabel-as-cause" send People.RelabelAsCause
   }
   storage primary { type: postgres }
   resource state { for: People, kind: state, use: primary }
@@ -132,6 +166,8 @@ language Domain {
   term Org { plural: Orgs }
   term Member { plural: Members }
   term Account { plural: Accounts }
+  term Board { plural: Boards }
+  term openAnnounced { plural: openAnnounceds }
   term MemberErasure { plural: MemberErasures }
   term MemberEraseEverywhere { plural: MemberEraseEverywheres }
 }

@@ -9,7 +9,9 @@ import {
   nodeDevClaimFields,
 } from "../../../generator/_auth/dev-claims.js";
 import { devStubIdExpr } from "../../../generator/_auth/dev-stub-id.js";
-import { jsGlobal } from "../../../generator/_imports/ts.js";
+import { ref } from "../../../generator/_imports/symbol.js";
+import { jsGlobal, tsNamed } from "../../../generator/_imports/ts.js";
+import { kitFile } from "../../../generator/_kit/kit.js";
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { renderPrincipalCopyModule } from "../../../generator/typescript/emit/audit-history.js";
 import {
@@ -34,7 +36,11 @@ import {
   membershipAdmitsSwitch,
   membershipRole,
 } from "../../../ir/plan/membership-role.js";
-import { principalCopy } from "../../../ir/plan/principal-copy.js";
+import {
+  copiesHomeOrg,
+  copiesOperatingTenant,
+  principalCopy,
+} from "../../../ir/plan/principal-copy.js";
 import {
   type ServicePrincipalPlan,
   servicePrincipals,
@@ -119,6 +125,9 @@ export function emitAuthFiles(
   /** Wire paths of the link-only routes, which read the tenant from the query
    *  (`linkOnlyRoutes`, `src/ir/plan/link-tenant.ts`). */
   linkPaths: readonly string[] = [],
+  /** `METHOD /path` of the caller's own memberships feed, which binds pending
+   *  invites whether or not the caller is a member (`membershipFeedRoutes`). */
+  membershipFeed: readonly string[] = [],
 ): void {
   if (!sys.user) return;
   const membership = membershipRole(sys) !== undefined;
@@ -151,10 +160,16 @@ export function emitAuthFiles(
       membershipAdmitsSwitch(sys, hostedContextNames) !== undefined,
       effectivePermissions(sys),
       membershipRole(sys)?.bind,
-      { list: servicePrincipals(sys), used: usesWithUser(sys) },
+      {
+        list: servicePrincipals(sys),
+        used: usesWithUser(sys),
+        keepsHome: copiesHomeOrg(principalCopy(sys)),
+        entersTenants: copiesOperatingTenant(principalCopy(sys)),
+      },
       systemHasCrossOrgEmits(sys),
       closable ? orgless : undefined,
       tenantSource?.kind === "path" ? [] : linkPaths,
+      membershipFeed,
     ),
   );
   out.set(
@@ -171,6 +186,8 @@ export function emitAuthFiles(
   // backend has auth — the frontend `auth: ui` guard probes `/auth/me`,
   // which works for both the OIDC verifier and the dev stub.
   out.set(authFile("handshake"), renderHandshake(sys.user, oidc, membership));
+  // Only the OIDC sign-in issues a cookie, so only it needs the origin check.
+  if (oidc) out.set(authFile("cookie-origin"), kitFile("node", authFile("cookie-origin")));
   if (oidc) out.set(authFile("oidc"), renderOidcVerifier(sys.user, oidc, usesTestClock(sys)));
   // The dev stub gets its own module for the same reason the OIDC verifier
   // does: anything that boots this project WITHOUT running `index.ts` — the
@@ -654,6 +671,7 @@ function renderMiddleware(
    *  routes that enter no tenant. */
   closedOrgless: readonly string[] | undefined,
   linkPaths: readonly string[],
+  membershipFeed: readonly string[],
 ): string {
   const tenantContext = plan.gate;
   const host = !!plan.registry;
@@ -951,6 +969,10 @@ function malformedDevClaims(c: Context, detail: string) {
  *  session probe \`/api/auth/me\`. */
 export const MEMBERSHIP_ROLE_EXEMPT_ROUTES: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify(membershipExempt)});
 
+/** The caller's own memberships feed: it binds their pending invites in every
+ *  tenant, whether or not they are a member of the operating one. */
+export const MEMBERSHIP_FEED_ROUTES: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify(membershipFeed)});
+
 /** The membership read, bound to the database by \`createApp\`: the role of
  *  \`userId\`'s active membership in \`tenant\` (the request's operating tenant), or null. */
 export interface MembershipRoles {
@@ -991,9 +1013,13 @@ export function membershipRoleMiddleware(roles: MembershipRoles) {
     }
     const org = ${membershipOrgExpr};
     let role = user.isSystem === true || org === "" ? null : await roles.roleOf(String(user.${membershipIdField}), org);
-    // The miss path binds the caller's pending invites first: a verified
-    // e-mail claims every invited row addressed to it, in every tenant.
-    if (role === null && user.isSystem !== true && user.${bindEmail} != null && user.${bindVerified} === true) {
+    // The miss path binds the caller's pending invites first, and so does the
+    // own-memberships feed: a verified e-mail claims the invited rows addressed
+    // to it, one per tenant where the caller is not already active.
+    const feed = matchedRoutes(c).some(
+      (r) => r.method !== "ALL" && MEMBERSHIP_FEED_ROUTES.has(routeKey(r.method, r.path)),
+    );
+    if ((role === null || feed) && user.isSystem !== true && user.${bindEmail} != null && user.${bindVerified} === true) {
       await roles.bind(String(user.${membershipIdField}), String(user.${bindEmail}), ${bindName});
       if (org !== "") role = await roles.roleOf(String(user.${membershipIdField}), org);
     }
@@ -1320,11 +1346,27 @@ function renderSystemPrincipal(
     "  sentFrom?: string | null;",
     "}",
     "",
-    "/** The ambient frame's event origin — null outside any principal (a timer",
-    " *  tick, boot).  A system principal propagates its own origin, so an event",
+    "/** The tenant each `with currentTenant = …` frame was entered from, by the",
+    " *  frame's principal: what the frame raises crosses from there. */",
+    "const sendingOrg = new WeakMap<object, string | null>();",
+    "",
+    "/** The origin of what the ambient frame raises, as its delivery may carry it —",
+    " *  null outside any principal (a timer tick, boot).  A frame that entered",
+    " *  another tenant raises there on behalf of the one it came from, so the user",
+    " *  stays behind (`deliveredInto`), however the event is raised: by an `emit` or",
+    " *  by a save.  A system principal propagates its own origin, so an event",
     " *  a reactor raises keeps the first user as `causedBy` (none after a",
     " *  delivery between orgs) and the tenant a delivery was sent from. */",
     "export function currentEventOrigin(): EventOrigin | null {",
+    "  const origin = frameOrigin();",
+    "  if (origin === null || origin.tenant === null) return origin;",
+    "  const from = sendingOrg.get(requestContext()?.currentUser as object) ?? null;",
+    "  return deliveredInto(origin, from, origin.tenant);",
+    "}",
+    "",
+    "/** Who the ambient frame runs for, the user included: what `causedBy`, a",
+    " *  `with currentUser = cause` block and an audit line read.  Never put on an event. */",
+    "function frameOrigin(): EventOrigin | null {",
     "  const user = (requestContext()?.currentUser ?? null) as User | null;",
     "  if (user === null) return null;",
     "  return {",
@@ -1416,8 +1458,8 @@ function renderSystemPrincipal(
     "",
     "/** `with currentTenant = x { … }`: run `fn` in a frame whose",
     " *  operating tenant is `x`.  The caller stays the caller — nothing becomes the",
-    " *  system principal and the frame keeps its `causedBy`; a system principal",
-    " *  (a reactor, a timer tick) stays one, now in `x`.  An event the frame",
+    " *  system principal; a system principal (a reactor, a timer tick) stays one, now",
+    " *  in `x`, and keeps its cause only when they worked in `x`.  An event the frame",
     " *  raises in `x` on behalf of another tenant reaches `x` without the user",
     " *  (`raiseInFrame`).  Inside the frame filters,",
     " *  stamps, gates, masks and emits read `x`, and `currentUser.role` is the",
@@ -1448,13 +1490,20 @@ function renderSystemPrincipal(
       : []),
     "  const ctx = requestContext();",
     "  const user = (ctx?.currentUser ?? null) as User | null;",
-    "  const before = currentEventOrigin();",
+    "  const before = frameOrigin();",
     "  const causedBy = before?.causedBy ?? null;",
     "  let next: User;",
     "  if (user === null || user.isSystem) {",
-    "    next = systemPrincipalFor({ tenant: target, causedBy, cause: before?.cause ?? null });",
+    principals.entersTenants
+      ? `    next = systemPrincipalFor({ tenant: target, ...${copyFn("enteringCause")}(before, before?.tenant ?? null, target) });`
+      : "    next = systemPrincipalFor({ tenant: target, causedBy, cause: before?.cause ?? null });",
     "  } else {",
     `    next = { ...user${tenantClaim ? `, ${snakeToCamel(tenantClaim)}: target as unknown as UserClaims["${snakeToCamel(tenantClaim)}"]` : ""}${tenantContext ? ", operatingTenant: target" : ""} };`,
+    ...(principals.keepsHome
+      ? [
+          `    ${copyFn("keepHomeOrg")}(next, ${copyFn("homeOrgOf")}(user as unknown as Record<string, unknown>));`,
+        ]
+      : []),
     ...(idField
       ? [
           principals.list.length > 0
@@ -1478,9 +1527,11 @@ function renderSystemPrincipal(
     '    { event: "tenant-override", provider: "currentTenant", value: target, site: entry.site, fromOrgless: before?.tenant == null, causedBy },',
     '    "tenant override",',
     "  );",
-    ...(crossOrg ? ["  sendingOrg.set(next, before?.tenant ?? null);"] : []),
+    "  sendingOrg.set(next, before?.tenant ?? null);",
     "  if (ctx === undefined || ctx === null) return runAsEventOrigin({ tenant: target, causedBy }, () => fn(next));",
-    "  return requestContextStore.run({ ...ctx, currentUser: next }, () => fn(next));",
+    principals.entersTenants
+      ? "  return requestContextStore.run({ ...ctx, currentUser: next, actorId: next.isSystem ? (next.causedBy ?? null) : ctx.actorId }, () => fn(next));"
+      : "  return requestContextStore.run({ ...ctx, currentUser: next }, () => fn(next));",
     "}",
     ...renderRunAsPrincipal(user, grants, principals, plan.registry ? { tenantClaim } : undefined),
     ...(crossOrg ? renderCrossOrgEmit(closable) : []),
@@ -1500,6 +1551,8 @@ function renderSystemPrincipal(
     "}",
   );
 }
+
+const copyFn = (name: string): string => ref(tsNamed(authModule("principal-copy"), name));
 
 /** The EMPTY value of one claim on the system principal: the zero of its
  *  type, never a value a gate would read as a grant. */
@@ -1777,6 +1830,9 @@ export const oidcVerifier = async (req: Request): Promise<UserClaims | null> => 
           "{ ...VERIFY_OPTIONS, currentDate: realNow() }"
         : "VERIFY_OPTIONS"
     });
+    // An ID token says who signed in, to the app that asked; it is not a
+    // credential for this api, even when its audience matches.
+    if (payload.typ === "ID") throw new Error("an ID token is not an access token");
     return toUser(payload);
   } catch (err) {
     // A rejected token is a 401, never a 500 — but say WHY at debug, so a
@@ -1862,7 +1918,7 @@ ${meRoute}
     ? `const CLIENT_SECRET = ${authValueExpr(auth.oidc.clientSecret)};\n`
     : "";
   const secretBodyLine = hasSecret ? '\n    body.set("client_secret", CLIENT_SECRET);' : "";
-  const refreshSecretLine = hasSecret ? '\n    body.set("client_secret", CLIENT_SECRET);' : "";
+  const refreshSecretLine = hasSecret ? '\n  body.set("client_secret", CLIENT_SECRET);' : "";
   const scopes = (auth.oidc.scopes.length ? auth.oidc.scopes : ["openid"]).join(" ");
   // `offline_access` asks the IdP for a refresh token; add it (idempotently)
   // so the /refresh rotation below has something to rotate.  Confidential and
@@ -1875,6 +1931,7 @@ ${meRoute}
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { type Context, Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import { requestLog } from "${obsModule("als")}";
 
 const ISSUER = ${issuerExpr};
 const CLIENT_ID = ${clientIdExpr};
@@ -1913,6 +1970,7 @@ const COOKIE = { httpOnly: true, secure: SECURE_TRANSPORT, sameSite: "Lax", path
 interface Endpoints {
   authorization_endpoint: string;
   token_endpoint: string;
+  revocation_endpoint?: string;
 }
 
 // Only a SUCCESSFUL discovery is cached: a sign-in that raced the IdP's boot
@@ -1952,6 +2010,60 @@ interface TokenResponse {
 function storeTokens(c: Context, tokens: TokenResponse): void {
   setCookie(c, "session", tokens.access_token, COOKIE);
   if (tokens.refresh_token) setCookie(c, "refresh", tokens.refresh_token, COOKIE);
+}
+
+/** Redeem a refresh token; null when the IdP refuses it. */
+async function redeem(refresh: string): Promise<TokenResponse | null> {
+  const { token_endpoint } = await disco();
+  const body = new URLSearchParams({
+    grant_type: "refresh_token",
+    refresh_token: refresh,
+    client_id: CLIENT_ID,
+  });${refreshSecretLine}
+  const res = await fetch(token_endpoint, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body,
+  });
+  return res.ok ? ((await res.json()) as TokenResponse) : null;
+}
+
+/** The exchanges under way, by refresh token.  Tabs share the cookie, so two of
+ *  them can ask with the same token at once; it is good for one exchange, and
+ *  both get its answer. */
+const refreshing = new Map<string, Promise<TokenResponse | null>>();
+
+/** How long sign-out waits for the IdP. */
+const REVOKE_TIMEOUT_MS = 2000;
+
+/** Revoke a refresh token (RFC 7009) where the IdP offers it.  Never throws and
+ *  never waits longer than the timeout: sign-out goes ahead either way. */
+async function revoke(refresh: string): Promise<void> {
+  const signal = globalThis.AbortSignal.timeout(REVOKE_TIMEOUT_MS);
+  const send = async (): Promise<void> => {
+    const { revocation_endpoint } = await disco();
+    if (!revocation_endpoint) return;
+    const body = new URLSearchParams({
+      token: refresh,
+      token_type_hint: "refresh_token",
+      client_id: CLIENT_ID,
+    });${secretBodyLine}
+    const res = await fetch(revocation_endpoint, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body,
+      signal,
+    });
+    if (!res.ok) throw new Error(\`the identity provider answered \${res.status}\`);
+  };
+  const late = new Promise<never>((_, reject) => {
+    signal.addEventListener("abort", () => reject(signal.reason));
+  });
+  try {
+    await Promise.race([send(), late]);
+  } catch (err) {
+    ${renderHonoStoreLogCall("authRevokeFailed", "reason: err instanceof Error ? err.message : String(err)")}
+  }
 }
 
 /** The /auth/* redirect handshake + session probe.  Mounted at "/auth"
@@ -2032,32 +2144,30 @@ export function authRoutes(): Hono {
   app.post("/refresh", async (c) => {
     const refresh = getCookie(c, "refresh");
     if (!refresh) return c.json({ error: "no_refresh_token" }, 401);
-    const { token_endpoint } = await disco();
-    const body = new URLSearchParams({
-      grant_type: "refresh_token",
-      refresh_token: refresh,
-      client_id: CLIENT_ID,
-    });${refreshSecretLine}
-    const res = await fetch(token_endpoint, {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      body,
-    });
-    if (!res.ok) {
+    let exchange = refreshing.get(refresh);
+    if (!exchange) {
+      exchange = redeem(refresh).finally(() => refreshing.delete(refresh));
+      refreshing.set(refresh, exchange);
+    }
+    const tokens = await exchange;
+    if (!tokens) {
       // The refresh token is spent or revoked — clear both cookies so the
       // SPA falls back to a full /login rather than looping on a dead token.
       deleteCookie(c, "session", { path: "/" });
       deleteCookie(c, "refresh", { path: "/" });
       return c.json({ error: "refresh_failed" }, 401);
     }
-    const tokens = (await res.json()) as TokenResponse;
     storeTokens(c, tokens);
     return c.json({ ok: true });
   });
 
-  // Clear the local session.  The IdP's own session is ended at its
-  // end-session endpoint, which the SPA can link to directly.
-  app.get("/logout", (c) => {
+  // End the session: the refresh token is revoked at the IdP, so a copy of it
+  // cannot open a new one, and both cookies are cleared whatever the IdP
+  // answers.  The access token stays valid until it expires, and the IdP's own
+  // session stays open.
+  app.get("/logout", async (c) => {
+    const refresh = getCookie(c, "refresh");
+    if (refresh) await revoke(refresh);
     deleteCookie(c, "session", { path: "/" });
     deleteCookie(c, "refresh", { path: "/" });
     return c.redirect(POST_LOGIN);
@@ -2134,6 +2244,12 @@ function snakeToCamel(name: string): string {
 /** The service principals the middleware module carries, and whether a body
  *  runs a `with currentUser = …` frame. */
 interface PrincipalsSeam {
+  /** The caller's copy names their home tenant, so a frame that works in
+   *  another one keeps it (`copiesHomeOrg`). */
+  readonly keepsHome: boolean;
+  /** The system has tenants, so a frame that enters one decides whether its
+   *  cause goes with it (`CAUSE_WORKED_IN`). */
+  readonly entersTenants: boolean;
   readonly list: readonly ServicePrincipalPlan[];
   readonly used: boolean;
 }
@@ -2195,14 +2311,22 @@ function renderRunAsPrincipal(
     "  handle?: unknown,",
     "): Promise<T> {",
     "  const ctx = requestContext();",
-    "  const origin = currentEventOrigin();",
+    "  const origin = frameOrigin();",
     "  const next: User = { ...systemPrincipalFor(origin), isSystem: false };",
+    "  // The block stays in the frame's tenant, so what it raises crosses as the frame's does.",
+    "  if (ctx?.currentUser != null) sendingOrg.set(next, sendingOrg.get(ctx.currentUser as object) ?? null);",
     "  let id: string | null = null;",
     "  let role: string | null = null;",
     ...(recheck ? ["  let ruleEntry: Record<string, unknown> | null = null;"] : []),
     '  if (principal === "cause") {',
     "    id = origin?.causedBy ?? null;",
     "    if (id !== null && origin?.tenant != null && orgRoleLookup !== null) role = await orgRoleLookup(id, origin.tenant, handle);",
+    ...(principals.keepsHome
+      ? [
+          "    // The frame works in the event's tenant; the person's own is on their copy.",
+          `    if (origin?.cause != null) ${copyFn("keepHomeOrg")}(next, origin.cause.homeOrg);`,
+        ]
+      : []),
     ...(recheck
       ? [
           "    if (id !== null && origin?.tenant != null && orgRoleLookup !== null && role === null) ruleEntry = await causeAdmittedByRule(origin, handle);",
@@ -2309,10 +2433,6 @@ function renderCauseRecheck(
 function renderCrossOrgEmit(closable: boolean): string[] {
   return [
     "",
-    "/** The org each `with currentTenant = …` frame was entered from,",
-    " *  by the frame's principal: the tenant a cross-org emit sends from. */",
-    "const sendingOrg = new WeakMap<object, string | null>();",
-    "",
     "/** The partner read, bound to the database by `createApp`: true when the",
     " *  operating tenant holds a partner row naming `from`, read through `handle`",
     " *  (the emitting body's transaction) when one is given. */",
@@ -2342,7 +2462,7 @@ function renderCrossOrgEmit(closable: boolean): string[] {
     " *  (`causedBy`), whom the delivery into `to` leaves behind. */",
     "function auditCrossOrgEmit(eventType: string, from: string, to: string): void {",
     "  (requestContext()?.log ?? baseLogger).info(",
-    '    { event: "cross_org_emit", event_type: eventType, from, to, causedBy: currentEventOrigin()?.causedBy ?? null },',
+    '    { event: "cross_org_emit", event_type: eventType, from, to, causedBy: frameOrigin()?.causedBy ?? null },',
     '    "cross-org emit",',
     "  );",
     "}",
@@ -2389,10 +2509,7 @@ function renderCrossOrgEmit(closable: boolean): string[] {
     " *  the frame was entered from: between two orgs it carries only the system",
     " *  and the sending org (`deliveredInto`). */",
     "export function raiseInFrame<E extends object>(event: E): E {",
-    "  const origin = currentEventOrigin();",
-    "  const user = requestContext()?.currentUser;",
-    "  const from = user == null ? null : (sendingOrg.get(user as object) ?? null);",
-    "  raisedIn.set(event, origin?.tenant == null ? origin : deliveredInto(origin, from, origin.tenant));",
+    "  raisedIn.set(event, currentEventOrigin());",
     "  return event;",
     "}",
     "",
