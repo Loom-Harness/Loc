@@ -112,7 +112,7 @@ describe("getHandler — the expanded source", () => {
     const src = MACRO("node").replace("sku: string", "sku: string?");
     expect((await parseString(src)).errors).toEqual([]);
     expect(printStructural((await parsed(src)).ctx)).toMatch(
-      /query GetItemBySkuQuery \{\s*sku: string\s*\}/,
+      /query GetItemBySku \{\s*sku: string\s*\}/,
     );
   });
 
