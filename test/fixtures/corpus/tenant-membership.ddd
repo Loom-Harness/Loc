@@ -107,7 +107,7 @@ system Mem {
     as { id: "admin", tenantId: "globex", email: "a@globex.test" }
     let g = api.members.create({ email: "bob@x.test", role: "owner" })
     as { id: "bob", tenantId: "acme", email: "bob@x.test", emailVerified: true }
-    api.memberErasures.create({ user: "bob" })
+    let request = api.memberErasures.create({ user: "bob" })
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
     let ra = api.members.getById(a)
     expect(ra.status).toBe("erased")
@@ -116,10 +116,26 @@ system Mem {
     let rg = api.members.getById(g)
     expect(rg.status).toBe("erased")
     expect(rg.email).toBe(null)
-    // The fan-out workflow has no header gate and a shared event starts it: its
-    // instance has no tenant, so nobody reads it.
-    expect(api.memberEraseEverywhere.instances().count()).toBe(0)
-    expect(api.memberEraseEverywhere.instance(api.memberErasures.all().items.first().id)).toThrow(404)
+    // A shared event starts the fan-out workflow, so its instance has no tenant
+    // and no reader: its instance reads are closed.
+    expect(api.memberEraseEverywhere.instances()).toThrow(403)
+    expect(api.memberEraseEverywhere.instance(request)).toThrow(403)
+  }
+
+  test e2e "nobody reads another person's erasure request, in any tenant" against d {
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    api.members.create({ email: "bob@x.test", role: "clerk" })
+    as { id: "bob", tenantId: "acme", email: "bob@x.test", emailVerified: true }
+    let request = api.memberErasures.create({ user: "bob" })
+    // The requests are shared data, one per person who asked to be erased:
+    // with no `read MemberErasure` line their reads are refused, to the person
+    // who filed one and to every tenant's admin alike.
+    expect(api.memberErasures.all()).toThrow(403)
+    as { id: "admin", tenantId: "globex", email: "a@globex.test" }
+    expect(api.memberErasures.all()).toThrow(403)
+    expect(api.memberErasures.getById(request)).toThrow(403)
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    expect(api.memberErasures.getById(request)).toThrow(403)
   }
 
   test e2e "a member's profile is masked for a caller the reader rule refuses" against d {
@@ -171,6 +187,48 @@ system Mem {
     api.members.revoke(c)
     as { id: "cy", tenantId: "acme", email: "cy@x.test", emailVerified: true }
     expect(api.members.getById(d)).toThrow(403)
+  }
+
+  test e2e "a tenant holds one invite or membership of an address, whatever its case" against d {
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    let p = api.members.create({ email: "pat@x.test", role: "clerk" })
+    // Pending: a second invite is refused and changes nothing.
+    expect(api.members.create({ email: "PAT@x.test", role: "admin" })).toThrow(409)
+    expect(api.members.getById(p).role).toBe("clerk")
+    // Active: the same.
+    as { id: "pat", tenantId: "acme", email: "pat@x.test", emailVerified: true }
+    expect(api.people.myMemberships().count()).toBe(1)
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    expect(api.members.create({ email: "Pat@X.test", role: "admin" })).toThrow(409)
+    // A row that has ended does not block a new invite, and another tenant's never does.
+    api.members.revoke(p)
+    let again = api.members.create({ email: "pat@x.test", role: "clerk" })
+    expect(api.members.getById(again).status).toBe("invited")
+    as { id: "admin", tenantId: "globex", email: "a@globex.test" }
+    let elsewhere = api.members.create({ email: "pat@x.test", role: "clerk" })
+    expect(api.members.getById(elsewhere).status).toBe("invited")
+  }
+
+  test e2e "a member sees an invite into a second tenant in their feed, and one membership per tenant binds" against d {
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    api.members.create({ email: "kit@x.test", role: "clerk" })
+    as { id: "kit", tenantId: "acme", email: "kit@x.test", emailVerified: true }
+    expect(api.people.myMemberships().count()).toBe(1)
+    // Active in acme, invited to globex afterwards: the feed binds it.
+    as { id: "admin", tenantId: "globex", email: "a@globex.test" }
+    api.members.create({ email: "kit@x.test", role: "clerk" })
+    // Invited again to acme under another address Kit also verifies: Kit is
+    // already active there, so that invite never becomes a second membership.
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    let second = api.members.create({ email: "kit@work.test", role: "admin" })
+    as { id: "kit", tenantId: "acme", email: "kit@x.test", emailVerified: true }
+    expect(api.people.myMemberships().count()).toBe(2)
+    as { id: "kit", tenantId: "acme", email: "kit@work.test", emailVerified: true }
+    let mine = api.people.myMemberships()
+    expect(mine.count()).toBe(2)
+    expect(mine.where(m => m.tenant == "acme").first().role).toBe("clerk")
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    expect(api.members.getById(second).status).toBe("invited")
   }
 
   test e2e "leave is the member's own act" against d {
@@ -245,15 +303,15 @@ system Mem {
 
   test e2e "history reads for an admin, before and after the actor's membership is erased, and for nobody else" against d {
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
-    let t = api.members.create({ email: "tess@x.test", role: "admin" })
-    as { id: "tess", tenantId: "acme", email: "tess@x.test", emailVerified: true }
+    let t = api.members.create({ email: "tia@x.test", role: "admin" })
+    as { id: "tia", tenantId: "acme", email: "tia@x.test", emailVerified: true }
     api.members.rename(t, { to: "Tessa" })
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
     expect(api.members.history(t).count).toBe(2)
     as { id: "anon", tenantId: "acme" }
     expect(api.members.history(t)).toThrow(403)
-    as { id: "tess", tenantId: "acme", email: "tess@x.test", emailVerified: true }
-    api.memberErasures.create({ user: "tess" })
+    as { id: "tia", tenantId: "acme", email: "tia@x.test", emailVerified: true }
+    api.memberErasures.create({ user: "tia" })
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
     expect(api.members.history(t).where(e => e.action == "rename").count).toBe(1)
   }
@@ -265,6 +323,19 @@ system Mem {
     let erased = api.members.getById(m)
     expect(erased.status).toBe("erased")
     expect(erased.name).toBe("")
+  }
+
+  test e2e "erasing a membership needs the manage permission" against d {
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    let c = api.members.create({ email: "cal@x.test", role: "clerk" })
+    let v = api.members.create({ email: "vic@x.test", role: "viewer" })
+    // A member without it erases nobody, their own row included: their own
+    // erasure is the request they file (`memberErasures`).
+    as { id: "cal", tenantId: "acme", email: "cal@x.test", emailVerified: true }
+    expect(api.members.erase(v)).toThrow(403)
+    expect(api.members.erase(c)).toThrow(403)
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    expect(api.members.getById(v).status).toBe("invited")
   }
 
   test e2e "a person grantee must be an active member of the sharing tenant" against d {
