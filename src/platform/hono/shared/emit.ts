@@ -306,6 +306,7 @@ import { API_BASE_PATH } from "../../../util/api-base.js";
 import { keepsRowsInRuntimeTable } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst, plural } from "../../../util/naming.js";
+import { PRINCIPAL_OPERATING_TENANT } from "../../../util/principal.js";
 import { RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
 import { UUID_WIRE_REGEX_LITERAL } from "../../../util/uuid-wire.js";
 import { emitApiClientModule } from "./adapters/api-client.js";
@@ -347,6 +348,16 @@ import { buildRealtimeFile } from "./realtime-builder.js";
 import { anyTimerUsesCron, renderTimerScheduler, renderTimerStore } from "./scheduler-builder.js";
 import { buildWorkflowsFile, type SentRecord, startUsesUser } from "./workflow-builder.js";
 import { structuralResultTs } from "./workflow-send-builder.js";
+import { buildWorkflowStoreFile } from "./workflow-store-builder.js";
+
+/** The member of the principal naming the tenant it works in: the operating
+ *  tenant where a request may work in another than its token names (a header or
+ *  path source names no other), else the tenancy claim. */
+function tenantMemberOf(sys: SystemIR, d: DeployableIR): string | undefined {
+  const source = tenantSourceOf(sys, d);
+  if (tenantContextPlan(sys, d.contextNames, source).gate) return PRINCIPAL_OPERATING_TENANT;
+  return source?.kind === "claim" ? source.claim : undefined;
+}
 
 /** A value object's invariant refused a value — see
  *  `src/generator/typescript/value-object-problem.ts`.  With the domain-floor
@@ -1789,6 +1800,7 @@ export function generateTypeScriptForContexts(
       workflowStarts,
       (wf) => databaseOfContext(owningContextOf((c) => c.workflows, wf.name)),
       new Set(workflowNotices(merged, system.sys).map((w) => w.name)),
+      system.sys && tenantMemberOf(system.sys, system.deployable),
     );
     out.set(NODE_FILES.workflows, workflowsContent);
     // The relay's schedule ships as kit source (`kit/node/platform/outbox`).
@@ -1814,6 +1826,12 @@ export function generateTypeScriptForContexts(
     out.set(path, text);
     if (!out.has(NODE_FILES.store)) out.set(NODE_FILES.store, kitFile("node", NODE_FILES.store));
   };
+  const workflowStore = buildWorkflowStoreFile(merged, {
+    usingMikro,
+    streamContextOf: resolveStreamContext,
+    databaseOf: (wf) => databaseOfContext(owningContextOf((c) => c.workflows, wf.name)),
+  });
+  if (workflowStore) writeStore(NODE_FILES.workflowStore, workflowStore);
   if (merged.projections.some(isMaterializedProjection)) {
     const noticed = new Set(readModelNotices(merged, system.sys).map((p) => p.name));
     writeStore(
@@ -1938,13 +1956,7 @@ export function generateTypeScriptForContexts(
     if (objStore && st) fileUpload = { resource: objStore.name, sourceType: st };
   }
   if (fileUpload && system) {
-    const source = tenantSourceOf(system.sys, system.deployable);
-    const gate = tenantContextPlan(system.sys, system.deployable.contextNames, source).gate;
-    const tenantMember = gate
-      ? "operatingTenant"
-      : source?.kind === "claim"
-        ? source.claim
-        : undefined;
+    const tenantMember = tenantMemberOf(system.sys, system.deployable);
     out.set(
       NODE_FILES.filesStore,
       buildFilesStore({

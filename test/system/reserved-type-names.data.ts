@@ -19,6 +19,12 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     // those units bind no model name.
     "Logger",
     "RequestContext",
+    // The outbox's store (`platform/outbox.store.ts`) binds no model name.
+    "OutboxFailure",
+    "OutboxIsolation",
+    "OutboxMessage",
+    "OutboxRelay",
+    "OutboxRow",
     // The observer's command frame (`platform/obs/command.ts`) binds no model
     // name either.
     "Command",

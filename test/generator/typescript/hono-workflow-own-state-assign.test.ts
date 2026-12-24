@@ -43,26 +43,36 @@ const SRC = (persistence: string) => `
   }
 `;
 
-const workflows = async (persistence: string): Promise<string> =>
-  [...(await generateSystemFiles(withPlurals(SRC(persistence)))).entries()].find(([k]) =>
-    k.endsWith("/host/workflows.ts"),
-  )?.[1] ?? "";
+const workflows = async (persistence: string): Promise<{ wf: string; store: string }> => {
+  const files = await generateSystemFiles(withPlurals(SRC(persistence)));
+  const at = (suffix: string): string =>
+    [...files.entries()].find(([k]) => k.endsWith(suffix))?.[1] ?? "";
+  return { wf: at("/host/workflows.ts"), store: at("/host/workflows.store.ts") };
+};
 
 describe("Hono workflow own-state — numeric state crosses the persistence boundary typed", () => {
+  // MikroORM's row class declares a nullable column as a required `| null`; its
+  // state makes those optional, as drizzle's insert type does.
+  const nullable = (test: string): string =>
+    `[K in keyof OrderFulfillmentRow as null extends OrderFulfillmentRow[K] ? ${test}]`;
   for (const [label, persistence, rowType] of [
     ["drizzle", "", "typeof schema.orderFulfillments.$inferInsert"],
-    ["mikroorm", " { persistence: mikroorm }", "OrderFulfillmentRow"],
+    [
+      "mikroorm",
+      " { persistence: mikroorm }",
+      `{ ${nullable("never : K")}: OrderFulfillmentRow[K] } & { ${nullable("K : never")}?: OrderFulfillmentRow[K] }`,
+    ],
   ] as const) {
     it(`${label}: load decodes, save encodes, a fresh row starts at the domain zero`, async () => {
-      const wf = await workflows(persistence);
-      expect(wf).toContain(
+      const { wf, store } = await workflows(persistence);
+      expect(store).toContain(
         `type OrderFulfillmentState = Omit<${rowType}, "total" | "rate"> & { total: Decimal; rate: number };`,
       );
-      expect(wf).toContain(
-        "return row ? { ...row, total: new Decimal(row.total), rate: Number(row.rate) } : undefined;",
+      expect(store).toContain(
+        "return { ...row, total: new Decimal(row.total), rate: Number(row.rate) };",
       );
-      expect(wf).toContain(
-        `const row: ${rowType} = { ...state, total: state.total.toFixed(4, Decimal.ROUND_HALF_EVEN), rate: String(state.rate) };`,
+      expect(store).toContain(
+        `const row = { ...state, total: state.total.toFixed(4, Decimal.ROUND_HALF_EVEN), rate: String(state.rate) };`,
       );
       expect(wf).toContain('total: new Decimal("0"), rate: 0 }');
       const start = wf.slice(wf.indexOf("orderFulfillmentStartOrderPlaced"));

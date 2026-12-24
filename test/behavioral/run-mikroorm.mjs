@@ -45,8 +45,11 @@ import { copyHatches, writeCaseSource } from "./case-source.mjs";
 import { optInTestReset, stopServer, waitForPort, waitForPortFree } from "./proc.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
 import { runFileAccessChecksOnMikroorm } from "./file-access.mjs";
-import { reportChecks, runMikroDeadLetterChecks } from "./dead-letters-mikroorm.mjs";
+import { runMikroDeadLetterChecks } from "./dead-letters-mikroorm.mjs";
 import { runFoldConcurrencyChecksOnPostgres } from "./fold-concurrency.mjs";
+import { runMikroInstanceFreshnessChecks } from "./instance-freshness-mikroorm.mjs";
+import { reportChecks } from "./mikro-app.mjs";
+import { runWorkflowStoreChecksOnMikroorm } from "./workflow-stores.mjs";
 import { makeCaseLoop } from "./case-loop.mjs";
 import { makeWireGate, recorderPreamble } from "./wire-differential.mjs";
 import { startMockIssuer } from "./oidc-mock.mjs";
@@ -534,6 +537,27 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("fold-concurrency"))) 
   foldsBad = !reportChecks(await runFoldConcurrencyChecksOnPostgres({ databaseUrl: DATABASE_URL }));
 }
 
+// A reaction continues the stored instance, not the copy this process loaded
+// (instance-freshness-mikroorm.mjs): the case needs a write beside the server.
+let freshnessBad = false;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("instance-freshness"))) {
+  process.stdout.write("\n▶ instance-freshness  [mikroorm]\n");
+  freshnessBad = !reportChecks(await runMikroInstanceFreshnessChecks(DATABASE_URL, PORT));
+}
+
+// The checks of the workflow instances' and the outbox's stores
+// (workflow-stores.mjs): the outbox's is a rendered module no generated app emits.
+let storesFailed = 0;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("workflow-stores"))) {
+  process.stdout.write("\n▶ workflow-stores  [mikroorm]\n");
+  const checks = await runWorkflowStoreChecksOnMikroorm({ databaseUrl: DATABASE_URL });
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) storesFailed = 1;
+}
+
 const wireBad = await wire.finish();
 
 // The operator jobs (ops-jobs.mjs), on both adapters: this leg has the Postgres
@@ -564,5 +588,7 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("db-migrate"))) {
 
 const failed = loop.finish(wireBad);
 process.exit(
-  failed || deadLettersBad || foldsBad || filesFailed || jobsFailed || migrateFailed ? 1 : 0,
+  failed || deadLettersBad || foldsBad || freshnessBad || filesFailed || storesFailed || jobsFailed || migrateFailed
+    ? 1
+    : 0,
 );
