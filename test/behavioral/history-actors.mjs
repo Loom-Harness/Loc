@@ -241,6 +241,21 @@ export async function run() {
       asCause.status < 300 && by(caused, "as the cause")?.kind === "pseudonym" && rawOf(caused).length === 0,
       { status: asCause.status, body: asCause.body, actor: by(caused, "as the cause"), raw: rawOf(caused) });
 
+    // The reaction to a shared event runs as the system.  It names who raised the
+    // event only in the tenant they worked in.
+    const board = (await ok(olga, "POST", "/api/boards", { title: "board" })).id;
+    await ok(olga, "POST", "/api/boards/" + board + "/announce", { tenant: A1, label: "announced to A1" });
+    await ok(olga, "POST", "/api/boards/" + board + "/announce", { tenant: B1, label: "announced to B1" });
+    const idOf = async (label) => (await q("select id from people.accounts where label = '" + label + "'"))[0]?.id;
+    await until(async () => (await idOf("announced to A1")) && (await idOf("announced to B1")));
+    const inA1 = await send(admin, "GET", "/api/accounts/" + (await idOf("announced to A1")) + "/history");
+    const inB1 = await send(olga, "GET", "/api/accounts/" + (await idOf("announced to B1")) + "/history");
+    check("shared event: the tenant a reaction enters is not told which user of another tenant caused it",
+      inA1.status === 200 && inA1.body.length === 1 && inA1.body[0].actor.isSystem === true && inA1.body[0].actor.causedBy === null && rawOf(inA1).length === 0,
+      { status: inA1.status, body: inA1.body, raw: rawOf(inA1) });
+    check("shared event: in the tenant they worked in, the reaction still names them",
+      inB1.status === 200 && inB1.body[0]?.actor.causedBy === "olga-91c", { status: inB1.status, body: inB1.body });
+
     // batched
     check("batched: one membership read per history read, however many actors", reads === 1, reads);
 
