@@ -276,20 +276,38 @@ const CONDITIONS = new Set([
 ]);
 
 function narrowsAQuery(node: ts.Node, body: Body, calls: NodeCalls): boolean {
+  /** Whether some use of `declared` in `inside` narrows a query. */
+  const usedIn = (declared: ts.Declaration, inside: Body): boolean => {
+    let used = false;
+    const visit = (x: ts.Node): void => {
+      if (used) return;
+      if (
+        ts.isIdentifier(x) &&
+        x !== (declared as ts.NamedDeclaration).name &&
+        calls.declarationsOf(x).includes(declared)
+      )
+        used = narrowsAQuery(x, inside, calls);
+      ts.forEachChild(x, visit);
+    };
+    visit(inside.node);
+    return used;
+  };
   for (let n = node; n !== body.node && n.parent; n = n.parent) {
     const p = n.parent;
     if (ts.isCallExpression(p) && p.expression !== n) {
-      if (CONDITIONS.has(calledName(p)?.getText() ?? "")) return true;
+      const callee = calledName(p);
+      if (CONDITIONS.has(callee?.getText() ?? "")) return true;
+      // Handed to another function: what that one does with the parameter.
+      const at = p.arguments.indexOf(n as ts.Expression);
+      const takers = callee && at >= 0 ? calls.declarationsOf(callee) : [];
+      const params = takers.flatMap((d) => {
+        const taker = calls.bodyOf(d);
+        const param = ts.isFunctionLike(d) ? d.parameters[at] : undefined;
+        return taker && param && taker !== body ? [{ taker, param }] : [];
+      });
+      if (params.length > 0) return params.every(({ taker, param }) => usedIn(param, taker));
     } else if ((ts.isVariableDeclaration(p) || ts.isParameter(p)) && p.initializer === n) {
-      let used = false;
-      const visit = (x: ts.Node): void => {
-        if (used) return;
-        if (ts.isIdentifier(x) && x !== p.name && calls.declarationsOf(x).includes(p))
-          used = narrowsAQuery(x, body, calls);
-        ts.forEachChild(x, visit);
-      };
-      visit(body.node);
-      return used;
+      return usedIn(p, body);
     } else if (ts.isExpressionStatement(p) || ts.isVoidExpression(p)) return false;
   }
   return false;
