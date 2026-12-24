@@ -30,6 +30,15 @@ describe("localDisk fake", () => {
         { resource: "orderFiles", key: "orders_b", size: 2 },
       ]);
 
+      // Minted keys are random and spelled per backend: listed by size alone.
+      const uuid = "a8dc2146-631e-4b05-85e1-2a8cf15effc0";
+      writeFileSync(join(orders, `${"f".repeat(32)}~${"0".repeat(32)}~${uuid}`), "xxxx");
+      writeFileSync(join(orders, uuid), "yyy");
+      expect((await fake.observe()).filter((f) => f.key === "{minted}")).toEqual([
+        { resource: "orderFiles", key: "{minted}", size: 3 },
+        { resource: "orderFiles", key: "{minted}", size: 4 },
+      ]);
+
       await fake.reset();
       expect(await fake.observe()).toEqual([]);
     } finally {

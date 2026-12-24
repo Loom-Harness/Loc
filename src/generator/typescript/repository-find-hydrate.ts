@@ -162,13 +162,25 @@ export function partValueCollectionMap(part: EntityPartIR, f: FieldIR): string {
   return `${vc ? vc.tableConst : f.name}ByPart`;
 }
 
-function hydrateFieldExpr(
+/** A stored field's domain value, read off its row's columns. */
+export function hydrateFieldExpr(
   f: FieldIR,
   rowVar: string,
   ctx: BoundedContextIR,
   forceNonNull = false,
 ): string {
   return hydrateValueExpr(f.name, f.type, rowVar, ctx, f.optional, forceNonNull);
+}
+
+/** A value-object field rebuilt from the leaf columns `row` holds for it, for a
+ *  reader outside a repository (a projection fold). */
+export function hydrateValueObjectColumns(
+  field: string,
+  type: TypeIR,
+  row: string,
+  ctx: BoundedContextIR,
+): string {
+  return hydrateValueExpr(field, type, row, ctx, type.kind === "optional", true);
 }
 
 /** Where a stored value is read back from. */

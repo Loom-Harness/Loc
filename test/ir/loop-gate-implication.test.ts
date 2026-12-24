@@ -1,6 +1,7 @@
 // `loom.loop-gate-not-implied` — a loop over a `let`-bound list read calls a
 // `when`-gated operation on each row, and the read's predicate does not carry
-// every `&&` conjunct of the gate.  Advisory: it fires on the uncovered gate,
+// every `&&` conjunct of the gate.  The call is written on the row or reached by
+// a `send` whose handler runs the operation on it.  Advisory: it fires on the uncovered gate,
 // stays silent when the criterion or retrieval conjoins it, and never counts
 // as a warning.
 
@@ -79,6 +80,32 @@ describe("loom.loop-gate-not-implied", () => {
 
   it("is silent for an ungated operation", async () => {
     expect(await hits(sys(handler("Stale()", "t.bump()")))).toEqual([]);
+  });
+
+  const sweep = (read: string, send: string) =>
+    sys(`
+      command CloseIt { ticket: Ticket id }
+      commandHandler Close(c: CloseIt) { let t = Ticket.get(c.ticket)  t.close() }
+      command BumpIt { ticket: Ticket id }
+      commandHandler Bump(c: BumpIt) { let t = Ticket.get(c.ticket)  t.bump() }
+      workflow W { create(n: int, other: Ticket id) {
+        let ts = Ticket.all(${read}, page: { offset: n, limit: 10 })
+        for t in ts { ${send} }
+      } }`);
+
+  it("fires when the loop sends the command that runs the operation on the row", async () => {
+    expect(await hits(sweep("Stale()", "send CloseIt { ticket: t.id }"))).toEqual([
+      expect.stringContaining("workflow 'W' calls 'Ticket.close' on every 't' in 'ts'"),
+    ]);
+  });
+
+  it("is silent for a send whose read carries the gate", async () => {
+    expect(await hits(sweep("StaleResolved()", "send CloseIt { ticket: t.id }"))).toEqual([]);
+  });
+
+  it("is silent for a send of an ungated operation, or to another row", async () => {
+    expect(await hits(sweep("Stale()", "send BumpIt { ticket: t.id }"))).toEqual([]);
+    expect(await hits(sweep("Stale()", "send CloseIt { ticket: other }"))).toEqual([]);
   });
 
   it("rides the advisory channel", () => {

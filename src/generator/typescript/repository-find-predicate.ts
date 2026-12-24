@@ -18,6 +18,7 @@ import { isMoneyType } from "../../ir/plan/money-ops.js";
 import {
   hasIgnoring,
   type ReadBypass,
+  type ReadRestriction,
   type ReadScope,
   readDiscriminator,
   readFilterRestrictions,
@@ -38,7 +39,7 @@ import { nullComparison, orientComparison } from "../../ir/util/comparison-opera
 import { idColumnVsOperatingTenant, idColumnVsTenantColumn } from "../../ir/util/current-tenant.js";
 import { tableOwnerName } from "../../ir/util/inheritance.js";
 import { isParamTerm } from "../../ir/util/param-term.js";
-import { principalTerm } from "../../ir/util/principal-term.js";
+import { principalMembership, principalTerm } from "../../ir/util/principal-term.js";
 import { refCollectionFieldName } from "../../ir/util/ref-collection.js";
 import { durationCtorOperand } from "../../ir/util/temporal.js";
 import { guidFromStringSelfScope } from "../../ir/util/tenant-stance.js";
@@ -47,7 +48,7 @@ import { intrinsicFor, intrinsicKey, isQueryableBoolIntrinsic } from "../../util
 import { nestedKey, plural } from "../../util/naming.js";
 import { DURATION_UNIT_MS, type DurationUnit } from "../../util/temporal.js";
 import { pgRoundHalfEven } from "../_expr/pg-intrinsics.js";
-import { renderPrincipalTest } from "../_expr/principal-term.js";
+import { renderPrincipalMembership, renderPrincipalTest } from "../_expr/principal-term.js";
 import { refuseOutOfVocabulary } from "../_expr/target.js";
 import { ref, spellMarkers } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
@@ -315,6 +316,14 @@ export function lowerToDrizzleSymbols(
       return `(${renderParamTerm(e)} ? ${sql}\`true\` : ${sql}\`false\`)`;
     }
     if (e.kind === "exists") return lowerExists(e);
+    // A permission test (the registry rung's `when`) is decided in JS too.
+    const held = principalMembership(e);
+    if (held) {
+      const test = renderPrincipalMembership(held, principal, renderValue);
+      if (test === null) return null;
+      ops.add("sql");
+      return `(${test} ? sql\`true\` : sql\`false\`)`;
+    }
     if (e.kind === "binary") {
       if (e.op === "&&" || e.op === "||") {
         const l = lowerExpr(e.left);
@@ -837,11 +846,11 @@ export function allContextFilterEntries(
   agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
   bypass?: FilterBypass,
+  applies: (r: ReadRestriction) => boolean = () => true,
 ): { predicate: ExprIR; criterionRef?: { name: string; args: ExprIR[] } }[] {
-  return readFilterRestrictions(drizzleReadScope(agg, ctx, bypass)).map((r) => ({
-    predicate: r.predicate,
-    criterionRef: r.criterionRef,
-  }));
+  return readFilterRestrictions(drizzleReadScope(agg, ctx, bypass))
+    .filter(applies)
+    .map((r) => ({ predicate: r.predicate, criterionRef: r.criterionRef }));
 }
 
 /** The WRITE scope of `agg` as a call of its generated scope helper

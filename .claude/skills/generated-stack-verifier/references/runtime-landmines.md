@@ -116,10 +116,10 @@ normally.
 **Fix (the healthy shape).** In `src/generator/java/emit/program.ts` the build
 deps are:
 ```
-implementation("tenant.springframework.boot:spring-boot-starter-flyway")
-implementation("tenant.flywaydb:flyway-database-postgresql")
+implementation("org.springframework.boot:spring-boot-starter-flyway")
+implementation("org.flywaydb:flyway-database-postgresql")
 ```
-Not bare `tenant.flywaydb:flyway-core`. Verified end-to-end against `postgres:18`:
+Not bare `org.flywaydb:flyway-core`. Verified end-to-end against `postgres:18`:
 Flyway applies the migration on boot, the schema table exists, and a real query
 round-trips.
 

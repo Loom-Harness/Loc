@@ -1,0 +1,51 @@
+{
+  "title": "a domain service that reads through another domain service",
+  "doc": "domain-services",
+  "backends": [
+    "node",
+    "python"
+  ],
+  "note": "The other frozen backends call the reading service as if it were pure and do not compile; Python answers 500 (#8249).",
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8249",
+        "expect": "error",
+        "match": "CS0117",
+        "reason": "A called reading service is rendered as if it read nothing."
+      },
+      "dapper": {
+        "issue": "#8249",
+        "expect": "error",
+        "match": "CS0117",
+        "reason": "A called reading service is rendered as if it read nothing."
+      },
+      "java": {
+        "issue": "#8249",
+        "expect": "error",
+        "match": "non-static method isFree",
+        "reason": "A called reading service is rendered as if it read nothing."
+      },
+      "python": {
+        "issue": "#8249",
+        "expect": "fail",
+        "tests": {
+          "a service reads through the service it calls": "500"
+        },
+        "reason": "A called reading service is rendered as if it read nothing."
+      },
+      "elixir": {
+        "issue": "#8249",
+        "expect": "error",
+        "match": "mix compile",
+        "reason": "A called reading service is rendered as if it read nothing."
+      }
+    }
+  },
+  "typing": {
+    "ir-differs": {
+      "n": 1,
+      "why": "a bare `null` literal: the pass types it never?, the IR's untyped null literal carries the string placeholder"
+    }
+  }
+}

@@ -158,7 +158,8 @@ type Leak =
   | "ungated rename"
   | "ungated delete"
   | "refused but written"
-  | "foreign update";
+  | "foreign update"
+  | "unscoped for an unknown tenant";
 
 /** `GET/POST /emps`, `GET/DELETE /emps/{id}`, `POST /emps/{id}/rename`. */
 function fakeApp(leak?: Leak): SweepHost {
@@ -214,7 +215,10 @@ function fakeApp(leak?: Leak): SweepHost {
     if (!rowId) {
       if (req.method === "GET") {
         const seen = [...emps.values()].filter(
-          (e) => leak === "unscoped list" || e.tenant_id === tenant,
+          (e) =>
+            leak === "unscoped list" ||
+            (leak === "unscoped for an unknown tenant" && !orgs.has(tenant)) ||
+            e.tenant_id === tenant,
         );
         return json(
           200,
@@ -344,7 +348,7 @@ describe("the attack sweep", () => {
     expect(r.notReached).toEqual([]);
     expect(r.unmarked).toEqual([]);
     expect(r.unlisted).toEqual(["GET /events"]);
-    expect(r.callers).toHaveLength(5);
+    expect(r.callers).toHaveLength(6);
   });
 
   const PLANTS: readonly [Leak, string][] = [
@@ -358,6 +362,7 @@ describe("the attack sweep", () => {
     ["ungated delete", "gate write Emp DELETE /emps/{id}"],
     ["refused but written", "gate write Emp POST /emps/{id}/rename"],
     ["foreign update", "tenancy write Emp POST /emps/{id}/rename"],
+    ["unscoped for an unknown tenant", "tenancy read Emp GET /emps"],
   ];
   for (const [leak, key] of PLANTS) {
     it(`finds a planted leak: ${leak}`, async () => {

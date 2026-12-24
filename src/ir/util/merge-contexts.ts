@@ -26,10 +26,19 @@
 import { dedupeByName } from "../../util/dedupe.js";
 import type { EnrichedBoundedContextIR, EnrichedValueObjectIR, EnumIR } from "../types/loom-ir.js";
 
+/** A synthetic context standing for several.  The mark lets a fact that holds
+ *  of a declaring context alone refuse the merge. */
+export type MergedContextIR = EnrichedBoundedContextIR & {
+  /** The contexts it stands for, by name. */
+  readonly mergedFrom: readonly string[];
+};
+
 /** Union enriched bounded contexts into one synthetic merged context (ambient
- *  enums / VOs deduped by name, every other member a plain union). */
-export function mergeContexts(contexts: EnrichedBoundedContextIR[]): EnrichedBoundedContextIR {
+ *  enums / VOs and built-in services deduped by name, every other member a
+ *  plain union). */
+export function mergeContexts(contexts: EnrichedBoundedContextIR[]): MergedContextIR {
   return {
+    mergedFrom: contexts.map((c) => c.name),
     name: contexts[0]?.name ?? "merged",
     enums: dedupeByName(contexts.flatMap((c) => c.enums)),
     valueObjects: dedupeByName(contexts.flatMap((c) => c.valueObjects)),
@@ -40,7 +49,8 @@ export function mergeContexts(contexts: EnrichedBoundedContextIR[]): EnrichedBou
     workflows: contexts.flatMap((c) => c.workflows),
     ports: contexts.flatMap((c) => c.ports),
     criteria: contexts.flatMap((c) => c.criteria),
-    domainServices: contexts.flatMap((c) => c.domainServices ?? []),
+    // The built-in parse service is every parsing context's own copy.
+    domainServices: dedupeByName(contexts.flatMap((c) => c.domainServices ?? [])),
     channels: contexts.flatMap((c) => c.channels),
     projections: contexts.flatMap((c) => c.projections ?? []),
     retrievals: contexts.flatMap((c) => c.retrievals),

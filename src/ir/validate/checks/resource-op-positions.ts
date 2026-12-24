@@ -31,7 +31,9 @@
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { verbsForKind } from "../../resource-verbs.js";
 import type { BoundedContextIR, ExprIR } from "../../types/loom-ir.js";
+import type { OriginRef } from "../../types/origin.js";
 import { listReadCallName } from "../../util/api-surface.js";
 import { forEachContextExpr } from "../../util/model-exprs.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -195,7 +197,8 @@ export function resourceOpSitePolicy(site: string): ResourceOpSitePolicy {
 // the honest answer is an error at the source, not five silent failures.
 
 /** `loom.resource-op-outside-workflow` over {@link RESOURCE_OP_SITES}, plus the
- *  api-bound vocabulary rule (`loom.resource-verb-invalid#api-bound`).
+ *  verb vocabulary (`loom.resource-verb-invalid`): an api-bound resource has no
+ *  raw verb at all, any other only those of its kind.
  *
  *  One diagnostic per (location, resource.verb) — an operation calling the same
  *  verb twice is one authoring mistake, not two. */
@@ -266,6 +269,24 @@ export function validateResourceOpPlacement(
         source: `${ctx.name}/${location}`,
         origin: ctx.origin,
       });
+      return;
+    }
+    // Lowering leaves the capability empty on a verb the resource's kind does
+    // not have, and no renderer writes such a call.
+    if (op.capability === "" && policy.verdict === "legal") {
+      diags.push({
+        severity: "error",
+        code: "loom.resource-verb-invalid",
+        message: diagMessage("loom.resource-verb-invalid", {
+          location,
+          resourceName: op.resourceName,
+          verb: op.verb,
+          resourceKind: op.resourceKind,
+          verbs: verbsForKind(op.resourceKind).join(", ") || "(none)",
+        }),
+        source: `${ctx.name}/${location}`,
+        origin: ownerOrigin(ctx, location),
+      });
     }
   });
 }
@@ -299,7 +320,17 @@ function checkCreateAnswerMember(
 
 function resourceOpOf(
   e: ExprIR,
-): { resourceName: string; verb: string; boundApi?: string } | undefined {
+): NonNullable<Extract<ExprIR, { callKind: "resource-op" }>["resourceOp"]> | undefined {
   if (e.kind !== "call" || e.callKind !== "resource-op" || !e.resourceOp) return undefined;
   return e.resourceOp;
+}
+
+/** Where the workflow or handler that `location` names is declared. */
+function ownerOrigin(ctx: BoundedContextIR, location: string): OriginRef | undefined {
+  const name = location.split("/")[0];
+  return (
+    [...ctx.workflows, ...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])].find(
+      (d) => d.name === name,
+    )?.origin ?? ctx.origin
+  );
 }
