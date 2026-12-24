@@ -126,7 +126,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     issue: "#8294",
     what: "a table's constant is the context's `pgSchema` constant",
     error:
-      /(?:c\/(?:schema|read-scopes|\w+\.repository)|host\/(?:projections|workflows))\.ts:\d+ TS(?:2339|2345|2448|2451|2454|7006|7022) /,
+      /(?:c\/(?:schema|read-scopes|\w+\.repository)|host\/(?:projections(?:\.store)?|workflows))\.ts:\d+ TS(?:2339|2345|2448|2451|2454|7006|7022) /,
     cells: [
       "lowered/{aggregate,base,document,embedded,foldedProjection,part,plural,workflow}.CSchema",
     ],
@@ -144,12 +144,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     what: "a workflow answers its saga row through a cast the row class does not allow",
     error: /host\/workflows\.ts:\d+ TS2352 .*'HoldRow'/,
     cells: ["corpus/workflow-tx-continuation"],
-  },
-  {
-    issue: "#7931",
-    what: "a find compares a `decimal` column, a string on its row, with a number",
-    error: /repository\.ts:\d+ TS2345 .*'FilterQuery</,
-    cells: ["corpus/{projection-params,scaffold-projection-params}"],
   },
 
   // ── Node: a type name the modules it lands in already hold ──────────────
