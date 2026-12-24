@@ -88,9 +88,9 @@ export function buildAggregateWireFile(
           "}",
           "",
           `export function ${aggregateWireName(agg.name)}(${root}${caller}${servedParam()}) {`,
-          `  const __body = ${kit("wire")}(${aggregateShownName(agg.name)}(${instance}${masked ? ", currentUser" : ""}));`,
+          `  const __answered = ${kit("wire")}(${aggregateShownName(agg.name)}(${instance}${masked ? ", currentUser" : ""}));`,
           ...servedRowLines(agg, ctx, instance),
-          "  return __body;",
+          "  return __answered;",
           "}",
         ]
       : [
