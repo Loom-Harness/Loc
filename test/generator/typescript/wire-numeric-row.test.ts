@@ -71,7 +71,8 @@ const D = (s: string) => new FakeDecimal(s);
 function extractToWire(file: string): string {
   const head = "invoiceWire(invoice: ReadOnlyInvoice) {";
   const at = file.indexOf(head);
-  if (at < 0) throw new Error("invoiceWire(invoice: ReadOnlyInvoice) not found in the emitted serializer");
+  if (at < 0)
+    throw new Error("invoiceWire(invoice: ReadOnlyInvoice) not found in the emitted serializer");
   let depth = 0;
   for (let i = at + head.length - 1; i < file.length; i++) {
     if (file[i] === "{") depth++;
