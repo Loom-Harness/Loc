@@ -97,29 +97,10 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   {
     issue: "#7733",
     what: "the emitter's local and the author's binding meet in one function",
-    error:
-      /(?:routes|dispatch|workflows)\.ts:\d+ TS(?:2300|2322|2339|2345|2349|2448|2451|2454|2698|7006|7022) /,
-    cells: [
-      "name/{workflowLet,workflowParam}.{body,deferredDispatcher,requestLog,requireJsonContentType}",
-      "name/{workflowLet,workflowParam}.tx",
-      "name/reactorLet.state",
-      "name/commandHandlerLet.tx",
-      "name/handlerParam.{deferredDispatcher,params,requireJsonContentType,tx}",
-      "name/queryHandlerLet.params",
-      "name/pagedHandlerParam.{hRepository,result}",
-    ],
+    error: /routes\.ts:\d+ TS(?:2339|2451|7006) /,
+    cells: ["name/pagedHandlerParam.hRepository"],
   },
 
-  {
-    issue: "#7733",
-    what: "the author's binding meets a parameter of the function it lands in",
-    error:
-      /(?:routes|workflows)\.ts:\d+ TS(?:2300|2339|2345|2448|7006|7022) |the compiler throws: Debug Failure/,
-    cells: [
-      "name/{workflowLet,workflowParam,reactorLet}.{db,events}",
-      "name/{queryHandlerLet,listLet,handlerParam,pagedHandlerParam}.{db,events}",
-    ],
-  },
   {
     issue: "#8507",
     what: "a field's backing slot meets a slot the class keeps for itself",
@@ -132,7 +113,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     what: "a repository's variable, its aggregate's plural, meets the emitter's local",
     error:
       /(?:routes|dispatch|services)\.ts:\d+ TS(?:2300|2339|2345|2349|2448|2451|2454|2554|7006|7022) /,
-    cells: ["lowered/plural.{Db,Events,Query,R,Result,Tx,V}"],
+    cells: ["lowered/plural.{Query,R,V}"],
   },
   {
     issue: "#8294",
