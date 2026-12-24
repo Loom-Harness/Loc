@@ -35,6 +35,7 @@ import {
   isPage,
   isPayloadDecl,
   isPortDecl,
+  isProjection,
   isSystem,
   isTargetable,
   isUi,
@@ -178,6 +179,15 @@ export class DddScopeProvider extends DefaultScopeProvider {
       const ctx = (context.container as UiNotification).context?.ref;
       if (!ctx) return EMPTY_SCOPE;
       return this.createScopeForNodes(ctx.members.filter(isEventDecl));
+    }
+    // `on OrderBoard.updated(k) { … }` — a projection of any context of the ui's
+    // system, by name.
+    if (context.container.$type === "UiReadModelUpdate" && context.property === "source") {
+      const system = AstUtils.getContainerOfType(context.container, isSystem);
+      if (!system) return EMPTY_SCOPE;
+      return this.createScopeForNodes([
+        ...AstUtils.streamAllContents(system).filter((n) => isProjection(n) || isWorkflow(n)),
+      ]);
     }
     // `tenancy using <Registry>` — the claim resolves against the
     // enclosing system's `user { … }` block fields, and ONLY in that position

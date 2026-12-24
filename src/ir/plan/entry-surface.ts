@@ -81,6 +81,7 @@ import {
 } from "./gate-ladder.js";
 import { declaringContext } from "./gathered-read.js";
 import type { EntryMasks, MaskPoint } from "./mask-points.js";
+import { announcedReadModels } from "./read-model-notices.js";
 import { contextOperations } from "./repo-polymorphic.js";
 import { resolveRoute } from "./route-handler.js";
 import {
@@ -367,7 +368,8 @@ export const ENTRY_KINDS = {
     via: "http",
     rows: "none",
     ladder: "none",
-    masks: "always",
+    // Its event frames; a stream of completion notices alone carries only keys.
+    masks: "body",
     writes: "none",
   },
   uiHost: {
@@ -846,7 +848,8 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
       }
     }
 
-    if (realtimeEventTypes(ctx).size > 0) {
+    // Completion notices mount the stream too.
+    if (realtimeEventTypes(ctx).size > 0 || announcedReadModels(ctx, sys).length > 0) {
       http("realtimeEvents", "get", `${API_BASE_PATH}/realtime/events`, {
         tenancy: tenancyOn && realtimeRoomPlan(ctx, sys).tenantScoped ? "callerTenant" : "none",
         owner: { context },

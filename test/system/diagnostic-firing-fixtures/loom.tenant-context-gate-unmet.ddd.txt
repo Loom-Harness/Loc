@@ -1,0 +1,18 @@
+system OrgCtx {
+  user { id: guid  tenantId: string }
+  subdomain Core {
+    tenancy using Org
+    context Books has handlers {
+      aggregate Note {
+        label: string
+        scope: string?
+        operation stampScope() { scope := currentTenant }
+      }
+      aggregate Org { name: string }
+    }
+  }
+  storage primary { type: postgres }
+  resource b { for: Books, kind: state, use: primary }
+  deployable api { platform: node, contexts: [Books], dataSources: [b], port: 3000, serves: none
+}
+}

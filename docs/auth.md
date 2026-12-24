@@ -2113,7 +2113,8 @@ an optional claim's built-in value is null, so omitting it is the principal
 claim becomes null, and a required claim refuses the request with **401** —
 a principal lacking a required claim does not exist, which is also what every
 OIDC verifier answers a token without it. It never falls back to the
-built-in value.
+built-in value. On node a value of the wrong shape (`"role": 5`) refuses the
+request with **401** too; the frozen backends keep the built-in value there.
 <!-- gate: `test/fixtures/corpus/auth-absent-claim.ddd`, `test/generator/dev-claims-array.test.ts` -->
 
 On Phoenix LiveView the same header also names the **page** principal. The
@@ -2216,11 +2217,10 @@ The seed widens with the aggregate's id value type (`int`/`long` → zero,
 `src/generator/_auth/dev-stub-id.ts`. An **optional** id claim stays `null` /
 `None` / `nil`, as the declaration allows.
 
-> **The header carries only `string` and `string[]` claims on .NET, Python,
-> Java and Elixir.** Each emits its claim mapper over the non-optional `string`
-> and `string[]` fields alone (`devClaimKind`, `src/util/dev-claims.ts`), so
-> any other claim in the header is silently discarded and the field keeps its
-> built-in value. Only Hono spreads the decoded JSON wholesale. The **OIDC**
+> **The header carries only `string` and `string[]` claims, and `bool` ones on
+> node.** Each backend reads it through one classifier (`devClaimKind`,
+> `src/util/dev-claims.ts`; node's `nodeDevClaimKind` adds `bool`), so any other claim in the header, declared or not,
+> is ignored and a declared field keeps its built-in value. The **OIDC**
 > path has no such limit: a verified token's `string[]` claims (a
 > `realm_access.roles`-shaped list) map on every backend. The header raises no
 > `loom.*` diagnostic; a `test e2e … as { … }` clause naming a claim the stub
