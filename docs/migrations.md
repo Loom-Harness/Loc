@@ -2012,6 +2012,13 @@ Postgres:
 The v1→v2 delta ([`test/e2e/fixtures/migration-evolution/{base,evolved}.ddd`](../test/e2e/fixtures/migration-evolution))
 is deliberately gate-clean (explicit rename intent + a backfill make it
 non-destructive, so no `--allow-destructive`), exercising the three
+An entry **replaced** after a database applied it (`migrate remove`, `migrate
+rebase`) sits at a position that database has already passed, so it would be
+skipped. The journal and the ledger therefore also hold each entry's identity, a
+hash of its recorded steps (`entry`), and the runner refuses to start when the two
+disagree at an applied position. A ledger row written before the column existed is
+not judged.
+
 data-preserving move classes together: a value-preserving `renameColumn`, a
 NOT-NULL add backfilled with a constant (add-WITH-DEFAULT → `DROP DEFAULT`), and
 a plain nullable add.  The unique-index leg (`unique-evo-base.ddd`) rebuilds an

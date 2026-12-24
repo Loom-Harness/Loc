@@ -197,7 +197,7 @@ function serverUrl(s: PgServer, db: string): string {
 
 /** Run one SQL statement via host `psql` (preinstalled on GitHub runners; the
  *  tenancy-hierarchy gate relies on the same).  Returns trimmed stdout. */
-function psql(s: PgServer, db: string, sql: string): string {
+export function psql(s: PgServer, db: string, sql: string): string {
   try {
     return execFileSync("psql", [serverUrl(s, db), "-tAqc", sql], {
       stdio: ["ignore", "pipe", "pipe"],
@@ -1752,6 +1752,20 @@ export async function runJournalOrderingGate(driver: BackendDriver): Promise<voi
     const appliedAfter = chainWatermark(server, "journal", inserted[0]);
     expect(Number(appliedAfter)).toBeGreaterThan(Number(appliedBefore(inserted[0])));
     v2.stop();
+    await settle();
+
+    // --- the newest entry is replaced after this database applied it ---
+    // The runner applies by position, so the new entry would be skipped in
+    // silence; it refuses to start instead.
+    const app = path.join(tree, "app.ddd");
+    execSync(`node ${cli} migrate remove ${app}`, { stdio: "pipe", cwd: repoRoot });
+    generate(
+      readFixture("journal-order-evolved").replace(/\bnotes\b/g, "remarks"),
+      driver.platform,
+      tree,
+    );
+    driver.rebuild?.(appDir);
+    await expect(boot(pg)).rejects.toThrow(/has already applied another migration in the place of/);
   } finally {
     for (const b of boots) b.stop();
     server?.stop();
