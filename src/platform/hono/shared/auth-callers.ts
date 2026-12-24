@@ -36,6 +36,9 @@ export interface CallersPlan {
   readonly crossTenant: boolean;
   /** A body runs as another principal, or the system declares one. */
   readonly principals: boolean;
+  /** The caller's copy names their home tenant, so a frame that works in another
+   *  one keeps it (`copiesHomeOrg`). */
+  readonly keepsHome: boolean;
   /** This deployable hosts the registry whose read rules admit a caller. */
   readonly registry: boolean;
   /** The members the registry's read rules may ask a cause for, beyond its id
@@ -95,7 +98,7 @@ export function renderCallers(plan: CallersPlan): string {
     `import { anonymousScope, type Caller, type PrincipalScope, principalScope, type ReactionScope, reactionScope } from "${NODE_MODULES.store}";`,
     `import type { Raised, Work } from "${NODE_MODULES.work}";`,
     `import { ${fromMiddleware.join(", ")} } from "${authModule("middleware")}";`,
-    `import { principalCopy } from "${authModule("principal-copy")}";`,
+    `import { ${plan.keepsHome ? "homeOrgOf, keepHomeOrg, " : ""}principalCopy } from "${authModule("principal-copy")}";`,
     `import type { User${plan.tenantMembers.some((m) => m.cast.includes("UserClaims")) ? ", UserClaims" : ""} } from "${authModule("user-types")}";`,
     "",
     "/** A caller whose tenant-owned rows a store may read or write. */",
@@ -302,6 +305,9 @@ function renderInTenant(plan: CallersPlan): string[] {
     "    next = reactionScope(systemPrincipalFor({ tenant: target, causedBy, cause }), target, entry.site, enteredFrom);",
     "  } else {",
     `    const user: User = { ...caller.user${members} };`,
+    ...(plan.keepsHome
+      ? ["    keepHomeOrg(user, homeOrgOf(caller.user as unknown as Record<string, unknown>));"]
+      : []),
     '    next = caller.kind === "reaction"',
     "      ? reactionScope(user, target, entry.site, enteredFrom)",
     "      : principalScope(user, target, enteredFrom);",
@@ -356,6 +362,12 @@ function renderAsPrincipal(plan: CallersPlan, asksCause: boolean): string[] {
     ...(asksCause ? ["  let admitted: Record<string, unknown> | null = null;"] : []),
     '  if (principal === "cause") {',
     "    id = origin?.causedBy ?? null;",
+    ...(plan.keepsHome
+      ? [
+          "    // The block works in the event's tenant; the person's own is on their copy.",
+          "    if (origin?.cause != null) keepHomeOrg(user, origin.cause.homeOrg);",
+        ]
+      : []),
     ...(plan.membership
       ? [
           "    if (origin !== null && id !== null && tenant !== null) {",

@@ -75,7 +75,10 @@ async function load(app: Map<string, string>): Promise<Loaded> {
   return {
     ...(await at("platform/auth/callers.mjs")),
     ...(await at("platform/store.mjs")),
+    principalCopy: (await at("platform/auth/principal-copy.mjs")).principalCopy,
     systemPrincipalFor: (await at("platform/auth/middleware.mjs")).systemPrincipalFor,
+    /** What generated apps still run: the caller in the ambient frame. */
+    ambient: await at("platform/auth/middleware.mjs"),
     lines: (await at("platform/obs/log.mjs")).lines,
   };
 }
@@ -140,6 +143,14 @@ describe("a caller", async () => {
       user: { id: "ann", tenantId: "globex", operatingTenant: "globex" },
     });
     expect(m.lines.at(-1)).toMatchObject({ event: "tenant-override", value: "globex" });
+  });
+
+  it("keeps their home tenant on record wherever they work", async () => {
+    // The history of the tenant they entered hides them by it.
+    const homeOf = (caller: Loaded) => m.principalCopy(caller.user).homeOrg;
+    const there = await enter(ann(), "globex");
+    expect(homeOf(there.caller)).toBe("acme");
+    expect(homeOf((await enter(there, "initech")).caller)).toBe("acme");
   });
 
   it("raises in its own tenant with the user on the event", () => {
@@ -225,6 +236,12 @@ describe("another principal", async () => {
         "cause",
       );
     expect((await of("ann")).user).toMatchObject({ id: "ann", isSystem: false });
+    const visiting = { tenant: "acme", causedBy: "sam", cause: { id: "sam", homeOrg: "support" } };
+    const sam = await run(
+      workOf(m.reactionScope(systemPrincipalFor(visiting), "acme", "x")),
+      "cause",
+    );
+    expect(m.principalCopy(sam.user)).toMatchObject({ id: "sam", homeOrg: "support" });
     expect((await of(null)).user).toMatchObject({ id: null, isSystem: false });
   });
 });
@@ -304,5 +321,86 @@ describe("what a frame looks up", () => {
     ]);
     admits = false;
     await expect(asCause()).rejects.toThrow("no longer admitted");
+  });
+});
+
+// Until an entry opens a `work`, generated apps run the ambient functions of the
+// middleware, and a rule that changes there has to change here.  Both walk the same
+// blocks, and must agree on who runs and on what an event carries.
+describe("the ambient functions and this module agree", async () => {
+  const m = await load(await project("service-principal"));
+  const { ambient } = m;
+  type Block = { in: string } | { as: "cause" | { service: string } };
+  type Seen = { user: unknown; copy: unknown; origin: unknown; elsewhere: unknown };
+
+  /** The user as a body reads it, without the copy a system user carries along. */
+  const seen = (user: Loaded, origin: unknown, elsewhere: unknown): Seen => ({
+    user: { ...user },
+    copy: m.principalCopy(user),
+    origin,
+    elsewhere,
+  });
+
+  const now = async (blocks: readonly Block[]): Promise<Seen> => {
+    const [next, ...rest] = blocks;
+    if (next === undefined) {
+      let elsewhere: unknown;
+      await ambient.runInRowTenant("initech", async () => {
+        const { isSystem, causedBy, sentFrom, causeCopy } = ambient.requireCurrentUser();
+        elsewhere = { isSystem, causedBy, sentFrom, causeCopy };
+      });
+      return seen(ambient.requireCurrentUser(), ambient.currentEventOrigin(), elsewhere);
+    }
+    return "in" in next
+      ? ambient.runInOrg(next.in, at, () => now(rest))
+      : ambient.runAsPrincipal(next.as, at, () => now(rest));
+  };
+  const here = async (work: Loaded, blocks: readonly Block[]): Promise<Seen> => {
+    const [next, ...rest] = blocks;
+    if (next === undefined) {
+      const [{ origin }] = m.raisedBy(work.caller, [Paid], "initech");
+      const { isSystem, causedBy, sentFrom, causeCopy } = m.reactionTo(origin, "x").user;
+      const elsewhere = { isSystem, causedBy, sentFrom, causeCopy };
+      return seen(work.caller.user, m.originOf(work.caller), elsewhere);
+    }
+    return "in" in next
+      ? m.inTenant(work, next.in, at, (w: Loaded) => here(w, rest))
+      : m.asPrincipal(work, next.as, at, (w: Loaded) => here(w, rest));
+  };
+
+  const claims = { id: "ann", tenantId: "acme", role: "admin", permissions: ["sales.archive"] };
+  const event = {
+    tenant: "acme",
+    causedBy: "sam",
+    actor: null,
+    cause: { id: "sam", homeOrg: "support" },
+  };
+  const janitor = { as: { service: "Janitor" } } as const;
+  const cause = { as: "cause" } as const;
+  const walks: [string, readonly Block[]][] = [
+    ["its own tenant", []],
+    ["another tenant", [{ in: "globex" }]],
+    ["the tenant it is in", [{ in: "acme" }]],
+    ["a third tenant from the second", [{ in: "globex" }, { in: "hooli" }]],
+    ["home again", [{ in: "globex" }, { in: "acme" }]],
+    ["a service principal", [janitor]],
+    ["the cause", [cause]],
+    ["a service principal in another tenant", [{ in: "globex" }, janitor]],
+    ["the cause in another tenant", [{ in: "globex" }, cause]],
+    ["another tenant as a service principal", [janitor, { in: "globex" }]],
+    ["another tenant as the cause", [cause, { in: "globex" }]],
+  ];
+
+  it.each(walks)("a request in %s", async (_name, blocks) => {
+    const user = await ambient.runAsUser(claims, async () => ambient.requireCurrentUser());
+    const work = workOf(m.requestCaller({ get: () => user }));
+    expect(await here(work, blocks)).toEqual(await ambient.runAsUser(claims, () => now(blocks)));
+  });
+
+  it.each(walks)("a reaction in %s", async (_name, blocks) => {
+    const work = workOf(m.reactionTo(event, "Paid starts Bill"));
+    expect(await here(work, blocks)).toEqual(
+      await ambient.runAsEventOrigin(event, () => now(blocks)),
+    );
   });
 });
