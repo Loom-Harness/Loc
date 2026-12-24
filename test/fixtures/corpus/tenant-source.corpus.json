@@ -90,5 +90,15 @@
       "why": "the 4 seed rows: the pass has no rule for a seed row",
       "issue": "#6425"
     }
+  },
+  "behavioural": {
+    "xfail": {
+      "mikroorm": {
+        "issue": "#7261",
+        "expect": "error",
+        "match": "loom\\.observe-persistence-unsupported",
+        "reason": "an `observe` member renders on the drizzle save only; `persistence: mikroorm` refuses it honestly at generate time"
+      }
+    }
   }
 }
