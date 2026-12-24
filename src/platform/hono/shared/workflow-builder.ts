@@ -1989,7 +1989,7 @@ function taggedEntryValue(
 }
 
 /** The aggregates of `ctx` whose response wire redacts. */
-export function maskedAggregates(ctx: BoundedContextIR): ReadonlySet<string> {
+function maskedAggregates(ctx: BoundedContextIR): ReadonlySet<string> {
   return new Set(ctx.aggregates.filter(aggregateWireMasked).map((a) => a.name));
 }
 
