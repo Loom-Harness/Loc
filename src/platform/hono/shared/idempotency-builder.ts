@@ -19,7 +19,7 @@
 import { ref } from "../../../generator/_imports/symbol.js";
 import { jsGlobal, refType, tsNamed } from "../../../generator/_imports/ts.js";
 import { NODE_MODULES } from "../../../generator/typescript/layout.js";
-import { TT } from "../../../generator/typescript/ts-symbols.js";
+import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import {
   EFFECT_KEY_HEADER,
   IDEMPOTENCY_CLAIM_MS,
@@ -145,10 +145,6 @@ export function renderIdempotencyModule(persistence: "drizzle" | "mikroorm"): st
     ``,
     `const MUTATING = new ${jsGlobal("Set")}(${JSON.stringify(methods)});`,
     ``,
-    `function digest(text: string): string {`,
-    `  return createHash("sha256").update(text).digest("hex");`,
-    `}`,
-    ``,
     `function problem(c: Context, status: number, detail: string): Response {`,
     `  return new Response(frameworkProblemBody(status, detail, c.req.path), { status, headers: { "content-type": "application/problem+json" } });`,
     `}`,
@@ -158,8 +154,7 @@ export function renderIdempotencyModule(persistence: "drizzle" | "mikroorm"): st
     `  return createMiddleware(async (c, next) => {`,
     `    const key = c.req.header(${JSON.stringify(EFFECT_KEY_HEADER)});`,
     `    if (!key || !MUTATING.has(c.req.method)) return next();`,
-    `    const principal = (c as unknown as { get(k: "currentUser"): unknown }).get("currentUser") ?? null;`,
-    `    const scope = digest(JSON.stringify(principal));`,
+    `    const scope = ${T.callerDigest}(c);`,
     `    const url = new URL(c.req.url);`,
     `    const requestHash = createHash("sha256")`,
     `      .update(c.req.method + " " + url.pathname + url.search + "\\n")`,

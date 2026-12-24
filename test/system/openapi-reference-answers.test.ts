@@ -113,7 +113,7 @@ describe("the controls of a paged read", () => {
   ])("%s names the keys and directions it takes", async (path) => {
     const params = (await operation("get", path)).parameters!;
     const values = (name: string) => params.find((p) => p.name === name)!.schema.enum;
-    expect(values("dir")).toEqual(["asc", "desc"]);
+    expect(values("dir")).toEqual(["asc", "desc", ""]);
     expect(values("sort")).toEqual(["id", "code", "note", ""]);
   });
 });

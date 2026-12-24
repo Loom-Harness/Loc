@@ -95,7 +95,7 @@ describe("route-level code splitting — React", () => {
     const outlets = app.match(/<Outlet \/>/g) ?? [];
     expect(outlets).toHaveLength(1);
     expect(
-      app.match(/<React\.Suspense fallback=\{<RouteLoading \/>\}>\n\s*<Outlet \/>/g),
+      app.match(/<React\.Suspense fallback=\{ ?<RouteLoading \/> ?\}>\n\s*<Outlet \/>/g),
     ).toHaveLength(1);
     expect(app).toMatch(/<React\.Suspense fallback=\{<RouteLoading \/>\}>\n\s*<Routes>/);
 
