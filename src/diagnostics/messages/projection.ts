@@ -14,6 +14,10 @@ export const segments = ["projection", "query", "read", "paged", "instance"] as 
 export const messages = {
   "loom.projection-row-ruled-source": (p: { name: unknown; event: unknown }) =>
     `folded projection '${p.name}' folds '${p.event}', whose source has a row rule: the projection's rows carry no rule, so a user the source excludes would read them. Use a query-time projection (\`from … select\`), which reads under the source's rules.`,
+  "loom.query-send-cycle#context": (p: { path: unknown }) =>
+    `query sends form a cycle between contexts: ${p.path}.  A query send must end: break the cycle, so the contexts read one way.`,
+  "loom.query-send-cycle#handler": (p: { path: unknown }) =>
+    `query sends form a cycle between handlers: ${p.path}.  Such a send never returns: break the cycle.`,
   // src/ir/validate/checks/migration-checks.ts
   "loom.projection-fill-invalid": (p: { name: unknown; why: unknown }) =>
     `initial fill of projection '${p.name}': ${p.why}.`,
@@ -244,6 +248,21 @@ export const messages = {
     `projection '${p.name}' declares both 'keyed by ${p.correlationField}' and ` +
     `'group by'. A grouped projection's rows ARE the groups (one per distinct ` +
     `key combination), not id-keyed entities — drop the 'keyed by'.`,
+  "loom.projection-join-key-mismatch": (p: {
+    name: unknown;
+    aggregate: unknown;
+    alias: unknown;
+    type: unknown;
+  }) =>
+    `projection '${p.name}': 'join ${p.aggregate} as ${p.alias}' loads each ${p.aggregate} by its id, ` +
+    `but the 'on' key is a '${p.type}'. Join on a field declared '${p.aggregate} id'.`,
+  "loom.projection-join-key-mismatch#shape": (p: {
+    name: unknown;
+    aggregate: unknown;
+    alias: unknown;
+  }) =>
+    `projection '${p.name}': 'join ${p.aggregate} as ${p.alias}' loads each ${p.aggregate} by its id, ` +
+    `but the 'on' key is a computed value. Join on a field declared '${p.aggregate} id'.`,
   "loom.projection-groupby-join-invalid": (p: { name: unknown }) =>
     `projection '${p.name}': 'join' and 'group by' don't compose — a join is a ` +
     `by-id bulk load AFTER the query, so its columns can't participate in the SQL ` +

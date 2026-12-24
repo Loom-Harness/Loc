@@ -1,3 +1,0 @@
-{
-  "test/language/parsing/named-action-decl.test.ts#d07e4bb1b6 :: ir-differs": {"n": 6, "why": "re-keyed after the window-1A merge"}
-}

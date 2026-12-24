@@ -12,6 +12,7 @@ import {
   POST_FREEZE_PRIMITIVES,
 } from "../../src/util/post-freeze-constructs.js";
 import { parseValid } from "../_helpers/index.js";
+import { systemsOf } from "../_helpers/system-view.js";
 import { designClauseFor, platformSource } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
@@ -32,7 +33,7 @@ const STAND_IN: PostFreezeRow = {
 const domain = `
   subdomain Sales {
     context Orders has handlers {
-      aggregate Customer { name: string }
+      aggregate Customer is optimisticallyConcurrent { name: string }
     }
   }
   api SalesApi has routes(of: Sales)
@@ -66,20 +67,25 @@ system W {${domain}
 async function frameDiags(src: string): Promise<LoomDiagnostic[]> {
   const loom = enrichLoomModel(lowerModel(await parseValid(src)));
   const diags: LoomDiagnostic[] = [];
-  for (const sys of loom.systems) validateFrozenTargets(sys, diags, ["markup:frame@ui"]);
+  for (const sys of systemsOf(loom)) validateFrozenTargets(sys, diags, ["markup:frame@ui"]);
   return diags;
 }
 
 async function frozenDiags(src: string): Promise<LoomDiagnostic[]> {
   const loom = enrichLoomModel(lowerModel(await parseValid(src)));
   const diags: LoomDiagnostic[] = [];
-  for (const sys of loom.systems) {
+  for (const sys of systemsOf(loom)) {
     validateFrozenTargets(sys, diags, ["stand-in"], { "stand-in": STAND_IN });
   }
   return diags;
 }
 
 describe("loom.target-frozen-unsupported", () => {
+  it("keeps both lists in key order, so two new constructs do not conflict", () => {
+    expect(POST_FREEZE_CONSTRUCTS).toEqual([...POST_FREEZE_CONSTRUCTS].sort());
+    expect(Object.keys(POST_FREEZE_ROWS)).toEqual(Object.keys(POST_FREEZE_ROWS).sort());
+  });
+
   it("lists every post-freeze construct with its detector", () => {
     expect(Object.keys(POST_FREEZE_ROWS).sort()).toEqual([...POST_FREEZE_CONSTRUCTS].sort());
     expect(POST_FREEZE_PRIMITIVES).toEqual([

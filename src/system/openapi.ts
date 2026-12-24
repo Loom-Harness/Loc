@@ -38,7 +38,7 @@ import { contractComponents } from "../ir/plan/contract-components.js";
 import { createRequestRecord } from "../ir/plan/create-request.js";
 import { createRequestRequiredNames } from "../ir/plan/create-request-required.js";
 import { mountedSurfaceView, servesDerivedRoute } from "../ir/plan/derived-surface.js";
-import { orgContextDeclared } from "../ir/plan/entry-rules.js";
+import { tenantContextDeclared } from "../ir/plan/entry-rules.js";
 import { anonymousRoutes, entrySurface, requiresSignIn } from "../ir/plan/entry-surface.js";
 import { sharedContexts } from "../ir/plan/event-org.js";
 import { eventStreamUnionAggregate } from "../ir/plan/event-stream.js";
@@ -71,7 +71,7 @@ import type {
   BoundedContextIR,
   DeployableIR,
   EnrichedBoundedContextIR,
-  EnrichedSystemIR,
+  EnrichedDeclaredSystemIR,
   EntityPartIR,
   FieldIR,
   PayloadIR,
@@ -118,6 +118,7 @@ import {
   routeReplyPlan,
 } from "../ir/util/routed-handler.js";
 import { sortableFields } from "../ir/util/sortable-fields.js";
+import { deployableView } from "../ir/util/tenancy-view.js";
 import { reasonPhrase, successPhrase } from "../ir/util/wire-policy.js";
 import {
   commandCreateEntryResult,
@@ -140,8 +141,8 @@ import {
 import {
   ACCESS_REASON_HEADER,
   ACCESS_REASON_MAX_LENGTH,
+  CURRENT_TENANT_HEADER,
   LINK_TENANT_PARAM,
-  ORG_CONTEXT_HEADER,
 } from "../util/principal.js";
 import { serviceSlug } from "../util/service-slug.js";
 import { routeSegmentFor } from "../util/storage-names.js";
@@ -1256,15 +1257,15 @@ function withSecurity(
   const oidc = !!sys.auth;
   const source = tenantSourceOf(sys, d);
   const named = source && source.kind !== "claim" ? source : undefined;
-  // A header or path source is the switch: `x-org-context` stays only where the
+  // A header or path source is the switch: `x-tenant-context` stays only where the
   // source is a claim.
-  const orgContext = named ? named.kind === "header" : orgContextDeclared(sys);
-  // A switch out of the home org must say why (`x-access-reason`), else 400.
-  const accessReason = orgContext && accessRecord(sys) !== undefined && switchLeavesHomeOrg(sys);
+  const tenantContext = named ? named.kind === "header" : tenantContextDeclared(sys);
+  // A switch out of the home tenant must say why (`x-access-reason`), else 400.
+  const accessReason = tenantContext && accessRecord(sys) !== undefined && switchLeavesHomeOrg(sys);
   const requirement = oidc ? [{ bearerAuth: [] }, { sessionCookie: [] }] : [{ bearerAuth: [] }];
-  // A link-only route also reads the org from the query, on the backends that do.
+  // A link-only route also reads the tenant from the query, on the backends that do.
   const linkPaths = new Set(
-    orgContext && factsFor(d.platform)?.frozen === false
+    tenantContext && factsFor(d.platform)?.frozen === false
       ? linkOnlyRoutes(sys.apis, contexts, sys.subdomains).map((r) => r.path)
       : [],
   );
@@ -1274,15 +1275,15 @@ function withSecurity(
       op.security = requirement;
       const responses = op.responses as Record<string, Schema>;
       op.responses = {
-        ...(orgContext ? { 403: problem(403) } : {}),
+        ...(tenantContext ? { 403: problem(403) } : {}),
         ...(accessReason ? { 400: problem(400) } : {}),
         ...responses,
         401: problem(401),
       };
-      if (orgContext) {
+      if (tenantContext) {
         op.parameters = [
           ...((op.parameters as Schema[]) ?? []),
-          { $ref: "#/components/parameters/OrgContext" },
+          { $ref: "#/components/parameters/TenantContext" },
           ...(accessReason ? [{ $ref: "#/components/parameters/AccessReason" }] : []),
           ...(method === "get" && linkPaths.has(path)
             ? [
@@ -1302,10 +1303,10 @@ function withSecurity(
     bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" },
     ...(oidc ? { sessionCookie: { type: "apiKey", in: "cookie", name: "session" } } : {}),
   };
-  if (orgContext) {
+  if (tenantContext) {
     components.parameters = {
-      OrgContext: {
-        name: named?.kind === "header" ? named.name.toLowerCase() : ORG_CONTEXT_HEADER,
+      TenantContext: {
+        name: named?.kind === "header" ? named.name.toLowerCase() : CURRENT_TENANT_HEADER,
         in: "header",
         required: false,
         schema: { type: "string", format: "uuid" },
@@ -1317,7 +1318,7 @@ function withSecurity(
               in: "header",
               required: false,
               description:
-                "Required (1 to 200 characters) when x-org-context names an org the caller holds no membership in; omitted it is answered 400.",
+                "Required (1 to 200 characters) when x-tenant-context names a tenant the caller holds no membership in; omitted it is answered 400.",
               schema: { type: "string", minLength: 1, maxLength: ACCESS_REASON_MAX_LENGTH },
             },
           }
@@ -1390,14 +1391,14 @@ function renderOpenApi(
     Object.entries(doc.paths).sort(([a], [b]) => a.localeCompare(b)),
   );
   const source = tenantSourceOf(sys, d);
-  // The org-less contexts this deployable hosts: data every org shares.
+  // The tenant-less contexts this deployable hosts: data every tenant shares.
   const hostedNames = new Set(contexts.map((c) => c.name));
   const shared = sharedContexts(sys).filter((n) => hostedNames.has(n));
   const out = {
     openapi: "3.1.0",
     info: { title: `${sys.name} ${d.name}`, version: "1.0.0" },
-    // How a request names its org, where it is not the token claim: `ddd conform`
-    // and `in { org }` read it.
+    // How a request names its tenant, where it is not the token claim: `ddd conform`
+    // and `in { tenant }` read it.
     ...(source && source.kind !== "claim" ? { "x-tenant-source": source } : {}),
     ...(shared.length > 0 ? { "x-shared-contexts": shared } : {}),
     paths,
@@ -1411,18 +1412,19 @@ function renderOpenApi(
  *  modules but serves no api, so only a deployable that needs a database
  *  gets one.  Each reads the deployable's contexts as declared, so the
  *  document does not depend on the platform that serves it. */
-export function renderSystemOpenApi(sys: EnrichedSystemIR): Map<string, string> {
+export function renderSystemOpenApi(sys: EnrichedDeclaredSystemIR): Map<string, string> {
   const bySlug = new Map<string, string>();
   for (const d of sys.deployables) {
     if (d.gathers !== undefined || !descriptorFor(d.platform).needsDb) continue;
     const want = new Set(d.contextNames);
-    const hosted = sys.subdomains
+    const view = deployableView(sys, d);
+    const hosted = view.subdomains
       .flatMap((m) => m.contexts)
       .filter((c) => want.has(c.name))
-      .map((c) => contextForEmission(c, d, sys.apis));
+      .map((c) => contextForEmission(c, d, view.apis));
     if (hosted.length === 0) continue;
     // Only the derived surface a served api mounts is on the wire.
-    const dSys = systemForEmission(sys, d);
+    const dSys = systemForEmission(view, d);
     bySlug.set(serviceSlug(d.name), renderOpenApi(dSys, d, mountedSurfaceView(d, dSys, hosted)));
   }
   return bySlug;

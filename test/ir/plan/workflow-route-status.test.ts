@@ -105,9 +105,9 @@ describe("workflowRouteErrorStatuses", () => {
     const loom = await buildLoomModel(`
       system S {
         subdomain D {
-          context First has handlers { aggregate A has crud { n: int } }
+          context First has handlers { aggregate A is optimisticallyConcurrent, has crud { n: int } }
           context Second has handlers {
-            aggregate B has crud { n: int  operation bump() { n := n + 1 } }
+            aggregate B is optimisticallyConcurrent, has crud { n: int  operation bump() { n := n + 1 } }
             workflow Bump { create(b: B id) { send BumpBCommand { id: b } } }
           }
         }

@@ -2,7 +2,7 @@
 // `settle` / `expect(settle).toPark()` need the settle hook, `fail send X` the
 // send-fault switch.  A system whose tests use neither carries neither.
 
-import type { SystemIR, TestE2EIR, TestStmtIR, WorkflowStmtIR } from "../types/loom-ir.js";
+import type { DeclaredSystemIR, TestE2EIR, TestStmtIR, WorkflowStmtIR } from "../types/loom-ir.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
 
 export const settlesDelivery = (statements: readonly TestStmtIR[]): boolean =>
@@ -12,17 +12,17 @@ export const failsSends = (statements: readonly TestStmtIR[]): boolean =>
   statements.some((s) => s.kind === "fail-send");
 
 /** The blocks that act on delivery. */
-export const deliveryTests = (sys: SystemIR): TestE2EIR[] =>
+export const deliveryTests = (sys: DeclaredSystemIR): TestE2EIR[] =>
   sys.e2eTests.filter((t) => settlesDelivery(t.statements) || failsSends(t.statements));
 
-export const usesSettle = (sys: SystemIR): boolean =>
+export const usesSettle = (sys: DeclaredSystemIR): boolean =>
   sys.e2eTests.some((t) => settlesDelivery(t.statements));
 
-export const usesSendFaults = (sys: SystemIR): boolean =>
+export const usesSendFaults = (sys: DeclaredSystemIR): boolean =>
   sys.e2eTests.some((t) => failsSends(t.statements));
 
 /** Every `<Context>.<Record>` some workflow body sends. */
-export function sentRecordNames(sys: SystemIR): Set<string> {
+export function sentRecordNames(sys: DeclaredSystemIR): Set<string> {
   const out = new Set<string>();
   const visit = (statements: readonly WorkflowStmtIR[]): void => {
     for (const s of statements) {
@@ -46,7 +46,7 @@ export function sentRecordNames(sys: SystemIR): Set<string> {
 /** The records a `fail send` line means: its qualified name, or every sent
  *  record of that name. */
 export function failedRecords(
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   line: Extract<TestStmtIR, { kind: "fail-send" }>,
 ): string[] {
   return [...sentRecordNames(sys)].filter((k) =>

@@ -51,7 +51,7 @@ function applyEdits(text: string, edits: TextEdit[]): string {
 const SOURCE = withPlurals(`
 system Demo {
   context Sales {
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       subject: string
     }
   }

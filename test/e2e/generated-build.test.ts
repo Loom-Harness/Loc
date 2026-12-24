@@ -308,7 +308,7 @@ describe.skipIf(!ENABLED)(
       },
     );
 
-    // Lifecycle stamping (capabilities.md) — `is auditable` on an
+    // Lifecycle stamping (capabilities.md) — `is timestamped, attributed` on an
     // `auth: required` node deployable.  node-persist-time-auditing relocated
     // stamping into the drizzle `save()` (db/audit-stamp.ts): the upsert wraps
     // its insert values in `stampInsert` and conflict `set` in `stampUpdate`,
@@ -745,6 +745,65 @@ describe.skipIf(!ENABLED)(
           );
           const proj = path.join(outDir, "shipping_svc");
           expect(fs.existsSync(path.join(proj, "platform", "resources", "api-clients.ts"))).toBe(
+            true,
+          );
+          await linkDependencies(proj);
+          await sh("npx tsc --noEmit", { cwd: proj, timeout: STEP_TIMEOUT });
+        } finally {
+          fs.rmSync(outDir, { recursive: true, force: true });
+        }
+      },
+    );
+
+    compileCase(
+      "system react reading list projections by operation id — web project type-checks",
+      async () => {
+        const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-tsc-projrows-"));
+        try {
+          await sh(
+            `node ${cli} generate system test/e2e/fixtures/ts-build/projection-route-reads.ddd -o ${outDir}`,
+            { cwd: repoRoot },
+          );
+          const proj = path.join(outDir, "web");
+          expect(fs.existsSync(path.join(proj, "src", "api", "routes.ts"))).toBe(true);
+          await linkDependencies(proj);
+          await sh("npx tsc --noEmit", { cwd: proj, timeout: STEP_TIMEOUT });
+        } finally {
+          fs.rmSync(outDir, { recursive: true, force: true });
+        }
+      },
+    );
+
+    compileCase(
+      "system react with a store read in a frame region — web project type-checks",
+      async () => {
+        const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-tsc-framestore-"));
+        try {
+          await sh(
+            `node ${cli} generate system test/e2e/fixtures/ts-build/frame-store-read.ddd -o ${outDir}`,
+            { cwd: repoRoot },
+          );
+          const proj = path.join(outDir, "web");
+          expect(fs.existsSync(path.join(proj, "src", "stores", "cart.ts"))).toBe(true);
+          await linkDependencies(proj);
+          await sh("npx tsc --noEmit", { cwd: proj, timeout: STEP_TIMEOUT });
+        } finally {
+          fs.rmSync(outDir, { recursive: true, force: true });
+        }
+      },
+    );
+
+    compileCase(
+      "system react with optional ids off a workflow row and a value object — web project type-checks",
+      async () => {
+        const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-tsc-optid-"));
+        try {
+          await sh(
+            `node ${cli} generate system test/e2e/fixtures/ts-build/optional-id-links.ddd -o ${outDir}`,
+            { cwd: repoRoot },
+          );
+          const proj = path.join(outDir, "web");
+          expect(fs.existsSync(path.join(proj, "src", "pages", "holders", "detail.tsx"))).toBe(
             true,
           );
           await linkDependencies(proj);

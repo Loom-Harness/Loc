@@ -16,12 +16,7 @@ export const segments = [
   "markup",
   "bindable",
   "a11y",
-  "layout",
-  "menu",
   "button",
-  "sub",
-  "link",
-  "frame",
 ] as const;
 
 export const messages = {
@@ -29,93 +24,28 @@ export const messages = {
     `ui '${p.ui}' reads '${p.field}' of '${p.event}', whose source not every signed-in user may read (a row rule, or a read gate on an event no tenant owns), so the browser receives a notice with no payload. Show text that reads no field, or \`refetch(<Aggregate>)\` and read the row through the page.`,
   "loom.ui-listener-internal-event": (p: { event: unknown }) =>
     `a ui is outside every context, so it listens only to published events: declare '${p.event}' as \`published event\`.`,
+  "loom.ui-listener-not-read-model": (p: { name: unknown }) =>
+    `'on ${p.name}.updated' listens for what finishes under a key, and '${p.name}' finishes none: it is a projection that folds no event, or a workflow with no state. Listen to the event that changes its source and \`refetch\` there.`,
   "loom.ui-listener-uncarried": (p: { event: unknown }) =>
     `no \`delivery: broadcast\` channel carries '${p.event}', so no browser ever receives it. Add it to a broadcast channel's \`carries:\`.`,
-  "loom.ui-org-switch-source#no-tenancy": (p: { ui: unknown }) =>
+  "loom.ui-tenant-switch-source#no-tenancy": (p: { ui: unknown }) =>
     `ui '${p.ui}' places \`OrgSwitch\`, which switches between tenants, but the system has no ` +
     "`tenancy using <Registry> { membership using … }` block, so there is nothing to switch between.",
-  "loom.ui-org-switch-source#operand": (p: { ui: unknown; operand: unknown; expected: unknown }) =>
+  "loom.ui-tenant-switch-source#operand": (p: Record<"ui" | "operand" | "expected", unknown>) =>
     `ui '${p.ui}': \`OrgSwitch\` needs \`${p.operand}:\` to name ${p.expected}, ` +
     "as `<Api>.<handler>` with no parentheses.",
-  "loom.ui-org-switch-conflict": (p: { ui: unknown }) =>
+  "loom.ui-tenant-switch-conflict": (p: { ui: unknown }) =>
     `ui '${p.ui}' places \`OrgSwitch\` with different routes.  A ui has one switcher: give every ` +
     "`OrgSwitch` the same `mine:` and `others:`.",
-  "loom.ui-org-switch-path-tenant": (p: { ui: unknown; deployable: unknown }) =>
+  "loom.ui-tenant-switch-path-tenant": (p: { ui: unknown; deployable: unknown }) =>
     `ui '${p.ui}' places \`OrgSwitch\`, but deployable '${p.deployable}' names the tenant in the URL ` +
     "(`tenant: path`), which the switcher does not drive.  Use `tenant: user.<claim>` or " +
     '`tenant: header "<name>"`.',
-  "loom.link-unknown-page": (p: { link: unknown; ui: unknown }) =>
-    `\`${p.link}(…)\` names no page of ui '${p.ui}'.  A link spells the page's path from the ui: ` +
-    `\`Board()\` for a page declared in the ui, \`Admin.Users()\` for a page in \`area Admin\`.`,
-  "loom.link-position": (p: { link: unknown }) =>
-    `\`${p.link}(…)\` is a page link, and a page link goes only where a link target does: ` +
-    `the \`to:\` of an \`Anchor\` or \`Button\`, the page of a \`NavLink\`, or the first argument of \`navigate(…)\`.`,
-  "loom.link-no-route": (p: { link: unknown }) =>
-    `\`${p.link}(…)\` links to a page with no \`route:\`, so there is no address to go to.  ` +
-    `Give the page a \`route:\`.`,
-  "loom.link-params-undeclared": (p: {
-    link: unknown;
-    page: unknown;
-    route: unknown;
-    placeholders: unknown;
-  }) =>
-    `\`${p.link}(…)\` links to page '${p.page}', whose route '${p.route}' has the placeholders ` +
-    `${p.placeholders} but which declares no parameters, so the link cannot be checked.  ` +
-    `Declare them on the page — \`page ${p.page}(id: Customer id) { … }\` — and pass them in the link.`,
-  "loom.link-args": (p: { link: unknown; expected: unknown; count: unknown }) =>
-    `\`${p.link}(…)\` must pass the page's ${p.count} declared parameter(s), in order and ` +
-    `unnamed: (${p.expected}).`,
-  "loom.link-arg-type": (p: {
-    branch?: unknown;
-    link: unknown;
-    param: unknown;
-    actual: unknown;
-    declared: unknown;
-  }) =>
-    `\`${p.link}(…)\` passes ${p.actual} for parameter '${p.param}', which the page declares as ${p.declared}.${misfitBranch(p.branch)}`,
-  "loom.link-navlink-target": () =>
-    "`NavLink` takes one page link: `NavLink { Settings.Profile() }`, with an optional `label:`.",
-  "loom.link-navlink-params": (p: { page: unknown }) =>
-    `\`NavLink\` links to page '${p.page}', which takes parameters, and a menu link has no value to pass.  ` +
-    "Link to a page without parameters, or use an `Anchor` where the value is at hand.",
-  "loom.link-navlink-label": (p: { page: unknown }) =>
-    `\`NavLink\` to page '${p.page}' has no label: the page's title is not constant text.  ` +
-    'Give the link a `label: "…"`, or the page a constant `title:`.',
-  "loom.frame-duplicate": (p: { scope: unknown; clause?: unknown }) =>
-    p.clause === "subframe"
-      ? `${p.scope} declares more than one \`subframe:\`.  An area has one sub-frame; a sub-frame in a nested area stacks inside it.`
-      : `${p.scope} declares more than one \`frame:\`.  A scope has one frame; an area's \`frame:\` replaces the inherited one.`,
-  "loom.frame-local-state": (p: { component: unknown; region: unknown }) =>
-    `The frame's \`${p.region}\` region renders component '${p.component}', which holds local \`state\`. ` +
-    "A frame stays mounted across navigation, so that state would outlive every page; keep it in a `store`.",
-  "loom.frame-value": () =>
-    'A `frame:` is `Frame { banner: …, nav: …, … }`, `extern from "<path>"` for a hand-written frame, or `none` to render the pages below it without a frame.',
-  "loom.frame-misplaced": (p: { primitive?: unknown }) =>
-    p.primitive === "Subframe"
-      ? "`Subframe` is the value of a `subframe:` clause on an area, and appears nowhere else: " +
-        "the sub-frame outlives navigation inside its area, so a page or component cannot render one."
-      : "`Frame` is the value of a `frame:` clause on a ui or an area, and appears nowhere else: " +
-        "the frame outlives navigation, so a page or component cannot render one.",
-  "loom.frame-subframe-ui": (p: { ui: unknown }) =>
-    `ui '${p.ui}' declares a \`subframe:\`, which belongs to an area: the ui's own wrapper is its \`frame:\`.`,
-  "loom.frame-subframe-value": () =>
-    "A `subframe:` is `Subframe { side: …, top: …, loading: … }`; there is no `subframe: none`, " +
-    "since an area's `frame:` already replaces everything inherited.",
-  "loom.frame-subframe-with-frame": (p: { area: unknown }) =>
-    `area '${p.area}' declares both \`frame:\` and \`subframe:\`.  An area has one shell clause: ` +
-    "a `frame:` replaces the inherited frame, a `subframe:` adds to it.",
-  "loom.frame-subframe-region": (p: { region: unknown }) =>
-    `\`Subframe\` has no \`${p.region}:\` region: an area adds no route prefix, so no unknown address belongs to it, ` +
-    "and the crash panel around the routed page is always generated.  Its regions are `side`, `top` and `loading`.",
-  "loom.frame-banner-field": (p: { field: unknown }) =>
-    p.field === ""
-      ? "`banner:` is `{ start: …, center: …, end: … }`, each region optional."
-      : `\`banner:\` has no region '${p.field}'; its regions are \`start\`, \`center\` and \`end\`.`,
-  "loom.frame-not-found-area": (p: { area: unknown }) =>
-    `The frame of area '${p.area}' declares \`notFound:\`, but an area adds no route prefix, so no unknown address ` +
-    "belongs to it.  Put `notFound:` on the ui's frame.",
   "loom.ui-event-single-replica": (p: { ui: unknown; event: unknown }) =>
     `ui '${p.ui}' listens to '${p.event}', which no broadcast channel bound to a broker carries, so it reaches only the browsers connected to the replica that raised it.  With more than one replica, carry it on a \`delivery: broadcast\` channel, bind that channel to a broker storage with a \`channelSource\`, and list it in the deployable's \`channels:\`.`,
+  "loom.ui-event-single-replica#notice": (p: { ui: unknown; name: unknown; deployable: unknown }) =>
+    `ui '${p.ui}' listens for updates of '${p.name}', and deployable '${p.deployable}' lists no redis broadcast \`channelSource\`, so a completion notice reaches only the browsers connected to the replica that did the work.  With more than one replica, bind a \`delivery: broadcast\` channel to a redis storage with a \`channelSource\` and list it in the deployable's \`channels:\`.`,
+  // ----------------------------------------------------------------------
   // src/language/validators/a11y.ts
   "loom.a11y-missing-alt": (p: { type: unknown }) =>
     `'${p.type}' renders an image but has no text alternative. Add 'alt: "…"' describing it, or 'decorative: true' if it conveys nothing (renders alt=""). Alt text is human content Loom can't derive — a missing alt fails WCAG 1.1.1.`,
@@ -198,7 +128,6 @@ export const messages = {
   }) =>
     `Prop '${p.name}' of ${p.label} expects '${p.expected}' but got '${p.actual}'.${misfitBranch(p.branch)}`,
 
-  // ----------------------------------------------------------------------
   // src/language/validators/structural.ts
   // ----------------------------------------------------------------------
   // --- the M-T9.56 drain of `structural.ts` -------------------------------
@@ -427,6 +356,20 @@ export const messages = {
     `'scaffold(subdomains: …)' or remove the pages reading it; or host those pages in a ` +
     `separate ui on a frontend deployable whose 'targets:' serves '${p.ctx}'. One frontend ` +
     `reading several backends is not supported yet.`,
+  "loom.ui-aggregate-unserved#no-route": (p: {
+    uiName: unknown;
+    dName: unknown;
+    targetName: unknown;
+    subdomain: unknown;
+    aggregates: unknown;
+    api: unknown;
+    declared: boolean;
+  }) =>
+    `ui '${p.uiName}' reads ${p.aggregates} from subdomain '${p.subdomain}', but frontend ` +
+    `deployable '${p.dName}' targets '${p.targetName}', which serves no api covering it: no ` +
+    `route is mounted and every such request answers 404. ` +
+    (p.declared ? "" : `Declare 'api ${p.api} has routes(of: ${p.subdomain})'. `) +
+    `List '${p.api}' in the 'serves:' of '${p.targetName}'.`,
   "loom.ui-aggregate-unserved#self-hosted": (p: {
     uiName: unknown;
     dName: unknown;
@@ -540,7 +483,7 @@ export const messages = {
   // --------------------------------------------------------------------
   "loom.ui-read-unresolved": (p: { aggregate: unknown; operation: unknown; known: unknown }) =>
     `reads \`${p.aggregate}.${p.operation}\`, which '${p.aggregate}' does not expose.  A page ` +
-    `read names one of: \`all\` (the auto-\`findAll\`), \`byId\`, \`history\` on an audited ` +
+    `read names one of: \`all\` (the auto-\`findAll\`), \`byId\`, \`history\` on a change-audited ` +
     `aggregate, or a paged read a \`queryHandler\` runs.  ${p.known}  Left to codegen this ` +
     `does not fail loudly — it fails DIFFERENTLY on each frontend: the JSX and Feliz/Flutter ` +
     `clients import a hook that was never emitted (a build error), while Phoenix LiveView ` +
@@ -589,10 +532,4 @@ export const messages = {
     `compile error on React and Feliz, and nothing at all on Vue / Svelte / Angular / ` +
     `Flutter.  Move the shared markup into a \`component … { body: … Slot { } }\` and ` +
     `have the page call it with the content as extra positional arguments.`,
-  "loom.sub-primitive-misplaced": (p: { where: unknown; name: unknown; parents: unknown }) =>
-    `\`${p.name}\` is a sub-element of ${p.parents} and has no renderer of its ` +
-    `own — its parent consumes it inline.  Spelled anywhere else it degrades to a comment on ` +
-    `every frontend (\`{/* ${p.name}: not supported … */}\` on React/Vue/Svelte/Angular/Feliz/` +
-    `Flutter, \`<%!-- ${p.name}: … --%>\` on Phoenix LiveView), so the element and everything ` +
-    `nested inside it silently disappear from the page.  Make it a direct child of ${p.parents}.`,
 } satisfies Record<string, MessageEntry>;

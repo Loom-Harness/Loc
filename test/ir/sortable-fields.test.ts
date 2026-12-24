@@ -81,7 +81,7 @@ system MaskedSort {
   user { id: string  role: string }
   subdomain People {
     context Staff {
-      aggregate Employee {
+      aggregate Employee is optimisticallyConcurrent {
         name: string
         grade: int = 1
         salary: decimal mask unless currentUser.role == admin

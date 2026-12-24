@@ -317,14 +317,15 @@ describe("react generator", () => {
         `
         system Plain {
           subdomain M {
-            context C {
-              aggregate Thing { name: string  derived display: string = name }
+            context C has handlers {
+              aggregate Thing is optimisticallyConcurrent { name: string  derived display: string = name }
             }
           }
           ui WebApp has scaffold(subdomains: [M]) { }
           storage loomDb { type: postgres }
           resource cState { for: C, kind: state, use: loomDb }
-          deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+          api MApi has routes(of: M)
+          deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
           deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
         }
@@ -451,14 +452,15 @@ describe("react generator", () => {
         `
         system Untheme {
           subdomain M {
-            context C {
-              aggregate A { name: string  derived display: string = name }
+            context C has handlers {
+              aggregate A is optimisticallyConcurrent { name: string  derived display: string = name }
             }
           }
           ui WebApp has scaffold(subdomains: [M]) { }
           storage loomDb { type: postgres }
           resource cState { for: C, kind: state, use: loomDb }
-          deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 8080, serves: none
+          api MApi has routes(of: M)
+          deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 8080, serves: MApi
 }
           deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
         }
@@ -689,14 +691,15 @@ describe("react generator", () => {
         `
         system Demo {
           subdomain M {
-            context C {
-              aggregate A { name: string  derived display: string = name }
+            context C has handlers {
+              aggregate A is optimisticallyConcurrent { name: string  derived display: string = name }
             }
           }
           ui WebApp has scaffold(subdomains: [M]) { }
           storage loomDb { type: postgres }
           resource cState { for: C, kind: state, use: loomDb }
-          deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 8080, serves: none
+          api MApi has routes(of: M)
+          deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 8080, serves: MApi
 }
           deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
           test e2e "bad" against web {
@@ -800,8 +803,8 @@ describe("react generator", () => {
         `
           system Acme {
             subdomain M {
-              context Auth {
-                aggregate User has crud {
+              context Auth has handlers {
+                aggregate User is optimisticallyConcurrent, has crud {
                   email: string
                   derived display: string = email
                   invariant email.matches("^[^@]+@.+$")
@@ -811,7 +814,8 @@ describe("react generator", () => {
             ui WebApp has scaffold(subdomains: [M]) { }
             storage loomDb { type: postgres }
             resource authState { for: Auth, kind: state, use: loomDb }
-            deployable api { platform: dotnet, contexts: [Auth], dataSources: [authState], port: 8080, serves: none
+            api MApi has routes(of: M)
+            deployable api { platform: dotnet, contexts: [Auth], dataSources: [authState], port: 8080, serves: MApi
 }
             deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
           }
@@ -828,8 +832,8 @@ describe("react generator", () => {
         `
           system Acme {
             subdomain M {
-              context Auth {
-                aggregate User has crud {
+              context Auth has handlers {
+                aggregate User is optimisticallyConcurrent, has crud {
                   email: string
                   derived display: string = email
                   invariant email.matches("^[^@]+@.+$")
@@ -839,7 +843,8 @@ describe("react generator", () => {
             ui WebApp has scaffold(subdomains: [M]) { }
             storage loomDb { type: postgres }
             resource authState { for: Auth, kind: state, use: loomDb }
-            deployable api { platform: dotnet, contexts: [Auth], dataSources: [authState], port: 8080, serves: none
+            api MApi has routes(of: M)
+            deployable api { platform: dotnet, contexts: [Auth], dataSources: [authState], port: 8080, serves: MApi
 }
             deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
           }
@@ -861,8 +866,8 @@ describe("react generator", () => {
         `
           system Acme {
             subdomain M {
-              context Catalog {
-                aggregate Product has crud {
+              context Catalog has handlers {
+                aggregate Product is optimisticallyConcurrent, has crud {
                   sku:  string check sku.length >= 1 && sku.length <= 32
                   derived display: string = sku
                   name: string check name.length <= 120
@@ -872,7 +877,8 @@ describe("react generator", () => {
             ui WebApp has scaffold(subdomains: [M]) { }
             storage loomDb { type: postgres }
             resource catalogState { for: Catalog, kind: state, use: loomDb }
-            deployable api { platform: dotnet, contexts: [Catalog], dataSources: [catalogState], port: 8080, serves: none
+            api MApi has routes(of: M)
+            deployable api { platform: dotnet, contexts: [Catalog], dataSources: [catalogState], port: 8080, serves: MApi
 }
             deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
           }
@@ -896,8 +902,8 @@ describe("react generator", () => {
         `
           system Acme {
             subdomain M {
-              context Acct {
-                aggregate User has crud {
+              context Acct has handlers {
+                aggregate User is optimisticallyConcurrent, has crud {
                   username: string
                   derived display: string = username
                   private invariant username.length >= 3
@@ -907,7 +913,8 @@ describe("react generator", () => {
             ui WebApp has scaffold(subdomains: [M]) { }
             storage loomDb { type: postgres }
             resource acctState { for: Acct, kind: state, use: loomDb }
-            deployable api { platform: dotnet, contexts: [Acct], dataSources: [acctState], port: 8080, serves: none
+            api MApi has routes(of: M)
+            deployable api { platform: dotnet, contexts: [Acct], dataSources: [acctState], port: 8080, serves: MApi
 }
             deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
           }

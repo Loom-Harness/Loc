@@ -16,7 +16,7 @@ system Demo {
   subdomain S {
     context C has handlers {
       error OrderMissing { missingRef: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         operation reserve(): Order or OrderMissing {
           fail OrderMissing { missingRef: customerId }
@@ -136,7 +136,7 @@ system Demo {
     context C has handlers {
       error Rejected { reason: string }
       error Blocked { until: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         operation confirm(note: string): Order or Rejected or Blocked {
           fail Rejected { reason: note }

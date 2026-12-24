@@ -176,7 +176,7 @@ system SalesSystem {
 
 // The existing source, unchanged:
 context Sales {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     total: int
   }
 }
@@ -1510,6 +1510,11 @@ trusts them — the Dockerfile already declares the necessary `COPY` and
 `update-ca-certificates`/`NODE_EXTRA_CA_CERTS` lines.  An empty
 `certs/` is a no-op, so this costs nothing in environments that don't
 need it.
+
+On the node backend and the vite-hosted frontends, a build that is missing the
+CA fails at once: a step before `npm install` checks the registry's certificate
+and names `certs/` in its error, because npm itself retries a certificate error
+silently for many minutes.
 
 **Every build stage, not just the main one.**  A fullstack image has
 more than one: the Phoenix LiveView `assets-build` stage and the

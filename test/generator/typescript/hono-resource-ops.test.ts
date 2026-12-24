@@ -6,7 +6,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SRC = `
 system Sys {
   subdomain Sales { context Sales has handlers {
-    aggregate Order { name: string }
+    aggregate Order is optimisticallyConcurrent { name: string }
     workflow Archive {
       create(name: string) {
       let prev = salesFiles.get("orders/" + name)

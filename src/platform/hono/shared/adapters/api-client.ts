@@ -57,9 +57,10 @@ import {
 import { enumPool, valueObjectPool } from "../../../../ir/util/reachable-types.js";
 import { responseWireFor, valueObjectWire } from "../../../../ir/util/response-wire.js";
 import { escapeTsIdent } from "../../../../util/naming.js";
-import { ACCESS_REASON_HEADER, ORG_CONTEXT_HEADER } from "../../../../util/principal.js";
+import { ACCESS_REASON_HEADER, CURRENT_TENANT_HEADER } from "../../../../util/principal.js";
 import { resourceEnvUrlVar } from "../../../../util/resource-env.js";
 import { RUNTIME_HEADERS } from "../../../../util/runtime-wire-names.js";
+import { JOIN_URL_TS } from "./join-url.js";
 
 /** The aggregate an operation answers with, looked up ACROSS the system — the
  *  callee's context belongs to another deployable, so it isn't in the caller's
@@ -241,6 +242,7 @@ export function emitApiClientModule(
   const forwarding = bindings.some((b) => apiCallPrincipal(b.server) === "forward-caller");
   out.push(`import { z } from "zod";`);
   out.push(``);
+  out.push(...JOIN_URL_TS);
   if (forwarding) out.push(...callerCredentialCapture(accessRecord(sys) !== undefined));
   out.push(`/** Raised when an in-system call answers with a status the callee's`);
   out.push(` *  contract doesn't describe as a success.  Carries the status so a`);
@@ -275,7 +277,9 @@ export function emitApiClientModule(
     );
     out.push(`// ---- ${b.resource.name} → api '${b.apiName}' (served by '${b.server.name}')`);
     out.push(
-      `export const ${b.resource.name}BaseUrl = process.env.${envVar} ?? "http://localhost:3000";`,
+      // The fallback serves a caller run outside compose: the callee's declared
+      // port is the one compose publishes on the host.
+      `export const ${b.resource.name}BaseUrl = process.env.${envVar} ?? "http://localhost:${b.server.port}";`,
     );
     out.push(``);
 
@@ -358,7 +362,7 @@ export function emitApiClientModule(
       out.push(
         `export async function ${b.resource.name}$${op.id}(${params.join(", ")}): Promise<${returns}> {`,
       );
-      out.push(`  const url = new URL(${pathExpr(op)}, ${b.resource.name}BaseUrl);`);
+      out.push(`  const url = joinUrl(${b.resource.name}BaseUrl, ${pathExpr(op)});`);
       for (const q of query) {
         out.push(
           `  if (${escapeTsIdent(q.name)} !== undefined) url.searchParams.set(${JSON.stringify(q.name)}, String(${escapeTsIdent(q.name)}));`,
@@ -492,7 +496,7 @@ function effectKeyScope(): string[] {
 /** The per-request capture of the caller's credential: the bearer token the
  *  auth middleware accepted (an `Authorization` header, or the HttpOnly
  *  `session` cookie the OIDC handshake sets) and, under the dev-stub verifier,
- *  the `x-dev-claims` override, plus the requested operating-org switch
+ *  the `x-dev-claims` override, plus the requested operating-tenant switch
  *  (and, when the system records access, its reason) so the callee re-runs its
  *  own switch gate.  Read back by every call to a callee that
  *  requires auth. */
@@ -520,8 +524,8 @@ function callerCredentialCapture(forwardsReason: boolean): string[] {
     "  else if (session) headers.authorization = `Bearer ${session}`;",
     `  const devClaims = c.req.header("${RUNTIME_HEADERS.devClaims}");`,
     `  if (devClaims) headers["${RUNTIME_HEADERS.devClaims}"] = devClaims;`,
-    `  const orgContext = c.req.header("${ORG_CONTEXT_HEADER}");`,
-    `  if (orgContext) headers["${ORG_CONTEXT_HEADER}"] = orgContext;`,
+    `  const tenantContext = c.req.header("${CURRENT_TENANT_HEADER}");`,
+    `  if (tenantContext) headers["${CURRENT_TENANT_HEADER}"] = tenantContext;`,
     ...(forwardsReason
       ? [
           `  const accessReason = c.req.header("${ACCESS_REASON_HEADER}");`,

@@ -35,7 +35,7 @@
     "TenancyEntry",
     "TenantViaWord",
     "TestInEntry",
-    "TestOrgContext",
+    "TestTenantContext",
     "ThrowKind",
     "UiChannelParam",
     "UseProp"
@@ -49,6 +49,7 @@
     "aggregates",
     "at",
     "attachment",
+    "audited",
     "bind",
     "bytes",
     "crossTenant",

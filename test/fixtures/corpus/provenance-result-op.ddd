@@ -6,7 +6,7 @@ system ProvenanceResultOp {
   subdomain Billing {
     context Ledger has handlers {
       error Settled { reference: string }
-      aggregate Invoice has crud {
+      aggregate Invoice is optimisticallyConcurrent, has crud {
         reference: string
         total: int provenanced
         settled: bool = false

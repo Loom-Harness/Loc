@@ -51,9 +51,9 @@ import type {
   TestBlock,
   TestCase,
   TestE2E,
-  TestOrgContext,
   TestPrincipal,
   TestStatement,
+  TestTenantContext,
   ThemeBlock,
   Ui,
   UiApiParam,
@@ -322,6 +322,8 @@ export function printStructural(node: AstNode): string {
       return printUiApiParam(node as UiApiParam);
     case "UiChannelParam":
       return printUiChannelParam(node as import("../generated/ast.js").UiChannelParam);
+    case "UiReadModelUpdate":
+      return printUiReadModelUpdate(node as import("../generated/ast.js").UiReadModelUpdate);
     case "UiNotification":
       return printUiNotification(node as import("../generated/ast.js").UiNotification);
     case "UiFunction":
@@ -671,6 +673,10 @@ function printUiNotification(node: import("../generated/ast.js").UiNotification)
   return block(`on ${node.context.$refText}.${node.event.$refText}(${node.bind})`, () =>
     node.body.map(printStmt),
   );
+}
+
+function printUiReadModelUpdate(node: import("../generated/ast.js").UiReadModelUpdate): string {
+  return block(`on ${node.source.$refText}.updated(${node.bind})`, () => node.body.map(printStmt));
 }
 
 function printPage(node: Page): string {
@@ -1464,8 +1470,8 @@ function printTestStatement(node: TestStatement): string {
       return `expect ${printExpr(node.expr)}`;
     case "TestPrincipal":
       return printTestPrincipal(node).trimStart();
-    case "TestOrgContext":
-      return printTestOrgContext(node);
+    case "TestTenantContext":
+      return printTestTenantContext(node);
     case "TestFailSend": {
       const context = node.target.context ? `${node.target.context.$refText}.` : "";
       return `${node.verb} send ${context}${node.target.record}`;
@@ -1479,8 +1485,8 @@ function printTestStatement(node: TestStatement): string {
   }
 }
 
-/** A test body's `in { org: acme, reason: "…" }` operating-context line. */
-function printTestOrgContext(node: TestOrgContext): string {
+/** A test body's `in { tenant: acme, reason: "…" }` operating-context line. */
+function printTestTenantContext(node: TestTenantContext): string {
   const entries = node.entries.map((e) => `${e.key}: ${e.orgName ?? quote(e.text ?? "")}`);
   return `in { ${entries.join(", ")} }`;
 }

@@ -48,9 +48,11 @@ export const NODE_FILES = {
   workflows: "host/workflows.ts",
   idempotency: "host/idempotency.ts",
   projections: "host/projections.ts",
+  projectionStore: "host/projections.store.ts",
   queryProjections: "host/query-projections.ts",
   channels: "host/channels.ts",
   realtime: "host/realtime.ts",
+  closedOrgDelivery: "host/closed-orgs.ts",
   seed: "host/seed.ts",
   filesStore: "host/files.store.ts",
   seedCli: "host/seed-cli.ts",
@@ -65,7 +67,11 @@ export const NODE_FILES = {
   problemDetails: "platform/problem-details.ts",
   wire: "platform/wire.ts",
   store: "platform/store.ts",
+  row: "platform/row.ts",
+  gate: "platform/gate.ts",
   idempotencyStore: "platform/idempotency.store.ts",
+  orgStore: "platform/orgs.store.ts",
+  timerStore: "platform/timers.store.ts",
   db: "platform/db.ts",
   databases: "platform/databases.ts",
   migrate: "platform/migrate.ts",
@@ -73,9 +79,9 @@ export const NODE_FILES = {
   platformSchema: "platform/schema.ts",
   platformEntities: "platform/entities.ts",
   inboxPurge: "platform/inbox-purge.ts",
+  inboxStore: "platform/inbox.store.ts",
   auditStamp: "platform/audit-stamp.ts",
   entityHistory: "platform/audit/history.ts",
-  auditActor: "platform/audit/actor.ts",
   historyActors: "platform/audit/actors.ts",
   byIdCache: "platform/cache/by-id-cache.ts",
   libSchemas: "platform/lib/schemas.ts",
@@ -126,6 +132,12 @@ export function isStoreFile(path: string): boolean {
   return path.endsWith(STORE_SUFFIX) || path.endsWith(REPOSITORY_SUFFIX);
 }
 
+/** A gates module: the only kind that acts on an aggregate's row. */
+const GATES_SUFFIX = ".gates.ts";
+export function isGatesFile(path: string): boolean {
+  return path.endsWith(GATES_SUFFIX);
+}
+
 /** The files one context owns. */
 export const contextFiles = (context: string) => {
   const dir = unitFolder(context);
@@ -139,6 +151,7 @@ export const contextFiles = (context: string) => {
     repository: (a: string) => agg(a, REPOSITORY_SUFFIX),
     aggregateWire: (a: string) => agg(a, SERIALIZER_SUFFIX),
     eventStreamWire: (a: string) => agg(a, `.events${SERIALIZER_SUFFIX}`),
+    aggregateGates: (a: string) => agg(a, GATES_SUFFIX),
     recordWires: `${dir}/${RECORD_WIRES}`,
     handlerImpl: (slug: string) => `${dir}/${slug}-handler-impl.ts`,
     /** The generated types of the handler's hand-written body. */
@@ -231,6 +244,7 @@ export type HonoArtifactCategory =
   | "drizzle-repository"
   | "aggregate-wire"
   | "event-stream-wire"
+  | "aggregate-gates"
   | "http-routes";
 
 /** An artifact placed per aggregate: its context, and for its routes the api
@@ -259,6 +273,8 @@ function pathForCategory(a: HonoArtifact): string {
       return ctx.aggregateWire(a.aggregateName);
     case "event-stream-wire":
       return ctx.eventStreamWire(a.aggregateName);
+    case "aggregate-gates":
+      return ctx.aggregateGates(a.aggregateName);
     case "http-routes":
       if (!a.api)
         throw new Error(`context layout: routes of '${a.aggregateName}' have no api unit`);

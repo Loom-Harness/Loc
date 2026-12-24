@@ -39,7 +39,7 @@ system M {
   api A has routes(of: Sales)
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         status: string
         operation place() {
           precondition status == "Draft"
@@ -79,7 +79,7 @@ system M {
   api A has routes(of: Sales)
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         status: string
         operation place() {
           precondition status == "Draft"

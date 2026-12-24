@@ -27,7 +27,13 @@
 // A value that leaves with no principal (a log line, an exception's text) is
 // the inspect sink, decided per field by `fieldRedactedInInspect`.
 
-import { carriesFieldMask, functionMask, maskedReadPredicates } from "../enrich/mask-members.js";
+import {
+  carriesFieldMask,
+  fieldRedactedInInspect,
+  functionMask,
+  maskedReadPredicates,
+  secretToAll,
+} from "../enrich/mask-members.js";
 import type {
   AggregateIR,
   EntityPartIR,
@@ -35,10 +41,13 @@ import type {
   ExprIR,
   FieldIR,
   PayloadIR,
+  TypeIR,
+  ValueObjectIR,
   WireField,
 } from "../types/loom-ir.js";
 import { responseWireFor } from "../util/response-wire.js";
 import { ruleParamRefs } from "../util/rule-params.js";
+import { type SensitiveScope, sensitivePaths } from "./sensitive-paths.js";
 
 export type MaskPoint =
   | {
@@ -111,6 +120,43 @@ export function projectionRowMasks(p: {
   return p.stateFields.flatMap((f) => (f.maskUnless ? [{ name: f.name, pred: f.maskUnless }] : []));
 }
 
+/** The members of `ent` whose value no log line may show: a field `inspect`
+ *  redacts, and one that holds a value object or a part with such a field. */
+export function unprintedMembers(
+  ent: Pick<AggregateIR, "fields" | "contains">,
+  valueObjects: readonly ValueObjectIR[],
+  parts: readonly EntityPartIR[],
+): ReadonlySet<string> {
+  const holders = new Map<
+    string,
+    Pick<AggregateIR, "fields"> & Partial<Pick<AggregateIR, "contains">>
+  >([...valueObjects, ...parts].map((h) => [h.name, h] as const));
+  const named = (t: TypeIR): string | undefined =>
+    t.kind === "optional"
+      ? named(t.inner)
+      : t.kind === "array"
+        ? named(t.element)
+        : t.kind === "valueobject" || t.kind === "entity"
+          ? t.name
+          : undefined;
+  const hides = (f: FieldIR, seen: ReadonlySet<string>): boolean =>
+    fieldRedactedInInspect(f) || inside(named(f.type), seen);
+  const inside = (name: string | undefined, seen: ReadonlySet<string>): boolean => {
+    const holder = name === undefined || seen.has(name) ? undefined : holders.get(name);
+    if (!holder) return false;
+    const next = new Set([...seen, name!]);
+    return (
+      holder.fields.some((f) => hides(f, next)) ||
+      (holder.contains ?? []).some((c) => inside(c.partName, next))
+    );
+  };
+  const none = new Set<string>();
+  return new Set([
+    ...ent.fields.filter((f) => hides(f, none)).map((f) => f.name),
+    ...ent.contains.filter((c) => inside(c.partName, none)).map((c) => c.name),
+  ]);
+}
+
 /** One value a refused rule echoes in the `params` of its answer. */
 export interface EchoedParam {
   name: string;
@@ -122,15 +168,19 @@ export interface EchoedParam {
 /** What `rule` echoes when it refuses, `owner` being the entity whose members
  *  it reads.  A parameter is what the caller sent, not a row's value, so no
  *  mask applies to one; a masked value passed as one is refused
- *  (`loom.mask-flow#echoed`). */
+ *  (`loom.mask-flow#echoed`).  A member that is a `secret`, or computed from
+ *  one, is answered to nobody and left out. */
 export function echoedParams(
   rule: Parameters<typeof ruleParamRefs>[0],
   owner?: Parameters<typeof maskedReadPredicates>[0],
 ): EchoedParam[] {
   const masks = owner ? maskedReadPredicates(owner) : undefined;
-  return ruleParamRefs(rule).map(({ name, ref }) => {
-    const maskUnless = ref.refKind === "param" ? undefined : masks?.get(name);
-    return { name, ref, ...(maskUnless ? { maskUnless } : {}) };
+  const secrets = owner ? maskedReadPredicates(owner, secretToAll) : undefined;
+  return ruleParamRefs(rule).flatMap(({ name, ref }) => {
+    const ofRow = ref.refKind !== "param";
+    if (ofRow && secrets?.has(name)) return [];
+    const maskUnless = ofRow ? masks?.get(name) : undefined;
+    return [{ name, ref, ...(maskUnless ? { maskUnless } : {}) }];
   });
 }
 
@@ -154,18 +204,19 @@ export function eventPayloadMasks(ctx: { events: readonly EventIR[] }): EventPay
 }
 
 /** The fields of each carried event a browser push omits: a `mask unless`
- *  field or a `sensitive(...)` one.  A push has no caller to evaluate a mask
- *  for, so the frame leaves the field out and the ui refetches through the
- *  authorized read.  Events with no such field are absent. */
+ *  field, or one that is or holds a `sensitive(...)` value.  A push has no caller
+ *  to evaluate a mask for, so the frame leaves the field out and the ui refetches
+ *  through the authorized read.  Events with no such field are absent. */
 export function realtimeFrameOmittedFields(
-  ctx: { events: readonly EventIR[] },
+  ctx: SensitiveScope & { events: readonly EventIR[] },
   carried: ReadonlySet<string>,
 ): Record<string, string[]> {
   const out: Record<string, string[]> = {};
   for (const ev of ctx.events) {
     if (!carried.has(ev.name)) continue;
+    const tagged = new Set(sensitivePaths(ev, ctx).map((p) => p.path[0]));
     const names = ev.fields
-      .filter((f) => f.maskUnless !== undefined || (f.sensitivity?.length ?? 0) > 0)
+      .filter((f) => f.maskUnless !== undefined || tagged.has(f.name))
       .map((f) => f.name);
     if (names.length > 0) out[ev.name] = names;
   }

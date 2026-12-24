@@ -15,10 +15,11 @@ import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { allContexts } from "../../../src/ir/types/loom-ir.js";
 import { parseString } from "../../_helpers/index.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 const SAGA = `
   system S { subdomain M { context C {
-    aggregate Order { total: int }
+    aggregate Order is optimisticallyConcurrent { total: int }
     enum FulfillmentStatus { Pending, Shipped }
     event PaymentReceived { order: Order id, amount: int }
     workflow Fulfillment {
@@ -33,7 +34,7 @@ const SAGA = `
 
 const COMMAND_ONLY = `
   system S { subdomain M { context C {
-    aggregate Order { total: int }
+    aggregate Order is optimisticallyConcurrent { total: int }
     command CreateOrder { total: int }
     commandHandler CreateOrder(cmd: CreateOrder): Order id {
       let o = Order.create(total: cmd.total)
@@ -52,7 +53,7 @@ async function apiModule(srcText: string): Promise<string> {
   const { model } = await parseString(srcText, { validate: false });
   const loom = enrichLoomModel(lowerModel(model));
   const contexts = allContexts(loom);
-  const contract = buildFrontendContract(loom, loom.systems[0]!);
+  const contract = buildFrontendContract(loom, theSystem(loom));
   return buildWorkflowsApiModule(
     clientWorkflows(
       contract,

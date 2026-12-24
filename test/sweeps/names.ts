@@ -24,7 +24,7 @@ interface Slot {
 }
 
 const HOST =
-  "event E { h: H id } aggregate H has crud { name: string operation go() { emit E { h: id } } operation rename(v: string) { name := v } } command Ren { h: H id v: string } commandHandler RenH(c: Ren) { let o = H.get(c.h) o.rename(c.v) } criterion By(v: string) of H = name == v";
+  "event E { h: H id } aggregate H is optimisticallyConcurrent has crud { name: string operation go() { emit E { h: id } } operation rename(v: string) { name := v } } command Ren { h: H id v: string } commandHandler RenH(c: Ren) { let o = H.get(c.h) o.rename(c.v) } criterion By(v: string) of H = name == v";
 
 export const NAME_SLOTS: Readonly<Record<string, Slot>> = {
   workflowLet: {
@@ -80,44 +80,56 @@ export const NAME_SLOTS: Readonly<Record<string, Slot>> = {
       route: `route GET "/l${i}" -> C.L${i}`,
     }),
   },
+  joinAlias: {
+    shared: "aggregate H has crud { name: string } aggregate J has crud { one: H id two: H id }",
+    one: (n, i) => ({
+      body: `projection P${i} { one: string two: string from J as q8 join H as q9 on q8.one join H as ${n} on q8.two select one = q9.name, two = ${n}.name }`,
+    }),
+  },
   operationParam: {
     shared: "",
     one: (n, i) => ({
-      body: `aggregate K${i} { name: string operation set(${n}: string) { name := ${n} } }`,
+      body: `aggregate K${i} is optimisticallyConcurrent { name: string operation set(${n}: string) { name := ${n} } }`,
     }),
   },
   operationLet: {
     shared: "",
     one: (n, i) => ({
-      body: `aggregate K${i} { name: string operation set(q8: string) { let ${n} = q8 name := ${n} } }`,
+      body: `aggregate K${i} is optimisticallyConcurrent { name: string operation set(q8: string) { let ${n} = q8 name := ${n} } }`,
     }),
   },
   field: {
     shared: "",
-    one: (n, i) => ({ body: `aggregate K${i} has crud { ${n}: string }` }),
+    one: (n, i) => ({
+      body: `aggregate K${i} is optimisticallyConcurrent has crud { ${n}: string }`,
+    }),
   },
   valueObjectType: {
     shared: "",
-    one: (n, i) => ({ body: `valueObject ${n} { x: int } aggregate K${i} has crud { v: ${n} }` }),
+    one: (n, i) => ({
+      body: `valueObject ${n} { x: int } aggregate K${i} is optimisticallyConcurrent has crud { v: ${n} }`,
+    }),
   },
   enumType: {
     shared: "",
-    one: (n, i) => ({ body: `enum ${n} { Red, Blue } aggregate K${i} has crud { v: ${n} }` }),
+    one: (n, i) => ({
+      body: `enum ${n} { Red, Blue } aggregate K${i} is optimisticallyConcurrent has crud { v: ${n} }`,
+    }),
   },
   aggregateType: {
     shared: "",
     one: (n) => ({
-      body: `aggregate ${n} has crud { name: string operation go() { name := "x" } }`,
+      body: `aggregate ${n} is optimisticallyConcurrent has crud { name: string operation go() { name := "x" } }`,
     }),
   },
   eventType: {
     shared: "",
     one: (n, i) => ({
-      body: `event ${n} { k: K${i} id } aggregate K${i} { name: string operation go() { emit ${n} { k: id } } }`,
+      body: `event ${n} { k: K${i} id } aggregate K${i} is optimisticallyConcurrent { name: string operation go() { emit ${n} { k: id } } }`,
     }),
   },
   payloadType: {
-    shared: "aggregate Zq8 { name: string }",
+    shared: "aggregate Zq8 is optimisticallyConcurrent { name: string }",
     one: (n, i) => ({
       body: `payload ${n} { x: int } queryHandler Q${i}(): ${n} { return ${n} { x: 1 } }`,
       route: `route GET "/q${i}" -> C.Q${i}`,
@@ -127,6 +139,11 @@ export const NAME_SLOTS: Readonly<Record<string, Slot>> = {
 
 /** The slots that take a type's name; the rest take a value's. */
 export const isTypeSlot = (slot: string): boolean => slot.endsWith("Type");
+
+/** Whether the grammar takes `name` in `slot`: a join's alias is a plain
+ *  identifier, where no keyword of any rule parses. */
+export const slotTakes = (slot: string, name: string): boolean =>
+  slot !== "joinAlias" || !isGrammarKeyword(name);
 
 export function nameModel(slot: string, names: readonly string[]): string {
   const { shared, one } = NAME_SLOTS[slot]!;

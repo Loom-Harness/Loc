@@ -16,7 +16,7 @@ import { intrinsicFor, intrinsicMinArity, intrinsicsForReceiver } from "../../ut
 import { isMoneyZeroCall } from "../../util/money-algebra.js";
 import { PRINCIPAL_COPY_MEMBER } from "../../util/observe-ambient.js";
 import { parseMethod } from "../../util/parse-methods.js";
-import { ORG_CONTEXT_ACCESSOR, ORG_CONTEXT_ORG } from "../../util/principal.js";
+import { CURRENT_TENANT_ACCESSOR } from "../../util/principal.js";
 import {
   isValueObjectEqualsIntrinsic,
   valueObjectEqualsSignature,
@@ -64,13 +64,13 @@ import {
   isRequiresStmt,
   isReturnStmt,
   isStringLit,
-  isTenancyBlock,
   isTernaryExpr,
   isTestE2E,
   isUi,
   isValueObject,
 } from "../generated/ast.js";
 import { isWellFormedMoneyLiteral, moneyLiteralText } from "../money-literal.js";
+import { tenancyAt, tenancyDecls } from "../tenancy-scope.js";
 import {
   absentPrimitiveMember,
   absentRecordMember,
@@ -255,11 +255,11 @@ export function checkUnknownMemberAccess(model: Model, accept: ValidationAccepto
   for (const node of modelContents(model)) {
     if (!isPostfixChain(node)) continue;
     const chain = node as PostfixChain;
-    // `organizationContext.<m>` — the operating-scope accessor's surface is
-    // owned by `loom.org-context-surface` (validators/tenancy.ts), which
-    // admits `.org` only; it types against the principal record, so
+    // `currentTenant.<m>` — the operating-scope accessor's surface is
+    // owned by `loom.tenant-context-surface` (validators/tenancy.ts), which
+    // admits no member; it types against the principal record, so
     // without this an unknown member would ALSO read as an undeclared claim.
-    if (isNameRef(chain.head) && chain.head.name === ORG_CONTEXT_ACCESSOR) continue;
+    if (isNameRef(chain.head) && chain.head.name === CURRENT_TENANT_ACCESSOR) continue;
     // A `test e2e` body reads RESPONSE fields through the generated client;
     // `loom.e2e-unknown-response-field` (IR) owns those, and its message names
     // the call and what the body can carry.
@@ -326,7 +326,11 @@ export function checkUnknownMemberAccess(model: Model, accept: ValidationAccepto
           ms.member === PRINCIPAL_COPY_MEMBER && !!AstUtils.getContainerOfType(ms, isObserveDecl);
         const claims =
           ms.$cstNode && !observerCopy
-            ? absentUserClaim(recvType, ms.member, typingFor(chain).index.hasTenantMembership())
+            ? absentUserClaim(
+                recvType,
+                ms.member,
+                typingFor(chain).index.hasTenantMembership(chain),
+              )
             : undefined;
         if (claims) {
           const declared =
@@ -959,26 +963,20 @@ export function checkIntrinsicCalls(model: Model, accept: ValidationAcceptor): v
  *  more than one name.  A suffix-less chain is admitted too: the grammar
  *  leaves a no-suffix head as a plain `NameRef`, but callers that build one
  *  by hand may not. */
-/** `organizationContext.org` — the operating org's id, typed as the tenancy
+/** `currentTenant` — the operating tenant's id, typed as the tenancy
  *  claim (`string`) so it compares with the `tenantOwned` floor's `tenantId`.
  *  It also names a registry row, so `==` / `!=` against a `<Registry> id`
- *  (a share's grantee org) is admitted: every query renderer compares that
+ *  (a share's grantee tenant) is admitted: every query renderer compares that
  *  pair as text, so a claim that is not an id matches nothing. */
-function isOrgContextOrg(e: Expression | undefined): boolean {
-  if (!e || !isPostfixChain(e) || e.suffixes.length !== 1) return false;
-  const head = e.head;
-  const suffix = e.suffixes[0]!;
-  return (
-    isNameRef(head) &&
-    head.name === ORG_CONTEXT_ACCESSOR &&
-    isMemberSuffix(suffix) &&
-    !suffix.call &&
-    suffix.member === ORG_CONTEXT_ORG
-  );
+function isCurrentTenantRead(e: Expression | undefined): boolean {
+  if (!e) return false;
+  if (isPostfixChain(e))
+    return e.suffixes.length === 0 && isNameRef(e.head) && e.head.name === CURRENT_TENANT_ACCESSOR;
+  return isNameRef(e) && e.name === CURRENT_TENANT_ACCESSOR;
 }
 
-/** `<row>.tenantId` — a tenant-owned row's org, the tenancy claim's text.  Like
- *  `organizationContext.org` it names a registry row, so `==` / `!=` against a
+/** `<row>.tenantId` — a tenant-owned row's tenant, the tenancy claim's text.  Like
+ *  `currentTenant` it names a registry row, so `==` / `!=` against a
  *  `<Registry> id` (a link row's `other`) is admitted and compared as text. */
 function isRowTenantId(e: Expression | undefined): boolean {
   if (!e || !isPostfixChain(e) || e.suffixes.length === 0) return false;
@@ -990,11 +988,8 @@ function isRowTenantId(e: Expression | undefined): boolean {
 function isRegistryIdTy(t: Ty, from: AstNode): boolean {
   const inner = t.kind === "optional" ? t.inner : t;
   if (inner.kind !== "id") return false;
-  const root = AstUtils.findRootNode(from);
-  for (const node of modelContents(root)) {
-    if (isTenancyBlock(node)) return node.registry?.$refText === inner.name;
-  }
-  return false;
+  const root = AstUtils.findRootNode(from) as Model;
+  return tenancyAt(from, tenancyDecls(root.members))?.registry === inner.name;
 }
 
 function bareOperandName(e: Expression | undefined): string | undefined {
@@ -1087,8 +1082,8 @@ export function checkSingleBinaryOperands(chain: BinaryChain, accept: Validation
     if (op === "==" || op === "!=" || op === "<" || op === "<=" || op === ">" || op === ">=") {
       const orgBridge =
         (op === "==" || op === "!=") &&
-        (((isOrgContextOrg(rhsExpr) || isRowTenantId(rhsExpr)) && isRegistryIdTy(lt, chain)) ||
-          ((isOrgContextOrg(leftExprForPromotion) || isRowTenantId(leftExprForPromotion)) &&
+        (((isCurrentTenantRead(rhsExpr) || isRowTenantId(rhsExpr)) && isRegistryIdTy(lt, chain)) ||
+          ((isCurrentTenantRead(leftExprForPromotion) || isRowTenantId(leftExprForPromotion)) &&
             isRegistryIdTy(rt, chain)));
       if (!orgBridge && !comparable(lt, rt)) {
         // The shadowed-enum-case case (finding F13).  `status == Open` reads

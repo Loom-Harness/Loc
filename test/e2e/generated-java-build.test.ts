@@ -172,7 +172,7 @@ const FIXTURES: Array<[string, string]> = [
   // Principal stamps: `createdBy := currentUser` → currentUser.id() (the
   // guid), threaded from the request-scoped accessor under auth.
   ["test/e2e/fixtures/java-build/stamps-principal.ddd", "api1"],
-  // `is auditable` (built-in capability): its `createdBy/updatedBy: User id`
+  // `is timestamped, attributed` (built-in capability): its `createdBy/updatedBy: User id`
   // names the PRINCIPAL (no `aggregate User`), so it must lower to the
   // principal's id scalar (`user { id: guid }` → UUID), never a dangling
   // `UserId`.  Compiles the full audit-columns + create/update stamp bundle.

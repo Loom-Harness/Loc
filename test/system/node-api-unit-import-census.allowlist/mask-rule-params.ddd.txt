@@ -1,0 +1,5 @@
+mask-rule-params.ddd d/shop-api/org.routes.ts repository directory/org.repository
+mask-rule-params.ddd d/shop-api/product.routes.ts repository shop/product.repository
+mask-rule-params.ddd d/shop-api/routes.ts host-schema host/schema
+mask-rule-params.ddd d/shop-api/routes.ts repository directory/org.repository
+mask-rule-params.ddd d/shop-api/routes.ts repository shop/product.repository

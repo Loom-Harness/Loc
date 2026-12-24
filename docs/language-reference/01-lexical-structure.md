@@ -23,7 +23,7 @@ Line (`//` to end of line) and block (`/* … */`). Both are hidden terminals (`
 context Orders {
   /* block comment
      spanning lines */
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     total: money   // trailing comment
   }
 }
@@ -39,7 +39,7 @@ One neighbour to know about: `TRACE_ID` (`/[A-Za-z][A-Za-z0-9]*(-[A-Za-z0-9]+)*-
 
 ```ddd
 context Orders {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     customerId: string     // camelCase
     order_total: money     // snake_case is admitted too
     _internalSeq: int      // leading underscore is legal
@@ -91,9 +91,9 @@ Such a name is refused at validation with `loom.reserved-type-name`, on every pl
 
 ```ddd
 context Shop {
-  aggregate Schema has crud { path: string }    // error: loom.reserved-type-name
-  aggregate SchemaLog has crud { path: string } // fine
-  aggregate Request has crud { path: string }   // fine: the python routes alias FastAPI's Request
+  aggregate Schema is optimisticallyConcurrent, has crud { path: string }    // error: loom.reserved-type-name
+  aggregate SchemaLog is optimisticallyConcurrent, has crud { path: string } // fine
+  aggregate Request is optimisticallyConcurrent, has crud { path: string }   // fine: the python routes alias FastAPI's Request
 }
 ```
 
@@ -116,8 +116,8 @@ The table is checked against the emitters: every name they can import, annotate 
 A few member names are refused too. No field, `derived`, operation, `create`, function or request parameter may be named `constructor` or `__proto__` (`loom.reserved-member-name`), because every JavaScript object already has those members: a request that leaves an optional `constructor` out would still read one, and be refused as mistyped. An enum value may be named `constructor`, but not `__proto__`. `prototype` is an ordinary name.
 
 ```ddd
-aggregate Building has crud { constructor: string }  // error: loom.reserved-member-name
-aggregate Building has crud { builder: string }      // fine
+aggregate Building is optimisticallyConcurrent, has crud { constructor: string }  // error: loom.reserved-member-name
+aggregate Building is optimisticallyConcurrent, has crud { builder: string }      // fine
 ```
 
 An event may not declare a field named `type` (`loom.reserved-event-field`). Every emitted event carries its own name under that key — the discriminant of the event union and of its wire form — so the field would be a second member of the same name.
@@ -138,7 +138,7 @@ String, integer, decimal, boolean, `null`, plus the backtick **template string**
 ```ddd
 context Orders {
   enum Region { EU, US, UK }
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     note: string = "ships in 2-3 days"   // string literal
     qty: int = 0                          // INT
     rate: decimal = 1.5                   // DECIMAL (the dot is required)
@@ -190,7 +190,7 @@ The words that are **not** field names today: `apply`, `as`, `AuditEntry`, `bool
 
 ```ddd
 context Orders {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     state: string      // `state` is the page-DSL state-block keyword — soft as a field
     kind: string       // `kind` is a DataSource clause key — soft as a field
     payload: string    // `payload` begins a PayloadDecl at context level — soft as a field
@@ -218,7 +218,7 @@ ui Web {
 }
 ```
 
-The soft keyword set today (a name everywhere, a keyword only in its own rule): `abstract`, `action`, `adapter`, `adapters`, `against`, `aggregate`, `aggregates`, `allow`, `api`, `app`, `apps`, `area`, `asc`, `at`, `attachment`, `audience`, `audited`, `auth`, `bind`, `body`, `by`, `bytes`, `can`, `canonical`, `capability`, `carries`, `channel`, `channelSource`, `channels`, `check`, `claims`, `clientId`, `clientSecret`, `command`, `commandHandler`, `component`, `config`, `connection`, `context`, `contexts`, `covers`, `criterion`, `cron`, `crossTenant`, `dataSources`, `date`, `delivery`, `deny`, `deployable`, `desc`, `description`, `design`, `domainService`, `dotnet`, `e2e`, `elixir`, `enforcement`, `entitles`, `enum`, `env`, `error`, `event`, `eventLog`, `eventSourced`, `every`, `exists`, `exposed`, `extends`, `extern`, `favicon`, `feliz`, `filter`, `final`, `flutter`, `form`, `frame`, `framework`, `gateway`, `gathers`, `grants`, `group`, `has`, `header`, `hosts`, `httpStatus`, `i18n`, `immutable`, `implements`, `implies`, `import`, `index`, `inheritanceUsing`, `instance`, `internal`, `is`, `isolation`, `isolationLevel`, `issuer`, `java`, `join`, `key`, `keyPrefix`, `keyed`, `kind`, `label`, `language`, `layout`, `link`, `literal`, `loads`, `local`, `main`, `managed`, `mask`, `menu`, `migration`, `mock`, `modules`, `money`, `node`, `none`, `observe`, `of`, `ogImage`, `oidc`, `onCreate`, `onDelete`, `onUpdate`, `or`, `origins`, `overlap`, `own`, `paged`, `parent`, `part`, `path`, `payload`, `permissions`, `persistedAs`, `persistence`, `platform`, `plural`, `policy`, `port`, `projection`, `provenanced`, `provider`, `published`, `python`, `query`, `queryHandler`, `raw`, `readonly`, `reply`, `repository`, `requirement`, `resource`, `response`, `retain`, `retention`, `retrieval`, `roles`, `route`, `schema`, `scopes`, `secret`, `section`, `seed`, `select`, `send`, `sensitive`, `sensitivity`, `serves`, `service`, `sessions`, `shape`, `share`, `slot`, `solution`, `sort`, `source`, `sql`, `stamp`, `state`, `step`, `storage`, `store`, `subdomain`, `subframe`, `system`, `tablePrefix`, `targets`, `tenancy`, `tenant`, `term`, `testCase`, `theme`, `timerSource`, `title`, `token`, `transactional`, `ttl`, `type`, `ui`, `unchecked`, `undo`, `urlStyle`, `use`, `user`, `using`, `valueObject`, `valueobject`, `verifies`, `version`, `views`, `web`, `workflow`, `workflows`, `write`. That list is pinned against the grammar by `test/language/parsing/reserved-field-name-widening.test.ts`. The grammar rules are the source of truth.
+The soft keyword set today (a name everywhere, a keyword only in its own rule): `abstract`, `action`, `adapter`, `adapters`, `against`, `aggregate`, `aggregates`, `allow`, `api`, `app`, `apps`, `area`, `asc`, `at`, `attachment`, `audience`, `audited`, `auth`, `bind`, `body`, `by`, `bytes`, `can`, `canonical`, `capability`, `carries`, `channel`, `channelSource`, `channels`, `check`, `claims`, `clientId`, `clientSecret`, `command`, `commandHandler`, `component`, `config`, `connection`, `context`, `contexts`, `covers`, `criterion`, `cron`, `crossTenant`, `dataSources`, `date`, `delivery`, `deny`, `deployable`, `desc`, `description`, `design`, `domainService`, `dotnet`, `e2e`, `elixir`, `enforcement`, `entitles`, `enum`, `env`, `error`, `event`, `eventLog`, `eventSourced`, `every`, `exists`, `exposed`, `extends`, `extern`, `favicon`, `feliz`, `filter`, `final`, `flutter`, `form`, `frame`, `framework`, `gateway`, `gathers`, `grants`, `group`, `has`, `header`, `hosts`, `httpStatus`, `i18n`, `immutable`, `implements`, `implies`, `import`, `index`, `inheritanceUsing`, `instance`, `internal`, `is`, `isolation`, `isolationLevel`, `issuer`, `java`, `join`, `key`, `keyPrefix`, `keyed`, `kind`, `label`, `language`, `layout`, `link`, `literal`, `loads`, `local`, `main`, `managed`, `mask`, `menu`, `migration`, `mock`, `modules`, `money`, `node`, `none`, `observe`, `of`, `ogImage`, `oidc`, `onCreate`, `onDelete`, `onUpdate`, `or`, `origins`, `overlap`, `own`, `paged`, `parent`, `part`, `path`, `payload`, `permissions`, `persistedAs`, `persistence`, `platform`, `plural`, `policy`, `port`, `projection`, `provenanced`, `provider`, `published`, `python`, `query`, `queryHandler`, `raw`, `readonly`, `reply`, `repository`, `requirement`, `resource`, `response`, `retain`, `retention`, `retrieval`, `roles`, `route`, `schema`, `scopes`, `secret`, `section`, `seed`, `select`, `send`, `sensitive`, `sensitivity`, `serves`, `service`, `sessions`, `shape`, `share`, `slot`, `solution`, `sort`, `source`, `sql`, `stamp`, `state`, `step`, `storage`, `store`, `subdomain`, `subframe`, `system`, `tablePrefix`, `targets`, `tenancy`, `tenant`, `term`, `testCase`, `theme`, `timerSource`, `title`, `token`, `transactional`, `ttl`, `type`, `ui`, `unchecked`, `undo`, `updated`, `urlStyle`, `use`, `user`, `using`, `valueObject`, `valueobject`, `verifies`, `version`, `views`, `web`, `workflow`, `workflows`, `write`. That list is pinned against the grammar by `test/language/parsing/reserved-field-name-widening.test.ts`. The grammar rules are the source of truth.
 
 No generated tab: soft-keyword admission is a parse-time concern; the resulting field/enum/declaration emits exactly as its non-keyword-named sibling would.
 
@@ -273,7 +273,7 @@ enum Region { EU, US, UK }
 ```ddd
 // orders.ddd
 context Orders {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     stock: Quantity      // root-level Quantity resolves here, across files
     region: Region
   }

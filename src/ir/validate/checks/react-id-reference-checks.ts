@@ -9,7 +9,7 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor } from "../../../platform/metadata.js";
 import { isPrincipalIdTarget } from "../../../util/principal.js";
-import type { AggregateIR, SystemIR, TypeIR } from "../../types/loom-ir.js";
+import type { AggregateIR, DeclaredSystemIR, TypeIR } from "../../types/loom-ir.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 // ---------------------------------------------------------------------------
@@ -33,7 +33,7 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 // just a string/uuid and doesn't depend on a display label.
 // ---------------------------------------------------------------------------
 
-export function validateReactIdReferences(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateReactIdReferences(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   // Build an aggregate registry across the whole system so we can
   // look up display fields regardless of which module declares the
   // target aggregate.
@@ -131,7 +131,7 @@ function checkIdReference(
   }
   const target = inner.targetName;
   // 0. `User id` naming the PRINCIPAL is not a picker target at all.
-  //    `auditable` stamps `createdBy`/`updatedBy: User id` from the request
+  //    `timestamped` / `attributed` stamps `createdBy`/`updatedBy: User id` from the request
   //    principal, which has no `aggregate User` declaration and no rows to
   //    populate a `<Select>` from — the field is a MANAGED, read-only
   //    stamped identity, excluded from every create/update input by

@@ -21,7 +21,7 @@ import { buildLoomModel } from "../../_helpers/ir.js";
 const SRC = `system RU {
   subdomain D {
     context Shop has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         price: money
         operation describe(): string {

@@ -25,7 +25,7 @@
 // credential-less access and give each deployable a distinct identity, and
 // they are exactly as overridable as every other compose env value.
 
-import type { SystemIR } from "../../ir/types/loom-ir.js";
+import type { DeclaredSystemIR } from "../../ir/types/loom-ir.js";
 import { consumedEventNames, contextsByName } from "../../ir/util/channel-consumption.js";
 import { type BrokerTopology, brokerTopology } from "../../util/channels.js";
 import { sha256 } from "../../util/sha256.js";
@@ -34,7 +34,7 @@ import { type BrokerBinding, brokerChannelBindings } from "./bindings.js";
 import { RABBIT_DECLARE } from "./delivery-policy.js";
 
 /** The broker names (vhost, dead-letter topology) of one system. */
-function topologyOfSystem(sys: SystemIR): BrokerTopology {
+function topologyOfSystem(sys: DeclaredSystemIR): BrokerTopology {
   return brokerTopology(systemNamespace(sys.name));
 }
 
@@ -110,7 +110,7 @@ export interface BrokerGrant {
 }
 
 /** Per-deployable grants for one broker storage, in deployable order. */
-export function brokerGrants(sys: SystemIR, storageName: string): BrokerGrant[] {
+export function brokerGrants(sys: DeclaredSystemIR, storageName: string): BrokerGrant[] {
   const out: BrokerGrant[] = [];
   for (const d of sys.deployables) {
     const bindings = brokerChannelBindings(d, sys).filter((b) => b.storageName === storageName);
@@ -143,7 +143,7 @@ export const RABBIT_DEFINITIONS_MOUNT = {
  *  scoped to each deployable's compiler-known resources (§7 — the
  *  derivable ACL).  Loaded at boot via `load_definitions`, which also
  *  suppresses the image's default open `guest` account. */
-export function renderRabbitDefinitions(sys: SystemIR, storageName: string): string {
+export function renderRabbitDefinitions(sys: DeclaredSystemIR, storageName: string): string {
   const grants = brokerGrants(sys, storageName);
   const topo = topologyOfSystem(sys);
   const { exchanges, queues, bindings } = rabbitTopology(sys, storageName);
@@ -199,7 +199,7 @@ export function renderRabbitDefinitions(sys: SystemIR, storageName: string): str
  *  bound.  `consumedEventNames` is the same derivation
  *  `loom.deployable-channel-unrelated` reads. */
 function rabbitTopology(
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   storageName: string,
 ): {
   exchanges: ({ name: string; vhost: string; type: string } & typeof RABBIT_DECLARE.exchange & {
@@ -303,7 +303,7 @@ function rabbitTopology(
 
 /** The Kafka SASL/PLAIN JAAS line for the client listener — one
  *  `user_<name>="<pass>"` entry per granted deployable. */
-export function kafkaJaasConfig(sys: SystemIR, storageName: string): string {
+export function kafkaJaasConfig(sys: DeclaredSystemIR, storageName: string): string {
   const users = brokerGrants(sys, storageName)
     .map((g) => ` user_${g.user}="${g.password}"`)
     .join("");

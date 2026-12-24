@@ -40,7 +40,7 @@ system TemporalShop {
       // temporal arithmetic has to survive that indirection intact, which is a
       // different emission path from an inline `find … where`.
       criterion OverdueAt(q: datetime) of Invoice = this.dueDate + days(30) < q
-      aggregate Invoice has crud {
+      aggregate Invoice is optimisticallyConcurrent, has crud {
         code: string
         dueDate: datetime
         orderedAt: datetime

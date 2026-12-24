@@ -11,18 +11,22 @@
 //   left         a member who left is still named
 //   erased       an erased membership names nobody: the stored copy, no name
 //   viewed tenant a user's membership in another tenant is not used
-//   other home org an actor whose home org is not the tenant, but who holds a membership there, is a member
+//   other home tenant an actor whose home tenant is not the tenant, but who holds a membership there, is a member
 //   masked       a caller the reader rule refuses sees the name as null
 //   pseudonym    an actor with no membership here, admitted by a crossTenant rule
 //                (a switch with a reason) acts with no membership here, and is
 //                an opaque id with no role and their access reason; their
-//                name, email, raw id and home org are nowhere in the response
+//                name, email, raw id and home tenant are nowhere in the response
 //                body                                           → HMAC id
 //   service      a declared service principal's entry names it `service:<Name>`
-//                with its declared role, from the declaration (no membership row)
+//                with its declared role, from the declaration (no membership
+//                row), also when the row was loaded ahead of its block; what
+//                the caller changed ahead of the block stays the caller's
+//   tenant block a row changed ahead of a `with currentTenant` block is written
+//                in the caller's tenant first
 //   batched      one membership statement per history read, however many actors
-//   member switch an active membership in an org admits the switch into it,
-//                whatever the caller's home org; a member needs no reason,
+//   member switch an active membership in a tenant admits the switch into it,
+//                whatever the caller's home tenant; a member needs no reason,
 //                leaves no access record and their entries name them as a
 //                member; a caller
 //                with none there (or one who left) is refused 403
@@ -37,7 +41,7 @@
 //   no key       without HISTORY_PSEUDONYM_KEY the history still answers, that
 //                actor's id is null, and the app says so once when it loads
 //
-// Not a corpus `test e2e`: the pseudonym arm needs the `x-org-context` and
+// Not a corpus `test e2e`: the pseudonym arm needs the `x-tenant-context` and
 // `x-access-reason` headers, which that vocabulary cannot send.
 //
 //   node history-actors.mjs        (from test/behavioral, after `npm ci`)
@@ -131,9 +135,9 @@ export async function run() {
     const acct = (await ok(carol, "POST", "/api/accounts", { label: "one" })).id;
     await ok(dana, "POST", "/api/accounts/" + acct + "/update", { label: "two" });
     await ok(erin, "POST", "/api/accounts/" + acct + "/update", { label: "three" });
-    await ok(kim, "POST", "/api/accounts/" + acct + "/update", { label: "four" }, { "x-org-context": A1 });
-    const noReason = await send(sam, "POST", "/api/accounts/" + acct + "/update", { label: "x" }, { "x-org-context": A1 });
-    await ok(sam, "POST", "/api/accounts/" + acct + "/update", { label: "five" }, { "x-org-context": A1, "x-access-reason": "ticket-42" });
+    await ok(kim, "POST", "/api/accounts/" + acct + "/update", { label: "four" }, { "x-tenant-context": A1 });
+    const noReason = await send(sam, "POST", "/api/accounts/" + acct + "/update", { label: "x" }, { "x-tenant-context": A1 });
+    await ok(sam, "POST", "/api/accounts/" + acct + "/update", { label: "five" }, { "x-tenant-context": A1, "x-access-reason": "ticket-42" });
     // Dana leaves; Erin asks to be erased everywhere.
     await ok(dana, "POST", "/api/members/00000000-0000-4000-8000-0000000000a3/leave", {});
     await ok(erin, "POST", "/api/member_erasures", { user: "erin" });
@@ -158,7 +162,7 @@ export async function run() {
     const erasedActor = by(asAdmin, "three");
     check("erased: an erased membership names nobody — the stored copy with no name",
       erasedActor?.kind === "unknown" && erasedActor?.id === "erin" && erasedActor?.name === null && !asAdmin.text.includes("Erin Erased"), erasedActor);
-    // other home org
+    // other home tenant
     check("other home org: an actor whose home org is not the tenant, with a membership here, is a member",
       by(asAdmin, "four")?.kind === "member" && by(asAdmin, "four")?.name === "Kim Kid", by(asAdmin, "four"));
     // viewed tenant
@@ -168,7 +172,7 @@ export async function run() {
     // read time
     await ok(admin, "POST", "/api/members/00000000-0000-4000-8000-0000000000a2/rename", { to: "Carol Renamed" });
     const renamed = await history(admin);
-    const auditText = JSON.stringify(await q("select actor::text as actor, before::text as before, after::text as after from people.audit_records"));
+    const auditText = JSON.stringify(await q("select actor::text as actor, before::text as before, after::text as after from people.audit_entries"));
     check("read time: the name is the membership's current one, and no audit row holds a name",
       by(renamed, "one")?.name === "Carol Renamed" && !auditText.includes("Carol") && !auditText.includes("Sam Support") && !auditText.includes("Kim Kid"),
       { actor: by(renamed, "one") });
@@ -196,11 +200,34 @@ export async function run() {
     check("service: a service principal's entry names it service:<Name> with its declared role",
       swept.status < 300 && svc?.kind === "service" && svc?.name === "service:Janitor" && svc?.role === "janitor", { status: swept.status, body: swept.body, actor: svc });
 
+    const loaded = await send(admin, "POST", "/api/sweep-loaded", { account: acct, label: "swept late" });
+    const late = by(await history(admin), "swept late");
+    check("service: a write saved after the service principal's block still names it, not the caller",
+      loaded.status < 300 && late?.kind === "service" && late?.name === "service:Janitor", { status: loaded.status, body: loaded.body, actor: late });
+
+    const changed = await send(admin, "POST", "/api/sweep-changed", { account: acct, first: "mine", then: "swept after" });
+    const both = await history(admin);
+    check("service: a row the caller changed ahead of the block is recorded twice, each change under who made it",
+      changed.status < 300 && by(both, "mine")?.id === "admin-a" && by(both, "swept after")?.name === "service:Janitor", { status: changed.status, body: changed.body, both });
+
+    for (let n = 0; n < 2; n++) await send(admin, "POST", "/api/accounts", { label: "a turn" });
+    const turned = await send(admin, "POST", "/api/sweep-turns", { account: acct, perAccount: "a turn" });
+    const turns = (await history(admin)).body.slice(-4).map((e) => [e.changes.find((c) => c.field === "label")?.after, e.actor.name ?? e.actor.id]);
+    check("service: in a loop, each turn's changes are recorded one by one, each under who made it",
+      turned.status < 300 && JSON.stringify(turns) === JSON.stringify([["swept in turn", "service:Janitor"], ["mine in turn", "Admin A"], ["swept in turn", "service:Janitor"], ["mine in turn", "Admin A"]]), { status: turned.status, body: turned.body, turns });
+
+    const moved = await send(admin, "POST", "/api/change-elsewhere", { account: acct, tenant: A2, first: "changed here", then: "changed there" });
+    const { rows: entries } = await pglite.query(
+      "select tenant_id, operating_tenant, after->>'label' as label from people.audit_entries where after->>'label' in ('changed here', 'changed there') order by at");
+    check("tenant block: a row the caller changed ahead of the block is written in the caller's tenant first, each change under the tenant it ran in",
+      moved.status < 300 && entries.length === 2 && entries.every((e) => e.tenant_id === A1) &&
+        entries[0].label === "changed here" && entries[0].operating_tenant === A1 && entries[1].operating_tenant === A2, { status: moved.status, body: moved.body, entries });
+
     // batched
     check("batched: one membership read per history read, however many actors", reads === 1, reads);
 
     // rule entry: no membership, so no role — a role gate refuses
-    const samRename = await send(sam, "POST", "/api/members/00000000-0000-4000-8000-0000000000a7/rename", { to: "x" }, { "x-org-context": A1, "x-access-reason": "ticket-42" });
+    const samRename = await send(sam, "POST", "/api/members/00000000-0000-4000-8000-0000000000a7/rename", { to: "x" }, { "x-tenant-context": A1, "x-access-reason": "ticket-42" });
     check("rule entry: a caller admitted by a crossTenant rule acts with no membership, and a role gate refuses them",
       samRename.status === 403 && !/no active membership/.test(samRename.text), samRename.body);
 
@@ -208,7 +235,7 @@ export async function run() {
     const bea = claims("bea", B1, "bea@b1.test");
     const lea = claims("lea", B1, "lea@b1.test");
     const nate = claims("nate", B1, "nate@b1.test");
-    const into = { "x-org-context": A1 };
+    const into = { "x-tenant-context": A1 };
     const asBea = await send(bea, "GET", "/api/accounts", undefined, into);
     check("member switch: an active member of A1 whose home org is B1 operates in A1",
       asBea.status === 200 && JSON.stringify(asBea.body).includes(acct), { status: asBea.status });
@@ -269,8 +296,8 @@ export async function run() {
     };
     const carol = claims("carol", A1, "carol@a1.test");
     const sam = claims("support-7f3", B1, "sam.support@b1.test", true);
-    const acct = (await send(carol, "POST", "/api/accounts", { label: "one" })).body.id;
-    const changed = await send(sam, "POST", "/api/accounts/" + acct + "/update", { label: "two" }, { "x-org-context": A1, "x-access-reason": "ticket-42" });
+    const acct = (await send(carol, "POST", "/api/accounts", { label: "one", note: "kept" })).body.id;
+    const changed = await send(sam, "POST", "/api/accounts/" + acct + "/update", { label: "two" }, { "x-tenant-context": A1, "x-access-reason": "ticket-42" });
 
     const id = "actor_" + createHmac("sha256", KEY).update(A1 + "\\u0000" + "support-7f3").digest("hex").slice(0, 24);
     for (const path of ["/history", "/trail"]) {
@@ -285,6 +312,29 @@ export async function run() {
       check("bare: " + path + " keeps the stored copy of the tenant's own actor",
         own?.id === "carol" && own.homeOrg === A1 && !("kind" in own), own);
     }
+    // The audit store: the same rows, read whole.
+    const items = (r) => r.body?.items ?? r.body ?? [];
+    const list = await send(carol, "GET", "/api/audit_entries");
+    const entryOf = (rows, who) => rows.find((e) => e.targetType === "Account" && (e.actor?.id === "carol") === (who === "own"));
+    const foreignId = entryOf(items(list), "foreign")?.id;
+    const one = await send(carol, "GET", "/api/audit_entries/" + foreignId);
+    const about = await send(carol, "GET", "/api/audit/about/" + acct);
+    for (const [name, r, rows] of [["the list", list, items(list)], ["by id", one, [one.body]], ["a handler's criterion read", about, items(about)]]) {
+      const actor = entryOf(rows, "foreign")?.actor;
+      check("audit store: " + name + " shows another tenant's actor as an opaque id with their access reason",
+        r.status === 200 && JSON.stringify(actor) === JSON.stringify({ kind: "pseudonym", id, name: null, role: null, reason: "ticket-42" }), { status: r.status, body: r.body });
+      const raw = ["support-7f3", "sam.support", "carol@a1.test"].filter((s) => r.text.includes(s));
+      check("audit store: " + name + " holds nothing else of theirs, and nobody's email", raw.length === 0, raw);
+    }
+    check("audit store: the tenant's own actor is kept as stored",
+      entryOf(items(list), "own")?.actor?.homeOrg === A1, entryOf(items(list), "own"));
+    // \`read AuditEntry\` is the grant to what was recorded: no mask is applied to it.
+    const masked = await send(carol, "GET", "/api/accounts/" + acct);
+    check("audit store: a recorded value is shown as recorded to a caller its field's mask refuses",
+      masked.status === 200 && !masked.text.includes("kept") && entryOf(items(list), "own")?.after?.note === "kept", { masked: masked.body, own: entryOf(items(list), "own") });
+    const theirs = await send(claims("bo", B1, "bo@b1.test"), "GET", "/api/audit_entries");
+    check("audit store: another tenant reads none of these entries",
+      theirs.status === 200 && !theirs.text.includes(acct), theirs.body);
     delete process.env.HISTORY_PSEUDONYM_KEY;
     const keyless = await send(carol, "GET", "/api/accounts/" + acct + "/history");
     check("no key: the read answers, with the other tenant's actor hidden outright",

@@ -2,7 +2,7 @@ system Fixture {
   subdomain Fixture {
 
       context T has handlers {
-        aggregate Customer {
+        aggregate Customer is optimisticallyConcurrent {
           name: string
           derived display: string = name
           creditLimit: decimal

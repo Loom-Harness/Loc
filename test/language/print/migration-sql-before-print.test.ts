@@ -38,7 +38,7 @@ describe("migration `sql before` — parse + print round-trip", () => {
 
   it("`before` is not reserved: still usable as a field, workflow and let name", () => {
     const r = parseRawResult(`system S { subdomain D { context C {
-      aggregate A { before: datetime }
+      aggregate A is optimisticallyConcurrent { before: datetime }
       workflow before { create(x: int) { let before = x } }
     } } }`);
     expect(r.parserErrors).toEqual([]);

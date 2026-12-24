@@ -9,9 +9,9 @@ system EsTenantBypass {
 
   subdomain Sales {
     tenancy using Organization
-    context Orders has handlers {
-      event Placed is tenantOwned { order: Order id, code: string }
-      aggregate Order persistedAs: eventLog is tenantOwned {
+    context Orders has handlers, multitenancy {
+      event Placed { order: Order id, code: string }
+      aggregate Order persistedAs: eventLog {
         code: string
         create(code: string) { emit Placed { order: id, code: code } }
         apply(e: Placed) { code := e.code }
@@ -35,7 +35,7 @@ system EsTenantBypass {
       }
     }
     context Accounts has handlers {
-      aggregate Organization {
+      aggregate Organization is optimisticallyConcurrent {
         name: string
       }
     }
