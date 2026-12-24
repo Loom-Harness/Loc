@@ -45,7 +45,7 @@ import {
   PROVENANCE_LINEAGE_DECL,
   valueObjectSchemaDecls,
 } from "../hono/shared/wire-schema-decls.js";
-import { labelField, specForType, wireSpecs } from "./shape.js";
+import { labelField, wireSpecs } from "./shape.js";
 
 /** `http/mock-runtime.ts`. */
 const MOCK_RUNTIME = "~/http/mock-runtime";
