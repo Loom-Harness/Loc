@@ -664,7 +664,7 @@ const FEATURES: readonly Feature[] = [
     // is a SECURITY hole (the value ships in the clear), so each marker is the
     // principal-guarded redaction itself.
     marker: {
-      node: "toWireMasked(root: Employee, currentUser: User | null): unknown {",
+      node: "toWireMasked(employee: Employee, currentUser: User | null): unknown {",
       dotnet: 'is { } __maskUser0 && (__maskUser0.Role == "admin")',
       java: "public static EmployeeResponse fromMasked(Employee value) {",
       python: "def to_wire_masked(self, root: Employee) -> dict[str, object]:",

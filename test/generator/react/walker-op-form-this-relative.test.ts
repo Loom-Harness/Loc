@@ -90,7 +90,7 @@ describe("this-relative op-form seeding (mantine)", () => {
 
   it("passes the rendered receiver + imports the Response type for a QueryView data-lambda instance", async () => {
     const files = await generateSystemFiles(LAMBDA_SRC);
-    const tsx = files.get("web/src/pages/order_console.tsx");
+    const tsx = files.get("web/src/pages/order-console.tsx");
     expect(tsx, "OrderConsole page generated").toBeDefined();
     // Trigger passes the RENDERED lambda binding (non-null-asserted), not the
     // raw source name `o` (undefined in the emitted scope).
@@ -108,7 +108,7 @@ describe("this-relative op-form seeding (mantine)", () => {
         'design: "shadcn@v4" targets: api ui: WebApp { Sales: api } port: 3001',
       ).replace("Sales.Order.byId(id)", "SalesApi.getOrderById(id: id)"),
     );
-    const tsx = files.get("web/src/pages/order_console.tsx");
+    const tsx = files.get("web/src/pages/order-console.tsx");
     expect(tsx, "OrderConsole page generated").toBeDefined();
     expect(tsx!).toMatch(
       /<ConfirmOrderDialog mutation=\{ confirm \} record=\{ order\.data! \} \/>/,

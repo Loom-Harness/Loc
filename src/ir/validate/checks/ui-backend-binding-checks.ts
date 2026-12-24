@@ -24,11 +24,18 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor } from "../../../platform/metadata.js";
-import type { ActionIR, DerivedIR, ExprIR, StateFieldIR, SystemIR } from "../../types/loom-ir.js";
+import { derivedSurfaceOf } from "../../plan/derived-surface.js";
+import type {
+  ActionIR,
+  DeclaredSystemIR,
+  DerivedIR,
+  ExprIR,
+  StateFieldIR,
+} from "../../types/loom-ir.js";
 import { walkExprDeep, walkStmtExprsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
-export function validateUiBackendBindings(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateUiBackendBindings(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   for (const d of sys.deployables) {
     const bindings = d.uiBindings ?? [];
     if (bindings.length < 2) continue;
@@ -98,7 +105,7 @@ interface ScannedBody {
   title?: ExprIR;
 }
 
-export function validateUiReadsServed(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateUiReadsServed(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   // aggregate name → its owning context + subdomain, within this system.
   const owner = new Map<string, { ctx: string; subdomain: string }>();
   for (const sd of sys.subdomains) {
@@ -134,9 +141,22 @@ export function validateUiReadsServed(sys: SystemIR, diags: LoomDiagnostic[]): v
         string,
         { subdomain: string; aggregates: Set<string>; sites: Set<string> }
       >();
+      // A hosted context whose derived surface no served api mounts: the
+      // aggregate has a client here and no route on the backend.
+      const unrouted = new Map<string, { subdomain: string; aggregates: Set<string> }>();
       const note = (aggName: string, site: string): void => {
         const o = owner.get(aggName);
-        if (!o || served.has(o.ctx)) return;
+        if (!o) return;
+        if (served.has(o.ctx)) {
+          if (selfHosted || derivedSurfaceOf(target, sys, o.ctx).mounted) return;
+          const u = unrouted.get(o.ctx) ?? {
+            subdomain: o.subdomain,
+            aggregates: new Set<string>(),
+          };
+          u.aggregates.add(aggName);
+          unrouted.set(o.ctx, u);
+          return;
+        }
         const m = misses.get(o.ctx) ?? {
           subdomain: o.subdomain,
           aggregates: new Set<string>(),
@@ -169,6 +189,26 @@ export function validateUiReadsServed(sys: SystemIR, diags: LoomDiagnostic[]): v
       };
       for (const p of ui.pages) scan(p.route ? `page ${p.name} (${p.route})` : `page ${p.name}`, p);
       for (const c of ui.components) scan(`component ${c.name}`, c);
+      for (const [ctx, u] of [...unrouted].sort(([a], [b]) => a.localeCompare(b))) {
+        const covering = sys.apis
+          .filter((api) => derivedSurfaceOf({ serves: [api.name] }, sys, ctx).mounted)
+          .map((api) => api.name);
+        diags.push({
+          severity: "error",
+          code: "loom.ui-aggregate-unserved",
+          message: diagMessage("loom.ui-aggregate-unserved#no-route", {
+            uiName,
+            dName: d.name,
+            targetName: target.name,
+            subdomain: u.subdomain,
+            aggregates: [...u.aggregates].sort().join(", "),
+            api: covering[0] ?? `${u.subdomain}Api`,
+            declared: covering.length > 0,
+          }),
+          source: `${d.name}/${uiName}`,
+          origin: d.origin,
+        });
+      }
       for (const [ctx, m] of [...misses].sort(([a], [b]) => a.localeCompare(b))) {
         const aggregates = [...m.aggregates].sort().join(", ");
         const sites = [...m.sites].sort().join(", ");

@@ -14,6 +14,8 @@ import {
   followStores,
   type Label,
   type MaskStore,
+  NOBODY,
+  revealsToNobody,
 } from "../enrich/mask-flow.js";
 import type {
   BoundedContextIR,
@@ -28,7 +30,9 @@ import type { OriginRef } from "../types/origin.js";
 import { type Body, type BodyKind, eachContextBody } from "../util/bodies.js";
 import { forEachContextExpr } from "../util/model-exprs.js";
 import { walkExprDeep, walkStmtsDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
+import { isNeverRead } from "../util/wire-access.js";
 import { brokerChannelBindings } from "./channel-bindings.js";
+import { secretFilters } from "./mask-filters.js";
 import { type MaskScope, maskScope } from "./mask-scope.js";
 import { projectionMaskReads } from "./projection-mask-reads.js";
 import { recordsRows } from "./snapshot.js";
@@ -62,6 +66,8 @@ export interface MaskedStore {
   via: string;
   /** The target is a declared field, which could carry the mask itself. */
   carriable: boolean;
+  /** The field is a `secret`: only another one may take the value. */
+  secret: boolean;
 }
 
 /** One `exposed(…)` as written. */
@@ -140,6 +146,7 @@ const STORES: Record<BodyKind, typeof FOLLOWED | { not: string }> = {
   action: { not: BROWSER },
   frame: { not: BROWSER },
   notification: { not: BROWSER },
+  "read-model-notice": { not: BROWSER },
 };
 
 const EXCEPT = Object.fromEntries(
@@ -212,6 +219,8 @@ export function maskedStores(ctx: BoundedContextIR): MaskedStore[] {
   const out = new Map<string, MaskedStore>();
   for (const { store, unit } of follow(ctx, scope).stores) {
     const field = store.field === undefined ? undefined : scope.fieldOf(store.owner, store.field);
+    // A field nobody reads takes any value.
+    if (field && scope.keepsSecret(store.owner, field.name)) continue;
     for (const [via, pred] of store.carried) {
       if (TAKES[store.exit] === "field" && carries(field, pred)) continue;
       if (store.snapshot && recordsRows(store.owner, store.field)) continue;
@@ -219,7 +228,10 @@ export function maskedStores(ctx: BoundedContextIR): MaskedStore[] {
       const key = `${store.at ?? unit}>${target}<${via}`;
       if (out.has(key)) continue;
       const carriable = TAKES[store.exit] === "field";
-      out.set(key, { exit: store.exit, unit: store.at ?? unit, target, via, carriable });
+      const secret = revealsToNobody(pred);
+      // `unservedLineageInputs` refuses this one, and no `exposed(…)` helps.
+      if (secret && store.exit === "field" && field?.provenanced && !isNeverRead(field)) continue;
+      out.set(key, { exit: store.exit, unit: store.at ?? unit, target, via, carriable, secret });
     }
   }
   return [...out.values()];
@@ -241,14 +253,9 @@ export interface UnservedInput {
   hidden: "masked" | "never";
 }
 
-const neverServed = (f: FieldIR): boolean => f.access === "internal" || f.access === "secret";
-
-/** The label of a value no caller reads. */
-const NOBODY: ExprIR = { kind: "literal", lit: "bool", value: "false" };
-
 /** What hides an input of a lineage, by the reason a refusal names. */
 const HIDDEN: Record<UnservedInput["hidden"], (f: FieldIR) => ExprIR | undefined> = {
-  never: (f) => (neverServed(f) ? NOBODY : undefined),
+  never: (f) => (isNeverRead(f) ? NOBODY : undefined),
   masked: (f) => f.maskUnless,
 };
 
@@ -266,7 +273,7 @@ export function unservedLineageInputs(ctx: BoundedContextIR): UnservedInput[] {
     const scope = maskScope(ctx, { forOthers: true, hides });
     for (const { store, unit } of follow(ctx, scope).stores) {
       const field = store.field === undefined ? undefined : scope.fieldOf(store.owner, store.field);
-      if (store.exit !== "field" || !field?.provenanced || neverServed(field)) continue;
+      if (store.exit !== "field" || !field?.provenanced || isNeverRead(field)) continue;
       const target = `${store.owner}.${field.name}`;
       const listed = hidden === "never" ? [store.carried, store.named] : [store.named];
       for (const [via, pred] of listed.flatMap((l) => [...(l ?? [])])) {
@@ -335,11 +342,14 @@ export function migrationCopies(loom: LoomModel): { stores: MaskedStore[]; expos
         accepted.set(e, { source, waives: [...waived.keys()], asked: false, ...at });
       },
     });
-    const field = maskScope(to.ctx).fieldOf(to.owner, to.field);
+    const taker = maskScope(to.ctx);
+    if (taker.keepsSecret(to.owner, to.field)) continue;
+    const field = taker.fieldOf(to.owner, to.field);
     const target = `${to.owner}.${to.field}`;
     for (const [via, pred] of carried) {
       if (carries(field, pred)) continue;
-      const leak = { exit: "field", unit: source, target, via, carriable: true } as const;
+      const secret = revealsToNobody(pred);
+      const leak = { exit: "field", unit: source, target, via, carriable: true, secret } as const;
       stores.set(`${source}>${target}<${via}`, leak);
     }
   }
@@ -351,16 +361,18 @@ const isExposed = (e: ExprIR): boolean => e.kind === "paren" && e.exposed === tr
 
 // ── The event log ────────────────────────────────────────────────────────────
 
-/** One masked state field an applier fills from a readable event field. */
+/** One hidden state field an applier fills from a readable event field. */
 export interface LoggedInClear {
   aggregate: string;
   field: string;
   event: string;
   eventField: string;
+  /** The state field is a `secret`. */
+  secret: boolean;
 }
 
-/** The appliers of `ctx` that fill a masked state field from an event field
- *  without the mask.  An event-sourced row is stored as its events, and the
+/** The appliers of `ctx` that fill a masked or `secret` state field from an
+ *  event field without the mask.  An event-sourced row is stored as its events, and the
  *  event stream answers each field as declared, so the value is readable there
  *  whatever the state field says.  The reads written `exposed(…)` are
  *  returned beside them. */
@@ -374,13 +386,14 @@ export function maskedStateLoggedInClear(ctx: BoundedContextIR): {
     if (agg.persistedAs !== "eventLog") continue;
     for (const ap of agg.appliers) {
       const event = ctx.events.find((e) => e.name === ap.event);
-      const visit = (field: string, e: ExprIR): void => {
+      const visit = (field: string, secret: boolean, e: ExprIR): void => {
         const reads: string[] = [];
         walkExprDeep(e, (n) => {
           const fromEvent =
             n.kind === "member" && n.receiver.kind === "ref" && n.receiver.name === ap.param;
           const clear = fromEvent && event?.fields.find((f) => f.name === n.member);
-          if (clear && !clear.maskUnless) reads.push(clear.name);
+          if (!clear || clear.access === "secret" || (!secret && clear.maskUnless)) return;
+          reads.push(clear.name);
         });
         if (reads.length === 0) return;
         if (isExposed(e)) {
@@ -388,7 +401,7 @@ export function maskedStateLoggedInClear(ctx: BoundedContextIR): {
           return;
         }
         for (const eventField of reads) {
-          const leak = { aggregate: agg.name, field, event: ap.event, eventField };
+          const leak = { aggregate: agg.name, field, event: ap.event, eventField, secret };
           leaks.set(JSON.stringify(leak), leak);
         }
       };
@@ -397,7 +410,8 @@ export function maskedStateLoggedInClear(ctx: BoundedContextIR): {
           if (s.kind !== "assign") return;
           const name = s.target.segments[0];
           const state = agg.fields.find((f) => f.name === name);
-          if (state?.maskUnless) visit(state.name, s.value);
+          const secret = state?.access === "secret";
+          if (state && (secret || state.maskUnless)) visit(state.name, secret, s.value);
         });
       }
     }
@@ -407,7 +421,7 @@ export function maskedStateLoggedInClear(ctx: BoundedContextIR): {
 
 // ── The broker ───────────────────────────────────────────────────────────────
 
-/** One masked event field a broker carries. */
+/** One masked or `secret` event field a broker carries. */
 export interface BrokerMask {
   context: string;
   channel: string;
@@ -424,7 +438,9 @@ export interface BrokerMask {
 export const brokerAccepted = (m: BrokerMask): boolean =>
   m.writes.length > 0 && m.writes.every(isExposed);
 
-/** Every masked field of an event a deployable's broker carries.  The message
+/** Every masked or `secret` field of an event a deployable's broker carries.  An
+ *  `internal` one may cross: the deployable that reads it serves it no more
+ *  than this one does.  The message
  *  is published in clear, and the deployable that reads it applies its own
  *  rules; delivery inside one deployable is not affected. */
 export function brokerMasks(sys: SystemIR): BrokerMask[] {
@@ -434,7 +450,7 @@ export function brokerMasks(sys: SystemIR): BrokerMask[] {
     for (const b of brokerChannelBindings(d, sys)) {
       const ctx = contexts.get(b.contextName);
       for (const event of ctx?.events.filter((e) => b.events.includes(e.name)) ?? []) {
-        for (const field of event.fields.filter((f) => f.maskUnless)) {
+        for (const field of event.fields.filter((f) => f.maskUnless || f.access === "secret")) {
           const key = `${b.contextName}/${b.channelName}/${event.name}/${field.name}`;
           if (out.has(key)) continue;
           out.set(key, {
@@ -484,6 +500,9 @@ export function exposures(ctx: BoundedContextIR, sys: SystemIR | undefined): Exp
     for (const [e, members] of projectionMaskReads(p, ctx, contextsOf(sys, ctx)).waived) {
       waives.set(e, members);
     }
+  }
+  for (const [e, members] of secretFilters(ctx, contextsOf(sys, ctx)).waived) {
+    waives.set(e, [...new Set([...(waives.get(e) ?? []), ...members])]);
   }
   const asked = new Set<ExprIR>(maskedStateLoggedInClear(ctx).accepted);
   for (const m of sys ? brokerMasks(sys) : []) for (const w of m.writes) asked.add(w);

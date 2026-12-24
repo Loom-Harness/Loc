@@ -21,6 +21,7 @@ import { httpSweepHost, mergedDocument, notSweepable } from "../../src/conforman
 import { setDeclaredPlurals } from "../../src/util/naming.js";
 import { buildLoomModel } from "../_helpers/index.js";
 import { withPlurals } from "../_helpers/plurals.js";
+import { theSystem } from "../_helpers/system-view.js";
 
 const BEHAVIORAL = join(__dirname, "..", "behavioral");
 
@@ -58,7 +59,7 @@ system Fake {
 
 async function facts(model = MODEL) {
   const loom = await buildLoomModel(withPlurals(model));
-  const sys = loom.systems[0]!;
+  const sys = theSystem(loom);
   return sweepFacts(
     sys,
     sys.deployables[0]!,
@@ -359,6 +360,51 @@ describe("the attack sweep", () => {
         expect.arrayContaining([...keys]),
       );
       expect(r.findings.filter((x) => x.rule !== "row" && x.rule !== "gate")).toEqual([]);
+    });
+  }
+
+  /** The app with a trail of its rows, which `auditor` may read. */
+  const TRAIL_MODEL = MODEL.replace("roles { hr staff }", "roles { hr staff auditor }")
+    .replace("Emp is tenantOwned", "Emp is changeAudited, tenantOwned")
+    .replace(
+      "policy { write Org",
+      "policy { read AuditEntry requires currentUser.role == auditor  write Org",
+    );
+  type TrailLeak = "open to everyone" | "a masked field beside it" | "another tenant's";
+  function trailApp(leak?: TrailLeak): SweepHost {
+    const app = fakeApp();
+    return {
+      ...app,
+      openapi: { paths: { ...app.openapi.paths, "/trail": { get: {} } } } as OpenApiDoc,
+      async send(caller, req) {
+        if (req.path !== "/trail" || !caller.claims) return app.send(caller, req);
+        if (caller.claims.role !== "auditor" && leak !== "open to everyone")
+          return { status: 403, headers: {}, body: "" };
+        const rows = [...(await app.snapshot({} as never)).get("work.emps")!.values()]
+          .filter((e) => leak === "another tenant's" || e.tenant_id === caller.claims!.tenantId)
+          .map((e) => ({
+            changes: [{ field: "salary", before: null, after: e.salary }],
+            ...(leak === "a masked field beside it" ? { salary: e.salary } : {}),
+          }));
+        return { status: 200, headers: {}, body: JSON.stringify(rows) };
+      },
+    };
+  }
+
+  it("lets whoever may read the trail read a masked value as recorded", async () => {
+    const { findings } = await runSweep(await facts(TRAIL_MODEL), trailApp());
+    expect(findings).toEqual([]);
+  });
+
+  for (const [leak, rule] of [
+    ["open to everyone", "mask"],
+    ["a masked field beside it", "mask"],
+    ["another tenant's", "tenancy"],
+  ] as const) {
+    it(`finds a planted leak of the trail: ${leak}`, async () => {
+      const { findings } = await runSweep(await facts(TRAIL_MODEL), trailApp(leak));
+      expect(findings.map((f) => f.route)).toContain("GET /trail");
+      expect(findings.map((f) => f.rule)).toContain(rule);
     });
   }
 

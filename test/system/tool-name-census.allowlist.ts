@@ -61,12 +61,9 @@ export const TOOL_NAME_ALLOWLIST: readonly ToolNameEntry[] = [
   { name: "com.loom", group: "config", step: 3 },
 
   // ── type ────────────────────────────────────────────────────────
-  { name: "LoomIssueParams", group: "type", step: 4 },
   { name: "Loom.Datetime", group: "type", step: 4 },
   { name: "Loom.ValueObject", group: "type", step: 4 },
   { name: "LoomEventEnvelope", group: "type", step: 4 },
-  { name: "LoomFieldError", group: "type", step: 4 },
-  { name: "LoomIssue", group: "type", step: 4 },
   { name: "LoomOutbox", group: "type", step: 4 },
   { name: "LoomOutboxRow", group: "type", step: 4 },
   { name: "LoomOutboxMessage", group: "type", step: 4 },
@@ -76,18 +73,6 @@ export const TOOL_NAME_ALLOWLIST: readonly ToolNameEntry[] = [
   { name: "LoomChart", group: "type", step: 5 },
 
   // ── helper ──────────────────────────────────────────────────────
-  {
-    name: "loomCode",
-    group: "helper",
-    step: 5,
-    note: "React field-error property `zod-resolver.ts` copies the issue's catalog code onto; a react-hook-form error node of an object field is keyed by the user's field names, so it cannot become a plain word",
-  },
-  {
-    name: "loomValues",
-    group: "helper",
-    step: 5,
-    note: "React field-error property `zod-resolver.ts` copies the issue's catalog values onto; a react-hook-form error node of an object field is keyed by the user's field names, so it cannot become a plain word",
-  },
   {
     pattern: "^loom_(event|lineage|prov_inputs|channels|kafka_sub)_\\d+$",
     shows: "loom_<kind>_<n>",

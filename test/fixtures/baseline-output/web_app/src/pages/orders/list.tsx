@@ -4,14 +4,14 @@ import { useNavigate, Link as RouterLink } from "react-router";
 import { t } from "../../i18n";
 import { DateTimeValue, IdValue } from "../../lib/format";
 import { Alert, Anchor, Badge, Breadcrumbs, Button, Center, Group, Paper, Skeleton, Stack, Table, Text, Title } from "@mantine/core";
-import { useAllOrders } from "../../api/order";
+import { useOrderList } from "../../api/order";
 
 export default function OrderList() {
   const navigate = useNavigate();
   const [sortKey, setSortKey] = useState<string>("");
   const [sortDir, setSortDir] = useState<string>("");
   const [pageNum, setPageNum] = useState<number>(1);
-  const orders = useAllOrders({ page: pageNum, pageSize: 10, sort: sortKey, dir: sortDir });
+  const orders = useOrderList({ page: pageNum, pageSize: 10, sort: sortKey, dir: sortDir });
   return (
     <Stack gap="md" data-testid="orders-list">
       <Breadcrumbs>

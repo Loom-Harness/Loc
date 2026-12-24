@@ -85,7 +85,7 @@ describe("DataGrid — child-component emission", () => {
         deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }
       }
     `);
-    const page = files.get("web/src/pages/customers_grid.tsx")!;
+    const page = files.get("web/src/pages/customers-grid.tsx")!;
     expect(page).toContain("export default function CustomersGrid()");
     // The child took the next name instead of colliding.
     expect(page).toContain("function CustomersTable<T extends object>");

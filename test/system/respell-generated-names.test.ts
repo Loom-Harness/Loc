@@ -1,7 +1,12 @@
 // `scripts/respell-generated-names.mjs` renames only what the received output
 // proves: a frozen target's spelling and a real failure stay as they are.
 import { describe, expect, it } from "vitest";
-import { renamesFor, respellAt } from "../../scripts/respell-generated-names.mjs";
+import {
+  receivedOf,
+  renamesFor,
+  respellAt,
+  respellFailure,
+} from "../../scripts/respell-generated-names.mjs";
 
 const answer = (expected: string | RegExp, received: string) => {
   const names = renamesFor(expected, received);
@@ -27,6 +32,16 @@ describe("respell-generated-names", () => {
     expect(answer("total - o", "total - order")).toEqual({ o: "order" });
   });
 
+  it("reads a list hook among the other hooks of its file", () => {
+    const file = "function useOrderOptions() {} function useOrderList() {}";
+    expect(answer("function useAllOrders", file)).toEqual({ useAllOrders: "useOrderList" });
+  });
+
+  it("unquotes the text a toMatch assertion reports", () => {
+    expect(receivedOf(String.raw`"import(\"./a\")"`)).toBe('import("./a")');
+    expect(receivedOf("f(order)")).toBe("f(order)");
+  });
+
   it("answers nothing for a word that is not a renamed one", () => {
     expect(answer("await orders.save(o);", "await orders.keep(order);")).toBeUndefined();
     expect(answer("count(total)", "count(sum)")).toBeUndefined();
@@ -35,6 +50,16 @@ describe("respell-generated-names", () => {
   it("answers nothing when one old name would need two, or two answers fit", () => {
     expect(answer("f(o, o)", "f(order, cart)")).toBeUndefined();
     expect(answer("save(o)", "save(order); save(cart)")).toBeUndefined();
+  });
+
+  it("leaves the file alone when the assertion received nothing", () => {
+    const source = 'expect(page).toContain("useAllOrders(");';
+    const failure = { expected: "useAllOrders(", line: 1 };
+    expect(respellFailure(source, { ...failure, received: "" })).toBeUndefined();
+    expect(respellFailure(source, failure)).toBeUndefined();
+    expect(respellFailure(source, { ...failure, received: "useOrderList();" })).toBe(
+      'expect(page).toContain("useOrderList(");',
+    );
   });
 
   it("rewrites the failed statement alone, and no escape in it", () => {
@@ -48,5 +73,12 @@ describe("respell-generated-names", () => {
       'expect(a).toContain("o.x");\nexpect(b).toContain(\n  "\\n  note.y(order)",\n);\nf("o");',
     );
     expect(respellAt('f("total");', 1, names)).toBeUndefined();
+  });
+
+  it("keeps the test's own variable, which `expect` takes", () => {
+    const names = new Map([["r", "row"]]);
+    expect(respellAt('expect(r).toContain("map((r) => r.id)");', 1, names)).toBe(
+      'expect(r).toContain("map((row) => row.id)");',
+    );
   });
 });

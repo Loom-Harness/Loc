@@ -61,7 +61,7 @@ describe("reference-collection join tables (TS/Hono)", () => {
     expect(repo).toMatch(
       /from\(schema\.trainerParty\)\.where\(eq\(schema\.trainerParty\.trainerId, id\)\)\.orderBy\(schema\.trainerParty\.pokemonId\)/,
     );
-    expect(repo).toMatch(/Ids\.PokemonId\(r\.targetId\)/);
+    expect(repo).toMatch(/Ids\.PokemonId\(row\.targetId\)/);
     // save: delete removed pairs, then insert current ones — the pair IS
     // the whole row, so it's a plain composite-PK no-op upsert (no payload)
     expect(repo).toMatch(/removedPartyIds/);

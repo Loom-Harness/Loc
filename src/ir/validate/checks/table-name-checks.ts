@@ -17,6 +17,12 @@
 // against each other over a corpus, so the check cannot drift from the DDL it
 // guards.  Scope is one context: every table a context owns lands in that
 // context's schema, while sibling contexts get their own schema by default.
+//
+// Two contexts of one deployable may share a table name only where the adapter
+// names the schema.  MikroORM and Dapper name the bare table and reach the
+// schema through `search_path`, so a second `things` would read and write the
+// first context's rows, whatever tenant they belong to
+// (`validateHostedTableCollisions`).
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
@@ -27,9 +33,12 @@ import { eventLogTable } from "../../plan/index.js";
 import type { EnrichedBoundedContextIR, EnrichedLoomModel } from "../../types/loom-ir.js";
 import { isMaterializedProjection } from "../../types/loom-ir.js";
 import type { OriginRef } from "../../types/origin.js";
+import { contextDatabase } from "../../util/databases.js";
 import { isTphBase, isTphConcrete } from "../../util/inheritance.js";
 import { valueCollectionsFor } from "../../util/value-collections.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
+import { UNQUALIFIED_SQL_ADAPTERS } from "./migration-checks.js";
+
 export interface PersistedTable {
   /** The physical table name the migration DDL creates. */
   readonly table: string;
@@ -184,6 +193,47 @@ export function validatePersistedTableCollisions(
       source: `${ctx.name}/${t.declaredName}`,
       origin: t.origin,
     });
+  }
+}
+
+/** Two contexts one deployable hosts must not own the same table name on an
+ *  adapter that names tables without their schema.  Dapper connects each
+ *  context to its own database, so there the two must also share one; every
+ *  MikroORM connection maps every hosted entity, and refuses the duplicate. */
+export function validateHostedTableCollisions(
+  loom: EnrichedLoomModel,
+  diags: LoomDiagnostic[],
+): void {
+  for (const sys of loom.systems) {
+    const contexts = sys.subdomains.flatMap((s) => s.contexts);
+    for (const dep of sys.deployables) {
+      if (!dep.persistence || !UNQUALIFIED_SQL_ADAPTERS.has(dep.persistence)) continue;
+      const byTable = new Map<string, { ctx: string; owned: PersistedTable }>();
+      for (const ctx of contexts.filter((c) => dep.contextNames.includes(c.name))) {
+        for (const owned of persistedTablesOf(ctx)) {
+          const key =
+            dep.persistence === "dapper"
+              ? `${contextDatabase(sys, dep, ctx.name)?.name} ${owned.table}`
+              : owned.table;
+          const first = byTable.get(key);
+          if (!first) byTable.set(key, { ctx: ctx.name, owned });
+          if (!first || first.ctx === ctx.name) continue;
+          diags.push({
+            severity: "error",
+            code: "loom.persisted-table-collision",
+            message: diagMessage("loom.persisted-table-collision#hosted", {
+              deployable: dep.name,
+              persistence: dep.persistence,
+              first: `${first.owned.owner} of context '${first.ctx}'`,
+              second: `${owned.owner} of context '${ctx.name}'`,
+              table: owned.table,
+            }),
+            source: `${ctx.name}/${owned.declaredName}`,
+            origin: owned.origin,
+          });
+        }
+      }
+    }
   }
 }
 

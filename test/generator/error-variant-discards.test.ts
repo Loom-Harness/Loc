@@ -70,7 +70,7 @@ function expectBefore(body: string, first: string, then: string): void {
 describe("an error variant discards the operation's writes", () => {
   it("node answers the error before repo.save", async () => {
     const src = await fileOf("node", EARLY, "api/c/dispatch.ts");
-    const handler = slice(src, "const r = account.withdraw(", "if (handlerResult.type ===");
+    const handler = slice(src, "const result = account.withdraw(", "if (handlerResult.type ===");
     // The save sits in the success arm of the variant switch; the error arm
     // saves nothing and the handler then rolls the transaction back.
     const errorArm = slice(handler, 'case "InsufficientCredit": {', "break;");

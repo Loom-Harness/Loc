@@ -28,9 +28,9 @@ function UpdateForm({ mut, record, onClose }: { mut: ReturnType<typeof useUpdate
   return (
     <form
       data-testid="products-op-update-form"
-      onSubmit={handleSubmit(async (vals) => {
+      onSubmit={handleSubmit(async (values) => {
         try {
-          await mut.mutateAsync(vals);
+          await mut.mutateAsync(values);
           notifications.show({ color: "green", message: t("chrome.operationSucceeded.update", "Update succeeded") });
           onClose();
         } catch (e) {

@@ -51,6 +51,23 @@ read on the quantified aggregate. See
 
 A criterion or retrieval may take the built-in audit store as its candidate: in `of` position the keyword `AuditEntry` names the aggregate, not the history record (`criterion DisclosuresOf(row: string) of AuditEntry = targetId == row && kind != change`, read with `AuditEntries.all(DisclosuresOf(id))`).
 
+## Optional filters
+
+A part of a query condition that reads only parameters (`kind == null`, a `bool`
+parameter) is decided for each call, to true or false, and combines with `&&`,
+`||` and `!` as usual. That makes a filter optional:
+
+```ddd
+criterion ItemBy(kind: string?, tag: string?) of Item =
+  (kind == null || this.kind == kind) && (tag == null || this.tag == tag)
+```
+
+An absent `kind` admits every row; a present one narrows. A column compared
+with an absent parameter keeps its meaning (`this.kind == kind` with no `kind`
+matches rows whose `kind` is null). It reads the same in a query and where the
+criterion is checked in memory. Node only: a frozen target refuses it
+(`loom.target-frozen-unsupported`).
+
 ## Declaration
 
 ```ddd

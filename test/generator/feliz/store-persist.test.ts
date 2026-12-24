@@ -20,6 +20,7 @@ import { describe, expect, it } from "vitest";
 import { generateFelizForContexts } from "../../../src/generator/feliz/index.js";
 import { buildFrontendContract } from "../../../src/ir/contract/frontend-contract.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 const sys = (uiBody: string) => `
 system P {
@@ -37,7 +38,7 @@ ${uiBody}
 
 async function app(uiBody: string): Promise<string> {
   const model = await buildLoomModel(sys(uiBody));
-  const system = model.systems[0]!;
+  const system = theSystem(model);
   const web = system.deployables.find((d) => d.name === "web")!;
   return generateFelizForContexts([], system, web, {
     frontendContract: buildFrontendContract(model, system),

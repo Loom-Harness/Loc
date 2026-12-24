@@ -13,6 +13,7 @@ import type {
 import type { MigrationWarning } from "../../src/system/migrations-builder.js";
 import { buildLoomModel } from "../_helpers/index.js";
 import { chainStore, contextDeltas } from "../_helpers/migration-chains.js";
+import { theSystem } from "../_helpers/system-view.js";
 
 // A `unique (…)` index follows a `softDeletable` flip.
 //
@@ -52,7 +53,7 @@ const BACKFILL = `migration "soft" { Account.isDeleted := false }`;
 
 async function baseline(softDelete: boolean): Promise<SchemaSnapshot> {
   const loom = await buildLoomModel(src(softDelete));
-  return contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!, {}), {})[0]!.next;
+  return contextDeltas(theSystem(loom), chainStore(theSystem(loom), {}), {})[0]!.next;
 }
 
 async function evolve(
@@ -62,7 +63,7 @@ async function evolve(
 ): Promise<{ mig: MigrationsIR; warnings: MigrationWarning[] }> {
   const loom = await buildLoomModel(v2);
   const warnings: MigrationWarning[] = [];
-  const mig = contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!, { Banking: base }), {
+  const mig = contextDeltas(theSystem(loom), chainStore(theSystem(loom), { Banking: base }), {
     sqlSteps: loom.sqlMigrationSteps,
     renameIntents: loom.renameIntents,
     tableRenameIntents: loom.tableRenameIntents,
@@ -235,7 +236,7 @@ language Domain { term Org { plural: Orgs } term Account { plural: Accounts } }
 describe("unique index × per-tenant key — the builder", () => {
   it("global → per tenant: drop + create the tenant-led index, with no warning", async () => {
     const loom = await buildLoomModel(tenantSrc(true));
-    const base = contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!, {}), {})[0]!.next;
+    const base = contextDeltas(theSystem(loom), chainStore(theSystem(loom), {}), {})[0]!.next;
     const { mig, warnings } = await evolve(tenantSrc(false), base);
     const drop = at(mig.steps, (s) => s.op === "dropIndex" && s.name === "accounts_number_uq");
     const add = at(
@@ -251,7 +252,7 @@ describe("unique index × per-tenant key — the builder", () => {
 
   it("per tenant → global tightens on populated data, and warns", async () => {
     const loom = await buildLoomModel(tenantSrc(false));
-    const base = contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!, {}), {})[0]!.next;
+    const base = contextDeltas(theSystem(loom), chainStore(theSystem(loom), {}), {})[0]!.next;
     const { warnings } = await evolve(tenantSrc(true), base);
     expect(warnings.map((w) => w.code)).toEqual(["loom.migration-unique-on-existing-table"]);
   });

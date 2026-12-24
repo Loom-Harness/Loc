@@ -37,12 +37,12 @@ import { WALKER_READ_PRIMITIVES } from "../../../util/walker-primitive-names.js"
 import type {
   ActionIR,
   ComponentIR,
+  DeclaredSystemIR,
   ExprIR,
   FindIR,
   PageIR,
   StmtIR,
   StoreIR,
-  SystemIR,
   TypeIR,
   UiIR,
 } from "../../types/loom-ir.js";
@@ -260,7 +260,7 @@ function findReadOf(
 }
 
 /** Index every repository find by aggregate. */
-function findsIndex(sys: SystemIR): Map<string, Map<string, FindIR>> {
+function findsIndex(sys: DeclaredSystemIR): Map<string, Map<string, FindIR>> {
   const out = new Map<string, Map<string, FindIR>>();
   for (const sub of sys.subdomains) {
     for (const ctx of sub.contexts) {
@@ -272,7 +272,7 @@ function findsIndex(sys: SystemIR): Map<string, Map<string, FindIR>> {
   return out;
 }
 
-function aggregateNames(sys: SystemIR): Set<string> {
+function aggregateNames(sys: DeclaredSystemIR): Set<string> {
   const out = new Set<string>();
   for (const sub of sys.subdomains)
     for (const ctx of sub.contexts) for (const a of ctx.aggregates) out.add(a.name);
@@ -281,7 +281,7 @@ function aggregateNames(sys: SystemIR): Set<string> {
 
 /** `loom.ui-body-feature-unsupported` — a feature a mounted ui uses that the
  *  hosting frontend does not render (per `UI_BODY_FEATURE_RENDERERS`). */
-export function validateUiBodyVocabulary(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateUiBodyVocabulary(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const usesByUi = new Map<string, UiBodyFeatureUse[]>();
   const reported = new Set<string>();
   for (const d of sys.deployables) {
@@ -376,7 +376,7 @@ function storeHost(s: StoreIR): BodyHost {
 
 /** `this`, non-state writes, unknown methods and find-read arity, over every
  *  ui of `sys` (mounted or not — the model is wrong either way). */
-export function validateUiBodyRules(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateUiBodyRules(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const finds = findsIndex(sys);
   const aggNames = aggregateNames(sys);
   const recordFunctions = new Map<string, ReadonlySet<string>>();

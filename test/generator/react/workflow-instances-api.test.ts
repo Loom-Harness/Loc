@@ -15,6 +15,7 @@ import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { allContexts } from "../../../src/ir/types/loom-ir.js";
 import { parseString } from "../../_helpers/index.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 const SAGA = `
   system S { subdomain M { context C {
@@ -52,7 +53,7 @@ async function apiModule(srcText: string): Promise<string> {
   const { model } = await parseString(srcText, { validate: false });
   const loom = enrichLoomModel(lowerModel(model));
   const contexts = allContexts(loom);
-  const contract = buildFrontendContract(loom, loom.systems[0]!);
+  const contract = buildFrontendContract(loom, theSystem(loom));
   return buildWorkflowsApiModule(
     clientWorkflows(
       contract,
@@ -71,10 +72,12 @@ describe("React workflows api module — instance hooks", () => {
     expect(mod).toContain(
       "export const FulfillmentInstanceListResponse = z.array(FulfillmentInstanceResponse);",
     );
-    expect(mod).toContain("export function useAllFulfillmentInstances() {");
+    expect(mod).toContain("export function useFulfillmentInstanceList() {");
     expect(mod).toContain("export function useFulfillmentInstanceById(id: string | undefined) {");
     expect(mod).toContain("await api.get(`/workflows/fulfillment/instances`)");
-    expect(mod).toMatch(/await api\.get\(`\/workflows\/fulfillment\/instances\/\$\{seg\(id\)\}`\)/);
+    expect(mod).toMatch(
+      /await api\.get\(`\/workflows\/fulfillment\/instances\/\$\{pathSegment\(id\)\}`\)/,
+    );
     // useQuery is imported once an observable workflow exists; this saga is
     // event-only (no `POST /workflows/fulfillment` route), so it gets no
     // mutation hook and `useMutation` would be a dead import.

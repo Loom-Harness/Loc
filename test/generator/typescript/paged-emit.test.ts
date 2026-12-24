@@ -114,7 +114,7 @@ describe("typescript generator — paged reads (P3b)", () => {
       '200: { description: "OK", content: { "application/json": { schema: WarehousePaged } } }',
     );
     expect(api).toContain(
-      "return httpCtx.json({ ...result, items: result.items.map((item) => warehouses.toWire(item)) } as unknown as z.infer<typeof WarehousePaged>, 200);",
+      "return c.json({ ...result, items: result.items.map((item) => warehouses.toWire(item)) } as unknown as z.infer<typeof WarehousePaged>, 200);",
     );
   });
 });

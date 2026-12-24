@@ -73,7 +73,9 @@ describe("node dispatch<Record> (wiring)", () => {
     const fn = mod.slice(mod.indexOf("export async function dispatchShipOrder("));
     const fnBody = fn.slice(0, fn.indexOf("\n}\n"));
     expect(fnBody).toContain("db.transaction(");
-    expect(fnBody, "the dispatch function must not answer HTTP").not.toContain("httpCtx");
+    expect(fnBody, "the dispatch function must not answer HTTP").not.toMatch(
+      /\bc\.(json|body|get|req)\b/,
+    );
   });
 });
 

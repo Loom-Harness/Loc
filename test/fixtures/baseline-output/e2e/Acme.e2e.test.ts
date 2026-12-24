@@ -19,13 +19,13 @@ async function route(method: string, url: string, body?: unknown): Promise<WireB
     headers["content-type"] = "application/json";
     init.body = JSON.stringify(body);
   }
-  const r = await fetch(url, init);
-  const text = await r.text();
-  if (!r.ok) throw new Error(`${method} ${url} → ${r.status} ${r.statusText}${text ? ": " + text : ""}`);
+  const response = await fetch(url, init);
+  const text = await response.text();
+  if (!response.ok) throw new Error(`${method} ${url} → ${response.status} ${response.statusText}${text ? ": " + text : ""}`);
   try {
     return text ? JSON.parse(text) : {};
   } catch {
-    throw new Error(`${method} ${url} → ${r.status}: expected JSON, got ${JSON.stringify(text.slice(0, 200))}`);
+    throw new Error(`${method} ${url} → ${response.status}: expected JSON, got ${JSON.stringify(text.slice(0, 200))}`);
   }
 }
 
@@ -199,9 +199,9 @@ async function resetState(base: string): Promise<void> {
   }
   resetOnce.add(base);
   const url = `${base}${RESET_PATH}`;
-  let r: Response;
+  let response: Response;
   try {
-    r = await fetch(url, {
+    response = await fetch(url, {
       method: "POST",
       headers: { ...authHeaders(), [RESET_HEADER]: token },
     });
@@ -209,9 +209,9 @@ async function resetState(base: string): Promise<void> {
     const message = err instanceof Error ? err.message : String(err);
     throw new Error(`E2E state reset could not reach ${url}: ${message}`);
   }
-  if (r.ok) return;
-  const detail = await r.text().catch(() => "");
-  if (r.status === 404) {
+  if (response.ok) return;
+  const detail = await response.text().catch(() => "");
+  if (response.status === 404) {
     // NOT fatal: the suite holds a token but this backend was not started with
     // the reset switched on (it answers 404 having touched nothing).  Degrade
     // to shared state and SAY SO once, rather than surfacing it later as a
@@ -236,9 +236,9 @@ async function resetState(base: string): Promise<void> {
   // a proxy in the way — and silently carrying on would hide it.
   throw new Error(
     [
-      `E2E state reset failed: POST ${url} → ${r.status}${detail ? ": " + detail.slice(0, 200) : ""}`,
+      `E2E state reset failed: POST ${url} → ${response.status}${detail ? ": " + detail.slice(0, 200) : ""}`,
       "",
-      r.status === 403
+      response.status === 403
         ? "The backend refused the token: TEST_RESET_TOKEN here must equal the one the backend was started with."
         : "",
       "Without it this suite is NOT idempotent — it passes on a fresh database",
@@ -255,41 +255,32 @@ async function resetState(base: string): Promise<void> {
 }
 
 async function post(url: string, body: unknown): Promise<WireBody> {
-  const r = await fetch(url, {
+  const response = await fetch(url, {
     method: "POST",
     headers: { "content-type": "application/json", ...authHeaders() },
     body: JSON.stringify(body ?? {}),
   });
-  const text = await r.text();
+  const text = await response.text();
   // Check the status BEFORE parsing: a 404 (or any error) often carries a
   // non-JSON body (e.g. Hono's "404 Not Found"), and parsing it first would
   // mask the real status behind an opaque "JSON Parse error".
-  if (!r.ok) throw new Error(`POST ${url} → ${r.status} ${r.statusText}${text ? ": " + text : ""}`);
+  if (!response.ok) throw new Error(`POST ${url} → ${response.status} ${response.statusText}${text ? ": " + text : ""}`);
   try {
     return text ? JSON.parse(text) : {};
   } catch {
-    throw new Error(`POST ${url} → ${r.status}: expected JSON, got ${JSON.stringify(text.slice(0, 200))}`);
+    throw new Error(`POST ${url} → ${response.status}: expected JSON, got ${JSON.stringify(text.slice(0, 200))}`);
   }
 }
 
 async function get(url: string): Promise<WireBody> {
-  const r = await fetch(url, { headers: authHeaders() });
-  const text = await r.text();
-  if (!r.ok) throw new Error(`GET ${url} → ${r.status} ${r.statusText}${text ? ": " + text : ""}`);
+  const response = await fetch(url, { headers: authHeaders() });
+  const text = await response.text();
+  if (!response.ok) throw new Error(`GET ${url} → ${response.status} ${response.statusText}${text ? ": " + text : ""}`);
   try {
     return text ? JSON.parse(text) : {};
   } catch {
-    throw new Error(`GET ${url} → ${r.status}: expected JSON, got ${JSON.stringify(text.slice(0, 200))}`);
+    throw new Error(`GET ${url} → ${response.status}: expected JSON, got ${JSON.stringify(text.slice(0, 200))}`);
   }
-}
-
-async function getQuery(url: string, params: Record<string, unknown>): Promise<WireBody> {
-  const qs = new URLSearchParams();
-  for (const [k, v] of Object.entries(params ?? {})) {
-    if (v != null) qs.set(k, String(v));
-  }
-  const full = qs.toString().length > 0 ? `${url}?${qs}` : url;
-  return get(full);
 }
 
 describe("Acme e2e", () => {

@@ -27,7 +27,6 @@ import {
   type StyleAdapter,
 } from "../../../../generator/_adapters/index.js";
 import type { HonoArtifactCategory } from "../../../../generator/typescript/layout.js";
-import { cachedByIdRead } from "../../../../ir/plan/cache.js";
 import { historyActorsOn } from "../../../../ir/plan/history-actor.js";
 import type {
   AggregateIR,
@@ -101,12 +100,10 @@ export const layeredStyleAdapter: StyleAdapter = {
       repo,
       owningCtx,
       emitProvenance,
-      !!ctx.emitTrace,
       // `persistence: mikroorm` → the history flush runs on the EntityManager
       // (`db.transactional` + `em.insert(<Row>, …)`).  drizzle keeps the false
       // default, so its routes stay byte-identical.
       ctx.deployable.persistence === "mikroorm",
-      cachedByIdRead(ctx.sys, owningCtx, agg.name, ctx.deployable),
       historyActorsOn(ctx.sys, ctx.deployable),
       databaseOfContext(ctx.sys, ctx.deployable, owningCtx.name),
     );

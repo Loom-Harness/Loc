@@ -417,11 +417,15 @@ function renderWorkflowStmtOwn(
       return liveLeaf(target, "fail", st)(st, indent);
     case "with-tenant": {
       const live = liveLeaf(target, "withTenant", st);
-      return live(st, indent, renderWorkflowStmts(st.body, target, indent + target.indentUnit));
+      const inner = indent + target.indentUnit;
+      const body = renderWorkflowStmts(st.body, target, inner, st.savesInScope);
+      return live(withParentFirstSaves(st) as typeof st, indent, body);
     }
     case "with-user": {
       const live = liveLeaf(target, "withUser", st);
-      return live(st, indent, renderWorkflowStmts(st.body, target, indent + target.indentUnit));
+      const inner = indent + target.indentUnit;
+      const body = renderWorkflowStmts(st.body, target, inner, st.savesInScope);
+      return live(withParentFirstSaves(st) as typeof st, indent, body);
     }
     case "event-stream-let":
       return pagedRouteOnly(st);

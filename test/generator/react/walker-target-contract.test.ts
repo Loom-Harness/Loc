@@ -413,7 +413,7 @@ describe("WalkerTarget — TSX and HEEx diverge per seam (anti-collapse)", () =>
     };
     const use = tsxTarget.bindDataAccess(detected, () => "");
     expect(use.varName).toBe("__customers__0");
-    expect(use.hookName).toBe("useAllCustomers");
+    expect(use.hookName).toBe("useCustomerList");
   });
 
   it("bindDataAccess: TSX `byId` op is suffixed (`useCustomerById`)", () => {
@@ -497,14 +497,14 @@ describe("WalkerTarget — vueTarget (vue-frontend-plan.md)", () => {
 
   it("renderApiCall is var-only, like TSX (composable handle hoisted once)", () => {
     expect(vueTarget.renderApiCall(SAMPLE_API_CALL_MUTATION, "{}")).toBe("customerCreate");
-    expect(vueTarget.renderApiCall(SAMPLE_API_CALL_QUERY, "")).toBe("customerAll");
+    expect(vueTarget.renderApiCall(SAMPLE_API_CALL_QUERY, "")).toBe("customerList");
   });
 
   it("renderDataBindings emits script-position const-decls with TSX-identical shape", () => {
     const lines = vueTarget.renderDataBindings([SAMPLE_API_CALL_MUTATION, SAMPLE_API_CALL_QUERY]);
     expect(lines).toEqual([
       "const customerCreate = useCreateCustomer();",
-      "const customerAll = useAllCustomers();",
+      "const customerList = useCustomerList();",
     ]);
   });
 
@@ -619,7 +619,7 @@ describe("WalkerTarget — angularTarget (angular-frontend-plan.md)", () => {
       angularTarget.renderDataBindings([SAMPLE_API_CALL_MUTATION, SAMPLE_API_CALL_QUERY]),
     ).toEqual([
       "readonly customerCreate = useCreateCustomer();",
-      "readonly customerAll = useAllCustomers();",
+      "readonly customerList = useCustomerList();",
     ]);
   });
 

@@ -69,6 +69,7 @@ system ExpressionShowcase {
         // `Timeline` on `ProductHistory` would have nothing to bind.
         operation restock(by: int) { quantity := quantity + by }
       }
+      policy { read AuditEntry requires true }
 
     }
   }

@@ -7,6 +7,18 @@ import { spellFileLocals } from "../../src/generator/_symbols/component-locals.j
 import { respell, spelledOffset, spellLocals } from "../../src/generator/_symbols/ts-locals.js";
 
 describe("spellLocals", () => {
+  it("keeps an object key spelled like a local, and renames its value", () => {
+    expect(spellLocals("const __row = load();\nsend({ __row: __row.id });\n")).toBe(
+      "const row = load();\nsend({ __row: row.id });\n",
+    );
+  });
+
+  it("gives a read to the innermost binding of its name", () => {
+    expect(spellLocals("const __e = 1;\nrun((__e) => { use(__e); });\nuse(__e);\n")).toBe(
+      "const item = 1;\nrun((item2) => { use(item2); });\nuse(item);\n",
+    );
+  });
+
   it.each<[string, string, string]>([
     [
       "a stem that is a word already",

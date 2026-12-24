@@ -8,10 +8,10 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { orglessTenantRefs, sharedContexts } from "../../../src/ir/plan/event-org.js";
-import type { SystemIR } from "../../../src/ir/types/loom-ir.js";
 import { eventOrg } from "../../../src/ir/util/tenant-stance.js";
 import { renderSystemOpenApi } from "../../../src/system/openapi.js";
 import { parseString } from "../../_helpers/parse.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 const SRC = `
 system S {
@@ -58,7 +58,7 @@ system S {
 async function load(src: string) {
   const { model } = await parseString(src, { validate: false });
   const loom = enrichLoomModel(lowerModel(model));
-  const sys = loom.systems[0] as unknown as SystemIR;
+  const sys = theSystem(loom);
   const ctx = (name: string) =>
     sys.subdomains.flatMap((s) => s.contexts).find((c) => c.name === name)!;
   return { loom, sys, ctx };

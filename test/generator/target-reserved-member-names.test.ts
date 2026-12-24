@@ -509,7 +509,7 @@ describe("node + react: JS/TS reserved words as field / parameter names", async 
     );
     // The wire (JSON) key is the declared spelling.
     expect(read("api/things/thing.wire.ts")).toMatch(
-      /\{ id: root\.id as string, class: root\.class, new: root\.new,/,
+      /\{ id: thing\.id as string, class: thing\.class, new: thing\.new,/,
     );
   });
 

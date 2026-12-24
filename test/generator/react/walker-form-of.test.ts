@@ -33,7 +33,7 @@ const buildAndGenerate = generateSystemFiles;
 const baseOrderSystem = (body: string) => `
   system S {
     subdomain M {
-      context C {
+      context C has handlers {
         aggregate Order is optimisticallyConcurrent, has crud {
           customerId: string
           derived display: string = customerId
@@ -49,7 +49,8 @@ const baseOrderSystem = (body: string) => `
     }
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
-    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+    api MApi has routes(of: M)
+    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
     deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
   }
@@ -60,7 +61,7 @@ language Domain { term Order { plural: Orders } }
 describe("CreateForm { of: <Aggregate> } auto-dispatch", () => {
   it("emits useForm + zodResolver + useCreate<Agg> mutation hook", async () => {
     const files = await buildAndGenerate(baseOrderSystem(`CreateForm { of: Order }`));
-    const tsx = files.get("web/src/pages/create_order.tsx")!;
+    const tsx = files.get("web/src/pages/create-order.tsx")!;
     expect(tsx).toBeDefined();
     expect(tsx).toMatch(/import \{[^}]*useForm[^}]*\} from "react-hook-form"/);
     expect(tsx).toMatch(/import \{ zodResolver \} from "(\.\.\/)+lib\/zod-resolver"/);
@@ -75,7 +76,7 @@ describe("CreateForm { of: <Aggregate> } auto-dispatch", () => {
 
   it("emits one input per non-optional aggregate field", async () => {
     const files = await buildAndGenerate(baseOrderSystem(`CreateForm { of: Order }`));
-    const tsx = files.get("web/src/pages/create_order.tsx")!;
+    const tsx = files.get("web/src/pages/create-order.tsx")!;
     // string → TextInput with register("customerId")
     expect(tsx).toMatch(/<TextInput[^>]*\{\.\.\.register\("customerId"\)\}/);
     // int → a numeric-keyboard text input inside a Controller, holding the
@@ -87,7 +88,7 @@ describe("CreateForm { of: <Aggregate> } auto-dispatch", () => {
     const files = await buildAndGenerate(`
       system S {
         subdomain M {
-          context C {
+          context C has handlers {
             aggregate Order is optimisticallyConcurrent, has crud {
               customerId: string
               derived display: string = customerId
@@ -100,14 +101,15 @@ describe("CreateForm { of: <Aggregate> } auto-dispatch", () => {
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+        api MApi has routes(of: M)
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
     
 language Domain { term Order { plural: Orders } }
 `);
-    const tsx = files.get("web/src/pages/create_order.tsx")!;
+    const tsx = files.get("web/src/pages/create-order.tsx")!;
     expect(tsx).toBeDefined();
     expect(tsx).toMatch(/register\("customerId"\)/);
     expect(tsx).toMatch(/register\("note"\)/);
@@ -119,7 +121,7 @@ language Domain { term Order { plural: Orders } }
     const files = await buildAndGenerate(`
       system S {
         subdomain M {
-          context C {
+          context C has handlers {
             aggregate Customer is optimisticallyConcurrent {
               name: string
               derived display: string = name
@@ -135,17 +137,18 @@ language Domain { term Order { plural: Orders } }
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+        api MApi has routes(of: M)
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
     
 language Domain { term Customer { plural: Customers } term Order { plural: Orders } }
 `);
-    const tsx = files.get("web/src/pages/create_order.tsx")!;
+    const tsx = files.get("web/src/pages/create-order.tsx")!;
     expect(tsx).toBeDefined();
-    expect(tsx).toMatch(/import \{ useCustomersOptions \} from "\.\.\/api\/customer"/);
-    expect(tsx).toMatch(/const customers = useCustomersOptions\(\)/);
+    expect(tsx).toMatch(/import \{ useCustomerOptions \} from "\.\.\/api\/customer"/);
+    expect(tsx).toMatch(/const customers = useCustomerOptions\(\)/);
     // Field is a Select with options from the hook.
     expect(tsx).toMatch(/<Select[\s\S]*data=\{\(customers\.data/);
   });
@@ -161,7 +164,7 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
     const files = await buildAndGenerate(`
       system S {
         subdomain M {
-          context C {
+          context C has handlers {
             aggregate Customer is optimisticallyConcurrent {
               firstName: string
               lastName: string
@@ -178,17 +181,18 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+        api MApi has routes(of: M)
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
     
 language Domain { term Customer { plural: Customers } term Order { plural: Orders } }
 `);
-    const tsx = files.get("web/src/pages/create_order.tsx")!;
+    const tsx = files.get("web/src/pages/create-order.tsx")!;
     expect(tsx).toBeDefined();
     // Hook is still imported and the Select is rendered.
-    expect(tsx).toMatch(/import \{ useCustomersOptions \} from "\.\.\/api\/customer"/);
+    expect(tsx).toMatch(/import \{ useCustomerOptions \} from "\.\.\/api\/customer"/);
     expect(tsx).toMatch(/<Select[\s\S]*data=\{\(customers\.data/);
     // Label binding reads the canonical wire `display` field — the
     // expression shape is opaque to the client.
@@ -199,10 +203,10 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
 
   it("default submit handler emits the scaffold's create + notify + navigate flow", async () => {
     const files = await buildAndGenerate(baseOrderSystem(`CreateForm { of: Order }`));
-    const tsx = files.get("web/src/pages/create_order.tsx")!;
-    expect(tsx).toMatch(/await create\.mutateAsync\(vals\)/);
+    const tsx = files.get("web/src/pages/create-order.tsx")!;
+    expect(tsx).toMatch(/await create\.mutateAsync\(values\)/);
     expect(tsx).toMatch(/notifications\.show\(\{ color: "green", message: "Order created" \}\)/);
-    expect(tsx).toMatch(/navigate\(`\/orders\/\$\{out\.id\}`\)/);
+    expect(tsx).toMatch(/navigate\(`\/orders\/\$\{created\.id\}`\)/);
     // Default flow needs the notifications import too.
     expect(tsx).toMatch(/import \{ notifications \} from "@mantine\/notifications"/);
   });
@@ -213,9 +217,9 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
       "`create` is the emitted form hook's name, not a name the model declares, so the " +
         "model is refused (`loom.unresolved-type`); the subject is the override's emission",
     );
-    const tsx = files.get("web/src/pages/create_order.tsx")!;
+    const tsx = files.get("web/src/pages/create-order.tsx")!;
     expect(tsx).toBeDefined();
-    expect(tsx).toMatch(/handleSubmit\(async \(vals\) => create\.mutateAsync\(vals\)\)/);
+    expect(tsx).toMatch(/handleSubmit\(async \(values\) => create\.mutateAsync\(values\)\)/);
     expect(tsx).not.toMatch(/notifications\.show/);
     expect(tsx).not.toMatch(/import \{ notifications \}/);
   });
@@ -224,7 +228,7 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
     const files = await buildAndGenerate(
       baseOrderSystem(`CreateForm { of: Order, testid: "place-order" }`),
     );
-    const tsx = files.get("web/src/pages/create_order.tsx")!;
+    const tsx = files.get("web/src/pages/create-order.tsx")!;
     expect(tsx).toBeDefined();
     expect(tsx).toMatch(/data-testid="place-order-input-customerId"/);
     expect(tsx).toMatch(/data-testid="place-order-input-quantity"/);
@@ -234,11 +238,12 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
   it("missing 'of:' or unknown aggregate emits a visible TSX comment placeholder", async () => {
     const files = await buildAndGenerate(`
       system S {
-        subdomain M { context C { } }
+        subdomain M { context C has handlers { } }
         ui WebApp {
           page Broken { route: "/x"  body: CreateForm {} }
         }
-        deployable api { platform: node, contexts: [C], port: 3000, serves: none
+        api MApi has routes(of: M)
+        deployable api { platform: node, contexts: [C], port: 3000, serves: MApi
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
@@ -257,7 +262,7 @@ describe("CreateForm renders the create-input contract, not raw fields (S1b)", (
       system S {
         user { id: guid  role: string }
         subdomain M {
-          context C {
+          context C has handlers {
             aggregate Order is optimisticallyConcurrent, has crud {
               customerId: string
               createdByRole: string
@@ -273,14 +278,15 @@ describe("CreateForm renders the create-input contract, not raw fields (S1b)", (
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, auth: required, serves: none
+        api MApi has routes(of: M)
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, auth: required, serves: MApi
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
     
 language Domain { term Order { plural: Orders } }
 `);
-    const tsx = files.get("web/src/pages/create_order.tsx")!;
+    const tsx = files.get("web/src/pages/create-order.tsx")!;
     expect(tsx).toBeDefined();
     // The client-suppliable field renders; the server-stamped one does not —
     // it isn't in Create<Agg>Request (promoteStampTargets → managed →
@@ -300,7 +306,7 @@ language Domain { term Order { plural: Orders } }
     const files = await buildAndGenerate(`
       system S {
         subdomain M {
-          context C {
+          context C has handlers {
             enum Priority { High Low }
             aggregate Order is optimisticallyConcurrent, has crud {
               customerId: string
@@ -317,14 +323,15 @@ language Domain { term Order { plural: Orders } }
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+        api MApi has routes(of: M)
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
     
 language Domain { term Order { plural: Orders } }
 `);
-    const tsx = files.get("web/src/pages/create_order.tsx")!;
+    const tsx = files.get("web/src/pages/create-order.tsx")!;
     expect(tsx).toBeDefined();
     const defaults = tsx.match(/defaultValues:\s*(\{[^}]*\})/)?.[1] ?? "";
     // Declared defaults seed the form instead of the type-zero placeholder.
@@ -346,7 +353,7 @@ describe("CreateForm { of: <Aggregate> } on shadcn — scalar array", () => {
     const files = await buildAndGenerate(`
       system S {
         subdomain M {
-          context C {
+          context C has handlers {
             aggregate Order is optimisticallyConcurrent, has crud {
               customerId: string
               derived display: string = customerId
@@ -359,14 +366,15 @@ describe("CreateForm { of: <Aggregate> } on shadcn — scalar array", () => {
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+        api MApi has routes(of: M)
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
         deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
       }
     
 language Domain { term Order { plural: Orders } }
 `);
-    const tsx = files.get("web/src/pages/create_order.tsx")!;
+    const tsx = files.get("web/src/pages/create-order.tsx")!;
     expect(tsx).toMatch(/<Controller control=\{form\.control\} name="tags"/);
   });
 });

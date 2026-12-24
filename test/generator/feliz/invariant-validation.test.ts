@@ -20,7 +20,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SYS = (aggBody: string, pageBody: string, route = "/") => `
 system InvApp {
   subdomain S {
-    context C {
+    context C has handlers {
       aggregate Product has crud {
 ${aggBody}
       }
@@ -35,7 +35,8 @@ ${aggBody}
       body: Stack { ${pageBody} }
     }
   }
-  deployable api { platform: node contexts: [C] dataSources: [cState] port: 3000  serves: none }
+  api SApi has routes(of: S)
+  deployable api { platform: node contexts: [C] dataSources: [cState] port: 3000  serves: SApi }
   deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
 }`;
 

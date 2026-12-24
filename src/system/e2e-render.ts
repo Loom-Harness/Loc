@@ -11,6 +11,7 @@ import type {
   AggregateIR,
   ApiIR,
   BoundedContextIR,
+  DeclaredSystemIR,
   DeployableIR,
   ExprIR,
   FindIR,
@@ -18,7 +19,6 @@ import type {
   Platform,
   ProjectionIR,
   SubdomainIR,
-  SystemIR,
   TestE2EIR,
   TestPrincipalIR,
   TestStmtIR,
@@ -46,6 +46,7 @@ import {
   routeFormBody,
   routeReplyPlan,
 } from "../ir/util/routed-handler.js";
+import { deployableView } from "../ir/util/tenancy-view.js";
 import { walkExprDeep } from "../ir/util/walk.js";
 import {
   commandCreateResult,
@@ -141,7 +142,7 @@ import { arrowBody, renderExpectStmt } from "./expect-stmt.js";
 // ---------------------------------------------------------------------------
 
 interface RenderCtx {
-  sys: SystemIR;
+  sys: DeclaredSystemIR;
   deployable: DeployableIR;
   contexts: BoundedContextIR[];
   /** The apis this deployable `serves:` — the only place an explicit
@@ -221,7 +222,7 @@ export function e2eBaseEnvVar(deployableSlug: string): string {
 }
 
 export function renderE2EFile(
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   modulesByName: Map<string, SubdomainIR>,
   devIdp?: DevIdpTokenSource,
 ): string | null {
@@ -652,7 +653,7 @@ function renderE2EStmt(s: TestStmtIR, ctx: RenderCtx): string {
   if (s.kind === "org-context") {
     // A body `in { tenant, reason }` line: the requests after it name this tenant the
     // way the deployable's `tenant:` source says.
-    const source = tenantSourceOf(ctx.sys, ctx.deployable);
+    const source = tenantSourceOf(deployableView(ctx.sys, ctx.deployable), ctx.deployable);
     // The tenant is a value an earlier `let` bound (a tenant the test founded, or its
     // id) — else the id of the seeded row the label names.
     const id =
@@ -660,7 +661,7 @@ function renderE2EStmt(s: TestStmtIR, ctx: RenderCtx): string {
         ? undefined
         : ctx.locals.has(s.org)
           ? `String(${escapeTsIdent(s.org)}.id ?? ${escapeTsIdent(s.org)})`
-          : JSON.stringify(seededOrgId(ctx.sys, s.org));
+          : JSON.stringify(seededOrgId(deployableView(ctx.sys, ctx.deployable), s.org));
     const headers: string[] = [];
     // A path source takes the tenant from the URL: the shadowed `fetch` prefixes it.
     if (id !== undefined && source?.kind !== "path") {
@@ -1549,6 +1550,18 @@ function serviceSlug(name: string): string {
  *  correct for them and coercing would produce NaN. */
 const E2E_WIRE_HELPERS: ReadonlyArray<{ name: string; src: string }> = [
   {
+    // A `find` / list read whose arguments ride the query string.
+    name: "__getQuery",
+    src: `async function __getQuery(url: string, params: Record<string, unknown>): Promise<__WireBody> {
+  const search = new URLSearchParams();
+  for (const [k, v] of Object.entries(params ?? {})) {
+    if (v != null) search.set(k, String(v));
+  }
+  const full = search.toString().length > 0 ? \`\${url}?\${search}\` : url;
+  return __get(full);
+}`,
+  },
+  {
     // `api.<aggs>.update(id, body, { ifMatch: v })` (e2e-call-options.ts) — the
     // operation POST with the optimistic-concurrency precondition.  The version
     // is sent as a quoted entity-tag, the form every backend's If-Match parser
@@ -2433,14 +2446,5 @@ async function __get(url: string): Promise<__WireBody> {
   } catch {
     throw new Error(\`GET \${url} → \${response.status}: expected JSON, got \${JSON.stringify(text.slice(0, 200))}\`);
   }
-}
-
-async function __getQuery(url: string, params: Record<string, unknown>): Promise<__WireBody> {
-  const search = new URLSearchParams();
-  for (const [k, v] of Object.entries(params ?? {})) {
-    if (v != null) search.set(k, String(v));
-  }
-  const full = search.toString().length > 0 ? \`\${url}?\${search}\` : url;
-  return __get(full);
 }
 `;
