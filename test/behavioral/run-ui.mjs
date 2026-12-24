@@ -243,6 +243,76 @@ async function numericListProbe(origin, cfg) {
 }
 
 /**
+ * The rows of a scaffolded list page, for a case that declares `listRows` in
+ * corpus.json.
+ *
+ * The emitted specs only wait for a list's container, which renders whether or
+ * not its read succeeds, so a list whose every read is refused passes them all.
+ * This probe seeds two rows over `/api` and requires both on the page, first as
+ * it opens (no column picked, so the page sends an empty sort key and
+ * direction) and then in order under each direction of `sortBy`'s header.
+ */
+async function listRowsProbe(origin, cfg) {
+  const name = `list rows probe: ${cfg.route} shows its rows unsorted and under each sort direction`;
+  const why = [];
+  const ids = [];
+  for (const seed of cfg.seeds) {
+    const res = await fetch(`${origin}${cfg.api}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(seed),
+    });
+    const text = await res.text();
+    if (res.status >= 300) {
+      return { tier: "ui-probe", name, status: "fail", error: `seed POST ${cfg.api} -> ${res.status}: ${text}` };
+    }
+    ids.push(JSON.parse(text).id);
+  }
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  try {
+    const page = await browser.newPage();
+    const reads = [];
+    page.on("response", (r) => {
+      const u = new URL(r.url());
+      if (r.request().method() === "GET" && u.pathname === cfg.api) reads.push(`${u.search} -> ${r.status()}`);
+    });
+    const rowSelector = `[data-testid^="${cfg.row}"]`;
+    /** The seeded rows as the table shows them, top to bottom. */
+    const shown = async () => {
+      const testIds = await page.locator(rowSelector).evaluateAll((rows) => rows.map((r) => r.dataset.testid));
+      return testIds.map((t) => ids.indexOf(t.slice(cfg.row.length))).filter((i) => i >= 0);
+    };
+    const expectRows = async (state, ok) => {
+      const deadline = Date.now() + 15_000;
+      let seen = await shown();
+      while (!ok(seen) && Date.now() < deadline) {
+        await page.waitForTimeout(100);
+        seen = await shown();
+      }
+      if (ok(seen)) return true;
+      const body = await page.locator("body").innerText().catch(() => "");
+      why.push(`${state}: seeded rows shown ${JSON.stringify(seen)}; list reads: ${reads.join(", ") || "none"}; page text: ${JSON.stringify(body.slice(0, 300))}`);
+      return false;
+    };
+    const inOrder = (want) => (seen) => JSON.stringify(seen) === JSON.stringify(want);
+    await page.goto(`${origin}${cfg.route}`);
+    if (await expectRows("as it opens", (seen) => seen.length === ids.length)) {
+      const header = page.locator("thead").getByRole("button", { name: cfg.sortBy.header });
+      const up = ids.map((_, i) => i).sort((a, b) => (cfg.seeds[a][cfg.sortBy.field] < cfg.seeds[b][cfg.sortBy.field] ? -1 : 1));
+      await header.click();
+      await expectRows(`sorted by ${cfg.sortBy.header}, ascending`, inOrder(up));
+      await header.click();
+      await expectRows(`sorted by ${cfg.sortBy.header}, descending`, inOrder([...up].reverse()));
+    }
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
+/**
  * The STATIC-PAGE text probes, for a case that declares `"textProbe"` in
  * corpus.json.  Each page computes from its own `state`, so no seed and no
  * backend read is involved — what is on trial is the frontend's emitted
@@ -774,6 +844,16 @@ async function runCase(c) {
         await numericListProbe(`http://127.0.0.1:${server.port}`, c.numericList).catch((err) => ({
           tier: "ui-probe",
           name: "numeric list probe",
+          status: "fail",
+          error: String(err?.message ?? err),
+        })),
+      );
+    }
+    if (c.listRows) {
+      results.push(
+        await listRowsProbe(`http://127.0.0.1:${server.port}`, c.listRows).catch((err) => ({
+          tier: "ui-probe",
+          name: "list rows probe",
           status: "fail",
           error: String(err?.message ?? err),
         })),

@@ -205,6 +205,8 @@ export type ExprIR = (
   | {
       kind: "object";
       fields: { name: string; value: ExprIR }[];
+      /** Optional fields a constructed `command` leaves out: absent, not `null`. */
+      absent?: { name: string; type: TypeIR }[];
     }
   | {
       /** Bracketed list literal — `[expr, expr, ...]`.  Produced by
@@ -712,8 +714,7 @@ export type CallTarget =
         kind: "create" | "getById" | "destroy" | "operation" | "gateProbe" | "find" | "route";
         /** The aggregate the operation belongs to; empty for an explicit `route`. */
         aggregate: string;
-        /** What the operation is called on its aggregate: `create`, `byId`, `delete`, the
-         *  operation's own name, or the find's name (`all` for the list). */
+        /** Its name on the aggregate: `create`, `byId`, `delete`, its own, or the find's (`all`: the list). */
         verb: string;
         /** The workflow a `route` operand starts (`WorkflowForm { SalesApi.startShip }`). */
         startsWorkflow?: string;

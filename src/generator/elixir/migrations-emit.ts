@@ -692,10 +692,13 @@ export function renderEctoStep(step: MigrationStep): string[] {
       return [`drop constraint(:${step.table}, :${step.name}${prefixOpt(step.schema)})`];
     case "addForeignKey":
     case "dropForeignKey":
-      // The plan gives a frozen target no cross-context foreign key
-      // (`crossContextForeignKeys`), so no chain of this backend holds the
-      // step; reaching it is a derivation bug, not a model to render.
-      throw new Error(`the Ecto migrations render no \`${step.op}\` step`);
+      // A frozen target has no cross-context foreign key
+      // (`crossContextForeignKeys`) and refuses `unchecked`; what reaches this
+      // is an `X id` retyped in place to name another aggregate, which a
+      // frozen backend does not render.
+      throw new Error(
+        `the Ecto migrations render no \`${step.op}\` step (${step.table}): a reference cannot change the aggregate it names on this frozen platform. Declare a new field for the new target and drop the old one.`,
+      );
     case "renameIndex":
       // Ecto has no `rename index` DSL — wrap the shared schema-qualified SQL in
       // `execute/1` (the `CREATE SCHEMA` precedent), so the DDL is bit-identical
