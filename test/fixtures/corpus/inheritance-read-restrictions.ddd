@@ -40,16 +40,16 @@ system InheritanceReadRestrictions {
 
   subdomain Fleet {
     tenancy using Organization
-    context Fleet has handlers, getHandler(of: ByPlate), getHandler(of: ByName) {
+    context Fleet has handlers, getHandler(of: ByPlate), getHandler(of: ByName), multitenancy {
       // ── TPH: one shared `vehicles` table, discriminated by `kind` ────────
-      abstract aggregate Vehicle is tenantOwned, optimisticallyConcurrent {
+      abstract aggregate Vehicle is optimisticallyConcurrent {
         plate: string
       }
 
       // The restricted subtype.  `softDelete` owns the destroy, so `crud`
       // drops to `updateOnly` and the create is author-declared (the shape
       // `tph-crossings.ddd` uses, for the same reason).
-      aggregate Car extends Vehicle is tenantOwned, softDeletable, optimisticallyConcurrent has crud(updateOnly: true), softDelete {
+      aggregate Car extends Vehicle is softDeletable, optimisticallyConcurrent has crud(updateOnly: true), softDelete {
         seats: int
         // A filter over a column only Car has.  On the shared table `seats` is
         // NULL on every Truck row, so an unguarded predicate empties Truck too.
@@ -61,7 +61,7 @@ system InheritanceReadRestrictions {
       }
 
       // The control: same table, no capability, no filter of its own.
-      aggregate Truck extends Vehicle is tenantOwned, optimisticallyConcurrent has crud {
+      aggregate Truck extends Vehicle is optimisticallyConcurrent has crud {
         payloadKg: int = 0
       }
 
@@ -86,17 +86,17 @@ system InheritanceReadRestrictions {
       }
 
       // ── TPC: one table per concrete, per-concrete ids ─────────────────────
-      abstract aggregate Crew is tenantOwned, optimisticallyConcurrent {
+      abstract aggregate Crew is optimisticallyConcurrent {
         name: string
       }
-      aggregate Driver extends Crew is tenantOwned, softDeletable, optimisticallyConcurrent has crud(updateOnly: true), softDelete {
+      aggregate Driver extends Crew is softDeletable, optimisticallyConcurrent has crud(updateOnly: true), softDelete {
         licence: string
         create(name: string, licence: string) {
           name := name
           licence := licence
         }
       }
-      aggregate Dispatcher extends Crew is tenantOwned, optimisticallyConcurrent has crud {
+      aggregate Dispatcher extends Crew is optimisticallyConcurrent has crud {
         desk: int = 0
       }
       criterion ByName(n: string) of Driver = this.name == n

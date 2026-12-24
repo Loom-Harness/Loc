@@ -497,6 +497,10 @@ export function renderHttpIndex(
     /** The partner rows a cross-tenant emit's check reads (`hostedPartnerLink`),
      *  bound to this deployable's db.  Absent → byte-identical output. */
     partnerLink?: PartnerLinkPlan;
+    /** A tenant can be closed: the statement binding the middleware's closed-tenant
+     *  read to this deployable's db.  Present → the default dispatcher drops a
+     *  closed tenant's events.  Absent → byte-identical output. */
+    bindClosedOrgs?: string;
     /** The project ships no migrator module.  Absent → byte-identical. */
     noMigrator?: boolean;
   },
@@ -615,7 +619,9 @@ export function renderHttpIndex(
     : T.NoopDomainEventDispatcher;
   // The projection tee wraps the in-process/Noop base so folds run on every
   // dispatched event before the (workflow) fan-out; realtime + outbox wrap that.
-  const defaultEventsExpr = layered(inProcessExpr);
+  const defaultEventsExpr = options.bindClosedOrgs
+    ? `${T.dropClosedOrgs}(${layered(inProcessExpr)})`
+    : layered(inProcessExpr);
   const workflowMount = hasWorkflows
     ? `  app.route("${API_BASE_PATH}/workflows", ${T.workflowsRoutes}(db, events));`
     : null;
@@ -820,8 +826,6 @@ export function renderHttpIndex(
     `      return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: trace_id });`,
     "    }",
   ];
-  const dbName = options.idempotencyKeys ? "baseDb" : "db";
-  const eventsName = options.idempotencyKeys ? "baseEvents" : "events";
   return (
     lines(
       "// Auto-generated.",
@@ -870,21 +874,20 @@ export function renderHttpIndex(
       'const PROBE_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;',
       "",
       "export function createApp(",
-      // A keyed deployable wraps both, so the routes follow the request's
-      // transaction; the raw handles keep their own names.
-      usingMikro
-        ? `  ${dbName}: ${T.EntityManager},`
-        : `  ${dbName}: ${TT.NodePgDatabase}<typeof ${TT.schema}>,`,
+      usingMikro ? `  db: ${T.EntityManager},` : `  db: ${TT.NodePgDatabase}<typeof ${TT.schema}>,`,
       // When dispatch is wired, the default builds the in-process dispatcher
       // from `db` (a later default param may reference an earlier one); a caller
       // can still pass an explicit dispatcher (e.g. a broker publisher).
-      `  ${eventsName}: ${TT.DomainEventDispatcher} = ${defaultEventsExpr.replace(/\bdb\b/g, dbName)},`,
+      `  events: ${TT.DomainEventDispatcher} = ${defaultEventsExpr},`,
       `): ${T.OpenAPIHono} {`,
       ...(options.idempotencyKeys
         ? [
+            // The routes follow the request's transaction through both; the key
+            // middleware takes the connection itself.
             `  const request = ${ref(tsNamed(NODE_MODULES.requestTransaction, "requestTransaction"))}();`,
-            `  const db = request.db(${dbName});`,
-            `  const events = request.events(${eventsName});`,
+            "  const connection = db;",
+            "  db = request.db(db);",
+            "  events = request.events(events);",
           ]
         : []),
       ...(options.byIdCache
@@ -930,8 +933,9 @@ export function renderHttpIndex(
       authMount,
       membershipMount,
       partnerMount,
+      options.bindClosedOrgs ?? null,
       options.idempotencyKeys
-        ? `  app.use("*", ${ref(tsNamed(NODE_MODULES.idempotency, "idempotencyKeys"))}(${dbName}, request));`
+        ? `  app.use("*", ${ref(tsNamed(NODE_MODULES.idempotency, "idempotencyKeys"))}(connection, request));`
         : null,
       authRoutesMount,
       "  // Liveness probe — cheap, no I/O.  K8s livenessProbe / docker-compose",

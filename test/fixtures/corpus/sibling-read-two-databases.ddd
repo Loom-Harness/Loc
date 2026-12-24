@@ -17,8 +17,8 @@ system SiblingReadTwoDatabases {
       aggregate Org is optimisticallyConcurrent { name: string }
     }
 
-    context Customers has handlers {
-      aggregate Customer is tenantOwned, optimisticallyConcurrent {
+    context Customers has handlers, multitenancy {
+      aggregate Customer is optimisticallyConcurrent {
         name: string
         email: string mask unless currentUser.role == manager
         create(name: string, email: string) {
@@ -28,13 +28,13 @@ system SiblingReadTwoDatabases {
         function contact(): string = email
         function greeting(): string = "Dear " + name
       }
-      aggregate Vault is tenantOwned, optimisticallyConcurrent {
+      aggregate Vault is optimisticallyConcurrent {
         code: string
         create(code: string) {
           code := code
         }
       }
-      aggregate Dossier is tenantOwned, optimisticallyConcurrent {
+      aggregate Dossier is optimisticallyConcurrent {
         title: string
         pages: int
         sealed: bool
@@ -51,8 +51,8 @@ system SiblingReadTwoDatabases {
       }
     }
 
-    context Orders has handlers {
-      aggregate Order is tenantOwned, optimisticallyConcurrent {
+    context Orders has handlers, multitenancy {
+      aggregate Order is optimisticallyConcurrent {
         item: string
         customer: Customers.Customer id
         vault: Customers.Vault id?

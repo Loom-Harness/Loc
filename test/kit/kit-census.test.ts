@@ -47,6 +47,9 @@ describe("runtime kit census", () => {
       // The store vocabulary ships with a project that has a store; its
       // verbatim-copy check is below.
       if (f === "platform/store.ts") continue;
+      // The request transaction ships with a project that keeps request keys or
+      // declares a route's level; its verbatim-copy check is below.
+      if (f === "platform/request-transaction.ts") continue;
       // `serve()` ships when the route builders register through it (#7877); the
       // check below pins that nothing ships it.
       if (f === "platform/route.ts") continue;
@@ -69,6 +72,9 @@ describe("runtime kit census", () => {
     );
     expect(files.get("d/platform/store.ts")).toBe(
       readFileSync(join(root, "platform/store.ts"), "utf8"),
+    );
+    expect(files.get("d/platform/request-transaction.ts")).toBe(
+      readFileSync(join(root, "platform/request-transaction.ts"), "utf8"),
     );
     expect(files.has("d/platform/route.ts")).toBe(false);
   });
