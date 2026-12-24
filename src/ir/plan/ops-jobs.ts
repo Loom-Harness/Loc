@@ -9,8 +9,8 @@
 //
 // A table is purged only when the MODEL says its rows are a tenant's: a
 // `tenantOwned` aggregate, its event stream, a tenant's fold or workflow
-// instance, a delivery row, the record of an upload, or the parts of such a row, reached by their
-// cascading foreign key.  A `tenant_id` column alone decides nothing, because
+// instance, a delivery row, the record of an upload, or the parts of such a row,
+// reached by their cascading foreign key.  A `tenant_id` column alone decides nothing, because
 // shared data may declare a field of that name.  Every table that is not purged
 // is one the job reads and reports when a row in it still names the tenant, so
 // a table this list misses is seen rather than lost.
