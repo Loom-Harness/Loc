@@ -38,7 +38,7 @@ const SRC = `
 
 async function routes(): Promise<string> {
   const files = await generateBackendFiles(withPlurals(SRC), "node");
-  return files.get("host/query-projections.ts")!;
+  return files.get("host/query-projections.ts")! + files.get("host/query-projections.wire.ts")!;
 }
 
 describe("hono whole-table aggregation", () => {
