@@ -22,6 +22,7 @@
 import {
   type HistoryActorHosts,
   HISTORY_ACTOR_KINDS as K,
+  memberNameSeenWhen,
   HISTORY_PSEUDONYM as P,
 } from "../../../ir/plan/history-actor.js";
 import type { SystemIR } from "../../../ir/types/loom-ir.js";
@@ -43,9 +44,9 @@ export function renderHistoryActorsModule(
   rowReads = false,
 ): string {
   const st = historyActorStatements(sys, hosts);
-  const nameField = hosts.membership?.aggregate.fields.find((f) => f.name === "name");
-  const mask = nameField?.maskUnless
-    ? renderTsExpr(nameField.maskUnless, { thisName: "this", principalExpr: "currentUser" })
+  const seenWhen = memberNameSeenWhen(hosts);
+  const mask = seenWhen
+    ? renderTsExpr(seenWhen, { thisName: "this", principalExpr: "currentUser" })
     : undefined;
   const J = JSON.stringify;
   const Db = refType(tsNamed(NODE_MODULES.store, "Db"));

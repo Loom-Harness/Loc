@@ -30,12 +30,12 @@ const rowType = (
 ): string => refType(tsNamed(aggregateGatesModule(agg.name), gateNames(agg, ctx)[kind]));
 
 /** The type of a row a load answers. */
-export const storedRow = (agg: EnrichedAggregateIR, ctx: BoundedContextIR): string =>
+export const storedRowType = (agg: EnrichedAggregateIR, ctx: BoundedContextIR): string =>
   rowType(agg, ctx, "stored");
 
 /** `expr`, an instance built from a stored row, marked as loaded. */
 export const markLoaded = (agg: EnrichedAggregateIR, ctx: BoundedContextIR, expr: string): string =>
-  `${expr} as ${storedRow(agg, ctx)}`;
+  `${expr} as ${storedRowType(agg, ctx)}`;
 
 /** The head of `save`, with `aggregate` bound to the instance the body writes.
  *  An act still running on the row is refused before anything is read. */

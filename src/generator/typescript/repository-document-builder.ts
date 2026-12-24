@@ -39,7 +39,7 @@ import {
 import { storedValueObject } from "./emit/value-objects.js";
 import { inMemoryRunMethod, type RunLocals } from "./in-memory-run.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
-import { markedWrites, markLoaded, saveOpening, storedRow } from "./marked-rows.js";
+import { markedWrites, markLoaded, saveOpening, storedRowType } from "./marked-rows.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
 import { ownHandle } from "./own-handle.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "./paged-locals.js";
@@ -59,6 +59,8 @@ import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { inRowTenant } from "./row-tenant.js";
 import {
   applySavedVersion,
+  rowGone,
+  rowSaved,
   savedVersionDecl,
   savedVersionOnInsert,
   savedVersionOnUpdate,
@@ -169,7 +171,7 @@ export function buildDocumentRepositoryFile(
     `    this.events = events;`,
     `  }`,
     "",
-    `  async findById(id: ${idVar}): Promise<${storedRow(agg, ctx)} | null> {`,
+    `  async findById(id: ${idVar}): Promise<${storedRowType(agg, ctx)} | null> {`,
     `    const rows = await this.db.select().from(schema.${tableName}).where(eq(schema.${tableName}.id, id));`,
     `    const row = rows[0];`,
     `    ${renderHonoStoreLogCall("aggregateLoaded", `aggregate: "${agg.name}", id: id as string, found: !!row`)}`,
@@ -188,7 +190,7 @@ export function buildDocumentRepositoryFile(
     "",
     ...blobGetByIdLines(agg, ctx, idVar),
     "",
-    `  async findManyByIds(ids: ${idVar}[]): Promise<${storedRow(agg, ctx)}[]> {`,
+    `  async findManyByIds(ids: ${idVar}[]): Promise<${storedRowType(agg, ctx)}[]> {`,
     `    if (ids.length === 0) return [];`,
     ...(principalBind && capX ? [principalBind] : []),
     `    const rows = await this.db.select().from(schema.${tableName}).where(inArray(schema.${tableName}.id, ids)).orderBy(${drizzleOrderBy(tableName)});`,
@@ -196,7 +198,7 @@ export function buildDocumentRepositoryFile(
     `  }`,
     "",
     // The unbounded list read: every row, capability-filtered like the by-id reads.
-    `  async findAll(): Promise<${storedRow(agg, ctx)}[]> {`,
+    `  async findAll(): Promise<${storedRowType(agg, ctx)}[]> {`,
     ...(principalBind && capX ? [principalBind] : []),
     `    const rows = await this.db.select().from(schema.${tableName}).orderBy(${drizzleOrderBy(tableName)});`,
     `    return rows.map((r) => ${fromDocOf("r")})${capX ? `.filter((x) => ${capX})` : ""};`,
@@ -217,7 +219,7 @@ export function buildDocumentRepositoryFile(
       : []),
     ...saveTransaction(agg, [
       `      const existing = await tx.select({ ${ROW_VERSION_FIELD}: schema.${tableName}.${ROW_VERSION_FIELD} }).from(schema.${tableName}).where(eq(schema.${tableName}.id, aggregate.id));`,
-      `      if (existing.length === 0) {`,
+      `      if (existing.length === 0 && !${T.isStored}(aggregate)) {`,
       // The `onCreate` stamps (`timestamped` / `attributed`, `tenantOwned`'s tenantId, a
       // hand-written `stamp onCreate`) land HERE, on the doc payload, exactly as
       // the relational path lands them on the row (`.values(stampInsert(row))`,
@@ -244,11 +246,13 @@ export function buildDocumentRepositoryFile(
             savedVersionOnUpdate("        "),
           ]
         : [
-            `        await tx.update(schema.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: existing[0]!.${ROW_VERSION_FIELD} + 1 }).where(eq(schema.${tableName}.id, aggregate.id));`,
+            `        const updated = await tx.update(schema.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: (existing[0]?.${ROW_VERSION_FIELD} ?? 0) + 1 }).where(eq(schema.${tableName}.id, aggregate.id)).returning({ id: schema.${tableName}.id });`,
+            rowGone("        ", "updated.length === 0", agg.name),
           ]),
       `      }`,
     ]),
     versioned && applySavedVersion("    "),
+    rowSaved("    "),
     `    ${renderHonoStoreLogCall("repositorySave", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
     `    for (const event of dispatchAfterCommit) {`,
     `      ${renderHonoStoreLogCall("eventDispatched", `event_type: (event as { type: string }).type, aggregate: "${agg.name}", id: aggregate.id as string`)}`,
@@ -429,7 +433,7 @@ export function documentCapabilityBody(
  *  `false` literal, which callers should special-case into an unconditional
  *  not-found rather than emitting `if (!(false))`. */
 export function documentWriteScopeBody(agg: EnrichedAggregateIR, varName: string): string | null {
-  const guard = rowScopeWriteGuard(agg);
+  const guard = rowScopeWriteGuard(agg, { split: true });
   if (!guard) return null;
   return renderTsExpr(desugarAuthzFilterInApp(guard.predicate, agg.name), {
     thisName: varName,
@@ -440,7 +444,7 @@ export function documentWriteScopeBody(agg: EnrichedAggregateIR, varName: string
  *  on X }`) — the in-app form is the constant `false`, so a command load can
  *  answer not-found without loading anything. */
 export function writeScopeDeniesAll(agg: EnrichedAggregateIR): boolean {
-  return rowScopeWriteGuard(agg)?.deniesAll === true;
+  return rowScopeWriteGuard(agg, { split: true })?.deniesAll === true;
 }
 
 /** The `getById` body lines for a BLOB shape (`shape: document`, event-sourced
@@ -461,7 +465,7 @@ export function blobGetByIdLines(
   // `if (!(false))` a constant-condition lint would flag).
   if (writeScopeDeniesAll(agg)) {
     return [
-      `  async getById(id: ${idVar}): Promise<${storedRow(agg, ctx)}> {`,
+      `  async getById(id: ${idVar}): Promise<${storedRowType(agg, ctx)}> {`,
       `    // policy { deny write on ${agg.name} } — no row is in write scope.`,
       `    ${notFound}`,
       `  }`,
@@ -469,11 +473,11 @@ export function blobGetByIdLines(
   }
   const pred = documentWriteScopeBody(agg, "found");
   const bind =
-    pred && rowScopeWriteGuard(agg)?.usesPrincipal
+    pred && rowScopeWriteGuard(agg, { split: true })?.usesPrincipal
       ? [`    const currentUser = requireCurrentUser();`]
       : [];
   return [
-    `  async getById(id: ${idVar}): Promise<${storedRow(agg, ctx)}> {`,
+    `  async getById(id: ${idVar}): Promise<${storedRowType(agg, ctx)}> {`,
     ...bind,
     `    const found = await this.findById(id);`,
     `    if (!found) ${notFound}`,
@@ -603,7 +607,7 @@ function documentFindMethod(
   const pred = findPredicate(agg, find, ctx);
   const isArray = find.returnType.kind === "array";
   const isOptional = find.returnType.kind === "optional";
-  const stored = storedRow(agg, ctx);
+  const stored = storedRowType(agg, ctx);
   const ret = isArray ? `${stored}[]` : isOptional ? `${stored} | null` : stored;
   // Capability filter narrows `all` to the visible set BEFORE the find's own
   // predicate runs, so a find never returns a capability-hidden (soft-deleted)
@@ -744,11 +748,11 @@ export function entityFromDocFn(
           : `${c.name}: ${fromDoc}FromDoc(d.${c.name})`,
     );
   }
-  const built = `${entity.name}._rehydrate({ ${entries.join(", ")} })`;
+  const instance = `${entity.name}._rehydrate({ ${entries.join(", ")} })`;
   const root = isRoot ? (entity as EnrichedAggregateIR) : undefined;
   return lines(
-    `function ${fnName}(d: ${docType(entity.name)}${versionedRoot ? ", rowVersion: number" : ""}): ${root ? storedRow(root, ctx) : entity.name} {`,
-    `  return ${root ? markLoaded(root, ctx, built) : built};`,
+    `function ${fnName}(d: ${docType(entity.name)}${versionedRoot ? ", rowVersion: number" : ""}): ${root ? storedRowType(root, ctx) : entity.name} {`,
+    `  return ${root ? markLoaded(root, ctx, `${T.storedRow}(${instance})`) : instance};`,
     `}`,
   );
 }

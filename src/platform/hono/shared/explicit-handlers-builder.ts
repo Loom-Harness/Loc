@@ -3,16 +3,12 @@ import { refType, tsImportSlot, tsNamed, tsPrivate } from "../../../generator/_i
 import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
 import { aggregateWireRef } from "../../../generator/typescript/aggregate-wire-names.js";
 import { nullishZod } from "../../../generator/typescript/codec-spelling.js";
-import {
-  HISTORY_PAGE_SCHEMA,
-  historyNeedsPrincipal,
-  historyPageReaderName,
-  historyReaderArgs,
-} from "../../../generator/typescript/emit/audit-history.js";
+import { HISTORY_PAGE_SCHEMA } from "../../../generator/typescript/emit/audit-history.js";
 import {
   renderCacheHit,
   renderCacheStore,
 } from "../../../generator/typescript/emit/by-id-cache.js";
+import { historyPageReaderRef } from "../../../generator/typescript/emit/history-query.js";
 import { EVENT_STREAM_METHOD } from "../../../generator/typescript/event-stream-read.js";
 import {
   aggregateModule,
@@ -741,24 +737,16 @@ function emitPagedRunHandler(
     ...(h.rateLimit ? [takeLine(h.rateLimit, ctx, paramExprs, "    ")] : []),
   );
   if (stream?.kind === "history-let") {
-    // The page reader beside the aggregate's history route: the row resolves
+    // The aggregate's history read, a page at a time: the row resolves
     // through the entity read (absent or out of scope → `null` → the getById
-    // 404), and masks and actors are applied as the whole trail's are.
+    // 404), and actors are resolved as the whole trail's are.
     const agg = ctx.aggregates.find((a) => a.name === stream.aggName);
     if (!agg) throw new Error(`internal: history read over unknown aggregate '${stream.aggName}'`);
-    const repoVar = DOMAIN_NAMES.ts.stem(stream.repoName);
     const id = renderExprWithParams(stream.id, paramExprs, "this");
-    const reader = ref(tsNamed(routesModule(agg.name), historyPageReaderName(agg)));
-    out.push(`    const ${repoVar} = ${openRepository(`${agg.name}Repository`, "db", "events")};`);
-    if (historyNeedsPrincipal(ctx.payloads, agg)) {
-      out.push(
-        `    const __historyUser = (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser") ?? null;`,
-      );
-    }
     out.push(
-      `    const result = await ${reader}(${historyReaderArgs(ctx.payloads, agg, "db", repoVar, id, "__historyUser")}, ${wireVar}.page, ${wireVar}.pageSize);`,
+      `    const result = await ${historyPageReaderRef(agg)}(db, ${id}, ${wireVar}.page, ${wireVar}.pageSize);`,
       `    if (!result) ${tsNotFoundThrow(agg.name, id)}`,
-      `    return __c.json(result, 200);`,
+      ...answerLines("result", 200),
       `  },`,
       `);`,
     );

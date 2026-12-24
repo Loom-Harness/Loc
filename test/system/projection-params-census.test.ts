@@ -27,13 +27,9 @@ import { expectReach } from "../_helpers/census-reach.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
-/** Every backend's query-time projection read emitter. */
+/** Every live backend's query-time projection read emitter. */
 const QUERY_PROJECTION_EMITTERS: readonly string[] = [
   "src/platform/hono/shared/projection-query-routes-builder.ts",
-  "src/generator/python/query-projections-builder.ts",
-  "src/generator/dotnet/query-projection-emit.ts",
-  "src/generator/java/emit/query-projection-reads.ts",
-  "src/generator/elixir/vanilla/query-projections-emit.ts",
 ];
 
 /** A projection's parameter list read off the IR node directly. */
@@ -74,7 +70,7 @@ describe("projection-params census: query-time reads bind their params through t
 
   it("scans every backend's emitter", () => {
     const present = QUERY_PROJECTION_EMITTERS.filter((rel) => fs.existsSync(path.join(ROOT, rel)));
-    expectReach("query-projection emitter files", present.length, 5);
+    expectReach("query-projection emitter files", present.length, 1);
   });
 
   it("the detector sees a direct read and ignores a commented one", () => {

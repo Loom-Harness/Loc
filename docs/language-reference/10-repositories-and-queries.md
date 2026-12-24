@@ -80,14 +80,15 @@ queryHandler OrderChangeCount(orderId: Order id): int {
 ::: tabs backend
 == node
 ```ts
-// <api>/order.routes.ts — the reader the history route and the handler share
-export async function readOrderHistory(db: NodePgDatabase<typeof schema>, repo: OrderRepository, id: string): Promise<AuditEntry[] | null> {
-  const target = await repo.findById(Ids.OrderId(id));
-  if (!target) return null;
-  // … the audit rows for ("Order", id), oldest first, mapped to entries
+// <context>/order.history.query.ts — the reader the history route and the handler share
+export async function readOrderHistory(db: NodePgDatabase<typeof schema>, id: string) {
+  const row = await new OrderRepository(db, NoopDomainEventDispatcher).findById(Ids.OrderId(id));
+  if (row === null) return null;
+  const entries = await openOrderHistory(db).trail(row);
+  return wireList(entries.map((e) => orderHistoryWire(e)));
 }
 // the handler
-const h = await readOrderHistory(db, orders, orderId);
+const h = await readOrderHistory(db, orderId);
 if (!h) throw new AggregateNotFoundError(`Order ${orderId} not found`);
 ```
 == dotnet
@@ -127,10 +128,10 @@ api OrderingApi has routes(of: Ordering) { route GET "/orders/{orderId}/trail" -
 ::: tabs backend
 == node
 ```ts
-// http/orderingApi-routes.ts — AuditEntry from audit/history.ts
-const h = await readOrderHistoryPage(db, orders, orderId, page, pageSize);
+// <api>/routes.ts
+const h = await readOrderHistoryPage(db, orderId, page, pageSize);
 if (!h) throw new AggregateNotFoundError(`Order ${orderId} not found`);
-return httpCtx.json(h as unknown, 200);
+return answer(c, h, 200);
 ```
 == dotnet
 ```csharp
