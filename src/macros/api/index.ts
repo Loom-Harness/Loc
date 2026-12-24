@@ -97,6 +97,7 @@ export {
   ifLetStmt,
   ifStmt,
   ignoring,
+  inheritedDerived,
   invariant,
   letStmt,
   matchStmt,

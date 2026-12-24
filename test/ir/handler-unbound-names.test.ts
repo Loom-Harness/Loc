@@ -109,7 +109,7 @@ describe("loom.handler-unknown-name", () => {
       }`);
     const hit = got.filter((d) => d.code === UNKNOWN);
     expect(hit).toHaveLength(1);
-    expect(hit[0]?.message).toContain("a projection");
+    expect(hit[0]?.message).toContain("'Seen.get(…)' or 'Seen.all()'");
   });
 
   it("names a repository of another context as one", async () => {

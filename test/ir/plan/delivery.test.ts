@@ -50,8 +50,8 @@ system Acme {
 }
 `;
 
-async function setup() {
-  const model = await buildLoomModel(MODEL);
+async function setup(source = MODEL) {
+  const model = await buildLoomModel(source);
   const sys = theSystem(model) as SystemIR;
   const contexts = sys.subdomains.flatMap((d) => d.contexts);
   const plan = channelPlan(contexts, {
@@ -75,6 +75,30 @@ describe("deliveryRows", () => {
     expect(rows).toHaveLength(3);
     expect(new Set(rows.map((r) => r.destination)).size).toBe(rows.length);
     for (const r of rows) expect(r.tenant).toEqual({ from: "origin" });
+  });
+
+  it("a start and the reactor that continues it are one listener", async () => {
+    const destinations = async (handlers: string, workflow = "Ship") => {
+      const { sys, contexts, plan } = await setup(
+        MODEL.replace(
+          "event OrderPlaced { order: Order id }",
+          "event OrderPlaced { order: Order id, next: Order id }",
+        ).replace("create(p: OrderPlaced) by p.order { }", handlers),
+      );
+      return deliveryRows(plan, contexts, sys, "OrderPlaced")
+        .map((r) => r.destination)
+        .filter((d) => d.includes(workflow));
+    };
+    const create = "create(p: OrderPlaced) by p.order { }";
+    expect(await destinations(create)).toEqual(["Orders/create/Ship.OrderPlaced"]);
+    // The binding's name does not matter; the event field it reads does.
+    expect(await destinations(`${create} on(q: OrderPlaced) by q.order { }`)).toEqual([
+      "Orders/create/Ship.OrderPlaced",
+    ]);
+    expect((await destinations(`${create} on(q: OrderPlaced) by q.next { }`)).sort()).toEqual([
+      "Orders/create/Ship.OrderPlaced",
+      "Orders/on/Ship.OrderPlaced",
+    ]);
   });
 
   it("writes nothing for an event no durable channel carries", async () => {
