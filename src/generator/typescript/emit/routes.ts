@@ -488,6 +488,9 @@ export function renderHttpIndex(
      *  idempotency key answers once (`keepsIdempotencyStore`).  Absent →
      *  byte-identical output. */
     idempotencyKeys?: boolean;
+    /** A request may leave a write that survives its rollback
+     *  (`platform/settled-writes.ts`).  Absent → byte-identical output. */
+    settledWrites?: boolean;
     /** The deployable caches by-id reads (`cache/by-id-cache.ts`): imported
      *  here, before any repository is written through, so every write evicts. */
     byIdCache?: boolean;
@@ -893,6 +896,13 @@ export function renderHttpIndex(
       "  // inbound X-Request-Id header so callers can thread their",
       "  // own id through.",
       '  app.use("*", requestIdMiddleware);',
+      ...(options.settledWrites
+        ? [
+            "  // Ahead of everything that opens a transaction: writes that survive a",
+            "  // rollback run here, once the request's own have settled.",
+            `  app.use("*", ${ref(tsNamed(NODE_MODULES.settledWrites, "settledWrites"))}(db));`,
+          ]
+        : []),
       ...renderHonoSecureHeaders(),
       "  // CORS: the compose stack sets CORS_ORIGIN to the frontend origin(s) —",
       "  // a comma-separated allowlist.  When set, only those origins are",

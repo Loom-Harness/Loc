@@ -46,6 +46,7 @@ import {
   historyReaderArgs,
   historyReaderName,
 } from "../../../generator/typescript/emit/audit-history.js";
+import { RECORD_OVERRIDE } from "../../../generator/typescript/emit/history-store.js";
 import {
   HISTORY_ROWS_OF,
   historyRowOf,
@@ -131,6 +132,7 @@ import {
   workflowWritePoint,
 } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
+import { recordsOverrides } from "../../../ir/plan/override-record.js";
 import { queryMethodName } from "../../../ir/plan/query-method.js";
 import { workflowInstanceRouteStatuses } from "../../../ir/plan/read-route-status.js";
 import {
@@ -257,6 +259,7 @@ import {
   aggregateModule,
   authModule,
   barrel,
+  historyStoreModule,
   NODE_MODULES,
   obsModule,
   repositoryModule,
@@ -509,6 +512,9 @@ export function buildWorkflowsFile(
   /** Workflows whose completion notice a ui listens to (\`workflowNotices\`):
    *  each handler that saves an instance announces its key. */
   noticed: ReadonlySet<string> = new Set(),
+  /** A delivery may leave a write that survives its rollback
+   *  (`platform/settled-writes.ts`): each one runs as a unit of work. */
+  settles = false,
 ): string {
   if (ctx.workflows.length === 0)
     return buildProducerOutboxFile(ctx, tables, usingMikro, carriesOrigin, delivery, durable);
@@ -977,6 +983,7 @@ export function buildWorkflowsFile(
         durable,
         databaseOf,
         noticed,
+        settles,
       ),
     );
   } else if (durable.size > 0) {
@@ -1386,7 +1393,7 @@ function emitWorkflowRoute(
    *  its handle through `onDatabase` at entry. */
   database?: string,
   /** The system's tenancy, which decides the body's cross-tenant emits. */
-  tenancy?: Pick<SystemIR, "tenancy">,
+  tenancy?: Pick<SystemIR, "tenancy" | "subdomains">,
   /** A ui listens to this workflow's completion notice. */
   announced = false,
 ): string[] {
@@ -1807,6 +1814,8 @@ function emitWorkflowRoute(
         true,
         routeCrossOrg,
         handleOf,
+        undefined,
+        homeOf(wf, ctx, tenancy),
       ),
       pad,
       wf.savesAtExit,
@@ -2358,6 +2367,7 @@ function emitSubscriptionHandlers(
   /** The database a workflow's reactors run on, on a deployable with several. */
   databaseOf: (wf: WorkflowIR) => string | undefined = () => undefined,
   noticed: ReadonlySet<string> = new Set(),
+  settles = false,
 ): string[] {
   const subs = ctx.eventSubscriptions;
   const out: string[] = [];
@@ -2474,12 +2484,22 @@ function emitSubscriptionHandlers(
       carriesOrigin ? (event) => usingMikro || !durable.has(event) : () => false,
       commands,
       carriesOrigin && sys !== undefined ? orglessEventNames(sys) : new Set(),
+      settles,
     ),
   );
   if (durable.size > 0) {
     out.push("");
     out.push(
-      ...emitOutboxMachinery(tables, durable, usingMikro, carriesOrigin, delivery, [ctx], sys),
+      ...emitOutboxMachinery(
+        tables,
+        durable,
+        usingMikro,
+        carriesOrigin,
+        delivery,
+        [ctx],
+        sys,
+        settles,
+      ),
     );
   }
   return out;
@@ -2577,6 +2597,7 @@ function emitOutboxMachinery(
   delivery: ReadonlyMap<string, readonly DeliveryRow[]> = new Map(),
   contexts: readonly BoundedContextIR[] = [],
   sys?: SystemIR,
+  settles = false,
 ): string[] {
   // The outbox row payload: the event, plus its origin under the reserved
   // key when the deployable carries auth (ruling D1).  An event raised across
@@ -2636,7 +2657,7 @@ function emitOutboxMachinery(
   out.push(...emitOutboxRetention());
   out.push(``);
   if (usingMikro) {
-    out.push(...emitMikroOutboxMachinery(captured, redeliver));
+    out.push(...emitMikroOutboxMachinery(captured, redeliver, settles));
     return out;
   }
   out.push(...emitDeliveryTable(delivery, carriesOrigin, originOf));
@@ -2673,7 +2694,9 @@ function emitOutboxMachinery(
   out.push(`  };`);
   out.push(`}`);
   out.push(``);
-  out.push(...emitDeliveryRelay(tables, carriesOrigin, relayIsolations(delivery, contexts, sys)));
+  out.push(
+    ...emitDeliveryRelay(tables, carriesOrigin, relayIsolations(delivery, contexts, sys), settles),
+  );
   return out;
 }
 
@@ -2805,6 +2828,7 @@ function emitDeliveryRelay(
   tables: SystemTables,
   carriesOrigin: boolean,
   isolations: ReadonlyMap<string, string>,
+  settles: boolean,
 ): string[] {
   const out: string[] = [];
   out.push(`type OutboxClaim = {`);
@@ -2911,7 +2935,9 @@ function emitDeliveryRelay(
     out.push(
       `        let pinnedRow: { id: string; level: (typeof DESTINATION_ISOLATION)[string] } | undefined;`,
     );
-  out.push(`        await db.transaction(async (tx) => {`);
+  // A write that survives a rollback waits for the whole delivery.
+  const [settle, settled] = settlingUnit(settles);
+  out.push(`        await ${settle}db.transaction(async (tx) => {`);
   out.push(`          const picked = await tx.execute(sql.raw(PICK_DELIVERY));`);
   out.push(`          const row = picked.rows[0] as OutboxClaim | undefined;`);
   out.push(`          if (row === undefined) {`);
@@ -2926,11 +2952,11 @@ function emitDeliveryRelay(
     out.push(`          }`);
   }
   out.push(`          halted = await deliver(tx as unknown as Handle, row);`);
-  out.push(`        });`);
+  out.push(`        })${settled};`);
   if (pinned.length > 0) {
     out.push(`        if (pinnedRow) {`);
     out.push(`          const { id, level } = pinnedRow;`);
-    out.push(`          await db.transaction(async (tx) => {`);
+    out.push(`          await ${settle}db.transaction(async (tx) => {`);
     out.push(
       `            const claimed = await tx.execute(sql.join([sql.raw(CLAIM_HEAD), sql.param(id), sql.raw(CLAIM_TAIL)], sql.raw("")));`,
     );
@@ -2938,7 +2964,7 @@ function emitDeliveryRelay(
     out.push(
       `            if (row !== undefined) halted = await deliver(tx as unknown as Handle, row);`,
     );
-    out.push(`          }, { isolationLevel: level });`);
+    out.push(`          }, { isolationLevel: level })${settled};`);
     out.push(`        }`);
   }
   out.push(`        if (halted) throw halted;`);
@@ -2979,8 +3005,10 @@ function emitDeliveryRelay(
 function emitMikroOutboxMachinery(
   captured: string,
   redeliver: (indent: string) => string[],
+  settles: boolean,
 ): string[] {
   const ROW = MIKRO_OUTBOX_ROW_CLASS;
+  const [settle, settled] = settlingUnit(settles);
   return [
     `export function createOutboxDispatcher(`,
     `  db: ${TT.EntityManager},`,
@@ -3048,7 +3076,7 @@ function emitMikroOutboxMachinery(
     // The pass claims its batch (FOR UPDATE SKIP LOCKED) inside one
     // transaction, exactly like the drizzle relay above.
     `      let halted: unknown;`,
-    `      await em.transactional(async (tx) => {`,
+    `      await ${settle}em.transactional(async (tx) => {`,
     `        const rows = await tx.find(`,
     `          ${ROW},`,
     `          { dispatchedAt: null, deadAt: null },`,
@@ -3072,7 +3100,7 @@ function emitMikroOutboxMachinery(
     `            }`,
     `          }`,
     `        }`,
-    `      });`,
+    `      })${settled};`,
     `      if (halted) throw halted;`,
     ...relayPassTail(),
     `}`,
@@ -3430,7 +3458,7 @@ function emitHandlerFn(
   /** The workflow's database, on a deployable with several. */
   database?: string,
   /** The system's tenancy, which decides the body's cross-tenant emits. */
-  tenancy?: Pick<SystemIR, "tenancy">,
+  tenancy?: Pick<SystemIR, "tenancy" | "subdomains">,
   /** A ui listens to this workflow's completion notice. */
   announced = false,
 ): string[] {
@@ -3567,6 +3595,8 @@ function emitHandlerFn(
       true,
       bodyCrossOrg,
       handleOf,
+      undefined,
+      homeOf(wf, ctx, tenancy),
     ),
     bi,
     saves,
@@ -3656,7 +3686,7 @@ function emitEventSourcedHandlerFn(
   /** The workflow's database, on a deployable with several. */
   database?: string,
   /** The system's tenancy, which decides the body's cross-tenant emits. */
-  tenancy?: Pick<SystemIR, "tenancy">,
+  tenancy?: Pick<SystemIR, "tenancy" | "subdomains">,
   /** A ui listens to this workflow's completion notice. */
   announced = false,
 ): string[] {
@@ -3779,6 +3809,8 @@ function emitEventSourcedHandlerFn(
       true,
       bodyCrossOrg,
       handleOf,
+      undefined,
+      homeOf(wf, ctx, tenancy),
     ),
     bi,
     saves,
@@ -3903,7 +3935,9 @@ function emitDispatcherFactory(
    *  own whose principal is the system principal with no tenant
    *  (docs/tenancy.md → "Tenant-less bodies"), whichever tenant raised it. */
   orgless: ReadonlySet<string> = new Set(),
+  settles = false,
 ): string[] {
+  const [settle, settled] = settlingUnit(settles);
   const out: string[] = [];
   // Reactor failure isolation (H-28, workflow.md § "Reactor failures").  The
   // request path dispatches AFTER the command committed, so a reactor throw
@@ -3973,7 +4007,7 @@ function emitDispatcherFactory(
         : systemFrame(event)
           ? `runAsEventOrigin(currentEventOrigin(), () => ${call})`
           : call;
-      const run = `await runReactor(opts, "${fn}", event, () => ${frame});`;
+      const run = `await runReactor(opts, "${fn}", event, () => ${settle}${frame}${settled});`;
       if (!destinations) {
         out.push(`          ${run}`);
         continue;
@@ -4110,6 +4144,26 @@ function listReadMethod(
   return all && !pagedReturn(all.returnType) ? all.name : st.method;
 }
 
+/** What wraps an expression that runs as one unit of work over `db`: nothing in a
+ *  deployable that queues no write for after it. */
+function settlingUnit(settles: boolean): readonly [string, string] {
+  return settles
+    ? [`${ref(tsNamed(NODE_MODULES.settledWrites, "settling"))}(db, () => `, ")"]
+    : ["", ""];
+}
+
+/** The context declaring `wf`, of the hosted ones `ctx` pools. */
+function homeOf(
+  wf: WorkflowIR,
+  ctx: BoundedContextIR,
+  sys: Pick<SystemIR, "subdomains"> | undefined,
+): BoundedContextIR {
+  const declaring = (sys?.subdomains ?? [])
+    .flatMap((sd) => sd.contexts)
+    .find((c) => c.workflows.some((w) => w.name === wf.name));
+  return declaring ?? ctx;
+}
+
 export function honoWorkflowStmtTarget(
   ctx: BoundedContextIR,
   /** Where each call gate of the body runs (`bodyGatePlan`): at the call, or
@@ -4162,6 +4216,9 @@ export function honoWorkflowStmtTarget(
   /** The local the entry point's `T or E` answer is assigned to, which a
    *  `fail` ahead of the body's own answer assigns before it rolls back. */
   resultVar = "workflowResult",
+  /** The context declaring the body: `ctx` itself, unless the body sits in a
+   *  file pooling several. */
+  home: BoundedContextIR = ctx,
 ): LiveWorkflowStmtTarget {
   // Read-repo wiring (domain-services.md rev. 4): a `reading`-tier
   // domain-service call is supplied its repository handle(s) ahead of the user
@@ -4577,6 +4634,9 @@ export function honoWorkflowStmtTarget(
       return [
         `${indent}await ${ref(tsNamed(authModule("middleware"), "runInOrg"))}(${renderArg(st.org)}, { site: ${JSON.stringify(site)} }, async (currentUser) => {`,
         `${indent}  void currentUser;`,
+        ...(recordsOverrides(home)
+          ? [`${indent}  ${ref(tsNamed(historyStoreModule(home.name), RECORD_OVERRIDE))}();`]
+          : []),
         ...bodyLines,
         ...blockSaves(`${indent}  `, st.savesInScope),
         // The entry's own reads run in the body's transaction.

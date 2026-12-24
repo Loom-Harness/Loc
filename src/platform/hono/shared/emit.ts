@@ -33,7 +33,11 @@ import {
   raisesDurableEvents,
   routedPolymorphicRead,
 } from "../../../ir/plan/index.js";
-import { observerAppendTargets, observersRead } from "../../../ir/plan/observers.js";
+import {
+  contextReadsCommand,
+  observerAppendTargets,
+  observersRead,
+} from "../../../ir/plan/observers.js";
 import { principalCopy, systemPrincipalIdValue } from "../../../ir/plan/principal-copy.js";
 import { readPorts } from "../../../ir/plan/read-port.js";
 import { foreignReferences } from "../../../ir/plan/ref-scope.js";
@@ -198,6 +202,7 @@ import { busEntries, handlerFor, sentRecord } from "../../../ir/plan/command-bus
 import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js";
 import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history-actor.js";
 import { linkOnlyRoutes } from "../../../ir/plan/link-tenant.js";
+import { recordsOverrides } from "../../../ir/plan/override-record.js";
 import { withPageMethodNames } from "../../../ir/plan/query-method.js";
 import {
   announcedReadModels,
@@ -1475,6 +1480,8 @@ export function generateTypeScriptForContexts(
     databases && name !== undefined
       ? contextDatabase(system.sys, system.deployable, name)?.name
       : undefined;
+  /** A request or a delivery may leave a write that survives its rollback. */
+  const settles = contexts.some(recordsOverrides);
   /** The name of the context declaring the item `name` of a kind. */
   const owningContextOf = (
     items: (c: (typeof contexts)[number]) => readonly { name: string }[],
@@ -1737,6 +1744,7 @@ export function generateTypeScriptForContexts(
       workflowStarts,
       (wf) => databaseOfContext(owningContextOf((c) => c.workflows, wf.name)),
       new Set(workflowNotices(merged, system.sys).map((w) => w.name)),
+      settles,
     );
     out.set(NODE_FILES.workflows, workflowsContent);
     // The relay's schedule ships as kit source (`kit/node/platform/outbox`).
@@ -1945,6 +1953,7 @@ export function generateTypeScriptForContexts(
           }
         : {}),
       byIdCache: byIdCacheModule !== null,
+      settledWrites: settles,
       authRequired,
       ...(authRequired && tenantSourceOf(system.sys, system.deployable)?.kind === "path"
         ? { tenantPath: true }
@@ -2504,12 +2513,22 @@ export function generateTypeScriptForContexts(
   }
   // The rows behind it: each context's audit and provenance history.
   for (const c of contexts) {
-    const text = renderHistoryStore(c, usingMikro, actorHosts);
+    const registry = system.sys.tenancy?.registryName;
+    const text = renderHistoryStore(
+      c,
+      usingMikro,
+      actorHosts,
+      registry !== undefined && recordsOverrides(c)
+        ? { registry, database: databaseOfContext(c.name) }
+        : undefined,
+    );
     if (text !== undefined) writeStore(contextFiles(c.name).historyStore, text);
   }
-  // The command frame and caller copy an observer reads (`command`,
-  // `currentUser.copy`).
+  if (settles) out.set(NODE_FILES.settledWrites, kitFile("node", NODE_FILES.settledWrites));
+  // The command frame and caller copy an observer or an `override` entry reads
+  // (`command`, `currentUser.copy`).
   if (
+    contextReadsCommand(merged) ||
     contexts.some((c) =>
       c.aggregates.some(
         (a) =>

@@ -67,6 +67,7 @@ export const NODE_FILES = {
   problemDetails: "platform/problem-details.ts",
   wire: "platform/wire.ts",
   store: "platform/store.ts",
+  settledWrites: "platform/settled-writes.ts",
   row: "platform/row.ts",
   gate: "platform/gate.ts",
   idempotencyStore: "platform/idempotency.store.ts",
