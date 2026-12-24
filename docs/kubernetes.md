@@ -206,6 +206,32 @@ the same process, so there is nothing to split.
 > `VITE_API_BASE_URL` into the bundle at build time, the browser calls that URL
 > directly and bypasses the `Ingress`. Leave it unset for same-origin.
 
+## First production deploy: checklist
+
+What the generator leaves to you. `helm/README.md` names the exact values for
+your system; the install refuses while a required one is empty.
+
+- [ ] **Images** built and pushed: `global.image.registry`, `global.image.tag`.
+- [ ] **Database** created on your instance, with an owner role for the
+      migrations and a runtime role for the app.
+- [ ] **Secrets** generated and set: connection strings, `secrets:`, broker
+      passwords. The values file stays out of version control.
+- [ ] **Object store** credentials, if the model uses one: a cloud role on the
+      pod, or `secretEnv`.
+- [ ] **Identity provider** set up, the `OIDC_REDIRECT_URI` registered with it,
+      the `OIDC_*` values set. If its certificate comes from a private CA, add
+      the CA to the image and point `NODE_EXTRA_CA_CERTS` at it.
+- [ ] **Ingress and TLS**: an ingress controller, `ingress.className`, the host,
+      a certificate.
+- [ ] **Backup** of the database, and one restore tried
+      ([below](#backup-and-restore)).
+- [ ] **Monitoring**: a scrape job that sends the scrape token, and
+      `OTEL_EXPORTER_OTLP_ENDPOINT` for traces.
+- [ ] **Brokers**: the in-cluster ones keep nothing across a restart. For events
+      you can't lose, point `channels:` at a managed broker.
+- [ ] **Hardening**, by your cluster's rules: `securityContext`, resource limits,
+      NetworkPolicy, autoscaling.
+
 ## Running it
 
 - **Several releases in one namespace.** Every selector carries the release

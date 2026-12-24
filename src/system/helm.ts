@@ -10,6 +10,7 @@ import { buildGatewayRoutes } from "./gateway.js";
 import {
   type BrokerModel,
   brokerCredentialLines,
+  brokerProbeLines,
   buildBrokers,
   buildWorkloads,
   chartBrokerPassword,
@@ -645,11 +646,7 @@ function renderBrokerTemplate(sys: DeclaredSystemIR, h: HelmNames, b: BrokerMode
     }
     lines.push(...credential.mount);
   }
-  lines.push("          readinessProbe:");
-  lines.push("            exec:");
-  lines.push(`              command: [${b.probe.map((c) => JSON.stringify(c)).join(", ")}]`);
-  lines.push("            initialDelaySeconds: 5");
-  lines.push("            periodSeconds: 5");
+  lines.push(...brokerProbeLines(b));
   if (b.files.length > 0 || credential.volume.length > 0) lines.push("      volumes:");
   if (b.files.length > 0) {
     lines.push("        - name: files");

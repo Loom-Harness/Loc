@@ -248,6 +248,7 @@ describe("kubernetes / helm — broker channel wiring (M-T4.4 slice 5b)", () => 
     const broker = files.get("helm/templates/bus-broker.yaml") ?? "";
     expect(broker).toContain("{{- if .Values.brokers.bus.enabled }}");
     expect(broker).toContain("image: apache/kafka:4.1.0");
+    expect(broker).toMatch(/readinessProbe:\n {12}tcpSocket:\n {14}port: 9092\n/);
     // SASL/PLAIN on the client listener; advertised host = the release-
     // prefixed broker Service.
     expect(broker).toContain(

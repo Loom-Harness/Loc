@@ -455,8 +455,8 @@ export interface BrokerModel {
    *  (chart: the release fullname via printf; raw: dropped).  Only kafka's
    *  advertised listeners use it. */
   env: [string, string][];
-  /** Readiness/liveness exec probe command. */
-  probe: string[];
+  /** Readiness check: a command run in the container, or a port that accepts. */
+  probe: string[] | { tcpPort: number };
   /** ConfigMap-mounted files (the rabbit conf). */
   files: { fileName: string; mountPath: string; content: string }[];
   /** What the broker checks its clients against, from a Secret of its own:
@@ -468,6 +468,24 @@ export interface BrokerModel {
     mountPath?: string;
     content: (password: BrokerPassword) => string;
   };
+}
+
+/** A broker's readiness probe.  Its command line tools take longer than the
+ *  one second a probe gets by default. */
+export function brokerProbeLines(b: BrokerModel): string[] {
+  const check = Array.isArray(b.probe)
+    ? [
+        "            exec:",
+        `              command: [${b.probe.map((c) => JSON.stringify(c)).join(", ")}]`,
+        "            timeoutSeconds: 10",
+      ]
+    : ["            tcpSocket:", `              port: ${b.probe.tcpPort}`];
+  return [
+    "          readinessProbe:",
+    ...check,
+    "            initialDelaySeconds: 5",
+    "            periodSeconds: 5",
+  ];
 }
 
 const VALKEY_PASSWORD_ENV = "BROKER_PASSWORD";
@@ -590,11 +608,10 @@ export function buildBrokers(sys: DeclaredSystemIR): BrokerModel[] {
           ["KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS", "0"],
           ["KAFKA_NUM_PARTITIONS", "3"],
         ],
-        probe: [
-          "/opt/kafka/bin/kafka-broker-api-versions.sh",
-          "--bootstrap-server",
-          "localhost:9094",
-        ],
+        // The client listener accepting is the signal: the admin tools start a
+        // JVM per probe and dial the advertised address, which routes here only
+        // once the pod is ready.
+        probe: { tcpPort: 9092 },
         files: [],
         credential: {
           key: "jaas",
@@ -835,11 +852,7 @@ function renderBroker(sys: DeclaredSystemIR, b: BrokerModel): string {
     }
     lines.push(...credential.mount);
   }
-  lines.push("          readinessProbe:");
-  lines.push("            exec:");
-  lines.push(`              command: [${b.probe.map((c) => JSON.stringify(c)).join(", ")}]`);
-  lines.push("            initialDelaySeconds: 5");
-  lines.push("            periodSeconds: 5");
+  lines.push(...brokerProbeLines(b));
   if (b.files.length > 0 || credential.volume.length > 0) lines.push("      volumes:");
   if (b.files.length > 0) {
     lines.push("        - name: files");
