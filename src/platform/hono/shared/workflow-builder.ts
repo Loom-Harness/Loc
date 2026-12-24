@@ -282,7 +282,10 @@ import {
 } from "../../../generator/typescript/layout.js";
 import { recordMembers } from "../../../generator/typescript/record-wire.js";
 import { domainTypeRef } from "../../../generator/typescript/render-module-expr.js";
-import { hydrateFieldExpr } from "../../../generator/typescript/repository-find-hydrate.js";
+import {
+  hydrateFieldExpr,
+  storedUnlikeDomain,
+} from "../../../generator/typescript/repository-find-hydrate.js";
 import {
   DELIVERY_ENVELOPE,
   type DeliveryRow,
@@ -319,7 +322,6 @@ import {
   codecStateFields,
   openWorkflowInstances,
   openWorkflowRun,
-  storedInstanceType,
   workflowStateType,
 } from "./workflow-store-builder.js";
 
@@ -2240,7 +2242,7 @@ export function emitInstanceResponseSchemas(wf: WorkflowIR): string[] {
 
 /** `read<Wf>Instances` / `read<Wf>Instance` — the module-scope readers both
  *  instance routes and a body's instance read call: what the store
- *  (`host/workflows.store.ts`) lets the frame's principal read, as stored. */
+ *  (`host/workflows.store.ts`) lets the frame's principal read. */
 function emitInstanceReaders(
   wf: WorkflowIR,
   usingMikro: boolean,
@@ -2255,7 +2257,7 @@ function emitInstanceReaders(
     "db",
     scoped ? `${TS.principalScope}(user, ${tenantOfUser(wf, "user", tenantMember)})` : "",
   );
-  const type = storedInstanceType(wf);
+  const type = workflowStateType(wf);
   return [
     `export async function ${instancesReaderName(wf)}(db: ${db}): Promise<${type}[]> {`,
     ...user,
@@ -2269,11 +2271,13 @@ function emitInstanceReaders(
   ];
 }
 
-/** The stored instance `row` as a body holds it: every state field in its domain
- *  form, so the row is a value of the workflow's `<W>Instance` record. */
+/** The instance `row` as a body holds it, a value of the workflow's `<W>Instance`
+ *  record.  The store answers a state row's amounts and value objects in domain
+ *  form, and its ids and enums as the columns' text. */
 function instanceInBody(row: string, wf: WorkflowIR, ctx: BoundedContextIR): string {
   if (wf.eventSourced) return row;
   const fields = (wf.stateFields ?? []).flatMap((f) => {
+    if (storedUnlikeDomain(f.type, ctx)) return [];
     const value = hydrateFieldExpr(f, row, ctx, false, domainTypeRef);
     return value === `${row}.${f.name}` ? [] : [`${f.name}: ${value}`];
   });

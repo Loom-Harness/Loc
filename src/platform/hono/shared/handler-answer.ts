@@ -16,7 +16,7 @@ import {
   aggregateWireRef,
   partWireRef,
 } from "../../../generator/typescript/aggregate-wire-names.js";
-import { stateWireName } from "../../../generator/typescript/instance-wire.js";
+import { instanceWireName } from "../../../generator/typescript/instance-wire.js";
 import { contextModules, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import {
   type AnswerEnv,
@@ -81,7 +81,7 @@ function answerEnv(ctx: EnrichedBoundedContextIR, home = ctx.name): AnswerEnv {
           : `${ref(tsNamed(NODE_MODULES.projections, projectionWireName({ name })))}(${expr})`;
       }
       if (kind === "workflow")
-        return `${ref(tsNamed(NODE_MODULES.workflowWires, stateWireName({ name })))}(${expr})`;
+        return `${ref(tsNamed(NODE_MODULES.workflowWires, instanceWireName({ name })))}(${expr})`;
       throw new Error(`internal: a handler cannot answer ${kind} '${name}'`);
     },
     auditEntry: () => {

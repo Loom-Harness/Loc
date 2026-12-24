@@ -136,10 +136,7 @@ import {
   nameRepositoryInstances,
   nameRouteInstances,
 } from "../../../generator/typescript/instance-names.js";
-import {
-  renderInstanceWire,
-  renderStateWire,
-} from "../../../generator/typescript/instance-wire.js";
+import { renderInstanceWire } from "../../../generator/typescript/instance-wire.js";
 import {
   apiFiles,
   apiModules,
@@ -1835,15 +1832,14 @@ export function generateTypeScriptForContexts(
       system.sys && tenantMemberOf(system.sys, system.deployable),
     );
     out.set(NODE_FILES.workflows, workflowsContent);
-    // What a workflow's own routes answer: its stored instances, and the state a
-    // create that returns its own workflow leaves.
-    const wires = merged.workflows.flatMap((wf) => {
-      const reads = servedInstanceReads(wf, merged);
-      return [
-        ...(reads.list || reads.byId ? [renderInstanceWire(wf, merged)] : []),
-        ...(answersOwnInstance(wf) ? [renderStateWire(wf, workflowStateType(wf), merged)] : []),
-      ];
-    });
+    // What a workflow's own routes answer: its instances, and the state a create
+    // that returns its own workflow leaves.
+    const wires = merged.workflows
+      .filter((wf) => {
+        const reads = servedInstanceReads(wf, merged);
+        return reads.list || reads.byId || answersOwnInstance(wf);
+      })
+      .map((wf) => renderInstanceWire(wf, merged, workflowStateType(wf)));
     if (wires.length > 0)
       out.set(
         NODE_FILES.workflowWires,
