@@ -14,6 +14,7 @@ import { ref } from "../../../generator/_imports/symbol.js";
 import { jsGlobal, tsNamed } from "../../../generator/_imports/ts.js";
 import { activeMembershipSql } from "../../../generator/_persistence/membership-sql.js";
 import { PG_UNIQUE_VIOLATION } from "../../../generator/_persistence/pg-sqlstate.js";
+import { tsTableConst } from "../../../generator/_symbols/plan.js";
 import { rowClassOf } from "../../../generator/typescript/emit/mikroorm-entities.js";
 import { barrel } from "../../../generator/typescript/layout.js";
 import { drizzleScopeFnName } from "../../../generator/typescript/repository-find-predicate.js";
@@ -22,7 +23,6 @@ import type { MembershipRolePlan } from "../../../ir/plan/membership-role.js";
 import type { SystemIR } from "../../../ir/types/loom-ir.js";
 import { revokedSinceInviteSql } from "../../../ir/util/membership-aggregate.js";
 import { lines } from "../../../util/code-builder.js";
-import { lowerFirst, plural } from "../../../util/naming.js";
 
 export interface MembershipsStoreOptions {
   readonly sys: SystemIR;
@@ -37,7 +37,7 @@ export function renderMembershipsStore(o: MembershipsStoreOptions): string {
   const { bind: b } = plan;
   const handle = usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${TT.schema}>`;
   const row = ref(tsNamed(barrel("entities"), rowClassOf(plan.aggregate.name)));
-  const table = `${T.schema}.${lowerFirst(plural(plan.aggregate.name))}`;
+  const table = `${T.schema}.${tsTableConst(plan.aggregate.name)}`;
   const cutoff = `new Date(Date.now() - ${b.ttlDays * 24 * 60 * 60 * 1000})`;
   const claimed = `${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)}, ...(name === null ? {} : { ${b.nameField}: name })`;
   // A concurrent request of the same person may claim a tenant first: the

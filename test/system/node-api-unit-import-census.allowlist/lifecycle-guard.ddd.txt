@@ -1,5 +1,6 @@
 lifecycle-guard.ddd d/warehouse-api/auditEntry.routes.ts repository warehouse/auditEntry.repository
 lifecycle-guard.ddd d/warehouse-api/crate.routes.ts host-schema host/schema
+lifecycle-guard.ddd d/warehouse-api/crate.routes.ts other warehouse/history.store
 lifecycle-guard.ddd d/warehouse-api/crate.routes.ts repository warehouse/crate.repository
 lifecycle-guard.ddd d/warehouse-api/routes.ts host-schema host/schema
 lifecycle-guard.ddd d/warehouse-api/routes.ts repository warehouse/auditEntry.repository

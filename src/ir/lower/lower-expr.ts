@@ -8,6 +8,7 @@ import type {
   AggregateMember,
   BinaryChain,
   BuilderCall,
+  CallArg,
   CanExpr,
   Criterion,
   EntityPart,
@@ -77,6 +78,7 @@ import {
   type ResolvedPageLink,
   resolvePageLink,
 } from "../../language/page-link.js";
+import { isPatchOperation } from "../../language/patch-stmt.js";
 import { queryNamesOf } from "../../language/repo-query-arg.js";
 import { type Ty, type TypingSession, toTypeIR } from "../../language/typing/index.js";
 import { typingFor } from "../../language/typing/shared.js";
@@ -94,7 +96,11 @@ import {
   COMMAND_NAME,
   type CommandMember,
   isCommandMember,
+  isServedMember,
   PRINCIPAL_COPY_MEMBER,
+  SERVED_MEMBERS,
+  SERVED_NAME,
+  type ServedMember,
 } from "../../util/observe-ambient.js";
 import { PARSE_SERVICE, parseMethod } from "../../util/parse-methods.js";
 import { CURRENT_TENANT_ACCESSOR, PRINCIPAL_OPERATING_TENANT } from "../../util/principal.js";
@@ -157,6 +163,7 @@ import {
   lowerCandidate,
   lowerType,
   markUnchecked,
+  SERVED_TYPE,
   USER_SHAPE_NAME,
   withLocal,
 } from "./lower-types.js";
@@ -640,7 +647,7 @@ function lowerPostfixChain(chain: PostfixChain, env: Env): ExprIR {
     }
     return recv;
   }
-  // Probe: `command.<member>` and `currentUser.copy` in an `observe` body,
+  // Probe: `served.<member>`, `command.<member>` and `currentUser.copy` in an `observe` body,
   // where `command` is bound (`src/util/observe-ambient.ts`).  `command.<m>`
   // is a typed member of the invocation; `currentUser.copy` is its own ref,
   // not a principal member: it is null with no principal bound, so it
@@ -652,11 +659,23 @@ function lowerPostfixChain(chain: PostfixChain, env: Env): ExprIR {
     isNameRef(chain.head) &&
     env.locals.get(COMMAND_NAME)?.kind === "command" &&
     ((chain.head.name === COMMAND_NAME && isCommandMember(first.member)) ||
+      (chain.head.name === SERVED_NAME &&
+        env.locals.get(SERVED_NAME)?.kind === "served" &&
+        isServedMember(first.member)) ||
       (chain.head.name === "currentUser" && first.member === PRINCIPAL_COPY_MEMBER))
   ) {
     let recv: ExprIR;
     let recvType: TypeIR;
-    if (chain.head.name === COMMAND_NAME) {
+    if (chain.head.name === SERVED_NAME) {
+      recvType = { kind: "primitive", name: SERVED_MEMBERS[first.member as ServedMember] };
+      recv = {
+        kind: "member",
+        receiver: { kind: "ref", name: SERVED_NAME, refKind: "served", type: SERVED_TYPE },
+        member: first.member,
+        receiverType: SERVED_TYPE,
+        memberType: recvType,
+      };
+    } else if (chain.head.name === COMMAND_NAME) {
       recvType = { kind: "primitive", name: COMMAND_MEMBERS[first.member as CommandMember] };
       recv = {
         kind: "member",
@@ -1427,9 +1446,10 @@ function applySuffixToRecv(
     // positional and named spellings are one IR shape.
     // `Account.open(…)` — the event-sourced aggregate's named create — is the
     // same factory (the aggregate has one create), lowered as `create`.
+    const patched = patchCallArgs(ms.member, ms.args, args, recv, recvType, env);
     const factory = recv.kind === "ref" && isFactoryCall(recv.name, ms.member, env);
     const factoryRecord = factory ? factoryInputRecord(recv.name, ms, args, env) : undefined;
-    const callArgs = factoryRecord ? [factoryRecord] : args;
+    const callArgs = factoryRecord ? [factoryRecord] : (patched?.args ?? args);
     const mcIR: ExprIR = {
       kind: "method-call",
       receiver: recv,
@@ -1445,7 +1465,7 @@ function applySuffixToRecv(
       // verbatim; `expectStmtIR` lifts it onto the `expect-throws` node and the
       // validator refuses it anywhere but a unit-tier `toThrow`.
       ...(ms.throwKind && isThrowKind(ms.throwKind) ? { throwKind: ms.throwKind } : {}),
-      ...(!factoryRecord && argNames.some((n) => n !== undefined) ? { argNames } : {}),
+      ...(!factoryRecord && !patched && argNames.some((n) => n !== undefined) ? { argNames } : {}),
     };
     const resultType = resolvedPassType(suffix, env);
     if (resultType && mcIR.kind === "method-call") mcIR.resultType = resultType;
@@ -2863,6 +2883,68 @@ function bindNamedArgs<T>(
       : undefined;
   if (!order || !params) return { args, argNames: argNames ? [...argNames] : undefined };
   return { args: order.map((i) => args[i]!), argNames: params.map((p) => p.name) };
+}
+
+/** The arguments `receiver.op(…)` passes to a `patch(…)` operation, one per
+ *  parameter: the record's fields for `op(cmd)`, and the row's own value for
+ *  a parameter the call leaves out.  `undefined` for every other call. */
+export function patchCallArgs(
+  opName: string,
+  callArgs: readonly CallArg[],
+  lowered: ExprIR[],
+  receiver: ExprIR,
+  receiverType: TypeIR,
+  env: Env,
+): { args: ExprIR[]; fromRecord?: true } | undefined {
+  const t = receiverType.kind === "optional" ? receiverType.inner : receiverType;
+  if (t.kind !== "entity") return undefined;
+  const agg = findEntityByName(env, t.name);
+  if (!agg || !isAggregate(agg)) return undefined;
+  const op = agg.members.find((m) => m.$type === "Operation" && m.name === opName);
+  if (!op || !isPatchOperation(op)) return undefined;
+  const member = (of: ExprIR, ofType: TypeIR, name: string, type: TypeIR): ExprIR => ({
+    kind: "member",
+    receiver: of,
+    member: name,
+    receiverType: ofType,
+    memberType: type,
+  });
+  const fieldType = (name: string): TypeIR => {
+    const p = agg.members.find((m) => isProperty(m) && m.name === name);
+    return p && isProperty(p) ? lowerType(p.type, env) : UNRESOLVED_PLACEHOLDER;
+  };
+  const stored = (name: string): ExprIR =>
+    member(structuredClone(receiver), t, name, fieldType(name));
+  const [only] = lowered;
+  if (
+    lowered.length === 1 &&
+    !callArgs[0]?.name &&
+    only?.kind === "ref" &&
+    only.type?.kind === "entity" &&
+    only.type.declKind !== "aggregate" &&
+    only.type.declKind !== undefined
+  ) {
+    const record = findPayloadByName(env, only.type.name);
+    if (record) {
+      const recordType = only.type;
+      return {
+        args: op.params.map((p) => {
+          const f = record.fields.find((x) => x.name === p.name);
+          return f
+            ? member(structuredClone(only), recordType, p.name, lowerType(f.type, env))
+            : stored(p.name);
+        }),
+        fromRecord: true,
+      };
+    }
+  }
+  if (lowered.length >= op.params.length || !callArgs.every((a) => a.name)) return undefined;
+  return {
+    args: op.params.map((p) => {
+      const i = callArgs.findIndex((a) => a.name === p.name);
+      return i >= 0 ? lowered[i]! : stored(p.name);
+    }),
+  };
 }
 
 /** `bindNamedArgs` for a call to the aggregate-local function / operation `name`. */

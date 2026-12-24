@@ -56,10 +56,9 @@ const operations = (doc: Doc) =>
   );
 
 /** Corpus models whose operation ids collide, every backend's document
- *  included: a scaffolded handler and the operation route it wraps render the
- *  same camel id (#4658).  The list ratchets: a model that stops colliding
- *  fails until its entry is removed. */
-const DUPLICATE_OPERATION_IDS: string[] = ["scaffold-handlers-or-e: closeOrder, settleOrder"];
+ *  included.  The list ratchets: a model that stops colliding fails until its
+ *  entry is removed. */
+const DUPLICATE_OPERATION_IDS: string[] = [];
 
 describe("the reference OpenAPI document", () => {
   it("is a valid, self-contained 3.1 document for every corpus model", async () => {
@@ -218,5 +217,59 @@ describe("a scaffolded create or operation route", () => {
       "application/json": { schema: { $ref: "#/components/schemas/MyOrgResponse" } },
     });
     expect(doc.components.schemas.MyOrgResponse).toMatchObject({ type: "array" });
+  });
+});
+
+describe("a route written at a workflow's own command path", () => {
+  // No `routes(of:)`, so no workflow route is derived for the written one to
+  // defer to: it is the api's only route there.
+  const source = `
+system S {
+  subdomain D {
+    context Flows has handlers {
+      aggregate Flow has crud { name: string }
+      command StartPublishFlow { flowId: Flow id }
+      workflow publish_flow {
+        create(c: StartPublishFlow) { let f = Flow.get(c.flowId) }
+      }
+    }
+  }
+  api EngineApi { route POST "/workflows/publish_flow" send Flows.StartPublishFlow }
+  storage pg { type: postgres }
+  resource st { for: Flows, kind: state, use: pg }
+  deployable d { platform: node contexts: [Flows] dataSources: [st] serves: EngineApi port: 4000 }
+}
+
+language Domain { term Flow { plural: Flows } }
+`;
+
+  it("is served and in the contract", async () => {
+    const files = await generateSystemFiles(source);
+    const doc = [...files].find(([p]) => p.endsWith("d.openapi.json"))![1];
+    expect(Object.keys((JSON.parse(doc) as Doc).paths)).toEqual(["/api/workflows/publish_flow"]);
+    const routes = [...files].find(([p]) => p.endsWith("routes.ts"))![1];
+    expect(routes).toContain('path: "/workflows/publish_flow"');
+  });
+});
+
+describe("a hand-written route", () => {
+  // The contract's own values; the served document is held to them by
+  // `test/e2e/hono-openapi-document.test.ts`.
+  it("answers a union at its declared 201 and lets a defaulted field be left out", async () => {
+    const [text] = (await documents(fixture("route-declared-answers", "node"))).values();
+    const doc = JSON.parse(text as string) as Doc;
+    const publish = doc.paths["/api/publish"]?.post as {
+      responses: Record<string, unknown>;
+      requestBody: { content: Record<string, { schema: { required: string[] } }> };
+    };
+    expect(Object.keys(publish.responses)).toContain("201");
+    expect(Object.keys(publish.responses)).not.toContain("200");
+    expect(publish.requestBody.content["application/json"]?.schema.required).toEqual(["title"]);
+    const required = (p: string) =>
+      (doc.paths[p]?.get?.parameters as { name: string; required: boolean }[])
+        .filter((x) => x.required)
+        .map((x) => x.name);
+    expect(required("/api/quote")).toEqual([]);
+    expect(required("/api/ranked")).toEqual([]);
   });
 });

@@ -69,6 +69,35 @@ describe("cross-context foreign keys", () => {
     expect(none({ sys, dep, frozen: true })).toEqual([]);
   });
 
+  it("none to a target with no table of its own", async () => {
+    // An event stream has no table, so a constraint would name a relation no
+    // migration creates.
+    const loom = await buildLoomModel(
+      withPlurals(
+        SRC.replace(
+          "aggregate Product is optimisticallyConcurrent, has crud { name: string }",
+          `aggregate Product persistedAs: eventLog {
+            name: string
+            create(name: string) { emit Listed { product: id, name: name } }
+            apply(l: Listed) { name := l.name }
+          }
+          event Listed { product: Product id, name: string }`,
+        )
+          .replace(
+            "resource os {",
+            "resource cl { for: Catalog, kind: eventLog, use: pg }\n  resource os {",
+          )
+          .replace("dataSources: [cs, os]", "dataSources: [cs, cl, os]"),
+      ),
+    );
+    const sys = loom.systems[0]!;
+    const ctxs = enrichedContexts(loom);
+    const ordering = ctxs.find((c) => c.name === "Ordering")!;
+    const order = ordering.aggregates.find((x) => x.name === "Order")!;
+    const dep = sys.deployables[0]!;
+    expect(crossContextForeignKeys(order, ordering, ctxs, { sys, dep, frozen: false })).toEqual([]);
+  });
+
   it("the schema derivation renders it schema-qualified, and the target's chain applies first", async () => {
     const reversed = SRC.replace(
       "deployable d { platform: node, contexts: [Catalog, Ordering]",

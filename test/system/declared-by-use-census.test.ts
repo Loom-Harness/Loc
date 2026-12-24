@@ -18,15 +18,17 @@ import { expectReach } from "../_helpers/census-reach.js";
 const ROOT = path.resolve(__dirname, "../..");
 
 const DECLARED_BY_USE = [
+  "src/generator/typescript/emit/value-objects.ts",
   "src/platform/hono/shared/projection-builder.ts",
   "src/platform/hono/shared/projection-query-routes-builder.ts",
+  "src/platform/hono/shared/routes-builder.ts",
   "src/platform/mock/aggregate-routes.ts",
 ];
 
 const REFUSED: Readonly<Record<string, RegExp>> = {
   "an import line under a condition or from a list":
     /(\?|:|&&|\|\||=>|\bpush\()\s*\[?\s*["'`]import (type )?[{*\w]|["'`]import (type )?[^"'`]*\$\{[^"'`]*\.(join|map|filter)\(/,
-  "a schema name spelled as text": /\$\{[^}]*\}Schema\b|\bmoneySchema\b/,
+  "a schema name spelled as text": /\$\{[^}]*\}Schema\b|(?<!\bT\.)\bmoneySchema\b/,
   "a collected list of the types the text names": /\bcollect(Used|Reachable)\w+/,
   "a search of the emitted text": /\bnew RegExp\(|\/\\b\w+(\\b|\\\()\/\w*\.test\(/,
 };
@@ -46,7 +48,7 @@ describe("emitters that declare and import by use", () => {
     expectReach("migrated emitters", DECLARED_BY_USE.length, 1);
     for (const file of DECLARED_BY_USE) {
       const src = fs.readFileSync(path.join(ROOT, file), "utf8");
-      expect(src, `${file} places no declaration slot`).toContain("tsDeclSlot(");
+      expect(src, `${file} places no slot`).toMatch(/\bts(Decl|Import)Slot\(/);
       expect(refusals(src), file).toEqual([]);
     }
   });
@@ -64,5 +66,6 @@ describe("emitters that declare and import by use", () => {
       expect(refusals(line), line).not.toEqual([]);
     }
     expect(refusals(`    'import { OpenAPIHono } from "@hono/zod-openapi";',`)).toEqual([]);
+    expect(refusals("  money: T.moneySchema,")).toEqual([]);
   });
 });

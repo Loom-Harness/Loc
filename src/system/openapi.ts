@@ -51,7 +51,7 @@ import {
   workflowInstanceRouteStatuses,
 } from "../ir/plan/read-route-status.js";
 import { contextOperations, routedPolymorphicRead } from "../ir/plan/repo-polymorphic.js";
-import { routedRequestSlot } from "../ir/plan/request-slot.js";
+import { handlerPatchedTypes, routedRequestSlot } from "../ir/plan/request-slot.js";
 import { resolveRoute } from "../ir/plan/route-handler.js";
 import { routeSuccess } from "../ir/plan/route-success.js";
 import { tenantSourceOf } from "../ir/plan/tenant-source.js";
@@ -102,11 +102,7 @@ import {
 import { joinReadFieldNames } from "../ir/util/join-read.js";
 import { mergeContexts } from "../ir/util/merge-contexts.js";
 import { isMergePatchUpdate } from "../ir/util/merge-patch.js";
-import {
-  eventStreamReadStmt,
-  pagedRunSortColumns,
-  pagedRunSortDefault,
-} from "../ir/util/paged-run.js";
+import { pagedRowRead, pagedRunSortColumns, pagedRunSortDefault } from "../ir/util/paged-run.js";
 import { wholeTableAggregates } from "../ir/util/projection-aggregate.js";
 import { responseWireFor } from "../ir/util/response-wire.js";
 import {
@@ -359,7 +355,9 @@ interface Used {
   audit: boolean;
   /** The reference of a live backend says what its server does: an absent named
    *  value is `$ref` or `null` (`docs/decisions/D-ABSENCE-MODEL.md`), and
-   *  money is a `decimal` string.  A frozen backend's reference is unchanged. */
+   *  money is a `decimal` string; a request record's defaults are filled by the
+   *  server, and a union is answered at the route's declared status.  A frozen
+   *  backend's reference is unchanged. */
   live: boolean;
   /** The deployable's server refuses a `guid` input that is no uuid, and says
    *  `format: uuid` for it (a frozen backend does neither). */
@@ -731,6 +729,10 @@ function explicitRoutes(
       const h = routed.handler;
       const paged = routedPagedRun(h);
       const slots = routedParamBindings(route, h, ctx).flatMap((b) => b.slots);
+      // A defaulted field may be left out where the server fills it (a frozen
+      // backend requires it).
+      const mustSend = (s: (typeof slots)[number]): boolean =>
+        s.type.kind !== "optional" && !(doc.used.live && s.default);
       // A parameter is named by its wire name; the raw body and a form's
       // fields and parts are the request body.
       const parameters: Schema[] = slots
@@ -738,12 +740,12 @@ function explicitRoutes(
         .map((s) => ({
           name: s.wire,
           in: s.source,
-          required: s.source === "path" || s.type.kind !== "optional",
+          required: s.source === "path" || mustSend(s),
           schema: schemaFor(s.type, "query", doc.used),
         }));
       if (paged) {
-        // An event-stream read pages oldest first by `page` / `pageSize` only.
-        const stream = eventStreamReadStmt(h) !== undefined;
+        // One row's events or trail page oldest first by `page` / `pageSize` only.
+        const stream = pagedRowRead(h) !== undefined;
         const sortColumns = pagedRunSortColumns(h, ctx);
         parameters.push(
           ...pagingParameters({
@@ -776,7 +778,7 @@ function explicitRoutes(
               ? new Set(createRequestRequiredNames(ctx.payloads, slot.aggregate))
               : request.patched
                 ? new Set<string>()
-                : new Set(body.filter((b) => b.type.kind !== "optional").map((b) => b.name));
+                : new Set(body.filter(mustSend).map((b) => b.name));
           publish(
             doc,
             name,
@@ -788,12 +790,14 @@ function explicitRoutes(
           content: json(ref(name)),
         };
       } else if (body.length > 0) {
+        // A field the handler passes on to a `patch(…)` update may be left out.
+        const patched = handlerPatchedTypes(ctx, h);
         operation.requestBody = {
           required: true,
           content: json(
             objectSchema(
-              body,
-              (n) => body.some((b) => b.name === n && b.type.kind !== "optional"),
+              body.map((b) => ({ ...b, type: patched.get(b.name) ?? b.type })),
+              (n) => !patched.has(n) && body.some((b) => b.name === n && mustSend(b)),
               "request",
               doc.used,
             ),
@@ -810,7 +814,7 @@ function explicitRoutes(
             s.source === "part" && bytesType(s.type.kind === "optional" ? s.type.inner : s.type)
               ? { type: "string", format: "binary" }
               : schemaFor(s.type, "query", doc.used);
-        const required = parts.filter((s) => s.type.kind !== "optional").map((s) => s.wire);
+        const required = parts.filter(mustSend).map((s) => s.wire);
         operation.requestBody = {
           required: true,
           content: {
@@ -848,6 +852,19 @@ function explicitRoutes(
           description: success.status === 201 ? "Created" : "OK",
           content: json(ref(name)),
         };
+      }
+      // A declared 201 moves the success answer there.  A paged read has one
+      // status, and a frozen backend answers a union at 200.
+      if (
+        success.status === 201 &&
+        success.body !== "id-object" &&
+        !paged &&
+        (h.returnType?.kind !== "union" || doc.used.live)
+      ) {
+        const { content } = (responses[200] ?? {}) as Schema;
+        delete responses[200];
+        delete responses[204];
+        responses[201] = { description: "Created", ...(content ? { content } : {}) };
       }
       const reply = routeReplyPlan(route, h, ctx);
       if (reply) {
