@@ -315,7 +315,7 @@ import { RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
 import { serviceSlug } from "../../../util/service-slug.js";
 import { UUID_WIRE_REGEX_LITERAL } from "../../../util/uuid-wire.js";
 import { emitApiClientModule } from "./adapters/api-client.js";
-import { DRIZZLE_CONNECTION_SETUP } from "./adapters/drizzle-persistence.js";
+import { DRIZZLE_CONNECTION_SETUP, drizzlePool } from "./adapters/drizzle-persistence.js";
 import { layeredStyleAdapter } from "./adapters/layered-style.js";
 import { emitPortsRuntime, portKitSource } from "./adapters/ports-runtime.js";
 import { resourceAdapterFor } from "./adapters/resource-clients.js";
@@ -3367,7 +3367,7 @@ function renderHonoBootMigrate(
     '    if (typeof code === "string" && BOOT_DB_RETRYABLE.has(code)) {',
     "      return `${code}: ${cause.message}`;",
     "    }",
-    "    if (/Connection terminated/i.test(cause.message)) return cause.message;",
+    "    if (/Connection terminated|timeout exceeded when trying to connect/i.test(cause.message)) return cause.message;",
     "  }",
     "  return undefined;",
     "}",
@@ -4077,7 +4077,7 @@ function renderProjectIndexTs(cfg: ProjectEntryConfig): string {
         `if (!process.env.${env}) {`,
         `  throw new Error("${env} is required: the connection of database '${dbase.name}'.");`,
         "}",
-        `const pool${i + 1} = new pg.Pool({ connectionString: process.env.${env} });`,
+        `const pool${i + 1} = ${drizzlePool(env)};`,
         `pool${i + 1}.on("error", (err) => {`,
         "  baseLogger.warn({",
         '    event: "db_disconnected",',

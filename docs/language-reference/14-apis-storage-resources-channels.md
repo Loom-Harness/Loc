@@ -371,9 +371,9 @@ On `platform: node`, every command a deployable with a database serves is dedupe
 | the same request | the first status and body; nothing runs again |
 | a different method, path, query or body | 422 |
 | another caller | 403 |
-| while the first is still running | 409 |
+| while the first is still running, however long that takes | 409 |
 
-A request without the header runs as usual. A 5xx answer releases the key, so a retry runs again. Keys are kept 24 hours. Because the result is stored, a command whose result carries a `sensitive(…)` field is refused (`loom.command-sensitive-result`): return the id and let the caller read the record. A frozen backend keeps the store only where another deployable calls its api.
+A request without the header runs as usual. A 5xx answer releases the key, so a retry runs again. Keys are kept at least 24 hours. A running request renews its hold on the key; if its process dies, a retry takes the key over after 30 seconds. Because the result is stored, a command whose result carries a `sensitive(…)` field is refused (`loom.command-sensitive-result`): return the id and let the caller read the record. A frozen backend keeps the store only where another deployable calls its api.
 
 ## `storage`
 
