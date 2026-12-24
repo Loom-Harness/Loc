@@ -276,7 +276,7 @@ describe("a value-object leaf is emitted as the column the schema wrote", () => 
       }`;
 
   it.each([
-    ["node", /price_amount/],
+    ["node", /schema\.\w+\.priceAmount/],
     ["node { persistence: mikroorm }", /price_amount/],
     ["python", /price_amount/],
     ["dotnet { persistence: dapper }", /sum\(price_amount\)/],

@@ -27,7 +27,7 @@ describe("elixir LiveView scaffold over a document aggregate", () => {
     const detail = files.get("api/lib/api_web/live/order_detail_live.ex")!;
     const list = files.get("api/lib/api_web/live/order_list_live.ex")!;
     expect(detail).toContain("@data.data.code");
-    expect(list).toContain("o.data.code");
+    expect(list).toContain("row.data.code");
     expect(detail).not.toMatch(/@data\.code/);
     expect(list).not.toMatch(/\bo\.code\b/);
   });

@@ -680,7 +680,7 @@ policy { allow share on Category when currentUser.role == manager }
 or(eq(schema.categories.tenantId, requireCurrentUser().operatingTenant), sql`exists (select 1 from ${schema.categoryShares} where ${and(and(and(eq(schema.categoryShares.category, schema.categories.id), eq(schema.categoryShares.tenantId, schema.categories.tenantId)), and(not(eq(schema.categoryShares.revoked, true)), and(eq(schema.categoryShares.user, requireCurrentUser().id), eq(schema.categoryShares.tenantId, requireCurrentUser().operatingTenant)))), /* CategoryShare's own read scope */)})`)
 // <api>/categoryShare.routes.ts — the share gate, then write access to the row
 if (!(currentUser.role === "manager")) throw new ForbiddenError("Forbidden: allow share on Category");
-if (!(((await new CategoryRepository(db, events).existsForCategoryShareCreate0(Ids.CategoryId(body.category), currentUser.operatingTenant, /* … */ currentUser)) !== null))) throw new ForbiddenError("Forbidden: exists Category for write as x where x.id == category && x.tenantId == currentTenant");
+if (!(((await new CategoryRepository(db, events).findWritableByIdAndTenantId(Ids.CategoryId(body.category), currentUser.operatingTenant, /* … */ currentUser)) !== null))) throw new ForbiddenError("Forbidden: exists Category for write as x where x.id == category && x.tenantId == organizationContext.org");
 ```
 ::: end
 
@@ -726,7 +726,7 @@ if (!((currentUser.isSystem === true || currentUser.permissions.includes("core.m
 
 A tenant holds one membership of a person: a partial unique index on (tenant, user) over active rows. On a database that already holds two active rows of one person in a tenant, the migration that adds the index refuses first, naming up to twenty `(tenant, user)` pairs and the total; no row is changed, so revoke all but one of each and apply it again.
 
-Beside H: `enum HStatus { invited active left revoked erased }`, `published event HInvited is tenantOwned` (carries the invited row's tenant; published, so a listener in another context — the registry's — can take it), `aggregate HErasure` (the data subject's request, shared data; its `create` emits `HUserErased`), `event HUserErased` (shared: it carries no tenant), `criterion HOfUser`, and `workflow HEraseEverywhere`, which reads the user's memberships `ignoring tenantOwned` and sends `HEraseOne` for each inside `with currentTenant = m.tenantId { … }` (its handler runs `erase()`). H also carries `derived tenant: string = tenantId` (the row's tenant on the wire), and the context gets `projection My<Registry> { tenant: <Registry> id  name: string?  role: string }` — the caller's own active memberships in every tenant, read `ignoring tenantOwned` and joined to the registry for the name — read by `queryHandler MyMemberships(): My<Registry>[]`: the tenant switcher's "Your tenants" source — which `routes` mounts tenant-less on an api that routes H's subdomain, `route GET "/me/memberships" -> Ctx.MyMemberships` (a route the author writes at that path wins); on node a signed-in caller with no membership in the operating tenant still reaches that feed and `GET /api/auth/me` (`currentUser.role` reads null there), and no other route — unless the registry rung admitted their switch into that tenant, an access-recorded entry that needs no membership (`currentUser.role` reads null, so a role gate refuses them).
+Beside H: `enum HStatus { invited active left revoked erased }`, `published event HInvited is tenantOwned` (carries the invited row's tenant; published, so a listener in another context — the registry's — can take it), `aggregate HErasure` (the data subject's request, shared data; its `create` emits `HUserErased`; its reads are refused, under either enforcement, until a `policy { read HErasure requires … }` line opens them), `event HUserErased` (shared: it carries no tenant), `criterion HOfUser`, and `workflow HEraseEverywhere`, which reads the user's memberships `ignoring tenantOwned` and sends `HEraseOne` for each inside `with currentTenant = m.tenantId { … }` (its handler runs `erase()`). H also carries `derived tenant: string = tenantId` (the row's tenant on the wire), and the context gets `projection My<Registry> { tenant: <Registry> id  name: string?  role: string }` — the caller's own active memberships in every tenant, read `ignoring tenantOwned` and joined to the registry for the name — read by `queryHandler MyMemberships(): My<Registry>[]`: the tenant switcher's "Your tenants" source — which `routes` mounts tenant-less on an api that routes H's subdomain, `route GET "/me/memberships" -> Ctx.MyMemberships` (a route the author writes at that path wins); on node a signed-in caller with no membership in the operating tenant still reaches that feed and `GET /api/auth/me` (`currentUser.role` reads null there), and no other route — unless the registry rung admitted their switch into that tenant, an access-recorded entry that needs no membership (`currentUser.role` reads null, so a role gate refuses them).
 
 **Default deny.** Every member the entry writes carries its gate, so under `enforcement: denyByDefault` the author writes only the read policy of their own aggregates:
 
@@ -890,7 +890,7 @@ api Admin {
 == node
 ```ts
 // <ctx>/dispatch.ts — dispatchLinkPartner: both rows in one transaction
-const __response = await db.transaction(async (tx) => {
+const result = await db.transaction(async (tx) => {
   await runInOrg(cmd.a, { site: "Directory" }, async (currentUser) => {
     if (!((currentUser.permissions).includes("ops.orgsLink"))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.orgsLink)");
     const ab = Partner.create({ other: cmd.b });
@@ -981,8 +981,8 @@ toWireMasked(root: Ticket, currentUser: User | null): unknown {
 ```
 ```ts
 // <api>/ticket.routes.ts — every read route projects through it
-const __maskUser = c.get("currentUser") ?? null;
-return c.json(result.map((r) => repo.toWireMasked(r, __maskUser)), 200);
+const viewer = c.get("currentUser") ?? null;
+return c.json(result.map((r) => repo.toWireMasked(r, viewer)), 200);
 ```
 == python
 ```python
@@ -1127,7 +1127,7 @@ Two diagnostics follow from the rule:
 
 `user Janitor { role: janitor }` declares a service principal: a named non-human actor. It is a member of every tenant with its catalogue role, implied by the declaration — no membership row is written and no tenant admin can remove it. Its id is derived from the system and principal names, so it is stable across boots and deployables; records name it `service:Janitor`.
 
-`with currentUser = Janitor { … }` runs a block as it, in any workflow or handler body: inside, `currentUser.role` is `janitor` and `currentUser.permissions` are that role's grants. `with currentUser = cause { … }` runs a block as the user whose request raised the event, with their membership role in the frame's tenant (a timer tick, and an event delivered from another tenant, have no cause: the block's principal holds no role and no permission). A cause with no active membership there entered the tenant by a registry rule (`allow on <Registry> when …`), or may no longer enter it: the rule is re-read under the cause's copy (id, home tenant, role, permissions — a rule on any other claim refuses). Still admitted, the block runs with no role and the cause's token permissions; refused, the block fails, and a relayed event lands in the dead letters. Neither changes the operating tenant or `causedBy`, and neither is `isSystem`.
+`with currentUser = Janitor { … }` runs a block as it, in any workflow or handler body: inside, `currentUser.role` is `janitor` and `currentUser.permissions` are that role's grants. `with currentUser = cause { … }` runs a block as the user whose request raised the event, with their membership role in the frame's tenant (a timer tick, an event delivered from another tenant, and a tenant the cause did not work in, entered with `with currentTenant`, have no cause: the block's principal holds no role and no permission). A cause with no active membership there entered the tenant by a registry rule (`allow on <Registry> when …`), or may no longer enter it: the rule is re-read under the cause's copy (id, home tenant, role, permissions — a rule on any other claim refuses). Still admitted, the block runs with no role and the cause's token permissions; refused, the block fails, and a relayed event lands in the dead letters. Neither changes the operating tenant or `causedBy`, and neither is `isSystem`.
 
 ```ddd
 roles { clerk grants [ordersRead]  janitor grants [ordersArchive] }
@@ -1206,7 +1206,7 @@ policy {
 
 ### The `with` statement
 
-`with currentTenant = <tenant id> { … }` runs its body in another tenant, in any workflow or handler body — a request frame included. Inside the block filters, stamps, gates, masks, nested calls and sends read the new tenant; the caller stays the caller (nothing becomes the system principal) and the frame keeps its `causedBy`; an event the block raises in the named tenant on behalf of another tenant reaches it carrying only the system and the sending tenant, never the user. With a membership aggregate, `currentUser.role` inside the block is the caller's membership role in the named tenant, or absent when they are no member there. The value is a tenant id (`o.id` of a registry row, `o.tenantId` of a tenant-owned row, a string or an id field). `with currentUser = …` runs a block as another principal ([Service principals](#service-principals)).
+`with currentTenant = <tenant id> { … }` runs its body in another tenant, in any workflow or handler body — a request frame included. Inside the block filters, stamps, gates, masks, nested calls and sends read the new tenant; the caller stays the caller (nothing becomes the system principal); a block a reaction enters runs as the system and keeps `causedBy` only when that person worked in the tenant entered; an event the block raises in the named tenant on behalf of another tenant reaches it carrying only the system and the sending tenant, never the user. With a membership aggregate, `currentUser.role` inside the block is the caller's membership role in the named tenant, or absent when they are no member there. The value is a tenant id (`o.id` of a registry row, `o.tenantId` of a tenant-owned row, a string or an id field). `with currentUser = …` runs a block as another principal ([Service principals](#service-principals)).
 
 ```ddd
 commandHandler RemindOrgHandler(cmd: RemindOrg): int {
@@ -1265,6 +1265,16 @@ A shared event is raised only by its timer, an operation of a shared aggregate, 
 ## `sensitive(...)` — field tagging
 
 A property carries `sensitive(tag, …)` (`pii`/`phi`/`cred`/`audited` by convention — any identifiers; multiple tags allowed) to declare it holds protected data. The tag redacts the auto-generated `inspect` form: the field prints as `<redacted>` in structural stringification, so it never lands in a log line or stack dump. It does not redact the wire, so a field a read serves must also say who reads it: `mask unless <predicate>` (redacted for every caller the predicate does not admit), or `internal` / `secret` (never served). A served tagged field with none of the three is `loom.sensitive-served-unmasked`, at every depth: in a contained part, and in a value object, where the field that holds the object can carry the protection too. Every tag is a category the field's subdomain declares in its catalogue, `subdomain HR { sensitivity { pii, phi } … }` (blocks merge); an undeclared tag is `loom.sensitive-tag-unknown`. A tagged value never reaches a log line or a span. The audit trail records it in clear, behind `policy { read AuditEntry requires … }`. A workflow routed by a tagged value — its routing key is logged — is `loom.sensitive-flow`.
+
+The rule covers every row a caller can be shown, not only an aggregate's:
+
+| Tagged field of | What to declare |
+|---|---|
+| an aggregate, a contained part, a folded projection | `mask unless …`, `internal` or `secret` |
+| an event that is pushed to browsers, read from its stream, or read as a dead letter | `internal`: folds, reactions and other deployables still get the field, and all three leave it out. `mask unless …` shows it to the callers it admits in the stream and in a dead letter, never in a push. An event none of the three shows needs nothing |
+| a workflow's state | `internal` or `secret`: its reads apply no mask |
+| a query-time projection | nothing on the column: read it through a `join` of an aggregate that masks the field, or leave it out |
+| a record or value object a handler, a workflow or an operation answers with | nothing: a record takes no `mask unless`, `internal` or `secret`, and a gate on the handler does not count as one. Leave the field out, or answer the aggregate that masks it |
 
 ```ddd
 subdomain Support {

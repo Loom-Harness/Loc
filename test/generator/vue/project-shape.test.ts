@@ -79,7 +79,7 @@ describe("vue generator — project shape", () => {
     expect(api).not.toContain("react-query");
     // Same composable surface the vueTarget's bindDataAccess expects.
     expect(api).toContain(
-      "export function useAllCustomers(query: MaybeRefOrGetter<AllQueryInput> = () => ({}))",
+      "export function useCustomerList(query: MaybeRefOrGetter<CustomerListQueryInput> = () => ({}))",
     );
     expect(api).toContain("export function useCreateCustomer()");
     expect(api).toContain("export function useDeleteCustomer()");

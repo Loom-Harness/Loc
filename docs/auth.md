@@ -116,7 +116,7 @@ escape — else `loom.default-deny-ungated` fires.  Covered:
   // orders' projection reader
   const rows = await repo.orderCard();                                         // Orders' database
   const customerByIdRead = await customersReadPort.customerByIds(rows.map((r) => r.customer));
-  const __j0_email_seen = !customerByIdRead.hidden.has("email");               // decided in the port
+  const seesCustomerEmail = !customerByIdRead.hidden.has("email");               // decided in the port
   ```
   <!-- gate: `test/fixtures/corpus/sibling-read-policy.ddd`, `test/fixtures/corpus/sibling-read-two-databases.ddd` -->
 
@@ -535,7 +535,7 @@ A `queryHandler` runs it with `Order.all(OrdersMine())`:
 // <context>/order.repository.ts (Hono)
 const ordersMineCriterion = () => eq(schema.orders.customerId, requireCurrentUser().customerId);
 
-async runFindAllByOrdersMine(page?: { offset?: number; limit?: number }): Promise<Order[]> {
+async findMine(page?: { offset?: number; limit?: number }): Promise<Order[]> {
   let query = this.db.select().from(schema.orders).where(ordersMineCriterion()).orderBy(asc(schema.orders.id)).$dynamic();
   // …
 }
@@ -868,8 +868,8 @@ if (!((currentUser.permissions).includes("ops.manage"))) throw new ForbiddenErro
 const created = Shipment.create({ reference: body.reference, quantity: body.quantity });
 
 // …and the destroy route: load (the 404 probe), gate, THEN delete
-const __loaded = await repo.getById(Ids.ShipmentId(id));
-if (!((currentUser.permissions).includes("ops.manage") && __loaded.quantity === 0)) throw new ForbiddenError("Forbidden: …");
+const existing = await repo.getById(Ids.ShipmentId(id));
+if (!((currentUser.permissions).includes("ops.manage") && existing.quantity === 0)) throw new ForbiddenError("Forbidden: …");
 await repo.delete(Ids.ShipmentId(id));
 ```
 
@@ -1236,7 +1236,7 @@ workflow touchLedgers {
 // loads its row through `getById` (the write-scope load) before the mutation
 await db.transaction(async (tx) => {
   for (const l of rows) {
-    await dispatchTouchLedgerCommand(tx, __deferred, { id: l.id });
+    await dispatchTouchLedgerCommand(tx, deferredEvents, { id: l.id });
   }
 });
 ```
@@ -1402,8 +1402,8 @@ is masked, and it descends into the containment:
 
 ```ts
 // generated (Hono) — `toWireMasked`
-for (const __m0 of (wire["comments"] ?? []) as Record<string, unknown>[]) {
-  if (!(currentUser !== null && (currentUser.role === "agent"))) __m0.internal = null;
+for (const entry of (wire["comments"] ?? []) as Record<string, unknown>[]) {
+  if (!(currentUser !== null && (currentUser.role === "agent"))) entry.internal = null;
 }
 ```
 
@@ -1465,6 +1465,7 @@ in phase ⑦:
 | a hand-written `inspect` that reads a masked field | refused (`loom.mask-flow`): every log line and exception prints it |
 | a masked state field of an event-sourced aggregate, filled from an event field without the mask | refused (`loom.mask-flow`): the event stream answers the event as declared |
 | an event that declares its own `mask unless` field, carried by a channel bound to a broker (`channelSource`) | refused (`loom.field-mask-event-broker`): it would be published in clear, and the deployable that reads the channel applies its own rules.  It is accepted when every `emit` of the event writes the field as `exposed(…)`; an event raised only by hand-written `extern` code has no `emit` to mark and stays refused.  Delivery inside one deployable is unaffected |
+| a predicate or a `sort:` over a dead letter's `payload`, when an event of the context has a hidden field | refused (`loom.mask-flow`): the field is `null` in the answer, and the database compares the event as stored.  `payload` is no `?sort=` key either |
 | a `unique (…)` key over a masked field | refused unless the create requires the mask predicate — `loom.field-mask-unique-oracle` (a 409 answers whether a guessed value exists) |
 | a query-time projection's `join` | the mask applies at the source: for a caller the predicate refuses, every `select` that reads the field (alone or inside an expression) is `null`.  A masked field of a joined aggregate's contained part is not redacted there, so reading one is refused (`loom.mask-flow`), as is a join of an aggregate whose capability `filter` compares a masked field |
 | a query-time projection's `from` source | an aggregate or a folded projection is admitted while the projection reads no masked member of it (`select`, `where`, `group by`, a `join` reference, an aggregation argument, a `derived` or `function` that reads one, or the whole row); any such read is refused (`loom.mask-flow`), naming the field, unless it is written `exposed(…)`.  The frozen backends refuse a masked source |
@@ -1499,7 +1500,7 @@ workflow CheckSsn {
 // with the inherited gate: a non-hr caller gets 403 before the query runs,
 // never a 200-or-404.
 if (!(currentUser.role === "hr")) throw new ForbiddenError("Forbidden: mask unless — the read filters Driver on a masked field");
-const d = (await drivers.runFindAllByBySsn(s, { limit: 1 }))[0] ?? null;
+const d = (await drivers.findBySsn(s, { limit: 1 }))[0] ?? null;
 ```
 
 ```ddd
@@ -2026,10 +2027,10 @@ password grant (the `demo` user) and sends it as the bearer, so
 
 ```ts
 // generated — e2e/Shop.e2e.test.ts
-const __DEV_IDP_TOKEN_URL = process.env.E2E_OIDC_TOKEN_URL ?? "http://localhost:8081/realms/shop/protocol/openid-connect/token";
+const DEV_IDP_TOKEN_URL = process.env.E2E_OIDC_TOKEN_URL ?? "http://localhost:8081/realms/shop/protocol/openid-connect/token";
 it("creates an order against api", async () => {
   const base = ENDPOINTS.api;
-  await __ensureBearer();
+  await ensureBearer();
   // …
 });
 ```
@@ -2197,7 +2198,7 @@ written as a raw scalar — the id is a distinct nominal type on three of the fi
 backends, so a bare literal does not compile:
 
 ```ts
-// node — auth/dev-stub.ts   (`type CustomerId = string & { __brand }`)
+// node — auth/dev-stub.ts   (`type CustomerId = string & { brand }`)
 customerId: Ids.CustomerId("00000000-0000-0000-0000-000000000000"),
 ```
 
@@ -2361,6 +2362,11 @@ by setting `OIDC_AUDIENCE` in compose — no `.ddd` edit, no rebuild.
 > `auth_token_rejected` at `debug` with a `reason` field (`unexpected "aud"
 > claim value`, `Audience doesn't match`, a discovery failure, …). Set
 > `LOG_LEVEL=debug` to see why a token was refused.
+>
+> **An ID token is not a credential.** The node verifier refuses a token whose
+> `typ` claim is `ID`, which is how Keycloak marks one, even when its audience
+> matches. An IdP that marks ID tokens another way, or not at all, is not covered:
+> give the api an audience of its own there.
 >
 > **The bundled dev realm mints the audience.** A literal `audience: "x"` gets an
 > audience mapper for `x`; an `env(…)` audience gets one for the realm's own
@@ -2531,6 +2537,15 @@ The handshake is hardened by default (no knobs):
   `POST /api/auth/refresh` rotates it (the cookie is overwritten with the new
   token the IdP hands back — single-use). All access/refresh tokens ride
   HttpOnly cookies; the SPA never sees the raw tokens.
+  On node, tabs that renew at the same moment share one exchange, because they
+  present the same cookie and the token is good for one. The bundled dev realm
+  of an all-node system refuses a spent token; a real IdP decides that itself.
+- **Sign-out revokes the refresh token** (node) — `/api/auth/logout` sends the
+  refresh token to the IdP's revocation endpoint (RFC 7009) when discovery names
+  one, so a copy of it cannot open a new session. Both cookies are cleared
+  whatever the IdP answers, and sign-out waits for it 2 seconds at most; a
+  failure is logged as `auth_revoke_failed`. The access token stays valid until
+  it expires, and the IdP's own session stays open.
 - **`Secure` cookies, gated on the deploy flag** — the session, refresh and
   PKCE cookies carry `Secure` (and `SameSite=Lax`, so the IdP's redirect back
   to `/callback` still carries them) unless `SECURE_TRANSPORT` is
@@ -2544,6 +2559,41 @@ The handshake is hardened by default (no knobs):
 Hono, .NET, Java/Spring, Python/FastAPI and Phoenix each emit the handshake
 with these three properties.
 <!-- gate: `test/harness/fake-oidc.test.ts` (the code-flow driver every backend's behavioural leg runs, proven against hand-written handshakes) -->
+
+### Requests from another origin's page
+
+A browser sends the session cookie whichever page started the request.
+`SameSite=Lax` keeps it off a POST from another site, but a sibling subdomain or
+another port is the same site, and CORS only decides who may read the answer. So
+a node backend with an `auth { oidc }` block answers 403 to a request that can
+change something (anything but `GET`, `HEAD` and `OPTIONS`), carries the
+`session` or `refresh` cookie, and comes from another origin's page.
+
+```bash
+# a page on https://blog.example.com, posting with the visitor's cookie
+curl -X POST https://api.example.com/api/orders/$ID/confirm \
+  -H 'Cookie: session=…' -H 'Origin: https://blog.example.com'   # 403
+```
+
+```ts
+// generated (node) — host/app.ts, ahead of the auth middleware
+app.use("*", cookieOriginGuard());
+```
+
+A request is accepted when one of these holds:
+
+- the browser says it comes from the same origin (`Sec-Fetch-Site: same-origin`);
+- its `Origin` is listed in `CORS_ORIGIN`, is the origin of `OIDC_REDIRECT_URI`,
+  or is the address the request was sent to;
+- it has neither header, so no browser sent it (`curl`, another service);
+- it carries an `Authorization: Bearer` token, which only the caller's own code
+  can add.
+
+`X-Forwarded-*` headers are not read, because a client can write them. A frontend
+on an origin of its own has to be in `CORS_ORIGIN`; the generated compose file
+lists it. `GET /api/auth/logout` stays a plain link, so another site can sign a
+visitor out.
+<!-- gate: `test/kit/node-cookie-origin.test.ts` -->
 
 ### Where a sign-in returns to
 

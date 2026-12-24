@@ -18,7 +18,8 @@ the runner's RSS.
 - **leaks** — the attack sweep over the same booted node apps: every route,
   as every caller who must not see or change what is behind it
   (`run-leaks.mjs`, `leaks/`, `known-leaks.json`; `docs/conformance.md` →
-  "The attack sweep").
+  "The attack sweep").  `LOOM_SWEEP_PERSISTENCE=mikroorm` sweeps the MikroORM
+  apps, against `known-leaks.mikroorm.json`.
 - **unit** — the generated pure-domain `*.test.ts` (from aggregate
   `test "…"` blocks). (`run.mjs`)
 - **ui** — the generated `*.ui.spec.ts` (from `test e2e "…" against

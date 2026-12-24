@@ -1,0 +1,1 @@
+d POST /api/doors/{id}/enter (input)

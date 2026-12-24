@@ -46,7 +46,7 @@ describe("a user `version` field is plain data", () => {
       expect(sql).toMatch(/"version" (INTEGER|TEXT|DECIMAL)/);
       const repo = files.get("svc/ops/release.repository.ts") ?? "";
       // The read/compare/bump names the counter, never the user's field.
-      expect(repo).toContain("const expected = expectedVersion ?? aggregate.rowVersion;");
+      expect(repo).toContain("const expected = expectedVersion ?? release.rowVersion;");
       expect(repo).toContain("rowVersion: expected + 1");
       expect(repo).not.toMatch(/\bversion: expected/);
     });

@@ -38,6 +38,9 @@
     }
   },
   "authzGate": {
+    "getById GET /api/member_erasures/{id}": "closedErasureRead",
+    "find GET /api/member_erasures": "closedErasureRead",
+    "explicitHandler GET /api/member_erasures": "closedErasureRead",
     "workflowInstances GET /api/workflows/member_erase_everywhere/instances": "macroClosedGate",
     "workflowInstances GET /api/workflows/member_erase_everywhere/instances/{id}": "macroClosedGate",
     "workflowInstances GET /api/workflows/member_founding/instances": "macroClosedGate",
@@ -75,8 +78,8 @@
   },
   "typing": {
     "ir-differs": {
-      "n": 4,
-      "why": "bare `null` literals (the membership erase operation's `email := null`, one synthesised beside it, the invite's `email != null` precondition, and the founding listener's `owner != null`): the pass types them never?, the IR's untyped null literal carries the string placeholder"
+      "n": 5,
+      "why": "bare `null` literals (the membership erase operation's `email := null`, one synthesised beside it, the invite's `email != null` precondition, and the founding listener's `owner != null`): the pass types them never?, the IR's untyped null literal carries the string placeholder; and the `== null` test of the founding rules (the registry create's `owner`, the invite's address rule)"
     },
     "unknown{no-rule}": {
       "n": 6,
