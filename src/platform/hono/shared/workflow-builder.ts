@@ -1,4 +1,5 @@
 import { OUTBOX_RELAY } from "../../../generator/_channels/delivery-policy.js";
+import { groupOperand } from "../../../generator/_expr/grouping.js";
 import {
   nodeRulePointer,
   workflowPreconditionThrowArgs,
@@ -2083,7 +2084,10 @@ function taggedEntryValue(
       // aggregate's wire projection, whose id is a plain string.
       // It is the response body, so a masked aggregate goes out redacted for
       // the ambient caller.
-      const read = `await ${repo}.getById(${T.Ids}.${leaf.arm.name}Id(String(${rendered}.id)))`;
+      // The answer is a postfix receiver: a ternary or `??` answer needs its
+      // parentheses before `.id`, or only its last arm reads the id.
+      const operand = groupOperand(rendered, leaf.value, { parent: "postfix" });
+      const read = `await ${repo}.getById(${T.Ids}.${leaf.arm.name}Id(String(${operand}.id)))`;
       const wire = masked.has(leaf.arm.name)
         ? `${repo}.toWireMasked(${read}, ${TS.requireCurrentUser}())`
         : `${repo}.toWire(${read})`;

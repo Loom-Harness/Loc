@@ -42,6 +42,33 @@ describe("a bound union arm answered by an entry point", () => {
     expect(dispatch).toContain("getById(Ids.OrderId(String(value.id)))");
   });
 
+  it("node: a ternary answer as a bound aggregate arm groups before .id", async () => {
+    const all = await generateSystemFiles(`
+system Un {
+  subdomain S {
+    context C has handlers {
+      error Gone { }
+      aggregate Employee is optimisticallyConcurrent, has crud { name: string }
+      workflow Pick {
+        create(a: Employee id, b: Employee id, first: bool): Employee or Gone {
+          let x = Employee.get(a)
+          let y = Employee.get(b)
+          return first ? x : y
+        }
+      }
+    }
+  }
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  api A has routes(of: S) { httpStatus Gone -> 410 }
+  deployable d { platform: node contexts: [C] serves: A dataSources: [st] port: 3000 }
+}
+`);
+    const text = [...all.values()].join("\n");
+    expect(text).toContain("String((first ? x : y).id)");
+    expect(text).not.toContain("String(first ? x : y.id)");
+  });
+
   it("java: a bound error reads its accessors; the own arm is re-read", async () => {
     const all = await files("java");
     const h = ending(all, "CloseOrderHandler.java");
