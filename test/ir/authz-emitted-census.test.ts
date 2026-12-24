@@ -8,6 +8,8 @@
 //        S  every read of a filtered aggregate carries every conjunct the IR
 //           applies to it and drops every conjunct an `ignoring` bypasses;
 //        G  every `requires` gate is emitted in a scope its surface names;
+//        C  (node) every act runs behind its gate, every handler runs what it
+//           owes, every scoped store narrows to its scope — read from calls;
 //        M  every masked serializer carries the mask, every raw serializer use
 //           is an audit snapshot, every audit-history entry is guarded.
 //      Each cell's findings must EQUAL its pins (both directions), and S's
@@ -64,10 +66,12 @@ import {
   type GateFact,
   gateFacts,
   gateSites,
+  isNodeVariant,
   type MaskFact,
   type MaskSweep,
   maskFacts,
   maskSweep,
+  nodeCallFindings,
   norm,
   type SweepResult,
   scopeFilterSweep,
@@ -81,6 +85,7 @@ import {
   EMITTED_FINDING_PINS,
   PIN_CLASS_CENSUS,
   R,
+  UNCALLED_READ_PINS,
   UNLOCATED_READ_PINS,
 } from "./authz-emitted-census-pins.js";
 import {
@@ -175,7 +180,13 @@ const LEAK_SHAPES = `system LeakShapes {
     }
   }
 
-  api VaultApi has routes(of: Vault)
+  // Every handler is served, so each widened read is one a request reaches.
+  api VaultApi has routes(of: Vault) {
+    route GET "/vault/everything/{c}" -> Store.Everything
+    route GET "/vault/by-code/{c}" -> Store.ByCode
+    route GET "/vault/any-tenant/{c}" -> Store.AnyTenant
+    route GET "/vault/all-tenants/{c}" -> Store.AllTenants
+  }
   storage primary { type: postgres }
   resource storeState { for: Store, kind: state, use: primary }
   resource accountsState { for: Accounts, kind: state, use: primary }
@@ -290,7 +301,13 @@ async function loadCases(): Promise<Case[]> {
 const CASES = await loadCases();
 
 type Cell =
-  | { files: Map<string, string>; gates: ReturnType<typeof gateFacts>; agg: Case["agg"] }
+  | {
+      files: Map<string, string>;
+      gates: ReturnType<typeof gateFacts>;
+      agg: Case["agg"];
+      /** The model as the deployable emits it. */
+      emitted: LoomModel;
+    }
   | { refused: string[] };
 const CELLS = new Map<string, Promise<Cell>>();
 
@@ -328,7 +345,12 @@ function cell(c: Case, v: Variant): Promise<Cell> {
       ),
     );
     const agg = c.agg.filter((a) => hosted.has(a.name));
-    return { files: v.backend === "python" ? splitPyRepositories(files) : files, gates, agg };
+    return {
+      files: v.backend === "python" ? splitPyRepositories(files) : files,
+      gates,
+      agg,
+      emitted,
+    };
   })();
   CELLS.set(key, made);
   return made.then(declare);
@@ -457,7 +479,10 @@ describe("M-T9.41 sweep S — every read of a filtered aggregate carries its con
             uncoveredReads(r.sites, ((await cell(c, v)) as { agg: Case["agg"] }).agg),
             `${c.key} × ${v.id}: IR reads the census could not LOCATE in the output — a read ` +
               "shape the locator does not know, which would otherwise drop out of the sweep",
-          ).toEqual(UNLOCATED_READ_PINS[`${c.key} × ${v.id}`] ?? []);
+          ).toEqual([
+            ...(UNLOCATED_READ_PINS[`${c.key} × ${v.id}`] ?? []),
+            ...(isNodeVariant(v.id) ? (UNCALLED_READ_PINS[c.key] ?? []) : []),
+          ]);
         },
         TIMEOUT,
       );
@@ -481,6 +506,31 @@ describe("M-T9.41 sweep G — every `requires` gate is emitted in a scope its su
               "emitter, or pin it as `gate:<surface>` in authz-emitted-census-pins.ts; a pinned " +
               "surface that is now guarded is a fixed defect: delete its pin.",
           ).toEqual(gatePinsFor(c, v));
+        },
+        TIMEOUT,
+      );
+    }
+  }
+});
+
+// Sweeps C read what the code CALLS, so only a TypeScript backend has them.  A gate
+// spelled in a function nobody calls, an act run without its gate in one body of
+// several, a store that ignores the scope it is opened with: text shows none.
+describe("M-T9.41 sweeps C — every act behind its gate, every handler complete, every store scoped (node)", () => {
+  for (const c of CASES) {
+    for (const v of VARIANTS.filter((x) => isNodeVariant(x.id))) {
+      if (!declared(c, v)) continue;
+      it(
+        `${c.key} × ${v.id}`,
+        async () => {
+          const got = await cell(c, v);
+          if ("refused" in got) return;
+          expect(
+            nodeCallFindings(got.files, got.gates, got.emitted),
+            `${c.key} × ${v.id}: A an act that runs without its gate, B a handler that leaves out ` +
+              "an act or a gate it owes, O a store that does not narrow to its scope, D a scope no " +
+              "query takes. Fix the emitter; there is no pin for these.",
+          ).toEqual([]);
         },
         TIMEOUT,
       );
