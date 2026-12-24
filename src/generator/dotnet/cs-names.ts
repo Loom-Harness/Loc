@@ -22,6 +22,7 @@
 // SQL placeholders, so they stay as written.
 // ---------------------------------------------------------------------------
 
+import { emissionSink } from "../../util/emission-sink.js";
 import { escapeCsharpIdent } from "../../util/naming.js";
 import { csCodeMask } from "./cs-code-scan.js";
 
@@ -417,7 +418,7 @@ export function spellCsMembers(
     taken.add(word);
     words.set(name, word);
   }
-  const out = new Map<string, string>();
+  const out = emissionSink("dotnet names");
   if (words.size === 0) return out;
   for (const [path, mask] of masks) {
     const src = files.get(path)!;

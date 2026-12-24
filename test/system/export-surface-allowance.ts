@@ -39,7 +39,6 @@ export const MODULE_LOCAL_ALLOWANCE: Readonly<Record<string, number>> = {
   "src/generator/dotnet/emit/event-store.ts": 1,
   "src/generator/dotnet/emit/program.ts": 1,
   "src/generator/dotnet/emit/provenance.ts": 2,
-  "src/generator/dotnet/spec-emit.ts": 1,
   "src/generator/dotnet/workflow-emit.ts": 1,
   "src/generator/elixir/adapters/resource-clients.ts": 1,
   "src/generator/elixir/api-client.ts": 1,
