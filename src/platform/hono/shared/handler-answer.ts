@@ -12,6 +12,7 @@ import { ref } from "../../../generator/_imports/symbol.js";
 import { tsNamed } from "../../../generator/_imports/ts.js";
 import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
 import { aggregateWireRef } from "../../../generator/typescript/aggregate-wire-names.js";
+import { instanceWireName } from "../../../generator/typescript/instance-wire.js";
 import { contextModules, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import {
   type AnswerEnv,
@@ -21,6 +22,7 @@ import {
   recordMembers,
 } from "../../../generator/typescript/record-wire.js";
 import { tsErrorVariantExt } from "../../../generator/typescript/wire-policy-ts.js";
+import { isWorkflowSelfType } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import { variantTag } from "../../../ir/stdlib/unions.js";
 import type {
@@ -29,6 +31,7 @@ import type {
   EnrichedBoundedContextIR,
   QueryHandlerIR,
   TypeIR,
+  WorkflowIR,
 } from "../../../ir/types/loom-ir.js";
 import { isQueryTimeProjection } from "../../../ir/types/loom-ir.js";
 import {
@@ -40,6 +43,7 @@ import { collectReachableTypes } from "../../../ir/util/reachable-types.js";
 import { responseWireFor } from "../../../ir/util/response-wire.js";
 import { isWriteOnly } from "../../../ir/util/wire-access.js";
 import { errorVariantResponse } from "../../../ir/util/wire-policy.js";
+import { commandCreateResult, commandStarts } from "../../../ir/util/workflow-command-route.js";
 import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { projectionWireName } from "./projection-builder.js";
 
@@ -50,10 +54,10 @@ const kit = (name: string): string => ref(tsNamed(NODE_MODULES.wire, name));
 /** The local holding the principal a mask is answered to. */
 export const MASK_USER = "__maskUser";
 
-function answerEnv(ctx: EnrichedBoundedContextIR): AnswerEnv {
+function answerEnv(ctx: EnrichedBoundedContextIR, home = ctx.name): AnswerEnv {
   return {
     ctx,
-    module: contextModules(ctx.name).recordWires,
+    module: contextModules(home).recordWires,
     owned: (kind, name, expr) => {
       if (kind === "aggregate") {
         const agg = ctx.aggregates.find((a) => a.name === name);
@@ -67,6 +71,8 @@ function answerEnv(ctx: EnrichedBoundedContextIR): AnswerEnv {
           ? expr
           : `${ref(tsNamed(NODE_MODULES.projections, projectionWireName({ name })))}(${expr})`;
       }
+      if (kind === "workflow")
+        return `${ref(tsNamed(NODE_MODULES.workflowWires, instanceWireName({ name })))}(${expr})`;
       throw new Error(`internal: a handler cannot answer ${kind} '${name}'`);
     },
     auditEntry: () => {
@@ -124,8 +130,10 @@ export function answered(
   t: TypeIR,
   value: string,
   ctx: EnrichedBoundedContextIR,
+  /** The context that declares the body, where `ctx` pools several. */
+  home = ctx.name,
 ): { pre: string[]; value: string } {
-  return inPlace(value, (at) => answerWire(t, at, answerEnv(ctx)));
+  return inPlace(value, (at) => answerWire(t, at, answerEnv(ctx, home)));
 }
 
 /** One page of aggregate rows. */
@@ -283,4 +291,20 @@ export function handlerAnswers(ctx: EnrichedBoundedContextIR): TypeIR[] {
   return [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])].flatMap((h) =>
     h.extern || !h.returnValue || !h.returnType || answersRaw(h) ? [] : [h.returnType],
   );
+}
+
+/** What the creates of `wf` answer, its named ones included. */
+const createAnswers = (wf: WorkflowIR): TypeIR[] =>
+  commandStarts(wf).flatMap((s) => commandCreateResult(s.wf)?.type ?? []);
+
+/** The result types of `ctx`'s workflow creates. */
+export function workflowAnswers(ctx: EnrichedBoundedContextIR): TypeIR[] {
+  return ctx.workflows.flatMap(createAnswers);
+}
+
+/** Whether a create of `wf` answers the workflow itself, alone or as an arm. */
+export function answersOwnInstance(wf: WorkflowIR): boolean {
+  return createAnswers(wf)
+    .flatMap((t) => (t.kind === "union" ? t.variants : [t]))
+    .some((v) => isWorkflowSelfType(wf, v));
 }

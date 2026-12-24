@@ -134,6 +134,7 @@ import {
   buildExternSubclassFile,
   externReexportFile,
 } from "../../../generator/typescript/extern-builder.js";
+import { renderInstanceWire } from "../../../generator/typescript/instance-wire.js";
 import {
   apiFiles,
   apiModules,
@@ -314,7 +315,7 @@ import {
   emitExternHandlerImpls,
 } from "./explicit-handlers-builder.js";
 import { buildFilesStore } from "./files-store-builder.js";
-import { handlerAnswers } from "./handler-answer.js";
+import { answersOwnInstance, handlerAnswers, workflowAnswers } from "./handler-answer.js";
 import { renderIdempotencyModule, renderIdempotencyStore } from "./idempotency-builder.js";
 import { renderInboxPurge, renderInboxStore } from "./inbox-builder.js";
 import { emitObservabilityFiles } from "./observability-builder.js";
@@ -1747,6 +1748,15 @@ export function generateTypeScriptForContexts(
       new Set(workflowNotices(merged, system.sys).map((w) => w.name)),
     );
     out.set(NODE_FILES.workflows, workflowsContent);
+    // A create that returns its own workflow answers the instance through this.
+    const instanceWires = merged.workflows
+      .filter((wf) => answersOwnInstance(wf))
+      .map((wf) => renderInstanceWire(wf, merged));
+    if (instanceWires.length > 0)
+      out.set(
+        NODE_FILES.workflowWires,
+        `// Auto-generated.  Do not edit by hand.\n${instanceWires.join("\n\n")}\n`,
+      );
     // The relay's schedule ships as kit source (`kit/node/platform/outbox`).
     if (workflowsContent.includes("export function startOutboxRelay(")) {
       out.set(outboxFile("relay-loop"), kitFile("node", outboxFile("relay-loop")));
@@ -2105,7 +2115,7 @@ export function generateTypeScriptForContexts(
     // No-op (byte-identical) for a context with none.
     emitExternHandlerImpls(ctx, out, hatchHost);
     // The serializers of the records the context's handlers answer.
-    const recordWires = renderRecordWires(handlerAnswers(ctx), ctx);
+    const recordWires = renderRecordWires([...handlerAnswers(ctx), ...workflowAnswers(ctx)], ctx);
     if (recordWires)
       out.set(
         contextFiles(ctx.name).recordWires,

@@ -1293,17 +1293,13 @@ function emitRouteHandler(
     const call = `${fn}(db, events, ${record}${start.dispatch.usesUser ? ", currentUser" : ""})`;
     if (er) {
       out.push(
-        `    const handlerResult = (await ${call}) as { type: string } & Record<string, unknown>;`,
-        ...entryErrorAnswer(er, ctx, "    ", "handlerResult"),
-        ...entrySuccessAnswer(h, ctx, success.status),
+        `    const handlerResult = await ${call};`,
+        ...refusalAnswers(er, ctx, "handlerResult"),
+        ...exit("handlerResult"),
       );
     } else if (hasReturn) {
       out.push(`    const __result = await ${call};`);
-      out.push(
-        success.body === "id-object"
-          ? `    return httpCtx.json({ id: __result as string }, ${success.status});`
-          : rawExit("__result", scalar?.ts ?? looseCast),
-      );
+      out.push(...exit(success.body === "id-object" ? answeredId("__result") : "__result"));
     } else {
       out.push(`    await ${call};`);
       out.push(answerEmptyLine(success.status));

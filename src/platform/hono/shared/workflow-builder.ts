@@ -1,7 +1,7 @@
 import { OUTBOX_RELAY } from "../../../generator/_channels/delivery-policy.js";
 import { workflowPreconditionThrowArgs } from "../../../generator/_i18n/domain-floor.js";
 import { ref } from "../../../generator/_imports/symbol.js";
-import { jsGlobal, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
+import { jsGlobal, refType, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { renderHonoLogCall, renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { requestComponentNamer } from "../../../generator/_openapi/request-component-names.js";
@@ -268,6 +268,7 @@ const wfDbType = (usingMikro: boolean): string =>
   usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof schema>`;
 
 import { spellMarkers } from "../../../generator/_imports/symbol.js";
+import { instanceWireName } from "../../../generator/typescript/instance-wire.js";
 import {
   aggregateModule,
   authModule,
@@ -278,6 +279,7 @@ import {
   resourceModule,
   routesModule,
 } from "../../../generator/typescript/layout.js";
+import { recordMembers } from "../../../generator/typescript/record-wire.js";
 import {
   DELIVERY_ENVELOPE,
   type DeliveryRow,
@@ -289,6 +291,16 @@ import {
   parkUndestinedSql,
   workflowOrderKey,
 } from "../../../ir/plan/delivery.js";
+import { isWorkflowSelfType } from "../../../ir/plan/index.js";
+import {
+  answerEmptyLine,
+  answered,
+  answerLines,
+  answersMasked,
+  MASK_USER,
+  refusalAnswers,
+  refusalType,
+} from "./handler-answer.js";
 import {
   emitWorkflowFoldHelpers,
   emitWorkflowStreamSerializers,
@@ -1361,7 +1373,7 @@ function emitWorkflowFnHelpers(wf: WorkflowIR): string[] {
 
 function emitWorkflowRoute(
   wf: WorkflowIR,
-  ctx: BoundedContextIR,
+  ctx: EnrichedBoundedContextIR,
   /** The published request-component name — resolved over the WHOLE context by
    *  `buildWorkflowsFile`, because a collision is a per-document property (F-026). */
   reqName: string,
@@ -1399,7 +1411,7 @@ function emitWorkflowRoute(
   const out: string[] = [];
   if (dispatch) {
     out.push(
-      `export async function ${dispatch.fn}(${database === undefined ? "db" : "__given"}: ${wfDbType(usingMikro)}, events: ${TT.DomainEventDispatcher}, __record: ${dispatch.recordTs}${dispatch.usesUser ? `, __currentUser?: import("${authModule("user-types")}").User` : ""}): Promise<unknown> {`,
+      `export async function ${dispatch.fn}(${database === undefined ? "db" : "__given"}: ${wfDbType(usingMikro)}, events: ${TT.DomainEventDispatcher}, __record: ${dispatch.recordTs}${dispatch.usesUser ? `, __currentUser?: import("${authModule("user-types")}").User` : ""}) {`,
     );
     if (database !== undefined) out.push(`  const db = ${ownHandle(database, "__given")};`);
   }
@@ -1583,30 +1595,26 @@ function emitWorkflowRoute(
   const repoVarByAgg = new Map(reposNeeded.map((r) => [r.aggName, handleOf(r.repoName)]));
   const bi = wrapsFrame ? "      " : "    ";
   // The result is computed where the body's lets are in scope (inside the
-  // transaction / child frame callbacks) and answered after they complete — so
+  // transaction / child frame callbacks) and serialized after they complete — so
   // a transactional workflow's value is read inside the tx and sent after
   // commit.  `!`: assigned in a callback TS's flow analysis cannot see into.
-  if (result) {
-    out.push(
-      `    let workflowResult!: ${er ? "{ type: string } & Record<string, unknown>" : commandCreateReturnsSelf(wf) ? "unknown" : workflowResultTsType(result.type)};`,
-    );
-  }
+  if (result) out.push(`    let workflowResult!: ${workflowResultTs(wf, result.type, er, ctx)};`);
   const renderValue = (e: ExprIR) =>
     renderExprWithParams(e, paramExprs, wfThis, readRepoResolver(ctx, handleOf));
   // `return this` answers the row the state is stored as.
   const selfRow =
     corrParam && codecStateFields(wf, ctx).length > 0
-      ? `((row) => (${instanceRowWire(wf, ctx, "row")}))(${stateHelper("rowOf", wf)}(state))`
-      : instanceRowWire(wf, ctx, "state");
+      ? `${stateHelper("rowOf", wf)}(state)`
+      : "state";
   const resultAssign = (ind: string): string[] =>
     er
       ? [
           ...entryResultLines(er, renderValue, ind, (leaf, rendered, pad) => [
-            `${pad}workflowResult = ${taggedEntryValue(leaf, rendered, repoVarByAgg, selfRow, maskedAggregates(ctx))};`,
+            `${pad}workflowResult = ${taggedEntryValue(leaf, rendered, repoVarByAgg, selfRow)};`,
+            // An error rolls the whole command back: it leaves the transaction by
+            // throwing the request's rollback marker.
+            ...(leaf.arm.kind === "error" ? [`${pad}throw __rollback;`] : []),
           ]),
-          // An error rolls the whole command back: leave the transaction by
-          // throwing the request's rollback marker.
-          `${ind}if (${entryErrorTest(er)}) throw __rollback;`,
         ]
       : result
         ? [
@@ -1766,7 +1774,7 @@ function emitWorkflowRoute(
         : `${bi}await __deferred.flush();`,
     ],
     // A dispatch hands an error variant back to its caller, which answers it.
-    entryErrorAnswer: () => (er && !dispatch ? entryErrorAnswer(er, ctx, "    ") : []),
+    entryErrorAnswer: () => (er && !dispatch ? refusalAnswers(er, ctx, "workflowResult") : []),
     emitDispatch: () => [dispatchWorkflowEvents("    ", routeCrossOrg.size > 0)],
   };
   if (commits && !inTx) {
@@ -1810,8 +1818,8 @@ function emitWorkflowRoute(
     }
   }
   out.push(...stateLoad(inTx ? "tx" : "db", bodyInd));
-  const answer = branchAnswer(wf.statements, result?.value);
-  const carried = carriedLetLines(answer, ctx.payloads, bodyInd);
+  const branches = branchAnswer(wf.statements, result?.value);
+  const carried = carriedLetLines(branches, ctx.payloads, bodyInd);
   out.push(...carried.head);
   const renderBody = (on: "db" | "tx", sends: SendRendering | undefined, pad: string) =>
     renderWorkflowStmtChunks(
@@ -1834,7 +1842,7 @@ function emitWorkflowRoute(
         routeCrossOrg,
         handleOf,
         undefined,
-        answer,
+        branches,
       ),
       pad,
       wf.savesAtExit,
@@ -1895,26 +1903,25 @@ function emitWorkflowRoute(
     // A failed start wrote no instance.
     out.push(er ? `    if (!(${entryErrorTest(er)})) ${announce.trim()}` : `  ${announce}`);
   }
+  const answer = result
+    ? serializedResult(result.type, er, ctx, historyContextOf(wf.name))
+    : { pre: [], value: "" };
   if (dispatch) {
     // What the start answers (`startAnswer`): the create's result, else the
     // started instance's id, else nothing.
     const a = dispatch.answer;
-    if (a.kind === "result") out.push(`    return workflowResult;`);
-    else if (a.kind === "instance-id")
+    if (a.kind === "result") {
+      if (er) out.push(`    if (${entryErrorTest(er)}) return workflowResult;`);
+      out.push(...answer.pre, `    return ${answer.value};`);
+    } else if (a.kind === "instance-id")
       out.push(`    return ${DOMAIN_NAMES.ts.binding(a.param.name)};`);
     else out.push(`    return undefined;`);
     // The route's body sits two deeper than a module function's.
     const fnBody = out.slice(1).map((l) => (l.startsWith("  ") ? l.slice(2) : l));
     return [out[0]!, ...fnBody, `}`];
   }
-  const answered =
-    split && result
-      ? `workflowResult as unknown as z.infer<typeof ${split.successName}>`
-      : result && commandCreateReturnsSelf(wf)
-        ? `workflowResult as z.infer<typeof ${SCHEMA_NAMES.instanceResponse(wf.name)}>`
-        : "workflowResult";
   out.push(
-    result ? `    return httpCtx.json(${answered}, 200);` : `    return httpCtx.body(null, 204);`,
+    ...(result ? [...answer.pre, ...answerLines(answer.value, 200)] : [answerEmptyLine(204)]),
   );
   out.push(`  },`);
   out.push(`);`);
@@ -1950,16 +1957,14 @@ export function savedRow(aggregate: string, rendered: string, repo: string): str
   return `await ${repo}.getById(${T.Ids}.${aggregate}Id(String(${rendered}.id)))`;
 }
 
-/** One answered value, tagged with the declared variant it produces: a scalar
- *  wraps `value`, a payload / error spreads its fields, an aggregate spreads
- *  its wire projection (`toWire`, read after the body's saves), and the
- *  workflow itself spreads its saved instance row. */
+/** One answered value, tagged with the declared variant it produces: a payload /
+ *  error spreads its fields, any other value sits under `value` — a scalar, the
+ *  saved row of an aggregate, or the workflow's own instance row. */
 function taggedEntryValue(
   leaf: EntryResultLeaf,
   rendered: string,
   repoVarByAgg: ReadonlyMap<string, string>,
   selfRow: string,
-  masked: ReadonlySet<string>,
 ): string {
   const tag = JSON.stringify(leaf.arm.tag);
   switch (leaf.arm.kind) {
@@ -1971,22 +1976,63 @@ function taggedEntryValue(
     case "aggregate": {
       const repo =
         repoVarByAgg.get(leaf.arm.name) ?? `${DOMAIN_NAMES.ts.stem(repositoryName(leaf.arm.name))}`;
-      // It is the response body, so a masked aggregate goes out redacted for
-      // the ambient caller.
-      const read = savedRow(leaf.arm.name, rendered, repo);
-      const wire = masked.has(leaf.arm.name)
-        ? `${repo}.toWireMasked(${read}, ${TS.requireCurrentUser}())`
-        : `${repo}.toWire(${read})`;
-      return `{ type: ${tag}, ...(${wire} as Record<string, unknown>) }`;
+      return `{ type: ${tag}, value: ${savedRow(leaf.arm.name, rendered, repo)} }`;
     }
     case "workflow":
-      return `{ type: ${tag}, ...(${selfRow} as Record<string, unknown>) }`;
+      return `{ type: ${tag}, value: ${selfRow} }`;
   }
 }
 
-/** The aggregates of `ctx` whose response wire redacts. */
-export function maskedAggregates(ctx: BoundedContextIR): ReadonlySet<string> {
-  return new Set(ctx.aggregates.filter(aggregateWireMasked).map((a) => a.name));
+/** The TypeScript type of a workflow's result before it is serialized. */
+function workflowResultTs(
+  wf: WorkflowIR,
+  t: TypeIR,
+  er: EntryResult | undefined,
+  ctx: BoundedContextIR,
+): string {
+  const self = `Parameters<typeof ${ref(tsNamed(NODE_MODULES.workflowWires, instanceWireName(wf)))}>[0]`;
+  if (!er) return isWorkflowSelfType(wf, t) ? self : renderTsType(t);
+  const variants = t.kind === "union" ? t.variants : [];
+  const successes = er.arms.flatMap((arm) => {
+    const type = `type: ${JSON.stringify(arm.tag)}`;
+    switch (arm.kind) {
+      case "error":
+        return [];
+      case "payload": {
+        const fields = ctx.payloads.find((p) => p.name === arm.name)?.fields ?? [];
+        return [`{ ${[type, ...recordMembers(fields, ctx)].join("; ")} }`];
+      }
+      case "value":
+      case "aggregate":
+      case "workflow": {
+        const v = variants.find((x) => variantTag(x) === arm.tag)!;
+        const value =
+          arm.kind === "workflow"
+            ? self
+            : arm.kind === "aggregate"
+              ? refType(tsNamed(aggregateModule(arm.name), arm.name))
+              : renderTsType(v);
+        return [`{ ${type}; value: ${value} }`];
+      }
+    }
+  });
+  return [...successes, refusalType(er, ctx)].join(" | ");
+}
+
+/** The serialized answer of `workflowResult`, its refusals answered already, and
+ *  the lines it needs ahead of it. */
+function serializedResult(
+  t: TypeIR,
+  er: EntryResult | undefined,
+  ctx: EnrichedBoundedContextIR,
+  /** The context that declares the workflow. */
+  home: string,
+): { pre: string[]; value: string } {
+  const masked = answersMasked(t, ctx);
+  return {
+    pre: masked ? [`    const ${MASK_USER} = ${TS.requireCurrentUser}();`] : [],
+    value: answered(t, "workflowResult", ctx, home).value,
+  };
 }
 
 /** Answer an expected-failure result's leaves, each through `answer`, which
@@ -2090,20 +2136,6 @@ export function entryErrorAnswer(
     out.push(`${ind}}`);
   }
   return out;
-}
-
-/** The TS type of a workflow route's declared result local — the WIRE type the
- *  200 schema publishes (a branded id is a `string` subtype, so the domain
- *  value assigns to it directly).  Only the result kinds phase ④ admits
- *  (`loom.workflow-return-type-unsupported`) reach here. */
-function workflowResultTsType(t: TypeIR): string {
-  if (t.kind === "id") return "string";
-  if (t.kind === "primitive") {
-    if (t.name === "int" || t.name === "long") return "number";
-    if (t.name === "bool") return "boolean";
-    return "string";
-  }
-  throw new Error(`internal: unsupported workflow result type '${t.kind}'. Please file a bug.`);
 }
 
 /** The instance-response Zod DTO + its list carrier for an observable

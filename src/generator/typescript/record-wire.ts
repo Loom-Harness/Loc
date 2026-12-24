@@ -179,11 +179,14 @@ function responseOwner(t: TypeIR, ctx: BoundedContextIR): TypeIR | undefined {
 }
 
 /** One arm of a union, read off the tagged value `expr` holds in memory: a
- *  scalar sits under `value`, a record's fields beside `type`. */
+ *  record's fields sit beside `type`, anything else under `value` (a row keeps
+ *  its class there). */
 function taggedArmWire(v: TypeIR, expr: string, env: AnswerEnv): string {
   return answerArm(
     v,
-    v.kind === "entity" || v.kind === "valueobject" ? expr : `${expr}.value`,
+    v.kind === "valueobject" || (v.kind === "entity" && isPayloadDeclKind(v.declKind))
+      ? expr
+      : `${expr}.value`,
     env,
   );
 }

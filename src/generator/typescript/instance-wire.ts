@@ -25,7 +25,7 @@ import { absent, present, recordWireFunction, wireType } from "./record-wire.js"
 import { wireProjectionValue } from "./repository-wire-builder.js";
 
 /** `fulfilmentInstanceWire`. */
-const instanceWireName = (wf: { name: string }): string =>
+export const instanceWireName = (wf: { name: string }): string =>
   `${DOMAIN_NAMES.ts.stem(wf.name)}InstanceWire`;
 
 /** The serializer of `wf`'s instances, or null when it keeps none.  The text
