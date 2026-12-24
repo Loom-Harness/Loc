@@ -16,7 +16,10 @@
 // caller it was opened with.  This is the one guarantee here that is not a type:
 // a type cannot see a forgotten `await` or a callback that runs later.  Nothing
 // switches the check off.
-import type { Db, SystemScope } from "./store";
+import type {
+  Db,
+  SystemScope,
+} from "./store";
 
 /** An event, and where it was raised (the auth module's `EventOrigin`). */
 export interface Raised {

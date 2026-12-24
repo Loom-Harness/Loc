@@ -114,7 +114,7 @@ function guardsOf(body: Body, calls: NodeCalls): Guard[] {
 }
 
 /** The one condition a gated create's guards may sit under. */
-const UNLESS_REACTION = 'caller.kind !== "reaction"';
+const UNLESS_REACTION = 'work.caller.kind !== "reaction"';
 
 /** What a closure run as someone else calls whom it runs for
  *  (`runAsPrincipal(…, async (currentUser) => …)`). */

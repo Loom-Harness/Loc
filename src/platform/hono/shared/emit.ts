@@ -2140,7 +2140,7 @@ export function generateTypeScriptForContexts(
   }
   // What the gates modules are written in.
   if (contexts.some((ctx) => ctx.aggregates.some((agg) => !agg.isAbstract))) {
-    for (const file of [NODE_FILES.row, NODE_FILES.gate, NODE_FILES.store])
+    for (const file of [NODE_FILES.row, NODE_FILES.gate, NODE_FILES.work, NODE_FILES.store])
       out.set(file, kitFile("node", file));
   }
   for (const ctx of contexts) {
@@ -2229,7 +2229,7 @@ export function generateTypeScriptForContexts(
         ctx.name,
         "aggregate-gates",
         agg.name,
-        renderGatesModule(agg, ctx),
+        renderGatesModule(agg, ctx, databaseOfContext(ctx.name)),
         agg.origin,
         construct,
       );

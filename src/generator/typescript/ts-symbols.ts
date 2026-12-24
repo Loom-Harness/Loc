@@ -168,6 +168,7 @@ const TS_SYM = {
   EntityManager: tsNamed("@mikro-orm/postgresql", "EntityManager"),
   Caller: tsNamed(NODE_MODULES.store, "Caller"),
   Actor: tsNamed(NODE_MODULES.row, "Actor"),
+  HandedWork: tsNamed(NODE_MODULES.work, "HandedWork"),
   Loaded: tsNamed(NODE_MODULES.row, "Loaded"),
   Changed: tsNamed(NODE_MODULES.row, "Changed"),
   Acted: tsNamed(NODE_MODULES.row, "Acted"),
@@ -177,6 +178,7 @@ const TS_SYM = {
   CreateInput: tsNamed(NODE_MODULES.row, "CreateInput"),
   ResultOf: tsNamed(NODE_MODULES.row, "ResultOf"),
   gatedAsync: tsNamed(NODE_MODULES.gate, "gatedAsync"),
+  own: tsNamed(NODE_MODULES.work, "own"),
 } as const;
 
 type Name = keyof typeof TS_SYM;

@@ -53,12 +53,10 @@ describe("runtime kit census", () => {
       // `serve()` ships when the route builders register through it (#7877); the
       // check below pins that nothing ships it.
       if (f === "platform/route.ts") continue;
-      // The row marks and the wait for a queried gate ship with the gates modules
-      // (`src/generator/typescript/gates-builder.ts`); their verbatim-copy check
-      // is below.
-      if (f === "platform/row.ts" || f === "platform/gate.ts") continue;
-      // The unit of work ships when repositories open with it (#7878, step 10).
-      if (f === "platform/work.ts") continue;
+      // The row marks, the wait for an act and the unit of work ship with the gates
+      // modules (`src/generator/typescript/gates-builder.ts`); their verbatim-copy
+      // check is below.
+      if (["row", "gate", "work"].some((n) => f === `platform/${n}.ts`)) continue;
       expect(out.get(f), `${f} is not emitted by any kit consumer`).toBe(
         readFileSync(join(root, f), "utf8"),
       );
@@ -80,7 +78,7 @@ describe("runtime kit census", () => {
       readFileSync(join(root, "platform/store.ts"), "utf8"),
     );
     expect(files.has("d/platform/route.ts")).toBe(false);
-    for (const f of ["row", "gate"])
+    for (const f of ["row", "gate", "work"])
       expect(files.get(`d/platform/${f}.ts`)).toBe(
         readFileSync(join(root, `platform/${f}.ts`), "utf8"),
       );
