@@ -34,6 +34,7 @@ import {
 } from "../util/resolve-datasource.js";
 import { isValueCollectionType, valueCollectionsFor } from "../util/value-collections.js";
 import { eventLogTable, foldedEventNames, workflowStreamType } from "./event-log.js";
+import { raisedBy } from "./row-ruled-events.js";
 import { voLeaves } from "./value-object-columns.js";
 
 /** One member on the way to a `File`; `many` when it holds a list. */
@@ -43,11 +44,13 @@ export interface FileStep {
 }
 export type FilePath = readonly FileStep[];
 
+type ValueObjectsOf = Pick<EnrichedBoundedContextIR, "valueObjects" | "siblingValueObjects">;
+
 /** The ways to a `File` inside a value of type `t`: whether the value itself is
  *  a list, and the members below it (none when the value is the file). */
 function filesInType(
   t: TypeIR,
-  ctx: EnrichedBoundedContextIR,
+  ctx: ValueObjectsOf,
   open: readonly string[] = [],
 ): { many: boolean; below: FilePath }[] {
   if (t.kind === "optional") return filesInType(t.inner, ctx, open);
@@ -67,7 +70,7 @@ function filesInType(
 
 function filesInFields(
   fields: readonly Pick<FieldIR, "name" | "type">[],
-  ctx: EnrichedBoundedContextIR,
+  ctx: ValueObjectsOf,
   open: readonly string[] = [],
 ): FilePath[] {
   return fields.flatMap((f) =>
@@ -98,6 +101,27 @@ function filesInParts(
 export function filePaths(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): FilePath[] {
   return [...filesInFields(agg.fields, ctx), ...filesInParts(agg, agg, ctx)];
 }
+
+/** Every `File` in an event the save of `agg` can send on, by event name.  An
+ *  `extern` operation is written by hand and may raise any event of its context. */
+export function raisedFilePaths(
+  agg: EnrichedAggregateIR,
+  ctx: EnrichedBoundedContextIR,
+): Record<string, FilePath[]> {
+  const raised = raisedBy(agg);
+  const any = agg.operations.some((o) => o.extern);
+  return Object.fromEntries(
+    ctx.events
+      .filter((e) => any || raised.has(e.name))
+      .map((e) => [e.name, filesInFields(e.fields, ctx)] as const)
+      .filter(([, paths]) => paths.length > 0),
+  );
+}
+
+/** Whether an event of `ctx` carries a `File`. */
+export const eventsCarryFiles = (
+  ctx: Pick<EnrichedBoundedContextIR, "events" | "valueObjects" | "siblingValueObjects">,
+): boolean => ctx.events.some((e) => filesInFields(e.fields, ctx).length > 0);
 
 /** One `File` in a stored column. */
 export interface StoredFile {
