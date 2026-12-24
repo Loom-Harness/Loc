@@ -598,7 +598,7 @@ language Domain { term Widget { plural: Widgets } term Gadget { plural: Gadgets 
     expect(cli).toContain("await runSeeds(orm.em);");
     // Boot path runs the seeds (in bootApp) after the migrations.
     expect(files.get("api/host/boot.ts")).toContain("await runSeeds(db);");
-    expect(files.get("api/host/index.ts")).toContain("await bootApp(db);");
+    expect(files.get("api/host/index.ts")).toContain("await underBootLock(() => bootApp(db));");
   });
 });
 
