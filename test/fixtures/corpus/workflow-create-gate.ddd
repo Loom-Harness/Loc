@@ -9,20 +9,24 @@ system WorkflowCreateGate {
 
   subdomain Core {
     tenancy using Org
-    context Desk has handlers {
+    context Directory has handlers {
       aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Grant is tenantOwned, optimisticallyConcurrent {
+      policy {
+        write Org requires currentUser.role == hr
+      }
+    }
+    context Desk has handlers, multitenancy {
+      aggregate Grant is optimisticallyConcurrent {
         title: string
         create(title: string) requires currentUser.role == hr { title := title }
       }
-      aggregate Badge is tenantOwned, optimisticallyConcurrent {
+      aggregate Badge is optimisticallyConcurrent {
         title: string
         create(title: string) { title := title }
       }
       policy {
-        write Org requires currentUser.role == hr
         write Badge requires currentUser.role == hr
       }
       workflow Granting {
@@ -42,11 +46,12 @@ system WorkflowCreateGate {
 
   api DeskApi has routes(of: Core)
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
   resource deskState { for: Desk, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Desk]
-    dataSources: [deskState]
+    contexts: [Directory, Desk]
+    dataSources: [directoryState, deskState]
     serves: DeskApi
     port: 4000
     auth: required
