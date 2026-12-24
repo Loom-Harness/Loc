@@ -129,30 +129,21 @@ export function refAdmissionLines(
   refs.forEach((r, i) => {
     const target = ctx.aggregates.find((a) => a.name === r.target)!;
     const values = referencedIdsLocal(r.field, i);
+    const table = `schema.${repoTableName(target, ctx)}`;
     const held = `__held__${i}`;
     const fresh = `__fresh__${i}`;
-    if (throughRepository(target)) {
-      out.push(
-        ...repositoryProbe(
-          target,
-          "tx",
-          { values, held, fresh, heldLines: drizzleHeldLines(r, agg, ctx, "tx", held, "        ") },
-          valuesExpr(r),
-          [],
-          "      ",
-        ),
-      );
-      return;
-    }
-    const table = `schema.${repoTableName(target, ctx)}`;
     out.push(
       `      const ${values} = ${valuesExpr(r)};`,
       `      if (${values}.length > 0) {`,
       ...drizzleHeldLines(r, agg, ctx, "tx", held, "        "),
       `        const ${fresh} = ${values}.filter((v) => !${held}.has(v));`,
       `        if (${fresh}.length > 0) {`,
-      `          const found = await tx.select({ id: ${table}.id }).from(${table}).where(and(inArray(${table}.id, ${fresh}), ${drizzleScopeFnName(target)}()));`,
-      `          if (new ${jsGlobal("Set")}(found.map((row) => row.id as string)).size !== new ${jsGlobal("Set")}(${fresh}).size) throw ${REFUSE}();`,
+      ...(throughRepository(target)
+        ? repositoryProbe(target, "tx", fresh, "          ")
+        : [
+            `          const found = await tx.select({ id: ${table}.id }).from(${table}).where(and(inArray(${table}.id, ${fresh}), ${drizzleScopeFnName(target)}()));`,
+            `          if (new ${jsGlobal("Set")}(found.map((row) => row.id as string)).size !== new ${jsGlobal("Set")}(${fresh}).size) throw ${REFUSE}();`,
+          ]),
       `        }`,
       `      }`,
     );
@@ -161,25 +152,6 @@ export function refAdmissionLines(
     const values = referencedIdsLocal(ref.field, i, true);
     const held = `__held__0${i}`;
     const fresh = `__fresh__0${i}`;
-    if (throughRepository(target)) {
-      const gate = foreignGateLines(ref, target, "          ");
-      out.push(
-        ...repositoryProbe(
-          target,
-          "tx",
-          {
-            values,
-            held,
-            fresh,
-            heldLines: drizzleHeldLines(ref, agg, ctx, "tx", held, "        "),
-          },
-          valuesExpr(ref),
-          gate,
-          "      ",
-        ),
-      );
-      return;
-    }
     const table = `schema.${repoTableName(target, producer)}`;
     const scope = hasTenantRegistry(target) ? undefined : drizzleScopeCall(target, producer);
     const where = scope
@@ -192,8 +164,12 @@ export function refAdmissionLines(
       `        const ${fresh} = ${values}.filter((v) => !${held}.has(v));`,
       `        if (${fresh}.length > 0) {`,
       ...foreignGateLines(ref, target, "          "),
-      `          const found = await tx.select({ id: ${table}.id }).from(${table}).where(${where});`,
-      `          if (new ${jsGlobal("Set")}(found.map((row) => row.id as string)).size !== new ${jsGlobal("Set")}(${fresh}).size) throw ${REFUSE}();`,
+      ...(throughRepository(target)
+        ? repositoryProbe(target, "tx", fresh, "          ")
+        : [
+            `          const found = await tx.select({ id: ${table}.id }).from(${table}).where(${where});`,
+            `          if (new ${jsGlobal("Set")}(found.map((row) => row.id as string)).size !== new ${jsGlobal("Set")}(${fresh}).size) throw ${REFUSE}();`,
+          ]),
       `        }`,
       `      }`,
     );
@@ -347,38 +323,14 @@ export function refPortLines(
 const throughRepository = (target: AggregateIR): boolean =>
   byIdThroughRepository(target, admitsByExistence(target));
 
-/** A probe of a target its repository reads: the ids it answers, on the save's
- *  own transaction.  A read raises no event, so it gets the dispatcher that
- *  drops them.  An id the stored row holds already is not asked about, as in a
- *  probe of a table. */
-function repositoryProbe(
-  target: AggregateIR,
-  handle: string,
-  local: {
-    readonly values: string;
-    readonly held: string;
-    readonly fresh: string;
-    /** `const <held> = …` (`drizzleHeldLines`, `mikroHeldLines`). */
-    readonly heldLines: readonly string[];
-  },
-  read: string,
-  gate: readonly string[],
-  pad: string,
-): string[] {
-  const set = jsGlobal("Set");
-  const { values, held, fresh } = local;
+/** The check of `ids` against a target its repository reads: the ids it answers,
+ *  on the save's own transaction.  A read raises no event, so it gets the
+ *  dispatcher that drops them. */
+function repositoryProbe(target: AggregateIR, handle: string, ids: string, pad: string): string[] {
   return [
-    `${pad}const ${values} = ${read};`,
-    `${pad}if (${values}.length > 0) {`,
-    ...local.heldLines,
-    `${pad}  const ${fresh} = ${values}.filter((v) => !${held}.has(v));`,
-    `${pad}  if (${fresh}.length > 0) {`,
-    ...gate,
-    `${pad}    const wanted = [...new ${set}(${fresh})].map((id) => ${T.Ids}.${target.name}Id(id));`,
-    `${pad}    const found = await new ${repositoryClass(target.name)}(${handle}, ${T.NoopDomainEventDispatcher}).findManyByIds(wanted);`,
-    `${pad}    if (found.length !== wanted.length) throw ${REFUSE}();`,
-    `${pad}  }`,
-    `${pad}}`,
+    `${pad}const wanted = [...new ${jsGlobal("Set")}(${ids})].map((id) => ${T.Ids}.${target.name}Id(id));`,
+    `${pad}const found = await new ${repositoryClass(target.name)}(${handle}, ${T.NoopDomainEventDispatcher}).findManyByIds(wanted);`,
+    `${pad}if (found.length !== wanted.length) throw ${REFUSE}();`,
   ];
 }
 
@@ -430,30 +382,21 @@ export function mikroRefAdmissionLines(
   const out: string[] = [];
   admittedReferences(agg, ctx.aggregates).forEach((r, i) => {
     const values = referencedIdsLocal(r.field, i);
+    const target = ctx.aggregates.find((a) => a.name === r.target)!;
     const held = `__held__${i}`;
     const fresh = `__fresh__${i}`;
-    const own = ctx.aggregates.find((a) => a.name === r.target)!;
-    if (throughRepository(own)) {
-      out.push(
-        ...repositoryProbe(
-          own,
-          "em",
-          { values, held, fresh, heldLines: mikroHeldLines(r, agg, held, "      ") },
-          valuesExpr(r),
-          [],
-          "    ",
-        ),
-      );
-      return;
-    }
     out.push(
       `    const ${values} = ${valuesExpr(r)};`,
       `    if (${values}.length > 0) {`,
       ...mikroHeldLines(r, agg, held, "      "),
       `      const ${fresh} = ${values}.filter((v) => !${held}.has(v));`,
       `      if (${fresh}.length > 0) {`,
-      `        const found = await em.count(${rowRef(rowClassOf(r.target))}, { id: { $in: [...new ${jsGlobal("Set")}(${fresh})] } });`,
-      `        if (found !== new ${jsGlobal("Set")}(${fresh}).size) throw ${REFUSE}();`,
+      ...(throughRepository(target)
+        ? repositoryProbe(target, "em", fresh, "        ")
+        : [
+            `        const found = await em.count(${rowRef(rowClassOf(r.target))}, { id: { $in: [...new ${jsGlobal("Set")}(${fresh})] } });`,
+            `        if (found !== new ${jsGlobal("Set")}(${fresh}).size) throw ${REFUSE}();`,
+          ]),
       `      }`,
       `    }`,
     );
@@ -462,20 +405,6 @@ export function mikroRefAdmissionLines(
     const values = referencedIdsLocal(ref.field, i, true);
     const held = `__held__0${i}`;
     const fresh = `__fresh__0${i}`;
-    if (throughRepository(target)) {
-      const gate = foreignGateLines(ref, target, "        ");
-      out.push(
-        ...repositoryProbe(
-          target,
-          "em",
-          { values, held, fresh, heldLines: mikroHeldLines(ref, agg, held, "      ") },
-          valuesExpr(ref),
-          gate,
-          "    ",
-        ),
-      );
-      return;
-    }
     out.push(
       `    const ${values} = ${valuesExpr(ref)};`,
       `    if (${values}.length > 0) {`,
@@ -483,8 +412,12 @@ export function mikroRefAdmissionLines(
       `      const ${fresh} = ${values}.filter((v) => !${held}.has(v));`,
       `      if (${fresh}.length > 0) {`,
       ...foreignGateLines(ref, target, "        "),
-      `        const found = await em.count(${rowRef(rowClassOf(ref.target))}, { id: { $in: [...new ${jsGlobal("Set")}(${fresh})] } }${hasTenantRegistry(target) ? ", { filters: false }" : ""});`,
-      `        if (found !== new ${jsGlobal("Set")}(${fresh}).size) throw ${REFUSE}();`,
+      ...(throughRepository(target)
+        ? repositoryProbe(target, "em", fresh, "        ")
+        : [
+            `        const found = await em.count(${rowRef(rowClassOf(ref.target))}, { id: { $in: [...new ${jsGlobal("Set")}(${fresh})] } }${hasTenantRegistry(target) ? ", { filters: false }" : ""});`,
+            `        if (found !== new ${jsGlobal("Set")}(${fresh}).size) throw ${REFUSE}();`,
+          ]),
       `      }`,
       `    }`,
     );

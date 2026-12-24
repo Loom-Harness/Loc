@@ -1068,7 +1068,8 @@ function emitRouteHandler(
     : undefined;
   const instanceSchema =
     instanceResp && (instanceRead!.read.op === "all" ? `z.array(${instanceResp})` : instanceResp);
-  const looseBodySchema = instanceSchema ?? (answersList ? "z.array(z.unknown())" : "z.unknown()");
+  const looseList = `z.array(z.unknown())${h.returnType?.kind === "optional" ? ".nullable()" : ""}`;
+  const looseBodySchema = instanceSchema ?? (answersList ? looseList : "z.unknown()");
   // The answer's static type must fit the declared schema: an array schema
   // takes `unknown[]`, not `unknown`.
   const looseCast = instanceResp
