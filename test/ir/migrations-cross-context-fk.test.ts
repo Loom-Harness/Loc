@@ -76,7 +76,7 @@ describe("cross-context foreign-key steps", () => {
     expect(() =>
       applyDestructivePolicy(add, base, { allowDestructive: false, module: "Ordering" }),
     ).toThrow(
-      /ordering\.order_lines\.product -> catalog\.products[^]*SELECT \* FROM "ordering"\."order_lines" WHERE "product" NOT IN \(SELECT "id" FROM "catalog"\."products"\);[^]*sql before "UPDATE ordering\.order_lines SET product = /,
+      /ordering\.order_lines\.product -> catalog\.products[\s\S]*SELECT \* FROM "ordering"\."order_lines" WHERE "product" NOT IN \(SELECT "id" FROM "catalog"\."products"\);[\s\S]*sql before "UPDATE ordering\.order_lines SET product = /,
     );
   });
 

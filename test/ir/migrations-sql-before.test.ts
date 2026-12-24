@@ -204,7 +204,7 @@ describe("loom.migration-unique-on-existing-table (B-20b)", () => {
   it("a refused type change names the column, lists the values that do not cast and shows the fix", async () => {
     const base = await v1Baseline();
     await expect(evolve(src({}).replace("number: string", "number: int"), base)).rejects.toThrow(
-      /accounts\.number TYPE INTEGER \(was TEXT\)[^]*SELECT \* FROM "accounts" WHERE NOT pg_input_is_valid\("number"::text, 'INTEGER'\);[^]*sql before "UPDATE accounts SET number = /,
+      /accounts\.number TYPE INTEGER \(was TEXT\)[\s\S]*SELECT \* FROM "accounts" WHERE NOT pg_input_is_valid\("number"::text, 'INTEGER'\);[\s\S]*sql before "UPDATE accounts SET number = /,
     );
   });
 
