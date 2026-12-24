@@ -60,6 +60,7 @@ const TS_SYM = {
   registerOidcVerifier: tsNamed(authModule("oidc"), "registerOidcVerifier"),
   registerDevStubVerifier: tsNamed(authModule("dev-stub"), "registerDevStubVerifier"),
   devStubClaims: tsNamed(authModule("dev-stub"), "devStubClaims"),
+  cookieOriginGuard: tsNamed(authModule("cookie-origin"), "cookieOriginGuard"),
   runAsUser: tsNamed(authModule("middleware"), "runAsUser"),
   User: tsNamed(authModule("user-types"), "User"),
   actAsUser: tsNamed(authModule("middleware"), "actAsUser"),

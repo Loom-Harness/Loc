@@ -145,7 +145,10 @@ A marker is visible to a caller as soon as one row he may read carries it in a f
 ```bash
 cd test/behavioral && npm ci && node run-leaks.mjs            # every corpus fixture and example, on node
 node run-leaks.mjs field-mask path/to/model.ddd               # by name or file, listing what was not reached
+DATABASE_URL=postgres://… LOOM_SWEEP_PERSISTENCE=mikroorm node run-leaks.mjs   # the same apps on MikroORM
 ```
+
+MikroORM's driver needs a real Postgres, so that run creates a database per app on the server `DATABASE_URL` names, whose user must be a superuser, and drops it afterwards. Its lists are its own, `known-leaks.mikroorm.json` and `not-reached.mikroorm/`, because the adapter refuses some models the default one renders. A refused model is counted as skipped, and only the default run covers it.
 
 `ddd conform` runs the same sweep after its probes, against the server it judges, and a finding fails the gate:
 
