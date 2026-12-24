@@ -175,6 +175,8 @@ export interface MacroFacts {
   userIdType?: TypeRef;
   /** The names of the `user { … }` block's fields. */
   userFields?: ReadonlySet<string>;
+  /** The names of the `roles { }` catalogue, in declaration order. */
+  roles?: readonly string[];
   /** The aggregate the tenancy block's `partnership using` entry binds: its
    *  rows link tenants. */
   partnership?: string;
