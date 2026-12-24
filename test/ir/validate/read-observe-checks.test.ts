@@ -150,6 +150,35 @@ describe("a disclosure no record can name", () => {
     }
   });
 
+  it("a part answered by itself, when it does not hold whom or what it is about", async () => {
+    const alone = async (part: string, returns = "NoteLine", visit = ctx) =>
+      (
+        await errors({
+          ctx: visit,
+          members: `entity NoteLine { ${part} }  contains lines: NoteLine[]`,
+          context: `queryHandler Lines(v: Visit id): ${returns}Response[] {
+            let o = Visit.get(v)
+            return ${returns === "NoteLine" ? "o.lines" : "o.lines.first().bits"}
+          }`,
+        })
+      )
+        .filter((e) => e.code === UNNAMED)
+        .map((e) => e.message);
+    const ofVisit = `text: string sensitive(phi) of patient ${MASK}`;
+    const [message] = await alone(ofVisit);
+    expect(message).toMatch(/Answer the Visit, or put the reference its `of` names on NoteLine/);
+    // The part holds the reference, or is about the row it belongs to.
+    expect(await alone(`about: Patient id  text: string sensitive(phi) of about ${MASK}`)).toEqual(
+      [],
+    );
+    expect(await alone(`text: string sensitive(phi) of this ${MASK}`)).toEqual([]);
+    // Nobody records the reads.
+    expect(await alone(ofVisit, "NoteLine", "")).toEqual([]);
+    // A part inside a part cannot name the visit.
+    const nested = "contains bits: Bit[] }  entity Bit { mark: string";
+    expect((await alone(nested, "Bit", "is readAudited"))[0]).toMatch(/the Visit it is inside/);
+  });
+
   it("a copy in a handler's answer, exposed or behind the mask's own gate", async () => {
     const handler = (gate: string, value: string) => `
       response Note { text: string }

@@ -447,6 +447,22 @@ Validation, besides the body rules above:
 - `of <field>` names an `X id` field of the same row → `loom.disclosure-subject-field`;
 - it leaves in a row that can be named, so neither in a grouped projection nor as a value of its own in a handler's answer, `exposed(…)` or not, nor in a contained part answered without its aggregate when the part cannot name the row or the person → `loom.disclosure-unnamed`.
 
+The last one, refused: `text` is about the visit's patient, and a `Finding` alone does not hold that reference.
+
+```ddd
+aggregate Visit is readAudited has crud {
+  patient: Patient id
+  entity Finding { text: string sensitive(phi) of patient mask unless currentUser.role == medic }
+  contains findings: Finding[]
+}
+queryHandler Findings(visit: Visit id): FindingResponse[] {   // loom.disclosure-unnamed
+  let v = Visit.get(visit)
+  return v.findings
+}
+```
+
+Answer the `Visit`, or put the reference on the part (`about: Patient id`, `sensitive(phi) of about`). A part inside another part cannot name its aggregate, so its reads are recorded only as part of the aggregate's.
+
 ## `appendOnly` — rows written once
 
 `is appendOnly` is prelude source, `capability appendOnly { precondition onUpdate, onDelete false else Immutable }`: the row is written at create and never changed or deleted. The plan reads the constant `false` as a fact (no capability-name check), so a hand-written `precondition onUpdate false` behaves the same.

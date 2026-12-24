@@ -62,7 +62,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `joinsTenancy` with its registry (absent on a context that writes no
   // `has multitenancy`, or names none), and a context's own `readObservers`
   // (absent when it declares none).
-  "context.ts": 34,
+  "context.ts": 35,
 
   // Kept: a binding's per-kind knobs (absent = not declared, which the
   // capability check tells apart from a declared knob), a frontend's target /

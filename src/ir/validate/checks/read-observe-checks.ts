@@ -210,8 +210,9 @@ export function validateDisclosures(sys: SystemIR, diags: LoomDiagnostic[]): voi
             root: root.name,
             lacks:
               lacks === "row"
-                ? `the ${root.name}`
+                ? `the ${root.name} it is inside`
                 : `whose data '${lacks.owner}.${lacks.field}' is`,
+            fix: lacks === "row" ? "" : `, or put the reference its \`of\` names on ${part.name}`,
           }),
           `${ctx.name}/${handler}`,
         );

@@ -51,8 +51,9 @@ export const messages = {
     part: unknown;
     root: unknown;
     lacks: unknown;
+    fix: unknown;
   }) =>
-    `${p.handler} answers ${p.part} by itself, and reads of ${p.root} are recorded: from the part alone the record cannot name ${p.lacks}. Answer the ${p.root}.`,
+    `${p.handler} answers ${p.part} by itself, and reads of ${p.root} are recorded: from the part alone the record cannot name ${p.lacks}. Answer the ${p.root}${p.fix}.`,
   "loom.observe-persistence-unsupported": (p: { aggregate: unknown; deployable: unknown }) =>
     `${p.aggregate}: an \`observe\` member is rendered on the drizzle save only, and deployable '${p.deployable}' uses \`persistence: mikroorm\`.`,
   "loom.observe-persistence-unsupported#read": (p: { context: unknown; deployable: unknown }) =>

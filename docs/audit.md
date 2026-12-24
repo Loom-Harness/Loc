@@ -76,7 +76,13 @@ sensitive values were shown, in the same store (kinds `read` and `disclosure`).
 The entries are written before the answer goes out, in one statement, and a read
 whose entries cannot be written answers 500. A `persistence: mikroorm`
 deployable renders neither and refuses both
-(`loom.observe-persistence-unsupported`). See
+(`loom.observe-persistence-unsupported`).
+
+A list pays for each row it serves. Measured on one machine with a local
+PostgreSQL 16, a 50-row page with one tagged field per row went from a median of
+1.6 ms to 7.8 ms (500 sequential requests, three runs): 50 `read` and 50
+`disclosure` entries in one `INSERT`. The trail grows by as many rows on every
+request, so weigh `is readAudited` on an aggregate whose list is polled. See
 [the read join points](language-reference/11-capabilities-filters-stamps.md#observe-onread--ondisclose--what-an-answer-serves).
 
 ### Frozen backends

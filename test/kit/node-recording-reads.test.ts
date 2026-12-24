@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   bySubject,
   type Disclosed,
+  heldRows,
   type ReadsAt,
   type Recorder,
   recordingReads,
@@ -51,7 +52,11 @@ describe("a recorded read", () => {
   it("answers nothing when the record fails, and records nothing when the read does", async () => {
     const fails: Recorder = () => Promise.reject(new Error("no room"));
     const read = async (served: ServedRows) => served.add(fails, row("1"));
-    await expect(recordingReads(at, "R", read)).rejects.toThrow("no room");
+    // An internal error whatever the recorder raised, which stays as its cause.
+    await expect(recordingReads(at, "R", read)).rejects.toMatchObject({
+      message: "the read R was not recorded",
+      cause: { message: "no room" },
+    });
     const { calls, write } = recorder();
     const refused = recordingReads(at, "R", async (served) => {
       served.add(write, row("1"));
@@ -86,8 +91,31 @@ describe("a recorded read", () => {
   it("cannot be made by hand", async () => {
     const { write } = recorder();
     const read = async (served: ServedRows) => served.add(write, row("1"));
+    const made = { add: () => {}, addAll: () => {}, record: () => Promise.resolve() };
+    // The claim is the next line's type error; at run time the double takes the row.
     // @ts-expect-error only `recordingReads` hands one out
-    await read({ add: () => {}, record: () => Promise.resolve() });
+    expect(await read(made)).toBeUndefined();
+  });
+});
+
+describe("rows held until their reader knows whether it answers them", () => {
+  const held = (write: Recorder) =>
+    heldRows((served) => {
+      served.add(write, row("1"));
+      return ["one"];
+    });
+
+  it("are recorded by the answer that takes them", async () => {
+    const { calls, write } = recorder();
+    const answer = await recordingReads(at, "R", async (served) => held(write).answer(served));
+    expect(answer).toEqual(["one"]);
+    expect(calls).toEqual([{ at, name: "R", rows: [row("1")] }]);
+  });
+
+  it("leave nothing when a body only computes on them", async () => {
+    const { calls, write } = recorder();
+    expect(await recordingReads(at, "R", async () => held(write).unanswered().length)).toBe(1);
+    expect(calls).toEqual([]);
   });
 });
 
