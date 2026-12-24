@@ -11,6 +11,7 @@ import {
 import { PG_FOREIGN_KEY_VIOLATION } from "../../../generator/_persistence/pg-sqlstate.js";
 import type { OpFragment } from "../../../generator/typescript/emit/aggregate.js";
 import { MIKRO_OUTBOX_ROW_CLASS } from "../../../generator/typescript/emit/mikroorm.js";
+import { indexRowTooLargeArm } from "../../../generator/typescript/index-row-arm.js";
 import {
   aggregateModule,
   authModule,
@@ -649,6 +650,7 @@ export function buildWorkflowsFile(
     `    if (err instanceof ${T.ExternHandlerError}) { ${renderHonoLogCall("externHandlerThrew", "aggregate: err.aggName, op: err.opName, error: err.message")} return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: traceId }); }`,
   );
   body.push(
+    ...indexRowTooLargeArm(""),
     // FRAMEWORK fault, not a domain one — hono raises `HTTPException` for the
     // faults it detects itself (a malformed JSON body is the common one, at
     // 400).  Without this arm it falls past every domain check into the
