@@ -60,6 +60,36 @@
       "app": "tenant-source-rung/d",
       "finding": "tenancy read Member GET /api/access_records",
       "why": "an access record names who entered the tenant, here a member of the other one (docs/tenancy.md)"
+    },
+    {
+      "app": "row-rules-ignoring/d",
+      "finding": "reference write Refund.order POST /api/refunds",
+      "why": "`Refund.order` is `unchecked`: a refund may name an order its writer cannot read"
+    },
+    {
+      "app": "row-rules-ignoring/d",
+      "finding": "tenancy read Memo GET /api/memos/anywhere",
+      "why": "the handler reads `ignoring tenantOwned`, and the `admin` rule admits every row"
+    },
+    {
+      "app": "row-rules-ignoring/d",
+      "finding": "tenancy read Order GET /api/memos/anywhere",
+      "why": "the memo's creator id, who also created the order; the handler reads `ignoring tenantOwned`, and the `admin` rule admits every row"
+    },
+    {
+      "app": "row-rules-ignoring/d",
+      "finding": "tenancy read Order GET /api/orders/anywhere",
+      "why": "the handler reads `ignoring tenantOwned`, and the `admin` rule admits every row"
+    },
+    {
+      "app": "row-rules-ignoring/d",
+      "finding": "tenancy read Order GET /api/orders/unfiltered",
+      "why": "the handler reads `ignoring *`, and the `admin` rule admits every row"
+    },
+    {
+      "app": "row-rules-ignoring-stream/d",
+      "finding": "tenancy read Entry GET /api/entries/anywhere",
+      "why": "the handler reads `ignoring tenantOwned`, and the `admin` rule admits every row"
     }
   ],
   "refused": [

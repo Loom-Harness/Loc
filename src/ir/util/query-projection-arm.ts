@@ -59,6 +59,7 @@ import { groupedAggregates, wholeTableAggregates } from "./projection-aggregate.
 import { resolveProjectionColumn, sourceMemberChain } from "./projection-column.js";
 import { projectionSourceAggregate } from "./projection-source.js";
 import { effectiveSavingShape, resolveDataSourceConfig } from "./resolve-datasource.js";
+import { TENANT_OWNED_CAPABILITY } from "./tenant-stance.js";
 import { walkExprDeep } from "./walk.js";
 
 /** The emission shape a query-time projection takes.  The order of the checks
@@ -248,8 +249,13 @@ function sourceHome(
  *  or an aggregate with no filtering capability at all — is not gated. */
 export function unappliedCapabilityFilters(proj: ProjectionIR, agg: EnrichedAggregateIR): string[] {
   const q = proj.query;
-  if (q?.bypassAll) return [];
   const bypassed = new Set(q?.bypassCaps ?? []);
+  // The caller's reach stays under any `ignoring` (`AggregateIR.rowScopeSplit`).
+  const reach =
+    agg.rowScopeSplit?.read && (q?.bypassAll || bypassed.has(TENANT_OWNED_CAPABILITY))
+      ? [`the 'allow … when' rules on '${agg.name}'`]
+      : [];
+  if (q?.bypassAll) return reach;
   const origins = agg.contextFilterOrigins ?? [];
   const out: string[] = [];
   const seen = new Set<string>();
@@ -261,5 +267,5 @@ export function unappliedCapabilityFilters(proj: ProjectionIR, agg: EnrichedAggr
     seen.add(label);
     out.push(label);
   });
-  return out;
+  return [...out, ...reach];
 }
