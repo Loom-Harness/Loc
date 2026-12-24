@@ -67,7 +67,11 @@ import {
   isValueObject,
   type TemplateStr,
 } from "../../language/generated/ast.js";
-import { type ModelTextIndex, resolveModelText } from "../../language/model-text.js";
+import {
+  contextsReadBy,
+  type ModelTextIndex,
+  resolveModelText,
+} from "../../language/model-text.js";
 import { moneyLiteralText } from "../../language/money-literal.js";
 import { requiresGateExprs } from "../../language/op-gate-params.js";
 import {
@@ -210,10 +214,13 @@ export function setAmbientEnumIndex(index: ReadonlyMap<string, readonly string[]
 // `ambientEnumIndex`).  The validator resolves through the SAME
 // `src/language/model-text.ts`, so a path it accepted lowers to the key it
 // checked.
-let modelTextIndex: ModelTextIndex = new Map();
+let modelTextIndex: { index: ModelTextIndex; roots: readonly AstNode[] } = {
+  index: new Map(),
+  roots: [],
+};
 
-export function setModelTextIndex(index: ModelTextIndex): void {
-  modelTextIndex = index;
+export function setModelTextIndex(index: ModelTextIndex, roots: readonly AstNode[]): void {
+  modelTextIndex = { index, roots };
 }
 
 // Project-global index of TOP-LEVEL (ambient) helper `function`s, name →
@@ -1778,7 +1785,9 @@ function lowerExprInner(expr: Expression | undefined, env: Env): ExprIR {
   if (isNullLit(expr)) return lit("null", "null");
   if (isNowExpr(expr)) return lit("now", "now");
   if (isModelText(expr)) {
-    const r = resolveModelText(expr.kind ?? "label", expr.path, modelTextIndex);
+    const r = resolveModelText(expr.kind ?? "label", expr.path, modelTextIndex.index, () =>
+      contextsReadBy(expr, modelTextIndex.roots),
+    );
     // An unresolved path is already a `loom.model-text-*` error; lower to its
     // spelling so the rest of the pipeline stays total.
     if (!r.ok) return lit("string", expr.path.join("."));

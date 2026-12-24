@@ -1,5 +1,7 @@
 import { nullishOperand } from "../generator/_expr/coalesce.js";
 import { groupedOperand, groupedOperands } from "../generator/_expr/grouping.js";
+import { FRONTEND_DECIMAL } from "../generator/_expr/js-decimal.js";
+import { jsIntrinsicRenderers } from "../generator/_expr/js-intrinsics.js";
 import { isDescendingSort } from "../generator/typescript/render-expr.js";
 import { CACHE_STATUS_HEADER } from "../ir/plan/cache.js";
 import { polymorphicReadOperations } from "../ir/plan/repo-polymorphic.js";
@@ -56,6 +58,7 @@ import {
 import { emitsInstanceRoutes } from "../ir/util/workflow-instances.js";
 import { platformFor } from "../platform/registry.js";
 import { API_BASE_PATH } from "../util/api-base.js";
+import { intrinsicKey } from "../util/intrinsics.js";
 import { escapeTsIdent, lowerFirst, plural, snake } from "../util/naming.js";
 import { ACCESS_REASON_HEADER, CURRENT_TENANT_HEADER } from "../util/principal.js";
 import { RUNTIME_ENV, RUNTIME_HEADERS } from "../util/runtime-wire-names.js";
@@ -725,6 +728,19 @@ function renderCachedExpect(expr: ExprIR, ctx: RenderCtx): string | null {
 // becomes a typed fetch + await + JSON parse expression.
 // ---------------------------------------------------------------------------
 
+const TEMPORAL_RENDERERS = jsIntrinsicRenderers(FRONTEND_DECIMAL);
+
+/** The renderer of a `date` / `datetime` intrinsic.  A test body holds both as
+ *  their wire strings, which is what the shared JavaScript table reads.  Only
+ *  these two receivers: a test body's placeholder type is never temporal. */
+function temporalIntrinsic(
+  e: Extract<ExprIR, { kind: "method-call" }>,
+): ((recv: string, args: string[]) => string) | undefined {
+  const t = e.receiverType.kind === "optional" ? e.receiverType.inner : e.receiverType;
+  if (t.kind !== "primitive" || (t.name !== "date" && t.name !== "datetime")) return undefined;
+  return TEMPORAL_RENDERERS[intrinsicKey(t.name, e.member)];
+}
+
 function renderE2EExpr(e: ExprIR, ctx: RenderCtx): string {
   const apiCall = matchApiCall(e);
   if (apiCall) return renderApiCall(apiCall, ctx);
@@ -779,6 +795,8 @@ function renderE2EExpr(e: ExprIR, ctx: RenderCtx): string {
     case "method-call": {
       const recv = parenAwaited(renderE2EExpr(e.receiver, ctx));
       const args = e.args.map((a) => renderE2EExpr(a, ctx));
+      const temporal = temporalIntrinsic(e);
+      if (temporal) return temporal(`(${recv})`, args);
       if (e.isCollectionOp) {
         const op = E2E_COLLECTION_RENDERERS[e.member];
         // Guarded rather than asserted: `isCollectionOp` is set by lowering
