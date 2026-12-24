@@ -41,7 +41,7 @@ async function repo(): Promise<string> {
 describe("node document capability filter (DEBT-02 slice 1)", () => {
   it("filters findManyByIds by the capability predicate", async () => {
     expect(await repo()).toContain(
-      "rows.map((r) => cartFromDoc(r.data as CartDoc, r.rowVersion)).filter((x) => (!x.isDeleted));",
+      "rows.map((row) => cartFromDoc(row.data as CartDoc, row.rowVersion)).filter((x) => (!x.isDeleted));",
     );
   });
 
@@ -111,23 +111,23 @@ describe("node document principal capability filter (DEBT-02 Slice B)", () => {
 
   it("binds the principal in findManyByIds and AND-s the in-app predicate", async () => {
     expect(await principalRepo()).toContain(
-      "rows.map((r) => orderFromDoc(r.data as OrderDoc, r.rowVersion)).filter((x) => (x.tenantId === currentUser.tenantId));",
+      "rows.map((row) => orderFromDoc(row.data as OrderDoc, row.rowVersion)).filter((x) => (x.tenantId === currentUser.tenantId));",
     );
   });
 
   it("narrows the synthesized findAll by the principal predicate", async () => {
     const r = await principalRepo();
     expect(r).toContain(
-      "const all = rows.map((r) => orderFromDoc(r.data as OrderDoc, r.rowVersion));",
+      "const all = rows.map((row) => orderFromDoc(row.data as OrderDoc, row.rowVersion));",
     );
     expect(r).toContain("all.filter((x) => (x.tenantId === currentUser.tenantId))");
   });
 
-  // A document criterion read (`runFindAllBy<C>`) filters in-app: the
+  // A document criterion read (`find<C>`) filters in-app: the
   // principal capability first, then the criterion's own predicate.
   it("applies the principal capability BEFORE a criterion read's own predicate", async () => {
     const r = await principalRepo();
-    const start = r.indexOf("async runFindAllByOrdersByCode(");
+    const start = r.indexOf("async findOrdersByCode(");
     expect(start).toBeGreaterThanOrEqual(0);
     const body = r.slice(start, r.indexOf("\n  async ", start + 1));
     expect(body).toContain("const currentUser = requireCurrentUser();");

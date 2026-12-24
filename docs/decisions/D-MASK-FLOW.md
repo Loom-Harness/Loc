@@ -31,8 +31,8 @@ aggregate Contact {
   create(email: string) { }
 }
 queryHandler Echo(id: Contact id): string {
-  let c = Contact.get(id)
-  return exposed(c.email)      // without `exposed`: loom.mask-flow
+  let contact = Contact.get(id)
+  return exposed(contact.email)      // without `exposed`: loom.mask-flow
 }
 ```
 
@@ -42,12 +42,14 @@ api PeopleApi has routes(of: People) { route GET "/contacts/{id}/email" -> Hr.Ec
 
 ```ts
 // generated (node) — the route; the wrapper is a plain grouping
-return httpCtx.json((c.email) as string, 200);
+return c.json((contact.email) as string, 200);
 ```
 
 **Why.** A mask that only nulls a response field is bypassed by copying the
-value: into a result, a comparison, another field, an event or an email. Asking
-where the value came from answers all of these with one analysis.
+value. With `pay: int mask unless currentUser.role == hr`, an operation
+`note := pay` puts the salary in an unmasked field that every reader of the row
+gets; a result, a comparison, an event or an email does the same. Asking where a
+value came from answers all of these with one analysis.
 
 **Rejected.**
 

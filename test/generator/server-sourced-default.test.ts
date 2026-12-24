@@ -47,7 +47,7 @@ describe("server-sourced create defaults: no defaults endpoint, no fetch", () =>
         expect(routes).not.toMatch(/\/prepare/);
         expect(routes).not.toMatch(/PrepareOrderResponse/);
         expect(api).not.toMatch(/usePrepareOrder|PrepareOrderResponse|\/prepare/);
-        expect(newPage).not.toMatch(/__prep|usePrepare/);
+        expect(newPage).not.toMatch(/\bprep\b|usePrepare/);
       });
     }
   }

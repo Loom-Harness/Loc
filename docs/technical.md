@@ -875,8 +875,8 @@ emitters that the registered package calls.
 | `generator/typescript/repository-builder.ts` | Per-aggregate repository — find-by-id (load + hydrate), get-by-id (throws), save (upsert + diff-sync + dispatch), find-all + user finds (with Drizzle `where`-clause lowering). Its `toWire` / `toWireMasked` methods call the serializer module. |
 | `generator/typescript/aggregate-wire.ts` | `<context>/<agg>.wire.ts` — the aggregate's pure serializers ([D-TYPED-EXITS](decisions/D-TYPED-EXITS.md)). |
 | `platform/hono/shared/*-store-builder.ts` | Store modules (`*.store.ts`) for rows that are not an aggregate's: folded projections, files, and the platform tables. |
-| `generator/typescript/ts-output.ts` / `store-imports.ts` | Which generated modules may import the serializer marks, the database handle and the tables. |
-| `kit/node/platform/` | Real TypeScript copied into the generated app (`store.ts`, `wire.ts`), tested in `test/kit/`. |
+| `generator/typescript/restricted-imports.ts` | Which generated modules may import the serializer marks, the database handle and the tables. |
+| `kit/node/platform/` | Real TypeScript copied into the generated app, such as `store.ts` and `wire.ts`, tested in `test/kit/`. |
 | `generator/typescript/repository-imports-builder.ts` | Imports the per-aggregate repository needs (drizzle ops, id types, etc.). |
 | `generator/typescript/extern-builder.ts` | Generated handler stubs for `extern` operations. |
 | `generator/zod-refine.ts` | Shared helpers for emitting Zod `refine` chains from wire-translatable invariants. |
@@ -884,14 +884,16 @@ emitters that the registered package calls.
 
 #### Serializers and stores in the generated node app
 
-Two module kinds carry rules that the generator checks on every file it writes,
-reading the finished import lines:
+Among the rules the generator checks on every file it writes, reading the
+finished import lines (`restricted-imports.ts`), two hold the row and the
+answer:
 
 - **Serializer modules** (`*.wire.ts`, `record-wires.ts`) are the only ones that
   may mark a value as serialized ([D-TYPED-EXITS](decisions/D-TYPED-EXITS.md)).
 - **Store modules** (`*.store.ts`, `*.repository.ts`) are the ones that name a
   table and open the `Db` handle ([D-STORES](decisions/D-STORES.md)). The
-  modules that also query are listed in `store-imports.ts`.
+  modules that also query are listed in `store-imports.ts`. Both rules are rows
+  of the one table in `restricted-imports.ts`.
 
 A module that breaks either rule makes generation fail with an `internal:`
 error, so it cannot reach a user's project.
@@ -1116,10 +1118,10 @@ calls.  Per-call dispatch:
 
 | DSL form (api) | Lowered to (vitest+fetch) |
 | --- | --- |
-| `api.<aggregate>.create({...})` | `__post(\`${base}/api/<plural>\`, {...})` |
-| `api.<aggregate>.getById(idExpr)` | `__get(\`${base}/api/<plural>/${idExpr}.id\`)` (`.id` auto-appended for known let-bindings) |
-| `api.<aggregate>.<op>(idExpr, body?)` | `__post(\`${base}/api/<plural>/${idExpr}.id/<op_snake>\`, body ?? {})` |
-| `api.<aggregate>.<find>(args)` | `__getQuery(\`${base}/api/<plural>/<find_snake>\`, args)` |
+| `api.<aggregate>.create({...})` | `post(\`${base}/api/<plural>\`, {...})` |
+| `api.<aggregate>.getById(idExpr)` | `get(\`${base}/api/<plural>/${idExpr}.id\`)` (`.id` auto-appended for known let-bindings) |
+| `api.<aggregate>.<op>(idExpr, body?)` | `post(\`${base}/api/<plural>/${idExpr}.id/<op_snake>\`, body ?? {})` |
+| `api.<aggregate>.<find>(args)` | `getQuery(\`${base}/api/<plural>/<find_snake>\`, args)` |
 
 | DSL form (ui — target is react) | Lowered to (Playwright via page objects) |
 | --- | --- |

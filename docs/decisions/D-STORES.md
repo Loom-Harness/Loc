@@ -1,4 +1,4 @@
-# D-STORES — on node, only a store names a table, and it is opened for one scope
+# D-STORES — on node, only a store names a table or queries the database
 
 **Status:** PINNED (node).
 
@@ -14,10 +14,12 @@ handle belong to **store modules**: `*.store.ts` and `*.repository.ts`.
   searched for. Aggregate repositories and the files store read the signed-in
   caller from the request context (`requireCurrentUser()`).
 - The generator refuses an import of a table, or of `sqlOf`, from any other
-  module. The exceptions are listed in
-  `src/generator/typescript/store-imports.ts`: the wiring that opens the
-  connection and seeds it, and the modules in `UNCONVERTED`, which query beside
-  the stores. That list only shrinks.
+  module. The rules are one table,
+  `src/generator/typescript/restricted-imports.ts`. Besides the stores, tables
+  are named by the schema and row-scope modules, by the wiring that opens the
+  connection and seeds it, by the generated project's tests, and by the modules
+  in `UNCONVERTED` (`store-imports.ts`), which query beside the stores. That
+  list only shrinks.
 
 ```ddd
 event PlanViewed is tenantOwned { plan: Plan id }
@@ -37,7 +39,8 @@ export function openPlanViews(db: Db, within: PrincipalScope<User>) {
 ```
 
 **Why.** When any route or workflow can query a table, each query has to
-remember the tenant filter. In a store that takes a scope, the filter is bound
+remember the tenant filter: a projection read without
+`.where(eq(…tenantId, …))` answers every tenant's rows, and compiles. In a store that takes a scope, the filter is bound
 once, at opening.
 
 **Rejected.**

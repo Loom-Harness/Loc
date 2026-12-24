@@ -18,28 +18,34 @@ response and `Snapshot<T>` for a full copy. An aggregate with no mask has only
 generator fails on any other importer.
 
 ```ddd
-aggregate Person {
-  name: string
-  salary: money mask unless currentUser.permissions.contains(permissions.salaryUnmask)
-  create(name: string, salary: money) { }
+subdomain Hr {
+  permissions { salaryUnmask }
+  context People {
+    aggregate Person is optimisticallyConcurrent {
+      name: string
+      salary: money mask unless currentUser.permissions.contains(permissions.salaryUnmask)
+    }
+  }
 }
 ```
 
 ```ts
-// generated (node) — hr/person.wire.ts
-export function personWire(root: Person, currentUser: User | null) {
-  return wire({ id: root.id as string, name: root.name, salary: currentUser !== null && ((currentUser.permissions).includes("people.salaryUnmask")) ? root.salary.toFixed(4, Decimal.ROUND_HALF_EVEN) : null });
+// generated (node) — people/person.wire.ts
+export function personWire(person: Person, currentUser: User | null) {
+  return wire({ id: person.id as string, name: person.name, salary: currentUser !== null && ((currentUser.permissions).includes("hr.salaryUnmask")) ? person.salary.toFixed(4, Decimal.ROUND_HALF_EVEN) : null, rowVersion: person.rowVersion });
 }
 
 /** Every field in full, for the audit trail: `answer()` does not take it. */
-export function personSnapshot(root: Person) {
-  return snapshot({ id: root.id as string, name: root.name, salary: root.salary.toFixed(4, Decimal.ROUND_HALF_EVEN) });
+export function personSnapshot(person: Person) {
+  return snapshot({ id: person.id as string, name: person.name, salary: person.salary.toFixed(4, Decimal.ROUND_HALF_EVEN), rowVersion: person.rowVersion });
 }
 ```
 
-**Why.** The serializer is the one place a mask is applied to an aggregate. As a
-pure function with one expression per field, the `null` is visible in its type,
-and a full copy cannot be mistaken for a response.
+**Why.** With the domain object and the response the same type, a route that
+answers `person`, or its unmasked wire form, compiles and sends `salary` to a
+caller the mask refuses. The serializer is the one place a mask is applied to an
+aggregate. As a pure function with one expression per field, the `null` is
+visible in its type, and a full copy cannot be mistaken for a response.
 
 **Rejected.**
 

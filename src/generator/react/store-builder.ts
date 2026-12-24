@@ -40,6 +40,7 @@ import { defaultInitForJs, storeHookName } from "../_walker/js-target-helpers.js
 import type { LiveWalkerTarget, StateRef } from "../_walker/target.js";
 import { emitStmt, type WalkContext } from "../_walker/walker-core.js";
 import { emptyWalkerModel } from "../_walker/walker-model.js";
+import { stateType } from "./state-type.js";
 import { tsxTarget } from "./walker/tsx-target.js";
 
 export { storeHookName };
@@ -48,33 +49,7 @@ export { storeHookName };
  *  interface).  Mirrors page-shell's `stateTypeAsTsString` (kept local so the
  *  store builder doesn't import upward into the page shell). */
 function storeFieldTsType(type: TypeIR): string {
-  switch (type.kind) {
-    case "primitive":
-      switch (type.name) {
-        case "int":
-        case "long":
-        case "decimal":
-          return "number";
-        case "money":
-          return "Decimal";
-        case "bool":
-          return "boolean";
-        default:
-          return "string";
-      }
-    case "id":
-    case "enum":
-      return "string";
-    case "entity":
-    case "valueobject":
-      return type.name;
-    case "array":
-      return `${storeFieldTsType(type.element)}[]`;
-    case "optional":
-      return `${storeFieldTsType(type.inner)} | undefined`;
-    default:
-      return "any";
-  }
+  return stateType(type, { opaque: "string", named: (name) => name, absent: " | undefined" });
 }
 
 /** Initial value for a store field — its declared `= init` literal, else the
