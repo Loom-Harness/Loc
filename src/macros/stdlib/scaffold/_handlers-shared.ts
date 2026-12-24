@@ -469,13 +469,25 @@ export function createRequestMembers(
 ): readonly (Property | Parameter)[] {
   if (agg.persistedAs === "eventLog") return create.params;
   const fields = createInputProperties(agg, { inherited: true });
-  // A param naming no field is input only (the create's body reads it, which
-  // `loom.create-param-not-a-field` holds): the request carries it too.
-  const named = new Set(
-    agg.members.flatMap((m) => (m.$type === "Property" ? [(m as Property).name] : [])),
+  // Every declared param not among those fields travels too: an input-only one
+  // (the create's body reads it, which `loom.create-param-not-a-field` holds),
+  // and one naming a field a macro added, which the field list above leaves
+  // out although the factory takes it.  The aggregate's own fields keep their
+  // declaration order, as the derived route's request lists them; inherited
+  // ones lead and input-only params trail.
+  const listed = new Set(fields.map((f) => f.name));
+  const all = [...fields, ...create.params.filter((p) => !listed.has(p.name))];
+  const declared = agg.members.flatMap((m) =>
+    m.$type === "Property" ? [(m as Property).name] : [],
   );
-  for (const f of fields) named.add(f.name);
-  return [...fields, ...create.params.filter((p) => !named.has(p.name))];
+  const inherited = fields.filter((f) => !declared.includes(f.name));
+  const own = all
+    .filter((f) => declared.includes(f.name))
+    .sort((x, y) => declared.indexOf(x.name) - declared.indexOf(y.name));
+  const inputOnly = all.filter(
+    (f) => !declared.includes(f.name) && !inherited.includes(f as Property),
+  );
+  return [...inherited, ...own, ...inputOnly];
 }
 
 /** The derived handler name for a target — the single source of truth both

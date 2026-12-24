@@ -54,9 +54,11 @@ import { runHandlerHistoryChecks } from "./handler-history.mjs";
 import { runHistoryActorChecks } from "./history-actors.mjs";
 import { runHistoryReadGateChecks } from "./history-read-gate.mjs";
 import { runHistoryStoreChecks } from "./history-store.mjs";
+import { runMembershipDefaultDenyChecks } from "./membership-default-deny.mjs";
 import { runNestedSensitiveChecks } from "./nested-sensitive.mjs";
 import { runWorkflowStoreChecks } from "./workflow-stores.mjs";
 import { runConsumedFoldChecks } from "./consumed-fold.mjs";
+import { runFoldConcurrencyChecks } from "./fold-concurrency.mjs";
 import { runDeliveryChecks } from "./delivery-relay.mjs";
 import { runMixedDurabilityChecks } from "./mixed-durability.mjs";
 import { runSaveOutboxChecks } from "./save-outbox-atomic.mjs";
@@ -310,7 +312,7 @@ export async function run() {
     ${authzLadderTail("out")}
     // The OIDC authorization-code handshake against the fake issuer — straight
     // into app.fetch, off the recorder, so it adds no wire ordinals.
-    ${authMode === "oidc" ? `for (const r of await probeCodeFlow({ request: (p, init) => app.fetch(new Request("http://localhost:3000" + p, init)), oidc: ${J({ issuer: oidc?.issuer, principals: oidc?.principals })} })) out.push(r);` : ""}
+    ${authMode === "oidc" ? `for (const r of await probeCodeFlow({ request: (p, init) => app.fetch(new Request("http://localhost:3000" + p, init)), oidc: ${J({ issuer: oidc?.issuer, principals: oidc?.principals, token: oidc?.token, idToken: oidc?.idToken })}, sessionDepth: true })) out.push(r);` : ""}
   }
 
   const req = createRequire(import.meta.url);
@@ -763,6 +765,18 @@ if (runsCheck("history-actors")) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
+// The membership entry's listeners under default-deny (membership-default-deny.mjs):
+// a signed-in caller of the emulated issuer per step, which no corpus `as` gives.
+if (runsCheck("membership-default-deny")) {
+  process.stdout.write("\n▶ membership-default-deny\n");
+  const checks = await runMembershipDefaultDenyChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
 // The closed-tenant checks (closed-tenant.mjs): the switch header, the live stream and
 // the log line, counter and outbox row of a dropped delivery, which no
 // `test e2e` block can reach.
@@ -903,6 +917,18 @@ if (runsCheck("request-dedupe")) {
 if (runsCheck("browser-backplane")) {
   process.stdout.write("\n▶ browser-backplane\n");
   const checks = await runBrowserBackplaneChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// Folds of one row that run at once are each kept (fold-concurrency.mjs): the
+// case calls the folds together, which a `test e2e` block cannot.
+if (runsCheck("fold-concurrency")) {
+  process.stdout.write("\n▶ fold-concurrency\n");
+  const checks = await runFoldConcurrencyChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);

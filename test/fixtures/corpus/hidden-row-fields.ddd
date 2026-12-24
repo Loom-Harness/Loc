@@ -70,6 +70,14 @@ system HiddenRowFields {
         let same = w
         return same
       }
+      queryHandler SomeCodes(all: bool): Codes[] {
+        let rows = Codes.all()
+        return all ? rows : rows.take(1)
+      }
+      queryHandler MaybeCodes(): Codes[]? {
+        let rows = Codes.all()
+        return rows.count > 0 ? rows : null
+      }
       queryHandler WeightOf(door: Door id): int {
         let row = Codes.get(door)
         return row.batch * 3
@@ -83,6 +91,8 @@ system HiddenRowFields {
     route GET "/any-watch" -> Doors.AnyWatch
     route GET "/busy-watches" -> Doors.BusyWatches
     route GET "/one-watch/{door}" -> Doors.OneWatch
+    route GET "/some-codes" -> Doors.SomeCodes
+    route GET "/maybe-codes" -> Doors.MaybeCodes
     route GET "/weight-of/{door}" -> Doors.WeightOf
   }
   storage pg { type: postgres }
@@ -98,6 +108,7 @@ system HiddenRowFields {
 
   test e2e "an absent row answers null" against d {
     expect(api.doors.anyCode()).toBeNull()
+    expect(api.doors.maybeCodes()).toBeNull()
   }
 
   test e2e "the server uses a hidden field and no read answers it" against d {
@@ -115,6 +126,9 @@ system HiddenRowFields {
     expect(api.codes.list().first().name).toBe("north")
     expect(api.doors.allCodes().first().double).toBe(14)
     expect(api.doors.anyCode().double).toBe(14)
+    expect(api.doors.someCodes(true).first().double).toBe(14)
+    expect(api.doors.someCodes(false).first().double).toBe(14)
+    expect(api.doors.maybeCodes().first().double).toBe(14)
     expect(api.doors.weightOf(door)).toBe(21)
 
     // The workflow compared the stored secret and added the internal weight.

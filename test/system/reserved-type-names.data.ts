@@ -31,6 +31,8 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "MiddlewareHandler",
     "RequestLogger",
     "SERVICE_NAME",
+    // Sign-out reads it off `globalThis`, so a model type cannot shadow it.
+    "AbortSignal",
     // The database registry (`platform/databases.ts`) binds no model name; a
     // domain type of either name is imported under an alias beside it.
     "DATABASES",
@@ -40,6 +42,10 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     // beside a domain type of the same name.
     "UpstreamFailed",
     "PortCallsOf",
+    // The `rateLimited` counter's refusal (`platform/rate-limit.store.ts`) binds
+    // no model name; the error ladder imports it under an alias beside a domain
+    // type of the same name.
+    "RateLimitedError",
     // MikroORM's enum, named by a transaction that pins a level; it is imported
     // under an alias beside a domain type of the same name.
     "IsolationLevel",

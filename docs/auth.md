@@ -1972,9 +1972,17 @@ keycloak:
   command: ["start-dev", "--import-realm"]   # imports ./keycloak/realm.json
 api:
   environment:
-    OIDC_ISSUER: "http://host.docker.internal:8081/realms/shop"
+    OIDC_ISSUER: "http://keycloak.localhost:8081/realms/shop"
     OIDC_CLIENT_ID: "shop-app"
 ```
+
+The browser and the backends reach the bundled Keycloak by one name, so both
+see the same issuer. On a node stack that name is `keycloak.localhost`: a
+browser resolves `*.localhost` to loopback itself, and inside the compose
+network it is an alias of the service. Where yours does not resolve it
+(Safari), add `127.0.0.1 keycloak.localhost` to `/etc/hosts`. A stack with a
+frozen backend uses `host.docker.internal`, which a Linux browser resolves only
+with a `/etc/hosts` line.
 
 ```ts
 // generated (node) — auth/oidc.ts: the env wins, the declared issuer is the fallback
@@ -2276,7 +2284,7 @@ system Desk {
 
 ```ts
 // generated — api/auth/oidc.ts, booted unchanged in the preview
-const ISSUER = process.env.OIDC_ISSUER ?? "";           // http://host.docker.internal:8081/realms/desk
+const ISSUER = process.env.OIDC_ISSUER ?? "";           // http://keycloak.localhost:8081/realms/desk
 const AUDIENCE = process.env.OIDC_AUDIENCE ?? "desk-api";
 // …
 const { payload } = await jwtVerify(token, await getJwks(), VERIFY_OPTIONS);
@@ -2362,6 +2370,11 @@ by setting `OIDC_AUDIENCE` in compose — no `.ddd` edit, no rebuild.
 > `auth_token_rejected` at `debug` with a `reason` field (`unexpected "aud"
 > claim value`, `Audience doesn't match`, a discovery failure, …). Set
 > `LOG_LEVEL=debug` to see why a token was refused.
+>
+> **An ID token is not a credential.** The node verifier refuses a token whose
+> `typ` claim is `ID`, which is how Keycloak marks one, even when its audience
+> matches. An IdP that marks ID tokens another way, or not at all, is not covered:
+> give the api an audience of its own there.
 >
 > **The bundled dev realm mints the audience.** A literal `audience: "x"` gets an
 > audience mapper for `x`; an `env(…)` audience gets one for the realm's own
@@ -2532,6 +2545,15 @@ The handshake is hardened by default (no knobs):
   `POST /api/auth/refresh` rotates it (the cookie is overwritten with the new
   token the IdP hands back — single-use). All access/refresh tokens ride
   HttpOnly cookies; the SPA never sees the raw tokens.
+  On node, tabs that renew at the same moment share one exchange, because they
+  present the same cookie and the token is good for one. The bundled dev realm
+  of an all-node system refuses a spent token; a real IdP decides that itself.
+- **Sign-out revokes the refresh token** (node) — `/api/auth/logout` sends the
+  refresh token to the IdP's revocation endpoint (RFC 7009) when discovery names
+  one, so a copy of it cannot open a new session. Both cookies are cleared
+  whatever the IdP answers, and sign-out waits for it 2 seconds at most; a
+  failure is logged as `auth_revoke_failed`. The access token stays valid until
+  it expires, and the IdP's own session stays open.
 - **`Secure` cookies, gated on the deploy flag** — the session, refresh and
   PKCE cookies carry `Secure` (and `SameSite=Lax`, so the IdP's redirect back
   to `/callback` still carries them) unless `SECURE_TRANSPORT` is
@@ -2545,6 +2567,41 @@ The handshake is hardened by default (no knobs):
 Hono, .NET, Java/Spring, Python/FastAPI and Phoenix each emit the handshake
 with these three properties.
 <!-- gate: `test/harness/fake-oidc.test.ts` (the code-flow driver every backend's behavioural leg runs, proven against hand-written handshakes) -->
+
+### Requests from another origin's page
+
+A browser sends the session cookie whichever page started the request.
+`SameSite=Lax` keeps it off a POST from another site, but a sibling subdomain or
+another port is the same site, and CORS only decides who may read the answer. So
+a node backend with an `auth { oidc }` block answers 403 to a request that can
+change something (anything but `GET`, `HEAD` and `OPTIONS`), carries the
+`session` or `refresh` cookie, and comes from another origin's page.
+
+```bash
+# a page on https://blog.example.com, posting with the visitor's cookie
+curl -X POST https://api.example.com/api/orders/$ID/confirm \
+  -H 'Cookie: session=…' -H 'Origin: https://blog.example.com'   # 403
+```
+
+```ts
+// generated (node) — host/app.ts, ahead of the auth middleware
+app.use("*", cookieOriginGuard());
+```
+
+A request is accepted when one of these holds:
+
+- the browser says it comes from the same origin (`Sec-Fetch-Site: same-origin`);
+- its `Origin` is listed in `CORS_ORIGIN`, is the origin of `OIDC_REDIRECT_URI`,
+  or is the address the request was sent to;
+- it has neither header, so no browser sent it (`curl`, another service);
+- it carries an `Authorization: Bearer` token, which only the caller's own code
+  can add.
+
+`X-Forwarded-*` headers are not read, because a client can write them. A frontend
+on an origin of its own has to be in `CORS_ORIGIN`; the generated compose file
+lists it. `GET /api/auth/logout` stays a plain link, so another site can sign a
+visitor out.
+<!-- gate: `test/kit/node-cookie-origin.test.ts` -->
 
 ### Where a sign-in returns to
 

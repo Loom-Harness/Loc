@@ -11,6 +11,13 @@
     },
     {
       "seq": 1,
+      "method": "GET",
+      "path": "/api/maybe-codes",
+      "status": 200,
+      "body": null
+    },
+    {
+      "seq": 2,
       "method": "POST",
       "path": "/api/doors",
       "status": 201,
@@ -19,14 +26,14 @@
       }
     },
     {
-      "seq": 2,
+      "seq": 3,
       "method": "POST",
       "path": "/api/doors/{id}/enter",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 3,
+      "seq": 4,
       "method": "POST",
       "path": "/api/doors/{id}/enter",
       "status": 422,
@@ -40,7 +47,7 @@
       }
     },
     {
-      "seq": 4,
+      "seq": 5,
       "method": "GET",
       "path": "/api/doors/{id}/events",
       "status": 200,
@@ -67,7 +74,7 @@
       }
     },
     {
-      "seq": 5,
+      "seq": 6,
       "method": "GET",
       "path": "/api/projections/codes/{id}",
       "status": 200,
@@ -78,7 +85,7 @@
       }
     },
     {
-      "seq": 6,
+      "seq": 7,
       "method": "GET",
       "path": "/api/projections/codes",
       "status": 200,
@@ -91,7 +98,7 @@
       ]
     },
     {
-      "seq": 7,
+      "seq": 8,
       "method": "GET",
       "path": "/api/all-codes",
       "status": 200,
@@ -104,7 +111,7 @@
       ]
     },
     {
-      "seq": 8,
+      "seq": 9,
       "method": "GET",
       "path": "/api/any-code",
       "status": 200,
@@ -115,14 +122,53 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/some-codes?all=true",
+      "status": 200,
+      "body": [
+        {
+          "door": "<uuid>",
+          "double": 14,
+          "name": "north"
+        }
+      ]
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/some-codes?all=false",
+      "status": 200,
+      "body": [
+        {
+          "door": "<uuid>",
+          "double": 14,
+          "name": "north"
+        }
+      ]
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/maybe-codes",
+      "status": 200,
+      "body": [
+        {
+          "door": "<uuid>",
+          "double": 14,
+          "name": "north"
+        }
+      ]
+    },
+    {
+      "seq": 13,
       "method": "GET",
       "path": "/api/weight-of/{id}",
       "status": 200,
       "body": 21
     },
     {
-      "seq": 10,
+      "seq": 14,
       "method": "GET",
       "path": "/api/workflows/watch/instances/{id}",
       "status": 200,
@@ -132,7 +178,7 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 15,
       "method": "GET",
       "path": "/api/workflows/watch/instances",
       "status": 200,
@@ -144,14 +190,14 @@
       ]
     },
     {
-      "seq": 12,
+      "seq": 16,
       "method": "GET",
       "path": "/api/load-of/{id}",
       "status": 200,
       "body": 21
     },
     {
-      "seq": 13,
+      "seq": 17,
       "method": "GET",
       "path": "/api/any-watch",
       "status": 200,
@@ -161,7 +207,7 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 18,
       "method": "GET",
       "path": "/api/busy-watches",
       "status": 200,
@@ -173,7 +219,7 @@
       ]
     },
     {
-      "seq": 15,
+      "seq": 19,
       "method": "GET",
       "path": "/api/one-watch/{id}",
       "status": 200,
@@ -183,7 +229,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 20,
       "method": "GET",
       "path": "/api/doors/{id}",
       "status": 200,
@@ -193,7 +239,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 21,
       "method": "GET",
       "path": "/api/doors",
       "status": 200,
@@ -205,7 +251,7 @@
       ]
     },
     {
-      "seq": 18,
+      "seq": 22,
       "method": "PATCH",
       "path": "/api/any-code",
       "status": 405,
@@ -219,7 +265,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 23,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -233,7 +279,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 24,
       "method": "GET",
       "path": "/api/projections/codes/{id}",
       "status": 404,
@@ -247,7 +293,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 25,
       "method": "GET",
       "path": "/api/workflows/watch/instances/{id}",
       "status": 404,
@@ -261,7 +307,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 26,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -271,7 +317,7 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 27,
       "method": "POST",
       "path": "/api/doors/{id}/enter",
       "status": 422,
