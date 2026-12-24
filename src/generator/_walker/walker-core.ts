@@ -1049,6 +1049,17 @@ export function tryRenderNavigateCall(
   // aggregate's list page `List` inside its own `area` — so a page REF cannot
   // address one list unambiguously, and a body that must reach a specific route
   // spells the path.  Before this arm such a call silently resolved to `"/"`.
+  // A COMPUTED path (`navigate("/orders/" + oid)`) is an expression: a target
+  // that can navigate to one renders it.
+  if (
+    pageRef &&
+    pageRef.kind !== "ref" &&
+    !(pageRef.kind === "literal" && pageRef.lit === "string") &&
+    ctx.target.renderComputedNavigate
+  ) {
+    ctx.usesNavigate = true;
+    return ctx.target.renderComputedNavigate(emitExpr(pageRef, ctx));
+  }
   const route =
     pageRef && pageRef.kind === "literal" && pageRef.lit === "string"
       ? pageRef.value
