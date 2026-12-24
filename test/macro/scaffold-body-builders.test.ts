@@ -3,6 +3,7 @@ import type { Aggregate } from "../../src/language/generated/ast.js";
 import { printExpr } from "../../src/language/print/print-expr.js";
 import type { ScaffoldColumn } from "../../src/macros/stdlib/scaffold/_body-builders.js";
 import {
+  listShapeForAggregate,
   scaffoldDetails,
   scaffoldHome,
   scaffoldInstanceDetails,
@@ -36,6 +37,19 @@ const flat = (s: string): string =>
     .replace(/\(\s*\n\s*/g, "(")
     .replace(/,\s*\n\s*/g, ", ")
     .replace(/\s*\n\s*\)/g, ")");
+
+const observable = `
+    system S {
+      context C {
+        aggregate Order is optimisticallyConcurrent { subject: string }
+        enum FulfillmentStatus { Pending, Shipped }
+        workflow Fulfillment {
+          orderId: Order id
+          status: FulfillmentStatus
+          create(o: Order id) { let x = 1 }
+        }
+      }
+    }`;
 
 // ---------------------------------------------------------------------------
 // Phase 1 of https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/unfoldable-page-scaffolding.md — the macro-layer
@@ -514,19 +528,6 @@ describe("scaffoldDetails — aggregate read view + related cards", () => {
 });
 
 describe("scaffold instance builders — observable workflow pages", () => {
-  const observable = `
-    system S {
-      context C {
-        aggregate Order is optimisticallyConcurrent { subject: string }
-        enum FulfillmentStatus { Pending, Shipped }
-        workflow Fulfillment {
-          orderId: Order id
-          status: FulfillmentStatus
-          create(o: Order id) { let x = 1 }
-        }
-      }
-    }`;
-
   it("scaffoldInstanceList: correlation column links to detail, rest dispatch by type", async () => {
     const { model, errors } = await parseString(withPlurals(observable));
     expect(errors).toEqual([]);
@@ -567,6 +568,54 @@ describe("scaffold instance builders — observable workflow pages", () => {
         .parserErrors.map((e) => e.message)
         .join("\n"),
     ).toBe("");
+  });
+});
+
+describe("a page that reads through an api", () => {
+  const model = withPlurals(`
+    system S {
+      context C {
+        aggregate Order {
+          total: Money
+          discount: Money?
+          extras: Money[]
+          contains lines: Line[]
+          derived twice: Money = total * 2
+          entity Line { sku: string  price: Money }
+        }
+      }
+    }
+  `);
+
+  it("shows a built-in Money as one Money(…) in lists, rows and part tables", async () => {
+    const order = findNode((await parseString(model)).model, "Aggregate", "Order") as Aggregate;
+    const list = listShapeForAggregate(order, true).columns;
+    expect(list.map((c) => c.name)).toEqual(["total", "discount"]);
+    const src = flat(printExpr(scaffoldList("Order", list, { api: "SalesApi", paged: false })));
+    // No header sorts by it: the row holds an amount and a currency.
+    expect(src).toContain("Column(label(Order.total), o => Money(o.total))");
+    const details = flat(printExpr(scaffoldDetails(order, { api: "SalesApi" })));
+    for (const read of ["data.total", "data.discount", "data.twice", "row", "row.price"]) {
+      expect(details).toContain(`Money(${read})`);
+    }
+    expect(details).not.toContain(".currency");
+  });
+
+  it("keeps the flattened rows on a page with no api, which a frozen ui renders", async () => {
+    const order = findNode((await parseString(model)).model, "Aggregate", "Order") as Aggregate;
+    expect(listShapeForAggregate(order).columns).toEqual([]);
+    const details = flat(printExpr(scaffoldDetails(order)));
+    expect(details).toContain("data.total.currency");
+    expect(details).not.toContain("Money(data.total)");
+  });
+
+  it("shows a workflow instance through InstanceView", async () => {
+    const { model: m } = await parseString(withPlurals(observable));
+    const src = flat(
+      printExpr(scaffoldInstanceDetails(findNode(m, "Workflow", "Fulfillment"), "OrdersApi")),
+    );
+    expect(src).toContain("InstanceView(of: OrdersApi.getFulfillmentInstance(id: id))");
+    expect(src).not.toContain("QueryView");
   });
 });
 
