@@ -1,5 +1,5 @@
-// What `storeScopes` accepts and refuses on the stores of memberships and of
-// workflow instances: each safeguard is taken out of the generated store, and the
+// What `storeScopes` accepts and refuses on the stores of memberships, partners,
+// history and workflow instances: each safeguard is taken out of the generated store, and the
 // census must name that store.
 
 import { beforeAll, describe, expect, it } from "vitest";
@@ -10,6 +10,9 @@ import { storeScopes } from "../_helpers/node-store-scopes.js";
 
 const RUNS = { fixture: "workflow-instance-tenancy", store: "d/host/workflows.store.ts" };
 const MEMBERS = { fixture: "tenant-source-rung", store: "d/platform/memberships.store.ts" };
+
+const HISTORY = { fixture: "tenant-membership", store: "d/people/history.store.ts" };
+const PARTNERS = { fixture: "tenant-links", store: "d/platform/partners.store.ts" };
 
 const DROPS: readonly {
   readonly undo: string;
@@ -51,12 +54,38 @@ const DROPS: readonly {
     to: "",
     found: /#activeRole: queries tenant rows and takes no scope/,
   },
+  {
+    undo: "a trail is read by any id, not by a row the caller holds",
+    at: HISTORY,
+    after: "async trail(row: Member)",
+    from: /String\(row\.id\)/,
+    to: '"01J"',
+    found: /#openMemberHistory: queries tenant rows and takes no scope/,
+  },
+  {
+    undo: "a trail takes the id of a row and no row",
+    at: HISTORY,
+    after: "async trail(",
+    from: /row: Member\)/,
+    to: "row: { id: string; tenantId: string })",
+    found: /#openMemberHistory: queries tenant rows and takes no scope/,
+  },
+  {
+    undo: "a partner link of any tenant counts",
+    at: PARTNERS,
+    after: "function isPartner",
+    from: /, (?:schema\.)?\w+Scope\(\)/,
+    to: "",
+    found: /#isPartner: queries tenant rows and takes no scope/,
+  },
 ];
 
-describe("the scopes of the workflow and membership stores", () => {
+const APPS = [RUNS, MEMBERS, HISTORY, PARTNERS];
+
+describe("the scopes of the workflow, membership, history and partner stores", () => {
   const apps = new Map<string, Map<string, string>>();
   beforeAll(async () => {
-    for (const { fixture } of [RUNS, MEMBERS])
+    for (const { fixture } of APPS)
       apps.set(
         fixture,
         await generateSystemFiles(dddSourceOf(`test/fixtures/corpus/${fixture}.ddd`)),
@@ -68,7 +97,7 @@ describe("the scopes of the workflow and membership stores", () => {
       .flatMap((app) => storeScopes(app).findings)
       .join("\n");
 
-  it.each([RUNS, MEMBERS])("finds nothing in $fixture as generated", ({ fixture, store }) => {
+  it.each(APPS)("finds nothing in $fixture as generated", ({ fixture, store }) => {
     const files = apps.get(fixture)!;
     expect(files.has(store), store).toBe(true);
     expect(findings(files)).toBe("");
