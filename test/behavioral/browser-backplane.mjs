@@ -123,7 +123,12 @@ async function run(a, b, model) {
       );
     const read = async (path) =>
       (await replicaA.app.fetch(new Request("http://x" + path))).json();
-    const rows = await read("/api/order-board");
+    // The relay applies a queued event after the consumer has acknowledged it.
+    let rows = await read("/api/order-board");
+    for (let i = 0; i < 100 && rows[0]?.broadcast !== 1; i += 1) {
+      await sleep(50);
+      rows = await read("/api/order-board");
+    }
     check(
       "the relayed fold and the broadcast fold each apply their event once",
       rows.length === 1 && rows[0].broadcast === 1 && (!model.counted || rows[0].placed === 1),

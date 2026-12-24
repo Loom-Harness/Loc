@@ -1,0 +1,49 @@
+// Runtime fixture for consumed-fold.mjs: a consumer with no durable event of its
+// own, hence no outbox.  Its fold runs in the broker consumer.
+system ConsumedForeignSys {
+  subdomain Sales {
+    context Orders has handlers {
+      aggregate Order is optimisticallyConcurrent {
+        status: string = "Draft"
+        create() { }
+        operation place() { emit OrderPlaced { order: id } }
+      }
+      published event OrderPlaced { order: Order id }
+      channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
+    }
+    context Reports has handlers {
+      projection OrderBoard keyed by order {
+        order: Orders.Order id
+        placed: int
+        on(e: Orders.OrderPlaced) { placed := placed + 1 }
+      }
+    }
+  }
+  api OrdersApi has routes(of: Sales)
+  storage pg { type: postgres }
+  storage rabbit { type: rabbitmq }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  resource reportsState { for: Reports, kind: state, use: pg }
+  channelSource lifecycleBus { for: Lifecycle, use: rabbit }
+  deployable p {
+    platform: node
+    contexts: [Orders]
+    dataSources: [ordersState]
+    channels: [lifecycleBus]
+    serves: OrdersApi
+    port: 4000
+  }
+  deployable d {
+    platform: node
+    contexts: [Reports]
+    dataSources: [reportsState]
+    channels: [lifecycleBus]
+    serves: none
+    port: 4001
+  }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term OrderBoard { plural: OrderBoards }
+}

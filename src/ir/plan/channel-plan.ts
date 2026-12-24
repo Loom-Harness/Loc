@@ -77,6 +77,9 @@ export interface ChannelPlan {
    *  consume it back for its browser stream to see it, on every replica
    *  (ruling 797: the browser backplane is a broadcast channel). */
   streamedFromBroker: ReadonlySet<string>;
+  /** Events the broker consumer hands to the outbox relay, one delivery row per
+   *  local listener, in place of running the listeners itself. */
+  queuedFromBroker: ReadonlySet<string>;
   /** The deployable runs a broker consumer loop: a hosted reactor consumes
    *  a broker-routed event, or its browser stream does. */
   runsBrokerConsumer: boolean;
@@ -225,6 +228,19 @@ export function channelPlan(
     ),
   );
 
+  // A durably carried event off the broker is queued as one delivery row per
+  // local listener, so a failing listener retries and parks as it does for a
+  // local event.  It needs the outbox tier.
+  const queuedFromBroker = new Set(
+    hasOutbox &&
+      backendListenersDurable(system?.deployable.platform, system?.deployable.persistence)
+      ? bindings
+          .filter((b) => b.retention !== "ephemeral")
+          .flatMap((b) => b.events)
+          .filter((ev) => consumed.has(ev))
+      : [],
+  );
+
   const receivesDurable =
     hostedDurable.size > 0 ||
     replicated.size > 0 ||
@@ -244,6 +260,7 @@ export function channelPlan(
     consumesFromBroker,
     streamedFromBroker,
     runsBrokerConsumer: consumesFromBroker || streamedFromBroker.size > 0,
+    queuedFromBroker,
     hasOutbox,
     outboxEvents,
     producerOnly,

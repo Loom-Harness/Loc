@@ -503,9 +503,20 @@ export function buildWorkflowsFile(
   /** Workflows whose completion notice a ui listens to (\`workflowNotices\`):
    *  each handler that saves an instance announces its key. */
   noticed: ReadonlySet<string> = new Set(),
+  /** The events the broker consumer queues as listener rows
+   *  (`channelPlan(...).queuedFromBroker`). */
+  queued: ReadonlySet<string> = new Set(),
 ): string {
   if (ctx.workflows.length === 0)
-    return buildProducerOutboxFile(ctx, tables, usingMikro, carriesOrigin, delivery, durable);
+    return buildProducerOutboxFile(
+      ctx,
+      tables,
+      usingMikro,
+      carriesOrigin,
+      delivery,
+      durable,
+      queued,
+    );
   // Build the body first; imports are derived from what the body actually
   // references (keeps the generated import line free of dead names per the
   // generated-code Biome gate). Aggregate / repository / VO / enum imports
@@ -971,6 +982,7 @@ export function buildWorkflowsFile(
         durable,
         databaseOf,
         noticed,
+        queued,
       ),
     );
   } else if (durable.size > 0) {
@@ -994,7 +1006,16 @@ export function buildWorkflowsFile(
     body.push(...emitDispatcherFactory(new Map(), usingMikro));
     body.push("");
     body.push(
-      ...emitOutboxMachinery(tables, durable, usingMikro, carriesOrigin, delivery, [ctx], sys),
+      ...emitOutboxMachinery(
+        tables,
+        durable,
+        usingMikro,
+        carriesOrigin,
+        delivery,
+        [ctx],
+        sys,
+        queued,
+      ),
     );
   }
   // A body that sends to another database runs each such send through
@@ -2343,6 +2364,7 @@ function emitSubscriptionHandlers(
   /** The database a workflow's reactors run on, on a deployable with several. */
   databaseOf: (wf: WorkflowIR) => string | undefined = () => undefined,
   noticed: ReadonlySet<string> = new Set(),
+  queued: ReadonlySet<string> = new Set(),
 ): string[] {
   const subs = ctx.eventSubscriptions;
   const out: string[] = [];
@@ -2464,7 +2486,16 @@ function emitSubscriptionHandlers(
   if (durable.size > 0) {
     out.push("");
     out.push(
-      ...emitOutboxMachinery(tables, durable, usingMikro, carriesOrigin, delivery, [ctx], sys),
+      ...emitOutboxMachinery(
+        tables,
+        durable,
+        usingMikro,
+        carriesOrigin,
+        delivery,
+        [ctx],
+        sys,
+        queued,
+      ),
     );
   }
   return out;
@@ -2566,6 +2597,7 @@ function emitOutboxMachinery(
   delivery: ReadonlyMap<string, readonly DeliveryRow[]> = new Map(),
   contexts: readonly BoundedContextIR[] = [],
   sys?: SystemIR,
+  queued: ReadonlySet<string> = new Set(),
 ): string[] {
   // The outbox row payload: the event, plus its origin under the reserved
   // key when the deployable carries auth (ruling D1).  An event raised across
@@ -2600,6 +2632,8 @@ function emitOutboxMachinery(
           `${indent}await inner.dispatch({ ...reviveRelayed(row.type, row.payload as Record<string, unknown>), ${DELIVERY_ENVELOPE.eventIdKey}: row.id } as unknown as Events.DomainEvent);`,
         ];
   const types = [...durable].sort().map((t) => JSON.stringify(t));
+  // A queued event this deployable does not raise durably is still revived.
+  const revived = [...new Set([...durable, ...queued])];
   const out: string[] = [];
   // A drained row's payload is the event as JSON: its datetimes, money and
   // value objects come back as their wire form, so each durable event is
@@ -2607,7 +2641,7 @@ function emitOutboxMachinery(
   out.push(
     `function reviveRelayed(type: string, payload: Record<string, unknown>): Record<string, unknown> {`,
     `  switch (type) {`,
-    ...[...durable]
+    ...revived
       .sort()
       .map(
         (t) =>
@@ -2628,7 +2662,7 @@ function emitOutboxMachinery(
     out.push(...emitMikroOutboxMachinery(captured, redeliver));
     return out;
   }
-  out.push(...emitDeliveryTable(delivery, carriesOrigin, originOf));
+  out.push(...emitDeliveryTable(delivery, carriesOrigin, originOf, queued));
   out.push(``);
   out.push(`export function createOutboxDispatcher(`);
   out.push(`  db: ${TT.NodePgDatabase}<typeof schema>,`);
@@ -2676,7 +2710,20 @@ function emitDeliveryTable(
   carriesOrigin: boolean,
   /** The expression reading a captured event's origin. */
   originOf = "currentEventOrigin()",
+  queued: ReadonlySet<string> = new Set(),
 ): string[] {
+  // A raise writes no listener row for a queued event: its listeners' rows are
+  // written when it comes back off the broker.
+  const raisedRows = [...delivery]
+    .map(
+      ([event, rows]) =>
+        [event, queued.has(event) ? rows.filter((r) => r.kind === "channel") : rows] as const,
+    )
+    .sort(([a], [b]) => a.localeCompare(b));
+  const consumedRows = [...delivery]
+    .filter(([event]) => queued.has(event))
+    .map(([event, rows]) => [event, rows.filter((r) => r.kind === "listener")] as const)
+    .sort(([a], [b]) => a.localeCompare(b));
   const out: string[] = [];
   out.push(`type DeliveryTarget = {`);
   out.push(`  kind: "listener" | "channel";`);
@@ -2684,38 +2731,51 @@ function emitDeliveryTable(
   out.push(`  key?: (event: Events.DomainEvent) => unknown;`);
   out.push(`};`);
   out.push(``);
-  out.push(`/** The rows each durable event writes, one per listener or channel. */`);
-  out.push(`const DELIVERY_TARGETS: Readonly<Record<string, readonly DeliveryTarget[]>> = {`);
-  for (const [event, rows] of [...delivery].sort(([a], [b]) => a.localeCompare(b))) {
-    if (rows.length === 0) continue;
-    out.push(`  ${event}: [`);
-    for (const r of rows) {
-      const key = r.orderKey ? `, key: ${renderDeliveryKey(r.orderKey, event)}` : "";
-      out.push(
-        `    { kind: ${JSON.stringify(r.kind)}, destination: ${JSON.stringify(r.destination)}${key} },`,
-      );
+  const table = (name: string, all: typeof raisedRows) => {
+    out.push(`const ${name}: Readonly<Record<string, readonly DeliveryTarget[]>> = {`);
+    for (const [event, rows] of all) {
+      if (rows.length === 0) continue;
+      out.push(`  ${event}: [`);
+      for (const r of rows) {
+        const key = r.orderKey ? `, key: ${renderDeliveryKey(r.orderKey, event)}` : "";
+        out.push(
+          `    { kind: ${JSON.stringify(r.kind)}, destination: ${JSON.stringify(r.destination)}${key} },`,
+        );
+      }
+      out.push(`  ],`);
     }
-    out.push(`  ],`);
+    out.push(`};`);
+  };
+  out.push(`/** The rows each durable event writes, one per listener or channel. */`);
+  table("DELIVERY_TARGETS", raisedRows);
+  if (consumedRows.length > 0) {
+    out.push(`/** The listener rows the consumer writes for an event off a durable channel. */`);
+    table("CONSUMED_TARGETS", consumedRows);
   }
-  out.push(`};`);
   out.push(``);
   out.push(`/** The destination whose row also streams the browser frame. */`);
   out.push(`const FRAME_DESTINATION: Readonly<Record<string, string>> = {`);
-  for (const [event, rows] of [...delivery].sort(([a], [b]) => a.localeCompare(b))) {
+  for (const [event, rows] of raisedRows) {
     const frame = frameDestination(rows);
     if (frame !== undefined) out.push(`  ${event}: ${JSON.stringify(frame)},`);
   }
   out.push(`};`);
   out.push(``);
-  out.push(`function deliveryRowsOf(event: Events.DomainEvent) {`);
-  out.push(`  const messageId = randomUUID();`);
+  out.push(
+    consumedRows.length > 0
+      ? `function deliveryRowsOf(event: Events.DomainEvent, targets = DELIVERY_TARGETS, messageId: string = randomUUID()) {`
+      : `function deliveryRowsOf(event: Events.DomainEvent) {`,
+  );
+  if (consumedRows.length === 0) out.push(`  const messageId = randomUUID();`);
   if (carriesOrigin) {
     out.push(`  const origin = ${originOf};`);
     out.push(`  const payload = { ...event, ${DELIVERY_ENVELOPE.originKey}: origin };`);
   } else {
     out.push(`  const payload = event;`);
   }
-  out.push(`  return (DELIVERY_TARGETS[event.type] ?? []).map((t) => {`);
+  out.push(
+    `  return (${consumedRows.length > 0 ? "targets" : "DELIVERY_TARGETS"}[event.type] ?? []).map((t) => {`,
+  );
   out.push(`    const key = t.key?.(event);`);
   out.push(`    return {`);
   out.push(`      type: event.type,`);
@@ -2731,6 +2791,20 @@ function emitDeliveryTable(
   out.push(`    };`);
   out.push(`  });`);
   out.push(`}`);
+  if (consumedRows.length > 0) {
+    out.push(
+      ``,
+      `/** A durably carried event off the broker: one row per local listener, under`,
+      ` *  the envelope id the inbox claims, so each listener is retried and parked as`,
+      ` *  a local one is.  False for an event with nothing to queue. */`,
+      `export async function queueConsumedDelivery(db: ${TT.NodePgDatabase}<typeof schema>, event: Events.DomainEvent, messageId: string): Promise<boolean> {`,
+      `  const rows = deliveryRowsOf(event, CONSUMED_TARGETS, messageId);`,
+      `  if (rows.length === 0) return false;`,
+      `  await db.insert(schema.${OUTBOX}).values(rows);`,
+      `  return true;`,
+      `}`,
+    );
+  }
   return out;
 }
 
@@ -3818,6 +3892,7 @@ function buildProducerOutboxFile(
   carriesOrigin = false,
   delivery: ReadonlyMap<string, readonly DeliveryRow[]> = new Map(),
   durable: ReadonlySet<string> = durableEventTypes(ctx),
+  queued: ReadonlySet<string> = new Set(),
 ): string {
   if (durable.size === 0) return "";
   const out: string[] = [
@@ -3847,7 +3922,18 @@ function buildProducerOutboxFile(
   ];
   out.push(...emitDispatcherFactory(new Map(), usingMikro));
   out.push("");
-  out.push(...emitOutboxMachinery(tables, durable, usingMikro, carriesOrigin, delivery, [ctx]));
+  out.push(
+    ...emitOutboxMachinery(
+      tables,
+      durable,
+      usingMikro,
+      carriesOrigin,
+      delivery,
+      [ctx],
+      undefined,
+      queued,
+    ),
+  );
   const revived = relayRevivedValueObjects(durable, [ctx]);
   if (revived.length > 0) {
     out.splice(

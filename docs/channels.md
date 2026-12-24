@@ -187,6 +187,18 @@ The plan also decides:
   together, and the tier captures every hosted durable event. With no
   in-process consumer the tier is the producer-only shape: every drained row
   goes to the broker.
+- **A broker event is retried like a local one.** On node, an event that arrives on
+  a `retention: log | work` channel is not handed to its listeners by the broker
+  consumer. The consumer writes one outbox row per local listener, under the
+  envelope id, and the relay delivers each: retried with backoff, parked as a dead
+  letter the app lists and can retry. It needs the deployable's outbox tier. An
+  event on `ephemeral` channels only stays at most once.
+
+```ts
+// host/channels.ts
+if (!(await queue?.(event, envelope.id))) await dispatcher.dispatch(event);
+```
+
 - **Dedupe.** Every in-process consumer of a durably delivered event (on node,
   every in-process consumer of an event no broker carries and not only
   `ephemeral` channels carry) — a

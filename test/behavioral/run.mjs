@@ -44,6 +44,7 @@ import {
 } from "./emitted-schema.mjs";
 import { optInTestReset } from "./proc.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
+import { runBrokerDeadLetterChecks } from "./broker-dead-letter.mjs";
 import { runBrowserBackplaneChecks } from "./browser-backplane.mjs";
 import { runRealtimeGateChecks } from "./realtime-gate.mjs";
 import { runRealtimeOrgChecks } from "./realtime-org.mjs";
@@ -890,6 +891,18 @@ if (runsCheck("request-dedupe")) {
 if (runsCheck("browser-backplane")) {
   process.stdout.write("\n▶ browser-backplane\n");
   const checks = await runBrowserBackplaneChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// A failing listener of a broker event parks as a dead letter and applies on
+// retry (broker-dead-letter.mjs).
+if (runsCheck("broker-dead-letter")) {
+  process.stdout.write("\n▶ broker-dead-letter\n");
+  const checks = await runBrokerDeadLetterChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);

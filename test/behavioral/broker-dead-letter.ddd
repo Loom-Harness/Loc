@@ -1,0 +1,59 @@
+// A listener fed by a durable broker channel that fails is retried, parks as a
+// dead letter the app lists, and applies on retry (broker-dead-letter.mjs).
+system BrokerDeadLetter {
+  user { id: string }
+  subdomain Sales {
+    context Orders has handlers {
+      aggregate Gate {
+        open: bool = false
+        create() { }
+        operation flip() { open := true }
+      }
+      aggregate Order {
+        gate: Gate id
+        create(gate: Gate id) { gate := gate }
+        operation place() { emit OrderPlaced { order: id, gate: gate } }
+      }
+      aggregate Entry has crud {
+        order: Order id
+      }
+      event OrderPlaced { order: Order id  gate: Gate id }
+      channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
+      policy {
+        read DeadLetter requires currentUser.id == "ann"
+        write DeadLetter requires currentUser.id == "ann"
+      }
+      command NoteEntry { order: Order id }
+      commandHandler NoteEntry(cmd: NoteEntry) { let e = Entry.create(order: cmd.order) }
+      workflow Fulfil {
+        orderId: Order id
+        create(e: OrderPlaced) by e.order {
+          let g = Gate.get(e.gate)
+          precondition g.open
+          send NoteEntry { order: e.order }
+        }
+      }
+    }
+  }
+  api OrdersApi has routes(of: Sales)
+  storage pg { type: postgres }
+  storage bus { type: rabbitmq }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  channelSource lifecycleBus { for: Lifecycle, use: bus }
+  deployable d {
+    platform: node
+    contexts: [Orders]
+    dataSources: [ordersState]
+    channels: [lifecycleBus]
+    serves: OrdersApi
+    port: 4000
+    auth: required
+  }
+}
+
+language Domain {
+  term Gate { plural: Gates }
+  term Order { plural: Orders }
+  term Entry { plural: Entries }
+  term Fulfil { plural: Fulfils }
+}

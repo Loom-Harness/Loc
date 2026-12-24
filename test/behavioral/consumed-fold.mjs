@@ -1,7 +1,8 @@
 // A projection fold fed by the broker consumer, on the generated code against
-// PGlite, booted through the generated `bootApp` with a loopback transport: a
-// fold that fails fails the delivery (so the broker retries and parks it), and
-// the redelivery folds once.
+// PGlite, booted through the generated `bootApp` with a loopback transport.  A
+// deployable with an outbox queues the event and its relay retries the fold.
+// One without (`consumed-fold-foreign.ddd`) runs the fold in the consumer, and a
+// failure fails the delivery, so the broker retries and parks it.
 //
 //   node consumed-fold.mjs        (from test/behavioral, after `npm ci`)
 //
@@ -72,14 +73,20 @@ export async function run() {
     const { id } = await call("/api/orders");
     await call("/api/orders/" + id + "/place");
     await until(1);
-    check("a failing fold fails the delivery", deliveries[0] === "failed", deliveries);
+    // The consumer queued the fold and acknowledged the broker; the relay
+    // retries it from the outbox until it applies.
+    check("a durable event is acknowledged once it is queued", deliveries[0] === "ok", deliveries);
+    await sleep(1500);
     await pglite.exec(\`alter table "\${schemaName}".board_away rename to "\${table}"\`);
+    const board = async () => (await pglite.query(\`select * from "\${schemaName}"."\${table}"\`)).rows;
+    for (let i = 0; i < 1500 && (await board()).length === 0; i++) await sleep(20);
     await deliver(last);
     await deliver(last);
-    const rows = (await pglite.query(\`select * from "\${schemaName}"."\${table}"\`)).rows;
+    await sleep(2000);
+    const rows = await board();
     check(
-      "the redelivery folds it, once",
-      deliveries.slice(1).join() === "ok,ok" && rows.length === 1 && rows[0].placed === 1,
+      "the relay applies it once, redeliveries included",
+      rows.length === 1 && rows[0].placed === 1,
       { deliveries, rows },
     );
   } finally {
@@ -91,17 +98,79 @@ export async function run() {
 `;
 }
 
+function foreignSource(deplDir) {
+  return `
+${MIGRATOR_IMPORT}
+import { drizzle } from "drizzle-orm/pglite";
+import { PGlite } from "@electric-sql/pglite";
+import * as schema from ${J(join(deplDir, "host/schema.ts"))};
+import { bootApp } from ${J(join(deplDir, "host/boot.ts"))};
+
+export async function run() {
+  const pglite = new PGlite();
+  const checks = [];
+  let booted;
+  try {
+    const db = drizzle(pglite, { schema });
+    ${applyMigrationsStmt(deplDir)}
+    const handlers = [];
+    const transport = {
+      async publish() {},
+      async subscribe(address, _group, handler) {
+        handlers.push({ address, handler });
+        return async () => {};
+      },
+      async close() {},
+    };
+    booted = await bootApp(db, { channelTransport: () => transport });
+    const found = await pglite.query("select table_schema s, table_name t from information_schema.tables where table_name like 'order_board%'");
+    const { s: schemaName, t: table } = found.rows[0];
+    await pglite.exec(\`alter table "\${schemaName}"."\${table}" rename to board_away\`);
+    const { address, handler } = handlers[0];
+    const envelope = {
+      specversion: "1.0",
+      id: "00000000-0000-4000-8000-0000000000e1",
+      type: "Orders.OrderPlaced",
+      source: "/consumed_foreign_sys/Orders",
+      time: new Date().toISOString(),
+      datacontenttype: "application/json",
+      channel: address,
+      data: { order: "00000000-0000-4000-8000-0000000000f1" },
+    };
+    const failed = await handler(envelope).then(() => false, () => true);
+    checks.push({ name: "without an outbox a failing fold fails the delivery", ok: failed });
+    await pglite.exec(\`alter table "\${schemaName}".board_away rename to "\${table}"\`);
+    await handler(envelope);
+    await handler(envelope);
+    const rows = (await pglite.query(\`select * from "\${schemaName}"."\${table}"\`)).rows;
+    checks.push({ name: "and the redelivery folds it, once", ok: rows.length === 1 && rows[0].placed === 1, detail: rows });
+  } finally {
+    await booted?.stop();
+    await pglite.close();
+  }
+  return checks;
+}
+`;
+}
+
 export async function runConsumedFoldChecks() {
+  return [
+    ...(await checksFor("consumed-fold.ddd", entrySource)),
+    ...(await checksFor("consumed-fold-foreign.ddd", foreignSource)),
+  ];
+}
+
+async function checksFor(model, source) {
   const genDir = mkdtempSync(join(tmpdir(), "loom-consumed-fold-"));
   const workDir = join(HERE, ".work", "consumed-fold");
   mkdirSync(workDir, { recursive: true });
   try {
-    const src = join(HERE, "consumed-fold.ddd");
+    const src = join(HERE, model);
     execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", genDir], { stdio: "pipe" });
     const deplDir = join(genDir, "d");
     const entry = join(workDir, "entry.mts");
     const bundle = join(workDir, `bundle-${Date.now()}.mjs`);
-    writeFileSync(entry, entrySource(deplDir));
+    writeFileSync(entry, source(deplDir));
     await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
     const { run } = await import(pathToFileURL(bundle).href);
     return await run();

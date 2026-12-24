@@ -13,7 +13,7 @@ import {
   hostedPartnerLink,
   systemHasCrossOrgEmits,
 } from "../../../ir/plan/cross-org-emit.js";
-import { deliveryRows } from "../../../ir/plan/delivery.js";
+import { deliveryRows, listenerRows } from "../../../ir/plan/delivery.js";
 import { keepsIdempotencyStore } from "../../../ir/plan/effect-key.js";
 import { orglessEventNames } from "../../../ir/plan/event-org.js";
 import { gatheredRead, subdomainLookup } from "../../../ir/plan/gathered-read.js";
@@ -1492,6 +1492,14 @@ export function generateTypeScriptForContexts(
           (ev) => [ev, deliveryRows(chPlan, contexts, system.sys, ev)] as const,
         ),
   );
+  // Plus the listener rows the broker consumer writes: the listeners' guards
+  // and the outbox module read the one table.
+  for (const ev of usingMikro ? [] : chPlan.queuedFromBroker) {
+    delivery.set(ev, [
+      ...(delivery.get(ev) ?? []),
+      ...listenerRows(chPlan, contexts, system.sys, ev),
+    ]);
+  }
   // Some hosted event is durable (a hosted channel carries it, or a listener
   // consumes it): the deployable maps the outbox table.
   const durableEvents = chPlan.hostedDurable.size > 0;
@@ -1733,6 +1741,7 @@ export function generateTypeScriptForContexts(
       workflowStarts,
       (wf) => databaseOfContext(owningContextOf((c) => c.workflows, wf.name)),
       new Set(workflowNotices(merged, system.sys).map((w) => w.name)),
+      chPlan.queuedFromBroker,
     );
     out.set(NODE_FILES.workflows, workflowsContent);
     // The relay's schedule ships as kit source (`kit/node/platform/outbox`).
@@ -2623,6 +2632,7 @@ export function generateTypeScriptForContexts(
         orglessEventNames(system.sys),
         chPlan?.outboxEvents,
         chPlan.streamedFromBroker,
+        usingMikro ? undefined : chPlan.queuedFromBroker,
       ),
     );
   }
@@ -2715,6 +2725,7 @@ export function generateTypeScriptForContexts(
     // reactor or fold consumes (in any hosted context), or a wired binding
     // carries (the relay publishes it).  Persistence-neutral.
     outboxRelay: chPlan.hasOutbox,
+    queuesConsumed: !usingMikro && chPlan.queuedFromBroker.size > 0,
     // The consumer inbox's retention purge, wherever a consumer claims.
     inboxPurge,
     // Realtime tee: the relay's inner dispatcher rides through it so
@@ -3283,6 +3294,8 @@ interface ProjectEntryConfig {
   readonly oidc: boolean;
   readonly hasTimers: boolean;
   readonly hasChannels: boolean;
+  /** The broker consumer writes listener rows (`queueConsumedDelivery`). */
+  readonly queuesConsumed: boolean;
   /** The replicas pass completion notices over this binding (`noticeBackplane`). */
   readonly noticeBackplane?: { csName: string; subject: string };
   readonly hasChannelConsumers: boolean;
@@ -3428,6 +3441,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     hasTimers,
     hasChannels,
     hasChannelConsumers,
+    queuesConsumed,
     noticeBackplane: backplane,
     timerTicksOverBroker,
     inProcessDispatcherEmitted,
@@ -3708,7 +3722,11 @@ ${
       // opens — and /ready answers 200 — only once every binding is
       // subscribed.  An envelope published into the gap is dropped by the
       // broker on an ephemeral channel and never redelivered.
-      `const stopChannelConsumers = await ${T.startChannelConsumers}(channelTransports, ${consumerEventsVar});\n`
+      `const stopChannelConsumers = await ${T.startChannelConsumers}(channelTransports, ${consumerEventsVar}${
+        queuesConsumed
+          ? `, (event, id) => ${ref(tsNamed(NODE_MODULES.workflows, "queueConsumedDelivery"))}(db, event, id)`
+          : ""
+      });\n`
     : ""
 }${
   outboxRelay

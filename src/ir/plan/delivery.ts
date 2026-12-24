@@ -180,18 +180,7 @@ export function deliveryRows(
   const rows: DeliveryRow[] = [];
   const carriers = plan.bindings.filter((b) => b.events.includes(event));
   if (!carriers.some((b) => b.retention !== "ephemeral")) {
-    for (const sub of plan.subscriptions) {
-      if (sub.event !== event) continue;
-      const orderKey = listenerOrderKey(sub, contexts, plan.subscriptions);
-      rows.push({
-        kind: "listener",
-        destination: listenerDestination(sys, contexts, sub, plan.subscriptions),
-        event,
-        ...(orderKey ? { orderKey } : {}),
-        tenant: { from: "origin" },
-        subscription: sub,
-      });
-    }
+    rows.push(...listenerRows(plan, contexts, sys, event));
   }
   const addresses = new Set<string>();
   for (const b of carriers) {
@@ -206,6 +195,30 @@ export function deliveryRows(
     });
   }
   return rows;
+}
+
+/** One listener row per local subscription to `event`: what a raise writes for a
+ *  locally delivered event, and what the consumer writes for one it takes off a
+ *  durable broker channel (`plan.queuedFromBroker`). */
+export function listenerRows(
+  plan: Pick<ChannelPlan, "subscriptions">,
+  contexts: readonly BoundedContextIR[],
+  sys: SystemIR | undefined,
+  event: string,
+): DeliveryRow[] {
+  return plan.subscriptions
+    .filter((sub) => sub.event === event)
+    .map((sub) => {
+      const orderKey = listenerOrderKey(sub, contexts, plan.subscriptions);
+      return {
+        kind: "listener" as const,
+        destination: listenerDestination(sys, contexts, sub, plan.subscriptions),
+        event,
+        ...(orderKey ? { orderKey } : {}),
+        tenant: { from: "origin" as const },
+        subscription: sub,
+      };
+    });
 }
 
 // ---------------------------------------------------------------------------

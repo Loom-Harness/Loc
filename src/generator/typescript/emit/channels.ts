@@ -62,6 +62,27 @@ function transportFactoryLine(hasRedis: boolean, hasRabbit: boolean, hasKafka: b
   return `      t = ${arms}${last[1]}(url);`;
 }
 
+/** What the consumer does with a decoded envelope: queue its listeners when the
+ *  outbox relay delivers them, else run them now. */
+function consumeLines(o: {
+  carriesOrigin: boolean;
+  queues: boolean;
+  streamsQueued: boolean;
+  hasFanOut: boolean;
+}): string[] {
+  const delivered = o.hasFanOut ? "delivered" : "event";
+  const run = o.queues
+    ? `async () => {\n          if (!(await queue?.(event, envelope.id))) await dispatcher.dispatch(${delivered});${
+        o.streamsQueued
+          ? `\n          else if (${o.hasFanOut ? "!b.fanOut" : "true"}) ${ref(tsNamed(NODE_MODULES.realtime, "publishRealtime"))}(event);`
+          : ""
+      }\n        }`
+    : `() => dispatcher.dispatch(${delivered})`;
+  if (o.carriesOrigin) return [`        await ${T.runAsEventOrigin}(originOf(envelope), ${run});`];
+  return o.queues
+    ? [`        await (${run})();`]
+    : [`        await dispatcher.dispatch(${delivered});`];
+}
 export function renderChannelsModule(
   bindings: BrokerBinding[],
   /** The carried events' IRs (foreign ones already resolved system-wide by
@@ -88,6 +109,9 @@ export function renderChannelsModule(
   /** The events the deployable streams to browsers
    *  (`channelPlan(...).streamedFromBroker`). */
   streamed: ReadonlySet<string> = new Set(),
+  /** The events the consumer hands to the outbox relay
+   *  (`channelPlan(...).queuedFromBroker`). */
+  queued: ReadonlySet<string> = new Set(),
 ): string {
   const topo = topologyOf(bindings);
   const sharedCarried = carriedEvents
@@ -104,6 +128,9 @@ export function renderChannelsModule(
   // time by each replica in a group of its own, for its browsers alone.
   const fansOut = (b: BrokerBinding): boolean => fansOutToReplicas(b, streamed);
   const hasFanOut = unique.some(fansOut);
+  const queues = queued.size > 0;
+  // A queued event never reaches the dispatcher's browser tee on arrival.
+  const streamsQueued = [...queued].some((e) => streamed.has(e));
   // event type -> address, split by durability: ephemeral events publish
   // inline in the tee; durable (`work`) events ride the outbox relay.
   // First-by-declaration within each tier, mirroring the in-process
@@ -189,7 +216,7 @@ export function renderChannelsModule(
       tsImportSlot(authModule("middleware")),
       tsImportSlot("node:crypto"),
       `import { baseLogger } from "${obsModule("log")}";`,
-      hasFanOut ? tsImportSlot(NODE_MODULES.realtime) : null,
+      hasFanOut || streamsQueued ? tsImportSlot(NODE_MODULES.realtime) : null,
       "",
       "/** CloudEvents 1.0 JSON envelope — the cross-backend wire contract",
       " * (loom envelope pin, src/util/channels.ts).  `id` doubles as the",
@@ -1000,6 +1027,10 @@ export function renderChannelsModule(
       "export async function startChannelConsumers(",
       "  transports: Map<string, ChannelTransport>,",
       `  dispatcher: ${TT.DomainEventDispatcher},`,
+      queues
+        ? "  /** Writes the listener rows of a durably carried event; false when it has none. */"
+        : null,
+      queues ? "  queue?: (event: DomainEvent, id: string) => Promise<boolean>," : null,
       "): Promise<() => Promise<void>> {",
       "  const unsubs: Array<() => void> = [];",
       "  for (const b of CHANNEL_BINDINGS) {",
@@ -1033,9 +1064,7 @@ export function renderChannelsModule(
       hasFanOut
         ? "        const delivered = b.fanOut ? { ...event, __streamed: true } : event;"
         : null,
-      carriesOrigin
-        ? `        await ${T.runAsEventOrigin}(originOf(envelope), () => dispatcher.dispatch(${hasFanOut ? "delivered" : "event"}));`
-        : `        await dispatcher.dispatch(${hasFanOut ? "delivered" : "event"});`,
+      ...consumeLines({ carriesOrigin, queues, streamsQueued, hasFanOut }),
       "        baseLogger.info({",
       '          event: "channel_consumed",',
       "          address: b.address,",
