@@ -68,6 +68,7 @@ import {
   needsWireProjection,
   RAW_INSTANT_FN,
   rawDecimalFields,
+  rawFileFields,
   rawInstantFields,
   rawRowWireExpr,
   rawRowWireObject,
@@ -2299,6 +2300,7 @@ function instanceRowWire(wf: WorkflowIR, ctx: BoundedContextIR, row: string): st
           row,
           rawInstantFields(shape),
           wf.eventSourced ? [] : rawDecimalFields(shape),
+          rawFileFields(shape),
         ),
         (wf.stateFields ?? []).filter(isNeverRead).map((f) => f.name),
       );

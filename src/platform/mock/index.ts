@@ -123,6 +123,9 @@ export function generateMockProject(args: {
       false,
       false,
       aggregateRouteTypes(contexts),
+      false,
+      false,
+      true,
     ),
   );
   out.set("http/mock-runtime.ts", mockRuntimeTs());
