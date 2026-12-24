@@ -1,0 +1,3 @@
+op-persist-field-invariant.ddd d/stock-api/counter.routes.ts repository stock/counter.repository
+op-persist-field-invariant.ddd d/stock-api/routes.ts host-schema host/schema
+op-persist-field-invariant.ddd d/stock-api/routes.ts repository stock/counter.repository

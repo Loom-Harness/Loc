@@ -67,7 +67,6 @@ import { T, TT } from "../ts-symbols.js";
 import { tsNotFoundThrow, tsSentence } from "../wire-policy-ts.js";
 import { BUILD_HASH_FILE } from "./build-info.js";
 import { MIGRATIONS_DIR } from "./migrations.js";
-import { rowClassOf } from "./mikroorm-entities.js";
 // The per-aggregate routes file is built procedurally in
 // `routes-builder.ts` because the OpenAPI annotations push it past
 // what's pleasant to read in a template.  This file owns just the
@@ -431,6 +430,9 @@ export function renderHttpIndex(
      *  Absent (a single-context emit) → captured when a hosted workflow
      *  subscribes and the context carries a durable channel. */
     outbox?: boolean;
+    /** The deployable announces read-model completion notices
+     *  (\`readModelNotices\`), so the stream is mounted for them too. */
+    notices?: boolean;
     /** A typed in-system call to an `auth: required` callee forwards the
      *  caller's credential, so the request's credential is captured right
      *  after the auth middleware.  Absent → byte-identical output. */
@@ -550,7 +552,7 @@ export function renderHttpIndex(
   // default dispatcher with the realtime tee and mounts GET /realtime/events.
   // Persistence-neutral: `http/realtime.ts` emits on both adapters (it reads no
   // `db`), so the tee + the `/realtime` mount are NOT drizzle-gated.
-  const wireRealtime = realtimeEventTypes(ctx).size > 0;
+  const wireRealtime = realtimeEventTypes(ctx).size > 0 || !!options.notices;
   const realtimeMount = wireRealtime
     ? `  app.route("${API_BASE_PATH}/realtime", ${T.realtimeRoutes}());`
     : null;

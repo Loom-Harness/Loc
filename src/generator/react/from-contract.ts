@@ -7,8 +7,10 @@ import { uiUsesChart } from "../../ir/util/chart.js";
 import { uiUsesCodeBlock } from "../../ir/util/code-block.js";
 import { forEachUiExpr } from "../../ir/util/model-exprs.js";
 import { namedInstanceWritesOf } from "../../ir/util/named-instance-writes.js";
+import { namedTypes } from "../../ir/util/named-types.js";
 import { classifyPage } from "../../ir/util/page-kind.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
+import { PACK_FAMILY_FACTS, parseBuiltinDesignRef } from "../../util/builtin-formats.js";
 import { emissionSink } from "../../util/emission-sink.js";
 import { humanize, lowerFirst, snake, upperFirst } from "../../util/naming.js";
 import {
@@ -211,6 +213,8 @@ export function generateReactFromContract(
   // pass (e.g. "mantine@v9") and is always declared.
   const design = requireDesign(host);
   const pack = loadPack(resolvePackDir(design, host.designBaseDir));
+  const packFamily = parseBuiltinDesignRef(design)?.family;
+  const livePack = !(packFamily && PACK_FAMILY_FACTS[packFamily]?.frozen);
 
   // Page metamodel routing.  Every deployable rendering a React ui declares a
   // `ui:` binding (validator rule `loom.web-deployable-missing-ui`
@@ -372,18 +376,26 @@ export function generateReactFromContract(
   // deployable actually serves one, so a projection-free app stays
   // byte-identical.
   const clientProjs = clientProjections(contract, contextNames);
-  if (clientProjs.length > 0) {
+  const routeReads = routeReadsOf(ui);
+  const returned = new Set(routeReads.flatMap((r) => namedTypes(r.returnType)));
+  const rowsOnly = (contract.wire.foldedProjections ?? []).filter(
+    (p) => [...contextNames].includes(p.context) && returned.has(p.name),
+  );
+  if (clientProjs.length > 0 || rowsOnly.length > 0) {
     out.set(
       "src/api/projections.ts",
-      buildProjectionsApiModule(clientProjs, {
-        enums: contract.wire.enums,
-        valueObjects: contract.wire.valueObjects,
-        usesMoney: contractUsesMoney(contract, contextNames),
-      }),
+      buildProjectionsApiModule(
+        clientProjs,
+        {
+          enums: contract.wire.enums,
+          valueObjects: contract.wire.valueObjects,
+          usesMoney: contractUsesMoney(contract, contextNames),
+        },
+        { rowsOnly },
+      ),
     );
   }
 
-  const routeReads = routeReadsOf(ui);
   if (routeReads.length > 0) {
     const exported = new Map<string, string>();
     for (const [path, src] of out) {
@@ -431,6 +443,7 @@ export function generateReactFromContract(
   // EventSource subscription helper.  Pack-agnostic shared shell file —
   // user code (and the future `on <channel>.<Event>` handlers) consume it.
   const realtimeTypes = host.realtime.eventTypes;
+  const listens = (ui.notifications?.length ?? 0) + (ui.readModelListeners?.length ?? 0) > 0;
   if (realtimeTypes.length > 0) {
     out.set(
       "src/api/realtime.ts",
@@ -438,15 +451,20 @@ export function generateReactFromContract(
       // SAME `auth: ui` / `auth: required` gate the api client's
       // `credentials: "include"` rides, so the SSE stream authenticates exactly
       // like an ordinary API call instead of 401-ing on an authenticated deployable.
-      renderRealtimeClient(realtimeTypes, "API_BASE_URL", host.realtime.credential),
+      renderRealtimeClient(
+        realtimeTypes,
+        "API_BASE_URL",
+        host.realtime.credential,
+        livePack && listens,
+      ),
     );
   }
   // Live-event handlers (`on <channel>.<Event>(e) { toast(…) }`) —
   // rendered as one renderless component App mounts at its root.
   // Gated on the wire actually existing for this deployable.
-  const hasRealtimeHandlers = realtimeTypes.length > 0 && (ui.notifications?.length ?? 0) > 0;
+  const hasRealtimeHandlers = realtimeTypes.length > 0 && listens;
   if (hasRealtimeHandlers) {
-    out.set("src/components/RealtimeHandlers.tsx", buildRealtimeHandlers(ui, pack));
+    out.set("src/components/RealtimeHandlers.tsx", buildRealtimeHandlers(ui, pack, livePack));
   }
   // The `toast(<msg>)` page effect (docs/page-metamodel.md §15) — an `action`
   // body or an `Action { …, then: … }` slot.  The walker renders it as a bare

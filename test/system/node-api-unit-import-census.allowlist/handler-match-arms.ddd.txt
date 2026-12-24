@@ -1,0 +1,3 @@
+handler-match-arms.ddd d/shop-api/item.routes.ts repository stock/item.repository
+handler-match-arms.ddd d/shop-api/routes.ts host-schema host/schema
+handler-match-arms.ddd d/shop-api/routes.ts repository stock/item.repository

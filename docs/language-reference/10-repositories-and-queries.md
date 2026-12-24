@@ -835,7 +835,7 @@ Both may declare row fields (`name: type`), take parameters (`projection OrdersI
 
 ### Query-time — `from … select …`
 
-The per-row read: `from` names the source, `where` is a criterion position over it (the queryable subset), each `join <Agg> as <c> on <idRef>` is a **by-id follow** (the reference's identity only — an arbitrary join key is rejected), and `select` fills each declared field from the source alias and join aliases. The query itself is the source aggregate's repository (a synthesised source find carrying the `where` and the capability filters); the joins are an app-level bulk load by id after it.
+The per-row read: `from` names the source, `where` is a criterion position over it (the queryable subset), each `join <Agg> as <c> on <idRef>` is a **by-id follow** (the key is an `<Agg> id`, on the source row or on an earlier join's row, as in `join Region as r on c.region`; anything else is refused with `loom.projection-join-key-mismatch`; two joins may load the same aggregate under two aliases), and `select` fills each declared field from the source alias and join aliases. The query itself is the source aggregate's repository (a synthesised source find carrying the `where` and the capability filters); the joins are an app-level bulk load by id after it.
 
 ```ddd
 projection OrderWithCustomer {

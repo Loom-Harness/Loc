@@ -1,0 +1,4 @@
+provenance-money.ddd d/leasing-api/lease.routes.ts host-schema host/schema
+provenance-money.ddd d/leasing-api/lease.routes.ts repository leasing/lease.repository
+provenance-money.ddd d/leasing-api/routes.ts host-schema host/schema
+provenance-money.ddd d/leasing-api/routes.ts repository leasing/lease.repository

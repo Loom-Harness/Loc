@@ -1,0 +1,18 @@
+// A timer fires with no tenant, so its tick must carry none.
+system TimerOrg {
+  user { id: guid  tenantId: string }
+  subdomain Ops {
+    tenancy using Organization
+    context Jobs has handlers {
+      aggregate Sweep { runId: string }
+      event SweepTick is tenantOwned { sweep: Sweep id, at: datetime }
+      workflow sweepRun {
+        sweep: Sweep id
+        create(t: SweepTick) by t.sweep { }
+      }
+      aggregate Organization has crud { name: string }
+      policy { write Organization requires currentUser.isSystem }
+    }
+  }
+  timerSource nightly { for: SweepTick, cron: "0 3 * * *" }
+}
