@@ -47,21 +47,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     cells: ["type/workflowStateRead.File.{plain,opt,list}"],
   },
 
-  // ── Node: storage shapes ────────────────────────────────────────────────
-  {
-    issue: "#7864",
-    what: "the MikroORM row hydrates a list column as its element type",
-    error: /host\/entities\.ts:\d+ TS23(?:58|67) /,
-    cells: ["storage/mikroorm.{datetime,bool}.list"],
-  },
-
   // ── Node: what an entry answers or receives ─────────────────────────────
-  {
-    issue: "#7796",
-    what: "an error's `type` field meets the union's tag",
-    error: /TS2(?:300|717) .*[Pp]roperty 'type'|TS2300 Duplicate identifier 'type'/,
-    cells: ["return/externHandler.errorWithTypeField"],
-  },
   {
     issue: "#7785",
     what: "a workflow answers a record whose schemas it does not declare",
