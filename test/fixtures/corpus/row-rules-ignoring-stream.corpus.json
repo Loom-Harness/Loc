@@ -1,5 +1,5 @@
 {
-  "title": "`ignoring tenantOwned` over an event stream keeps the `allow … when` rules",
+  "title": "`ignoring tenantOwned` over an event stream keeps the rules, and a `filter` and a `deny` hide a folded stream",
   "doc": "auth",
   "backends": [
     "node"
@@ -59,7 +59,8 @@
     "uncalled": {
       "route:GET /api/entries/{id}/events": "eventStream",
       "route:GET /api/orgs": "autoFindAll",
-      "route:GET /api/orgs/{id}": "getById"
+      "route:GET /api/orgs/{id}": "getById",
+      "route:GET /api/secrets/{id}/events": "eventStream"
     }
   },
   "authzGate": {
@@ -74,6 +75,14 @@
     "find GET /api/entries": "tenancyProvenByFixture",
     "find GET /api/orgs": "sharedTenancyIdentity",
     "getById GET /api/entries/{id}": "tenancyProvenByFixture",
-    "getById GET /api/orgs/{id}": "sharedTenancyIdentity"
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "create POST /api/secrets": "streamDenyByFixture",
+    "explicitHandler GET /api/secrets": "streamDenyByFixture",
+    "explicitHandler GET /api/secrets/{id}": "streamDenyByFixture",
+    "explicitHandler GET /api/secrets/{id}/events": "streamDenyByFixture",
+    "explicitHandler POST /api/entries/{id}/amend": "tenancyProvenByFixture",
+    "find GET /api/secrets": "streamDenyByFixture",
+    "getById GET /api/secrets/{id}": "streamDenyByFixture",
+    "operation POST /api/entries/{id}/amend": "tenancyProvenByFixture"
   }
 }
