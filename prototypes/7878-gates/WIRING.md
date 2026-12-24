@@ -16,6 +16,14 @@ Two interim types keep that possible, and each has the slice that closes it:
 `insert` still calls `save`. In W4 `insert` only inserts and `save` only updates, where
 zero rows is the 404 or 409. ARCHB6's marker for #8426 (`storedRow`/`isStored`) and its
 `rowSaved` line then go, and `save-after-delete.mjs` must stay green.
+This is ARCHB9's to do, agreed with ARCHB6. What to watch:
+
+- **A body that creates a row and saves it twice.** The second write is an update, but an
+  act on a new row answers a new row (`Acted`), whose type only `insert` takes. So
+  `insert` must answer the row as a loaded one, and the body goes on with that.
+- Every save form reads the marker: the relational, embedded, document and guarded
+  builders, on both adapters. Its row in the restricted-imports table goes too.
+- Seeds and hand-written handlers may save a new row without a create. Check both.
 
 ## The idea that keeps every PR small
 
