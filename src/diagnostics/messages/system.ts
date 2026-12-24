@@ -156,7 +156,7 @@ export const messages = {
     `reactor (an event-triggered 'create … by' or an 'on(…)', including one a timer tick or a ` +
     `broker consumer drives) has none, so the call would answer 401.  Make the call from a ` +
     `command workflow or handler, or drop 'auth: required' on '${p.server}'.  A service ` +
-    `credential for reactor callers is tracked in #4804.`,
+    `credential for reactor callers is not supported yet.`,
   "loom.api-call-principal-unsupported#anonymous-caller": (p: {
     name: unknown;
     resource: unknown;
@@ -165,7 +165,7 @@ export const messages = {
     `deployable '${p.name}' binds '${p.resource}' to an api that '${p.server}' serves with ` +
     `'auth: required', but '${p.name}' authenticates no one, so it has no caller credential ` +
     `to forward and every call would answer 401.  Add 'auth: required' to '${p.name}', or drop ` +
-    `it on '${p.server}'.  A service credential for such callers is tracked in #4804.`,
+    `it on '${p.server}'.  A service credential for such callers is not supported yet.`,
   // ----------------------------------------------------------------------
   // src/language/validators/datasource.ts
   // ----------------------------------------------------------------------
@@ -537,6 +537,10 @@ export const messages = {
     `workflow '${p.workflow}' reads '${p.resource}', which \`policy { read ${p.resource} requires … }\` ` +
     `gates; a gated resource is read from a queryHandler or commandHandler, where the gate runs ` +
     `ahead of the read (a workflow's \`on(…)\` reactor has no caller to check). Move the read into a handler.`,
+  "loom.resource-op-unlisted": (p: { name: unknown; source: unknown; resource: unknown }) =>
+    `'${p.source}' uses resource '${p.resource}', which deployable '${p.name}' hosts it without: ` +
+    `'${p.resource}' is not in its 'dataSources:' list, so '${p.name}' has no connection to it.  ` +
+    `Add '${p.resource}' to the 'dataSources:' of '${p.name}'.`,
   "loom.resource-op-outside-workflow": (p: {
     location: unknown;
     resourceName: unknown;

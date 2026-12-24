@@ -2566,7 +2566,7 @@ loom.api-call-principal-unsupported S/shopSvc: 'onPoke.create(p: Poked)' on depl
 calls 'tenants', which 'netSvc' serves with 'auth: required'.  A typed call forwards the
 caller's own credential, and an event reactor (…) has none, so the call would answer 401.
 Make the call from a command workflow or handler, or drop 'auth: required' on 'netSvc'.
-A service credential for reactor callers is tracked in #4804.
+A service credential for reactor callers is not supported yet.
 ```
 
 ## Auth routes

@@ -1128,6 +1128,9 @@ export function validateCurrentUserScope(ctx: BoundedContextIR, diags: LoomDiagn
     for (const d of vo.derived) flag(`${vo.name}.derived[${d.name}]`, d.expr);
     for (const fn of vo.functions) flagFunctionBody(`${vo.name}.function[${fn.name}]`, fn, flag);
   }
+  for (const wf of ctx.workflows) {
+    for (const fn of wf.functions) flagFunctionBody(`${wf.name}.function[${fn.name}]`, fn, flag);
+  }
   // Repository find filters DO get to use currentUser
   // (row-level visibility); the renderer threads the user through as a
   // closure-captured parameter.  Workflow / operation / test

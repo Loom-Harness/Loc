@@ -190,10 +190,10 @@ already references hosted contexts.  Two binding forms parse:
   by several backends.  `hosts: [A, B]` is the inverse spelling (a host naming
   the uis it serves).
 
-One ui can be served by **many** frontend deployables at once — the same
-`ui SalesAdmin` mounts on react, vue, svelte, angular, feliz and flutter
-deployables, and on `platform: elixir` it renders as Phoenix LiveView
-(§16).  That is the point of the metamodel being framework-neutral.
+A ui renders in one framework.  Several deployables may mount it (one per
+region, say) as long as all of them render it in that framework; two frameworks
+are two uis over one model.  A component declared at file level is shared by
+both, since the primitives are framework-neutral.
 
 **Validator obligations**
 
@@ -206,6 +206,8 @@ deployables, and on `platform: elixir` it renders as Phoenix LiveView
 - The host must be able to *run* the ui's framework: a `framework: phoenixLiveView`
   ui only mounts on `platform: elixir`, and a JS-bundle framework only on a host
   that serves bundles (`loom.ui-framework-unhostable`).
+- The deployables that mount one `ui` render it in the same framework
+  (`loom.ui-several-frameworks`).
 - Every aggregate a page (or component) of the `ui` reads — bare (`Task.all`,
   `CreateForm { of: Task }`) or through an api handle (`Notes.Task.all`) — must
   belong to a context the frontend deployable's `targets:` backend serves
