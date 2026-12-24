@@ -132,9 +132,7 @@ describe("java generator — shape: embedded", () => {
     expect(conv).toContain(
       "public class TagIdJsonListConverter implements AttributeConverter<List<TagId>, List<String>>",
     );
-    expect(conv).toContain(
-      "for (TagId id : attribute) out.add(String.valueOf(id.value()));",
-    );
+    expect(conv).toContain("for (TagId id : attribute) out.add(String.valueOf(id.value()));");
     expect(conv).toContain("out.add(new TagId(UUID.fromString(value)));");
   });
 });

@@ -340,7 +340,9 @@ describe("projection comprehension — Hono emission", () => {
     expect(svc).toContain("orderRepository.ordersView().stream()");
     // `join Customer as c on o.customerId` → a bulk-load-by-id Map…
     expect(svc).toContain("var customerById = customerRepository.findAll().stream()");
-    expect(svc).toContain(".collect(Collectors.toMap(loaded -> loaded.id().value(), loaded -> loaded));");
+    expect(svc).toContain(
+      ".collect(Collectors.toMap(loaded -> loaded.id().value(), loaded -> loaded));",
+    );
     // …and `select customerName = c.name` reads through the loaded map —
     // LEFT-JOIN shape (wave 1/2, G2667-D3): a null-guarded lookup, wire `null`
     // when the join target is absent (soft-deleted / out-of-tenant / dangling).

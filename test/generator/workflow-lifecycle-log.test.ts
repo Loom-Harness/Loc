@@ -89,7 +89,9 @@ describe("workflow lifecycle log events — emitted on every backend (S3)", () =
   it("Java logs both lifecycle events via StructuredLog", async () => {
     const svc = await fileEndingWith("platform: java", "SWorkflows.java");
     expect(svc).toContain("import com.loom.api.platform.config.StructuredLog;");
-    expect(svc).toContain('StructuredLog.event("workflow_started", "info", "workflow", "shipOrder");');
+    expect(svc).toContain(
+      'StructuredLog.event("workflow_started", "info", "workflow", "shipOrder");',
+    );
     expect(svc).toContain(
       'StructuredLog.event("workflow_completed", "info", "workflow", "shipOrder");',
     );

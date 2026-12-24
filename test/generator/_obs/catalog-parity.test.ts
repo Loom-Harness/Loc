@@ -106,7 +106,9 @@ describe("log-event catalog — Java emission parity", () => {
     const mismatch = calls
       .filter((c) => CATALOG_LEVEL.has(c.event) && fold(CATALOG_LEVEL.get(c.event)!) !== c.level)
       .map((c) => `${c.event}: emitted ${c.level}, catalog ${CATALOG_LEVEL.get(c.event)}`);
-    expect([...new Set(mismatch)], "Java StructuredLog level disagrees with the catalog").toEqual([]);
+    expect([...new Set(mismatch)], "Java StructuredLog level disagrees with the catalog").toEqual(
+      [],
+    );
   });
 
   it("routes domain log lines through StructuredLog — no off-catalog slf4j survives", async () => {
@@ -131,7 +133,9 @@ describe("log-event catalog — Java emission parity", () => {
     // is the timestamp provider in logback.xml, and emission gates on LOG_LEVEL.
     const files = await generateSystemFiles(JAVA_SYSTEM);
     const java = sourceFor(files, ".java");
-    expect(java, "StructuredLog must emit a level key/value").toContain('.addKeyValue("level", severity)');
+    expect(java, "StructuredLog must emit a level key/value").toContain(
+      '.addKeyValue("level", severity)',
+    );
     expect(java, "StructuredLog must emit an event key/value").toContain(
       '.addKeyValue("event", name)',
     );
