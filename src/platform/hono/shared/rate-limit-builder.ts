@@ -6,6 +6,11 @@
 //
 // The counters are platform rows: no tenant owns one, and the key a limit
 // counts by is an expression of the model.
+//
+// `platform/rate-limit.ts` holds the one function that counts.  A call is counted in
+// routes and workflow bodies, which may not make a system caller
+// (`restricted-imports.ts`), and are not handed one: it would open every other
+// platform store too.
 
 import { ref } from "../../../generator/_imports/symbol.js";
 import { refType, tsNamed } from "../../../generator/_imports/ts.js";
@@ -61,6 +66,27 @@ export function renderRateLimitStore(
     `      if (calls > max) throw new RateLimitedError(Math.ceil((opened + windowMs - now) / 1000));`,
     `    },`,
     `  };`,
+    `}`,
+    ``,
+  ].join("\n");
+}
+
+export function renderCountCall(): string {
+  const store = (name: string): string => ref(tsNamed(NODE_MODULES.store, name));
+  return [
+    `// Auto-generated.  Do not edit by hand.`,
+    ``,
+    `/** Count one call of \`bucket\` for \`key\`; past \`max\` in \`windowMs\` it throws`,
+    ` *  \`RateLimitedError\`. */`,
+    `export function countCall(`,
+    `  db: ${refType(tsNamed(NODE_MODULES.store, "Db"))},`,
+    `  bucket: string,`,
+    `  key: string,`,
+    `  max: number,`,
+    `  windowMs: number,`,
+    `): Promise<void> {`,
+    `  const counters = ${ref(tsNamed(NODE_MODULES.rateLimitStore, "openRateLimits"))}(db, ${store("systemScope")}("rate limits"));`,
+    `  return counters.take(bucket, key, max, windowMs);`,
     `}`,
     ``,
   ].join("\n");

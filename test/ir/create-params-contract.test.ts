@@ -122,9 +122,9 @@ describe("the shapes with no honest emission are refused", () => {
   });
 
   it("a sensitivity tag is not a type difference", async () => {
-    expect(await codes(sys(`who: string sensitive(pii)\n      create(who: string) { }`))).toEqual(
-      [],
-    );
+    expect(
+      await codes(sys(`who: string sensitive(pii) of this\n      create(who: string) { }`)),
+    ).toEqual([]);
   });
 
   it("a left-out required field", async () => {

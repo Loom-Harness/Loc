@@ -40,7 +40,11 @@ import {
   zodFor,
   zodForResponse,
 } from "../hono/shared/routes-builder.js";
-import { enumSchemaDecls, valueObjectSchemaDecls } from "../hono/shared/wire-schema-decls.js";
+import {
+  enumSchemaDecls,
+  PROVENANCE_LINEAGE_DECL,
+  valueObjectSchemaDecls,
+} from "../hono/shared/wire-schema-decls.js";
 import { labelField, wireSpecs } from "./shape.js";
 
 /** `http/mock-runtime.ts`. */
@@ -107,7 +111,7 @@ function createRequestLines(agg: EnrichedAggregateIR, reqName: string): string[]
             plainBool && d !== undefined && !serverSourced
               ? "z.boolean()"
               : zodFor(f.type, "create-body"),
-          default: d && !serverSourced ? wireDefaultLiteral(f.type, d) : undefined,
+          default: d && !serverSourced ? wireDefaultLiteral(d) : undefined,
           optional: serverSourced || undefined,
         };
       }),
@@ -229,6 +233,7 @@ export function buildMockRoutesFile(
         rules: (vo) => singleFieldRules(vo.invariants, new Set(vo.fields.map((f) => f.name))),
       }),
     ),
+    tsDeclSlot([PROVENANCE_LINEAGE_DECL]),
     "",
     ...schemas,
     "",

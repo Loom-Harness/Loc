@@ -25,6 +25,7 @@ import { isMoneyTypeRef } from "../../../util/money-algebra.js";
 import { plural, snake, upperFirst } from "../../../util/naming.js";
 import { camelId, opHandler } from "../../../util/openapi-ids.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
+import type { MacroFacts } from "../../api/define.js";
 import type {
   Aggregate,
   Area,
@@ -34,8 +35,21 @@ import type {
   Ui,
   Workflow,
 } from "../../api/index.js";
-import { area, boolLit, callExpr, modelTextExpr, page, stringLit } from "../../api/index.js";
 import {
+  area,
+  assignStmt,
+  binaryExpr,
+  boolLit,
+  callExpr,
+  intLit,
+  modelTextExpr,
+  nameRefExpr,
+  page,
+  stringLit,
+} from "../../api/index.js";
+import {
+  HISTORY_PAGE,
+  historyPages,
   listReadGateForAggregate,
   listShapeForAggregate,
   scaffoldDetailsParts,
@@ -135,8 +149,13 @@ export function scaffoldApiOf(
  *  (`src/pages/orders/list.tsx`).  The emitted component / module identifiers
  *  are the aggregate-qualified `OrderList` form via `pageEmitName`.  See
  *  https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/unfoldable-page-scaffolding.md. */
-export function areaForAggregate(agg: Aggregate, ui: Ui, api?: string): Area {
-  return area(plural(agg.name), pagesForAggregate(agg, ui, api));
+export function areaForAggregate(
+  agg: Aggregate,
+  ui: Ui,
+  api: string | undefined,
+  facts: MacroFacts | undefined,
+): Area {
+  return area(plural(agg.name), pagesForAggregate(agg, ui, api, facts));
 }
 
 /** Whether the aggregate's `all` read is the paged `Paged<T>` findAll (M-T2.6)
@@ -179,8 +198,20 @@ function isTenantRegistry(agg: Aggregate): boolean {
 
 /** `api`, when set, is the api the pages read through (`pages(of: [SalesApi])`):
  *  the list and the record are read as that api's operations. */
-export function pagesForAggregate(agg: Aggregate, ui: Ui, routed?: string): Page[] {
+export function pagesForAggregate(
+  agg: Aggregate,
+  ui: Ui,
+  routed?: string,
+  facts?: MacroFacts,
+): Page[] {
   const api = routed;
+  const pagedHistory = historyPages(agg, api, facts?.servedLive);
+  const stepHistory = (name: string, op: "+" | "-") => ({
+    name,
+    stmts: [
+      assignStmt(HISTORY_PAGE.state, binaryExpr(nameRefExpr(HISTORY_PAGE.state), op, intLit(1))),
+    ],
+  });
   const pluralSnake = routeSegmentFor(agg.name);
   const aggName = agg.name;
   const apiHandle = api ? undefined : firstApiHandle(ui);
@@ -247,9 +278,16 @@ export function pagesForAggregate(agg: Aggregate, ui: Ui, routed?: string): Page
           api,
           withOperations: true,
           withDelete: uiReadsThroughApis(ui),
+          pagedHistory,
         }),
         { name: "testid", value: stringLit(`${pluralSnake}-detail`) },
       ]),
+      ...(pagedHistory
+        ? {
+            state: [{ name: HISTORY_PAGE.state, type: "int", init: 1 } as const],
+            actions: [stepHistory(HISTORY_PAGE.back, "-"), stepHistory(HISTORY_PAGE.next, "+")],
+          }
+        : {}),
       menu: { hidden: boolLit(true) },
     }),
   ];

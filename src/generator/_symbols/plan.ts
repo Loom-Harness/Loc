@@ -39,6 +39,7 @@ import {
   escapeJavaIdent,
   escapeTsIdent,
   lowerFirst,
+  plural,
   pythonIdent,
   pythonModuleFn,
   snake,
@@ -248,6 +249,86 @@ export function tsServiceSiblingScope(
     service.operations.map((o) => [o.name, tsServiceOpFn(services, service.name, o.name)]),
   );
   return (name) => ops.get(name);
+}
+
+// ---------------------------------------------------------------------------
+// Database tables and repositories (TypeScript)
+// ---------------------------------------------------------------------------
+
+/** The drizzle column and table builders a schema module calls. */
+export const DRIZZLE_BUILDERS = [
+  "pgTable",
+  "pgSchema",
+  "text",
+  "integer",
+  "bigint",
+  "bigserial",
+  "numeric",
+  "boolean",
+  "timestamp",
+  "date",
+  "uuid",
+  "index",
+  "uniqueIndex",
+  "primaryKey",
+  "jsonb",
+  "customType",
+] as const;
+
+const SCHEMA_MODULE_NAMES: ReadonlySet<string> = new Set([
+  ...DRIZZLE_BUILDERS,
+  "sql",
+  "requireCurrentUser",
+]);
+
+/** The constant a context's `schema.ts` declares for the table of `owner` (an
+ *  aggregate, part, workflow or projection), which every query reads as
+ *  `schema.<const>`: its plural, escaped where that is a reserved word
+ *  (`New` → `new_`) or a name the module calls (`Text` → `text_`).  The
+ *  database table keeps its name. */
+export function tsTableConst(owner: string): string {
+  const name = lowerFirst(plural(owner));
+  return SCHEMA_MODULE_NAMES.has(name) ? `${name}_` : escapeTsIdent(name);
+}
+
+/** The members every node repository class holds beside its finds. */
+const REPOSITORY_MEMBERS: ReadonlySet<string> = new Set([
+  "_loadAll",
+  "_writeAppended",
+  "all",
+  "constructor",
+  "db",
+  "delete",
+  "em",
+  "events",
+  "findAll",
+  "findById",
+  "findManyByIds",
+  "findPage",
+  "getById",
+  "hydrate",
+  "readEventStream",
+  "save",
+  "toWire",
+  "toWireMasked",
+]);
+
+/** The repository method that runs query-time projection `projection`. */
+export function tsProjectionFind(projection: string): string {
+  const name = lowerFirst(projection);
+  return REPOSITORY_MEMBERS.has(name) ? `${name}_` : name;
+}
+
+/** The variable or parameter a function holds the repository `repoName` in.  A
+ *  repository is named by its aggregate's plural, which may be a reserved word. */
+export function tsRepoHandle(repoName: string): string {
+  return escapeTsIdent(lowerFirst(repoName));
+}
+
+/** A method's name in an interface: `new(…)` there is a constructor signature,
+ *  so that name is quoted.  Classes and calls spell it bare. */
+export function tsSignatureName(name: string): string {
+  return name === "new" ? JSON.stringify(name) : name;
 }
 
 // ---------------------------------------------------------------------------

@@ -131,6 +131,8 @@ export const messages = {
     `aggregate '${p.aggregate}' is event-sourced, so cache resource '${p.resource}' does not cache its by-id read: the read folds the stream on every request.  The other aggregates of the context are cached.`,
   "loom.cache-read-uncached#inheritance": (p: { aggregate: unknown; resource: unknown }) =>
     `aggregate '${p.aggregate}' is part of an inheritance hierarchy, so cache resource '${p.resource}' does not cache its by-id read: a polymorphic read of the base and a read of the concrete answer the same id, and one write would have to evict both.  The other aggregates of the context are cached.`,
+  "loom.cache-read-uncached#reads-recorded": (p: { aggregate: unknown; resource: unknown }) =>
+    `aggregate '${p.aggregate}' has a read observer (\`observe onRead | onDisclose\`, \`is readAudited\`, \`is disclosureAudited\`), so cache resource '${p.resource}' does not cache its by-id read: a cached answer would go out with nothing recorded.  The other aggregates of the context are cached.`,
   "loom.cache-read-uncached#scope-reads-other-rows": (p: {
     aggregate: unknown;
     resource: unknown;

@@ -126,7 +126,9 @@ export const PAGED_META_MEMBERS: ReadonlySet<string> = new Set(
 function genericArgName(arg: TypeIR): string {
   switch (arg.kind) {
     case "primitive":
-      return upperFirst(arg.name);
+      // The built-in record of a history read shares its name with the built-in
+      // audit store aggregate, whose own page is `AuditEntryPaged`.
+      return arg.name === "AuditEntry" ? "AuditEntryHistory" : upperFirst(arg.name);
     case "id":
       return `${upperFirst(arg.targetName)}Id`;
     case "enum":

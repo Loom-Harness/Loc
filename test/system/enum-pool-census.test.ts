@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
+import { isLiveSource } from "../_helpers/live-sources.js";
 
 // ---------------------------------------------------------------------------
 // Enum-pool census — claims-eval defect D1 (M-T6.80).
@@ -144,7 +145,7 @@ function computeSites(): Site[] {
   for (const sf of program.getSourceFiles()) {
     if (sf.isDeclarationFile) continue;
     const rel = path.relative(repoRoot, sf.fileName).replaceAll(path.sep, "/");
-    if (!SCANNED_ROOTS.some((r) => rel.startsWith(r))) continue;
+    if (!SCANNED_ROOTS.some((r) => rel.startsWith(r)) || !isLiveSource(rel)) continue;
     sites.push(...scanSourceFile(sf, rel, checker, nextId));
   }
   cachedSites = sites;
@@ -179,17 +180,7 @@ const WAIVERS: Record<string, Waiver> = {
   "src/platform/hono/shared/context-barrels.ts#renderContextBarrels$6": DECLARES_OWN,
   "src/platform/hono/shared/context-barrels.ts#renderContextBarrels$7": DECLARES_OWN,
   "src/platform/hono/shared/emit.ts#generateTypeScriptForContexts": DECLARES_OWN,
-  "src/generator/python/index.ts#generatePythonForContexts": ALL_CONTEXTS,
-  "src/generator/java/index.ts#emitProjectFromContexts": DECLARES_OWN,
-  "src/generator/dotnet/context-scaffolding-emit.ts#emitEnums": DECLARES_OWN,
-  "src/generator/java/index.ts#emitProjectFromContexts$2": ALL_CONTEXTS,
-  "src/generator/dotnet/adapters/efcore-persistence.ts#emitDbContext": ALL_CONTEXTS,
-  "src/generator/elixir/vanilla/openapi-emit.ts#emitOpenApiSpec": ALL_CONTEXTS,
-  // D15: the HOSTED set that shadows `foreignValueTypes`' unhosted-sibling
-  // closure — its own declarations are exactly the ones not to re-emit.
-  "src/generator/elixir/vanilla/openapi-emit.ts#emitOpenApiSpec$2": ALL_CONTEXTS,
   "src/platform/hono/shared/explicit-handlers-builder.ts#buildExplicitRoutesFile": ALL_CONTEXTS,
-  "src/generator/dotnet/bcl-collision.ts#declaredTypeNames": ALL_CONTEXTS,
 };
 
 describe("enum-pool census — no name resolution of an enum through a context's own `.enums`", () => {

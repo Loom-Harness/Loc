@@ -418,6 +418,28 @@ export function stateBlock(specs: ReadonlyArray<string | StateFieldSpec>): State
   return block;
 }
 
+/** `action <name>() { … }` of a page. */
+function pageAction(name: string, stmts: Statement[]): ActionDecl {
+  const node = _tag(
+    mkActionDecl({
+      $type: "ActionDecl",
+      name,
+      params: [],
+      stmts,
+      audited: false,
+      extern: false,
+      gates: [],
+      limits: [],
+      private: false,
+    }),
+    _currentOrigin(),
+  );
+  stmts.forEach((st, i) => {
+    _setContainer(st, node, "stmts", i);
+  });
+  return node;
+}
+
 /** A page declaration.  At minimum needs a name, route, and body;
  * `menu` and `state` (string-field names) are optional. */
 export function page(opts: {
@@ -430,6 +452,8 @@ export function page(opts: {
   requires?: Expression;
   menu?: Record<string, Expression>;
   state?: ReadonlyArray<string | StateFieldSpec>;
+  /** The page's named handlers, without parameters. */
+  actions?: readonly { readonly name: string; readonly stmts: Statement[] }[];
 }): Page & UiMember {
   const origin = _currentOrigin();
   const props: PageProp[] = [];
@@ -437,6 +461,7 @@ export function page(opts: {
   if (opts.requires) props.push(requiresProp(opts.requires));
   props.push(bodyProp(opts.body));
   if (opts.state && opts.state.length > 0) props.push(stateBlock(opts.state));
+  for (const a of opts.actions ?? []) props.push(pageAction(a.name, a.stmts));
   if (opts.menu) props.push(pageMenuMeta(opts.menu));
   const p: Page = _tag(
     mkPage({

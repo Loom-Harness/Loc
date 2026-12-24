@@ -570,6 +570,38 @@ function validateQueryComprehension(
       });
       continue;
     }
+    // The row's schema says a required field is never null, so a value that may
+    // be absent cannot fill it.  A field read through a `join` is published
+    // nullable whatever it declares (`joinReadFieldNames`), and an aggregate's
+    // NULL is the author's choice (`checkAggregateDeclaredType`).
+    const declared = proj.stateFields.find((f) => f.name === s.field);
+    if (
+      s.type?.kind === "optional" &&
+      declared &&
+      !declared.optional &&
+      declared.type.kind !== "optional" &&
+      !joinRead.has(s.field)
+    ) {
+      const type = typeLabel(s.type.inner);
+      diags.push({
+        severity: "error",
+        code: "loom.projection-select-optional",
+        message: q.groupBy?.length
+          ? diagMessage("loom.projection-select-optional#group-key", {
+              name: proj.name,
+              field: s.field,
+              type,
+            })
+          : diagMessage("loom.projection-select-optional", {
+              name: proj.name,
+              field: s.field,
+              type,
+            }),
+        source: `${ctx.name}/${proj.name}`,
+        origin: proj.origin,
+      });
+      continue;
+    }
     const misAritied = misAritiedAggregation(s.expr);
     if (misAritied) {
       diags.push({
@@ -594,30 +626,6 @@ function validateQueryComprehension(
     }
     const unresolved = firstUnresolvedRefName(s.expr);
     if (!unresolved) {
-      // The row's schema says a required field is never null, so a value that may
-      // be absent cannot fill it.  A field read through a `join` is published
-      // nullable whatever it declares (`joinReadFieldNames`), and an aggregate's
-      // NULL is the author's choice (`checkAggregateDeclaredType`).
-      const target = proj.stateFields.find((f) => f.name === s.field);
-      if (
-        s.type?.kind === "optional" &&
-        target &&
-        !target.optional &&
-        target.type.kind !== "optional" &&
-        !joinRead.has(s.field)
-      ) {
-        diags.push({
-          severity: "error",
-          code: "loom.projection-select-optional",
-          message: diagMessage("loom.projection-select-optional", {
-            name: proj.name,
-            field: s.field,
-            type: typeLabel(target.type),
-          }),
-          source: `${ctx.name}/${proj.name}`,
-          origin: proj.origin,
-        });
-      }
       continue;
     }
     const hint = !WHOLE_TABLE_AGGREGATIONS.has(unresolved)
