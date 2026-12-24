@@ -11,6 +11,7 @@ import type {
   AggregateIR,
   ApiIR,
   BoundedContextIR,
+  DeclaredSystemIR,
   DeployableIR,
   ExprIR,
   FindIR,
@@ -18,7 +19,6 @@ import type {
   Platform,
   ProjectionIR,
   SubdomainIR,
-  SystemIR,
   TestE2EIR,
   TestPrincipalIR,
   TestStmtIR,
@@ -46,6 +46,7 @@ import {
   routeFormBody,
   routeReplyPlan,
 } from "../ir/util/routed-handler.js";
+import { deployableView } from "../ir/util/tenancy-view.js";
 import { walkExprDeep } from "../ir/util/walk.js";
 import {
   commandCreateResult,
@@ -141,7 +142,7 @@ import { arrowBody, renderExpectStmt } from "./expect-stmt.js";
 // ---------------------------------------------------------------------------
 
 interface RenderCtx {
-  sys: SystemIR;
+  sys: DeclaredSystemIR;
   deployable: DeployableIR;
   contexts: BoundedContextIR[];
   /** The apis this deployable `serves:` — the only place an explicit
@@ -221,7 +222,7 @@ export function e2eBaseEnvVar(deployableSlug: string): string {
 }
 
 export function renderE2EFile(
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   modulesByName: Map<string, SubdomainIR>,
   devIdp?: DevIdpTokenSource,
 ): string | null {
@@ -652,7 +653,7 @@ function renderE2EStmt(s: TestStmtIR, ctx: RenderCtx): string {
   if (s.kind === "org-context") {
     // A body `in { tenant, reason }` line: the requests after it name this tenant the
     // way the deployable's `tenant:` source says.
-    const source = tenantSourceOf(ctx.sys, ctx.deployable);
+    const source = tenantSourceOf(deployableView(ctx.sys, ctx.deployable), ctx.deployable);
     // The tenant is a value an earlier `let` bound (a tenant the test founded, or its
     // id) — else the id of the seeded row the label names.
     const id =
@@ -660,7 +661,7 @@ function renderE2EStmt(s: TestStmtIR, ctx: RenderCtx): string {
         ? undefined
         : ctx.locals.has(s.org)
           ? `String(${escapeTsIdent(s.org)}.id ?? ${escapeTsIdent(s.org)})`
-          : JSON.stringify(seededOrgId(ctx.sys, s.org));
+          : JSON.stringify(seededOrgId(deployableView(ctx.sys, ctx.deployable), s.org));
     const headers: string[] = [];
     // A path source takes the tenant from the URL: the shadowed `fetch` prefixes it.
     if (id !== undefined && source?.kind !== "path") {

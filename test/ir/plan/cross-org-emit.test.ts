@@ -9,6 +9,7 @@ import {
   systemHasCrossOrgEmits,
 } from "../../../src/ir/plan/cross-org-emit.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 const model = (extra: string) => `
 system S {
@@ -29,7 +30,7 @@ system S {
 
 async function emitsOf(extra: string): Promise<string[]> {
   const loom = await buildLoomModel(model(extra));
-  const sys = loom.systems[0]!;
+  const sys = theSystem(loom);
   const ctx = sys.subdomains[0]!.contexts[0]!;
   return (ctx.commandHandlers ?? [])
     .flatMap((h) => [...crossOrgEmits(sys, h.statements)])
@@ -58,7 +59,7 @@ describe("crossOrgEmits", () => {
 
   it("the system carries the check only when some body crosses tenants", async () => {
     const without = await buildLoomModel(model(""));
-    expect(systemHasCrossOrgEmits(without.systems[0]!)).toBe(false);
+    expect(systemHasCrossOrgEmits(theSystem(without))).toBe(false);
     const withPing = await buildLoomModel(
       model(`
       commandHandler PingHandler(cmd: Ping): int {
@@ -66,7 +67,7 @@ describe("crossOrgEmits", () => {
         return 1
       }`),
     );
-    expect(systemHasCrossOrgEmits(withPing.systems[0]!)).toBe(true);
-    expect(partnerLink(withPing.systems[0]!)?.aggregate.name).toBe("Partner");
+    expect(systemHasCrossOrgEmits(theSystem(withPing))).toBe(true);
+    expect(partnerLink(theSystem(withPing))?.aggregate.name).toBe("Partner");
   });
 });

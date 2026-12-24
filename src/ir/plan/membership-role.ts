@@ -127,15 +127,24 @@ export function membershipAdmitsSwitch(
  *  membership in it yet), the caller's own memberships feed, and the session
  *  probe `GET /api/auth/me`. */
 export function membershipRoleExemptRoutes(surface: EntrySurface, sys: SystemIR): string[] {
-  const plan = membershipRole(sys);
-  if (!plan) return [];
+  return membershipRole(sys) ? orglessEntryRoutes(surface, sys) : [];
+}
+
+/** The `METHOD /path` (OpenAPI spelling) of the routes a caller whose own tenant is
+ *  closed still reaches, because they enter no tenant: founding a tenant (the
+ *  registry's create), the caller's own memberships feed, and the session probe
+ *  `GET /api/auth/me`. */
+export function orglessEntryRoutes(surface: EntrySurface, sys: SystemIR): string[] {
+  const membership = membershipRole(sys);
   const registry = sys.tenancy?.registryName;
   const out: string[] = [];
   for (const e of surface.entries) {
     if (e.trigger.via !== "http") continue;
     const founds = registry !== undefined && e.kind === "create" && e.owner.aggregate === registry;
     const isFeed =
-      e.owner.context === plan.context.name && e.owner.handler === MEMBERSHIP_FEED_HANDLER;
+      membership !== undefined &&
+      e.owner.context === membership.context.name &&
+      e.owner.handler === MEMBERSHIP_FEED_HANDLER;
     if (!founds && !isFeed && e.kind !== "authMe") continue;
     out.push(`${e.trigger.method.toUpperCase()} ${e.trigger.path}`);
   }

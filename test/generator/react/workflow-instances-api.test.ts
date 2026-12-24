@@ -15,6 +15,7 @@ import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { allContexts } from "../../../src/ir/types/loom-ir.js";
 import { parseString } from "../../_helpers/index.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 const SAGA = `
   system S { subdomain M { context C {
@@ -52,7 +53,7 @@ async function apiModule(srcText: string): Promise<string> {
   const { model } = await parseString(srcText, { validate: false });
   const loom = enrichLoomModel(lowerModel(model));
   const contexts = allContexts(loom);
-  const contract = buildFrontendContract(loom, loom.systems[0]!);
+  const contract = buildFrontendContract(loom, theSystem(loom));
   return buildWorkflowsApiModule(
     clientWorkflows(
       contract,

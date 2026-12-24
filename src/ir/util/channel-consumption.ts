@@ -17,10 +17,10 @@
 // bug the topology is there to fix, so the two sites share one derivation.
 // ---------------------------------------------------------------------------
 
-import type { BoundedContextIR, DeployableIR, SystemIR } from "../types/loom-ir.js";
+import type { BoundedContextIR, DeclaredSystemIR, DeployableIR } from "../types/loom-ir.js";
 
 /** Contexts by name across every subdomain — the lookup both callers need. */
-export function contextsByName(sys: SystemIR): Map<string, BoundedContextIR> {
+export function contextsByName(sys: DeclaredSystemIR): Map<string, BoundedContextIR> {
   const out = new Map<string, BoundedContextIR>();
   for (const m of sys.subdomains) for (const c of m.contexts) out.set(c.name, c);
   return out;

@@ -8,6 +8,7 @@ import type { Model } from "../../../src/language/generated/ast.js";
 import { BACKEND_PINS as HONO_PINS } from "../../../src/platform/hono/v5/pins.js";
 import { generateBackendFromFile, generateBackendFromSource } from "../../_helpers/generate.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 /** The api unit's router (`<api>/routes.ts`): where the scaffolded routes live. */
 const apiRoutes = (files: Map<string, string>): string => {
@@ -1143,7 +1144,7 @@ language Domain { term Customer { plural: Customers } }
         "../../../src/platform/hono/shared/emit.js"
       );
       const loom = enrichLoomModel(lowerModel(doc.parseResult.value as Model));
-      const sys = loom.systems[0]!;
+      const sys = theSystem(loom);
       const dep = sys.deployables.find((d) => d.platform === "node")!;
       const contexts = sys.subdomains.flatMap((m) => m.contexts);
       return generateTypeScriptForContexts(contexts, HONO_PINS, { deployable: dep, sys });

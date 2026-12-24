@@ -7,17 +7,22 @@
 // does without a gateway.
 
 import { contentHash } from "../../util/content-hash.js";
-import type { DeployableIR, GatewayAppIR, GatheredPartIR, SystemIR } from "../types/loom-ir.js";
+import type {
+  DeclaredSystemIR,
+  DeployableIR,
+  GatewayAppIR,
+  GatheredPartIR,
+} from "../types/loom-ir.js";
 
 /** The gateways of a system: the deployables with a `gathers:` clause. */
-export function gatewaysOf(sys: SystemIR): DeployableIR[] {
+export function gatewaysOf(sys: DeclaredSystemIR): DeployableIR[] {
   return sys.deployables.filter((d) => d.gathers !== undefined);
 }
 
 /** The gateway that gathers `deployable`, and its entry there.  A part sits
  *  behind at most one gateway (`loom.gateway-part-shared`). */
 function gatheringOf(
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   deployable: string,
 ): { gateway: DeployableIR; part: GatheredPartIR } | undefined {
   for (const gateway of gatewaysOf(sys)) {
@@ -29,7 +34,7 @@ function gatheringOf(
 
 /** The base path `deployable` is built and served under (`/ops`), or
  *  undefined when no gateway gathers it or it sits at the gateway's root. */
-export function gatheredBasePath(sys: SystemIR, deployable: string): string | undefined {
+export function gatheredBasePath(sys: DeclaredSystemIR, deployable: string): string | undefined {
   const path = gatheringOf(sys, deployable)?.part.path;
   return path === undefined || path === "/" ? undefined : path;
 }
@@ -43,7 +48,7 @@ export function gatewayAppKey(gateway: string, app: GatewayAppIR): string {
 }
 
 /** The gateways that list apps, each with its catalog entries in source order. */
-export function gatewayAppMessages(sys: SystemIR): Array<{ key: string; message: string }> {
+export function gatewayAppMessages(sys: DeclaredSystemIR): Array<{ key: string; message: string }> {
   return gatewaysOf(sys).flatMap((gw) =>
     (gw.apps ?? []).map((app) => ({ key: gatewayAppKey(gw.name, app), message: app.label })),
   );

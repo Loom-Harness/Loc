@@ -64,12 +64,14 @@ describe("node checksVersion census — source", () => {
       read(rel)
         .split("\n")
         .map((line, i) => ({ rel, line: i + 1, text: line }))
-        .filter((l) => /\bc\.req\.header\("if-match"\)/.test(l.text)),
+        .filter((l) => l.text.includes('req.header("if-match")')),
     );
-    expect(sites.map((s) => s.rel)).toEqual(["src/platform/hono/shared/routes-builder.ts"]);
-    const routes = read("src/platform/hono/shared/routes-builder.ts");
-    const helper = routes.slice(routes.indexOf("function expectedVersionLines("));
-    expect(helper.indexOf('c.req.header("if-match")')).toBeLessThan(helper.indexOf("\n}\n"));
+    expect(sites.map((s) => s.rel)).toEqual([
+      "src/platform/hono/shared/explicit-handlers-builder.ts",
+    ]);
+    // Fact-driven: the read is taken only where the concurrency plan says the
+    // handler reads the header.
+    expect(sites[0]!.text).toContain("routeCc?.readsIfMatch");
   });
 });
 
