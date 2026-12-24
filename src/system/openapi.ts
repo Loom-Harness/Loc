@@ -99,6 +99,8 @@ import {
   withForeignValueTypes,
 } from "../ir/util/foreign-event-types.js";
 import { joinReadFieldNames } from "../ir/util/join-read.js";
+import { routedAbsenceAnswers404 } from "../ir/util/handler-contracts.js";
+import { joinReadFieldNames } from "../ir/util/join-read.js";
 import { mergeContexts } from "../ir/util/merge-contexts.js";
 import { isMergePatchUpdate } from "../ir/util/merge-patch.js";
 import {
@@ -818,7 +820,11 @@ function explicitRoutes(
           content: { "application/octet-stream": { schema: { type: "string", format: "binary" } } },
         };
       }
-      const responses = returnResponse(h.returnType, doc);
+      // A miss of a single-row `T?` answers the declared 404, so its 200 is the row.
+      const responses = returnResponse(
+        routedAbsenceAnswers404(h, ctx) ? peelNullable(h.returnType as TypeIR) : h.returnType,
+        doc,
+      );
       // A result of type `X id` is sent as `{"id": …}` at the status the api
       // declares for the route (`routeSuccess`), as the served route answers it.
       const success = routeSuccess(api, route, h);
