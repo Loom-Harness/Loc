@@ -209,6 +209,22 @@ async function ownersOnly({ send, check, memberships, acme }) {
   const statuses = both.map((r) => r.status).sort();
   check("two concurrent invites make one row", statuses[0] === 201 && statuses[1] === 409, both);
 
+  // An invite takes a role of the catalogue and an e-mail address, and a role
+  // change a role of the catalogue.  Each refusal names its field.
+  const rows = async () => (await send("ada", "GET", "/api/members", at)).body.items.length;
+  const before = await rows();
+  for (const [name, res, pointer] of [
+    ["an undeclared role", await invite("ada", "eve", "nonsense"), "/role"],
+    ["a role that only starts like one", await invite("ada", "eve", "ownerx"), "/role"],
+    ["a value that is no address", await send("ada", "POST", "/api/members", { ...at, body: { email: "not-an-email", role: "clerk" } }), "/email"],
+    ["an empty form", await send("ada", "POST", "/api/members", { ...at, body: { role: "clerk" } }), "/email"],
+    ["a change to an undeclared role", await act("ada", clerk, "change_role", { role: "nonsense" }), "/role"],
+  ]) {
+    check(`${name} is refused on its field`, res.status === 422 && res.body?.errors?.[0]?.pointer === pointer, res);
+  }
+  check("and no row is written", (await rows()) === before, await rows());
+  check("and the role is unchanged", (await roleOf(clerk)).role === "admin", await roleOf(clerk));
+
   // `leave` is the member's own act, the last owner's included.
   const left = await act("cat", catRow, "leave");
   const lastLeft = await act("ada", adaRow, "leave");
