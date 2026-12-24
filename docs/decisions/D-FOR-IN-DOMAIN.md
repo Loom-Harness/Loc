@@ -79,9 +79,9 @@ variants. The `if let` and `for` halves are unchanged.
 F1/F4; `src/ir/lower/lower-stmt.ts`, `src/ir/lower/lower-workflow.ts`,
 `src/generator/_stmt/target.ts`, `src/language/ddd.langium`.
 
-**Enforced by:** `test/language/validators/stmt-placement.test.ts`
-
 **Amendment (2026-12-24, #5794).** The `for` message says that a loop in a domain
 body is a gap and not supported yet, and leaves out the successor's id: an author
 cannot do anything with a work-tracking id. This record names the successor:
 M-T5.30 (#3380).
+
+**Enforced by:** `test/language/validators/stmt-placement.test.ts`
