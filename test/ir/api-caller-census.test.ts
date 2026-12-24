@@ -412,7 +412,13 @@ function censusOf(model: LoomModel): Census {
             servedApis,
           );
           if (routed) {
-            called.add(routedOpId(routed.route.method, `${API_BASE_PATH}${routed.route.path}`));
+            const full = `${API_BASE_PATH}${routed.route.path}`;
+            // A built-in aggregate's route is out of the derived set, so a call
+            // to it is known but credits nothing.
+            const builtin = backendCtxs.some((c) =>
+              builtinSlots.has(`${c.name} ${routed.route.method.toUpperCase()} ${full}`),
+            );
+            if (!builtin) called.add(routedOpId(routed.route.method, full));
             continue;
           }
         }

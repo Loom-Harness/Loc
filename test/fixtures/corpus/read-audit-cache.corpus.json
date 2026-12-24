@@ -21,5 +21,19 @@
         "reason": "a read observer renders on drizzle only; `persistence: mikroorm` refuses it honestly at generate time"
       }
     }
+  },
+  "apiCaller": {
+    "//": "The reads and writes this fixture does not call are other fixtures' subject.",
+    "uncalled": {
+      "route:GET /api/contracts": "autoFindAll",
+      "route:GET /api/products": "autoFindAll"
+    }
+  },
+  "authzGate": {
+    "explicitHandler GET /api/audit_entries": "trailGate",
+    "explicitHandler GET /api/audit_entries/{id}": "trailGate",
+    "explicitHandler GET /api/trail/{row}": "trailGate",
+    "find GET /api/audit_entries": "trailGate",
+    "getById GET /api/audit_entries/{id}": "trailGate"
   }
 }

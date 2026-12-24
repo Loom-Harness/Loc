@@ -31,13 +31,18 @@ system ReadAuditSys {
         person: Patient id
       }
 
-      aggregate Referral has crud {
+      aggregate Referral {
         contact: Contact mask unless currentUser.role == medic
+        create(contact: Contact) { contact := contact }
       }
 
-      aggregate Patient has crud {
+      aggregate Patient {
         name: string sensitive(pii) of this mask unless currentUser.role == medic
         home: Address mask unless currentUser.role == medic
+        create(name: string, home: Address) {
+          name := name
+          home := home
+        }
       }
 
       aggregate Visit is readAudited, changeAudited {
@@ -62,7 +67,6 @@ system ReadAuditSys {
         operation admit(reason: string) {
           emit Admitted { visit: id, patient: patient, reason: reason }
         }
-        operation move(ward: string) { ward := ward }
       }
 
       projection Admissions keyed by visit {
@@ -145,8 +149,9 @@ system ReadAuditSys {
         unique (what)
         create(what: string) { }
       }
-      aggregate Box has crud {
+      aggregate Box {
         label: string
+        create(label: string) { label := label }
         observe onRead { Opened.create(what: served.id) }
       }
     }
@@ -187,6 +192,12 @@ system ReadAuditSys {
     expect(shown.subjectType).toBe("Patient")
     expect(shown.subjectId).toBe(ada.id)
     expect(shown.commandId).toBe(read.commandId)
+
+    // Only an auditor reads the trail, by whichever route.
+    as { id: "cleo", role: "clerk" }
+    expect(api.wards.trail(v.id)).toThrow(403)
+    expect(api.wards.listAuditEntries()).toThrow(403)
+    expect(api.visits.history(v)).toThrow(403)
 
     // The mask hides the notes from a clerk: the read is recorded, and nothing is disclosed.
     as { id: "cleo", role: "clerk" }

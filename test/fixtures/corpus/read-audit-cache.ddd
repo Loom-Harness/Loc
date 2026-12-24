@@ -8,8 +8,8 @@ system ReadAuditCache {
   subdomain Shop {
     context Sales has handlers {
       policy { read AuditEntry requires currentUser.role == auditor }
-      aggregate Contract is readAudited has crud { title: string }
-      aggregate Product has crud { title: string }
+      aggregate Contract is readAudited { title: string  create(title: string) { title := title } }
+      aggregate Product { title: string  create(title: string) { title := title } }
 
       criterion ReadsOf(row: string) of AuditEntry = targetId == row && kind != change
       queryHandler Trail(row: string): AuditEntryResponse paged {

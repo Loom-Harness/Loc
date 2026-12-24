@@ -15,12 +15,11 @@ system ReadAuditTenant {
   subdomain Shop {
     tenancy using Org
     context Directory has handlers {
-      aggregate Org is optimisticallyConcurrent, has crud { name: string }
-      policy { write Org requires currentUser.role == janitor }
+      aggregate Org is optimisticallyConcurrent { name: string }
     }
     context Sales is readAudited has handlers, multitenancy {
       policy { read AuditEntry requires currentUser.role == auditor }
-      aggregate Order has crud { title: string }
+      aggregate Order { title: string  create(title: string) { title := title } }
 
       query OrderOf { order: Order id }
       queryHandler OrderOfHandler(q: OrderOf): Order {
