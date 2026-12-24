@@ -1095,9 +1095,9 @@ function queryRowSchema(p: ProjectionIR, doc: Document): Schema {
           ? { type: "string", enum: [...e.values] }
           : schemaFor(f.type, "response", doc.used);
     const absent = joined.has(f.name);
-    properties[f.name] = absent ? nullable(s) : s;
-    if (!absent && (f.source === "id" || (!f.optional && f.type.kind !== "optional")))
-      required.push(f.name);
+    const optional = f.optional || f.type.kind === "optional";
+    properties[f.name] = absent || (doc.used.live && optional) ? nullable(s) : s;
+    if (!absent && (f.source === "id" || !optional)) required.push(f.name);
   }
   return { type: "object", properties, required };
 }
