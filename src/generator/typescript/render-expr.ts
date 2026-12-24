@@ -164,7 +164,12 @@ const TS_TARGET: LiveExprTarget<TsRenderContext> = {
     return `(${p}) => { /* block-body lambda — page metamodel territory, not TS-renderable */ }`;
   },
   newPart: renderNew,
-  object: (fields) => `({ ${fields.map((f) => `${f.name}: ${f.value}`).join(", ")} })`,
+  // A field a constructed command leaves out is declared, and stays absent.
+  object: (fields, e) =>
+    `({ ${[
+      ...fields.map((f) => `${f.name}: ${f.value}`),
+      ...(e.absent ?? []).map((f) => `${f.name}: undefined as ${renderTsType(f.type)} | undefined`),
+    ].join(", ")} })`,
   unary: (op, operand, e) =>
     // `money` is a decimal.js `Decimal` here — `-d` coerces through
     // `valueOf()` (a STRING) and types as `number`, so `-price` is both a
@@ -687,12 +692,32 @@ function renderNew(
   return `${e.partName}._create({ ${inits.join(", ")} })`;
 }
 
+/** A read of an optional field of a `command` record: `undefined` when the
+ *  caller or the construction left it out. */
+function maybeAbsent(e: ExprIR): boolean {
+  return (
+    e.kind === "member" &&
+    e.receiverType.kind === "entity" &&
+    e.receiverType.declKind === "command" &&
+    e.memberType.kind === "optional"
+  );
+}
+
 function renderBinary(
   left: string,
   right: string,
   e: Extract<ExprIR, { kind: "binary" }>,
   ctx: TsRenderContext,
 ): string {
+  if (e.op === "==" || e.op === "!=") {
+    // An optional field of a command may be absent, which reads as `null`.  The
+    // loose test covers both and still narrows; a comparison takes the `null`.
+    const loose = e.op === "==" ? "==" : "!=";
+    if (isNullLiteral(e.right) && maybeAbsent(e.left)) return `${left} ${loose} null`;
+    if (isNullLiteral(e.left) && maybeAbsent(e.right)) return `${right} ${loose} null`;
+    if (maybeAbsent(e.left)) left = `(${left} ?? null)`;
+    if (maybeAbsent(e.right)) right = `(${right} ?? null)`;
+  }
   const money = moneyOpPlan(e);
   if (money) return renderMoneyOp(left, right, money, ctx);
   // Which numeric operation this is was decided once (`numericOpPlan`); this

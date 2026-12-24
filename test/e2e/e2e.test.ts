@@ -442,6 +442,10 @@ describe.skipIf(!RUN)("e2e: the showcase on every backend, one compose stack eac
         const url = `${apiOrigin(v)}/api/workflows/register_project`;
         const body = JSON.stringify({ name: "Parity Test", visibility: "Public" });
 
+        // Minted first: the grant waits for Keycloak, and until Keycloak answers
+        // a backend cannot tell a bad token from a good one (node says 503).
+        const token = await keycloakPasswordGrantToken(v.outDir);
+
         // An unverifiable token must be rejected 401 by the OIDC verifier
         // BEFORE any guard runs — the verifier half of this check.
         const unverified = await fetch(url, {
@@ -452,7 +456,6 @@ describe.skipIf(!RUN)("e2e: the showcase on every backend, one compose stack eac
         await unverified.text();
         expect(unverified.status, `${platform} must 401 an unverifiable bearer token`).toBe(401);
 
-        const token = await keycloakPasswordGrantToken(v.outDir);
         const r = await fetch(url, {
           method: "POST",
           headers: { "content-type": "application/json", authorization: `Bearer ${token}` },

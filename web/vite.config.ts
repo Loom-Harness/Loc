@@ -92,7 +92,14 @@ export default defineConfig({
   define: {
     __LOOM_BUILD__: JSON.stringify(resolveBuildInfo()),
   },
-  plugins: [codingameExportsResolve(), loomLoaderShim(), react()],
+  plugins: [
+    codingameExportsResolve(),
+    loomLoaderShim(),
+    // `kit/` is the generated apps' own source, read here as text (`?raw`).
+    // The React plugin would add its refresh runtime to a `.tsx` read so, and
+    // the build worker that imports it has no `window`.
+    react({ exclude: [/\/kit\//] }),
+  ],
   // The playground speaks real LSP via monaco-languageclient +
   // @codingame/monaco-vscode-api.  That stack ships its own monaco build
   // (`@codingame/monaco-vscode-editor-api`); alias the bare `monaco-editor`
