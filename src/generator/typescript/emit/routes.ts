@@ -27,7 +27,7 @@ import {
 } from "../../../ir/util/wire-policy.js";
 import { API_BASE_PATH, AUTH_BASE_PATH } from "../../../util/api-base.js";
 import { lines } from "../../../util/code-builder.js";
-import { lowerFirst, plural } from "../../../util/naming.js";
+import { lowerFirst } from "../../../util/naming.js";
 import { RUNTIME_ENV } from "../../../util/runtime-wire-names.js";
 import {
   BASELINE_SECURITY_HEADERS,
@@ -62,13 +62,11 @@ import {
   resourceModule,
   routesModule,
 } from "../layout.js";
-import { drizzleScopeFnName } from "../repository-find-predicate.js";
 import { savePreconditionArmLines } from "../save-precondition-arm.js";
 import { T, TT } from "../ts-symbols.js";
 import { tsNotFoundThrow, tsSentence } from "../wire-policy-ts.js";
 import { BUILD_HASH_FILE } from "./build-info.js";
 import { MIGRATIONS_DIR } from "./migrations.js";
-import { rowClassOf } from "./mikroorm-entities.js";
 // The per-aggregate routes file is built procedurally in
 // `routes-builder.ts` because the OpenAPI annotations push it past
 // what's pleasant to read in a template.  This file owns just the
@@ -372,69 +370,26 @@ function renderTestResetRoute(
   ];
 }
 
-/** The registry-style object `membershipRoleMiddleware` is given: `roleOf` reads
- *  the role of the user's active membership row in the tenant it is given (the
- *  request's operating tenant, or the one a `with` block enters), or null; `bind` claims the pending rows invited by the caller's e-mail.
- *  `roleOf` names that tenant AND reads through the aggregate's own read scope,
- *  whose tenant floor is the ambient operating tenant: a caller asking from
- *  another tenant's frame gets no role, never a role held elsewhere.  `bind` crosses tenants by design (an invite binds wherever it was made),
- *  so under mikroorm it turns the entity's tenant filter off — left on, the
- *  filter narrows the update to the operating tenant and an invite made in any
- *  other tenant never binds. */
+/** The memberships as `membershipRoleMiddleware` asks them.  A lookup inside a
+ *  body reads through the body's transaction. */
 function renderMembershipRoleLookup(
-  plan: MembershipRolePlan,
   usingMikro: boolean,
   /** The membership's database, on a deployable with several. */
   database: string | undefined,
 ): string {
-  const { aggregate: agg, bind: b } = plan;
-  const ttlMs = b.ttlDays * 24 * 60 * 60 * 1000;
-  const cutoff = `new Date(Date.now() - ${ttlMs})`;
-  const nameSet = (name: string) => `...(${name} === null ? {} : { ${b.nameField}: ${name} })`;
-  if (usingMikro) {
-    const row = ref(tsNamed(barrel("entities"), rowClassOf(agg.name)));
-    return [
-      "{",
-      "    async roleOf(userId, org) {",
-      `      return (await db.fork().findOne(${row}, { ${plan.tenantField}: org, ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)} }))?.${plan.roleField} ?? null;`,
-      "    },",
-      "    async bind(userId, email, name) {",
-      `      await db.fork().nativeUpdate(${row}, { ${plan.statusField}: ${JSON.stringify(b.invitedValue)}, ${b.emailField}: { $ilike: email.replace(/[\\\\%_]/g, (m) => "\\\\" + m) }, $or: [{ ${b.invitedAtField}: null }, { ${b.invitedAtField}: { $gt: ${cutoff} } }] }, { ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)}, ${nameSet("name")} }, { filters: false });`,
-      "    },",
-      "  }",
-    ].join("\n");
-  }
-  const t = `${T.schema}.${lowerFirst(plural(agg.name))}`;
-  const scope = ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName(agg)));
+  const store = (name: string): string => ref(tsNamed(NODE_MODULES.membershipStore, name));
   const on =
     database === undefined
-      ? "((handle ?? db) as typeof db)"
+      ? "(handle ?? db) as typeof db"
       : `${ref(tsNamed(NODE_MODULES.databases, "readingOn"))}(${JSON.stringify(database)}, handle)`;
   return [
     "{",
-    // A lookup inside a body reads through the body's transaction.
-    "    async roleOf(userId, org, handle) {",
-    `      return (await ${on}.select({ role: ${t}.${plan.roleField} }).from(${t}).where(${T.and}(${T.eq}(${t}.${plan.userField}, userId), ${T.eq}(${t}.${plan.tenantField}, org), ${T.eq}(${t}.${plan.statusField}, ${JSON.stringify(plan.activeValue)}), ${scope}())).limit(1))[0]?.role ?? null;`,
-    "    },",
-    "    async bind(userId, email, name) {",
-    `      await db.update(${t}).set({ ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)}, ${nameSet("name")} }).where(${T.and}(${T.eq}(${t}.${plan.statusField}, ${JSON.stringify(b.invitedValue)}), ${T.sql}\`lower(\${${t}.${b.emailField}}) = lower(\${email})\`, ${T.sql}\`(\${${t}.${b.invitedAtField}} is null or \${${t}.${b.invitedAtField}} > \${${cutoff}})\`));`,
-    "    },",
+    usingMikro
+      ? `    roleOf: (userId, org) => ${store("activeRole")}(db, userId, org),`
+      : `    roleOf: (userId, org, handle) => ${store("activeRole")}(${on}, userId, org),`,
+    `    bind: (userId, email, name) => ${store("openMemberships")}(db, ${T.systemScope}("bind invites")).bind(userId, email, name),`,
     "  }",
   ].join("\n");
-}
-
-/** The partner read `bindPartnerLookup` is given: does the operating tenant hold
- *  a partner row naming `from`?  Under drizzle it reads through the
- *  aggregate's own read scope, whose tenant floor is the operating tenant. */
-function renderPartnerLookup(plan: PartnerLinkPlan, usingMikro: boolean): string {
-  const { aggregate: agg } = plan;
-  if (usingMikro) {
-    const row = ref(tsNamed(barrel("entities"), rowClassOf(agg.name)));
-    return `async function partnerOf(from: string) {\n    return (await db.fork().findOne(${row}, { ${plan.tenantField}: ${ref(tsNamed(authModule("middleware"), "currentEventOrigin"))}()?.tenant ?? "", ${plan.field}: from })) !== null;\n  }`;
-  }
-  const t = `${T.schema}.${lowerFirst(plural(agg.name))}`;
-  const scope = ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName(agg)));
-  return `async function partnerOf(from: string, handle?: unknown) {\n    return (await ((handle ?? db) as typeof db).select({ id: ${t}.id }).from(${t}).where(${T.and}(${T.eq}(${t}.${plan.field}, from), ${scope}())).limit(1)).length > 0;\n  }`;
 }
 
 export function renderHttpIndex(
@@ -495,6 +450,10 @@ export function renderHttpIndex(
     /** The partner rows a cross-tenant emit's check reads (`hostedPartnerLink`),
      *  bound to this deployable's db.  Absent → byte-identical output. */
     partnerLink?: PartnerLinkPlan;
+    /** A tenant can be closed: the statement binding the middleware's closed-tenant
+     *  read to this deployable's db.  Present → the default dispatcher drops a
+     *  closed tenant's events.  Absent → byte-identical output. */
+    bindClosedOrgs?: string;
     /** The project ships no migrator module.  Absent → byte-identical. */
     noMigrator?: boolean;
   },
@@ -613,7 +572,9 @@ export function renderHttpIndex(
     : T.NoopDomainEventDispatcher;
   // The projection tee wraps the in-process/Noop base so folds run on every
   // dispatched event before the (workflow) fan-out; realtime + outbox wrap that.
-  const defaultEventsExpr = layered(inProcessExpr);
+  const defaultEventsExpr = options.bindClosedOrgs
+    ? `${T.dropClosedOrgs}(${layered(inProcessExpr)})`
+    : layered(inProcessExpr);
   const workflowMount = hasWorkflows
     ? `  app.route("${API_BASE_PATH}/workflows", ${T.workflowsRoutes}(db, events));`
     : null;
@@ -650,11 +611,12 @@ export function renderHttpIndex(
     : null;
   const membershipMount =
     authRequired && options.membershipRole
-      ? `  app.use("*", ${T.membershipRoleMiddleware}(${renderMembershipRoleLookup(options.membershipRole, usingMikro, options.membershipDatabase)}));`
+      ? `  app.use("*", ${T.membershipRoleMiddleware}(${renderMembershipRoleLookup(usingMikro, options.membershipDatabase)}));`
       : null;
+  const isPartner = ref(tsNamed(NODE_MODULES.partnerStore, "isPartner"));
   const partnerMount =
     authRequired && options.partnerLink
-      ? `  ${ref(tsNamed(authModule("middleware"), "bindPartnerLookup"))}(${renderPartnerLookup(options.partnerLink, usingMikro)});`
+      ? `  ${ref(tsNamed(authModule("middleware"), "bindPartnerLookup"))}(${usingMikro ? `(from) => ${isPartner}(db, from)` : `(from, handle) => ${isPartner}((handle ?? db) as typeof db, from)`});`
       : null;
   // The dev-only reset re-applies seed data after truncating (it takes the
   // `_seed` marker with it), so it needs `runSeeds` when — and only
@@ -915,6 +877,7 @@ export function renderHttpIndex(
       authMount,
       membershipMount,
       partnerMount,
+      options.bindClosedOrgs ?? null,
       options.idempotencyKeys
         ? `  app.use("*", ${ref(tsNamed(NODE_MODULES.idempotency, "idempotencyKeys"))}(db));`
         : null,
@@ -953,7 +916,7 @@ export function renderHttpIndex(
             options.severalDatabases
               ? `        const dbs = ${T.DATABASES}.map(({ name }) => ${T.databaseHandle}(name));`
               : "        const dbs = [db];",
-            `        const gaps = await ${T.schemaGaps}(dbs, ${T.schema});`,
+            `        const gaps = await ${T.schemaGaps}(dbs);`,
             "        if (gaps.length > 0) {",
             `          ${renderHonoLogCall("dbError", 'error: `database does not match the model: ${gaps.join("; ")}. Record the change with \\`ddd migrate add\\` and redeploy.`')}`,
             '          return c.json({ status: "not_ready", error: "database does not match the model; see the server log" }, 503);',

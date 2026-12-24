@@ -232,9 +232,10 @@ describe("the scripted demo records the initial migration", () => {
     const messages = await play(toolDispatcher(withHostTools(migrationHostTools(host))));
     const tools = messages.flatMap((m) => m.toolCalls ?? []);
     expect(tools.find((t) => t.tool === "loom_migration_status")?.result).toMatch(/unrecorded/);
-    expect(tools.find((t) => t.tool === "loom_migration_record")?.result).toBe("recorded 1");
+    expect(tools.find((t) => t.tool === "loom_migration_record")?.result).toBe("recorded 2");
     expect(host.recorded).toEqual([{ name: "initial", allowDestructive: false }]);
     expect(host.chain.map((c) => c.name)).toEqual([
+      expect.stringMatching(/^deployables\/api\/\d+_initial\.json$/),
       expect.stringMatching(/^contexts\/\w+\/\d+_initial\.json$/),
     ]);
     expect(messages.at(-1)?.text).toMatch(/Done/);

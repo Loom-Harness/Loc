@@ -43,6 +43,7 @@ import { AUTHZ_LADDERS, declaresE2e, DEV_CLAIMS, featureCases, mountsFileRoutes,
 import { copyHatches, writeCaseSource } from "./case-source.mjs";
 import { optInTestReset, stopServer, waitForPort, waitForPortFree } from "./proc.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
+import { runFileAccessChecksOnMikroorm } from "./file-access.mjs";
 import { reportChecks, runMikroDeadLetterChecks } from "./dead-letters-mikroorm.mjs";
 import { makeCaseLoop } from "./case-loop.mjs";
 import { makeWireGate, recorderPreamble } from "./wire-differential.mjs";
@@ -475,6 +476,19 @@ for (const c of active) {
 
 await oidc?.stop();
 
+// The file-access checks (file-access.mjs): who is answered an uploaded file,
+// which a `test e2e` block cannot upload.
+let filesFailed = 0;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("file-access"))) {
+  process.stdout.write("\n▶ file-access  [mikroorm]\n");
+  const checks = await runFileAccessChecksOnMikroorm({ databaseUrl: DATABASE_URL, port: PORT });
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) filesFailed = 1;
+}
+
 // Reading, retrying and discarding a dead letter (dead-letters-mikroorm.mjs):
 // a row parks only after five failed attempts, which outlasts a `test e2e`
 // block's per-request settle.
@@ -487,4 +501,4 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("dead-letters"))) {
 const wireBad = await wire.finish();
 
 const failed = loop.finish(wireBad);
-process.exit(deadLettersBad ? 1 : failed);
+process.exit(deadLettersBad || filesFailed ? 1 : failed);

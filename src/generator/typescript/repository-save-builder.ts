@@ -330,6 +330,8 @@ export function saveMethod(
   /** An operation of `agg` raises events in another tenant
    *  (`aggregateCrossOrgEmits`): the save checks them and keeps their tenant. */
   crossOrg = false,
+  /** What the save checks before anything else (`attachCheckLines`). */
+  attach: readonly string[] = [],
 ): string {
   if (agg.builtin && runtimeTableStore(agg.name)) return builtinSaveMethod(agg, ctx);
   // Inner body of the save transaction at 6-space indent.  Built into a
@@ -378,6 +380,7 @@ export function saveMethod(
   body.push(...observe.inTx);
   return lines(
     saveSig,
+    ...attach,
     ...drainLines,
     ...observe.before,
     versioned && savedVersionDecl("    "),

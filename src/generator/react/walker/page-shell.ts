@@ -45,7 +45,7 @@ import { renderGateExpr } from "../../_frontend/gate-expr.js";
 import { FORM_ERROR_TESTID_SUFFIX } from "../../_frontend/submit-failure.js";
 import type { LoadedPack } from "../../_packs/loader.js";
 import { ROUTER_PACKAGE } from "../../_packs/stack-runtime.js";
-import { chromeMessage, opDialogChrome, sentenceChromeName } from "../../_walker/i18n-chrome.js";
+import { chromeMessage, opDialogChrome, operationToastName } from "../../_walker/i18n-chrome.js";
 import { localizedPageTitle } from "../../_walker/i18n-emit.js";
 import { storeHookName, storeMemberLocal } from "../../_walker/js-target-helpers.js";
 import {
@@ -71,6 +71,7 @@ import type {
 } from "../body-walker.js";
 import { emitExpr, walkBodyToTsx } from "../body-walker.js";
 import { idTargetHookVar } from "../form-helpers.js";
+import { stateType } from "../state-type.js";
 import { usesToastEffect } from "../toast-runtime.js";
 import { renderApiHookImports, renderImportLines, takeReactSpecifiers } from "./import-lines.js";
 import { indentJsx } from "./shared/args.js";
@@ -732,7 +733,7 @@ function renderPageGate(
  *  per used member (`const lines = useCart((s) => s.lines)`).  Field reads and
  *  action calls share the SAME Zustand selector form, so the shell binds every
  *  used member uniformly — the body / action handlers reference the bare local. */
-function renderStoreWiring(
+export function renderStoreWiring(
   usedStores: Map<string, Set<string>> | undefined,
   srcImportPrefix: string,
   /** Page-level binding names (state / params / derived).  A store member whose
@@ -881,7 +882,7 @@ function renderFormOpWiring(
     // `humanOp`.
     successMessage:
       state.successMessage ??
-      JSON.stringify(chromeMessage(sentenceChromeName("operationSucceeded", op.name))),
+      JSON.stringify(chromeMessage(operationToastName(pack.manifest.sentenceChrome, op.name))),
     onResultSuccessJs: state.onResultSuccessJs,
     onResultCatchJs: state.onResultCatchJs,
     cancelLabel: state.cancelLabel ?? chromeMessage(opDialogChrome(humanize(op.name)).dismiss),
@@ -1619,34 +1620,9 @@ function renderInitExpr(
  *  v0 covers the primitives that show up in click-counter-shaped
  *  toy pages; complex types fall back to `any`. */
 function stateTypeAsTsString(type: TypeIR): string {
-  if (type.kind === "primitive") {
-    switch (type.name) {
-      case "int":
-      case "long":
-      case "decimal":
-        return "number";
-      case "money":
-        return "Decimal";
-      case "bool":
-        return "boolean";
-      case "string":
-      case "date":
-      case "datetime":
-      case "guid":
-        return "string";
-    }
-  }
-  if (type.kind === "id" || type.kind === "enum") return "string";
-  if (type.kind === "optional") {
-    // `| null` too: an optional cell initialised `= null` (the absent value a
-    // `.ddd` author writes) holds `null`, not `undefined`.
-    return `${stateTypeAsTsString(type.inner)} | null | undefined`;
-  }
-  // `string[]` / `int[]` state — without this arm an array-typed field widened
-  // to `any`, which silently disables type-checking on every read of it (the
-  // generated-react-build `tsc` gate can't catch a bug behind `any`).
-  if (type.kind === "array") return `${stateTypeAsTsString(type.element)}[]`;
-  return "any";
+  // `| null` too: an optional cell initialised `= null` (the absent value a
+  // `.ddd` author writes) holds `null`, not `undefined`.
+  return stateType(type, { opaque: "any", named: () => "any", absent: " | null | undefined" });
 }
 
 /** Default initial value for a state field that doesn't declare an

@@ -4,8 +4,8 @@ import {
   renderByIdCacheModule,
 } from "../../../generator/typescript/emit/by-id-cache.js";
 import { historyTargets } from "../../../generator/typescript/emit/history-tables.js";
-import { mikroFilterOption } from "../../../generator/typescript/emit/mikroorm-schema-filters.js";
 import { renderCommandModule } from "../../../generator/typescript/emit/observe.js";
+import { attachCheckLines } from "../../../generator/typescript/file-keys.js";
 import type { ForeignProbe } from "../../../generator/typescript/ref-admission.js";
 import { cachePlanFor } from "../../../ir/plan/cache.js";
 import {
@@ -21,10 +21,10 @@ import {
   bodyIsolation,
   channelPlan,
   deployableNeedsInbox,
-  type MembershipRolePlan,
-  membershipAdmitsSwitch,
+  foldsDedupe,
   membershipRole,
   membershipRoleExemptRoutes,
+  orglessEntryRoutes,
   polymorphicReadMasked,
   QUERY_PARAM_MISMATCH_MESSAGES,
   raisesDurableEvents,
@@ -56,7 +56,6 @@ import { nodeHasDomainFloorMessages } from "./domain-floor.js";
 // zod-refine) in core.
 
 import type { EmitCtx, StyleAdapter } from "../../../generator/_adapters/index.js";
-import { UUID_PATTERN } from "../../../generator/_auth/claim-decode.js";
 import { DEV_AUTH_DISABLED_LOG, DEV_AUTH_ENV } from "../../../generator/_auth/dev-claims.js";
 import { ref, spellMarkers } from "../../../generator/_imports/symbol.js";
 import { jsGlobal, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
@@ -64,13 +63,6 @@ import { kitFile } from "../../../generator/_kit/kit.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { BOOT_DB_RETRY } from "../../../generator/_obs/boot-db-retry.js";
 import { renderHonoBaseLogCall } from "../../../generator/_obs/render-hono.js";
-import {
-  accessRecordParams,
-  accessRecordStatements,
-  accessRecordTableSql,
-} from "../../../generator/_persistence/access-record-sql.js";
-import { activeMembershipSql } from "../../../generator/_persistence/membership-sql.js";
-import { registryTableSql } from "../../../generator/_persistence/registry-table.js";
 import { searchPathSchemas } from "../../../generator/_persistence/search-path.js";
 import { TS_RUNTIME } from "../../../generator/_symbols/plan.js";
 import type { SourceMapRecorder } from "../../../generator/_trace/sourcemap.js";
@@ -133,7 +125,6 @@ import {
   apiFiles,
   apiModules,
   authModule,
-  barrel,
   contextFiles,
   contextLayoutAdapter,
   contextModules,
@@ -146,7 +137,6 @@ import {
   obsFile,
   obsModule,
   outboxFile,
-  repositoryModule,
   resourceFile,
   resourceModule,
   routesApiOf,
@@ -165,7 +155,6 @@ import { buildEmbeddedRepositoryFile } from "../../../generator/typescript/repos
 import { buildEventSourcedRepositoryFile } from "../../../generator/typescript/repository-eventsourced-builder.js";
 import {
   aggregateHasStreamScope,
-  drizzleScopeFnName,
   hostContexts,
 } from "../../../generator/typescript/repository-find-predicate.js";
 import {
@@ -183,11 +172,18 @@ import { polymorphicReadFor } from "../../../ir/enrich/read-scope.js";
 import { eventsKeepOriginFrame } from "../../../ir/enrich/stream-tenancy.js";
 import { anyRouteReadsIfMatch } from "../../../ir/enrich/version-check.js";
 import { auditEntryActorTenant } from "../../../ir/plan/audit-entry-actors.js";
+import { hostedClosableRegistry } from "../../../ir/plan/closed-org.js";
 import { codeLayout, isKernelDecl } from "../../../ir/plan/code-layout.js";
-import { handlerFor, sentRecord } from "../../../ir/plan/command-bus.js";
+import { busEntries, handlerFor, sentRecord } from "../../../ir/plan/command-bus.js";
 import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js";
+import { servesFiles } from "../../../ir/plan/file-columns.js";
 import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history-actor.js";
 import { linkOnlyRoutes } from "../../../ir/plan/link-tenant.js";
+import {
+  hostedMembershipRole,
+  type OrgAdmission,
+  orgAdmission,
+} from "../../../ir/plan/org-admission.js";
 import { reachedWorkflowStarts } from "../../../ir/plan/route-handler.js";
 import { type SystemTables, systemTablesOf } from "../../../ir/plan/system-tables.js";
 import { tenantSourceOf } from "../../../ir/plan/tenant-source.js";
@@ -226,7 +222,6 @@ import {
   databasesOf,
 } from "../../../ir/util/databases.js";
 import { CONSTANT_FORBIDDEN_DETAIL } from "../../../ir/util/denial-detail.js";
-import { aggregateHasFileField } from "../../../ir/util/file-field.js";
 import {
   foreignValueTypeSeeds,
   foreignValueTypes,
@@ -283,7 +278,7 @@ import {
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { keepsRowsInRuntimeTable } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
-import { lowerFirst, plural } from "../../../util/naming.js";
+import { lowerFirst } from "../../../util/naming.js";
 import { RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
 import { UUID_WIRE_REGEX_LITERAL } from "../../../util/uuid-wire.js";
 import { emitApiClientModule } from "./adapters/api-client.js";
@@ -292,6 +287,7 @@ import { layeredStyleAdapter } from "./adapters/layered-style.js";
 import { emitPortsRuntime } from "./adapters/ports-runtime.js";
 import { resourceAdapterFor } from "./adapters/resource-clients.js";
 import { actorIdField, emitAuthFiles } from "./auth-emit.js";
+import { bindClosedOrgsLine, renderClosedOrgDelivery } from "./closed-org-builder.js";
 import { asModule, renderContextBarrels, withReexports } from "./context-barrels.js";
 import { renderDatabasesModule } from "./databases-builder.js";
 import { raisesNotImplemented } from "./error-ladder.js";
@@ -303,11 +299,16 @@ import {
 } from "./explicit-handlers-builder.js";
 import { buildFilesStore } from "./files-store-builder.js";
 import { renderIdempotencyModule, renderIdempotencyStore } from "./idempotency-builder.js";
+import { renderInboxPurge, renderInboxStore } from "./inbox-builder.js";
+import { renderMembershipsStore } from "./memberships-store-builder.js";
 import { emitObservabilityFiles } from "./observability-builder.js";
-import { buildInboxPurgeFile, buildProjectionsFile } from "./projection-builder.js";
+import { renderOrgsStore } from "./orgs-store-builder.js";
+import { renderPartnersStore } from "./partners-store-builder.js";
+import { buildProjectionsFile } from "./projection-builder.js";
 import { buildQueryProjectionsFile } from "./projection-query-routes-builder.js";
+import { buildProjectionStoreFile } from "./projection-store-builder.js";
 import { buildRealtimeFile } from "./realtime-builder.js";
-import { anyTimerUsesCron, renderTimerScheduler } from "./scheduler-builder.js";
+import { anyTimerUsesCron, renderTimerScheduler, renderTimerStore } from "./scheduler-builder.js";
 import { buildWorkflowsFile, type SentRecord, startUsesUser } from "./workflow-builder.js";
 import { structuralResultTs } from "./workflow-send-builder.js";
 
@@ -1600,17 +1601,6 @@ export function generateTypeScriptForContexts(
   // The typed command bus: one dispatch module and one bus per hosted context
   // whose request records have a handler.  Built ahead of the workflows file,
   // whose `send` dispatches through these entries.
-  const dispatchFiles = contexts.map((ctx) => ({
-    ctx,
-    dispatch: buildContextDispatchFile(
-      ctx,
-      contexts,
-      resourceSourceTypes,
-      usingMikro,
-      hatchHost,
-      databaseOfContext(ctx.name),
-    ),
-  }));
   // The database a sent record's context keeps its state in, on a deployable
   // with several: a send from a workflow on another database goes there by
   // itself (`sendDelivery` → `own-database`).
@@ -1619,21 +1609,54 @@ export function generateTypeScriptForContexts(
     return database === undefined ? {} : { database };
   };
   const sentRecords = new Map<string, SentRecord>();
-  for (const { ctx, dispatch } of dispatchFiles) {
-    for (const e of dispatch?.entries ?? []) {
-      const payload = ctx.payloads.find((p) => p.name === e.record);
-      sentRecords.set(`${ctx.name}.${e.record}`, {
-        module: dispatchModule(ctx.name),
-        fn: e.fn,
-        usesUser: e.usesUser,
-        fields: payload?.fields ?? [],
-        ...databaseOfRecord(ctx.name),
-        resultTs: (() => {
-          const returnType = handlerFor(ctx, e.record)?.returnType;
-          return returnType ? structuralResultTs(returnType, ctx.payloads) : undefined;
-        })(),
-      });
-    }
+  const recordEntry = (
+    ctx: EnrichedBoundedContextIR,
+    record: string,
+    fn: string,
+    usesUser: boolean,
+  ): void => {
+    const payload = ctx.payloads.find((p) => p.name === record);
+    const returnType = handlerFor(ctx, record)?.returnType;
+    sentRecords.set(`${ctx.name}.${record}`, {
+      module: dispatchModule(ctx.name),
+      fn,
+      usesUser,
+      fields: payload?.fields ?? [],
+      ...databaseOfRecord(ctx.name),
+      ...(payload?.kind === "query" ? { query: true } : {}),
+      ...(returnType ? { resultTs: structuralResultTs(returnType, ctx.payloads) } : {}),
+    });
+  };
+  // A handler sends queries, so a dispatch entry's body names other entries,
+  // and takes the caller's user when one it sends does.  Query sends form no
+  // cycle (`loom.query-send-cycle`), so the rounds settle.
+  for (const ctx of contexts)
+    for (const b of busEntries(ctx))
+      if (b.handler.form !== "workflow-create")
+        recordEntry(ctx, b.record, `dispatch${b.record}`, false);
+  const buildDispatchFiles = () =>
+    contexts.map((ctx) => ({
+      ctx,
+      dispatch: buildContextDispatchFile(
+        ctx,
+        contexts,
+        resourceSourceTypes,
+        usingMikro,
+        hatchHost,
+        databaseOfContext(ctx.name),
+        sentRecords,
+      ),
+    }));
+  let dispatchFiles = buildDispatchFiles();
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const { ctx, dispatch } of dispatchFiles)
+      for (const e of dispatch?.entries ?? []) {
+        if (sentRecords.get(`${ctx.name}.${e.record}`)?.usesUser === e.usesUser) continue;
+        recordEntry(ctx, e.record, e.fn, e.usesUser);
+        changed = true;
+      }
+    if (changed) dispatchFiles = buildDispatchFiles();
   }
   // A record whose one catcher is a workflow `create` dispatches by starting
   // the workflow: its `dispatch<Record>` lives beside the workflow routes.
@@ -1718,17 +1741,28 @@ export function generateTypeScriptForContexts(
       }
     }
   }
+  // A store module, and the vocabulary it is opened with once per project.
+  const writeStore = (path: string, text: string): void => {
+    out.set(path, text);
+    if (!out.has(NODE_FILES.store)) out.set(NODE_FILES.store, kitFile("node", NODE_FILES.store));
+  };
   if (merged.projections.some(isMaterializedProjection)) {
+    writeStore(
+      NODE_FILES.projectionStore,
+      buildProjectionStoreFile(merged, {
+        usingMikro,
+        tables: systemTables,
+        dedupe: foldsDedupe(merged, chPlan.receivesDurable),
+        databaseOf: (p) => databaseOfContext(owningContextOf((c) => c.projections, p.name)),
+      }),
+    );
     out.set(
       NODE_FILES.projections,
       buildProjectionsFile(
         merged,
-        systemTables,
-        usingMikro,
         chPlan.receivesDurable,
         system.sys,
         delivery,
-        (p) => databaseOfContext(owningContextOf((c) => c.projections, p.name)),
         chPlan.runsBrokerConsumer,
         !!system.sys &&
           tenantContextPlan(
@@ -1740,7 +1774,10 @@ export function generateTypeScriptForContexts(
     );
   }
   // The consumer inbox's retention purge, wherever the deployable carries it.
-  if (inboxPurge) out.set(NODE_FILES.inboxPurge, buildInboxPurgeFile(usingMikro, systemTables));
+  if (inboxPurge) {
+    out.set(NODE_FILES.inboxPurge, renderInboxPurge());
+    writeStore(NODE_FILES.inboxStore, renderInboxStore(usingMikro, systemTables));
+  }
   // Query-time projections (read-path-architecture.md rev.13) — the always-
   // current read model of the query-time projection read.  Emitted to a distinct
   // file (`http/query-projections.ts`, mounted under `/projections`) since the
@@ -1817,10 +1854,7 @@ export function generateTypeScriptForContexts(
   // (`loom.file-field-needs-object-storage`) guarantees the binding exists, so
   // a missing objectStore here means simply no File field — emit nothing.
   let fileUpload: { resource: string; sourceType: string } | undefined;
-  const hasFileField = contexts.some((ctx) =>
-    ctx.aggregates.some((agg) => aggregateHasFileField(agg)),
-  );
-  if (hasFileField) {
+  if (servesFiles(system.deployable, contexts, system.sys)) {
     const wired = new Set(system.deployable.dataSourceNames);
     const storeType = new Map(system.sys.storages.map((s) => [s.name, s.type] as const));
     const objStore = system.sys.dataSources.find(
@@ -1837,7 +1871,7 @@ export function generateTypeScriptForContexts(
       : source?.kind === "claim"
         ? source.claim
         : undefined;
-    out.set(
+    writeStore(
       NODE_FILES.filesStore,
       buildFilesStore({
         contexts,
@@ -1864,6 +1898,11 @@ export function generateTypeScriptForContexts(
   const routesApi = (ctxName: string): string => routesApiOf(layout, ctxName);
   // A deployable another deployable calls keeps the idempotency-key store.
   const keepsKeys = !!system && keepsIdempotencyStore(system.deployable, system.sys);
+  // A tenant of this deployable's registry can be closed.
+  const closable =
+    authRequired && system
+      ? hostedClosableRegistry(system.sys, system.deployable.contextNames)
+      : undefined;
   out.set(
     NODE_FILES.hostApp,
     renderHttpIndex(merged, {
@@ -1911,6 +1950,11 @@ export function generateTypeScriptForContexts(
         authRequired && system && systemHasCrossOrgEmits(system.sys)
           ? hostedPartnerLink(system.sys, system.deployable.contextNames)
           : undefined,
+      ...(closable && system
+        ? {
+            bindClosedOrgs: bindClosedOrgsLine(databaseOfContext(closable.context.name)),
+          }
+        : {}),
     }),
   );
   // Realtime SSE wire (channels.md Part I): any `delivery: broadcast`
@@ -1967,11 +2011,50 @@ export function generateTypeScriptForContexts(
   // The callee's key store, beside the app shell that mounts it.
   if (keepsKeys) {
     out.set(NODE_FILES.idempotency, renderIdempotencyModule());
-    out.set(
+    writeStore(
       NODE_FILES.idempotencyStore,
       renderIdempotencyStore(usingMikro ? "mikroorm" : "drizzle", systemTables),
     );
-    out.set(NODE_FILES.store, kitFile("node", NODE_FILES.store));
+  }
+  // Who may enter a tenant a request names, where callers sign in.
+  const admission =
+    authRequired && system
+      ? orgAdmission(
+          system.sys,
+          system.deployable.contextNames,
+          tenantSourceOf(system.sys, system.deployable),
+        )
+      : undefined;
+  if (system && (closable || admission)) {
+    writeStore(
+      NODE_FILES.orgStore,
+      renderOrgsStore({ sys: system.sys, usingMikro, closable, admission }),
+    );
+  }
+  const membership =
+    authRequired && system
+      ? hostedMembershipRole(system.sys, system.deployable.contextNames)
+      : undefined;
+  if (system && membership) {
+    writeStore(
+      NODE_FILES.membershipStore,
+      renderMembershipsStore({
+        sys: system.sys,
+        plan: membership,
+        usingMikro,
+        admits: admission?.membership !== undefined,
+      }),
+    );
+  }
+  const partnerLink =
+    authRequired && system
+      ? hostedPartnerLink(system.sys, system.deployable.contextNames)
+      : undefined;
+  if (partnerLink) {
+    writeStore(NODE_FILES.partnerStore, renderPartnersStore(partnerLink, usingMikro));
+  }
+  if (closable && system) {
+    out.set(NODE_FILES.closedOrgDelivery, renderClosedOrgDelivery(system.sys));
   }
   const place = (
     ctxName: string,
@@ -2131,6 +2214,9 @@ export function generateTypeScriptForContexts(
         construct,
       );
       const shape = effectiveSavingShape(agg, resolveDataSource(agg));
+      const attach = fileUpload
+        ? attachCheckLines(agg, ctx, usingMikro ? "this.em" : "this.db")
+        : [];
       const repoContent = usingMikro
         ? // mikroorm: event-sourced aggregates use the EntityManager event
           // store (appliers, MikroORM edition); `shape: document` folds the
@@ -2143,17 +2229,19 @@ export function generateTypeScriptForContexts(
               ctx,
               raisesDurableEvents(ctx, chPlan),
               databaseOfContext(ctx.name),
+              attach,
             )
           : shape === "document"
-            ? renderMikroDocumentRepository(agg, repo, ctx, databaseOfContext(ctx.name))
+            ? renderMikroDocumentRepository(agg, repo, ctx, databaseOfContext(ctx.name), attach)
             : shape === "embedded"
-              ? renderMikroEmbeddedRepository(agg, repo, ctx, databaseOfContext(ctx.name))
+              ? renderMikroEmbeddedRepository(agg, repo, ctx, databaseOfContext(ctx.name), attach)
               : renderMikroRepository(
                   agg,
                   repo,
                   ctx,
                   foreignProbesFor(agg, ctx),
                   databaseOfContext(ctx.name),
+                  attach,
                 )
         : agg.persistedAs === "eventLog"
           ? buildEventSourcedRepositoryFile(
@@ -2163,11 +2251,26 @@ export function generateTypeScriptForContexts(
               emitTrace,
               raisesDurableEvents(ctx, chPlan),
               databaseOfContext(ctx.name),
+              attach,
             )
           : shape === "document"
-            ? buildDocumentRepositoryFile(agg, repo, ctx, emitTrace, databaseOfContext(ctx.name))
+            ? buildDocumentRepositoryFile(
+                agg,
+                repo,
+                ctx,
+                emitTrace,
+                databaseOfContext(ctx.name),
+                attach,
+              )
             : shape === "embedded"
-              ? buildEmbeddedRepositoryFile(agg, repo, ctx, emitTrace, databaseOfContext(ctx.name))
+              ? buildEmbeddedRepositoryFile(
+                  agg,
+                  repo,
+                  ctx,
+                  emitTrace,
+                  databaseOfContext(ctx.name),
+                  attach,
+                )
               : buildRepositoryFile(
                   agg,
                   repo,
@@ -2176,6 +2279,7 @@ export function generateTypeScriptForContexts(
                   foreignProbesFor(agg, ctx),
                   databaseOfContext(ctx.name),
                   crossOrgOf(agg).size > 0,
+                  attach,
                   auditEntryActorTenant(actorHosts, agg)?.field,
                 );
       place(
@@ -2351,6 +2455,7 @@ export function generateTypeScriptForContexts(
       anonymousRoutes(surface),
       membershipRoleExemptRoutes(surface, system.sys),
       tenantSourceOf(system.sys, system.deployable),
+      orglessEntryRoutes(surface, system.sys),
       linkOnlyRoutes(system.sys.apis, contexts, system.sys.subdomains).map((r) => r.path),
     );
   }
@@ -2528,21 +2633,16 @@ export function generateTypeScriptForContexts(
   // The same filter the mikro entity opts above read, so the scheduler and the
   // watermark / claim entities cannot disagree.  Persistence-neutral: the
   // watermark and the period claim run on the EntityManager under
-  // `persistence: mikroorm` (`TimerStore` in scheduler-builder.ts).
+  // `persistence: mikroorm` (`renderTimerStore`).
   const ownedTimers: TimerSourceIR[] = ownedTimerSources(system);
   const hasTimers = ownedTimers.length > 0;
   if (hasTimers) {
     const eventByName = new Map<string, EventIR>(merged.events.map((e) => [e.name, e]));
     out.set(
       NODE_FILES.scheduler,
-      renderTimerScheduler(
-        ownedTimers,
-        eventByName,
-        usingMikro,
-        systemTables,
-        usesTestClock(system.sys),
-      ),
+      renderTimerScheduler(ownedTimers, eventByName, systemTables, usesTestClock(system.sys)),
     );
+    writeStore(NODE_FILES.timerStore, renderTimerStore(ownedTimers, usingMikro, systemTables));
     // The model-independent halves ship as kit source (`kit/node/platform/scheduler`).
     if (anyTimerUsesCron(ownedTimers)) {
       out.set(schedulerFile("cron-boss"), kitFile("node", schedulerFile("cron-boss")));
@@ -2691,10 +2791,8 @@ export function generateTypeScriptForContexts(
     projectionTeeEmitted: /^export function projectionTee\(/m.test(
       out.get(NODE_FILES.projections) ?? "",
     ),
-    orgRegistry: authRequired ? hostedOrgRegistry(system.sys, system.deployable) : undefined,
-    accessRecordTable: authRequired
-      ? hostedAccessRecordTable(system.sys, system.deployable)
-      : undefined,
+    orgAdmission: admission,
+    dropsClosedOrgs: closable !== undefined,
     ...(databases ? { databases } : {}),
   };
   if (databases) out.set(NODE_FILES.databases, renderDatabasesModule(databases, usingMikro));
@@ -3230,103 +3328,16 @@ interface ProjectEntryConfig {
   readonly inProcessDispatcherEmitted: boolean;
   /** `http/projections.ts` exports `projectionTee`. */
   readonly projectionTeeEmitted: boolean;
-  /** The tenancy registry this deployable hosts, when the operating-scope
-   *  switch gate is emitted: boot binds the gate's registry reads to the db. */
-  readonly orgRegistry?: {
-    /** The registry aggregate's name. */
-    readonly name: string;
-    /** The quoted, schema-qualified registry table. */
-    readonly tableSql: string;
-    /** The caller's active membership in a tenant (`activeMembershipSql`), when
-     *  a membership admits the switch on this deployable. */
-    readonly memberSql?: string;
-    /** The tenancy has no claim (every deployable names the tenant by header or
-     *  path) and this deployable checks the caller's membership: the registry's self-scope keys
-     *  on the operating tenant, the very value the gate decides, so the gate reads
-     *  the row without it and `membershipRoleMiddleware` refuses a non-member.
-     *  Without a membership this stays unset: dropping the self-scope would
-     *  admit every signed-in caller to every tenant. */
-    readonly claimless?: boolean;
-    /** The registry is stored `shape: document`: its read scope is evaluated in
-     *  its repository, so the gate reads the row through that
-     *  (`registryRepositoryRead`). */
-    readonly document?: boolean;
-    /** MikroORM's spelling of that bypass: the `filters:` option switching the
-     *  registry's tenancy filter off. */
-    readonly mikroFilters?: string;
-  };
-  /** The quoted, schema-qualified access-record table, when the switch gate
-   *  records a switch away from the home tenant: boot binds the write. */
-  readonly accessRecordTable?: string;
+  /** What admits a tenant other than the caller's own on this deployable, when it
+   *  signs callers in: boot binds the gate's reads to the db. */
+  readonly orgAdmission?: OrgAdmission;
+  /** A tenant can be closed (`hostedClosableRegistry`): every delivery path runs
+   *  behind `dropClosedOrgs`. */
+  readonly dropsClosedOrgs: boolean;
   /** Every database, first one first, when the deployable keeps state in
    *  more than one (`databasesOf`): one connection and one migration run
    *  each, registered in `platform/databases.ts`. */
   readonly databases?: readonly DatabaseBinding[];
-}
-
-/** The access-record table the switch gate writes — present only where the gate
- *  hosts the registry (the record lives in the registry's context). */
-function hostedAccessRecordTable(sys: SystemIR, dep: DeployableIR): string | undefined {
-  return tenantContextPlan(sys, dep.contextNames, tenantSourceOf(sys, dep)).registry
-    ? accessRecordTableSql(sys)
-    : undefined;
-}
-
-/** The registry the switch gate reads on this deployable — present only when
- *  the gate is emitted and the deployable hosts the registry's context. */
-function hostedOrgRegistry(sys: SystemIR, dep: DeployableIR): ProjectEntryConfig["orgRegistry"] {
-  const plan = tenantContextPlan(sys, dep.contextNames, tenantSourceOf(sys, dep));
-  const tableSql = registryTableSql(sys);
-  if (!plan.registry || !tableSql) return undefined;
-  const member = membershipAdmitsSwitch(sys, dep.contextNames);
-  return {
-    name: plan.registry.name,
-    tableSql,
-    ...(plan.registry.savingShape === "document" ? { document: true } : {}),
-    ...(member ? { memberSql: activeMembershipSql(sys, member) } : {}),
-    // The registry's self-scope is dropped only where
-    // `membershipRoleMiddleware` runs behind the gate and refuses a
-    // non-member.  With none, the registry's own scope stands, so only a
-    // registry rung admits a named tenant.
-    ...(sys.tenancy?.claimField === "" && hostedMembershipRole(sys, dep.contextNames)
-      ? claimlessGate(sys, plan.registry.name)
-      : {}),
-  };
-}
-
-/** The gate's read of a registry whose repository evaluates its read scope, as
- *  the caller: the registry's own rules admit the tenant.  Without a claim the
- *  self-scope admits none, so only a registry rung does; a membership, the
- *  other admission, reads the registry in SQL and is refused on a document
- *  (`loom.exists-unsupported`). */
-function registryRepositoryRead(name: string, usingMikro: boolean): string {
-  const repository = ref(tsNamed(repositoryModule(name), `${name}Repository`));
-  const handle = usingMikro ? "db" : "(handle ?? db) as typeof db";
-  return `(await new ${repository}(${handle}, ${T.NoopDomainEventDispatcher}).findById(${T.Ids}.${name}Id(org))) !== null`;
-}
-
-/** The claimless gate's registry read: no self-scope, in both ORMs' spelling. */
-function claimlessGate(
-  sys: SystemIR,
-  registry: string,
-): { claimless: true; mikroFilters?: string } {
-  const pool = sys.subdomains.flatMap((sd) => sd.contexts.flatMap((c) => c.aggregates));
-  const agg = pool.find((a) => a.name === registry);
-  const option = agg
-    ? mikroFilterOption(agg as EnrichedAggregateIR, pool as EnrichedAggregateIR[], {
-        bypassCaps: ["tenancy"],
-      })
-    : null;
-  return { claimless: true, ...(option ? { mikroFilters: option } : {}) };
-}
-
-/** The membership aggregate's role lookup, when this deployable hosts its context. */
-function hostedMembershipRole(
-  sys: SystemIR,
-  contextNames: readonly string[],
-): MembershipRolePlan | undefined {
-  const plan = membershipRole(sys);
-  return plan && contextNames.includes(plan.context.name) ? plan : undefined;
 }
 
 /** Indent every non-empty line of `text` by two spaces. */
@@ -3416,87 +3427,38 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     : oidc
       ? `\n// OIDC verifier — validates the IdP's tokens against its\n// JWKS and maps claims onto the typed User.  Configure the issuer /\n// client via the env vars the \`auth { oidc }\` block referenced.\n// \`verifier: "dev-stub"\` registers the dev stub instead: the browser\n// playground reaches no IdP.\nif (opts.verifier === "dev-stub") {\n${indentBlock(devStubRegistration)}} else {\n  ${T.registerOidcVerifier}();\n  ${T.baseLogger}.info({ event: "auth_oidc_verifier_registered" });\n}\n`
       : `\n${devStubDoc}${devStubGated}`;
-  // The operating-scope switch gate's registry reads (`currentTenant`).
-  // `canRead` loads the requested row through the registry's read scope —
-  // the ambient frame holds the caller's HOME principal while the gate runs —
-  // so the registry's own read rules decide which tenants a caller may switch
-  // into.  A
-  // value that is not a uuid names no registry row; it never reaches the db.
-  // The access-record write (`src/generator/_persistence/access-record-sql.ts`):
-  // one transaction holding an advisory lock on the (tenant, actor, reason, UTC day)
-  // key, so two concurrent first switches of a day make one row.
-  const accessRecorderRegistration: string[] = (() => {
-    if (!cfg.accessRecordTable) return [];
-    const st = accessRecordStatements(cfg.accessRecordTable);
-    const drizzleText = (t: string): string => t.replace(/\{(org|actor|reason)\}/g, "${$1}");
-    const mikroText = (t: string): string => t.replace(/\{(org|actor|reason)\}/g, "?");
-    const mikroArgs = (t: string): string => `[${accessRecordParams(t).join(", ")}]`;
-    const body = usingMikro
-      ? [
-          "    await db.fork().transactional(async (em) => {",
-          "      const conn = em.getConnection();",
-          "      const trx = em.getTransactionContext();",
-          `      await conn.execute(${JSON.stringify(mikroText(st.lock))}, ${mikroArgs(st.lock)}, "run", trx);`,
-          `      const updated = (await conn.execute(${JSON.stringify(mikroText(st.update))}, ${mikroArgs(st.update)}, "all", trx)) as unknown[];`,
-          "      if (updated.length === 0) {",
-          `        await conn.execute(${JSON.stringify(mikroText(st.insert))}, ${mikroArgs(st.insert)}, "run", trx);`,
-          "      }",
-          "    });",
-        ]
-      : [
-          "    await db.transaction(async (tx) => {",
-          `      await tx.execute(${T.sql}\`${drizzleText(st.lock)}\`);`,
-          `      const updated = (await tx.execute(${T.sql}\`${drizzleText(st.update)}\`)) as unknown as { rows: unknown[] };`,
-          "      if (updated.rows.length === 0) {",
-          `        await tx.execute(${T.sql}\`${drizzleText(st.insert)}\`);`,
-          "      }",
-          "    });",
-        ];
-    return [
-      "",
-      "// A switch to a tenant other than the home tenant writes the access record.",
-      `${ref(tsNamed(authModule("middleware"), "registerAccessRecorder"))}({`,
-      "  async record(actor, org, reason) {",
-      ...body,
-      "  },",
-      "});",
-    ];
-  })();
-  const orgRegistryRegistration = !cfg.orgRegistry
+  // The tenant gate's reads (`src/ir/plan/org-admission.ts`), asked while the ambient
+  // frame holds the caller's home principal.
+  const admission = cfg.orgAdmission;
+  const orgsStore = (name: string): string => ref(tsNamed(NODE_MODULES.orgStore, name));
+  const middleware = (name: string): string => ref(tsNamed(authModule("middleware"), name));
+  const orgRegistryRegistration = !admission
     ? ""
-    : (() => {
-        const reg = cfg.orgRegistry;
-        const table = lowerFirst(plural(reg.name));
-        const canRead = reg.document
-          ? registryRepositoryRead(reg.name, usingMikro)
-          : usingMikro
-            ? `(await db.fork().findOne(${ref(tsNamed(barrel("entities"), `${reg.name}Row`))}, { id: org }${reg.mikroFilters ? `, { ${reg.mikroFilters} }` : ""})) !== null`
-            : `(await ((handle ?? db) as typeof db).select({ id: ${T.schema}.${table}.id }).from(${T.schema}.${table}).where(${T.and}(${T.eq}(${T.schema}.${table}.id, org), ${ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName({ name: reg.name })))}(${reg.claimless ? '{ ignoring: ["tenancy"] }' : ""}))).limit(1)).length > 0`;
-        return [
-          "",
-          "// The operating-scope switch gate reads the tenancy registry: `canRead`",
-          "// loads the requested row through the registry's own read scope (the",
-          "// ambient frame holds the caller's HOME principal).",
-          `const ORG_ID = /${UUID_PATTERN}/i;`,
-          `${ref(tsNamed(authModule("middleware"), "registerOrgRegistry"))}({`,
-          `  async canRead(org${usingMikro ? "" : ", handle"}) {`,
-          "    if (!ORG_ID.test(org)) return false;",
-          `    return ${canRead};`,
-          "  },",
-          ...(reg.memberSql === undefined
-            ? []
-            : [
-                "  async isMember(user, org) {",
-                usingMikro
-                  ? `    return ((await db.fork().getConnection().execute(${JSON.stringify(reg.memberSql.replace(/\{(user|org)\}/g, "?"))}, [user, org])) as unknown[]).length > 0;`
-                  : `    return ((await db.execute(${T.sql}\`${reg.memberSql.replace(/\{(user|org)\}/g, "${$1}")}\`)) as unknown as { rows: unknown[] }).rows.length > 0;`,
-                "  },",
-              ]),
-          "});",
-          ...accessRecorderRegistration,
-          "",
-        ].join("\n");
-      })();
+    : [
+        "",
+        "// The tenant gate asks the tenancy registry whether the caller can read the",
+        "// requested tenant's row.",
+        `${middleware("registerOrgRegistry")}({`,
+        usingMikro
+          ? `  canRead: (org) => ${orgsStore("orgReadable")}(db, org),`
+          : `  canRead: (org, handle) => ${orgsStore("orgReadable")}((handle ?? db) as typeof db, org),`,
+        ...(admission.membership
+          ? [
+              `  isMember: (user, org) => ${ref(tsNamed(NODE_MODULES.membershipStore, "openMemberships"))}(db, ${T.systemScope}("tenant gate")).isActive(user, org),`,
+            ]
+          : []),
+        "});",
+        ...(admission.recorded
+          ? [
+              "",
+              "// A switch to a tenant other than the home tenant writes the access record.",
+              `${middleware("registerAccessRecorder")}({`,
+              `  record: (actor, org, reason) => ${orgsStore("openOrgs")}(db, ${T.systemScope}("access record")).recordEntry(actor, org, reason),`,
+              "});",
+            ]
+          : []),
+        "",
+      ].join("\n");
   // Every dispatcher boot builds folds the projections on the way through, as
   // `createApp`'s default chain does: an event reaching the in-process
   // dispatcher by the relay, a broker consumer or the scheduler folds too.
@@ -3557,6 +3519,11 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     const folded = folding(base, "db", options);
     return hasRealtime ? `${T.realtimeTee}(${folded})` : folded;
   };
+  // Every path an event is delivered on drops a closed tenant's events.
+  const guarded = (dispatcher: string, handle?: string): string =>
+    cfg.dropsClosedOrgs
+      ? `${T.dropClosedOrgs}(${dispatcher}${handle === undefined ? "" : `, ${handle}`})`
+      : dispatcher;
   const raisedDecl = raises
     ? `// What a reactor raises goes out the way a command's events do.
 const raisedOn = (handle: typeof db) => (self: ${TT.DomainEventDispatcher}) =>
@@ -3576,10 +3543,10 @@ const raisedOn = (handle: typeof db) => (self: ${TT.DomainEventDispatcher}) =>
           : `// In-process event dispatcher — shared with the timer scheduler
 // (scheduling.md): tick events dispatch through the same routing sagas use.
 `
-      }${raisedDecl}${readsInProcessEvents ? `const inProcessEvents = ${sharedExpr()};\n` : ""}${
+      }${raisedDecl}${readsInProcessEvents ? `const inProcessEvents = ${guarded(sharedExpr())};\n` : ""}${
         consumerTwin
           ? `// The broker consumer's instance: a failing fold fails the delivery.
-const consumedEvents = ${sharedExpr(", { propagateFailures: true }")};
+const consumedEvents = ${guarded(sharedExpr(", { propagateFailures: true }"))};
 `
           : ""
       }${
@@ -3591,11 +3558,11 @@ const consumedEvents = ${sharedExpr(", { propagateFailures: true }")};
                 ? "The\n// instance above keeps throwing: the relay / consumers / scheduler retry on it."
                 : "The\n// relay's own chain keeps throwing, so the relay retries on it."
             }
-const requestEvents = ${
+const requestEvents = ${guarded(
               hasRealtime
                 ? `${T.realtimeTee}(${folding(inProcessOpts("db", "isolateReactorFailures: true"))})`
-                : folding(inProcessOpts("db", "isolateReactorFailures: true"))
-            };
+                : folding(inProcessOpts("db", "isolateReactorFailures: true")),
+            )};
 `
           : ""
       }${
@@ -3641,8 +3608,10 @@ ${
 // local chain.
 const stopOutboxRelay = ${T.startOutboxRelay}(db, ${
           usingMikro
-            ? `${T.channelPublishTee}(channelTransports, inProcessEvents, { fromRelay: true })`
-            : `(handle) => ${T.channelPublishTee}(channelTransports, ${inProcessChain("handle")}, { fromRelay: true })`
+            ? guarded(
+                `${T.channelPublishTee}(channelTransports, inProcessEvents, { fromRelay: true })`,
+              )
+            : `(handle) => ${guarded(`${T.channelPublishTee}(channelTransports, ${inProcessChain("handle")}, { fromRelay: true })`, "handle")}`
         });
 `
       : cfg.databases
@@ -3654,15 +3623,17 @@ const relayStops = ${T.DATABASES}.map(({ name }) =>
     usingMikro
       ? // The mikroorm relay dispatches after its pass commits, on the
         // database's own connection.
-        `${T.startOutboxRelay}(${T.databaseHandle}(name), ${inProcessChain(`${T.databaseHandle}(name)`)})`
-      : `${T.startOutboxRelay}(${T.databaseHandle}(name), (handle) => ${inProcessChain(`${T.ownedBy}(name, handle)`)})`
+        `${T.startOutboxRelay}(${T.databaseHandle}(name), ${guarded(inProcessChain(`${T.databaseHandle}(name)`))})`
+      : `${T.startOutboxRelay}(${T.databaseHandle}(name), (handle) => ${guarded(inProcessChain(`${T.ownedBy}(name, handle)`), "handle")})`
   },
 );
 const stopOutboxRelay = (): void => {
   for (const stopRelay of relayStops) stopRelay();
 };\n`
         : `const stopOutboxRelay = ${T.startOutboxRelay}(db, ${
-            usingMikro ? "inProcessEvents" : `(handle) => ${inProcessChain("handle")}`
+            usingMikro
+              ? "inProcessEvents"
+              : `(handle) => ${guarded(inProcessChain("handle"), "handle")}`
           });\n`
     : ""
 }${

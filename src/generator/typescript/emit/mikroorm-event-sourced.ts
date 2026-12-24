@@ -67,6 +67,8 @@ export function renderMikroEventSourcedRepository(
   durableOverride?: boolean,
   /** The context's database, on a deployable with several (`ownHandle`). */
   database?: string,
+  /** What the save checks before anything else (`attachCheckLines`). */
+  attach: readonly string[] = [],
 ): string {
   const eventRow = rowRef(eventRowClassOf(ctx.name));
   // With a durable channel in the context, the append and the outbox capture
@@ -198,6 +200,7 @@ export function renderMikroEventSourcedRepository(
     "  }",
     "",
     `  async save(aggregate: ${agg.name}): Promise<void> {`,
+    ...attach,
     "    const em = this.em.fork({ keepTransactionContext: true });",
     "    const pending = aggregate.pullEvents();",
     ...(durable ? ["    let dispatchAfterCommit = pending;"] : []),

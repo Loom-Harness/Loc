@@ -33,6 +33,7 @@ import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-host
 import { carriesFieldMask } from "../../enrich/mask-members.js";
 import { switchLeavesHomeOrg } from "../../plan/access-record.js";
 import { isChangeAudited } from "../../plan/change-audit.js";
+import { closableRegistry, servesClosableTenancy } from "../../plan/closed-org.js";
 import { operationCrossOrgEmits } from "../../plan/cross-org-emit.js";
 import {
   effectivePermissions,
@@ -49,6 +50,7 @@ import { appliesProducerPolicy, gatheredRead, subdomainLookup } from "../../plan
 import { queuedAuditSubjects } from "../../plan/handler-audit.js";
 import { historyActor, resolvesHistoryActors } from "../../plan/history-actor.js";
 import { historySchemas, keepsHistory } from "../../plan/history-tables.js";
+import { ignoresStamps } from "../../plan/imported-stamps.js";
 import { inputOnlyCreateParams } from "../../plan/input-only-create.js";
 import { linkOnlyRoutes } from "../../plan/link-tenant.js";
 import { projectionRowMasks } from "../../plan/mask-points.js";
@@ -66,12 +68,14 @@ import { scopedReferences } from "../../plan/ref-scope.js";
 import { resolveRoute, routeContext, routedStart, sentBody } from "../../plan/route-handler.js";
 import { rowRuledEvents } from "../../plan/row-ruled-events.js";
 import { storedEventNames } from "../../plan/stored-events.js";
+import { structuralCrossings } from "../../plan/structural-crossings.js";
 import { movingTests } from "../../plan/test-clock.js";
 import { deliveryTests } from "../../plan/test-delivery.js";
 import { sendsIn } from "../../plan/workflow-sends.js";
 import { workflowStartFor } from "../../plan/workflow-start.js";
 import type {
   BoundedContextIR,
+  DeclaredSystemIR,
   DeployableIR,
   ExprIR,
   SystemIR,
@@ -85,6 +89,7 @@ import { registryContextName } from "../../util/current-tenant.js";
 import { contextDatabase, databasesOf } from "../../util/databases.js";
 import { answersPerArm, type EntryResult, entryResult } from "../../util/entry-result.js";
 import { forEachContextExpr, forEachUiExpr } from "../../util/model-exprs.js";
+import { hasParamTerm } from "../../util/param-term.js";
 import { uiSignOutHosts } from "../../util/sign-out-effect.js";
 import { isPrincipalRoleRead } from "../../util/system-principal.js";
 import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
@@ -110,12 +115,14 @@ const hiddenValueObjectFields = (ctx: BoundedContextIR): ConstructUse[] =>
 const perArm = (r: EntryResult | undefined): boolean => r !== undefined && answersPerArm(r);
 
 /** How one post-freeze construct is found in a model.  A construct carries a
- *  backend detector, a ui detector, or both. */
+ *  backend detector, a ui detector, or both, or a detector over the declared
+ *  system (a fact no single tenancy's view shows). */
 export interface PostFreezeRow {
   /** The construct as the author wrote it, for the message (`` `undo` steps``). */
   readonly label: string;
   readonly backend?: (ctx: BoundedContextIR, sys: SystemIR, d: DeployableIR) => ConstructUse[];
   readonly ui?: (ui: UiIR, sys: SystemIR, d: DeployableIR) => ConstructUse[];
+  readonly system?: (sys: DeclaredSystemIR) => ConstructUse[];
 }
 
 /** Where each post-freeze construct is used.  A `Record` over the union, so a
@@ -181,6 +188,18 @@ function keywordNamedMembers(ctx: BoundedContextIR): ConstructUse[] {
 }
 
 export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRow>> = {
+  "tenancy:several@system": {
+    label: "several tenancies in one system",
+    system: (sys) =>
+      sys.tenancies.length < 2
+        ? []
+        : [
+            {
+              what: `system '${sys.name}' (${sys.tenancies.map((t) => `\`tenancy using ${t.registryName}\``).join(", ")})`,
+              source: sys.name,
+            },
+          ],
+  },
   "member:hiddenField@valueObject": {
     label: "an `internal` or `secret` value object field",
     backend: (ctx) => hiddenValueObjectFields(ctx),
@@ -351,6 +370,23 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           });
         }
       }
+      return uses;
+    },
+  },
+  "send:query@handler": {
+    label: "a query sent from a command or query handler",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      eachContextBody(ctx, {}, (b) => {
+        if (b.form !== "workflow") return;
+        if (b.kind !== "command-handler" && b.kind !== "query-handler") return;
+        if (sendsIn(b.stmts).length === 0) return;
+        uses.push({
+          what: `handler '${ctx.name}.${b.decl.name}' (its \`send\`)`,
+          source: `${ctx.name}/${b.decl.name}`,
+          origin: b.decl.origin,
+        });
+      });
       return uses;
     },
   },
@@ -525,6 +561,22 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       return uses;
     },
   },
+  "stmt:ignoring@create": {
+    label: "`ignoring` on a create",
+    backend: (ctx) => {
+      const uses = new Map<string, ConstructUse>();
+      eachContextBody(ctx, {}, (b) => {
+        if (b.form !== "workflow") return;
+        for (const top of b.stmts) {
+          walkWorkflowStmtsDeep(top, (st) => {
+            if (st.kind !== "factory-let" || !ignoresStamps(st)) return;
+            uses.set(b.source, { what: `'${entryName(b)}'`, source: b.source });
+          });
+        }
+      });
+      return [...uses.values()];
+    },
+  },
   "stmt:earlyFail@entry": {
     label: "a `fail` before a body's last statement",
     backend: (ctx) => {
@@ -684,6 +736,21 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           ]
         : [],
   },
+  "registry:closable@deployable": {
+    label: "a `softDeletable` tenant registry (closing a tenant)",
+    backend: (ctx, sys, d) => {
+      const plan = closableRegistry(sys);
+      return plan && d.contextNames[0] === ctx.name && servesClosableTenancy(sys, d.contextNames)
+        ? [
+            {
+              what: `tenant registry '${plan.aggregate.name}' (\`is softDeletable\`)`,
+              source: `${plan.context.name}/${plan.aggregate.name}`,
+              origin: plan.aggregate.origin,
+            },
+          ]
+        : [];
+    },
+  },
   "gate:lifecycle@sentHandler": {
     label: "a sent command whose handler creates or removes a row behind a `requires` gate",
     backend: (ctx, sys) => {
@@ -811,6 +878,14 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         ? []
         : [{ what: `context '${ctx.name}' (in database '${own.name}')`, source: ctx.name }];
     },
+  },
+  "type:structuralRecord@body": {
+    label: "a record answered where another record with the same fields is named",
+    backend: (ctx) =>
+      structuralCrossings(ctx).map((c) => ({
+        what: `handler '${c.site}' (answering '${c.from}' for '${c.to}')`,
+        source: `${ctx.name}/${c.site}`,
+      })),
   },
   "read:eventStream@queryHandler": {
     label: "an event-stream read (`<Repo>.events(id)`)",
@@ -1003,6 +1078,20 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         ...(x.origin ? { origin: x.origin } : {}),
       })),
   },
+  "expr:paramTerm@query": {
+    label: "a query condition that reads only parameters (`type == null`)",
+    backend: (ctx) => [
+      ...ctx.repositories.flatMap((r) =>
+        r.finds
+          .filter((f) => f.filter && hasParamTerm(f.filter))
+          .map((f) => ({ what: `find '${f.name}'`, source: `${ctx.name}/${r.name}.${f.name}` })),
+      ),
+      // A criterion passed to `all` / `find` reads as a retrieval.
+      ...ctx.retrievals
+        .filter((r) => hasParamTerm(r.where))
+        .map((r) => ({ what: `retrieval '${r.name}'`, source: `${ctx.name}/${r.name}` })),
+    ],
+  },
   "policy:registryRung@context": {
     label: "the registry rung (`allow on <Registry> when …`)",
     backend: (ctx) =>
@@ -1124,6 +1213,26 @@ function refuse(
     source: use.source,
     origin: use.origin,
   });
+}
+
+/** Refuse, on every frozen target `sys` declares, the constructs that are facts
+ *  of the whole system. */
+export function validateFrozenSystem(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
+  const backends = new Set(backendPlatformNames());
+  for (const row of Object.values(POST_FREEZE_ROWS)) {
+    const uses = row.system?.(sys) ?? [];
+    if (uses.length === 0) continue;
+    for (const d of sys.deployables) {
+      const backend = backends.has(d.platform) && factsFor(d.platform)?.frozen === true;
+      const ui = mountedUis(sys, d)
+        .map(({ fw }) => frozenUiTarget(fw, d))
+        .find((t) => t !== undefined);
+      if (!backend && ui === undefined) continue;
+      for (const use of uses)
+        if (backend) refuse(diags, row, use, d, `platform ${d.platform}`, liveBackends());
+        else refuse(diags, row, use, d, ui!, liveUiTargets());
+    }
+  }
 }
 
 /** A frozen backend hosting a change-audited aggregate records less than the

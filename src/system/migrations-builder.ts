@@ -21,6 +21,7 @@ import {
   SEND_RESULT_COLUMNS,
   SEND_RESULT_PRIMARY_KEY,
 } from "../ir/plan/effect-key.js";
+import { type FileIndex, fileIndexes } from "../ir/plan/file-columns.js";
 import { keepsHistory } from "../ir/plan/history-tables.js";
 import {
   contextHasOutbox,
@@ -54,8 +55,10 @@ import type {
   AggregateIR,
   AssociationIR,
   BackfillIntentIR,
+  DeclaredSystemIR,
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
+  EnrichedDeclaredSystemIR,
   EnrichedSubdomainIR,
   EnrichedSystemIR,
   EntityPartIR,
@@ -70,7 +73,6 @@ import type {
   SavingShape,
   SqlStepIR,
   SubdomainIR,
-  SystemIR,
   TableRenameIntentIR,
   TypeIR,
   WorkflowIR,
@@ -113,6 +115,7 @@ import {
 } from "../ir/util/resolve-datasource.js";
 import { sqlLiteralColumnDefault } from "../ir/util/sql-renderable-expr.js";
 import { resolveTableStepTarget } from "../ir/util/table-step-target.js";
+import { contextView, deployableView } from "../ir/util/tenancy-view.js";
 import {
   isValueCollectionType,
   type ValueCollectionIR,
@@ -245,6 +248,10 @@ export function schemaFromModule(
   /** Whether a workflow body the deployable hosts sends to another of its
    *  databases (`keepsSendResults`): its chain then keeps `_send_result`. */
   keepsSendResultTable = false,
+  /** The indexes behind the lookup of a file's holders in a context's tables
+   *  (`fileIndexes`), answered over the system by `buildMigrations`;
+   *  schema-only callers have none. */
+  fileIndexesOf: (ctx: EnrichedBoundedContextIR) => readonly FileIndex[] = () => [],
 ): SchemaSnapshot {
   const tables: TableShape[] = [];
   const withContext = include !== "runtime";
@@ -521,6 +528,23 @@ export function schemaFromModule(
       return refSchema === undefined ? [] : [{ ...fk, refSchema }];
     });
   }
+  for (const ctx of withContext ? module.contexts : []) {
+    for (const f of fileIndexesOf(ctx)) {
+      const t = tables.find((x) => x.name === f.table && x.schema === f.schema);
+      if (!t)
+        throw new Error(`internal: no table '${f.table}' holds the file column '${f.column}'`);
+      t.indexes.push({
+        name: `${t.name}_${f.column}_file_idx`,
+        table: t.name,
+        columns: [f.column],
+        unique: false,
+        ...(f.events
+          ? { predicate: `"type" IN (${f.events.map((e) => `'${e}'`).join(", ")})` }
+          : {}),
+        using: "gin",
+      });
+    }
+  }
   for (const t of tables) t.indexes = withoutIndexesImpliedByUnique(t.indexes);
   if (withContext) stampDeclarations(module, tables);
   // The snapshot stays alphabetical (a stable, diff-friendly record);
@@ -621,7 +645,7 @@ function withEnumMembers(t: TableShape, enumLookup: EnumLookup): TableShape {
 }
 
 function withoutIndexesImpliedByUnique(indexes: IndexShape[]): IndexShape[] {
-  const key = (i: IndexShape): string => JSON.stringify(i.columns);
+  const key = (i: IndexShape): string => JSON.stringify([i.columns, i.using ?? null]);
   const uniqueKeys = new Set(indexes.filter((i) => i.unique && !i.predicate).map(key));
   if (uniqueKeys.size === 0) return indexes;
   return indexes.filter((i) => i.unique || !!i.predicate || !uniqueKeys.has(key(i)));
@@ -1635,7 +1659,8 @@ function diffTable(
 /** True when a dropped and an added index are the SAME index whose DERIVED name
  *  shifted because a table/column rename this generation changed its stem: same
  *  columns (after mapping the dropped index's columns through the table's
- *  column renames), same uniqueness, same partial-index predicate.  Both indexes belong to one already-paired table, so
+ *  column renames), same uniqueness, same access method, same partial-index
+ *  predicate.  Both indexes belong to one already-paired table, so
  *  the relation is guaranteed identical — only the name needs reconciling, and
  *  the names necessarily differ (or they'd have matched by name and never
  *  entered the drop/add lists).  A genuine drop + unrelated add never collides
@@ -1648,6 +1673,7 @@ function indexRenamed(
 ): boolean {
   if (di.unique !== ai.unique) return false;
   if ((di.predicate ?? "") !== (ai.predicate ?? "")) return false;
+  if (di.using !== ai.using) return false;
   const mapCol = (c: string): string => colRename.get(c) ?? c;
   const dCols = di.columns.map(mapCol);
   if (dCols.length !== ai.columns.length) return false;
@@ -3121,7 +3147,7 @@ export function deltaRecords(d: MigrationDelta): boolean {
 }
 
 export function buildMigrations(
-  authored: EnrichedSystemIR,
+  authored: EnrichedDeclaredSystemIR,
   snapshots: SnapshotStore,
   options: BuildMigrationsOptions = {},
 ): MigrationDelta[] {
@@ -3191,12 +3217,19 @@ export function buildMigrations(
   // the backend schema emitters use), not `public`.
   const contextSchemaOf = (ctx: EnrichedBoundedContextIR): string | undefined =>
     resolveContextSchema(ctx, sys);
+  // The system as the deployable that hosts `ctx` sees it: the schema a context
+  // chain records is the one that deployable's project reads.
+  const hosts = contextHosts(sys);
+  const hostViewOf = (ctx: EnrichedBoundedContextIR): EnrichedSystemIR => {
+    const host = sys.deployables.find((d) => d.name === hosts.get(ctx.name));
+    return host ? deployableView(sys, host) : contextView(sys, ctx.name);
+  };
   // Every owning module's baseline and next schema, up front: a table step can
   // move tables between modules, so each module's derivation reads the others'
   // (a move finds its source tables in another module's baseline, and an event
   // log's fate depends on whether any module still declares it).
   const receivesDurable = (ctx: EnrichedBoundedContextIR): boolean =>
-    contextReceivesDurable(ctx, sys);
+    contextReceivesDurable(ctx, hostViewOf(ctx));
   // The view the authored intents (renames, moves, backfills, enum renames)
   // resolve against: a context chain's own context, and nothing for a
   // deployable chain, whose runtime tables no intent names.
@@ -3205,11 +3238,11 @@ export function buildMigrations(
   const allSystemContexts = sys.subdomains.flatMap((md) => md.contexts);
   const keepsIdempotencyHost = (host: string | undefined): boolean => {
     const d = sys.deployables.find((x) => x.name === host);
-    return d !== undefined && keepsIdempotencyStore(d, sys);
+    return d !== undefined && keepsIdempotencyStore(d, deployableView(sys, d));
   };
   const keepsSendResultHost = (host: string | undefined): boolean => {
     const d = sys.deployables.find((x) => x.name === host);
-    return d !== undefined && keepsSendResults(d, sys);
+    return d !== undefined && keepsSendResults(d, deployableView(sys, d));
   };
   // The tables a context's references hold a foreign key to in another
   // context (`crossContextForeignKeys`), as the writing deployable sees them.
@@ -3221,7 +3254,7 @@ export function buildMigrations(
     const frozen = factsFor(dep.platform)?.frozen !== false;
     for (const agg of ctx.aggregates) {
       for (const ref of crossContextForeignKeys(agg, ctx, allSystemContexts, {
-        sys,
+        sys: deployableView(sys, dep),
         dep,
         frozen,
       })) {
@@ -3232,6 +3265,12 @@ export function buildMigrations(
       }
     }
     return schemaOfTable;
+  };
+  const fileIndexesOf = (ctx: EnrichedBoundedContextIR): readonly FileIndex[] => {
+    const host = sys.deployables.find((d) => d.name === contextHosts(sys).get(ctx.name));
+    if (!host) return [];
+    const frozen = factsFor(host.platform)?.frozen !== false;
+    return fileIndexes(ctx, { sys: deployableView(sys, host), host, frozen });
   };
   const baselineOf = new Map<string, SchemaSnapshot | null>();
   const nextOf = new Map<string, SchemaSnapshot>();
@@ -3257,10 +3296,11 @@ export function buildMigrations(
         ownsIntervalTimer,
         u.kind === "context" ? "context" : "runtime",
         u.kind === "deployable" && keepsIdempotencyHost(u.host),
-        (ctx) => contextHasOutbox(ctx, sys),
+        (ctx) => contextHasOutbox(ctx, hostViewOf(ctx)),
         systemTablesOfHost(sys, u.host),
         crossContextRefs,
         u.kind === "deployable" && keepsSendResultHost(u.host),
+        fileIndexesOf,
       ),
     );
   }
@@ -5415,7 +5455,7 @@ function decimalBoundWidens(from: ColumnType, to: ColumnType): boolean {
 }
 
 function findPrimaryStorageBinding(
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   m: SubdomainIR,
   ownerName: string,
 ): string | null {
@@ -5491,7 +5531,11 @@ function renamedFromSchema(s: Extract<MigrationStep, { op: "renameTable" }>): st
 
 /** A context chain's \`database\` field: the name of its host's database it
  *  is recorded in, when the host keeps state in several. */
-function contextDatabaseField(sys: SystemIR, host: string, context: string): { database?: string } {
+function contextDatabaseField(
+  sys: DeclaredSystemIR,
+  host: string,
+  context: string,
+): { database?: string } {
   const d = sys.deployables.find((x) => x.name === host);
   if (!d || databasesOf(sys, d).length < 2) return {};
   const db = contextDatabase(sys, d, context);

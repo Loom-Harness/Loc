@@ -10,11 +10,14 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { contractComponents } from "../../plan/contract-components.js";
-import type { EnrichedBoundedContextIR, EnrichedSystemIR } from "../../types/loom-ir.js";
+import type { EnrichedBoundedContextIR, EnrichedDeclaredSystemIR } from "../../types/loom-ir.js";
 import { mergeContexts } from "../../util/merge-contexts.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
-export function validateContractNames(sys: EnrichedSystemIR, diags: LoomDiagnostic[]): void {
+export function validateContractNames(
+  sys: EnrichedDeclaredSystemIR,
+  diags: LoomDiagnostic[],
+): void {
   const byName = new Map<string, EnrichedBoundedContextIR>();
   for (const m of sys.subdomains) for (const c of m.contexts) byName.set(c.name, c);
   // Two deployables hosting one context describe one defect.

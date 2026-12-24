@@ -31,6 +31,7 @@ import type {
   ContextStampIR,
   CreateIR,
   CriterionIR,
+  DeclaredSystemIR,
   DerivedIR,
   DomainServiceIR,
   DomainServiceOperationIR,
@@ -73,7 +74,6 @@ import type {
   StoreIR,
   SubdomainIR,
   SubframeIR,
-  SystemIR,
   TestE2EIR,
   TestIR,
   TestStmtIR,
@@ -178,7 +178,7 @@ export interface BodyOwner {
   readonly site: string;
   /** Set on the UI side: pages, components, stores, frames, notifications. */
   readonly ui: boolean;
-  readonly system?: SystemIR;
+  readonly system?: DeclaredSystemIR;
   readonly context?: BoundedContextIR;
   /** Set inside an aggregate and its entity parts. */
   readonly aggregate?: AggregateIR;
@@ -758,7 +758,7 @@ const SUBDOMAIN: Slots<SubdomainIR> = {
   },
 };
 
-const SYSTEM: Slots<SystemIR> = {
+const SYSTEM: Slots<DeclaredSystemIR> = {
   subdomains: (s, at, e) => each(SUBDOMAIN, s.subdomains, at, unnamed, e),
   uis: (s, at, e) => each(UI, s.uis, { ...at, ui: true }, byName, e),
   user: (s, at, e) => {

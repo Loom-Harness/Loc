@@ -5,6 +5,15 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.tenancy-crossing": "../tenancy.md#several-tenancies",
+  "loom.tenancy-deployable-several": "../tenancy.md#several-tenancies",
+  "loom.tenancy-owned-unjoined": "../tenancy.md#several-tenancies",
+  "loom.tenancy-shared-tenant-context": "../tenancy.md#several-tenancies",
+  "loom.tenancy-join-missing": "../tenancy.md#several-tenancies",
+  "loom.tenancy-binding-elsewhere": "../tenancy.md#several-tenancies",
+  "loom.tenancy-claim-shared": "../tenancy.md#several-tenancies",
+  "loom.tenancy-e2e-several-unsupported": "../tenancy.md#several-tenancies",
+  "loom.tenancy-registry-duplicate": "../tenancy.md#several-tenancies",
   "loom.tenancy-block-duplicate": "../tenancy.md#the-tenancy-block",
   "loom.tenancy-join-unknown": "../tenancy.md#the-tenancy-block",
   "loom.tenancy-block-registry-elsewhere": "../tenancy.md#the-tenancy-block",
@@ -17,6 +26,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.tenancy-claim-disagreement": "../tenancy.md#the-tenancy-block",
   "loom.tenancy-source-frontend": "02-systems-and-topology.md#tenancy-using-registry",
   "loom.tenancy-tenant-missing": "../tenancy.md#the-tenancy-block",
+  "loom.tenancy-nobody-enters": "../tenancy.md#the-tenancy-block",
   "loom.tenancy-registry-event-sourced-unsupported":
     "02-systems-and-topology.md#tenancy-using-registry",
   "loom.tenancy-registry-remote-unsupported": "02-systems-and-topology.md#tenancy-using-registry",

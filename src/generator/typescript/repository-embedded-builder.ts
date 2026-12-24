@@ -154,6 +154,8 @@ export function buildEmbeddedRepositoryFile(
   _emitTrace = false,
   /** The context's database, on a deployable with several (`ownHandle`). */
   database?: string,
+  /** What the save checks before anything else (`attachCheckLines`). */
+  attach: readonly string[] = [],
 ): string {
   const tableName = N.stem(plural(agg.name));
   const idVar = `${TT.Ids}.${agg.name}Id`;
@@ -325,6 +327,7 @@ export function buildEmbeddedRepositoryFile(
     guarded
       ? saveOpening(agg, expectedParam(agg))
       : saveOpening(agg, versioned ? ", expectedVersion?: number" : ""),
+    ...attach,
     // The row to write and the version it expects, ahead of the transaction.
     guarded || !versioned ? `    const rootRow = ${rootRow};` : false,
     ...(versioned && !guarded

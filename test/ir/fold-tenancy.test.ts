@@ -14,9 +14,10 @@ import {
   foldTenancyVerdict,
 } from "../../src/ir/enrich/fold-tenancy.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
-import type { ProjectionIR, SystemIR } from "../../src/ir/types/loom-ir.js";
+import type { ProjectionIR } from "../../src/ir/types/loom-ir.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
+import { theSystem } from "../_helpers/system-view.js";
 
 const FIXTURE = fs.readFileSync(
   path.resolve(__dirname, "../e2e/fixtures/ts-build/fold-tenant-scoped.ddd"),
@@ -26,7 +27,7 @@ const FIXTURE = fs.readFileSync(
 async function load(src: string) {
   const { model } = await parseString(src, { validate: false });
   const loom = enrichLoomModel(lowerModel(model));
-  const sys = loom.systems[0]! as unknown as SystemIR;
+  const sys = theSystem(loom);
   const proj = (name: string): ProjectionIR =>
     sys.subdomains
       .flatMap((s) => s.contexts)
