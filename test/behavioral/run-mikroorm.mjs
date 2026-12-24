@@ -553,8 +553,6 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("save-after-delete")))
   deletesBad = !reportChecks(await runSaveAfterDeleteChecksOnPostgres({ databaseUrl: DATABASE_URL }));
 }
 
-}
-
 const wireBad = await wire.finish();
 
 // The operator jobs (ops-jobs.mjs), on both adapters: this leg has the Postgres
