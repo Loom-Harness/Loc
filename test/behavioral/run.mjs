@@ -309,7 +309,7 @@ export async function run() {
     ${authzLadderTail("out")}
     // The OIDC authorization-code handshake against the fake issuer — straight
     // into app.fetch, off the recorder, so it adds no wire ordinals.
-    ${authMode === "oidc" ? `for (const r of await probeCodeFlow({ request: (p, init) => app.fetch(new Request("http://localhost:3000" + p, init)), oidc: ${J({ issuer: oidc?.issuer, principals: oidc?.principals })} })) out.push(r);` : ""}
+    ${authMode === "oidc" ? `for (const r of await probeCodeFlow({ request: (p, init) => app.fetch(new Request("http://localhost:3000" + p, init)), oidc: ${J({ issuer: oidc?.issuer, principals: oidc?.principals, token: oidc?.token, idToken: oidc?.idToken })}, sessionDepth: true })) out.push(r);` : ""}
   }
 
   const req = createRequire(import.meta.url);

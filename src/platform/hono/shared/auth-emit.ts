@@ -10,6 +10,7 @@ import {
 } from "../../../generator/_auth/dev-claims.js";
 import { devStubIdExpr } from "../../../generator/_auth/dev-stub-id.js";
 import { jsGlobal } from "../../../generator/_imports/ts.js";
+import { kitFile } from "../../../generator/_kit/kit.js";
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { renderPrincipalCopyModule } from "../../../generator/typescript/emit/audit-history.js";
 import {
@@ -171,6 +172,8 @@ export function emitAuthFiles(
   // backend has auth — the frontend `auth: ui` guard probes `/auth/me`,
   // which works for both the OIDC verifier and the dev stub.
   out.set(authFile("handshake"), renderHandshake(sys.user, oidc, membership));
+  // Only the OIDC sign-in issues a cookie, so only it needs the origin check.
+  if (oidc) out.set(authFile("cookie-origin"), kitFile("node", authFile("cookie-origin")));
   if (oidc) out.set(authFile("oidc"), renderOidcVerifier(sys.user, oidc, usesTestClock(sys)));
   // The dev stub gets its own module for the same reason the OIDC verifier
   // does: anything that boots this project WITHOUT running `index.ts` — the
@@ -1775,6 +1778,9 @@ export const oidcVerifier = async (req: Request): Promise<UserClaims | null> => 
           "{ ...VERIFY_OPTIONS, currentDate: realNow() }"
         : "VERIFY_OPTIONS"
     });
+    // An ID token says who signed in, to the app that asked; it is not a
+    // credential for this api, even when its audience matches.
+    if (payload.typ === "ID") throw new Error("an ID token is not an access token");
     return toUser(payload);
   } catch (err) {
     // A rejected token is a 401, never a 500 — but say WHY at debug, so a
@@ -1860,7 +1866,7 @@ ${meRoute}
     ? `const CLIENT_SECRET = ${authValueExpr(auth.oidc.clientSecret)};\n`
     : "";
   const secretBodyLine = hasSecret ? '\n    body.set("client_secret", CLIENT_SECRET);' : "";
-  const refreshSecretLine = hasSecret ? '\n    body.set("client_secret", CLIENT_SECRET);' : "";
+  const refreshSecretLine = hasSecret ? '\n  body.set("client_secret", CLIENT_SECRET);' : "";
   const scopes = (auth.oidc.scopes.length ? auth.oidc.scopes : ["openid"]).join(" ");
   // `offline_access` asks the IdP for a refresh token; add it (idempotently)
   // so the /refresh rotation below has something to rotate.  Confidential and
@@ -1873,6 +1879,7 @@ ${meRoute}
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { type Context, Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import { requestLog } from "${obsModule("als")}";
 
 const ISSUER = ${issuerExpr};
 const CLIENT_ID = ${clientIdExpr};
@@ -1911,6 +1918,7 @@ const COOKIE = { httpOnly: true, secure: SECURE_TRANSPORT, sameSite: "Lax", path
 interface Endpoints {
   authorization_endpoint: string;
   token_endpoint: string;
+  revocation_endpoint?: string;
 }
 
 // Only a SUCCESSFUL discovery is cached: a sign-in that raced the IdP's boot
@@ -1950,6 +1958,60 @@ interface TokenResponse {
 function storeTokens(c: Context, tokens: TokenResponse): void {
   setCookie(c, "session", tokens.access_token, COOKIE);
   if (tokens.refresh_token) setCookie(c, "refresh", tokens.refresh_token, COOKIE);
+}
+
+/** Redeem a refresh token; null when the IdP refuses it. */
+async function redeem(refresh: string): Promise<TokenResponse | null> {
+  const { token_endpoint } = await disco();
+  const body = new URLSearchParams({
+    grant_type: "refresh_token",
+    refresh_token: refresh,
+    client_id: CLIENT_ID,
+  });${refreshSecretLine}
+  const res = await fetch(token_endpoint, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body,
+  });
+  return res.ok ? ((await res.json()) as TokenResponse) : null;
+}
+
+/** The exchanges under way, by refresh token.  Tabs share the cookie, so two of
+ *  them can ask with the same token at once; it is good for one exchange, and
+ *  both get its answer. */
+const refreshing = new Map<string, Promise<TokenResponse | null>>();
+
+/** How long sign-out waits for the IdP. */
+const REVOKE_TIMEOUT_MS = 2000;
+
+/** Revoke a refresh token (RFC 7009) where the IdP offers it.  Never throws and
+ *  never waits longer than the timeout: sign-out goes ahead either way. */
+async function revoke(refresh: string): Promise<void> {
+  const signal = globalThis.AbortSignal.timeout(REVOKE_TIMEOUT_MS);
+  const send = async (): Promise<void> => {
+    const { revocation_endpoint } = await disco();
+    if (!revocation_endpoint) return;
+    const body = new URLSearchParams({
+      token: refresh,
+      token_type_hint: "refresh_token",
+      client_id: CLIENT_ID,
+    });${secretBodyLine}
+    const res = await fetch(revocation_endpoint, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body,
+      signal,
+    });
+    if (!res.ok) throw new Error(\`the identity provider answered \${res.status}\`);
+  };
+  const late = new Promise<never>((_, reject) => {
+    signal.addEventListener("abort", () => reject(signal.reason));
+  });
+  try {
+    await Promise.race([send(), late]);
+  } catch (err) {
+    ${renderHonoStoreLogCall("authRevokeFailed", "reason: err instanceof Error ? err.message : String(err)")}
+  }
 }
 
 /** The /auth/* redirect handshake + session probe.  Mounted at "/auth"
@@ -2030,32 +2092,30 @@ export function authRoutes(): Hono {
   app.post("/refresh", async (c) => {
     const refresh = getCookie(c, "refresh");
     if (!refresh) return c.json({ error: "no_refresh_token" }, 401);
-    const { token_endpoint } = await disco();
-    const body = new URLSearchParams({
-      grant_type: "refresh_token",
-      refresh_token: refresh,
-      client_id: CLIENT_ID,
-    });${refreshSecretLine}
-    const res = await fetch(token_endpoint, {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      body,
-    });
-    if (!res.ok) {
+    let exchange = refreshing.get(refresh);
+    if (!exchange) {
+      exchange = redeem(refresh).finally(() => refreshing.delete(refresh));
+      refreshing.set(refresh, exchange);
+    }
+    const tokens = await exchange;
+    if (!tokens) {
       // The refresh token is spent or revoked — clear both cookies so the
       // SPA falls back to a full /login rather than looping on a dead token.
       deleteCookie(c, "session", { path: "/" });
       deleteCookie(c, "refresh", { path: "/" });
       return c.json({ error: "refresh_failed" }, 401);
     }
-    const tokens = (await res.json()) as TokenResponse;
     storeTokens(c, tokens);
     return c.json({ ok: true });
   });
 
-  // Clear the local session.  The IdP's own session is ended at its
-  // end-session endpoint, which the SPA can link to directly.
-  app.get("/logout", (c) => {
+  // End the session: the refresh token is revoked at the IdP, so a copy of it
+  // cannot open a new one, and both cookies are cleared whatever the IdP
+  // answers.  The access token stays valid until it expires, and the IdP's own
+  // session stays open.
+  app.get("/logout", async (c) => {
+    const refresh = getCookie(c, "refresh");
+    if (refresh) await revoke(refresh);
     deleteCookie(c, "session", { path: "/" });
     deleteCookie(c, "refresh", { path: "/" });
     return c.redirect(POST_LOGIN);

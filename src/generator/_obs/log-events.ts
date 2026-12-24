@@ -119,6 +119,9 @@ export const LogEvents = {
   // leave a misconfigured `aud` / issuer with no trace in the log at all —
   // `debug`, because an expired token is routine traffic, not an incident.
   authTokenRejected: { event: "auth_token_rejected", level: "debug", fields: ["reason"] },
+  // Sign-out could not revoke the refresh token at the IdP (unreachable, slow or
+  // refused).  The browser is signed out; the token lives until it expires.
+  authRevokeFailed: { event: "auth_revoke_failed", level: "warn", fields: ["reason"] },
 
   // ─── domain — info (business narrative) ──────────────────────────────
   // A hand-written (`extern`) handler's body is about to run, inside the
