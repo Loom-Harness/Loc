@@ -40,6 +40,62 @@
     {
       "seq": 4,
       "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 200,
+      "body": {
+        "code": "A-1",
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "cost": "3.0000",
+            "id": "<volatile:key>",
+            "price": "4.5000",
+            "sku": "tea"
+          },
+          {
+            "cost": "6.0000",
+            "id": "<volatile:key>",
+            "price": "9.0000",
+            "sku": "mug"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "code": "A-1",
+            "id": "<volatile:key>",
+            "lines": [
+              {
+                "cost": "3.0000",
+                "id": "<volatile:key>",
+                "price": "4.5000",
+                "sku": "tea"
+              },
+              {
+                "cost": "6.0000",
+                "id": "<volatile:key>",
+                "price": "9.0000",
+                "sku": "mug"
+              }
+            ]
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
       "path": "/api/orders/{id}/first-line",
       "status": 200,
       "body": {
@@ -50,7 +106,7 @@
       }
     },
     {
-      "seq": 5,
+      "seq": 7,
       "method": "GET",
       "path": "/api/orders/{id}/lines",
       "status": 200,
@@ -70,7 +126,7 @@
       ]
     },
     {
-      "seq": 6,
+      "seq": 8,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -84,7 +140,7 @@
       }
     },
     {
-      "seq": 7,
+      "seq": 9,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -98,7 +154,7 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 10,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,
@@ -112,7 +168,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 11,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,

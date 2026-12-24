@@ -50,6 +50,8 @@ system HandlerPartAnswer {
     expect(first.sku).toBe("tea")
     expect(first.price).toBe("4.5000")
     expect(first.cost).toBe("3.0000")
+    expect(api.orders.getById(o).lines.first().price).toBe("4.5000")
+    expect(api.orders.all().total).toBeGreaterThanOrEqual(1)
     as { id: "c", role: "clerk" }
     expect(api.sales.firstLine(o).cost).toBe(null)
     let lines = api.sales.lines(o)

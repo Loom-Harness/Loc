@@ -144,6 +144,159 @@
     },
     {
       "seq": 13,
+      "method": "POST",
+      "path": "/api/products",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/products/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 15,
+      "method": "POST",
+      "path": "/api/products/{id}/sell",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/products/{id}",
+      "status": 200,
+      "body": {
+        "cost": "1.0000",
+        "id": "<volatile:key>",
+        "name": "Teapot",
+        "price": {
+          "amount": "4.5000",
+          "since": "<timestamp>"
+        }
+      }
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/projections/takings/{id}",
+      "status": 200,
+      "body": {
+        "at": "<timestamp>",
+        "product": "<uuid>",
+        "rate": 0.5,
+        "total": "4.5000"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/projections/takings",
+      "status": 200,
+      "body": [
+        {
+          "at": "<timestamp>",
+          "product": "<uuid>",
+          "rate": 0.5,
+          "total": "9.0000"
+        },
+        {
+          "at": "<timestamp>",
+          "product": "<uuid>",
+          "rate": 0.5,
+          "total": "4.5000"
+        }
+      ]
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/workflows/payout/instances/{id}",
+      "status": 200,
+      "body": {
+        "due": "4.5000",
+        "product": "<uuid>"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/workflows/payout/instances",
+      "status": 200,
+      "body": [
+        {
+          "due": "4.5000",
+          "product": "<uuid>"
+        },
+        {
+          "due": "4.5000",
+          "product": "<uuid>"
+        }
+      ]
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/products",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 22,
+      "method": "DELETE",
+      "path": "/api/products/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 23,
+      "method": "GET",
+      "path": "/api/products",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "cost": "3.0000",
+            "id": "<volatile:key>",
+            "name": "Tea",
+            "price": {
+              "amount": "4.5000",
+              "since": "<timestamp>"
+            }
+          },
+          {
+            "cost": "3.0000",
+            "id": "<volatile:key>",
+            "name": "Mug",
+            "price": {
+              "amount": "4.5000",
+              "since": "<timestamp>"
+            }
+          },
+          {
+            "cost": "1.0000",
+            "id": "<volatile:key>",
+            "name": "Teapot",
+            "price": {
+              "amount": "4.5000",
+              "since": "<timestamp>"
+            }
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 24,
       "method": "PATCH",
       "path": "/api/products",
       "status": 405,
@@ -157,7 +310,7 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 25,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -171,7 +324,7 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 26,
       "method": "POST",
       "path": "/api/products",
       "status": 400,
@@ -185,7 +338,35 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 27,
+      "method": "GET",
+      "path": "/api/projections/takings/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Takings {id} not found",
+        "instance": "/api/projections/takings/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 28,
+      "method": "GET",
+      "path": "/api/workflows/payout/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Payout {id} not found",
+        "instance": "/api/workflows/payout/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 29,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -195,7 +376,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 30,
       "method": "POST",
       "path": "/api/products/{id}/sell",
       "status": 404,
@@ -212,7 +393,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 31,
       "method": "POST",
       "path": "/api/products/{id}/sell",
       "status": 404,
@@ -229,7 +410,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 32,
       "method": "POST",
       "path": "/api/products/{id}/sell",
       "status": 404,
@@ -237,6 +418,23 @@
         "code": "problem.not-found",
         "detail": "Product {id} not found",
         "instance": "/api/products/{id}/sell",
+        "params": {
+          "type": "Catalog.Product"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 33,
+      "method": "POST",
+      "path": "/api/products/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Product {id} not found",
+        "instance": "/api/products/{id}/update",
         "params": {
           "type": "Catalog.Product"
         },
