@@ -40,7 +40,14 @@ import {
   type ValueObject,
 } from "../generated/ast.js";
 import { declaredRuleName, type RuleNode, ruleOwner, rulesOf } from "../rule-names.js";
-import { type Env, makeEnv, paramType, resolveTypeRef, T, type Ty } from "../type-system.js";
+import {
+  containmentType,
+  type Env,
+  makeEnv,
+  paramType,
+  resolveTypeRef,
+  type Ty,
+} from "../type-system.js";
 
 // ---------------------------------------------------------------------------
 // Env builders
@@ -57,13 +64,8 @@ export function envForAggregate(agg: Aggregate, fn?: FunctionDecl): Env {
         origin: m,
       });
     else if (isDerivedProp(m)) bindings.set(m.name, { type: resolveTypeRef(m.type), origin: m });
-    else if (isContainment(m)) {
-      const part = m.partType?.ref;
-      if (part) {
-        const t = T.record(part);
-        bindings.set(m.name, { type: m.collection ? T.array(t) : t, origin: m });
-      }
-    }
+    else if (isContainment(m) && m.partType?.ref)
+      bindings.set(m.name, { type: containmentType(m), origin: m });
   }
   if (fn) for (const p of fn.params) bindings.set(p.name, { type: paramType(p), origin: p });
   return makeEnv(undefined, bindings, { aggregate: agg });
@@ -78,13 +80,8 @@ export function envForPart(agg: Aggregate, part: EntityPart, fn?: FunctionDecl):
         origin: m,
       });
     else if (isDerivedProp(m)) bindings.set(m.name, { type: resolveTypeRef(m.type), origin: m });
-    else if (isContainment(m)) {
-      const partType = m.partType?.ref;
-      if (partType) {
-        const t = T.record(partType);
-        bindings.set(m.name, { type: m.collection ? T.array(t) : t, origin: m });
-      }
-    }
+    else if (isContainment(m) && m.partType?.ref)
+      bindings.set(m.name, { type: containmentType(m), origin: m });
   }
   if (fn) for (const p of fn.params) bindings.set(p.name, { type: paramType(p), origin: p });
   return makeEnv(undefined, bindings, { aggregate: agg, part });

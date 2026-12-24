@@ -51,6 +51,7 @@ export {
   deliversLocally,
   type EventRoute,
   eventRoute,
+  fansOutToReplicas,
   listenerDurableEvents,
 } from "./channel-plan.js";
 export {
@@ -92,6 +93,7 @@ export {
   inboxPurgeSql,
   workflowClaims,
   workflowConsumerKey,
+  workflowStartKey,
   workflowsDedupe,
 } from "./consumer-inbox.js";
 export { hasDurableEvents } from "./context-events.js";
@@ -234,10 +236,12 @@ export {
   assignsFoldKey,
   type FoldRowSeed,
   type FoldRowZero,
+  type FoldStart,
   type FoldStep,
   foldRowHoldsValue,
   foldRowSeeds,
   foldRowUnseeded,
+  foldStart,
   foldSteps,
   foldsDedupe,
 } from "./projection-fold.js";
@@ -269,6 +273,7 @@ export {
   refScopeOf,
   type ScopedReference,
   scopedReferences,
+  subtypeReferences,
 } from "./ref-scope.js";
 export {
   bodyReachesDelete,

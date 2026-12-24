@@ -297,6 +297,7 @@ const databasesEntry = (dir, adapter) => `
 ${STORES[adapter](dir, "fleet")}
 import { migrate } from ${J(join(dir, "platform/migrate.ts"))};
 import { DATABASES, registerDatabase } from ${J(join(dir, "platform/databases.ts"))};
+import { ambientWork } from ${J(join(dir, "platform/ambient-work.ts"))};
 import { Car } from ${J(join(dir, "fleet/car.ts"))};
 import { CarRepository } from ${J(join(dir, "fleet/car.repository.ts"))};
 import { Truck } from ${J(join(dir, "fleet/truck.ts"))};
@@ -316,10 +317,10 @@ export async function run() {
     const handle = stores[0].db;
     const car = Car.create({ plate: "C", seats: 4 });
     const truck = Truck.create({ plate: "T", payloadKg: 9 });
-    await new CarRepository(handle, events).save(car);
-    await new TruckRepository(handle, events).save(truck);
+    await new CarRepository(ambientWork(handle, events)).save(car);
+    await new TruckRepository(ambientWork(handle, events)).save(truck);
     const both = [car.id, truck.id].sort().join();
-    const vehicles = new VehicleRepository(handle, events);
+    const vehicles = new VehicleRepository(ambientWork(handle, events));
     const reads = {
       "by id": async () => (await vehicles.findById(car.id))?.id === car.id && (await vehicles.findById(truck.id))?.id === truck.id,
       "by ids": async () => (await vehicles.findManyByIds([car.id, truck.id])).map((v) => v.id).join() === both,

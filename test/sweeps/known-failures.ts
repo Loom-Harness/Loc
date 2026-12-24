@@ -29,12 +29,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   },
   {
     issue: "#7864",
-    what: "an enum a relayed event carries is revived by a name nothing imports",
-    error: /host\/workflows\.ts:\d+ TS2304 Cannot find name 'Colour'/,
-    cells: ["type/foldedProjection.enum.{opt,list}", "type/foldedProjection.voNest.opt"],
-  },
-  {
-    issue: "#7864",
     what: "a `money[]` or `decimal[]` state column takes strings and is given numbers",
     error: /TS2322 Type '(?:Decimal|number)\[\]' is not assignable to type 'string\[\]'/,
     cells: ["type/foldedProjection.{money,decimal}.list"],
@@ -46,21 +40,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     cells: ["type/foldedProjection.money.opt"],
   },
 
-  // ── Node: storage shapes ────────────────────────────────────────────────
-  {
-    issue: "#7864",
-    what: "the MikroORM row hydrates a list column as its element type",
-    error: /host\/entities\.ts:\d+ TS23(?:58|67) /,
-    cells: ["storage/mikroorm.{datetime,bool}.list"],
-  },
-
   // ── Node: what an entry answers or receives ─────────────────────────────
-  {
-    issue: "#7796",
-    what: "an error's `type` field meets the union's tag",
-    error: /TS2(?:300|717) .*[Pp]roperty 'type'|TS2300 Duplicate identifier 'type'/,
-    cells: ["return/externHandler.errorWithTypeField"],
-  },
   {
     issue: "#7785",
     what: "a workflow answers a record whose schemas it does not declare",

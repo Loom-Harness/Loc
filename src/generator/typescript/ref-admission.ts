@@ -30,6 +30,7 @@ import {
   admittedReferences,
   type ForeignReference,
   type ScopedReference,
+  subtypeReferences,
 } from "../../ir/plan/ref-scope.js";
 import type {
   AggregateIR,
@@ -47,7 +48,6 @@ import { PG_FOREIGN_KEY_VIOLATION } from "../_persistence/pg-sqlstate.js";
 import { tsTableConst } from "../_symbols/plan.js";
 import { joinRowClassOf, partRowClassOf, rowClassOf } from "./emit/mikroorm-entities.js";
 import { rowRef } from "./emit/mikroorm-shared.js";
-import { WORK_USER } from "./emit/mikroorm-work.js";
 import {
   admitsMethod,
   byIdThroughRepository,
@@ -55,10 +55,14 @@ import {
   repositoryClass,
 } from "./emit/read-port.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
-import { WORK_USER as DRIZZLE_USER, OWN_CALLER, openOnWork } from "./open-repository.js";
+import { OWN_CALLER, openOnWork, WORK_USER } from "./open-repository.js";
 import { renderTsExpr } from "./render-expr.js";
 import { associationsOf } from "./repository-associations-builder.js";
-import { drizzleScopeCall, repoTableName } from "./repository-find-predicate.js";
+import {
+  drizzleScopeCall,
+  drizzleScopeFnName,
+  repoTableName,
+} from "./repository-find-predicate.js";
 import { DB, T } from "./ts-symbols.js";
 
 /** A reference into another context the save checks, with the producer's
@@ -73,13 +77,25 @@ export interface ForeignProbe {
  *  declares. */
 const REFUSE = "danglingReferenceError";
 
+/** A same-context reference the save probes.  `kindOnly`: the target is global,
+ *  so only its subtype is asked, not the scope its reads carry. */
+interface OwnProbe {
+  ref: ScopedReference;
+  kindOnly: boolean;
+}
+
+const ownProbes = (agg: AggregateIR, ctx: BoundedContextIR): OwnProbe[] => [
+  ...admittedReferences(agg, ctx.aggregates).map((ref) => ({ ref, kindOnly: false })),
+  ...subtypeReferences(agg, ctx.aggregates).map((ref) => ({ ref, kindOnly: true })),
+];
+
 /** True when `agg`'s save probes at least one reference. */
 export function hasAdmittedReferences(
   agg: AggregateIR,
   ctx: BoundedContextIR,
   foreign: readonly ForeignProbe[] = [],
 ): boolean {
-  return admittedReferences(agg, ctx.aggregates).length > 0 || foreign.length > 0;
+  return ownProbes(agg, ctx).length > 0 || foreign.length > 0;
 }
 
 /** The aggregates whose tables the save's admission probes read, once each. */
@@ -88,7 +104,7 @@ export function admittedTargets(
   ctx: BoundedContextIR,
   foreign: readonly ForeignProbe[] = [],
 ): AggregateIR[] {
-  const names = new Set(admittedReferences(agg, ctx.aggregates).map((r) => r.target));
+  const names = new Set(ownProbes(agg, ctx).map((p) => p.ref.target));
   const own = ctx.aggregates.filter((a) => names.has(a.name));
   const others = [...new Map(probedHere(foreign).map((f) => [f.target.name, f.target])).values()];
   return [...own, ...others].filter((t) => !throughRepository(t));
@@ -121,9 +137,8 @@ export function refAdmissionLines(
   ctx: EnrichedBoundedContextIR,
   foreign: readonly ForeignProbe[] = [],
 ): string[] {
-  const refs = admittedReferences(agg, ctx.aggregates);
   const out: string[] = [];
-  refs.forEach((r, i) => {
+  ownProbes(agg, ctx).forEach(({ ref: r, kindOnly }, i) => {
     const target = ctx.aggregates.find((a) => a.name === r.target)!;
     const values = referencedIdsLocal(r.field, i);
     const held = `__held__${i}`;
@@ -140,7 +155,7 @@ export function refAdmissionLines(
       ...drizzleHeldLines(r, agg, ctx, "tx", held, "        "),
       `        const ${fresh} = ${values}.filter((v) => !${held}.has(v));`,
       `        if (${fresh}.length > 0) {`,
-      `          const found = await tx.select({ id: ${table}.id }).from(${table}).where(and(inArray(${table}.id, ${fresh}), ${drizzleScopeCall(target, ctx, { by: OWN_CALLER })}));`,
+      `          const found = await tx.select({ id: ${table}.id }).from(${table}).where(and(inArray(${table}.id, ${fresh}), ${kindOnly ? `${drizzleScopeFnName(target)}({ write: true })` : drizzleScopeCall(target, ctx, { by: OWN_CALLER })}));`,
       `          if (new ${jsGlobal("Set")}(found.map((row) => row.id as string)).size !== new ${jsGlobal("Set")}(${fresh}).size) throw ${REFUSE}();`,
       `        }`,
       `      }`,
@@ -156,7 +171,7 @@ export function refAdmissionLines(
         fresh,
         lines: drizzleHeldLines(ref, agg, ctx, "tx", held, "        "),
       };
-      const gate = foreignGateLines(ref, target, "          ", DRIZZLE_USER);
+      const gate = foreignGateLines(ref, target, "          ", WORK_USER);
       out.push(...repositoryProbe(target, values, valuesExpr(ref), stored, gate, "      "));
       return;
     }
@@ -173,7 +188,7 @@ export function refAdmissionLines(
       ...drizzleHeldLines(ref, agg, ctx, "tx", held, "        "),
       `        const ${fresh} = ${values}.filter((v) => !${held}.has(v));`,
       `        if (${fresh}.length > 0) {`,
-      ...foreignGateLines(ref, target, "          ", DRIZZLE_USER),
+      ...foreignGateLines(ref, target, "          ", WORK_USER),
       `          const found = await tx.select({ id: ${table}.id }).from(${table}).where(${where});`,
       `          if (new ${jsGlobal("Set")}(found.map((row) => row.id as string)).size !== new ${jsGlobal("Set")}(${fresh}).size) throw ${REFUSE}();`,
       `        }`,
@@ -415,7 +430,7 @@ export function mikroRefAdmissionLines(
   foreign: readonly ForeignProbe[] = [],
 ): string[] {
   const out: string[] = [];
-  admittedReferences(agg, ctx.aggregates).forEach((r, i) => {
+  ownProbes(agg, ctx).forEach(({ ref: r, kindOnly }, i) => {
     const values = referencedIdsLocal(r.field, i);
     const held = `__held__${i}`;
     const fresh = `__fresh__${i}`;
@@ -431,7 +446,7 @@ export function mikroRefAdmissionLines(
       ...mikroHeldLines(r, agg, held, "      "),
       `      const ${fresh} = ${values}.filter((v) => !${held}.has(v));`,
       `      if (${fresh}.length > 0) {`,
-      `        const found = await em.count(${rowRef(rowClassOf(r.target))}, { id: { $in: [...new ${jsGlobal("Set")}(${fresh})] } });`,
+      `        const found = await em.count(${rowRef(rowClassOf(r.target))}, { id: { $in: [...new ${jsGlobal("Set")}(${fresh})] } }${kindOnly ? ", { filters: false }" : ""});`,
       `        if (found !== new ${jsGlobal("Set")}(${fresh}).size) throw ${REFUSE}();`,
       `      }`,
       `    }`,

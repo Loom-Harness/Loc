@@ -11,6 +11,9 @@
 //                and stores nothing
 //   transaction  the lookup sees the rows its own transaction saved
 //   kept         a row keeps the key it holds through an update by someone else
+//   answer       a download carries the stored bytes under the stored type, opens in
+//                place only what a browser shows as it is, and is not kept.  Checked
+//                on both kinds of object store: a local disk and S3
 //   index        the lookup's own queries read an index in every table that can
 //                have one, and no file index goes unread
 //
@@ -27,6 +30,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { start as startS3 } from "../support/fakes/s3-sidecar.mjs";
 import { resetDatabase } from "./cases.mjs";
 import { MIGRATOR_IMPORT, applyMigrationsStmt } from "./emitted-schema.mjs";
 import { stopServer, waitForPort, waitForPortFree } from "./proc.mjs";
@@ -40,13 +44,46 @@ const annStaff = { ...ann, role: "staff", cleared: false };
 const bo = { id: "bo", tenantId: "acme", role: "hr", cleared: true };
 const gus = { id: "gus", tenantId: "globex", role: "hr", cleared: true };
 
+/** The header naming `user` to the development sign-in. */
+const claims = (user) => ({ "x-dev-claims": Buffer.from(JSON.stringify(user)).toString("base64") });
+
+/** What an upload and its download answer, whatever holds the objects. */
+async function answerChecks({ call, check }) {
+  // What a download carries.  The request asks for another type each time.
+  const served = async (type, bytes) => {
+    const form = new FormData();
+    form.set("file", new Blob([bytes], { type }), "a.bin");
+    const up = await call("/api/files", { method: "POST", headers: claims(ann), body: form });
+    const file = await up.json();
+    const down = await call(file.url + "?contentType=text/html", {
+      headers: { ...claims(ann), accept: "text/html", "content-type": "text/html" },
+    });
+    const header = (name) => down.headers.get(name);
+    return {
+      up: [up.status, Object.keys(file).join()], status: down.status,
+      bytes: [...new Uint8Array(await down.arrayBuffer())].join(), type: header("content-type"),
+      disposition: header("content-disposition"), sniff: header("x-content-type-options"), cache: header("cache-control"),
+    };
+  };
+  const png = await served("image/png", new Uint8Array([137, 0, 255, 10]));
+  check("answer: an upload names its file", J(png.up) === J([201, "url,key,contentType,size"]), png);
+  check("answer: the stored bytes", png.status === 200 && png.bytes === "137,0,255,10", png);
+  check("answer: the stored type, whatever the request asks", png.type === "image/png", png);
+  check("answer: an image opens in place", png.disposition === "inline", png);
+  check("answer: no type is guessed", png.sniff === "nosniff", png);
+  check("answer: no copy is kept", png.cache === "private, no-store", png);
+  for (const type of ["text/html", "image/svg+xml"]) {
+    const page = await served(type, "<p>1</p>");
+    check("answer: " + type + " is a download", page.type === type && page.disposition === "attachment", page);
+  }
+}
+
 /** The checks, against a booted app: `call` sends it a request, `query` runs SQL
  *  on its database. */
 async function fileAccessChecks({ call, query, persistence, lookups }) {
   const checks = [];
   const check = (name, ok, detail) => checks.push({ name, ok: !!ok, detail });
   try {
-    const claims = (user) => ({ "x-dev-claims": Buffer.from(JSON.stringify(user)).toString("base64") });
     const send = async (user, method, path, body) => {
       const res = await call(path, {
         method, headers: { ...claims(user), "content-type": "application/json" }, body: JSON.stringify(body),
@@ -75,6 +112,8 @@ async function fileAccessChecks({ call, query, persistence, lookups }) {
       const after = { staff: await download(annStaff, file), hr: await download(ann, file) };
       check("holder: " + where, before === 200 && after.staff === 404 && after.hr === 200, { before, after });
     };
+
+    await answerChecks({ call, check });
 
     const rel = await create(ann, "/api/rels", { title: "r", many: [], atts: [] });
     const relWith = (fields) => create(ann, "/api/rels", { title: "r", many: [], atts: [], ...fields });
@@ -257,10 +296,15 @@ export async function boot() {
 `;
 }
 
-/** Generate the model into `genDir`, on the named persistence. */
-function generate(genDir, persistence) {
+const BUCKET = "file-access";
+
+/** Generate the model into `genDir`, on the named persistence and object store. */
+function generate(genDir, persistence, store = "localDisk") {
   const src = join(genDir, "system.ddd");
-  const model = readFileSync(join(HERE, "file-access.ddd"), "utf8");
+  const model = readFileSync(join(HERE, "file-access.ddd"), "utf8").replace(
+    "storage uploads { type: localDisk }",
+    store === "s3" ? `storage uploads { type: s3, config: { bucket: "${BUCKET}" } }` : "storage uploads { type: localDisk }",
+  );
   writeFileSync(src, persistence === "mikroorm"
     ? model.replace("platform: node", "platform: node { persistence: mikroorm }")
     : model);
@@ -277,8 +321,29 @@ function lookupsOf(dir) {
   return [...drizzle, ...mikro];
 }
 
-/** The checks on the drizzle build, in process over PGlite. */
+/** The checks on the drizzle build, in process over PGlite: all of them on a local
+ *  disk, then what a download answers on S3. */
 export async function runFileAccessChecks() {
+  const disk = await onDrizzle("localDisk", (app) => fileAccessChecks({ persistence: "drizzle", ...app }));
+  const checks = [];
+  const s3 = await startS3({ resources: [{ name: "files", bucket: BUCKET }] });
+  const env = Object.fromEntries(Object.keys(s3.env).map((name) => [name, process.env[name]]));
+  Object.assign(process.env, s3.env);
+  try {
+    await onDrizzle("s3", (app) =>
+      answerChecks({ ...app, check: (name, ok, detail) => checks.push({ name: `${name} (s3)`, ok: !!ok, detail }) }));
+  } finally {
+    for (const [name, value] of Object.entries(env)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+    await s3.stop();
+  }
+  return [...disk, ...checks];
+}
+
+/** Boot the drizzle build with its objects on `store`, and hand `body` the ways in. */
+async function onDrizzle(store, body) {
   const genDir = mkdtempSync(join(tmpdir(), "loom-files-"));
   const workDir = join(HERE, ".work", "file-access");
   mkdirSync(workDir, { recursive: true });
@@ -289,14 +354,13 @@ export async function runFileAccessChecks() {
   try {
     const entry = join(workDir, "entry.mts");
     const bundle = join(workDir, `bundle-${Date.now()}.mjs`);
-    const dir = generate(genDir, "drizzle");
+    const dir = generate(genDir, "drizzle", store);
     writeFileSync(entry, entrySource(dir));
     await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
     const booted = await (await import(pathToFileURL(bundle).href)).boot();
     db = booted.db;
     stop = booted.stop;
-    return await fileAccessChecks({
-      persistence: "drizzle",
+    return await body({
       lookups: lookupsOf(dir),
       call: (path, init) => booted.app.fetch(new Request(`http://x${path}`, init)),
       query: (text, params) => db.query(text, params),

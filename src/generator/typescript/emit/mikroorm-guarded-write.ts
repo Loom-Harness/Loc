@@ -2,7 +2,7 @@
 // `nativeUpdate` / `nativeDelete` whose WHERE carries the predicate as a
 // `raw()` fragment, raising the declared error when no row matched.
 
-import { savePreconditionTokenField } from "../../../ir/plan/index.js";
+import { refusesAlways, savePreconditionTokenField } from "../../../ir/plan/index.js";
 import type { AggregateIR } from "../../../ir/types/loom-ir.js";
 import {
   deleteReadsWriter,
@@ -38,8 +38,11 @@ export function mikroPreconditionGuardedWrite(
     // filter must still be savable, and a soft-deleted row must still be found
     // as existing (else the save would INSERT a duplicate key).
     // Locked, so a row that is there stays until the guarded update: finding
-    // nothing then means the precondition failed, not that the row went.
-    `    const existing = await em.findOne(${opts.tableRow}, { id: aggregate.id as string }, { filters: false, lockMode: ${T.LockMode}.PESSIMISTIC_WRITE });`,
+    // nothing then means the precondition failed, not that the row went.  Where
+    // every update is refused there is nothing to tell apart, and the lock would
+    // need the UPDATE right the runtime role loses on such a table
+    // (`renderRuntimeGrants`).
+    `    const existing = await em.findOne(${opts.tableRow}, { id: aggregate.id as string }, { filters: false${refusesAlways(agg, "update") ? "" : `, lockMode: ${T.LockMode}.PESSIMISTIC_WRITE`} });`,
     `    if (existing === null) {`,
     rowGone("      ", `${T.isStored}(aggregate)`, agg.name),
     `      await em.insert(${opts.row}, ${opts.insertValues});`,

@@ -1,6 +1,5 @@
-// How generated node code opens a repository.  Every emitter writes it through
-// here, so what a repository is opened with changes in one place
-// (`test/system/open-repository-census.test.ts`).
+// How generated node code opens a repository.  Every emitter writes it through here, so
+// what a repository is opened with changes in one place.
 
 import { spellMarkers } from "../_imports/symbol.js";
 import { refType, tsNamed } from "../_imports/ts.js";

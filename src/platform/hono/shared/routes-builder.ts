@@ -61,6 +61,7 @@ import { serverDefaultedFields } from "../../../ir/plan/server-default.js";
 import {
   PAGED_DEFAULT_PAGE,
   PAGED_DEFAULT_PAGE_SIZE,
+  PAGED_DIRECTIONS,
   PAGED_MAX_PAGE,
   PAGED_MAX_PAGE_SIZE,
   pagedReturn,
@@ -478,7 +479,7 @@ export function buildRoutesFile(
           `  page: z.coerce.number().int().min(1).max(${PAGED_MAX_PAGE}).default(${PAGED_DEFAULT_PAGE}),`,
           `  pageSize: z.coerce.number().int().min(1).max(${PAGED_MAX_PAGE_SIZE}).default(${PAGED_DEFAULT_PAGE_SIZE}),`,
           `  sort: z.enum([${[...sortableFields(agg), ""].map((f) => JSON.stringify(f)).join(", ")}]).default("id"),`,
-          `  dir: z.string().default("asc"),`,
+          `  dir: ${SORT_DIR_ZOD},`,
         );
       }
       lines.push(`}).openapi("${upperFirst(find.name)}Query");`);
@@ -819,11 +820,11 @@ export const QUERY_BOOL = `z.preprocess((v) => (v === "true" || v === "1" ? true
  *  strings too, but each already has a parse or pattern a NUL cannot pass. */
 const NO_NUL = '.refine((s: string) => !s.includes("\\u0000"))';
 
-/** The base a plain `string` field starts from — the marker for "this field is
- *  a bare string and wants the NUL guard".  `guid`/`datetime`/`money` cross as
- *  strings too but each carries a parse or pattern a NUL cannot pass, so they
- *  are deliberately not matched here. */
-const PLAIN_STRING_BASE = "z.string()";
+/** A plain `string` in a request, wherever it sits: a field, an optional, a
+ *  list element, a union arm.  `emitWireSchema` recognises it as a field's base
+ *  and moves the guard behind the field's own checks.  `guid`/`datetime`/`money`
+ *  cross as strings too but each carries a parse or pattern a NUL cannot pass. */
+const REQUEST_STRING = `z.string()${NO_NUL}`;
 
 /** The bound carries the cross-backend range sentence (RS-42) rather than
  *  zod's own text, which is both framework-worded and zod-major-specific
@@ -880,7 +881,7 @@ const QUERY_PRIMITIVE: Record<WirePrimitive, string> = {
   money: T.moneySchema,
   // A query string is the same Postgres `text` a body string is, so it gets
   // the same NUL guard — without it a `%00` reached the driver as a 500.
-  string: `z.string()${NO_NUL}`,
+  string: REQUEST_STRING,
   bool: QUERY_BOOL,
   datetime: `z.coerce.date(${queryMismatch("datetime")})`,
   date: QUERY_DATE,
@@ -893,12 +894,15 @@ const QUERY_PRIMITIVE: Record<WirePrimitive, string> = {
   AuditEntry: "z.never()",
 };
 
+/** The `dir` parameter of a paged read. */
+export const SORT_DIR_ZOD = `z.enum([${PAGED_DIRECTIONS.map((d) => JSON.stringify(d)).join(", ")}]).default("asc")`;
+
 export const BODY_PRIMITIVE: Record<WirePrimitive, string> = {
   int: `z.number().int()${INT32}`,
   long: `z.number().int()${LONG_SAFE}`,
   decimal: "z.number()",
   money: T.moneySchema,
-  string: "z.string()",
+  string: REQUEST_STRING,
   bool: "z.boolean()",
   datetime: BODY_DATETIME,
   date: BODY_DATE,
@@ -954,14 +958,10 @@ export function zodFor(t: TypeIR, context: "create-body" | "body" | "query" = "b
   }
   const info = wireTypeInfo(t, "request");
   if (info.isNullable) {
-    // A NULLABLE collection keeps "omitted → null", so the create-body
-    // collection default below must not fire inside it: `legs: Leg[]?` has to
-    // stay able to distinguish "not supplied" from "supplied empty".  Only the
-    // collection default is suppressed — the nullable-bool path is unchanged.
-    const inner = peelNullable(t);
-    const innerContext =
-      context === "create-body" && wireTypeInfo(inner, "request").isCollection ? "body" : context;
-    return nullishZod(zodFor(inner, innerContext));
+    // A NULLABLE type keeps "omitted → null" (D-ABSENCE-MODEL), so neither
+    // create-body default below fires inside it: `legs: Leg[]?` and
+    // `flag: bool?` stay able to say "not supplied".
+    return nullishZod(zodFor(peelNullable(t), context === "create-body" ? "body" : context));
   }
   if (info.isCollection) {
     const arr = `z.array(${zodFor(peelCollection(t), context)})`;
@@ -1086,7 +1086,9 @@ export function zodForResponseInner(t: TypeIR): string {
       // list so this route schema and every other target name the same two keys.
       return `z.object({ ${provenancedEntries(
         zodForResponseInner(info.carried!),
-        `${provenanceLineageRef()}.nullable()`,
+        // Lazy: `.nullable()` on the registered schema itself would make the
+        // shared component nullable (`nullishZod`).
+        `z.lazy(() => ${provenanceLineageRef()}).nullable()`,
       )
         .map(([k, v]) => `${k}: ${v}`)
         .join(", ")} })`;
@@ -1173,8 +1175,8 @@ export function emitWireSchema(
   const out: string[] = [];
   out.push(`${declPrefix} = z.object({`);
   for (const f of fields) {
-    let schema = f.base;
-    const isPlainString = f.base === PLAIN_STRING_BASE;
+    const isPlainString = f.base === REQUEST_STRING;
+    let schema = isPlainString ? "z.string()" : f.base;
     const patterns = chainByField.get(f.name);
     if (patterns) {
       // A DECLARED numeric bound is authoritative and lies inside int32, so the

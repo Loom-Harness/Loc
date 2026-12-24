@@ -79,7 +79,7 @@ import { nullSafeFilter } from "../util/null-safe-filter.js";
 import { pagedRunFindName, pagedRunReadsList, pagedRunStmt } from "../util/paged-run.js";
 import { responseWireFor } from "../util/response-wire.js";
 import { composeRowScope, rowScope, tenancySlot } from "../util/row-scope.js";
-import { tenancyOfContext, tenancyViews } from "../util/tenancy-view.js";
+import { refuseTenancyRead, tenancyOfContext, tenancyViews } from "../util/tenancy-view.js";
 import {
   buildDenyFilter,
   buildRegistryMemberRead,
@@ -262,7 +262,7 @@ function enrichDeclaredSystem(
     enrichSystem(view, rootValueObjects, rootEnums, rootPayloads);
   if (sys.tenancies.length <= 1) {
     const { tenancy: _tenancy, ...enriched } = enrich(tenancyViews(sys)[0]!);
-    return enriched;
+    return refuseTenancyRead(enriched);
   }
   // A second pass over an enriched system starts from its declared contexts.
   const { tenancyViews: _views, ...declared } = sys as EnrichedDeclaredSystemIR;
@@ -276,7 +276,7 @@ function enrichDeclaredSystem(
       .subdomains.flatMap((s) => s.contexts)
       .filter((c) => c.name === name);
   const deployables = enrichDeployables(sys.deployables);
-  return {
+  return refuseTenancyRead({
     ...declared,
     deployables,
     // A view drops the routes to built-ins no live backend serves.
@@ -293,7 +293,7 @@ function enrichDeclaredSystem(
     resourceInterfaces: Object.assign({}, ...views.map((v) => v.resourceInterfaces)),
     structuralErrorStatuses: foldStructuralStatuses(sys.apis),
     tenancyViews: views,
-  };
+  });
 }
 
 function enrichSystem(
@@ -2014,9 +2014,8 @@ function enrichAggregate(
   const parts = agg.parts.map(enrichPart);
   const fields = promoteStampTargets(agg.fields.map(resolveFieldAccess), agg.contextStamps);
   // Synthesize a `derived inspect: string = <structural>` when the user
-  // didn't declare one.  Always-present after enrichment so backends
-  // can emit a `ToString()` / `Inspect` / `util.inspect.custom` hook
-  // unconditionally.
+  // didn't declare one, for the backends' `ToString()` / `Inspect` /
+  // `util.inspect.custom` hooks.
   //
   // The VO lookup gives synth visibility into nested fields so a
   // `price: Money` field can expand to `price: <Money(amount: ...,
@@ -2025,7 +2024,14 @@ function enrichAggregate(
   const voLookup = new Map(contextVOs.map((v) => [v.name, v] as const));
   const userInspect = agg.derived.find((d) => d.name === "inspect");
   const inspectDerived = userInspect ?? synthesizeInspect(agg, voLookup);
-  const derived = userInspect ? agg.derived : [...agg.derived, inspectDerived];
+  // A member of the author's own called `inspect` keeps the name: the class
+  // then has no synthesized getter, and no debug hook reads one.
+  const inspectTaken =
+    userInspect !== undefined ||
+    [agg.fields, agg.contains, agg.functions, agg.operations].some((ms) =>
+      ms.some((m) => m.name === "inspect"),
+    );
+  const derived = inspectTaken ? agg.derived : [...agg.derived, inspectDerived];
   // Resolve `derived`/`fields` on the post-synthesis, post-access-resolution
   // agg so enrichment is idempotent (second enrichment finds the synthesized
   // inspect already in `derived` and doesn't double-add, and

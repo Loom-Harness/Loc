@@ -36,6 +36,7 @@ import {
   readLadderGates,
 } from "../../ir/plan/index.js";
 import type { EnrichedAggregateIR, EnrichedBoundedContextIR } from "../../ir/types/loom-ir.js";
+import { routeSlot } from "../../ir/util/api-surface.js";
 import { isRefCollectionType } from "../../ir/util/ref-collection.js";
 import { isValueCollectionType } from "../../ir/util/value-collections.js";
 import { reasonPhrase, wireStatus } from "../../ir/util/wire-policy.js";
@@ -568,6 +569,12 @@ export function buildBaseRoutesFile(
         ]
       : [];
   const wireArgs = masked.size > 0 ? ", currentUser" : "";
+  // An explicit route on a base read's slot is mounted first and answers it, so
+  // the base router leaves the slot alone: registering it too would overwrite
+  // the route's entry in the served OpenAPI document (D-EXPLICIT-ROUTE-WINS).
+  const routed = new Set(ctx.explicitRouteSlots);
+  const mounts = (kind: "find" | "getById"): boolean =>
+    ops.some((o) => o.kind === kind && !routed.has(routeSlot(o.method, o.path)));
   const members = read.variants.map(
     (v) =>
       `${SCHEMA_NAMES.response(v.aggregate)}.extend({ type: z.literal(${JSON.stringify(v.tag)}) })`,
@@ -583,28 +590,32 @@ export function buildBaseRoutesFile(
     `export function ${N.stem(B)}Routes(repo: ${B}Repository): ${T.OpenAPIHono} {`,
     `  const app = newApp();`,
     "",
-    `  app.openapi(`,
-    `    createRoute({`,
-    `      method: "get",`,
-    `      path: "/",`,
-    `      tags: ["${routeSegmentFor(B)}"],`,
-    `      operationId: "${camelId(opList(B))}",`,
-    `      request: { query: ${SCHEMA_NAMES.pageQuery(B)} },`,
-    `      responses: {`,
-    `        200: { description: "OK", content: { "application/json": { schema: ${SCHEMA_NAMES.paged(base.name)} } } },`,
-    ...forbiddenResponse("find"),
-    `        ${wireStatus("field-invalid")}: { description: ${JSON.stringify(reasonPhrase(wireStatus("field-invalid")))}, content: { "application/problem+json": { schema: ${T.ProblemDetails} } } },`,
-    `      },`,
-    `    }),`,
-    `    async (c) => {`,
-    ...handlerHead,
-    `      const params = c.req.valid("query");`,
-    `      const result = await repo.findPage(params.page, params.pageSize);`,
-    `      return ${kit("answer")}(c, ${kit("wirePage")}(result, (r) => ${aggregateWireRef(B)}(r${wireArgs})), 200);`,
-    `    },`,
-    `  );`,
-    "",
-    ...(read.layout === "sharedTable"
+    ...(mounts("find")
+      ? [
+          `  app.openapi(`,
+          `    createRoute({`,
+          `      method: "get",`,
+          `      path: "/",`,
+          `      tags: ["${routeSegmentFor(B)}"],`,
+          `      operationId: "${camelId(opList(B))}",`,
+          `      request: { query: ${SCHEMA_NAMES.pageQuery(B)} },`,
+          `      responses: {`,
+          `        200: { description: "OK", content: { "application/json": { schema: ${SCHEMA_NAMES.paged(base.name)} } } },`,
+          ...forbiddenResponse("find"),
+          `        ${wireStatus("field-invalid")}: { description: ${JSON.stringify(reasonPhrase(wireStatus("field-invalid")))}, content: { "application/problem+json": { schema: ${T.ProblemDetails} } } },`,
+          `      },`,
+          `    }),`,
+          `    async (c) => {`,
+          ...handlerHead,
+          `      const params = c.req.valid("query");`,
+          `      const result = await repo.findPage(params.page, params.pageSize);`,
+          `      return ${kit("answer")}(c, ${kit("wirePage")}(result, (r) => ${aggregateWireRef(B)}(r${wireArgs})), 200);`,
+          `    },`,
+          `  );`,
+          "",
+        ]
+      : []),
+    ...(mounts("getById")
       ? byIdRouteLines(B, handlerHead, forbiddenResponse("getById"), wireArgs)
       : []),
     `  return app;`,

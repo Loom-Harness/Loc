@@ -262,6 +262,7 @@ export function referencedNames(stripped: string): Set<string> {
 /** Ambient names no module has to import.  Kept to the ECMAScript + Node +
  *  TypeScript-utility surface the emitters actually reach for. */
 export const AMBIENT_TS_NAMES: ReadonlySet<string> = new Set([
+  "AbortSignal",
   "Array",
   "ArrayBuffer",
   "AsyncIterable",
@@ -310,6 +311,7 @@ export const AMBIENT_TS_NAMES: ReadonlySet<string> = new Set([
   "Reflect",
   "RegExp",
   "Request",
+  "RequestInit",
   "Required",
   "Response",
   "ReturnType",

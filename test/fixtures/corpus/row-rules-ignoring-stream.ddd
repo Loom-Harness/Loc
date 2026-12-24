@@ -16,7 +16,6 @@ system RowRulesStream {
     context Journal has handlers, multitenancy {
       event Posted { entry: Entry id  text: string }
       event Amended { entry: Entry id  text: string }
-      event Sealed { secret: Secret id  text: string }
       aggregate Entry persistedAs: eventLog {
         text: string
         filter this.text != "withdrawn"
@@ -25,21 +24,24 @@ system RowRulesStream {
         apply(e: Posted) { text := e.text }
         apply(e: Amended) { text := e.text }
       }
-      aggregate Secret persistedAs: eventLog {
-        text: string
-        create(text: string) { emit Sealed { secret: id, text: text } }
-        apply(e: Sealed) { text := e.text }
-      }
       criterion AnyEntry of Entry = this.text != ""
       queryHandler EntriesAnywhere(): Entry[] {
         let xs = Entry.all(AnyEntry()) ignoring tenantOwned
         return xs
       }
       policy {
-        deny on Secret
         allow local on Entry when currentUser.role == admin
         allow local on Entry as e when currentUser.role == clerk where e.text != "globex"
       }
+    }
+    context Vault has handlers, multitenancy {
+      event Sealed { secret: Secret id  text: string }
+      aggregate Secret persistedAs: eventLog {
+        text: string
+        create(text: string) { emit Sealed { secret: id, text: text } }
+        apply(e: Sealed) { text := e.text }
+      }
+      policy { deny on Secret }
     }
   }
   api ShopApi has routes(of: Shop) {
@@ -48,10 +50,11 @@ system RowRulesStream {
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }
   resource journalLog { for: Journal, kind: eventLog, use: primary }
+  resource vaultLog { for: Vault, kind: eventLog, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Directory, Journal]
-    dataSources: [directoryState, journalLog]
+    contexts: [Directory, Journal, Vault]
+    dataSources: [directoryState, journalLog, vaultLog]
     serves: ShopApi
     port: 4000
     auth: required

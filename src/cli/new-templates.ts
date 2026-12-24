@@ -14,6 +14,7 @@ import {
   type PackFormat,
   packFormatForBuiltin,
 } from "../util/builtin-formats.js";
+import { DEV_SCRAPE_TOKEN, RUNTIME_ENV } from "../util/runtime-wire-names.js";
 import { LANGUAGE_VERSION } from "../util/toolchain-version.js";
 
 export type StarterPlatform = "node" | "dotnet" | "elixir" | "java" | "python";
@@ -513,6 +514,16 @@ See https://github.com/Loom-Harness/loc/blob/main/docs/tenancy.md and
 https://github.com/Loom-Harness/loc/blob/main/docs/auth.md.
 `;
 
+/** Where the README sends a reader for the whole API.  The node backend
+ *  serves its OpenAPI document to the scrape token alone. */
+function surfaceLine(platform: StarterPlatform, port: number): string {
+  const served =
+    platform === "node"
+      ? `\`curl -H 'Authorization: Bearer ${DEV_SCRAPE_TOKEN}' localhost:${port}/openapi.json\`\n(the \`${RUNTIME_ENV.scrapeToken}\` in docker-compose.yml)`
+      : "`GET /openapi.json`";
+  return `The full surface is in \`contracts/api.openapi.json\` once generated, and\nserved at ${served}.`;
+}
+
 /** The project README — platform-aware run instructions. */
 export function renderReadme(opts: {
   name: string;
@@ -564,7 +575,7 @@ ${frontendLine}
 Every REST route is mounted under \`/api\`, named by the aggregate's
 snake_cased plural — \`curl localhost:${backendPort}/api/<aggregates>\`, e.g. a
 \`Project\` aggregate serves \`GET /api/projects\` and \`GET /api/projects/{id}\`.
-The full surface is always \`GET /openapi.json\`.
+${surfaceLine(opts.platform, backendPort)}
 
 ## Edit the model
 

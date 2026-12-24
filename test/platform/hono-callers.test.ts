@@ -40,7 +40,7 @@ async function project(fixture: string): Promise<Map<string, string>> {
   // The system as this deployable's tenancy sees it, which is what its emitter gets.
   const seen = systemForEmission(deployableView(sys, deployable), deployable);
   emitAuthFiles(seen, auth, deployable.contextNames, [], [], undefined, [], [], [], true);
-  emitWorkFiles(auth, { signIn: true, crossTenant: systemHasCrossOrgEmits(seen) });
+  emitWorkFiles(auth, { signIn: true, several: false, crossTenant: systemHasCrossOrgEmits(seen) });
   for (const [p, text] of auth) app.set(p, text);
   return app;
 }

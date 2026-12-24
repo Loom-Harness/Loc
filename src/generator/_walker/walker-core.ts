@@ -656,6 +656,9 @@ export interface WalkEnv {
   /** Page route → the gate a menu link to it evaluates (`navLinkGates`).  A
    *  `NavLink` whose route is here renders behind it and sets `usesCurrentUser`. */
   navGates?: ReadonlyMap<string, ExprIR>;
+  /** Inside a `Nav`: its links that are current only on their own page
+   *  (`exactNavRoutes`). */
+  exactNavRoutes?: ReadonlySet<string>;
   /** True when the hosting frontend deployable has `auth: ui`.  Lets
    *  `Action(<instance>.<op>)` hide its button at runtime when the
    *  operation's `requires` predicate is currentUser-only (the action-level

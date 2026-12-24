@@ -45,6 +45,7 @@ const ENTRIES: ReadonlySet<string> = new Set([
   NODE_FILES.purgeTenant,
   NODE_FILES.rateLimit,
   NODE_FILES.scheduler,
+  NODE_FILES.sendResultPurge,
 ]);
 
 const base = (path: string): string => path.slice(path.lastIndexOf("/") + 1);

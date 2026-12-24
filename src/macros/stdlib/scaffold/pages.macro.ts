@@ -1,7 +1,8 @@
-import type { Api } from "../../../language/generated/ast.js";
+import type { Api, UiMember } from "../../../language/generated/ast.js";
 import { apiContexts } from "../../../language/scaffold-api.js";
 import type { Aggregate, Ui } from "../../api/index.js";
 import { aggregatesIn, defineMacro } from "../../api/index.js";
+import { defaultFrame } from "./_frame.js";
 import { areaForAggregate, homePage } from "./_pages.js";
 import { declaresRootPage } from "./scaffold.macro.js";
 
@@ -10,6 +11,8 @@ import { declaresRootPage } from "./scaffold.macro.js";
  *  and the ui gets one Home.  The pages read through the api's operations
  *  (`SalesApi.listOrders(…)`, `SalesApi.getOrderById(id: id)`), so the reach
  *  check sees every call and `unfold` prints them as written source.
+ *
+ *  The ui's `frame:` is written too, unless the author wrote one (`_frame.ts`).
  *
  *  An api covers the contexts of the subdomain its `has routes(of: S)` names,
  *  plus the context of every explicit route it declares. */
@@ -41,6 +44,9 @@ export default defineMacro({
     }
     if (all.length > 0 && !declaresRootPage(ui.members)) {
       out.push(homePage({ aggregates: all.length, workflows: 0 }, all, ui, (a) => apiOf.get(a)));
+    }
+    if (all.length > 0) {
+      out.push(...defaultFrame(ui, out as UiMember[], { apis: args.of as readonly Api[], facts }));
     }
     return out as never[];
   },

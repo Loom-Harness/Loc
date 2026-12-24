@@ -5,6 +5,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { basename, join } from "node:path";
+import { Hono } from "hono";
 import ts from "typescript";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
@@ -42,12 +43,14 @@ describe("node OIDC handshake discovery", () => {
     mkdirSync(auth);
     mkdirSync(join(dir, "obs"));
     writeFileSync(join(dir, "package.json"), '{ "type": "commonjs" }');
-    writeFileSync(join(dir, "obs", "als.js"), "exports.requestLog = () => ({ warn() {} });");
+    writeFileSync(
+      join(dir, "obs", "als.js"),
+      "exports.requestLog = () => ({ warn() {}, error() {} });",
+    );
     for (const [path, source] of files) {
       // The answer door sits one folder up from the auth modules.
-      const sibling = /^api\/platform\/auth\/(handshake|session-cookie|principal\.wire)\.ts$/.test(
-        path,
-      );
+      const sibling =
+        /^api\/platform\/auth\/(handshake|provider|session-cookie|principal\.wire)\.ts$/.test(path);
       if (!sibling && path !== "api/platform/wire.ts") continue;
       writeFileSync(
         join(sibling ? auth : dir, basename(path).replace(/\.ts$/, ".js")),
@@ -57,8 +60,10 @@ describe("node OIDC handshake discovery", () => {
       );
     }
     const { authRoutes } = createRequire(join(dir, "index.js"))("./auth/handshake.js");
-    const app = authRoutes();
-    app.onError((_e: Error, c: { text(b: string, s: number): Response }) => c.text("down", 500));
+    // Mounted as host/app.ts mounts it, under the app's own error handler.
+    const app = new Hono();
+    app.route("/", authRoutes());
+    app.onError((_e, c) => c.text("down", 500));
 
     const discovery = vi
       .fn()
@@ -73,8 +78,8 @@ describe("node OIDC handshake discovery", () => {
     vi.stubGlobal("fetch", discovery);
 
     const login = async () => (await app.request("/login")).status;
-    expect(await login()).toBe(500);
-    expect(await login()).toBe(500);
+    expect(await login()).toBe(503);
+    expect(await login()).toBe(503);
     expect(await login()).toBe(302);
     expect(await login()).toBe(302);
     expect(discovery).toHaveBeenCalledTimes(3);

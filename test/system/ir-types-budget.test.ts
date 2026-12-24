@@ -85,16 +85,19 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `exposed` only where the author wrote `exposed(…)`; a
   // page's api call carries `paged` only on a list read that answers one page and
   // `responseType` only on an explicit route, `answersId` only on a `create` call,
-  // and `tenantLink` only on a link to a link-only route in a ui with a tenant
-  // switcher.
-  "expr.ts": 43,
+  // `tenantLink` only on a link to a link-only route in a ui with a tenant
+  // switcher, and `startsWorkflow` only on a workflow's start route named as a
+  // `WorkflowForm` operand.
+  // `absent` on an `object`: only a constructed command that leaves an optional
+  // field out.
+  "expr.ts": 45,
 
   // Kept: `AssociationIR.unchecked` is absent on a checked collection; the join table
   // reads it to leave the target column without a foreign key.  `UniqueKeyIR.ignoring`
-  // is absent on every key but `unique (…) ignoring tenantOwned`.  A field's
-  // `subjectField` is absent unless its `sensitive(…)` is written `of <field>`.
+  // is absent on every key but `unique (…) ignoring tenantOwned`.
   // `OperationIR.patch` is absent on every operation whose body has no `patch(…)`.
-  // `FieldIR.exposed` is set only where the author wrote the opt-out.
+  // `FieldIR.exposed` is set only where the author wrote the opt-out.  A field's
+  // `subjectField` is absent unless its `sensitive(…)` is written `of <field>`.
   // `OperationIR.rateLimit`: present only under a `rateLimited(…)` clause.
   "members.ts": 17,
 

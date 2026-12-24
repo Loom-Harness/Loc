@@ -30,9 +30,11 @@ import { allAggregates, allContexts } from "../../types/loom-ir.js";
 import { pagedFindRoutes } from "../../util/paged-find-routes.js";
 import {
   groupedProjectionNames,
+  projectionReadShape,
   readableProjectionNames,
   recordProjectionNames,
 } from "../../util/projection-read.js";
+import { routeOperationsOf } from "../../util/route-operations.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import {
   type BodyCheckCtx,
@@ -46,6 +48,7 @@ import {
   checkDataGridSelection,
   checkFixedSlotArity,
   checkFrontendCollectionOps,
+  checkOperationFormShape,
   checkPrimitiveNamedArgs,
   checkPrimitiveNamedArgValues,
   checkTableFilterSupport,
@@ -69,11 +72,11 @@ import {
   checkCreateFormOf,
   checkDestroyFormOf,
   checkInstanceEffectRouteId,
-  checkOfReadApiShaped,
   checkOfReadBinds,
   checkOfReadResolves,
   checkOfReadRouted,
   checkOpFormRouteId,
+  checkPageApiShaped,
   checkSlotOutsideComponent,
   checkSubPrimitivePlacement,
   checkUnknownPageElements,
@@ -113,6 +116,20 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
     for (const p of c.projections) projectionNames.add(p.name);
   }
   const readableProjections = readableProjectionNames(allContexts(loom));
+  const workflowStarts = new Map<string, string>();
+  for (const sys of loom.systems) {
+    for (const api of sys.apis) {
+      for (const op of routeOperationsOf(api.routes, allContexts(loom))) {
+        if (op.startsWorkflow) workflowStarts.set(op.startsWorkflow, op.id);
+      }
+    }
+  }
+  const listProjections = new Set(
+    allContexts(loom)
+      .flatMap((c) => c.projections)
+      .filter((p) => projectionReadShape(p) === "many")
+      .map((p) => p.name),
+  );
   // The `Chart` arg gates need the GROUPED subset plus each projection's
   // resolved row shape (`wireShape`) to validate the accessor lambdas against.
   const groupedReadable = groupedProjectionNames(allContexts(loom));
@@ -296,6 +313,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         checkSlotOutsideComponent(page, pageWhere(page), diags);
         checkUnresolvedPageRefs(page, pageWhere(page), callableNames, diags);
         checkFixedSlotArity(page, pageWhere(page), diags);
+        checkOperationFormShape(page, pageWhere(page), diags);
         checkPrimitiveNamedArgs(page, pageWhere(page), diags);
         checkPrimitiveNamedArgValues(page, pageWhere(page), diags);
         checkOfReadResolves(
@@ -328,12 +346,18 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
           workflowNames,
         );
         if (readsThroughApis) {
-          checkOfReadApiShaped(
+          checkPageApiShaped(
             page,
             pageWhere(page),
-            apiParamNames,
-            aggNames,
-            instanceWorkflowNames,
+            {
+              apiParamNames,
+              aggNames,
+              workflowNames: instanceWorkflowNames,
+              projectionNames,
+              listProjections,
+              workflowStarts,
+              allWorkflowNames: workflowNames,
+            },
             diags,
           );
         }
@@ -413,6 +437,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         checkUnknownPageElements(comp, `component '${comp.name}'`, callableNames, diags);
         checkUnresolvedPageRefs(comp, `component '${comp.name}'`, callableNames, diags);
         checkFixedSlotArity(comp, `component '${comp.name}'`, diags);
+        checkOperationFormShape(comp, `component '${comp.name}'`, diags);
         checkOfReadResolves(
           comp,
           `component '${comp.name}'`,
@@ -441,12 +466,18 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
           workflowNames,
         );
         if (readsThroughApis) {
-          checkOfReadApiShaped(
+          checkPageApiShaped(
             comp,
             `component '${comp.name}'`,
-            apiParamNames,
-            aggNames,
-            instanceWorkflowNames,
+            {
+              apiParamNames,
+              aggNames,
+              workflowNames: instanceWorkflowNames,
+              projectionNames,
+              listProjections,
+              workflowStarts,
+              allWorkflowNames: workflowNames,
+            },
             diags,
           );
         }

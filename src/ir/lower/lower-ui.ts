@@ -50,6 +50,7 @@ import type {
   UiReadModelListenerIR,
   UserIR,
 } from "../types/loom-ir.js";
+import { deriveApiFormOf } from "../util/api-forms.js";
 import { lowerExpr } from "./lower-expr.js";
 import { lowerDerived } from "./lower-members.js";
 import { lowerStatement } from "./lower-stmt.js";
@@ -442,8 +443,10 @@ function lowerPage(
     if (prop.$type === "RouteProp") route = prop.value;
     else if (prop.$type === "TitleProp") title = lowerExpr(prop.value, env);
     else if (prop.$type === "RequiresProp") requires = lowerExpr(prop.expr, env);
-    else if (prop.$type === "BodyProp") body = lowerExpr(prop.expr, env);
-    else if (prop.$type === "StateBlock") {
+    else if (prop.$type === "BodyProp") {
+      body = lowerExpr(prop.expr, env);
+      deriveApiFormOf(body);
+    } else if (prop.$type === "StateBlock") {
       for (const f of prop.fields) state.push(lowerStateField(f, env));
     } else if (prop.$type === "PageMenuMeta") {
       // Only the scaffold macros synthesise it; the written spelling is refused
@@ -559,6 +562,7 @@ export function lowerComponent(c: Component, user?: UserIR, stores?: Env["stores
   // Non-extern components always carry a body (validator-enforced);
   // guard defensively so lowering an invalid model can't crash.
   const body = c.body ? lowerExpr(c.body, env) : undefined;
+  deriveApiFormOf(body);
   return {
     name: c.name,
     params,
