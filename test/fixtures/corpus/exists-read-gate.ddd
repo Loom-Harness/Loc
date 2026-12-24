@@ -67,6 +67,7 @@ system ExistsReadGate {
     expect(api.halls.occupiedDesks().first().label).toBe("A1")
 
     as { id: "a", role: "agent" }
+    expect(api.desks.all().total).toBe(2)
     expect(api.desks.getById(b).label).toBe("B2")
     api.desks.update(b, { label: "B3" })
     api.bookings.update(held, { holder: "bob" })
