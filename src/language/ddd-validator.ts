@@ -101,6 +101,7 @@ import {
   checkProjectSingletons,
   checkPublished,
   checkQueueStatsName,
+  checkRateLimits,
   checkReadGates,
   checkRecordTypeCalls,
   checkRemovedForms,
@@ -582,6 +583,7 @@ export class DddValidator {
     // modifier reports WHY (`CALLABLE_SITES`) instead of failing as an
     // unexplained parse error.  See `validators/callable-sites.ts`.
     guard("callable-sites", model, () => checkCallableSites(model, accept));
+    guard("rate-limit", model, () => checkRateLimits(model, accept));
     this.checkProject(model, accept, guard);
   }
 

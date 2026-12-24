@@ -10,6 +10,7 @@
 // too — a redacted body with a redacted log would lose the predicate entirely.
 
 import { describe, expect, it } from "vitest";
+import { calledText } from "../_helpers/called-files.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -54,7 +55,7 @@ system Helpdesk {
 
 async function all(platform: string, oidc: boolean): Promise<string> {
   const files = await generateSystemFiles(system(platform, oidc));
-  return [...files.values()].join("\n\n");
+  return calledText(files);
 }
 
 /** Per backend: the 403 response arm under a real verifier (constant detail),

@@ -248,7 +248,7 @@ export async function run() {
     const asLea = await send(lea, "GET", "/api/accounts", undefined, into);
     const asNate = await send(nate, "GET", "/api/accounts", undefined, into);
     check("member switch: a caller who left A1, and one who never joined, is refused the switch",
-      [asLea, asNate].every((r) => r.status === 403 && !r.text.includes(acct) && /organization context/.test(r.body?.detail ?? "")),
+      [asLea, asNate].every((r) => r.status === 403 && !r.text.includes(acct) && /tenant context/.test(r.body?.detail ?? "")),
       { lea: asLea.body, nate: asNate.body });
   } catch (err) {
     check("harness", false, err instanceof Error ? err.stack : String(err));

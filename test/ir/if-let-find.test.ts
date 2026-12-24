@@ -88,9 +88,7 @@ describe("if let — Repo.find(<Criterion>) option handling", () => {
       ),
     );
     const wf = [...files].find(([k]) => /dispatch\.ts$/.test(k))?.[1] ?? "";
-    expect(wf).toContain(
-      "const o = (await orders.runFindAllByActiveOrder({ limit: 1 }))[0] ?? null;",
-    );
+    expect(wf).toContain("const o = (await orders.findActiveOrder({ limit: 1 }))[0] ?? null;");
     expect(wf).toContain("if (o !== null) {");
     expect(wf).toContain("} else {");
   });
@@ -100,7 +98,7 @@ describe("if let — Repo.find(<Criterion>) option handling", () => {
       SYS(`if let o = Order.find(InRegion(c.region)) { o.cancel() }`),
     );
     const wf = [...files].find(([k]) => /dispatch\.ts$/.test(k))?.[1] ?? "";
-    expect(wf).toContain("runFindAllByInRegion(c.region, { limit: 1 })");
+    expect(wf).toContain("findInRegion(c.region, { limit: 1 })");
   });
 
   it("dedupes the retrieval with a findAll over the same criterion", async () => {

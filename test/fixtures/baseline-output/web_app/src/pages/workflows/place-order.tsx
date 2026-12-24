@@ -1,6 +1,6 @@
 // Auto-generated.  Do not edit by hand.
 import { useNavigate, Link as RouterLink } from "react-router";
-import { useProductsOptions } from "../../api/product";
+import { useProductOptions } from "../../api/product";
 import { PlaceOrderRequest, type PlaceOrderFormState, usePlaceOrderWorkflow } from "../../api/workflows";
 import { t } from "../../i18n";
 import { applyServerErrors } from "../../lib/apply-server-errors";
@@ -14,7 +14,7 @@ import { Controller, useForm } from "react-hook-form";
 export default function PlaceOrderWorkflow() {
   const navigate = useNavigate();
   const run = usePlaceOrderWorkflow();
-  const __products = useProductsOptions();
+  const products = useProductOptions();
   const { register, handleSubmit, setError, control, formState: { errors } } = useForm<PlaceOrderFormState, unknown, PlaceOrderRequest>({
     resolver: zodResolver(PlaceOrderRequest),
     defaultValues: { customerId: "", productId: "", quantity: 0 },
@@ -28,9 +28,9 @@ export default function PlaceOrderWorkflow() {
       </Breadcrumbs>
       <Title order={2}>{t("Orders.placeOrder.name.one", "Place Order")}</Title>
       <Card withBorder padding="md">
-        <form onSubmit={handleSubmit(async (vals) => {
+        <form onSubmit={handleSubmit(async (values) => {
                   try {
-                    await run.mutateAsync(vals);
+                    await run.mutateAsync(values);
                     notifications.show({ color: "green", message: t("chrome.completed.placeOrder", "Place Order completed") });
                     navigate("/workflows");
                   } catch (e) {
@@ -44,7 +44,7 @@ export default function PlaceOrderWorkflow() {
               control={control}
               name="productId"
               render={({ field }) => (
-                <Select label={ t("Orders.placeOrder.field.productId", "Product Id") } data-testid="workflow-place_order-input-productId" placeholder={t("chrome.selectPlaceholder", "Select…")} searchable data={(__products.data ?? []).map((__o) => ({ value: __o.id, label: __o.display }))} renderOption={({ option }) => <div data-testid={`workflow-place_order-input-productId-option-${option.value}`}>{option.label}</div>} allowDeselect={false} value={field.value as string} onChange={(v) => field.onChange(v ?? "")} error={fieldErrorText(errors.productId)} />
+                <Select label={ t("Orders.placeOrder.field.productId", "Product Id") } data-testid="workflow-place_order-input-productId" placeholder={t("chrome.selectPlaceholder", "Select…")} searchable data={(products.data ?? []).map((option) => ({ value: option.id, label: option.display }))} renderOption={({ option }) => <div data-testid={`workflow-place_order-input-productId-option-${option.value}`}>{option.label}</div>} allowDeselect={false} value={field.value as string} onChange={(v) => field.onChange(v ?? "")} error={fieldErrorText(errors.productId)} />
               )}
             />
     

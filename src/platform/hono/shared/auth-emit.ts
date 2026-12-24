@@ -831,7 +831,7 @@ function accessReasonRefused(c: Context) {
       type: "about:blank",
       title: "Bad Request",
       status: 400,
-      detail: "switching to an organization outside your own requires a reason of 1 to ${ACCESS_REASON_MAX_LENGTH} characters in the ${ACCESS_REASON_HEADER} header",
+      detail: "switching to a tenant outside your own requires a reason of 1 to ${ACCESS_REASON_MAX_LENGTH} characters in the ${ACCESS_REASON_HEADER} header",
       instance: c.req.path,
       code: ${JSON.stringify(wireCode("malformed-body"))},
     }),
@@ -888,7 +888,7 @@ function tenantContextForbidden(c: Context, requested: string, homeOrg: string) 
       type: "about:blank",
       title: "Forbidden",
       status: 403,
-      detail: "the requested organization context is outside the caller's organization scope",
+      detail: "the requested tenant context is outside the caller's tenant scope",
       instance: c.req.path,
       code: ${JSON.stringify(wireCode("forbidden"))},
     }),
@@ -1015,7 +1015,7 @@ function membershipForbidden(c: Context) {
       type: "about:blank",
       title: "Forbidden",
       status: 403,
-      detail: "the caller has no active membership in the operating organization",
+      detail: "the caller has no active membership in the operating tenant",
       instance: c.req.path,
       code: ${JSON.stringify(wireCode("forbidden"))},
     }),
@@ -1207,7 +1207,7 @@ function orgClosedForbidden(c: Context, org: string) {
       type: "about:blank",
       title: "Forbidden",
       status: 403,
-      detail: "the organization is closed",
+      detail: "the tenant is closed",
       instance: c.req.path,
       code: ${JSON.stringify(wireCode("forbidden"))},
     }),
@@ -1440,7 +1440,7 @@ function renderSystemPrincipal(
       ? [
           "  if (await orgIsClosed(target, handle)) {",
           `    ${renderHonoStoreLogCall("orgClosedDenied", "tenant_context: target, status: 403", T.requestLog)}`,
-          `    throw new ${T.ForbiddenError}("Forbidden: the organization is closed");`,
+          `    throw new ${T.ForbiddenError}("Forbidden: the tenant is closed");`,
           "  }",
         ]
       : []),
@@ -1865,7 +1865,7 @@ ${meRoute}
   // `offline_access` asks the IdP for a refresh token; add it (idempotently)
   // so the /refresh rotation below has something to rotate.  Confidential and
   // public clients both benefit — refresh rotation is the "session depth"
-  // this handshake was missing (M-T3.5).
+  // this handshake was missing.
   const scopeList = scopes.split(/\s+/).filter(Boolean);
   if (!scopeList.includes("offline_access")) scopeList.push("offline_access");
   const finalScopes = scopeList.join(" ");

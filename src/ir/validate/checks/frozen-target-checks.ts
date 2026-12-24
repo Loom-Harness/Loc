@@ -88,6 +88,7 @@ import { realtimeEventTypes } from "../../util/channels.js";
 import { registryContextName } from "../../util/current-tenant.js";
 import { contextDatabase, databasesOf } from "../../util/databases.js";
 import { answersPerArm, type EntryResult, entryResult } from "../../util/entry-result.js";
+import { chainsJoins } from "../../util/join-read.js";
 import { forEachContextExpr, forEachUiExpr } from "../../util/model-exprs.js";
 import { hasParamTerm } from "../../util/param-term.js";
 import { uiSignOutHosts } from "../../util/sign-out-effect.js";
@@ -239,6 +240,17 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
               origin: undefined,
             },
           ];
+    },
+  },
+  "arg:createFormThen@ui": {
+    label: "`CreateForm`'s `then:`",
+    ui: (ui) => {
+      const uses: ConstructUse[] = [];
+      forEachUiExpr(ui, ({ expr, source }) => {
+        if (expr.kind === "call" && expr.name === "CreateForm" && expr.argNames?.includes("then"))
+          uses.push({ what: source, source, origin: expr.origin });
+      });
+      return uses;
     },
   },
   "audit:nestedCall@commandHandler": {
@@ -500,6 +512,23 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       return [...uses.values()];
     },
   },
+  "gate:rateLimited@entry": {
+    label: "a `rateLimited` clause",
+    backend: (ctx) =>
+      [
+        ...ctx.commandHandlers,
+        ...(ctx.queryHandlers ?? []),
+        ...ctx.workflows.flatMap((w) => w.creates.map((c) => ({ ...c, name: w.name }))),
+        ...ctx.aggregates.flatMap((a) =>
+          a.operations.map((op) => ({ ...op, name: `${a.name}.${op.name}` })),
+        ),
+      ]
+        .filter((h) => h.rateLimit)
+        .map((h) => ({
+          what: `'${ctx.name}.${h.name}' (its \`rateLimited\` clause)`,
+          source: `${ctx.name}/${h.name.replace(".", "/")}`,
+        })),
+  },
   "gate:read@resource": {
     label: "a read gate on a resource (`policy { read <resource> requires … }`)",
     backend: (ctx, sys) => {
@@ -555,6 +584,15 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       }
       return uses;
     },
+  },
+  "join:chained@projection": {
+    label: "a `join` keyed on an earlier join's row",
+    backend: (ctx) =>
+      ctx.projections.filter(chainsJoins).map((p) => ({
+        what: `projection '${ctx.name}.${p.name}'`,
+        source: `${ctx.name}/projection/${p.name}`,
+        origin: p.origin,
+      })),
   },
   "key:ignoringTenant@unique": {
     label: "`unique (…) ignoring tenantOwned`",

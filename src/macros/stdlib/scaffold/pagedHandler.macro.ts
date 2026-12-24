@@ -34,7 +34,7 @@ import { criterionAggName, type PagedReadSource, pagedHandlerName } from "./_pag
  *   query ListOrderByTopInRegionQuery { rgn: string }
  *   queryHandler ListOrderByTopInRegion(query: ListOrderByTopInRegionQuery): Order paged {
  *     requires SalesTeam()
- *     let r = Orders.all(TopInRegion(query.rgn))
+ *     let result = Orders.all(TopInRegion(query.rgn))
  *     return r
  *   }
  *
@@ -100,11 +100,11 @@ export default defineMacro({
       // `requires <Policy>()` — the handler's authorization gate; the
       // `queryHandler` factory places it in the header.
       ...(policy?.name ? [requiresStmt(callExpr(policy.name, []))] : []),
-      // `let r = <Repo>.all(<Read>(<params>))` — the read-only port.  No `page:`
+      // `let result = <Repo>.all(<Read>(<params>))` — the read-only port.  No `page:`
       // arg: paging is route-level (query params), per retrieval.md's
       // page-is-call-only decision.
       letStmt(
-        "r",
+        "result",
         memberAccess(nameRef(repo.name), repoOpVerb("select-many"), {
           call: true,
           args: [
@@ -115,7 +115,7 @@ export default defineMacro({
           ],
         }),
       ),
-      returnStmt(nameRef("r")),
+      returnStmt(nameRef("result")),
     ];
     // Return `<Agg> paged` — the aggregate's wire shape; the read-rewire projects
     // it to `<Agg>Response paged` at the transport boundary.

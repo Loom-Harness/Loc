@@ -92,7 +92,17 @@ function labelOf(type: string, member?: string): Expression {
 }
 /** `scaffoldNewForm` — scaffolds the create page body:
  *  `Stack(Breadcrumbs, Heading "Create <agg>", Card(CreateForm(of:)))`. */
-export function scaffoldNewForm(aggName: string): Expression {
+export function scaffoldNewForm(
+  aggName: string,
+  opts: {
+    /** The aggregate is the tenant registry: creating one founds a separate
+     *  organization the caller can open only as a member, so the page says so. */
+    registry?: boolean;
+    /** The ui renders `CreateForm`'s `then:`: the registry's create returns to
+     *  the list rather than opening a record the caller may not read. */
+    returnsToList?: boolean;
+  } = {},
+): Expression {
   const slug = routeSegmentFor(aggName);
   const humanAgg = humanize(aggName);
   return callExpr("Stack", [
@@ -103,12 +113,33 @@ export function scaffoldNewForm(aggName: string): Expression {
         { name: "level", value: intLit(2) },
       ]),
     },
+    ...(opts.registry
+      ? [
+          {
+            value: callExpr("Text", [
+              {
+                value: stringLit(
+                  `This creates a separate ${humanAgg.toLowerCase()}. You can open it only as one of its members.`,
+                ),
+              },
+            ]),
+          },
+        ]
+      : []),
     {
       value: callExpr("Card", [
         {
           value: callExpr("CreateForm", [
             { name: "of", value: nameRefExpr(aggName) },
             { name: "testid", value: stringLit(`${slug}-new`) },
+            ...(opts.registry && opts.returnsToList
+              ? [
+                  {
+                    name: "then",
+                    value: callExpr("navigate", [{ value: stringLit(`/${slug}`) }]),
+                  },
+                ]
+              : []),
           ]),
         },
       ]),
@@ -215,8 +246,8 @@ export function scaffoldOperations(
       {
         name: "onResult",
         value: lambda(
-          "r",
-          variantMatch(nameRefExpr("r"), [
+          "result",
+          variantMatch(nameRefExpr("result"), [
             arm(ret, `${human} succeeded`),
             ...ret.alternatives.map((alt) =>
               arm(alt, `${human} failed: ${humanize(variantName(alt))}`),
@@ -562,11 +593,11 @@ export function scaffoldInstanceList(wf: Workflow, api?: string): Expression {
     {
       name: "rowTestid",
       value: lambda(
-        "r",
+        "row",
         binaryExpr(
           stringLit(`${slug}-instances-row-`),
           "+",
-          memberAccess(nameRefExpr("r"), corrName),
+          memberAccess(nameRefExpr("row"), corrName),
         ),
       ),
     },
@@ -1699,15 +1730,15 @@ export function scaffoldList(
             },
             {
               value: lambda(
-                "o",
+                "row",
                 callExpr("Anchor", [
-                  { value: memberAccess(nameRefExpr("o"), label.name) },
+                  { value: memberAccess(nameRefExpr("row"), label.name) },
                   {
                     name: "to",
                     value: binaryExpr(
                       stringLit(`/${slug}/`),
                       "+",
-                      memberAccess(nameRefExpr("o"), "id"),
+                      memberAccess(nameRefExpr("row"), "id"),
                     ),
                   },
                 ]),
@@ -1726,9 +1757,9 @@ export function scaffoldList(
             { value: stringLit("ID") },
             {
               value: lambda(
-                "o",
+                "row",
                 callExpr("IdLink", [
-                  { value: memberAccess(nameRefExpr("o"), "id") },
+                  { value: memberAccess(nameRefExpr("row"), "id") },
                   { name: "of", value: nameRefExpr(aggName) },
                 ]),
               ),
@@ -1742,7 +1773,7 @@ export function scaffoldList(
     ...columns.map((c) => ({
       value: callExpr("Column", [
         { value: labelOf(aggName, c.name) },
-        { value: lambda("o", columnAccessor(c.name, c.kind, "o", c.provenanced)) },
+        { value: lambda("row", columnAccessor(c.name, c.kind, "row", c.provenanced)) },
         ...(!serverPaged || c.serverSortable
           ? [
               { name: "sortable", value: boolLit(true) },
@@ -1782,8 +1813,8 @@ export function scaffoldList(
       {
         name: "rowTestid",
         value: lambda(
-          "r",
-          binaryExpr(stringLit(`${slug}-row-`), "+", memberAccess(nameRefExpr("r"), "id")),
+          "row",
+          binaryExpr(stringLit(`${slug}-row-`), "+", memberAccess(nameRefExpr("row"), "id")),
         ),
       },
     ]);

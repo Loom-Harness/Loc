@@ -101,17 +101,17 @@ describe("e2e collection ops — emission", () => {
     // body is placeholder-typed — so it is ambiguous between the op and a field
     // named `count`.  Guessing either way at emit time is wrong for the other
     // case; the runtime value knows.
-    expect(f).toContain("__count(");
+    expect(f).toContain("count(");
     expect(f).not.toMatch(/\.count\)/);
   });
 
   it("emits the wire comparison helpers the ordering ops call", async () => {
     const f = await e2eFile();
-    expect(f).toContain("function __cmpKey(");
-    expect(f).toContain("function __num(");
-    // `sortBy` compares through `__cmpKey` so a money/decimal STRING orders
+    expect(f).toContain("function compareKey(");
+    expect(f).toContain("function toNumber(");
+    // `sortBy` compares through `compareKey` so a money/decimal STRING orders
     // numerically — plain `<` would put "10.0000" before "9.0000".
-    expect(f).toContain("__cmpKey(");
+    expect(f).toContain("compareKey(");
   });
 
   it("never references decimal.js — the emitted suite imports only vitest", async () => {

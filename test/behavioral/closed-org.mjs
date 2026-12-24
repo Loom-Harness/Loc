@@ -90,7 +90,7 @@ export async function run() {
     const sam = claims("sam", B1, true);
     const into = { "x-tenant-context": A1 };
     const support = { ...into, "x-access-reason": "ticket-42" };
-    const closed = (r) => r.status === 403 && /organization is closed|organization context/.test(r.body?.detail ?? "");
+    const closed = (r) => r.status === 403 && /tenant is closed|tenant context/.test(r.body?.detail ?? "");
     const entries = {
       home: () => send(ann, "GET", "/api/accounts"),
       member: () => send(kim, "GET", "/api/accounts", undefined, into),

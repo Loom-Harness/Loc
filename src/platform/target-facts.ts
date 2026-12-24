@@ -116,6 +116,9 @@ export interface FrameworkFacts {
   /** Where the framework keeps page state, where its handlers sit, and the
    *  data access that follows (`src/util/frontend-axes.ts`). */
   readonly axes: FrontendAxes;
+  /** The framework spells its page, store and page-object files with dashes
+   *  (`place-order.tsx`); the others with underscores. */
+  readonly dashedFiles?: true;
   /** Frozen, as {@link TargetFacts.frozen}: a ui on this framework is rendered
    *  by a frozen generator whatever platform hosts it. */
   readonly frozen: boolean;
@@ -233,6 +236,7 @@ const FRAMEWORK_FACTS: Readonly<Record<string, FrameworkFacts>> = {
     packFormat: "tsx",
     designSlot: "pack",
     axes: requireFrontendAxes("react"),
+    dashedFiles: true,
     frozen: false,
   },
   svelte: {

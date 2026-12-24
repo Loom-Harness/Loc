@@ -1412,7 +1412,7 @@ function synthesizeFindAllRetrievals(
   // one materialises its `findAllBy<Criterion>`
   // retrieval exactly like a workflow — without this the criterion is dropped
   // and the read hits the whole-table `findAll` (or references a missing
-  // `runFindAllBy...` method).  Underpins the paged-run queryHandler.
+  // method of it).  Underpins the paged-run queryHandler.
   for (const h of [...(queryHandlers ?? []), ...(commandHandlers ?? [])]) {
     for (const st of flattenHandlerStmts(h.statements)) noteStmt(st);
   }

@@ -54,6 +54,9 @@ export interface SentRecord {
    *  one its route sends, and the body that bound it computes on domain values:
    *  a money amount is a `Decimal`, an instant a `Date`. */
   readonly revive?: string;
+  /** The start counts its requests (`rateLimited`): the route that starts it
+   *  says it is the entry, a `send` does not. */
+  readonly counted?: boolean;
 }
 
 /** The {@link SentRecord.revive} of a handler that answers `t`. */

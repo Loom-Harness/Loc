@@ -27,7 +27,8 @@
 // enums / aggregate classes the signatures and bodies actually reference are
 // imported, so the file passes `tsc --noEmit` with no unused locals.
 
-import { type ReadRepo, serviceOpReadRepos } from "../../../ir/plan/index.js";
+import { serviceOpReadRepos } from "../../../ir/plan/index.js";
+import { queryMethodName } from "../../../ir/plan/query-method.js";
 import type {
   BoundedContextIR,
   DomainServiceIR,
@@ -48,7 +49,7 @@ import { DOMAIN_NAMES, tsServiceOpFn, tsServiceSiblingScope } from "../../_symbo
 import { aggregateModule, barrel, NODE_MODULES } from "../layout.js";
 import { renderTsType, type TsRenderContext } from "../render-expr.js";
 import { renderTsStatements } from "../render-stmt.js";
-import { PORT_POOL_MODULE, repoPortName } from "../repository-port-builder.js";
+import { repoPortImportSlot, repoPortRef } from "../repository-port-builder.js";
 import { refsTsSymbol } from "../ts-symbols.js";
 import { renderOperationReturnType } from "./aggregate.js";
 
@@ -94,13 +95,6 @@ export function renderDomainServices(ctx: BoundedContextIR): string | undefined 
   const usedErrors = ["DisallowedError", "DomainError"].filter((n) =>
     new RegExp(`\\b${n}\\b`).test(spellMarkers(scanBody)),
   );
-  // Read-repo repository classes (domain-services.md rev. 4): a `reading`-tier
-  // op takes a `<Aggregate>Repository` handle, imported as a VALUE type from the
-  // generated repository module (the param annotation is a type position, but
-  // the class is exported as a value, so a plain `import type` keeps it).
-  const readRepoRepos = collectReadRepoRepos(ctx).sort((a, b) =>
-    a.aggregate.localeCompare(b.aggregate),
-  );
 
   return (
     lines(
@@ -120,11 +114,7 @@ export function renderDomainServices(ctx: BoundedContextIR): string | undefined 
       // layer must not import from `db/`.  The orchestrating workflow injects
       // the concrete `<Agg>Repository` (which `implements` the port) at the
       // call site.
-      readRepoRepos.length > 0
-        ? `import type { ${readRepoRepos
-            .map((p) => repoPortName(p.aggregate))
-            .join(", ")} } from "${PORT_POOL_MODULE}";`
-        : null,
+      repoPortImportSlot(),
       "",
       body,
     ) + "\n"
@@ -158,14 +148,16 @@ export function domainServiceNamesInExprs(exprs: readonly (ExprIR | undefined)[]
 }
 
 function renderService(svc: DomainServiceIR, ctx: BoundedContextIR): string {
-  const fnName = (op: DomainServiceOperationIR): string => tsServiceOpFn(svc.name, op.name);
+  const fnName = (op: DomainServiceOperationIR): string =>
+    tsServiceOpFn(ctx.domainServices, svc.name, op.name);
   const handles = (service: string, op: string): string[] =>
     serviceOpReadRepos(ctx, service, op).map((p) => lowerFirst(p.repo));
   const scope: TsRenderContext = {
     thisName: "this",
-    freeCall: tsServiceSiblingScope(svc),
+    freeCall: tsServiceSiblingScope(ctx.domainServices, svc),
     freeCallPorts: (op) => handles(svc.name, op),
     readRepoArgs: handles,
+    queryMethod: (retrieval) => queryMethodName(ctx, retrieval),
   };
   return lines(
     ...svc.operations.map((op) => renderOperation(svc, op, fnName(op), ctx, scope)),
@@ -192,7 +184,7 @@ function renderOperation(
   // `async` (the repo methods are awaited), and its return type is wrapped in a
   // Promise.
   const ports = serviceOpReadRepos(ctx, svc.name, op.name);
-  const portParams = ports.map((p) => `${lowerFirst(p.repo)}: ${repoPortName(p.aggregate)}`);
+  const portParams = ports.map((p) => `${lowerFirst(p.repo)}: ${repoPortRef(p.aggregate)}`);
   const userParams = op.params.map(
     (p) => `${DOMAIN_NAMES.ts.binding(p.name)}: ${renderTsType(p.type)}`,
   );
@@ -207,21 +199,6 @@ function renderOperation(
     "}",
     "",
   );
-}
-
-/** The distinct read-repo repositories (`<Aggregate>Repository` classes) every
- *  reading-tier operation in a context's domain services reads — drives the
- *  repository-class import surface.  De-duplicated by aggregate. */
-function collectReadRepoRepos(ctx: BoundedContextIR): ReadRepo[] {
-  const byAgg = new Map<string, ReadRepo>();
-  for (const svc of ctx.domainServices) {
-    for (const op of svc.operations) {
-      for (const p of serviceOpReadRepos(ctx, svc.name, op.name)) {
-        if (!byAgg.has(p.aggregate)) byAgg.set(p.aggregate, p);
-      }
-    }
-  }
-  return [...byAgg.values()];
 }
 
 /** Collect every named type (enum / valueobject / entity / id targetName)

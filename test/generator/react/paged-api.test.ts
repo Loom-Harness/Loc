@@ -68,7 +68,7 @@ describe("react api-builder — the paged list read (P3b)", () => {
 
   it("adds 1-based page/pageSize to the paged read's query schema", async () => {
     const api = await apiModule();
-    expect(api).toContain("export const AllQuery = z.object({");
+    expect(api).toContain("export const WarehouseListQuery = z.object({");
     expect(api).toContain("page: z.coerce.number().int().min(1).max(1000000).default(1),");
     expect(api).toContain("pageSize: z.coerce.number().int().min(1).max(500).default(20),");
   });
@@ -77,7 +77,9 @@ describe("react api-builder — the paged list read (P3b)", () => {
     const api = await apiModule();
     // z.output (z.infer) makes the defaulted page/pageSize required; the
     // input alias is what a caller actually supplies — they may omit them.
-    expect(api).toContain("export type AllQueryInput = z.input<typeof AllQuery>;");
+    expect(api).toContain(
+      "export type WarehouseListQueryInput = z.input<typeof WarehouseListQuery>;",
+    );
   });
 
   it("the hook accepts the input shape and parses the paged envelope", async () => {
@@ -86,7 +88,9 @@ describe("react api-builder — the paged list read (P3b)", () => {
     // DEFAULTED — a page reading it with nothing to put in the bag type-checks.
     // `{}` satisfies `AllQueryInput` because the input alias makes every paged
     // control optional (that is the assertion just above).
-    expect(api).toContain("export function useAllWarehouses(query: AllQueryInput = {}) {");
-    expect(api).toContain("return WarehousePaged.parse(r);");
+    expect(api).toContain(
+      "export function useWarehouseList(query: WarehouseListQueryInput = {}) {",
+    );
+    expect(api).toContain("return WarehousePaged.parse(response);");
   });
 });

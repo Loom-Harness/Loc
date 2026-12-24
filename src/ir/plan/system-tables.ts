@@ -32,7 +32,8 @@ export type SystemTableRole =
   | "migrations"
   | "seed"
   | "idempotencyKey"
-  | "sendResult";
+  | "sendResult"
+  | "rateLimit";
 
 /** The indexes the migration builder creates over the system tables. */
 export type SystemIndexRole = "outboxPending" | "outboxKey";
@@ -87,6 +88,7 @@ export const FROZEN_SYSTEM_TABLES: SystemTables = systemTables(undefined, {
   seed: RUNTIME_TABLES.seed,
   idempotencyKey: RUNTIME_TABLES.idempotencyKey,
   sendResult: RUNTIME_TABLES.sendResult,
+  rateLimit: RUNTIME_TABLES.rateLimit,
 });
 
 /** The system tables of `deployable`.  Without a deployable (a schema-only
@@ -106,6 +108,7 @@ export function systemTablesOf(
       seed: "__seed",
       idempotencyKey: "__idempotency_key",
       sendResult: "__send_result",
+      rateLimit: "__rate_limit",
     });
   }
   return FROZEN_SYSTEM_TABLES;
