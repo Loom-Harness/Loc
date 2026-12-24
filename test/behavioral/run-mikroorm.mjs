@@ -259,7 +259,7 @@ export async function run() {
   const results = await runTests(cases);
   // RS-9 — appended AFTER the tier so the probes never shift the ordinals the
   // golden aligns on, and so a failing tier is diagnosed on its own requests.
-  await __frameworkProbes(dispatch, { auth: ${J(!!hasAuth)}, files: ${J(!!mountsFiles)} });
+  await __frameworkProbes(dispatch, { auth: ${J(!!hasAuth)}, files: ${J(!!mountsFiles)}, filesBase: "/api" });
   // M-T9.28 — the authorization ladder, on the cases that declare one.  Runs
   // last and off the RECORDER (see __authzLadder) so it neither shifts wire
   // ordinals nor perturbs the tier it follows.
@@ -312,7 +312,7 @@ async function runCase(c) {
     // dev stub or OIDC)?  A frontend's `auth: ui` rides its target's.
     // Drives the anonymous `/api/auth/me` probe — see __frameworkProbes.
     const hasAuth = /\n\s*auth:\s*required\b/.test(c.source);
-    // Does this deployable mount the root /files pair (M-T6.39)?  Drives the
+    // Does this deployable mount the /files pair (M-T6.39)?  Drives the
     // absent-file probe — see __frameworkProbes.
     const mountsFiles = mountsFileRoutes(c.source);
     const oidcEnv =

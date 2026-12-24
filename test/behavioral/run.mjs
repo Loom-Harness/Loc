@@ -300,7 +300,7 @@ export async function run() {
     for (const r of await runTests(cases)) out.push({ tier: "api", ...r });
     // RS-9 — appended AFTER the tier so the probes never shift the ordinals the
     // golden aligns on, and so a failing tier is diagnosed on its own requests.
-    await __frameworkProbes(dispatch, { auth: ${J(authMode !== "none")}, files: ${J(!!mountsFiles)} });
+    await __frameworkProbes(dispatch, { auth: ${J(authMode !== "none")}, files: ${J(!!mountsFiles)}, filesBase: "/api" });
     // The asserting probes (the two-writer probe) settle like the tier's own tests.
     for (const r of __probeResults) out.push(r);
     // M-T9.28 / M-T9.11 — the authorization ladder, on the cases that declare
@@ -473,7 +473,7 @@ async function runCase(c) {
         : "none";
     const bearerToken = authMode === "oidc" ? oidc?.token ?? null : null;
     const unauthorizedToken = authMode === "oidc" ? oidc?.unauthorizedToken ?? null : null;
-    // Does this deployable mount the root /files pair (M-T6.39)?  Drives the
+    // Does this deployable mount the /files pair (M-T6.39)?  Drives the
     // absent-file probe — see __frameworkProbes.  Same shared source predicate
     // the four cross-backend legs use, so the ORACLE and the legs comparing
     // against its golden cannot disagree about whether the probe fired.

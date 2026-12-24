@@ -92,7 +92,7 @@ const TS_SYM = {
   principalScope: tsNamed(NODE_MODULES.store, "principalScope"),
   TenantScope: tsNamed(NODE_MODULES.store, "TenantScope"),
   tenantScope: tsNamed(NODE_MODULES.store, "tenantScope"),
-  assertAttachable: tsNamed(NODE_MODULES.filesStore, "assertAttachable"),
+  admitFiles: tsNamed(NODE_MODULES.filesStore, "admitFiles"),
   openTimers: tsNamed(NODE_MODULES.timerStore, "openTimers"),
   startTimerScheduler: tsNamed(NODE_MODULES.scheduler, "startTimerScheduler"),
   channelPublishTee: tsNamed(NODE_MODULES.channels, "channelPublishTee"),
