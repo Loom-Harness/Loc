@@ -438,6 +438,9 @@ touches those objects. The key is not a secret.
 | download a key no row holds | the caller uploaded it, in the same tenant |
 | save a row naming a new key | the key is from the caller's tenant, the caller could download it now, and the object exists (else 422) |
 
+Any other download answers 404, also where the row itself would answer 403: several
+rows can hold one key, and a 404 tells nothing about any of them.
+
 A download answers the stored bytes under the media type recorded at the upload.
 `answerBytes` (`platform/wire.ts`) sets every header, the same for each file:
 
