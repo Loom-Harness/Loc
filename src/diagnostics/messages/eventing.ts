@@ -244,6 +244,14 @@ export const messages = {
     (p.why === "stream"
       ? `An event-sourced workflow keys its event stream by it, so it must declare exactly one id-shaped field.`
       : `A workflow with event consumers must declare exactly one id-shaped field.`),
+  "loom.event-key-optional": (p: {
+    owner: unknown;
+    label: unknown;
+    value: unknown;
+    key: unknown;
+  }) =>
+    `${p.owner} ${p.label} finds its row by '${p.value}', which may be absent, and '${p.key}' keys every row. ` +
+    "Make the event's field required, or add a second event that carries it.",
   "loom.correlation-type-mismatch": (p: {
     name: unknown;
     label: unknown;

@@ -36,6 +36,7 @@ import { validateDomainServices } from "./checks/domain-service-checks.js";
 import { validateE2ECallShapes } from "./checks/e2e-call-shape-checks.js";
 import { validateElixirMatchStatements } from "./checks/elixir-match-stmt-checks.js";
 import { validateEntityPartParams } from "./checks/entity-part-param-checks.js";
+import { validateEventKeys } from "./checks/event-key-checks.js";
 import { validateEventDefaults, validateEventStreamReads } from "./checks/event-stream-checks.js";
 import { validateExistsQuantifiers } from "./checks/exists-checks.js";
 import { validateFrozenTargets } from "./checks/frozen-target-checks.js";
@@ -491,6 +492,7 @@ function validateLoomModelIn(
   }
   // Per-context checks apply uniformly whether the context is
   // bundled in a system's modules or sits at the top level.
+  validateEventKeys(loom, diags);
   const contexts = [...allContexts(loom)];
   for (const c of contexts) {
     validateQueryableWheres(c, diags);
