@@ -35,7 +35,7 @@ describe("realtime SSE wire — Hono (delivery: broadcast)", () => {
       "export function realtimeTee(inner: DomainEventDispatcher): DomainEventDispatcher {",
     );
     expect(rt).toContain('import { streamSSE } from "hono/streaming";');
-    expect(rt).toContain("stream.writeSSE({ data: realtimeWire(event), event: event.type })");
+    expect(rt).toContain("sseEvent(stream, event.type, frameWire(event));");
     expect(rt).toContain('await stream.writeSSE({ data: "", event: "ping" });');
   });
 
@@ -363,8 +363,9 @@ language Domain { term Visit { plural: Visits } }
   it("drops `internal` and masked fields from every frame", async () => {
     const files = await generateBackendFromSource(source, "node");
     const rt = files.get("host/realtime.ts") ?? "";
-    expect(rt).toContain('VisitNoted: ["notes","ref"],');
-    expect(rt).toContain("data: realtimeWire(event)");
-    expect(rt).not.toContain("data: JSON.stringify(event)");
+    expect(files.get("host/realtime.wire.ts") ?? "").toContain('VisitNoted: ["notes","ref"],');
+    expect(rt).toContain("sseEvent(stream, event.type, frameWire(event));");
+    // Only the pings write to the stream past the serializer.
+    expect(rt.match(/writeSSE\(/g)).toHaveLength(1);
   });
 });

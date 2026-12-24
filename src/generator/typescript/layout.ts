@@ -55,6 +55,7 @@ export const NODE_FILES = {
   queryProjectionWires: "host/query-projections.wire.ts",
   channels: "host/channels.ts",
   realtime: "host/realtime.ts",
+  realtimeWire: "host/realtime.wire.ts",
   purgeTenant: "host/purge-tenant.ts",
   purgeAudit: "host/purge-audit.ts",
   closedOrgDelivery: "host/closed-orgs.ts",

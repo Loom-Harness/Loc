@@ -2062,7 +2062,10 @@ export function generateTypeScriptForContexts(
       system.sys,
       !!noticeBackplane(channelBindings, system.deployable.name),
     );
-    if (realtimeFile) out.set(NODE_FILES.realtime, realtimeFile);
+    if (realtimeFile) {
+      out.set(NODE_FILES.realtime, realtimeFile.routes);
+      out.set(NODE_FILES.realtimeWire, realtimeFile.frames);
+    }
   }
 
   // Adapter dispatch context — routes-file emission routes through the
