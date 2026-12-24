@@ -209,7 +209,7 @@ const ACTION_CASES: { target: string; disabled: string; ungated: RegExp }[] = [
   {
     target: "flutter",
     disabled:
-      "onPressed: opBlocked ? null : () async { final res = await (() async { try { return await http.post(",
+      "onPressed: opBlocked ? null : () async { final response = await (() async { try { return await http.post(",
     ungated: /canArchive|can_archive/,
   },
 ];
@@ -238,10 +238,10 @@ describe("a `when`-gated `Action` button disables on its can_<op> probe", () => 
 describe("vue: an `Action` over an async record binds its hooks to a getter id", () => {
   it("hoists the op + probe hooks with a getter, read by toValue at run time", async () => {
     const files = await generateSystemFiles(withPlurals(ACTION_MODEL("vue")));
-    const page = [...files.entries()].find(([p]) => p.endsWith("pages/task_view.vue"))?.[1];
+    const page = [...files.entries()].find(([p]) => p.endsWith("pages/task-view.vue"))?.[1];
     const api = [...files.entries()].find(([p]) => p.endsWith("src/api/task.ts"))?.[1];
-    expect(page).toContain('reactive(useCompleteTask(() => taskById.data?.id ?? ""))');
-    expect(page).toContain('reactive(useCanCompleteTask(() => taskById.data?.id ?? ""))');
+    expect(page).toContain('reactive(useCompleteTask(() => task.data?.id ?? ""))');
+    expect(page).toContain('reactive(useCanCompleteTask(() => task.data?.id ?? ""))');
     expect(api).toContain("export function useCompleteTask(id: MaybeRefOrGetter<string>)");
     expect(api).toContain("api.post(`/tasks/${pathSegment(toValue(id))}/complete`");
     expect(api).toContain('queryKey: computed(() => ["tasks", toValue(id), "can", "complete"])');
