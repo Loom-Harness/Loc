@@ -17,10 +17,12 @@ import {
   memberAccess,
   namedType,
   nameRef,
+  not,
   param,
   primType,
   query,
   queryHandler,
+  requiresStmt,
   returnStmt,
   thisRef,
 } from "../api/factories.js";
@@ -37,6 +39,7 @@ const SEARCH_FIELD = "q";
  *    criterion SearchOrgsMatch(q: string) of Org =
  *      this.name.toLower().contains(q.toLower()) || …
  *    queryHandler SearchOrgs(query: SearchOrgs): Org paged {
+ *      requires !currentUser.isSystem
  *      let result = Org.all(SearchOrgsMatch(query.q ?? ""))
  *      return result
  *    }
@@ -85,7 +88,12 @@ export function writeRegistrySearch(agg: Aggregate): void {
     name,
     [param("query", namedType(name))],
     namedType(agg.name, { paged: true }),
-    [letStmt("result", read), returnStmt(nameRef("result"))],
+    [
+      // Any signed-in caller; which orgs the caller sees is the registry's read rules.
+      requiresStmt(not(memberAccess(nameRef("currentUser"), "isSystem"))),
+      letStmt("result", read),
+      returnStmt(nameRef("result")),
+    ],
   );
   for (const node of [record, criterion, handler]) {
     Object.assign(node, {
