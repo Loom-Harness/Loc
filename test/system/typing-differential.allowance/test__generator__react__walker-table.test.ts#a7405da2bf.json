@@ -1,3 +1,0 @@
-{
-  "test/generator/react/walker-table.test.ts#a7405da2bf :: ir-differs": {"n": 3, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
-}

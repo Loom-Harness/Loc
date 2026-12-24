@@ -1,0 +1,3 @@
+{
+  "test/generator/angular/x-id-select.test.ts#7fcb564d1b :: ir-differs": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
+}

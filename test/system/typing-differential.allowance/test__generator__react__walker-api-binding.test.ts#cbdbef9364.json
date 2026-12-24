@@ -1,0 +1,3 @@
+{
+  "test/generator/react/walker-api-binding.test.ts#cbdbef9364 :: ir-differs": {"n": 3, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
+}

@@ -1,0 +1,3 @@
+{
+  "test/generator/message-clause.test.ts#007ae50c55 :: ir-differs": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
+}

@@ -1,3 +1,0 @@
-{
-  "test/generator/flutter/stateful-component.test.ts#56080197a4 :: ir-differs": {"n": 6, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
-}

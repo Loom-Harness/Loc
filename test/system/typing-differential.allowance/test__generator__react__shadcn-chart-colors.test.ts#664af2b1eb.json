@@ -1,0 +1,3 @@
+{
+  "test/generator/react/shadcn-chart-colors.test.ts#664af2b1eb :: ir-differs": {"n": 3, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
+}
