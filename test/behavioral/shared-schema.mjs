@@ -137,11 +137,22 @@ function fingerprintTable(line) {
   return m?.[1];
 }
 
-/** `expected` without the node-only tables `actual` has no line
- *  for at all: a frozen schema that creates the table must still match it. */
-export function withoutNodeOnlyTables(expected, actual) {
+/** Whether a fingerprint line is a foreign key from one context's schema into
+ *  another's.  Node's migrations declare it, while a frozen backend keeps an
+ *  id-only column (docs/migrations.md, "Cross-context references"). */
+function isCrossContextForeignKey(line) {
+  const m = /^constraint (?:([^.\s]+)\.)?\S+ \S+ FOREIGN KEY \([^)]*\) REFERENCES (?:([^.\s(]+)\.)?/.exec(line);
+  return m !== null && m[1] !== m[2];
+}
+
+/** `expected` without what only node's schema has: the node-only tables
+ *  `actual` has no line for at all (a frozen schema that creates the table must
+ *  still match it), and the cross-context foreign keys `actual` lacks. */
+export function withoutNodeOnlyParts(expected, actual) {
+  const actualLines = new Set(actual);
   const actualTables = new Set(actual.map(fingerprintTable));
   return expected.filter((l) => {
+    if (isCrossContextForeignKey(l)) return actualLines.has(l);
     const t = fingerprintTable(l);
     return !(NODE_ONLY_TABLES.includes(t) && !actualTables.has(t));
   });
