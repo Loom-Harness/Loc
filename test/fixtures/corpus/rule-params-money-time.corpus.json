@@ -1,0 +1,6 @@
+{
+  "//": "The frozen backends echo these values in their own spellings and are not held to this golden.",
+  "title": "a NAMED rule reading a `money` and a `datetime` value — its wire `params` spell each as every other answer does",
+  "doc": "language",
+  "backends": ["node"]
+}
