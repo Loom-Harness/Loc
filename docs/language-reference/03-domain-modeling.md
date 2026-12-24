@@ -86,7 +86,7 @@ end
 ```
 ::: end
 
-**Optimistic concurrency is opt-in.** An aggregate that applies `is optimisticallyConcurrent` gets `rowVersion: int token = 1`: its table carries `row_version INTEGER NOT NULL DEFAULT 1`, every save is a guarded `UPDATE … WHERE id = $1 AND row_version = $2`, and a stale write answers **409**. The `rowVersion` field rides the wire as a `token` (read and echoed back as `If-Match`). Without the capability the last write wins. `version` is an ordinary field name. A non-`int` `rowVersion`, or another spelling that snake-cases to `row_version`, collides (`loom.version-field-collision`); a plain `rowVersion: int` — what `unfold` ejects — is accepted as the counter itself. See [`../capabilities.md`](../capabilities.md).
+**Optimistic concurrency is opt-in.** An aggregate that applies `is optimisticallyConcurrent` gets `rowVersion: int token = 1`: its table carries `row_version INTEGER NOT NULL DEFAULT 1`, every save is a guarded `UPDATE … WHERE id = $1 AND row_version = $2`, and a stale write answers **409**. The `rowVersion` field rides the wire as a `token` (read and echoed back as `If-Match`). Without the capability the last write wins, except over a delete: a row deleted since it was loaded stays deleted, and the save answers **404** (**409** with the capability). `version` is an ordinary field name. A non-`int` `rowVersion`, or another spelling that snake-cases to `row_version`, collides (`loom.version-field-collision`); a plain `rowVersion: int` — what `unfold` ejects — is accepted as the counter itself. See [`../capabilities.md`](../capabilities.md).
 
 A `shape: document` aggregate keeps the same repository surface over a blob table:
 

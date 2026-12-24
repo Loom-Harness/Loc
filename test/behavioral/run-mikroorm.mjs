@@ -45,6 +45,7 @@ import { copyHatches, writeCaseSource } from "./case-source.mjs";
 import { optInTestReset, stopServer, waitForPort, waitForPortFree } from "./proc.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
 import { reportChecks, runMikroDeadLetterChecks } from "./dead-letters-mikroorm.mjs";
+import { runSaveAfterDeleteChecksOnPostgres } from "./save-after-delete.mjs";
 import { makeCaseLoop } from "./case-loop.mjs";
 import { makeWireGate, recorderPreamble } from "./wire-differential.mjs";
 import { startMockIssuer } from "./oidc-mock.mjs";
@@ -486,6 +487,14 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("dead-letters"))) {
   deadLettersBad = !reportChecks(await runMikroDeadLetterChecks(DATABASE_URL, PORT));
 }
 
+// A deleted row stays deleted when a save races the delete (save-after-delete.mjs),
+// on both adapters: the race needs the real Postgres this leg has.
+let deletesBad = false;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("save-after-delete"))) {
+  process.stdout.write("\n▶ save-after-delete  [drizzle and mikroorm]\n");
+  deletesBad = !reportChecks(await runSaveAfterDeleteChecksOnPostgres({ databaseUrl: DATABASE_URL }));
+}
+
 const wireBad = await wire.finish();
 
 // The operator jobs (ops-jobs.mjs), on both adapters: this leg has the Postgres
@@ -515,4 +524,4 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("db-migrate"))) {
 }
 
 const failed = loop.finish(wireBad);
-process.exit(failed || deadLettersBad || jobsFailed || migrateFailed ? 1 : 0);
+process.exit(failed || deadLettersBad || deletesBad || jobsFailed || migrateFailed ? 1 : 0);
