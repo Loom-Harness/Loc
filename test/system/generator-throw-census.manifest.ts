@@ -1744,15 +1744,15 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "`emit.ts` registers a dispatch entry in `sentRecords` for every start `reachedWorkflowStarts` lists, and that list holds every served route's `routedStart`, so a route reaching a start always finds its entry.",
   },
-  "src/platform/hono/shared/explicit-handlers-builder.ts#contextDispatchBlocks": {
+  "src/platform/hono/shared/explicit-handlers/dispatch-files.ts#contextDispatchBlocks": {
     invariant:
       "`dispatchedHandlers` keeps exactly the handlers `emitRouteHandler` splices a dispatch entry out of (a non-extern, non-paged, non-expected-failure catcher of its record), so the entry is always emitted; a handler without one would be a bus entry the bus cannot call, which this check turns into a build failure instead of a silent gap.",
   },
-  "src/platform/hono/shared/explicit-handlers-builder.ts#emitPagedRunHandler": {
+  "src/platform/hono/shared/explicit-handlers/route.ts#emitPagedRunHandler": {
     invariant:
       "The aggregate is the one the handler's own `X.history(id)` statement names, which lowering resolved in this context; no .ddd input reaches it.",
   },
-  "src/platform/hono/shared/explicit-handlers-builder.ts#emitPagedRunHandler$2": {
+  "src/platform/hono/shared/explicit-handlers/route.ts#emitPagedRunHandler$2": {
     invariant:
       "The paged route is emitted only for a handler `routedPagedRun` names, which is either a row read — an event stream or an audit trail (rendered above the throw) — or a paged run; no .ddd input reaches it.",
   },
