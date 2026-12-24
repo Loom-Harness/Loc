@@ -135,7 +135,7 @@ const CEILINGS: Record<string, number> = {
   // `Math.*Exact` overflow guards (#3533, #4594, #3585) — per-site predicates in
   // emitted JPQL / service code that compile cleanly when missing.
   java: 470,
-  python: 218,
+  python: 211,
   react: 1600,
   svelte: 119,
   typescript: 1600, // the node pins for numeric criterion binding, run-method local renames and post-save version advance assert the emitted TS (the generated-project tsc leg is their runtime proof)
