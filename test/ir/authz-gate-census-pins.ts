@@ -270,6 +270,21 @@ export const R = {
     "tenancy statement the emitted-source census cannot prove for this surface (an event-stream " +
     "read, or a read across tenants by design); the fixture's own `test e2e` asserts what each " +
     "tenant sees and may write",
+  /** COVERED (by the fixtures).  The `membership using` entry writes
+   *  `requires false` on its two workflows, whose instances have no org: every
+   *  caller is refused, so there is no admitted side.  The 403 is asserted by
+   *  the `test e2e` of `tenant-membership`, `effective-permissions` and
+   *  `registry-founded`. */
+  macroClosedGate:
+    "`requires false`, written by the `membership using` entry on a workflow whose instances " +
+    "have no org: every caller is refused, asserted by the `test e2e` of `tenant-membership`, " +
+    "`effective-permissions` and `registry-founded`",
+  /** UNREACHABLE (harness identity).  `requires !currentUser.isSystem` refuses
+   *  only the system principal, which no HTTP request carries, and the
+   *  anonymous caller, which the dev stub does not have. */
+  signedInGate:
+    "signed-in gate (`!currentUser.isSystem`): no HTTP caller of the dev stub can be refused by " +
+    "it; that the route is not anonymous is asserted by `test/macro/tenant-membership.test.ts`",
   contradictoryGates:
     "the surface's own `requires` and a gate its body meets name different roles, so no principal " +
     "passes it and none can seed a ladder; the fixture's own `test e2e` drives the refused arm",

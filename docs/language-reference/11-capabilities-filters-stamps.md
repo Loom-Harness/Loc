@@ -367,7 +367,7 @@ Two join points stand at the response instead of the save. `onRead` fires for ea
 ```ddd
 context Wards is disclosureAudited has handlers {
   policy { read AuditEntry requires currentUser.role == auditor }
-  aggregate Patient is optimisticallyConcurrent, has crud { name: string sensitive(pii) mask unless currentUser.role == medic }
+  aggregate Patient is optimisticallyConcurrent, has crud { name: string sensitive(pii) of this mask unless currentUser.role == medic }
   aggregate Doctor is optimisticallyConcurrent, has crud { name: string }
   aggregate Visit is readAudited, optimisticallyConcurrent has crud {
     patient: Patient id
@@ -404,7 +404,7 @@ observe onDisclose {
 
 **Reach.** One declared on a context, or brought by a capability the context takes, reaches every shape the context serves: aggregates, projections and workflow instances. One on an aggregate reaches that aggregate's rows wherever they are served, a projection that joins it in another context included, and an abstract base hands its own to every concrete. The same observer reached both ways runs once. The built-in stores fire none, so reading the trail adds nothing to it. A row that sums up many (`group by`, `count()`) is no row of the shape and fires no `onRead`.
 
-**Whose data.** A disclosure names a person, not only a row. A tagged field written `of <field>` belongs to the row that `X id` field names. Unwritten, it belongs to its own row, but only where that row references no other: `Visit.notes` above could be about the patient or the doctor, so leaving `of patient` out is an error.
+**Whose data.** A disclosure names a person, not only a row. Each tagged field says whose data it is, `of <reference>` or `of this` ([`sensitive(...)`](03-domain-modeling.md#sensitive)): `Visit.notes` above could be about the patient or the doctor, so it says `of patient`.
 
 Validation, besides the body rules above:
 
@@ -412,7 +412,6 @@ Validation, besides the body rules above:
 - a tag list stands after `onDisclose` alone → `loom.observe-tags-misplaced`, and names declared tags → `loom.sensitive-tag-unknown`;
 - the body reads no `this`, field or `persisted`, and no subject outside `onDisclose` → `loom.observe-read-body`;
 - `of <field>` names an `X id` field of the same row → `loom.disclosure-subject-field`;
-- a field an observer would record has a data subject → `loom.disclosure-subject-unresolved`;
 - it leaves in a row that can be named, so neither in a grouped projection nor as a value of its own in a handler's answer, `exposed(…)` or not → `loom.disclosure-unnamed`.
 
 ## `appendOnly` — rows written once

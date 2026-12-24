@@ -98,7 +98,7 @@ describe("cache plan", () => {
       .replace("subdomain Core {", "subdomain Core {\n    sensitivity { pii }")
       .replace(
         "code: string",
-        "code: string sensitive(pii) mask unless currentUser.role == manager",
+        "code: string sensitive(pii) of this mask unless currentUser.role == manager",
       );
     expect((await recorded(context))[0]).toEqual(["Plan"]);
   });

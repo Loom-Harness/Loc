@@ -321,20 +321,24 @@ export function field(
     provenanced?: boolean;
     access?: FieldAccess;
     default?: Expression;
-    /** The classification tags of `sensitive(<tags…>)`. */
-    sensitive?: readonly string[];
+    /** `sensitive(<tags…>) of <subject>`: the classification tags, and the
+     *  reference that names whose data it is, or `this` for the row itself. */
+    sensitive?: { readonly tags: readonly string[]; readonly of: string };
     /** The `mask unless <expr>` read mask. */
     maskUnless?: Expression;
   } = {},
 ): Property {
   const origin = currentOrigin();
-  const sensitivity: SensitivityClause | undefined =
-    opts.sensitive && opts.sensitive.length > 0
-      ? tag(
-          mkAst<SensitivityClause>({ $type: "SensitivityClause", tags: [...opts.sensitive] }),
-          origin,
-        )
-      : undefined;
+  const sensitivity: SensitivityClause | undefined = opts.sensitive
+    ? tag(
+        mkAst<SensitivityClause>({
+          $type: "SensitivityClause",
+          tags: [...opts.sensitive.tags],
+          subject: opts.sensitive.of,
+        }),
+        origin,
+      )
+    : undefined;
   const prop: Property = tag(
     mkProperty({
       $type: "Property",
@@ -986,6 +990,8 @@ export function queryProjection(
   source: { aggregate: string; alias: string; where: Expression; ignoring: string[] },
   joins: Array<{ aggregate: string; alias: string; on: Expression }>,
   selects: Array<{ field: string; expr: Expression }>,
+  /** The header `requires` gate. */
+  gate?: Expression,
 ): Projection & ContextMember {
   const origin = currentOrigin();
   const selectNodes = selects.map((s) =>
@@ -1016,9 +1022,11 @@ export function queryProjection(
       source: linkableRef<ProjectionSource>(source.aggregate) as Projection["source"],
       sourceAlias: source.alias,
       filter: source.where,
+      ...(gate ? { gate } : {}),
     }),
     origin,
   );
+  if (gate) setContainer(gate, node, "gate");
   members.forEach((m, i) => {
     setContainer(m, node, "members", i);
   });
@@ -2314,6 +2322,8 @@ export function criterionDecl(
 export function workflowDecl(
   name: string,
   members: (Property | WorkflowCreateDecl)[],
+  /** The header `requires`, which gates the instance reads. */
+  gate?: Expression,
 ): Workflow & ContextMember {
   const origin = currentOrigin();
   const node: Workflow = tag(
@@ -2324,9 +2334,11 @@ export function workflowDecl(
       eventSourced: false,
       transactional: false,
       members,
+      ...(gate ? { gate } : {}),
     }),
     origin,
   );
+  if (gate) setContainer(gate, node, "gate");
   members.forEach((m, i) => {
     setContainer(m, node, "members", i);
   });
