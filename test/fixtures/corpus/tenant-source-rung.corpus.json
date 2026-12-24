@@ -78,8 +78,8 @@
       "why": "bare `null` literals (the membership erase operation's `email := null`, one synthesised beside it, and the invite's `email != null` precondition): the pass types them never?, the IR's untyped null literal carries the string placeholder"
     },
     "unknown{no-rule}": {
-      "n": 4,
-      "why": "the 4 seed rows: the pass has no rule for a seed row",
+      "n": 5,
+      "why": "the 5 seed rows: the pass has no rule for a seed row",
       "issue": "#6425"
     }
   }
