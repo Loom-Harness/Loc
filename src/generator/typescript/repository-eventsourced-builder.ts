@@ -23,7 +23,7 @@ import { stampImportLine, stampInsertCall } from "./emit/audit-stamp.js";
 import { drizzleEventStreamMethod, eventStreamMasked } from "./event-stream-read.js";
 import { eventLogRunMethods } from "./in-memory-run.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
-import { markedWrites, markLoaded, saveOpening, storedRow } from "./marked-rows.js";
+import { markedWrites, markLoaded, saveOpening, storedRowType } from "./marked-rows.js";
 import { ownHandle } from "./own-handle.js";
 import { renderTsExpr, renderTsType } from "./render-expr.js";
 import {
@@ -103,7 +103,7 @@ export function buildEventSourcedRepositoryFile(
   // fact's tenancy restrictions, lowered over the log's metadata columns.
   // Every load is scoped by the generated `<agg>StreamScope` helper
   // (`db/read-scopes.ts`), rendered from the fact's tenancy restrictions.
-  const tenancy = streamTenancyFor(agg, ctx.aggregates);
+  const tenancy = streamTenancyFor(agg, ctx.aggregates, { split: true });
   // With a durable channel in the context, the append and the outbox capture
   // share one transaction.  The capture runs in the STREAM's tenant frame, as
   // the dispatch does, so the outbox envelope carries the stream's tenant.
@@ -146,7 +146,7 @@ export function buildEventSourcedRepositoryFile(
     `    this.events = events;`,
     `  }`,
     "",
-    `  async findById(id: ${idVar}): Promise<${storedRow(agg, ctx)} | null> {`,
+    `  async findById(id: ${idVar}): Promise<${storedRowType(agg, ctx)} | null> {`,
     `    const rows = await this.db`,
     `      .select()`,
     `      .from(schema.${table})`,
@@ -175,9 +175,9 @@ export function buildEventSourcedRepositoryFile(
     // narrower than the read scope (F2-ADP-5); a bare load otherwise.
     ...blobGetByIdLines(agg, ctx, idVar),
     "",
-    `  async findManyByIds(ids: ${idVar}[]): Promise<${storedRow(agg, ctx)}[]> {`,
+    `  async findManyByIds(ids: ${idVar}[]): Promise<${storedRowType(agg, ctx)}[]> {`,
     `    if (ids.length === 0) return [];`,
-    `    const out: ${storedRow(agg, ctx)}[] = [];`,
+    `    const out: ${storedRowType(agg, ctx)}[] = [];`,
     `    for (const id of ids) {`,
     `      const found = await this.findById(id);`,
     `      if (found) out.push(found);`,
@@ -186,7 +186,7 @@ export function buildEventSourcedRepositoryFile(
     `  }`,
     "",
     // The unbounded list read: every stream of this aggregate, folded.
-    `  async findAll(): Promise<${storedRow(agg, ctx)}[]> {`,
+    `  async findAll(): Promise<${storedRowType(agg, ctx)}[]> {`,
     `    return this._loadAll();`,
     `  }`,
     "",
@@ -284,7 +284,7 @@ export function buildEventSourcedRepositoryFile(
           // A find whose `ignoring` drops the tenancy restriction passes its
           // own scope — `null` when it drops all of it (an explicit
           // `undefined` would re-trigger the default).
-          `  private async _loadAll(${scoped ? `scope: ReturnType<typeof ${drizzleStreamScopeRef(agg)}> | null = ${streamScope} ?? null` : ""}): Promise<${storedRow(agg, ctx)}[]> {`,
+          `  private async _loadAll(${scoped ? `scope: ReturnType<typeof ${drizzleStreamScopeRef(agg)}> | null = ${streamScope} ?? null` : ""}): Promise<${storedRowType(agg, ctx)}[]> {`,
           `    const rows = await this.db`,
           `      .select()`,
           `      .from(schema.${table})`,
@@ -304,7 +304,7 @@ export function buildEventSourcedRepositoryFile(
           `  }`,
         ]
       : [
-          `  private async _loadAll(): Promise<${storedRow(agg, ctx)}[]> {`,
+          `  private async _loadAll(): Promise<${storedRowType(agg, ctx)}[]> {`,
           `    const rows = await this.db`,
           `      .select()`,
           `      .from(schema.${table})`,
@@ -435,7 +435,7 @@ function eventSourcedFindMethod(
   const pred = findPredicate(agg, find, ctx);
   const isArray = find.returnType.kind === "array";
   const isOptional = find.returnType.kind === "optional";
-  const stored = storedRow(agg, ctx);
+  const stored = storedRowType(agg, ctx);
   const ret = isArray ? `${stored}[]` : isOptional ? `${stored} | null` : stored;
   const selector = isArray
     ? pred
@@ -456,7 +456,7 @@ function eventSourcedFindMethod(
     );
     const L = inMemoryPagedLocals(find.params);
     return lines(
-      `  async ${find.name}(${pagedAll}): Promise<${pagedReturnType(storedRow(agg, ctx))}> {`,
+      `  async ${find.name}(${pagedAll}): Promise<${pagedReturnType(storedRowType(agg, ctx))}> {`,
       `    const all = ${load};`,
       `    const ${L.matched} = ${pred ? `all.filter(${pred})` : "all"};`,
       ...inMemoryPagedTailLines(agg, L, find),

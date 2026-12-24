@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { ACCESS_REASON_HEADER, CURRENT_TENANT_HEADER } from "../../src/util/principal.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
@@ -25,15 +26,6 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const ROOTS = ["src/generator", "src/platform"].map((r) => path.join(repoRoot, r));
-
-function sourceFiles(dir: string, out: string[] = []): string[] {
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) sourceFiles(full, out);
-    else if (/\.[cm]?tsx?$/.test(entry.name)) out.push(full);
-  }
-  return out;
-}
 
 /** String / template-literal fragments of one source text that spell the header. */
 function literalSpellings(
@@ -61,10 +53,10 @@ function literalSpellings(
 }
 
 describe("current-tenant header census", () => {
-  const files = ROOTS.flatMap((r) => sourceFiles(r));
+  const files = ROOTS.flatMap((r) => liveSourceFiles(r));
 
   it("scans the emitters (guard against a vacuous pass)", () => {
-    expectReach("emitter source files", files.length, 500);
+    expectReach("emitter source files", files.length, 380);
   });
 
   it("the scanner flags a literal and ignores comments and identifiers", () => {
@@ -112,7 +104,7 @@ describe("api clients forward the tenant switch alongside the credential", () =>
 });
 
 describe("the access-reason header has one spelling", () => {
-  const files = ROOTS.flatMap((r) => sourceFiles(r));
+  const files = ROOTS.flatMap((r) => liveSourceFiles(r));
 
   it("no emitter hand-spells the header; all read ACCESS_REASON_HEADER", () => {
     const offenders = files.flatMap((f) =>
@@ -139,10 +131,10 @@ describe("one word, tenant", () => {
     // The refusals of the switch gate and the claim stamp (docs/target-language.md
     // section 8).  An author's own `Organization` never comes from a literal here.
     const files = [
-      ...ROOTS.flatMap((r) => sourceFiles(r)),
+      ...ROOTS.flatMap((r) => liveSourceFiles(r)),
       path.join(repoRoot, "src/ir/util/principal-stamp.ts"),
     ];
-    expectReach("emitter source files", files.length, 500);
+    expectReach("emitter source files", files.length, 380);
     const hits = files.flatMap((f) =>
       literalSpellings(f, fs.readFileSync(f, "utf8"), "organization").map(
         (line) => `${path.relative(repoRoot, f)}:${line}`,

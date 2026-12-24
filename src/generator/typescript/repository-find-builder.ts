@@ -38,7 +38,7 @@ import { refuseOutOfVocabulary } from "../_expr/target.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES, tsTableConst } from "../_symbols/plan.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
-import { storedRow } from "./marked-rows.js";
+import { storedRowType } from "./marked-rows.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "./paged-locals.js";
 import { renderTsType } from "./render-expr.js";
 import { associationMapLines, associationsOf } from "./repository-associations-builder.js";
@@ -348,7 +348,7 @@ export function findManyByIdsMethod(
     associationsOf(agg).length > 0 ||
     valueCollectionsFor(agg).length > 0;
   return lines(
-    `  async findManyByIds(ids: ${TT.Ids}.${agg.name}Id[]): Promise<${storedRow(agg, ctx)}[]> {`,
+    `  async findManyByIds(ids: ${TT.Ids}.${agg.name}Id[]): Promise<${storedRowType(agg, ctx)}[]> {`,
     `    if (ids.length === 0) return [];`,
     `    const rootRows = ${rootRowsOf(`this.db.select().from(schema.${tableName}).where(${rootWhere}).orderBy(${drizzleOrderBy(tableName)})`, "this.db", actorTenant)};`,
     `    if (rootRows.length === 0) return [];`,
@@ -374,7 +374,7 @@ export function findByIdMethod(
   // without duplicating the body across both variants.
   const body = txCallbackBody(agg, ctx, filterPred, actorTenant);
   return lines(
-    `  async findById(id: ${TT.Ids}.${agg.name}Id): Promise<${storedRow(agg, ctx)} | null> {`,
+    `  async findById(id: ${TT.Ids}.${agg.name}Id): Promise<${storedRowType(agg, ctx)} | null> {`,
     emitTrace
       ? [
           // Trace-on: wrap the existing call in try/catch + the three
@@ -501,7 +501,7 @@ export function findQueryMethod(
     const pagedAll = (usesUser ? [...pagedParams, `currentUser: ${TT.User}`] : pagedParams).join(
       ", ",
     );
-    const ret = `{ items: ${storedRow(agg, ctx)}[]; page: number; pageSize: number; total: number; totalPages: number }`;
+    const ret = `{ items: ${storedRowType(agg, ctx)}[]; page: number; pageSize: number; total: number; totalPages: number }`;
     // Server-side sort (M-T2.6): a whitelist maps each accepted `sort` key to
     // its root-table column; an unknown key falls back to `id` (the stable
     // default order).  The route's zod enum rejects out-of-whitelist keys at
@@ -592,7 +592,7 @@ export function findQueryMethod(
       findParamBindings(find.params),
     );
     return lines(
-      `  async ${find.name}(${params}): Promise<${storedRow(agg, ctx)}[]> {`,
+      `  async ${find.name}(${params}): Promise<${storedRowType(agg, ctx)}[]> {`,
       `    const ${L.rootRows} = ${rootRowsOf(`this.db.select().from(schema.${tableName})${whereClause}.orderBy(${drizzleOrderBy(tableName, find.defaultSort, undefined, agg)})`, "this.db", actorTenant)};`,
       `    if (${L.rootRows}.length === 0) {`,
       `      ${renderHonoStoreLogCall("findExecuted", `aggregate: "${agg.name}", find: "${find.name}", rows: 0`)}`,
@@ -631,8 +631,8 @@ export function findQueryMethod(
   );
   return lines(
     optional
-      ? `  async ${find.name}(${params}): Promise<${storedRow(agg, ctx)} | null> {`
-      : `  async ${find.name}(${params}): Promise<${storedRow(agg, ctx)}> {`,
+      ? `  async ${find.name}(${params}): Promise<${storedRowType(agg, ctx)} | null> {`
+      : `  async ${find.name}(${params}): Promise<${storedRowType(agg, ctx)}> {`,
     `    const ${L.rootRows} = ${rootRowsOf(`this.db.select().from(schema.${tableName})${whereClause}.orderBy(${drizzleOrderBy(tableName, find.defaultSort, undefined, agg)}).limit(1)`, "this.db", actorTenant)};`,
     optional
       ? [
@@ -775,7 +775,7 @@ export function runMethod(
   const bindsPrincipal = exprUsesCurrentUser(retrieval.where);
   const claim = claimsReadRows(agg) ? `.for("update", { skipLocked: true })` : "";
   return lines(
-    `  async ${methodName}(${params}): Promise<${storedRow(agg, ctx)}[]> {`,
+    `  async ${methodName}(${params}): Promise<${storedRowType(agg, ctx)}[]> {`,
     bindsPrincipal && `    const ${L.currentUser} = requireCurrentUser();`,
     // `page` is optional — apply limit / offset only when supplied.
     `    let ${L.query} = this.db.select().from(schema.${tableName})${whereClause}${orderByClause}${claim}.$dynamic();`,

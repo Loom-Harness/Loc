@@ -41,8 +41,10 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `capabilityOrigin` as for an observer.
   // A stamp assignment's `capability` is absent on one an aggregate's own
   // `stamp` block writes.  An aggregate's `activeUniqueKey` is absent on every
-  // aggregate but the system's membership table.
-  "aggregate.ts": 27,
+  // aggregate but the system's membership table.  An aggregate's
+  // `rowScopeSplit` is absent where no level rule narrows its rows, and each of
+  // its two halves where none narrows that access.
+  "aggregate.ts": 30,
 
   // Kept: the read clauses a find may lack (`requires`, `filter`,
   // `criterionRef`, `defaultSort`) and its four synthesis flags, the history
@@ -62,7 +64,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `joinsTenancy` with its registry (absent on a context that writes no
   // `has multitenancy`, or names none), and a context's own `readObservers`
   // (absent when it declares none).
-  "context.ts": 34,
+  "context.ts": 35,
 
   // Kept: a binding's per-kind knobs (absent = not declared, which the
   // capability check tells apart from a declared knob), a frontend's target /
