@@ -127,12 +127,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     error: /host\/workflows\.ts:\d+ TS2352 .*'HoldRow'/,
     cells: ["corpus/workflow-tx-continuation"],
   },
-  {
-    issue: "#7931",
-    what: "a find compares a `decimal` column, a string on its row, with a number",
-    error: /repository\.ts:\d+ TS2345 .*'FilterQuery</,
-    cells: ["corpus/{projection-params,scaffold-projection-params}"],
-  },
 
   // ── Node: a type name the modules it lands in already hold ──────────────
   {
