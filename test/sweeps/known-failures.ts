@@ -116,8 +116,8 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     issue: "#8169",
     what: "the table constant of an aggregate named after a JavaScript reserved word",
     error:
-      /\/(?:schema\.ts:\d+ TS(?:1389|1109|2364) |new\.repository\.ts:\d+ TS2339 Property 'new' )/,
-    cells: ["name/aggregateType.New"],
+      /\/(?:schema\.ts:\d+ TS(?:1389|1109|2364|17013) |new\.repository\.ts:\d+ TS2339 Property 'new' )/,
+    cells: ["name/aggregateType.New", "landing/aggregate.New"],
   },
 
   // ── Node on MikroORM: the behavioural corpus ───────────────────────────
