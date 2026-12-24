@@ -768,7 +768,7 @@ class Sweep {
       this.undecided.add("whether a read tells of a gated row, because no row can be taken away");
     }
     if (!db) return;
-    for (const { asked, about, equal } of this.facts.asks) {
+    for (const { asked, about, equal, sent } of this.facts.asks) {
       const gated = this.facts.tables.find((t) => t.owner === asked);
       const seen = this.facts.tables.find((t) => t.owner === about);
       const refused = callers.filter(
@@ -780,6 +780,7 @@ class Sweep {
       if (!match || !hidden || refused.length === 0) continue;
       const set = Object.fromEntries(equal.map((e) => [e.asked, match.row[e.about]]));
       await db.update(hidden.name, hidden.key, set);
+      const values = sent.map((column) => ({ column, value: String(hidden.row[column]) }));
       const present = await this.look();
       const absent: Snapshot = new Map(
         [...present].map(([name, rows]) =>
@@ -792,6 +793,7 @@ class Sweep {
           .flatMap((route) =>
             this.fills(route, "A")
               .slice(0, 2)
+              .flatMap((req) => [req, ...this.sending(route, req, values)])
               .map((req) => ({ caller, route, req })),
           ),
       );
@@ -822,6 +824,38 @@ class Sweep {
       });
       await db.restore(this.state);
     }
+  }
+
+  /** `req` with the values of a gated row in its parameters, as a caller who
+   *  guessed them sends it: each value in each parameter, and all at once in
+   *  the parameters named like their columns. */
+  private sending(
+    route: Route,
+    req: SweepRequest,
+    values: readonly { readonly column: string; readonly value: string }[],
+  ): SweepRequest[] {
+    const [path = "", query = ""] = req.path.split("?");
+    const names = [
+      ...route.path.split("/").flatMap((s) => /^\{(.+)\}$/.exec(s)?.[1] ?? []),
+      ...new URLSearchParams(query).keys(),
+    ];
+    const filled = (set: ReadonlyMap<string, string>): SweepRequest => {
+      const template = route.path.split("/");
+      const at = path.split("/").map((seg, i) => {
+        const v = set.get(/^\{(.+)\}$/.exec(template[i] ?? "")?.[1] ?? "");
+        return v === undefined ? seg : encodeURIComponent(v);
+      });
+      const q = new URLSearchParams(query);
+      for (const [name, v] of set) if (q.has(name)) q.set(name, v);
+      return { ...req, path: `${at.join("/")}${query ? `?${q}` : ""}` };
+    };
+    const alike = values.flatMap(({ column, value }) =>
+      names.filter((n) => snake(n) === column).map((n) => [n, value] as const),
+    );
+    return [
+      ...names.flatMap((n) => values.map(({ value }) => filled(new Map([[n, value]])))),
+      ...(alike.length > 1 ? [filled(new Map(alike))] : []),
+    ];
   }
 
   /** The rows of `t` that belong to `side`, oldest first. */

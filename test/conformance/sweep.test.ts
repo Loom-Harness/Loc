@@ -303,13 +303,13 @@ function fakeApp(leak?: Leak): SweepHost {
 }
 
 describe("what the sweep asks about gated rows", () => {
-  const asked = async (criterion: string, org = "") =>
+  const asked = async (criterion: string, org = "", params = "()") =>
     (
       await facts(
         MODEL.replace(
           "policy { write Org requires currentUser.role == hr }",
           `policy { write Org requires currentUser.role == hr  read Emp requires currentUser.role == hr }
-          criterion C() of Org = ${criterion}`,
+          criterion C${params} of Org = ${criterion}`,
         ).replace("has crud { name: string }", `has crud { name: string  ${org} }`),
       )
     ).asks;
@@ -317,7 +317,16 @@ describe("what the sweep asks about gated rows", () => {
 
   it("the columns the two rows must share", async () => {
     const equal = [{ asked: "name", about: "name" }];
-    expect(await asked(`name != "" && !(${ROW})`)).toEqual([{ asked: "Emp", about: "Org", equal }]);
+    expect(await asked(`name != "" && !(${ROW})`)).toEqual([
+      { asked: "Emp", about: "Org", equal, sent: [] },
+    ]);
+  });
+
+  it("the columns compared with what the caller sends", async () => {
+    const own = "exists Emp as e where p == e.name && e.salary > 3";
+    expect(await asked(own, "", "(p: string)")).toEqual([
+      { asked: "Emp", about: "Org", equal: [], sent: ["name"] },
+    ]);
   });
 
   it.each([

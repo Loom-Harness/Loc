@@ -138,6 +138,9 @@ export interface AskedRow {
   readonly about: string;
   /** The columns the two rows must share for the answer to be yes. */
   readonly equal: readonly { readonly asked: string; readonly about: string }[];
+  /** The columns of the asked row compared with a value the caller sends: a
+   *  right guess and a wrong one are told apart. */
+  readonly sent: readonly string[];
 }
 
 export interface UserField {
@@ -313,8 +316,10 @@ function asksOf(ctx: BoundedContextIR, contexts: readonly BoundedContextIR[]): A
   const ask = (about: string, e: ExprIR): void => {
     if (e.kind === "paren" && e.exposed) return;
     if (e.kind === "exists" && gated.has(e.aggregate)) {
-      const equal = conjuncts(e.where).flatMap((c) => sharedColumns(c, e.binding));
-      if (equal.length > 0) out.push({ asked: e.aggregate, about, equal });
+      const terms = conjuncts(e.where).flatMap((c) => comparedColumn(c, e.binding));
+      const equal = terms.flatMap((t) => (t.about ? [{ asked: t.asked, about: t.about }] : []));
+      const sent = terms.flatMap((t) => (t.about ? [] : [t.asked]));
+      if (terms.length > 0) out.push({ asked: e.aggregate, about, equal, sent });
     }
     walkExprChildren(e, { expr: (x) => ask(about, x) });
   };
@@ -329,24 +334,29 @@ function conjuncts(e: ExprIR): ExprIR[] {
   return e.kind === "binary" && e.op === "&&" ? [...conjuncts(e.left), ...conjuncts(e.right)] : [e];
 }
 
-/** `<binding>.<column> == this.<column>`, either way round. */
-function sharedColumns(e: ExprIR, binding: string): AskedRow["equal"] {
+/** `<binding>.<column> == this.<column>`, or `== <parameter>` (then without
+ *  `about`), either way round. */
+function comparedColumn(
+  e: ExprIR,
+  binding: string,
+): { readonly asked: string; readonly about?: string }[] {
   if (e.kind !== "binary" || e.op !== "==") return [];
   const asked = (x: ExprIR): string | undefined =>
     x.kind === "member" && x.receiver.kind === "ref" && x.receiver.name === binding
-      ? x.member
+      ? snake(x.member)
       : undefined;
   const about = (x: ExprIR): string | undefined => {
-    if (x.kind === "member" && x.receiver.kind === "this") return x.member;
+    if (x.kind === "member" && x.receiver.kind === "this") return snake(x.member);
     if (x.kind === "id") return "id";
-    return x.kind === "ref" && x.refKind === "this-prop" ? x.name : undefined;
+    return x.kind === "ref" && x.refKind === "this-prop" ? snake(x.name) : undefined;
   };
   for (const [l, r] of [
     [e.left, e.right],
     [e.right, e.left],
   ] as const) {
     const [a, b] = [asked(l), about(r)];
-    if (a !== undefined && b !== undefined) return [{ asked: snake(a), about: snake(b) }];
+    if (a !== undefined && b !== undefined) return [{ asked: a, about: b }];
+    if (a !== undefined && r.kind === "ref" && r.refKind === "param") return [{ asked: a }];
   }
   return [];
 }
