@@ -393,6 +393,20 @@ const ROWS: readonly Row[] = [
     edits: [body("Reopen", "reopenOrder(acting,", "reopenOrder(anonymousScope(),")],
     refusedBy: ["tsc"],
   },
+  {
+    undo: "a request's body calls itself a reaction, whose creates run no gate",
+    on: "node",
+    edits: [
+      body(
+        "Create",
+        "principalScope(currentUser, currentUser.tenantId)",
+        'reactionScope(currentUser, currentUser.tenantId, "x")',
+      ),
+      { file: DISPATCH, from: "principalScope }", to: "principalScope, reactionScope }" },
+    ],
+    refusedBy: [],
+    open: "any module may make a caller; it closes when the makers join the import table",
+  },
   // Gates: the gated function hollowed out.
   ...(["newOrder", "shipOrder", "reopenOrder", "settleOrder", "destroyOrder"] as const).map(
     (fn): Row => ({
