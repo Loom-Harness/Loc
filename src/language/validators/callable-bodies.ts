@@ -17,7 +17,6 @@ import {
   isAggregate,
   isCommandHandler,
   isDomainServiceOperation,
-  isEmitStmt,
   isEntityPart,
   isFunctionDecl,
   isIfLetStmt,
@@ -46,7 +45,7 @@ import type { Ty } from "../typing/ty.js";
 import { canPromoteLiteralTo } from "./_shared.js";
 import { misfit } from "./branch-values.js";
 import { modelContents } from "./model-contents.js";
-import { checkEmit, checkWorkflowBodyCallStmts } from "./statements.js";
+import { checkWorkflowBodyCallStmts } from "./statements.js";
 import { declaresExpectedFailure, isSupportedEntryResult } from "./structural.js";
 
 type Callable = Operation | DomainServiceOperation | CommandHandler | QueryHandler;
@@ -236,9 +235,6 @@ function checkHandlerReturnPlacement(
  *  for the bodies that walk never visits. */
 function checkBodyExpressions(c: Callable, accept: ValidationAcceptor): void {
   checkWorkflowBodyCallStmts(c, accept);
-  for (const n of AstUtils.streamAst(c)) {
-    if (isEmitStmt(n)) checkEmit(n, envForNode(n), accept);
-  }
 }
 
 export function checkCallableBodies(model: Model, accept: ValidationAcceptor): void {

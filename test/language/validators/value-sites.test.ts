@@ -129,6 +129,12 @@ const SITES: readonly [string, string, string, string][] = [
     "loom.call-arg-type",
   ],
   [
+    "an event raised by an observer of a write",
+    "aggregate Door is optimisticallyConcurrent { k: int  observe onUpdate { emit Moved { n: persisted.k } } } event Moved { n: int }",
+    "aggregate Door is optimisticallyConcurrent { k: int  observe onUpdate { emit Moved { n: persisted.k, m: 1 } } } event Moved { n: int }",
+    "loom.emit-unknown-field",
+  ],
+  [
     "a total a fold adds to",
     "projection Tally keyed by item { item: Item id  n: money  on(e: Paid) { n += e.amount } } event Paid { item: Item id  amount: money }",
     "projection Tally keyed by item { item: Item id  n: int  on(e: Paid) { n += e.amount } } event Paid { item: Item id  amount: money }",

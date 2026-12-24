@@ -16,6 +16,7 @@
 import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import type { DataSourceKind } from "../../ir/types/loom-ir.js";
+import { nearestName } from "../../util/edit-distance.js";
 import { repositoryName } from "../../util/naming.js";
 import { repositoryVerb } from "../../util/repository-contract.js";
 import { findVerb } from "../../util/resource-verbs.js";
@@ -29,6 +30,7 @@ import {
   type BuilderEntry,
   type CallArg,
   type DomainService,
+  type EmitStmt,
   type Expression,
   type IfStmt,
   isActionDecl,
@@ -45,6 +47,7 @@ import {
   isContainment,
   isDerivedProp,
   isDomainService,
+  isEmitStmt,
   isFunctionDecl,
   isIfStmt,
   isLetStmt,
@@ -65,6 +68,7 @@ import {
   isTestBlock,
   isTestE2E,
   isUi,
+  isWorkflow,
   type LValue,
   type MemberSuffix,
   type Model,
@@ -121,6 +125,7 @@ function siteCheck(node: AstNode): SiteCheck | undefined {
   if (isBuilderCall(node))
     return (env, accept, admit) => checkConstruction(node, env, accept, admit);
   if (isPostfixChain(node)) return (env, accept, admit) => checkCallChain(node, env, accept, admit);
+  if (isEmitStmt(node)) return (env, accept) => checkEmit(node, env, accept);
   if (isSendRhs(node)) return (env, accept) => checkSendFields(node, env, accept);
   if (isStateField(node)) return (env, accept, admit) => checkStateInit(node, env, accept, admit);
   if (isIfStmt(node)) return (env, accept) => checkCondition(node, env, accept);
@@ -367,6 +372,73 @@ function notCallable(
   const decl = ctx && contextMembers(ctx).find((m) => "name" in m && m.name === name);
   if (decl) return isAggregate(decl) ? "an aggregate" : undefined;
   return typingFor(at).index.enumsDeclaringValue(name, at).length > 0 ? "an enum value" : undefined;
+}
+
+function checkEmit(stmt: EmitStmt, env: Env, accept: ValidationAcceptor): void {
+  const ev = stmt.event?.ref;
+  if (!ev) return;
+  const declared = new Map(ev.fields.map((f) => [f.name, resolveTypeRef(f.type)] as const));
+  const seen = new Set<string>();
+  for (const f of stmt.fields) {
+    seen.add(f.name);
+    const expected = declared.get(f.name);
+    if (!expected) {
+      accept(
+        "error",
+        diagMessage("loom.emit-unknown-field", {
+          evName: ev.name,
+          f: f.name,
+          suggestion: nearestName(f.name, declared.keys()),
+        }),
+        {
+          node: f,
+          property: "name",
+          code: "loom.emit-unknown-field",
+        },
+      );
+      continue;
+    }
+    // Suppress on `unknown` like the sibling gates (`checkAssignOrCall`,
+    // `checkDerived`, …): an unresolvable value (e.g. a typo'd bare name)
+    // is reported once at its source by `checkUnknownNameRefs` /
+    // `checkUnknownMemberAccess`.  Without this guard `checkEmit` was the
+    // only typo catch in emit args, and it produced a second, misleading
+    // "expects X but got unknown" error (finding 1 / A2.2).
+    // Admit literal promotion (`amount: 5` into a `money` field) exactly as
+    // `checkPropertyDefault` / `checkDerived` / `:=` do — otherwise emit args
+    // reject the same ergonomic numeric-literal forms defaults accept (C1).
+    const bad = misfit(
+      f.value,
+      env,
+      (t, e) => isAssignable(t, expected) || canPromoteLiteralTo(e, expected),
+    );
+    if (bad) {
+      accept(
+        "error",
+        diagMessage("loom.emit-field-type", {
+          name: f.name,
+          expected: typeToString(expected),
+          actual: typeToString(bad.type),
+          branch: bad.branch,
+        }),
+        { node: f, property: "value", code: "loom.emit-field-type" },
+      );
+    }
+  }
+  // A workflow body's omission is reported once, by
+  // `loom.workflow-emit-missing-field`.
+  const inWorkflow = AstUtils.getContainerOfType(stmt, isWorkflow) !== undefined;
+  for (const [name, type] of declared) {
+    // An optional field left out is filled with `null` at lowering; a required
+    // one has no value to construct the event with.
+    if (!seen.has(name) && type.kind !== "optional" && !inWorkflow) {
+      accept("error", diagMessage("loom.emit-field-missing", { name }), {
+        node: stmt,
+        property: "event",
+        code: "loom.emit-field-missing",
+      });
+    }
+  }
 }
 
 /** `send <Record> { field: value }` — each value fits the record's field.  The

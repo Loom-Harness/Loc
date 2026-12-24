@@ -58,7 +58,6 @@ import { modelContents } from "./model-contents.js";
 import {
   checkCreate,
   checkDestroy,
-  checkEmit,
   checkOperation,
   checkWorkflowBodyCallStmts,
 } from "./statements.js";
@@ -377,16 +376,13 @@ function checkWorkflow(wf: Workflow, accept: ValidationAcceptor): void {
   }
 
   // The aggregate statement walk does not reach a workflow's create / on /
-  // apply bodies, so their call statements, `emit`s and param defaults are
+  // apply bodies, so their call statements and param defaults are
   // checked here, each under its own scope.
   for (const m of wf.members) {
     if (isWorkflowCreateDecl(m) || isOnDecl(m) || isApply(m)) {
       // Bare call STATEMENTS (`o.bump(x)`) are an LValue, not a PostfixChain,
       // so `checkValueSites` does not visit them.
       checkWorkflowBodyCallStmts(m, accept);
-      for (const n of AstUtils.streamAst(m)) {
-        if (isEmitStmt(n)) checkEmit(n, envForNode(n), accept);
-      }
     }
     if (isWorkflowCreateDecl(m)) {
       for (const p of m.params) checkParameterDefault(p, envForNode(p), accept);
