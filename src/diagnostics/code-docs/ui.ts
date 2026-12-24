@@ -5,9 +5,9 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
-  "loom.ui-org-switch-source": "15-ui-pages-structure.md#the-tenant-switcher",
-  "loom.ui-org-switch-conflict": "15-ui-pages-structure.md#the-tenant-switcher",
-  "loom.ui-org-switch-path-tenant": "15-ui-pages-structure.md#the-tenant-switcher",
+  "loom.ui-tenant-switch-source": "15-ui-pages-structure.md#the-tenant-switcher",
+  "loom.ui-tenant-switch-conflict": "15-ui-pages-structure.md#the-tenant-switcher",
+  "loom.ui-tenant-switch-path-tenant": "15-ui-pages-structure.md#the-tenant-switcher",
   "loom.ui-listener-row-ruled-field": "15-ui-pages-structure.md#live-events--on-contextevent",
   "loom.ui-listener-internal-event": "15-ui-pages-structure.md#live-events--on-contextevent",
   "loom.ui-listener-not-read-model": "15-ui-pages-structure.md#live-events--on-contextevent",

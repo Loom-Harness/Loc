@@ -1,5 +1,5 @@
-// `crossOrgEmits`: which emits raise their event across orgs.  An emit inside
-// a `with organizationContext.org = …` block (at any depth) does; one outside
+// `crossOrgEmits`: which emits raise their event across tenants.  An emit inside
+// a `with currentTenant = …` block (at any depth) does; one outside
 // does not; the partnership host's own link events are exempt.
 
 import { describe, expect, it } from "vitest";
@@ -9,6 +9,7 @@ import {
   systemHasCrossOrgEmits,
 } from "../../../src/ir/plan/cross-org-emit.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 const model = (extra: string) => `
 system S {
@@ -29,7 +30,7 @@ system S {
 
 async function emitsOf(extra: string): Promise<string[]> {
   const loom = await buildLoomModel(model(extra));
-  const sys = loom.systems[0]!;
+  const sys = theSystem(loom);
   const ctx = sys.subdomains[0]!.contexts[0]!;
   return (ctx.commandHandlers ?? [])
     .flatMap((h) => [...crossOrgEmits(sys, h.statements)])
@@ -38,11 +39,11 @@ async function emitsOf(extra: string): Promise<string[]> {
 }
 
 describe("crossOrgEmits", () => {
-  it("an emit inside a with block crosses orgs; one outside does not", async () => {
+  it("an emit inside a with block crosses tenants; one outside does not", async () => {
     const names = await emitsOf(`
       commandHandler PingHandler(cmd: Ping): int {
         emit Pinged { text: "here" }
-        with organizationContext.org = cmd.to {
+        with currentTenant = cmd.to {
           if cmd.text != "" { emit Pinged { text: cmd.text } }
         }
         return 1
@@ -56,17 +57,17 @@ describe("crossOrgEmits", () => {
     expect(await emitsOf("")).toEqual([]);
   });
 
-  it("the system carries the check only when some body crosses orgs", async () => {
+  it("the system carries the check only when some body crosses tenants", async () => {
     const without = await buildLoomModel(model(""));
-    expect(systemHasCrossOrgEmits(without.systems[0]!)).toBe(false);
+    expect(systemHasCrossOrgEmits(theSystem(without))).toBe(false);
     const withPing = await buildLoomModel(
       model(`
       commandHandler PingHandler(cmd: Ping): int {
-        with organizationContext.org = cmd.to { emit Pinged { text: cmd.text } }
+        with currentTenant = cmd.to { emit Pinged { text: cmd.text } }
         return 1
       }`),
     );
-    expect(systemHasCrossOrgEmits(withPing.systems[0]!)).toBe(true);
-    expect(partnerLink(withPing.systems[0]!)?.aggregate.name).toBe("Partner");
+    expect(systemHasCrossOrgEmits(theSystem(withPing))).toBe(true);
+    expect(partnerLink(theSystem(withPing))?.aggregate.name).toBe("Partner");
   });
 });

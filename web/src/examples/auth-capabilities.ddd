@@ -17,7 +17,7 @@
 //   • row-level visibility: criteria filtered by
 //     `currentUser`.
 //   • the `audit` + `softDelete` capability macros (context) paired with
-//     `auditable` + `softDeletable` (aggregate) — the canonical
+//     `timestamped, attributed` + `softDeletable` (aggregate) — the canonical
 //     audit-columns + soft-delete-filter pattern.
 //   • a hand-written capability group (`filter for "tenantScoped"`) to
 //     show the surface the macros desugar into.
@@ -51,18 +51,18 @@ system Helpdesk {
     }
 
     // Audit + soft-delete are built-in capabilities applied per aggregate
-    // (below): `auditable` co-locates the audit fields + stamps, `softDeletable`
+    // (below): `timestamped` / `attributed` co-locate the audit fields + stamps, `softDeletable`
     // the isDeleted/deletedAt state + read filter; `tenantScoped` (declared
     // above) is the user-defined multi-tenant filter.
     context Support has handlers {
 
       enum TicketStatus { Open, Pending, Closed }
 
-      // `auditable` (capability) adds createdAt/updatedAt/createdBy/updatedBy +
+      // `timestamped, attributed` (capabilities) add createdAt/updatedAt/createdBy/updatedBy +
       // the create/update stamps; `softDeletable` (capability) adds
       // isDeleted/deletedAt + the read filter; `softDelete` (macro) adds the
       // softDelete()/restore() operations.
-      aggregate Ticket is auditable, softDeletable, tenantScoped has softDelete {
+      aggregate Ticket is timestamped, attributed, softDeletable, tenantScoped, optimisticallyConcurrent has softDelete {
         tenantId: string
         subject: string check subjectIsTooLong: subject.length <= 200
         status: TicketStatus

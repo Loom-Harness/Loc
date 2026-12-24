@@ -8,7 +8,7 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor } from "../../../platform/metadata.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { routeContext, routeHandler } from "../../plan/route-handler.js";
-import type { SystemIR, WorkflowIR, WorkflowStmtIR } from "../../types/loom-ir.js";
+import type { DeclaredSystemIR, WorkflowIR, WorkflowStmtIR } from "../../types/loom-ir.js";
 import { isMacroEmitted, macroNameOf } from "../../types/origin.js";
 import { deriveContextOperations, isAllFind } from "../../util/api-surface.js";
 import { esCreateGateUnsupportedOn } from "../../util/op-gates.js";
@@ -44,7 +44,7 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 // operation's in-handler 403).  An ungated read under denyByDefault serves to
 // any caller; `requires true` is the explicit intentionally-public escape.
 
-export function validateDefaultDeny(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateDefaultDeny(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   if (sys.auth?.enforcement !== "denyByDefault") return;
   // Contexts hosted by any `auth: required` backend deployable.  A frontend
   // (auth: ui) has `auth.required === false`, so it's excluded here.
@@ -213,13 +213,14 @@ export function validateDefaultDeny(sys: SystemIR, diags: LoomDiagnostic[]): voi
       // Both are gated by the aggregate's policy read gate —
       //     policy { read T requires <expr> }
       // — and every backend's route renders that gate before the load.  Under
-      // denyByDefault an ungated one is REFUSED AT RUNTIME (403) on all five
-      // backends: the route fails closed.
+      // denyByDefault an ungated one is refused at runtime (403) and is an
+      // ERROR here, as an ungated write is: the model does not say who may
+      // read the aggregate, and the message names the line that says it
+      // (`requires false` to keep it closed).
       //
-      // The diagnostics are WARNINGS for one release (owner decision
-      // 2026-10-11): the runtime 403 ships now, the build stays non-breaking,
-      // and the message tells the author exactly which line restores access.
-      // Promotion to error is a tracked follow-up (~2026-11-01).
+      // A built-in (`AccessRecord`, `AuditEntry`) stays a WARNING: it is not
+      // the author's aggregate, and refused-until-gated is its posture under
+      // every enforcement.
       //
       // Read off `deriveContextOperations` — the same derivation every backend
       // route builder renders — so the check covers exactly the per-aggregate
@@ -229,6 +230,8 @@ export function validateDefaultDeny(sys: SystemIR, diags: LoomDiagnostic[]): voi
       for (const op of deriveContextOperations(c)) {
         const aggregateOrigin = (name: string) =>
           c.aggregates.find((a) => a.name === name)?.origin ?? c.origin;
+        const readSeverity = (name: string): "error" | "warning" =>
+          c.aggregates.some((a) => a.name === name && a.builtin) ? "warning" : "error";
         if (isAllFind(op)) {
           // A declared `find all` reports here too — the declared-find loop
           // below skips `all`, so it is this warning or nothing.
@@ -236,7 +239,7 @@ export function validateDefaultDeny(sys: SystemIR, diags: LoomDiagnostic[]): voi
           // author's: the read is refused at runtime, still worth the warning.
           if (op.find?.requires && !op.find.defaultDenied) continue;
           diags.push({
-            severity: "warning",
+            severity: readSeverity(op.aggregate),
             code: "loom.default-deny-list-ungated",
             message: diagMessage("loom.default-deny-list-ungated", {
               name: op.aggregate,
@@ -256,7 +259,7 @@ export function validateDefaultDeny(sys: SystemIR, diags: LoomDiagnostic[]): voi
         // `byIdRouteFind`) is reported here, once.
         if (op.find && !op.find.defaultDenied) continue;
         diags.push({
-          severity: "warning",
+          severity: readSeverity(op.aggregate),
           code: "loom.default-deny-by-id-ungated",
           message: diagMessage("loom.default-deny-by-id-ungated", {
             name: op.aggregate,
@@ -271,7 +274,7 @@ export function validateDefaultDeny(sys: SystemIR, diags: LoomDiagnostic[]): voi
       // Repository finds: each author-declared named find is its own GET route
       // and is gated by the aggregate's policy read gate.  The list read
       // (`find all`, injected or declared) is reported by the
-      // `loom.default-deny-list-ungated` warning above, not here.  Internal
+      // `loom.default-deny-list-ungated` diagnostic above, not here.  Internal
       // synthesized finds (paged-run helpers) are never their own route.
       for (const repo of c.repositories) {
         for (const find of repo.finds) {

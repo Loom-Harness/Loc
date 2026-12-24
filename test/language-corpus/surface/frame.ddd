@@ -13,7 +13,7 @@ system Shop {
   subdomain Store {
     context Shelves has handlers {
       error OutOfStock {}
-      aggregate Card {
+      aggregate Card is optimisticallyConcurrent {
         name: string
         create(name: string)
       }

@@ -11,7 +11,9 @@
 //   loom.history-read-placement — the read stands outside a queryHandler
 //       `let`.
 //   loom.history-not-audited    — the aggregate keeps no trail: it has no
-//       audited command, or its response record leaves no field to diff.
+//       change trail, or its response record leaves no field to diff.
+//   loom.audit-history-closed   — a context keeps a trail, and no `policy`
+//       line says who may read it, so every read of it is refused.
 //   loom.instance-read-placement — `W.instances()` / `W.instance(k)` outside a
 //       queryHandler `let`.
 //   loom.instance-read-unobservable — the workflow keeps no instance rows to
@@ -23,6 +25,7 @@
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
 import type {
   BoundedContextIR,
   ProjectionIR,
@@ -92,6 +95,25 @@ function projectionReadMisfit(
   return undefined;
 }
 
+/** A trail is recorded that nobody can read: closed is the safe default, but a
+ *  history route that refuses every caller is rarely meant. */
+export function validateTrailReadable(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+  const keepsStore = ctx.aggregates.some((a) => a.builtin && a.name === AUDIT_ENTRY_AGGREGATE);
+  if (!keepsStore || ctx.policyReadGates.some((g) => g.aggregate === AUDIT_ENTRY_AGGREGATE)) return;
+  const trailed = ctx.repositories.filter((r) => r.historyFind).map((r) => r.aggregateName);
+  if (trailed.length === 0) return;
+  diags.push({
+    severity: "warning",
+    code: "loom.audit-history-closed",
+    message: diagMessage("loom.audit-history-closed", {
+      context: ctx.name,
+      aggregates: trailed.map((n) => `'${n}'`).join(", "),
+    }),
+    source: `${ctx.name}/${trailed[0]}`,
+    origin: ctx.aggregates.find((a) => a.name === trailed[0])?.origin,
+  });
+}
+
 export function validateHistoryReads(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
   const misplaced = (where: string, origin: LoomDiagnostic["origin"]) =>
     diags.push({
@@ -106,12 +128,12 @@ export function validateHistoryReads(ctx: BoundedContextIR, diags: LoomDiagnosti
   };
 
   // An `AuditEntry[]` return needs the entry record, which a backend emits
-  // beside the history route of an audited aggregate in this context.
-  const audited = ctx.repositories.some((r) => r.historyFind);
+  // beside the history route of a change-audited aggregate in this context.
+  const keepsTrail = ctx.repositories.some((r) => r.historyFind);
   for (const h of ctx.queryHandlers ?? []) {
     const rt = h.returnType;
     if (
-      !audited &&
+      !keepsTrail &&
       rt?.kind === "array" &&
       rt.element.kind === "primitive" &&
       rt.element.name === "AuditEntry"

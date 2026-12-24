@@ -28,16 +28,16 @@ export const messages = {
     `'on ${p.name}.updated' listens for what finishes under a key, and '${p.name}' finishes none: it is a projection that folds no event, or a workflow with no state. Listen to the event that changes its source and \`refetch\` there.`,
   "loom.ui-listener-uncarried": (p: { event: unknown }) =>
     `no \`delivery: broadcast\` channel carries '${p.event}', so no browser ever receives it. Add it to a broadcast channel's \`carries:\`.`,
-  "loom.ui-org-switch-source#no-tenancy": (p: { ui: unknown }) =>
+  "loom.ui-tenant-switch-source#no-tenancy": (p: { ui: unknown }) =>
     `ui '${p.ui}' places \`OrgSwitch\`, which switches between tenants, but the system has no ` +
     "`tenancy using <Registry> { membership using … }` block, so there is nothing to switch between.",
-  "loom.ui-org-switch-source#operand": (p: { ui: unknown; operand: unknown; expected: unknown }) =>
+  "loom.ui-tenant-switch-source#operand": (p: Record<"ui" | "operand" | "expected", unknown>) =>
     `ui '${p.ui}': \`OrgSwitch\` needs \`${p.operand}:\` to name ${p.expected}, ` +
     "as `<Api>.<handler>` with no parentheses.",
-  "loom.ui-org-switch-conflict": (p: { ui: unknown }) =>
+  "loom.ui-tenant-switch-conflict": (p: { ui: unknown }) =>
     `ui '${p.ui}' places \`OrgSwitch\` with different routes.  A ui has one switcher: give every ` +
     "`OrgSwitch` the same `mine:` and `others:`.",
-  "loom.ui-org-switch-path-tenant": (p: { ui: unknown; deployable: unknown }) =>
+  "loom.ui-tenant-switch-path-tenant": (p: { ui: unknown; deployable: unknown }) =>
     `ui '${p.ui}' places \`OrgSwitch\`, but deployable '${p.deployable}' names the tenant in the URL ` +
     "(`tenant: path`), which the switcher does not drive.  Use `tenant: user.<claim>` or " +
     '`tenant: header "<name>"`.',
@@ -128,7 +128,6 @@ export const messages = {
   }) =>
     `Prop '${p.name}' of ${p.label} expects '${p.expected}' but got '${p.actual}'.${misfitBranch(p.branch)}`,
 
-  // ----------------------------------------------------------------------
   // src/language/validators/structural.ts
   // ----------------------------------------------------------------------
   // --- the M-T9.56 drain of `structural.ts` -------------------------------
@@ -357,6 +356,20 @@ export const messages = {
     `'scaffold(subdomains: …)' or remove the pages reading it; or host those pages in a ` +
     `separate ui on a frontend deployable whose 'targets:' serves '${p.ctx}'. One frontend ` +
     `reading several backends is not supported yet.`,
+  "loom.ui-aggregate-unserved#no-route": (p: {
+    uiName: unknown;
+    dName: unknown;
+    targetName: unknown;
+    subdomain: unknown;
+    aggregates: unknown;
+    api: unknown;
+    declared: boolean;
+  }) =>
+    `ui '${p.uiName}' reads ${p.aggregates} from subdomain '${p.subdomain}', but frontend ` +
+    `deployable '${p.dName}' targets '${p.targetName}', which serves no api covering it: no ` +
+    `route is mounted and every such request answers 404. ` +
+    (p.declared ? "" : `Declare 'api ${p.api} has routes(of: ${p.subdomain})'. `) +
+    `List '${p.api}' in the 'serves:' of '${p.targetName}'.`,
   "loom.ui-aggregate-unserved#self-hosted": (p: {
     uiName: unknown;
     dName: unknown;
@@ -470,7 +483,7 @@ export const messages = {
   // --------------------------------------------------------------------
   "loom.ui-read-unresolved": (p: { aggregate: unknown; operation: unknown; known: unknown }) =>
     `reads \`${p.aggregate}.${p.operation}\`, which '${p.aggregate}' does not expose.  A page ` +
-    `read names one of: \`all\` (the auto-\`findAll\`), \`byId\`, \`history\` on an audited ` +
+    `read names one of: \`all\` (the auto-\`findAll\`), \`byId\`, \`history\` on a change-audited ` +
     `aggregate, or a paged read a \`queryHandler\` runs.  ${p.known}  Left to codegen this ` +
     `does not fail loudly — it fails DIFFERENTLY on each frontend: the JSX and Feliz/Flutter ` +
     `clients import a hook that was never emitted (a build error), while Phoenix LiveView ` +

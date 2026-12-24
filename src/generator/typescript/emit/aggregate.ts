@@ -1,6 +1,5 @@
 import { unionMembers } from "../../../generator/_payload/union-wire.js";
 import type { SourceMapSubRegion } from "../../../generator/_trace/sourcemap.js";
-import { maskedReadPredicates } from "../../../ir/enrich/mask-taint.js";
 import { isTenantScopedStream, STREAM_TENANT_METADATA } from "../../../ir/enrich/stream-tenancy.js";
 import { rowVersionGuarded } from "../../../ir/enrich/version-check.js";
 import {
@@ -9,7 +8,9 @@ import {
   hasCreate,
   isRequiredCreateInput,
 } from "../../../ir/enrich/wire-projection.js";
+import { aggregateImportedFields } from "../../../ir/plan/imported-stamps.js";
 import { inputOnlyCreateParams } from "../../../ir/plan/input-only-create.js";
+import { unprintedMembers } from "../../../ir/plan/mask-points.js";
 import { snapshottedAggregates } from "../../../ir/plan/snapshot.js";
 import type {
   AggregateIR,
@@ -68,7 +69,12 @@ import {
 } from "../render-stmt.js";
 import { refsTsSymbol, T, TT } from "../ts-symbols.js";
 import { tsRuleParams } from "../wire-policy-ts.js";
-import { type PrincipalSeed, principalSeeds, stampReflectLines } from "./audit-stamp.js";
+import {
+  type PrincipalSeed,
+  principalSeeds,
+  stampReflectLines,
+  suppliedStampsSlot,
+} from "./audit-stamp.js";
 import { observerMethodLines, observersUseCurrentUser } from "./observe.js";
 import { renderToSnapshot } from "./snapshot.js";
 
@@ -128,6 +134,9 @@ interface EntityShape {
   createUsesUser: boolean;
   /** Principal-valued `onCreate` stamps, for the factory to seed. */
   principalSeeds?: PrincipalSeed[];
+  /** Stamped fields some `create … ignoring X` supplies itself: the factory
+   *  takes them under `_imported`, and the insert keeps them. */
+  importable?: string[];
   contains: ContainmentIR[];
   derived: DerivedIR[];
   invariants: InvariantIR[];
@@ -163,7 +172,7 @@ export function renderAggregate(
   emitProvenance = false,
   emitTrace = false,
   opFragments?: OpFragment[],
-  /** The operation emits that raise their event in another org
+  /** The operation emits that raise their event in another tenant
    *  (`aggregateCrossOrgEmits`). */
   crossOrg: ReadonlySet<StmtIR> = new Set(),
 ): string {
@@ -184,7 +193,7 @@ export function renderAggregate(
     renderEntity(partShape(p, agg), ctx, emitProvenance, emitTrace),
   );
   const rootRendered = renderEntity(
-    rootShape(agg),
+    rootShape(agg, ctx),
     ctx,
     emitProvenance,
     emitTrace,
@@ -294,7 +303,7 @@ function invariantHelperName(e: EntityShape): string {
   return name;
 }
 
-function rootShape(a: AggregateIR): EntityShape {
+function rootShape(a: AggregateIR, ctx: BoundedContextIR): EntityShape {
   return {
     name: a.name,
     isRoot: true,
@@ -319,7 +328,11 @@ function rootShape(a: AggregateIR): EntityShape {
       ? a.fields.find((f) => f.name === ROW_VERSION_FIELD)?.name
       : undefined,
     // An observer body never assigns, so it has no provenance write to trace.
-    observerMethods: [...stampReflectLines(a), ...observerMethodLines(a, false)],
+    observerMethods: [
+      ...stampReflectLines(a, aggregateImportedFields(ctx, a)),
+      ...observerMethodLines(a, false, ctx),
+    ],
+    importable: aggregateImportedFields(ctx, a),
     principalSeeds: principalSeeds(a),
   };
 }
@@ -434,6 +447,11 @@ function renderEntity(
   crossOrg: ReadonlySet<StmtIR> = new Set(),
 ): string {
   const assertName = invariantHelperName(e);
+  const unprinted = unprintedMembers(
+    e,
+    ctx.valueObjects,
+    ctx.aggregates.flatMap((a) => a.parts),
+  );
   const containsType = (c: ContainmentIR): string =>
     `${c.partName}${c.collection ? "[]" : " | null"}`;
   const containsGetterType = (c: ContainmentIR): string =>
@@ -727,10 +745,11 @@ function renderEntity(
       const checkBody = renderTsStatements(opBody, emitProvenance, {
         emitTrace,
         aggregate: e.name,
+        unprinted,
         op: op.name,
         eventSourced: e.eventSourced,
         domainFloorCodes: true,
-        masked: maskedReadPredicates(e),
+        owner: e,
       });
       if (checkBody.length > 0) ops.push(checkBody);
       ops.push("  }");
@@ -790,10 +809,11 @@ function renderEntity(
     const chunks = renderTsStatementChunks(opBody, emitProvenance, {
       emitTrace,
       aggregate: e.name,
+      unprinted,
       op: op.name,
       eventSourced: e.eventSourced,
       domainFloorCodes: true,
-      masked: maskedReadPredicates(e),
+      owner: e,
       ...(crossOrg.size > 0 ? { crossOrg } : {}),
       ...(op.returnType && e.invariants.length > 0
         ? {
@@ -860,7 +880,7 @@ function renderEntity(
     // THROUGH the throw — the domain floor then answers the same
     // `errors[]` entry the wire rung carries for the rule.
     const code = domainFloorCode(inv.message);
-    const params = code ? tsRuleParams(inv, renderTsExpr, maskedReadPredicates(e)) : undefined;
+    const params = code ? tsRuleParams(inv, renderTsExpr, e) : undefined;
     const exprSrc = code
       ? `${text}, "invariant", ${JSON.stringify(code)}, ${JSON.stringify(domainFloorPointer(inv))}${params ? `, ${params}` : ""}`
       : `${text}, "invariant"`;
@@ -958,7 +978,10 @@ function renderEntity(
       }
     }
   }
-  const fieldInit = (f: FieldIR): string => {
+  const importable = new Set(e.importable ?? []);
+  const fieldInit = (f: FieldIR): string =>
+    importable.has(f.name) ? `input._imported?.${f.name} ?? ${ownInit(f)}` : ownInit(f);
+  const ownInit = (f: FieldIR): string => {
     const principal = principalInit.get(f.name);
     if (principal !== undefined) return principal;
     if (createInputNames.has(f.name)) {
@@ -1063,6 +1086,7 @@ function renderEntity(
           renderTsStatements(esCreate.statements, emitProvenance, {
             emitTrace,
             aggregate: e.name,
+            unprinted,
             op: esCreate.name,
             eventSourced: true,
           }),
@@ -1083,6 +1107,22 @@ function renderEntity(
     while (taken.has(name)) name += "_";
     return name;
   })();
+  const importedInputType =
+    importable.size === 0
+      ? []
+      : [
+          `_imported?: { ${e.fields
+            .filter((f) => importable.has(f.name))
+            .map((f) => `${f.name}?: ${renderTsType(f.type)}`)
+            .join("; ")} }`,
+        ];
+  // The instance remembers which columns the caller supplied, so the insert
+  // does not stamp over them.
+  const keepImported =
+    importable.size === 0
+      ? []
+      : [`    inst.${suppliedStampsSlot(e.fields)} = Object.keys(input._imported ?? {});`];
+  const bindInstance = createBodyName !== undefined || keepImported.length > 0;
   const createFactory =
     e.isRoot && e.hasCreate && !e.eventSourced
       ? [
@@ -1102,6 +1142,7 @@ function renderEntity(
               ...e.inputOnlyParams.map(
                 (p) => `${p.name}${p.type.kind === "optional" ? "?" : ""}: ${renderTsType(p.type)}`,
               ),
+              ...importedInputType,
             ].join("; ")} }${e.createUsesUser ? `, currentUser: ${TT.User}` : ""}`,
             e.name,
           ),
@@ -1112,12 +1153,13 @@ function renderEntity(
                 `    const currentUser = (${T.requestContext}()?.currentUser ?? null) as ${TT.User} | null;`,
               ]
             : []),
-          `    ${createBodyName ? "const inst = " : "return "}${newSelfCallee}({`,
+          `    ${bindInstance ? "const inst = " : "return "}${newSelfCallee}({`,
           `      id: ${T.Ids}.new${e.name}Id(),`,
           ...e.fields.map((f) => `      ${f.name}: ${fieldInit(f)},`),
           ...provFields.map((f) => `      ${f.name}_provenance: null,`),
           ...e.contains.map((c) => `      ${c.name}: ${c.collection ? "[]" : "null"},`),
           "    });",
+          ...keepImported,
           // The create body (`createBodyStatements`) runs against the
           // constructed instance, exactly like an operation body: params as
           // locals, unlisted fields already at their declared defaults.
@@ -1127,9 +1169,9 @@ function renderEntity(
                   ...e.createParams.map((p) => createBodyArg(p.name)),
                   ...(e.createUsesUser ? ["currentUser"] : []),
                 ].join(", ")});`,
-                "    return inst;",
               ]
             : []),
+          ...(bindInstance ? ["    return inst;"] : []),
           "  }",
           ...(createBodyName
             ? [
@@ -1141,10 +1183,11 @@ function renderEntity(
                 renderTsStatements(e.createBody, emitProvenance, {
                   emitTrace,
                   aggregate: e.name,
+                  unprinted,
                   op: "create",
                   eventSourced: false,
                   domainFloorCodes: true,
-                  masked: maskedReadPredicates(e),
+                  owner: e,
                 }),
                 "  }",
               ]
@@ -1256,7 +1299,7 @@ function renderEntity(
     body: renderTsStatements(
       ap.statements,
       emitProvenance,
-      { emitTrace, aggregate: e.name, op: `apply(${ap.event})`, eventSourced: true },
+      { emitTrace, aggregate: e.name, unprinted, op: `apply(${ap.event})`, eventSourced: true },
       foldCtx,
     ),
   }));

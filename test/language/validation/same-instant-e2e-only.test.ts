@@ -12,7 +12,7 @@ const UNIT_MISUSE = `
   system S {
     subdomain D {
       context C {
-        aggregate Entry {
+        aggregate Entry is optimisticallyConcurrent {
           at: datetime
           test "misuse in a unit test" {
             let e = Entry.create(at: "2024-01-01T00:00:00Z")
@@ -28,7 +28,7 @@ const E2E_OK = `
   system S {
     subdomain D {
       context C {
-        aggregate Entry has crud {
+        aggregate Entry is optimisticallyConcurrent, has crud {
           at: datetime
         }
       }

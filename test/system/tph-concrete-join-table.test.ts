@@ -16,9 +16,9 @@ const SRC = `
 system Tj {
   subdomain Registry {
     context Parties has handlers {
-      aggregate Tag has crud { label: string }
-      abstract aggregate Party { name: string }
-      aggregate Customer extends Party has crud { tags: Tag id[] }
+      aggregate Tag is optimisticallyConcurrent, has crud { label: string }
+      abstract aggregate Party is optimisticallyConcurrent { name: string }
+      aggregate Customer extends Party is optimisticallyConcurrent, has crud { tags: Tag id[] }
     }
   }
   api A has routes(of: Registry)

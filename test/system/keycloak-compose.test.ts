@@ -20,6 +20,7 @@ system Helpdesk {
   subdomain Support {
     context Tickets has handlers {
       aggregate Ticket { open: bool  operation close() requires currentUser.role == agent { open := false } }
+      policy { read Ticket requires currentUser.role == agent }
     }
   }
   storage primary { type: postgres }
@@ -41,6 +42,7 @@ system Helpdesk {
     context Tickets has handlers {
       policy Staff(): bool = currentUser.id != ""
       aggregate Ticket has crud(requires: Staff) { open: bool  derived display: string = "t" }
+      policy { read Ticket requires true }
     }
   }
   storage primary { type: postgres }
@@ -89,6 +91,7 @@ system Helpdesk {
   subdomain Support {
     context Tickets has handlers {
       aggregate Ticket { open: bool  operation close() requires currentUser.role == agent { open := false } }
+      policy { read Ticket requires currentUser.role == agent }
     }
   }
   storage primary { type: postgres }
@@ -176,7 +179,8 @@ system Helpdesk {
   subdomain Support {
     context Tickets has handlers {
       policy Staff(): bool = currentUser.id != ""
-      aggregate Ticket has crud(requires: Staff) { subject: string  derived display: string = subject }
+      aggregate Ticket is optimisticallyConcurrent, has crud(requires: Staff) { subject: string  derived display: string = subject }
+      policy { read Ticket requires true }
     }
   }
   storage p { type: postgres }
@@ -217,7 +221,8 @@ system FieldOps {
     permissions { workOrderWrite }
     context Work has handlers {
       policy Staff(): bool = currentUser.id != ""
-      aggregate Job has crud(requires: Staff) { title: string  derived display: string = title }
+      aggregate Job is optimisticallyConcurrent, has crud(requires: Staff) { title: string  derived display: string = title }
+      policy { read Job requires true }
     }
   }
   storage p { type: postgres }
@@ -296,7 +301,8 @@ system FieldOps {
   subdomain Ops {
     context Work has handlers {
       policy Staff(): bool = currentUser.id != ""
-      aggregate Job has crud(requires: Staff) { title: string  derived display: string = title }
+      aggregate Job is optimisticallyConcurrent, has crud(requires: Staff) { title: string  derived display: string = title }
+      policy { read Job requires true }
     }
   }
   storage p { type: postgres }
@@ -442,6 +448,7 @@ system Claims {
     context A {
       policy Staff(): bool = currentUser.id != ""
       aggregate Agent has crud(requires: Staff) { name: string }
+      policy { read Agent requires true }
     }
   }
   storage primary { type: postgres }

@@ -30,7 +30,7 @@
 system TphCrossings {
   subdomain Depot {
     context Depot has handlers {
-      abstract aggregate Shipment {
+      abstract aggregate Shipment is optimisticallyConcurrent {
         reference: string
       }
       // The subject: a SOFT-DELETABLE concrete of a shared table.  `is_deleted`
@@ -42,7 +42,7 @@ system TphCrossings {
       // author-declared (the shape `scaffold-macros.ddd` spells out, and for the
       // same reason: without it no row can be minted through the API and the
       // lifecycle this fixture exists for never runs).
-      aggregate Parcel extends Shipment is softDeletable has crud(updateOnly: true), softDelete {
+      aggregate Parcel extends Shipment is softDeletable, optimisticallyConcurrent has crud(updateOnly: true), softDelete {
         courier: string
         create(reference: string, courier: string) {
           reference := reference
@@ -52,7 +52,7 @@ system TphCrossings {
       // The SIBLING discriminator, with no capability at all — the control that
       // says the filter stays scoped to the rows of its own `kind` rather than
       // narrowing the whole shared table.
-      aggregate Crate extends Shipment has crud {
+      aggregate Crate extends Shipment is optimisticallyConcurrent, has crud {
         weightKg: int = 0
       }
       // A declared find, so the capability filter has to reach a read path

@@ -1,67 +1,70 @@
-// `organizationContext` — the OPERATING-scope accessor and its fail-closed
-// switch gate (docs/tenancy.md → "organizationContext").
+// `currentTenant` — the OPERATING-scope accessor and its fail-closed
+// switch gate (docs/tenancy.md → "currentTenant").
 //
-// `currentUser` is the PRINCIPAL (its tenancy claim is the caller's home org,
-// read off the unforgeable token).  `organizationContext.org` is the id of the
-// org the request operates IN: the home org, unless the request carries an
-// `x-org-context: <org id>` header naming a registry row the caller can read
+// `currentUser` is the PRINCIPAL (its tenancy claim is the caller's home tenant,
+// read off the unforgeable token).  `currentTenant` is the id of the
+// tenant the request operates IN: the home tenant, unless the request carries an
+// `x-tenant-context: <tenant id>` header naming a registry row the caller can read
 // through the registry's read scope.  Every backend's auth middleware
-// validates that header BEFORE any handler runs — an org it does not admit (or
-// any org at all on a token with no tenancy claim) is a 403 with no write.
+// validates that header BEFORE any handler runs — a tenant it does not admit (or
+// any tenant at all on a token with no tenancy claim) is a 403 with no write.
 //
 //   - the prelude `tenantOwned` anchors both its read filter and its write
-//     stamp on `organizationContext.org`.
-//   - `note()` reads the operating org in an OPERATION body too, so every
+//     stamp on `currentTenant`.
+//   - `note()` reads the operating tenant in an OPERATION body too, so every
 //     backend threads it through its ordinary principal path (not only the
 //     stamp seam) — and the harness can read the value back on the wire.
-//   - `Org` is the flat tenant registry: no org reaches another through a
-//     hierarchy, so a switch to any org other than the home org is refused
+//   - `Org` is the flat tenant registry: no tenant reaches another through a
+//     hierarchy, so a switch to any tenant other than the home tenant is refused
 //     unless a registry rule or a membership admits it.
 //   - The registry rung widens the registry's read scope: a caller with the
-//     `steward` role reads every org's registry row — and so may switch into
-//     any org, and its writes there are stamped with the switched org (the
-//     switch admits any org the caller can read on the registry).
+//     `steward` role reads every tenant's registry row — and so may switch into
+//     any tenant, and its writes there are stamped with the switched tenant (the
+//     switch admits any tenant the caller can read on the registry).
 //
 // The deployable platform is substituted per leg (node/python/java/dotnet/elixir).
-system OrgContext {
+system TenantContext {
   roles { admin steward }
   user { id: guid  tenantId: string  role: string }
 
   subdomain Core {
     tenancy using Org
-    context Books has handlers {
-      aggregate Account is tenantOwned has crud {
-        label: string
-        scope: string?
-        // Records the operating org the call ran under, on the wire.
-        operation note() {
-          scope := organizationContext.org
-        }
-      }
-      aggregate Org has crud {
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
       policy {
         allow on Org when currentUser.role == steward
       }
 
-      // The registry rung lets a caller operate in an org other than its home
-      // org, so each such switch writes the built-in `AccessRecord`
+      // The registry rung lets a caller operate in a tenant other than its home
+      // tenant, so each such switch writes the built-in `AccessRecord`
       // (`x-access-reason`).
       policy { read AccessRecord requires currentUser.role == admin }
 
-      // Who may found a tenant: the registry's create is the root-org create.
+      // Who may found a tenant: the registry's create is the root-tenant create.
       policy { write Org requires currentUser.role == admin }
+    }
+    context Books has handlers, multitenancy {
+      aggregate Account is optimisticallyConcurrent has crud {
+        label: string
+        scope: string?
+        // Records the operating tenant the call ran under, on the wire.
+        operation note() {
+          scope := currentTenant
+        }
+      }
     }
   }
 
   api BooksApi has routes(of: Core)
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
   resource booksState { for: Books, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Books]
-    dataSources: [booksState]
+    contexts: [Directory, Books]
+    dataSources: [directoryState, booksState]
     serves: BooksApi
     port: 4000
     auth: required

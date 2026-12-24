@@ -58,7 +58,7 @@ export const typeRule: Rule = union<TypeIR>("TypeIR", {
   id: { targetName: keep, unchecked: keep },
   enum: { name: keep },
   valueobject: { name: keep },
-  entity: { name: keep, declKind: keep },
+  entity: { name: keep, declKind: keep, createAnswer: keep },
   array: { element: lazy(() => typeRule) },
   optional: { inner: lazy(() => typeRule) },
   genericInstance: { ctor: keep, arg: lazy(() => typeRule) },

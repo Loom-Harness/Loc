@@ -127,9 +127,48 @@ export function collectStamps(
   env: Env,
   ctxCaps: ContextLevelCapabilities,
 ): ContextStampIR[] {
-  const own = (agg.members ?? []).filter(isStampDecl).flatMap((m) => lowerStampDecl(m, env));
-  const inherited = ctxCaps.stampDecls.flatMap((m) => lowerStampDecl(m, env));
-  return [...inherited, ...own];
+  const lower = (m: StampDeclLike) => {
+    const origin = (m as { [FILTER_ORIGIN_TAG]?: string })[FILTER_ORIGIN_TAG];
+    return lowerStampDecl(m, env).map((stamp) => ({
+      stamp: origin
+        ? { ...stamp, assignments: stamp.assignments.map((a) => ({ ...a, capability: origin })) }
+        : stamp,
+      origin,
+    }));
+  };
+  const own = (agg.members ?? []).filter(isStampDecl).flatMap(lower);
+  const inherited = ctxCaps.stampDecls.flatMap(lower);
+  return joinAuditStamps([...inherited, ...own]);
+}
+
+/** The order in which the pair's four columns are assigned: the creation pair,
+ *  then the update pair, the time before the actor in each. */
+const AUDIT_STAMP_ORDER = ["createdAt", "createdBy", "updatedAt", "updatedBy"];
+
+/** `timestamped` and `attributed` on one aggregate describe one write, so their
+ *  assignments for an event form one rule, in {@link AUDIT_STAMP_ORDER}, at the
+ *  place of the first of the two.  Every other stamp keeps its own rule. */
+function joinAuditStamps(entries: { stamp: ContextStampIR; origin?: string }[]): ContextStampIR[] {
+  const isAudit = (origin?: string) => origin === "timestamped" || origin === "attributed";
+  const out: ContextStampIR[] = [];
+  const joined = new Map<ContextStampIR["event"], ContextStampIR>();
+  for (const { stamp, origin } of entries) {
+    if (!isAudit(origin)) {
+      out.push(stamp);
+      continue;
+    }
+    const rule = joined.get(stamp.event);
+    if (!rule) {
+      const first = { ...stamp, assignments: [...stamp.assignments] };
+      joined.set(stamp.event, first);
+      out.push(first);
+      continue;
+    }
+    rule.assignments = [...rule.assignments, ...stamp.assignments].sort(
+      (a, b) => AUDIT_STAMP_ORDER.indexOf(a.field) - AUDIT_STAMP_ORDER.indexOf(b.field),
+    );
+  }
+  return out;
 }
 
 /** The aggregate's save-time preconditions: the context-level ones (lowered

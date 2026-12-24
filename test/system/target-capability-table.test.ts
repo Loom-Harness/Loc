@@ -46,6 +46,7 @@ import {
   uiTables,
 } from "../../src/util/target-capabilities.js";
 import { generateSystemFiles, parseString, parseValid } from "../_helpers/index.js";
+import { theSystem } from "../_helpers/system-view.js";
 import { designClauseFor, platformSource } from "../fixtures/corpus/backends.js";
 
 // --- witnesses ---------------------------------------------------------------
@@ -116,7 +117,7 @@ const UI_WITNESSES: Readonly<Record<RefusableUiConstruct, (framework: string) =>
       fw,
       `QueryView { of: Sales.Customer.history(id), data: entries => Timeline(entries) }`,
       "",
-      "audited has crud ",
+      "is changeAudited, has crud ",
     ),
   "form:payload-array-param@workflow-form": (fw) =>
     ownedWitness(fw, {
@@ -268,7 +269,12 @@ const OWNED_WITNESSES: Readonly<Record<OwnedUiConstruct, (framework: string) => 
 
 /** A context with one plain aggregate, its resources and a deployable hosting
  *  it on `platform`.  `storages` / `resources` are the lines under test. */
-const resourceWitness = (platform: string, storages: string, resources: string): string => `
+const resourceWitness = (
+  platform: string,
+  storages: string,
+  resources: string,
+  listed = "st",
+): string => `
 system W {
   subdomain Core {
     context Main has handlers {
@@ -278,7 +284,7 @@ system W {
   api MainApi has routes(of: Core) { }
   ${storages}
   ${resources}
-  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [${listed}], serves: MainApi, port: 3000 }
 }
 `;
 
@@ -291,10 +297,8 @@ const storageTypeWitness = (platform: string, type: string): string =>
     "resource st { for: Main, kind: state, use: pg }",
   );
 
-/** A `state` resource plus one extra resource of `kind` carrying `knob`. The
- *  extra resource is not listed in the deployable, so only the knob is under
- *  test (a `cache` / `eventLog` kind is not itself refused by these rows'
- *  detectors). */
+/** A `state` resource plus one extra resource of `kind` carrying `knob`, both
+ *  listed by the deployable: a detector reads only what a deployable wires. */
 const knobWitness = (platform: string, kind: string, knob: string): string =>
   resourceWitness(
     platform,
@@ -305,6 +309,7 @@ const knobWitness = (platform: string, kind: string, knob: string): string =>
       (kind === "state"
         ? ""
         : `\n  resource kn { for: Main, kind: ${kind}, use: ${kind === "cache" ? "rd" : "pg"}, ${knob} }`),
+    kind === "state" ? "st" : "st, kn",
   );
 
 /** An aggregate with a masked field and one sink of it (`aggBody` / `ctxExtra`). */
@@ -512,6 +517,7 @@ system W {
       platform,
       "storage pg { type: postgres }\n  storage kf { type: kafka }",
       "resource st { for: Main, kind: state, use: pg }\n  resource ev { for: Main, kind: eventLog, use: kf }",
+      "st, ev",
     ),
   "storage:mysql@resource": (platform) => storageTypeWitness(platform, "mysql"),
   "storage:sqlite@resource": (platform) => storageTypeWitness(platform, "sqlite"),
@@ -1043,7 +1049,7 @@ describe("loom.target-unsupported — the check reads the table, and every detec
   for (const c of UI_CONSTRUCTS) {
     it(`${c}: refusing it on react makes its witness fire`, async () => {
       const model = enrichLoomModel(lowerModel(await parseValid(UI_WITNESSES[c]("react"))));
-      const sys = model.systems[0]!;
+      const sys = theSystem(model);
       expect(UI_DETECTORS[c](sys.uis[0]!, sys).length, `${c}'s detector misses its witness`).toBe(
         1,
       );
@@ -1059,7 +1065,7 @@ describe("loom.target-unsupported — the check reads the table, and every detec
   for (const c of BACKEND_CONSTRUCTS) {
     it(`${c}: refusing it on node makes its witness fire`, async () => {
       const model = enrichLoomModel(lowerModel(await parseValid(BACKEND_WITNESSES[c]("node"))));
-      const sys = model.systems[0]!;
+      const sys = theSystem(model);
       const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
       const uses = sys.deployables.flatMap((d) =>
         contexts

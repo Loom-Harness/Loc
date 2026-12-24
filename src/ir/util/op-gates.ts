@@ -434,7 +434,7 @@ export function bodyCreatesNeedCurrentUser(
 
 /** The `requires` predicates that decide whether a caller may issue `op` AT
  *  ALL — what a frontend mirrors to hide an action trigger.  A mask WRITE gate
- *  (`maskWriteOf`, `src/ir/enrich/mask-taint.ts`) decides only whether this
+ *  (`maskWriteOf`, `src/ir/enrich/mask-gates.ts`) decides only whether this
  *  caller may change one masked field, which a caller who leaves it as stored
  *  always may, so it never hides the trigger. */
 export function operationActionGates(op: OperationIR): ExprIR[] {

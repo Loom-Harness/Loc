@@ -25,6 +25,7 @@ import { contractResponsesFor } from "../../../src/ir/util/declared-response.js"
 import { withBackendSystem } from "../../_helpers/backend-system.js";
 import { enrichedContexts } from "../../_helpers/ir.js";
 import { parseString } from "../../_helpers/parse.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 const SRC = `
   enum Country { US, GB, DE }
@@ -59,7 +60,7 @@ async function apiModule(): Promise<string> {
       returnType: f.returnType,
       ...(pagedReturn(f.returnType) ? { sortDefault: pagedSortDefault(f) } : {}),
     }));
-  const contract = buildFrontendContract(enriched, enriched.systems[0]!);
+  const contract = buildFrontendContract(enriched, theSystem(enriched));
   return buildApiModule(contractAggregate(contract, "Customer", finds), {
     operations: contractOperations(ctx),
     records: ctx.payloads,

@@ -382,9 +382,9 @@ A default on the field, or making it optional, clears it too.
   | Capability | NOT NULL column | Existing rows | On a populated table |
   |---|---|---|---|
   | `softDeletable` | `is_deleted` | `false`, unambiguously (no row was ever soft-deleted before the capability) | added `DEFAULT false`, the default dropped in the same migration, as a field default (above). No flag, no block |
-  | `versioned` | `row_version` | `1` | a real `DEFAULT 1` column, never blocking |
+  | `optimisticallyConcurrent` | `row_version` | `1` | a real `DEFAULT 1` column, never blocking |
   | `tenantOwned` | `tenant_id` | unknown: which tenant owns a pre-tenancy row is a business fact, and a wrong guess leaks it | **refused**, with a line naming the capability and why |
-  | `auditable` | `created_at`/`updated_at`/`created_by`/`updated_by` | unknown: the real creation time and author are lost | **refused**, same |
+  | `timestamped` / `attributed` | `created_at`/`updated_at` / `created_by`/`updated_by` | unknown: the real times and author are lost | **refused**, same |
 
   The nullable one (`deleted_at`) needs nothing. A declared
   `migration "…" { Agg.field := <value> }` block still wins over the automatic
@@ -832,7 +832,7 @@ says what the stored values become. Three things do:
 
 ```ddd
 enum EmploymentType { permanent }          // was { permanent, contractor }
-aggregate Employee { kind: EmploymentType }
+aggregate Employee is optimisticallyConcurrent { kind: EmploymentType }
 ```
 
 ```text
@@ -936,6 +936,31 @@ written `exposed(…)`. The same holds for a field's backfill. A step that canno
 be honoured is `loom.projection-fill-invalid`. `--allow-destructive` does not
 answer the refusal; `empty` does. A chain's first generation needs no fill.
 
+### A new field on a folded projection
+
+The rows already there fold no old event again, so `ddd migrate add` fills the
+new column in the same migration:
+
+```ddd
+migration "add-board" {
+  OrderBoard := from Order as o select order = o.id, total = o.total, doubled = o.total * 2
+}
+```
+
+```sql
+ALTER TABLE "sales"."order_board" ADD COLUMN "doubled" INTEGER NULL;
+UPDATE "sales"."order_board" SET "doubled" = (SELECT ("total" * 2) FROM "sales"."order" AS "__src"
+  WHERE ("id") = "sales"."order_board"."order" LIMIT 1) WHERE EXISTS (…);
+UPDATE "sales"."order_board" SET "doubled" = 0 WHERE "doubled" IS NULL;
+```
+
+A field the projection's fill step selects is computed from the stored row under
+the key. Every other row, and every field with no fill, gets what a new row
+starts with (the field's default, else its type's zero), and the command says so
+(`loom.migration-projection-column-start`): a counter that starts at 0 for old
+rows is not the true count. An optional field with no default stays `NULL`. A
+required field whose default has no SQL form is refused.
+
 ### Enum value renames — `Enum.Old -> New`
 
 A stored enum value is the value's **name** (`status = 'Draft'`), so renaming a
@@ -1025,7 +1050,7 @@ render the shared Postgres SQL.
 
 ```ddd
 // generation 1: aggregate Account has crud { number: string  unique (number) }
-aggregate Account is softDeletable has crud { number: string  owner: string  unique (number) }
+aggregate Account is softDeletable, optimisticallyConcurrent has crud { number: string  owner: string  unique (number) }
 ```
 ```sql
 DROP INDEX "ledger"."accounts_number_uq";
@@ -1202,7 +1227,7 @@ reference is a `restrict` FK, not ownership, so another aggregate removed in the
 same generation is still an ordinary `DROP TABLE`.
 
 ```ddd
-aggregate Cart {
+aggregate Cart is optimisticallyConcurrent {
   owner: string
   lines: Line[]                    // value collection → cart_lines
   contains items: Item[]           // part → items
@@ -1430,7 +1455,7 @@ spelling (`routeSegmentFor`).  The order matters for a name that ends in an acro
 
 ```ddd
 context Sales {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     placedAt: datetime
     customer: Customer id
     status: OrderStatus
@@ -1510,7 +1535,7 @@ path). The builder emits one `CheckShape` per optional VO *node*:
 ```ddd
 valueObject Geo  { lat: decimal  lng: decimal }
 valueObject Addr { line1: string  line2: string?  city: string  geo: Geo? }
-aggregate Order { shipTo: Addr? }
+aggregate Order is optimisticallyConcurrent { shipTo: Addr? }
 ```
 
 ```sql
@@ -1584,7 +1609,7 @@ serving data its own published contract forbids.
 
 ```ddd
 enum Skill { physio, gp, dentist }
-aggregate Appt { skill: Skill  backup: Skill? }
+aggregate Appt is optimisticallyConcurrent { skill: Skill  backup: Skill? }
 ```
 
 ```sql
@@ -1626,7 +1651,7 @@ there is no `ordinal` column. Read-back order is a read-time projection — ever
 backend orders the rows by the target FK id.
 
 ```ddd
-aggregate Order { items: Product id[] }
+aggregate Order is optimisticallyConcurrent { items: Product id[] }
 ```
 
 ```sql
@@ -1665,13 +1690,11 @@ event_id, received_at)` on node ([D-CONSUMER-INBOX](decisions/D-CONSUMER-INBOX.m
 The Node behavioral harness proves every ORM-mapped column is migrated on each
 case.
 
-**Optimistic concurrency (`versioned`).** Every aggregate is versioned by
-default — the macro layer splices the `versioned` capability into each one that
-is not event-sourced (`persistedAs: eventLog`, whose `(stream_id, version)`
-stream already is its concurrency control) — so a plain aggregate gains a
-`row_version INTEGER NOT NULL DEFAULT 1` state column (the `rowVersion`
-member; `version` stays free for domain data); writing `is versioned` is
-redundant. Every backend's save path emits
+**Optimistic concurrency (`optimisticallyConcurrent`).** An aggregate that
+applies the capability gains a `row_version INTEGER NOT NULL DEFAULT 1` state
+column (the `rowVersion` member; `version` stays free for domain data).  It is
+refused on a `persistedAs: eventLog` aggregate, whose `(stream_id, version)`
+stream already is its concurrency control.  Every backend's save path emits
 a guarded `UPDATE … WHERE id = $1 AND row_version = $2` (bumping `row_version`) and returns
 HTTP **409** when zero rows match — a lost-update guard. See
 [`capabilities.md`](capabilities.md).
@@ -1692,7 +1715,7 @@ references. `undefined` means the unqualified `public` schema.
 ## Workflow instances under a tenancy
 
 Under a tenancy the `node` backend keys a workflow's instance table by
-`(tenant_id, <correlation key>)` ([tenancy.md](tenancy.md#workflow-instances--rows-carry-the-starters-org)).
+`(tenant_id, <correlation key>)` ([tenancy.md](tenancy.md#workflow-instances--rows-carry-the-starters-tenant)).
 On an existing table the chain adds `tenant_id TEXT NOT NULL DEFAULT '?'`, then
 drops the primary key and adds the composite one. No other table's key is
 replaced.
@@ -1784,7 +1807,7 @@ command-audit log (`audit_records`) and the provenance history
 using the feature. The outbox (and the inbox and the timer claim) is delivery
 machinery of the deployable: it takes no context schema, lives in the
 deployable's chain, and sits where the deployable keeps its
-[system tables](#system-tables). The history tables belong to a context: each context with an audited
+[system tables](#system-tables). The history tables belong to a context: each context with a command-audited
 target keeps its own `audit_records`, and each context with a `provenanced`
 field its own `provenance_records`, in the context's schema and chain
 (`keepsHistory` / `historySchemas`, `src/ir/plan/history-tables.ts`), so a
@@ -2017,7 +2040,7 @@ how the elixir migration emitter *renders* that column type, so:
   ```
 
   for every declared `datetime` column (the stamped `created_at` / `updated_at`
-  of an `auditable` aggregate included), the `at` of `audit_records` and
+  of a `timestamped` aggregate included), the `at` of `audit_records` and
   `provenance_records`, and the event-log `occurred_at`. Loom
   emits no such step: a type change that does not move the IR is invisible to
   the diff that would have to produce it — the same limit the RS-37 note above

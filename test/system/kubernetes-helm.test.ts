@@ -21,7 +21,7 @@ const SRC = `
 system Shop {
   subdomain Catalog {
     context Products has handlers {
-      aggregate Product { name: string  price: int }
+      aggregate Product is optimisticallyConcurrent { name: string  price: int }
     }
   }
   storage primary { type: postgres }
@@ -136,7 +136,7 @@ const JAVA_SRC = `
 system Shop {
   subdomain Catalog {
     context Products has handlers {
-      aggregate Product { name: string  price: int }
+      aggregate Product is optimisticallyConcurrent { name: string  price: int }
     }
   }
   storage primary { type: postgres }
@@ -190,7 +190,7 @@ const BROKER_SRC = `
 system Acme {
   subdomain Sales {
     context Orders {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         status: string
         operation place() {
@@ -209,7 +209,7 @@ system Acme {
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment has crud {
+      aggregate Shipment is optimisticallyConcurrent, has crud {
         orderRef: Orders.Order id unchecked
         status: string
       }
@@ -334,6 +334,31 @@ describe("kubernetes / helm — deploy-tier wiring", () => {
     );
   });
 
+  it("gives a declared env(…) client secret a Secret slot, never a ConfigMap value", async () => {
+    const src = SRC.replace(
+      "system Shop {",
+      `system Shop {
+  user { id: string }
+  auth {
+    enforcement: opt
+    provider: keycloak
+    oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") clientSecret: env("SHOP_IDP_SECRET") }
+  }`,
+    ).replace("port: 8080 }", "port: 8080 auth: required }");
+    const files = await filesFor(src, true);
+    expect(files.get("helm/values.yaml")).toMatch(
+      /\napi:[\s\S]*?\n {2}secrets:[\s\S]*?\n {4}SHOP_IDP_SECRET: ""/,
+    );
+    expect(files.get("helm/templates/secret.yaml")).toContain(
+      "api-shop-idp-secret: {{ .Values.api.secrets.SHOP_IDP_SECRET | quote }}",
+    );
+    expect(files.get("k8s/secret.yaml")).toContain('api-shop-idp-secret: ""');
+    for (const dir of ["k8s", "helm/templates"]) {
+      expect(files.get(`${dir}/api-deployment.yaml`)).toContain("- name: SHOP_IDP_SECRET");
+      expect(files.get(`${dir}/api-config.yaml`)).not.toContain("SHOP_IDP_SECRET");
+    }
+  });
+
   it("refuses the install until a sidecar-only endpoint is set", async () => {
     const files = await filesFor(corpusOnNode("resources"), true);
     expect(files.get("k8s/d-config.yaml")).toContain('MAIL_URL: ""');
@@ -349,7 +374,7 @@ describe("kubernetes / helm — deploy-tier wiring", () => {
 describe("kubernetes / helm — inMemory by-id cache", () => {
   const cached = (storageType: string) => `
 system Shop {
-  subdomain Catalog { context Products has handlers { aggregate Product has crud { name: string } } }
+  subdomain Catalog { context Products has handlers { aggregate Product is optimisticallyConcurrent, has crud { name: string } } }
   storage primary { type: postgres }
   storage hot { type: ${storageType} }
   resource st { for: Products, kind: state, use: primary }

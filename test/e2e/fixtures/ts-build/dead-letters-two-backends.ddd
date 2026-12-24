@@ -6,7 +6,7 @@ system SharedBuiltinNames {
   subdomain Warehousing {
     context Stock has handlers {
       event Counted { shelf: Shelf id }
-      aggregate Shelf has crud {
+      aggregate Shelf is optimisticallyConcurrent, has crud {
         code: string
         operation count() { emit Counted { shelf: id } }
       }
@@ -16,7 +16,7 @@ system SharedBuiltinNames {
   subdomain Sales {
     context Ordering has handlers {
       event Placed { cart: Cart id }
-      aggregate Cart has crud {
+      aggregate Cart is optimisticallyConcurrent, has crud {
         code: string
         operation place() { emit Placed { cart: id } }
       }

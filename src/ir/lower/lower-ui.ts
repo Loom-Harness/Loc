@@ -536,7 +536,14 @@ export function lowerComponent(c: Component, user?: UserIR, stores?: Env["stores
   const actionDecls = (c.decls ?? []).filter(
     (decl): decl is ActionDecl => decl.$type === "ActionDecl",
   );
-  env = { ...env, actions: indexActions(actionDecls) };
+  const actionIndex = indexActions(actionDecls);
+  // An `action` param is a handler the caller supplies: a bare reference to it
+  // binds wherever the component's own action would.
+  for (const param of c.params) {
+    const t = lowerType(param.type);
+    if (t.kind === "action") actionIndex.set(param.name, { paramType: t.arg });
+  }
+  env = { ...env, actions: actionIndex };
   // Component-derived bindings — same sequential, reactive-over-state
   // semantics as `lowerPage`.
   const derived: DerivedIR[] = [];

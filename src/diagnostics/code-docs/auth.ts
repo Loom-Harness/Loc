@@ -7,9 +7,9 @@ import { RUNTIME_HEADERS } from "../../util/runtime-wire-names.js";
 
 export const anchors: Readonly<Record<string, string>> = {
   // --- src/language/validators/structural.ts (M-T9.56 drain) --------------
+  "loom.audit-actor-compared": "../audit.md#who-may-read-the-trail",
+  "loom.audit-history-closed": "../audit.md#who-may-read-the-trail",
   "loom.audit-entry-position": "10-repositories-and-queries.md#reads-go-through-the-aggregate",
-  "loom.audited-no-command": "22-macros.md#audit--the-built-in-capability-auditable",
-
   // --- src/language/validators/types.ts (M-T9.56 drain) --------------------
   "loom.field-mask-principal-without-auth":
     "07-invariants-derived-functions.md#mask-unless--field-read-redaction",
@@ -30,8 +30,6 @@ export const anchors: Readonly<Record<string, string>> = {
     "06-behavior-and-statements.md#guards--requires-403-vs-when-409-vs-precondition-422",
   "loom.requires-in-body":
     "06-behavior-and-statements.md#guards--requires-403-vs-when-409-vs-precondition-422",
-  "loom.audited-private-operation": "22-macros.md#audit--the-built-in-capability-auditable",
-
   // --- src/language/validators/traceability.ts (M-T9.56 drain) ------------
   "loom.auth-missing-issuer": "17-auth.md#auth-----oidc-config",
   "loom.auth-unknown-claim-field": "17-auth.md#auth-----oidc-config",
@@ -55,9 +53,6 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.default-deny-list-ungated": "17-auth.md#requires--the-authorization-gate-http-403",
   "loom.policy-out-of-scope": "17-auth.md#named-policy-functions",
   "loom.default-deny-es-create-ungateable": "17-auth.md#requires--the-authorization-gate-http-403",
-  "loom.sensitive-flow": "17-auth.md#sensitive--field-tagging",
-  "loom.sensitive-served-unmasked": "17-auth.md#sensitive--field-tagging",
-  "loom.sensitive-tag-unknown": "17-auth.md#sensitive--field-tagging",
   "loom.user-duplicate-field": "17-auth.md#user--the-principal-claim-shape",
   "loom.user-reserved-field": "17-auth.md#user--the-principal-claim-shape",
   "loom.auth-dev-login-only": `17-auth.md#dev-stub-verifier-${RUNTIME_HEADERS.devClaims}`,

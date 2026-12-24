@@ -382,6 +382,16 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "Markers are produced only by ref() with validated handles and consumed by the same module's finalizer; a malformed or surviving marker is an emitter bug (a fragment that bypassed the finalizer), never user input. (src/generator/_trace/sourcemap.ts:251)",
   },
 
+  "src/generator/_type/position.ts#cell": {
+    invariant:
+      "`PositionTable` requires a renderer for every cell `TYPE_POSITIONS` marks `render`, so a miss is a refused cell, and each of those names the `loom.*` diagnostic that stops the model first.",
+  },
+
+  "src/generator/_type/position.ts#renderElementAt": {
+    invariant:
+      "A list table's caller passes `TypeIR.element`, and no .ddd type is a list of lists or of optionals (the grammar has neither).",
+  },
+
   "src/generator/_type/target.ts#renderTypeWith": {
     guardedBy: ["loom.slot-out-of-position", "loom.action-out-of-position"],
     note: "`slot`/`action` types are legal only on component params, and those are rendered only by the frontends; renderTypeWith callers are the backend type renderers (java/dotnet/python/typescript render-expr), with no frontend importers.",
@@ -1614,7 +1624,7 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   },
   "src/generator/typescript/emit/mikroorm-filter.ts#rawPredicateEntry": {
     guardedBy: ["loom.policy-row-not-queryable", "loom.criterion-not-selectable"],
-    note: "reached only for `organizationContext.ancestors.contains(<column>)`, which the predicate gate admits only with a row column — exactly what `lineageSql` renders",
+    note: "reached only for `currentTenant.ancestors.contains(<column>)`, which the predicate gate admits only with a row column — exactly what `lineageSql` renders",
   },
 
   "src/generator/typescript/emit/schema.ts#drizzleColumnLinesForName": {

@@ -23,6 +23,7 @@
 // `test/platform/pipeline-layering.test.ts` enforces the import rules.
 
 export { type AccessRecordPlan, accessRecord, switchLeavesHomeOrg } from "./access-record.js";
+export { type AnnouncementPlan, type AnnouncingSave, announcementPlan } from "./after-save.js";
 export {
   assignsOwnState,
   carriedInto,
@@ -53,6 +54,13 @@ export {
   fansOutToReplicas,
   listenerDurableEvents,
 } from "./channel-plan.js";
+export {
+  type ClosableRegistry,
+  closableRegistry,
+  hostedClosableRegistry,
+  servesClosableTenancy,
+  servesUnseenClosing,
+} from "./closed-org.js";
 export {
   type CodeLayout,
   type CodeRole,
@@ -149,8 +157,7 @@ export {
 export {
   type AuditedWrite,
   auditedHandlerWrite,
-  handlerWritesHistory,
-  provenancedSaves,
+  leavesLineage,
   writesAudited,
 } from "./handler-audit.js";
 export {
@@ -185,6 +192,7 @@ export {
   membershipAdmitsSwitch,
   membershipRole,
   membershipRoleExemptRoutes,
+  orglessEntryRoutes,
 } from "./membership-role.js";
 export {
   type AppendStmtIR,

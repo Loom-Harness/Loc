@@ -189,6 +189,11 @@ export const R = {
     "second principal cannot be discriminated; the refusal is asserted by the fixture's own " +
     "`test e2e` (`toThrow(404)`) — see the note at the site in the .ddd" +
     REDIRECTED_TO_EMITTED_CENSUS,
+  /** COVERED (by the fixture).  The gate reads the caller's membership row, and
+   *  both harness identities are seeded admins. */
+  seededMembershipRole:
+    "membership-role gate: both harness identities are seeded admins, so the ladder has no refused " +
+    "one; the fixture's own `test e2e` drives the refused arm (403) with its seeded viewer",
   /** UNREACHABLE (harness identity).  A tenant floor or a registry self-scope
    *  keys on `tenantId`, and
    *  `DEV_CLAIMS_UNAUTHORIZED` shares it with `DEV_CLAIMS` by design — that is
@@ -245,6 +250,13 @@ export const R = {
   admitsEveryCaller:
     "`requires true` admits every caller, the anonymous one included, so no refused caller " +
     "exists; the ladder's anonymous arm drives the 200 that shows the route answers without sign-in",
+  /** COVERED (elsewhere).  Only node serves the `audit_entries` routes, so an
+   *  arm on a fixture every backend runs would answer 404 on the frozen ones;
+   *  and a deployable with no sign-in has no caller to refuse. */
+  trailGate:
+    "the gate of `policy { read AuditEntry … }`, one shared derivation for every history route and " +
+    "handler; its refused caller is driven by `test/behavioral/history-read-gate.mjs` and by the " +
+    "ladders of `change-audited`, `audit-history-guarded` and `lifecycle-guard-scaffolded`",
   importGateOnly:
     "the `requires` predicate is a principal-free domain-service calculation no input turns " +
     "false — it gates the guard's IMPORT (F2-CB-C7), not a caller; the emitted import is the " +

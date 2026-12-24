@@ -244,7 +244,9 @@ export interface ContractValueObject {
   context?: string;
   /** A built-in (`Money`, `Currency`): the contexts that carry a copy of it. */
   carriers?: string[];
-  fields: ContractField[];
+  /** An `internal` field is not here.  `writeOnly`: a `secret` field, which a
+   *  client sends and no read answers. */
+  fields: (ContractField & { writeOnly?: true })[];
   derived: ContractField[];
   /** The invariants a client validates before sending (`classifyForWire`). */
   invariants: { expr: ExprIR; guard?: ExprIR; message?: MessageIR }[];
@@ -901,12 +903,16 @@ function valueObjectContract(
   at: string,
   carriers?: readonly string[],
 ): ContractValueObject {
-  const available = new Set(vo.fields.map((f) => f.name));
+  const fields = vo.fields.filter((f) => f.access !== "internal");
+  const available = new Set(fields.map((f) => f.name));
   return {
     name: vo.name,
     ...(context !== undefined ? { context } : {}),
     ...(carriers !== undefined ? { carriers: [...carriers] } : {}),
-    fields: vo.fields.map((f) => as<ContractField>(fieldIR, f, `${at}.${f.name}`)),
+    fields: fields.map((f) => ({
+      ...as<ContractField>(fieldIR, f, `${at}.${f.name}`),
+      ...(f.access === "secret" ? { writeOnly: true as const } : {}),
+    })),
     derived: vo.derived.map((d) =>
       as<ContractField>(
         field,

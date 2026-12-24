@@ -10,29 +10,15 @@
 //      pure helpers the per-aggregate mappers call.  Shape-only: it carries no
 //      aggregate knowledge, so one copy serves every audited aggregate.
 //
-//   2. A per-aggregate `<agg>AuditEntry(row, currentUser)` mapper, emitted into
-//      the aggregate's route file (it needs the aggregate's field set and — the
-//      point of the exercise — its `mask unless` predicates, which render
-//      against the same `User` type the route file already imports).
+//   2. A per-aggregate `<agg>AuditEntry(row)` mapper, emitted into the
+//      aggregate's route file: it knows which fields a change entry may cover.
 //
-// ── Why the mapper is per-aggregate and per-caller ─────────────────────────
-// An audit row's `before`/`after` snapshots are written server-side INSIDE the
-// command's transaction.  There is no caller there to mask against, so they
-// hold RAW values for every field the wire DTO had — including every
-// `mask unless` field.  The mapper is the only place a caller enters the
-// picture, so it is where masking has to happen.
-//
-// A masked field's change entry is DROPPED, never emitted-and-redacted.  A
-// redacted-but-present entry still discloses THAT the field changed, when, and
-// by whom; "the admin changed `salary` on the 3rd" is the leak, not just the
-// number.  Fail-closed on a null principal, exactly like `toWireMasked`.
+// The mapper asks nothing of its caller.  The rows are `AuditEntry` rows, shown
+// as recorded: who may read them is decided ahead of the read, by
+// `policy { read AuditEntry … }` (`auditTrailGate`), and a source field's
+// `mask unless` or `sensitive(…)` is not applied to them again.
 // ---------------------------------------------------------------------------
 
-import {
-  AUDIT_SENSITIVE_MARKER,
-  auditRowTenant,
-  auditSensitiveFields,
-} from "../../../ir/plan/audit-snapshot.js";
 import { CHANGE_KIND } from "../../../ir/plan/change-audit.js";
 import type { CopySource, PrincipalCopyEntry } from "../../../ir/plan/principal-copy.js";
 import type { AggregateIR, EnrichedAggregateIR, PayloadIR } from "../../../ir/types/loom-ir.js";
@@ -40,135 +26,19 @@ import {
   historyDiffFields,
   historySource,
   maskedHistoryFields,
-  unmaskedHistoryFields,
 } from "../../../ir/util/audit-history.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { ref } from "../../_imports/symbol.js";
 import { refType, tsNamed } from "../../_imports/ts.js";
-import { authModule, NODE_MODULES, obsModule } from "../layout.js";
-import { renderTsExpr } from "../render-expr.js";
+import { NODE_MODULES } from "../layout.js";
 import { canonicalIsoExpr } from "../repository-wire-builder.js";
-import { TT } from "../ts-symbols.js";
-import { historyRowOf, historyTableOf } from "./history-tables.js";
+import { HISTORY_ROWS_OF, historyTableOf } from "./history-tables.js";
 
 /** Name of the per-aggregate row → wire-entry mapper emitted into the route
  *  file. */
 export function historyMapperName(agg: EnrichedAggregateIR): string {
   return `${lowerFirst(agg.name)}AuditEntry`;
-}
-
-/** The per-project `audit/actor.ts` module: `auditActor()`, the audit row's
- *  `actor` — the copy of the bound principal (`auth/principal-copy.ts`), or
- *  null when none is bound.  `auth` is false on a deployable with no auth,
- *  where there is never an actor. */
-export function renderAuditActorModule(
-  auth: boolean,
-  /** The tagged fields per audited aggregate (`auditSensitiveFields`); only
-   *  aggregates with one are listed. */
-  sensitive: ReadonlyMap<string, readonly string[]> = new Map(),
-): string {
-  const body = auth
-    ? [
-        "  const user = requestContext()?.currentUser as Record<string, unknown> | null | undefined;",
-        "  return user == null ? null : principalCopy(user);",
-      ]
-    : ["  return null;"];
-  return lines(
-    "// Auto-generated.  Do not edit by hand.",
-    ...(auth
-      ? [
-          `import { principalCopy } from "${authModule("principal-copy")}";`,
-          `import { requestContext } from "${obsModule("als")}";`,
-          "",
-        ]
-      : []),
-    "/** The audit row's `actor`: the copy of the bound principal, or null when",
-    " *  no principal is bound. */",
-    "export function auditActor(): Record<string, unknown> | null {",
-    ...body,
-    "}",
-    "",
-    "/** The audit row's `operating_org`: the org the command ran in, or null. */",
-    "export function auditOperatingOrg(): string | null {",
-    ...(auth
-      ? [
-          "  const user = requestContext()?.currentUser as { operatingOrg?: string } | null | undefined;",
-          "  return user?.operatingOrg || null;",
-        ]
-      : ["  return null;"]),
-    "}",
-    ...(sensitive.size > 0 ? ["", ...renderAuditSnapshotsFn(sensitive)] : []),
-  );
-}
-
-/** `auditSnapshots(type, before, after)` — the audit row's two snapshots with
- *  every `sensitive(…)` value left out and the names of the changed ones kept
- *  under the marker (`src/ir/plan/audit-snapshot.ts`). */
-function renderAuditSnapshotsFn(sensitive: ReadonlyMap<string, readonly string[]>): string[] {
-  const marker = JSON.stringify(AUDIT_SENSITIVE_MARKER);
-  return [
-    "/** The `sensitive(…)` fields an audit snapshot never holds, per aggregate. */",
-    "const SENSITIVE: Record<string, readonly string[]> = {",
-    ...[...sensitive].map(([agg, fields]) => `  ${agg}: ${JSON.stringify(fields)},`),
-    "};",
-    "",
-    "/** The audit row's snapshots with the tagged values left out: only the",
-    " *  names of the tagged fields that changed are kept, in the after snapshot",
-    " *  (the before snapshot when there is no after). */",
-    "export function auditSnapshots(",
-    "  type: string,",
-    "  before: unknown,",
-    "  after: unknown,",
-    "): { before: unknown; after: unknown } {",
-    "  const tagged = SENSITIVE[type] ?? [];",
-    "  const read = (s: unknown) =>",
-    '    s !== null && typeof s === "object" ? (s as Record<string, unknown>) : null;',
-    "  const b = read(before);",
-    "  const a = read(after);",
-    "  const changed = tagged.filter(",
-    "    (k) => JSON.stringify(b?.[k] ?? null) !== JSON.stringify(a?.[k] ?? null),",
-    "  );",
-    "  const strip = (s: Record<string, unknown> | null, mark: boolean) => {",
-    "    if (s === null) return null;",
-    "    const out = { ...s };",
-    "    for (const k of tagged) delete out[k];",
-    `    if (mark) out[${marker}] = changed;`,
-    "    return out;",
-    "  };",
-    "  return { before: strip(b, a === null), after: strip(a, a !== null) };",
-    "}",
-  ];
-}
-
-/** The `tenantId` / `operatingOrg` members of one audit row insert for a row
- *  of `agg` bound to `subject` (`auditRowTenant`, ruling 249). */
-export function auditTenancyMembers(
-  agg: AggregateIR | undefined,
-  subject: string,
-  operatingOrg: string,
-): string[] {
-  const t = agg ? auditRowTenant(agg) : undefined;
-  const tenant =
-    t === undefined
-      ? "null"
-      : t.kind === "self"
-        ? `String(${subject}.id)`
-        : `(${subject}.${t.field} || ${operatingOrg}) ?? null`;
-  return [`tenantId: ${tenant},`, `operatingOrg: ${operatingOrg},`];
-}
-
-/** The `before` / `after` members of one audit row insert: the snapshots as
- *  they are, or — for an aggregate with a `sensitive(…)` field — through
- *  `auditSnapshots`, which leaves the tagged values out. */
-export function auditSnapshotMembers(
-  agg: Pick<AggregateIR, "name" | "fields">,
-  before: string,
-  after: string,
-  call = "auditSnapshots",
-): string[] {
-  if (auditSensitiveFields(agg).length === 0) return [`before: ${before},`, `after: ${after},`];
-  return [`...${call}(${JSON.stringify(agg.name)}, ${before}, ${after}),`];
 }
 
 /** The per-project `auth/principal-copy.ts` module: `principalCopy(user)`,
@@ -296,10 +166,7 @@ export function renderAuditHistoryModule(): string {
   );
 }
 
-/** The per-aggregate `row → AuditEntry` mapper, with the masking pass folded
- *  in.  Unmasked diff fields run through one loop; each masked field gets its
- *  own predicate-guarded block, so a caller who fails the predicate sees no
- *  entry for it at all. */
+/** The per-aggregate `row → AuditEntry` mapper: one change per field that moved. */
 export function renderHistoryEntryMapper(
   payloads: readonly PayloadIR[],
   agg: EnrichedAggregateIR,
@@ -307,15 +174,14 @@ export function renderHistoryEntryMapper(
   return historyMapper(payloads, agg, {
     head: `function ${historyMapperName(agg)}`,
     returns: ": AuditEntry",
-    user: `import("${authModule("user-types")}").User`,
     name: (n) => n,
     result: (entry) => entry,
   });
 }
 
 /** The same mapper as an exported serializer, for a serializer module
- *  (`<aggregate>.history.wire.ts`): it masks for its caller already, and marks
- *  the entry as such, so a route can answer it.  The text holds import markers
+ *  (`<aggregate>.history.wire.ts`): it marks the entry as one a route can
+ *  answer.  The text holds import markers
  *  for `finalizeTsModule`. */
 export function renderHistoryWire(
   payloads: readonly PayloadIR[],
@@ -325,7 +191,6 @@ export function renderHistoryWire(
   return historyMapper(payloads, agg, {
     head: `export function ${historyWireName(agg)}`,
     returns: "",
-    user: TT.User,
     name: (n) => (/^[A-Z]/.test(n) ? refType(history(n)) : ref(history(n))),
     result: (entry) => `${ref(tsNamed(NODE_MODULES.wire, "wire"))}(${entry})`,
   });
@@ -339,7 +204,6 @@ const historyWireName = (agg: { name: string }): string => `${lowerFirst(agg.nam
 interface MapperForm {
   readonly head: string;
   readonly returns: string;
-  readonly user: string;
   readonly name: (
     n: "AuditHistoryRow" | "AuditFieldChange" | "auditSnapshotValue" | "auditValueChanged",
   ) => string;
@@ -353,71 +217,16 @@ function historyMapper(
 ): string {
   const snapshotValue = form.name("auditSnapshotValue");
   const valueChanged = form.name("auditValueChanged");
-  // A `sensitive(…)` field's value is never in the snapshots: its entry is
-  // the recorded name alone, with no values (`src/ir/plan/audit-snapshot.ts`).
-  const tagged = new Set(auditSensitiveFields(agg));
-  const unmasked = unmaskedHistoryFields(payloads, agg).filter((f) => !tagged.has(f.name));
-  const unmaskedTagged = unmaskedHistoryFields(payloads, agg).filter((f) => tagged.has(f.name));
-  const masked = maskedHistoryFields(payloads, agg);
-  const marker = JSON.stringify(AUDIT_SENSITIVE_MARKER);
-  const changedNamed = (name: string) => `__sensitiveChanged.includes(${JSON.stringify(name)})`;
+  const keys = historyDiffFields(payloads, agg).map((f) => JSON.stringify(f.name));
   const body: string[] = [
-    // The principal parameter exists only when there is a mask to apply.  A
-    // mask-free aggregate takes none — which also keeps the mapper off
-    // `auth/user-types`, a module that is emitted only under `auth: required`.
-    // (A `mask unless` predicate reads `currentUser`, so a masked aggregate
-    // always has auth and the module is always there.)  The type is referenced
-    // inline rather than via a top-level import, matching how the mask-aware
-    // response routes bind `__maskUser`.
-    masked.length > 0
-      ? `${form.head}(row: ${form.name("AuditHistoryRow")}, currentUser: ${form.user} | null)${form.returns} {`
-      : `${form.head}(row: ${form.name("AuditHistoryRow")})${form.returns} {`,
+    `${form.head}(row: ${form.name("AuditHistoryRow")})${form.returns} {`,
     `  const changes: ${form.name("AuditFieldChange")}[] = [];`,
-    ...(tagged.size > 0
-      ? [
-          `  const __sensitiveChanged = ((${snapshotValue}(row.after, ${marker}) ?? ${snapshotValue}(row.before, ${marker}) ?? []) as string[]);`,
-        ]
-      : []),
+    `  for (const key of [${keys.join(", ")}]) {`,
+    `    const before = ${snapshotValue}(row.before, key);`,
+    `    const after = ${snapshotValue}(row.after, key);`,
+    `    if (${valueChanged}(before, after)) changes.push({ field: key, before, after });`,
+    `  }`,
   ];
-  if (unmasked.length > 0) {
-    const keys = unmasked.map((f) => JSON.stringify(f.name)).join(", ");
-    body.push(
-      `  for (const key of [${keys}]) {`,
-      `    const before = ${snapshotValue}(row.before, key);`,
-      `    const after = ${snapshotValue}(row.after, key);`,
-      `    if (${valueChanged}(before, after)) changes.push({ field: key, before, after });`,
-      `  }`,
-    );
-  }
-  for (const f of unmaskedTagged) {
-    body.push(
-      `  if (${changedNamed(f.name)}) changes.push({ field: ${JSON.stringify(f.name)}, before: null, after: null });`,
-    );
-  }
-  for (const f of masked) {
-    // `maskUnless` is a `currentUser`-only predicate — the SAME one
-    // `toWireMasked` applies on the entity read, so history can never disclose
-    // a field the entity read would have hidden.  Fail-closed on a null
-    // principal; the whole block is skipped rather than the value nulled.
-    const pred = renderTsExpr(f.maskUnless!, { thisName: "this", principalExpr: "currentUser" });
-    body.push(
-      `  // \`${f.name}\`: \`mask unless\` — the change entry is DROPPED, not redacted.`,
-      `  // A redacted-but-present entry would still disclose that it changed, when,`,
-      `  // and by whom, which is the disclosure the mask exists to prevent.`,
-      `  if (currentUser !== null && (${pred})) {`,
-      ...(tagged.has(f.name)
-        ? [
-            `    if (${changedNamed(f.name)}) changes.push({ field: ${JSON.stringify(f.name)}, before: null, after: null });`,
-          ]
-        : [
-            `    const before = ${snapshotValue}(row.before, ${JSON.stringify(f.name)});`,
-            `    const after = ${snapshotValue}(row.after, ${JSON.stringify(f.name)});`,
-            `    if (${valueChanged}(before, after))`,
-            `      changes.push({ field: ${JSON.stringify(f.name)}, before, after });`,
-          ]),
-      `  }`,
-    );
-  }
   const entry = lines(
     "{",
     `    auditId: row.auditId,`,
@@ -453,42 +262,69 @@ export function historySelectStatement(
    *  operators in the importing module — the store read names them. */
   refs: { schema: string; and: string; eq: string },
 ): string[] {
-  if (historySource(agg) === "audit-entries") return auditEntriesSelect(agg, refs);
-  if (usingMikro) {
-    return [
-      `const __rows = await db.find(${historyRowOf("audit", context, agg.name)}, { targetType: ${JSON.stringify(agg.name)}, targetId: id }, { orderBy: { at: "asc" } });`,
-    ];
-  }
-  const table = historyTableOf("audit", context, agg.name, "schema");
-  return [
-    `const __rows = await db`,
-    `  .select()`,
-    `  .from(${table})`,
-    `  .where(and(eq(${table}.targetType, ${JSON.stringify(agg.name)}), eq(${table}.targetId, id)))`,
-    `  .orderBy(${table}.at);`,
-  ];
+  const entries = historySource(agg) === "audit-entries";
+  const typed = entries ? ": AuditHistoryRow[]" : "";
+  // The routes module imports the names of the `audit_records` read by hand.
+  const [first, ...rest] = historyRowsExpr(context, agg, usingMikro, {
+    ...(entries ? refs : { and: "and", eq: "eq", schema: "schema" }),
+    db: "db",
+    id: "id",
+    rows: HISTORY_ROWS_OF.audit,
+  });
+  return [`const __rows${typed} = ${first}`, ...rest];
 }
 
-/** A change-audited aggregate's history: the `change` entries of the row in
- *  the context's built-in `audit_entries` table, oldest first, as the rows the
- *  shared mapper diffs.  The entry's `commandId` is the operation id; the
- *  store keeps no correlation id.  Observers render on the drizzle save only
- *  (`loom.observe-persistence-unsupported` refuses MikroORM), so this read is
- *  drizzle's. */
-function auditEntriesSelect(
+/** How a module that reads history rows spells what the read names. */
+export interface HistoryReadSpelling {
+  readonly schema: string;
+  readonly and: string;
+  readonly eq: string;
+  readonly db: string;
+  /** The row's id, as text. */
+  readonly id: string;
+  /** The MikroORM row-entity lookup (`auditRecordRowOf`). */
+  readonly rows: string;
+}
+
+/** The read of one row's history as an expression over several lines, the last
+ *  one closing the statement. */
+export function historyRowsExpr(
+  context: string,
   agg: EnrichedAggregateIR,
-  refs: { schema: string; and: string; eq: string },
+  usingMikro: boolean,
+  { schema, and, eq, db, id, rows }: HistoryReadSpelling,
 ): string[] {
-  const table = `${refs.schema}.auditEntries`;
-  const { and, eq } = refs;
+  const type = JSON.stringify(agg.name);
+  // A change-audited aggregate's history: the `change` entries of the row in
+  // the context's built-in `audit_entries` table, as the rows the shared mapper
+  // diffs.  The entry's `commandId` is the operation id.
+  // Observers render on the drizzle save only
+  // (`loom.observe-persistence-unsupported` refuses MikroORM), so this read is
+  // drizzle's.
+  if (historySource(agg) === "audit-entries") {
+    const table = `${schema}.auditEntries`;
+    return [
+      "(",
+      `  await ${db}`,
+      `    .select()`,
+      `    .from(${table})`,
+      `    .where(${and}(${eq}(${table}.kind, ${JSON.stringify(CHANGE_KIND)}), ${eq}(${table}.targetType, ${type}), ${eq}(${table}.targetId, ${id})))`,
+      `    .orderBy(${table}.at)`,
+      `).map((r) => ({ auditId: r.id, operationId: r.commandId, action: r.action, actor: r.actor, before: r.before, after: r.after, at: r.at, correlationId: r.correlationId }));`,
+    ];
+  }
+  if (usingMikro) {
+    return [
+      `await ${db}.find(${rows}.${context}.${agg.name}, { targetType: ${type}, targetId: ${id} }, { orderBy: { at: "asc" } });`,
+    ];
+  }
+  const table = historyTableOf("audit", context, agg.name, schema);
   return [
-    `const __rows: AuditHistoryRow[] = (`,
-    `  await db`,
-    `    .select()`,
-    `    .from(${table})`,
-    `    .where(${and}(${eq}(${table}.kind, ${JSON.stringify(CHANGE_KIND)}), ${eq}(${table}.targetType, ${JSON.stringify(agg.name)}), ${eq}(${table}.targetId, id)))`,
-    `    .orderBy(${table}.at)`,
-    `).map((r) => ({ auditId: r.id, operationId: r.commandId, action: r.action, actor: r.actor, before: r.before, after: r.after, at: r.at, correlationId: null }));`,
+    `await ${db}`,
+    `  .select()`,
+    `  .from(${table})`,
+    `  .where(${and}(${eq}(${table}.targetType, ${type}), ${eq}(${table}.targetId, ${id})))`,
+    `  .orderBy(${table}.at);`,
   ];
 }
 

@@ -8,7 +8,7 @@
 system RouteRedirect {
   subdomain Links {
     context Links has handlers {
-      aggregate Link {
+      aggregate Link is optimisticallyConcurrent {
         code: string
       }
       response Target {

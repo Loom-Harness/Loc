@@ -291,6 +291,8 @@ export const SITES = {
    *    object the DECLARING context already exposes as `valueObjects`, which
    *    the walk visits there.  Walking it again would report each sibling VO's
    *    invariants and derived expressions once per consuming context.
+   *  - `EnrichedDeclaredSystemIR.tenancyViews` hold the contexts the enriched
+   *    system itself is put together from, so the walk reaches each one there.
    *  - `ExistsReadIR.args` are the row-free subterms of their `exists` node's
    *    own `where` — the very same objects, which the walk reaches there. */
   aliased: new Set<string>([
@@ -304,7 +306,8 @@ export const SITES = {
     "EnrichedLoomModel.rootValueObjects",
     "EnrichedLoomModel.systems",
     "EnrichedSubdomainIR.contexts",
-    "EnrichedSystemIR.subdomains",
+    "EnrichedDeclaredSystemIR.subdomains",
+    "EnrichedDeclaredSystemIR.tenancyViews",
   ]),
   inert: new Map<string, string>([]),
 } as const;
@@ -330,7 +333,7 @@ function forEachBodyExpr(body: Body, visit: (e: ExprIR, site: string) => void): 
     case "test":
       // `TestStmtIR` is `StmtIR` plus the assertion and identity arms, which
       // `walk.ts` has no walker for.  An assertion's expression is its own
-      // census site; a principal or org switch carries literals only.
+      // census site; a principal or tenant switch carries literals only.
       for (const s of body.stmts) {
         if (s.kind === "expect" || s.kind === "expect-throws") {
           walkExprDeep(s.expr, (e) => visit(e, "TestStmtIR.expr"));
@@ -354,7 +357,7 @@ const exprsOf =
 /** {@link forEachModelExpr} narrowed to one bounded context — every
  *  expression a context holds (aggregates, workflows, finds, handlers, …),
  *  deep.  For per-context facts such as "does this context read the operating
- *  scope" (`src/ir/util/org-context.ts`). */
+ *  scope" (`src/ir/util/current-tenant.ts`). */
 export function forEachContextExpr(ctx: BoundedContextIR, visit: ExprVisitor): void {
   allContextBodies(ctx, exprsOf(visit));
 }

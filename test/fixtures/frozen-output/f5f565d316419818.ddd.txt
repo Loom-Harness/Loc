@@ -5,10 +5,10 @@
     subdomain D {
       tenancy using Org
       context C has handlers {
-        aggregate Thing is tenantOwned has crud {
+        aggregate Thing is tenantOwned, optimisticallyConcurrent has crud {
           label: string
         }
-        aggregate Note is tenantOwned has crud {
+        aggregate Note is tenantOwned, optimisticallyConcurrent has crud {
           body: string
         }
         policy {
@@ -17,7 +17,7 @@
         }
       }
       context R has handlers {
-        aggregate Org has crud { name: string }
+        aggregate Org is optimisticallyConcurrent, has crud { name: string }
         policy { write Org requires currentUser.role == admin }
       }
     }

@@ -12,6 +12,7 @@ import { platformBackendOwnedBy } from "../../../util/target-capabilities.js";
 import { isTenancyStampAssignment } from "../../enrich/stream-tenancy.js";
 import type {
   BoundedContextIR,
+  DeclaredSystemIR,
   EnrichedAggregateIR,
   ExprIR,
   SystemIR,
@@ -205,11 +206,11 @@ const GUARD_FAMILIES: readonly string[] = ["java", "dotnet", "node", "python", "
  *
  *  Shared by BOTH rules in this file.  The stamp arm used
  *  `exprUsesCurrentUser` (the resolved spelling only) and so had the same
- *  blind spot, in its worst case: `auditable` with no `user {}` block at all
+ *  blind spot, in its worst case: `timestamped` / `attributed` with no `user {}` block at all
  *  passed validation and emitted a Hono backend with 19 `tsc` errors (TS2304
  *  on an undefined `currentUser`, plus a phantom `Ids.UserId` that
  *  `domain/ids.ts` never exports), while the strictly BETTER model —
- *  `auditable` + `user {}` + no `auth: required` — was correctly rejected.
+ *  `timestamped` / `attributed` + `user {}` + no `auth: required` — was correctly rejected.
  *  Adding auth configuration turned a clean parse into an error.  One
  *  predicate for both arms is what keeps that from drifting apart again. */
 
@@ -223,7 +224,10 @@ function readsPrincipal(e: ExprIR | undefined): boolean {
   return found;
 }
 
-export function validateGuardPrincipalWithoutAuth(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateGuardPrincipalWithoutAuth(
+  sys: DeclaredSystemIR,
+  diags: LoomDiagnostic[],
+): void {
   const ctxByName = new Map<string, BoundedContextIR>();
   for (const m of sys.subdomains) for (const c of m.contexts) ctxByName.set(c.name, c);
   for (const dep of sys.deployables) {

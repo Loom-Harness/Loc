@@ -261,7 +261,7 @@ OidcConfig:
           | ('clientId' ':' clientId=AuthConfigValue ','?)
           | ('clientSecret' ':' clientSecret=AuthConfigValue ','?)
           | ('audience' ':' audience=AuthConfigValue ','?)
-          | ('scopes' ':' '[' scopes+=STRING (',' scopes+=STRING)* ','? ']' ','?)
+          | ('scopes' ':' ('[' scopes+=STRING (',' scopes+=STRING)* ','? ']' | scopes+=STRING) ','?)
         )*
     '}';
 
@@ -408,30 +408,30 @@ Deployable:
           |
             // Contexts the deployable hosts (refs are BoundedContext, not the
             // subdomain wrappers).
-            ('contexts' ':' '[' contextRefs+=[BoundedContext:ID] (',' contextRefs+=[BoundedContext:ID])* ','? ']' ','?)
+            ('contexts' ':' ('[' contextRefs+=[BoundedContext:ID] (',' contextRefs+=[BoundedContext:ID])* ','? ']' | contextRefs+=[BoundedContext:ID]) ','?)
             // The deployable's dataSource ↔ context bindings.  Each ref points
             // at a system-level `dataSource { for: …, kind: …, use: … }`
             // declaration. Validator enforces (a) every listed dataSource's
             // `for:` is one of `contexts:`; (b) per (context, kind) uniqueness;
             // (c) every aggregate's required kind has a matching dataSource for
             // its hosting context.
-          | ('dataSources' ':' '[' dataSourceRefs+=[Resource:LooseName] (',' dataSourceRefs+=[Resource:LooseName])* ','? ']' ','?)
+          | ('dataSources' ':' ('[' dataSourceRefs+=[Resource:LooseName] (',' dataSourceRefs+=[Resource:LooseName])* ','? ']' | dataSourceRefs+=[Resource:LooseName]) ','?)
             // The hand-written adapter bound to each port of the hosted
             // contexts, one per port (target-language.md §10).
-          | ('adapters' ':' '[' adapters+=[Adapter:ID] (',' adapters+=[Adapter:ID])* ','? ']' ','?)
+          | ('adapters' ':' ('[' adapters+=[Adapter:ID] (',' adapters+=[Adapter:ID])* ','? ']' | adapters+=[Adapter:ID]) ','?)
             // The deployable's channelSource bindings — the messaging twin of
             // `dataSources:` (channels.md §"Surface — transport binding",
             // M-T4.4).  Each ref points at a system-level `channelSource`
             // declaration; listing one wires this deployable onto that
             // channel's broker transport (producer and/or consumer side —
             // derived from hosted contexts, not declared).
-          | ('channels' ':' '[' channelRefs+=[ChannelSource:LooseName] (',' channelRefs+=[ChannelSource:LooseName])* ','? ']' ','?)
+          | ('channels' ':' ('[' channelRefs+=[ChannelSource:LooseName] (',' channelRefs+=[ChannelSource:LooseName])* ','? ']' | channelRefs+=[ChannelSource:LooseName]) ','?)
             // The origins a route's redirect may point at beyond the
             // deployable's own, which is always allowed: `"https://host[:port]"`.
-          | ('origins' ':' '[' (origins+=STRING (',' origins+=STRING)* ','?)? ']' ','?)
+          | ('origins' ':' ('[' (origins+=STRING (',' origins+=STRING)* ','?)? ']' | origins+=STRING) ','?)
             // The web deployables a `gateway` serves behind one front door, each
             // under its base path.
-          | ('gathers' ':' '[' gathers+=GatheredPart (',' gathers+=GatheredPart)* ','? ']' ','?)
+          | ('gathers' ':' ('[' gathers+=GatheredPart (',' gathers+=GatheredPart)* ','? ']' | gathers+=GatheredPart) ','?)
             // The gateway's hand-written list of apps it offers, in order, each
             // a gathered part with its label.  A part may be gathered and not
             // listed; no block means the gateway offers no list.
@@ -457,8 +457,8 @@ Deployable:
             ) ','?)
           | ('port' ':' port=INT ','?)
           | ('auth' ':' auth=AuthMode ','?)
-            // How a request names its org: `tenant: user.tenantId` (claim),
-            // `tenant: header "x-tenant"`, `tenant: path "org"`.
+            // How a request names its tenant: `tenant: user.tenantId` (claim),
+            // `tenant: header "x-tenant"`, `tenant: path "tenant"`.
           | ('tenant' ':' tenant=TenantSource ','?)
           | ('design' ':' design=DesignPack ','?)
             // Optional favicon path — relative to the .ddd source file. The
@@ -468,7 +468,7 @@ Deployable:
         )*
     '}';
 
-// The per-deployable org source.  `user.<claim>` names a claim of the
+// The per-deployable tenant source.  `user.<claim>` names a claim of the
 // system's `user { … }` block; `header "<name>"` / `path "<param>"` name a
 // request header / path parameter (the validator checks the word).
 TenantSource:
@@ -538,7 +538,7 @@ Resource:
           | ('readonly'       ':' readonly?='true' ','?)
           | ('shape'          ':' ('{' (shapes+=ShapeEntry (',' shapes+=ShapeEntry)* ','?)? '}' | legacyShape=SavingShape) ','?)
           | ('inheritanceUsing' ':' '{' (layouts+=LayoutEntry (',' layouts+=LayoutEntry)* ','?)? '}' ','?)
-          | ('index' ':' '[' indexes+=IndexSpec (',' indexes+=IndexSpec)* ','? ']' ','?)
+          | ('index' ':' ('[' indexes+=IndexSpec (',' indexes+=IndexSpec)* ','? ']' | indexes+=IndexSpec) ','?)
           | ('config' ':' '{' (config+=ConfigEntry (',' config+=ConfigEntry)* ','?)? '}' ','?)
         )*
     '}';
@@ -1380,8 +1380,8 @@ SavingShape returns string:
 // macros, with their arguments.  Items come in any order, either word may
 // repeat, and a bare name after a comma continues the previous word:
 //
-//   aggregate Note is tenantOwned, auditable has crud(requires: P), softDelete(requires: P) { … }
-//   aggregate Note is tenantOwned, is auditable, has crud(requires: P) { … }
+//   aggregate Note is tenantOwned, timestamped, attributed has crud(requires: P), softDelete(requires: P) { … }
+//   aggregate Note is tenantOwned, is timestamped, attributed, has crud(requires: P) { … }
 //
 // Macro names resolve against a TS-side registry loaded from the toolchain
 // stdlib and from project-local `.loom/macros/*.ts` modules; capability names
@@ -1554,8 +1554,8 @@ PolicyDecl:
 // `allow [write] <level> on <Aggregate> as <row> [when …] where <row predicate>`
 // — the same level, narrowed to the rows the predicate admits.
 // `allow [write] on <Registry> when <caller-only expr>` — the REGISTRY RUNG:
-// the callers its `when` admits read (or write) every org's registry row, and
-// so may switch into any org.  It is valid on the `is tenantRegistry`
+// the callers its `when` admits read (or write) every tenant's registry row, and
+// so may switch into any tenant.  It is valid on the `is tenantRegistry`
 // aggregate only (`loom.policy-rung-not-registry`).  `when` is required
 // (`loom.cross-tenant-rung-ungated`); the grammar leaves it optional so the
 // missing gate reads as that error, not a parse error.
@@ -1636,8 +1636,8 @@ PolicyShareVerb returns string:
 PolicyVerb returns string:
     'write';
 
-// The level of an `allow` rule.  `local` — the caller's own org, the
-// `tenantId ==` floor; `own` — the rows of the operating org the caller created
+// The level of an `allow` rule.  `local` — the caller's own tenant, the
+// `tenantId ==` floor; `own` — the rows of the operating tenant the caller created
 // (the floor AND `createdBy == currentUser.id`).
 ReadLevel returns string:
     'local' | 'own';
@@ -1728,7 +1728,7 @@ TestPrincipalClaim:
 // following statements run as (until the next `as { … }` line) — how one test
 // shows that a second principal cannot read what the first wrote.
 TestStatement:
-    ExpectStmt | PreconditionStmt | LetStmt | EmitStmt | TestPrincipal | TestOrgContext | TestAdvance | TestFailSend | AssignOrCallStmt;
+    ExpectStmt | PreconditionStmt | LetStmt | EmitStmt | TestPrincipal | TestTenantContext | TestAdvance | TestFailSend | AssignOrCallStmt;
 
 // `advance 31d` — move the generated runtime's clock forward (e2e only).  The
 // word is an ordinary identifier checked by the validator, not a keyword, so
@@ -1743,14 +1743,14 @@ TestAdvance:
 TestFailSend:
     verb=('fail' | ID) 'send' target=SendTarget;
 
-// `in { org: acme, reason: "ticket 4711" }` — a bare line sets the operating
-// context of the requests after it: `org` names a row of the registry's `seed`
+// `in { tenant: acme, reason: "ticket 4711" }` — a bare line sets the operating
+// context of the requests after it: `tenant` names a row of the registry's `seed`
 // block (by its `name`), `reason` is the access reason sent with the request.
-TestOrgContext:
+TestTenantContext:
     'in' '{' entries+=TestInEntry (','? entries+=TestInEntry)* ','? '}';
 
 TestInEntry:
-    key=ID ':' (orgName=ID | text=STRING);
+    key=('tenant' | ID) ':' (orgName=ID | text=STRING);
 
 // Assertions are method-based: `expect(<actual>).<matcher>(…)`.  The matcher
 // is an intrinsic (`toBe` / `toThrow` / `toHaveText` / …) recognised by the
@@ -2092,7 +2092,7 @@ Seed:
     '}';
 
 // An optional row label names the row: `Org acme { id: …, name: "Acme" }`.  A
-// `test e2e` names a seeded org by it (`in { org: acme }`).
+// `test e2e` names a seeded tenant by it (`in { tenant: acme }`).
 SeedRow:
     aggregate=[Aggregate:ID] label=ID? value=ObjectLit;
 
@@ -2147,8 +2147,8 @@ Retrieval:
         '=' where=Expression
       | '{' (
             ('where' (legacyColon?=':')? where=Expression ','?)
-          | ('sort'  ':' '[' (sort+=SortItem (',' sort+=SortItem)* ','?)? ']' ','?)
-          | ('loads' ':' '[' (loads+=LoadPath (',' loads+=LoadPath)* ','?)? ']' ','?)
+          | ('sort'  ':' ('[' (sort+=SortItem (',' sort+=SortItem)* ','?)? ']' | sort+=SortItem) ','?)
+          | ('loads' ':' ('[' (loads+=LoadPath (',' loads+=LoadPath)* ','?)? ']' | loads+=LoadPath) ','?)
         )* '}'
     );
 
@@ -2374,8 +2374,8 @@ Invariant:
 // `softDeletable`) plus a per-backend 23505 → 409 conflict mapping.  Columns
 // are bare aggregate field names (flat list, not cross-refs — the validator
 // resolves them against the aggregate's fields with a did-you-mean hint).  On a
-// `tenantOwned` aggregate the key is unique per org (its index leads with
-// `tenant_id`); `ignoring tenantOwned` keeps it unique across every org.
+// `tenantOwned` aggregate the key is unique per tenant (its index leads with
+// `tenant_id`); `ignoring tenantOwned` keeps it unique across every tenant.
 Unique:
     'unique' '(' columns+=LooseName (',' columns+=LooseName)* ','? ')' ('ignoring' ignoring=ID)?;
 
@@ -2738,7 +2738,7 @@ Statement:
   | WithStmt
   | AssignOrCallStmt;
 
-// `as tenant o { … }` — the removed spelling of `with organizationContext.org
+// `as tenant o { … }` — the removed spelling of `with currentTenant
 // = o.tenantId { … }`.  It still parses so the error lands on the keyword the
 // author wrote (`validators/removed-forms.ts`).  No other statement starts with
 // `as`; `tenant` is soft (a field may still be named `tenant`).
@@ -2748,7 +2748,7 @@ AsTenantStmt:
     '}';
 
 // `with <provider> = <value> { … }` — reconfigures one provider for the block:
-// `organizationContext.org = x` runs the body in org `x` (filters, stamps,
+// `currentTenant = x` runs the body in tenant `x` (filters, stamps,
 // gates, masks, nested calls and local sends read it; `causedBy` never
 // changes) and `currentUser = cause | user X` acts as another principal.  The
 // provider is a dotted name checked by the validator (only those two exist);
@@ -2902,7 +2902,10 @@ SendStmt:
 SendRhs:
     'send' target=SendTarget '{'
         (fields+=EmitField (',' fields+=EmitField)* ','?)?
-    '}';
+    '}'
+    // A `send` never takes `ignoring`: the clause parses only so the refusal
+    // can name the way out (`validators/bypass-placement.ts`).
+    IgnoringClause?;
 
 SendTarget:
     (context=[BoundedContext:ID] '.')? record=ID;
@@ -3211,7 +3214,7 @@ PostfixSuffix:
 // on any member call; the validator accepts it only on a repository `all`
 // (`loom.repo-sort-placement`).
 fragment MemberCallArg:
-    sorted?='sort' ':' '[' (sort+=SortItem (',' sort+=SortItem)* ','?)? ']'
+    sorted?='sort' ':' ('[' (sort+=SortItem (',' sort+=SortItem)* ','?)? ']' | sort+=SortItem)
   | args+=CallArg;
 
 // The failure RUNG a unit-tier `expect(<call>).toThrow(<kind>)` pins —

@@ -103,6 +103,8 @@ const ENVELOPE_KEYS = [
   "name",
   "type",
   "optional",
+  // A `secret` value object member, which a client sends and no read answers.
+  "writeOnly",
   "kind",
 ];
 

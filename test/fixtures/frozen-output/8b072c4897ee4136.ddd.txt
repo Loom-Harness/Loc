@@ -8,7 +8,7 @@ system ApiScopeByRoutes {
   subdomain Shop {
     context Sales {
       error OutOfStock { code: string }
-      aggregate Item {
+      aggregate Item is optimisticallyConcurrent {
         code: string
         stock: int
         create(code: string, stock: int) {

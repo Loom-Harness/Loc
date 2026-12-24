@@ -14,7 +14,7 @@
 system ScaffoldHandlersValueOps {
   subdomain Tally {
     context Counting has handlers {
-      aggregate Counter has crud {
+      aggregate Counter is optimisticallyConcurrent, has crud {
         label: string
         total: int
         retired: bool immutable

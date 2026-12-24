@@ -6,7 +6,7 @@
 // repository, and each statement names the viewed tenant itself.
 //
 //   members   the membership rows of the distinct actors in the viewed tenant
-//   access    the access records of the actors whose home org is not the
+//   access    the access records of the actors whose home tenant is not the
 //             viewed tenant, in the viewed tenant
 //
 // `?` marks a bound value; a value that is an array stands for a list of
@@ -31,7 +31,7 @@ function tableSql(sys: SystemIR, ctx: BoundedContextIR, agg: AggregateIR): strin
 
 export interface HistoryActorStatements {
   /** `[tenant, userIds]` → `member`, `role`, `name`, `status` rows. */
-  readonly members: string;
+  readonly members: string | undefined;
   /** `[tenant, userIds]` → `actor`, `reason`, `first_seen` rows, oldest first. */
   readonly access: string | undefined;
 }
@@ -44,10 +44,11 @@ export function historyActorStatements(
   const m = hosts.membership;
   const tenant = q(TENANT_OWNED_TENANT_ID_FIELD);
   const statuses = HISTORY_ACTOR_MEMBER_STATUSES.map((s) => `'${s}'`).join(", ");
-  const members =
-    `SELECT ${q(m.userField)}::text AS member, ${q(m.roleField)} AS role, "name" AS name, ${q(m.statusField)}::text AS status ` +
-    `FROM ${tableSql(sys, m.context, m.aggregate)} ` +
-    `WHERE ${tenant}::text = ? AND ${q(m.userField)}::text IN (?) AND ${q(m.statusField)}::text IN (${statuses})`;
+  const members = m
+    ? `SELECT ${q(m.userField)}::text AS member, ${q(m.roleField)} AS role, "name" AS name, ${q(m.statusField)}::text AS status ` +
+      `FROM ${tableSql(sys, m.context, m.aggregate)} ` +
+      `WHERE ${tenant}::text = ? AND ${q(m.userField)}::text IN (?) AND ${q(m.statusField)}::text IN (${statuses})`
+    : undefined;
   const ar = hosts.accessRecord;
   const access = ar
     ? `SELECT ${q(A.actor)}::text AS actor, ${q(A.reason)} AS reason, ${q(A.firstSeen)} AS first_seen ` +

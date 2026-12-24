@@ -11,7 +11,7 @@ import { parseString } from "../_helpers/index.js";
 
 const SRC = `
   system S { subdomain M { context C {
-    aggregate Order { total: int }
+    aggregate Order is optimisticallyConcurrent { total: int }
     event PaymentReceived { order: Order id, amount: int }
     workflow Fulfillment {
       orderId: Order id
@@ -62,7 +62,7 @@ describe("workflow-as-entity resolution (A2-S5a)", () => {
     const { model } = await parseString(
       `
       system S { subdomain M { context C {
-        aggregate Order { total: int }
+        aggregate Order is optimisticallyConcurrent { total: int }
         event PaymentReceived { order: Order id, amount: int }
         workflow Fulfillment {
           orderId: Order id

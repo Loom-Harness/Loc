@@ -6,8 +6,9 @@
 // plan.
 //
 // A generated project is the boundary the proof sits at: the emitted module
-// holds the kinds and the pseudonym spelling the plan names, and a system
-// without a membership emits no module and no call.
+// holds the kinds and the pseudonym spelling the plan names, a tenancy without a
+// membership emits the pseudonym arm alone, and a system without tenancy emits
+// no module and no call.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -63,7 +64,7 @@ system S {
       aggregate Member is tenantOwned { }`
           : ""
       }
-      aggregate Note audited is tenantOwned has crud { body: string }
+      aggregate Note is changeAudited, tenantOwned has crud { body: string }
       policy { write Org requires currentUser.tenantId == "root" }
     }
   }
@@ -117,8 +118,26 @@ describe("history-actor plan census", () => {
     expect(routes).toContain("resolveHistoryActors(");
   });
 
-  it("a system with no membership emits neither the module nor the call", async () => {
+  it("a tenancy with no membership emits the pseudonym arm alone", async () => {
     const out = await generateSystemFiles(MODEL(false));
+    const mod = [...out].find(([p]) => p.endsWith("audit/actors.ts"))?.[1] ?? "";
+    expect(mod).toContain(`kind: ${JSON.stringify(HISTORY_ACTOR_KINDS.pseudonym)}`);
+    for (const k of ["member", "service", "unknown"] as const)
+      expect(mod).not.toContain(`kind: ${JSON.stringify(HISTORY_ACTOR_KINDS[k])}`);
+    const routes = [...out].find(([p]) => p.endsWith("/note.routes.ts"))?.[1] ?? "";
+    expect(routes).toContain("resolveHistoryActors(");
+  });
+
+  it("a system with no tenancy emits neither the module nor the call", async () => {
+    const out = await generateSystemFiles(
+      MODEL(false)
+        .replace("tenancy using Org", "")
+        .replace(
+          "aggregate Note is changeAudited, tenantOwned has crud",
+          "aggregate Note is changeAudited has crud",
+        )
+        .replace(" tenant: user.tenantId", ""),
+    );
     expect([...out.keys()].filter((p) => p.endsWith("audit/actors.ts"))).toEqual([]);
     const routes = [...out].find(([p]) => p.endsWith("/note.routes.ts"))?.[1] ?? "";
     expect(routes).toContain("export async function readNoteHistory");

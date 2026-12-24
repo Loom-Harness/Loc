@@ -11,6 +11,7 @@ import type {
   AggregateIR,
   ApiIR,
   BoundedContextIR,
+  DeclaredSystemIR,
   DeployableIR,
   ExprIR,
   FindIR,
@@ -18,7 +19,6 @@ import type {
   Platform,
   ProjectionIR,
   SubdomainIR,
-  SystemIR,
   TestE2EIR,
   TestPrincipalIR,
   TestStmtIR,
@@ -46,6 +46,7 @@ import {
   routeFormBody,
   routeReplyPlan,
 } from "../ir/util/routed-handler.js";
+import { deployableView } from "../ir/util/tenancy-view.js";
 import { walkExprDeep } from "../ir/util/walk.js";
 import {
   commandCreateResult,
@@ -56,7 +57,7 @@ import { emitsInstanceRoutes } from "../ir/util/workflow-instances.js";
 import { platformFor } from "../platform/registry.js";
 import { API_BASE_PATH } from "../util/api-base.js";
 import { escapeTsIdent, lowerFirst, plural, snake } from "../util/naming.js";
-import { ACCESS_REASON_HEADER, ORG_CONTEXT_HEADER } from "../util/principal.js";
+import { ACCESS_REASON_HEADER, CURRENT_TENANT_HEADER } from "../util/principal.js";
 import { RUNTIME_ENV, RUNTIME_HEADERS } from "../util/runtime-wire-names.js";
 import { routeSegmentFor } from "../util/storage-names.js";
 import { DURATION_UNIT_MS } from "../util/temporal.js";
@@ -141,7 +142,7 @@ import { renderExpectStmt } from "./expect-stmt.js";
 // ---------------------------------------------------------------------------
 
 interface RenderCtx {
-  sys: SystemIR;
+  sys: DeclaredSystemIR;
   deployable: DeployableIR;
   contexts: BoundedContextIR[];
   /** The apis this deployable `serves:` — the only place an explicit
@@ -167,9 +168,9 @@ interface RenderCtx {
   /** Some block of the suite declares an `as { … }` principal, so every
    *  block sets the `__principal` slot (its own, or null). */
   principals?: boolean;
-  /** Some block of the suite has an `in { org }` line, so every block resets
+  /** Some block of the suite has an `in { tenant }` line, so every block resets
    *  the `__orgHeaders` slot. */
-  orgContexts?: boolean;
+  tenantContexts?: boolean;
   /** Some block of the suite has an `advance` line, so every block starts with
    *  the clocks put back on the wall clock. */
   moves?: boolean;
@@ -221,7 +222,7 @@ export function e2eBaseEnvVar(deployableSlug: string): string {
 }
 
 export function renderE2EFile(
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   modulesByName: Map<string, SubdomainIR>,
   devIdp?: DevIdpTokenSource,
 ): string | null {
@@ -234,7 +235,7 @@ export function renderE2EFile(
   const principals = apiTests.some(
     (t) => t.principal || t.statements.some((s) => s.kind === "principal"),
   );
-  const orgContexts = apiTests.some((t) => t.statements.some((s) => s.kind === "org-context"));
+  const tenantContexts = apiTests.some((t) => t.statements.some((s) => s.kind === "org-context"));
   const moves = apiTests.some((t) => advancesTime(t.statements));
   const delivers = apiTests.some((t) => actsOnDelivery(t.statements));
   const lines: string[] = [];
@@ -289,7 +290,7 @@ export function renderE2EFile(
         usedLetNames: collectUsedLetNames(t.statements),
         apiBasePath: apiBasePath(d.platform),
         principals,
-        orgContexts,
+        tenantContexts,
         moves,
         delivers,
       };
@@ -309,8 +310,8 @@ export function renderE2EFile(
   const body = testLines.join("\n");
   for (const h of E2E_WIRE_HELPERS) {
     if (!body.includes(`${h.name}(`)) continue;
-    // An on-demand helper takes the org path prefix as the static ones do.
-    lines.push(orgContexts ? throughOrgFetch(h.src) : h.src);
+    // An on-demand helper takes the tenant path prefix as the static ones do.
+    lines.push(tenantContexts ? throughOrgFetch(h.src) : h.src);
     lines.push("");
   }
   // Under sign-in, a principal some dev-realm user carries signs in as them.
@@ -344,7 +345,7 @@ export function renderE2EFile(
     }
     lines.push("");
   }
-  if (orgContexts) {
+  if (tenantContexts) {
     helpers = helpers.replace(AUTH_HEADERS_RETURN, ORG_HEADERS_RETURN);
     helpers = throughOrgFetch(helpers);
     lines.push(ORG_SLOT);
@@ -369,7 +370,7 @@ export function renderE2EFile(
   return lines.join("\n") + "\n";
 }
 
-/** Route a helper's requests through `__orgFetch`, which prefixes the org a
+/** Route a helper's requests through `__orgFetch`, which prefixes the tenant a
  *  `tenant: path` deployable reads off the URL. */
 function throughOrgFetch(src: string): string {
   return src.replaceAll("await fetch(url", "await __orgFetch(url");
@@ -417,7 +418,7 @@ function renderTest(t: TestE2EIR, ctx: RenderCtx, nameSuffix = "", mintsBearer =
   // below (null ⇒ the env principal).  Set before the reset so a body line's
   // switch never leaks into the next block.
   if (ctx.principals) out.push(`  __principal = ${renderPrincipalClaims(t.principal)};`);
-  if (ctx.orgContexts) out.push(`  __orgHeaders = {};`, `  __orgPath = "";`);
+  if (ctx.tenantContexts) out.push(`  __orgHeaders = {};`, `  __orgPath = "";`);
   out.push(`  await __resetState(base);`);
   if (ctx.moves) out.push(`  await __resetClocks();`);
   if (ctx.delivers) out.push(`  await __resetDelivery();`);
@@ -428,7 +429,7 @@ function renderTest(t: TestE2EIR, ctx: RenderCtx, nameSuffix = "", mintsBearer =
   // Hand the env principal back: whatever runs after the suite in the same
   // module (a runner's authz ladder) authenticates through `__authHeaders`.
   if (ctx.principals) out.push(`  __principal = null;`);
-  if (ctx.orgContexts) out.push(`  __orgHeaders = {};`, `  __orgPath = "";`);
+  if (ctx.tenantContexts) out.push(`  __orgHeaders = {};`, `  __orgPath = "";`);
   out.push(`});`);
   return out;
 }
@@ -604,7 +605,7 @@ function collectUsedLetNames(statements: readonly TestStmtIR[]): Set<string> {
     else if (s.kind === "let") visit(s.expr);
     else if (s.kind === "expression") visit(s.expr);
     else if (s.kind === "call") for (const a of s.args) visit(a);
-    // `in { org: x }` reads an earlier `let x`.
+    // `in { tenant: x }` reads an earlier `let x`.
     else if (s.kind === "org-context" && s.org !== undefined) used.add(s.org);
   }
   return used;
@@ -650,22 +651,22 @@ function renderE2EStmt(s: TestStmtIR, ctx: RenderCtx): string {
     return `${renderE2EExpr({ kind: "call", callKind: "free", name: s.name, args: s.args }, ctx)};`;
   }
   if (s.kind === "org-context") {
-    // A body `in { org, reason }` line: the requests after it name this org the
+    // A body `in { tenant, reason }` line: the requests after it name this tenant the
     // way the deployable's `tenant:` source says.
-    const source = tenantSourceOf(ctx.sys, ctx.deployable);
-    // The org is a value an earlier `let` bound (an org the test founded, or its
+    const source = tenantSourceOf(deployableView(ctx.sys, ctx.deployable), ctx.deployable);
+    // The tenant is a value an earlier `let` bound (a tenant the test founded, or its
     // id) — else the id of the seeded row the label names.
     const id =
       s.org === undefined
         ? undefined
         : ctx.locals.has(s.org)
           ? `String(${escapeTsIdent(s.org)}.id ?? ${escapeTsIdent(s.org)})`
-          : JSON.stringify(seededOrgId(ctx.sys, s.org));
+          : JSON.stringify(seededOrgId(deployableView(ctx.sys, ctx.deployable), s.org));
     const headers: string[] = [];
-    // A path source takes the org from the URL: the shadowed `fetch` prefixes it.
+    // A path source takes the tenant from the URL: the shadowed `fetch` prefixes it.
     if (id !== undefined && source?.kind !== "path") {
       const name =
-        source && source.kind === "header" ? source.name.toLowerCase() : ORG_CONTEXT_HEADER;
+        source && source.kind === "header" ? source.name.toLowerCase() : CURRENT_TENANT_HEADER;
       headers.push(`${JSON.stringify(name)}: ${id}`);
     }
     if (s.reason !== undefined)
@@ -683,8 +684,8 @@ function renderE2EStmt(s: TestStmtIR, ctx: RenderCtx): string {
   }
   if (s.kind === "principal") {
     // A body `as { … }` line: the requests after it carry these claims.
-    // A new principal starts in its home org: the operating context resets.
-    const reset = ctx.orgContexts ? `\n__orgHeaders = {};\n__orgPath = "";` : "";
+    // A new principal starts in its home tenant: the operating context resets.
+    const reset = ctx.tenantContexts ? `\n__orgHeaders = {};\n__orgPath = "";` : "";
     return `__principal = ${renderPrincipalClaims(s.principal)};${reset}`;
   }
   // A test statement we can't lower must fail generation loudly: silently
@@ -1851,11 +1852,11 @@ const DEV_CLAIMS_FROM_PRINCIPAL =
 const AUTH_HEADERS_RETURN = "  return headers;\n}\n\n// ── Test isolation";
 const ORG_HEADERS_RETURN =
   "  Object.assign(headers, __orgHeaders);\n  return headers;\n}\n\n// ── Test isolation";
-/** The headers a block's \`in { org, reason }\` line adds to every request after it. */
+/** The headers a block's \`in { tenant, reason }\` line adds to every request after it. */
 const ORG_SLOT = `// The org (and access reason) headers the running block's \`in { … }\` line sets.
 let __orgHeaders: Record<string, string> = {};
-// The org a path-sourced deployable reads from the URL (\`tenant: path\`): every
-// request after the block's \`in { org }\` line is prefixed with it.
+// The tenant a path-sourced deployable reads from the URL (\`tenant: path\`): every
+// request after the block's \`in { tenant }\` line is prefixed with it.
 let __orgPath = "";
 function __orgFetch(url: string, init?: RequestInit): Promise<Response> {
   if (__orgPath === "") return fetch(url, init);
