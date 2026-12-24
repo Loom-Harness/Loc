@@ -31,7 +31,6 @@ import type {
   ValueObjectIR,
   WireField,
 } from "../types/loom-ir.js";
-import { loweredField, loweredWireField } from "../types/lowered.js";
 import { declaredResponseFor } from "./declared-response.js";
 import { fieldMask, wireMask } from "./mask-of.js";
 import { forApiRead } from "./wire-access.js";
