@@ -155,15 +155,11 @@ function brand(ui: Ui, pages: readonly SitePage[]): Expression {
     : builderCall("Text", [{ value: name }]);
 }
 
-/** `OrgSwitch { mine: …, others: … }` when the tenancy binds a membership and an
- *  api of the ui routes both reads.  A backend that takes its tenant from the
- *  path names it in the address, which the switcher does not drive. */
+/** `OrgSwitch { mine: …, others: … }` when the ui's apis route both reads of one
+ *  tenancy: the caller's memberships and the search of its registry.  A backend
+ *  that takes its tenant from the path names it in the address, which the
+ *  switcher does not drive. */
 function orgSwitch(ui: Ui, opts: { apis: readonly Api[]; facts?: MacroFacts }): Expression[] {
-  // A ui belongs to no one tenancy, so a project with several names its own switch.
-  const only = (names?: ReadonlySet<string>) => (names?.size === 1 ? [...names][0] : undefined);
-  const membership = only(opts.facts?.memberships);
-  const registry = only(opts.facts?.registries);
-  if (!membership || !registry) return [];
   const byPath = uiHosts(ui).some((d) => {
     const target = d.targets?.$refText;
     const backend = target
@@ -174,8 +170,16 @@ function orgSwitch(ui: Ui, opts: { apis: readonly Api[]; facts?: MacroFacts }): 
     return (backend as { tenant?: { via?: string } } | undefined)?.tenant?.via === "path";
   });
   if (byPath) return [];
-  const mine = readRoutedBy(opts.apis, membership, MEMBERSHIP_FEED_HANDLER);
-  const others = readRoutedBy(opts.apis, registry, `Search${plural(registry)}`);
+  // The ui's apis say which tenancy it serves, in a project that declares several.
+  const routed = (
+    owners: ReadonlySet<string> | undefined,
+    handler: (owner: string) => string,
+  ): Expression | undefined => {
+    const reads = [...(owners ?? [])].flatMap((o) => readRoutedBy(opts.apis, o, handler(o)) ?? []);
+    return reads.length === 1 ? reads[0] : undefined;
+  };
+  const mine = routed(opts.facts?.memberships, () => MEMBERSHIP_FEED_HANDLER);
+  const others = routed(opts.facts?.registries, (registry) => `Search${plural(registry)}`);
   return mine && others
     ? [
         builderCall("OrgSwitch", [
