@@ -30,6 +30,7 @@ import {
   TENANT_OWNED_TENANT_ID_FIELD,
 } from "../ir/util/tenant-stance.js";
 import { walkWorkflowStmtsDeep } from "../ir/util/walk.js";
+import { AUDIT_ENTRY_AGGREGATE } from "../util/builtin-type-names.js";
 import { snake, workflowStateTableName } from "../util/naming.js";
 import { routeSegmentFor, tableNameFor } from "../util/storage-names.js";
 
@@ -116,6 +117,10 @@ export interface TableFacts {
   /** `policy { read X requires … }`: who may read the rows at all. */
   readonly read: readonly ExprIR[];
   readonly hidden: readonly HiddenColumn[];
+  /** `policy { read AuditEntry requires … }` over an aggregate whose changes are
+   *  recorded: who reads the values the trail holds, as recorded
+   *  (docs/audit.md).  Absent when the model opens no trail over the rows. */
+  readonly trail?: readonly ExprIR[];
   /** Absent on a table whose writes are not judged by gate: an entity part's
    *  (its root's gates decide), a workflow's, and an aggregate an event-driven
    *  body also writes (the system principal passes no caller's gate). */
@@ -187,6 +192,7 @@ export function sweepFacts(
       }
       const read = ctx.policyReadGates.filter((g) => g.aggregate === agg.name).map((g) => g.gate);
       const hidden = hiddenColumns(agg.fields, sys, ctx.valueObjects);
+      const trail = trailOf(ctx, agg);
       const writes = writeGates(ctx, agg);
       const bySystem = system.has(agg.name);
       if (bySystem && gated(writes)) {
@@ -208,6 +214,7 @@ export function sweepFacts(
         ...(shares ? { shares } : {}),
         read,
         hidden,
+        ...(trail ? { trail } : {}),
         ...(bySystem ? { byEvents: true as const } : { writes }),
       });
       for (const part of agg.parts) {
@@ -220,6 +227,7 @@ export function sweepFacts(
           ...(reach?.read?.length === 0 ? { reach: { read: [] } } : {}),
           read,
           hidden: hiddenColumns(part.fields, sys, ctx.valueObjects),
+          ...(trail ? { trail } : {}),
         });
       }
       predicates.push(
@@ -228,6 +236,7 @@ export function sweepFacts(
           [l.when, l.where].filter((e) => e !== undefined),
         ),
         ...read,
+        ...(trail ?? []),
         ...hidden.flatMap((h) => (h.unless ? [h.unless] : [])),
         ...[...writes.insert, ...writes.update, ...writes.delete].flat(),
       );
@@ -376,6 +385,14 @@ function foldTable(
       contexts.flatMap((c) => c.valueObjects),
     ),
   };
+}
+
+/** Who the model lets read the recorded changes of `agg`'s rows. */
+function trailOf(ctx: BoundedContextIR, agg: AggregateIR): readonly ExprIR[] | undefined {
+  const lines = ctx.policyReadGates.filter((g) => g.aggregate === AUDIT_ENTRY_AGGREGATE);
+  return lines.length > 0 && (agg.observers ?? []).length > 0
+    ? lines.map((g) => g.gate)
+    : undefined;
 }
 
 /** The fields some caller may not read.  The tenant field `tenantOwned` adds is

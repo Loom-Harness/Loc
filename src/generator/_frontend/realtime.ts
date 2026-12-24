@@ -23,6 +23,8 @@
 
 import type { ExprIR, UiIR, UiNotificationIR } from "../../ir/types/loom-ir.js";
 import type { RealtimeStreamCredential } from "../../ir/util/realtime-rooms.js";
+import { snake } from "../../util/naming.js";
+import { noticeType } from "../../util/read-model-notice.js";
 import { groupedOperands } from "../_expr/grouping.js";
 import type { LoadedPack } from "../_packs/loader.js";
 
@@ -47,6 +49,10 @@ export function renderRealtimeClient(
    *  auth middleware answers 401).  `"none"` keeps the v1 bare constructor
    *  byte-identical for an `auth: none` deployable. */
   credential: RealtimeStreamCredential = "none",
+  /** Report a reopened stream to the subscriber, which refetches: the server
+   *  replays nothing sent while the stream was down.  Off for a frozen
+   *  frontend or design pack. */
+  reconnects = false,
 ): string {
   const typeList = eventTypes.map((t) => JSON.stringify(t)).join(", ");
   const withCredentials = credential === "session-cookie";
@@ -65,6 +71,21 @@ export function renderRealtimeClient(
 // cross-origin stream and the backend answers 401.
 `
     : "";
+  const subscribeHead = reconnects
+    ? `export function subscribeRealtime(
+  onEvent: (event: RealtimeEvent) => void,
+  onReconnect: () => void,
+): () => void {`
+    : "export function subscribeRealtime(onEvent: (event: RealtimeEvent) => void): () => void {";
+  const watchReopen = reconnects
+    ? `
+  // The first \`open\` is the connect; each later one follows a gap.
+  let opened = false;
+  source.addEventListener("open", () => {
+    if (opened) onReconnect();
+    opened = true;
+  });`
+    : "";
   return `// Auto-generated.  Do not edit by hand.
 // Realtime SSE client (channels.md Part I) — subscribes to the backend's
 // GET /realtime/events stream.  Events carried by a \`delivery: broadcast\`
@@ -80,7 +101,7 @@ export const REALTIME_EVENT_TYPES = [${typeList}] as const;
 
 /** Subscribe to the realtime stream.  Returns an unsubscribe fn that
  *  closes the EventSource.  \`onEvent\` fires once per carried event. */
-export function subscribeRealtime(onEvent: (event: RealtimeEvent) => void): () => void {
+${subscribeHead}
   const source = new EventSource(${sourceArgs});
   const handler = (m: MessageEvent) => {
     try {
@@ -89,7 +110,7 @@ export function subscribeRealtime(onEvent: (event: RealtimeEvent) => void): () =
       // Malformed frame — skip (keep the stream alive).
     }
   };
-  for (const t of REALTIME_EVENT_TYPES) source.addEventListener(t, handler);
+  for (const t of REALTIME_EVENT_TYPES) source.addEventListener(t, handler);${watchReopen}
   return () => source.close();
 }
 `;
@@ -100,7 +121,12 @@ export function subscribeRealtime(onEvent: (event: RealtimeEvent) => void): () =
  *  Every frontend gates the import + `const queryClient = …` on this — a
  *  toast-only ui keeps its byte-identical, query-client-free output. */
 export function realtimeNeedsQueryClient(ui: UiIR): boolean {
-  return (ui.notifications ?? []).some((n) => (n.refetches?.length ?? 0) > 0);
+  return (
+    (ui.notifications ?? []).some((n) => (n.refetches?.length ?? 0) > 0) ||
+    (ui.readModelListeners ?? []).some(
+      (n) => n.refetches.length + n.readModels.length + n.workflows.length > 0,
+    )
+  );
 }
 
 /** The `switch (event.type)` arms of a RealtimeHandlers component —
@@ -142,6 +168,34 @@ export function buildRealtimeSwitchCases(ui: UiIR, pack: LoadedPack, indent: str
     }
     cases.push(`${indent}  break;`);
   }
+  // `on <ReadModel>.updated(k)`: the frame is the row's or the instance's key.
+  const notices = [...(ui.readModelListeners ?? [])].sort((a, b) =>
+    a.source.localeCompare(b.source),
+  );
+  for (const name of new Set(notices.map((n) => n.source))) {
+    cases.push(`${indent}case ${JSON.stringify(noticeType(name))}:`);
+    const keys = new Set<string>();
+    for (const n of notices.filter((x) => x.source === name)) {
+      for (const msg of n.toasts) {
+        const message = renderMessageExpr(msg, n.bind, 'String(event.key ?? "")');
+        cases.push(`${indent}  ${pack.render("realtime-toast", { message }).trim()}`);
+      }
+      for (const r of n.refetches) keys.add(JSON.stringify([r.queryTag]));
+      // A projection is read by its own client or through a route; a workflow's
+      // instances by their hooks or through a route.
+      for (const model of n.readModels) {
+        keys.add(JSON.stringify(["projections", snake(model)]));
+        keys.add(JSON.stringify(["route"]));
+      }
+      for (const wf of n.workflows) {
+        keys.add(JSON.stringify(["workflow_instances", snake(wf)]));
+        keys.add(JSON.stringify(["route"]));
+      }
+    }
+    for (const key of keys)
+      cases.push(`${indent}  queryClient.invalidateQueries({ queryKey: ${key} });`);
+    cases.push(`${indent}  break;`);
+  }
   return cases;
 }
 
@@ -179,12 +233,17 @@ export function toastMemberPath(e: ExprIR, bind: string): string[] | undefined {
  *  chain falls back to `""`, so a missing link anywhere renders as the EMPTY
  *  STRING rather than throwing or leaking `"undefined"` into toast copy.  That
  *  is the cross-target contract the other three renderers match. */
-function renderMessageExpr(e: ExprIR, bind: string): string {
+function renderMessageExpr(
+  e: ExprIR,
+  bind: string,
+  /** What the bare binding reads as. */
+  bare = "event",
+): string {
   switch (e.kind) {
     case "literal":
       return e.lit === "string" ? JSON.stringify(e.value) : e.value;
     case "ref":
-      if (e.name === bind) return "event";
+      if (e.name === bind) return bare;
       throw new Error(
         `RealtimeHandlers: unsupported name '${e.name}' in toast message (only the event binding '${bind}' is in scope).`,
       );
@@ -202,9 +261,9 @@ function renderMessageExpr(e: ExprIR, bind: string): string {
       return `String(event${chain} ?? "")`;
     }
     case "paren":
-      return `(${renderMessageExpr(e.inner, bind)})`;
+      return `(${renderMessageExpr(e.inner, bind, bare)})`;
     case "binary": {
-      const [l, r] = groupedOperands(e, (x) => renderMessageExpr(x, bind));
+      const [l, r] = groupedOperands(e, (x) => renderMessageExpr(x, bind, bare));
       return `${l} ${e.op} ${r}`;
     }
     default:

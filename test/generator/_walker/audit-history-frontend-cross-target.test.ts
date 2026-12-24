@@ -56,7 +56,7 @@ const scaffoldSystem = (frontend: string, audited: boolean): string => {
   return `
   system HistoryDemo {
     subdomain Ordering {
-      context Ordering {
+      context Ordering has handlers {
         aggregate Order ${audited ? "is changeAudited, " : ""}has crud {
           reference: string
           quantity: int
@@ -66,8 +66,9 @@ const scaffoldSystem = (frontend: string, audited: boolean): string => {
     ui Web has scaffold(subdomains: [Ordering]) { ${framework} }
     storage primary { type: postgres }
     resource orderingState { for: Ordering, kind: state, use: primary }
+    api OrderingApi has routes(of: Ordering)
     deployable api {
-      platform: node, contexts: [Ordering], dataSources: [orderingState], port: 3000, serves: none
+      platform: node, contexts: [Ordering], dataSources: [orderingState], port: 3000, serves: OrderingApi
     }
     deployable web { platform: ${platform}${designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
   }
@@ -118,7 +119,7 @@ describe("api client — `history(id)` on the four JS-family frontends", () => {
     // The route is PATH-nested over a different table — not the `/<tag>/<find>
     // ?<param>=…` shape every `finds` arm builds.  That difference is the whole
     // reason `historyFind` sits beside `finds`.
-    expect(out).toMatch(/\/orders\/\$\{seg\(id\(?\)?\)\}\/history/);
+    expect(out).toMatch(/\/orders\/\$\{pathSegment\(id\(?\)?\)\}\/history/);
   });
 
   it("names the hook through the walker's own formula, so the call site links", async () => {

@@ -8,6 +8,7 @@ import type { Model } from "../../../src/language/generated/ast.js";
 import { BACKEND_PINS as HONO_PINS } from "../../../src/platform/hono/v5/pins.js";
 import { generateBackendFromFile, generateBackendFromSource } from "../../_helpers/generate.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 /** The api unit's router (`<api>/routes.ts`): where the scaffolded routes live. */
 const apiRoutes = (files: Map<string, string>): string => {
@@ -276,12 +277,12 @@ language Domain { term Cart { plural: Carts } }
       // create: payload bound to `__wire` so c.json doesn't re-evaluate, +
       // wire_out fires immediately before the return.
       expect(routes).toMatch(
-        /const wire = \{ id: result as string \};\n\s+.*\.get\("log"\)\.trace\(\{ event: "wire_out", keys: Object\.keys\(wire as Record<string, unknown>\) \}\);\n\s+return httpCtx\.json\(wire, 201\);/,
+        /const wire = \{ id: result as string \};\n\s+.*\.get\("log"\)\.trace\(\{ event: "wire_out", keys: Object\.keys\(wire as Record<string, unknown>\) \}\);\n\s+return c\.json\(wire, 201\);/,
       );
       // get-by-id success: same pattern, with the existing z.infer cast
       // kept at the binding so the response shape still typechecks.
       expect(routes).toMatch(
-        /const wire = result as z\.infer<typeof OrderResponse>;\n\s+.*"wire_out"[^\n]+\n\s+return httpCtx\.json\(wire, 200\);/,
+        /const wire = result as z\.infer<typeof OrderResponse>;\n\s+.*"wire_out"[^\n]+\n\s+return c\.json\(wire, 200\);/,
       );
       const wireOuts = routes.match(/event: "wire_out"/g) ?? [];
       expect(wireOuts.length).toBeGreaterThanOrEqual(2);
@@ -293,10 +294,8 @@ language Domain { term Cart { plural: Carts } }
       expect(routes).not.toMatch(/event: "wire_out"/);
       expect(routes).not.toMatch(/const wire =/);
       // Original one-line returns unchanged.
-      expect(routes).toMatch(/return httpCtx\.json\(\{ id: result as string \}, 201\);/);
-      expect(routes).toMatch(
-        /return httpCtx\.json\(result as z\.infer<typeof OrderResponse>, 200\);/,
-      );
+      expect(routes).toMatch(/return c\.json\(\{ id: result as string \}, 201\);/);
+      expect(routes).toMatch(/return c\.json\(result as z\.infer<typeof OrderResponse>, 200\);/);
     });
 
     it("boot script wires pool.on('error') to a db_disconnected warn line", async () => {
@@ -316,11 +315,11 @@ language Domain { term Cart { plural: Carts } }
         emitTrace: true,
       });
       const routesOn = apiRoutes(filesOn);
-      // wire_in fires AFTER `const __body = httpCtx.req.valid("json");` so the
+      // wire_in fires AFTER `const __body = c.req.valid("json");` so the
       // validated shape is what's logged.  `keys: Object.keys(body as
       // Record<string, unknown>)` is the safe runtime read (Zod always
       // returns a plain object).
-      expect(routesOn).toMatch(/const requestBody = httpCtx\.req\.valid\("json"\);[\s\S]+?wire_in/);
+      expect(routesOn).toMatch(/const requestBody = c\.req\.valid\("json"\);[\s\S]+?c/);
       expect(routesOn).toMatch(
         /\.get\("log"\)\.trace\(\{ event: "wire_in", keys: Object\.keys\(requestBody as Record<string, unknown>\) \}\)/,
       );
@@ -446,7 +445,7 @@ language Domain { term Cart { plural: Carts } }
       );
       // save: one repository_save debug after the transaction commits.
       expect(repo).toMatch(
-        /requestLog\(\)\.debug\(\{ event: "repository_save", aggregate: "Order", id: aggregate\.id as string \}\)/,
+        /requestLog\(\)\.debug\(\{ event: "repository_save", aggregate: "Order", id: order\.id as string \}\)/,
       );
       // dispatcher: one event_dispatched info per pulled event, naming the
       // event via its OWN `type` discriminator.  This used to pin
@@ -456,7 +455,7 @@ language Domain { term Cart { plural: Carts } }
       // corner case where the aggregate declares no events and `pullEvents()`
       // returns `never[]`.
       expect(repo).toMatch(
-        /requestLog\(\)\.info\(\{ event: "event_dispatched", event_type: \(event as \{ type: string \}\)\.type, aggregate: "Order", id: aggregate\.id as string \}\)/,
+        /requestLog\(\)\.info\(\{ event: "event_dispatched", event_type: \(event as \{ type: string \}\)\.type, aggregate: "Order", id: order\.id as string \}\)/,
       );
     });
 
@@ -670,7 +669,7 @@ language Domain { term Order { plural: Orders } }
     expect(apiRoutes(files)).toMatch(/path: "\/orders",[\s\S]+?operationId: "listOrders"/);
     // Repository emits a serializer used by route handlers.
     const repo = nodeFile(files, "db/repositories/order-repository.ts")!;
-    expect(repo).toMatch(/toWire\(root: Order\): unknown/);
+    expect(repo).toMatch(/toWire\(order: Order\): unknown/);
     expect(repo).toMatch(
       /async all\(page: number, pageSize: number, sort: string, dir: string\): Promise<\{ items: Order\[\]; page: number; pageSize: number; total: number; totalPages: number \}>/,
     );
@@ -734,10 +733,10 @@ language Domain { term Order { plural: Orders } term Address { plural: Addresses
       /async all\(page: number, pageSize: number, sort: string, dir: string\): Promise<\{ items: Order\[\]; page: number; pageSize: number; total: number; totalPages: number \}>/,
     );
     expect(repo).toMatch(
-      /const shippingRows = await this\.db\.select\(\)\.from\(schema\.addresses\)\.where\(inArray\(schema\.addresses\.parentId, rootIds\)\)/,
+      /const addressRows = await this\.db\.select\(\)\.from\(schema\.addresses\)\.where\(inArray\(schema\.addresses\.parentId, orderIds\)\)/,
     );
     expect(repo).toMatch(/const shippingByParent = new Map<string, Address>\(\);/);
-    expect(repo).toMatch(/shipping: shippingByParent\.get\(root\.id\) \?\? null/);
+    expect(repo).toMatch(/shipping: shippingByParent\.get\(orderRow\.id\) \?\? null/);
   });
 
   it("re-homes an extern operation to an aggregate-owned hook (base + the user's subclass)", async () => {
@@ -1145,7 +1144,7 @@ language Domain { term Customer { plural: Customers } }
         "../../../src/platform/hono/shared/emit.js"
       );
       const loom = enrichLoomModel(lowerModel(doc.parseResult.value as Model));
-      const sys = loom.systems[0]!;
+      const sys = theSystem(loom);
       const dep = sys.deployables.find((d) => d.platform === "node")!;
       const contexts = sys.subdomains.flatMap((m) => m.contexts);
       return generateTypeScriptForContexts(contexts, HONO_PINS, { deployable: dep, sys });
@@ -1279,11 +1278,9 @@ language Domain { term Order { plural: Orders } }
       const route = apiRoutes(files);
       const dispatch = [...files].find(([p]) => p.endsWith("orders/dispatch.ts"))![1];
       // The context's Variables map doesn't declare `currentUser`, so the
-      // read goes through a cast (`(httpCtx as unknown as { get(k: "currentUser") … })`)
-      // — a bare `httpCtx.get("currentUser")` fails to type-check (key never).
-      expect(route).toMatch(
-        /const currentUser = \(httpCtx as unknown as \{ get\(k: "currentUser"\)/,
-      );
+      // read goes through a cast (`(c as unknown as { get(k: "currentUser") … })`)
+      // — a bare `c.get("currentUser")` fails to type-check (key never).
+      expect(route).toMatch(/const currentUser = \(c as unknown as \{ get\(k: "currentUser"\)/);
       expect(dispatch).toMatch(/order\.cancel\(currentUser\)/);
     });
 
@@ -1343,9 +1340,9 @@ language Domain { term Order { plural: Orders } }
       const files = await generateBackendFromSource(SRC_WORKFLOW_GUARD, "node");
       const wf = files.get("host/workflows.ts")!;
       // Read via a cast — the context Variables map has no `currentUser` key,
-      // so a bare `httpCtx.get("currentUser")` would not type-check.
+      // so a bare `c.get("currentUser")` would not type-check.
       expect(wf).toMatch(
-        /const currentUser = \(httpCtx as unknown as \{ get\(k: "currentUser"\): import\("\.\.\/platform\/auth\/user-types"\)\.User \}\)\.get\("currentUser"\);/,
+        /const currentUser = \(c as unknown as \{ get\(k: "currentUser"\): import\("\.\.\/platform\/auth\/user-types"\)\.User \}\)\.get\("currentUser"\);/,
       );
       expect(wf).toMatch(
         /if \(!\(\(!currentUser\.isSystem\) && \(currentUser\.role === "admin"\)\)\) throw new ForbiddenError\(/,

@@ -19,7 +19,6 @@
 // serializer's part.
 // ---------------------------------------------------------------------------
 
-import { auditSensitiveFields } from "../../../ir/plan/audit-snapshot.js";
 import {
   type HistoryActorHosts,
   historyActorTenant,
@@ -159,11 +158,9 @@ function trailLines(
     schema: T.schema,
   });
   const [first, ...rest] = select;
-  const tagged = auditSensitiveFields(agg).length > 0;
   return [
     "    /** The row's history, oldest first.",
     ...(tenant ? ["     *  Each actor is shown as the row's tenant may see them."] : []),
-    ...(tagged ? ["     *  A `sensitive(…)` field is in it by name only."] : []),
     "     */",
     `    async trail(row: ${row}): Promise<${history("AuditHistoryRow")}[]> {`,
     `      const rows: ${history("AuditHistoryRow")}[] = ${first}`,

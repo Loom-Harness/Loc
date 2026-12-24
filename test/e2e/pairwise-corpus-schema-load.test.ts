@@ -13,6 +13,7 @@ import {
   resetDatabase,
   startPgServer,
 } from "./support/migration-evolution-harness.js";
+import { nodeMigrationChains } from "./support/node-migration-chains.js";
 
 // ---------------------------------------------------------------------------
 // M-T9.29 slice 1 — the SCHEMA-LOAD oracle for the pairwise corpus.
@@ -42,21 +43,6 @@ const ENABLED = process.env.LOOM_PAIRWISE === "1" && process.env.LOOM_SCHEMA_LOA
 // here would only be asserting that an adapter which emits no chain emits no
 // chain.
 const CASES = pairwiseCover("node", ["default"]);
-
-/** The emitted migration chain, grouped by deployable (each deployable gets
- *  its own database in the generated stack, so merging them would be a WRONG
- *  test, not a stricter one). */
-function chainsOf(files: Map<string, string>): Map<string, { name: string; sql: string }[]> {
-  const byDeployable = new Map<string, { name: string; sql: string }[]>();
-  for (const [p, sql] of [...files].sort(([a], [b]) => a.localeCompare(b))) {
-    const m = /^([^/]+)\/migrations\/.*\.sql$/.exec(p);
-    if (!m) continue;
-    const list = byDeployable.get(m[1]!) ?? [];
-    list.push({ name: path.basename(p), sql });
-    byDeployable.set(m[1]!, list);
-  }
-  return byDeployable;
-}
 
 function loadSql(server: PgServer, db: string, file: string): void {
   const url = `postgres://${encodeURIComponent(server.user)}:${encodeURIComponent(server.password)}@${server.host}:${server.port}/${db}`;
@@ -99,7 +85,7 @@ describe.skipIf(!ENABLED)("pairwise corpus — emitted migration chains load int
         return;
       }
 
-      const chains = chainsOf(out.files!);
+      const chains = nodeMigrationChains(out.files!);
       expect(chains.size, `${caseId(kase)}: emitted at least one migration chain`).toBeGreaterThan(
         0,
       );

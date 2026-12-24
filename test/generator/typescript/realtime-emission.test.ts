@@ -35,7 +35,7 @@ describe("realtime SSE wire — Hono (delivery: broadcast)", () => {
       "export function realtimeTee(inner: DomainEventDispatcher): DomainEventDispatcher {",
     );
     expect(rt).toContain('import { streamSSE } from "hono/streaming";');
-    expect(rt).toContain("stream.writeSSE({ data: JSON.stringify(event), event: event.type })");
+    expect(rt).toContain("stream.writeSSE({ data: realtimeWire(event), event: event.type })");
     expect(rt).toContain('await stream.writeSSE({ data: "", event: "ping" });');
   });
 
@@ -327,9 +327,9 @@ describe("realtime live-event handlers — React (`on <channel>.<Event>`)", () =
     );
     const rh = files.get(key ?? "") ?? "";
     expect(rh).toContain('import { useQueryClient } from "@tanstack/react-query";');
-    expect(rh).toContain("const qc = useQueryClient();");
+    expect(rh).toContain("const queryClient = useQueryClient();");
     expect(rh).toContain('case "OrderPlaced":');
-    expect(rh).toContain('qc.invalidateQueries({ queryKey: ["orders"] });');
+    expect(rh).toContain('queryClient.invalidateQueries({ queryKey: ["orders"] });');
   });
 });
 

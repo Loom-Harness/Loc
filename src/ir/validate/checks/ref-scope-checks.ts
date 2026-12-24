@@ -21,7 +21,12 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { factsFor } from "../../../platform/metadata.js";
 import { crossContextForeignKeys } from "../../plan/cross-context-fk.js";
 import { foreignReferences, scopedReferences } from "../../plan/ref-scope.js";
-import type { AggregateIR, BoundedContextIR, SystemIR } from "../../types/loom-ir.js";
+import type {
+  AggregateIR,
+  BoundedContextIR,
+  DeclaredSystemIR,
+  SystemIR,
+} from "../../types/loom-ir.js";
 import { hasTenantOwned } from "../../util/tenant-stance.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -131,7 +136,7 @@ export function validateRefScopes(sys: SystemIR, diags: LoomDiagnostic[]): void 
  *  context's chain applies whole, so neither can create its tables first.  One
  *  side has to say `unchecked` (no key, no probe). */
 function validateForeignKeyCycles(
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   contexts: readonly BoundedContextIR[],
   diags: LoomDiagnostic[],
 ): void {

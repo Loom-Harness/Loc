@@ -41,6 +41,19 @@ describe("loom.sensitive-flow", () => {
     expect(ds.map((d) => d.message.includes("'follow.lead'"))).toEqual([true]);
   });
 
+  it("refuses a routing key read off a tagged member of a value object", async () => {
+    const src = model("about: Subject", "lead: Lead id")
+      .replace("by e.lead", "by e.about.lead")
+      .replace("lead: id }", "about: Subject { lead: id } }")
+      .replace(
+        "event Nudged",
+        "valueObject Subject { lead: Lead id sensitive(pii) }\n      event Nudged",
+      );
+    const ds = validateLoomModel(await buildLoomModel(src));
+    const hit = ds.filter((d) => d.code === "loom.sensitive-flow");
+    expect(hit.map((d) => d.message.includes("'Subject.lead'"))).toEqual([true]);
+  });
+
   it("accepts an untagged routing value", async () => {
     expect(await flow("lead: Lead id", "lead: Lead id")).toEqual([]);
   });

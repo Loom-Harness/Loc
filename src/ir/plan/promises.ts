@@ -62,7 +62,7 @@ export const MAX_FENCE_DAYS = 180;
 const anyContext = (loom: LoomModel, f: (c: BoundedContextIR) => boolean): boolean =>
   allContexts(loom).some(f);
 
-const hasTenancy = (loom: LoomModel): boolean => loom.systems.some((s) => !!s.tenancy);
+const hasTenancy = (loom: LoomModel): boolean => loom.systems.some((s) => s.tenancies.length > 0);
 
 export const PROMISES: readonly PromiseDef[] = [
   {

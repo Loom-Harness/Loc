@@ -234,7 +234,7 @@ describe("drizzle: the other lowering positions commute", () => {
     expect(src).not.toContain("gt(schema.items.qty, 0)");
     const byId = src
       .split("\n")
-      .find((l) => l.includes("const rootRows") && l.includes("itemScope()"));
+      .find((l) => l.includes("const itemRows") && l.includes("itemScope()"));
     expect(byId, "findById does not call the scope helper").toBeDefined();
   });
 

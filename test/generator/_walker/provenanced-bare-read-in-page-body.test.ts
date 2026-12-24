@@ -86,7 +86,7 @@ async function pageSource(framework: string, ext: string): Promise<string> {
   const key = [...files.keys()].find((p) =>
     framework === "svelte"
       ? p.startsWith("web/src/routes/") && p.endsWith(`+page.${ext}`)
-      : p.startsWith("web/") && p.endsWith(`order_detail.${ext}`),
+      : p.startsWith("web/") && /order[-_]detail\.[a-z.]+$/.test(p) && p.endsWith(`.${ext}`),
   );
   expect(key, `${framework} page file emitted`).toBeDefined();
   return files.get(key!)!;

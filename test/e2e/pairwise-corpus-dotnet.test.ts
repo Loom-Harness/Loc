@@ -56,7 +56,7 @@ const DOTNET_IMAGE = "mcr.microsoft.com/dotnet/sdk:10.0";
 const NUGET_CACHE_DIR = path.join(os.tmpdir(), "loom-pairwise-dotnet-nuget-cache");
 fs.mkdirSync(NUGET_CACHE_DIR, { recursive: true });
 
-/** Proxy + CA plumbing the container needs to reach nuget.tenant in this
+/** Proxy + CA plumbing the container needs to reach nuget.org in this
  *  environment. Harmless where the proxy is absent (CI runners) — `-e NAME`
  *  with no `=value` passes through whatever the host process has (or nothing). */
 const PROXY_ENV = ["-e", "HTTPS_PROXY", "-e", "HTTP_PROXY", ...proxyCaDockerArgs()];
