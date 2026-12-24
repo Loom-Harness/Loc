@@ -61,7 +61,7 @@ export interface AnswerEnv {
 }
 
 /** `quoteWire`: the serializer of the record or value object `name`. */
-function recordWireName(name: string): string {
+export function recordWireName(name: string): string {
   return `${DOMAIN_NAMES.ts.stem(name)}Wire`;
 }
 
