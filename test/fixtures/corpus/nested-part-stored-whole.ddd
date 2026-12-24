@@ -1,0 +1,57 @@
+// A part inside a part, in an aggregate stored as one document (`Plan`) and in
+// one whose parts are embedded in its row (`Sheet`): each part is read back
+// under the part that contains it.
+system Drawings {
+  subdomain Core {
+    context Studio has handlers {
+      aggregate Plan has crud {
+        title: string
+        contains layers: Layer[]
+        entity Layer { name: string  contains notes: Note[] }
+        entity Note { text: string }
+        operation layer(name: string, text: string) { layers += Layer { name: name, notes: [Note { text: text }] } }
+      }
+      aggregate Sheet has crud {
+        title: string
+        contains cells: Cell[]
+        entity Cell { name: string  contains marks: Mark[] }
+        entity Mark { text: string }
+        operation cell(name: string, text: string) { cells += Cell { name: name, marks: [Mark { text: text }] } }
+      }
+    }
+  }
+  api StudioApi has routes(of: Core)
+  storage pg { type: postgres }
+  resource studioState { for: Studio, kind: state, use: pg, shape: { Plan: document, Sheet: embedded } }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Studio]
+    dataSources: [studioState]
+    serves: StudioApi
+    port: 4000
+  }
+
+  test e2e "nested parts survive a write and a read" against d {
+    let plan = api.plans.create({ title: "P" })
+    api.plans.layer(plan, { name: "l1", text: "a" })
+    api.plans.layer(plan, { name: "l2", text: "b" })
+    let p = api.plans.getById(plan)
+    expect(p.layers.count()).toBe(2)
+    expect(p.layers.first().notes.first().text).toBe("a")
+    let sheet = api.sheets.create({ title: "S" })
+    api.sheets.cell(sheet, { name: "c1", text: "x" })
+    api.sheets.cell(sheet, { name: "c2", text: "y" })
+    let s = api.sheets.getById(sheet)
+    expect(s.cells.count()).toBe(2)
+    expect(s.cells.first().marks.first().text).toBe("x")
+  }
+}
+
+language Domain {
+  term Plan { plural: Plans }
+  term Sheet { plural: Sheets }
+  term Layer { plural: Layers }
+  term Note { plural: Notes }
+  term Cell { plural: Cells }
+  term Mark { plural: Marks }
+}

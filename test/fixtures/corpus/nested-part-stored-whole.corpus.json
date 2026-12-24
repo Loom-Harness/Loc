@@ -1,0 +1,8 @@
+{
+  "title": "a part inside a part of a document and of an embedded aggregate is read back under its own parent",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "note": "node only: the corpus type-check of the live backend is what the case was written for"
+}

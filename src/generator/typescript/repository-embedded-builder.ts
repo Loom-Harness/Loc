@@ -11,6 +11,7 @@ import type {
 } from "../../ir/types/loom-ir.js";
 import { aggregateUsesMoneyDeep, findUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
+import { directParentName } from "../../ir/util/containment-parent.js";
 import { valueObjectPool } from "../../ir/util/reachable-types.js";
 import { isRefCollectionType } from "../../ir/util/ref-collection.js";
 import { sortableFields } from "../../ir/util/sortable-fields.js";
@@ -378,7 +379,10 @@ export function buildEmbeddedRepositoryFile(
     // Containment (de)serialisers — parts only; the root uses columns.
     ...agg.parts.flatMap((p) => [docTypeAlias(p, false, agg.name, ctx), ""]),
     ...agg.parts.flatMap((p) => [entityToDocFn(p, ctx), ""]),
-    ...agg.parts.flatMap((p) => [entityFromDocFn(p, false, agg.name, ctx), ""]),
+    ...agg.parts.flatMap((p) => [
+      entityFromDocFn(p, false, directParentName(agg, p.name, agg.name), ctx),
+      "",
+    ]),
   );
 
   // Everything this module emits: the criterion fns sit outside the class but
