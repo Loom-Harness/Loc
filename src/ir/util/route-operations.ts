@@ -104,14 +104,28 @@ export function resolvedRouteOperations(
   return out;
 }
 
-/** The explicit routes among `routes` that reach a handler in `contexts`. */
+/** The explicit routes among `routes` that reach a handler in `contexts`, and
+ *  the ones that start a workflow. */
 export function routeOperationsOf(
   routes: readonly RouteIR[],
   contexts: readonly BoundedContextIR[],
 ): RouteOperation[] {
-  const out: RouteOperation[] = resolvedRouteOperations(routes, contexts).map((r) => r.operation);
-  // A workflow's own command route reaches no handler (the command route
-  // answers its slot), so it is named by the start record it sends.
+  return withWorkflowStarts(
+    resolvedRouteOperations(routes, contexts).map((r) => r.operation),
+    routes,
+    contexts,
+  );
+}
+
+/** `handled`, then each workflow's own command route.  It reaches no handler
+ *  (the command route answers its slot), so it is named by the start record it
+ *  sends. */
+function withWorkflowStarts(
+  handled: readonly RouteOperation[],
+  routes: readonly RouteIR[],
+  contexts: readonly BoundedContextIR[],
+): RouteOperation[] {
+  const out = [...handled];
   for (const route of routes) {
     const b = route.binding;
     if (b.kind !== "send") continue;
@@ -137,7 +151,7 @@ export function pageRouteOperationsOf(
   routes: readonly RouteIR[],
   contexts: readonly BoundedContextIR[],
 ): RouteOperation[] {
-  return resolvedRouteOperations(routes, contexts).map(({ operation, routed }) => ({
+  const handled = resolvedRouteOperations(routes, contexts).map(({ operation, routed }) => ({
     ...operation,
     params: [
       ...operation.params,
@@ -146,4 +160,5 @@ export function pageRouteOperationsOf(
       ),
     ],
   }));
+  return withWorkflowStarts(handled, routes, contexts);
 }
