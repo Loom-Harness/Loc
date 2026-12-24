@@ -9,14 +9,18 @@ import type { GatewayTranslations } from "./gateway.js";
 import { buildGatewayRoutes } from "./gateway.js";
 import {
   type BrokerModel,
+  brokerCredentialLines,
   buildBrokers,
   buildWorkloads,
+  chartBrokerPassword,
+  connectionShape,
   kName,
   preStopLines,
   renderGatewayIngressPaths,
   renderGatewaySelfObjects,
   STARTUP_PERIOD_SECONDS,
   STARTUP_SECONDS,
+  secretRefsOf,
   startupProbeLines,
   type WorkloadModel,
 } from "./kubernetes.js";
@@ -91,7 +95,7 @@ function renderChartYaml(sys: DeclaredSystemIR): string {
   ].join("\n");
 }
 
-function renderHelpers(sys: DeclaredSystemIR): string {
+function renderHelpers(sys: DeclaredSystemIR, withBrokers: boolean): string {
   const h = helmNames(sys);
   // Name helpers + a shared label block.  `<chart>.fullname` is
   // `<release>-<chart>`, truncated to the 63-char DNS limit.
@@ -110,6 +114,18 @@ function renderHelpers(sys: DeclaredSystemIR): string {
     "app.kubernetes.io/managed-by: {{ .Release.Service }}",
     "{{- end -}}",
     "",
+    ...(withBrokers
+      ? [
+          "{{/* A broker user's password, from the one the operator set for the broker:",
+          "     (list . <broker> <user>).  Hex, so it is safe in a URL. */}}",
+          `{{- define "${chartName(sys)}.brokerPassword" -}}`,
+          "{{- $broker := index . 1 -}}",
+          "{{- $set := (index (index . 0).Values.brokers $broker).password -}}",
+          '{{- printf "%s/%s/%s" (required (printf "set brokers.%s.password" $broker) $set) $broker (index . 2) | sha256sum -}}',
+          "{{- end -}}",
+          "",
+        ]
+      : []),
   ].join("\n");
 }
 
@@ -151,24 +167,27 @@ function renderValues(
     lines.push(`      memory: ${light ? "256Mi" : "512Mi"}`);
     lines.push("  # Extra environment overlaid onto the deployable's ConfigMap.");
     lines.push("  env: {}");
+    if (w.emitsMetrics) {
+      lines.push("  # The same, for values that are secret (a Secret holds them), such as the");
+      lines.push("  # AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY of an object store.");
+      lines.push("  secretEnv: {}");
+    }
     if (w.dbEnv.length > 0) {
       lines.push("  database:");
-      lines.push("    # External / managed DB connection string.  The dev-compose");
-      lines.push("    # value is a placeholder — point this at your managed DB.");
-      // All backends carry exactly one DB-host env var; use its value as the
-      // single placeholder url.
-      lines.push(`    url: ${JSON.stringify(w.dbEnv[0]!.value)}`);
-      // A backend with a separate migration role carries a second connection
-      // string: the owner the migrations run as.
-      for (const e of w.dbEnv.slice(1))
-        lines.push(`    ${dbKnob(e.name)}: ${JSON.stringify(e.value)}`);
+      lines.push("    # The connection string of the external / managed database.  Required:");
+      lines.push("    # the install fails without it.  A backend with a separate migration");
+      lines.push("    # role takes a second one, the owner the migrations run as.");
+      for (const e of w.dbEnv) {
+        lines.push(`    # ${connectionShape(e.value)}`);
+        lines.push(`    ${dbKnob(e.name)}: ""`);
+      }
     }
     if (w.secretEnv.length > 0) {
       lines.push("  secrets:");
-      lines.push("    # Sensitive env (passwords / app secret keys).");
+      lines.push("    # Sensitive env (passwords / app secret keys).  Required: the install");
+      lines.push("    # fails while one is empty, unless a comment calls it optional.");
       for (const e of w.secretEnv) {
-        if (e.value !== "")
-          lines.push(`    # ${e.name} is required: the install fails without it.`);
+        if (e.optional) lines.push("    # Optional.");
         lines.push(`    ${e.name}: ""`);
       }
     }
@@ -188,9 +207,9 @@ function renderValues(
     if (w.channelEnv.length > 0) {
       lines.push("  channels:");
       lines.push("    # Broker connection URLs (credentials ride the");
-      lines.push("    # URL).  Empty = the chart's own enabled broker with its dev");
-      lines.push("    # credentials; set to a full URL to use a managed broker");
-      lines.push("    # (then disable the matching `brokers.<name>` block).");
+      lines.push("    # URL).  Empty = the chart's own enabled broker; set to a full URL");
+      lines.push("    # to use a managed broker (then disable the matching");
+      lines.push("    # `brokers.<name>` block).");
       for (const e of w.channelEnv) lines.push(`    ${e.name}: ""`);
     }
     if (w.exposesUi) {
@@ -215,6 +234,8 @@ function renderValues(
     }
     lines.push(`  ${b.valuesKey}:`);
     lines.push("    enabled: true");
+    lines.push("    # Required while enabled.  Each deployable's own password derives from it.");
+    lines.push('    password: ""');
   }
   return lines.join("\n") + "\n";
 }
@@ -253,7 +274,7 @@ function renderDeploymentTemplate(h: HelmNames, w: WorkloadModel, inMemoryCache?
   // Prometheus scrape discovery (M-T7.1) — parity with the raw k8s/ manifests.
   // The checksums restart the pods when only their configuration changed: a
   // pod reads its ConfigMap and Secret once, when it starts.
-  const secretRefs = [...w.dbEnv, ...w.secretEnv, ...w.channelEnv];
+  const secretRefs = secretRefsOf(w);
   const readFrom = [
     ...(w.configEnv.length > 0 ? [["config", `${w.name}-config.yaml`]] : []),
     ...(secretRefs.length > 0 ? [["secret", "secret.yaml"]] : []),
@@ -282,6 +303,13 @@ function renderDeploymentTemplate(h: HelmNames, w: WorkloadModel, inMemoryCache?
     lines.push("          envFrom:");
     lines.push("            - configMapRef:");
     lines.push(`                name: ${h.fullname}-${w.name}-config`);
+  }
+  if (w.emitsMetrics) {
+    if (w.configEnv.length === 0) lines.push("          envFrom:");
+    lines.push(`            {{- if ${v}.secretEnv }}`);
+    lines.push("            - secretRef:");
+    lines.push(`                name: ${h.fullname}-${w.name}-env`);
+    lines.push("            {{- end }}");
   }
   if (secretRefs.length > 0) {
     lines.push("          env:");
@@ -351,7 +379,7 @@ function renderConfigMapTemplate(h: HelmNames, w: WorkloadModel): string {
   for (const e of w.configEnv) lines.push(`  ${e.name}: ${JSON.stringify(e.value)}`);
   // The env contract's deploy-tier wiring: an empty value refuses the install
   // rather than letting the service fall back to a dev-compose host.
-  for (const e of w.deployEnv) {
+  for (const e of w.deployEnv.filter((d) => !d.secretKey)) {
     const ref = `${v}.wiring.${e.name}`;
     lines.push(
       e.chartFormat
@@ -481,35 +509,56 @@ function renderSecretTemplate(h: HelmNames, workloads: WorkloadModel[]): string 
   lines.push("type: Opaque");
   lines.push("stringData:");
   for (const w of workloads) {
-    if (w.dbEnv.length + w.secretEnv.length + w.channelEnv.length === 0) continue;
-    lines.push(`  {{- if .Values.${w.valuesKey}.enabled }}`);
-    for (const e of w.dbEnv) {
-      lines.push(
-        `  ${e.secretKey}: {{ .Values.${w.valuesKey}.database.${dbKnob(e.name)} | quote }}`,
-      );
-    }
+    if (secretRefsOf(w).length === 0) continue;
+    const v = `.Values.${w.valuesKey}`;
+    // No secret has a default: a value that ships with the chart is public.
+    const required = (key: string, knob: string): void => {
+      const what = JSON.stringify(`set ${w.valuesKey}.${knob}`);
+      lines.push(`  ${key}: {{ required ${what} ${v}.${knob} | quote }}`);
+    };
+    lines.push(`  {{- if ${v}.enabled }}`);
+    for (const e of w.dbEnv) required(e.secretKey, `database.${dbKnob(e.name)}`);
     for (const e of w.secretEnv) {
-      // A secret with a dev value has no safe default: that value is public.
-      const ref = `.Values.${w.valuesKey}.secrets.${e.name}`;
-      const what = JSON.stringify(`set ${w.valuesKey}.secrets.${e.name}`);
-      const set = e.value === "" ? ref : `required ${what} ${ref}`;
-      lines.push(`  ${e.secretKey}: {{ ${set} | quote }}`);
+      if (e.optional) lines.push(`  ${e.secretKey}: {{ ${v}.secrets.${e.name} | quote }}`);
+      else required(e.secretKey, `secrets.${e.name}`);
     }
+    for (const e of w.deployEnv) if (e.secretKey) required(e.secretKey, `wiring.${e.name}`);
     for (const e of w.channelEnv) {
-      // Empty values default -> the chart's own broker Service (release-
-      // prefixed name) with the dev credentials; a set value wins verbatim.
+      // A set value wins; else the chart's own broker, while it is enabled.
       lines.push(
-        `  ${e.secretKey}: {{ .Values.${w.valuesKey}.channels.${e.name} | default (printf ${JSON.stringify(e.chartFormat)} (include "${h.fullnameDef}" .)) | quote }}`,
+        `  {{- if and (not ${v}.channels.${e.name}) .Values.brokers.${e.broker}.enabled }}`,
       );
+      lines.push(`  ${e.secretKey}: "${e.chartUrl}"`);
+      lines.push("  {{- else }}");
+      required(e.secretKey, `channels.${e.name}`);
+      lines.push("  {{- end }}");
     }
     lines.push("  {{- end }}");
+  }
+  for (const w of workloads) {
+    if (!w.emitsMetrics) continue;
+    const v = `.Values.${w.valuesKey}`;
+    lines.push(`{{- if and ${v}.enabled ${v}.secretEnv }}`);
+    lines.push("---");
+    lines.push("apiVersion: v1");
+    lines.push("kind: Secret");
+    lines.push("metadata:");
+    lines.push(`  name: ${h.fullname}-${w.name}-env`);
+    lines.push("  labels:");
+    lines.push(h.labels);
+    lines.push("type: Opaque");
+    lines.push("stringData:");
+    lines.push(`  {{- range $k, $val := ${v}.secretEnv }}`);
+    lines.push("  {{ $k }}: {{ $val | quote }}");
+    lines.push("  {{- end }}");
+    lines.push("{{- end }}");
   }
   return lines.join("\n") + "\n";
 }
 
 /** Broker workload template (M-T4.4) — Deployment + Service (+
  *  file ConfigMap), enabled-gated per broker under `.Values.brokers`. */
-function renderBrokerTemplate(h: HelmNames, b: BrokerModel): string {
+function renderBrokerTemplate(sys: DeclaredSystemIR, h: HelmNames, b: BrokerModel): string {
   const lines: string[] = [];
   lines.push(`{{- if .Values.brokers.${b.valuesKey}.enabled }}`);
   if (b.files.length > 0) {
@@ -527,6 +576,21 @@ function renderBrokerTemplate(h: HelmNames, b: BrokerModel): string {
     }
     lines.push("---");
   }
+  const credential = brokerCredentialLines(b, `${h.fullname}-${b.name}-credentials`);
+  lines.push("apiVersion: v1");
+  lines.push("kind: Secret");
+  lines.push("metadata:");
+  lines.push(`  name: ${h.fullname}-${b.name}-credentials`);
+  lines.push("  labels:");
+  lines.push(`    app.kubernetes.io/name: ${b.name}`);
+  lines.push(h.labels);
+  lines.push("type: Opaque");
+  lines.push("stringData:");
+  lines.push(`  ${b.credential.key}: |-`);
+  for (const l of b.credential.content(chartBrokerPassword(sys)).trimEnd().split("\n")) {
+    lines.push(`    ${l}`);
+  }
+  lines.push("---");
   lines.push("apiVersion: apps/v1");
   lines.push("kind: Deployment");
   lines.push("metadata:");
@@ -545,6 +609,9 @@ function renderBrokerTemplate(h: HelmNames, b: BrokerModel): string {
   lines.push("      labels:");
   lines.push(`        app.kubernetes.io/name: ${b.name}`);
   lines.push(`        ${RELEASE_LABEL}`);
+  // A new password restarts the broker, which reads it once.
+  lines.push("      annotations:");
+  lines.push(`        checksum/password: ${chartBrokerPassword(sys)(b.storageName, "checksum")}`);
   lines.push("    spec:");
   lines.push("      containers:");
   lines.push(`        - name: ${b.name}`);
@@ -554,7 +621,7 @@ function renderBrokerTemplate(h: HelmNames, b: BrokerModel): string {
   }
   lines.push("          ports:");
   lines.push(`            - containerPort: ${b.port}`);
-  if (b.env.length > 0) {
+  if (b.env.length > 0 || credential.env.length > 0) {
     lines.push("          env:");
     for (const [k, v] of b.env) {
       lines.push(`            - name: ${k}`);
@@ -567,26 +634,29 @@ function renderBrokerTemplate(h: HelmNames, b: BrokerModel): string {
         lines.push(`              value: ${JSON.stringify(v)}`);
       }
     }
+    lines.push(...credential.env);
   }
-  if (b.files.length > 0) {
+  if (b.files.length > 0 || credential.mount.length > 0) {
     lines.push("          volumeMounts:");
     for (const f of b.files) {
       lines.push("            - name: files");
       lines.push(`              mountPath: ${f.mountPath}`);
       lines.push(`              subPath: ${f.fileName}`);
     }
+    lines.push(...credential.mount);
   }
   lines.push("          readinessProbe:");
   lines.push("            exec:");
   lines.push(`              command: [${b.probe.map((c) => JSON.stringify(c)).join(", ")}]`);
   lines.push("            initialDelaySeconds: 5");
   lines.push("            periodSeconds: 5");
+  if (b.files.length > 0 || credential.volume.length > 0) lines.push("      volumes:");
   if (b.files.length > 0) {
-    lines.push("      volumes:");
     lines.push("        - name: files");
     lines.push("          configMap:");
     lines.push(`            name: ${h.fullname}-${b.name}-files`);
   }
+  lines.push(...credential.volume);
   lines.push("---");
   lines.push("apiVersion: v1");
   lines.push("kind: Service");
@@ -621,13 +691,13 @@ function renderNotes(sys: DeclaredSystemIR, workloads: WorkloadModel[]): string 
   lines.push("");
   lines.push("IMPORTANT — what this chart does NOT cover:");
   lines.push("");
-  lines.push("  1. Images. Loom emits Dockerfiles, not a registry push. Build and");
+  lines.push("  1. Images. The project carries Dockerfiles, not built images. Build and");
   lines.push("     push each deployable's image, then set:");
   lines.push("       --set global.image.registry=<your-registry> --set global.image.tag=<tag>");
   if (dbWorkloads.length > 0) {
     lines.push("");
     lines.push("  2. Database. The chart assumes an EXTERNAL / managed database and");
-    lines.push("     ships placeholder connection strings. Supply the real URLs:");
+    lines.push("     creates none.  Its connection strings:");
     for (const w of dbWorkloads) {
       for (const e of w.dbEnv)
         lines.push(`       --set ${w.valuesKey}.database.${dbKnob(e.name)}=<url>`);
@@ -652,6 +722,93 @@ function renderNotes(sys: DeclaredSystemIR, workloads: WorkloadModel[]): string 
   return lines.join("\n") + "\n";
 }
 
+/** `helm/README.md`: what a first install needs from the operator. */
+function renderReadme(
+  sys: DeclaredSystemIR,
+  workloads: WorkloadModel[],
+  brokers: BrokerModel[],
+): string {
+  const rows: string[] = [];
+  for (const w of workloads) {
+    const k = w.valuesKey;
+    for (const e of w.dbEnv) {
+      rows.push(`| \`${k}.database.${dbKnob(e.name)}\` | \`${connectionShape(e.value)}\` |`);
+    }
+    for (const e of w.secretEnv) {
+      if (!e.optional) rows.push(`| \`${k}.secrets.${e.name}\` | a secret |`);
+    }
+    for (const e of w.deployEnv) {
+      if (e.chartFormat) continue;
+      const what = e.secretKey ? "a URL, kept in the Secret" : "an address or name";
+      rows.push(`| \`${k}.wiring.${e.name}\` | ${what} |`);
+    }
+  }
+  for (const b of brokers) {
+    rows.push(
+      `| \`brokers.${b.valuesKey}.password\` | a secret, unless \`enabled: false\` and each \`channels:\` URL is set |`,
+    );
+  }
+  const ui = workloads.find((w) => w.exposesUi);
+  return [
+    `# ${sys.name} Helm chart`,
+    "",
+    "```bash",
+    `helm install <release> . -f values.prod.yaml`,
+    "```",
+    "",
+    "## Required values",
+    "",
+    "No secret has a default. The install fails while one of these is empty, and",
+    "names it:",
+    "",
+    "| Value | What |",
+    "|---|---|",
+    ...rows,
+    "",
+    "Generate each secret, for example with `openssl rand -hex 32`, and keep the",
+    "values file out of version control.",
+    "",
+    "## Before the first install",
+    "",
+    "- Build each image and push it: `global.image.registry`, `global.image.tag`.",
+    "- Create the database and the roles its connection strings name.",
+    ...workloads.flatMap((w) => {
+      const role = w.configEnv.find((e) => e.name === "RUNTIME_DB_ROLE");
+      return role
+        ? [
+            `  If \`${w.valuesKey}.database.url\` signs in as another role than \`${role.value}\`, set`,
+            `  \`${w.valuesKey}.env.RUNTIME_DB_ROLE\` to it: the migrator grants that role its rights.`,
+          ]
+        : [];
+    }),
+    ...(ui
+      ? [
+          `- Expose the UI: \`${ui.valuesKey}.ingress.enabled\`, \`${ui.valuesKey}.ingress.host\` and`,
+          "  `ingress.className`. The chart sets up no TLS; terminate it at the Ingress.",
+        ]
+      : []),
+    ...(workloads.some((w) => w.signInFrom.length > 0)
+      ? ["- Register `OIDC_REDIRECT_URI` with the identity provider."]
+      : []),
+    "- Back up the database: the chart does not.",
+    "",
+    "## Upgrading a release installed without `app.kubernetes.io/instance`",
+    "",
+    "The workload selectors carry the release name. Kubernetes does not let a",
+    "Deployment's selector change, so a release installed from an older chart needs",
+    "its Deployments deleted once, right before the upgrade. The app is down until",
+    "the new pods are ready; the database is not touched:",
+    "",
+    "```bash",
+    `kubectl delete deployment -l app.kubernetes.io/part-of=${chartName(sys)}`,
+    "```",
+    "",
+    "With several releases in the namespace, name the Deployments of this one",
+    "instead of using the label.",
+    "",
+  ].join("\n");
+}
+
 /** Wrap a per-deployable template in an `enabled` guard so a subset of the
  *  system can be installed (e.g. one backend at a time in CI / per-cell e2e).
  *  Defaults to true in values.yaml, so the rendered set is byte-unchanged
@@ -673,8 +830,9 @@ export function renderHelmChart(
   const brokers = buildBrokers(sys);
   const h = helmNames(sys);
   out.set("helm/Chart.yaml", renderChartYaml(sys));
+  out.set("helm/README.md", renderReadme(sys, workloads, brokers));
   out.set("helm/values.yaml", renderValues(sys, workloads, brokers));
-  out.set("helm/templates/_helpers.tpl", renderHelpers(sys));
+  out.set("helm/templates/_helpers.tpl", renderHelpers(sys, brokers.length > 0));
   for (const w of workloads) {
     const deployable = sys.deployables.find((d) => d.name === w.deployableName);
     const inMemoryCache = deployable
@@ -692,13 +850,11 @@ export function renderHelmChart(
       out.set(`helm/templates/${w.name}-ingress.yaml`, gated(w, renderIngressTemplate(h, w)));
     }
   }
-  if (
-    workloads.some((w) => w.dbEnv.length > 0 || w.secretEnv.length > 0 || w.channelEnv.length > 0)
-  ) {
+  if (workloads.some((w) => secretRefsOf(w).length > 0)) {
     out.set("helm/templates/secret.yaml", renderSecretTemplate(h, workloads));
   }
   for (const b of brokers) {
-    out.set(`helm/templates/${b.name}-broker.yaml`, renderBrokerTemplate(h, b));
+    out.set(`helm/templates/${b.name}-broker.yaml`, renderBrokerTemplate(sys, h, b));
   }
   for (const gw of gatewaysOf(sys)) {
     const name = kName(gw.name);

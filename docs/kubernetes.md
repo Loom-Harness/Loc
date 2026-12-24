@@ -99,8 +99,9 @@ api:                      # one block per deployable
   replicas: 1
   resources: { requests: {...}, limits: {...} }
   env: {}                 # extra env overlaid onto the ConfigMap
+  secretEnv: {}           # the same for secret values, e.g. AWS_SECRET_ACCESS_KEY
   database:
-    url: "postgres://…@db:5432/api"   # placeholder — point at your managed DB
+    url: ""               # your managed DB, empty ⇒ the install refuses
   startupSeconds: 1800    # how long a pod may take to start (it migrates first)
   secrets:                # sensitive env, empty ⇒ the install refuses (`required`)
     SCRAPE_TOKEN: ""      # also SECRET_KEY_BASE / SPRING_DATASOURCE_PASSWORD
@@ -115,9 +116,14 @@ webApp:
   ingress: { enabled: false, host: "" }
 ```
 
-Backends default to a heavier resource class than static frontends. The DB
-`database.url` defaults to the dev-compose connection string as a recognisable
-**placeholder** — production overrides it with the real managed-DB URL.
+Backends default to a heavier resource class than static frontends.
+
+**No secret has a default.** The dev values of the compose stack are the same
+for everyone who generates the project, so none of them reaches `helm/` or
+`k8s/`: a connection string, a signing key, the scrape token, an OIDC client
+secret and a broker password are all empty, and the install refuses, naming the
+first one it misses. The raw manifests carry the empty value and a comment with
+the shape. `helm/README.md` lists what this system needs.
 
 `wiring` carries the backend's **deploy-tier** environment — the variables
 its env contract (`PlatformOperations.env`, `docs/platforms.md`) marks as
@@ -128,7 +134,8 @@ answer (the server's Service) and is wired outright; the rest default to
 empty, and the ConfigMap template wraps them in `required`, so the chart
 refuses to install until the operator sets them rather than letting the
 service dial a compose host.  The raw manifests carry the empty value, which
-the service fails on loudly.  `test/platform/env-contract-conformance.test.ts`
+the service fails on loudly.  A mail or queue URL can carry credentials, so its
+value goes in the `Secret`.  `test/platform/env-contract-conformance.test.ts`
 holds compose and the manifests to the same contract.
 
 ### Sign-in (`auth { oidc }`)
@@ -141,7 +148,7 @@ backend, set in `values.yaml`:
 |---|---|
 | `wiring.OIDC_REDIRECT_URI` | always: `https://<your host>/api/auth/callback`, also registered with the IdP |
 | `wiring.OIDC_ISSUER`, `wiring.OIDC_CLIENT_ID`, `wiring.OIDC_AUDIENCE` | the model binds the setting to `env(…)`; for a literal, an `env:` entry overrides it |
-| `secrets.<NAME>` | the model declares `clientSecret: env("<NAME>")` (a confidential client); it lands in the `Secret` and is empty until you set it |
+| `secrets.<NAME>` | the model declares `clientSecret: env("<NAME>")` (a confidential client); it lands in the `Secret` |
 
 `OIDC_POST_LOGIN_REDIRECT` is optional and goes under `env:`.
 
@@ -203,7 +210,9 @@ the same process, so there is nothing to split.
 
 - **Several releases in one namespace.** Every selector carries the release
   name (`app.kubernetes.io/instance`), so staging and production, or two
-  customers, do not serve each other's requests. Give each its own database.
+  customers, do not serve each other's requests. Give each its own database. A
+  release installed from a chart without that label needs its Deployments
+  deleted once before the upgrade (`helm/README.md`).
 - **Configuration changes.** The pod template carries a checksum of its
   `ConfigMap` and `Secret`, so a `helm upgrade` that changes only a setting
   restarts the pods.
@@ -245,7 +254,7 @@ the newer schema as long as the changes only added to it.
 - **D-K8S-SCOPE** — emitter-only. No grammar/IR change; per-deploy tuning
   lives in `values.yaml`.
 - **D-K8S-DB** — external / managed database. The chart emits a connection
-  `Secret` (placeholder) + a `values.yaml` slot; there is **no** in-cluster
+  `Secret` + a `values.yaml` slot; there is **no** in-cluster
   postgres `StatefulSet`. The compose path keeps its in-container postgres
   for the inner loop. The chart does not create databases either: each
   backend's `database.url` must name a database that already exists on the
@@ -270,7 +279,7 @@ exactly like the compose sidecars (design §7):
 
 - **One enabled-gated broker workload per wired broker storage** —
   `helm/templates/<name>-broker.yaml` (Deployment + `ClusterIP` Service, plus
-  a ConfigMap for RabbitMQ's mounted `load_definitions` file), gated on
+  a Secret with what the broker checks its clients against), gated on
   `.Values.brokers.<storage>.enabled` (default `true`). The images match
   compose: `valkey/valkey:8-alpine` (with `--requirepass`),
   `rabbitmq:4-management-alpine` (definitions provision the `loom` vhost +
@@ -283,10 +292,11 @@ exactly like the compose sidecars (design §7):
   per-deployable §7 credentials (`redis://:<pass>@…`,
   `amqp://<user>:<pass>@…/loom`, `kafka://<user>:<pass>@…`). The default is
   computed in the Secret template against the in-cluster broker Service;
-  override per deployable via `.Values.<deployable>.channels.<ENV>` to point
+  each deployable's password derives from the one you set as
+  `.Values.brokers.<storage>.password`. Override the URL per deployable via `.Values.<deployable>.channels.<ENV>` to point
   at a managed broker (then set the matching `brokers.<storage>.enabled=false`).
-- The raw `k8s/` view mirrors both with the defaults baked in (plain service
-  names). Channel-less systems emit no broker artifacts — byte-identical.
+- The raw `k8s/` view mirrors both with plain service names and empty
+  passwords, which every broker refuses. Channel-less systems emit no broker artifacts — byte-identical.
 
 ## Seams this does NOT cover (v1)
 
@@ -303,9 +313,8 @@ exactly like the compose sidecars (design §7):
   issuer annotation to taste); the chart does not presume a cert story.
 - **An identity provider.** The bundled dev Keycloak is compose-only; point the
   `OIDC_*` values at your own (see [Sign-in](#sign-in-auth--oidc-)).
-- **Secret values.** The DB URL is a placeholder that names a host no cluster
-  has. Every other secret with a dev value is empty in `values.yaml` and the
-  install refuses until it is set, because the dev value is public.
+- **Secret values.** You supply them at install time (see
+  [`values.yaml`](#valuesyaml--the-tuning-seam)).
 - **Deferred:** infra-in-DSL clauses (`replicas` / `resources` / `ingress` on
   `Deployable`), per-platform workload defaults, in-cluster postgres,
   HPA/autoscaling, NetworkPolicy, securityContext hardening, Kustomize

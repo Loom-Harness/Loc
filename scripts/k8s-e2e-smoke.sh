@@ -58,11 +58,15 @@ CHART="$(awk '/^name:/{print $2; exit}' "${OUT}/helm/Chart.yaml")"
 FULLNAME="${RELEASE}-${CHART}"                                   # <release>-<chart>
 VK="$(grep -oE '\.Values\.[A-Za-z0-9]+\.replicas' "$DEP" | head -1 | sed -E 's/\.Values\.([A-Za-z0-9]+)\.replicas/\1/')"
 SPORT="$(grep -oE 'port: [0-9]+' "$SVC" | grep -oE '[0-9]+' | head -1)"
-# The database the backend's chart-default URL names — its storage's database
-# (one per `storage`, shared by every deployable bound to it).
-DB="$(awk -v k="${VK}:" '$0 == k {f=1; next} f && /^[^ ]/ {f=0} f && /url:/ {print; exit}' "${OUT}/helm/values.yaml" | grep -oE '(5432/|Database=)[a-z0-9_]+' | sed -E 's#^(5432/|Database=)##')"
-[ -n "$DB" ] || { echo "no database url for '${VK}' in values.yaml"; exit 1; }
 DIR="${TARGET//-/_}"         # build context dir: the deployable's service slug
+# The chart has no default for a secret, so this throwaway stack installs with
+# the dev values the compose file gives the same service.
+VALUES="${OUT}/smoke-values.yaml"
+node "${REPO_ROOT}/scripts/k8s-e2e/dev-values.mjs" "$OUT" "$VK" "$DIR" > "$VALUES"
+# The database the backend's URL names: its storage's database (one per
+# `storage`, shared by every deployable bound to it).
+DB="$(grep -m1 -oE '(5432/|Database=)[a-z0-9_]+' "$VALUES" | sed -E 's#^(5432/|Database=)##')"
+[ -n "$DB" ] || { echo "no database url for '${VK}' in ${VALUES}"; exit 1; }
 IMAGE="${TARGET}"            # image ref matches the workload name
 echo "backend=${TARGET} valuesKey=${VK} servicePort=${SPORT} db=${DB} chart=${CHART}"
 
@@ -132,22 +136,13 @@ while read -r k; do
   [ "$k" = "$VK" ] && continue
   DISABLE+=( --set "${k}.enabled=false" )
 done < <(grep -E '^[A-Za-z]' "${OUT}/helm/values.yaml" | grep -vE '^(global|ingress):' | sed 's/:.*//')
-# The chart refuses to install without the backend's secrets; the throwaway
-# stack uses the dev values the compose file carries.
-SECRETS=()
-while read -r s; do
-  v="$(grep -E "^ +${s}: " "${OUT}/docker-compose.yml" | head -1 | sed -E 's/^[^:]+: *"?//; s/"?$//')"
-  [ -n "$v" ] || { echo "no dev value for secret '${s}' in docker-compose.yml"; exit 1; }
-  SECRETS+=( --set-string "${VK}.secrets.${s}=${v}" )
-done < <(awk -v k="${VK}:" '$0 == k {f=1; next} f && /^[^ ]/ {f=0} f && /^  [a-z]/ {g = ($1 == "secrets:")} f && g && /^    [A-Z]/ {sub(":", "", $1); print $1}' "${OUT}/helm/values.yaml")
-# NB: we do NOT --set database.url — the chart default (host `db`, the right
-# scheme for this backend, db `${DB}`) is exactly what the throwaway pg serves.
+# The dev values name the host `db`, which the throwaway pg serves.
 helm install "$RELEASE" "${OUT}/helm" \
   --namespace "$NS" \
   --set global.image.tag="${TAG}" \
   --set global.image.pullPolicy=IfNotPresent \
   "${DISABLE[@]}" \
-  "${SECRETS[@]}" \
+  -f "$VALUES" \
   --wait --timeout 300s
 
 step "Wait for the backend workload to become available"

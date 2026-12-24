@@ -67,12 +67,14 @@ describe("kubernetes / helm emitter", () => {
     expect(dep).toContain("DATABASE_URL");
     // The dev connection string is NOT baked into the deployment.
     expect(dep).not.toContain("postgres://postgres:postgres@db");
-    // The Secret carries the (placeholder) url via values.
+    // The Secret carries the url the operator sets.
     const secret = files.get("helm/templates/secret.yaml")!;
     expect(secret).toContain("kind: Secret");
     expect(secret).toContain(".Values.api.database.url");
-    // values.yaml keeps the dev-compose string as the placeholder default.
-    expect(files.get("helm/values.yaml")!).toContain("postgres://postgres:postgres@db:5432/api");
+    // values.yaml shows the shape and holds no value.
+    expect(files.get("helm/values.yaml")!).toContain(
+      '    # postgres://postgres:<password>@<host>:5432/api\n    migratorUrl: ""',
+    );
   });
 
   it("makes backends ClusterIP and only frontends get an (off-by-default) Ingress", async () => {
@@ -254,12 +256,14 @@ describe("kubernetes / helm — broker channel wiring (M-T4.4 slice 5b)", () => 
     expect(broker).toContain(
       'value: {{ printf "CLIENT://%[1]s-bus:9092,PLAINTEXT://%[1]s-bus:9094" (include "acme.fullname" .) | quote }}',
     );
+    // Each deployable keeps its own password, derived from the operator's.
     expect(broker).toContain(
-      'user_sales_api=\\"dev-bus-sales_api\\" user_ship_api=\\"dev-bus-ship_api\\"',
+      'user_sales_api="{{ include `acme.brokerPassword` (list . `bus` `sales_api`) }}" user_ship_api="{{ include `acme.brokerPassword` (list . `bus` `ship_api`) }}"',
     );
     const values = files.get("helm/values.yaml") ?? "";
     expect(values).toContain("brokers:");
     expect(values).toContain("  bus:\n    enabled: true");
+    expect(values).toContain('    password: ""');
     // Per-deployable channels override knob, empty by default.
     expect(values).toContain('    CHANNEL_LIFECYCLE_BUS_URL: ""');
   });
@@ -268,7 +272,10 @@ describe("kubernetes / helm — broker channel wiring (M-T4.4 slice 5b)", () => 
     const files = await filesFor(BROKER_SRC, true);
     const secret = files.get("helm/templates/secret.yaml") ?? "";
     expect(secret).toContain(
-      'sales-api-channel-lifecycle-bus-url: {{ .Values.salesApi.channels.CHANNEL_LIFECYCLE_BUS_URL | default (printf "kafka://sales_api:dev-bus-sales_api@%s-bus:9092" (include "acme.fullname" .)) | quote }}',
+      "{{- if and (not .Values.salesApi.channels.CHANNEL_LIFECYCLE_BUS_URL) .Values.brokers.bus.enabled }}",
+    );
+    expect(secret).toContain(
+      'sales-api-channel-lifecycle-bus-url: "kafka://sales_api:{{ include `acme.brokerPassword` (list . `bus` `sales_api`) }}@{{ include `acme.fullname` . }}-bus:9092"',
     );
     const deployment = files.get("helm/templates/sales-api-deployment.yaml") ?? "";
     expect(deployment).toContain("- name: CHANNEL_LIFECYCLE_BUS_URL");
@@ -281,20 +288,26 @@ describe("kubernetes / helm — broker channel wiring (M-T4.4 slice 5b)", () => 
     expect(broker).toContain("image: apache/kafka:4.1.0");
     expect(broker).toContain('value: "CLIENT://bus:9092,PLAINTEXT://bus:9094"');
     const secret = files.get("k8s/secret.yaml") ?? "";
+    // Raw manifests have no value of their own: the comment shows the shape.
     expect(secret).toContain(
-      'sales-api-channel-lifecycle-bus-url: "kafka://sales_api:dev-bus-sales_api@bus:9092"',
+      '  # kafka://sales_api:<password>@bus:9092\n  sales-api-channel-lifecycle-bus-url: ""',
     );
+    expect(broker).toContain('user_sales_api="" user_ship_api=""');
   });
 
-  it("mounts the generated rabbit definitions via a ConfigMap on a rabbitmq storage", async () => {
+  it("mounts the generated rabbit definitions, which hold passwords, from a Secret on a rabbitmq storage", async () => {
     const rabbitSrc = BROKER_SRC.replace("type: kafka", "type: rabbitmq")
       .replace("delivery: broadcast", "delivery: queue")
       .replace("retention: log", "retention: work");
     const files = await filesFor(rabbitSrc, true);
     const broker = files.get("helm/templates/bus-broker.yaml") ?? "";
     expect(broker).toContain("kind: ConfigMap");
-    expect(broker).toContain("definitions.json: |");
-    expect(broker).toContain('"hashing_algorithm": "rabbit_password_hashing_sha256"');
+    expect(broker).toMatch(/kind: Secret[\s\S]*?definitions\.json: \|-/);
+    expect(broker).toContain(
+      '"password": "{{ include `acme.brokerPassword` (list . `bus` `sales_api`) }}"',
+    );
+    expect(broker).not.toContain("password_hash");
+    expect(broker).toContain("secretName: ");
     expect(broker).toContain("mountPath: /etc/rabbitmq/definitions.json");
     expect(broker).toContain("image: rabbitmq:4-management-alpine");
   });
@@ -352,7 +365,7 @@ describe("kubernetes / helm — deploy-tier wiring", () => {
       /\napi:[\s\S]*?\n {2}secrets:[\s\S]*?\n {4}SHOP_IDP_SECRET: ""/,
     );
     expect(files.get("helm/templates/secret.yaml")).toContain(
-      "api-shop-idp-secret: {{ .Values.api.secrets.SHOP_IDP_SECRET | quote }}",
+      'api-shop-idp-secret: {{ required "set api.secrets.SHOP_IDP_SECRET" .Values.api.secrets.SHOP_IDP_SECRET | quote }}',
     );
     expect(files.get("k8s/secret.yaml")).toContain('api-shop-idp-secret: ""');
     for (const dir of ["k8s", "helm/templates"]) {
@@ -363,10 +376,15 @@ describe("kubernetes / helm — deploy-tier wiring", () => {
 
   it("refuses the install until a sidecar-only endpoint is set", async () => {
     const files = await filesFor(corpusOnNode("resources"), true);
-    expect(files.get("k8s/d-config.yaml")).toContain('MAIL_URL: ""');
-    expect(files.get("helm/templates/d-config.yaml")).toContain(
-      'MAIL_URL: {{ required "set d.wiring.MAIL_URL" .Values.d.wiring.MAIL_URL | quote }}',
+    // A mail URL can carry credentials, so it is a Secret entry.
+    expect(files.get("k8s/secret.yaml")).toContain('d-mail-url: ""');
+    expect(files.get("helm/templates/secret.yaml")).toContain(
+      'd-mail-url: {{ required "set d.wiring.MAIL_URL" .Values.d.wiring.MAIL_URL | quote }}',
     );
+    for (const dir of ["k8s", "helm/templates"]) {
+      expect(files.get(`${dir}/d-config.yaml`)).not.toContain("MAIL_URL");
+      expect(files.get(`${dir}/d-deployment.yaml`)).toContain("- name: MAIL_URL");
+    }
   });
 });
 
@@ -462,27 +480,40 @@ describe("kubernetes / helm — running in production", () => {
     }
   });
 
-  it("refuses the install until a secret with a public dev value is set", async () => {
-    for (const [src, name, dev] of [
-      [SRC, "SCRAPE_TOKEN", "dev-scrape-token"],
-      [JAVA_SRC, "SPRING_DATASOURCE_PASSWORD", undefined],
+  it("refuses the install until each secret is set, and ships no dev value", async () => {
+    const elixir = JAVA_SRC.replace("platform: java", "platform: elixir design: coreComponents");
+    const rabbit = BROKER_SRC.replace("type: kafka", "type: rabbitmq")
+      .replace("delivery: broadcast", "delivery: queue")
+      .replace("retention: log", "retention: work");
+    for (const [src, knobs] of [
+      [SRC, ["database.url", "database.migratorUrl", "secrets.SCRAPE_TOKEN"]],
+      [JAVA_SRC, ["database.url", "secrets.SPRING_DATASOURCE_PASSWORD"]],
+      [elixir, ["database.url", "secrets.SECRET_KEY_BASE"]],
+      [BROKER_SRC, []],
+      [rabbit, []],
       [
-        JAVA_SRC.replace("platform: java", "platform: elixir design: coreComponents"),
-        "SECRET_KEY_BASE",
-        undefined,
+        BROKER_SRC.replace("type: kafka", "type: redis").replace(
+          "retention: log",
+          "retention: ephemeral",
+        ),
+        [],
       ],
     ] as const) {
       const files = await filesFor(src, true);
-      expect(files.get("helm/values.yaml")).toMatch(new RegExp(`\\n {4}${name}: ""\\n`));
-      expect(files.get("helm/templates/secret.yaml")).toContain(
-        `{{ required "set api.secrets.${name}" .Values.api.secrets.${name} | quote }}`,
+      const secret = files.get("helm/templates/secret.yaml")!;
+      for (const knob of knobs) {
+        expect(secret).toContain(`{{ required "set api.${knob}" .Values.api.${knob} | quote }}`);
+        expect(files.get("helm/README.md")).toContain(`\`api.${knob}\``);
+      }
+      // The compose file has these; no cluster artefact may.
+      const compose = files.get("docker-compose.yml")!;
+      const dev = [...compose.matchAll(/(?:SCRAPE_TOKEN|SECRET_KEY_BASE): "([^"]+)"/g)].map(
+        (m) => m[1]!,
       );
-      expect(files.get("k8s/secret.yaml")).toContain(
-        `api-${name.toLowerCase().replaceAll("_", "-")}: ""`,
-      );
-      if (dev) {
-        for (const [path, body] of files) {
-          if (/^(helm|k8s)\//.test(path)) expect(body, path).not.toContain(dev);
+      for (const [path, body] of files) {
+        if (!/^(helm|k8s)\//.test(path)) continue;
+        for (const value of [...dev, ":postgres@", "Password=postgres", "_runtime@", "dev-bus"]) {
+          expect(body, path).not.toContain(value);
         }
       }
     }
@@ -513,5 +544,23 @@ describe("kubernetes / helm — running in production", () => {
     expect(notes).toContain(
       "--set web.ingress.enabled=true \\\n  --set web.ingress.host=app.example.com",
     );
+  });
+
+  it("says in the chart's README what an older release needs before its upgrade", async () => {
+    const readme = (await filesFor(SRC, true)).get("helm/README.md")!;
+    expect(readme).toContain("kubectl delete deployment -l app.kubernetes.io/part-of=shop");
+  });
+});
+
+// String pins: the host check and the config loader are the static server's
+// own settings; the smoke tests reach the page as localhost on a writable disk.
+describe("web image on the shadcn pack", () => {
+  it("answers for any hostname and writes no file", async () => {
+    const files = await filesFor(SRC.replace("design: mantine", "design: shadcn"), false);
+    expect(files.get("web/vite.config.ts")).toMatch(/preview: \{[^\n]*allowedHosts: true/);
+    expect(files.get("web/vite.config.ts")).not.toMatch(/server: \{[^\n]*allowedHosts/);
+    // `native` runs the config as a module, where `__dirname` does not exist.
+    expect(files.get("web/vite.config.ts")).not.toContain("__dirname");
+    expect(files.get("web/Dockerfile")).toContain('"--configLoader", "native"');
   });
 });
