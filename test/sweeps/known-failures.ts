@@ -112,6 +112,23 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
 
   {
     issue: "#7733",
+    what: "the author's binding meets a parameter of the function it lands in",
+    error:
+      /(?:routes|workflows)\.ts:\d+ TS(?:2300|2339|2345|2448|7006|7022) |the compiler throws: Debug Failure/,
+    cells: [
+      "name/{workflowLet,workflowParam,reactorLet}.{db,events}",
+      "name/{queryHandlerLet,listLet,handlerParam,pagedHandlerParam}.{db,events}",
+    ],
+  },
+  {
+    issue: "#8507",
+    what: "a field's backing slot meets a slot the class keeps for itself",
+    error: /c\/\w+\.ts:\d+ TS2(?:300|322|717) /,
+    cells: ["name/field.events"],
+  },
+
+  {
+    issue: "#7733",
     what: "a repository's variable, its aggregate's plural, meets the emitter's local",
     error:
       /(?:routes|dispatch|services)\.ts:\d+ TS(?:2300|2339|2345|2349|2448|2451|2454|2554|7006|7022) /,

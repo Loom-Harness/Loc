@@ -140,6 +140,19 @@ export function typeErrors(
     worlds.set(world, [...(worlds.get(world) ?? []), p]);
   }
   const checker = new TypeChecker(kind);
+  /** The compiler itself throws on some programs (`Debug Failure`).  That is one
+   *  project's failure, so the batch is split until it is found. */
+  const check = (some: readonly Project[]): void => {
+    try {
+      for (const e of checker.check(some))
+        add(e.id, `${e.file}:${e.line} TS${e.code} ${e.message}`);
+    } catch (e) {
+      checker.newWorld();
+      if (some.length === 1) add(some[0]!.id, `the compiler throws: ${(e as Error).message}`);
+      else for (const p of some) check([p]);
+      checker.newWorld();
+    }
+  };
   try {
     checker.install(projects);
     for (const p of projects) {
@@ -148,9 +161,7 @@ export function typeErrors(
     for (const world of worlds.values()) {
       checker.newWorld();
       for (let i = 0; i < world.length; i += batch) {
-        for (const e of checker.check(world.slice(i, i + batch))) {
-          add(e.id, `${e.file}:${e.line} TS${e.code} ${e.message}`);
-        }
+        check(world.slice(i, i + batch));
       }
     }
   } finally {
