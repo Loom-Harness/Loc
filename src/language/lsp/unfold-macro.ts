@@ -46,6 +46,7 @@ import {
   type DeclHeader,
   type HeaderItem,
   isAggregate,
+  isApi,
   isBoundedContext,
   isCapability,
   isImplementsDecl,
@@ -74,6 +75,7 @@ function factsFor(document: LangiumDocument, host: AstNode): MacroFacts {
       if (id?.type) facts.userIdType = id.type;
     }
   }
+  facts.apis = model ? AstUtils.streamAllContents(model).filter(isApi).toArray() : [];
   return facts;
 }
 

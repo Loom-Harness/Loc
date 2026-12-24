@@ -1086,6 +1086,7 @@ function expandOneCall(
           userIdType: inv.userIdType,
           userFields: inv.userFields,
           roles: [...inv.Role.keys()],
+          apis: [...inv.Api.values()].filter(isApi),
         }),
       }),
     );

@@ -1,0 +1,11 @@
+// A capability written on the context reaches an aggregate with no stored row.
+system S {
+  subdomain D { context Orders is softDeletable has handlers {
+    event Opened { total: int }
+    aggregate Order persistedAs: eventLog {
+      total: int
+      create(total: int) { emit Opened { total: total } }
+      apply(e: Opened) { total := e.total }
+    }
+  } }
+}
