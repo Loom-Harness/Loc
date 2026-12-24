@@ -252,7 +252,7 @@ export function renderHistoryActorsModule(
           "/** The same for rows that may belong to several tenants, in their order: each",
           " *  is shown as the tenant `of` names may see it. */",
           "export async function resolveRowActors<E extends { readonly actor?: unknown; readonly at: string | Date }>(",
-          "  db: unknown,",
+          `  db: ${Db},`,
           "  rows: readonly E[],",
           "  of: (row: E) => string,",
           "): Promise<E[]> {",
