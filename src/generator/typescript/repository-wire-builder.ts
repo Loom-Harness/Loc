@@ -252,6 +252,16 @@ export function wireProjectionValue(
     // element — so it crosses the wire through the part's own projection.
     // Returning the instance itself put the private-field class on the wire
     // (every `sku` read `undefined`; wave C3 D1).
+    const record = recordOf(t, ctx);
+    if (record) {
+      const members = record.fields
+        .map(
+          (f) =>
+            `${f.name}: ${wireProjectionValue(`${expr}.${f.name}`, f.type, ctx, !!f.optional)}`,
+        )
+        .join(", ");
+      return optional ? `(${expr} == null ? null : { ${members} })` : `{ ${members} }`;
+    }
     const part = ctx.aggregates.flatMap((a) => a.parts).find((p) => p.name === t.name);
     if (!part) throw unserializable(`${t.declKind} '${t.name}'`);
     const projected = wireProjectionEntity(part, expr, ctx);
@@ -288,4 +298,13 @@ export function wireProjectionValue(
  *  write one. */
 function unserializable(what: string): Error {
   return new Error(`internal: a serializer cannot write ${what}`);
+}
+
+/** The payload record `t` names; an aggregate, a part or an error has none. */
+function recordOf(
+  t: Extract<TypeIR, { kind: "entity" }>,
+  ctx: Pick<BoundedContextIR, "payloads">,
+): PayloadIR | undefined {
+  if (t.declKind === "aggregate" || t.declKind === "part") return undefined;
+  return ctx.payloads.find((p) => p.name === t.name);
 }

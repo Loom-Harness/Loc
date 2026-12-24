@@ -82,7 +82,6 @@ import type {
   WorkflowIR,
 } from "../ir/types/loom-ir.js";
 import { isMaterializedProjection, isQueryTimeProjection } from "../ir/types/projection.js";
-import { workflowEmitsCommandRoute } from "../ir/types/queries.js";
 import { peelCollection, peelNullable, wireTypeInfo } from "../ir/types/wire-types.js";
 import {
   type ApiOperationIR,
@@ -119,6 +118,7 @@ import { reasonPhrase, successPhrase } from "../ir/util/wire-policy.js";
 import {
   commandCreateEntryResult,
   commandCreateResult,
+  commandStarts,
   workflowRunPath,
 } from "../ir/util/workflow-command-route.js";
 import { descriptorFor, factsFor } from "../platform/metadata.js";
@@ -911,11 +911,10 @@ function workflowRoutes(
   doc: Document,
 ): void {
   const base = `${API_BASE_PATH}/workflows`;
-  for (const wf of ctx.workflows) {
-    const wfPath = `${base}/${snake(wf.name)}`;
+  for (const { wf, beside } of ctx.workflows.flatMap(commandStarts)) {
     const runPath = `${API_BASE_PATH}${workflowRunPath(wf)}`;
-    if (workflowEmitsCommandRoute(wf) && servesDerivedRoute(ctx, "post", runPath)) {
-      const name = reqName({ kind: "workflow", workflow: wf.name });
+    if (servesDerivedRoute(ctx, "post", runPath)) {
+      const name = reqName({ kind: "workflow", workflow: wf.name, create: beside });
       const request = workflowRequestParams(wf, ctx);
       publish(
         doc,
@@ -944,7 +943,7 @@ function workflowRoutes(
       for (const st of workflowRouteErrorStatuses(wf, ctx, contexts)) responses[st] ??= problem(st);
       addOperation(doc, runPath, "post", {
         tags: ["workflows"],
-        operationId: camelId(opWorkflow(wf.name)),
+        operationId: camelId(opWorkflow(wf.name, beside)),
         requestBody: {
           content: json(ref(name)),
           required: !commandBodyOptional(request),
@@ -952,6 +951,9 @@ function workflowRoutes(
         responses,
       });
     }
+  }
+  for (const wf of ctx.workflows) {
+    const wfPath = `${base}/${snake(wf.name)}`;
     if (wf.instanceWireShape) {
       instanceSchemas(wf, doc);
       const statuses = workflowInstanceRouteStatuses(wf, ctx);

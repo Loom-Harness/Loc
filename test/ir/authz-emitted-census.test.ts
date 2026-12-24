@@ -953,15 +953,15 @@ const MASK_LEAK: Record<VariantId, Edit[]> = {
   node: [
     {
       file: /staff-api\/routes\.ts$/,
-      from: "employees.toWireMasked(item, viewer)",
-      to: "employees.toWire(item)",
+      from: "employeeWire(item, viewer)",
+      to: "employeeSnapshot(item)",
     },
   ],
   mikroorm: [
     {
       file: /staff-api\/routes\.ts$/,
-      from: "employees.toWireMasked(item, viewer)",
-      to: "employees.toWire(item)",
+      from: "employeeWire(item, viewer)",
+      to: "employeeSnapshot(item)",
     },
   ],
   dotnet: [{ file: /GetEmployeeByIdHandler\.cs$/, from: '"people.unmask"', to: '"people.view"' }],
