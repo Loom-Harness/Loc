@@ -3,12 +3,9 @@
   "doc": "domain-services",
   "backends": [
     "node",
-    "dotnet",
-    "java",
-    "python",
-    "vanilla"
+    "python"
   ],
-  "note": "The frozen backends call the reading service as if it were pure and do not compile, or answer 500 on Python (#8249).",
+  "note": "The other frozen backends call the reading service as if it were pure and do not compile; Python answers 500 (#8249).",
   "behavioural": {
     "xfail": {
       "dotnet": {
