@@ -58,6 +58,8 @@ import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { inRowTenant } from "./row-tenant.js";
 import {
   applySavedVersion,
+  rowGone,
+  rowSaved,
   savedVersionDecl,
   savedVersionOnInsert,
   savedVersionOnUpdate,
@@ -215,7 +217,7 @@ export function buildDocumentRepositoryFile(
       : []),
     ...saveTransaction(agg, [
       `      const existing = await tx.select({ ${ROW_VERSION_FIELD}: schema.${tableName}.${ROW_VERSION_FIELD} }).from(schema.${tableName}).where(eq(schema.${tableName}.id, aggregate.id));`,
-      `      if (existing.length === 0) {`,
+      `      if (existing.length === 0 && !${T.isStored}(aggregate)) {`,
       // The `onCreate` stamps (`timestamped` / `attributed`, `tenantOwned`'s tenantId, a
       // hand-written `stamp onCreate`) land HERE, on the doc payload, exactly as
       // the relational path lands them on the row (`.values(stampInsert(row))`,
@@ -242,11 +244,13 @@ export function buildDocumentRepositoryFile(
             savedVersionOnUpdate("        "),
           ]
         : [
-            `        await tx.update(schema.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: existing[0]!.${ROW_VERSION_FIELD} + 1 }).where(eq(schema.${tableName}.id, aggregate.id));`,
+            `        const updated = await tx.update(schema.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: (existing[0]?.${ROW_VERSION_FIELD} ?? 0) + 1 }).where(eq(schema.${tableName}.id, aggregate.id)).returning({ id: schema.${tableName}.id });`,
+            rowGone("        ", "updated.length === 0", agg.name),
           ]),
       `      }`,
     ]),
     versioned && applySavedVersion("    "),
+    rowSaved("    "),
     `    ${renderHonoStoreLogCall("repositorySave", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
     `    for (const event of dispatchAfterCommit) {`,
     `      ${renderHonoStoreLogCall("eventDispatched", `event_type: (event as { type: string }).type, aggregate: "${agg.name}", id: aggregate.id as string`)}`,
@@ -739,7 +743,9 @@ export function entityFromDocFn(
     versionedRoot
       ? `function ${fnName}(d: ${docType(entity.name)}, rowVersion: number): ${entity.name} {`
       : `function ${fnName}(d: ${docType(entity.name)}): ${entity.name} {`,
-    `  return ${entity.name}._rehydrate({ ${entries.join(", ")} });`,
+    isRoot
+      ? `  return ${T.storedRow}(${entity.name}._rehydrate({ ${entries.join(", ")} }));`
+      : `  return ${entity.name}._rehydrate({ ${entries.join(", ")} });`,
     `}`,
   );
 }

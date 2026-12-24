@@ -170,6 +170,8 @@ const TS_SYM = {
   LockMode: tsNamed("@mikro-orm/postgresql", "LockMode"),
   Caller: tsNamed(NODE_MODULES.store, "Caller"),
   Actor: tsNamed(NODE_MODULES.row, "Actor"),
+  storedRow: tsNamed(NODE_MODULES.row, "storedRow"),
+  isStored: tsNamed(NODE_MODULES.row, "isStored"),
   Loaded: tsNamed(NODE_MODULES.row, "Loaded"),
   Changed: tsNamed(NODE_MODULES.row, "Changed"),
   Acted: tsNamed(NODE_MODULES.row, "Acted"),

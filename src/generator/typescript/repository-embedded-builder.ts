@@ -77,6 +77,8 @@ import { inRowTenant } from "./row-tenant.js";
 import { expectedParam } from "./save-precondition-repo.js";
 import {
   applySavedVersion,
+  rowGone,
+  rowSaved,
   savedVersionDecl,
   savedVersionOnInsert,
   savedVersionOnUpdate,
@@ -350,7 +352,7 @@ export function buildEmbeddedRepositoryFile(
         : versioned
           ? [
               `      const existing = await tx.select({ ${ROW_VERSION_FIELD}: schema.${tableName}.${ROW_VERSION_FIELD} }).from(schema.${tableName}).where(eq(schema.${tableName}.id, aggregate.id));`,
-              `      if (existing.length === 0) {`,
+              `      if (existing.length === 0 && !${T.isStored}(aggregate)) {`,
               `        await tx.insert(schema.${tableName}).values(${rootRowInsert});`,
               savedVersionOnInsert("        "),
               `      } else {`,
@@ -360,10 +362,16 @@ export function buildEmbeddedRepositoryFile(
               `      }`,
             ]
           : [
-              `      await tx.insert(schema.${tableName}).values(rootRow).onConflictDoUpdate({ target: schema.${tableName}.id, set: rootRow });`,
+              `      if (${T.isStored}(aggregate)) {`,
+              `        const updated = await tx.update(schema.${tableName}).set(rootRow).where(eq(schema.${tableName}.id, aggregate.id)).returning({ id: schema.${tableName}.id });`,
+              rowGone("        ", "updated.length === 0", agg.name),
+              `      } else {`,
+              `        await tx.insert(schema.${tableName}).values(rootRow).onConflictDoUpdate({ target: schema.${tableName}.id, set: rootRow });`,
+              `      }`,
             ]),
     ]),
     versioned && !guarded && applySavedVersion("    "),
+    rowSaved("    "),
     `    ${renderHonoStoreLogCall("repositorySave", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
     `    for (const event of dispatchAfterCommit) {`,
     `      ${renderHonoStoreLogCall("eventDispatched", `event_type: (event as { type: string }).type, aggregate: "${agg.name}", id: aggregate.id as string`)}`,
