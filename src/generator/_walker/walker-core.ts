@@ -1513,6 +1513,7 @@ export function renderActionHandlers(
         ? { ...baseCtx, lambdaParams: extendLambdaParams(baseCtx, srcParam, param) }
         : baseCtx;
     const bodyStmts = action.body.map((s) => emitStmt(s, handlerCtx));
+    if (handlerCtx !== baseCtx) propagateChildFlags(baseCtx, handlerCtx);
     // An action whose body awaits a remote effect (a `variant-match` over
     // `await <op>()` — async-actions-and-effects.md Stage 2) must be `async` so
     // the emitted body can `await`.
@@ -2633,16 +2634,7 @@ function emitVariantMatch(
       ? { ...ctx, lambdaParams: extendLambdaParams(ctx, arm.binding, arm.binding) }
       : ctx;
     const body = arm.body.map((s) => emitStmt(s, armCtx));
-    // ONE propagator.  This used to be `propagateSinkFlags`, a near-copy of
-    // `propagateChildFlags` that had drifted five entries behind it
-    // (`usesTableSort`, `usesTableFilter`, `usesDataGrid`, `tabsDefault`, and
-    // the `formOfs` list).  Nothing a statement arm can write reaches those
-    // today — the page-statement vocabulary is assign/add/remove/let/
-    // expression/call/variant-match, none of which renders markup — so the
-    // divergence was latent, which is exactly why it survived: the copy stayed
-    // correct while the original grew.  Folding removes the second place to
-    // remember (G2667 §D7).
-    if (armCtx !== ctx) propagateChildFlags(armCtx, ctx);
+    if (armCtx !== ctx) propagateChildFlags(ctx, armCtx);
     return { tag, binding: arm.binding, body, isError: isErrorTag(tag, arm.isError) };
   });
   // All error arms (not just the first) — each paired with the RFC-7807 `type`

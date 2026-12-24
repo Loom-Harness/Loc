@@ -522,6 +522,7 @@ function renderFormResult(
         ? ctx
         : { ...ctx, lambdaParams: extendLambdaParams(ctx, arm.binding, arm.binding) };
     const message = emitExpr(effect.message, armCtx);
+    if (armCtx !== ctx) propagateChildFlags(ctx, armCtx);
     return `sonnerToast.${arm.isError ? "error" : "success"}(${message});`;
   };
   const success = plan.arms.find((a) => !a.isError);

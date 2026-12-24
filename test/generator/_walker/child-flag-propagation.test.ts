@@ -17,7 +17,7 @@
 //      propagator's body — the thing a hand-listed copy-back always forgets.
 // ---------------------------------------------------------------------------
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   propagateChildFlags,
@@ -63,6 +63,26 @@ function blankCtx(): WalkContext {
     usesFileUpload: false,
   } as unknown as WalkContext;
 }
+
+describe("a context copied to bind a name", () => {
+  it("hands its flags back, wherever one is made", () => {
+    const dir = new URL("../../../src/generator/_walker/", import.meta.url).pathname;
+    const copies: string[] = [];
+    const lost: string[] = [];
+    for (const f of readdirSync(dir, { recursive: true, encoding: "utf8" })) {
+      if (!f.endsWith(".ts")) continue;
+      const text = readFileSync(dir + f, "utf8");
+      for (const m of text.matchAll(/\{ \.\.\.(ctx|baseCtx), lambdaParams/g)) {
+        const at = `${f}:${text.slice(0, m.index).split("\n").length}`;
+        copies.push(at);
+        const after = text.slice(m.index).split("\n").slice(0, 8).join("\n");
+        if (!new RegExp(`propagateChildFlags\\(${m[1]}, `).test(after)) lost.push(at);
+      }
+    }
+    expect(copies.length).toBeGreaterThanOrEqual(3);
+    expect(lost).toEqual([]);
+  });
+});
 
 describe("propagateChildFlags — the one copy-back", () => {
   it.each(BOOL_FLAGS)("carries %s from child to parent", (flag) => {
