@@ -1219,7 +1219,7 @@ function hydrateMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR):
  *  O(child-types).  Only emitted for aggregates with child collections. */
 function hydrateManyMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): string {
   const root = schemaRow(rowClassName(agg.name));
-  const ids = localNamed(`${snake(agg.name)}_ids`);
+  const ids = localNamed(`${N.stem(agg.name)}_ids`);
   const out: string[] = [
     `    async def _hydrate_many(self, rows: ${R.Sequence}[${root}]) -> list[${aggRef(agg)}]:`,
     "        if not rows:",
@@ -1792,7 +1792,7 @@ function syncValueCollection(
   // The loop variable is named for its type: one save method holds several
   // loops, and `mypy --strict` rejects a name rebound to a different element type.
   const idx = "__ordinal";
-  const elem = localNamed(snake(vc.voName));
+  const elem = localNamed(N.stem(vc.voName));
   // Flattened VO column kwargs: `amount=Decimal(str(money.amount)), …`.
   const voKwargs = (vo?.fields ?? []).map(
     (vf) => `${N.prop(vf.name)}=${persistScalar(`${elem}.${N.prop(vf.name)}`, vf.type, false)}`,
@@ -2045,7 +2045,7 @@ function wireProjection(
       const access = `${varExpr}.${N.prop(wf.name)}`;
       pairs.push(
         wf.type.kind === "array"
-          ? `"${wf.name}": [${helper}(${localNamed(snake(partName))}) for ${localNamed(snake(partName))} in ${access}]`
+          ? `"${wf.name}": [${helper}(${localNamed(N.stem(partName))}) for ${localNamed(N.stem(partName))} in ${access}]`
           : `"${wf.name}": (None if ${access} is None else ${helper}(${access}))`,
       );
       continue;
@@ -2119,10 +2119,10 @@ function redactWire(
   }
   for (const c of plan.nested) {
     // Named for the member it narrows; the counter keeps two levels apart.
-    const v = localNamed(snake(c.name), counter.n++);
+    const v = localNamed(N.stem(c.name), counter.n++);
     out.push(`${indent}${v} = ${target}[${JSON.stringify(c.name)}]`);
     if (c.collection) {
-      const e = localNamed(`${snake(c.name)}_item`, counter.n++);
+      const e = localNamed(`${N.stem(c.name)}_item`, counter.n++);
       out.push(
         `${indent}if isinstance(${v}, list):`,
         `${indent}    for ${e} in ${v}:`,

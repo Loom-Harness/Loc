@@ -755,6 +755,7 @@ export const LOCATORS: Record<VariantId, Locator> = {
       /\bsession\.get\((\w+)/,
     ],
     classify: pyClassify,
+    nodeMethods: true,
     carries: (f, site, agg, files) => {
       const inline =
         f.kind === "deny"
@@ -1001,7 +1002,7 @@ function javaClassify(label: string): ReadKind | undefined {
 function pyClassify(label: string): ReadKind | undefined {
   const l = norm(label);
   if (["save", "delete", "insert", "update", "hydrate", "towire"].includes(l)) return "write";
-  // `_can_read_org` is the `x-tenant-context` switch gate's admission read of the
+  // `_can_read_tenant` is the `x-tenant-context` switch gate's admission read of the
   // registry: it must carry the registry's full read scope, like a by-id read.
   if (
     [
@@ -1012,7 +1013,7 @@ function pyClassify(label: string): ReadKind | undefined {
       "list",
       "history",
       "getbyid",
-      "canreadorg",
+      "canreadtenant",
     ].includes(l)
   )
     return "root";

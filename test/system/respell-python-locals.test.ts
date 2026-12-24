@@ -1,6 +1,6 @@
 // `respellPy` gives an emitter's reserved locals the words a person would write.
 import { describe, expect, it } from "vitest";
-import { respellPy } from "../../../src/generator/_symbols/py-locals.js";
+import { respellPy } from "../../src/generator/_symbols/py-locals.js";
 
 const spell = (...lines: string[]): string => respellPy(lines.join("\n")).text;
 

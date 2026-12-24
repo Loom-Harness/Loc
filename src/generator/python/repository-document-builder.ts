@@ -471,7 +471,7 @@ export function entityToDoc(
     entries.push(`"${snake(f.name)}": ${serialize(f.type, `${self}.${N.prop(f.name)}`, ctx)}`);
   }
   for (const c of entity.contains) {
-    const part = localNamed(snake(c.partName));
+    const part = localNamed(N.stem(c.partName));
     const toDoc = `_${N.stem(c.partName)}_to_doc`;
     const acc = `${self}.${N.prop(c.name)}`;
     entries.push(

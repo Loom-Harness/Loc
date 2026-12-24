@@ -7,7 +7,7 @@ import type {
   WorkflowIR,
 } from "../../ir/types/loom-ir.js";
 import { lines } from "../../util/code-builder.js";
-import { plural, snake } from "../../util/naming.js";
+import { plural } from "../../util/naming.js";
 import { pyRef } from "../_imports/python.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { PY_CALENDAR_DATE } from "./emit/calendar-date.js";
@@ -74,7 +74,7 @@ export function esFns(wf: WorkflowIR): {
   return {
     fold: `fold_${s}`,
     load: `load_${s}_events`,
-    loadAll: `load_all_${snake(plural(wf.name))}`,
+    loadAll: `load_all_${DOMAIN_NAMES.python.stem(plural(wf.name))}`,
     append: `_append_${s}_events`,
   };
 }
