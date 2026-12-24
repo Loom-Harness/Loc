@@ -212,6 +212,8 @@ export interface NamedLayoutVM {
  *  field leave it undefined; templates index-only into the keys
  *  they care about. */
 export interface FormFieldVM {
+  /** A select that can be set back to nothing (an optional field). */
+  clearable?: true;
   /** Logical template name. */
   template: string;
   /** Set on an optional value object (`field-input-valueobject`): the group is
