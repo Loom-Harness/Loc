@@ -83,6 +83,8 @@ export function renderCacheHit(
   responseType: string,
   indent: string,
   http = "c",
+  /** The exit that answers the stored wire. */
+  exit = (wire: string): string => `${http}.json(${wire}, 200)`,
 ): string[] {
   const cache = cacheRef(read);
   return [
@@ -91,7 +93,7 @@ export function renderCacheHit(
     `${indent}if (__hit) {`,
     `${indent}  if (__hit.${CACHE_ENTRY.etag} !== null) ${http}.header("${CACHE_ETAG_HEADER}", __hit.${CACHE_ENTRY.etag});`,
     `${indent}  ${http}.header("${CACHE_STATUS_HEADER}", "hit");`,
-    `${indent}  return ${http}.json(__hit.wire as ${responseType}, 200);`,
+    `${indent}  return ${exit(`__hit.wire as ${responseType}`)};`,
     `${indent}}`,
   ];
 }

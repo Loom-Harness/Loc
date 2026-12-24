@@ -33,6 +33,8 @@ export type PrincipalScope<User> = {
   readonly kind: "principal";
   readonly user: User;
   readonly tenant: string | null;
+  /** The tenant this caller entered `tenant` from (`with currentTenant = …`). */
+  readonly enteredFrom?: string | null;
 } & Minted;
 
 /** A body an event or a timer started: it runs as the system user of the
@@ -43,6 +45,7 @@ export type ReactionScope<User> = {
   readonly user: User;
   readonly tenant: string | null;
   readonly why: string;
+  readonly enteredFrom?: string | null;
 } & Minted;
 
 /** A request with no signed-in user.  No store of tenant-owned rows takes it. */
@@ -64,16 +67,18 @@ export type Caller<User> = PrincipalScope<User> | ReactionScope<User> | Anonymou
 export function principalScope<User extends object>(
   user: User,
   tenant: string | null,
+  enteredFrom?: string | null,
 ): PrincipalScope<User> {
-  return { kind: "principal", user, tenant } as PrincipalScope<User>;
+  return { kind: "principal", user, tenant, enteredFrom } as PrincipalScope<User>;
 }
 
 export function reactionScope<User extends object>(
   user: User,
   tenant: string | null,
   why: string,
+  enteredFrom?: string | null,
 ): ReactionScope<User> {
-  return { kind: "reaction", user, tenant, why } as ReactionScope<User>;
+  return { kind: "reaction", user, tenant, why, enteredFrom } as ReactionScope<User>;
 }
 
 export function anonymousScope(): AnonymousScope {

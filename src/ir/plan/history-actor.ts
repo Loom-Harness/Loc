@@ -39,7 +39,13 @@
 // This module decides WHICH surfaces resolve actors and against which
 // aggregates; each backend only renders the lookup.
 
-import type { AggregateIR, BoundedContextIR, DeployableIR, SystemIR } from "../types/loom-ir.js";
+import type {
+  AggregateIR,
+  BoundedContextIR,
+  DeployableIR,
+  ExprIR,
+  SystemIR,
+} from "../types/loom-ir.js";
 import { type AccessRecordPlan, accessRecord } from "./access-record.js";
 import { auditRowTenant } from "./audit-snapshot.js";
 import { type MembershipRolePlan, membershipRole } from "./membership-role.js";
@@ -121,6 +127,13 @@ export function historyActorsOn(
   const plan = historyActor(sys);
   if (!plan || !dep.auth?.required || !sys.user) return undefined;
   return historyActorHosts(plan, dep.contextNames);
+}
+
+/** The predicate deciding whether a member's name is shown to the caller, over
+ *  `currentUser`: the membership's own mask on it.  Undefined when every reader
+ *  of a history may see the names, or none is looked up. */
+export function memberNameSeenWhen(hosts: HistoryActorHosts): ExprIR | undefined {
+  return hosts.membership?.aggregate.fields.find((f) => f.name === "name")?.maskUnless;
 }
 
 /** Where the viewed tenant of `agg`'s history comes from, or `undefined` when

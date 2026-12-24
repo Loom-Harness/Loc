@@ -5,6 +5,56 @@
   "backends": "ALL",
   "behavioural": {
     "xfail": {
+      "dotnet": {
+        "issue": "#7740",
+        "expect": "fail",
+        "tests": {
+          "entity history replays the commands that changed the row": "expected undefined to be 2",
+          "a hidden row has no readable trail": "expected undefined to be 1",
+          "a create and an operation leave one entry each": "expected undefined to be 2"
+        },
+        "reason": "frozen target: the history route answers the whole trail as a list, not a page (a listed known difference)"
+      },
+      "dapper": {
+        "issue": "#7740",
+        "expect": "fail",
+        "tests": {
+          "entity history replays the commands that changed the row": "expected undefined to be 2",
+          "a hidden row has no readable trail": "expected undefined to be 1",
+          "a create and an operation leave one entry each": "expected undefined to be 2"
+        },
+        "reason": "frozen target: the history route answers the whole trail as a list, not a page (a listed known difference)"
+      },
+      "java": {
+        "issue": "#7740",
+        "expect": "fail",
+        "tests": {
+          "entity history replays the commands that changed the row": "expected undefined to be 2",
+          "a hidden row has no readable trail": "expected undefined to be 1",
+          "a create and an operation leave one entry each": "expected undefined to be 2"
+        },
+        "reason": "frozen target: the history route answers the whole trail as a list, not a page (a listed known difference)"
+      },
+      "python": {
+        "issue": "#7740",
+        "expect": "fail",
+        "tests": {
+          "entity history replays the commands that changed the row": "expected undefined to be 2",
+          "a hidden row has no readable trail": "expected undefined to be 1",
+          "a create and an operation leave one entry each": "expected undefined to be 2"
+        },
+        "reason": "frozen target: the history route answers the whole trail as a list, not a page (a listed known difference)"
+      },
+      "elixir": {
+        "issue": "#7740",
+        "expect": "fail",
+        "tests": {
+          "entity history replays the commands that changed the row": "expected undefined to be 2",
+          "a hidden row has no readable trail": "expected undefined to be 1",
+          "a create and an operation leave one entry each": "expected undefined to be 2"
+        },
+        "reason": "frozen target: the history route answers the whole trail as a list, not a page (a listed known difference)"
+      },
       "mikroorm": {
         "//": "The node observer renders on the drizzle save only; the mikroorm adapter refuses the fixture at generate time with loom.observe-persistence-unsupported (registered under #7261).",
         "issue": "#7261",
@@ -22,7 +72,6 @@
     "explicitHandler GET /api/memos/{memoId}/change-count": "trailGate",
     "explicitHandler GET /api/orders/{id}/history": "trailGate",
     "explicitHandler GET /api/orders/{orderId}/change-count": "trailGate",
-    "explicitHandler GET /api/orders/{orderId}/trail": "trailGate",
     "find GET /api/audit_entries": "trailGate",
     "getById GET /api/audit_entries/{id}": "trailGate",
     "history GET /api/invoices/{id}/history": "trailGate",

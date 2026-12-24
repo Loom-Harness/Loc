@@ -84,9 +84,14 @@ const EXPECTED: Record<
     needles: [
       // the scaffolded getById query handler's dispatch
       "if (!order) throw new AggregateNotFoundError(`Order ${query.id} not found`);",
-      // the history read — the same sentence
-      "if (!h) throw new AggregateNotFoundError(`Order ${query.id} not found`);",
     ],
+  },
+  // The scaffolded history read answers a page, so its body is the route's.
+  nodeHistory: {
+    platform: "node",
+    port: 3009,
+    exts: ["/routes.ts"],
+    needles: ["if (!result) throw new AggregateNotFoundError(`Order ${query.id} not found`);"],
   },
   // The shared producer the two node routes were bypassing — asserted on its
   // own file so "the route matches the repository" is two facts, not one.
@@ -179,7 +184,7 @@ describe("RS-27 — a 404-by-id detail is the same sentence on all five backends
     // pins the two BY-ID sites specifically rather than banning the string.
     expect(src).not.toContain('if (!found) throw new AggregateNotFoundError("not_found");');
     expect(src).not.toContain('if (!order) throw new AggregateNotFoundError("not_found");');
-    expect(src).not.toContain('if (!h) throw new AggregateNotFoundError("not_found");');
+    expect(src).not.toContain('if (!result) throw new AggregateNotFoundError("not_found");');
   });
 
   it("dotnet's getById no longer bypasses the ProblemDetails filter", async () => {

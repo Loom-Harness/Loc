@@ -36,9 +36,7 @@ describe("a bound union arm answered by an entry point", () => {
     // The fixture's routes `send` their records, so the arms render in the
     // context's dispatcher, which every such route calls.
     const dispatch = ending(all, "sales/dispatch.ts");
-    expect(dispatch).toContain(
-      'handlerResult = { type: "Unsettled", ...(value as Record<string, unknown>) }',
-    );
+    expect(dispatch).toContain('refused = { ...value, type: "Unsettled" };');
     expect(dispatch).toContain("getById(Ids.OrderId(String(value.id)))");
   });
 

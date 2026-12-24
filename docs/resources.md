@@ -438,6 +438,22 @@ touches those objects. The key is not a secret.
 | download a key no row holds | the caller uploaded it, in the same tenant |
 | save a row naming a new key | the key is from the caller's tenant, the caller could download it now, and the object exists (else 422) |
 
+A row holds a key when one of the places it declares a `File` stores it: a
+field, a list, a value object, a contained part. A key written into a text field
+holds nothing, so it changes nobody's access. An event-sourced aggregate holds
+every file its events recorded, also one a later event replaced, because its
+history keeps them; such a file does not go back to its uploader. It is still
+answered only while a visible field of the row shows it.
+
+Finding the rows that hold a key reads an index in every table except one with a
+`File[]` field, which is read whole
+([`migrations.md`](migrations.md#how-ir-maps-to-tables)). For many files on a
+large table, use a contained part with one `File` each.
+
+The save is where a new key is checked, before anything is written. A field keeps
+the keys it already stores, whoever saves the row; a key moved to another field is
+a new one there.
+
 A download answers the stored bytes, and its headers follow one rule for every file
 (`answerBytes` in `platform/wire.ts`):
 
@@ -506,8 +522,10 @@ backend composes a key or an eviction set of its own
 
 An aggregate whose answer depends on **other rows** — an `exists` row rule, a
 policy function over a referenced row, a field followed through an `X id` — is
-read from the database, and so are event-sourced aggregates and inheritance
-hierarchies; `loom.cache-read-uncached` (a warning) names each one and why.
+read from the database, and so are event-sourced aggregates, inheritance
+hierarchies and aggregates whose reads are recorded (`is readAudited`, or a
+disclosure observer that reaches them: a cached answer would go out with nothing
+recorded); `loom.cache-read-uncached` (a warning) names each one and why.
 
 The route sets `x-cache-status: hit | miss`, which the e2e matcher
 `toBeCached()` reads (`language-reference/18-testing.md`).  A store that is
@@ -733,10 +751,12 @@ listener failure.
 
 - **It carries an effect key.** A mutating call (`POST`, `PUT`, `PATCH`,
   `DELETE`) sends `Idempotency-Key: <base>:<operation>:<position>`, where the
-  position counts the body's calls from 0. The base is the id of the message
-  that started the reaction, else the `Idempotency-Key` the workflow's own
-  request carried, else a fresh id for the one execution. A body run again
-  under the same base sends the same keys in the same order.
+  position counts the body's calls from 0. The base is a digest of the id of
+  the message that started the reaction and the handler it runs, else of the
+  `Idempotency-Key` the workflow's own request carried, its caller and the
+  workflow, else a fresh id for the one execution. A body run again for the
+  same message, or for the same caller's request, sends the same keys in the
+  same order; two reactions to one event, or two callers, never share one.
 - **The callee answers each key once.** A deployable another deployable calls
   keeps a `__idempotency_key` table in its deployable migration chain, keyed by
   the caller's principal and the key. The same key with the same request

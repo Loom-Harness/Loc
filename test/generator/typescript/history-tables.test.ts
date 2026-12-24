@@ -7,6 +7,7 @@
 // system can carry the shape.
 
 import { describe, expect, it } from "vitest";
+import { spellMarkers } from "../../../src/generator/_imports/symbol.js";
 import {
   historyRowClass,
   historyRowOf,
@@ -22,27 +23,27 @@ const TARGETS = [
 
 describe("node history lookup — keyed by context and aggregate", () => {
   it("gives each context's same-named aggregate its own context's table", () => {
-    expect(renderHistoryLookup("audit", TARGETS, historyTableConst, "auditRecordsOf")).toBe(
+    expect(renderHistoryLookup(TARGETS, historyTableConst, "provenanceRecordsOf")).toBe(
       [
-        "export const auditRecordsOf = {",
+        "export const provenanceRecordsOf = {",
         "  Sales: {",
-        "    Order: salesAuditRecords,",
+        "    Order: salesProvenanceRecords,",
         "  },",
         "  Billing: {",
-        "    Order: billingAuditRecords,",
+        "    Order: billingProvenanceRecords,",
         "  },",
         "} as const;",
       ].join("\n"),
     );
-    expect(
-      renderHistoryLookup("provenance", TARGETS, historyRowClass, "provenanceRecordRowOf"),
-    ).toContain("  Billing: {\n    Order: BillingProvenanceRecordRow,");
+    expect(renderHistoryLookup(TARGETS, historyRowClass, "provenanceRecordRowOf")).toContain(
+      "  Billing: {\n    Order: BillingProvenanceRecordRow,",
+    );
   });
 
   it("writers name the context with the aggregate", () => {
-    expect(historyTableOf("audit", "Billing", "Order", "schema")).toBe(
-      "schema.auditRecordsOf.Billing.Order",
+    expect(historyTableOf("Billing", "Order", "schema")).toBe(
+      "schema.provenanceRecordsOf.Billing.Order",
     );
-    expect(historyRowOf("provenance", "Sales", "Order")).toBe("provenanceRecordRowOf.Sales.Order");
+    expect(spellMarkers(historyRowOf("Sales", "Order"))).toBe("provenanceRecordRowOf.Sales.Order");
   });
 });

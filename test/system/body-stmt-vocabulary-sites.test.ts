@@ -164,7 +164,7 @@ system WF {
 
   it("hono workflow-eventsourced-builder#renderApplierStmt: `let` and `if` in a workflow applier render", async () => {
     const files = await generateSystemFiles(sweep("node", FOLD));
-    const ts = fileMatching(files, /host\/workflows\.ts$/);
+    const ts = fileMatching(files, /host\/workflows\.store\.ts$/);
     expect(uncheckedInt(ts)).toContain(
       [
         "      const a = r.at;",

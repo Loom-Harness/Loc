@@ -20,11 +20,7 @@ import { tsImportSlot } from "../_imports/ts.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { stampImportLine, stampInsertCall } from "./emit/audit-stamp.js";
-import {
-  drizzleEventStreamMethod,
-  eventStreamElementFn,
-  eventStreamMasked,
-} from "./event-stream-read.js";
+import { drizzleEventStreamMethod, eventStreamMasked } from "./event-stream-read.js";
 import { eventLogRunMethods } from "./in-memory-run.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
 import { ownHandle } from "./own-handle.js";
@@ -84,6 +80,8 @@ export function buildEventSourcedRepositoryFile(
   durableOverride?: boolean,
   /** The context's database, on a deployable with several (`ownHandle`). */
   database?: string,
+  /** What the save checks before anything else (`attachCheckLines`). */
+  attach: readonly string[] = [],
 ): string {
   const idVar = `${TT.Ids}.${agg.name}Id`;
   // The single per-context event log (event-log-architecture.md); this
@@ -199,6 +197,7 @@ export function buildEventSourcedRepositoryFile(
     `  }`,
     "",
     `  async save(aggregate: ${agg.name}): Promise<void> {`,
+    ...attach,
     `    const pending = aggregate.pullEvents();`,
     ...(durable ? [`    let dispatchAfterCommit = pending;`] : []),
     ...(durable && tenancy ? [`    const origin = ${T.currentEventOrigin}();`] : []),
@@ -346,7 +345,6 @@ export function buildEventSourcedRepositoryFile(
     eventToDataFn(streamEvents, ctx),
     "",
     rowToEventFn(streamEvents, ctx),
-    ...(readsStream ? ["", ...eventStreamElementFn(streamEvents, ctx)] : []),
   );
 
   // Import narrowing — mirror buildRepositoryFile / the document builder so

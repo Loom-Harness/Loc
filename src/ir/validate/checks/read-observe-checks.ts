@@ -43,9 +43,8 @@ import {
 //   - `loom.disclosure-subject-field`: `sensitive(…) of f` names an `X id`
 //     field of its row, observed or not;
 //   - over what each entry can disclose (`src/ir/plan/disclosures.ts`), where
-//     an observer would record it: `loom.disclosure-subject-unresolved` when
-//     nothing says whose data a field is, and `loom.disclosure-unnamed` when
-//     it leaves with no row to name, in a grouped projection or as a copy;
+//     an observer would record it: `loom.disclosure-unnamed` when a
+//     tagged field leaves with no row to name, in a grouped projection or as a copy;
 //   - `loom.observe-read-unsupported`: no live backend renders one yet.  The
 //     frozen ones refuse it with `loom.target-frozen-unsupported`.
 // ---------------------------------------------------------------------------
@@ -179,15 +178,6 @@ export function validateDisclosures(sys: SystemIR, diags: LoomDiagnostic[]): voi
     seen.add(message);
     return true;
   };
-  const reportUnresolved = (message: string, source: string): void => {
-    if (first(message))
-      diags.push({
-        severity: "error",
-        code: "loom.disclosure-subject-unresolved",
-        message,
-        source,
-      });
-  };
   const reportUnnamed = (message: string, source: string): void => {
     if (first(message))
       diags.push({ severity: "error", code: "loom.disclosure-unnamed", message, source });
@@ -204,15 +194,6 @@ export function validateDisclosures(sys: SystemIR, diags: LoomDiagnostic[]): voi
           const field = `${f.owner}.${f.field}`;
           const source = `${served.context}/${served.shape.name}`;
           if (f.manyRows && served.summary) reportSummary(f, field, served.summary, source);
-          else if (!f.subject)
-            reportUnresolved(
-              diagMessage("loom.disclosure-subject-unresolved", {
-                field,
-                owner: f.owner,
-                at: `${served.shape.kind} '${served.shape.name}'`,
-              }),
-              source,
-            );
         }
       }
     }

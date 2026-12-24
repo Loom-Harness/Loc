@@ -105,7 +105,7 @@ describe("typescript generator — paged reads (P3b)", () => {
     expect(api).toContain("pageSize: z.coerce.number().int().min(1).max(500).default(20),");
     expect(api).toContain('sort: z.enum(["id", "code", "region", ""]).default("id"),');
     expect(api).toContain('dir: z.enum(["asc", "desc", ""]).default("asc")');
-    // Handler passes the controls through and maps page items via toWire.
+    // Handler passes the controls through and maps page items through the serializer.
     expect(api).toContain(
       "const result = await warehouses.all(query.page, query.pageSize, query.sort, query.dir);",
     );
@@ -114,7 +114,7 @@ describe("typescript generator — paged reads (P3b)", () => {
       '200: { description: "OK", content: { "application/json": { schema: WarehousePaged } } }',
     );
     expect(api).toContain(
-      "return c.json({ ...result, items: result.items.map((item) => warehouses.toWire(item)) } as unknown as z.infer<typeof WarehousePaged>, 200);",
+      "return answer(c, wirePage(result, (item) => warehouseWire(item)), 200);",
     );
   });
 });

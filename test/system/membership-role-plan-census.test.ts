@@ -11,6 +11,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 const ROOT = path.resolve(__dirname, "../..");
 
@@ -30,16 +31,8 @@ const SANCTIONED = new Set([
 
 const SPELLING = /TENANT_MEMBERSHIP_CAPABILITY|["'`]tenantMembership["'`]/;
 
-function sources(dir: string): string[] {
-  return fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap((e) => {
-    const rel = path.posix.join(dir, e.name);
-    if (e.isDirectory()) return e.name === "generated" ? [] : sources(rel);
-    return e.name.endsWith(".ts") ? [rel] : [];
-  });
-}
-
 describe("membership-role plan census", () => {
-  const files = sources("src");
+  const files = liveSourceFiles("src");
 
   it("reaches the source tree", () => {
     expectReach("source files", files.length, 500);

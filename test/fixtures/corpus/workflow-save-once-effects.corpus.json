@@ -13,34 +13,39 @@
   "behavioural": {
     "xfail": {
       "dotnet": {
-        "issue": "#8086",
+        "//": "Refused at generate time: a frozen backend renders no audited call inside a loop or a branch of a command handler.",
+        "issue": "#7277",
         "expect": "error",
-        "match": "loom.target-frozen-unsupported",
-        "reason": "an audited call inside a loop or a branch of a command handler is refused on a frozen backend"
+        "reason": "an audited call in a branch of a command handler renders on node only",
+        "match": "loom\\.target-frozen-unsupported"
       },
       "dapper": {
-        "issue": "#8086",
+        "//": "Refused at generate time: a frozen backend renders no audited call inside a loop or a branch of a command handler.",
+        "issue": "#7277",
         "expect": "error",
-        "match": "loom.target-frozen-unsupported",
-        "reason": "an audited call inside a loop or a branch of a command handler is refused on a frozen backend"
+        "reason": "an audited call in a branch of a command handler renders on node only",
+        "match": "loom\\.target-frozen-unsupported"
       },
       "java": {
-        "issue": "#8086",
+        "//": "Refused at generate time: a frozen backend renders no audited call inside a loop or a branch of a command handler.",
+        "issue": "#5226",
         "expect": "error",
-        "match": "loom.target-frozen-unsupported",
-        "reason": "an audited call inside a loop or a branch of a command handler is refused on a frozen backend"
+        "reason": "an audited call in a branch of a command handler renders on node only",
+        "match": "loom\\.target-frozen-unsupported"
       },
       "python": {
-        "issue": "#8086",
+        "//": "Refused at generate time: a frozen backend renders no audited call inside a loop or a branch of a command handler.",
+        "issue": "#5226",
         "expect": "error",
-        "match": "loom.target-frozen-unsupported",
-        "reason": "an audited call inside a loop or a branch of a command handler is refused on a frozen backend"
+        "reason": "an audited call in a branch of a command handler renders on node only",
+        "match": "loom\\.target-frozen-unsupported"
       },
       "elixir": {
-        "issue": "#8086",
+        "//": "Refused at generate time: a frozen backend renders no audited call inside a loop or a branch of a command handler.",
+        "issue": "#7277",
         "expect": "error",
-        "match": "loom.target-frozen-unsupported",
-        "reason": "an audited call inside a loop or a branch of a command handler is refused on a frozen backend"
+        "reason": "an audited call in a branch of a command handler renders on node only",
+        "match": "loom\\.target-frozen-unsupported"
       },
       "mikroorm": {
         "//": "The node observer renders on the drizzle save only; the mikroorm adapter refuses the fixture at generate time with loom.observe-persistence-unsupported (registered under #7261).",

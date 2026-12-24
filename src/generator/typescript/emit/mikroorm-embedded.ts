@@ -51,6 +51,8 @@ import { inRowTenant } from "../row-tenant.js";
 import { expectedParam } from "../save-precondition-repo.js";
 import {
   applySavedVersion,
+  rowGone,
+  rowSaved,
   savedVersionDecl,
   savedVersionOnInsert,
   savedVersionOnUpdate,
@@ -144,6 +146,8 @@ export function renderMikroEmbeddedRepository(
   ctx: EnrichedBoundedContextIR,
   /** The context's database, on a deployable with several (`ownHandle`). */
   database?: string,
+  /** What the save checks before anything else (`attachCheckLines`). */
+  attach: readonly string[] = [],
 ): string {
   const row = rowRef(rowClassOf(agg.name));
   const idVar = `${TT.Ids}.${agg.name}Id`;
@@ -210,7 +214,7 @@ export function renderMikroEmbeddedRepository(
     // the read scope, so a loaded-`ignoring` aggregate stays savable and a
     // soft-deleted row is still found as existing.
     `    const existing = await em.findOne(${row}, { id: aggregate.id as string }, { filters: false });`,
-    `    if (existing === null) {`,
+    `    if (existing === null && !${T.isStored}(aggregate)) {`,
     `      await em.insert(${row}, ${insertValues});`,
     savedVersionOnInsert("      "),
     `    } else {`,
@@ -423,15 +427,25 @@ export function renderMikroEmbeddedRepository(
       : versioned
         ? `  async save(aggregate: ${agg.name}, expectedVersion?: number): Promise<void> {`
         : `  async save(aggregate: ${agg.name}): Promise<void> {`,
+    ...attach,
     versioned && savedVersionDecl("    "),
     ...mikroSaveTxLines(
       guarded
         ? guardedSaveLines
         : versioned
           ? versionedSaveLines
-          : [`    const rootRow = ${rootRow};`, upsertCall],
+          : [
+              `    const rootRow = ${rootRow};`,
+              `    if (${T.isStored}(aggregate)) {`,
+              `      const affected = await em.nativeUpdate(${row}, { id: aggregate.id as string }, ${audited ? stampUpdateCall(agg, "rootRow") : "rootRow"}, { filters: false });`,
+              rowGone("      ", "affected === 0", agg.name),
+              `    } else {`,
+              ...upsertCall.split("\n").map((l) => `  ${l}`),
+              `    }`,
+            ],
     ),
     versioned && applySavedVersion("    "),
+    rowSaved("    "),
     `    requestLog().debug({ event: "repository_save", aggregate: "${agg.name}", id: aggregate.id as string });`,
     "",
     `    for (const event of aggregate.pullEvents()) {`,
@@ -494,7 +508,7 @@ export function renderMikroEmbeddedRepository(
       usesRaw && `import { raw } from "@mikro-orm/core";`,
       tsImportSlot(barrel("entities")),
       maskUserImport(agg, repo),
-      audited && stampImportLine(agg, { update: versioned || guarded }),
+      audited && stampImportLine(agg, { update: true }),
       `import { ${[agg.name, ...agg.parts.map((p) => p.name)].join(", ")} } from "${aggregateModule(agg.name)}";`,
       voImportLine,
       `import * as Ids from "${barrel("ids")}";`,

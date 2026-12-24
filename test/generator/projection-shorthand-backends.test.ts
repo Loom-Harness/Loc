@@ -34,7 +34,7 @@ async function allFiles(platform: string): Promise<string> {
 // The aggregate-wire read marker per backend: each row is the source aggregate's
 // own wire serialization, populated field-by-field from the domain object.
 const CASES: { platform: string; read: RegExp }[] = [
-  { platform: "node", read: /const projected = rows\.map\(\(r\) => repo\.toWire\(r\)\);/ },
+  { platform: "node", read: /const projected = wireList\(rows\.map\(\(r\) => orderWire\(r\)\)\);/ },
   { platform: "python", read: /return \[repo\.to_wire\(order\) for order in rows\]/ },
   {
     platform: "java",

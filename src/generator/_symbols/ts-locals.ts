@@ -381,6 +381,26 @@ export function namesRead(code: string): string[] {
   return s.tokens.filter((t) => ["name", "shorthand"].includes(readingOf(t, s))).map((t) => t.name);
 }
 
+/** The names of `sites` that a function binds itself around their site: an
+ *  import read there would read the local instead. */
+export function shadowedNames(
+  src: string,
+  sites: readonly { readonly name: string; readonly at: number }[],
+): Set<string> {
+  const out = new Set<string>();
+  if (sites.length === 0) return out;
+  const s = scan(src);
+  const names = new Set(sites.map((site) => site.name));
+  for (const t of s.tokens) {
+    if (!names.has(t.name) || out.has(t.name)) continue;
+    const use = readingOf(t, s);
+    const scope = use === "member" || use === "key" ? undefined : declaredIn(t, s);
+    if (scope && sites.some((x) => x.name === t.name && x.at >= scope.from && x.at <= scope.to))
+      out.add(t.name);
+  }
+  return out;
+}
+
 /** `src` with every binding under the reserved prefix spelled as a word that
  *  is free where the binding is in scope. */
 export function spellLocals(src: string): string {
@@ -492,6 +512,13 @@ export function renameBindings(src: string, words: Readonly<Record<string, strin
     const scope = uses.get(t) === "key" || uses.get(t) === "member" ? undefined : declaredIn(t, s);
     return scope ? [{ name: t.name, scope }] : [];
   });
+  // The emitter may have numbered a local of the same word itself.
+  const local = (name: string): string => {
+    let k = names.indexOf(name);
+    while (new RegExp(`\\b__${words[name]}__${k}(?!\\d)`).test(src)) k += names.length;
+    return `__${words[name]}__${k}`;
+  };
+  const reserved = new Map(names.map((name) => [name, local(name)]));
   let out = "";
   let at = 0;
   for (const t of tokens) {
@@ -499,8 +526,8 @@ export function renameBindings(src: string, words: Readonly<Record<string, strin
     if (use === "key" || use === "member") continue;
     if (!scopes.some((d) => d.name === t.name && t.start >= d.scope.from && t.start <= d.scope.to))
       continue;
-    const local = `__${words[t.name]}__${names.indexOf(t.name)}`;
-    out += src.slice(at, t.start) + (use === "shorthand" ? `${t.name}: ${local}` : local);
+    const word = reserved.get(t.name)!;
+    out += src.slice(at, t.start) + (use === "shorthand" ? `${t.name}: ${word}` : word);
     at = t.start + t.name.length;
   }
   return out + src.slice(at);

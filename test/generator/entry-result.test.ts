@@ -53,7 +53,7 @@ describe("expected-failure entry result — node", () => {
     const dispatch = pay.indexOf("for (const ev of workflowEvents)");
     expect(answer).toBeGreaterThan(0);
     expect(dispatch).toBeGreaterThan(answer);
-    expect(pay).toContain('workflowResult = { type: "Receipt", ...');
+    expect(pay).toMatch(/workflowResult = \{ \.\.\..*, type: "Receipt" \};/);
   });
 
   it("answers the correlated workflow's instance state for `return this`", async () => {
@@ -62,9 +62,9 @@ describe("expected-failure entry result — node", () => {
     expect(hold).toMatch(/type: "Hold", \.\.\.\(/);
   });
 
-  it("a commandHandler answers the aggregate arm through toWire", async () => {
+  it("a commandHandler answers the aggregate arm through its serializer", async () => {
     const routes = await fileEnding("node", "/bank-api/routes.ts");
-    expect(routes).toContain('handlerResult = { type: "Account", ...(accounts.toWire(');
+    expect(routes).toContain('return wireArm("Account", accountWire(');
     expect(routes).toContain("throw rollback;");
   });
 });

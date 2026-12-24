@@ -203,32 +203,32 @@
       "dotnet": {
         "issue": "#8150",
         "expect": "error",
-        "match": "loom.target-frozen-unsupported",
-        "reason": "a sent command whose handler creates or removes a row behind a `requires` gate is refused on a frozen backend"
+        "match": "loom\\.target-frozen-unsupported Warehouse/handler/CreateShipment",
+        "reason": "frozen target: a sent command whose handler creates a row behind a `requires` gate is refused at generate time"
       },
       "dapper": {
         "issue": "#8150",
         "expect": "error",
-        "match": "loom.target-frozen-unsupported",
-        "reason": "a sent command whose handler creates or removes a row behind a `requires` gate is refused on a frozen backend"
+        "match": "loom\\.target-frozen-unsupported Warehouse/handler/CreateShipment",
+        "reason": "frozen target: a sent command whose handler creates a row behind a `requires` gate is refused at generate time"
       },
       "java": {
         "issue": "#8150",
         "expect": "error",
-        "match": "loom.target-frozen-unsupported",
-        "reason": "a sent command whose handler creates or removes a row behind a `requires` gate is refused on a frozen backend"
+        "match": "loom\\.target-frozen-unsupported Warehouse/handler/CreateShipment",
+        "reason": "frozen target: a sent command whose handler creates a row behind a `requires` gate is refused at generate time"
       },
       "python": {
         "issue": "#8150",
         "expect": "error",
-        "match": "loom.target-frozen-unsupported",
-        "reason": "a sent command whose handler creates or removes a row behind a `requires` gate is refused on a frozen backend"
+        "match": "loom\\.target-frozen-unsupported Warehouse/handler/CreateShipment",
+        "reason": "frozen target: a sent command whose handler creates a row behind a `requires` gate is refused at generate time"
       },
       "elixir": {
         "issue": "#8150",
         "expect": "error",
-        "match": "loom.target-frozen-unsupported",
-        "reason": "a sent command whose handler creates or removes a row behind a `requires` gate is refused on a frozen backend"
+        "match": "loom\\.target-frozen-unsupported Warehouse/handler/CreateShipment",
+        "reason": "frozen target: a sent command whose handler creates a row behind a `requires` gate is refused at generate time"
       },
       "mikroorm": {
         "//": "The node observer renders on the drizzle save only; the mikroorm adapter refuses the fixture at generate time with loom.observe-persistence-unsupported (registered under #7261).",
