@@ -1420,7 +1420,10 @@ Reach = the union of the levels whose `when` admits the caller, else `local`
   compiled into the query and must go through a share record (below).
 - **`allow [write] on <Registry> when <cond>`** — the **registry rung** — lets
   the callers `<cond>` admits read (with `write`, change) every tenant's
-  registry row, and so switch into any tenant: their arm of the registry's reach
+  registry row, and so switch into any tenant. `<cond>` may also ask for a
+  permission (`currentUser.permissions.contains(support)`), which only a rung
+  takes: a caller has no role in a tenant they are no member of, so a support rule
+  in a system with a `membership` entry asks what their token permits. Their arm of the registry's reach
   stands without its self-scope. `when` is required
   (`loom.cross-tenant-rung-ungated`): the rung names its callers. It only
   widens — every other caller keeps its own tenant's row. It is valid on the
@@ -1447,8 +1450,8 @@ queryHandler EveryOrgCustomers(): Customer[] requires currentUser.permissions.co
 }
 
 policy {
-  allow on Org when currentUser.role == support         // support reads every tenant's row
-  allow write on Org when currentUser.role == support   // …and renames one
+  allow on Org when currentUser.permissions.contains(support)         // support reads every tenant's row
+  allow write on Org when currentUser.permissions.contains(support)   // …and renames one
 }
 ```
 
@@ -1456,7 +1459,7 @@ Generated (node, the registry's read scope):
 
 ```ts
 or(eq(schema.tenants.id, requireCurrentUser().tenantId),
-   (requireCurrentUser().role === "support" ? sql`true` : sql`false`))
+   ((requireCurrentUser().permissions ?? []).includes("ops.support") ? sql`true` : sql`false`))
 ```
 
 The rung is rendered on `platform: node`; the frozen backends refuse it
