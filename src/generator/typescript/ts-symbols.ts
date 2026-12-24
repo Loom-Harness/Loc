@@ -149,6 +149,18 @@ const TS_SYM = {
   moneySchema: tsNamed(NODE_MODULES.libSchemas, "moneySchema"),
   Events: tsNamespace(barrel("events"), "Events"),
   EntityManager: tsNamed("@mikro-orm/postgresql", "EntityManager"),
+  Db: tsNamed(NODE_MODULES.store, "Db"),
+  Caller: tsNamed(NODE_MODULES.store, "Caller"),
+  Actor: tsNamed(NODE_MODULES.row, "Actor"),
+  Loaded: tsNamed(NODE_MODULES.row, "Loaded"),
+  Changed: tsNamed(NODE_MODULES.row, "Changed"),
+  Acted: tsNamed(NODE_MODULES.row, "Acted"),
+  New: tsNamed(NODE_MODULES.row, "New"),
+  Removed: tsNamed(NODE_MODULES.row, "Removed"),
+  ReadOnlyRow: tsNamed(NODE_MODULES.row, "ReadOnlyRow"),
+  CreateInput: tsNamed(NODE_MODULES.row, "CreateInput"),
+  ResultOf: tsNamed(NODE_MODULES.row, "ResultOf"),
+  gatedAsync: tsNamed(NODE_MODULES.gate, "gatedAsync"),
 } as const;
 
 type Name = keyof typeof TS_SYM;

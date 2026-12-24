@@ -182,6 +182,8 @@ This list is an excerpt of what the catalog ships; the file
 
 **Domain trace** (opt-in via `--trace`):
 `invariant_evaluated`, `precondition_evaluated`, `value_computed`.
+On node, `value_computed` prints `<redacted>` for a `sensitive`, `mask unless` or
+`secret` field, and for a value object or part that holds one.
 
 ## Per-backend implementation
 

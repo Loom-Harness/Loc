@@ -1591,7 +1591,7 @@ export function gateFacts(model: LoomModel): GateFact[] {
               owner: repo.aggregateName,
             });
           }
-          if (repo.historyFind?.requires) {
+          if (repo.historyFind?.requires && !isLiteralTrue(repo.historyFind.requires)) {
             out.push({
               key: `history ${repo.aggregateName}`,
               details: [`Forbidden: find ${repo.historyFind.name}`],
@@ -1684,6 +1684,9 @@ export function gateSites(variant: VariantId, files: ReadonlyMap<string, string>
   const out: GateSite[] = [];
   for (const [file, text] of files) {
     if (!loc.files(file)) continue;
+    // A gated function refuses nobody until a body calls it, and none does: the
+    // site that counts is the one in the body.
+    if (file.endsWith(".gates.ts")) continue;
     if (!text.includes("Forbidden: ")) continue;
     const scopes = scopesOf(text, gateOpeners(variant));
     const fileLabel = (file.split("/").pop() ?? file).replace(/\.[^.]+$/, "");

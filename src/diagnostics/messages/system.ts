@@ -116,7 +116,7 @@ export const messages = {
     `'${p.deployable}' is generated against '${p.backend}', which serves only [${p.served}].  A page ` +
     `calls only operations of the apis its backend serves.  Add '${p.api}' to the \`serves:\` of '${p.backend}', or call an operation of a served api.`,
   "loom.anonymous-route-tenant-data": (p: { route: unknown; names: unknown }) =>
-    `${p.route} is answered without sign-in (its only gate is \`requires true\`), but it reaches the tenant-owned rows of ${p.names}.  An anonymous caller has no tenant, so there is no tenant its reads could be scoped to or its writes stamped with.  Gate the route on the signed-in caller (\`requires currentUser.…\`), or serve data that is not tenant-owned.`,
+    `${p.route} is answered without sign-in (its only gate is \`requires true\`), but it reaches the tenant-owned rows of ${p.names}.  An anonymous caller has no tenant, so there is no tenant its reads could be scoped to or its writes stamped with.  Gate the route on the signed-in caller (\`requires currentUser.…\`), or serve data that is not tenant-owned: store the request in a tenant-less aggregate, and let a listener take it into the tenant.`,
   "loom.cache-read-uncached#event-sourced": (p: { aggregate: unknown; resource: unknown }) =>
     `aggregate '${p.aggregate}' is event-sourced, so cache resource '${p.resource}' does not cache its by-id read: the read folds the stream on every request.  The other aggregates of the context are cached.`,
   "loom.cache-read-uncached#inheritance": (p: { aggregate: unknown; resource: unknown }) =>
