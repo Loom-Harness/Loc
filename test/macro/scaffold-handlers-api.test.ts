@@ -292,13 +292,13 @@ describe("handlers + routes — A3.2 create source kind", () => {
     const routes = api.routes
       .filter((r) => r.sends)
       .map((r) => `${r.method} ${r.path} send ${r.sends?.record}`);
-    expect(routes).toContain("POST /orders send CreateOrderCommand");
+    expect(routes).toContain("POST /orders send CreateOrder");
     // Full ordered surface: get-by-id, create, operation, destroy.
     expect(routes).toEqual([
       "GET /orders/{id} send GetOrderByIdQuery",
-      "POST /orders send CreateOrderCommand",
+      "POST /orders send CreateOrder",
       "POST /orders/{id}/cancel send CancelOrderCommand",
-      "DELETE /orders/{id} send DestroyOrderCommand",
+      "DELETE /orders/{id} send DestroyOrder",
     ]);
   });
 
@@ -317,7 +317,7 @@ describe("handlers + routes — A3.2 create source kind", () => {
     expect(cmd.returnType).toBeUndefined();
     const api = [...AstUtils.streamAllContents(model)].find(isApi) as Api;
     const routes = api.routes.map((r) => `${r.method} ${r.path} send ${r.sends?.record}`);
-    expect(routes).toContain("DELETE /orders/{id} send DestroyOrderCommand");
+    expect(routes).toContain("DELETE /orders/{id} send DestroyOrder");
   });
 
   it("IR-validates the create/find scaffolded form with no errors (generation gate)", async () => {

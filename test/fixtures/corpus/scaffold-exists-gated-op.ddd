@@ -24,7 +24,7 @@ system ScaffoldExistsGatedOp {
 
       workflow Relabeler {
         create(rack: Rack id, to: string) {
-          send RelabelRackCommand { id: rack, to: to }
+          send RelabelRack { id: rack, to: to }
         }
       }
     }

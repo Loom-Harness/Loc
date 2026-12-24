@@ -1,3 +1,0 @@
-{
-  "test/generator/dotnet/dotnet-showcase-compile-regressions.test.ts#3a714a7453 :: unknown{no-rule}": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)", "issue": "#6425"}
-}

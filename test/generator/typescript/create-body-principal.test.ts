@@ -41,7 +41,7 @@ system S {
         create(e: Kicked) by e.org {
           let os = Org.all(OrgWithId(e.org)) ignoring *
           for o in os {
-            with currentTenant = e.org { send CreateStampCommand { label: "first" } }
+            with currentTenant = e.org { send CreateStamp { label: "first" } }
           }
         }
       }

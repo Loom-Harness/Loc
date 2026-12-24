@@ -35,18 +35,18 @@ system WorkflowTxContinuation {
         create(account: Account id, amt: int): Hold or Declined {
           holdOf := account
           amount := amt
-          let r = send WithdrawAccountCommand { id: account, amt: amt }
+          let r = send WithdrawAccount { id: account, amt: amt }
           match r {
             int left => { return this }
             Insufficient e => {
-              send CreateNoteCommand { text: "declined" }
+              send CreateNote { text: "declined" }
               fail Declined { available: amt - e.needed }
             }
           }
         }
         on(e: Released) by e.account {
           amount := 0
-          send CreateNoteCommand { text: "released" }
+          send CreateNote { text: "released" }
         }
       }
 

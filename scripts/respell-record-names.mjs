@@ -23,7 +23,7 @@ const files = execFileSync(
 
 const NAME = "[A-Z]\\w*?(?:Command|Query)";
 const REFERENCES = [
-  new RegExp(`\\b(send\\s+\\w+\\.)(${NAME})\\b`, "g"),
+  new RegExp(`\\b(send\\s+(?:\\w+\\.)?)(${NAME})\\b`, "g"),
   new RegExp(`\\b(httpStatus\\s+)(${NAME})\\b`, "g"),
   new RegExp(`\\b((?:command|query)Handler\\s+\\w+\\(\\w+:\\s*)(${NAME})\\b`, "g"),
 ];

@@ -10,7 +10,7 @@ system Shop {
       }
       workflow PlaceOrder transactional {
         create(ref: string, qty: int, unitTotal: decimal, rush: bool) {
-          send CreateOrderCommand { ref: ref, qty: qty, total: unitTotal, rush: rush }
+          send CreateOrder { ref: ref, qty: qty, total: unitTotal, rush: rush }
         }
       }
       workflow SweepOrders {

@@ -842,7 +842,7 @@ const NOOP_GATE: Record<VariantId, Edit[]> = {
   node: [
     {
       file: /support\/dispatch\.ts$/,
-      after: "export async function dispatchCloseTicketCommand",
+      after: "export async function dispatchCloseTicket",
       from: CLOSE_GUARD,
       to: "",
       deleteLine: true,
@@ -851,7 +851,7 @@ const NOOP_GATE: Record<VariantId, Edit[]> = {
   mikroorm: [
     {
       file: /support\/dispatch\.ts$/,
-      after: "export async function dispatchCloseTicketCommand",
+      after: "export async function dispatchCloseTicket",
       from: CLOSE_GUARD,
       to: "",
       deleteLine: true,

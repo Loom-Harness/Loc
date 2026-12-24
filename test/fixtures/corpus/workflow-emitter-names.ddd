@@ -80,7 +80,7 @@ system WorkflowEmitterNames {
       workflow Tally {
         create(start: Bucket id) {
           let buckets = Bucket.all(AnyBucket, page: { offset: 0, limit: 100 })
-          for b in buckets { send VisitBucketCommand { id: b.id } }
+          for b in buckets { send VisitBucket { id: b.id } }
         }
       }
 

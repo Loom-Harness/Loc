@@ -467,7 +467,7 @@ system Shop {
           placedAt: datetime, status: Status, customer: Customer id,
           ship: Address, items: LineItem[], doc: File
         ) {
-          send CreateOrderCommand { reference: reference, qty: qty, rate: rate, price: price, active: active, placedAt: placedAt, status: status, customer: customer, ship: ship, items: items, doc: doc }
+          send CreateOrder { reference: reference, qty: qty, rate: rate, price: price, active: active, placedAt: placedAt, status: status, customer: customer, ship: ship, items: items, doc: doc }
         }
       }
     }

@@ -19,7 +19,7 @@ const SRC = `
       create(rgn: string) {
       let matched = Customer.all(ByRegion(rgn), page: { offset: 0, limit: 100 })
       for c in matched {
-        send DeactivateCustomerCommand { id: c.id }
+        send DeactivateCustomer { id: c.id }
       }
     }
     }

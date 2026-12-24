@@ -35,7 +35,7 @@ system Acme {
       workflow reorder {
         create(qty: int) {
           precondition qty > 0
-          send CreateOrderCommand { placedAt: now(), qty: qty, note: "auto" }
+          send CreateOrder { placedAt: now(), qty: qty, note: "auto" }
         }
       }
     }

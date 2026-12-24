@@ -42,13 +42,13 @@ system WorkflowReactionIsolation {
         create(e: BinCleared) by e.bin {
           let rows = Item.all(InBin(e.bin), sort: [status asc], page: { offset: 0, limit: 100 })
           for i in rows {
-            send TouchItemCommand { id: i.id, s: "cleared" }
+            send TouchItem { id: i.id, s: "cleared" }
           }
         }
         on(e: BinDrained) by e.bin {
           let rows = Item.all(InBin(e.bin), sort: [status asc], page: { offset: 0, limit: 100 })
           for i in rows {
-            send TouchItemCommand { id: i.id, s: "drained" }
+            send TouchItem { id: i.id, s: "drained" }
           }
         }
       }
@@ -58,7 +58,7 @@ system WorkflowReactionIsolation {
         create(e: BinShelved) by e.bin {
           let rows = Item.all(InBin(e.bin), sort: [status asc], page: { offset: 0, limit: 100 })
           for i in rows {
-            send TouchItemCommand { id: i.id, s: "shelved" }
+            send TouchItem { id: i.id, s: "shelved" }
           }
         }
       }

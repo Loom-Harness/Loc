@@ -41,7 +41,7 @@ system ClosedOrg {
       event AccountSettled is tenantOwned { account: Account id }
       workflow settling {
         account: Account id
-        create(e: AccountSettled) by e.account { send ChargeAccountCommand { id: e.account, n: 7 } }
+        create(e: AccountSettled) by e.account { send ChargeAccount { id: e.account, n: 7 } }
       }
       // Every way a table names its tenant: a column, a document, a part of a part,
       // a reference list, a value list, and rows that refer to each other.  `changeAudited` adds the audit store.
@@ -76,7 +76,7 @@ system ClosedOrg {
       workflow notify {
         org: Org id
         create(e: OrgClosing) by e.org {
-          send CreateNoticeCommand { org: "dropped" }
+          send CreateNotice { org: "dropped" }
         }
       }
       projection ClosedOrgs keyed by org {

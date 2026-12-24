@@ -82,7 +82,7 @@ system ContainedPartRemoval {
 
       workflow dropVia {
         create(c: Cart id, sku: string) {
-          send DropCartCommand { id: c, sku: sku }
+          send DropCart { id: c, sku: sku }
         }
       }
     }

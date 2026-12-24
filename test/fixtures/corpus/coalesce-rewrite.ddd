@@ -28,7 +28,7 @@ system CoalesceRewrite {
 
       workflow TagNote transactional {
         create(note: Note id, label: string?) {
-          send MarkNoteCommand { id: note, l: label ?? "untagged" }
+          send MarkNote { id: note, l: label ?? "untagged" }
         }
       }
     }

@@ -47,7 +47,7 @@ system ReactorLoopRollback {
         create(e: BinCleared) by e.bin {
           let rows = Item.all(InBin(e.bin), sort: [status asc], page: { offset: 0, limit: 100 })
           for i in rows {
-            send ArchiveItemCommand { id: i.id }
+            send ArchiveItem { id: i.id }
           }
         }
 
@@ -55,7 +55,7 @@ system ReactorLoopRollback {
         on(e: BinDrained) by e.bin {
           let rows = Item.all(InBin(e.bin), sort: [status asc], page: { offset: 0, limit: 100 })
           for i in rows {
-            send ArchiveItemCommand { id: i.id }
+            send ArchiveItem { id: i.id }
           }
         }
       }

@@ -25,31 +25,31 @@ system WorkflowEndCommit {
       // Bumps the order's counter in a branch, then fails.
       workflow BumpThenFail {
         create(o: Order id) {
-          if let c = Counter.find(ForOrder(o)) { send BumpCounterCommand { id: c.id } }
-          send BoomOrderCommand { id: o }
+          if let c = Counter.find(ForOrder(o)) { send BumpCounter { id: c.id } }
+          send BoomOrder { id: o }
         }
       }
 
       // Bumps every counter of the order in a loop, then fails.
       workflow BumpAllThenFail {
         create(o: Order id) {
-          for c in Counter.all(ForOrder(o), page: { offset: 0, limit: 50 }) { send BumpCounterCommand { id: c.id } }
-          send BoomOrderCommand { id: o }
+          for c in Counter.all(ForOrder(o), page: { offset: 0, limit: 50 }) { send BumpCounter { id: c.id } }
+          send BoomOrder { id: o }
         }
       }
 
       // Bumps every counter of the order in a loop and succeeds.
       workflow BumpAll {
         create(o: Order id) {
-          for c in Counter.all(ForOrder(o), page: { offset: 0, limit: 50 }) { send BumpCounterCommand { id: c.id } }
+          for c in Counter.all(ForOrder(o), page: { offset: 0, limit: 50 }) { send BumpCounter { id: c.id } }
           let x = Order.get(o)
         }
       }
 
       workflow BumpThenFailAtomically transactional {
         create(o: Order id) {
-          if let c = Counter.find(ForOrder(o)) { send BumpCounterCommand { id: c.id } }
-          send BoomOrderCommand { id: o }
+          if let c = Counter.find(ForOrder(o)) { send BumpCounter { id: c.id } }
+          send BoomOrder { id: o }
         }
       }
     }

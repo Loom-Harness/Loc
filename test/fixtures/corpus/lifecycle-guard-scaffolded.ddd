@@ -96,7 +96,7 @@ system LifecycleGuardScaffolded {
       workflow Receiving {
         crateId: Crate id
         create(e: CrateReady) by e.crate {
-          send CreateShipmentCommand { reference: "auto" }
+          send CreateShipment { reference: "auto" }
         }
       }
     }

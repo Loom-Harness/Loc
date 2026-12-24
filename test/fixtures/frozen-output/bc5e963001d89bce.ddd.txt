@@ -62,13 +62,13 @@ system HandlerResourceOps {
       workflow ReadArchived transactional {
         create(name: string) {
           salesFiles.get("orders/" + name)
-          send CreateOrderCommand { name: "read:" + name }
+          send CreateOrder { name: "read:" + name }
         }
       }
       workflow NotifyArchived transactional {
         create(name: string) {
           mail.send(name, "Order archived", "Your order " + name + " is archived.")
-          send CreateOrderCommand { name: "mailed:" + name }
+          send CreateOrder { name: "mailed:" + name }
         }
       }
 

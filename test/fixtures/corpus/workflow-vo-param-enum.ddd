@@ -16,7 +16,7 @@ system VoParamEnum {
       workflow QuoteMotor {
         create(vehicle: Vehicle): Quote id {
           let load = vehicle.usage == Usage.Commercial ? 2 : 1
-          let q: Quote id = send CreateQuoteCommand { premium: vehicle.value * load, label: vehicle.usage == Usage.Commercial ? "commercial" : "private" }
+          let q: Quote id = send CreateQuote { premium: vehicle.value * load, label: vehicle.usage == Usage.Commercial ? "commercial" : "private" }
           return q
         }
       }

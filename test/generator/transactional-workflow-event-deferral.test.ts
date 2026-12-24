@@ -56,7 +56,7 @@ const source = (platform: string): string => `system R {
 
     workflow pay transactional {
       create(src: Acct id, reference: string) {
-        send DebitAcctCommand { id: src, amount: money("10") }
+        send DebitAcct { id: src, amount: money("10") }
         send CreateTransfer { reference: reference, source: src }
       }
     }

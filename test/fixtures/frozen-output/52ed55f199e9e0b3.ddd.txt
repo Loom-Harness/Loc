@@ -14,8 +14,8 @@ system Shop {
       }
       workflow cancelTwice transactional {
         create(src: Order id) {
-          send CancelOrderCommand { id: src }
-          send CancelOrderCommand { id: src }
+          send CancelOrder { id: src }
+          send CancelOrder { id: src }
         }
       }
     }

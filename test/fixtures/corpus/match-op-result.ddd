@@ -38,7 +38,7 @@ system MatchOpResult {
 
       workflow Pay {
         create(account: Account id, amt: int) {
-          let r = send WithdrawAccountCommand { id: account, amt: amt }
+          let r = send WithdrawAccount { id: account, amt: amt }
           match r {
             int left => { }
             Insufficient e => { notFound }
@@ -48,9 +48,9 @@ system MatchOpResult {
 
       workflow PayWithReceipt {
         create(account: Account id, amt: int) {
-          let r = send WithdrawAccountCommand { id: account, amt: amt }
+          let r = send WithdrawAccount { id: account, amt: amt }
           match r {
-            int left => { send CreateReceiptCommand { left: left } }
+            int left => { send CreateReceipt { left: left } }
             Insufficient e => { notFound }
           }
         }
@@ -58,10 +58,10 @@ system MatchOpResult {
 
       workflow TryPay {
         create(account: Account id, amt: int) {
-          let r = send WithdrawAccountCommand { id: account, amt: amt }
+          let r = send WithdrawAccount { id: account, amt: amt }
           match r {
             int left => { }
-            Insufficient e => { send CreateNoteCommand { text: "declined" } }
+            Insufficient e => { send CreateNote { text: "declined" } }
           }
         }
       }

@@ -58,7 +58,7 @@ describe("System builder — operation/workflow body editing", () => {
     expect(wf).toHaveLength(2);
     expect(wf[0]).toBe("let customer = Customer.get(customerId)");
     expect(wf[1]).toBe(
-      "send CreateOrderCommand { customerId: customerId, status: Draft, placedAt: placedAt }",
+      "send CreateOrder { customerId: customerId, status: Draft, placedAt: placedAt }",
     );
   });
 

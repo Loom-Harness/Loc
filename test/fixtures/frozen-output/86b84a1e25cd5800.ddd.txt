@@ -284,8 +284,8 @@ system DevPlatform {
             workflow registerProject {
               create(name: string, visibility: Visibility) requires currentUser.permissions.contains(permissions.manageProjects) {
                   precondition nameIsRequired: name.length > 0
-                  let proj: Project id = send CreateProjectCommand { name: name, visibility: visibility, active: true, sequence: 0, budget: 0.0, createdAt: now() }
-                  send AddPipelineProjectCommand { id: proj, label: "default" }
+                  let proj: Project id = send CreateProject { name: name, visibility: visibility, active: true, sequence: 0, budget: 0.0, createdAt: now() }
+                  send AddPipelineProject { id: proj, label: "default" }
               }
             }
 
@@ -294,7 +294,7 @@ system DevPlatform {
             workflow resolveProject {
               create(name: string) {
                   if let p = Project.findBy(name: name) {
-                      send AddPipelineProjectCommand { id: p.id, label: "resolved" }
+                      send AddPipelineProject { id: p.id, label: "resolved" }
                   } else {
                       notFound
                   }
@@ -306,7 +306,7 @@ system DevPlatform {
               create(needle: string) {
                   let matched = Project.all(ByActiveName(needle), page: { offset: 0, limit: 100 })
                   for p in matched {
-                      send AddPipelineProjectCommand { id: p.id, label: "scan" }
+                      send AddPipelineProject { id: p.id, label: "scan" }
                   }
                   let adhoc = Project.all(ActiveNamed(needle), sort: [sequence desc], page: { offset: 0, limit: 100 })
               }
@@ -344,7 +344,7 @@ system DevPlatform {
             workflow touchActive {
               create(needle: string) {
                   if let p = Project.find(ActiveNamed(needle)) {
-                      send AddPipelineProjectCommand { id: p.id, label: "found" }
+                      send AddPipelineProject { id: p.id, label: "found" }
                   } else {
                       notFound "no active project"
                   }
@@ -415,7 +415,7 @@ system DevPlatform {
             // Transactional workflow with explicit isolation level.
             workflow promoteToProduction transactional(serializable) {
               create(buildId: Build id) requires currentUser.role == admin {
-                  send PromoteBuildCommand { id: buildId, env: "production" }
+                  send PromoteBuild { id: buildId, env: "production" }
               }
             }
         }

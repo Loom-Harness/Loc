@@ -416,7 +416,7 @@ system W {
       workflow touchLedgers transactional {
         create() {
           let rows = Ledger.all(AnyLedger, page: { offset: 0, limit: 50 })
-          for l in rows { send TouchLedgerCommand { id: l.id } }
+          for l in rows { send TouchLedger { id: l.id } }
         }
       }
       policy { deny write on Ledger }
@@ -578,7 +578,7 @@ system S {
     aggregate Sale has crud { label: string }
     workflow record { create(org: Orgs.Org id, label: string) {
       let o = orgs.getOrgById(org)
-      send CreateSaleCommand { label: o.name + ":" + label } } } } }
+      send CreateSale { label: o.name + ":" + label } } } } }
   api NetApi has routes(of: Net)
   api ShopApi has routes(of: Shop)
   storage pg { type: postgres }
@@ -598,7 +598,7 @@ system T {
   subdomain Down { context Billing has handlers {
     aggregate Cut has crud { at: datetime }
     workflow OnTick { run: Clock.Run id
-      create(t: Clock.Tick) by t.run { send CreateCutCommand { at: t.at } } } } }
+      create(t: Clock.Tick) by t.run { send CreateCut { at: t.at } } } } }
   api ClockApi has routes(of: Up)
   api BillApi has routes(of: Down)
   storage pg { type: postgres }

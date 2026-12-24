@@ -54,7 +54,7 @@ system S {
       workflow closeOrder {
         orderRef: Order id
         ${trigger} {
-          send FinishOrderCommand { id: ${trigger.startsWith("create(orderRef") ? "orderRef" : "e.order"} }
+          send FinishOrder { id: ${trigger.startsWith("create(orderRef") ? "orderRef" : "e.order"} }
         }
       }
     }
@@ -198,9 +198,9 @@ system Sweeper {
           ${
             read === "scoped" || read === "anyTenant"
               ? `let js = Job.all(ByCode("x"))${read === "anyTenant" ? " ignoring tenantOwned" : ""}
-          for j in js { ${read === "anyTenant" ? "with currentTenant = j.tenantId { send CloseJobCommand { id: j.id } }" : "send CloseJobCommand { id: j.id }"} }`
+          for j in js { ${read === "anyTenant" ? "with currentTenant = j.tenantId { send CloseJob { id: j.id } }" : "send CloseJob { id: j.id }"} }`
               : `let j = Job.find(ByCode("x"))${read === "findAnyTenant" ? " ignoring tenantOwned" : ""}
-          if let k = j { ${read === "findAnyTenant" ? "with currentTenant = k.tenantId { send CloseJobCommand { id: k.id } }" : "send CloseJobCommand { id: k.id }"} }`
+          if let k = j { ${read === "findAnyTenant" ? "with currentTenant = k.tenantId { send CloseJob { id: k.id } }" : "send CloseJob { id: k.id }"} }`
           }
         }
       }
@@ -235,11 +235,11 @@ describe("loom.timer-tenant-read (ruling D1)", () => {
       .replace(
         `create(t: SweepTick) by t.sweep {
           let js = Job.all(ByCode("x"))
-          for j in js { send CloseJobCommand { id: j.id } }
+          for j in js { send CloseJob { id: j.id } }
         }`,
         `create(t: SweepTick) by t.sweep {
           let j = Job.get(t.job)
-          send CloseJobCommand { id: j.id }
+          send CloseJob { id: j.id }
         }`,
       )
       .replace(

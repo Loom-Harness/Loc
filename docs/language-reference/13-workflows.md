@@ -104,7 +104,7 @@ There is no workflow `handle name(params) { body }` member: a named command entr
 workflow placeOrder {
   create(customerId: Customer id, placedAt: datetime) {
     let customer = Customer.get(customerId)        // load (must exist → 404)
-    let order: Order id = send CreateOrderCommand {    // the handler creates and saves it
+    let order: Order id = send CreateOrder {    // the handler creates and saves it
       customerId: customerId, status: Draft, placedAt: placedAt
     }
     emit OrderPlaced { order: order, at: placedAt }    // workflow-level event
@@ -215,7 +215,7 @@ A command-triggered `create` may answer its caller: declare a result type after 
 ```ddd
 workflow openAccount {
   create(owner: Customer id, number: string): Account id {
-    let account: Account id = send CreateAccountCommand { owner: owner, number: number, balance: 0 }
+    let account: Account id = send CreateAccount { owner: owner, number: number, balance: 0 }
     return account
   }
 }
@@ -304,7 +304,7 @@ def respond_result(conn, other), do: respond(conn, other)
 ```
 ::: end
 
-A binding does not follow a later send, so a result that depends on what a command did reads the row again after it: `send WithdrawAccountCommand { id: src, amount: n }  let source = Account.get(src)  return source.balance`. The generated workflow form pages on all six frontends accept a 2xx with or without a body, so a result changes nothing on the UI side.
+A binding does not follow a later send, so a result that depends on what a command did reads the row again after it: `send WithdrawAccount { id: src, amount: n }  let source = Account.get(src)  return source.balance`. The generated workflow form pages on all six frontends accept a 2xx with or without a body, so a result changes nothing on the UI side.
 
 ### Expected failures
 
@@ -317,11 +317,11 @@ payload Receipt { left: int }
 workflow Pay transactional {
   create(account: Account id, amt: int): Receipt or PaymentDeclined {
     emit Attempted { account: account, amt: amt }
-    let r = send WithdrawAccountCommand { id: account, amt: amt }   // int or Insufficient
+    let r = send WithdrawAccount { id: account, amt: amt }   // int or Insufficient
     match r {
       int left => { return Receipt { left: left } }
       Insufficient e => {
-        send CreateNoteCommand { text: "declined" }
+        send CreateNote { text: "declined" }
         fail PaymentDeclined { available: amt - e.needed }
       }
     }
@@ -607,7 +607,7 @@ workflow Labeller {
   create(c: string) {
     let o = Order.find(ByCode(c))
     let text = o != null ? o.status : "missing"
-    send CreateNoteCommand { text: text }
+    send CreateNote { text: text }
   }
 }
 ```
@@ -626,9 +626,9 @@ A plain `if` branches on a boolean:
 workflow Bump {
   create(x: Prov id) {
     let p = Prov.get(x)
-    if p.rank > 0 { send BumpProvCommand { id: x } }
+    if p.rank > 0 { send BumpProv { id: x } }
     let after = Prov.get(x)
-    if after.bumps >= 2 { send CreateNoteCommand { text: "bumped twice" } }
+    if after.bumps >= 2 { send CreateNote { text: "bumped twice" } }
   }
 }
 ```
@@ -756,7 +756,7 @@ workflow fulfil {
   function slaDays(priority: int): int = priority > 5 ? 1 : 5
   create(orderId: Order id) {
     let order = Order.get(orderId)
-    send ScheduleShipmentOrderCommand { id: orderId, days: slaDays(order.priority) }
+    send ScheduleShipmentOrder { id: orderId, days: slaDays(order.priority) }
   }
 }
 ```
@@ -815,7 +815,7 @@ workflow fulfillment {
     let order = Order.get(placed.order)
   }
   on(paid: PaymentReceived) by paid.order {        // routed by paid.order
-    send MarkSettledOrderCommand { id: orderId }   // orderId = the loaded instance's correlation
+    send MarkSettledOrder { id: orderId }   // orderId = the loaded instance's correlation
   }
 }
 ```
@@ -873,7 +873,7 @@ A workflow that declares **no state field** keeps no instance: nothing to correl
 
 ```ddd
 workflow ShipOnPlacement {
-  on(e: OrderPlaced) { send CreateShipmentCommand { orderRef: e.ref, status: "Pending" } }
+  on(e: OrderPlaced) { send CreateShipment { orderRef: e.ref, status: "Pending" } }
 }
 ```
 
@@ -1200,8 +1200,8 @@ A command handler is one transaction too, and pins its level with `commandHandle
 workflow transferCredit transactional(serializable) {
   create(payer: Customer id, payee: Customer id, amount: int) {
     precondition amount > 0
-    send DeductCreditCustomerCommand { id: payer, amount: amount }
-    send AddCreditCustomerCommand { id: payee, amount: amount }
+    send DeductCreditCustomer { id: payer, amount: amount }
+    send AddCreditCustomer { id: payee, amount: amount }
   }
 }
 ```

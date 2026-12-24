@@ -60,7 +60,7 @@ system P {
     }
     workflow scheduleWorkOrder {
       create(workOrder: WorkOrder id, technician: Tech id, at: datetime) {
-        send ScheduleWorkOrderCommand { id: workOrder, tech: technician, at: at }
+        send ScheduleWorkOrder { id: workOrder, tech: technician, at: at }
       }
     }
   } }

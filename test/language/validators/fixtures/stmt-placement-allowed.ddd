@@ -53,8 +53,8 @@ system AllowedPlacement {
       workflow sweep {
         create(code: string) {
           let matched = Order.all(Coded(code), page: { offset: 0, limit: 100 })
-          for o in matched { send ReserveOrderCommand { id: o.id } }
-          if let hit = Order.find(ByCode(code)) { send ReserveOrderCommand { id: hit.id } }
+          for o in matched { send ReserveOrder { id: o.id } }
+          if let hit = Order.find(ByCode(code)) { send ReserveOrder { id: hit.id } }
           let verdict = Vetting.vet(code)
           match verdict {
             string s => { }

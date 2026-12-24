@@ -31,7 +31,7 @@ system SeveralDatabases {
       workflow Charge {
         order: Sales.Order id
         create(e: Sales.OrderPlaced) by e.order {
-          send CreateBillCommand { ref: e.ref, amt: e.amt }
+          send CreateBill { ref: e.ref, amt: e.amt }
         }
       }
     }

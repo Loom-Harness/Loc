@@ -37,12 +37,12 @@ system WorkflowLoopCarried {
         create(tally: Tally id) {
           let rows = Bucket.all(AnyBucket, sort: [name asc], page: { offset: 0, limit: 100 })
           for b in rows {
-            send VisitBucketCommand { id: b.id }
+            send VisitBucket { id: b.id }
             let bNow = Bucket.get(b.id)
             let members = Item.all(InBucket(bNow.name), page: { offset: 0, limit: 100 })
             for i in members {
-              send SeeItemCommand { id: i.id }
-              send BumpTallyCommand { id: tally }
+              send SeeItem { id: i.id }
+              send BumpTally { id: tally }
             }
           }
         }

@@ -28,20 +28,20 @@ system WorkflowSaveOnceRelations {
 
       workflow curate {
         create(p: Post id, a: Tag id, b: Tag id) {
-          send TagPostCommand { id: p, t: a }
-          send TagPostCommand { id: p, t: b }
-          send UntagPostCommand { id: p, t: a }
-          send AddNotePostCommand { id: p, s: "first" }
-          send AddNotePostCommand { id: p, s: "second" }
-          send DropNotePostCommand { id: p, s: "first" }
+          send TagPost { id: p, t: a }
+          send TagPost { id: p, t: b }
+          send UntagPost { id: p, t: a }
+          send AddNotePost { id: p, s: "first" }
+          send AddNotePost { id: p, s: "second" }
+          send DropNotePost { id: p, s: "first" }
         }
       }
 
       workflow prune {
         create(p: Post id, b: Tag id) {
-          send UntagPostCommand { id: p, t: b }
-          send DropNotePostCommand { id: p, s: "second" }
-          send AddNotePostCommand { id: p, s: "third" }
+          send UntagPost { id: p, t: b }
+          send DropNotePost { id: p, s: "second" }
+          send AddNotePost { id: p, s: "third" }
         }
       }
     }

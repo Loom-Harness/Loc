@@ -7,7 +7,7 @@ system Shop {
       }
       workflow PlaceOrder transactional {
         create(ref: string) {
-          send CreateOrderCommand { code: ref }
+          send CreateOrder { code: ref }
         }
       }
       workflow SweepOrders {

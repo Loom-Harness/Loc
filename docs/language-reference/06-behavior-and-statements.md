@@ -142,7 +142,7 @@ workflow assignJob {
   create(jobId: Job id, techId: Technician id) {
     let tech = Technician.get(techId)
     let job = Job.get(jobId)
-    send AssignJobCommand { id: jobId, assignTo: techId, skilled: tech.skills.contains(job.requiredSkill) }
+    send AssignJob { id: jobId, assignTo: techId, skilled: tech.skills.contains(job.requiredSkill) }
   }
 }
 ```
@@ -1423,7 +1423,7 @@ system Shop {
       workflow checkout transactional {
         orderId: Order id
         create(target: Order id) by target {
-          send PlaceOrderCommand { id: target }
+          send PlaceOrder { id: target }
         }
       }
 

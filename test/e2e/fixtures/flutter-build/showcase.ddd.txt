@@ -11,7 +11,7 @@ system Storefront {
         create(name: string) { name := name }
       }
       workflow addCategory transactional {
-        create(label: string) { send CreateCategoryCommand { name: label } }
+        create(label: string) { send CreateCategory { name: label } }
       }
       error OutOfStock { detail: string }
       // `has crud` gives Product the create NewProduct's

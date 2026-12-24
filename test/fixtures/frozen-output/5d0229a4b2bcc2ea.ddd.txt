@@ -52,13 +52,13 @@ system SymbolCollisions {
 
       workflow RaiseIfPresent {
         create(provider: ServiceProvider id, amount: int) {
-          if let p = ServiceProvider.find(provider) { send RaiseServiceProviderCommand { id: p.id, amount: amount } }
+          if let p = ServiceProvider.find(provider) { send RaiseServiceProvider { id: p.id, amount: amount } }
         }
       }
 
       workflow ThenIfPresent {
         create(provider: ServiceProvider id, amount: int) {
-          if let p = ServiceProvider.find(provider) { send ThenServiceProviderCommand { id: p.id, x: amount } }
+          if let p = ServiceProvider.find(provider) { send ThenServiceProvider { id: p.id, x: amount } }
         }
       }
     }

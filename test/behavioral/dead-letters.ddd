@@ -33,7 +33,7 @@ system DeadLetterSys {
       workflow Fulfil {
         orderId: Order id
         create(e: OrderPlaced) by e.order {
-          send PassGateCommand { id: e.gate }
+          send PassGate { id: e.gate }
         }
       }
       policy {

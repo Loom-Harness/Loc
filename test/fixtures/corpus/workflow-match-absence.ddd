@@ -21,8 +21,8 @@ system WorkflowMatchAbsence {
         create(a: Acct id) {
           let found = Bonus.find(ForAcct(a))
           match found {
-            Bonus b => { send DepositAcctCommand { id: a, n: b.n } }
-            else => { send DepositAcctCommand { id: a, n: 100 } }
+            Bonus b => { send DepositAcct { id: a, n: b.n } }
+            else => { send DepositAcct { id: a, n: 100 } }
           }
         }
       }

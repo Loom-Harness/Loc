@@ -57,7 +57,7 @@ system Storefront {
       workflow renameProduct {
         create(sku: string, label: string) {
           precondition sku != ""
-          send CreateCategoryCommand { name: label }
+          send CreateCategory { name: label }
         }
       }
       // Realtime toast (channels.md Part I).  Carried here because the

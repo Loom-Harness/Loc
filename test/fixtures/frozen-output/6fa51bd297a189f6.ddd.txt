@@ -50,15 +50,15 @@ system WorkflowTwoHandlesDocumentEventlog {
       workflow hitViaSecond {
         create(n: Note id) {
           let first = Note.get(n)
-          send HitNoteCommand { id: n }
+          send HitNote { id: n }
         }
       }
 
       // One handle, two changes: never a conflict with itself.
       workflow hitSameTwice {
         create(n: Note id) {
-          send HitNoteCommand { id: n }
-          send HitNoteCommand { id: n }
+          send HitNote { id: n }
+          send HitNote { id: n }
         }
       }
 
@@ -66,22 +66,22 @@ system WorkflowTwoHandlesDocumentEventlog {
       // transactional workflow persists neither hit.
       workflow hitTwice transactional {
         create(n: Note id) {
-          send HitNoteCommand { id: n }
-          send HitNoteCommand { id: n }
+          send HitNote { id: n }
+          send HitNote { id: n }
         }
       }
 
       workflow withdrawViaSecond {
         create(a: Account id, amount: int) {
           let first = Account.get(a)
-          send WithdrawAccountCommand { id: a, amount: amount }
+          send WithdrawAccount { id: a, amount: amount }
         }
       }
 
       workflow withdrawSameTwice {
         create(a: Account id) {
-          send WithdrawAccountCommand { id: a, amount: 10 }
-          send WithdrawAccountCommand { id: a, amount: 10 }
+          send WithdrawAccount { id: a, amount: 10 }
+          send WithdrawAccount { id: a, amount: 10 }
         }
       }
 
@@ -90,8 +90,8 @@ system WorkflowTwoHandlesDocumentEventlog {
       // check both land and the account overdraws past its precondition.
       workflow withdrawTwice transactional {
         create(a: Account id, amount: int) {
-          send WithdrawAccountCommand { id: a, amount: amount }
-          send WithdrawAccountCommand { id: a, amount: amount }
+          send WithdrawAccount { id: a, amount: amount }
+          send WithdrawAccount { id: a, amount: amount }
         }
       }
     }

@@ -105,7 +105,7 @@ system Acme {
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {
-          send CreateShipmentCommand { orderRef: p.order, status: "Pending" }
+          send CreateShipment { orderRef: p.order, status: "Pending" }
         }
       }
     }

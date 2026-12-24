@@ -33,8 +33,8 @@ system Catalog {
         create(ref: string, id: Order id) {
           let probe = Order.get(id)
           let rows = Order.all(ByCustomer(ref))
-          send CreateOrderCommand { customerId: ref }
-          send CreateOrderCommand { customerId: ref }
+          send CreateOrder { customerId: ref }
+          send CreateOrder { customerId: ref }
         }
       }
 

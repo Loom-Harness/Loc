@@ -91,7 +91,7 @@ system FailStatement {
       workflow Audit {
         a: Account id
         create(e: Moved) by e.acct {
-          send CreateEntryCommand { amt: e.amt }
+          send CreateEntry { amt: e.amt }
         }
       }
     }

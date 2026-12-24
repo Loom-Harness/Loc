@@ -180,7 +180,7 @@ A workflow reaches an extern op like any other public operation, through the com
 ```ddd
 workflow confirmOrder {
   create(orderId: Order id) {
-    send ConfirmOrderCommand { id: orderId }   // confirm() is extern — the aggregate runs the dance
+    send ConfirmOrder { id: orderId }   // confirm() is extern — the aggregate runs the dance
   }
 }
 ```

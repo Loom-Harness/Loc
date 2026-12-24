@@ -50,7 +50,7 @@ system Catalog {
       workflow discardUnreadReads {
         create(ref: string, id: Order id) {
           let probe = Order.get(id)
-          send CreateOrderCommand { customerId: ref }
+          send CreateOrder { customerId: ref }
           emit Resolved { label: ref }
         }
       }
@@ -60,8 +60,8 @@ system Catalog {
       workflow discardUnreadRetrieval {
         create(ref: string) {
           let rows = Order.all(ByCustomer(ref))
-          send CreateOrderCommand { customerId: ref }
-          send CreateOrderCommand { customerId: ref }
+          send CreateOrder { customerId: ref }
+          send CreateOrder { customerId: ref }
         }
       }
 

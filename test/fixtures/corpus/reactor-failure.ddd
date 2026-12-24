@@ -39,7 +39,7 @@ system ReactorFailure {
         ticket: Ticket id
         create(e: TicketResolved) by e.ticket {
           precondition e.email != "boom@example.test"
-          send CreateSurveyCommand { ticket: e.ticket, email: e.email }
+          send CreateSurvey { ticket: e.ticket, email: e.email }
         }
       }
     }

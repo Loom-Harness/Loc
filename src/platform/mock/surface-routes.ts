@@ -112,10 +112,13 @@ export interface MockRouterFile {
 function scopeFor(
   body: string,
   ctx: EnrichedBoundedContextIR,
+  imported: ReadonlyMap<string, string>,
 ): { decls: string[]; imports: Map<string, Set<string>> } {
   const decls: string[] = [];
   const imports = new Map<string, Set<string>>();
-  const done = new Set<string>();
+  // A name the file imports by name is not declared again, whatever record
+  // shares its stem.
+  const done = new Set<string>(imported.keys());
   const vos = valueObjectPool(ctx);
   const enums = enumPool(ctx);
   const ownerOf = (name: string): string | undefined =>
@@ -189,7 +192,7 @@ function routerFile(
     "  return app;",
     "}",
   ].join("\n");
-  const { decls, imports } = scopeFor(body, ctx);
+  const { decls, imports } = scopeFor(body, ctx, named);
   for (const [name, module] of named) {
     imports.set(module, new Set([...(imports.get(module) ?? []), name]));
   }

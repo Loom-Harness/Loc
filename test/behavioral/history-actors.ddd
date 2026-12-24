@@ -104,7 +104,7 @@ system HistoryActors {
       event Announced { tenant: string  label: string }
       workflow openAnnounced {
         on(e: Announced) {
-          with currentTenant = e.tenant { send CreateAccountCommand { label: e.label } }
+          with currentTenant = e.tenant { send CreateAccount { label: e.label } }
         }
       }
       command RelabelAsCause { account: Account id  label: string }

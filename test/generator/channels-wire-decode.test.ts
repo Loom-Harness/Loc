@@ -310,7 +310,7 @@ system Multi {
       }
       workflow onDone {
         jobId: Producer.Job id
-        create(e: Producer.Done) by e.job { send CreateReceiptCommand { job: e.job, seenAt: e.at } }
+        create(e: Producer.Done) by e.job { send CreateReceipt { job: e.job, seenAt: e.at } }
       }
     }
   }

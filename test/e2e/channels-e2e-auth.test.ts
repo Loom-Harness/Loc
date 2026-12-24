@@ -84,19 +84,19 @@ system Acme {
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {
-          send CreateShipmentCommand { orderRef: p.order, status: "Pending" }
+          send CreateShipment { orderRef: p.order, status: "Pending" }
         }
       }
       workflow Handover {
         orderId: Orders.Order id
         create(p: Orders.OrderShipped) by p.order {
-          send CreateShipmentCommand { orderRef: p.order, status: "Handed" }
+          send CreateShipment { orderRef: p.order, status: "Handed" }
         }
       }
       workflow Archivist {
         orderId: Orders.Order id
         create(p: Orders.OrderArchived) by p.order {
-          send CreateShipmentCommand { orderRef: p.order, status: "Archived" }
+          send CreateShipment { orderRef: p.order, status: "Archived" }
         }
       }
     }

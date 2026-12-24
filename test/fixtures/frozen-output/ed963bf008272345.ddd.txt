@@ -18,10 +18,10 @@ system WorkflowParentFirst {
 
       workflow fanOut {
         create(name: string) {
-          let b: Batch id = send CreateBatchCommand { name: name }
+          let b: Batch id = send CreateBatch { name: name }
           let rows = Seed.all(AnySeed, sort: [label asc], page: { offset: 0, limit: 100 })
           for s in rows {
-            send CreateLineCommand { batch: b, label: s.label }
+            send CreateLine { batch: b, label: s.label }
           }
         }
       }

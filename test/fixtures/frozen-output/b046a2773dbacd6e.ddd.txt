@@ -51,11 +51,11 @@ system Probe {
       workflow LetW {
         create(do: Order id, final: int) {
           let n = [1, 2].where(final => final > 0).count
-          send BumpOrderCommand { id: do, final: final + n }
-          send CreateOrderCommand { status: "s", qty: final, region: "r" }
+          send BumpOrder { id: do, final: final + n }
+          send CreateOrder { status: "s", qty: final, region: "r" }
           let default = Order.all(ByReg("r"))
           for final in default {
-            send BumpOrderCommand { id: final.id, final: 1 }
+            send BumpOrder { id: final.id, final: 1 }
           }
         }
         function twice(case: int): int = [case, 2].where(x => x > case).count

@@ -79,7 +79,7 @@ system Demo {
         group by c.name
         select name = c.name, n = count()
       }
-      workflow Signup { create(n: string) { send CreateCustomerCommand { name: n } } }
+      workflow Signup { create(n: string) { send CreateCustomer { name: n } } }
     }
   }
   api CApi has routes(of: S)

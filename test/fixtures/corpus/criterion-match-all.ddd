@@ -22,7 +22,7 @@ system CriterionMatchAll {
         create() {
           let xs = Item.all(Everything, page: { offset: 0, limit: 100 })
           for x in xs {
-            send BumpItemCommand { id: x.id }
+            send BumpItem { id: x.id }
           }
         }
       }

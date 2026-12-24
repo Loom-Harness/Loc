@@ -61,7 +61,7 @@ system ExternShowcase {
       // dance the auto HTTP route does.
       workflow confirmOrder {
         create(orderId: Order id) {
-          send ConfirmOrderCommand { id: orderId }
+          send ConfirmOrder { id: orderId }
         }
       }
     }

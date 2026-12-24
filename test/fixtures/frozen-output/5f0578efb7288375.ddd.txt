@@ -54,8 +54,8 @@ system WorkflowCreateResult {
       workflow transfer transactional {
         create(fromAccount: Account id, toAccount: Account id, amount: int): int {
           let source = Account.get(fromAccount)
-          send WithdrawAccountCommand { id: fromAccount, amount: amount }
-          send DepositAccountCommand { id: toAccount, amount: amount }
+          send WithdrawAccount { id: fromAccount, amount: amount }
+          send DepositAccount { id: toAccount, amount: amount }
           let sourceNow = Account.get(fromAccount)
           return sourceNow.balance
         }
@@ -63,7 +63,7 @@ system WorkflowCreateResult {
 
       workflow topUp {
         create(acct: Account id, amount: int) {
-          send DepositAccountCommand { id: acct, amount: amount }
+          send DepositAccount { id: acct, amount: amount }
         }
       }
     }

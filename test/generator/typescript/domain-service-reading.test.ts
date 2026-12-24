@@ -33,7 +33,7 @@ const READING_SRC = `
     workflow RegisterAccount transactional {
       create(holder: string, balance: Cost) {
         precondition Registration.isEmailAvailable(holder)
-        send CreateAccountCommand { holder: holder, balance: balance }
+        send CreateAccount { holder: holder, balance: balance }
       }
     }
   }

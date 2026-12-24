@@ -24,7 +24,7 @@ workflow forEachInForEach {
           let xs = Order.all(PendingQ(d))
           for x in xs {
             let ys = Order.all(PendingQ(d))
-            for y in ys { send ConfirmOrderCommand { id: y.id } }
+            for y in ys { send ConfirmOrder { id: y.id } }
           }
         }
       }

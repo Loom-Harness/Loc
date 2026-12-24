@@ -12,7 +12,7 @@ system Shop {
       aggregate Order is optimisticallyConcurrent, has crud { code: string }
       workflow PlaceOrder transactional {
         create(ref: string) {
-          send CreateOrderCommand { code: ref }
+          send CreateOrder { code: ref }
         }
       }
     }

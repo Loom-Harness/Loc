@@ -76,7 +76,7 @@ const CROSS_AGGREGATE = (platform: string) => `system R16 {
       create(job: Job id, tech: Tech id) {
         let t = Tech.get(tech)
         precondition t.hasSkill("physio")
-        send FinishJobCommand { id: job }
+        send FinishJob { id: job }
       }
     }
   } }

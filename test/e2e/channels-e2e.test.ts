@@ -83,13 +83,13 @@ system Acme {
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {
-          send CreateShipmentCommand { orderRef: p.order, status: "Pending" }
+          send CreateShipment { orderRef: p.order, status: "Pending" }
         }
       }      aggregate Pulse has crud { at: datetime }
       workflow OnBeat {
         orderId: Orders.Order id
         create(b: Orders.Beat) by b.order {
-          send CreatePulseCommand { at: b.at }
+          send CreatePulse { at: b.at }
         }
       }
     }

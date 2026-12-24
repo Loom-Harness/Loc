@@ -47,7 +47,7 @@ system RateLimited {
       workflow Submit {
         create(key: string)
             requires currentUser.role == agent rateLimited(1, per: days(1), by: key) {
-          send CreateNoteCommand { text: key }
+          send CreateNote { text: key }
         }
       }
 

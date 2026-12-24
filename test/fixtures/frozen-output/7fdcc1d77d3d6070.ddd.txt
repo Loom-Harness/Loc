@@ -29,7 +29,7 @@ system RetrievalShop {
         create(rgn: string) {
           let matched = Customer.all(ByRegion(rgn))
           for c in matched {
-            send DeactivateCustomerCommand { id: c.id }
+            send DeactivateCustomer { id: c.id }
           }
           emit RegionDeactivated { region: rgn, at: now() }
         }
@@ -39,7 +39,7 @@ system RetrievalShop {
         create(rgn: string) {
           let top = Customer.all(ByRegion(rgn), page: { offset: 1, limit: 5 })
           for c in top {
-            send DeactivateCustomerCommand { id: c.id }
+            send DeactivateCustomer { id: c.id }
           }
         }
       }

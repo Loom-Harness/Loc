@@ -1026,7 +1026,7 @@ The op-form spelling `OperationForm { of: Product, op: archive }` names no recor
 
 ```ddd
 workflow registerProduct {
-  create(name: string) { send CreateProductCommand { name: name, price: 0.0 } }
+  create(name: string) { send CreateProduct { name: name, price: 0.0 } }
 }
 // …
 page ProductNew { route: "/products/register" body: WorkflowForm { runs: registerProduct, testid: "register" } }

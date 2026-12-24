@@ -36,13 +36,13 @@ system FulfillmentSys {
 
         // Starter: allocates the instance, requests a shipment.
         create(p: OrderPlaced) by p.order {
-          let ship: Shipment id = send CreateShipmentCommand { orderRef: p.order, status: "Pending" }
+          let ship: Shipment id = send CreateShipment { orderRef: p.order, status: "Pending" }
           emit ShipmentRequested { shipment: ship, order: p.order, at: now() }
         }
 
         // Continuation: route to the started instance by order; mark shipment.
         on(s: ShipmentRequested) by s.order {
-          send MarkTrackedShipmentCommand { id: s.shipment }
+          send MarkTrackedShipment { id: s.shipment }
         }
       }
     }

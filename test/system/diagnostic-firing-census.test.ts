@@ -4232,7 +4232,7 @@ system ReactorGate {
       workflow closeOrder {
         orderRef: Order id
         create(e: Shipped) by e.order {
-          send FinishOrderCommand { id: e.order }
+          send FinishOrder { id: e.order }
         }
       }
     }
@@ -5735,7 +5735,7 @@ system S {
       criterion Owing of Invoice = this.amountDue > 0
       workflow w {
         plan: Plan id
-        create(e: Repriced) by e.plan { send CreateNoteCommand { text: "x" } }
+        create(e: Repriced) by e.plan { send CreateNote { text: "x" } }
       }
       policy { write Org requires currentUser.role == admin }
     }
@@ -5895,7 +5895,7 @@ system TimerTenant {
         sweep: Sweep id
         create(t: SweepTick) by t.sweep {
           let j = Job.getBy(code: "x")
-          send CloseJobCommand { id: j.id }
+          send CloseJob { id: j.id }
         }
       }
       aggregate Organization has crud { name: string }
@@ -6776,7 +6776,7 @@ system S {
         create(workOrderId: WorkOrder id, assignTo: Technician id) {
           let tech = Technician.get(assignTo)
           precondition tech.skills.count > 0
-          send AssignWorkOrderCommand { id: workOrderId }
+          send AssignWorkOrder { id: workOrderId }
         }
       }
     }

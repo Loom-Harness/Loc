@@ -53,7 +53,7 @@ system EphemeralListenersSys {
         order: Order id
         create(e: OrderPlaced) by e.order {
           precondition e.customer != "boom"
-          send CreateReceiptCommand { order: e.order, customer: e.customer, bySystem: currentUser.isSystem }
+          send CreateReceipt { order: e.order, customer: e.customer, bySystem: currentUser.isSystem }
         }
       }
       projection Shipments keyed by order {

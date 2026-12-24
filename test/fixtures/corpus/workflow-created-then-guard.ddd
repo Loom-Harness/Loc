@@ -21,8 +21,8 @@ system WorkflowCreatedThenGuard {
 
       workflow settle {
         create(b: Bin id, n: int) {
-          send CreateReceiptCommand { bin: b, left: 0 }
-          send TakeBinCommand { id: b, n: n }
+          send CreateReceipt { bin: b, left: 0 }
+          send TakeBin { id: b, n: n }
         }
       }
     }

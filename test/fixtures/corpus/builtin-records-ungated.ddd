@@ -41,7 +41,7 @@ system UngatedBuiltinRecords {
       workflow recount {
         create(kind: string) {
           precondition Peek.noStuck(kind)
-          send CreateNoteCommand { body: kind }
+          send CreateNote { body: kind }
         }
       }
       queryHandler Stuck(): DeadLetter paged {

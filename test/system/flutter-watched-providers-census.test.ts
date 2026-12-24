@@ -37,7 +37,7 @@ system W {
       event QuoteAccepted { quote: Quote id }
       workflow Book {
         quoteId: Quote id
-        create(e: QuoteAccepted) by e.quote { send CreateShipmentCommand { quote: e.quote } }
+        create(e: QuoteAccepted) by e.quote { send CreateShipment { quote: e.quote } }
       }
     }
   }

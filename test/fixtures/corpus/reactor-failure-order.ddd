@@ -43,10 +43,10 @@ system ReactorFailureOrder {
       workflow AskForRating {
         ticket: Ticket id
         create(e: TicketResolved) by e.ticket {
-          let s: Survey id = send CreateSurveyCommand { ticket: e.ticket, email: e.email, rating: 0 }
+          let s: Survey id = send CreateSurvey { ticket: e.ticket, email: e.email, rating: 0 }
           let sNow = Survey.get(s)
           precondition sNow.email != "boom@example.test"
-          send RateSurveyCommand { id: s, r: e.score }
+          send RateSurvey { id: s, r: e.score }
         }
       }
     }

@@ -27,7 +27,7 @@ system A {
       workflow fulfil {
         create(orderId: Orders.Order id) {
           let o = orders.getOrderById(orderId)
-          send CreateShipmentCommand { orderCode: o.code, total: o.total, at: o.placedAt }
+          send CreateShipment { orderCode: o.code, total: o.total, at: o.placedAt }
         }
       }
     }

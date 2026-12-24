@@ -28,7 +28,7 @@ system WorkflowPartialStateRow {
           steps := 1
           let rows = Item.all(InBin(bin), sort: [status asc], page: { offset: 0, limit: 100 })
           for i in rows {
-            send ArchiveItemCommand { id: i.id }
+            send ArchiveItem { id: i.id }
           }
         }
       }

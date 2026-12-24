@@ -22,8 +22,8 @@ system ConcurrencyWorkflowIfMatchSystem {
       // Both rows are loaded and changed by the one body.
       workflow renameBoth {
         create(a: Doc id, b: Doc id, t: string) {
-          send RenameDocCommand { id: a, t: t }
-          send RenameDocCommand { id: b, t: t }
+          send RenameDoc { id: a, t: t }
+          send RenameDoc { id: b, t: t }
         }
       }
     }

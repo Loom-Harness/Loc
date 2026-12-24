@@ -19,7 +19,7 @@ import { parseString } from "../_helpers/parse.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const LOOP =
-  "for l in ls { let p = Part.get(l.partId)  send ConsumePartCommand { id: p.id, qty: l.qty } }";
+  "for l in ls { let p = Part.get(l.partId)  send ConsumePart { id: p.id, qty: l.qty } }";
 
 const sys = (platform: string) => `
 system X {

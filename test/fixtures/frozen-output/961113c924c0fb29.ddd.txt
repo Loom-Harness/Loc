@@ -16,7 +16,7 @@ system Sales {
         orderId: Order id
         attempts: int
         create(p: OrderPlaced) by p.order {
-          send FulfillOrderCommand { id: p.order }
+          send FulfillOrder { id: p.order }
         }
       }
     }

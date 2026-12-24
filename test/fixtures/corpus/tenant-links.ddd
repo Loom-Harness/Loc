@@ -75,7 +75,7 @@ system TenantLinks {
       }
       workflow Notify {
         on(e: Pinged) {
-          send CreateNoticeCommand { text: e.text }
+          send CreateNotice { text: e.text }
         }
       }
       // A bulletin a tenant tells a partner about: the operation raises `Told`
@@ -97,7 +97,7 @@ system TenantLinks {
       event Told { text: string }
       workflow Listen {
         on(e: Told) {
-          send CreateHeardCommand { text: e.text }
+          send CreateHeard { text: e.text }
         }
       }
     }

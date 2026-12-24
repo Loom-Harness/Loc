@@ -202,7 +202,7 @@ system HeexUiSystem {
       }
       workflow Enrol {
         create(name: string, contact: ContactInput) {
-          send CreateDossierCommand { label: name + "|" + contact.email + "|" + contact.postal.city, score: contact.age + 1, vip: contact.vip, level: contact.postal.floor + 1 }
+          send CreateDossier { label: name + "|" + contact.email + "|" + contact.postal.city, score: contact.age + 1, vip: contact.vip, level: contact.postal.floor + 1 }
         }
       }
 
@@ -211,7 +211,7 @@ system HeexUiSystem {
       // form text rule before the workflow runs.
       workflow Escalate {
         create(title: string, severity: int) requires currentUser.role == adjuster {
-          send CreateClaimCommand { title: title, severity: severity, status: Open, reserve: Reserve { amount: 0, note: "none" } }
+          send CreateClaim { title: title, severity: severity, status: Open, reserve: Reserve { amount: 0, note: "none" } }
         }
       }
     }

@@ -16,11 +16,15 @@
 import { upperFirst } from "../../util/naming.js";
 import type { AggregateIR, PayloadIR } from "../types/loom-ir.js";
 import type { ApiOperationIR } from "./api-surface.js";
+import { emitsRestCreate } from "./canonical-lifecycle.js";
 
 export function declaredCreateCommandFor(
   payloads: readonly PayloadIR[],
   agg: AggregateIR,
 ): PayloadIR | undefined {
+  // Only an aggregate that serves a create has a create record: the name
+  // `Create<Agg>` alone is free for an author to use otherwise.
+  if (!emitsRestCreate(agg)) return undefined;
   const name = createCommandName(agg);
   return payloads.find((p) => p.kind === "command" && p.name === name);
 }

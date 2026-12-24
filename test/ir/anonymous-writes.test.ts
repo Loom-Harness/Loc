@@ -90,12 +90,12 @@ describe("stays valid:", () => {
     ["the same start behind a gate on the caller", keeping('currentUser.id != ""')],
     [
       "a workflow that keeps no instance and writes shared rows",
-      "workflow Contact { create(label: string) requires true { send CreateTopicCommand { label: label } } }",
+      "workflow Contact { create(label: string) requires true { send CreateTopic { label: label } } }",
     ],
     [
       "an instance started by an event an anonymous request raised",
       `workflow Contact { topicId: Topic id  create(s: Said) by s.topic { } }
-       workflow Poke { create(id: Topic id) requires true { send SayTopicCommand { id: id } } }`,
+       workflow Poke { create(id: Topic id) requires true { send SayTopic { id: id } } }`,
     ],
   ])("%s", async (_, body) => {
     expect(await refused(model(body))).toEqual([]);

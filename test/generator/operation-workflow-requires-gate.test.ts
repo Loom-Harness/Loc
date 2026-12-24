@@ -27,7 +27,7 @@ const src = (plat: string) => `
         workflow Triage {
           create open(subject: string) requires currentUser.role == admin {
             precondition subject.length > 0
-            send CreateTicketCommand { subject: subject }
+            send CreateTicket { subject: subject }
           }
         }
       }

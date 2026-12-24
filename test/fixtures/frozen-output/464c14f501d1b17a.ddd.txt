@@ -69,7 +69,7 @@ system Probe {
       workflow LetW {
         create(orderId: Order id) {
           let ordersRepository = 2
-          send BumpOrderCommand { id: orderId, n: ordersRepository }
+          send BumpOrder { id: orderId, n: ordersRepository }
         }
       }
       workflow NoParam {
@@ -84,7 +84,7 @@ system Probe {
         create(orderId: Order id) {
           let sagaStateRepository = 3
           note := sagaStateRepository
-          send BumpOrderCommand { id: orderId, n: note }
+          send BumpOrder { id: orderId, n: note }
         }
         on(e: OrderBumped) by e.order {
           let events = e.amount

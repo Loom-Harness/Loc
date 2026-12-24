@@ -879,7 +879,7 @@ language Domain { term Order { plural: Orders } }
           }
           workflow confirmOne {
       create(orderId: Order id) {
-            send ConfirmOrderCommand { id: orderId }
+            send ConfirmOrder { id: orderId }
           }
     }
         }
@@ -924,7 +924,7 @@ language Domain { term Order { plural: Orders } }
         workflow placeOrder {
       create(customerId: Customer id, amount: decimal, placedAt: datetime) {
           precondition amount > 0
-          send DeductCreditCustomerCommand { id: customerId, amount: amount }
+          send DeductCreditCustomer { id: customerId, amount: amount }
           let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: placedAt }
           emit OrderPlaced { order: order, at: placedAt }
         }
@@ -970,7 +970,7 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
         workflow topUp transactional {
       create(customerId: Customer id, amount: decimal) {
           precondition amount > 0
-          send AddCreditCustomerCommand { id: customerId, amount: amount }
+          send AddCreditCustomer { id: customerId, amount: amount }
         }
     }
       }
@@ -1026,8 +1026,8 @@ language Domain { term Customer { plural: Customers } }
           toAccount: Account id,
           amount: Cost
         ) {
-          send WithdrawAccountCommand { id: fromAccount, amount: amount }
-          send DepositAccountCommand { id: toAccount, amount: amount }
+          send WithdrawAccount { id: fromAccount, amount: amount }
+          send DepositAccount { id: toAccount, amount: amount }
         }
     }
       }
@@ -1068,27 +1068,27 @@ language Domain { term Account { plural: Accounts } }
         }
         workflow ser transactional(serializable) {
       create(customerId: Customer id, amount: decimal) {
-          send AddCreditCustomerCommand { id: customerId, amount: amount }
+          send AddCreditCustomer { id: customerId, amount: amount }
         }
     }
         workflow rr transactional(repeatableRead) {
       create(customerId: Customer id, amount: decimal) {
-          send AddCreditCustomerCommand { id: customerId, amount: amount }
+          send AddCreditCustomer { id: customerId, amount: amount }
         }
     }
         workflow ru transactional(readUncommitted) {
       create(customerId: Customer id, amount: decimal) {
-          send AddCreditCustomerCommand { id: customerId, amount: amount }
+          send AddCreditCustomer { id: customerId, amount: amount }
         }
     }
         workflow rc transactional(readCommitted) {
       create(customerId: Customer id, amount: decimal) {
-          send AddCreditCustomerCommand { id: customerId, amount: amount }
+          send AddCreditCustomer { id: customerId, amount: amount }
         }
     }
         workflow plain transactional {
       create(customerId: Customer id, amount: decimal) {
-          send AddCreditCustomerCommand { id: customerId, amount: amount }
+          send AddCreditCustomer { id: customerId, amount: amount }
         }
     }
       }
@@ -1543,7 +1543,7 @@ language Domain { term Order { plural: Orders } }
             }
             workflow Sweep {
               create run(orderId: Order id, reason: string) {
-                send AbandonOrderCommand { id: orderId, reason: reason }
+                send AbandonOrder { id: orderId, reason: reason }
               }
             }
           }

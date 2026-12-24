@@ -42,14 +42,14 @@ system WorkflowSaveOnceEffects {
       // bump runs inside a loop over the other counters.
       workflow bumpAll {
         create(c: Counter id) {
-          send BumpCounterCommand { id: c }
-          send AddCounterCommand { id: c, by: 10 }
-          send RepriceCounterCommand { id: c, per: 2 }
+          send BumpCounter { id: c }
+          send AddCounter { id: c, by: 10 }
+          send RepriceCounter { id: c, per: 2 }
           for other in Counter.all(Rest, page: { offset: 0, limit: 10 }) {
-            send BumpCounterCommand { id: c }
+            send BumpCounter { id: c }
           }
-          send AddCounterCommand { id: c, by: 100 }
-          send RepriceCounterCommand { id: c, per: 3 }
+          send AddCounter { id: c, by: 100 }
+          send RepriceCounter { id: c, per: 3 }
         }
       }
 
@@ -57,7 +57,7 @@ system WorkflowSaveOnceEffects {
       workflow recordBump {
         counter: Counter id
         create(e: Bumped) by e.counter {
-          send CreateTallyCommand { counter: e.counter, n: e.n }
+          send CreateTally { counter: e.counter, n: e.n }
         }
       }
     }

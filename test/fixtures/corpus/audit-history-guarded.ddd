@@ -80,7 +80,7 @@ system AuditHistoryGuarded {
 
       workflow PromoteIfPresent {
         create(employee: Employee id) {
-          if let e = Employee.find(employee) { send PromoteEmployeeCommand { id: e.id } }
+          if let e = Employee.find(employee) { send PromoteEmployee { id: e.id } }
         }
       }
 

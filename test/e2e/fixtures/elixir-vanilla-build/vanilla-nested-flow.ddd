@@ -27,7 +27,7 @@ system Shop {
         create(d: bool) {
           let xs = Order.all(PendingQ(d), page: { offset: 0, limit: 50 })
           for x in xs {
-            if let o = Order.find(Pending(d)) { send ConfirmOrderCommand { id: x.id } }
+            if let o = Order.find(Pending(d)) { send ConfirmOrder { id: x.id } }
           }
         }
       }
@@ -37,7 +37,7 @@ system Shop {
         create(d: bool) {
           if let o = Order.find(Pending(d)) {
             let ys = Order.all(PendingQ(d))
-            for y in ys { send ConfirmOrderCommand { id: y.id } }
+            for y in ys { send ConfirmOrder { id: y.id } }
           }
         }
       }
@@ -46,7 +46,7 @@ system Shop {
       workflow ifLetInIfLet {
         create(d: bool) {
           if let o = Order.find(Pending(d)) {
-            if let p = Order.find(Pending(d)) { send ConfirmOrderCommand { id: p.id } }
+            if let p = Order.find(Pending(d)) { send ConfirmOrder { id: p.id } }
           }
         }
       }
@@ -58,7 +58,7 @@ system Shop {
           let xs = Order.all(PendingQ(d))
           for x in xs {
             let ys = Order.all(PendingQ(d))
-            for y in ys { send ConfirmOrderCommand { id: y.id } }
+            for y in ys { send ConfirmOrder { id: y.id } }
           }
         }
       }
