@@ -40,6 +40,12 @@ system S {
         apply(e: Opened) { owner := e.owner  total := 0 }
         apply(e: Added) { total := total + e.n }
       }
+      aggregate Meter persistedAs: eventLog {
+        ticks: int
+        operation tick(n: int) { emit Ticked { meter: id, n: n } }
+        apply(e: Ticked) { ticks := ticks + e.n }
+      }
+      event Ticked { meter: Meter id, n: int }
       event Opened { ledger: Ledger id, owner: string }
       event Added { ledger: Ledger id, n: int }
     }
@@ -55,6 +61,7 @@ language Domain {
   term Seal { plural: Seals }
   term Note { plural: Notes }
   term Ledger { plural: Ledgers }
+  term Meter { plural: Meters }
 }`;
 
 /** The generated app of `source`, and its context `Desk`. */
@@ -102,8 +109,13 @@ const verdict = (body: string): string => {
 
 it("the modules compile, one whose act has two gates on the same claim included", () => {
   const modules = [...app.keys()].filter((p) => p.endsWith(".gates.ts"));
-  expect(modules).toHaveLength(4);
+  expect(modules).toHaveLength(5);
   expect(errorsIn(app, modules)).toEqual([]);
+});
+
+it("an event-sourced aggregate without a create has no factory, and no gate for one", () => {
+  expect(app.get("desk/meter.gates.ts")).toContain("tickMeter");
+  expect(app.get("desk/meter.gates.ts")).not.toContain("newMeter");
 });
 
 describe("a hand-written handler", () => {
@@ -422,7 +434,7 @@ ${taken
       )
         .replace(/ {2}resource lg.*\n/, "")
         .replace("[st, lg]", "[st]")
-        .replace(/ {2}term (Order|Note|Ledger) .*\n/g, "")
+        .replace(/ {2}term (Order|Note|Ledger|Meter) .*\n/g, "")
         .replace(
           "language Domain {",
           `language Domain {\n${taken.map((n) => `  term ${n} { plural: ${n}Rows }`).join("\n")}`,
