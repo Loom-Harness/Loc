@@ -23,7 +23,7 @@ import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
-import { markedWrites, saveOpening, storedRow } from "../marked-rows.js";
+import { markedWrites, saveOpening, storedRowType } from "../marked-rows.js";
 import { ownHandle } from "../own-handle.js";
 import { synthProjectionFinds } from "../projection-finds.js";
 import { renderTsType } from "../render-expr.js";
@@ -131,7 +131,7 @@ export function renderMikroDocumentRepository(
     const pred = findPredicate(agg, f, ctx);
     const isArray = f.returnType.kind === "array";
     const isOptional = f.returnType.kind === "optional";
-    const stored = storedRow(agg, ctx);
+    const stored = storedRowType(agg, ctx);
     const ret = isArray ? `${stored}[]` : isOptional ? `${stored} | null` : stored;
     // Per-find capability predicate: the aggregate-wide `capX` above cannot see
     // THIS find's `ignoring <Cap>` / `ignoring *`, so reusing it here silently
@@ -175,7 +175,7 @@ export function renderMikroDocumentRepository(
       );
       const L = inMemoryPagedLocals(f.params);
       return lines(
-        `  async ${f.name}(${pagedAll}): Promise<${pagedReturnType(storedRow(agg, ctx))}> {`,
+        `  async ${f.name}(${pagedAll}): Promise<${pagedReturnType(storedRowType(agg, ctx))}> {`,
         ...loadLines,
         `    const ${L.matched} = ${pred ? `${allExpr}.filter(${pred})` : allExpr};`,
         ...inMemoryPagedTailLines(agg, L, f),
@@ -269,7 +269,7 @@ export function renderMikroDocumentRepository(
     `    this.events = events;`,
     `  }`,
     "",
-    `  async findById(id: ${idVar}): Promise<${storedRow(agg, ctx)} | null> {`,
+    `  async findById(id: ${idVar}): Promise<${storedRowType(agg, ctx)} | null> {`,
     `    const em = this.em.fork({ keepTransactionContext: true });`,
     `    const row = await em.findOne(${row}, { id: id as string });`,
     `    requestLog().debug({ event: "aggregate_loaded", aggregate: "${agg.name}", id: id as string, found: !!row });`,
@@ -286,7 +286,7 @@ export function renderMikroDocumentRepository(
     "",
     ...mikroBlobGetByIdLines(agg, ctx, idVar),
     "",
-    `  async findManyByIds(ids: ${idVar}[]): Promise<${storedRow(agg, ctx)}[]> {`,
+    `  async findManyByIds(ids: ${idVar}[]): Promise<${storedRowType(agg, ctx)}[]> {`,
     `    if (ids.length === 0) return [];`,
     ...(principalBind && capX ? [principalBind] : []),
     `    const em = this.em.fork({ keepTransactionContext: true });`,
@@ -295,7 +295,7 @@ export function renderMikroDocumentRepository(
     `  }`,
     "",
     // The unbounded list read: every row, capability-filtered like the by-id reads.
-    `  async findAll(): Promise<${storedRow(agg, ctx)}[]> {`,
+    `  async findAll(): Promise<${storedRowType(agg, ctx)}[]> {`,
     ...(principalBind && capX ? [principalBind] : []),
     `    const em = this.em.fork({ keepTransactionContext: true });`,
     `    const rows = await em.find(${row}, {}, { orderBy: { id: "ASC" } });`,

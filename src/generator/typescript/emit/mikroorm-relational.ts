@@ -43,7 +43,7 @@ import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { joinColumnName } from "../emit.js";
 import { mikroInviteGuardLines } from "../invite-guard.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
-import { markedWrites, saveOpening, storedRow } from "../marked-rows.js";
+import { markedWrites, saveOpening, storedRowType } from "../marked-rows.js";
 import { ownHandle } from "../own-handle.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "../paged-locals.js";
 import { synthProjectionFinds } from "../projection-finds.js";
@@ -654,7 +654,7 @@ export function mikroRetrievalMethod(
     ? `, lockMode: ${L.em}.isInTransaction() ? ${T.MikroLockMode}.PESSIMISTIC_PARTIAL_WRITE : undefined`
     : "";
   return lines(
-    `  async ${methodName}(${params}): Promise<${storedRow(agg, ctx)}[]> {`,
+    `  async ${methodName}(${params}): Promise<${storedRowType(agg, ctx)}[]> {`,
     `    const ${L.em} = this.em.fork({ keepTransactionContext: true });`,
     `    const ${L.rows} = await ${L.em}.find(${row}, ${filter}, { limit: ${L.page}?.limit, offset: ${L.page}?.offset${orderBy}${claim}${ignoring ? `, ${ignoring}` : ""} });`,
     `    requestLog().debug({ event: "find_executed", aggregate: "${agg.name}", find: "${r.name}", rows: ${L.rows}.length });`,
@@ -923,7 +923,7 @@ export function renderMikroRepository(
       const declaredTerms = defaultSortOrder(f.defaultSort);
       const declaredOrder = declaredTerms ? mikroOrderTerms(declaredTerms, codePoint) : undefined;
       return lines(
-        `  async ${name}(${pagedParams}): Promise<{ items: ${storedRow(agg, ctx)}[]; page: number; pageSize: number; total: number; totalPages: number }> {`,
+        `  async ${name}(${pagedParams}): Promise<{ items: ${storedRowType(agg, ctx)}[]; page: number; pageSize: number; total: number; totalPages: number }> {`,
         `    const ${L.em} = this.em.fork({ keepTransactionContext: true });`,
         // `globalThis.Set`: a model type named `Set` is imported into this module.
         `    const ${L.sortable} = new globalThis.Set<string>([${sortable}]);`,
@@ -941,7 +941,7 @@ export function renderMikroRepository(
     if (isList) {
       const L = pagedLocalNames(["em", "rows", "rootIds"] as const, findParamBindings(f.params));
       return lines(
-        `  async ${name}(${params}): Promise<${storedRow(agg, ctx)}[]> {`,
+        `  async ${name}(${params}): Promise<${storedRowType(agg, ctx)}[]> {`,
         `    const ${L.em} = this.em.fork({ keepTransactionContext: true });`,
         `    const ${L.rows} = await ${L.em}.find(${row}, ${readArgs(filter, ignoring ? `{ ${ignoring} }` : null)});`,
         dbg(f.name, `${L.rows}.length`),
@@ -956,7 +956,7 @@ export function renderMikroRepository(
     // A must-exist read (`T`) answers the find-absence 404 on a miss, as the
     // drizzle path does; only a `T?` read answers null.
     const optional = f.returnType.kind === "optional" || f.returnType.kind === "union";
-    const rowType = optional ? `${storedRow(agg, ctx)} | null` : storedRow(agg, ctx);
+    const rowType = optional ? `${storedRowType(agg, ctx)} | null` : storedRowType(agg, ctx);
     const onMiss = optional
       ? "return null"
       : `throw new ${T.AggregateNotFoundError}(${JSON.stringify(FIND_ABSENT_DETAIL)})`;
@@ -1101,7 +1101,7 @@ export function renderMikroRepository(
     `    this.events = events;`,
     `  }`,
     "",
-    `  async findById(id: ${TT.Ids}.${agg.name}Id): Promise<${storedRow(agg, ctx)} | null> {`,
+    `  async findById(id: ${TT.Ids}.${agg.name}Id): Promise<${storedRowType(agg, ctx)} | null> {`,
     `    const em = this.em.fork({ keepTransactionContext: true });`,
     `    const row = await em.findOne(${row}, { id: id as string });`,
     `    if (row === null) {`,
@@ -1118,7 +1118,7 @@ export function renderMikroRepository(
     "",
     ...mikroGetByIdLines(agg, ctx, `${TT.Ids}.${agg.name}Id`, row),
     "",
-    `  async findManyByIds(ids: ${TT.Ids}.${agg.name}Id[]): Promise<${storedRow(agg, ctx)}[]> {`,
+    `  async findManyByIds(ids: ${TT.Ids}.${agg.name}Id[]): Promise<${storedRowType(agg, ctx)}[]> {`,
     `    if (ids.length === 0) return [];`,
     `    const em = this.em.fork({ keepTransactionContext: true });`,
     `    const rows = await em.find(${row}, { id: { $in: ids as string[] } });`,

@@ -456,7 +456,7 @@ function eventSourcedFindMethod(
     );
     const L = inMemoryPagedLocals(find.params);
     return lines(
-      `  async ${find.name}(${pagedAll}): Promise<${pagedReturnType(storedRow(agg, ctx))}> {`,
+      `  async ${find.name}(${pagedAll}): Promise<${pagedReturnType(storedRowType(agg, ctx))}> {`,
       `    const all = ${load};`,
       `    const ${L.matched} = ${pred ? `all.filter(${pred})` : "all"};`,
       ...inMemoryPagedTailLines(agg, L, find),

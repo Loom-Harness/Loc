@@ -530,7 +530,7 @@ function embeddedFindMethod(
       findParamBindings(find.params),
     );
     return lines(
-      `  async ${find.name}(${pagedAll}): Promise<${pagedReturnType(storedRow(agg, ctx))}> {`,
+      `  async ${find.name}(${pagedAll}): Promise<${pagedReturnType(storedRowType(agg, ctx))}> {`,
       `    const ${L.offset} = (page - 1) * pageSize;`,
       `    const ${L.sortColumns}: ${sortCols.type} = { ${sortCols.entries} };`,
       // `Object.hasOwn`, never a bare index: `sort` is CALLER-supplied, and a
