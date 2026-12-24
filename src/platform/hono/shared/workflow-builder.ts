@@ -224,6 +224,7 @@ import { wholeRecord } from "../../../ir/util/request-record.js";
 import { reactorNeedsPrincipal } from "../../../ir/util/system-principal.js";
 import { TENANT_OWNED_TENANT_ID_FIELD as TENANT_ROW_FIELD } from "../../../ir/util/tenant-stance.js";
 import { walkExprDeep, walkWorkflowStmtsDeep, workflowEmits } from "../../../ir/util/walk.js";
+import { isNeverRead } from "../../../ir/util/wire-access.js";
 import {
   errorVariantResponse,
   notFoundStmtDetail,
@@ -2274,7 +2275,14 @@ function instanceRowWire(wf: WorkflowIR, ctx: BoundedContextIR, row: string): st
   }
   return shape && needsWireProjection(shape, ctx)
     ? rawRowWireObject(row, shape, ctx)
-    : rawRowWireExpr(row, rawInstantFields(shape), wf.eventSourced ? [] : rawDecimalFields(shape));
+    : withoutMembers(
+        rawRowWireExpr(
+          row,
+          rawInstantFields(shape),
+          wf.eventSourced ? [] : rawDecimalFields(shape),
+        ),
+        (wf.stateFields ?? []).filter(isNeverRead).map((f) => f.name),
+      );
 }
 
 function emitInstanceReaders(
@@ -2314,7 +2322,7 @@ function emitInstanceReaders(
     : [];
   const wireRow = (row: string): string => {
     const expr = instanceRowWire(wf, ctx, row);
-    return scope && !wf.eventSourced ? `{ ...${expr}, ${scope!.field}: undefined }` : expr;
+    return scope && !wf.eventSourced ? withoutMembers(expr, [scope.field]) : expr;
   };
   const list = wf.eventSourced
     ? `  const rows = await ${helpers.loadAll}(db${scope ? ", __orgs" : ""});`
@@ -2370,6 +2378,10 @@ function emitInstanceReaders(
     `}`,
   ];
 }
+
+/** `row` as a wire object without `names`: JSON leaves an undefined member out. */
+const withoutMembers = (row: string, names: readonly string[]): string =>
+  names.length === 0 ? row : `{ ...${row}, ${names.map((n) => `${n}: undefined`).join(", ")} }`;
 
 /** `read<Wf>Instances` — the instance list reader. */
 export function instancesReaderName(wf: { name: string }): string {
@@ -2677,10 +2689,6 @@ function emitSubscriptionHandlers(
   }
   return out;
 }
-
-/** The relay's dead-letter line: one `event_dead_lettered` warning per row,
- *  carrying the row id an operator replays it by. */
-const TS_DEAD_LETTERED_LOG = `baseLogger.warn({ event: "event_dead_lettered", id: row.id, type: row.type, attempts, error: err instanceof Error ? err.message : String(err) });`;
 
 /** The relay's knobs, defaulting to the shared relay policy. */
 function relayOptionLines(): string[] {
@@ -3262,9 +3270,10 @@ function emitMikroOutboxMachinery(
     RELAY_HALT_ON_BROKER_DOWN,
     `            const attempts = row.attempts + 1;`,
     `            const dead = attempts >= maxAttempts;`,
-    `            await tx.nativeUpdate(${ROW}, { id: row.id }, { attempts, deadAt: dead ? new Date() : null });`,
+    `            const error = err instanceof Error ? err.message : String(err);`,
+    `            await tx.nativeUpdate(${ROW}, { id: row.id }, { attempts, deadAt: dead ? new Date() : null, lastError: error });`,
     `            if (dead) {`,
-    `              ${TS_DEAD_LETTERED_LOG}`,
+    `              baseLogger.warn({ event: "event_dead_lettered", id: row.id, type: row.type, attempts, error });`,
     `            }`,
     `          }`,
     `        }`,
@@ -4568,7 +4577,7 @@ export function honoWorkflowStmtTarget(
       const field = patch?.[i]?.field;
       return field === undefined
         ? rendered
-        : `(${rendered} === undefined ? ${st.target}.${DOMAIN_NAMES.ts.field(field)} : ${rendered})`;
+        : `(${rendered} === undefined ? ${DOMAIN_NAMES.ts.binding(st.target)}.${DOMAIN_NAMES.ts.field(field)} : ${rendered})`;
     });
   };
   // A gate the plan runs next to a by-id load, bound as its call binds it.
@@ -4734,6 +4743,7 @@ export function honoWorkflowStmtTarget(
       ];
     },
     opCall: (st, indent) => {
+      const target = DOMAIN_NAMES.ts.binding(st.target);
       const renderedArgs = opCallArgs(st);
       const args = renderedArgs.join(", ");
       const op = lookupOp(ctx, st.aggName, st.op);
@@ -4763,7 +4773,7 @@ export function honoWorkflowStmtTarget(
       // ref resolves to the argument expression this very call passes.
       const gateLines = [
         ...tenantGuardLines(st, indent),
-        ...callGateLines(st, indent, st.target, (name) => {
+        ...callGateLines(st, indent, target, (name) => {
           const i = op ? op.params.findIndex((q) => q.name === name) : -1;
           return i >= 0 ? renderedArgs[i] : undefined;
         }),
@@ -4773,7 +4783,7 @@ export function honoWorkflowStmtTarget(
       // the request's own gates, as the derived operation route does.
       if (op?.when && readsRepository(op.when)) {
         const pred = renderTsExpr(op.when, {
-          thisName: st.target,
+          thisName: target,
           existsHandle: handle,
         });
         gateLines.push(
@@ -4782,7 +4792,7 @@ export function honoWorkflowStmtTarget(
       }
       // `let r = a.op(…)` binds the call's value; the bare statement discards it.
       const bind = st.result ? `const ${DOMAIN_NAMES.ts.binding(st.result.name)} = ` : "";
-      const callLine = `${indent}${bind}${st.target}.${DOMAIN_NAMES.ts.op(st.op)}(${callArgs});`;
+      const callLine = `${indent}${bind}${target}.${DOMAIN_NAMES.ts.op(st.op)}(${callArgs});`;
       return [...gateLines, callLine];
     },
     repoDelete: (st, indent) => {

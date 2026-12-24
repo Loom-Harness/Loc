@@ -2565,6 +2565,7 @@ export function generateTypeScriptForContexts(
       systemTables,
       usingMikro ? "mikroorm" : "drizzle",
       system.sys,
+      databases !== undefined,
     );
   }
   // First-boot seed data (database-seeding.md) — emits `db/seed.ts`
@@ -2974,7 +2975,7 @@ function projectPackageJson(
     withKafkaChannels?: boolean;
     resourceDeps?: Record<string, string>;
     hasSeeds?: boolean;
-    /** The project ships `db/migrate-cli.ts` (a drizzle migration chain). */
+    /** The project ships `platform/migrate-cli.ts` (a migration chain). */
     hasMigrations?: boolean;
     persistence?: "drizzle" | "mikroorm";
     /** (Node debug wiring) — a `debug` script that runs
@@ -3016,18 +3017,19 @@ function projectPackageJson(
     // generated project's `tsc --noEmit` resolves `import amqp from "amqplib"`.
     ...(opts.withRabbitChannels ? { "@types/amqplib": "0.10.8" } : {}),
   };
+  // `db:migrate` runs the generated runner (`platform/migrate-cli.ts`, over the
+  // `migrate` the boot path calls); absent without a migration chain to apply.
+  const migrateScript = opts.hasMigrations ? { "db:migrate": `tsx ${NODE_FILES.migrateCli}` } : {};
   const dbScripts = mikro
-    ? {}
+    ? migrateScript
     : {
         // Loom owns the SQL generation end-to-end; `drizzle-kit` stays for
-        // introspection (`generate`, `push`, `studio`).  `db:migrate` runs
-        // the generated runner (`db/migrate-cli.ts` → `db/migrate.ts`, the one
-        // the boot path calls), never `drizzle-kit migrate`: that wraps every
-        // pending file in one transaction and cannot apply a
-        // no-transaction-marked `CREATE INDEX CONCURRENTLY` file.  Emitted
-        // only when the project has a migration chain to apply.
+        // introspection (`generate`, `push`, `studio`).  `db:migrate` is never
+        // `drizzle-kit migrate`: that wraps every pending file in one
+        // transaction and cannot apply a no-transaction-marked `CREATE INDEX
+        // CONCURRENTLY` file.
         "db:generate": "drizzle-kit generate",
-        ...(opts.hasMigrations ? { "db:migrate": `tsx ${NODE_FILES.migrateCli}` } : {}),
+        ...migrateScript,
         "db:push": "drizzle-kit push",
         "db:studio": "drizzle-kit studio",
       };
