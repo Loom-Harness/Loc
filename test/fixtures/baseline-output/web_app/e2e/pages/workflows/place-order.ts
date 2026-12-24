@@ -18,24 +18,24 @@ export class PlaceOrderWorkflowPage {
   async fill(input: Partial<PlaceOrderRequest>): Promise<this> {
     if (input.customerId !== undefined) {
       {
-        const __f = this.page.getByTestId("workflow-place_order-input-customerId");
-        const __input = this.page.locator("input, textarea");
-        await __f.locator(__input).or(__f.and(__input)).first().fill(input.customerId!);
+        const field = this.page.getByTestId("workflow-place_order-input-customerId");
+        const textInput = this.page.locator("input, textarea");
+        await field.locator(textInput).or(field.and(textInput)).first().fill(input.customerId!);
       }
     }
     if (input.productId !== undefined) {
       {
         await this.page.getByTestId("workflow-place_order-input-productId").click();
-        const __opt = this.page.getByTestId(`workflow-place_order-input-productId-option-${input.productId!}`);
-        await __opt.waitFor({ state: "visible" });
-        await __opt.click();
+        const option = this.page.getByTestId(`workflow-place_order-input-productId-option-${input.productId!}`);
+        await option.waitFor({ state: "visible" });
+        await option.click();
       }
     }
     if (input.quantity !== undefined) {
       {
-        const __f = this.page.getByTestId("workflow-place_order-input-quantity");
-        const __input = this.page.locator("input, textarea");
-        await __f.locator(__input).or(__f.and(__input)).first().fill(String(input.quantity));
+        const field = this.page.getByTestId("workflow-place_order-input-quantity");
+        const textInput = this.page.locator("input, textarea");
+        await field.locator(textInput).or(field.and(textInput)).first().fill(String(input.quantity));
       }
     }
     return this;

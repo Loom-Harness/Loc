@@ -8,6 +8,7 @@
 
 import { rowVersionGuarded } from "../../ir/enrich/version-check.js";
 import { hasSavePreconditions, observesAt } from "../../ir/plan/index.js";
+import type { MembershipRolePlan } from "../../ir/plan/membership-role.js";
 import { rowScopeDiscriminator } from "../../ir/plan/row-scope.js";
 import type {
   BoundedContextIR,
@@ -27,7 +28,7 @@ import {
 } from "../../ir/util/value-collections.js";
 import { builtinDescriptor, runtimeTableStore } from "../../util/builtin-aggregates.js";
 import { lines } from "../../util/code-builder.js";
-import { plural } from "../../util/naming.js";
+import { nestedKey, plural } from "../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { PERSISTED_NAME } from "../../util/save-precondition.js";
 import { jsGlobal } from "../_imports/ts.js";
@@ -38,7 +39,9 @@ import { aggregateIsAudited, stampInsertCall, stampUpdateCall } from "./emit/aud
 import { observerStep } from "./emit/observe.js";
 import { camelizeSnake } from "./emit/schema.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
+import { inviteGuardLines } from "./invite-guard.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
+import { tsProvSibling } from "./prov-names.js";
 import { type ForeignProbe, refAdmissionLines, refPortLines } from "./ref-admission.js";
 import { associationsOf } from "./repository-associations-builder.js";
 import {
@@ -125,9 +128,9 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
   // collection and its id — child rows are reconciled against the DB rows whose
   // direct-parent FK (the Drizzle `.parentId`, mapped to `<direct-parent>_id`)
   // equals it.  A SINGLE containment is treated as a 0-or-1 list (was dropped
-  // entirely before).  Depth-0 collection output is byte-identical: `ownerExpr`
-  // = `aggregate`, `itemsRef` = `aggregate.<name>`, loop var `child`, 6-space
-  // indent; nested levels uniquify the loop/row vars and indent inward.
+  // entirely before).  The loop variable is named after the
+  // part (`orderLine`, `orderLineRow`).
+  let syncs = 0;
   const syncContain = (
     c: (typeof agg.contains)[number],
     ownerExpr: string,
@@ -139,8 +142,15 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
     if (!part) return [];
     const childTable = N.stem(plural(part.name));
     const cap = N.type(c.name);
-    const loopVar = depth === 0 ? "child" : `child${depth}`;
-    const rowVar = depth === 0 ? "childRow" : `childRow${depth}`;
+    // Two containments may hold the same part, so the names are numbered here
+    // and settled by `spellLocals`.
+    const nth = syncs++;
+    const existingIds = `__existing${part.name}Ids__${nth}`;
+    const currentIds = `__current${part.name}Ids__${nth}`;
+    const removedIds = `__removed${part.name}Ids__${nth}`;
+    const loopVar = `__${N.stem(part.name)}__${nth}`;
+    const rowVar = `__${N.stem(part.name)}Row__${nth}`;
+    const action = `__${N.stem(part.name)}Action__${nth}`;
     // A collection is already an array; a single containment becomes a 0-or-1
     // list so the same diff-sync (insert new / update existing / delete removed)
     // applies uniformly.
@@ -151,23 +161,23 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
     return [
       "",
       `${indent}const existing${cap} = await tx.select({ id: schema.${childTable}.id }).from(schema.${childTable}).where(eq(schema.${childTable}.parentId, ${ownerIdExpr}));`,
-      `${indent}const existingIds${cap} = new ${jsGlobal("Set")}(existing${cap}.map((r) => r.id));`,
-      `${indent}const currentIds${cap} = new ${jsGlobal("Set")}(${itemsRef}.map((e) => e.id as string));`,
-      `${indent}const toDelete${cap} = [...existingIds${cap}].filter((id) => !currentIds${cap}.has(id));`,
-      `${indent}if (toDelete${cap}.length > 0) {`,
-      `${indent}  await tx.delete(schema.${childTable}).where(and(eq(schema.${childTable}.parentId, ${ownerIdExpr}), inArray(schema.${childTable}.id, toDelete${cap})));`,
+      `${indent}const ${existingIds} = new ${jsGlobal("Set")}(existing${cap}.map((r) => r.id));`,
+      `${indent}const ${currentIds} = new ${jsGlobal("Set")}(${itemsRef}.map((e) => e.id as string));`,
+      `${indent}const ${removedIds} = [...${existingIds}].filter((id) => !${currentIds}.has(id));`,
+      `${indent}if (${removedIds}.length > 0) {`,
+      `${indent}  await tx.delete(schema.${childTable}).where(and(eq(schema.${childTable}.parentId, ${ownerIdExpr}), inArray(schema.${childTable}.id, ${removedIds})));`,
       `${indent}}`,
       `${indent}for (const ${loopVar} of ${itemsRef}) {`,
       `${body}const ${rowVar} = ${entityProjection(part, loopVar, ctx, depth > 0 ? ownerIdExpr : undefined)};`,
       `${body}await tx.insert(schema.${childTable}).values(${rowVar}).onConflictDoUpdate({ target: schema.${childTable}.id, set: ${rowVar} });`,
-      // Classify against existingIds BEFORE the upsert tells us insert vs
+      // Classify against the existing ids BEFORE the upsert tells us insert vs
       // update with no second DB round-trip; ordering matters for the
-      // semantic (current existingIds reflects what was on disk, the
+      // semantic (they reflect what was on disk, the
       // upsert is happening now).
       ...(emitTrace
         ? [
-            `${body}const childAction = existingIds${cap}.has(${loopVar}.id as string) ? "update" : "insert";`,
-            `${body}${renderHonoStoreLogCall("childSynced", `parent: "${agg.name}", part: "${part.name}", id: ${loopVar}.id as string, action: childAction`)}`,
+            `${body}const ${action} = ${existingIds}.has(${loopVar}.id as string) ? "update" : "insert";`,
+            `${body}${renderHonoStoreLogCall("childSynced", `parent: "${agg.name}", part: "${part.name}", id: ${loopVar}.id as string, action: ${action}`)}`,
           ]
         : []),
       // This part's own value-object collections, keyed by this child's id.
@@ -192,19 +202,25 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
     const joinConst = joinTableConstName(assoc);
     const ownerCol = joinColumnName(assoc.ownerFk);
     const targetCol = joinColumnName(assoc.targetFk);
-    const cap = N.type(assoc.fieldName);
+    // `customerIds` and `customers` both read as customer ids.
+    const stem = N.type(assoc.fieldName).replace(/Ids?$/, "");
+    const [stored, existingIds, currentIds, removedIds] = [
+      `stored${stem}Rows`,
+      `existing${stem}Ids`,
+      `current${stem}Ids`,
+      `removed${stem}Ids`,
+    ];
     return [
       "",
-      `      const existing${cap} = await tx.select({ t: schema.${joinConst}.${targetCol} }).from(schema.${joinConst}).where(eq(schema.${joinConst}.${ownerCol}, aggregate.id));`,
-      `      const existingIds${cap} = new ${jsGlobal("Set")}(existing${cap}.map((r) => r.t));`,
-      `      const current${cap} = aggregate.${assoc.fieldName}.map((x) => x as string);`,
-      `      const currentIds${cap} = new ${jsGlobal("Set")}(current${cap});`,
-      `      const toDelete${cap} = [...existingIds${cap}].filter((t) => !currentIds${cap}.has(t));`,
-      `      if (toDelete${cap}.length > 0) {`,
-      `        await tx.delete(schema.${joinConst}).where(and(eq(schema.${joinConst}.${ownerCol}, aggregate.id), inArray(schema.${joinConst}.${targetCol}, toDelete${cap})));`,
+      `      const ${stored} = await tx.select({ id: schema.${joinConst}.${targetCol} }).from(schema.${joinConst}).where(eq(schema.${joinConst}.${ownerCol}, aggregate.id));`,
+      `      const ${existingIds} = new ${jsGlobal("Set")}(${stored}.map((r) => r.id));`,
+      `      const ${currentIds} = new ${jsGlobal("Set")}(aggregate.${assoc.fieldName}.map((id) => id as string));`,
+      `      const ${removedIds} = [...${existingIds}].filter((id) => !${currentIds}.has(id));`,
+      `      if (${removedIds}.length > 0) {`,
+      `        await tx.delete(schema.${joinConst}).where(and(eq(schema.${joinConst}.${ownerCol}, aggregate.id), inArray(schema.${joinConst}.${targetCol}, ${removedIds})));`,
       `      }`,
-      `      for (const t of current${cap}) {`,
-      `        const row = { ${ownerCol}: aggregate.id as string, ${targetCol}: t };`,
+      `      for (const id of ${currentIds}) {`,
+      `        const row = { ${ownerCol}: aggregate.id as string, ${targetCol}: id };`,
       `        await tx.insert(schema.${joinConst}).values(row).onConflictDoNothing({ target: [schema.${joinConst}.${ownerCol}, schema.${joinConst}.${targetCol}] });`,
       `      }`,
     ];
@@ -329,6 +345,9 @@ export function saveMethod(
   /** An operation of `agg` raises events in another tenant
    *  (`aggregateCrossOrgEmits`): the save checks them and keeps their tenant. */
   crossOrg = false,
+  /** `agg` is the system's membership table: a new pending row is checked
+   *  against the tenant's rows for its address. */
+  membership?: MembershipRolePlan,
 ): string {
   if (agg.builtin && runtimeTableStore(agg.name)) return builtinSaveMethod(agg, ctx);
   // Inner body of the save transaction at 6-space indent.  Built into a
@@ -336,7 +355,11 @@ export function saveMethod(
   // tx_* logs without duplicating the body.
   // Reference admission (ref-admission.ts) runs first, so a refused reference
   // rolls the transaction back before anything is written.
-  const body = [...refAdmissionLines(agg, ctx, foreign), ...saveTxBody(agg, ctx, emitTrace)];
+  const body = [
+    ...(membership ? inviteGuardLines(membership) : []),
+    ...refAdmissionLines(agg, ctx, foreign),
+    ...saveTxBody(agg, ctx, emitTrace),
+  ];
   // A versioned aggregate's save accepts the client's expected version
   // (threaded from the route's `If-Match` header) as an optional second
   // arg — optional so every other mutate route, which only ever loaded
@@ -376,7 +399,7 @@ export function saveMethod(
     ...drainLines,
     ...observe.before,
     versioned && savedVersionDecl("    "),
-    ...refPortLines(foreign),
+    ...refPortLines(agg, ctx, foreign, "drizzle"),
     emitTrace
       ? [
           `    ${renderHonoStoreLogCall("txBegin", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
@@ -534,7 +557,10 @@ export function provColumnEntries(
 ): { fieldName: string; expr: string }[] {
   return fields
     .filter((f) => f.provenanced)
-    .map((f) => ({ fieldName: `${f.name}_provenance`, expr: `${varExpr}.${f.name}_provenance` }));
+    .map((f) => ({
+      fieldName: tsProvSibling(f.name),
+      expr: tsProvSibling(`${varExpr}.${f.name}`),
+    }));
 }
 
 export function projectFieldEntries(
@@ -620,7 +646,7 @@ function projectValueEntries(
         // group, and a subfield that is optional IN THE VO re-enters the
         // `t.kind === "optional"` arm on its own and gets its own inner guard.
         projectValueEntries(
-          `${fieldName}_${vf.name}`,
+          nestedKey(fieldName, vf.name),
           vf.type,
           `${valueExpr}!.${N.prop(vf.name)}`,
           ctx,
@@ -630,7 +656,7 @@ function projectValueEntries(
     }
     return vo.fields.flatMap((vf) =>
       projectValueEntries(
-        `${fieldName}_${vf.name}`,
+        nestedKey(fieldName, vf.name),
         vf.type,
         `${valueExpr}.${N.prop(vf.name)}`,
         ctx,

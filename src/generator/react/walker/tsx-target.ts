@@ -23,6 +23,7 @@
 
 import type { ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import { requireFrontendAxes } from "../../../util/frontend-axes.js";
+import { plural } from "../../../util/naming.js";
 import { optionalChainedMemberRead } from "../../_frontend/optional-member.js";
 import { routeHookName } from "../../_frontend/routes-module.js";
 import { escapeHtmlAttr } from "../../_walker/a11y-emit.js";
@@ -52,6 +53,33 @@ import type {
   VariantMatchSpec,
 } from "../../_walker/target.js";
 import { renderReactDataGridChild } from "./data-grid-child.js";
+
+/** What a criterion read returns, as a noun: `findAllByOrdersByTotal` →
+ *  `ordersByTotal`, `findAllByEmail` → `customersByEmail`. */
+function matchedLocal(aggregate: string, criterion: string): string {
+  const collection = plural(upperFirstName(aggregate));
+  if (criterion.includes(collection)) return lowerFirstName(criterion);
+  const link = /^(?:By|For|From|In|Of|With|Without)[A-Z]/.test(criterion) ? "" : "By";
+  return `${lowerFirstName(collection)}${link}${criterion}`;
+}
+
+/** The local a page hoists a query or mutation hook into: `orders`, `order`,
+ *  `createOrder`, `ordersByTotal`, `orderHistory`.  Reserved spelling, settled
+ *  by `spellLocals`: a page's own state may already be called `order`. */
+function queryLocal(aggregate: string, op: string): string {
+  const word = (): string => {
+    if (op === "all") return lowerFirstName(plural(upperFirstName(aggregate)));
+    if (op === "byId") return lowerFirstName(aggregate);
+    if (op === "history" || /^by[A-Z]/.test(op)) return hookVarName(aggregate, op);
+    const criterion = /^findAllBy([A-Z]\w*)$/.exec(op)?.[1];
+    if (criterion) return matchedLocal(aggregate, criterion);
+    // `placeOrder` on Order already names it.
+    return (
+      lowerFirstName(op) + (op.endsWith(upperFirstName(aggregate)) ? "" : upperFirstName(aggregate))
+    );
+  };
+  return `__${word()}__0`;
+}
 
 /** TSX-flavoured `WalkerTarget`.  Stateless and pure — no walker
  *  context is captured; every method takes the data it needs.  Consumed
@@ -237,20 +265,20 @@ export const tsxTarget: LiveWalkerTarget = {
     return renderReactDataGridChild(spec, ctx);
   },
 
-  /** `<LoomRefLabel>` from `src/lib/ref-label.tsx` (`react/ref-label-runtime.ts`)
+  /** `<RefLabel>` from `src/lib/ref-label.tsx` (`react/ref-label-runtime.ts`)
    *  — the pack's `IdValue` becomes its children, i.e. the fallback. */
   renderRefLabelWrap(spec, ctx) {
-    addImport(ctx, "../lib/ref-label", "LoomRefLabel");
+    addImport(ctx, "../lib/ref-label", "RefLabel");
     return {
-      open: `<LoomRefLabel path=${JSON.stringify(spec.apiPath)} id={ ${spec.idExpr} }>`,
-      close: "</LoomRefLabel>",
+      open: `<RefLabel path=${JSON.stringify(spec.apiPath)} id={ ${spec.idExpr} }>`,
+      close: "</RefLabel>",
     };
   },
 
   // --- API binding seam ---------------------------------------------------
 
   /** Turn a detected api call into React-Query naming + import.
-   *  `Customer.create` → `{ varName: "customerCreate", hookName:
+   *  `Customer.create` → `{ varName: "__createCustomer__0", hookName:
    *  "useCreateCustomer", importFrom: "../api/customer", argsRendered: [] }`.
    *  Mirrors the formula at
    *  `walker/api-hooks.ts:60-103` pre-extraction. */
@@ -263,7 +291,7 @@ export const tsxTarget: LiveWalkerTarget = {
       const isAll = detected.operation === "all";
       return {
         varName: isAll ? `all${wf}Instances` : `${lowerFirstName(detected.aggregateName)}Instance`,
-        hookName: isAll ? `useAll${wf}Instances` : `use${wf}InstanceById`,
+        hookName: isAll ? `use${wf}InstanceList` : `use${wf}InstanceById`,
         importFrom: "../api/workflows",
         argsRendered: detected.args.map(renderArg),
       };
@@ -293,7 +321,7 @@ export const tsxTarget: LiveWalkerTarget = {
     const aggregate = detected.aggregateName;
     const op = detected.operation;
     return {
-      varName: hookVarName(aggregate, op),
+      varName: queryLocal(aggregate, op),
       hookName: hookFnName(aggregate, op),
       importFrom: `../api/${lowerFirstName(upperFirstName(aggregate))}`,
       argsRendered: detected.args.map(renderArg),
@@ -314,7 +342,7 @@ export const tsxTarget: LiveWalkerTarget = {
    *  call site).  Kept in the signature for cross-target shape
    *  symmetry with HEEx. */
   renderApiCall(call: ApiCallSite, _renderedArgs: string): string {
-    return call.varName ?? hookVarName(call.aggregateName, call.operation);
+    return call.varName ?? queryLocal(call.aggregateName, call.operation);
   },
 
   /** Hoist one `const <var> = useXxx(args);` line per unique hook
@@ -334,7 +362,7 @@ export const tsxTarget: LiveWalkerTarget = {
     const seen = new Set<string>();
     const lines: string[] = [];
     for (const u of uses) {
-      const varName = u.varName ?? hookVarName(u.aggregateName, u.operation);
+      const varName = u.varName ?? queryLocal(u.aggregateName, u.operation);
       if (seen.has(varName)) continue;
       seen.add(varName);
       const hookName = u.hookName ?? hookFnName(u.aggregateName, u.operation);

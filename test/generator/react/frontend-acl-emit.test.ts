@@ -82,7 +82,7 @@ describe("frontend ACL shared files — content", () => {
     // Reads the ApiError shape the generated client actually throws
     // (`{ status, body }`), not an axios-style `.response` envelope (the bug
     // that left this path dormant).  Only a 422 with `errors[]` is field-level.
-    expect(src).toMatch(/e\.status === 422 && Array\.isArray\(pd\.errors\)/);
+    expect(src).toMatch(/failure\.status === 422 && Array\.isArray\(problem\.errors\)/);
     expect(src).not.toContain(".response");
     // The JSON pointer → flat key translator is the linchpin of the ACL.
     expect(src).toMatch(/pointerToFlat/);
@@ -155,7 +155,7 @@ describe("frontend ACL — wired into emitted form catch blocks (Phase 2)", () =
     const files = await buildAcme();
     const mainKey = [...files.keys()].find((k) => k.endsWith("/src/main.tsx"))!;
     const reactRoot = mainKey.slice(0, -"/src/main.tsx".length);
-    const src = files.get(`${reactRoot}/src/pages/workflows/place_order.tsx`)!;
+    const src = files.get(`${reactRoot}/src/pages/workflows/place-order.tsx`)!;
     expect(src).toMatch(
       /import \{ applyServerErrors \} from "\.\.\/\.\.\/lib\/apply-server-errors"/,
     );

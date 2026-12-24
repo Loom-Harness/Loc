@@ -88,25 +88,25 @@ export type SubmitFailure = { kind: "fields" } | { kind: "form"; message: string
  *  `ApiError` (`status`, parsed `body`) or an `HttpErrorResponse`
  *  (`status`, parsed `error`). */
 export function classifySubmitFailure(error: unknown): SubmitFailure {
-  const e = (error && typeof error === "object" ? error : {}) as { status?: unknown; body?: unknown; error?: unknown };
-  if (typeof e.status !== "number" || e.status === 0) {
+  const failure = (error && typeof error === "object" ? error : {}) as { status?: unknown; body?: unknown; error?: unknown };
+  if (typeof failure.status !== "number" || failure.status === 0) {
     return { kind: "form", message: t("chrome.unreachable", "Could not reach the server. Try again.") };
   }
-  const raw = e.body !== undefined ? e.body : e.error;
-  const pd = (raw && typeof raw === "object" ? raw : {}) as {
+  const answer = failure.body !== undefined ? failure.body : failure.error;
+  const problem = (answer && typeof answer === "object" ? answer : {}) as {
     code?: unknown;
     detail?: unknown;
     title?: unknown;
     params?: Record<string, unknown>;
     errors?: unknown;
   };
-  if (e.status === 422 && Array.isArray(pd.errors) && pd.errors.length > 0) return { kind: "fields" };
-  const code = typeof pd.code === "string" && pd.code ? pd.code : (STATUS_PROBLEM_CODE[e.status] ?? FALLBACK_PROBLEM_CODE);
+  if (failure.status === 422 && Array.isArray(problem.errors) && problem.errors.length > 0) return { kind: "fields" };
+  const code = typeof problem.code === "string" && problem.code ? problem.code : (STATUS_PROBLEM_CODE[failure.status] ?? FALLBACK_PROBLEM_CODE);
   const english =
-    (typeof pd.detail === "string" && pd.detail) ||
-    (typeof pd.title === "string" && pd.title) ||
+    (typeof problem.detail === "string" && problem.detail) ||
+    (typeof problem.title === "string" && problem.title) ||
     problemEnglish(code);
-  return { kind: "form", message: withoutUnfilled(localizeProblem(code, english, pd.params)) };
+  return { kind: "form", message: withoutUnfilled(localizeProblem(code, english, problem.params)) };
 }
 
 /** Show what a failed submit answered: each field error under its field, or
@@ -124,10 +124,10 @@ export function applyServerErrors<TPayload, TFormState extends FieldValues>({
   }
   // The generated API client throws an `ApiError` carrying the parsed `body`
   // (an RFC 7807 ProblemDetails whose `errors` the rule found non-empty).
-  const pd = (error as { body?: ProblemDetails }).body ?? {};
+  const problem = (error as { body?: ProblemDetails }).body ?? {};
   let shown = false;
   let formMessage: string | undefined;
-  for (const { pointer, message, code, params } of pd.errors ?? []) {
+  for (const { pointer, message, code, params } of problem.errors ?? []) {
     const flatKey = pointerToFlat(pointer);
     const target = (fieldMap as Record<string, string | undefined>)[flatKey] ?? flatKey;
     const text = localizeProblem(code ?? "field.rule", message, params);
