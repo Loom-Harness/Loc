@@ -531,7 +531,7 @@
       "body": {
         "email": null,
         "id": "<volatile:key>",
-        "invitedAt": null,
+        "invitedAt": "<timestamp>",
         "name": null,
         "role": "admin",
         "rowVersion": 1,

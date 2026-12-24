@@ -711,6 +711,8 @@ Into H: `user` (optional until the row is bound), `role`, `name` (`""` until bou
 
 **The founder ceiling.** With `founderRole: F`, `M` alone never gives F or takes it away: only a caller whose membership role in the operating tenant is F, or the system principal, may invite with F, `changeRole` to or from F, or `revoke` or `erase` a member who holds it. Without `founderRole:` the four carry `M` alone.
 
+**A revocation and earlier invites.** A sign-in does not bind an invite issued before the person's latest `revoke` or `erase` in that tenant, whatever address it names (a row with no invite time counts as earlier; `leave()` is not a revocation): the row stays pending, and an invite made afterwards binds as usual.
+
 ```ddd
 membership using Member(manage: membersManage, founderRole: owner)
 // unfold:

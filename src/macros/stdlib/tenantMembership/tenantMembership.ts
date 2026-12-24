@@ -33,6 +33,8 @@
 // The invite refuses a value that is no e-mail address, and the invite and
 // `changeRole` refuse a role outside the `roles { }` catalogue, each naming the
 // field.
+// The bind refuses an invite issued before the person's latest `revoke` or
+// `erase` in the tenant (`revokedSinceInviteSql`).
 // `name` and `email` are `sensitive(pii)` and read-masked `unless R()`; with no
 // `profileReaders` nobody reads them (`mask unless false`).
 //
@@ -100,6 +102,7 @@ import {
   cloneTypeRef,
   command,
   commandHandler,
+  contextStamp,
   create,
   criterionDecl,
   defineMacro,
@@ -355,6 +358,9 @@ export default defineMacro({
       }),
       derivedProp("tenant", primType("string"), nameRef("tenantId")),
       field("status", namedType(n.status), { access: "managed", default: status("invited") }),
+      // The invite's time, which the expiry and the revocation rule read.  A
+      // stamp, because the create factory has no clock for a field default.
+      ...contextStamp({ onCreate: [{ field: "invitedAt", value: nowExpr() }] }),
       create(
         [param("email", primType("string", { optional: true })), param("role", primType("string"))],
         [
