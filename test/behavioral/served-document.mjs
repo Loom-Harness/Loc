@@ -10,8 +10,10 @@ const KNOWN = [
   // served without a schema.  An event stream's page has one.
   /200\[\]: no type served, \w+ declared$/,
   /^(?!.*\/events ).* 200: no type served, \w+ declared$/,
-  // #8484: money is served without its format.
+  // #8484: money, and an `int` on a query-time projection's row, are served
+  // without their format.
   /: format none served, decimal declared$/,
+  /\/projections\/.*: format none served, int32 declared$/,
 ];
 
 /** `schema` with its reference followed. */
@@ -40,6 +42,10 @@ function present(schema, doc) {
 function diffSchema(served, reference, docs, at, seen, out) {
   const s = present(served, docs.served);
   const r = present(reference, docs.reference);
+  if (r.arms && !s.arms && s.type === undefined) {
+    out.push(`${at}: no type served, union declared`);
+    return;
+  }
   if (r.arms || s.arms) {
     if ((r.arms?.length ?? 1) !== (s.arms?.length ?? 1)) {
       out.push(`${at}: ${s.arms?.length ?? 1} union arm(s) served, ${r.arms?.length ?? 1} declared`);
