@@ -105,9 +105,17 @@ async function rawFetch(path: string, init?: RequestInit): Promise<unknown> {
 // original error, so the guard falls back to the login handshake.
 let refreshInFlight: Promise<boolean> | null = null;
 
+// Tabs share the cookies, and a refresh token is good for one exchange: a tab
+// waits for another's renewal, then renews with the token that one left.  A
+// browser offers locks on https and localhost only.
+function oneTabAtATime(renew: () => Promise<unknown>): Promise<unknown> {
+  const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
+  return locks ? locks.request("session-refresh", renew) : renew();
+}
+
 function refreshSession(): Promise<boolean> {
   if (!refreshInFlight) {
-    refreshInFlight = rawFetch("/auth/refresh", { method: "POST" })
+    refreshInFlight = oneTabAtATime(() => rawFetch("/auth/refresh", { method: "POST" }))
       .then(() => true)
       .catch(() => false)
       .finally(() => {

@@ -27,7 +27,14 @@ export const segments = [
   "field",
 ] as const;
 
-type BrokerMask = { event: unknown; field: unknown; channel: unknown; storage: unknown };
+type BrokerMask = {
+  event: unknown;
+  field: unknown;
+  /** The modifier that hides it, as a reader sees it. */
+  hidden: unknown;
+  channel: unknown;
+  storage: unknown;
+};
 
 export const messages = {
   // src/language/validators/auth.ts
@@ -193,6 +200,12 @@ export const messages = {
     macroName: unknown;
   }) =>
     `denyByDefault: '${p.name}.${p.opName}' is reachable on an 'auth: required' deployable but declares no \`requires\` gate. Its body comes from \`has ${p.macroName}(...)\`, so there is no member here to add one to — name the gate as a \`policy\` and hand it to the macro (\`has ${p.macroName}(requires: <Policy>)\`), or drop \`has ${p.macroName}\` and hand-write the member with its own \`requires\`.`,
+  "loom.default-deny-ungated#denybydefault-is-reachable-macro-no-gate-arg": (p: {
+    name: unknown;
+    opName: unknown;
+    macroName: unknown;
+  }) =>
+    `denyByDefault: '${p.name}.${p.opName}' is reachable on an 'auth: required' deployable but declares no \`requires\` gate. Its body comes from \`${p.macroName}\`, which takes no gate argument. Declare '${p.name}.${p.opName}' yourself with its own \`requires\`: the declared member replaces the generated one.`,
   "loom.default-deny-ungated#denybydefault-workflow": (p: { label: unknown }) =>
     `denyByDefault: workflow '${p.label}' is reachable on an 'auth: required' deployable but declares no \`requires\` gate. Add a \`requires <expr>\` (use \`requires true\` to allow anonymous access).`,
   "loom.default-deny-ungated#denybydefault-find-is-reachable": (p: {
@@ -341,9 +354,9 @@ export const messages = {
     `redacts by those masks, and a \`response <Agg>Response\` record takes its masks from its ` +
     `aggregate. Mask the aggregate field instead (\`${p.field}: T mask unless …\`).`,
   "loom.field-mask-event-broker": (p: BrokerMask) =>
-    `event '${p.event}' declares the \`mask unless\` field '${p.field}' and is carried by channel '${p.channel}', bound to the broker '${p.storage}': the message is published there in the clear, and a deployable that reads the channel applies its own rules to it. Delivery inside one deployable is not affected. Take the event off that channel, or accept it by writing the value as \`${p.field}: exposed(…)\` in every \`emit ${p.event}\`.`,
+    `event '${p.event}' declares the ${p.hidden} field '${p.field}' and is carried by channel '${p.channel}', bound to the broker '${p.storage}': the message is published there in the clear, and a deployable that reads the channel applies its own rules to it. Delivery inside one deployable is not affected. Take the event off that channel, or accept it by writing the value as \`${p.field}: exposed(…)\` in every \`emit ${p.event}\`.`,
   "loom.field-mask-event-broker#not-emitted": (p: BrokerMask) =>
-    `event '${p.event}' declares the \`mask unless\` field '${p.field}' and is carried by channel '${p.channel}', bound to the broker '${p.storage}', where it is published in the clear. No \`emit\` raises the event, so nothing can accept that. Raise it with an \`emit\` that writes \`${p.field}: exposed(…)\`, or take \`mask unless\` off the event field.`,
+    `event '${p.event}' declares the ${p.hidden} field '${p.field}' and is carried by channel '${p.channel}', bound to the broker '${p.storage}', where it is published in the clear. No \`emit\` raises the event, so nothing can accept that. Raise it with an \`emit\` that writes \`${p.field}: exposed(…)\`, or take the ${p.hidden} off the event field.`,
   "loom.field-mask-unique-oracle": (p: { name: unknown; field: unknown }) =>
     `aggregate '${p.name}' declares a \`unique\` key on the \`mask unless\` field '${p.field}', ` +
     `so its create answers 409 when a guessed value already exists — an existence oracle on a ` +

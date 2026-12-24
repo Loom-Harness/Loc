@@ -136,6 +136,8 @@ export function emitTypescriptMigrations(
   tables: SystemTables,
   persistence: "drizzle" | "mikroorm" = "drizzle",
   sys?: Pick<SystemIR, "subdomains" | "deployables" | "dataSources">,
+  /** The deployable keeps state in several databases (`platform/databases.ts`). */
+  severalDatabases = false,
 ): void {
   // The runner ships whenever the project migrates at boot — `index.ts`
   // imports it on exactly that condition.
@@ -147,7 +149,13 @@ export function emitTypescriptMigrations(
   );
   out.set(
     NODE_FILES.migrateCli,
-    persistence === "mikroorm" ? MIGRATE_MIKRO_CLI_TS : MIGRATE_CLI_TS,
+    persistence === "mikroorm"
+      ? severalDatabases
+        ? MIGRATE_MIKRO_DATABASES_CLI_TS
+        : MIGRATE_MIKRO_CLI_TS
+      : severalDatabases
+        ? MIGRATE_DATABASES_CLI_TS
+        : MIGRATE_CLI_TS,
   );
   const root = MIGRATIONS_DIR;
   const chains = chainHistories(sys, migrations);
@@ -568,6 +576,61 @@ main().catch((err: unknown) => {
   process.exitCode = 1;
 });
 `;
+
+/** The rest of a several-databases `platform/migrate-cli.ts`: each database gets
+ *  the chains that go in it, as at boot.  The runner is told which database it is
+ *  on; left untold it applies every chain to the one it is given.  Every address
+ *  is read before the first migration, so a missing one changes nothing. */
+const migrateDatabasesMain = (address: string, migrateOne: string): string => `
+// Standalone migration (npm run db:migrate) of every database.  The server boot
+// path calls the same migrate() from index.ts.
+async function main(): Promise<void> {
+  const targets = DATABASES.map((d) => {
+${address}
+    return { name: d.name, url };
+  });
+  for (const { name, url } of targets) {
+${migrateOne}
+  }
+}
+
+main().catch((err: unknown) => {
+  console.error(err);
+  process.exitCode = 1;
+});
+`;
+
+const MIGRATE_DATABASES_CLI_TS = `// Auto-generated.  Do not edit by hand.
+import { drizzle } from "drizzle-orm/node-postgres";
+import pg from "pg";
+import { DATABASES } from "${NODE_MODULES.databases}";
+import { migrate } from "${NODE_MODULES.migrate}";
+${migrateDatabasesMain(
+  `    const url = process.env[d.migratorUrl] || process.env[d.url];
+    if (!url) throw new Error(\`\${d.migratorUrl} or \${d.url} is required to run migrations.\`);`,
+  `    const pool = new pg.Pool({ connectionString: url });
+    try {
+      await migrate(drizzle(pool), { migrationsFolder: "./${NODE_FILES.migrations}", database: name });
+    } finally {
+      await pool.end();
+    }`,
+)}`;
+
+const MIGRATE_MIKRO_DATABASES_CLI_TS = `// Auto-generated.  Do not edit by hand.
+import { MikroORM } from "@mikro-orm/postgresql";
+import { mikroConfigFor } from "${NODE_MODULES.mikroConfig}";
+import { DATABASES } from "${NODE_MODULES.databases}";
+import { migrate } from "${NODE_MODULES.migrate}";
+${migrateDatabasesMain(
+  `    const url = process.env[d.url];
+    if (!url) throw new Error(\`\${d.url} is required to run migrations.\`);`,
+  `    const orm = await MikroORM.init(mikroConfigFor(url, name));
+    try {
+      await migrate(orm.em, { migrationsFolder: "./${NODE_FILES.migrations}", database: name });
+    } finally {
+      await orm.close();
+    }`,
+)}`;
 
 /** `db/migrate.ts` on `persistence: mikroorm` — the same runner as
  *  {@link renderMigrateTs} over the same chains, journals and ledger rows (the

@@ -7,7 +7,7 @@
 // that carries one is found by looking for it:
 //
 //   masked      a caller the masks refuse finds no marker in a read
-//   pushed      a browser push leaves out the event field that holds one
+//   pushed      a browser push leaves out the `internal` event field that holds one
 //
 // What the history shows is `history-read-gate.mjs`'s.
 //
