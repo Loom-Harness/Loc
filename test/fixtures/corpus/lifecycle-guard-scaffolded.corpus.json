@@ -26,6 +26,16 @@
     },
     "gated": [
       {
+        "label": "the scaffolded history handler, gated by `policy { read AuditEntry … }`",
+        "method": "GET",
+        "path": "/api/crates/{id}/history",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      },
+      {
         "label": "guarded create handler (principal-only, no row yet)",
         "method": "POST",
         "path": "/api/shipments",
@@ -158,6 +168,26 @@
           "anonymous": null,
           "unauthorized": 403,
           "authorized": 409
+        }
+      },
+      {
+        "label": "the audit trail list",
+        "method": "GET",
+        "path": "/api/audit_entries",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "the audit trail by-id read, a missing id: the gate runs before the load",
+        "method": "GET",
+        "path": "/api/audit_entries/00000000-0000-4000-8000-0000000000a1",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 404
         }
       }
     ],

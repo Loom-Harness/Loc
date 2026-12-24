@@ -197,7 +197,7 @@ const SHIPPED: Record<string, string[] | null> = {
   StyleIR: ["entries"],
   "TypeIR.action": ["arg"],
   "TypeIR.array": ["element"],
-  "TypeIR.entity": ["declKind", "name"],
+  "TypeIR.entity": ["createAnswer", "declKind", "name"],
   "TypeIR.enum": ["name"],
   "TypeIR.genericInstance": ["arg", "ctor"],
   "TypeIR.id": ["targetName", "unchecked"],

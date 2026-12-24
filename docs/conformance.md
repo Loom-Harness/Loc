@@ -138,6 +138,8 @@ The probes above ask whether each rule the plan knows holds where the plan puts 
 
 Inside a tenant the sweep holds the `policy {}` rules that decide which rows a caller reaches: `allow [write] <level> on X` with its `when`, `own` and `where`, and `deny`. It puts each value a `where` mentions into a row of each tenant, so there is a row the rule closes, and adds a second person per role where a rule asks who created the row. A share (`allow [write] on X as x where exists …`) is evaluated over the share records themselves: the sweep shares one row with a caller, and for each flag the rule asks (`revoked`, `write`) another row but for that flag. Over HTTP a row does not say its tenant, so a share is not judged there, and is reported as not probed. A finding reads `row read Note GET /api/notes`.
 
+The audit trail shows its values as recorded to whoever `policy { read AuditEntry requires … }` admits ([who may read the trail](audit.md#who-may-read-the-trail)). So a masked value is no finding for such a caller where an answer holds it only under an entry's `before` or `after`; the same value anywhere else in the answer, for a caller the line refuses, or from another tenant's row still is.
+
 A marker is visible to a caller as soon as one row he may read carries it in a field he may read, or when he sent it himself. A masked value stays masked wherever a copy of it was stored.
 
 ```bash

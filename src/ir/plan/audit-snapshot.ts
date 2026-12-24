@@ -1,6 +1,5 @@
-// The audit facts about one aggregate: which fields are `sensitive(…)` (history
-// lists such a field's change by name, with no values) and which tenant a row's
-// entry belongs to.
+// The audit facts about one aggregate: which fields are `sensitive(…)` and which
+// tenant a row's entry belongs to.
 
 import type { AggregateIR } from "../types/loom-ir.js";
 import { type ScopeTenant, scopeTenant } from "./tenant-scope.js";

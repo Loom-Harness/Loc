@@ -95,7 +95,7 @@ A handler reads the same trail with the read verb `history(id)`
 (`let h = Order.history(orderId)` in a `queryHandler` body — see
 [the repository verbs](language-reference/10-repositories-and-queries.md#the-repository-verbs)).
 Each backend serves the route and the verb through one reader, so the gate,
-the reachability probe and the mask below hold for both.
+the reachability probe and the values shown are the same for both.
 
 > **Backend support — all five, and don't take that from prose.** The
 > `audit-history` row (`test/fixtures/corpus/audit-history.corpus.json`) names exactly the
@@ -142,9 +142,7 @@ story, and the snapshots already contain everything it says.
 A field appears in `changes` only if it actually moved. In the example above,
 `cancel` also re-saved `reference` and `quantity` unchanged, and neither is
 listed — a field that did not move is not a change. A `create` has no `before`,
-so every field reads `null → value`; a `destroy` has no `after`. A
-`sensitive(…)` field that moved is listed by name with `before` and `after` both
-`null`.
+so every field reads `null → value`; a `destroy` has no `after`.
 
 **Managed and token fields are excluded.** `after` is captured *post-save*, so a
 lifecycle stamp (`timestamped` / `attributed`'s `updatedAt` / `updatedBy`) and the `optimisticallyConcurrent`
@@ -158,34 +156,44 @@ body, so it does not hold them.
 
 The snapshots are written server-side **inside the command's transaction**,
 where there is no caller to mask against. They therefore hold **raw, unmasked**
-values for every wire field. History is a read surface over already-collected
-unmasked data, so each guard the entity read has is re-established on it
-explicitly:
+values for every wire field, and reading them is a grant of its own:
 
 | Guard | How history gets it |
 |---|---|
-| **Read gate** | The aggregate's read gate (`policy { read X requires … }`) covers history too — the synthesized find copies it from the list read `all`. Fails → `403`, before any query runs. Under `enforcement: denyByDefault`, an audited aggregate with no read gate is a compile error (`loom.audit-history-ungated`) — write the policy line and history is gated with every other read. |
+| **The trail's gate** | `policy { read AuditEntry requires … }`, the same line that gates the store. Fails → `403`, before any query runs. With no such line the answer is `403` for everyone: a row's history is closed until the model says who reads the trail. |
+| **Read gate** | The aggregate's own read gate (`policy { read X requires … }`) holds as well: the synthesized find joins it, taken from the list read `all`, with the trail's gate, and a caller has to pass both. |
 | **Capability filters** (`tenantOwned`, and any `filter` capability) | The history read addresses the store by `target_type`/`target_id` and applies no tenant predicate of its own. Scoping rides the **entity** instead — the handler resolves the row through `findById`, which already carries every capability predicate. A row the caller cannot read yields `404`, the same answer the entity read gives, so history discloses nothing about another tenant's rows, not even their existence. The find's `ignoring` stance is copied from the list read too, so widening one widens both. |
-| **`mask unless`** | The same predicate composes into every entry. |
 
-#### A masked field's change is dropped, not redacted
+```ddd
+policy {
+  read Order       requires currentUser.role == clerk || currentUser.role == auditor
+  read AuditEntry  requires currentUser.role == auditor
+}
+```
 
-When the caller fails a field's `mask unless` predicate, that field's
-`FieldChange` is **omitted from `changes` entirely** — not emitted with a
-redacted value.
+A clerk reads the orders and gets `403` from `GET /orders/{id}/history`; the
+auditor reads both.
 
-A redacted-but-present entry would still disclose *that* the field changed,
-*when*, and *by whom*. "The admin changed `salary` on the 3rd" is itself the
-leak; the number is only part of it. Masking is fail-closed: an unauthenticated
-caller has a null principal, so every masked field's entries drop.
+#### Values are shown as recorded
+
+A caller the gate admits sees every value the entry holds. A field's
+`mask unless` is not applied again, and a `sensitive(…)` field shows its values,
+inside a value object too. Whoever may read the trail reads what the mask hides
+on the row itself, so grant `read AuditEntry` accordingly. `internal` and
+`secret` fields are not in an entry at all. The runtime proof is
+`test/behavioral/history-read-gate.mjs`.
+
+A frozen backend has no `AuditEntry` store. A `read AuditEntry` line gates its
+history route all the same, but with no such line only the aggregate's read gate
+holds, and a masked field's change is left out of `changes` for a caller who
+fails the predicate.
 
 #### Why the raw snapshots are not exposed
 
 `AuditEntry` carries the derived `changes` list and not the `before`/`after`
-blobs. Publishing them whole would need a recursive redaction pass over
-arbitrary JSON with no schema to guarantee it reached every masked key. The
-field-keyed diff is a typed projection where the masking rule is exact and
-checkable. Point-in-time state reconstruction ("time travel") is a separate
+blobs. The field-keyed diff is a typed projection: it lists the fields a caller
+can influence and leaves out the stamps and counters every entry moves. The
+blobs are read through the store (`AuditEntries.all()`). Point-in-time state reconstruction ("time travel") is a separate
 feature and would need its own authorization story.
 
 ### Rendering it

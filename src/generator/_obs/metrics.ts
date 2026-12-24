@@ -90,4 +90,12 @@ export const Metrics = {
     help: "Total recoverable domain faults, by kind.",
     labels: ["kind"],
   },
+  /** Delivery rows the relay gave up on, per listener: what an alert watches
+   *  for the dead letters.  Rendered on `platform: node`. */
+  outboxParkedDeliveries: {
+    name: "outbox_parked_deliveries",
+    type: "gauge",
+    help: "Delivery rows parked after the retry policy, by listener.",
+    labels: ["listener"],
+  },
 } as const satisfies Record<string, MetricDef>;
