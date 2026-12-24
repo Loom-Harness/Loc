@@ -228,7 +228,8 @@ system KeyedCount {
         return true
       }
       workflow Tick transactional(serializable) {
-        create(seat: Seat id, who: string) rateLimited(20, per: days(1), by: who) {
+        create(seat: Seat id, who: string)
+            requires who != "blocked" rateLimited(20, per: days(1), by: who) {
           send Touch { seat: seat }
         }
       }
@@ -243,7 +244,8 @@ language Domain { term Seat { plural: Seats } term Tick { plural: Ticks } }
 `;
 
 /** Keyed requests to a `rateLimited` entry: more of them at once than the pool
- *  has connections, then one that fails. */
+ *  has connections, then one that fails, one replayed and one refused by the
+ *  gate ahead of the count. */
 const checkCounted = (databaseUrl, persistence) =>
   booted(databaseUrl, persistence, COUNTED, { dir: "d", name: "keyed_count", pool: 2 }, async ({ url, post, check, log }) => {
     const seats = [];
@@ -262,6 +264,10 @@ const checkCounted = (databaseUrl, persistence) =>
     check("counted: more requests at once than the pool holds all pass at serializable", all !== "hung" && statuses.every((n) => n === 204) && (await counted()) === 15, { statuses, log: log() });
     const failed = await tick(seats[0], "tick-fails");
     check("counted: a request that answers 500 keeps its count", failed.status === 500 && (await counted()) === 16, { failed, n: await counted() });
+    const replayed = await tick(seats[1], "tick-1");
+    check("counted: a replayed key counts nothing", replayed.status === 204 && (await counted()) === 16, { replayed, n: await counted() });
+    const refused = await post("/workflows/tick", { seat: seats[1], who: "blocked" }, "tick-blocked");
+    check("counted: a request the gate refuses counts nothing", refused.status === 403 && (await counted()) === 16, { refused, n: await counted() });
   });
 
 /** A keyed request on a deployable keeping state in two databases. */
