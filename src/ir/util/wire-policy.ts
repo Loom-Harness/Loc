@@ -128,7 +128,7 @@ export type WireRejectionClass =
 type StatusSource = { fixed: number } | { resolves: string };
 
 /** Where a refusal's `title` comes from: a fixed string, or the IANA reason
- *  phrase of the resolved status (`problemTitle`). */
+ *  phrase of the resolved status (`frameworkReasonPhrase`). */
 type TitleSource = { fixed: string } | "reason-phrase";
 
 /** What a refusal's `detail` is.
@@ -404,7 +404,7 @@ export function wireRejection(
     "fixed" in row.status
       ? row.status.fixed
       : resolveErrorStatus(row.status.resolves, overrides as Record<string, number> | undefined);
-  const title = row.title === "reason-phrase" ? problemTitle(status) : row.title.fixed;
+  const title = row.title === "reason-phrase" ? frameworkReasonPhrase(status) : row.title.fixed;
   return {
     class: cls,
     status,

@@ -310,3 +310,14 @@ describe("field limits — fieldLimitChecks", () => {
     expect([...reached].sort()).toEqual([...FIELD_LIMIT_REASONS].sort());
   });
 });
+
+describe("wirePolicy — a reason-phrase title is the status's IANA phrase", () => {
+  it("titles the two statuses only the framework responder raises", () => {
+    expect(wireTitle("method-not-allowed")).toBe("Method Not Allowed");
+    expect(wireRejection("method-not-allowed").title).toBe("Method Not Allowed");
+  });
+
+  it("leaves no class on the generic fallback", () => {
+    for (const cls of WIRE_REJECTION_CLASSES) expect(wireTitle(cls), cls).not.toBe("Error");
+  });
+});

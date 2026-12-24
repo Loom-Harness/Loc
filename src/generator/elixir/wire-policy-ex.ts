@@ -12,7 +12,6 @@ import {
   fieldFixedMessage,
   fieldSentenceSuffix,
   fieldValuePrefix,
-  frameworkReasonPhrase,
   type IngressJsonType,
   ingressFor,
   reasonPhrase,
@@ -44,19 +43,10 @@ export function exTitle(cls: WireRejectionClass, overrides?: StatusOverrides): s
   return exLit(exTitleText(cls, overrides));
 }
 
-/** The `title` text itself, for an emitter that quotes it elsewhere.  The two
- *  routing-tier classes are titled by the framework-fault responder, whose table
- *  also knows 405 (`wireTitle` answers the OpenAPI table's generic `Error`). */
+/** The `title` text itself, for an emitter that quotes it elsewhere. */
 export function exTitleText(cls: WireRejectionClass, overrides?: StatusOverrides): string {
-  return ROUTING_CLASSES.has(cls)
-    ? frameworkReasonPhrase(wireStatus(cls, overrides))
-    : wireTitle(cls, overrides);
+  return wireTitle(cls, overrides);
 }
-
-const ROUTING_CLASSES: ReadonlySet<WireRejectionClass> = new Set([
-  "no-route",
-  "method-not-allowed",
-]);
 
 /** The fixed `detail` of a class, as an Elixir string literal. */
 export function exFixedDetail(cls: WireRejectionClass): string {
