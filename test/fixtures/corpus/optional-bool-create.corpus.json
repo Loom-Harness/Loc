@@ -6,6 +6,6 @@
     "dotnet",
     "java",
     "python",
-    "elixir"
+    "vanilla"
   ]
 }

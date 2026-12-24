@@ -24,6 +24,9 @@ export interface PlantedLeak {
     readonly file: string;
     readonly find: string;
     readonly replace: string;
+    /** The edit changes every place that carries the text; without it the text
+     *  must be there once, so the plant breaks the rule it names. */
+    readonly everywhere?: true;
   }[];
 }
 
@@ -138,8 +141,8 @@ export const MEMBER_PLANTED_LEAKS: readonly PlantedLeak[] = [
     edits: [
       {
         file: "people/dispatch.ts",
-        find: 'if (!(((!currentUser.isSystem) && (currentUser.role === "admin")) as boolean)) throw new ForbiddenError',
-        replace: "if (false) throw new ForbiddenError",
+        find: 'if (!(((!currentUser.isSystem) && (currentUser.role === "admin")) as boolean)) throw new ForbiddenError("Forbidden: currentUser.role',
+        replace: 'if (false) throw new ForbiddenError("Forbidden: currentUser.role',
       },
     ],
   },
@@ -154,6 +157,7 @@ export const MEMBER_PLANTED_LEAKS: readonly PlantedLeak[] = [
         file: "people/dispatch.ts",
         find: '((currentUser.isSystem === true) || (currentUser.permissions).includes("core.membersManage")) && ',
         replace: "(true) && ",
+        everywhere: true,
       },
     ],
   },

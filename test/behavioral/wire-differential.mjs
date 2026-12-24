@@ -613,7 +613,7 @@ const __frameworkProbesRun = async (dispatch, opts = {}) => {
 // \`target\` names the routes (registers.mjs \`FILE_ROUND_TRIPS\`).  Off the
 // recorder: a minted key is random, and the subject is what comes back, not
 // how a stranger's golden spells it.
-const __fileRoundTripProbe = async (origin, target) => {
+const __fileRoundTripProbe = async (origin, target, filesBase) => {
   const problems = [];
   const send = async (method, path, body, contentType = "application/json") => {
     const headers = { ...__authHeaders, ...(body === undefined ? {} : { "content-type": contentType }) };
